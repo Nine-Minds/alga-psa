@@ -452,9 +452,11 @@ const ProjectModel = {
 
     try {
       await withTransaction(knexOrTrx, async (trx) => {
+        const project = await tenantScopedTable(trx, 'projects', tenant)
+          .where({ project_id: projectId }).forUpdate().first('project_id');
+        if (!project) throw new Error(`Project ${projectId} not found in tenant ${tenant}`);
         const phaseIds = await tenantScopedTable(trx, 'project_phases', tenant)
-          .where('project_id', projectId)
-          .pluck('phase_id') as string[];
+          .where({ project_id: projectId }).orderBy('phase_id').forUpdate().pluck('phase_id') as string[];
         const taskIds = await tenantScopedTable(trx, 'project_tasks', tenant)
           .whereIn('phase_id', phaseIds)
           .pluck('task_id') as string[];
@@ -542,6 +544,11 @@ const ProjectModel = {
 
     try {
       await withTransaction(knexOrTrx, async (trx) => {
+        // Authorized callers already hold the project lock. Take the
+        // phase lock before task deletion even for direct model callers.
+        const phase = await tenantScopedTable(trx, 'project_phases', tenant)
+          .where({ phase_id: phaseId }).forUpdate().first('phase_id');
+        if (!phase) throw new Error(`Phase ${phaseId} not found in tenant ${tenant}`);
         const taskIds = await tenantScopedTable(trx, 'project_tasks', tenant)
           .where('phase_id', phaseId)
           .pluck('task_id') as string[];

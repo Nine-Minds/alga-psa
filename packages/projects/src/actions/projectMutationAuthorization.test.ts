@@ -51,6 +51,8 @@ vi.mock('@alga-psa/auth', () => ({
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: async (_user: unknown, _resource: string, action: string) => !(state.coarseUpdateDenied && action === 'update') }));
 vi.mock('@alga-psa/db', () => {
   const makeTable = (name: string) => {
+      let requestedIds: string[] | undefined;
+      let selectingTaskOwners = false;
       const builder: any = {
         forUpdate: () => builder,
         where: (conditions: Record<string, string> | string | ((this: any) => void)) => {
@@ -63,7 +65,10 @@ vi.mock('@alga-psa/db', () => {
           return builder;
         },
         whereNull: () => builder,
-        whereIn: () => builder,
+        whereIn: (column: string, ids: string[]) => {
+          if (column === 'pt.task_id' || column === 'phase_id') requestedIds = ids;
+          return builder;
+        },
         orWhereIn: () => builder,
         orderBy: () => builder,
         join: (_table: string, callback: (this: any) => void) => {
@@ -71,13 +76,18 @@ vi.mock('@alga-psa/db', () => {
           return builder;
         },
         first: async () => state.foreignTask ? undefined : name.includes('project_phases') ? { project_id: 'p1' } : { phase_id: 'ph1' },
-        select: () => builder,
+        select: (...columns: string[]) => {
+          selectingTaskOwners = columns.includes('pt.phase_id');
+          return builder;
+        },
         columnInfo: async () => Object.fromEntries((state.schemaColumns[name] ?? ['id']).map((column) => [column, { type: 'text' }])),
         then: (resolve: (rows: unknown[]) => unknown, reject: (error: unknown) => unknown) => Promise.resolve(
           state.databaseRows[name]
             ?? (name.includes('project_status_mappings') ? state.statusProjects.map((project_id) => ({ project_id }))
             : name.includes('project_task_dependencies') ? state.dependencyRows
-              : name.includes('project_tasks as pt') ? state.dependencyProjectIds.map((project_id) => ({ project_id }))
+              : name === 'project_tasks as pt' && selectingTaskOwners && requestedIds
+                ? requestedIds.filter(id => id !== 'foreign-task').map(task_id => ({ task_id, phase_id: 'ph1' }))
+                : name.includes('project_tasks as pt') ? state.dependencyProjectIds.map((project_id) => ({ project_id }))
                 : [])
         ).then(resolve, reject),
         update: () => { state.writes.push(name.includes('project_billing_schedule_entries') ? 'billing' : 'phase-lifecycle'); return builder; },
@@ -85,7 +95,7 @@ vi.mock('@alga-psa/db', () => {
         del: () => { state.writes.push(`delete:${name}`); return Promise.resolve(1); },
         pluck: async (column: string) => name === 'project_tasks' && column === 'task_id'
           ? state.deletingTaskIds
-          : name === 'project_phases' && column === 'phase_id' ? state.deletingPhaseIds : [],
+          : name === 'project_phases' && column === 'phase_id' ? requestedIds ?? state.deletingPhaseIds : [],
         returning: async () => [{ phase_id: 'ph1', project_id: 'p1', completed_at: '2026-12-04T00:00:00.000Z' }],
       };
       return builder;

@@ -147,6 +147,11 @@ export interface ProjectMutationResult {
   decisions: AuthorizedProjection[];
 }
 
+interface ChildMutationResult<T> {
+  record: T;
+  decisions: AuthorizedProjection[];
+}
+
 export class ProjectService extends BaseService<IProject> {
   /** REST mutations decide on the owning project inside the write transaction. */
   private async assertProjectActionAllowed(
@@ -169,32 +174,42 @@ export class ProjectService extends BaseService<IProject> {
   }
 
   private async assertProjectIdAction(trx: Knex.Transaction, context: ServiceContext, projectId: string, action: 'update' | 'delete') {
-    if (!context.user && !context.apiKeyId) return;
     const project = await tenantDb(trx, context.tenant).table('projects')
       .where({ project_id: projectId }).forUpdate().first();
     if (!project) throw new NotFoundError('Project not found');
     return this.assertProjectActionAllowed(trx, context, project, action);
   }
 
-  private async assertPhaseProjectActionAllowed(trx: Knex.Transaction, context: ServiceContext, phaseId: string) {
-    if (!context.user && !context.apiKeyId) return;
-    const phase = await tenantDb(trx, context.tenant).table('project_phases')
-      .where({ phase_id: phaseId }).forUpdate().first('phase_id', 'project_id');
-    if (!phase) throw new NotFoundError('Project phase not found');
-    const gate = (await this.assertProjectIdAction(trx, context, phase.project_id, 'update'))?.readable;
-    if (gate && !reprojectUnderDecision(gate, phase, PROJECT_PHASE_RECORD_SOURCE)) {
+  private async assertPhaseProjectActionAllowed(
+    trx: Knex.Transaction, context: ServiceContext, phaseId: string, expectedProjectId?: string,
+  ) {
+    const db = tenantDb(trx, context.tenant);
+    const owner = expectedProjectId ?? (await db.table('project_phases')
+      .where({ phase_id: phaseId }).first('project_id'))?.project_id;
+    if (!owner) throw new NotFoundError('Project phase not found');
+
+    // The project serializes structure and child writes. Recheck the parent
+    // under the child lock in case ownership changed while we waited.
+    const gate = await this.assertProjectIdAction(trx, context, owner, 'update');
+    const phase = await db.table('project_phases')
+      .where({ phase_id: phaseId, project_id: owner }).forUpdate().first('phase_id', 'project_id');
+    if (!phase || (gate && !reprojectUnderDecision(gate.readable, phase, PROJECT_PHASE_RECORD_SOURCE))) {
       throw new NotFoundError('Project phase not found');
     }
     return gate;
   }
 
   private async assertTaskProjectActionAllowed(trx: Knex.Transaction, context: ServiceContext, taskId: string) {
-    if (!context.user && !context.apiKeyId) return;
-    const task = await tenantDb(trx, context.tenant).table('project_tasks')
-      .where({ task_id: taskId }).forUpdate().first('task_id', 'phase_id');
-    if (!task) throw new NotFoundError('Task not found');
-    const gate = await this.assertPhaseProjectActionAllowed(trx, context, task.phase_id);
-    if (gate && !reprojectUnderDecision(gate, task, PROJECT_TASK_RECORD_SOURCE)) throw new NotFoundError('Task not found');
+    const db = tenantDb(trx, context.tenant);
+    const current = await db.table('project_tasks').where({ task_id: taskId }).first('phase_id');
+    if (!current) throw new NotFoundError('Task not found');
+    const gate = await this.assertPhaseProjectActionAllowed(trx, context, current.phase_id);
+    const task = await db.table('project_tasks')
+      .where({ task_id: taskId, phase_id: current.phase_id }).forUpdate().first('task_id', 'phase_id');
+    if (!task || (gate && !reprojectUnderDecision(gate.readable, task, PROJECT_TASK_RECORD_SOURCE))) {
+      throw new NotFoundError('Task not found');
+    }
+    return gate;
   }
 
   private async associateTaskDescriptionImages(
@@ -659,10 +674,16 @@ export class ProjectService extends BaseService<IProject> {
 
 
   async createPhase(projectId: string, data: CreateProjectPhaseData, context: ServiceContext): Promise<IProjectPhase> {
+    return (await this.createPhaseWithDecisions(projectId, data, context)).record;
+  }
+
+  async createPhaseWithDecisions(
+    projectId: string, data: CreateProjectPhaseData, context: ServiceContext,
+  ): Promise<ChildMutationResult<IProjectPhase>> {
       const knex = await this.getDbForContext(context);
       
       return withTransaction(knex, async (trx) => {
-        await this.assertProjectIdAction(trx, context, projectId, 'update');
+        const gate = await this.assertProjectIdAction(trx, context, projectId, 'update');
         const project = await this.getById(projectId, { ...context, db: trx });
         if (!project) {
           throw new NotFoundError('Project not found');
@@ -713,16 +734,22 @@ export class ProjectService extends BaseService<IProject> {
           .insert(phaseData)
           .returning('*');
   
-        return phase;
+        return { record: phase, decisions: gate ? [gate.readable, gate.writable] : [] };
       });
     }
 
 
   async updatePhase(phaseId: string, data: UpdateProjectPhaseData, context: ServiceContext): Promise<IProjectPhase> {
+    return (await this.updatePhaseWithDecisions(phaseId, data, context)).record;
+  }
+
+  async updatePhaseWithDecisions(
+    phaseId: string, data: UpdateProjectPhaseData, context: ServiceContext,
+  ): Promise<ChildMutationResult<IProjectPhase>> {
       const knex = await this.getDbForContext(context);
       
       return withTransaction(knex, async (trx) => {
-        await this.assertPhaseProjectActionAllowed(trx, context, phaseId);
+        const gate = await this.assertPhaseProjectActionAllowed(trx, context, phaseId);
         const updateData = {
           ...data,
           updated_at: new Date()
@@ -737,7 +764,7 @@ export class ProjectService extends BaseService<IProject> {
           throw new NotFoundError('Project phase not found');
         }
   
-        return phase;
+        return { record: phase, decisions: gate ? [gate.readable, gate.writable] : [] };
       });
     }
 
@@ -905,10 +932,16 @@ export class ProjectService extends BaseService<IProject> {
 
 
   async createTask(phaseId: string, data: CreateProjectTaskData, context: ServiceContext): Promise<IProjectTask> {
+    return (await this.createTaskWithDecisions(phaseId, data, context)).record;
+  }
+
+  async createTaskWithDecisions(
+    phaseId: string, data: CreateProjectTaskData, context: ServiceContext, expectedProjectId?: string,
+  ): Promise<ChildMutationResult<IProjectTask>> {
       const knex = await this.getDbForContext(context);
       
       return withRestTaskErrors(() => withTransaction(knex, async (trx) => {
-        await this.assertPhaseProjectActionAllowed(trx, context, phaseId);
+        const gate = await this.assertPhaseProjectActionAllowed(trx, context, phaseId, expectedProjectId);
         const db = tenantDb(trx, context.tenant);
         const phase = await db.table('project_phases')
           .where({ phase_id: phaseId })
@@ -947,16 +980,22 @@ export class ProjectService extends BaseService<IProject> {
           data: withViaPrincipal(context, taskData, 'created_via_principal_id') as unknown as NewProjectTask,
         }) as IProjectTask;
         await this.associateTaskDescriptionImages(trx, context, task);
-        return task;
+        return { record: task, decisions: gate ? [gate.readable, gate.writable] : [] };
       }));
     }
 
 
   async updateTask(taskId: string, data: InternalUpdateProjectTaskData, context: ServiceContext): Promise<IProjectTask> {
+    return (await this.updateTaskWithDecisions(taskId, data, context)).record;
+  }
+
+  async updateTaskWithDecisions(
+    taskId: string, data: InternalUpdateProjectTaskData, context: ServiceContext,
+  ): Promise<ChildMutationResult<IProjectTask>> {
       const knex = await this.getDbForContext(context);
       
       return withRestTaskErrors(() => withTransaction(knex, async (trx) => {
-        await this.assertTaskProjectActionAllowed(trx, context, taskId);
+        const gate = await this.assertTaskProjectActionAllowed(trx, context, taskId);
         const { actual_hours: _derivedActualHours, wbs_code: _wbs, ...patch } = data as InternalUpdateProjectTaskData & { actual_hours?: number };
         // REST supplies Markdown and clears the internal editor field. Preserve
         // the richer representation when the projection itself did not change.
@@ -975,7 +1014,7 @@ export class ProjectService extends BaseService<IProject> {
         if (patch.description !== undefined || patch.description_rich_text !== undefined) {
           await this.associateTaskDescriptionImages(trx, context, task, before);
         }
-        return task;
+        return { record: task, decisions: gate ? [gate.readable, gate.writable] : [] };
       }));
     }
 
@@ -1008,10 +1047,16 @@ export class ProjectService extends BaseService<IProject> {
 
 
   async createChecklistItem(taskId: string, data: CreateTaskChecklistItemData, context: ServiceContext): Promise<ITaskChecklistItem> {
+    return (await this.createChecklistItemWithDecisions(taskId, data, context)).record;
+  }
+
+  async createChecklistItemWithDecisions(
+    taskId: string, data: CreateTaskChecklistItemData, context: ServiceContext,
+  ): Promise<ChildMutationResult<ITaskChecklistItem>> {
       const knex = await this.getDbForContext(context);
       
       return withTransaction(knex, async (trx) => {
-        await this.assertTaskProjectActionAllowed(trx, context, taskId);
+        const gate = await this.assertTaskProjectActionAllowed(trx, context, taskId);
         const items = await this.getTaskChecklistItems(taskId, { ...context, db: trx });
         const nextOrderNumber = data.order_number ?? items.length + 1;
   
@@ -1029,24 +1074,25 @@ export class ProjectService extends BaseService<IProject> {
           .insert(itemData)
           .returning('*');
   
-        return item;
+        return { record: item, decisions: gate ? [gate.readable, gate.writable] : [] };
       });
     }
 
   /** Update one checklist item; the item must belong to the task in the path. */
-  async updateChecklistItem(
-    taskId: string,
-    checklistItemId: string,
-    data: UpdateTaskChecklistItemData,
-    context: ServiceContext
-  ): Promise<ITaskChecklistItem> {
+  async updateChecklistItem(taskId: string, checklistItemId: string, data: UpdateTaskChecklistItemData, context: ServiceContext): Promise<ITaskChecklistItem> {
+    return (await this.updateChecklistItemWithDecisions(taskId, checklistItemId, data, context)).record;
+  }
+
+  async updateChecklistItemWithDecisions(
+    taskId: string, checklistItemId: string, data: UpdateTaskChecklistItemData, context: ServiceContext,
+  ): Promise<ChildMutationResult<ITaskChecklistItem>> {
     const knex = await this.getDbForContext(context);
 
     return withTransaction(knex, async (trx) => {
-      await this.assertTaskProjectActionAllowed(trx, context, taskId);
+      const gate = await this.assertTaskProjectActionAllowed(trx, context, taskId);
       const existing = await scopedTable<ITaskChecklistItem>(trx, context.tenant, 'task_checklist_items')
         .where({ task_id: taskId, checklist_item_id: checklistItemId })
-        .first();
+        .forUpdate().first();
       if (!existing) {
         throw new NotFoundError('Checklist item not found');
       }
@@ -1055,7 +1101,8 @@ export class ProjectService extends BaseService<IProject> {
       const updates: Partial<ITaskChecklistItem> = { ...rest };
       if (due_date !== undefined) updates.due_date = due_date ? new Date(due_date) : null;
 
-      return ProjectTaskModel.updateChecklistItem(trx, context.tenant, checklistItemId, updates);
+      const item = await ProjectTaskModel.updateChecklistItem(trx, context.tenant, checklistItemId, updates);
+      return { record: item, decisions: gate ? [gate.readable, gate.writable] : [] };
     });
   }
 
@@ -1066,7 +1113,7 @@ export class ProjectService extends BaseService<IProject> {
       await this.assertTaskProjectActionAllowed(trx, context, taskId);
       const existing = await scopedTable<ITaskChecklistItem>(trx, context.tenant, 'task_checklist_items')
         .where({ task_id: taskId, checklist_item_id: checklistItemId })
-        .first();
+        .forUpdate().first();
       if (!existing) {
         throw new NotFoundError('Checklist item not found');
       }
@@ -1653,6 +1700,10 @@ export class ProjectService extends BaseService<IProject> {
     const knex = await this.getDbForContext(context);
     
     return withTransaction(knex, async (trx) => {
+      // Keep response and patch order while locking all addressed projects in
+      // database UUID order, including when the input uses mixed-case IDs.
+      await tenantDb(trx, context.tenant).table('projects')
+        .whereIn('project_id', projectIds).orderBy('project_id').forUpdate().select('project_id');
       const results: ProjectMutationResult[] = [];
 
       for (const projectId of projectIds) {

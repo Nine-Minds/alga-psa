@@ -23,7 +23,10 @@ vi.mock('@alga-psa/db', () => ({
   tenantDb: () => ({ tenantJoin: () => undefined, table: (name: string) => {
     const builder: any = {
       where: () => builder,
-      first: async () => name.includes('project_phases') || name === 'project_tasks as pt' ? { project_id: 'p1' } : undefined,
+      forUpdate: () => builder,
+      first: async () => name.includes('project_phases') || name === 'project_tasks as pt'
+        ? { project_id: 'p1', phase_id: 'phase1' }
+        : name === 'project_tasks' ? { ...state.task } : undefined,
       select: () => ({ first: async () => undefined }),
     };
     return builder;

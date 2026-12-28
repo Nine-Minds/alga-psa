@@ -26,7 +26,7 @@ vi.mock('@alga-psa/db', () => ({
     const filters: Record<string, unknown> = {};
     const builder: any = {
       where(filter: Record<string, unknown> | string, value?: unknown) { if (typeof filter === 'string') filters[filter] = value; else Object.assign(filters, filter); return builder; },
-      select() { return builder; }, orderBy() { return builder; },
+      select() { return builder; }, orderBy() { return builder; }, forUpdate() { return builder; },
       async first() {
         if (table === 'project_phases') return state.phases[String(filters.phase_id)];
         return null;

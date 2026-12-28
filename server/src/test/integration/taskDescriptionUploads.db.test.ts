@@ -88,7 +88,12 @@ vi.mock('@alga-psa/projects/models/projectTask', () => ({ default: {
     tenant, task_id: randomUUID(), phase_id: phaseId, ...data,
   }).returning('*'))[0],
   updateTask: async (trx: any, tenant: string, taskId: string, data: any) => (await trx('project_tasks').where({ tenant, task_id: taskId }).update(data).returning('*'))[0],
-  getTaskById: (trx: any, tenant: string, taskId: string) => trx('project_tasks').where({ tenant, task_id: taskId }).first(),
+  getTaskById: (trx: any, tenant: string, taskId: string, forUpdate = false, phaseId?: string) => {
+    const query = trx('project_tasks').where({ tenant, task_id: taskId });
+    if (phaseId) query.where({ phase_id: phaseId });
+    if (forUpdate) query.forUpdate();
+    return query.first();
+  },
   deleteChecklistItems: async () => undefined,
   addChecklistItem: async () => { if (auth.failChecklist) throw new Error('checklist write failed'); },
 } }));
@@ -100,6 +105,15 @@ vi.mock('@alga-psa/projects/models/project', () => ({ default: {
   getPhaseById: async (trx: any, tenant: string, phaseId: string) => auth.lookupPhase ? trx('project_phases').where({ tenant, phase_id: phaseId }).first() : null,
 } }));
 vi.mock('@alga-psa/projects/lib/projectReadAuthorization', () => ({
+  assertProjectActionAllowed: async (trx: any, tenant: string, _user: unknown, projectId: string, action: string) => {
+    const query = trx('projects').where({ tenant, project_id: projectId });
+    if (action !== 'read') query.forUpdate();
+    const project = await query.first();
+    if (!project || !auth.projectAllowed || (auth.readableProject && auth.readableProject !== projectId)) {
+      throw new Error('Permission denied: Cannot edit this project');
+    }
+    return { project, allowed: true, redactedFields: [], governed: auth.governed };
+  },
   assertProjectReadAllowed: async () => { if (!auth.projectAllowed) throw new Error('Permission denied'); },
   assertProjectMutationAllowed: async () => { if (!auth.projectAllowed) throw new Error('Permission denied: Cannot edit this project'); },
   createProjectReadAuthorizer: async () => async (project: any) => ({
@@ -301,7 +315,7 @@ suite('description upload transactions (isolated PostgreSQL)', () => {
     await withTransaction(db, async trx => {
       const session = await lockTaskDescriptionSession(trx, auth.tenant, auth.user as any, scope);
       await validateTaskDescriptionImageReferences(trx, auth.tenant, auth.user as any, JSON.stringify(content), scope.sessionId);
-      await trx('project_tasks').insert({ tenant: auth.tenant, task_id: taskId, phase_id: phaseId, ...serializeTaskDescriptions(content) });
+      await trx('project_tasks').insert({ tenant: auth.tenant, task_id: taskId, phase_id: phaseId, task_name: 'Task with images', ...serializeTaskDescriptions(content) });
       await commitTaskDescriptionImages(trx, auth.tenant, auth.user as any, session, taskId, JSON.stringify(content));
     });
   }

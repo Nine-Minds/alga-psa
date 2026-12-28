@@ -6,6 +6,7 @@
  */
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { randomUUID } from 'node:crypto';
+import { setTimeout as delay } from 'node:timers/promises';
 import knexLib, { type Knex } from 'knex';
 import { NextRequest } from 'next/server';
 
@@ -116,7 +117,7 @@ function setResponseMask(userId: string, closedFields: NonNullable<BuiltinRuleRe
 afterEach(async () => {
   unregisterBuiltinRuleResolver(responseMaskResolverId);
   vi.restoreAllMocks();
-  await testState.trx?.rollback();
+  if (testState.trx && !testState.trx.isCompleted()) await testState.trx.rollback();
   testState.trx = null;
   globalThis.__algaAuthorizationKernelSingleton = undefined;
 });
@@ -424,10 +425,10 @@ describe('project mutations enforce real-kernel update rule redactions', () => {
 describe('project authorization acceptance against persisted records', () => {
   const permissionDenial = { permissionError: expect.stringContaining('Permission denied') };
 
-  async function fixture() {
+  async function fixture(clientSuffix = '') {
     const userId = await createInternalUser();
-    const clientId = await createClient('Allowed client');
-    const foreignClientId = await createClient('Foreign client');
+    const clientId = await createClient(`Allowed client${clientSuffix}`);
+    const foreignClientId = await createClient(`Foreign client${clientSuffix}`);
     const projectId = await createProject(clientId, 'Original project');
     const foreignProjectId = await createProject(foreignClientId, 'Foreign project');
     const phaseId = await createPhase(projectId, 'Original phase');
@@ -893,8 +894,8 @@ describe('project authorization acceptance against persisted records', () => {
     expect(await trx()('projects').where({ tenant, project_id: f.projectId }).first()).toBeDefined();
   });
 
-  async function apiFixture() {
-    const f = await fixture();
+  async function apiFixture(clientSuffix = '') {
+    const f = await fixture(clientSuffix);
     const itemId = await createChecklistItem(f.foreignTaskId, 'Secret checklist title');
     const mappingId = randomUUID();
     await trx()('project_status_mappings').insert({
@@ -1066,6 +1067,203 @@ describe('project authorization acceptance against persisted records', () => {
         { project_name: 'Original project', client_id: f.clientId },
         { project_name: 'Foreign project', client_id: f.foreignClientId },
       ]));
+  });
+
+  async function waitForProjectLock<T>(holder: Knex.Transaction, waiter: Knex.Transaction, startEdit: () => Promise<T>) {
+    const { rows: [{ pid: holderPid }] } = await holder.raw('SELECT pg_backend_pid() AS pid');
+    const { rows: [{ pid: waiterPid }] } = await waiter.raw('SELECT pg_backend_pid() AS pid');
+    expect(waiterPid).not.toBe(holderPid);
+    const edit = startEdit();
+    // Attach a rejection handler immediately so a deadlock is reported by
+    // the test that owns the transaction.
+    const result = edit.then(value => ({ value }), (error: unknown) => ({ error }));
+    for (let attempt = 0; attempt < 100; attempt++) {
+      const { rows } = await knex.raw('SELECT ? = ANY(pg_blocking_pids(?)) AS blocked', [holderPid, waiterPid]);
+      if (rows[0].blocked) return { result };
+      await delay(20);
+    }
+    throw new Error('The child transaction did not wait on the project lock');
+  }
+
+  async function commitFixtureForContention() {
+    await trx().commit();
+    globalThis.__algaAuthorizationKernelSingleton = createAuthorizationKernel({
+      builtinProvider: new BuiltinAuthorizationKernelProvider(),
+      bundleProvider: createBundleNarrowingProvider(knex),
+      rbacEvaluator: async () => true,
+    });
+  }
+
+  it.each(['task action', 'phase action', 'REST task', 'REST phase'] as const)(
+    'serializes structure changes with a contending %s',
+    async operation => {
+      const f = await apiFixture(` ${operation}`);
+      await assignProjectRule(f.userId, [], [f.foreignClientId]);
+      await commitFixtureForContention();
+
+      const structure = await knex.transaction();
+      const child = await knex.transaction();
+      let edit: Promise<unknown> | undefined;
+      try {
+        await structure.raw("SET LOCAL statement_timeout = '5s'");
+        await child.raw("SET LOCAL statement_timeout = '5s'");
+        // Pause the structure transaction at the point where it owns the project
+        // lock, before it requests either child lock.
+        await structure('projects').where({ tenant, project_id: f.foreignProjectId }).forUpdate().first();
+        testState.trx = child;
+        const patch = { description: 'Child edit' };
+        const edits = {
+          'task action': () => updateTaskWithChecklist(f.foreignTaskId, patch),
+          'phase action': () => updatePhase(f.foreignPhaseId, patch),
+          'REST task': () => f.controller.updateTask()(f.request(f.task, 'PUT', patch)),
+          'REST phase': () => f.controller.updatePhase()(f.request(f.phase, 'PUT', patch)),
+        };
+        // Keep the pending edit available for cleanup if the wait check fails.
+        const pending = await waitForProjectLock<unknown>(structure, child, () => (edit = edits[operation]()));
+
+        testState.trx = structure;
+        expect(await updateProjectStructure(f.foreignProjectId, {
+          phases: [{ phase_id: f.foreignPhaseId, phase_name: 'Structure phase' }],
+          tasks: [{ task_id: f.foreignTaskId, task_name: 'Structure task' }],
+        })).toBeUndefined();
+        await structure.commit();
+        const outcome = await pending.result;
+        if ('error' in outcome) throw outcome.error;
+        const result = outcome.value;
+        if (result instanceof Response) expect(result.status, await result.text()).toBe(200);
+        else expect(result).toMatchObject(patch);
+        await child.commit();
+
+        const phase = await knex('project_phases').where({ tenant, phase_id: f.foreignPhaseId }).first();
+        const task = await knex('project_tasks').where({ tenant, task_id: f.foreignTaskId }).first();
+        expect(phase).toMatchObject({ project_id: f.foreignProjectId, phase_name: 'Structure phase' });
+        expect(task).toMatchObject({ phase_id: f.foreignPhaseId, task_name: 'Structure task' });
+        expect(operation.includes('task') ? task : phase).toMatchObject(patch);
+
+        testState.trx = await knex.transaction();
+        expect(await updateProjectStructure(f.foreignProjectId, {
+          phases: [{ phase_id: f.foreignPhaseId, phase_name: 'Must roll back' }],
+          tasks: [{ task_id: f.taskId, task_name: 'Foreign write' }],
+        })).toEqual({ actionError: 'Project task not found' });
+        await trx().commit();
+        expect(await knex('project_phases').where({ tenant, phase_id: f.foreignPhaseId }).first()).toEqual(phase);
+        expect(await knex('project_tasks').where({ tenant, task_id: f.taskId }).first())
+          .toMatchObject({ task_name: 'Original task', phase_id: f.phaseId });
+      } finally {
+        if (!structure.isCompleted()) await structure.rollback();
+        await edit?.catch(() => undefined);
+        if (!child.isCompleted()) await child.rollback();
+      }
+    },
+    15000,
+  );
+
+  it.each(['ownership', 'update scope', 'read mask'] as const)('checks a waiting REST task edit after %s changes', async change => {
+    const f = await apiFixture(` ${change}`);
+    if (change === 'read mask') {
+      setResponseMask(f.userId, ({ record, resource }) =>
+        resource.action === 'read' && record?.clientId === f.clientId ? ['project_tasks.description'] : []);
+    } else {
+      await assignProjectRule(f.userId, [], [f.foreignClientId]);
+    }
+    await commitFixtureForContention();
+
+    const holder = await knex.transaction();
+    const writer = await knex.transaction();
+    let edit: Promise<Response> | undefined;
+    try {
+      await holder.raw("SET LOCAL statement_timeout = '5s'");
+      await writer.raw("SET LOCAL statement_timeout = '5s'");
+      await holder('projects').where({ tenant, project_id: f.foreignProjectId }).forUpdate().first();
+      testState.trx = writer;
+      const pending = await waitForProjectLock(holder, writer, () => (edit = f.controller.updateTask()(
+        f.request(f.task, 'PUT', { task_name: 'Waiting edit', description: 'Transaction-only mask' }),
+      )));
+      if (change === 'ownership') {
+        await holder('project_tasks').where({ tenant, task_id: f.foreignTaskId }).update({ phase_id: f.phaseId });
+      } else {
+        await holder('projects').where({ tenant, project_id: f.foreignProjectId }).update({ client_id: f.clientId });
+      }
+      await holder.commit();
+
+      const outcome = await pending.result;
+      if ('error' in outcome) throw outcome.error;
+      const response = outcome.value;
+      const payload = await response.json();
+      expect(response.status, JSON.stringify(payload)).toBe(change === 'ownership' ? 404 : change === 'update scope' ? 403 : 200);
+      await writer.commit();
+      const persisted = await knex('project_tasks').where({ tenant, task_id: f.foreignTaskId }).first();
+      expect(persisted.phase_id).toBe(change === 'ownership' ? f.phaseId : f.foreignPhaseId);
+      if (change === 'read mask') {
+        expect(persisted).toMatchObject({ task_name: 'Waiting edit', description: 'Transaction-only mask' });
+        expect(payload.data.task_name).toBe('Waiting edit');
+        expect(payload.data.description ?? null).toBeNull();
+      } else {
+        expect(persisted).toMatchObject({ task_name: 'Foreign task', description: null });
+      }
+    } finally {
+      if (!holder.isCompleted()) await holder.rollback();
+      await edit?.catch(() => undefined);
+      if (!writer.isCompleted()) await writer.rollback();
+    }
+  }, 15000);
+
+  const childWrites = [
+    ['phase create', 'project_phases', 'phase_name', 'description', 201],
+    ['phase update', 'project_phases', 'phase_name', 'description', 200],
+    ['task create', 'project_tasks', 'task_name', 'description', 201],
+    ['task update', 'project_tasks', 'task_name', 'description', 200],
+    ['checklist create', 'task_checklist_items', 'item_name', 'description', 201],
+    ['checklist update', 'task_checklist_items', 'item_name', 'description', 200],
+  ] as const;
+
+  describe.each(childWrites)('REST %s response', (operation, table, name, description, successStatus) => {
+    it.each(['update', 'read', 'combined', 'unrestricted', 'denied'] as const)('honors %s policy', async (policy) => {
+      const f = await apiFixture();
+      const rowScope = table === 'project_phases' ? { project_id: f.foreignProjectId }
+        : table === 'project_tasks' ? { phase_id: f.foreignPhaseId } : { task_id: f.foreignTaskId };
+      const before = await trx()(table).where({ tenant, ...rowScope });
+      const body = { [name]: 'Saved title', [description]: 'Saved description' };
+      if (policy === 'update' || policy === 'combined') {
+        await assignProjectRule(f.userId, [`${table}.${description}`], [f.foreignClientId]);
+      }
+      if (policy === 'read' || policy === 'combined') {
+        await assignProjectRule(f.userId, [`${table}.${name}`], [f.foreignClientId], 'read');
+      }
+      if (policy === 'denied') await assignProjectRule(f.userId, [], [f.clientId]);
+
+      const writes = {
+        'phase create': () => f.controller.createPhase()(f.request(`${f.project}/phases`, 'POST', body)),
+        'phase update': () => f.controller.updatePhase()(f.request(f.phase, 'PUT', body)),
+        'task create': () => f.controller.createPhaseTask()(f.request(`${f.phase}/tasks`, 'POST', {
+          ...body, project_status_mapping_id: f.mappingId,
+        })),
+        'task update': () => f.controller.updateTask()(f.request(f.task, 'PUT', body)),
+        'checklist create': () => f.controller.createChecklistItem()(f.request(f.checklist, 'POST', body)),
+        'checklist update': () => f.controller.updateChecklistItem()(f.request(`${f.checklist}/${f.itemId}`, 'PATCH', body)),
+      };
+      const response = await writes[operation]();
+      const payload = await response.json();
+      const rows = await trx()(table).where({ tenant, ...rowScope });
+      if (policy === 'denied') {
+        expect(response.status, JSON.stringify(payload)).toBe(403);
+        expect(rows).toEqual(before);
+        return;
+      }
+
+      expect(response.status, JSON.stringify(payload)).toBe(successStatus);
+      expect(rows).toHaveLength(before.length + (successStatus === 201 ? 1 : 0));
+      const saved = rows.find(row => row[name] === body[name]);
+      expect(saved).toMatchObject(body);
+      if (policy === 'unrestricted') {
+        const expected = { ...saved };
+        if (table === 'project_tasks') delete expected.description_rich_text;
+        expect(payload.data).toEqual(JSON.parse(JSON.stringify(expected)));
+      }
+      expect(payload.data[name] ?? null).toBe(policy === 'read' || policy === 'combined' ? null : body[name]);
+      expect(payload.data[description] ?? null).toBe(policy === 'update' || policy === 'combined' ? null : body[description]);
+      expect(payload.data).not.toHaveProperty('decisions');
+    });
   });
 
   it('T013 gates every REST write before changing persisted rows', async () => {

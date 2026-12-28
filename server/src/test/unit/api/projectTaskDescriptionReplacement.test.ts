@@ -23,6 +23,7 @@ vi.mock('@alga-psa/db', async original => ({
         : table.startsWith('project_status_mappings') ? [{ project_status_mapping_id: 'status', project_id: 'project' }]
         : []).then(resolve),
       first: async () => table === 'project_tasks' ? { ...state.task }
+        : table === 'projects' ? { project_id: 'project' }
         : table === 'users' ? { user_id: 'user', tenant: 'tenant', user_type: 'internal' }
         : table === 'project_phases' ? { project_id: 'project', wbs_code: '1' } : undefined,
       insert: (row: any) => {
@@ -35,6 +36,13 @@ vi.mock('@alga-psa/db', async original => ({
     };
     return query;
   } }),
+}));
+// The project is writable in this fixture; these cases vary document policy.
+vi.mock('server/src/lib/authorization/kernel', () => ({
+  getAuthorizationKernel: async () => ({
+    authorizeResource: async () => ({ allowed: true, redactedFields: [] }),
+    authorizeMutation: async () => ({ allowed: true, redactedFields: [] }),
+  }),
 }));
 vi.mock('@shared/lib/taskDescriptionUploadSession', async original => ({
   ...await original<any>(), associateCopiedTaskDescriptionImages: (...args: any[]) => state.share(...args),

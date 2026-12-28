@@ -41,6 +41,7 @@ vi.mock('@alga-psa/db', () => ({
           return this;
         },
         whereIn() { return this; },
+        forUpdate() { return this; },
         select() { return this; },
         orderBy() { return this; },
         async first(column?: string) {

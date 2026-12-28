@@ -162,7 +162,7 @@ describe('project authorization kernel contracts', () => {
 
   it('T020: task/checklist/dependency/resource/ticket-link actions enforce reusable parent-project gating', () => {
     expect(projectTaskActionsSource).toContain('async function resolveProjectIdForTask(');
-    expect(projectTaskActionsSource).toContain('async function resolveProjectIdForChecklistItem(');
+    expect(projectTaskActionsSource).toContain('async function lockTaskPhases(');
     expect(projectTaskActionsSource).toContain('async function resolveProjectIdForTaskResourceAssignment(');
     expect(projectTaskActionsSource).toContain('async function resolveProjectIdForTaskTicketLink(');
     expect(projectTaskActionsSource).toContain('async function resolveProjectIdsForTicket(');
@@ -177,8 +177,8 @@ describe('project authorization kernel contracts', () => {
     expect(projectTaskActionsSource).toContain('export const addTicketLinkAction = withAuth(async (');
     expect(projectTaskActionsSource).toContain('export const deleteTaskTicketLinkAction = withAuth(async (');
     expect(projectTaskActionsSource).toContain("await assertProjectReadAllowed(trx, tenant, user as IUserWithRoles, projectId);");
-    expect(projectTaskActionsSource).toContain('const sourceProjectId = await resolveProjectIdForPhase(trx, tenant, existingTask.phase_id);');
-    expect(projectTaskActionsSource).toContain('const projectId = await resolveProjectIdForChecklistItem(trx, tenant, checklistItemId);');
+    expect(projectTaskActionsSource).toContain('const sourceProjectId = await resolveProjectIdForPhase(trx, tenant, sourceTask.phase_id);');
+    expect(projectTaskActionsSource).toContain('const projectId = source && await resolveProjectIdForPhase(trx, tenant, source.phase_id);');
     expect(projectTaskActionsSource).toContain('const projectIds = await resolveProjectIdsForTicket(trx, tenant, ticketId);');
   });
 
@@ -210,9 +210,8 @@ describe('project authorization kernel contracts', () => {
     expect(projectTaskActionsSource).toContain('export const moveTaskToPhase = withAuth(async (');
     expect(projectTaskActionsSource).toContain('export const duplicateTaskToPhase = withAuth(async (');
     expect(projectTaskActionsSource).toContain('export const addTicketLinkAction = withAuth(async (');
-    expect(projectTaskActionsSource).toContain('const sourceProjectId = await resolveProjectIdForPhase(trx, tenant, existingTask.phase_id);');
-    expect(projectTaskActionsSource).toContain("await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, sourceProjectId, 'update');");
-    expect(projectTaskActionsSource).toContain("await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, newPhase.project_id, 'update');");
+    expect(projectTaskActionsSource).toContain('const sourceProjectId = await resolveProjectIdForPhase(trx, tenant, sourceTask.phase_id);');
+    expect(projectTaskActionsSource).toContain("await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, [sourceProjectId, newPhase.project_id], 'update');");
     expect(projectTaskActionsSource).toContain("await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, projectId, 'update');");
     expect(projectTaskActionsSource).toContain('const allowedTicketIds = await filterAuthorizedTicketIds(');
     expect(projectTaskActionsSource).toContain('originalTicketLinks.map((link) => link.ticket_id)');

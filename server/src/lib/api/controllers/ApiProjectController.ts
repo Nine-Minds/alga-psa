@@ -1580,13 +1580,13 @@ export class ApiProjectController extends ApiBaseController {
           // Parse and validate body
           const data = await this.validateData(apiRequest as AuthenticatedApiRequest, createProjectPhaseSchema);
 
-          const phase = await this.projectService.createPhase(
+          const { record: phase, decisions } = await this.projectService.createPhaseWithDecisions(
             projectId,
             data,
             apiRequest.context!
           );
 
-          return createSuccessResponse(reprojectUnderDecision(projectGate, phase, PROJECT_PHASE_RECORD_SOURCE), 201);
+          return createSuccessResponse(reprojectUnderDecisions([projectGate, ...decisions], phase, PROJECT_PHASE_RECORD_SOURCE), 201);
         });
       } catch (error) {
         return handleApiError(error);
@@ -1660,7 +1660,7 @@ export class ApiProjectController extends ApiBaseController {
           // Parse body
           const data = updateProjectPhaseSchema.omit({ wbs_code: true }).parse(await req.json());
 
-          const phase = await this.projectService.updatePhase(
+          const { record: phase, decisions } = await this.projectService.updatePhaseWithDecisions(
             phaseId,
             data,
             apiRequest.context!
@@ -1670,7 +1670,7 @@ export class ApiProjectController extends ApiBaseController {
             throw new NotFoundError('Phase not found');
           }
 
-          return createSuccessResponse(reprojectUnderDecision(projectGate, phase, PROJECT_PHASE_RECORD_SOURCE));
+          return createSuccessResponse(reprojectUnderDecisions([projectGate, ...decisions], phase, PROJECT_PHASE_RECORD_SOURCE));
         });
       } catch (error) {
         return handleApiError(error);
@@ -1915,14 +1915,15 @@ export class ApiProjectController extends ApiBaseController {
             createProjectTaskSchema,
           );
 
-          const task = await this.projectService.createTask(
+          const { record: task, decisions } = await this.projectService.createTaskWithDecisions(
             phaseId,
             data,
-            apiRequest.context!
+            apiRequest.context!,
+            projectId,
           );
 
           return createSuccessResponse(
-            reprojectUnderDecision(projectGate, this.stripInternalTaskFields(task), PROJECT_TASK_RECORD_SOURCE),
+            reprojectUnderDecisions([projectGate, ...decisions], this.stripInternalTaskFields(task), PROJECT_TASK_RECORD_SOURCE),
             201,
           );
         });
@@ -2092,7 +2093,7 @@ export class ApiProjectController extends ApiBaseController {
             ? { ...data, description_rich_text: null }
             : data;
 
-          const task = await this.projectService.updateTask(
+          const { record: task, decisions } = await this.projectService.updateTaskWithDecisions(
             taskId,
             updatePayload,
             apiRequest.context!
@@ -2102,8 +2103,8 @@ export class ApiProjectController extends ApiBaseController {
             throw new NotFoundError('Task not found');
           }
 
-          const projection = reprojectUnderDecision(
-            projectGate,
+          const projection = reprojectUnderDecisions(
+            [projectGate, ...decisions],
             this.stripInternalTaskFields(task),
             PROJECT_TASK_RECORD_SOURCE,
           );
@@ -2400,13 +2401,13 @@ export class ApiProjectController extends ApiBaseController {
             throw error;
           }
 
-          const checklistItem = await this.projectService.createChecklistItem(
+          const { record: checklistItem, decisions } = await this.projectService.createChecklistItemWithDecisions(
             taskId,
             data,
             apiRequest.context!
           );
 
-          return createSuccessResponse(reprojectUnderDecision(projectGate, checklistItem, PROJECT_TASK_CHECKLIST_ITEM_SOURCE), 201);
+          return createSuccessResponse(reprojectUnderDecisions([projectGate, ...decisions], checklistItem, PROJECT_TASK_CHECKLIST_ITEM_SOURCE), 201);
         });
       } catch (error) {
         return handleApiError(error);
@@ -2486,8 +2487,8 @@ export class ApiProjectController extends ApiBaseController {
             throw error;
           }
 
-          const item = await this.projectService.updateChecklistItem(taskId, checklistItemId, data, apiRequest.context!);
-          return createSuccessResponse(reprojectUnderDecision(projectGate, item, PROJECT_TASK_CHECKLIST_ITEM_SOURCE));
+          const { record: item, decisions } = await this.projectService.updateChecklistItemWithDecisions(taskId, checklistItemId, data, apiRequest.context!);
+          return createSuccessResponse(reprojectUnderDecisions([projectGate, ...decisions], item, PROJECT_TASK_CHECKLIST_ITEM_SOURCE));
         });
       } catch (error) {
         return handleApiError(error);

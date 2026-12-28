@@ -422,23 +422,30 @@ async function assertProjectDeletionAllowed(
   writes: readonly ProjectDeletionWrite[],
   includeProjectFields = false,
   databaseRoots: readonly ProjectDeletionRoot[] = [],
+  externalDependencyProjectIds: readonly string[] = [],
 ): Promise<void> {
   const coarseUpdateDenied = await checkPermission(user, 'project', 'update', trx);
   if (coarseUpdateDenied) throw coarseUpdateDenied;
 
   const databaseEffects = await resolveProjectDeletionEffects(trx, tenant, databaseRoots);
+  const externalDependencyProjects = new Set(externalDependencyProjectIds);
   const affectedProjectIds = new Set([
     projectId,
     ...databaseEffects.flatMap((effect) => effect.projectIds),
+    ...externalDependencyProjects,
   ]);
   const baseFootprint = await resolveProjectDeletionFootprint(trx, writes);
+  const externalDependencyFootprint = externalDependencyProjects.size
+    ? await resolveProjectDeletionFootprint(trx, [{ resource: 'project_task_dependencies' }])
+    : [];
 
-  for (const affectedProjectId of affectedProjectIds) {
+  for (const affectedProjectId of [...affectedProjectIds].sort()) {
     const projectFields = includeProjectFields && affectedProjectId === projectId
       ? Object.keys(await trx('projects').columnInfo())
       : [];
     const deletionFootprint = [
       ...(affectedProjectId === projectId ? baseFootprint : []),
+      ...(externalDependencyProjects.has(affectedProjectId) ? externalDependencyFootprint : []),
       ...databaseEffects
         .filter((effect) => effect.projectIds.includes(affectedProjectId))
         .map(({ resource, fields }) => ({ resource, fields })),
@@ -1606,11 +1613,17 @@ export const deletePhase = withAuth(async (user, { tenant }, phaseId: string): P
                     { table: 'project_phases', keyColumn: 'phase_id', ids: [phaseId], projectId },
                     { table: 'project_tasks', keyColumn: 'task_id', ids: taskIds, projectId },
                 ],
+                externalDependencyProjectIds,
             );
-            for (const relatedProjectId of externalDependencyProjectIds) {
-                await assertProjectDeletionAllowed(trx, tenant, user as IUserWithRoles, relatedProjectId, [
-                    { resource: 'project_task_dependencies' },
-                ]);
+            const phase = await tenantScopedTable(trx, 'project_phases', tenant)
+                .where({ phase_id: phaseId, project_id: projectId }).forUpdate().first('phase_id');
+            if (!phase) throw new Error('Project phase not found');
+            const currentTaskIds = await tenantScopedTable(trx, 'project_tasks', tenant)
+                .where({ phase_id: phaseId }).pluck<string[]>('task_id');
+            const currentExternalProjects = await resolveExternalDependencyProjectIds(trx, tenant, currentTaskIds);
+            if (currentTaskIds.length !== taskIds.length || currentTaskIds.some(id => !taskIds.includes(id)) ||
+                currentExternalProjects.some(id => !externalDependencyProjectIds.includes(id))) {
+                throw new Error('Project phase changed while resolving deletion');
             }
             await ProjectModel.deletePhase(trx, tenant, phaseId, { userId: user.user_id });
             // Queued after the deletes, so the phase is announced once its tasks are.
@@ -2728,16 +2741,39 @@ export const updateProjectStructure = withAuth(async (user, { tenant }, projectI
         await withTransaction(knex, async (trx: Knex.Transaction) => {
             const updateDecision = await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, projectId, 'update');
             const persistenceUpdates: { phases: Partial<IProjectPhase>[]; tasks: Partial<IProjectTask>[] } = { phases: [], tasks: [] };
+            // Resolve task parents only after locking the project. Lock all
+            // addressed phases before any task, regardless of payload order.
+            const taskRefs = await tenantScopedTable(trx, 'project_tasks as pt', tenant)
+                .join('project_phases as ph', function () {
+                    this.on('ph.phase_id', '=', 'pt.phase_id').andOn('ph.tenant', '=', 'pt.tenant');
+                })
+                .where('ph.project_id', projectId)
+                .whereIn('pt.task_id', updates.tasks.flatMap(task => task.task_id ? [task.task_id] : []))
+                .select<{ task_id: string; phase_id: string }[]>('pt.task_id', 'pt.phase_id');
+            const taskPhaseIds = new Map(taskRefs.map(task => [task.task_id, task.phase_id]));
+            const phaseIds = new Set([
+                ...updates.phases.flatMap(phase => phase.phase_id ? [phase.phase_id.toLowerCase()] : []),
+                ...taskPhaseIds.values(),
+            ]);
+            const lockedPhaseIds = new Set(await tenantScopedTable(trx, 'project_phases', tenant)
+                .where({ project_id: projectId })
+                .whereIn('phase_id', [...phaseIds])
+                .orderBy('phase_id')
+                .forUpdate()
+                .pluck<string[]>('phase_id'));
+            if (lockedPhaseIds.size !== phaseIds.size) throw new Error('Project phase not found');
+
+            const lockedTaskIds = new Set<string>();
+            for (const [taskId, phaseId] of [...taskPhaseIds].sort(([a], [b]) => a.localeCompare(b))) {
+                const task = await tenantScopedTable(trx, 'project_tasks', tenant)
+                    .where({ task_id: taskId, phase_id: phaseId }).forUpdate().first('task_id');
+                if (task) lockedTaskIds.add(taskId);
+            }
             for (const phase of updates.phases) {
                 if (!phase.phase_id) throw new Error('Phase ID is required for update');
                 if ('tenant' in phase || ('project_id' in phase && phase.project_id !== projectId)) {
                     throw new Error('Permission denied: Cannot change project phase ownership');
                 }
-                const existing = await tenantScopedTable(trx, 'project_phases', tenant)
-                    .where({ phase_id: phase.phase_id, project_id: projectId })
-                    .forUpdate()
-                    .first<{ phase_id: string }>('phase_id');
-                if (!existing) throw new Error('Project phase not found');
                 const patch = projectPhasePatch(phase);
                 assertProjectChildFieldsWritable(updateDecision.redactedFields, 'project_phases', [...Object.keys(patch), 'updated_at']);
                 persistenceUpdates.phases.push({ ...patch, phase_id: phase.phase_id });
@@ -2747,15 +2783,10 @@ export const updateProjectStructure = withAuth(async (user, { tenant }, projectI
                 if ('tenant' in task) {
                     throw new Error('Permission denied: Cannot change project task identity');
                 }
-                const existing = await tenantScopedTable(trx, 'project_tasks as pt', tenant)
-                    .join('project_phases as ph', function () {
-                        this.on('ph.phase_id', '=', 'pt.phase_id').andOn('ph.tenant', '=', 'pt.tenant');
-                    })
-                    .where({ 'pt.task_id': task.task_id, 'ph.project_id': projectId })
-                    .forUpdate('pt', 'ph')
-                    .first<{ task_id: string; phase_id: string }>('pt.task_id', 'pt.phase_id');
-                if (!existing) throw new Error('Project task not found');
-                if (task.phase_id !== undefined && task.phase_id !== existing.phase_id) {
+                const taskId = task.task_id.toLowerCase();
+                if (!lockedTaskIds.has(taskId)) throw new Error('Project task not found');
+                if (task.phase_id !== undefined && (typeof task.phase_id !== 'string' ||
+                    task.phase_id.toLowerCase() !== taskPhaseIds.get(taskId))) {
                     throw new Error('Permission denied: Cannot change project task ownership');
                 }
                 const patch = updateTaskSchema.omit({ phase_id: true, checklist_items: true }).parse(task);

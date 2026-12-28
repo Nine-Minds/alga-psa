@@ -373,3 +373,79 @@ NODE_OPTIONS=--max-old-space-size=23000 npm -w server run typecheck
 ```
 
 All 87 PostgreSQL cases and 352 REST projection and authorization cases passed. The focused mutation rerun passed all 47 cases. The server TypeScript check passed. The disposable database was dropped and the app container stayed stopped.
+
+## REST child response and lock-order repair
+
+This round started at `e920cfa77d55cf2da5703ce84be5f223e0d0dddf` on PR #5113. The existing F001–F022 and T001–T016 mapping still applies. The regression cases in `projectMutationRedaction.db.test.ts` extend F002, F005, F007, F008, F013, F015–F017 and F019.
+
+- The baseline reproduced 12 disclosures across phase, task and checklist POST and edit handlers. Each affected case independently read the saved description from PostgreSQL and found it in the JSON response under an update-only or combined mask. The 105 read-only, unrestricted, denial and existing database cases passed.
+- With two independent PostgreSQL transactions and an observed wait from `pg_blocking_pids`, the baseline produced SQLSTATE `40P01` for structure versus the task action, REST task edit and REST phase edit. The existing phase action already serialized successfully.
+- Each REST child write retains the read and update projections obtained on the locked project. The controller applies those decisions and its existing read gate through `reprojectUnderDecisions` using the phase, task or checklist source descriptor. Success statuses, concealment behavior and trusted direct-service return types are preserved. Decisions stay in the service-to-controller result.
+- The affected writers resolve ownership without child locks, authorize the locked project, then lock and recheck phases, tasks and checklist rows as needed. Structure locks the addressed phases first and then locks the tasks under their resolved phase IDs. Task and checklist moves authorize both projects in UUID order and revalidate both sides. REST bulk project updates lock in UUID order and keep the input write and response order.
+- The PostgreSQL overlap cases assert both authorized edits survive on the original parent and reject a structure command containing a foreign task. Separate REST cases commit a change of task parent or project client while the writer waits and verify the resulting 404 or 403 and unchanged task content.
+
+### Prepare Human Review
+
+Review the six child write responses and the overlapping structure/child edits first. Run the PostgreSQL mutation suite below and inspect the independent database row assertions. For a live walkthrough, pin the running revision to the published repair and reuse the route and fixture instructions above. Verify the visible write survives, update-only and combined masks hide the appropriate response fields, and denied writes leave the rows intact.
+
+#### Stored-vector versus projected project search
+
+Use `0b01336f9631253be710c2fae29dff06ec2d156f` as the stored-vector baseline. It is available in Git and its `searchProjectListIds` matches `si.search_vector` and filters project admission afterward. The repaired revision uses a candidate query and a `searchable_with_vector` relation that matches rebuilt `effective_search_vector` values. Verify those functions with `git show <revision>:packages/projects/src/actions/projectActions.ts`. The `6027ca77ba` versus `e920cfa77d` comparison uses identical search implementations and does not measure the projection change.
+
+Use the baseline-worktree layout from `docs/evidence/project-search-performance-2026-11-23/README.md` and the same current `projectActions.searchPerformance.db.test.ts` file on both revisions. Copy the harness only. Keep each checkout's source and compatible dependencies. On Seattle, use two equally migrated disposable databases on PostgreSQL at `127.0.0.1:5432` and provide the baseline checkout access to the same workspace database secret files used by the current harness. Run serially on a quiet host with no competing image builds. Remove session planner overrides and verify both JSON reports agree on PostgreSQL version, index definitions and normal planner settings, including nested loops and JIT. In each checkout run:
+
+```sh
+env -u PGOPTIONS PROJECT_SEARCH_BENCHMARK=1 PROJECT_SEARCH_BENCHMARK_PROJECTS=2500 \
+  PROJECT_SEARCH_BENCHMARK_OUTPUT="/tmp/project-search-${REVIEW_VARIANT}.json" \
+  TEST_DB_PORT=5432 TEST_DB_NAME="project_search_${REVIEW_VARIANT}_test" \
+  node scripts/run-workspace-db-tests.mjs projectActions.searchPerformance.db.test.ts
+```
+
+Set `REVIEW_VARIANT` to `stored_vector` or `projected` before each run. The fixture has four index rows per project and uses the same selected-client policy and hidden description distribution on each revision. The harness warms each query once and records three end-to-end samples, counts and per-statement plans. Compare `searches.*.actionMs`, `actionMedianMs` and `resultCounts` for common, rare, phrase, mixed inclusion/exclusion and exclusion-only searches. Expected projected counts are respectively 625, 1, 1,250, 625 and 1,250, with zero for no match. Baseline matches can reflect raw hidden text. Exclusion counts may also coincide because a different index row for the same project can match. Use the functional search suite for the controlled hidden-field differences.
+
+Investigate the previously observed roughly seven-second phrase and exclusion cases using the captured candidate and projected SQL plans. Compare actual row counts, loops, buffers, vector reconstruction work and JIT overhead. Repeat the timed runs under the same default settings after investigating a material slowdown, and retain both attempts and result counts. Keep tuned-planner smoke timings labeled separately. Drop only the two disposable databases and remove the temporary checkout after saving the reports.
+
+#### Shipped Project Delivery Team and narrower-edit fixture
+
+The shipped definition lives in `packages/authorization/src/bundles/starterBundles.ts`. It uses an open baseline and one `project:read` rule with `own_or_assigned`. Both project record contexts use `assigned_to` for this rule. The bundle adds no update or delete narrowing. Coarse permissions, product entitlement, candidate read and update admission, and the ordinary dependency checks still apply.
+
+A read-only PostgreSQL inspection in this round confirmed the existing Delivery Review fixture's four coarse project grants (read, create, update and delete), two-client read rule masking `projects.description`, and one-client update and delete rules. Aster Review Delivery and Birch Review Delivery both had a null project assignee. The shipped bundle was absent in that fixture tenant. Retrieve the existing project and actor IDs from `~/review-evidence/f9ada66a-c007-4c21-9617-8016036ec639/e920-fixture-ids.json`. The accompanying `review-e920cfa7.html` contains its earlier walkthrough and reset record.
+
+In a disposable tenant, install or publish the shipped starter definition exactly as defined and assign it alone to a separate internal test user. Give that user the same coarse project and child permissions as Delivery Review. Create an assigned and an unassigned project under the same client, each with a phase, task and checklist. Also create separate deletable copies without external dependencies. Repeat the comparison with the existing narrower-edit fixture (Aster in scope, Birch outside update/delete scope), and with the unrestricted QA control. Verify active bundle assignments, published rules, roles and permissions for the actual session and delegated API-key principal before recording outcomes. Keep the fixture key and credentials out of the evidence.
+
+| Check | Expected with shipped bundle | Expected with narrower-edit fixture |
+| --- | --- | --- |
+| Read assigned and unassigned projects | Assigned project is visible. Unassigned project is concealed. | Aster and Birch read within their client scopes and both descriptions are masked, irrespective of assignee. |
+| Edit project name and phase, task and checklist fields | Assigned-project edits save with coarse grants. Unassigned edits are refused by the read gate. | Aster edits save. Birch project and child edits are refused by update scope. |
+| Reassign project to another internal user | Reassignment away from self is refused if the candidate would no longer be own-or-assigned. | Aster can be reassigned within its permitted client if otherwise eligible. Birch remains outside update scope. |
+| Delete or run deletion preflight | An assigned, deletable fixture can be removed. An unassigned fixture is concealed before dependency metadata is evaluated. | Aster can be removed when dependency checks pass. Birch refusal carries no dependency metadata. |
+| Connected-app writes | Repeat project and child updates with the test user's delegated API key. Check product entitlement and coarse grants first. The same record and candidate checks apply. | Aster writes save and honor response masking. Birch writes are refused and leave no changes. |
+
+Verify each outcome independently in PostgreSQL using tenant and fixture IDs. Snapshot project name, client and assignee plus phase, task and checklist values before editing. Read those rows after the response to check persistence or exact equality after denial. For deletion use separate copies and verify row presence or removal. Record observed HTTP status, projected fields, UI behavior and database results separately from the expectations above. Restore any edits to the shared fixtures from the snapshot and confirm the original Aster and Birch values. Revoke disposable keys and remove the temporary projects, users, bundle assignments and tenant. No shipped-bundle browser or connected-app walkthrough was performed in this round.
+
+### Draft Implementation verification
+
+```sh
+TEST_DB_PORT=5432 TEST_DB_NAME=project_child_authorization_repair_test \
+  node scripts/run-workspace-db-tests.mjs projectMutationRedaction.db.test.ts \
+    projectActions.searchRedaction.db.test.ts projectDeletionForeignKey.db.test.ts \
+    taskDescriptionUploads.db.test.ts stagingTaskDelete.db.test.ts
+
+npm -w server exec -- vitest run restReadRedaction.test.ts apiProjectRedactionResponses.test.ts \
+  apiProjectChildRedactionResponses.test.ts projectAuthorizationParity.contract.test.ts \
+  authorizationKernel.test.ts projectTaskDescriptionReplacement.test.ts \
+  projectCompletionWriters.contract.test.ts projectTemplatesApiKeyRoutes.test.ts
+npm -w packages/projects exec -- vitest run src/actions src/lib src/models
+
+for workspace in authorization auth projects reference-data; do
+  npm -w "packages/$workspace" run typecheck && npm -w "packages/$workspace" run build || exit 1
+done
+NODE_OPTIONS=--max-old-space-size=23000 npm -w server run typecheck
+```
+
+- The five PostgreSQL suites passed 300 cases (84 mutation, 27 search redaction, 13 deletion foreign keys, 170 description uploads and 6 staging deletions). The earlier three-suite run passed 123 cases in each of three consecutive runs. The additional waiting-writer regression switched to a client that redacts task descriptions while retaining update access. The edit persisted and the response applied the new transaction-time read mask.
+- The REST shard passed 392 tests across eight files. The projects action, library and model shard passed 822 tests across 92 files.
+- The standalone CE Turbopack build used `USE_PREBUILT=true EDITION=community NEXT_PUBLIC_EDITION=community` and an isolated `NEXT_DIST_DIR`. It exited 1 during tracing from `packages/jobs/src/lib/migrations/conversionWorker.ts` when reading `secrets/tenants` returned EACCES. Secret permissions remain intact. The temporary output directory was removed.
+- The app was running at entry and was stopped before regression execution. External reconciliation restarted it at 10:45:35 UTC and it was stopped again at 10:48:13 UTC. Draft Implementation performed no app startup, supervisor mode switch, managed rebuild or live browser verification.
+- The final core PostgreSQL rerun passed 124 tests. Builds and typechecks passed for authorization, auth, projects and reference-data. The full server typecheck passed with the 23,000 MB V8 heap.
+- Both disposable repair databases were dropped and verified absent. The tracked plan's source findings match the starting revision byte for byte. The prior review fixtures were inspected read-only and retained.
