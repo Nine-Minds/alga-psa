@@ -282,7 +282,7 @@ Horizontal tab bar.
 
 #### `ViewSwitcher`
 
-Segmented button group for switching between views. The chosen option has a light primary tint, the others are plain, inside one frame.
+Segmented button group for switching between views. The chosen option has a light primary tint, the others are plain, inside one frame. The options stand in one row, or all under each other when the row does not fit the space around the switcher.
 
 | Prop | Type | Default | Description |
 |------|------|---------|-------------|

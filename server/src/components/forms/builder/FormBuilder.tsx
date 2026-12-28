@@ -773,7 +773,6 @@ export function FormBuilder({
       <span className="flex-1" />
       <ViewSwitcher
         size="sm"
-        className="shrink-0"
         aria-label={t('formBuilder.toolbar.mode')}
         currentView={mode}
         onChange={(next) => (next === 'try' ? enterTryIt() : setMode('edit'))}

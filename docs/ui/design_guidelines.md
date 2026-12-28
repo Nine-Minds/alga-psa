@@ -51,8 +51,8 @@ controls is square: `h-control w-control p-0`. A loading placeholder of a contro
 same step as the control.
 
 **No label is cut.** A button's height is a minimum: a label that wraps makes it taller.
-A row of tabs (`CustomTabs`) and the options of a `ViewSwitcher` go to a second line in a
-narrow window.
+A row of tabs (`CustomTabs`) goes to a second line in a narrow window. The options of a
+`ViewSwitcher` stand all under each other when their row does not fit.
 Let a row of buttons wrap (`flex-wrap`), so that a narrow window or a longer language
 moves a button to the next line before its label breaks.
 
@@ -268,12 +268,19 @@ primary action.
 
 - `size` changes the height, the text size and the icon size, never the look. Use `sm`
   inside a record body or a dense toolbar.
+- It has two layouts: all options in one row, or all under each other at equal width. It
+  stacks by itself when the row does not fit the space it has, and goes back to a row when it
+  fits again. It needs no prop, and the window width plays no part.
+- Never stop it from getting narrower: no `shrink-0`, `flex-none` or fixed width on the
+  switcher or on a wrapper around it. In a row that wraps (`flex-wrap`), it goes to its own
+  line first and stacks only if it still does not fit.
 - Callers pass no colour, border, height or text size class. `className` is for layout only:
-  `ml-auto`, `shrink-0`, `w-fit`.
+  `ml-auto`, `self-end`.
 - If the tint is too weak somewhere, change the shared control, not the screen.
 - Inside a calendar toolbar the calendar library's button styles win over utility classes, so
   `CalendarStyleProvider` restates the same look there. Change both together.
-- Extensions use the `ViewSwitcher` of `packages/ui-kit`, which has the same look.
+- Extensions use the `ViewSwitcher` of `packages/ui-kit`, which has the same look and the
+  same two layouts.
 
 ## Page chrome
 

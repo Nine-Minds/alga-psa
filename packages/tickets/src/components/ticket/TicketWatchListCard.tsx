@@ -336,7 +336,7 @@ const TicketWatchListCard: React.FC<TicketWatchListCardProps> = ({
                   { value: 'all' as ContactScope, label: t('watchList.scope.allContacts', 'All contacts') },
                 ]}
                 size="sm"
-                className="ml-auto flex-shrink-0"
+                className="ml-auto"
               />
             ) : null}
           </div>

@@ -21,7 +21,7 @@ export function Clean({ t, dateNavigator }) {
       <Button id="previous-period" onClick={dateNavigator.goBack} disabled={!dateNavigator.canGoBack}>
         <ChevronLeft />
       </Button>
-      <ViewSwitcher size="sm" className="ml-auto w-fit shrink-0 text-center" />
+      <ViewSwitcher size="sm" className="ml-auto w-fit self-end text-center" />
       <ViewSwitcher className={cn('sm:ml-auto', 'max-w-full')} options={[{ value: 'h-7', label: 'text-xs' }]} />
       <div className="bg-white h-7" />
     </>
