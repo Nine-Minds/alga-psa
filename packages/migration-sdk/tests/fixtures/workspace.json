@@ -1634,7 +1634,8 @@
       "prepaid_replenishment_tier": "prepaid_replenishment_tier example",
       "prepaid_credit_replenishment_amount_minor": 1000,
       "prepaid_bucket_replenishment_minutes": 1,
-      "prepaid_replenishment_horizon_days": 1
+      "prepaid_replenishment_horizon_days": 1,
+      "template_package_record_id": "contract_templates-example"
     }
   ],
   "contract_lines": [
@@ -3473,6 +3474,363 @@
       "name": "name example",
       "description": "description example",
       "kind": "kind example"
+    }
+  ],
+  "contract_templates": [
+    {
+      "package_record_id": "contract_templates-example",
+      "source_record_id": "source-contract_templates",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "name": "name example",
+      "description": "description example",
+      "billing_frequency": "billing_frequency example",
+      "state": "state example",
+      "currency_code": "USD",
+      "guidance": "{\"content\": \"example\"}"
+    }
+  ],
+  "contract_template_lines": [
+    {
+      "package_record_id": "contract_template_lines-example",
+      "source_record_id": "source-contract_template_lines",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "template_package_record_id": "contract_templates-example",
+      "category_package_record_id": "service_categories-example",
+      "shared_line_package_record_id": "contract_lines-example",
+      "name": "name example",
+      "description": "description example",
+      "billing_frequency": "billing_frequency example",
+      "line_kind": "line_kind example",
+      "active": 1,
+      "overtime_enabled": 1,
+      "overtime_rate": "overtime_rate example",
+      "overtime_threshold_hours": 1,
+      "after_hours_enabled": 1,
+      "after_hours_multiplier": "after_hours_multiplier example",
+      "minimum_billable_time": 1,
+      "round_up_to_nearest": 1,
+      "position": 1,
+      "custom_rate": "custom_rate example",
+      "billing_timing": "billing_timing example",
+      "cadence_owner": "cadence_owner example",
+      "invoice_line_description": "invoice_line_description example",
+      "invoice_line_subtitle": "invoice_line_subtitle example"
+    }
+  ],
+  "contract_template_line_terms": [
+    {
+      "package_record_id": "contract_template_line_terms-example",
+      "source_record_id": "source-contract_template_line_terms",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "template_line_package_record_id": "contract_template_lines-example",
+      "billing_frequency": "billing_frequency example",
+      "overtime_enabled": 1,
+      "overtime_rate": "overtime_rate example",
+      "overtime_threshold_hours": 1,
+      "after_hours_enabled": 1,
+      "after_hours_multiplier": "after_hours_multiplier example",
+      "minimum_billable_time": 1,
+      "round_up_to_nearest": 1,
+      "billing_timing": "billing_timing example"
+    }
+  ],
+  "contract_template_line_services": [
+    {
+      "package_record_id": "contract_template_line_services-example",
+      "source_record_id": "source-contract_template_line_services",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "template_line_package_record_id": "contract_template_lines-example",
+      "service_package_record_id": "services-example",
+      "quantity": 1,
+      "custom_rate": "custom_rate example",
+      "notes": "notes example",
+      "position": 1
+    }
+  ],
+  "contract_template_service_configs": [
+    {
+      "package_record_id": "contract_template_service_configs-example",
+      "source_record_id": "source-contract_template_service_configs",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "template_line_package_record_id": "contract_template_lines-example",
+      "service_package_record_id": "services-example",
+      "configuration_kind": "configuration_kind example",
+      "custom_rate": "custom_rate example",
+      "quantity": 1
+    }
+  ],
+  "contract_template_service_fixed_configs": [
+    {
+      "package_record_id": "contract_template_service_fixed_configs-example",
+      "source_record_id": "source-contract_template_service_fixed_configs",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "config_package_record_id": "contract_template_service_configs-example",
+      "base_rate": "base_rate example",
+      "pricing_basis": "pricing_basis example"
+    }
+  ],
+  "contract_template_service_hourly_configs": [
+    {
+      "package_record_id": "contract_template_service_hourly_configs-example",
+      "source_record_id": "source-contract_template_service_hourly_configs",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "config_package_record_id": "contract_template_service_configs-example",
+      "minimum_billable_time": 1,
+      "round_up_to_nearest": 1,
+      "overtime_enabled": 1,
+      "overtime_rate": "overtime_rate example",
+      "overtime_threshold_hours": 1,
+      "after_hours_enabled": 1,
+      "after_hours_multiplier": "after_hours_multiplier example",
+      "hourly_rate": "hourly_rate example"
+    }
+  ],
+  "contract_template_service_usage_configs": [
+    {
+      "package_record_id": "contract_template_service_usage_configs-example",
+      "source_record_id": "source-contract_template_service_usage_configs",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "config_package_record_id": "contract_template_service_configs-example",
+      "unit_of_measure": "unit_of_measure example",
+      "unit_code": "unit_code example",
+      "tiered": 1,
+      "base_rate": "base_rate example",
+      "minimum_usage": 1
+    }
+  ],
+  "contract_template_service_bucket_configs": [
+    {
+      "package_record_id": "contract_template_service_bucket_configs-example",
+      "source_record_id": "source-contract_template_service_bucket_configs",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "config_package_record_id": "contract_template_service_configs-example",
+      "total_minutes": 1,
+      "period": "period example",
+      "overage_rate": "overage_rate example",
+      "rollover": 1
+    }
+  ],
+  "contract_template_line_fixed_configs": [
+    {
+      "package_record_id": "contract_template_line_fixed_configs-example",
+      "source_record_id": "source-contract_template_line_fixed_configs",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "template_line_package_record_id": "contract_template_lines-example",
+      "base_rate": "base_rate example",
+      "prorated": 1,
+      "billing_cycle_alignment": "billing_cycle_alignment example"
+    }
+  ],
+  "contract_template_buckets": [
+    {
+      "package_record_id": "contract_template_buckets-example",
+      "source_record_id": "source-contract_template_buckets",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "template_line_package_record_id": "contract_template_lines-example",
+      "calendar_package_record_id": "business_calendars-example",
+      "name": "name example",
+      "total_minutes": 1,
+      "overage_rate": "overage_rate example",
+      "rollover": 1,
+      "period": "period example",
+      "after_hours_multiplier": "after_hours_multiplier example",
+      "covers_all_services": 1
+    }
+  ],
+  "contract_template_bucket_services": [
+    {
+      "package_record_id": "contract_template_bucket_services-example",
+      "source_record_id": "source-contract_template_bucket_services",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "bucket_package_record_id": "contract_template_buckets-example",
+      "service_package_record_id": "services-example",
+      "template_line_package_record_id": "contract_template_lines-example",
+      "burn_multiplier": "burn_multiplier example"
+    }
+  ],
+  "contract_template_prepaid_blocks": [
+    {
+      "package_record_id": "contract_template_prepaid_blocks-example",
+      "source_record_id": "source-contract_template_prepaid_blocks",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "template_line_package_record_id": "contract_template_lines-example",
+      "sold_as_service_package_record_id": "services-example",
+      "block_minutes": 1,
+      "price_minor": 1000,
+      "expiry_months": 1,
+      "replenish_when_empty": 1,
+      "replenish_at_percent": 1,
+      "replenish_on_expiry": 1,
+      "replenish_on_renewal": 1,
+      "replenishment_tier": "replenishment_tier example",
+      "issue_mode": "issue_mode example",
+      "rollover_periods": 1
+    }
+  ],
+  "contract_template_service_defaults": [
+    {
+      "package_record_id": "contract_template_service_defaults-example",
+      "source_record_id": "source-contract_template_service_defaults",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "template_line_package_record_id": "contract_template_lines-example",
+      "service_package_record_id": "services-example",
+      "line_kind": "line_kind example",
+      "tax_behavior": "tax_behavior example",
+      "details": "{\"content\": \"example\"}"
+    }
+  ],
+  "contract_template_legacy_services": [
+    {
+      "package_record_id": "contract_template_legacy_services-example",
+      "source_record_id": "source-contract_template_legacy_services",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "contract_line_package_record_id": "contract_lines-example",
+      "service_package_record_id": "services-example",
+      "quantity": 1,
+      "notes": "notes example",
+      "position": 1
+    }
+  ],
+  "contract_template_price_schedules": [
+    {
+      "package_record_id": "contract_template_price_schedules-example",
+      "source_record_id": "source-contract_template_price_schedules",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "template_package_record_id": "contract_templates-example",
+      "effective_date": "2026-11-01",
+      "ends_on": "2026-11-01",
+      "duration_value": 1,
+      "duration_unit": "duration_unit example",
+      "custom_rate_minor": 1000,
+      "notes": "notes example",
+      "creator_package_record_id": "people-example",
+      "editor_package_record_id": "people-example"
+    }
+  ],
+  "contract_template_price_sets": [
+    {
+      "package_record_id": "contract_template_price_sets-example",
+      "source_record_id": "source-contract_template_price_sets",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "template_package_record_id": "contract_templates-example",
+      "currency_code": "USD",
+      "creator_package_record_id": "people-example",
+      "editor_package_record_id": "people-example"
+    }
+  ],
+  "contract_template_prices": [
+    {
+      "package_record_id": "contract_template_prices-example",
+      "source_record_id": "source-contract_template_prices",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "template_package_record_id": "contract_templates-example",
+      "currency_code": "USD",
+      "template_line_package_record_id": "contract_template_lines-example",
+      "slot_kind": "slot_kind example",
+      "service_package_record_id": "services-example",
+      "bucket_package_record_id": "contract_template_buckets-example",
+      "rate_minor": 1000
+    }
+  ],
+  "contract_template_discount_copies": [
+    {
+      "package_record_id": "contract_template_discount_copies-example",
+      "source_record_id": "source-contract_template_discount_copies",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "client_contract_package_record_id": "client_contracts-example",
+      "discount_key": "discount_key example",
+      "discount_package_record_id": "discounts-example"
+    }
+  ],
+  "contract_line_presets": [
+    {
+      "package_record_id": "contract_line_presets-example",
+      "source_record_id": "source-contract_line_presets",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "name": "name example",
+      "billing_frequency": "billing_frequency example",
+      "category": "category example",
+      "line_kind": "line_kind example",
+      "hourly_rate": "hourly_rate example",
+      "minimum_billable_time": 1,
+      "round_up_to_nearest": 1,
+      "overtime_enabled": 1,
+      "overtime_rate": "overtime_rate example",
+      "overtime_threshold_hours": 1,
+      "after_hours_enabled": 1,
+      "after_hours_multiplier": "after_hours_multiplier example",
+      "cadence_owner": "cadence_owner example",
+      "billing_timing": "billing_timing example"
+    }
+  ],
+  "contract_line_preset_services": [
+    {
+      "package_record_id": "contract_line_preset_services-example",
+      "source_record_id": "source-contract_line_preset_services",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "preset_package_record_id": "contract_line_presets-example",
+      "service_package_record_id": "services-example",
+      "quantity": 1,
+      "custom_rate_minor": 1,
+      "unit_of_measure": "unit_of_measure example",
+      "unit_code": "unit_code example",
+      "pricing_basis": "pricing_basis example",
+      "bucket_total_minutes": 1,
+      "bucket_overage_rate_minor": 1,
+      "bucket_rollover": 1
+    }
+  ],
+  "contract_line_preset_fixed_configs": [
+    {
+      "package_record_id": "contract_line_preset_fixed_configs-example",
+      "source_record_id": "source-contract_line_preset_fixed_configs",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "preset_package_record_id": "contract_line_presets-example",
+      "base_rate": "base_rate example",
+      "prorated": 1,
+      "billing_cycle_alignment": "billing_cycle_alignment example"
+    }
+  ],
+  "contract_line_preset_prepaid_blocks": [
+    {
+      "package_record_id": "contract_line_preset_prepaid_blocks-example",
+      "source_record_id": "source-contract_line_preset_prepaid_blocks",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "preset_package_record_id": "contract_line_presets-example",
+      "sold_as_service_package_record_id": "services-example",
+      "block_minutes": 1,
+      "price_minor": 1,
+      "expiry_months": 1,
+      "replenish_when_empty": 1,
+      "replenish_at_percent": 1,
+      "replenish_on_expiry": 1,
+      "replenish_on_renewal": 1,
+      "replenishment_tier": "replenishment_tier example",
+      "issue_mode": "issue_mode example",
+      "rollover_periods": 1
     }
   ]
 }

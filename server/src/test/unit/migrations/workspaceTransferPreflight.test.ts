@@ -86,6 +86,17 @@ describe('read-only full-transfer preflight', () => {
     expect(JSON.stringify(older.issues)).not.toMatch(/tag_links|attribute_definitions|requires AMP 2\.10/);
   });
 
+  it('asks a 2.10 package for no contract templates', async () => {
+    const record = (package_record_id: string, more = {}) => ({ package_record_id, source_record_id: package_record_id, external_identifier_namespace: 'alga:source', ...more });
+    const manifest = { format_version: '2.10.0', producer_name: 'alga-export', producer_version: '1.0.0', source_instance_id: 'source' };
+    const everyColumn = new Proxy({}, { get: () => ({}) });
+    const report = await preflightWorkspaceTransfer(database(undefined, undefined, everyColumn).db, await pkg(manifest, {
+      workspaces: [record('source', { name: 'MSP', extension_json: JSON.stringify({ profile: 'tenant_owner', files: true, currency: 'USD', numbering: [] }) })],
+    }), randomUUID());
+    expect(report.issues.map(({ code }) => code)).not.toContain('TRANSFER_CAPABILITY_MISSING');
+    expect(JSON.stringify(report.issues)).not.toMatch(/contract_template|contract_line_preset|requires AMP 2\.11/);
+  });
+
   it('refuses an unrelated existing target but recognizes a server-admitted same-package resume', async () => {
     const target = randomUUID();
     const path = await pkg();
@@ -162,7 +173,7 @@ describe('read-only full-transfer preflight', () => {
   });
 
   it('refuses newer formats before any destination lookup', async () => {
-    const path = await pkg({ format_version: '2.11.0' });
+    const path = await pkg({ format_version: '2.12.0' });
     const { db, reads } = database();
     const result = await preflightWorkspaceTransfer(db, path, randomUUID());
     expect(result.issues).toContainEqual(expect.objectContaining({ code: 'AMP_UNSUPPORTED_VERSION' }));

@@ -345,6 +345,15 @@
       "nextInvoice": "Word op die volgende faktuur ingesluit",
       "outsideLookback": "Buite die terugbliktydperk — nie gefaktureer nie"
     },
+    "inactiveLineWork": {
+      "title": "Nie gefaktureer nie: werk op onaktiewe kontrakreëls",
+      "description": "Hierdie goedgekeurde tyd en verbruik is nooit gefaktureer nie, en die kontrakreël is verwyder of gedeaktiveer. Geen faktuur sal dit insluit terwyl die reël onaktief is nie.",
+      "columns": {
+        "contractLine": "Kontrakreël",
+        "quantity": "Hoeveelheid"
+      },
+      "hours": "{{hours}} u."
+    },
     "billingProfile": {
       "label": "Faktureringsprofiel — {{client}}, faktuur {{index}}",
       "automatic": "Gebruik die profiel wat aan die gekose werk toegewys is"
@@ -768,6 +777,8 @@
       "integrity_repair": "Herstel om data-integriteit te verseker",
       "invoice_linkage_repair": "Herstel nadat die faktuurkoppeling reggestel is",
       "admin_correction": "Administratief reggestel",
+      "contract_line_inactive": "Kontrakreël was onaktief",
+      "contract_line_fee_discarded": "Fooi laat vaar toe die kontrakreël verwyder is",
       "initial_materialization": "Volgens die bron se frekwensie gegenereer",
       "backfill_materialization": "Gegenereer toe ontbrekende rekords aangevul is",
       "hourly_usage_arrears_repair": "Na agterna-fakturering verskuif (uurlikse en verbruiksreëls word agterna gefaktureer)",
@@ -1316,7 +1327,9 @@
       "notConfigured": "Geen e-posadres is vir hierdie kliënt ingestel nie.",
       "billingProfile": "Faktureringsprofiel",
       "billingProfileNamed": "Faktureringsprofiel: {{name}}",
-      "billingProfileDefault": "die kliënt se verstekprofiel"
+      "billingProfileDefault": "die kliënt se verstekprofiel",
+      "onlyCopies_one": "Geen hoofontvanger nie. {{count}} persoon is ingestel om ’n afskrif te kry, maar die faktuur het eers ’n kontakpersoon of e-posadres vir rekeningadministrasie nodig.",
+      "onlyCopies_other": "Geen hoofontvanger nie. {{count}} mense is ingestel om afskrifte te kry, maar die faktuur het eers ’n kontakpersoon of e-posadres vir rekeningadministrasie nodig."
     },
     "fields": {
       "due": "Uiterste betaaldatum",

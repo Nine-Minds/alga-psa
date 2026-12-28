@@ -76,6 +76,11 @@ export interface Relation {
   foreign: string;
   /** Additional equality keys relating this row to its parent. */
   correlate?: ReadonlyArray<{ local: string; foreign: string }>;
+  /**
+   * Many-to-many: `local` matches `through.local` on the join table, whose `through.foreign` matches
+   * `foreign` on `table`. The join stays inside this hop's one EXISTS, so it adds no nesting level.
+   */
+  through?: { table: string; local: string; foreign: string };
   where?: Record<string, string | number | boolean>;
   attributes: Record<string, Attribute>;
   relations?: Record<string, Relation>;

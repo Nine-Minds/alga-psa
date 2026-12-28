@@ -243,6 +243,7 @@
     "subtitle": "Gerencie o nível de recursos deste appliance auto-hospedado.",
     "notSelfHost": {
       "title": "Licença",
+      "sectionDescription": "A licença determina quais recursos uma instalação auto-hospedada tem.",
       "description": "O gerenciamento de licenças está disponível apenas para instalações auto-hospedadas."
     },
     "tiers": {
@@ -253,7 +254,6 @@
     },
     "status": {
       "trial": {
-        "eyebrow": "Avaliação Pro",
         "title": "Sua avaliação Pro está ativa",
         "description_one": "Você tem mais {{count}} dia para usar todos os recursos Pro.",
         "description_many": "Você tem mais {{count}} dias para usar todos os recursos Pro.",
@@ -263,7 +263,6 @@
         "description_few": "Você tem mais {{count}} dias para usar todos os recursos Pro."
       },
       "licensed": {
-        "eyebrow": "Licença paga",
         "title": "{{tier}} está ativo",
         "description": "Sua licença paga está ativa neste appliance.",
         "descriptionWithExpiry": "Sua licença está ativa até {{date}}.",
@@ -274,31 +273,26 @@
         "descriptionPaymentFailedEnded": "A sua subscrição Pro terminou — falha no pagamento. O Pro permanece ativo até {{date}}."
       },
       "licenseExpired": {
-        "eyebrow": "A licença requer atenção",
         "title": "Sua licença expirou",
         "description": "O appliance usa os recursos Essentials até que você ative uma nova chave de licença ou um novo código de ativação.",
         "badge": "Expirada"
       },
       "licenseWrongTenant": {
-        "eyebrow": "A licença requer atenção",
         "title": "Esta licença não é válida aqui",
         "description": "A licença armazenada foi emitida para outro tenant do appliance. Ative a licença correta para desbloquear os recursos pagos.",
         "badge": "Instalação incorreta"
       },
       "trialExpired": {
-        "eyebrow": "Plano Essentials",
         "title": "Você está usando o Essentials",
         "description": "Sua avaliação Pro terminou. O Essentials permanece ativo para o conjunto principal de recursos de PSA.",
         "badge": "Essentials ativo"
       },
       "essentials": {
-        "eyebrow": "Plano Essentials",
         "title": "Você está usando o Essentials",
         "description": "O Essentials está ativo neste appliance. Continue usando o conjunto principal de recursos ou inicie uma avaliação Pro única de 15 dias.",
         "badge": "Essentials ativo"
       },
       "subscriptionLapsed": {
-        "eyebrow": "Subscrição terminada",
         "title": "Está agora na edição gratuita",
         "description": "A sua subscrição Pro terminou. Os seus dados são mantidos e as funcionalidades Pro voltam a ativar-se quando subscrever novamente.",
         "badge": "Edição gratuita"
@@ -329,6 +323,7 @@
     },
     "advanced": {
       "summary": "Tem um código ou uma chave de licença?",
+      "description": "Ative esta instalação com um código de ativação ou com uma chave de licença quando ela não estiver conectada à internet.",
       "introPrefix": "Insira o código de ativação ou a chave offline que você recebeu do",
       "introLink": "portal de licenciamento",
       "introSuffix": "ou do suporte da Nine Minds.",

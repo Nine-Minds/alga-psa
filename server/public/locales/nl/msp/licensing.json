@@ -243,6 +243,7 @@
     "subtitle": "Beheer het functieniveau van deze zelfgehoste appliance.",
     "notSelfHost": {
       "title": "Licentie",
+      "sectionDescription": "De licentie bepaalt welke functies een zelfgehoste installatie heeft.",
       "description": "Licentiebeheer is alleen beschikbaar voor zelfgehoste installaties."
     },
     "tiers": {
@@ -253,7 +254,6 @@
     },
     "status": {
       "trial": {
-        "eyebrow": "Pro-proefperiode",
         "title": "Uw Pro-proefperiode is actief",
         "description_one": "U hebt nog {{count}} dag om alle Pro-functies te gebruiken.",
         "description_other": "U hebt nog {{count}} dagen om alle Pro-functies te gebruiken.",
@@ -263,7 +263,6 @@
         "description_many": "U hebt nog {{count}} dagen om alle Pro-functies te gebruiken."
       },
       "licensed": {
-        "eyebrow": "Betaalde licentie",
         "title": "{{tier}} is actief",
         "description": "Uw betaalde licentie is actief op deze appliance.",
         "descriptionWithExpiry": "Uw licentie is actief tot en met {{date}}.",
@@ -274,31 +273,26 @@
         "descriptionPaymentFailedEnded": "Uw Pro-abonnement is beëindigd — betaling mislukt. Pro blijft actief tot {{date}}."
       },
       "licenseExpired": {
-        "eyebrow": "Licentie vereist aandacht",
         "title": "Uw licentie is verlopen",
         "description": "De appliance gebruikt Essentials-functies totdat u een nieuwe licentiesleutel of activeringscode activeert.",
         "badge": "Verlopen"
       },
       "licenseWrongTenant": {
-        "eyebrow": "Licentie vereist aandacht",
         "title": "Deze licentie is hier niet geldig",
         "description": "De opgeslagen licentie is uitgegeven voor een andere appliance-tenant. Activeer de juiste licentie om betaalde functies te ontgrendelen.",
         "badge": "Onjuiste installatie"
       },
       "trialExpired": {
-        "eyebrow": "Essentials-niveau",
         "title": "U gebruikt Essentials",
         "description": "Uw Pro-proefperiode is afgelopen. Essentials blijft actief voor de belangrijkste PSA-functies.",
         "badge": "Essentials actief"
       },
       "essentials": {
-        "eyebrow": "Essentials-niveau",
         "title": "U gebruikt Essentials",
         "description": "Essentials is actief op deze appliance. Blijf de belangrijkste functies gebruiken of start een eenmalige Pro-proefperiode van 15 dagen.",
         "badge": "Essentials actief"
       },
       "subscriptionLapsed": {
-        "eyebrow": "Abonnement beëindigd",
         "title": "U gebruikt nu de gratis editie",
         "description": "Uw Pro-abonnement is beëindigd. Uw gegevens blijven behouden en de Pro-functies worden weer ingeschakeld zodra u opnieuw abonneert.",
         "badge": "Gratis editie"
@@ -329,6 +323,7 @@
     },
     "advanced": {
       "summary": "Hebt u een licentiecode of -sleutel?",
+      "description": "Activeer deze installatie met een activeringscode, of met een licentiesleutel als deze niet met internet is verbonden.",
       "introPrefix": "Voer de activeringscode of offlinesleutel in die u hebt ontvangen via het",
       "introLink": "licentieportaal",
       "introSuffix": "of van Nine Minds-support.",

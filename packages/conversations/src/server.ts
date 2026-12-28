@@ -21,3 +21,4 @@ export * from './conversations';
 export {
   TICKET_CONVERSATIONS_CAPABILITY, ticketConversationParticipants, registerTicketConversationsParticipation,
 } from './participation';
+export { assertMentionsReadable, publishConversationMessage } from './messages';

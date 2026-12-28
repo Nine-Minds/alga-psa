@@ -243,6 +243,7 @@
     "subtitle": "Manage the feature tier for this self-hosted appliance.",
     "notSelfHost": {
       "title": "License",
+      "sectionDescription": "The license decides which features a self-hosted installation has.",
       "description": "License management is only available for self-hosted installations."
     },
     "tiers": {
@@ -253,7 +254,6 @@
     },
     "status": {
       "trial": {
-        "eyebrow": "Pro trial",
         "title": "Your Pro trial is active",
         "description_one": "You have {{count}} day left to use all Pro features.",
         "description_other": "You have {{count}} days left to use all Pro features.",
@@ -263,7 +263,6 @@
         "description_many": "You have {{count}} days left to use all Pro features."
       },
       "licensed": {
-        "eyebrow": "Paid license",
         "title": "{{tier}} is active",
         "description": "Your paid license is active on this appliance.",
         "descriptionWithExpiry": "Your license is active through {{date}}.",
@@ -274,31 +273,26 @@
         "descriptionPaymentFailedEnded": "Your Pro subscription ended — payment failed. Pro stays active through {{date}}."
       },
       "licenseExpired": {
-        "eyebrow": "License needs attention",
         "title": "Your license has expired",
         "description": "The appliance is running Essentials features until you activate a new license key or claim code.",
         "badge": "Expired"
       },
       "licenseWrongTenant": {
-        "eyebrow": "License needs attention",
         "title": "This license is not valid here",
         "description": "The stored license was issued for a different appliance tenant. Activate the correct license to unlock paid features.",
         "badge": "Wrong install"
       },
       "trialExpired": {
-        "eyebrow": "Essentials",
         "title": "You’re running Essentials",
         "description": "Your Pro trial has ended. Essentials remains active for the core PSA feature set.",
         "badge": "Essentials active"
       },
       "essentials": {
-        "eyebrow": "Essentials",
         "title": "You’re running Essentials",
         "description": "Essentials is active on this appliance. Keep using the core feature set, or start a one-time 15-day Pro trial.",
         "badge": "Essentials active"
       },
       "subscriptionLapsed": {
-        "eyebrow": "Subscription ended",
         "title": "You’re now on the free edition",
         "description": "Your Pro subscription has ended. Your data is kept, and Pro features turn back on when you resubscribe.",
         "badge": "Free edition"
@@ -329,6 +323,7 @@
     },
     "advanced": {
       "summary": "Have a license code or key?",
+      "description": "Activate this installation with a claim code, or with a license key when it is not connected to the internet.",
       "introPrefix": "Enter the activation code or offline key you received from the",
       "introLink": "licensing portal",
       "introSuffix": "or from Nine Minds support.",

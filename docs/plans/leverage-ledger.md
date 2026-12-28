@@ -317,5 +317,20 @@ Inline markers are the per-site ledger; `grep -rn "LEVERAGE:"` is the count.
     two looks alive.
 - **Axis-2 (how to land):** **staged-migration.** Shared controls and shells first, for every page
   at once, then each page's own gaps.
-- **Status:** landed in card 1 of the UI tightening series with five screens. What is left is under
-  "Visible mismatches left" in `docs/plans/2026-12-19-page-chrome-consolidation.md`.
+- **Status:** landed in card 1 of the UI tightening series with five screens. 25 settings screens
+  and tabs followed, with `SettingsRow` as the one row for controls that stand beside each other, and
+  the `ui-settings-group` ratchet stops new hand-made groups. What is left is under "Visible
+  mismatches left" in `docs/plans/2026-12-19-page-chrome-consolidation.md`.
+
+---
+
+## settings-tabs-twice — pattern
+
+- **What:** The settings tabs are listed twice: `settingsNavigationSections` in
+  `server/src/config/menuConfig.ts` for the side menu, and `SETTINGS_TABS` in
+  `server/src/components/settings/settingsTabsRegistry.ts` for the page.
+- **Where:** those two files, each with an inline marker.
+- **Gate:** pattern with two sites. The lists have drifted before: a tab of the Enterprise
+  edition was on the page and not in the menu.
+- **Axis-2 (how to land):** one list with the edition, tier and product of each tab, read by both.
+- **Status:** open. The registry now also holds each tab's page title and subtitle.

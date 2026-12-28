@@ -1099,7 +1099,12 @@
       "disabled": "AlgaPay-correcties zijn uitgeschakeld voor dit account.",
       "noCapacity": "Voor deze keuze is er bij deze betaling geen bedrag beschikbaar.",
       "mappingRequired": "Controleer het correctieartikel en de omzet- en belastingtoewijzingen voordat u een voorbeeld aanvraagt.",
-      "capacityExceeded": "Verlaag de correctie tot het resterende beschikbare bedrag."
+      "capacityExceeded": "Verlaag de correctie tot het resterende beschikbare bedrag.",
+      "cashUnavailable": "Deze AlgaPay-betaling kan nu niet worden terugbetaald.",
+      "invalidSubmission": "Controleer de gegevens van de correctie en geef een geldige reden op.",
+      "staleQuote": "Het voorbeeld van de correctie is gewijzigd. Vernieuw het en controleer de nieuwe bedragen.",
+      "submissionConflict": "Deze indieningssleutel is al gebruikt voor een andere correctie.",
+      "submissionFailed": "De correctie kon niet worden gereserveerd. Probeer het opnieuw met dezelfde indieningssleutel."
     },
     "alerts": {
       "openReviewQueue": "Beoordelingswachtrij openen",

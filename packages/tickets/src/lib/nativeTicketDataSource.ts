@@ -93,6 +93,7 @@ const tagsActionsModule = actionModule(() => import('@alga-psa/tags/actions'));
 const ticketAvatarActionsModule = actionModule(() => import('../actions/ticketAvatarActions'));
 const ticketLayoutPreferenceModule = actionModule(() => import('../actions/ticketLayoutPreference'));
 const ticketDisplaySettingsModule = actionModule(() => import('../actions/ticketDisplaySettings'));
+const ticketConversationActionsModule = actionModule(() => import('../actions/ticketConversationActions'));
 
 /**
  * Stable module-level singleton. Never recreate it per render: components put
@@ -146,6 +147,7 @@ export const nativeTicketDataSource: TicketDataSource = Object.freeze({
     getClientLocations: lazy(clientLookupActionsModule, 'getClientLocations'),
     getClientBillingProfiles: lazy(clientLookupActionsModule, 'getClientBillingProfiles'),
     getContactEffectiveLocation: lazy(clientLookupActionsModule, 'getContactEffectiveLocation'),
+    listTicketContactGroupOptions: lazy(clientLookupActionsModule, 'listTicketContactGroupOptions'),
     searchClientsForPicker: lazy(clientLookupActionsModule, 'searchClientsForPicker'),
   }),
 
@@ -257,6 +259,13 @@ export const nativeTicketDataSource: TicketDataSource = Object.freeze({
 
   responsibility: Object.freeze({
     handTicketToClientIt: lazy(() => import('../actions/ticketResponsibilityActions'), 'handTicketToClientIt'),
+  }),
+
+  namedConversations: Object.freeze({
+    listTicketConversations: lazy(ticketConversationActionsModule, 'listTicketConversations'),
+    getTicketConversation: lazy(ticketConversationActionsModule, 'getTicketConversation'),
+    getTicketConversationCreationAudiences: lazy(ticketConversationActionsModule, 'getTicketConversationCreationAudiences'),
+    createTicketConversation: lazy(ticketConversationActionsModule, 'createTicketConversation'),
   }),
 
   avatars: Object.freeze({

@@ -30,7 +30,7 @@ const {
   deleteTicketChildRecordsMock: vi.fn(),
   getClientContactVisibilityContextMock: vi.fn<typeof import('@alga-psa/authorization/portal/visibility.server').getClientContactVisibilityContext>(async () => ({
     effectiveTicketScope: 'contact', ticketScope: 'contact', contactId: 'contact-1', clientId: 'client-1',
-    visibleBoardIds: ['board-1'], isClientAdmin: false, visibilityGroupId: null,
+    visibleBoardIds: ['board-1'], isClientAdmin: false, visibilityGroupIds: [],
   })),
 }));
 
@@ -152,6 +152,7 @@ function createMockTrx(ticket: Record<string, any> | null) {
       whereIn: vi.fn().mockReturnThis(),
       andWhere: vi.fn().mockReturnThis(),
       select: vi.fn().mockReturnThis(),
+      forUpdate: vi.fn().mockReturnThis(),
       first: vi.fn(async () => table === 'tickets' ? currentTicket : null),
       pluck: vi.fn().mockResolvedValue([]),
       update: vi.fn().mockResolvedValue(1),
@@ -175,7 +176,7 @@ describe('ticketActions deleteTicket', () => {
     deleteTicketChildRecordsMock.mockResolvedValue(undefined);
     getClientContactVisibilityContextMock.mockReset().mockResolvedValue({
       effectiveTicketScope: 'contact', ticketScope: 'contact', contactId: 'contact-1', clientId: 'client-1',
-      visibleBoardIds: ['board-1'], isClientAdmin: false, visibilityGroupId: null,
+      visibleBoardIds: ['board-1'], isClientAdmin: false, visibilityGroupIds: [],
     });
   });
 

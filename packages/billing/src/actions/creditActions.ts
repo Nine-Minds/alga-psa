@@ -1,5 +1,7 @@
 'use server'
 
+import { isAlgaPayFlagEnabled } from '../services/algapay/hostedLinkResolver';
+import { isAlgaPaySettlementEligibleInvoice } from '../services/algapay/publishPolicy';
 import { tenantDb, withTransaction } from '@alga-psa/db';
 import { auditLog } from '@alga-psa/db';
 import { createTenantKnex } from '@alga-psa/db';
@@ -26,6 +28,7 @@ import {
 import { enqueueCreditApplication } from '../services/accountingSync/syncProducers';
 import { getAccountingSyncSettings } from '../services/accountingSync/accountingSyncSettings';
 import { resolveConnectedAccountingIntegration } from '../services/accountingSync/connectedAccountingIntegration';
+import { hasDirectCheckoutExposure, hasGuardedActiveDirectCheckout, hasPendingDirectCheckout, hasProcessingDirectDebit, hasUnresolvedDirectCollection } from '../services/directCollectionState';
 import { notifyInvoiceTerminalStatus } from '../services/accountingSync/invoiceTerminalStatusHandlers';
 import { lockCreditRowsInCanonicalOrder } from '../lib/creditRowLock';
 import {
@@ -139,6 +142,8 @@ async function resolveCreditSyncEnqueueDecision(
     return { shouldEnqueue: true, realm: integration.targetRealm, adapterType: integration.adapterType };
 }
 
+const DIRECT_COLLECTION_IN_PROGRESS = 'Wait for the direct payment or Checkout session to finish before applying credit.';
+
 function creditActionErrorFrom(error: unknown): CreditActionError | null {
     if (isAlgaPayDelegationBlockedError(error)) {
         return actionError(error.message);
@@ -176,6 +181,7 @@ function creditActionErrorFrom(error: unknown): CreditActionError | null {
         }
 
         const expectedMessages = new Set([
+            DIRECT_COLLECTION_IN_PROGRESS,
             'Insufficient credit balance',
             'Credit balance validation failed',
             'Cannot update expiration date for an expired credit',
@@ -868,6 +874,24 @@ export async function applyCreditToInvoiceInternal(
     } = {}
 ): Promise<{ appliedAmount: number }> {
     const { knex } = await createTenantKnex();
+    const algaPayEnabled = await isAlgaPayFlagEnabled({ tenantId: tenant }).catch(() => false);
+    if (requestedAmount > 0 &&
+        (algaPayEnabled
+            ? await hasDirectCheckoutExposure(knex, tenant, invoiceId)
+            : await hasGuardedActiveDirectCheckout(knex, tenant, invoiceId, true) ||
+              await hasPendingDirectCheckout(knex, tenant, invoiceId, false)) &&
+        !await hasProcessingDirectDebit(knex, tenant, invoiceId)) {
+        const invoice = await tenantDb(knex, tenant).table('invoices')
+            .where({ invoice_id: invoiceId, client_id: clientId }).first('status');
+        if (invoice) {
+            // Provider closure must happen outside the invoice lock. Recheck
+            // under the lock before changing the balance, including new sessions.
+            await notifyInvoiceTerminalStatus({
+                knex, tenantId: tenant, invoiceId, newStatus: String(invoice.status), balanceDue: 0,
+                verifyLegacyCheckoutBeforeCredit: !algaPayEnabled,
+            });
+        }
+    }
     let appliedAmountResult = 0;
 
     let creditNoteAppliedEvents: Array<{
@@ -927,7 +951,7 @@ export async function applyCreditToInvoiceInternal(
                 invoice_id: invoiceId,
                 tenant
             })
-            .select('client_id', 'status', 'credit_applied', 'total_amount', 'currency_code', 'project_id', 'billing_profile_id')
+            .select('client_id', 'status', 'credit_applied', 'total_amount', 'currency_code', 'project_id', 'billing_profile_id', 'finalized_at', 'invoice_type', 'payment_method')
             .forUpdate()
             .first();
 
@@ -1180,13 +1204,21 @@ export async function applyCreditToInvoiceInternal(
             return;
         }
 
+        if (await hasUnresolvedDirectCollection(trx, tenant, invoiceId, { includeReplaced: algaPayEnabled }) ||
+            (algaPayEnabled
+                ? await hasDirectCheckoutExposure(trx, tenant, invoiceId)
+                : await hasGuardedActiveDirectCheckout(trx, tenant, invoiceId, true))) {
+            throw new Error(DIRECT_COLLECTION_IN_PROGRESS);
+        }
+
         // Single canonical AlgaPay delegation guard (runs under the already-held
         // invoices FOR UPDATE lock before mutating credit_tracking or invoices).
-        await assertAlgaPayDelegatedInvoiceMutationAllowedInTx({
+        const algapayGuard = await assertAlgaPayDelegatedInvoiceMutationAllowedInTx({
             trx,
             tenant,
             invoiceId,
             mutationKind: 'credit_apply',
+            currentBalanceDue: remainingDue,
             totalAmount: Number(invoice.total_amount),
             creditApplied: alreadyAppliedCredit + plannedAppliedAmount,
             totalPaid: Number(paymentTotal?.total ?? 0),
@@ -1292,6 +1324,8 @@ export async function applyCreditToInvoiceInternal(
             creditApplied: alreadyAppliedCredit + totalAppliedAmount,
             totalPaid: Number(paymentTotal?.total ?? 0),
             currentStatus: invoice.status,
+            settleFullyCredited: algaPayEnabled && algapayGuard.delegated === true &&
+                isAlgaPaySettlementEligibleInvoice(invoice),
         });
         if (derivedStatus !== invoice.status) {
             await tenantScopedTable(trx, tenant, 'invoices')

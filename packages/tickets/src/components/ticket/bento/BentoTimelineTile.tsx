@@ -52,6 +52,7 @@ import {
 } from '../../../actions/comment-actions/commentReactionActions';
 import { resolveCommentAuthor, type CommentUserAuthor, type CommentContactAuthor } from '../../../lib/commentAuthorResolution';
 import { ticketActivityAttribution } from '../../../lib/ticketActivityAttribution';
+import { contactGroupNotifiedLabel } from '../../../lib/contactGroupNotifiedLabel';
 import type { TicketReactionsBootstrap } from '../../../lib/ticketScreenBootstrap';
 import { filterHiddenNoiseComments } from '../../../lib/commentNoise';
 import { BentoTile, BentoTileEmpty, BentoTileEmptyScope } from '@alga-psa/ui/components/bento/BentoTile';
@@ -210,6 +211,7 @@ const TIMELINE_FIELD_LABELS: Record<string, string> = {
   client: 'client',
   contact_name: 'contact',
   contact: 'contact',
+  contact_group: 'contact group',
   due_date: 'due date',
   response_state: 'response state',
   closed_at: 'closed date',
@@ -268,6 +270,10 @@ export function describeSystemEntry(entry: TicketTimelineEntry, t: Translator): 
   const activity = entry.activity;
   if (!activity) return t('bento.timeline.ticketUpdated', 'Ticket updated');
   const actor = ticketActivityAttribution(activity) || t('bento.timeline.systemActor', 'System');
+
+  if (activity.event_type === 'TICKET_CONTACT_GROUP_NOTIFIED') {
+    return contactGroupNotifiedLabel(activity, (key, { defaultValue, ...options }) => t(key, defaultValue, options));
+  }
 
   // Bundle propagation carries its own outcome in `details`; a bare event label
   // ("bundle status propagated") cannot say whether children were touched.
