@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { createServer as httpServer } from 'node:http';
 import { createServer as httpsServer } from 'node:https';
 import type { AddressInfo } from 'node:net';
 import { networkInterfaces, tmpdir } from 'node:os';
@@ -25,7 +26,9 @@ vi.mock('@alga-psa/db/admin', () => ({ getAdminConnection: state.knex }));
 vi.mock('@/lib/db', () => ({ createTenantKnex: async () => ({ knex: await state.knex(), tenant: state.tenant }) }));
 vi.mock('@alga-psa/auth', () => ({
   withAuth: (callback: Function) => (...args: unknown[]) => callback({}, { tenant: state.tenant }, ...args),
+  hasPermission: async () => true,
 }));
+vi.mock('server/src/lib/db', () => ({ createTenantKnex: async () => ({ knex: await state.knex(), tenant: state.tenant }) }));
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: async () => true }));
 vi.mock('server/src/lib/tier-gating/assertTierAccess', () => ({ assertTierAccess: async () => undefined }));
 vi.mock('server/src/lib/eventBus/publishers', () => ({ publishWorkflowEvent: vi.fn() }));
@@ -46,6 +49,8 @@ import { addCredential, listCredentialViews, removeCredential, replaceCredential
 import { createUniFiClient, UNIFI_HTTPS_REQUIRED, UniFiApiClient } from '../../lib/integrations/unifi/unifiApiClient';
 import { runUniFiFullSync } from '../../lib/integrations/unifi/sync/syncEngine';
 import { createUniFiAlertFetcher } from '../../lib/integrations/unifi/alerts/reconciliationFetcher';
+import { connectHudu } from '../../lib/actions/integrations/huduActions';
+import { createHuduClient } from '../../lib/integrations/hudu/huduClient';
 import { connectHuduIntegration } from '../../lib/integrations/hudu/huduIntegrationRepository';
 import { HUDU_SECRET_KEYS, resolveHuduCredentials } from '../../lib/integrations/hudu/secrets';
 
@@ -153,6 +158,21 @@ afterAll(async () => {
 });
 
 describe('outbound credential lifecycle on migrated Postgres', () => {
+  it('tests a fresh UniFi candidate before an integration exists', async () => {
+    await tenantDb(trx, state.tenant).table('rmm_integrations').where({ integration_id: integrationId }).delete();
+    const candidate = { connectionMode: 'local' as const, localBaseUrl: originalUrl };
+
+    expect(await testUniFiConnection(candidate)).toEqual({ success: false, error: 'A UniFi API key is required.' });
+    expect(recordFetch).not.toHaveBeenCalled();
+    expect(await testUniFiConnection({ ...candidate, apiKey: originalKey })).toEqual({ success: true });
+    expect(recordFetch).toHaveBeenCalledOnce();
+    const [url, init] = recordFetch.mock.calls[0];
+    expect(String(url)).toBe(originalUrl + '/proxy/network/integration/v1/sites?offset=0&limit=1');
+    expect(new Headers(init?.headers).get('x-api-key')).toBe(originalKey);
+    expect(state.set).not.toHaveBeenCalled();
+    expect(await tenantDb(trx, state.tenant).table('rmm_integrations').where({ provider: 'unifi' }).first()).toBeUndefined();
+  });
+
   it('T003/T021 persists one credential envelope, round-trips trust settings, and isolates two tenants', async () => {
     const credential = await addLocal();
     expect(state.set).toHaveBeenCalledTimes(1);
@@ -371,6 +391,44 @@ describe('outbound credential lifecycle on migrated Postgres', () => {
     insertSecret(state.tenant, credentialLocalUrlSecretName(credentialId), otherUrl);
     await expect((await createUniFiClient(state.tenant)).listConsoles()).rejects.toMatchObject({ kind: 'credential_unavailable' });
     expect(recordFetch).not.toHaveBeenCalled();
+  });
+
+  it('keeps the Hudu API path stable through a connect and envelope reload', async () => {
+    vi.stubEnv('HUDU_ALLOW_INSECURE_URL', 'true');
+    const received = vi.fn();
+    const server = httpServer((request, response) => {
+      received(request.url, request.headers['x-api-key']);
+      response.end(JSON.stringify({ companies: [], asset_passwords: [] }));
+    });
+    await new Promise<void>((resolve, reject) => server.listen(0, '127.0.0.1', resolve).once('error', reject));
+    try {
+      const baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}/tenant`;
+      for (const suffix of ['/api/api/v1', '/api/v1/api/v1', '/api//api/v1']) {
+        expect(await connectHudu({ baseUrl: baseUrl + suffix, apiKey: originalKey })).toMatchObject({ success: false });
+      }
+      expect(received).not.toHaveBeenCalled();
+      expect(state.set).not.toHaveBeenCalled();
+
+      expect(await connectHudu({ baseUrl: baseUrl + '/api/v1/', apiKey: originalKey }))
+        .toMatchObject({ success: true, data: { baseUrl } });
+      expect(JSON.parse(readSecret(state.tenant, HUDU_SECRET_KEYS.envelope)!))
+        .toEqual({ version: 1, apiKey: originalKey, baseUrl });
+      expect(await (await createHuduClient(state.tenant)).getCompanies()).toEqual([]);
+      expect(received.mock.calls).toEqual([
+        ['/tenant/api/v1/companies?page=1', originalKey],
+        ['/tenant/api/v1/asset_passwords?page=1', originalKey],
+        ['/tenant/api/v1/companies?page=1', originalKey],
+      ]);
+      received.mockClear();
+      expect(await connectHudu({ baseUrl: baseUrl + '/api/api/v1' })).toMatchObject({ success: false });
+      expect(received).not.toHaveBeenCalled();
+      expect(state.set).toHaveBeenCalledOnce();
+    } finally {
+      await new Promise<void>((resolve) => {
+        server.close(() => resolve());
+        server.closeAllConnections();
+      });
+    }
   });
 
   it('T020 migrates Hudu from a single legacy pair and fails closed on detectable mismatches', async () => {

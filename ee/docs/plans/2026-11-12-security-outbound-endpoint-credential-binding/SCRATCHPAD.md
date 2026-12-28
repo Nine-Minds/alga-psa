@@ -112,3 +112,9 @@ Recovery started from `3fb5cb7ad388f50d3b9e71d0654d547e7a809d58`. All five plan 
 - The recovery full EE production build ran `NODE_OPTIONS=--max-old-space-size=20480 npm run build:ee` on the repaired source in `e42249370ca63218fcd2a34571e59f71364b3b66`. Webpack compiled in 21.8 minutes, generated 78 of 78 static pages, completed build tracing, and exited 0. The separate EE TypeScript check supplied type validation.
 - Recovery passed 1,012 EE regression cases in 61 files, eight cases against the migrated Seattle schema, and all 17 cases in the isolated transport suite. Both ordinary-environment skips ran in the isolated suite. The EE TypeScript check and translation validation passed. The committed range audit found only the existing classifiers and their applicable `LEVERAGE` markers.
 - The application container was stopped. The workspace source timer and source service were stopped after automatic reconciliation recreated the server. Postgres remained available for the migrated-schema tests.
+
+## Endpoint-handling review
+
+- Hudu refuses an ambiguous API suffix before probing the endpoint or writing the credential. Accepted instance URLs normalize to the same subpath during validation, persistence, and reload. The migrated-schema test uses the real Axios adapter to assert the request path after connect and after the envelope is read. It also verifies that ambiguous input sends no requests with either a fresh key or a stored key.
+- UniFi skips the credential lookup when a candidate is tested before an integration exists. The migrated-schema test exercises the action with a fresh key and with a missing key. Only the fresh-key candidate reaches the transport, and the test creates no integration row or secret.
+- The review fixes passed 1,012 EE regression tests, 10 migrated Postgres cases, all 17 isolated transport cases, and the EE TypeScript check. The isolated transport run covered both cases skipped by the ordinary regression run.

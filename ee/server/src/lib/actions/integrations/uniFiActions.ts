@@ -449,7 +449,7 @@ export const testUniFiConnection = withAdvancedAssetsAccess(async (
     const mode = resolveMode(parseSettings(integration?.settings));
     if (input) {
       await testCredentialCandidate(knex, tenant, {
-        integrationId: integration?.integration_id ?? '',
+        integrationId: integration?.integration_id,
         credentialId: input.credentialId,
         mode: input.connectionMode,
         localBaseUrl: input.localBaseUrl,

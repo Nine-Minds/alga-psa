@@ -119,7 +119,7 @@ export async function testCredentialCandidate(
   knex: Knex,
   tenant: string,
   input: {
-    integrationId: string;
+    integrationId?: string;
     credentialId?: string;
     mode?: UniFiConnectionMode;
     localBaseUrl?: string;
@@ -127,7 +127,7 @@ export async function testCredentialCandidate(
     apiKey?: string;
   }
 ): Promise<void> {
-  const records = await listCredentialRecords(knex, tenant, input.integrationId);
+  const records = input.integrationId ? await listCredentialRecords(knex, tenant, input.integrationId) : [];
   const credential = input.credentialId ? records.find((record) => record.credentialId === input.credentialId) : records[0];
   if (input.credentialId && !credential) throw new UniFiCredentialError('That key was not found.');
   const mode = input.mode ?? credential?.mode ?? 'site_manager';
