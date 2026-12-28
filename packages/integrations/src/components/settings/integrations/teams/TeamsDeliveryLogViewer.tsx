@@ -4,8 +4,7 @@ import React from 'react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
-import { Label } from '@alga-psa/ui/components/Label';
+import { SettingsField, SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@alga-psa/ui/components/Table';
 import { AlertTriangle, RefreshCw } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -89,132 +88,129 @@ export function TeamsDeliveryLogViewer() {
   }, [fetchPage]);
 
   return (
-    <Card id="teams-delivery-log-viewer">
-      <CardHeader>
-        <CardTitle>{t('integrations.teams.settings.deliveryLog.title', { defaultValue: 'Teams delivery log' })}</CardTitle>
-        <CardDescription>
-          {t('integrations.teams.settings.deliveryLog.description', { defaultValue: 'Every Teams notification delivery attempt recorded for this tenant.' })}
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        {forbidden ? (
-          <Alert variant="warning">
-            <AlertTriangle className="h-4 w-4" />
-            <AlertDescription>
-              {t('integrations.teams.settings.deliveryLog.forbidden', { defaultValue: 'You do not have permission to view the Teams delivery log.' })}
-            </AlertDescription>
-          </Alert>
-        ) : (
-          <>
-            <div className="flex flex-wrap items-end gap-4">
-              <div className="min-w-[10rem]">
-                <Label htmlFor="teams-delivery-status-filter">
-                  {t('integrations.teams.settings.deliveryLog.filter.statusLabel', { defaultValue: 'Status' })}
-                </Label>
-                <select
-                  id="teams-delivery-status-filter"
-                  className="mt-2 flex h-control w-full rounded-md border bg-background px-3 text-sm"
-                  value={statusFilter}
-                  onChange={(event) => setStatusFilter(event.target.value)}
-                >
-                  <option value="">{t('integrations.teams.settings.deliveryLog.filter.statusAll', { defaultValue: 'All statuses' })}</option>
-                  {DELIVERY_STATUS_FILTERS.map((value) => (
-                    <option key={value} value={value}>
-                      {t(`integrations.teams.settings.deliveryLog.status.${value}`, { defaultValue: value })}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="min-w-[12rem]">
-                <Label htmlFor="teams-delivery-category-filter">
-                  {t('integrations.teams.settings.deliveryLog.filter.categoryLabel', { defaultValue: 'Category' })}
-                </Label>
-                <select
-                  id="teams-delivery-category-filter"
-                  className="mt-2 flex h-control w-full rounded-md border bg-background px-3 text-sm"
-                  value={categoryFilter}
-                  onChange={(event) => setCategoryFilter(event.target.value)}
-                >
-                  <option value="">{t('integrations.teams.settings.deliveryLog.filter.categoryAll', { defaultValue: 'All categories' })}</option>
-                  {DELIVERY_CATEGORY_FILTERS.map((value) => (
-                    <option key={value} value={value}>
-                      {t(`integrations.teams.settings.deliveryLog.category.${value}`, { defaultValue: value })}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <Button
-                id="teams-delivery-refresh"
-                variant="outline"
-                onClick={() => void fetchPage(null, false)}
-                disabled={loading}
+    <SettingsSection
+      id="teams-delivery-log-viewer"
+      wide
+      title={t('integrations.teams.settings.deliveryLog.title', { defaultValue: 'Teams delivery log' })}
+      description={t('integrations.teams.settings.deliveryLog.description', { defaultValue: 'Every Teams notification delivery attempt recorded for this tenant.' })}
+    >
+      {forbidden ? (
+        <Alert variant="warning">
+          <AlertTriangle className="h-4 w-4" />
+          <AlertDescription>
+            {t('integrations.teams.settings.deliveryLog.forbidden', { defaultValue: 'You do not have permission to view the Teams delivery log.' })}
+          </AlertDescription>
+        </Alert>
+      ) : (
+        <>
+          <SettingsRow>
+            <SettingsField
+              label={t('integrations.teams.settings.deliveryLog.filter.statusLabel', { defaultValue: 'Status' })}
+              htmlFor="teams-delivery-status-filter"
+            >
+              <select
+                id="teams-delivery-status-filter"
+                className="flex h-control w-short-control rounded-md border bg-background px-3 text-sm"
+                value={statusFilter}
+                onChange={(event) => setStatusFilter(event.target.value)}
               >
-                <RefreshCw className="mr-2 h-4 w-4" />
-                {t('integrations.teams.settings.deliveryLog.refresh', { defaultValue: 'Refresh' })}
-              </Button>
-            </div>
+                <option value="">{t('integrations.teams.settings.deliveryLog.filter.statusAll', { defaultValue: 'All statuses' })}</option>
+                {DELIVERY_STATUS_FILTERS.map((value) => (
+                  <option key={value} value={value}>
+                    {t(`integrations.teams.settings.deliveryLog.status.${value}`, { defaultValue: value })}
+                  </option>
+                ))}
+              </select>
+            </SettingsField>
 
-            {error ? (
-              <Alert variant="destructive">
-                <AlertTriangle className="h-4 w-4" />
-                <AlertDescription>{error}</AlertDescription>
-              </Alert>
-            ) : null}
+            <SettingsField
+              label={t('integrations.teams.settings.deliveryLog.filter.categoryLabel', { defaultValue: 'Category' })}
+              htmlFor="teams-delivery-category-filter"
+            >
+              <select
+                id="teams-delivery-category-filter"
+                className="flex h-control w-short-control rounded-md border bg-background px-3 text-sm"
+                value={categoryFilter}
+                onChange={(event) => setCategoryFilter(event.target.value)}
+              >
+                <option value="">{t('integrations.teams.settings.deliveryLog.filter.categoryAll', { defaultValue: 'All categories' })}</option>
+                {DELIVERY_CATEGORY_FILTERS.map((value) => (
+                  <option key={value} value={value}>
+                    {t(`integrations.teams.settings.deliveryLog.category.${value}`, { defaultValue: value })}
+                  </option>
+                ))}
+              </select>
+            </SettingsField>
 
-            {rows.length === 0 && !loading ? (
-              <p id="teams-delivery-log-empty" className="text-sm text-muted-foreground">
-                {t('integrations.teams.settings.deliveryLog.empty', { defaultValue: 'No Teams deliveries recorded yet.' })}
-              </p>
-            ) : (
-              <div className="overflow-x-auto rounded-md border">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>{t('integrations.teams.settings.deliveryLog.columns.createdAt', { defaultValue: 'Time' })}</TableHead>
-                      <TableHead>{t('integrations.teams.settings.deliveryLog.columns.category', { defaultValue: 'Category' })}</TableHead>
-                      <TableHead>{t('integrations.teams.settings.deliveryLog.columns.destination', { defaultValue: 'Destination' })}</TableHead>
-                      <TableHead>{t('integrations.teams.settings.deliveryLog.columns.status', { defaultValue: 'Status' })}</TableHead>
-                      <TableHead>{t('integrations.teams.settings.deliveryLog.columns.errorCode', { defaultValue: 'Error code' })}</TableHead>
-                      <TableHead>{t('integrations.teams.settings.deliveryLog.columns.errorMessage', { defaultValue: 'Error message' })}</TableHead>
+            <Button
+              id="teams-delivery-refresh"
+              variant="outline"
+              onClick={() => void fetchPage(null, false)}
+              disabled={loading}
+            >
+              <RefreshCw className="mr-2 h-4 w-4" />
+              {t('integrations.teams.settings.deliveryLog.refresh', { defaultValue: 'Refresh' })}
+            </Button>
+          </SettingsRow>
+
+          {error ? (
+            <Alert variant="destructive">
+              <AlertTriangle className="h-4 w-4" />
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
+          ) : null}
+
+          {rows.length === 0 && !loading ? (
+            <p id="teams-delivery-log-empty" className="text-sm text-muted-foreground">
+              {t('integrations.teams.settings.deliveryLog.empty', { defaultValue: 'No Teams deliveries recorded yet.' })}
+            </p>
+          ) : (
+            <div className="overflow-x-auto rounded-md border">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>{t('integrations.teams.settings.deliveryLog.columns.createdAt', { defaultValue: 'Time' })}</TableHead>
+                    <TableHead>{t('integrations.teams.settings.deliveryLog.columns.category', { defaultValue: 'Category' })}</TableHead>
+                    <TableHead>{t('integrations.teams.settings.deliveryLog.columns.destination', { defaultValue: 'Destination' })}</TableHead>
+                    <TableHead>{t('integrations.teams.settings.deliveryLog.columns.status', { defaultValue: 'Status' })}</TableHead>
+                    <TableHead>{t('integrations.teams.settings.deliveryLog.columns.errorCode', { defaultValue: 'Error code' })}</TableHead>
+                    <TableHead>{t('integrations.teams.settings.deliveryLog.columns.errorMessage', { defaultValue: 'Error message' })}</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {rows.map((row) => (
+                    <TableRow key={row.delivery_id}>
+                      <TableCell className="whitespace-nowrap text-xs">{formatTimestamp(row.created_at)}</TableCell>
+                      <TableCell className="text-xs">{row.category || '—'}</TableCell>
+                      <TableCell className="text-xs">{row.destination_type}</TableCell>
+                      <TableCell>
+                        <Badge variant={getStatusVariant(row.status)}>
+                          {t(`integrations.teams.settings.deliveryLog.status.${row.status}`, { defaultValue: row.status })}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-xs">{row.error_code || '—'}</TableCell>
+                      <TableCell className="max-w-[20rem] break-words text-xs text-muted-foreground">{row.error_message || '—'}</TableCell>
                     </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {rows.map((row) => (
-                      <TableRow key={row.delivery_id}>
-                        <TableCell className="whitespace-nowrap text-xs">{formatTimestamp(row.created_at)}</TableCell>
-                        <TableCell className="text-xs">{row.category || '—'}</TableCell>
-                        <TableCell className="text-xs">{row.destination_type}</TableCell>
-                        <TableCell>
-                          <Badge variant={getStatusVariant(row.status)}>
-                            {t(`integrations.teams.settings.deliveryLog.status.${row.status}`, { defaultValue: row.status })}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="text-xs">{row.error_code || '—'}</TableCell>
-                        <TableCell className="max-w-[20rem] break-words text-xs text-muted-foreground">{row.error_message || '—'}</TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
-            )}
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          )}
 
-            {nextCursor ? (
-              <Button
-                id="teams-delivery-load-more"
-                variant="secondary"
-                onClick={() => void fetchPage(nextCursor, true)}
-                disabled={loadingMore}
-              >
-                {loadingMore
-                  ? t('integrations.teams.settings.deliveryLog.loading', { defaultValue: 'Loading...' })
-                  : t('integrations.teams.settings.deliveryLog.loadMore', { defaultValue: 'Load more' })}
-              </Button>
-            ) : null}
-          </>
-        )}
-      </CardContent>
-    </Card>
+          {nextCursor ? (
+            <Button
+              id="teams-delivery-load-more"
+              variant="secondary"
+              onClick={() => void fetchPage(nextCursor, true)}
+              disabled={loadingMore}
+            >
+              {loadingMore
+                ? t('integrations.teams.settings.deliveryLog.loading', { defaultValue: 'Loading...' })
+                : t('integrations.teams.settings.deliveryLog.loadMore', { defaultValue: 'Load more' })}
+            </Button>
+          ) : null}
+        </>
+      )}
+    </SettingsSection>
   );
 }

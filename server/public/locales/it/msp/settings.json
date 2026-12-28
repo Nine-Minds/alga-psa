@@ -5081,6 +5081,7 @@
           "link": "Collegamento",
           "product": "Prodotto"
         },
+        "description": "Ciò che un’origine ha letto, esecuzione per esecuzione: pagine in staging, righe rifiutate e osservazioni, e i contratti interessati.",
         "loading": "Caricamento cronologia esecuzioni, pagine in staging e osservazioni...",
         "noObservations": "Nessuna osservazione salvata per questa origine.",
         "noRuns": "Nessuna esecuzione di acquisizione registrata per questa origine.",
@@ -5218,7 +5219,8 @@
         "stale": "Obsoleto",
         "removed": "Rimosso"
       }
-    }
+    },
+    "heading": "Impostazioni delle integrazioni"
   },
   "orgChart": {
     "emptyState": "Nessun utente disponibile.",

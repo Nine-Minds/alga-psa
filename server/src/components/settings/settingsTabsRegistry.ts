@@ -152,7 +152,14 @@ export const SETTINGS_TABS: readonly SettingsTabMeta[] = [
     hasOwnRoute: true,
   },
   // Email app setup is included on every tier; paid integrations are gated inside the page.
-  { id: 'integrations', labelKey: 'tabs.integrations', title: 'Integrations', hasOwnRoute: true },
+  // It renders its own frame, whose sentence follows the open tab.
+  {
+    id: 'integrations',
+    labelKey: 'tabs.integrations',
+    headingKey: 'integrations.heading',
+    title: 'Integrations',
+    hasOwnRoute: true,
+  },
   { id: 'extensions', labelKey: 'tabs.extensions', title: 'Extensions', requiredFeature: TIER_FEATURES.EXTENSIONS },
   {
     id: 'mcp-server',
