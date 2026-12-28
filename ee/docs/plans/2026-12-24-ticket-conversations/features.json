@@ -165,7 +165,7 @@
     "id": "F019",
     "area": "Internal",
     "description": "Authorized users can edit, delete and react to messages in a named conversation under today's comment rules",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 6"
     ]
