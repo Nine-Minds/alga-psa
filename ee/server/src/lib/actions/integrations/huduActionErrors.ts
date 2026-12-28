@@ -6,7 +6,7 @@ export function huduActionErrorMessage(
   fallback = 'Unable to complete the Hudu request. Please try again.'
 ): string {
   if (error instanceof HuduCredentialsError) {
-    return 'Hudu API key and base URL must be configured before continuing.';
+    return error.message;
   }
 
   if (error instanceof HuduRequestError) {

@@ -120,6 +120,25 @@ describe('UniFi outbound transport', () => {
     await expect(make(async () => Response.json({ data: [{}] })).testConnection()).rejects.toThrow(/unexpected list/);
   });
 
+  it('T007 rejects excess page count and cumulative response bytes', async () => {
+    let pages = 0;
+    const tooManyPages = new UniFiApiClient({
+      apiKey: fixtureKey,
+      fetchImpl: async () => Response.json({ data: [], nextToken: String(++pages) }),
+    });
+    await expect(tooManyPages.listConsoles()).rejects.toThrow(/page limit/);
+    expect(pages).toBe(500);
+
+    pages = 0;
+    const padding = 'x'.repeat(1536 * 1024);
+    const tooManyBytes = new UniFiApiClient({
+      apiKey: fixtureKey,
+      fetchImpl: async () => Response.json({ data: [], nextToken: String(++pages), padding }),
+    });
+    await expect(tooManyBytes.listConsoles()).rejects.toThrow(/size limit/);
+    expect(pages).toBe(22);
+  });
+
   it('T011 uses the configured TLS certificate and binds certificate changes to a fresh key', async () => {
     expect(lanIp, 'A private LAN fixture address is required').toBeDefined();
     const requests = vi.fn();
@@ -129,10 +148,11 @@ describe('UniFi outbound transport', () => {
     }, true);
     const localBaseUrl = `https://${fixtureHost}:${port}`;
     const config = { apiKey: fixtureKey, mode: 'local' as const, localBaseUrl, lookup: resolveTo(lanIp!) };
-    await new UniFiApiClient({ ...config, controllerCa: tls.cert }).testConnection();
     await expect(new UniFiApiClient({ ...config, controllerCa: otherCertificate }).testConnection()).rejects.toThrow(/HTTPS certificate/);
     await expect(new UniFiApiClient({ ...config, localBaseUrl: `https://wrong.test:${port}`, controllerCa: tls.cert }).testConnection())
       .rejects.toThrow(/HTTPS certificate/);
+    expect(requests).not.toHaveBeenCalled();
+    await new UniFiApiClient({ ...config, controllerCa: tls.cert }).testConnection();
     expect(requests).toHaveBeenCalledExactlyOnceWith(fixtureKey);
 
     const stored = { mode: config.mode, localBaseUrl, controllerCa: tls.cert.trim() };

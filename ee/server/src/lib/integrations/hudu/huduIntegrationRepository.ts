@@ -15,6 +15,7 @@
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import type { TenantDb } from '@alga-psa/db';
+import { HUDU_INTEGRATION_TYPE, HUDU_MAPPING_TABLE } from './contracts';
 
 /** Tenant-wide import/sync run status (mirrors rmm_integrations.sync_status). */
 export type HuduSyncStatus = 'idle' | 'syncing' | 'completed' | 'error';
@@ -121,13 +122,21 @@ export async function connectHuduIntegration(
     // The stored run report belonged to the old instance; so did its timestamps.
     merge.last_synced_at = null;
     merge.last_full_sync_at = null;
+    merge.sync_status = 'idle';
+    merge.sync_error = null;
   }
 
-  const rows = await tenantDb(knex, tenant).table<HuduIntegrationRecord>(TABLE)
+  const db = tenantDb(knex, tenant);
+  const rows = await db.table<HuduIntegrationRecord>(TABLE)
     .insert(values)
     .onConflict(['tenant'])
     .merge(merge)
     .returning('*');
+
+  if (input.resetInstanceScopedSettings) {
+    // The row and the mapping deletion commit together under the credential lock.
+    await db.table(HUDU_MAPPING_TABLE).where({ integration_type: HUDU_INTEGRATION_TYPE }).delete();
+  }
 
   return rows[0] as HuduIntegrationRecord;
 }

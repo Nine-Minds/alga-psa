@@ -53,6 +53,15 @@ vi.mock('server/src/lib/db', () => ({
   createTenantKnex: createTenantKnexMock,
 }));
 
+vi.mock('@ee/lib/integrations/credentialPersistence', () => ({
+  withCredentialLock: async (knex: unknown, _tenant: string, operation: (trx: unknown) => Promise<unknown>) => operation(knex),
+}));
+
+vi.mock('@ee/lib/integrations/hudu/secrets', async (importOriginal) => ({
+  ...(await importOriginal() as object),
+  resolveHuduCredentials: async () => ({ baseUrl: 'https://hudu.example.com', apiKey: 'fixture-hudu-key' }),
+}));
+
 vi.mock('@ee/lib/integrations/hudu/huduIntegrationRepository', () => ({
   getHuduIntegration: getHuduIntegrationMock,
   upsertHuduIntegration: upsertHuduIntegrationMock,
@@ -106,6 +115,17 @@ beforeEach(() => {
 });
 
 describe('T040: syncHuduCompanies', () => {
+  it('discards an in-flight company cache refresh when the connection changes', async () => {
+    getHuduIntegrationMock
+      .mockResolvedValueOnce({ base_url: 'https://hudu-a.example.test' })
+      .mockResolvedValueOnce({ base_url: 'https://hudu-b.example.test' });
+    const { syncHuduCompanies } = await importActions();
+
+    expect(await syncHuduCompanies()).toMatchObject({ success: false, error: expect.stringMatching(/connection changed/) });
+    expect(getCompaniesMock).toHaveBeenCalledOnce();
+    expect(upsertHuduIntegrationMock).not.toHaveBeenCalled();
+  });
+
   it('fetches the full paginated company list and persists the compact settings cache', async () => {
     getHuduIntegrationMock.mockResolvedValue({
       tenant: TENANT,
@@ -115,7 +135,7 @@ describe('T040: syncHuduCompanies', () => {
 
     const result = await syncHuduCompanies();
 
-    expect(createHuduClientMock).toHaveBeenCalledWith(TENANT);
+    expect(createHuduClientMock).toHaveBeenCalledWith(TENANT, expect.objectContaining({ knex: knexCallableMock }));
     expect(getCompaniesMock).toHaveBeenCalledTimes(1);
 
     expect(result).toMatchObject({ success: true });
@@ -242,7 +262,7 @@ describe('T046: getHuduCompanyMappings', () => {
 
     const result = await getHuduCompanyMappings();
 
-    expect(createHuduClientMock).toHaveBeenCalledWith(TENANT);
+    expect(createHuduClientMock).toHaveBeenCalledWith(TENANT, expect.objectContaining({ knex: knexCallableMock }));
     expect(result).toMatchObject({
       success: true,
       data: {

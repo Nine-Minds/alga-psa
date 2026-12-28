@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { contactDesignatedLayoutIds } from '@ee/lib/integrations/hudu/assetLayoutMapShared';
 
 import { HUDU_MAPPING_TABLE } from '../../lib/integrations/hudu/contracts';
-import { setCachedHuduList, clearHuduReferenceCache } from '../../lib/integrations/hudu/referenceData';
+import { setCachedHuduList, clearHuduReferenceCache, huduReferenceCacheScope } from '../../lib/integrations/hudu/referenceData';
 
 const TENANT = 'tenant-hudu-assets-1';
 const CLIENT_1 = '11111111-1111-1111-1111-111111111111';
@@ -52,6 +52,15 @@ vi.mock('server/src/lib/tier-gating/assertTierAccess', () => ({
 
 vi.mock('server/src/lib/db', () => ({
   createTenantKnex: createTenantKnexMock,
+}));
+
+vi.mock('@ee/lib/integrations/hudu/huduIntegrationRepository', () => ({
+  getHuduIntegration: async () => null,
+}));
+
+vi.mock('@ee/lib/integrations/hudu/secrets', async (importOriginal) => ({
+  ...(await importOriginal() as object),
+  resolveHuduCredentials: async () => ({ baseUrl: 'https://hudu.example.com', apiKey: 'fixture-hudu-key' }),
 }));
 
 vi.mock('@ee/lib/actions/integrations/huduDataActions', () => ({
@@ -313,7 +322,10 @@ describe('F213 action wrappers: setHuduAssetMapping / clearHuduAssetMapping', ()
   });
 
   it('enriches missing metadata from the Phase 1 assets cache before writing', async () => {
-    setCachedHuduList(TENANT, HUDU_COMPANY_ID, 'assets', huduItems().map(({ hudu_url, ...item }) => item));
+    setCachedHuduList(
+      TENANT, HUDU_COMPANY_ID, 'assets', huduItems().map(({ hudu_url, ...item }) => item),
+      undefined, huduReferenceCacheScope(null)
+    );
     const { setHuduAssetMapping } = await importActions();
 
     const result = await setHuduAssetMapping({ clientId: CLIENT_1, assetId: ASSET_1, huduAssetId: 1 });

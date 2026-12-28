@@ -12,12 +12,14 @@ import { createTenantKnex } from 'server/src/lib/db';
 import type { Knex } from 'knex';
 import { createHuduClient, HuduRequestError } from './huduClient';
 import type { HuduClient, HuduErrorKind } from './huduClient';
-import { getHuduIntegration } from './huduIntegrationRepository';
+import { getHuduIntegration, type HuduIntegrationRecord } from './huduIntegrationRepository';
+import { resolveHuduCredentials } from './secrets';
 import { parseCompaniesCache, resolveHuduCompanyIdForClient } from './companyMapping';
 import {
   buildHuduCompanyUrl,
   buildHuduRecordUrl,
   getCachedHuduList,
+  huduReferenceCacheScope,
   setCachedHuduList,
 } from './referenceData';
 import type { HuduReferenceResource } from './referenceData';
@@ -48,7 +50,10 @@ export async function resolveCompanyUrl(
   tenant: string,
   huduCompanyId: string
 ): Promise<{ baseUrl: string | null; companyUrl: string | null }> {
-  const row = await getHuduIntegration(knex, tenant);
+  return companyUrlFromConnection(await getHuduIntegration(knex, tenant), huduCompanyId);
+}
+
+function companyUrlFromConnection(row: HuduIntegrationRecord | null, huduCompanyId: string) {
   const baseUrl = row?.base_url ?? null;
   const company =
     parseCompaniesCache(row?.settings)?.companies.find((c) => String(c.id) === huduCompanyId) ?? null;
@@ -72,27 +77,30 @@ export async function fetchCompanyList<TRaw, TItem extends { url?: string | null
   try {
     const { knex } = await createTenantKnex(tenant);
 
+    const connection = await getHuduIntegration(knex, tenant);
     const huduCompanyId = await resolveHuduCompanyIdForClient(knex, tenant, clientId);
     if (!huduCompanyId) {
       return { state: 'unmapped' };
     }
 
-    const cached = refresh ? null : getCachedHuduList<TItem>(tenant, huduCompanyId, resource);
+    const scope = huduReferenceCacheScope(connection);
+    const cached = refresh ? null : getCachedHuduList<TItem>(tenant, huduCompanyId, resource, scope);
     let items: TItem[];
     let fetchedAt: string;
     let fromCache = true;
     if (cached) {
+      await resolveHuduCredentials(tenant, knex, connection);
       items = cached.items;
       fetchedAt = cached.fetchedAt;
     } else {
-      const client = await createHuduClient(tenant);
+      const client = await createHuduClient(tenant, { knex, connection });
       items = (await fetcher(client, Number(huduCompanyId))).map(project);
       fetchedAt = new Date().toISOString();
-      setCachedHuduList(tenant, huduCompanyId, resource, items, fetchedAt);
+      setCachedHuduList(tenant, huduCompanyId, resource, items, fetchedAt, scope);
       fromCache = false;
     }
 
-    const { baseUrl, companyUrl } = await resolveCompanyUrl(knex, tenant, huduCompanyId);
+    const { baseUrl, companyUrl } = companyUrlFromConnection(connection, huduCompanyId);
 
     return {
       state: 'ok',

@@ -30,7 +30,9 @@ import {
   isContactOwnedLayout,
   isLayoutExcluded,
 } from '../../integrations/hudu/assetLayoutMap';
-import { getCachedHuduList } from '../../integrations/hudu/referenceData';
+import { getCachedHuduList, huduReferenceCacheScope } from '../../integrations/hudu/referenceData';
+import { getHuduIntegration } from '../../integrations/hudu/huduIntegrationRepository';
+import { resolveHuduCredentials } from '../../integrations/hudu/secrets';
 import { suggestHuduAssetMappings } from '../../integrations/hudu/assetMatching';
 import type { AlgaMatcherAsset, HuduAssetMappingSuggestion } from '../../integrations/hudu/assetMatching';
 import {
@@ -239,7 +241,11 @@ export const setHuduAssetMapping = withHuduAssetAccess(
 
       let metadata = input.metadata;
       if (!metadata?.hudu_asset_name) {
-        const cached = getCachedHuduList<HuduAsset>(tenant, huduCompanyId, 'assets')?.items.find(
+        const connection = await getHuduIntegration(knex, tenant);
+        await resolveHuduCredentials(tenant, knex, connection);
+        const cached = getCachedHuduList<HuduAsset>(
+          tenant, huduCompanyId, 'assets', huduReferenceCacheScope(connection)
+        )?.items.find(
           (a) => String(a.id) === String(input.huduAssetId)
         );
         if (cached) {

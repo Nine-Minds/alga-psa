@@ -30,6 +30,9 @@ vi.mock('@alga-psa/auth', () => ({
 }));
 vi.mock('server/src/lib/db', () => ({ createTenantKnex: async () => ({ knex: await state.knex(), tenant: state.tenant }) }));
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: async () => true }));
+vi.mock('../../app/api/integrations/hudu/_guards', () => ({
+  requireHuduUiFlagEnabled: async () => ({ tenantId: state.tenant }),
+}));
 vi.mock('server/src/lib/tier-gating/assertTierAccess', () => ({ assertTierAccess: async () => undefined }));
 vi.mock('server/src/lib/eventBus/publishers', () => ({ publishWorkflowEvent: vi.fn() }));
 vi.mock('@alga-psa/jobs/handlers/rmmAlertPollingHandlers', () => ({ reconcileRmmPollingSchedules: vi.fn() }));
@@ -49,9 +52,15 @@ import { addCredential, listCredentialViews, removeCredential, replaceCredential
 import { createUniFiClient, UNIFI_HTTPS_REQUIRED, UniFiApiClient } from '../../lib/integrations/unifi/unifiApiClient';
 import { runUniFiFullSync } from '../../lib/integrations/unifi/sync/syncEngine';
 import { createUniFiAlertFetcher } from '../../lib/integrations/unifi/alerts/reconciliationFetcher';
-import { connectHudu } from '../../lib/actions/integrations/huduActions';
+import { GET as getHuduConnectionRoute } from '../../app/api/integrations/hudu/route';
+import { connectHudu, getHuduConnectionStatus, testHuduConnection } from '../../lib/actions/integrations/huduActions';
+import { getHuduCompanyMappings } from '../../lib/actions/integrations/huduMappingActions';
 import { createHuduClient } from '../../lib/integrations/hudu/huduClient';
-import { connectHuduIntegration } from '../../lib/integrations/hudu/huduIntegrationRepository';
+import { connectHuduIntegration, getHuduIntegration, mergeHuduSettings } from '../../lib/integrations/hudu/huduIntegrationRepository';
+import { fetchHuduCompanyAssets } from '../../lib/integrations/hudu/huduDataCore';
+import { runHuduTenantSync } from '../../lib/integrations/hudu/tenantSync';
+import { resolveHuduCompanyIdForClient, setHuduCompanyMappingRow } from '../../lib/integrations/hudu/companyMapping';
+import { getHuduReferenceCacheSize } from '../../lib/integrations/hudu/referenceData';
 import { HUDU_SECRET_KEYS, resolveHuduCredentials } from '../../lib/integrations/hudu/secrets';
 
 let db: Knex;
@@ -222,7 +231,11 @@ describe('outbound credential lifecycle on migrated Postgres', () => {
     });
     recordFetch.mockClear();
 
-    for (const change of [{ localBaseUrl: otherUrl, connectionMode: 'local' as const }, { connectionMode: 'site_manager' as const }]) {
+    for (const change of [
+      { localBaseUrl: otherUrl, connectionMode: 'local' as const },
+      { connectionMode: 'site_manager' as const },
+      { controllerCa: '', connectionMode: 'local' as const },
+    ]) {
       const payload = { apiKey: ' ', ...change };
       for (const request of [
         () => saveUniFiConfiguration(payload),
@@ -412,7 +425,7 @@ describe('outbound credential lifecycle on migrated Postgres', () => {
       expect(await connectHudu({ baseUrl: baseUrl + '/api/v1/', apiKey: originalKey }))
         .toMatchObject({ success: true, data: { baseUrl } });
       expect(JSON.parse(readSecret(state.tenant, HUDU_SECRET_KEYS.envelope)!))
-        .toEqual({ version: 1, apiKey: originalKey, baseUrl });
+        .toEqual({ version: 1, apiKey: originalKey, baseUrl, connectedAt: expect.any(String) });
       expect(await (await createHuduClient(state.tenant)).getCompanies()).toEqual([]);
       expect(received.mock.calls).toEqual([
         ['/tenant/api/v1/companies?page=1', originalKey],
@@ -431,6 +444,96 @@ describe('outbound credential lifecycle on migrated Postgres', () => {
     }
   });
 
+  it('blocks Hudu use after a published instance change fails in Postgres, then recovers', async () => {
+    vi.stubEnv('HUDU_ALLOW_INSECURE_URL', 'true');
+    const received = vi.fn();
+    const server = httpServer((request, response) => {
+      received(request.url, request.headers['x-api-key']);
+      response.end(JSON.stringify({
+        companies: [], asset_passwords: [],
+        assets: request.url?.startsWith('/instance-a/') ? [{ id: 42, name: 'Instance A asset' }] : [],
+      }));
+    });
+    await new Promise<void>((resolve, reject) => server.listen(0, '127.0.0.1', resolve).once('error', reject));
+    try {
+      const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+      const baseUrl = origin + '/instance-a';
+      const replacementUrl = origin + '/instance-b';
+      const tenant = state.tenant;
+      const clientId = randomUUID();
+      const settings = {
+        companies_cache: { companies: [{ id: 7, name: 'Instance A company' }], fetched_at: new Date().toISOString() },
+        asset_layout_type_map: { 7: 'fixture' },
+        contact_sync: { enabled: true, layout_ids: [7] },
+        autoSync: { enabled: true },
+      };
+
+      state.tenant = otherTenant;
+      const otherTenantPair = { baseUrl, apiKey: 'fixture-other-tenant-hudu' };
+      expect(await connectHudu(otherTenantPair)).toMatchObject({ success: true });
+      state.tenant = tenant;
+      expect(await connectHudu({ baseUrl, apiKey: originalKey })).toMatchObject({ success: true });
+      await mergeHuduSettings(trx, tenant, settings);
+      for (const id of [tenant, otherTenant]) {
+        expect(await setHuduCompanyMappingRow(trx, id, { clientId, huduCompanyId: 7 })).toMatchObject({ ok: true });
+      }
+      expect(await fetchHuduCompanyAssets(tenant, clientId)).toMatchObject({ state: 'ok', count: 1 });
+      expect(await fetchHuduCompanyAssets(tenant, clientId)).toMatchObject({ state: 'ok', fromCache: true });
+
+      await trx.raw("ALTER TABLE hudu_integrations ADD CONSTRAINT fixture_reject_hudu_instance_change CHECK (base_url NOT LIKE '%/instance-b')");
+      expect(await connectHudu({ baseUrl: replacementUrl, apiKey: otherKey })).toMatchObject({ success: false });
+      const failedEnvelope = JSON.parse(readSecret(tenant, HUDU_SECRET_KEYS.envelope)!);
+      expect(failedEnvelope).toMatchObject({ baseUrl: replacementUrl });
+      expect(await getHuduIntegration(trx, tenant)).toMatchObject({ base_url: baseUrl, settings });
+      expect(await resolveHuduCompanyIdForClient(trx, tenant, clientId)).toBe('7');
+
+      received.mockClear();
+      vi.stubEnv('HUDU_API_KEY', originalKey);
+      vi.stubEnv('HUDU_BASE_URL', baseUrl);
+      await expect(resolveHuduCredentials(tenant)).rejects.toThrow(/Reconnect Hudu/);
+      expect(await getHuduConnectionStatus()).toMatchObject({ success: false, error: expect.stringMatching(/Reconnect Hudu/) });
+      expect(await testHuduConnection()).toMatchObject({ success: false, error: expect.stringMatching(/Reconnect Hudu/) });
+      const statusResponse = await getHuduConnectionRoute();
+      expect(statusResponse.status).toBe(409);
+      expect(await statusResponse.json()).toEqual({ success: false, error: 'Reconnect Hudu with the instance URL and a new API key.' });
+      expect(await fetchHuduCompanyAssets(tenant, clientId)).toMatchObject({ state: 'error', error: expect.stringMatching(/Reconnect Hudu/) });
+      expect(await getHuduCompanyMappings()).toMatchObject({ success: false, error: expect.stringMatching(/Reconnect Hudu/) });
+      const sync = await runHuduTenantSync(tenant, { importNew: false, actorUserId: randomUUID() });
+      expect(sync.errors.join(' ')).toMatch(/Reconnect Hudu/);
+      expect(received).not.toHaveBeenCalled();
+
+      await trx.raw('ALTER TABLE hudu_integrations DROP CONSTRAINT fixture_reject_hudu_instance_change');
+      expect(await connectHudu({ baseUrl: replacementUrl, apiKey: otherKey }))
+        .toMatchObject({ success: true, data: { instanceChanged: true } });
+      expect(await resolveHuduCredentials(tenant)).toEqual({ baseUrl: replacementUrl, apiKey: otherKey });
+      expect(await getHuduConnectionStatus()).toMatchObject({ success: true, data: { baseUrl: replacementUrl, connected: true } });
+      expect(await (await getHuduConnectionRoute()).json()).toMatchObject({ success: true, data: { baseUrl: replacementUrl, status: 'connected' } });
+      const row = await getHuduIntegration(trx, tenant);
+      expect(new Date(row!.connected_at!).getTime()).toBeGreaterThan(Date.parse(failedEnvelope.connectedAt));
+      expect(row?.settings).toEqual({
+        contact_sync: { enabled: true }, autoSync: settings.autoSync, password_access: true,
+      });
+      expect(await resolveHuduCompanyIdForClient(trx, tenant, clientId)).toBeNull();
+      expect(await resolveHuduCompanyIdForClient(trx, otherTenant, clientId)).toBe('7');
+      expect(await resolveHuduCredentials(otherTenant)).toEqual(otherTenantPair);
+      expect(getHuduReferenceCacheSize()).toBe(0);
+      expect(await fetchHuduCompanyAssets(tenant, clientId)).toEqual({ state: 'unmapped' });
+
+      await setHuduCompanyMappingRow(trx, tenant, { clientId, huduCompanyId: 7 });
+      await mergeHuduSettings(trx, tenant, { asset_layout_type_map: { 8: 'fixture-b' } });
+      expect(await connectHudu({ baseUrl: replacementUrl + '/', apiKey: originalKey }))
+        .toMatchObject({ success: true, data: { instanceChanged: false } });
+      expect(await resolveHuduCompanyIdForClient(trx, tenant, clientId)).toBe('7');
+      expect((await getHuduIntegration(trx, tenant))?.settings.asset_layout_type_map).toEqual({ 8: 'fixture-b' });
+      expect(await fetchHuduCompanyAssets(tenant, clientId)).toMatchObject({ state: 'ok', count: 0, fromCache: false });
+    } finally {
+      await new Promise<void>((resolve) => {
+        server.close(() => resolve());
+        server.closeAllConnections();
+      });
+    }
+  });
+
   it('T020 migrates Hudu from a single legacy pair and fails closed on detectable mismatches', async () => {
     const baseUrl = 'https://docs.example.test/subpath';
     const tenant = state.tenant;
@@ -440,7 +543,9 @@ describe('outbound credential lifecycle on migrated Postgres', () => {
     vi.stubEnv('HUDU_API_KEY', 'fixture-env-key');
     vi.stubEnv('HUDU_BASE_URL', 'https://env.example.test');
     const read = () => resolveHuduCredentials(tenant, trx);
-    expect(await read()).toEqual({ apiKey: 'fixture-env-key', baseUrl: 'https://env.example.test' });
+    await expect(read()).rejects.toThrow(/Reconnect/);
+    vi.stubEnv('HUDU_BASE_URL', baseUrl);
+    expect(await read()).toEqual({ apiKey: 'fixture-env-key', baseUrl });
 
     insertSecret(tenant, HUDU_SECRET_KEYS.apiKey, originalKey);
     await expect(read()).rejects.toThrow(/Reconnect/);

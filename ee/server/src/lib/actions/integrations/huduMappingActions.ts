@@ -23,6 +23,9 @@ import { createTenantKnex } from 'server/src/lib/db';
 import { tenantDb } from '@alga-psa/db';
 import type { Knex } from 'knex';
 import { createHuduClient } from '../../integrations/hudu/huduClient';
+import { withCredentialLock } from '../../integrations/credentialPersistence';
+import { HuduCredentialsError, resolveHuduCredentials } from '../../integrations/hudu/secrets';
+import { huduReferenceCacheScope } from '../../integrations/hudu/referenceData';
 import {
   getHuduIntegration,
   upsertHuduIntegration,
@@ -105,13 +108,19 @@ function toErrorMessage(error: unknown): string {
 }
 
 async function fetchAndCacheCompanies(knex: Knex, tenant: string): Promise<HuduCompaniesCache> {
-  const client = await createHuduClient(tenant);
-  const companies = await client.getCompanies();
-  const cache = buildCompaniesCache(companies);
+  const connection = await getHuduIntegration(knex, tenant);
+  const client = await createHuduClient(tenant, { knex, connection });
+  const cache = buildCompaniesCache(await client.getCompanies());
 
-  const row = await getHuduIntegration(knex, tenant);
-  await upsertHuduIntegration(knex, tenant, {
-    settings: { ...(row?.settings ?? {}), [HUDU_COMPANIES_CACHE_KEY]: cache },
+  await withCredentialLock(knex, tenant, async (trx) => {
+    const current = await getHuduIntegration(trx, tenant);
+    if (huduReferenceCacheScope(current) !== huduReferenceCacheScope(connection)) {
+      throw new HuduCredentialsError('The Hudu connection changed. Reload the connection and retry.');
+    }
+    await resolveHuduCredentials(tenant, trx, current);
+    await upsertHuduIntegration(trx, tenant, {
+      settings: { ...(current?.settings ?? {}), [HUDU_COMPANIES_CACHE_KEY]: cache },
+    });
   });
 
   return cache;
@@ -158,9 +167,11 @@ export const getHuduCompanyMappings = withHuduSettingsAccess(
       const row = await getHuduIntegration(knex, tenant);
       let cache = parseCompaniesCache(row?.settings);
       let fromCache = true;
-      if (!cache) {
+      if (cache) {
+        await resolveHuduCredentials(tenant, knex, row);
+      } else {
         // Read-gated path: fetch in memory, don't write settings here.
-        const client = await createHuduClient(tenant);
+        const client = await createHuduClient(tenant, { knex, connection: row });
         cache = buildCompaniesCache(await client.getCompanies());
         fromCache = false;
       }
@@ -219,6 +230,7 @@ export const setHuduCompanyMapping = withHuduSettingsAccess(
       let metadata = input.metadata;
       if (!metadata?.hudu_company_name) {
         const row = await getHuduIntegration(knex, tenant);
+        await resolveHuduCredentials(tenant, knex, row);
         const cached = parseCompaniesCache(row?.settings)?.companies.find(
           (c) => String(c.id) === String(input.huduCompanyId)
         );

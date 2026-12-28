@@ -34,6 +34,9 @@ vi.mock('@alga-psa/core/secrets', () => ({
   getSecretProviderInstance: getSecretProviderInstanceMock,
 }));
 
+vi.mock('@alga-psa/db/admin', () => ({ getAdminConnection: async () => ({}) }));
+vi.mock('@ee/lib/integrations/hudu/huduIntegrationRepository', () => ({ getHuduIntegration: async () => null }));
+
 const VALID_CREDS = { apiKey: 'super-secret-key', baseUrl: 'https://acme.huducloud.com' };
 const noopSleep = async () => {};
 

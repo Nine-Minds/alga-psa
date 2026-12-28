@@ -9,7 +9,7 @@
  * every action.
  *
  * SECURITY: the api key is only ever written to the secret provider
- * (`hudu_api_key`/`hudu_base_url` tenant secrets) and is never returned to the
+ * (the `hudu_credential` envelope) and is never returned to the
  * client, logged, or included in any status payload. Disconnect deletes both
  * secrets and marks the row inactive but RETAINS company mappings (shared CE
  * table `tenant_external_entity_mappings` is untouched — NFR7).
@@ -24,7 +24,7 @@ import { createTenantKnex } from 'server/src/lib/db';
 import { HuduClient, buildHuduApiBaseUrl } from '../../integrations/hudu/huduClient';
 import type { HuduErrorKind, HuduValidationResult } from '../../integrations/hudu/huduClient';
 import {
-  deleteHuduCredentials, normalizeHuduCredentials, resolveHuduCredentials, writeHuduCredentials,
+  deleteHuduCredentials, normalizeHuduCredentials, publishHuduConnectionCredentials, resolveHuduCredentials,
 } from '../../integrations/hudu/secrets';
 import { withCredentialLock } from '../../integrations/credentialPersistence';
 import { clearHuduReferenceCacheForTenant } from '../../integrations/hudu/referenceData';
@@ -192,7 +192,7 @@ export const connectHudu = withHuduSettingsAccess(
         return { success: false, error: 'Hudu base URL and API key are required.' };
       }
 
-      const credentials = await resolveCredentialsForCandidate(tenant, baseUrl, apiKey).catch(() => null);
+      const credentials = await resolveCredentialsForCandidate(tenant, baseUrl, apiKey);
       if (!credentials) {
         return { success: false, error: 'Hudu API key is required when changing the base URL.' };
       }
@@ -227,12 +227,12 @@ export const connectHudu = withHuduSettingsAccess(
           }
         }
 
-        await writeHuduCredentials(tenant, credentials);
+        const connectedAt = await publishHuduConnectionCredentials(tenant, credentials, previous?.connected_at ?? null);
         // Preserve sync configuration on key rotation. Different instances
         // invalidate settings that refer to records on the old instance.
         const row = await connectHuduIntegration(trx, tenant, {
           baseUrl: credentials.baseUrl,
-          connectedAt: new Date().toISOString(),
+          connectedAt,
           passwordAccess: validation.passwordAccess,
           resetInstanceScopedSettings: instanceChanged,
         });
@@ -268,8 +268,9 @@ export const connectHudu = withHuduSettingsAccess(
         },
       };
     } catch (error) {
-      logger.error('[HuduActions] connectHudu failed', { tenant, error: toErrorMessage(error) });
-      return { success: false, error: huduActionErrorMessage(error, 'Unable to connect Hudu. Please try again.') };
+      const message = huduActionErrorMessage(error, 'Unable to connect Hudu. Please try again.');
+      logger.error('[HuduActions] connectHudu failed', { tenant, error: message });
+      return { success: false, error: message };
     }
   }
 );
@@ -345,6 +346,8 @@ export const getHuduConnectionStatus = withHuduSettingsAccess(
           },
         };
       }
+
+      if (row.is_active) await resolveHuduCredentials(tenant, knex, row);
 
       return {
         success: true,

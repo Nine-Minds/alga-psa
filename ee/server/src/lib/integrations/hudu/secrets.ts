@@ -1,8 +1,8 @@
-import { getSecretProviderInstance } from '@alga-psa/core/secrets';
+import { getSecretProviderInstance, type ISecretProvider } from '@alga-psa/core/secrets';
 import { getAdminConnection } from '@alga-psa/db/admin';
 import type { Knex } from 'knex';
 import { parseCredentialEnvelope, readCommittedSecret, readLegacySecrets, withCredentialLock } from '../credentialPersistence';
-import { getHuduIntegration } from './huduIntegrationRepository';
+import { getHuduIntegration, type HuduIntegrationRecord } from './huduIntegrationRepository';
 import { buildHuduApiBaseUrl } from './outboundUrl';
 
 export const HUDU_SECRET_KEYS = {
@@ -47,20 +47,67 @@ export function normalizeHuduCredentials(apiKey: unknown, baseUrl: unknown): Hud
   }
 }
 
-function decode(raw: string): HuduCredentials {
-  const payload = parseCredentialEnvelope(raw) as Partial<HuduCredentials & { version: number }> | null;
-  if (payload?.version !== 1) throw reconnect();
-  const credentials = normalizeHuduCredentials(payload.apiKey, payload.baseUrl);
-  if (payload.baseUrl !== credentials.baseUrl) throw reconnect();
+export type HuduConnectionBinding = Pick<HuduIntegrationRecord, 'base_url' | 'is_active' | 'connected_at'>;
+
+function checkConnection(
+  credentials: HuduCredentials,
+  connection: HuduConnectionBinding | null,
+  connectedAt?: string,
+): HuduCredentials {
+  if (connectedAt !== undefined && (
+    typeof connectedAt !== 'string' || !connection?.is_active || !connection.base_url || !connection.connected_at ||
+    new Date(connection.connected_at).getTime() !== Date.parse(connectedAt)
+  )) throw reconnect();
+  if (connection?.base_url && normalizeHuduCredentials(credentials.apiKey, connection.base_url).baseUrl !== credentials.baseUrl) {
+    throw reconnect();
+  }
   return credentials;
 }
 
-/** Caller holds the tenant credential lock. */
-export async function writeHuduCredentials(tenant: string, credentials: HuduCredentials): Promise<void> {
-  const provider = await getSecretProviderInstance();
-  await provider.setTenantSecret(tenant, HUDU_SECRET_KEYS.envelope, JSON.stringify({ version: 1, ...credentials }));
-  // Cleanup must not make a committed write appear to have failed.
+type HuduEnvelope = Partial<HuduCredentials & { version: number; connectedAt: string }>;
+
+function parseHuduEnvelope(raw: string): HuduEnvelope | null {
+  return parseCredentialEnvelope(raw) as HuduEnvelope | null;
+}
+
+async function decode(raw: string, readConnection: () => Promise<HuduConnectionBinding | null>): Promise<HuduCredentials> {
+  const payload = parseHuduEnvelope(raw);
+  if (payload?.version !== 1) throw reconnect();
+  const credentials = normalizeHuduCredentials(payload.apiKey, payload.baseUrl);
+  if (payload.baseUrl !== credentials.baseUrl) throw reconnect();
+  // The secret provider publishes before the transaction commits. A fresh
+  // read can use this envelope only once the row commits the same generation.
+  return checkConnection(credentials, await readConnection(), payload.connectedAt);
+}
+
+async function writeEnvelope(
+  provider: ISecretProvider,
+  tenant: string,
+  credentials: HuduCredentials,
+  connectedAt?: string,
+): Promise<void> {
+  await provider.setTenantSecret(tenant, HUDU_SECRET_KEYS.envelope, JSON.stringify({ version: 1, ...credentials, connectedAt }));
+  // Cleanup must not make a published write appear to have failed.
   for (const name of legacyNames) await provider.deleteTenantSecret(tenant, name).catch(() => undefined);
+}
+
+/** Caller holds the tenant credential lock and commits the returned generation to the row. */
+export async function publishHuduConnectionCredentials(
+  tenant: string,
+  credentials: HuduCredentials,
+  previousConnectedAt: HuduIntegrationRecord['connected_at'],
+): Promise<string> {
+  const provider = await getSecretProviderInstance();
+  const raw = await readCommittedSecret(provider, tenant, HUDU_SECRET_KEYS.envelope);
+  const publishedAt = raw == null ? undefined : parseHuduEnvelope(raw)?.connectedAt;
+  const publishedTime = typeof publishedAt === 'string' ? Date.parse(publishedAt) : 0;
+  const committedTime = previousConnectedAt ? new Date(previousConnectedAt).getTime() : 0;
+
+  // Never reuse a generation that a reader could have seen, even after a
+  // rollback, or when two reconnects run in the same millisecond.
+  const connectedAt = new Date(Math.max(Date.now(), (publishedTime || 0) + 1, (committedTime || 0) + 1)).toISOString();
+  await writeEnvelope(provider, tenant, credentials, connectedAt);
+  return connectedAt;
 }
 
 /** Caller holds the tenant credential lock. Delete fallback names before the envelope. */
@@ -71,34 +118,45 @@ export async function deleteHuduCredentials(tenant: string): Promise<void> {
   await provider.deleteTenantSecret(tenant, HUDU_SECRET_KEYS.envelope);
 }
 
-export async function resolveHuduCredentials(tenantId?: string, knex?: Knex): Promise<HuduCredentials> {
-  if (tenantId) {
-    const provider = await getSecretProviderInstance();
-    const read = () => readCommittedSecret(provider, tenantId, HUDU_SECRET_KEYS.envelope);
-    const raw = await read();
-    if (raw != null) return decode(raw);
-    const hasLegacy = (await readLegacySecrets(provider, tenantId, legacyNames)).some((value) => value != null);
-    if (hasLegacy) {
-      return withCredentialLock(knex ?? await getAdminConnection(), tenantId, async (trx) => {
-        const committed = await read();
-        if (committed != null) return decode(committed);
-        const [key, url] = await readLegacySecrets(provider, tenantId, legacyNames);
-        const credentials = normalizeHuduCredentials(key, url);
-        const row = await getHuduIntegration(trx, tenantId);
-        if (row?.base_url && buildHuduApiBaseUrl(row.base_url) !== buildHuduApiBaseUrl(credentials.baseUrl)) {
-          throw reconnect();
-        }
-        try {
-          await writeHuduCredentials(tenantId, credentials);
-        } catch {
-          throw reconnect();
-        }
-        return credentials;
-      });
-    }
-    // A concurrent migration may have removed the legacy names after our first read.
-    const committed = await read();
-    if (committed != null) return decode(committed);
+export async function resolveHuduCredentials(
+  tenantId?: string,
+  knex?: Knex,
+  connection?: HuduConnectionBinding | null,
+): Promise<HuduCredentials> {
+  const readEnvironment = () => normalizeHuduCredentials(process.env[HUDU_ENV_VARS.apiKey], process.env[HUDU_ENV_VARS.baseUrl]);
+  if (!tenantId) return readEnvironment();
+
+  const provider = await getSecretProviderInstance();
+  const read = () => readCommittedSecret(provider, tenantId, HUDU_SECRET_KEYS.envelope);
+  const readConnection = async () => connection === undefined
+    ? getHuduIntegration(knex ?? await getAdminConnection(), tenantId)
+    : connection;
+  const raw = await read();
+  if (raw != null) return decode(raw, readConnection);
+  const hasLegacy = (await readLegacySecrets(provider, tenantId, legacyNames)).some((value) => value != null);
+  if (hasLegacy) {
+    return withCredentialLock(knex ?? await getAdminConnection(), tenantId, async (trx) => {
+      const committed = await read();
+      const readLockedConnection = () => getHuduIntegration(trx, tenantId);
+      if (committed != null) {
+        const credentials = await decode(committed, readLockedConnection);
+        return connection === undefined ? credentials : decode(committed, readConnection);
+      }
+      const [key, url] = await readLegacySecrets(provider, tenantId, legacyNames);
+      const credentials = checkConnection(normalizeHuduCredentials(key, url), await readLockedConnection());
+      if (connection !== undefined) checkConnection(credentials, connection);
+      try {
+        await writeEnvelope(provider, tenantId, credentials);
+      } catch {
+        throw reconnect();
+      }
+      return credentials;
+    });
   }
-  return normalizeHuduCredentials(process.env[HUDU_ENV_VARS.apiKey], process.env[HUDU_ENV_VARS.baseUrl]);
+
+  // A concurrent migration may have removed the legacy names after our first read.
+  const committed = await read();
+  if (committed != null) return decode(committed, readConnection);
+  const credentials = readEnvironment();
+  return checkConnection(credentials, await readConnection());
 }

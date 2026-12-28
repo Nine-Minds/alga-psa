@@ -22,7 +22,8 @@ import {
 import { buildHuduApiBaseUrl, huduOutboundPolicy } from './outboundUrl';
 export { buildHuduApiBaseUrl } from './outboundUrl';
 import logger from '@alga-psa/core/logger';
-import { resolveHuduCredentials, HuduCredentials } from './secrets';
+import type { Knex } from 'knex';
+import { resolveHuduCredentials, type HuduCredentials, type HuduConnectionBinding } from './secrets';
 import type {
   HuduResource,
   HuduCompany,
@@ -654,8 +655,14 @@ export function redactSecret(value: string, secret?: string): string {
  */
 export async function createHuduClient(
   tenantId?: string,
-  options?: { retryOptions?: Partial<HuduRetryOptions>; sleep?: (ms: number) => Promise<void> }
+  options?: {
+    retryOptions?: Partial<HuduRetryOptions>;
+    sleep?: (ms: number) => Promise<void>;
+    knex?: Knex;
+    connection?: HuduConnectionBinding | null;
+  }
 ): Promise<HuduClient> {
-  const credentials = await resolveHuduCredentials(tenantId);
-  return new HuduClient({ tenantId, credentials, ...options });
+  const { knex, connection, ...clientOptions } = options ?? {};
+  const credentials = await resolveHuduCredentials(tenantId, knex, connection);
+  return new HuduClient({ tenantId, credentials, ...clientOptions });
 }
