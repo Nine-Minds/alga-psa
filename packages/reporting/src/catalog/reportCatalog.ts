@@ -159,8 +159,8 @@ const READ_ASSETS: ReportPermission = { resource: 'asset', action: 'read' };
 const SURVEY_REPORT_RESOURCES: ReportDataResources = {
   clients: ['client'],
   tickets: ['ticket'],
-  survey_invitations: ['ticket'],
-  survey_responses: ['ticket'],
+  survey_invitations: ['ticket', 'project'],
+  survey_responses: ['ticket', 'project'],
   survey_form_versions: [],
   survey_templates: [],
 };

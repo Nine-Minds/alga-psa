@@ -48,6 +48,10 @@ vi.mock('@alga-psa/auth', async (importOriginal) => ({
   getSession: async () => null,
 }));
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: vi.fn(async (_user: unknown, resource: string) => !ref.deny.has(resource)) }));
+vi.mock('@alga-psa/authorization/rbac', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/authorization/rbac')>()),
+  hasPermission: vi.fn(async (_user: unknown, resource: string) => !ref.deny.has(resource)),
+}));
 // The report catalog's gate reads the tenant's product and plan from the *admin* connection, which is the
 // configured server database rather than this suite's test database — the one handle these mocks cannot
 // point at the fixture. Both are stood in for so what this suite measures is the client-scope rule the
@@ -97,6 +101,12 @@ import { exportClientsToCSV } from '../../../../../packages/clients/src/actions/
 import { exportTicketsToCSV } from '../../../../../packages/tickets/src/actions/ticketExportActions';
 import { ContactService } from '../../../lib/api/services/ContactService';
 import { TimeEntryService } from '../../../lib/api/services/TimeEntryService';
+
+import { getSurveyResponsesPage } from '../../../../../packages/surveys/src/actions/survey-actions/surveyAnalyticsActions';
+import { getSurveyDashboardData } from '../../../../../packages/surveys/src/actions/survey-actions/surveyDashboardActions';
+import { getSurveyFilterOptions } from '../../../../../packages/surveys/src/actions/survey-actions/surveyResponseFilterActions';
+import { checkScheduledReportAccess } from '../../../../../packages/reporting/src/lib/schedulable/reportAccess';
+import { findSchedulableReport } from '../../../../../packages/reporting/src/lib/schedulable/catalog';
 
 const HOOK_TIMEOUT = 900_000;
 const isRefusal = (value: unknown): value is { actionError: string; messageKey?: string } =>
@@ -481,6 +491,81 @@ describe('T017: reports and exports honor client scope (real kernel, real DB)', 
 
     asUser(ids.unrestricted);
     expect(await getWarrantyAgingReport()).toMatchObject({ summary: { withWarranty: 2, clients: 2 } });
+  });
+
+  it('intersects project scope for CSAT details, metrics and technician filters', async () => {
+    const [allowedProject, hiddenProject] = await Promise.all([
+      db('projects').where({ tenant, client_id: clients.a }).first('project_id', 'project_number'),
+      db('projects').where({ tenant, client_id: clients.b }).first('project_id', 'project_number'),
+    ]);
+    await db('projects').where({ tenant, project_id: allowedProject.project_id }).update({ assigned_to: ids.restricted });
+    await db('projects').where({ tenant, project_id: hiddenProject.project_id }).update({ assigned_to: ids.colleague });
+    const templateId = uuidv4();
+    await db('survey_templates').insert({ tenant, template_id: templateId, template_name: 'CSAT project scope' });
+    const surveys = [
+      { client_id: clients.a, project_id: allowedProject.project_id, rating: 5 },
+      { client_id: clients.b, project_id: hiddenProject.project_id, rating: 1 },
+      { client_id: clients.b, ticket_id: tickets.b, rating: 4 },
+    ];
+    for (const { rating, ...subject } of surveys) {
+      const survey = { tenant, ...subject, template_id: templateId, survey_token_hash: uuidv4(), token_expires_at: db.fn.now() };
+      await db('survey_invitations').insert({ ...survey, responded: true });
+      await db('survey_responses').insert({ ...survey, rating });
+    }
+
+    asUser(resourceReaders.project);
+    expect((await resolveReportClientScope(db, { tenant, user: ref.user })).narrowed).toBe(false);
+    const responses = await getSurveyResponsesPage({ filters: { templateId } });
+    expect(responses).toMatchObject({
+      totalCount: 2,
+      items: expect.arrayContaining([
+        expect.objectContaining({ projectId: allowedProject.project_id, projectNumber: allowedProject.project_number }),
+        expect.objectContaining({ ticketId: tickets.b, projectId: null }),
+      ]),
+    });
+    expect(JSON.stringify(responses)).not.toContain(hiddenProject.project_id);
+    expect(JSON.stringify(responses)).not.toContain(hiddenProject.project_number);
+    expect(await getSurveyDashboardData({ templateId })).toMatchObject({
+      metrics: { totalInvitations: 2, totalResponses: 2, averageRating: 4.5, recentNegativeResponses: 0 },
+      topIssues: [],
+    });
+    expect(await getSurveyDashboardData({ templateId, technicianId: ids.restricted })).toMatchObject({
+      metrics: { totalInvitations: 1, totalResponses: 1 },
+    });
+    expect(await getSurveyDashboardData({ templateId, technicianId: ids.colleague })).toMatchObject({
+      metrics: { totalInvitations: 0, totalResponses: 0 },
+    });
+    expect((await getSurveyFilterOptions()).technicians.map(({ value }) => value).sort())
+      .toEqual([ids.admin, ids.restricted].sort());
+
+    asUser(ids.unrestricted);
+    expect(await getSurveyDashboardData({ templateId })).toMatchObject({
+      metrics: { totalInvitations: 3, totalResponses: 3 },
+    });
+    ref.deny.add('project');
+    expect(await getSurveyResponsesPage({ filters: { templateId } })).toMatchObject({
+      totalCount: 1, items: [{ ticketId: tickets.b, projectId: null }],
+    });
+    expect(await getSurveyDashboardData({ templateId })).toMatchObject({
+      metrics: { totalInvitations: 1, totalResponses: 1 },
+    });
+    expect((await getSurveyFilterOptions()).technicians.map(({ value }) => value)).toEqual([ids.admin]);
+    ref.deny.clear();
+  });
+
+  it.each(['csat-dashboard', 'csat-analytics'])('refuses scheduled %s when project data is restricted', async (id) => {
+    const report = findSchedulableReport(id)!;
+    const check = () => checkScheduledReportAccess(db, {
+      tenant, user: ref.user, report, dataOwnerId: ids.unrestricted,
+      entitlement: { productCode: 'psa', tier: 'pro' },
+    });
+    asUser(resourceReaders.project);
+    expect(await check()).toMatchObject({ ok: false, reason: 'client_narrowed_user' });
+    asUser(ids.unrestricted);
+    expect(await check()).toEqual({ ok: true });
+    ref.deny.add('project');
+    expect(await check()).toMatchObject({ ok: false, reason: 'client_narrowed_user' });
+    ref.deny.clear();
   });
 
   it('T019 scopes both utilization reports to time-entry bundle rules without a client rule', async () => {

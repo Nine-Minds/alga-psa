@@ -1,5 +1,6 @@
 import type { Knex } from 'knex';
 import { parseTableExpression, tenantDb } from '@alga-psa/db';
+import { hasPermission } from '@alga-psa/authorization/rbac';
 import { resolveClientReadScope } from '@alga-psa/authorization/clientReadScope';
 import { probeTenantAuthorizationScope, type SubjectUserInput } from '@alga-psa/authorization/subject';
 import { RequestLocalAuthorizationCache, matchRulesForAction, type AuthorizationRequestCache } from '@alga-psa/authorization/kernel';
@@ -49,7 +50,8 @@ const CONFIGURATION_ROOTS = new Set([
 ]);
 
 // These rows refer to ticket data without having the shape of a ticket row.
-const TICKET_LINKED_ROOTS = new Set(['email_processed_messages', 'survey_invitations', 'survey_responses']);
+const SURVEY_ROOTS = new Set(['survey_invitations', 'survey_responses']);
+const TICKET_LINKED_ROOTS = new Set(['email_processed_messages', ...SURVEY_ROOTS]);
 
 export async function resolveReportClientScope(
   conn: Knex | Knex.Transaction,
@@ -96,7 +98,13 @@ export async function resolveReportClientScope(
     )),
   ]);
   const scopes = new Map(resourceScopes);
-  const narrowed = clientScope.narrowed || Boolean(ticketScope?.narrowed) || resourceScopes.some(([, scope]) => scope !== null);
+  const readsSurveyProjects = [...SURVEY_ROOTS].some((table) => input.dataResources?.[table]?.includes('project'));
+  const canReadSurveyProjects = !readsSurveyProjects || Boolean(
+    input.user.user_id && input.user.user_type === 'internal' &&
+    await hasPermission({ user_id: input.user.user_id, user_type: 'internal', tenant: input.tenant }, 'project', 'read', conn),
+  );
+  // Scheduled tenant-wide reports use the same narrowing signal as live survey roots.
+  const narrowed = !canReadSurveyProjects || clientScope.narrowed || Boolean(ticketScope?.narrowed) || resourceScopes.some(([, scope]) => scope !== null);
 
   const applyClient = (builder: Knex.QueryBuilder, table: string, alias: string) => {
     if (!clientScope.narrowed) return;
@@ -131,12 +139,18 @@ export async function resolveReportClientScope(
       }
 
       if (resource === 'client') continue;
+      const optionalProject = resource === 'project' && SURVEY_ROOTS.has(table);
+      if (optionalProject && !canReadSurveyProjects) {
+        builder.whereNull(`${alias}.project_id`);
+        continue;
+      }
       const scope = scopes.get(resource);
-      if (!scope) continue;
+      if (!scope && !(optionalProject && clientScope.narrowed)) continue;
 
       // Aggregates cannot redact contributions after counting them.
-      if (matchRulesForAction(scope.bundleRules, resource, 'read').some((rule) => rule.redactedFields?.length)) {
-        builder.whereRaw('1 = 0');
+      if (scope && matchRulesForAction(scope.bundleRules, resource, 'read').some((rule) => rule.redactedFields?.length)) {
+        if (optionalProject) builder.whereNull(`${alias}.project_id`);
+        else builder.whereRaw('1 = 0');
         continue;
       }
       if (resource === 'project' && table !== 'projects') {
@@ -155,10 +169,16 @@ export async function resolveReportClientScope(
         } else {
           projects.whereRaw('?? = ??', ['report_project.project_id', `${alias}.project_id`]);
         }
-        applyReadScope(projects, scope, { resourceType: resource, adapter: createProjectRelationshipSqlAdapter('report_project') });
-        builder.whereExists(projects);
+        if (scope) applyReadScope(projects, scope, { resourceType: resource, adapter: createProjectRelationshipSqlAdapter('report_project') });
+        if (optionalProject) {
+          applyClient(projects, 'projects', 'report_project');
+          builder.andWhere((query) => query.whereNull(`${alias}.project_id`).orWhereExists(projects));
+        } else {
+          builder.whereExists(projects);
+        }
         continue;
       }
+      if (!scope) continue;
       const ownership = createClientOwnershipAdapter(table, alias, scope.subject.userId);
       const adapter = resource === 'project'
         ? createProjectRelationshipSqlAdapter(alias)
