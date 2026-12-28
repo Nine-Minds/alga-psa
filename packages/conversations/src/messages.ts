@@ -7,6 +7,7 @@ import { buildWorkflowPayload } from '@alga-psa/event-schemas';
 import { buildTicketConversationMessageAddedPayload } from '@alga-psa/shared/lib/tickets/ticketWorkflowEventPayloads';
 import { extractMentionUserIds } from '@alga-psa/shared/lib/mentionUserIds';
 import { isConversationUuid, resolveConversationAccess } from './access';
+import { recordConversationMessageAttention } from './attention';
 import { assertConversationPostable } from './conversations';
 import { ConversationError } from './errors';
 import { dispatchConversationMessageEvent } from './messageWorkflowDelivery';
@@ -192,6 +193,11 @@ export async function publishConversationMessage(
         }))),
         workflow_event_due_at: now,
       });
+    // The last write: it locks the conversation row until commit.
+    await recordConversationMessageAttention(trx, {
+      tenant, conversationId: conversation.conversationId, commentId, origin: 'internal_post',
+      authorUserId: authorId, occurredAt: now,
+    });
     queueConversationMessageEvent(trx, outer, { tenant, operationId, commentId });
     return { commentId, threadId };
   };
