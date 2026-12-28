@@ -189,6 +189,13 @@ const CONVERSATION_AWARE_READERS: Allowance[] = [
     reason: 'Counts messages only for conversations the viewer was already resolved to read. Returns no content.',
   },
   {
+    file: 'ee/server/src/lib/conversationAi/context.ts',
+    scope: 'loadConversationAiContext',
+    reads: 3,
+    guards: 0,
+    reason: 'Reads published ticket-local source candidates and admits text through asker and destination audience checks.',
+  },
+  {
     file: 'packages/conversations/src/drafts.ts',
     scope: 'consumePreparedConversationDraft',
     reads: 2,

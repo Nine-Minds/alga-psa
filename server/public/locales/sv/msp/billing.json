@@ -1090,6 +1090,7 @@
       "paymentNotFound": "Ingen reglerad AlgaPay-betalning med den referensen hittades på fakturan.",
       "currencyMismatch": "Betalningens valuta stämmer inte med fakturans valuta och kräver manuell granskning.",
       "openDisputeBlocksRefund": "Det går inte att återbetala en betalning medan en tvist är öppen.",
+      "refundRefreshRequired": "Uppdatera fakturan och välj den avräknade betalningen igen. Om återbetalning fortfarande inte är tillgänglig, kontrollera AlgaPay-historiken innan du försöker igen.",
       "refundExceedsRemaining": "Återbetalningsbeloppet överskrider betalningens återstående återbetalningsbara saldo."
     },
     "adjustments": {

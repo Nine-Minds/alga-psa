@@ -308,6 +308,7 @@
     "client_merges",
     "comment_attachment_drafts",
     "content_reports",
+    "conversation_ai_runs",
     "conversation_drafts",
     "conversation_file_publications",
     "conversation_files",

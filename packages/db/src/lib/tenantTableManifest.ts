@@ -626,6 +626,7 @@ export const TENANT_TABLE_MANIFEST: readonly TenantTableEntry[] = [
   { table: 'email_reply_tokens', deletion: 'ordered', clientKeyed: { by: 'alternatives', parents: [[{ column: 'ticket_id', table: 'tickets' }], [{ column: 'project_id', table: 'projects' }], [{ column: 'comment_id', table: 'comments' }, { column: 'ticket_id', table: 'tickets' }]] } },
   { table: 'comments', deletion: 'ordered', export: { rank: 7 }, clientKeyed: { by: 'parent', chain: [{ column: 'ticket_id', table: 'tickets' }] } },
   { table: 'comment_threads', deletion: 'ordered', clientKeyed: { by: 'alternatives', parents: [[{ column: 'ticket_id', table: 'tickets' }], [{ column: 'project_task_id', table: 'project_tasks', parentColumn: 'task_id' }, { column: 'phase_id', table: 'project_phases' }, { column: 'project_id', table: 'projects' }]] } },
+  { table: 'conversation_ai_runs', deletion: 'ordered', export: { rank: 8.5 }, citus: 'distributed' },
   { table: 'conversation_drafts', deletion: 'ordered', export: { rank: 8 }, citus: 'distributed' },
   { table: 'conversation_message_publications', deletion: 'ordered', export: { rank: 8 }, citus: 'distributed' },
   { table: 'conversation_message_events', deletion: 'ordered', export: { rank: 8.1 }, citus: 'distributed' },

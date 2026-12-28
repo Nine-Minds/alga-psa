@@ -258,6 +258,7 @@
     "conversation_file_publications": "distributed",
     "conversation_files": "distributed",
     "conversation_message_events": "distributed",
+    "conversation_ai_runs": "distributed",
     "conversation_message_publications": "distributed",
     "conversation_participants": "distributed",
     "conversations": "distributed",

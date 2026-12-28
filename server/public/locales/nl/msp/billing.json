@@ -1090,6 +1090,7 @@
       "paymentNotFound": "Er is op deze factuur geen afgewikkelde AlgaPay-betaling met die referentie gevonden.",
       "currencyMismatch": "De valuta van de betaling komt niet overeen met die van de factuur en vereist handmatige controle.",
       "openDisputeBlocksRefund": "Een betaling kan niet worden terugbetaald zolang er een geschil openstaat.",
+      "refundRefreshRequired": "Vernieuw de factuur en selecteer de verwerkte betaling opnieuw. Als terugbetaling nog steeds niet beschikbaar is, controleer dan eerst de AlgaPay-geschiedenis.",
       "refundExceedsRemaining": "Het terugbetalingsbedrag overschrijdt het resterende terugbetaalbare saldo van deze betaling."
     },
     "adjustments": {
