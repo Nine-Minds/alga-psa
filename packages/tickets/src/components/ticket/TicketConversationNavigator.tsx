@@ -162,7 +162,8 @@ function ConversationSurface({ id, ticketId, namedConversations, canStart, isInD
     return () => { alive.current = false; };
   }, []);
 
-  useEffect(() => {
+  // Cancel the previous list read in the same commit that invalidates it.
+  useLayoutEffect(() => {
     let active = true;
     namedConversations.listTicketConversations(ticketId).then((result) => {
       if (!active) return;
@@ -197,14 +198,10 @@ function ConversationSurface({ id, ticketId, namedConversations, canStart, isInD
     // A missing message and revoked conversation access share the same response.
     // Keep the unavailable destination settled while the list is revalidated.
     setUnavailableTarget(targetKey);
-    if (target.commentId !== null || selected === ALL_ACTIVITY) {
-      setRows([]);
-      setListStatus('loading');
-      setRefresh((value) => value + 1);
-    } else {
-      setRows((readable) => readable.filter((row) => row.conversationId !== selected));
-    }
-  }, [selected, target.commentId, targetKey]);
+    setRows([]);
+    setListStatus('loading');
+    setRefresh((value) => value + 1);
+  }, [targetKey]);
 
   return (
     <>

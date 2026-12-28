@@ -7,7 +7,9 @@ import { test, expect, type Page } from '@playwright/test';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { forcedValue } from '@alga-psa/core/capability';
 import { tenantDb } from '@alga-psa/db';
-import { applyTestEnvDefaults, createTenantAndLogin, createTestDbConnection, getBaseUrl } from './helpers/testSetup';
+import { retainBuiltinResolverSubject } from '@alga-psa/authorization/subject';
+import { CO_MANAGED_SEAT_RESOLVER_ID } from '@alga-psa/co-managed/seatAuthority';
+import { applyTestEnvDefaults, createTenantAndLogin, createTestDbConnection, createTestTenant, getBaseUrl } from './helpers/testSetup';
 
 applyTestEnvDefaults();
 
@@ -25,6 +27,20 @@ async function chooseConversation(page: Page, name: string | RegExp) {
   } else {
     await button.click();
   }
+}
+
+async function expectReadableChoices(page: Page, visible: RegExp[], hidden: RegExp[] = []) {
+  const nav = page.getByRole('navigation', { name: 'Conversations' });
+  const selector = page.getByRole('combobox', { name: 'Conversations', exact: true });
+  await expect(nav.or(selector)).toBeVisible();
+  const narrow = await selector.isVisible();
+  if (narrow) await selector.click();
+  const choice = (name: RegExp) => narrow
+    ? page.getByRole('option', { name })
+    : nav.getByRole('button', { name });
+  for (const name of visible) await expect(choice(name)).toBeVisible();
+  for (const name of hidden) await expect(choice(name)).toHaveCount(0);
+  if (narrow) await page.keyboard.press('Escape');
 }
 
 for (const layout of ['entry', 'grid'] as const) {
@@ -138,14 +154,21 @@ for (const layout of ['entry', 'grid'] as const) {
       await expect(entries.nth(1)).toContainText(namedText);
       await expect(activity.getByRole('textbox')).toHaveCount(0);
       await expect(activity.getByRole('button')).toHaveText(['Reply', 'Reply']);
+      const mainLink = `${ticketUrl}#comment-${mainId}`;
+      const nativeComment = page.locator(`[id="${mainId}"]`);
+      await entries.nth(0).getByRole('button', { name: 'Reply' }).click();
+      await expect(page).toHaveURL(mainLink);
+      await expect(nativeComment).toHaveAttribute('aria-current', 'true');
+      await expect(nativeComment).toBeInViewport();
+
+      await chooseConversation(page, 'All activity');
       await entries.nth(1).getByRole('button', { name: 'Reply' }).click();
       await expect(page).toHaveURL(namedLink);
       await expect(linked).toBeFocused();
 
-      const mainLink = `${ticketUrl}#comment-${mainId}`;
       await page.goto(mainLink);
-      await expect(page.locator(`[id="${mainId}"]`)).toHaveAttribute('aria-current', 'true');
-      await expect(page.locator(`[id="${mainId}"]`)).toBeInViewport();
+      await expect(nativeComment).toHaveAttribute('aria-current', 'true');
+      await expect(nativeComment).toBeInViewport();
 
       // A real conversation belonging to another ticket and an unknown id have the same presentation.
       for (const deniedId of [conversationId, randomUUID()]) {
@@ -158,6 +181,95 @@ for (const layout of ['entry', 'grid'] as const) {
         await expect(page.getByText(namedText, { exact: true })).toHaveCount(0);
         await expect(page.getByText(name, { exact: true })).toHaveCount(0);
       }
+
+      await test.step('Revoke both private conversations in the open ticket', async () => {
+        const privateName = 'Internal handoff';
+        const sharedName = 'Client IT follow-up';
+        await scoped.table('conversations').insert([
+          { name: privateName, audience: 'organization_private' },
+          { name: sharedName, audience: 'shared_it' },
+        ].map((row) => ({
+          ...row, tenant, conversation_id: randomUUID(), owner_type: 'ticket', owner_id: ticketId,
+          kind: 'internal', created_by: userId, creation_operation_id: randomUUID(),
+        })));
+
+        await page.goto(ticketUrl);
+        const revoked = [/^Internal investigation ·/, /^Internal handoff ·/];
+        const stillReadable = /^Client IT follow-up ·/;
+        await expectReadableChoices(page, [...revoked, stillReadable]);
+
+        // This disposable viewer becomes a seat technician for the ticket's client.
+        // Record scope stays readable while both organization-private destinations become unreadable.
+        const arrangementId = randomUUID();
+        const assignmentId = randomUUID();
+        await db.transaction(async (trx) => {
+          const table = tenantDb(trx, tenant).table;
+          await table('co_managed_seat_arrangements').insert({
+            tenant, arrangement_id: arrangementId, client_id: tenantData.client!.clientId,
+            allocation_id: randomUUID(), state: 'active',
+          });
+          await table('co_managed_seat_board_scopes').insert({
+            tenant, arrangement_id: arrangementId, board_id: boardId, can_create: false,
+          });
+          await retainBuiltinResolverSubject(trx, { tenant, userId }, CO_MANAGED_SEAT_RESOLVER_ID);
+          await table('co_managed_seat_assignments').insert({
+            tenant, assignment_id: assignmentId, arrangement_id: arrangementId, user_id: userId, state: 'active',
+          });
+        });
+        try {
+          await chooseConversation(page, /^Internal investigation ·/);
+          await expect(page).toHaveURL(namedUrl);
+          const alert = page.getByRole('alert').filter({ hasText: neutral });
+          await expect(alert).toHaveText(neutral);
+          await expectReadableChoices(page, [stillReadable], revoked);
+          await expect(page.getByText(namedText, { exact: true })).toHaveCount(0);
+          await expect(page.locator(destination)).toHaveCount(0);
+          await expect(alert).toHaveText(neutral);
+        } finally {
+          await db.transaction(async (trx) => {
+            const table = tenantDb(trx, tenant).table;
+            await table('co_managed_seat_assignments').where({ assignment_id: assignmentId }).delete();
+            await table('co_managed_seat_board_scopes').where({ arrangement_id: arrangementId }).delete();
+            await table('co_managed_seat_arrangements').where({ arrangement_id: arrangementId }).delete();
+          });
+        }
+      });
+
+      await test.step('Follow the native link after sharing the ticket', async () => {
+        const sponsor = await createTestTenant(db, { companyName: 'Conversation activity sponsor' });
+        const relationshipId = randomUUID();
+        await db.transaction(async (trx) => {
+          const table = tenantDb(trx, tenant).table;
+          await table('co_management_relationships').insert({
+            tenant, relationship_id: relationshipId, sponsor_tenant: sponsor.tenant.tenantId,
+            sponsor_client_id: sponsor.client!.clientId, state: 'active', visibility_mode: 'escalation_only',
+            accepted_by: userId, accepted_at: new Date(),
+          });
+          await table('co_management_ticket_work').insert({
+            tenant, relationship_id: relationshipId, ticket_id: ticketId, work_id: randomUUID(),
+            revision: 1, responsibility: 'msp', first_escalated_at: new Date(), last_transition_at: new Date(),
+          });
+        });
+
+        await page.goto(mainLink);
+        await expect(nativeComment).toHaveAttribute('aria-current', 'true');
+        await expect(nativeComment).toBeInViewport();
+        await expect(nativeComment).toBeFocused();
+        await expect(page.getByText(mainText, { exact: true })).toBeVisible();
+        await expect(page.getByRole('navigation', { name: 'Conversations' })).toHaveCount(0);
+        await expect(page.getByRole('combobox', { name: 'Conversations' })).toHaveCount(0);
+        await expect(page.getByRole('button', { name: 'New conversation' })).toHaveCount(0);
+        await expect(page.getByText(name, { exact: false })).toHaveCount(0);
+        await expect(page.getByText(namedText, { exact: true })).toHaveCount(0);
+
+        for (const suffix of [`#comment-${commentId}`, `#comment-${randomUUID()}`, '&conversation=all', `&conversation=${conversationId}`]) {
+          await page.goto(`${ticketUrl}${suffix}`);
+          await expect(page.getByRole('alert').filter({ hasText: neutral })).toHaveText(neutral);
+          await expect(page.locator(destination)).toHaveCount(0);
+          await expect(page.getByText(name, { exact: false })).toHaveCount(0);
+          await expect(page.getByText(namedText, { exact: true })).toHaveCount(0);
+        }
+      });
     } finally {
       await db.destroy();
     }

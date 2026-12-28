@@ -283,13 +283,38 @@ describe('S15 ticket conversation navigator', () => {
     expect(list).toHaveBeenCalledTimes(1);
   });
 
-  it('removes a row when the detail action no longer grants access', async () => {
-    list.mockResolvedValue([privateRow]);
+  it('clears all cached names when a previously selectable unanchored destination is revoked', async () => {
+    const secondPrivateRow = row('conversation-c', 'Dispatch notes');
+    const refreshed = deferred<Conversation[]>();
+    const initialRows = [privateRow, secondPrivateRow, sharedRow];
+    let authorizedRows = initialRows;
+    list.mockResolvedValueOnce(initialRows).mockReturnValueOnce(refreshed.promise);
+    read.mockImplementation(async (_ticketId, id) => {
+      const conversation = authorizedRows.find(({ conversationId }) => conversationId === id);
+      return conversation ? detail(conversation, 'Discussion text') : null;
+    });
     render(view(serving));
-    fireEvent.click(await screen.findByRole('button', { name: /Escalation/ }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('This conversation is unavailable');
-    expect(screen.queryByText(/Escalation/)).toBeNull();
+    const revokedChoice = await screen.findByRole('button', { name: /Escalation/ });
+    expect(screen.getByRole('button', { name: /Dispatch notes/ })).toBeVisible();
+    expect(screen.getByRole('button', { name: /Triage/ })).toBeVisible();
+
+    authorizedRows = [sharedRow];
+    fireEvent.click(revokedChoice);
+    const unavailable = await screen.findByRole('alert');
+    expect(unavailable).toHaveTextContent(/^This conversation is unavailable\.$/);
+    expect(screen.queryByText(/Escalation|Dispatch notes|Triage|Discussion text/)).toBeNull();
     expect(screen.queryByRole('textbox')).toBeNull();
+    expect(list).toHaveBeenCalledTimes(2);
+    expect(read).toHaveBeenCalledExactlyOnceWith('ticket-a', privateRow.conversationId, undefined);
+
+    await act(async () => refreshed.resolve(authorizedRows));
+    expect(screen.getByRole('button', { name: /Triage/ })).toBeVisible();
+    expect(screen.queryByText(/Escalation|Dispatch notes|Discussion text/)).toBeNull();
+    expect(screen.getByRole('alert')).toBe(unavailable);
+    expect(location.search).toContain('conversation=conversation-a');
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(list).toHaveBeenCalledTimes(2);
+
     fireEvent.click(screen.getByRole('button', { name: 'Back to Ticket' }));
     expect(screen.getByRole('textbox')).toBeVisible();
   });
@@ -419,6 +444,30 @@ describe('S17 ticket conversation destinations', () => {
     expect(Boolean(screen.queryByRole('button', { name: /Escalation/ }))).toBe(!revoked);
     expect(screen.getByRole('alert')).toHaveTextContent('This conversation is unavailable.');
     expect(read).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps a newer history selection when the authorized list finishes refreshing', async () => {
+    const refreshed = deferred<Conversation[]>();
+    list.mockResolvedValueOnce([privateRow, sharedRow]).mockReturnValueOnce(refreshed.promise);
+    read.mockResolvedValueOnce(null).mockResolvedValueOnce(detail(sharedRow, 'Still readable'));
+    render(view(serving));
+    fireEvent.click(await screen.findByRole('button', { name: /Escalation/ }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('This conversation is unavailable.');
+
+    act(() => {
+      history.pushState(null, '', '?conversation=conversation-b');
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+    await act(async () => refreshed.resolve([sharedRow]));
+    expect(await screen.findByRole('heading', { name: 'Triage' })).toBeVisible();
+    expect(screen.getByText('Still readable')).toBeVisible();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(location.search).toBe('?conversation=conversation-b');
+    expect(read.mock.calls).toEqual([
+      ['ticket-a', privateRow.conversationId, undefined],
+      ['ticket-a', sharedRow.conversationId, undefined],
+    ]);
+    expect(list).toHaveBeenCalledTimes(2);
   });
 
   it('refreshes the navigator after an unavailable All activity anchor and reloads only readable activity', async () => {

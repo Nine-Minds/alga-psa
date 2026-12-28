@@ -4,6 +4,7 @@ import { isConversationUuid, isTicketConversationsOpen, resolveConversationAcces
   type ConversationActor, type ConversationOwnerRef } from '@alga-psa/conversations/server';
 import { commentAudienceVisibleSql, mainStreamThreadSql } from '@alga-psa/shared/lib/commentAudience';
 import { isReplyTokenMarker } from '../commentNoise';
+import { getNativeTicketReadAccess } from './ticketAccessProvider';
 import './registerTicketConversationAccess';
 
 export interface TicketConversationActivityEntry {
@@ -17,7 +18,7 @@ export interface TicketConversationActivityEntry {
 
 /**
  * A complete, chronological read for All activity. A main-stream link checks one
- * published target through the same authority and never reads named messages.
+ * published target using native ticket authority, including on shared tickets.
  */
 export async function readTicketConversationActivity(
   db: Knex, actor: ConversationActor, owner: ConversationOwnerRef, mainCommentId?: string,
@@ -26,11 +27,14 @@ export async function readTicketConversationActivity(
   if (isMainLink && !isConversationUuid(mainCommentId)) return null;
   if (!await isTicketConversationsOpen(owner.tenant, 'serve') &&
       !(isMainLink && await isTicketConversationsOpen(owner.tenant, 'start'))) return null;
-  const access = await resolveConversationAccess(owner, actor, { db });
-  if (access.status !== 'allowed') return null;
+  const access = isMainLink ? null : await resolveConversationAccess(owner, actor, { db });
+  if (access && access.status !== 'allowed') return null;
+  const nativeAccess = isMainLink ? await getNativeTicketReadAccess(db, owner, actor) : null;
+  const reader = access ? access.reader : await nativeAccess?.readAudience();
+  if (!reader) return null;
 
   const scoped = tenantDb(db, owner.tenant);
-  if (!isMainLink) {
+  if (access) {
     const readable = await scoped.table('conversations').where({
       owner_type: owner.ownerType, owner_id: owner.ownerId,
     }).whereIn('audience', access.audiences).first('conversation_id');
@@ -48,15 +52,12 @@ export async function readTicketConversationActivity(
     on: (join) => join.andOn('root.ticket_id', '=', 'message.ticket_id'),
   });
   messages.where((query) => query.whereNull('thread.thread_id').orWhere('thread.ticket_id', owner.ownerId));
-  messages.whereRaw('?', [commentAudienceVisibleSql(db, access.reader, {
+  messages.whereRaw('?', [commentAudienceVisibleSql(db, reader, {
     thread: 'thread', root: 'root', comment: 'message', ownerTenant: 'message.tenant',
     ownerClient: 'ticket.client_id',
   })]);
 
-  if (isMainLink) {
-    messages.where('message.comment_id', mainCommentId).whereRaw('?', [mainStreamThreadSql(db, 'thread')])
-      .select(db.raw('NULL AS "conversationId", NULL AS "conversationName"'));
-  } else {
+  if (access) {
     scoped.tenantJoin(messages, 'conversations as conversation', 'thread.conversation_id', 'conversation.conversation_id', {
       type: 'left', rootTenantColumn: 'message.tenant',
     });
@@ -68,6 +69,9 @@ export async function readTicketConversationActivity(
       .where('thread.is_internal', true)
       .where('message.is_internal', true)));
     messages.select('conversation.conversation_id as conversationId', 'conversation.name as conversationName');
+  } else {
+    messages.where('message.comment_id', mainCommentId).whereRaw('?', [mainStreamThreadSql(db, 'thread')])
+      .select(db.raw('NULL AS "conversationId", NULL AS "conversationName"'));
   }
 
   const rows: Array<Omit<TicketConversationActivityEntry, 'createdAt'> & { createdAt: Date }> = await messages
