@@ -8,7 +8,8 @@ import type { IDocument, IFolderNode } from '@alga-psa/types';
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   useTranslation: () => ({
-    t: (_key: string, fallback?: string) => fallback ?? _key,
+    t: (_key: string, fallback?: string | { defaultValue?: string }) =>
+      (typeof fallback === 'object' ? fallback.defaultValue : fallback) ?? _key,
   }),
 }));
 

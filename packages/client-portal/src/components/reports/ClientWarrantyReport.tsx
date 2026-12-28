@@ -228,7 +228,7 @@ export function ClientWarrantyReport({ id = 'client-warranty-report' }: { id?: s
 
   if (error) {
     return (
-      <div id={`${id}-error`} role="alert" className="rounded-md border border-[rgb(var(--color-border-200))] p-6">
+      <div id={`${id}-error`} role="alert" className="rounded-md border border-[rgb(var(--color-border-200))] p-card">
         <p className="text-sm text-[rgb(var(--color-text-700))]">{error}</p>
       </div>
     );
@@ -255,7 +255,7 @@ export function ClientWarrantyReport({ id = 'client-warranty-report' }: { id?: s
   const maxBucketCount = Math.max(...report.buckets.map((bucket) => bucket.count), 1);
 
   return (
-    <div id={id} className="space-y-4">
+    <div id={id} className="space-y-block">
       <p id={`${id}-as-of`} className="text-sm text-[rgb(var(--color-text-500))]">
         {subtitle}
       </p>
@@ -265,21 +265,21 @@ export function ClientWarrantyReport({ id = 'client-warranty-report' }: { id?: s
       {report.total === 0 ? (
         <div
           id={`${id}-empty`}
-          className="flex flex-col items-center gap-2 rounded-md border border-[rgb(var(--color-border-200))] py-10 text-center"
+          className="flex flex-col items-center gap-toolbar rounded-md border border-[rgb(var(--color-border-200))] p-card text-center"
         >
           <ShieldCheck className="h-8 w-8 text-[rgb(var(--color-text-400))]" />
           <p className="text-sm text-[rgb(var(--color-text-600))]">{emptyText}</p>
         </div>
       ) : (
         <>
-          <div className="rounded-md border border-[rgb(var(--color-border-200))] p-4">
+          <div className="rounded-md border border-[rgb(var(--color-border-200))] p-card">
             <h3 className="text-sm font-semibold text-[rgb(var(--color-text-900))]">
               {t('reports.warranty.sections.buckets', { defaultValue: 'Devices by time remaining' })}
             </h3>
-            <div className="mt-3 space-y-3">
+            <div className="mt-head space-y-head">
               {report.buckets.map((bucket) => (
                 <div key={bucket.bucket} data-bucket={bucket.bucket} id={`${id}-bucket-${bucket.bucket}`}>
-                  <div className="mb-1 flex items-center justify-between gap-3 text-sm">
+                  <div className="mb-label flex items-center justify-between gap-block text-sm">
                     <span className="truncate text-[rgb(var(--color-text-700))]">{bucketLabel(bucket.bucket)}</span>
                     <span className="font-medium text-[rgb(var(--color-text-900))]">{bucket.count}</span>
                   </div>

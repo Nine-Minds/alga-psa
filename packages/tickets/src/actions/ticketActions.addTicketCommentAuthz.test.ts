@@ -128,7 +128,7 @@ function clientUser(overrides: Record<string, unknown> = {}) {
 const internalUser = { user_id: 'internal-1', user_type: 'internal', tenant: 'tenant-1', roles: [{ role_id: 'r' }] };
 const visibility = () => ({
   effectiveTicketScope: 'contact', ticketScope: 'contact', contactId: 'contact-1', clientId: 'client-1',
-  visibleBoardIds: ['board-1'], grantedTicketProfileIds: [], isClientAdmin: false, visibilityGroupId: 'group-1',
+  visibleBoardIds: ['board-1'], grantedTicketProfileIds: [], isClientAdmin: false, visibilityGroupIds: ['group-1'],
 });
 const ticket = (overrides: Record<string, unknown> = {}) => ({
   ticket_id: 'ticket-1', tenant: 'tenant-1', client_id: 'client-1', board_id: 'board-1',

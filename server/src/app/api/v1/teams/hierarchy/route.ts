@@ -7,7 +7,7 @@ import { ApiTeamController } from '@/lib/api/controllers/ApiTeamController';
 
 const controller = new ApiTeamController();
 
-export const GET = controller.getHierarchy();
+export const GET = controller.getTeamHierarchy();
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

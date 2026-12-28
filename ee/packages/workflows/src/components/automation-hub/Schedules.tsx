@@ -12,6 +12,8 @@ import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import CustomSelect, { type SelectOption } from '@alga-psa/ui/components/CustomSelect';
 import { DeleteEntityDialog } from '@alga-psa/ui';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { ListCard, ListCardBody, ListPage, ListToolbarSurface } from '@alga-psa/ui/components/ListToolbar';
+import { PageHeaderActions } from '@alga-psa/ui/components/PageHeaderActions';
 import type { ColumnDefinition, DeletionValidationResult } from '@alga-psa/types';
 import type { WorkflowScheduleStateRecord } from '@alga-psa/workflows/persistence';
 import {
@@ -524,101 +526,94 @@ export default function Schedules({
       label={t('schedules.heading.reflectionLabel', { defaultValue: 'Workflow schedules' })}
       className="h-full min-h-0"
     >
-      <div className="flex h-full min-h-0 flex-col">
-        <div className="mb-4 flex items-center justify-between gap-3">
-          <div>
-            <h2 className="text-lg font-semibold text-[rgb(var(--color-text-900))]">
-              {t('schedules.heading.title', { defaultValue: 'Schedules' })}
-            </h2>
-            <p className="text-sm text-[rgb(var(--color-text-500))]">
-              {t('schedules.heading.description', {
-                defaultValue: 'Manage reusable workflow schedules and their saved payloads.',
-              })}
-            </p>
-          </div>
+      <ListPage className="h-full min-h-0">
+        <PageHeaderActions>
           <Button id="create-schedule-btn" onClick={openCreateDialog}>
             <Plus className="mr-2 h-4 w-4" />
             {t('schedules.actions.new', { defaultValue: 'New schedule' })}
           </Button>
-        </div>
+        </PageHeaderActions>
 
-        <div className="mb-4 grid grid-cols-1 gap-3 md:grid-cols-[minmax(0,1fr)_220px_180px_180px]">
-          <SearchInput
-            value={searchTerm}
-            onChange={(event) => {
-              setSearchTerm(event.target.value);
-              updateUrlParams({ [SCHEDULE_SEARCH_PARAM]: event.target.value });
-            }}
-            placeholder={t('schedules.filters.searchPlaceholder', { defaultValue: 'Search schedules...' })}
-            className="w-full"
-          />
-          <CustomSelect
-            id="schedules-filter-workflow"
-            value={workflowFilter || 'all'}
-            onValueChange={(value) => {
-              const nextValue = value === 'all' ? '' : value;
-              setWorkflowFilter(nextValue);
-              updateUrlParams({ [SCHEDULE_WORKFLOW_PARAM]: nextValue });
-            }}
-            options={workflowFilterOptions}
-          />
-          <CustomSelect
-            id="schedules-filter-trigger"
-            value={triggerFilter}
-            onValueChange={(value) => {
-              setTriggerFilter(value as TriggerFilter);
-              updateUrlParams({ [SCHEDULE_TRIGGER_PARAM]: value });
-            }}
-            options={triggerOptions}
-          />
-          <CustomSelect
-            id="schedules-filter-status"
-            value={statusFilter}
-            onValueChange={(value) => {
-              setStatusFilter(value as StatusFilter);
-              updateUrlParams({ [SCHEDULE_STATUS_PARAM]: value });
-            }}
-            options={statusOptions}
-          />
-        </div>
-
-        {error && (
-          <div className="mb-4 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
-            {error}
-          </div>
-        )}
-
-        {schedules.length === 0 ? (
-          <div className="flex flex-1 items-center justify-center rounded-lg border border-[rgb(var(--color-border-200))] bg-white p-8 text-center">
-            <div className="max-w-md space-y-2">
-              <div className="text-lg font-semibold text-[rgb(var(--color-text-900))]">
-                {t('schedules.states.empty', { defaultValue: 'No schedules found' })}
-              </div>
-              <div className="text-sm text-[rgb(var(--color-text-500))]">
-                {t('schedules.states.emptyDescription', {
-                  defaultValue: 'Create a one-time or recurring schedule to run a published workflow with saved input data.',
-                })}
-              </div>
-            </div>
-          </div>
-        ) : (
-          <div className="min-h-0 flex-1 overflow-hidden rounded-lg border border-[rgb(var(--color-border-200))] bg-white">
-            <div className="h-full min-h-0 overflow-y-auto">
-              <DataTable
-                id="workflow-schedules-table"
-                data={pagedSchedules}
-                columns={columns}
-                pagination={true}
-                currentPage={currentPage}
-                onPageChange={setCurrentPage}
-                pageSize={pageSize}
-                totalItems={schedules.length}
-                onRowClick={(record) => openEditDialog(record.id)}
+        <ListCard className="flex min-h-0 flex-col">
+          <ListToolbarSurface>
+            <div className="grid grid-cols-1 gap-x-toolbar gap-y-head md:grid-cols-[minmax(0,1fr)_220px_180px_180px]">
+              <SearchInput
+                value={searchTerm}
+                onChange={(event) => {
+                  setSearchTerm(event.target.value);
+                  updateUrlParams({ [SCHEDULE_SEARCH_PARAM]: event.target.value });
+                }}
+                placeholder={t('schedules.filters.searchPlaceholder', { defaultValue: 'Search schedules...' })}
+                className="w-full"
+              />
+              <CustomSelect
+                id="schedules-filter-workflow"
+                value={workflowFilter || 'all'}
+                onValueChange={(value) => {
+                  const nextValue = value === 'all' ? '' : value;
+                  setWorkflowFilter(nextValue);
+                  updateUrlParams({ [SCHEDULE_WORKFLOW_PARAM]: nextValue });
+                }}
+                options={workflowFilterOptions}
+              />
+              <CustomSelect
+                id="schedules-filter-trigger"
+                value={triggerFilter}
+                onValueChange={(value) => {
+                  setTriggerFilter(value as TriggerFilter);
+                  updateUrlParams({ [SCHEDULE_TRIGGER_PARAM]: value });
+                }}
+                options={triggerOptions}
+              />
+              <CustomSelect
+                id="schedules-filter-status"
+                value={statusFilter}
+                onValueChange={(value) => {
+                  setStatusFilter(value as StatusFilter);
+                  updateUrlParams({ [SCHEDULE_STATUS_PARAM]: value });
+                }}
+                options={statusOptions}
               />
             </div>
-          </div>
-        )}
-      </div>
+          </ListToolbarSurface>
+          <ListCardBody className="flex min-h-0 flex-col">
+            {error && (
+              <div className="rounded-lg border border-destructive/30 bg-destructive/10 p-tile text-sm text-destructive">
+                {error}
+              </div>
+            )}
+
+            {schedules.length === 0 ? (
+              <div className="flex items-center justify-center p-card text-center">
+                <div className="max-w-md space-y-label">
+                  <div className="text-lg font-semibold text-[rgb(var(--color-text-900))]">
+                    {t('schedules.states.empty', { defaultValue: 'No schedules found' })}
+                  </div>
+                  <div className="text-sm text-[rgb(var(--color-text-500))]">
+                    {t('schedules.states.emptyDescription', {
+                      defaultValue: 'Create a one-time or recurring schedule to run a published workflow with saved input data.',
+                    })}
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="min-h-0 overflow-y-auto">
+                <DataTable
+                  id="workflow-schedules-table"
+                  data={pagedSchedules}
+                  columns={columns}
+                  pagination={true}
+                  currentPage={currentPage}
+                  onPageChange={setCurrentPage}
+                  pageSize={pageSize}
+                  totalItems={schedules.length}
+                  onRowClick={(record) => openEditDialog(record.id)}
+                />
+              </div>
+            )}
+          </ListCardBody>
+        </ListCard>
+      </ListPage>
 
       <WorkflowScheduleDialog
         isOpen={isDialogOpen}

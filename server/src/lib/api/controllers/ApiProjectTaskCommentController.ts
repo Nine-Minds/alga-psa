@@ -18,7 +18,7 @@ import {
   toggleProjectTaskCommentReactionSchema,
   updateProjectTaskCommentSchema,
 } from '../schemas/projectTaskComment';
-import { runWithTenant } from '../../db';
+import { runWithApiContext } from '../middleware/apiWriteOrigin';
 import {
   AuthenticatedApiRequest,
   ValidationError,
@@ -77,7 +77,7 @@ export class ApiProjectTaskCommentController extends ApiBaseController {
       try {
         const apiRequest = await this.authenticate(req) as AuthenticatedApiRequest;
         const ids = this.pathIds(req, needComment);
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           // Authorization (permission per operation, parent-project record access, ownership) is decided
           // inside ProjectTaskCommentService via withTaskCommentAccess, before any comment data is touched.
           return run(ids, apiRequest, req);

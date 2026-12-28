@@ -74,21 +74,21 @@ export async function persistGeneratedSuggestions(
     await trx.raw('select set_config(?, ?, true)', ['app.current_user', 'system']);
     const db = tenantDb(trx, tenant);
     for (const item of unique.values()) {
-      const values = {
-        tenant,
-        generator_key: key,
+      const mutableValues = {
         client_id: item.client_id,
         title: item.title,
         evidence: item.evidence,
         mrr_cents: item.mrr_cents,
         nrr_cents: item.nrr_cents,
         currency_code: item.currency_code,
-        dedupe_key: item.dedupe_key,
         updated_at: now.toISOString(),
       };
       const [created] = await db.table('opportunity_suggestions')
         .insert({
-          ...values,
+          ...mutableValues,
+          tenant,
+          generator_key: key,
+          dedupe_key: item.dedupe_key,
           status: 'pending',
           snoozed_until: null,
           created_at: now.toISOString(),
@@ -125,7 +125,7 @@ export async function persistGeneratedSuggestions(
       if (decision === 'reopen') {
         await db.table('opportunity_suggestions')
           .where({ suggestion_id: existing.suggestion_id })
-          .update({ ...values, status: 'pending', snoozed_until: null });
+          .update({ ...mutableValues, status: 'pending', snoozed_until: null });
         summary.reopened += 1;
         summary.fired += 1;
         continue;
@@ -134,7 +134,7 @@ export async function persistGeneratedSuggestions(
       if (decision === 'refresh') {
         await db.table('opportunity_suggestions')
           .where({ suggestion_id: existing.suggestion_id })
-          .update(values);
+          .update(mutableValues);
       }
       summary.deduped += 1;
     }

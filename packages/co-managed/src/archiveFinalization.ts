@@ -1,3 +1,4 @@
+import { mainStreamThreadSql } from '@alga-psa/shared/lib/commentAudience';
 import { tenantDb } from '@alga-psa/db';
 import type { CoManagedClosureContext } from './relationshipClosure';
 import type { CoManagedSharedResource } from './sharedWork';
@@ -104,7 +105,7 @@ export async function finalizeCoManagedArchive(context: CoManagedClosureContext)
       tenantDb(trx, customerTenant).tenantJoin(comment, 'comments as root', 't.root_comment_id', 'root.comment_id', {
         on: join => join.andOn('root.ticket_id', '=', 'c.ticket_id').andOn('root.thread_id', '=', 'c.thread_id'),
       });
-      const currentComment = await comment.where('root.publish_state', 'published').whereNull('c.deleted_at').whereNull('root.deleted_at')
+      const currentComment = await comment.whereRaw('?', [mainStreamThreadSql(trx, 't')]).where('root.publish_state', 'published').whereNull('c.deleted_at').whereNull('root.deleted_at')
         .forShare('c', 't', 'root').select({ audience: commentAudienceSql(trx, 't', 'root', 'c') }).first();
       if (!currentComment || !['requester', 'shared_it'].includes(currentComment.audience)) continue;
 

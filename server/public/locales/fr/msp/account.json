@@ -99,6 +99,7 @@
   },
   "planTier": {
     "sectionTitle": "Plan et niveau",
+    "sectionDescription": "Votre niveau actuel et les fonctionnalités qu'il comprend.",
     "currentTier": "Niveau actuel",
     "tierDescription": "Votre niveau d'abonnement détermine les fonctionnalités disponibles",
     "soloNotice": "Votre plan Solo inclut les fonctionnalités PSA de base, le concepteur de workflows et l'accès mobile. Passez à Pro pour les intégrations avancées et la collaboration d'équipe.",
@@ -175,6 +176,7 @@
   },
   "licenseDetails": {
     "sectionTitle": "Détails de la licence",
+    "sectionDescription": "Le nombre de licences dont vous disposez, combien sont utilisées et leur coût mensuel.",
     "currentPlan": "Plan actuel",
     "planLabel": "Plan {{plan}}",
     "totalLicenses": "Total des licences",
@@ -188,6 +190,7 @@
   },
   "paymentInfo": {
     "sectionTitle": "Informations de paiement",
+    "sectionDescription": "La carte qui paie votre abonnement et l'adresse e-mail utilisée pour la facturation.",
     "currentPaymentMethod": "Moyen de paiement actuel",
     "expires": "Expire {{month}}/{{year}}",
     "billingEmail": "E-mail de facturation",
@@ -195,6 +198,7 @@
   },
   "subscriptionDetails": {
     "sectionTitle": "Détails de l'abonnement",
+    "sectionDescription": "Votre cycle de facturation, la période en cours et le prochain paiement. Vous pouvez passer ici de la facturation mensuelle à la facturation annuelle, et inversement.",
     "subscriptionStatus": "Statut de l'abonnement",
     "billingCycle": "Cycle de facturation",
     "annual": "Annuel",
@@ -208,6 +212,7 @@
   },
   "invoices": {
     "sectionTitle": "Factures récentes",
+    "sectionDescription": "Les dernières factures de votre abonnement, avec un PDF lorsqu'il existe.",
     "paidOn": "Payée le {{date}}",
     "statusLine": "Statut : {{status}}",
     "viewPdf": "Voir le PDF",
@@ -222,6 +227,7 @@
   },
   "dangerZone": {
     "title": "Zone de danger",
+    "description": "Annulez l'abonnement de toute votre organisation.",
     "body": "L'annulation de votre abonnement désactivera l'accès pour tous les utilisateurs à la fin de la période de facturation actuelle.",
     "cancelSubscription": "Annuler l'abonnement",
     "scheduledBody": "Votre abonnement prendra fin le {{date}}. Tout le monde pourra continuer à utiliser AlgaPSA jusque-là."

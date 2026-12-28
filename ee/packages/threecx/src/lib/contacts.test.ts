@@ -187,7 +187,9 @@ vi.mock('@alga-psa/db', () => ({
   withTransaction: async (_tenant: string, cb: (trx: any) => Promise<unknown>) => cb(hoisted.trx),
 }));
 
+const clearContactGroup = vi.hoisted(() => vi.fn(async () => null));
 vi.mock('@alga-psa/shared/models/contactModel', () => ({
+  clearContactGroupForClientChange: clearContactGroup,
   ContactModel: {
     createContact: hoisted.createContact,
     // trackContactUpdates reads before/after rows through the model (it hydrates phone_numbers).
@@ -593,6 +595,10 @@ describe('mapThreecxContactToClient', () => {
     );
     await mapThreecxContactToClient(TENANT, { contactId: 'contact-a', clientId: 'c-acme' });
     expect(hoisted.store.contacts[0].client_id).toBe('c-acme');
+    // A contact group belongs to the previous client, so the contact leaves it in the same transaction.
+    expect(clearContactGroup).toHaveBeenCalledWith(hoisted.trx, TENANT, {
+      contactId: 'contact-a', previousClientId: null, nextClientId: 'c-acme', source: 'threecx',
+    });
     expect(mappingRows().map((row) => row.alga_entity_id)).toEqual(['contact-b']);
     expect(hoisted.store.client_invoice_copy_recipients.map((row) => row.client_id)).toEqual(['c-acme']);
   });

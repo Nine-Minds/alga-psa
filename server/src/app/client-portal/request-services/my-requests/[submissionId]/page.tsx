@@ -79,19 +79,23 @@ export default async function MyRequestDetailPage(props: MyRequestDetailPageProp
     <div className="space-y-4">
       <div className="flex items-start gap-3">
         <BackNav href="/client-portal/request-services/my-requests" backTo="myRequests" />
-        <h1 className="min-w-0 text-2xl font-semibold">{submission.request_name}</h1>
+        <h1 className="min-w-0 text-2xl font-semibold">{submission.request_name ?? t('myRequests.unnamedRequest')}</h1>
       </div>
 
       <section className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-4">
         <h2 className="text-base font-semibold mb-2">{t('submissionDetail.statusSection')}</h2>
-        <p className="text-sm">
-          {t('submissionDetail.submittedAt', {
-            date: formatDateTime(submission.submitted_at, locale, dateFormat, unknownLabel),
-          })}
-        </p>
-        <p className="text-sm">
-          <Badge variant={status.tone}>{status.label}</Badge>
-        </p>
+        {submission.submitted_at !== undefined && (
+          <p className="text-sm">
+            {t('submissionDetail.submittedAt', {
+              date: formatDateTime(submission.submitted_at, locale, dateFormat, unknownLabel),
+            })}
+          </p>
+        )}
+        {status && (
+          <p className="text-sm">
+            <Badge variant={status.tone}>{status.label}</Badge>
+          </p>
+        )}
         {submission.created_ticket_id && (
           <p className="text-sm">
             {t('ticketReference.label')}{' '}
@@ -108,55 +112,62 @@ export default async function MyRequestDetailPage(props: MyRequestDetailPageProp
         <h2 className="text-base font-semibold mb-2">{t('submissionDetail.submittedAnswersTitle')}</h2>
         <SubmissionAnswerList
           formSchemaSnapshot={submission.form_schema_snapshot}
+          answerFieldsWithoutSnapshot={submission.answer_fields_without_snapshot}
           payload={submission.submitted_payload}
+          withheldAnswerKeys={submission.withheld_answer_keys}
           attachments={submission.attachments}
           format={answerFormat}
           labels={{ noResponse: t('submissionDetail.noResponse'), unnamedAttachment: unnamedAttachmentLabel }}
         />
       </section>
 
-      <section className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-4">
-        <h2 className="text-base font-semibold mb-2">{t('submissionDetail.attachmentsTitle')}</h2>
-        {submission.attachments.length === 0 ? (
-          <p className="text-sm text-[rgb(var(--color-text-600))]">{t('submissionDetail.noAttachments')}</p>
-        ) : (
-          <ul className="space-y-2">
-            {submission.attachments.map((attachment) => (
-              <li key={attachment.submission_attachment_id} className="rounded border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-2">
-                <p className="text-sm font-medium">{attachment.file_name ?? unnamedAttachmentLabel}</p>
-                {attachment.mime_type && (
-                  <p className="text-xs text-[rgb(var(--color-text-600))]">
-                    {t('submissionDetail.fileTypeLabel', { mime: attachment.mime_type })}
-                  </p>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      {submission.attachments !== undefined && (
+        <section className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-4">
+          <h2 className="text-base font-semibold mb-2">{t('submissionDetail.attachmentsTitle')}</h2>
+          {submission.attachments.length === 0 ? (
+            <p className="text-sm text-[rgb(var(--color-text-600))]">{t('submissionDetail.noAttachments')}</p>
+          ) : (
+            <ul className="space-y-2">
+              {submission.attachments.map((attachment) => (
+                <li key={attachment.submission_attachment_id} className="rounded border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-2">
+                  <p className="text-sm font-medium">{attachment.file_name ?? unnamedAttachmentLabel}</p>
+                  {attachment.mime_type && (
+                    <p className="text-xs text-[rgb(var(--color-text-600))]">
+                      {t('submissionDetail.fileTypeLabel', { mime: attachment.mime_type })}
+                    </p>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
 
-      <section className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-4">
-        <h2 className="text-base font-semibold mb-2">{t('submissionDetail.historyTitle')}</h2>
-        {submission.audit_events.length === 0 ? (
-          <p className="text-sm text-[rgb(var(--color-text-600))]">{t('submissionDetail.historyEmpty')}</p>
-        ) : (
-          <ol className="space-y-2">
-            {submission.audit_events.map((event) => (
-              <li key={event.audit_id} className="rounded border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-2">
-                <p className="text-sm font-medium">
-                  {t(`submissionDetail.historyOperations.${event.operation}`)}
-                </p>
-                <p className="text-xs text-[rgb(var(--color-text-600))]">
-                  {formatDateTime(event.timestamp, locale, dateFormat, unknownLabel)}
-                  {event.actor_name
-                    ? ` · ${t('submissionDetail.historyActor', { actor: event.actor_name })}`
-                    : ''}
-                </p>
-              </li>
-            ))}
-          </ol>
-        )}
-      </section>
+      {submission.audit_events && (
+        <section className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-4">
+          <h2 className="text-base font-semibold mb-2">{t('submissionDetail.historyTitle')}</h2>
+          {submission.audit_events.length === 0 ? (
+            <p className="text-sm text-[rgb(var(--color-text-600))]">{t('submissionDetail.historyEmpty')}</p>
+          ) : (
+            <ol className="space-y-2">
+              {submission.audit_events.map((event) => (
+                <li key={event.audit_id} className="rounded border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-2">
+                  <p className="text-sm font-medium">
+                    {t(`submissionDetail.historyOperations.${event.operation}`)}
+                  </p>
+                  {(event.timestamp !== undefined || event.actor_name) && (
+                    <p className="text-xs text-[rgb(var(--color-text-600))]">
+                      {event.timestamp !== undefined && formatDateTime(event.timestamp, locale, dateFormat, unknownLabel)}
+                      {event.timestamp !== undefined && event.actor_name && ' · '}
+                      {event.actor_name && t('submissionDetail.historyActor', { actor: event.actor_name })}
+                    </p>
+                  )}
+                </li>
+              ))}
+            </ol>
+          )}
+        </section>
+      )}
     </div>
   );
 }

@@ -180,6 +180,12 @@
       "cpuCoreCount_one": "〖{{count}} ƈȯřḗ ······〗",
       "cpuCoreCount_other": "〖{{count}} ƈȯřḗş ······〗",
       "cpuCoreCount_many": "〖{{count}} ƈȯřḗş ······〗"
+    },
+    "orderImport": {
+      "setupFee": "〖Şḗŧŭƥ: {{item}} ······〗",
+      "discount": "〖Ḓīşƈȯŭƞŧ ····〗",
+      "imported": "〖Ŧħḗ ȯřḓḗř ẇȧş īḿƥȯřŧḗḓ ȧş ʠŭȯŧḗ {{quote}}. ·················〗",
+      "importedNumbered": "〖Ȯřḓḗř {{order}} ẇȧş īḿƥȯřŧḗḓ ȧş ʠŭȯŧḗ {{quote}}. ····················〗"
     }
   },
   "errors": {

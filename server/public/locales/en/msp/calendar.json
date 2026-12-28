@@ -7,8 +7,6 @@
         "description": "Connect your personal Google or Microsoft calendar to sync your assigned schedule entries. Events you create in Alga will appear on your external calendar when you're assigned to them."
       },
       "buttons": {
-        "googleCalendar": "Google Calendar",
-        "outlookCalendar": "Outlook Calendar",
         "addGoogleCalendar": "Add Google Calendar",
         "addOutlookCalendar": "Add Outlook Calendar"
       },
@@ -107,6 +105,9 @@
       },
       "errors": {
         "notAuthorized": "This calendar provider has not completed OAuth authorization yet. Open its settings and click Authorize, then sync again."
+      },
+      "connection": {
+        "description": "How this calendar is connected, in which direction it syncs and when it last synced."
       }
     },
     "sync": {

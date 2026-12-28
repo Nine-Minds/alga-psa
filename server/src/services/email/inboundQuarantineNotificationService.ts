@@ -35,6 +35,7 @@ const REASON_DESCRIPTIONS: Record<QuarantineReason, string> = {
     'the reply answered a notification that was restricted to a narrower audience than the sender belongs to',
   reply_to_named_conversation:
     'it replied to a separate ticket conversation that does not accept replies this way',
+  conversation_reply_unserved: 'conversation reply processing was unavailable',
   co_managed_token_refused: 'the co-managed reply link it used was refused (expired or no longer valid)',
   co_managed_token_unserved: 'the co-managed reply link it used belongs to a thread this workspace cannot accept replies for',
   co_managed_sender_unauthenticated:

@@ -31,6 +31,7 @@ import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Separator } from '@alga-psa/ui/components/Separator';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Card } from '@alga-psa/ui/components/Card';
+import { SettingsField, SettingsRow } from '@alga-psa/ui/components/SettingsSection';
 import EntityImageUpload from '@alga-psa/ui/components/EntityImageUpload';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -401,7 +402,7 @@ const TeamDetails: React.FC<TeamDetailsProps> = ({ teamId, onUpdate }): React.JS
   ];
 
   return (
-    <Card className="space-y-4 p-4">
+    <Card className="space-y-field p-card">
       {error && <p className="text-accent-500">{error}</p>}
 
       {/* Header: Avatar + Name + Metadata */}
@@ -535,9 +536,8 @@ const TeamDetails: React.FC<TeamDetailsProps> = ({ teamId, onUpdate }): React.JS
       <Separator />
 
       {/* Team Lead + Add Member on one row */}
-      <div className="flex gap-4">
-        <div>
-          <Label className="mb-2 block">{t('teams.details.fields.teamLead')}</Label>
+      <SettingsRow>
+        <SettingsField label={t('teams.details.fields.teamLead')}>
           <UserPicker
             id="team-lead-picker"
             value={selectedManagerId || ''}
@@ -545,14 +545,13 @@ const TeamDetails: React.FC<TeamDetailsProps> = ({ teamId, onUpdate }): React.JS
             users={activeUsers}
             getUserAvatarUrlsBatch={getUserAvatarUrlsBatchAction}
             labelStyle="none"
-            buttonWidth="fit"
+            buttonWidth="full"
             size="sm"
             placeholder={t('teams.details.placeholders.selectTeamLead')}
             unassignedLabel={t('teams.details.placeholders.noTeamLead')}
           />
-        </div>
-        <div>
-          <Label className="mb-2 block">{t('teams.details.fields.addMember')}</Label>
+        </SettingsField>
+        <SettingsField label={t('teams.details.fields.addMember')}>
           <UserPicker
             id="add-member-picker"
             value=""
@@ -560,17 +559,17 @@ const TeamDetails: React.FC<TeamDetailsProps> = ({ teamId, onUpdate }): React.JS
             users={availableUsersForAdd}
             getUserAvatarUrlsBatch={getUserAvatarUrlsBatchAction}
             labelStyle="none"
-            buttonWidth="fit"
+            buttonWidth="full"
             size="sm"
             placeholder={t('teams.details.placeholders.selectUserToAdd')}
           />
-        </div>
-      </div>
+        </SettingsField>
+      </SettingsRow>
 
       {/* Unsaved changes alert */}
       {hasUnsavedChanges && (
         <Alert variant="info" id="unsaved-changes-alert">
-          <AlertDescription className="flex items-center justify-between">
+          <AlertDescription className="flex flex-wrap items-center justify-between gap-toolbar">
             <span>{t('teams.details.alert.unsavedChanges')}</span>
             <FormActions
               id="team-changes"
@@ -598,7 +597,7 @@ const TeamDetails: React.FC<TeamDetailsProps> = ({ teamId, onUpdate }): React.JS
 
       {/* Team Members */}
       <div>
-        <Label className="mb-2">{t('teams.details.table.teamMembers')}</Label>
+        <Label className="mb-label block">{t('teams.details.table.teamMembers')}</Label>
         <DataTable id="team-members-table"
           columns={memberColumns}
           data={displayMembers}
