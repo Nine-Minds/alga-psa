@@ -6,7 +6,7 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
-import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
@@ -95,7 +95,7 @@ export default function ProjectStagingPage({ projectId, containerId }: Props) {
   const [labelBox, setLabelBox] = useState<string | null>(null);
   const [confirmRelease, setConfirmRelease] = useState<string[] | null>(null);
   const [overrideRetry, setOverrideRetry] = useState<{ lineIds: string[]; message: string } | null>(null);
-  const [editLine, setEditLine] = useState<{ line: StagingLineView; quantity: number } | null>(null);
+  const [editLine, setEditLine] = useState<{ line: StagingLineView; quantity: number | undefined } | null>(null);
 
   const boxRefs = useRef(new Map<string, HTMLDivElement>());
   const scrolledTo = useRef<string | null>(null);
@@ -687,12 +687,12 @@ export default function ProjectStagingPage({ projectId, containerId }: Props) {
         >
           <DialogContent className="space-y-2">
             <p className="text-sm">{editLine ? stagingLineTitle(editLine.line) : ''}</p>
-            <Input
+            <NumericInput
               id="staging-edit-quantity-input"
-              type="number"
+              maxDecimals={0}
               min={Math.max(1, editLine?.line.packed_quantity ?? 1)}
-              value={editLine?.quantity ?? 1}
-              onChange={(event) => editLine && setEditLine({ ...editLine, quantity: Math.floor(Number(event.target.value)) })}
+              value={editLine?.quantity}
+              onChange={(quantity) => editLine && setEditLine({ ...editLine, quantity })}
             />
             <p className="text-xs text-muted-foreground">
               {st('changeQuantityHint', 'More reserves more stock (if it is free); less gives the difference back. It cannot go below what is packed.')}
@@ -702,10 +702,10 @@ export default function ProjectStagingPage({ projectId, containerId }: Props) {
             <FormActions
               id="staging-edit-quantity"
               mode="edit"
-              saveDisabled={busy !== null}
+              saveDisabled={busy !== null || !editLine?.quantity}
               onCancel={() => setEditLine(null)}
               onSave={async () => {
-                if (!editLine) return;
+                if (!editLine?.quantity) return;
                 const { line, quantity } = editLine;
                 setEditLine(null);
                 await run('adjust', () => adjustProjectStagingLine(projectId, line.staging_line_id, quantity));

@@ -13,6 +13,7 @@ import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import {
   Clipboard,
@@ -1433,22 +1434,20 @@ export default function TemplateEditor({ template: initialTemplate, onTemplateUp
                                 <div className="grid grid-cols-2 gap-2">
                                   <div>
                                     <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">{t('templates.editor.duration', 'Duration')}</label>
-                                    <Input
-                                      type="number"
-                                      value={editingPhaseDuration || ''}
-                                      onChange={(e) =>
-                                        setEditingPhaseDuration(e.target.value ? parseInt(e.target.value) : undefined)
-                                      }
-                                      placeholder={t('templates.editor.daysPlaceholder', 'Days')}
+                                    <NumericInput
+                                      maxDecimals={0}
+                                      min={0}
+                                      value={editingPhaseDuration}
+                                      onChange={setEditingPhaseDuration}
                                     />
                                   </div>
                                   <div>
                                     <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">{t('templates.editor.startOffset', 'Start offset')}</label>
-                                    <Input
-                                      type="number"
+                                    <NumericInput
+                                      maxDecimals={0}
+                                      min={0}
                                       value={editingPhaseOffset}
-                                      onChange={(e) => setEditingPhaseOffset(parseInt(e.target.value) || 0)}
-                                      placeholder={t('templates.editor.daysPlaceholder', 'Days')}
+                                      onChange={(value) => setEditingPhaseOffset(value ?? 0)}
                                     />
                                   </div>
                                 </div>

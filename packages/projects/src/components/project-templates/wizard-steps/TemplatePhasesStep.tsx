@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Alert, AlertDescription, AlertTitle } from '@alga-psa/ui/components/Alert';
@@ -196,30 +197,21 @@ export function TemplatePhasesStep({
                       <div className="grid grid-cols-2 gap-3">
                         <div>
                           <Label>{t('templates.wizard.phases.duration', 'Duration (days)')}</Label>
-                          <Input
-                            type="number"
-                            min="0"
-                            value={phase.duration_days || ''}
-                            onChange={(e) =>
-                              updatePhase(phase.temp_id, {
-                                duration_days: e.target.value ? parseInt(e.target.value) : undefined,
-                              })
-                            }
-                            placeholder={t('templates.wizard.phases.optionalPlaceholder', 'Optional')}
+                          <NumericInput
+                            maxDecimals={0}
+                            min={0}
+                            value={phase.duration_days}
+                            onChange={(duration_days) => updatePhase(phase.temp_id, { duration_days })}
                           />
                         </div>
 
                         <div>
                           <Label>{t('templates.wizard.phases.startOffset', 'Start offset (days)')}</Label>
-                          <Input
-                            type="number"
-                            min="0"
+                          <NumericInput
+                            maxDecimals={0}
+                            min={0}
                             value={phase.start_offset_days}
-                            onChange={(e) =>
-                              updatePhase(phase.temp_id, {
-                                start_offset_days: parseInt(e.target.value) || 0,
-                              })
-                            }
+                            onChange={(value) => updatePhase(phase.temp_id, { start_offset_days: value ?? 0 })}
                           />
                           <p className="text-xs text-gray-500 mt-1">
                             {t('templates.wizard.phases.daysAfterProjectStart', 'Days after project start')}
