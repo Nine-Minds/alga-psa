@@ -4,6 +4,7 @@ import { hasPermission } from '@alga-psa/authorization/rbac';
 import {
   authorizeTicketRecordAccess, TicketRecordAccessDeniedError, TicketRecordNotFoundError, type TicketRecordRow,
 } from '@alga-psa/authorization/ticketRecordAuthorization';
+import { isCoManagedLifecycleError } from '@alga-psa/licensing/lifecycle-error';
 import { admitCommentAudienceReader } from '@alga-psa/shared/lib/commentAudience';
 import type { ConversationAccessProvider } from '@alga-psa/conversations/server';
 import { isTicketSharedAcrossTenants } from './sharedTicket';
@@ -48,6 +49,8 @@ export const nativeTicketConversationAccess: ConversationAccessProvider = async 
       return true;
     } catch (error) {
       if (error instanceof TicketRecordAccessDeniedError || error instanceof TicketRecordNotFoundError) return false;
+      // The update probe supplies canWrite after the read has already been authorized.
+      if (action === 'update' && isCoManagedLifecycleError(error) && error.lifecycle.state === 'read_only') return false;
       throw error;
     }
   };

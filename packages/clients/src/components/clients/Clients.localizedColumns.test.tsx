@@ -4,7 +4,7 @@ import React from 'react';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { createInstance } from 'i18next';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('@alga-psa/ui/lib/i18n/client', async () => {
@@ -43,8 +43,9 @@ vi.mock('@alga-psa/ui/keyboard-shortcuts', () => ({
 }));
 vi.mock('@alga-psa/ui/components/Dialog', () => ({ Dialog: () => null, DialogContent: () => null, DialogFooter: () => null }));
 vi.mock('@alga-psa/ui/components/Drawer', () => ({ default: () => null }));
+const { triggerPrint } = vi.hoisted(() => ({ triggerPrint: vi.fn() }));
 vi.mock('@alga-psa/ui/components/PrintButton', () => ({
-  usePrintAction: () => ({ triggerPrint: vi.fn(), isPreparing: false }),
+  usePrintAction: () => ({ triggerPrint, isPreparing: false }),
 }));
 vi.mock('@alga-psa/ui/components/PrintOptionsDialog', () => ({
   PrintOptionsDialog: () => null,
@@ -117,5 +118,24 @@ describe('client list in German', () => {
 
     expect(onScreen).toEqual(['15. März 2026 | Unternehmen', '2. Okt. 2026 | Einzelperson']);
     expect(texts(screen.getByTestId('printout'))).toEqual(onScreen);
+  });
+
+  it('keeps the localized actions trigger and calls print from the menu', async () => {
+    render(<Clients loadPageAction={vi.fn(async () => ({ clients: rows, totalCount: 2, rowTags: [] })) as any} />);
+
+    const trigger = await screen.findByRole('button', { name: 'Drucken, importieren und exportieren' });
+    expect(trigger.id).toBe('clients-actions-button');
+    fireEvent.keyDown(trigger, { key: 'Enter' });
+
+    const items = screen.getAllByRole('menuitem');
+    expect(items.map((item) => item.id)).toEqual([
+      'clients-actions-print',
+      'clients-actions-print-options',
+      'clients-actions-upload-csv',
+      'clients-actions-download-csv',
+    ]);
+    fireEvent.click(items[0]);
+    expect(triggerPrint).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('menu')).toBeTruthy();
   });
 });

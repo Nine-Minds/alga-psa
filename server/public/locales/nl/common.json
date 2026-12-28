@@ -142,6 +142,7 @@
     "printOptions": "Afdrukopties",
     "resetPrintOptions": "Afdrukopties resetten",
     "share": "Delen",
+    "moreActions": "Meer acties",
     "done": "Klaar",
     "continue": "Doorgaan",
     "printSelected": "Geselecteerde afdrukken ({{count}})",
@@ -1791,7 +1792,8 @@
       "returnLink": "Terug naar AlgaPSA"
     },
     "descriptions": {
-      "emailLogs": "Bekijk uitgaande e-mailactiviteit en los problemen met meldingsbezorging op."
+      "emailLogs": "Bekijk uitgaande e-mailactiviteit en los problemen met meldingsbezorging op.",
+      "accountManagement": "Beheer uw abonnement, licenties, add-ons en betaalgegevens."
     }
   },
   "feedback": {
@@ -2674,7 +2676,10 @@
     "workflow": "Terug naar workflow",
     "workflowEvents": "Terug naar gebeurtenissen",
     "deadLetter": "Terug naar dead-letter",
-    "tasks": "Terug naar taken"
+    "tasks": "Terug naar taken",
+    "accountingIntegrations": "Terug naar boekhoudintegraties",
+    "telephonyProviders": "Terug naar telefonieproviders",
+    "integrationProviders": "Terug naar Google en Microsoft"
   },
   "treeSelect": {
     "includeCategory": "Categorie opnemen",

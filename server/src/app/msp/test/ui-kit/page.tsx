@@ -32,7 +32,7 @@ import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 // DatePicker
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 // SettingsSection
-import { SettingsField, SettingsSection, SettingsSections, SettingsSwitchField } from '@alga-psa/ui/components/SettingsSection';
+import { SettingsFact, SettingsFacts, SettingsField, SettingsRow, SettingsSection, SettingsSections, SettingsSwitchField } from '@alga-psa/ui/components/SettingsSection';
 // Tabs
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@alga-psa/ui/components/Tabs';
 // Separator
@@ -126,6 +126,30 @@ function SizesSample() {
             <DatePicker id={`${id}-date`} value={undefined} onChange={() => {}} />
           </SettingsField>
           <SettingsSwitchField id={`${id}-switch`} checked onCheckedChange={() => {}} label="Switch" help="Help text" />
+          <SettingsRow>
+            <SettingsField label="Field in a row" htmlFor={`${id}-row-input`}>
+              <Input id={`${id}-row-input`} placeholder="Text" containerClassName="mb-0" />
+            </SettingsField>
+            <Button id={`${id}-row-add`}>Add</Button>
+          </SettingsRow>
+        </SettingsSection>
+        <SettingsSection
+          title="Section with an action"
+          description="The action is for the whole group."
+          actions={<Button id={`${id}-refresh`} variant="outline">Refresh</Button>}
+        >
+          <SettingsFacts>
+            <SettingsFact label="Status">Active</SettingsFact>
+            <SettingsFact label="Last checked">Today</SettingsFact>
+          </SettingsFacts>
+        </SettingsSection>
+        <SettingsSection wide title="Wide section" description="The heading stands above content that needs the full width.">
+          <div className="rounded border border-dashed border-border p-4 text-sm">Table</div>
+        </SettingsSection>
+        <SettingsSection tone="danger" title="Danger section" description="This cannot be undone.">
+          <SettingsRow>
+            <Button id={`${id}-remove`} variant="destructive">Remove</Button>
+          </SettingsRow>
         </SettingsSection>
       </SettingsSections>
       <BentoTile id={`${id}-tile`} title="Tile" icon={<Package className="h-4 w-4" />}>

@@ -2,6 +2,7 @@
 
 import React, { useMemo, useState } from 'react';
 import ColorPicker from '@alga-psa/ui/components/ColorPicker';
+import { SettingsRow } from '@alga-psa/ui/components/SettingsSection';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   CUSTOM_THEME_TOKEN_KEYS,
@@ -66,7 +67,7 @@ export function CustomThemeEditor({
   const modeIssues = issues.filter((issue) => issue.mode === mode);
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-field">
       {seededFrom && (
         <p className="text-sm text-[rgb(var(--color-text-500))]" data-automation-id="custom-theme-seeded-from">
           {t('appearance.custom.seededFrom', {
@@ -77,14 +78,14 @@ export function CustomThemeEditor({
         </p>
       )}
 
-      <div className="flex gap-2">
+      <SettingsRow>
         {(['light', 'dark'] as const).map((candidate) => (
           <button
             key={candidate}
             id={`custom-theme-mode-${candidate}`}
             type="button"
             onClick={() => onModeChange(candidate)}
-            className={`rounded-md border px-3 py-1.5 text-sm transition-colors ${
+            className={`h-control rounded-md border px-3 text-sm transition-colors ${
               mode === candidate
                 ? 'chip-primary border-[rgb(var(--color-primary-500))]'
                 : 'border-[rgb(var(--color-border-300))] text-[rgb(var(--color-text-600))]'
@@ -96,11 +97,11 @@ export function CustomThemeEditor({
               : t('appearance.custom.darkMode', { defaultValue: 'Dark variant' })}
           </button>
         ))}
-      </div>
+      </SettingsRow>
 
       <div>
         <CustomThemeMock tokens={tokens} highlight={highlight} onHighlight={setHighlight} />
-        <p className="mt-1 text-xs text-[rgb(var(--color-text-500))]" data-automation-id="custom-theme-mock-caption">
+        <p className="mt-help text-sm text-muted-foreground" data-automation-id="custom-theme-mock-caption">
           {highlight
             ? t('appearance.custom.mock.showing', {
                 defaultValue: 'Highlighted: {{token}}',
@@ -112,7 +113,7 @@ export function CustomThemeEditor({
         </p>
       </div>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-field sm:grid-cols-2 lg:grid-cols-3">
         {CUSTOM_THEME_TOKEN_KEYS.map((key) => (
           <div
             key={key}
@@ -121,7 +122,7 @@ export function CustomThemeEditor({
             onFocus={() => setHighlight(key)}
             onBlur={() => setHighlight(null)}
           >
-            <label className="mb-1 block text-xs font-medium text-[rgb(var(--color-text-600))]">
+            <label className="mb-label block text-sm font-medium">
               {t(`appearance.custom.tokens.${key}`, { defaultValue: TOKEN_FALLBACK_LABELS[key] })}
             </label>
             <ColorPicker
@@ -133,7 +134,7 @@ export function CustomThemeEditor({
                 <button
                   type="button"
                   disabled={disabled}
-                  className={`flex w-full items-center gap-2 rounded-md border px-3 py-2 transition-colors ${
+                  className={`flex h-control w-full items-center gap-2 rounded-md border px-3 transition-colors ${
                     highlight === key
                       ? 'border-[rgb(var(--color-primary-500))] bg-[rgb(var(--color-primary-50))]'
                       : 'border-[rgb(var(--color-border-400))]'
@@ -141,7 +142,7 @@ export function CustomThemeEditor({
                   data-automation-id={`custom-theme-${mode}-${key}`}
                 >
                   <span
-                    className="h-6 w-6 rounded border border-[rgb(var(--color-border-300))]"
+                    className="h-5 w-5 rounded border border-[rgb(var(--color-border-300))]"
                     style={{ backgroundColor: tokens[key] }}
                   />
                   <span className="text-xs">{tokens[key]}</span>

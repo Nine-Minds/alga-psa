@@ -1014,6 +1014,8 @@ export const AMP_WORKSPACE_FIELDS = {
     renewal_mode: { kind: 'text' },
     renewal_term_months: { kind: 'integer' },
     notice_period_days: { kind: 'integer' },
+    /** The template the contract was made from. */
+    template_package_record_id: { kind: 'reference', target: 'contract_templates' },
     contract_package_record_id: { kind: 'reference', target: 'billing_contracts', required: true },
     organization_package_record_id: { kind: 'reference', target: 'organizations', required: true },
     starts_on: { kind: 'timestamp' },
@@ -2467,6 +2469,240 @@ export const AMP_WORKSPACE_FIELDS = {
     description: { kind: 'text' },
     kind: { kind: 'text', required: true },
   },
+  // Contract templates and line presets, new in 2.11. As in 2.9, what the product keeps with decimals is decimal text.
+  /** What a new contract is made from. Its amounts are in the currency it names; others are in its price sets. */
+  contract_templates: {
+    name: { kind: 'text', required: true },
+    description: { kind: 'text' },
+    billing_frequency: { kind: 'text', required: true },
+    state: { kind: 'text', required: true },
+    currency_code: { kind: 'currency', required: true },
+    /** What the wizard asks for and proposes, default discounts included. Identities inside travel as package references. */
+    guidance: { kind: 'json' },
+  },
+  contract_template_lines: {
+    template_package_record_id: { kind: 'reference', target: 'contract_templates', required: true },
+    category_package_record_id: { kind: 'reference', target: 'service_categories' },
+    /** The contract line that was made together with this one and shares its identity. */
+    shared_line_package_record_id: { kind: 'reference', target: 'contract_lines' },
+    name: { kind: 'text', required: true },
+    description: { kind: 'text' },
+    billing_frequency: { kind: 'text', required: true },
+    line_kind: { kind: 'text' },
+    active: { kind: 'flag', required: true },
+    overtime_enabled: { kind: 'flag', required: true },
+    overtime_rate: { kind: 'text' },
+    overtime_threshold_hours: { kind: 'integer' },
+    after_hours_enabled: { kind: 'flag', required: true },
+    after_hours_multiplier: { kind: 'text' },
+    minimum_billable_time: { kind: 'integer' },
+    round_up_to_nearest: { kind: 'integer' },
+    position: { kind: 'integer', required: true },
+    custom_rate: { kind: 'text' },
+    billing_timing: { kind: 'text', required: true },
+    cadence_owner: { kind: 'text', required: true },
+    invoice_line_description: { kind: 'text' },
+    invoice_line_subtitle: { kind: 'text' },
+  },
+  /** Terms that stand in for those of the line. */
+  contract_template_line_terms: {
+    template_line_package_record_id: { kind: 'reference', target: 'contract_template_lines', required: true },
+    billing_frequency: { kind: 'text' },
+    overtime_enabled: { kind: 'flag' },
+    overtime_rate: { kind: 'text' },
+    overtime_threshold_hours: { kind: 'integer' },
+    after_hours_enabled: { kind: 'flag' },
+    after_hours_multiplier: { kind: 'text' },
+    minimum_billable_time: { kind: 'integer' },
+    round_up_to_nearest: { kind: 'integer' },
+    billing_timing: { kind: 'text', required: true },
+  },
+  contract_template_line_services: {
+    template_line_package_record_id: { kind: 'reference', target: 'contract_template_lines', required: true },
+    service_package_record_id: { kind: 'reference', target: 'services', required: true },
+    quantity: { kind: 'integer' },
+    /** Whole currency units with decimals, unlike `contract_line_services.custom_rate_minor`. */
+    custom_rate: { kind: 'text' },
+    notes: { kind: 'text' },
+    position: { kind: 'integer', required: true },
+  },
+  contract_template_service_configs: {
+    template_line_package_record_id: { kind: 'reference', target: 'contract_template_lines', required: true },
+    service_package_record_id: { kind: 'reference', target: 'services', required: true },
+    configuration_kind: { kind: 'text', required: true },
+    custom_rate: { kind: 'text' },
+    quantity: { kind: 'integer' },
+  },
+  contract_template_service_fixed_configs: {
+    config_package_record_id: { kind: 'reference', target: 'contract_template_service_configs', required: true },
+    base_rate: { kind: 'text' },
+    pricing_basis: { kind: 'text' },
+  },
+  contract_template_service_hourly_configs: {
+    config_package_record_id: { kind: 'reference', target: 'contract_template_service_configs', required: true },
+    minimum_billable_time: { kind: 'integer', required: true },
+    round_up_to_nearest: { kind: 'integer', required: true },
+    overtime_enabled: { kind: 'flag', required: true },
+    overtime_rate: { kind: 'text' },
+    overtime_threshold_hours: { kind: 'integer' },
+    after_hours_enabled: { kind: 'flag', required: true },
+    after_hours_multiplier: { kind: 'text' },
+    hourly_rate: { kind: 'text' },
+  },
+  contract_template_service_usage_configs: {
+    config_package_record_id: { kind: 'reference', target: 'contract_template_service_configs', required: true },
+    unit_of_measure: { kind: 'text' },
+    unit_code: { kind: 'text' },
+    tiered: { kind: 'flag', required: true },
+    base_rate: { kind: 'text' },
+    minimum_usage: { kind: 'integer' },
+  },
+  /** Hours included for one service, as templates kept them before a line had buckets. */
+  contract_template_service_bucket_configs: {
+    config_package_record_id: { kind: 'reference', target: 'contract_template_service_configs', required: true },
+    total_minutes: { kind: 'integer', required: true },
+    period: { kind: 'text', required: true },
+    overage_rate: { kind: 'text', required: true },
+    rollover: { kind: 'flag', required: true },
+  },
+  contract_template_line_fixed_configs: {
+    template_line_package_record_id: { kind: 'reference', target: 'contract_template_lines', required: true },
+    base_rate: { kind: 'text' },
+    prorated: { kind: 'flag', required: true },
+    billing_cycle_alignment: { kind: 'text', required: true },
+  },
+  contract_template_buckets: {
+    template_line_package_record_id: { kind: 'reference', target: 'contract_template_lines', required: true },
+    calendar_package_record_id: { kind: 'reference', target: 'business_calendars' },
+    name: { kind: 'text' },
+    total_minutes: { kind: 'integer', required: true },
+    overage_rate: { kind: 'text', required: true },
+    rollover: { kind: 'flag', required: true },
+    period: { kind: 'text', required: true },
+    after_hours_multiplier: { kind: 'text' },
+    covers_all_services: { kind: 'flag', required: true },
+  },
+  contract_template_bucket_services: {
+    bucket_package_record_id: { kind: 'reference', target: 'contract_template_buckets', required: true },
+    service_package_record_id: { kind: 'reference', target: 'services', required: true },
+    template_line_package_record_id: { kind: 'reference', target: 'contract_template_lines', required: true },
+    burn_multiplier: { kind: 'text', required: true },
+  },
+  contract_template_prepaid_blocks: {
+    template_line_package_record_id: { kind: 'reference', target: 'contract_template_lines', required: true },
+    sold_as_service_package_record_id: { kind: 'reference', target: 'services' },
+    block_minutes: { kind: 'integer', required: true },
+    price_minor: { kind: 'money', required: true },
+    expiry_months: { kind: 'integer' },
+    replenish_when_empty: { kind: 'flag', required: true },
+    replenish_at_percent: { kind: 'integer' },
+    replenish_on_expiry: { kind: 'flag', required: true },
+    replenish_on_renewal: { kind: 'flag', required: true },
+    replenishment_tier: { kind: 'text', required: true },
+    issue_mode: { kind: 'text', required: true },
+    rollover_periods: { kind: 'integer', required: true },
+  },
+  contract_template_service_defaults: {
+    template_line_package_record_id: { kind: 'reference', target: 'contract_template_lines', required: true },
+    service_package_record_id: { kind: 'reference', target: 'services', required: true },
+    line_kind: { kind: 'text' },
+    tax_behavior: { kind: 'text' },
+    details: { kind: 'json' },
+  },
+  /** A service of a contract line that was itself used as a template, before templates had lines of their own. */
+  contract_template_legacy_services: {
+    contract_line_package_record_id: { kind: 'reference', target: 'contract_lines', required: true },
+    service_package_record_id: { kind: 'reference', target: 'services', required: true },
+    quantity: { kind: 'integer' },
+    notes: { kind: 'text' },
+    position: { kind: 'integer', required: true },
+  },
+  contract_template_price_schedules: {
+    template_package_record_id: { kind: 'reference', target: 'contract_templates', required: true },
+    effective_date: { kind: 'date', required: true },
+    ends_on: { kind: 'date' },
+    duration_value: { kind: 'integer' },
+    duration_unit: { kind: 'text' },
+    custom_rate_minor: { kind: 'money' },
+    notes: { kind: 'text' },
+    creator_package_record_id: { kind: 'reference', target: 'people' },
+    editor_package_record_id: { kind: 'reference', target: 'people' },
+  },
+  /** A further currency a template can be used in. */
+  contract_template_price_sets: {
+    template_package_record_id: { kind: 'reference', target: 'contract_templates', required: true },
+    currency_code: { kind: 'currency', required: true },
+    creator_package_record_id: { kind: 'reference', target: 'people' },
+    editor_package_record_id: { kind: 'reference', target: 'people' },
+  },
+  /** One amount of a price set: which amount of the template it stands for, and what it is in that currency. */
+  contract_template_prices: {
+    template_package_record_id: { kind: 'reference', target: 'contract_templates', required: true },
+    currency_code: { kind: 'currency', required: true },
+    template_line_package_record_id: { kind: 'reference', target: 'contract_template_lines', required: true },
+    slot_kind: { kind: 'text', required: true },
+    service_package_record_id: { kind: 'reference', target: 'services' },
+    bucket_package_record_id: { kind: 'reference', target: 'contract_template_buckets' },
+    rate_minor: { kind: 'money', required: true },
+  },
+  /** Which discount of a contract was made from which default discount of its template, so it is made once. */
+  contract_template_discount_copies: {
+    client_contract_package_record_id: { kind: 'reference', target: 'client_contracts', required: true },
+    /** The name the template's guidance gives that default discount. */
+    discount_key: { kind: 'text', required: true },
+    discount_package_record_id: { kind: 'reference', target: 'discounts', required: true },
+  },
+  /** A contract line to start from. */
+  contract_line_presets: {
+    name: { kind: 'text', required: true },
+    billing_frequency: { kind: 'text', required: true },
+    category: { kind: 'text' },
+    line_kind: { kind: 'text', required: true },
+    hourly_rate: { kind: 'text' },
+    minimum_billable_time: { kind: 'integer' },
+    round_up_to_nearest: { kind: 'integer' },
+    overtime_enabled: { kind: 'flag' },
+    overtime_rate: { kind: 'text' },
+    overtime_threshold_hours: { kind: 'integer' },
+    after_hours_enabled: { kind: 'flag' },
+    after_hours_multiplier: { kind: 'text' },
+    cadence_owner: { kind: 'text', required: true },
+    billing_timing: { kind: 'text', required: true },
+  },
+  contract_line_preset_services: {
+    preset_package_record_id: { kind: 'reference', target: 'contract_line_presets', required: true },
+    service_package_record_id: { kind: 'reference', target: 'services', required: true },
+    quantity: { kind: 'integer' },
+    /** Minor units; a preset states no currency, so the amounts in it are in the one of the contract it is used for. */
+    custom_rate_minor: { kind: 'integer' },
+    unit_of_measure: { kind: 'text' },
+    unit_code: { kind: 'text' },
+    pricing_basis: { kind: 'text' },
+    bucket_total_minutes: { kind: 'integer' },
+    bucket_overage_rate_minor: { kind: 'integer' },
+    bucket_rollover: { kind: 'flag' },
+  },
+  contract_line_preset_fixed_configs: {
+    preset_package_record_id: { kind: 'reference', target: 'contract_line_presets', required: true },
+    base_rate: { kind: 'text' },
+    prorated: { kind: 'flag', required: true },
+    billing_cycle_alignment: { kind: 'text', required: true },
+  },
+  contract_line_preset_prepaid_blocks: {
+    preset_package_record_id: { kind: 'reference', target: 'contract_line_presets', required: true },
+    sold_as_service_package_record_id: { kind: 'reference', target: 'services' },
+    block_minutes: { kind: 'integer', required: true },
+    /** Minor units, without a currency like every amount of a preset. */
+    price_minor: { kind: 'integer', required: true },
+    expiry_months: { kind: 'integer' },
+    replenish_when_empty: { kind: 'flag', required: true },
+    replenish_at_percent: { kind: 'integer' },
+    replenish_on_expiry: { kind: 'flag', required: true },
+    replenish_on_renewal: { kind: 'flag', required: true },
+    replenishment_tier: { kind: 'text', required: true },
+    issue_mode: { kind: 'text', required: true },
+    rollover_periods: { kind: 'integer', required: true },
+  },
 } as const satisfies Record<string, Record<string, WorkspaceField>>;
 export type AmpWorkspaceEntity = keyof typeof AMP_WORKSPACE_FIELDS;
 export const AMP_WORKSPACE_TABLES = Object.keys(AMP_WORKSPACE_FIELDS) as AmpWorkspaceEntity[];
@@ -2613,6 +2849,11 @@ export const AMP_MONEY_CURRENCY_SOURCES: Readonly<Record<string, { own?: string;
   unit_adjustment_segments: { own: 'currency_code' },
   external_tax_imports: { through: 'invoice_package_record_id' },
   assets: { own: 'purchase_cost_currency' },
+  contract_templates: { own: 'currency_code' },
+  contract_template_lines: { through: 'template_package_record_id' },
+  contract_template_prepaid_blocks: { through: 'template_line_package_record_id' },
+  contract_template_price_schedules: { through: 'template_package_record_id' },
+  contract_template_prices: { own: 'currency_code' },
 });
 
 /**
@@ -2758,12 +2999,39 @@ export const AMP_210_TABLES: readonly AmpWorkspaceEntity[] = [
   'attribute_definitions',
 ];
 
+/** Contract templates and contract line presets, whole in 2.11. */
+export const AMP_211_TABLES: readonly AmpWorkspaceEntity[] = [
+  'contract_templates',
+  'contract_template_lines',
+  'contract_template_line_terms',
+  'contract_template_line_services',
+  'contract_template_service_configs',
+  'contract_template_service_fixed_configs',
+  'contract_template_service_hourly_configs',
+  'contract_template_service_usage_configs',
+  'contract_template_service_bucket_configs',
+  'contract_template_line_fixed_configs',
+  'contract_template_buckets',
+  'contract_template_bucket_services',
+  'contract_template_prepaid_blocks',
+  'contract_template_service_defaults',
+  'contract_template_legacy_services',
+  'contract_template_price_schedules',
+  'contract_template_price_sets',
+  'contract_template_prices',
+  'contract_template_discount_copies',
+  'contract_line_presets',
+  'contract_line_preset_services',
+  'contract_line_preset_fixed_configs',
+  'contract_line_preset_prepaid_blocks',
+];
+
 /**
  * Every table of the tenant's own commercial records, whichever minor brought it.
  * A co-managed customer-admin export carries none of it: those records belong to the MSP's commercial relationship, not to
  * the customer workspace. A tenant exporting its own data carries all of it.
  */
-export const AMP_BILLING_TABLES: readonly AmpWorkspaceEntity[] = [...AMP_27_TABLES, ...AMP_28_TABLES, ...AMP_29_TABLES];
+export const AMP_BILLING_TABLES: readonly AmpWorkspaceEntity[] = [...AMP_27_TABLES, ...AMP_28_TABLES, ...AMP_29_TABLES, ...AMP_211_TABLES];
 
 /**
  * Tables only a tenant's own export carries although they hold no money: the co-managed

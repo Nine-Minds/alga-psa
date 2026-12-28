@@ -14,18 +14,18 @@ import {
   fetchUserActivitiesForApi,
   fetchUserActivitiesGroupedForApi,
 } from '@alga-psa/user-activities/server/activity-actions';
-import { runWithTenant } from '@/lib/db';
 import {
   createPaginatedResponse,
   createSuccessResponse,
   handleApiError,
 } from '@/lib/api/middleware/apiMiddleware';
 import { listActivitiesQuerySchema } from '@/lib/api/schemas/activitySchemas';
-import { resolveActivityAuthContext, classifyActivityError } from './utils';
+import { resolveActivityAuthContext, runWithActivityAuth, classifyActivityError } from './utils';
 
 export async function GET(req: NextRequest) {
   try {
-    const { tenant, user } = await resolveActivityAuthContext(req);
+    const auth = await resolveActivityAuthContext(req);
+    const { tenant, user } = auth;
     const query = listActivitiesQuerySchema.parse(
       Object.fromEntries(new URL(req.url).searchParams.entries()),
     );
@@ -48,13 +48,13 @@ export async function GET(req: NextRequest) {
 
     // Grouped view: server buckets the full (filtered) set by the requested dimension.
     if (query.groupBy) {
-      const grouped = await runWithTenant(tenant, () =>
+      const grouped = await runWithActivityAuth(auth, () =>
         fetchUserActivitiesGroupedForApi(user, tenant, filters, query.groupBy!),
       );
       return createSuccessResponse(grouped);
     }
 
-    const result = await runWithTenant(tenant, () =>
+    const result = await runWithActivityAuth(auth, () =>
       fetchUserActivitiesForApi(user, tenant, filters, query.page, query.pageSize),
     );
 

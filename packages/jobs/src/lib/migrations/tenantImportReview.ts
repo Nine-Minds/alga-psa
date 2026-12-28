@@ -118,6 +118,8 @@ Promise<Pick<TenantImportReview, 'people' | 'duplicates' | 'replaces' | 'rolesCh
       ['invoice_layouts', 'invoice_templates', 'name', (row: Record<string, unknown>) => row.name],
       ['quote_layouts', 'quote_document_templates', 'name', (row: Record<string, unknown>) => row.name],
       ['discounts', 'discounts', 'discount_name', (row: Record<string, unknown>) => row.name],
+      ['contract_templates', 'contract_templates', 'template_name', (row: Record<string, unknown>) => row.name],
+      ['contract_line_presets', 'contract_line_presets', 'preset_name', (row: Record<string, unknown>) => row.name],
     ] as const) {
       const here = new Set((await own.table(table).pluck(column)).map(folded).filter(Boolean));
       if (!here.size) continue;

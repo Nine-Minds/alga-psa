@@ -637,8 +637,9 @@ export function AsyncSearchableSelect({
           aria-expanded={open}
           className={cn(
             fitContent ? 'w-auto' : 'w-full',
-            // Leaves room for a 24px picture at the smallest standard height.
-            'justify-between py-0.5',
+            // Leaves room for a 24px picture at the smallest standard height. On the text baseline
+            // that picture would make the box around the button taller than the button.
+            'justify-between py-0.5 align-middle',
             disabled && 'opacity-50 cursor-not-allowed',
             className,
             triggerClassName

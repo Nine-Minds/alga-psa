@@ -1,12 +1,12 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
 import { ISlaPolicy } from '../types';
 import { getSlaPolicies, deleteSlaPolicy, setDefaultSlaPolicy, getSlaPolicyUsage } from '../actions';
 import { MoreVertical } from 'lucide-react';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
+import { SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { ColumnDefinition } from '@alga-psa/types';
 import {
   DropdownMenu,
@@ -153,15 +153,18 @@ export function SlaPolicyList({ onEditPolicy, onAddPolicy }: SlaPolicyListProps)
     {
       title: t('sla.policyList.columns.name', { defaultValue: 'Name' }),
       dataIndex: 'policy_name',
+      minWidth: '180px',
     },
     {
       title: t('sla.policyList.columns.description', { defaultValue: 'Description' }),
       dataIndex: 'description',
+      minWidth: '220px',
       render: (value) => value || '-',
     },
     {
       title: t('sla.policyList.defaultLabel', { defaultValue: 'Default' }),
       dataIndex: 'is_default',
+      minWidth: '110px',
       render: (value) => (
         value ? (
           <Badge variant="primary">{t('sla.policyList.defaultLabel', { defaultValue: 'Default' })}</Badge>
@@ -171,6 +174,7 @@ export function SlaPolicyList({ onEditPolicy, onAddPolicy }: SlaPolicyListProps)
     {
       title: t('sla.policyList.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'sla_policy_id',
+      minWidth: '90px',
       render: (_, record) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -235,22 +239,35 @@ export function SlaPolicyList({ onEditPolicy, onAddPolicy }: SlaPolicyListProps)
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t('sla.policyList.title', { defaultValue: 'SLA policies' })}</CardTitle>
-        <CardDescription>
-          {t('sla.policyList.description', { defaultValue: 'Manage service level agreement policies that define response and resolution time targets' })}
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        {error && (
-          <div className="mb-4 p-3 bg-red-50 border border-red-200 text-red-700 rounded-md">
-            {error}
-          </div>
-        )}
+    <SettingsSection
+      title={t('sla.policyList.title', { defaultValue: 'SLA policies' })}
+      description={t('sla.policyList.description', { defaultValue: 'Manage service level agreement policies that define response and resolution time targets' })}
+    >
+      {error && (
+        <Alert variant="destructive">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      )}
+      {policies.length === 0 ? (
+        <div className="text-center py-8 text-muted-foreground">
+          {t('sla.policyList.empty', { defaultValue: 'No SLA policies found. Click "Add policy" to create your first policy.' })}
+        </div>
+      ) : (
+        <DataTable
+          id="sla-policies-table"
+          data={policies}
+          columns={columns}
+          onRowClick={handleRowClick}
+          pagination={true}
+          currentPage={currentPage}
+          onPageChange={handlePageChange}
+          pageSize={pageSize}
+          onItemsPerPageChange={handlePageSizeChange}
+        />
+      )}
+      <SettingsRow>
         <Button
           id="add-sla-policy-button"
-          className="mb-4"
           onClick={() => {
             if (onAddPolicy) {
               onAddPolicy();
@@ -259,24 +276,7 @@ export function SlaPolicyList({ onEditPolicy, onAddPolicy }: SlaPolicyListProps)
         >
           {t('sla.policyList.addPolicy', { defaultValue: 'Add policy' })}
         </Button>
-        {policies.length === 0 ? (
-          <div className="text-center py-8 text-gray-500">
-            {t('sla.policyList.empty', { defaultValue: 'No SLA policies found. Click "Add policy" to create your first policy.' })}
-          </div>
-        ) : (
-          <DataTable
-            id="sla-policies-table"
-            data={policies}
-            columns={columns}
-            onRowClick={handleRowClick}
-            pagination={true}
-            currentPage={currentPage}
-            onPageChange={handlePageChange}
-            pageSize={pageSize}
-            onItemsPerPageChange={handlePageSizeChange}
-          />
-        )}
-      </CardContent>
+      </SettingsRow>
 
       <ConfirmationDialog
         id="delete-sla-policy-dialog"
@@ -347,7 +347,7 @@ export function SlaPolicyList({ onEditPolicy, onAddPolicy }: SlaPolicyListProps)
         cancelLabel={t('sla.policyList.actions.cancel', { defaultValue: 'Cancel' })}
         isConfirming={isDeleting || isLoadingUsage}
       />
-    </Card>
+    </SettingsSection>
   );
 }
 

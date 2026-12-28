@@ -4,7 +4,7 @@ import { migrationTargetPolicies } from './types';
 import { stat } from 'node:fs/promises';
 import type { Knex } from 'knex';
 import { registeredManagedRoleIdentities, tenantDb } from '@alga-psa/db';
-import { AMP_COMPATIBILITY, columnsRequiringAmp210, columnsRequiringAmp28, columnsRequiringAmp29, tablesRequiringAmp210, tablesRequiringAmp28, tablesRequiringAmp29, AMP_BILLING_TABLES, AMP_TENANT_OWNER_TABLES, AMP_ENTITY_TABLES, AMP_TABLE_COLUMNS, AMP_LIMITS, AMP_WORKSPACE_TABLES, type AmpManifest } from '@alga-psa/migration-spec';
+import { AMP_COMPATIBILITY, columnsRequiringAmp210, columnsRequiringAmp211, columnsRequiringAmp28, columnsRequiringAmp29, tablesRequiringAmp210, tablesRequiringAmp211, tablesRequiringAmp28, tablesRequiringAmp29, AMP_BILLING_TABLES, AMP_TENANT_OWNER_TABLES, AMP_ENTITY_TABLES, AMP_TABLE_COLUMNS, AMP_LIMITS, AMP_WORKSPACE_TABLES, type AmpManifest } from '@alga-psa/migration-spec';
 import { AmpSqliteReader, validateAmpPackage } from '@alga-psa/migration-sdk';
 import { CORE_DETAIL_MAPPING, WORKSPACE_MAPPING } from './apply/workspaceMapping';
 import { isParentScoped } from './ownRows';
@@ -135,13 +135,13 @@ export async function preflightWorkspaceTransfer(knex: Knex, packagePath: string
     const workspace = validation.rowCounts.workspaces === 1 ? reader.allRows('workspaces')[0] : undefined;
     const profile = JSON.parse(String(workspace?.extension_json ?? 'null'));
     // A package is whole by the minor it was written in; what a later one added was not there to carry.
-    const later = new Set<string>([...tablesRequiringAmp28(manifest.format_version), ...tablesRequiringAmp29(manifest.format_version), ...tablesRequiringAmp210(manifest.format_version)]);
+    const later = new Set<string>([...tablesRequiringAmp28(manifest.format_version), ...tablesRequiringAmp29(manifest.format_version), ...tablesRequiringAmp210(manifest.format_version), ...tablesRequiringAmp211(manifest.format_version)]);
     const complete = supportsFullTransfer(manifest.format_version) && manifest.producer_name === 'alga-export'
       && manifest.producer_version === '1.0.0' && manifest.source_instance_id && workspace?.source_record_id === manifest.source_instance_id
       && profile?.profile === 'tenant_owner' && (profile.files === true || options.existingTarget) && [...[...AMP_BILLING_TABLES, ...AMP_TENANT_OWNER_TABLES].filter(entity => !later.has(entity)), 'people', 'locations', 'contacts', 'organizations', 'services', 'time_records']
         .every(entity => {
           if (!tables.has(entity)) return false;
-          const columns = new Set([...reader.columnNames(entity), ...columnsRequiringAmp28(manifest.format_version, entity), ...columnsRequiringAmp29(manifest.format_version, entity), ...columnsRequiringAmp210(manifest.format_version, entity)]);
+          const columns = new Set([...reader.columnNames(entity), ...columnsRequiringAmp28(manifest.format_version, entity), ...columnsRequiringAmp29(manifest.format_version, entity), ...columnsRequiringAmp210(manifest.format_version, entity), ...columnsRequiringAmp211(manifest.format_version, entity)]);
           return AMP_TABLE_COLUMNS[entity as keyof typeof AMP_TABLE_COLUMNS].every(column => columns.has(column));
         });
     if (complete) {

@@ -4,7 +4,7 @@
 
 import { useState, useEffect, useMemo } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Card, CardHeader, CardContent, CardTitle, CardDescription } from '@alga-psa/ui/components/Card';
+import { SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import ViewSwitcher, { ViewSwitcherOption } from '@alga-psa/ui/components/ViewSwitcher';
 import { SwitchWithLabel } from '@alga-psa/ui/components/SwitchWithLabel';
 import { assignRoleToUser, removeRoleFromUser, getRoles } from '@alga-psa/users/lib/roleActions';
@@ -162,6 +162,7 @@ export default function UserRoleAssignment() {
     {
       title: t('security.userRoles.table.user'),
       dataIndex: 'username',
+      minWidth: '140px',
       render: (_, record) => {
         const displayName = `${record.first_name || ''} ${record.last_name || ''}`.trim()
           || record.username
@@ -179,10 +180,12 @@ export default function UserRoleAssignment() {
     {
       title: t('security.userRoles.table.email'),
       dataIndex: 'email',
+      minWidth: '160px',
     },
     {
       title: t('security.userRoles.table.roles'),
       dataIndex: 'user_id',
+      minWidth: '140px',
       render: (userId) => {
         const roles = getFilteredUserRoles(userId);
         return roles.map(role => role.role_name).join(', ') || t('security.userRoles.noRolesAssigned');
@@ -194,6 +197,7 @@ export default function UserRoleAssignment() {
       dataIndex: 'user_id',
       sortable: false,
       width: '20%',
+      minWidth: '180px',
       render: (userId) => {
         const roles = getFilteredUserRoles(userId);
         // Counted over every portal: the server refuses only the removal that
@@ -251,79 +255,68 @@ export default function UserRoleAssignment() {
   }));
 
   return (
-    <Card>
-      <CardHeader>
-        <div className="flex items-center justify-between">
-          <div>
-            <CardTitle>{t('security.userRoles.title')}</CardTitle>
-            <CardDescription>
-              {viewMode === 'msp' ? t('security.userRoles.description.msp') : t('security.userRoles.description.client')}
-            </CardDescription>
-          </div>
-          <div className="flex items-center gap-4">
-            <SwitchWithLabel
-              label={t('security.userRoles.showInactive')}
-              checked={showInactiveUsers}
-              onCheckedChange={setShowInactiveUsers}
-            />
-            <ViewSwitcher
-              currentView={viewMode}
-              onChange={setViewMode}
-              options={viewOptions}
-            />
-          </div>
-        </div>
-      </CardHeader>
-      <CardContent>
-        <div className="flex flex-col gap-4">
-          <div className="flex items-end gap-3 p-4 bg-[rgb(var(--color-border-50))] rounded-lg">
-            <UserPicker
-              value={selectedUser}
-              onValueChange={setSelectedUser}
-              users={filteredUsers}
-              getUserAvatarUrlsBatch={getUserAvatarUrlsBatchAction}
-              label={t('security.userRoles.fields.selectUser')}
-              buttonWidth="fit"
-              userTypeFilter={viewMode === 'client' ? 'client' : 'internal'}
-            />
-            <div>
-              <h5 className="font-bold mb-1">{t('security.userRoles.fields.selectRole')}</h5>
-              <CustomSelect
-                value={selectedRole}
-                onValueChange={setSelectedRole}
-                options={roleOptions}
-                placeholder={t('security.userRoles.fields.selectRole')}
-              />
-            </div>
-            <Button 
-              id="assign-role-btn" 
-              onClick={handleAssignRole}
-              disabled={!selectedUser || !selectedRole}
-            >
-              {t('security.userRoles.actions.assignRole')}
-            </Button>
-          </div>
+    <SettingsSection
+      title={t('security.userRoles.title')}
+      description={viewMode === 'msp' ? t('security.userRoles.description.msp') : t('security.userRoles.description.client')}
+      actions={(
+        <>
+          <SwitchWithLabel
+            label={t('security.userRoles.showInactive')}
+            checked={showInactiveUsers}
+            onCheckedChange={setShowInactiveUsers}
+          />
+          <ViewSwitcher
+            currentView={viewMode}
+            onChange={setViewMode}
+            options={viewOptions}
+          />
+        </>
+      )}
+    >
+      <SettingsRow>
+        <UserPicker
+          value={selectedUser}
+          onValueChange={setSelectedUser}
+          users={filteredUsers}
+          getUserAvatarUrlsBatch={getUserAvatarUrlsBatchAction}
+          label={t('security.userRoles.fields.selectUser')}
+          buttonWidth="full"
+          userTypeFilter={viewMode === 'client' ? 'client' : 'internal'}
+        />
+        <CustomSelect
+          label={t('security.userRoles.fields.selectRole')}
+          value={selectedRole}
+          onValueChange={setSelectedRole}
+          options={roleOptions}
+          placeholder={t('security.userRoles.fields.selectRole')}
+        />
+        <Button
+          id="assign-role-btn"
+          onClick={handleAssignRole}
+          disabled={!selectedUser || !selectedRole}
+        >
+          {t('security.userRoles.actions.assignRole')}
+        </Button>
+      </SettingsRow>
 
-          {filteredUsers.length === 0 ? (
-            <div className="text-center py-8 text-[rgb(var(--color-text-500))]">
-              {t('security.userRoles.emptyState.noUsers', {
-                type: viewMode === 'msp'
-                  ? t('security.userRoles.viewSwitcher.msp', { defaultValue: 'MSP' })
-                  : t('security.userRoles.viewSwitcher.clientPortal', { defaultValue: 'Client portal' }),
-              })}
-              {!showInactiveUsers && ` ${t('security.userRoles.emptyState.inactiveHidden')}`}
-            </div>
-          ) : (
-            <DataTable
-              id="user-role-assignment-table"
-              data={filteredUsers}
-              columns={columns}
-              pagination={false}
-              pageSize={999} // Show all users
-            />
-          )}
-        </div>
-      </CardContent>
-    </Card>
+      {filteredUsers.length === 0 ? (
+        <p className="text-sm text-muted-foreground">
+          {t('security.userRoles.emptyState.noUsers', {
+            type: viewMode === 'msp'
+              ? t('security.userRoles.viewSwitcher.msp', { defaultValue: 'MSP' })
+              : t('security.userRoles.viewSwitcher.clientPortal', { defaultValue: 'Client portal' }),
+          })}
+          {!showInactiveUsers && ` ${t('security.userRoles.emptyState.inactiveHidden')}`}
+        </p>
+      ) : (
+        <DataTable
+          id="user-role-assignment-table"
+          data={filteredUsers}
+          columns={columns}
+          pagination={false}
+          pageSize={999} // Show all users
+        />
+      )}
+    </SettingsSection>
   );
 }
