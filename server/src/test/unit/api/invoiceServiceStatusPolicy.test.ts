@@ -35,9 +35,13 @@ vi.mock('../../../lib/eventBus/publishers', () => ({
   publishWorkflowEvent: vi.fn(),
 }));
 
+vi.mock('../../../lib/api/middleware/apiContextPermission', () => ({
+  hasApiContextPermission: vi.fn(async () => true),
+}));
+
 import { InvoiceService } from '../../../lib/api/services/InvoiceService';
 
-const context = { tenant: 'tenant-1', userId: 'user-1' } as any;
+const context = { tenant: 'tenant-1', userId: 'user-1', user: { user_id: 'user-1', user_type: 'internal', tenant: 'tenant-1' } } as any;
 const ID = '11111111-1111-4111-8111-111111111111';
 
 function makeService() {

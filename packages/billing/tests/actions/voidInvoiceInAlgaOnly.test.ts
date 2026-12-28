@@ -118,7 +118,7 @@ function makeBuilder(table: string) {
 
 const knexStub = vi.hoisted(() => ({ fn: { now: () => 'now()' } }));
 const hasPermission = vi.hoisted(() => vi.fn(async () => true));
-const actor = vi.hoisted(() => ({ user: { user_id: 'user-1', user_type: 'internal' } as any }));
+const actor = vi.hoisted(() => ({ user: { user_id: 'user-1', user_type: 'internal', tenant: 'tenant-1' } as any }));
 const writeAccountingAudit = vi.hoisted(() => vi.fn(async () => undefined));
 const enqueueInvoiceVoid = vi.hoisted(() => vi.fn(async () => undefined));
 const notifyInvoiceTerminalStatus = vi.hoisted(() => vi.fn(async () => undefined));
@@ -254,7 +254,7 @@ describe('voidInvoiceInAlgaOnly', () => {
     writeAccountingAudit.mockClear();
     findInvoiceExportInProgress.mockClear();
     findInvoiceExportInProgress.mockResolvedValue(false);
-    actor.user = { user_id: 'user-1', user_type: 'internal' };
+    actor.user = { user_id: 'user-1', user_type: 'internal', tenant: 'tenant-1' };
   });
 
   it('voids locally, unlinks, and never asks QuickBooks for anything', async () => {

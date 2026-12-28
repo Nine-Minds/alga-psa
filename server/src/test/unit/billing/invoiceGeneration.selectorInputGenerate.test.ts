@@ -565,9 +565,10 @@ describe('selector-input recurring generation', () => {
       '2025-03-01',
     );
     expect(mocks.calculateBillingForExecutionWindow).toHaveBeenCalled();
-    expect(mocks.rowsByTable.invoices[0]?.billing_cycle_id ?? null).toBeNull();
+    // The caller supplies no cycle; the server links the one matching the window.
+    expect(mocks.rowsByTable.invoices[0]?.billing_cycle_id).toBe('cycle-1');
     expect(result).toMatchObject({
-      billing_cycle_id: null,
+      billing_cycle_id: 'cycle-1',
     });
   });
 

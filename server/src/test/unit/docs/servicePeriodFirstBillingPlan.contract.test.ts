@@ -560,6 +560,8 @@ const servicePeriodPostInventoryRefs = new Set([
 // raw SQL strings these wiring tests asserted); the snapshot remains an
 // accurate record of its point in time.
 const servicePeriodPostInventoryRemovals = new Set([
+  // Its recurring-detail cases covered the retired updateManualInvoice export.
+  'server/src/test/unit/billing/manualInvoiceActions.viewing.test.ts',
   'packages/billing/tests/invoiceQueries.recurringDetailRefresh.wiring.test.ts',
   // Deleted with the credit-reconciliation subsystem (credit balance is now
   // derived from the ledger, so the reconciliation feature and its orphaned
