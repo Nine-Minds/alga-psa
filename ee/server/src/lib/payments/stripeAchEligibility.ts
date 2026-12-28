@@ -41,7 +41,7 @@ export async function evaluateStripeAch(
       if (mandate?.id === mandateId && mandate.status === 'active' && mandate.type === 'multi_use' && !mandate.on_behalf_of
         && mandate.livemode === setup.livemode && stripeObjectId(mandate.payment_method) === method.id
         && mandate.payment_method_details.type === 'us_bank_account' && acceptance
-        && Number.isInteger(acceptance.accepted_at) && acceptance.accepted_at > 0
+        && typeof acceptance.accepted_at === 'number' && Number.isInteger(acceptance.accepted_at) && acceptance.accepted_at > 0
         && (acceptance.type === 'online' || acceptance.type === 'offline')) {
         return { ...result, authorization: { mandateId, acceptedAt: acceptance.accepted_at, acceptanceType: acceptance.type }, reason: null };
       }
