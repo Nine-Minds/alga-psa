@@ -1406,6 +1406,9 @@
     "account": {
       "userNotLinkedToContact": "Your portal user is not linked to a contact. Contact support if this continues.",
       "userNotLinkedToClient": "Your portal user is not linked to a client account. Contact support if this continues.",
+      "billingProfileAccessDenied": "You do not have access to that billing profile.",
+      "autopayProfileLoadFailed": "Could not load auto-pay settings for a billing profile. Please try again.",
+      "savedPaymentMethodsLoadFailed": "Could not load saved payment methods. Please try again.",
       "contactNotLinkedToClient": "Your contact is not linked to a client account. Contact support if this continues.",
       "clientNotFound": "Client account not found. It may have been deleted or you may no longer have access.",
       "serviceNotFound": "Service not found or no longer active. Please refresh and try again.",

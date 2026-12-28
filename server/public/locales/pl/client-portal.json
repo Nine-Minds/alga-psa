@@ -1410,6 +1410,9 @@
     "account": {
       "userNotLinkedToContact": "Twój użytkownik portalu nie jest powiązany z żadnym kontaktem. Skontaktuj się z pomocą techniczną, jeśli problem się powtarza.",
       "userNotLinkedToClient": "Twój użytkownik portalu nie jest powiązany z żadnym kontem klienta. Skontaktuj się z pomocą techniczną, jeśli problem się powtarza.",
+      "billingProfileAccessDenied": "Nie masz dostępu do tego profilu rozliczeniowego.",
+      "autopayProfileLoadFailed": "Nie udało się wczytać ustawień płatności automatycznych dla profilu rozliczeniowego. Spróbuj ponownie.",
+      "savedPaymentMethodsLoadFailed": "Nie udało się wczytać zapisanych metod płatności. Spróbuj ponownie.",
       "contactNotLinkedToClient": "Twój kontakt nie jest powiązany z żadnym kontem klienta. Skontaktuj się z pomocą techniczną, jeśli problem się powtarza.",
       "clientNotFound": "Nie znaleziono konta klienta. Mogło zostać usunięte lub nie masz już do niego dostępu.",
       "serviceNotFound": "Nie znaleziono usługi lub nie jest już aktywna. Odśwież stronę i spróbuj ponownie.",

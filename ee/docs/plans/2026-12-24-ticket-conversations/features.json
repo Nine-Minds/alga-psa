@@ -246,7 +246,7 @@
     "id": "F028",
     "area": "Attention",
     "description": "Each viewer has an unread count per named conversation, and opening one does not clear another",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 7"
     ]
@@ -264,7 +264,7 @@
     "id": "F030",
     "area": "Attention",
     "description": "Following and unfollowing persists, including an assignee's choice to unfollow",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 7"
     ]
@@ -282,7 +282,7 @@
     "id": "F032",
     "area": "Attention",
     "description": "A conversation can be marked Done and reopened, and an accepted outside reply reopens it",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 7"
     ]
@@ -300,7 +300,7 @@
     "id": "F034",
     "area": "Attention",
     "description": "Drafts, AI output and automated mail create no unread state or notification",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 7"
     ]
@@ -570,7 +570,7 @@
     "id": "F064",
     "area": "Email receive",
     "description": "Conversation replies are quarantined when Pro is absent or the kill switch is on, and never reach the main stream",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 10"
     ]
@@ -579,7 +579,7 @@
     "id": "F065",
     "area": "Email receive",
     "description": "Tenants without conversation mail run no extra inbound statements",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 11"
     ]

@@ -2178,6 +2178,7 @@
     "emptyWarning": "Wybierz co najmniej jeden segment albo wyłącz ograniczenie, aby pokazać wszystkie."
   },
   "clientBillingProfileSettings": {
+    "cardLoadError": "Nie udało się wczytać zapisanej karty.",
     "saved": "Zapisano ustawienia profilu rozliczeniowego",
     "inherited": "Dziedziczone: {{value}}",
     "notSet": "Nie ustawiono",
@@ -2482,6 +2483,9 @@
     "loadError": "Nie udało się wczytać domyślnej usługi dla wpisów czasu"
   },
   "clientAutopay": {
+    "readDenied": "Nie masz uprawnień do wyświetlania ustawień płatności automatycznych.",
+    "loadError": "Nie udało się wczytać ustawień płatności automatycznych. Spróbuj ponownie.",
+    "updateError": "Nie udało się zaktualizować ustawień płatności automatycznych. Spróbuj ponownie.",
     "setupLinkTitle": "Link do konfiguracji karty",
     "setupLinkFallback": "Skopiuj ten link, aby udostępnić go klientowi.",
     "unknownUser": "Nieznany użytkownik",

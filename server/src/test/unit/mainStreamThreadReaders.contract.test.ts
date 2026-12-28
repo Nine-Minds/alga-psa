@@ -175,6 +175,20 @@ function violations(found: Scope[], allowances: Allowance[]): string[] {
  */
 const CONVERSATION_AWARE_READERS: Allowance[] = [
   {
+    file: 'packages/conversations/src/attention.ts',
+    scope: 'recordConversationMessageAttention',
+    reads: 2,
+    guards: 0,
+    reason: 'Writer side: checks that a message just written is published and in the named conversation. Returns no content.',
+  },
+  {
+    file: 'packages/conversations/src/viewerAttention.ts',
+    scope: 'unreadCounts',
+    reads: 1,
+    guards: 0,
+    reason: 'Counts messages only for conversations the viewer was already resolved to read. Returns no content.',
+  },
+  {
     file: 'ee/server/src/lib/conversationAi/context.ts',
     scope: 'loadConversationAiContext',
     reads: 3,

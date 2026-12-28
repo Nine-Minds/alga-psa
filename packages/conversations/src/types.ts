@@ -6,6 +6,27 @@ export type ConversationAudience = (typeof CONVERSATION_AUDIENCES)[number];
 
 export type ConversationStatus = 'open' | 'done';
 
+/**
+ * Where a message came from, stated by whoever writes it. It decides attention:
+ *   internal_post   a user posted in the app    : unread; does not reopen
+ *   external_reply  an accepted outside reply   : unread; reopens a Done conversation
+ *   automated_mail, ai, system                  : no unread state, no reopen
+ */
+export const CONVERSATION_MESSAGE_ORIGINS = ['internal_post', 'external_reply', 'automated_mail', 'ai', 'system'] as const;
+export type ConversationMessageOrigin = (typeof CONVERSATION_MESSAGE_ORIGINS)[number];
+
+/** `default` means the viewer never chose, which is not the same as an explicit `off`. */
+export type ConversationFollowState = 'default' | 'on' | 'off';
+
+export interface ConversationAttention {
+  conversationId: string;
+  status: ConversationStatus;
+  /** Messages by others, not deleted, past the viewer's read position. */
+  unreadCount: number;
+  readPosition: number;
+  follow: ConversationFollowState;
+}
+
 /** How a message leaves a conversation of this kind.
  *   post          written directly by the Community writer; emails nobody outside.
  *   reviewed_send only through the kind's own review-and-send path. */
