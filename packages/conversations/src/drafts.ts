@@ -68,6 +68,18 @@ function drafts(db: Db, owner: ConversationOwnerRef) {
   return tenantDb(db, owner.tenant).table('conversation_drafts');
 }
 
+/** Only call with conversation IDs already authorized for this actor and owner. */
+export async function activeDraftDestinations(
+  db: Db, actor: ConversationActor, owner: ConversationOwnerRef, readableIds: string[],
+): Promise<Set<string>> {
+  const rows: Array<{ conversation_id: string }> = await drafts(db, owner)
+    .where({ owner_type: owner.ownerType, owner_id: owner.ownerId, author_id: actor.userId })
+    .whereIn('conversation_id', readableIds)
+    .whereNotNull('content')
+    .select('conversation_id');
+  return new Set(rows.map(({ conversation_id }) => conversation_id));
+}
+
 function requireActive(row: DraftRow | undefined, revision: number): DraftRow & { content: string } {
   if (!row || row.revision !== revision || row.content === null) {
     throw new ConversationError('CONVERSATION_DRAFT_CONFLICT');

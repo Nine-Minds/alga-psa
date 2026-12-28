@@ -62,6 +62,18 @@ export async function listConversations(db: Db, actor: ConversationActor, owner:
   return rows.map((row: any) => toConversation(row, access, available.get(row.kind) === true));
 }
 
+/** Advisory count for closing the owner. Stored email conversations remain readable after downgrade. */
+export async function countOpenEmailConversations(db: Db, actor: ConversationActor, owner: ConversationOwnerRef): Promise<number> {
+  if (!isConversationUuid(owner?.tenant) || !await isTicketConversationsOpen(owner.tenant, 'serve')) return 0;
+  const access = await resolveConversationAccess(owner, actor, { db });
+  if (access.status !== 'allowed') return 0;
+  const row = await readableRows(db, owner, access)
+    .where({ kind: 'email', status: 'open' })
+    .count('* as count')
+    .first();
+  return Number(row?.count ?? 0);
+}
+
 export async function getConversation(db: Db, actor: ConversationActor, owner: ConversationOwnerRef,
   conversationId: string): Promise<Conversation | null> {
   if (!isConversationUuid(owner?.tenant) || !await isTicketConversationsOpen(owner.tenant, 'serve')) return null;

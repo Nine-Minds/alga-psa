@@ -3720,6 +3720,17 @@
     "unknown": "Other"
   },
   "navigator": {
+    "unread_one": "{{count}} unread",
+    "unread_other": "{{count}} unread",
+    "draft": "Draft",
+    "done": "Done",
+    "follow": "Follow",
+    "unfollow": "Unfollow",
+    "markDone": "Mark Done",
+    "reopen": "Reopen",
+    "attentionFailed": "Could not update the conversation. Try again.",
+    "openEmailWarning_one": "{{count}} email conversation on this ticket is still open.",
+    "openEmailWarning_other": "{{count}} email conversations on this ticket are still open.",
     "label": "Conversations",
     "ticket": "Ticket",
     "newConversation": "New conversation",
