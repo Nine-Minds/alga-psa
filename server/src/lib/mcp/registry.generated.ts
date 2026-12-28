@@ -1982,7 +1982,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/teams/hierarchy",
     "displayName": "Get team hierarchy",
     "summary": "Get team hierarchy",
-    "description": "Current controller parses team id from URL tail; this route passes literal \"hierarchy\" as id and can fail validation/service lookup.",
+    "description": "Returns each team in the requesting tenant as a root with its manager name and active member count. An empty tenant returns an empty array.",
     "tags": [
       "Access Control & Users v1"
     ],
@@ -1992,19 +1992,63 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
       "type": "object",
       "properties": {
         "data": {
-          "anyOf": [
-            {
-              "type": "object",
-              "additionalProperties": {}
-            },
-            {
-              "type": "array",
-              "items": {
-                "type": "object",
-                "additionalProperties": {}
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "team_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "team_name": {
+                "type": "string"
+              },
+              "manager_id": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uuid"
+              },
+              "manager_name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "parent_team_id": {
+                "type": "null"
+              },
+              "level": {
+                "type": "number",
+                "enum": [
+                  0
+                ]
+              },
+              "member_count": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "subteams": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {}
+                },
+                "maxItems": 0
               }
-            }
-          ]
+            },
+            "required": [
+              "team_id",
+              "team_name",
+              "manager_id",
+              "manager_name",
+              "parent_team_id",
+              "level",
+              "member_count",
+              "subteams"
+            ]
+          }
         },
         "meta": {
           "type": "object",
@@ -2433,12 +2477,12 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     }
   },
   {
-    "id": "post-_api_v1_teams_id_hierarchy",
-    "method": "post",
+    "id": "get-_api_v1_teams_id_hierarchy",
+    "method": "get",
     "path": "/api/v1/teams/{id}/hierarchy",
-    "displayName": "Attach team to parent hierarchy",
-    "summary": "Attach team to parent hierarchy",
-    "description": "Creates parent relationship for team UUID using parent_team_id payload.",
+    "displayName": "Get hierarchy for a team",
+    "summary": "Get hierarchy for a team",
+    "description": "Returns the team in the requesting tenant with parent set to null and children set to an empty array.",
     "tags": [
       "Access Control & Users v1"
     ],
@@ -2456,34 +2500,150 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         }
       }
     ],
-    "requestBodySchema": {
-      "type": "object",
-      "properties": {
-        "parent_team_id": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "format": "uuid"
-        }
-      }
-    },
     "responseBodySchema": {
       "type": "object",
       "properties": {
         "data": {
-          "anyOf": [
-            {
-              "type": "object",
-              "additionalProperties": {}
+          "type": "object",
+          "properties": {
+            "team_id": {
+              "type": "string",
+              "format": "uuid"
             },
-            {
+            "tenant": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "team_name": {
+              "type": "string"
+            },
+            "description": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "manager_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "manager_name": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "manager_email": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "created_at": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            },
+            "updated_at": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            },
+            "members": {
               "type": "array",
               "items": {
                 "type": "object",
-                "additionalProperties": {}
+                "properties": {
+                  "user_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "username": {
+                    "type": "string"
+                  },
+                  "email": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "first_name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "last_name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "user_id",
+                  "username",
+                  "email",
+                  "first_name",
+                  "last_name"
+                ]
               }
+            },
+            "_links": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "object",
+                "properties": {
+                  "href": {
+                    "type": "string"
+                  },
+                  "method": {
+                    "type": "string"
+                  },
+                  "rel": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "href",
+                  "method",
+                  "rel"
+                ]
+              }
+            },
+            "parent": {
+              "type": "null"
+            },
+            "children": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {}
+              },
+              "maxItems": 0
             }
+          },
+          "required": [
+            "team_id",
+            "tenant",
+            "team_name",
+            "description",
+            "manager_id",
+            "manager_name",
+            "manager_email",
+            "created_at",
+            "updated_at",
+            "members",
+            "_links",
+            "parent",
+            "children"
           ]
         },
         "meta": {
@@ -2497,12 +2657,37 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     }
   },
   {
+    "id": "post-_api_v1_teams_id_hierarchy",
+    "method": "post",
+    "path": "/api/v1/teams/{id}/hierarchy",
+    "displayName": "Attach team to parent hierarchy",
+    "summary": "Attach team to parent hierarchy",
+    "description": "Returns 501 because team hierarchy relationships are not supported.",
+    "tags": [
+      "Access Control & Users v1"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "Team UUID from teams.team_id.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Team UUID from teams.team_id."
+        }
+      }
+    ]
+  },
+  {
     "id": "delete-_api_v1_teams_id_hierarchy",
     "method": "delete",
     "path": "/api/v1/teams/{id}/hierarchy",
     "displayName": "Detach team from hierarchy",
     "summary": "Detach team from hierarchy",
-    "description": "Removes hierarchy relationship for team UUID.",
+    "description": "Returns 501 because team hierarchy relationships are not supported.",
     "tags": [
       "Access Control & Users v1"
     ],
