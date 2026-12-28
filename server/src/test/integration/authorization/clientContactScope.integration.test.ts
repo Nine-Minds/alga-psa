@@ -6,6 +6,9 @@
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
+import { withTransaction } from '@alga-psa/db';
+import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
+import { setClientContactsInactiveAs } from '@alga-psa/shared/models/contactMutationCommands';
 import { v4 as uuidv4 } from 'uuid';
 import { createTestDbConnection } from '../../../../test-utils/dbConfig';
 import { createTenant, createUser } from '../../../../test-utils/testDataFactory';
@@ -435,22 +438,144 @@ describe('client and contact reads narrowed by a client-scoped bundle (real kern
       const id = uuidv4();
       await insertClient(plainTenant, id, `Disposable ${mark}`);
       expect(await updateClient(id, { url: 'https://example.test' })).toMatchObject({ client_id: id });
-      const contactId = uuidv4();
-      await insertContact(plainTenant, contactId, 'Disposable unscoped contact', id, `${contactId}@example.test`);
-      const probes: string[] = [];
-      const capture = ({ sql }: { sql: string }) => {
-        if (sql.includes('as "publishedAssignments"')) probes.push(sql);
-      };
-      db.on('query', capture);
-      try {
-        expect(await markClientInactiveWithContacts(id)).toMatchObject({ success: true, contactsDeactivated: 1 });
-        expect(probes).toHaveLength(1);
-      } finally {
-        db.off('query', capture);
-        await db('contacts').where({ tenant: plainTenant, contact_name_id: contactId }).del();
-      }
       expect(await deleteClient(id)).toMatchObject({ success: true, deleted: true });
       expect(await db('clients').where({ tenant: plainTenant, client_id: id }).first()).toBeUndefined();
+    });
+
+    it('T002 locks the client and contact set once in both lifecycle directions', async () => {
+      asUser(await createUser(db, plainTenant, { user_type: 'internal' }), plainTenant);
+      const counts = [];
+      for (const size of [1, 16]) {
+        const clientId = uuidv4();
+        await insertClient(plainTenant, clientId, `Lifecycle SQL ${clientId}`);
+        for (let i = 0; i < size; i++) {
+          const id = uuidv4();
+          await insertContact(plainTenant, id, 'Lifecycle contact', clientId, `${id}@example.test`);
+        }
+        const contacts = () => db('contacts').where({ tenant: plainTenant, client_id: clientId });
+        await contacts().update({ is_inactive: null });
+        try {
+          for (const [run, expected] of [
+            [() => markClientInactiveWithContacts(clientId), { success: true, contactsDeactivated: size }],
+            [() => markClientActiveWithContacts(clientId, true), { success: true, contactsReactivated: size }],
+          ] as const) {
+            const queries: Array<{ sql: string; __knexTxId?: string }> = [];
+            const capture = (query: typeof queries[number]) => queries.push(query);
+            db.on('query', capture);
+            try {
+              expect(await run()).toMatchObject(expected);
+            } finally {
+              db.off('query', capture);
+            }
+            // Event work is separate from the read and lock cost under test.
+            const probes = queries.filter(({ sql }) => sql.includes('as "publishedAssignments"'));
+            const clientLocks = queries.filter(({ sql }) => /from "clients".*for update/i.test(sql));
+            const contactReads = queries.filter(({ sql }) => /^select .*from "contacts"/i.test(sql));
+            expect(probes).toHaveLength(1);
+            expect(clientLocks).toHaveLength(1);
+            expect(contactReads).toHaveLength(1);
+            expect(contactReads[0].sql).toMatch(/"client_id" = .*order by "contact_name_id" asc for update/i);
+            expect(contactReads[0].sql).not.toMatch(/"contact_name_id"\s*=/);
+            expect(contactReads[0].__knexTxId).toBeTruthy();
+            expect(clientLocks[0].__knexTxId).toBe(contactReads[0].__knexTxId);
+            expect(queries.filter(({ sql }) => /authorization_bundle|user_client_portfolios/.test(sql)
+              && !sql.includes('as "publishedAssignments"'))).toEqual([]);
+            counts.push([probes.length, clientLocks.length, contactReads.length]);
+          }
+        } finally {
+          await contacts().del();
+          await db('clients').where({ tenant: plainTenant, client_id: clientId }).del();
+        }
+      }
+      expect(counts.slice(0, 2)).toEqual(counts.slice(2));
+    });
+
+    it.each(['scoped', 'unscoped'] as const)(
+      'T013 bulk reactivation leaves an independently disabled portal user alone (%s)',
+      async (scope) => {
+        const forTenant = scope === 'scoped' ? tenant : plainTenant;
+        const clientId = scope === 'scoped' ? lifecycleClient : uuidv4();
+        asUser(scope === 'scoped' ? restrictedId : await createUser(db, forTenant), forTenant);
+        const user = ref.user;
+        const contactId = uuidv4();
+        await insertClient(forTenant, clientId, `Concurrent lifecycle ${clientId}`);
+        await insertContact(forTenant, contactId, 'Concurrent contact', clientId, `${contactId}@example.test`);
+        const contactKey = { tenant: forTenant, contact_name_id: contactId };
+        const userId = await createUser(db, forTenant, { user_type: 'client', contact_id: contactId, is_inactive: false });
+        const portalKey = { tenant: forTenant, user_id: userId };
+        await db('contacts').where(contactKey).update({ is_inactive: true });
+        let bulk: Promise<string[]> | undefined;
+        const workflow = vi.mocked(publishWorkflowEvent);
+        workflow.mockClear();
+        try {
+          await withTransaction(db, async (individual) => {
+            const { rows: [owner] } = await individual.raw('select pg_backend_pid() as pid');
+            await individual('contacts').where(contactKey).forUpdate().first();
+            let signalPid!: (pid: number) => void;
+            const bulkPid = new Promise<number>((resolve) => { signalPid = resolve; });
+            bulk = withTransaction(db, async (trx) => {
+              const { rows: [worker] } = await trx.raw('select pg_backend_pid() as pid');
+              signalPid(worker.pid);
+              return setClientContactsInactiveAs(trx, { tenant: forTenant, user, clientId, inactive: false });
+            });
+            const pid = await Promise.race([bulkPid, bulk.then(() => { throw new Error('Bulk did not get a transaction'); })]);
+            // A lock wait proves bulk found the inactive contact and reached FOR UPDATE.
+            await vi.waitFor(async () => {
+              const { rows: [row] } = await individual.raw('select pg_blocking_pids(?) as blockers', [pid]);
+              expect(row.blockers).toContain(owner.pid);
+            }, { timeout: 5_000 });
+            const { updateContactAs } = await import('@alga-psa/shared/models/contactMutationCommands');
+            await updateContactAs(individual, {
+              tenant: forTenant, user, contactId, prepare: () => ({ is_inactive: false }), updatedFieldKeys: ['is_inactive'],
+            });
+            // This independent account write must survive once bulk resumes.
+            await individual('users').where(portalKey).update({ is_inactive: true });
+            expect(workflow).not.toHaveBeenCalled();
+          });
+
+          await expect(bulk).resolves.toEqual([]);
+          await expect(db('contacts').where(contactKey).first()).resolves.toMatchObject({ is_inactive: false });
+          await expect(db('users').where(portalKey).first()).resolves.toMatchObject({ is_inactive: true });
+          const events = workflow.mock.calls.map(([event]) => event).filter((event) =>
+            'contactId' in event.payload && event.payload.contactId === contactId);
+          expect(events).toEqual([expect.objectContaining({
+            eventType: 'CONTACT_UPDATED', payload: expect.objectContaining({ updatedFields: ['isInactive'], changes: { isInactive: { previous: true, new: false } } }),
+          })]);
+        } finally {
+          await bulk?.catch(() => undefined);
+          await db('users').where(portalKey).del();
+          await db('contacts').where(contactKey).del();
+          await db('clients').where({ tenant: forTenant, client_id: clientId }).del();
+        }
+      },
+      30_000,
+    );
+
+    it('T005 admits the client before a profile read can provision the system default', async () => {
+      const { getClientBillingProfiles } = await import('../../../../../packages/clients/src/actions/clientBillingProfileActions');
+      const { getPortalUserBillingProfileAccess } = await import('../../../../../packages/clients/src/actions/portalBillingProfileAccessActions');
+      const hidden = uuidv4();
+      asUser(restrictedId);
+      const rollback = new Error('Discard profile read fixtures');
+      await expect(db.transaction(async (trx) => {
+        ref.knex = trx;
+        try {
+          for (const clientId of [hidden, lifecycleClient]) {
+            await trx('clients').insert({ tenant, client_id: clientId, client_name: `Profile read ${clientId}` });
+          }
+          const profiles = (clientId: string) => trx('client_billing_profiles').where({ tenant, client_id: clientId });
+          const readPortalProfiles = (clientId: string) => getPortalUserBillingProfileAccess({ clientId, portalUserId: uuidv4() });
+          expect(await getClientBillingProfiles(hidden)).toMatchObject({ actionError: expect.any(String) });
+          expect(await readPortalProfiles(hidden)).toMatchObject({ actionError: expect.any(String) });
+          await expect(profiles(hidden)).resolves.toEqual([]);
+          expect(await readPortalProfiles(lifecycleClient)).toMatchObject({ profiles: [expect.objectContaining({ isDefault: true })] });
+          expect(await getClientBillingProfiles(lifecycleClient)).toEqual([expect.objectContaining({ is_system_managed_default: true })]);
+          await expect(profiles(lifecycleClient)).resolves.toHaveLength(1);
+          throw rollback;
+        } finally {
+          ref.knex = db;
+        }
+      })).rejects.toBe(rollback);
     });
 
     it('T028 refuses a merge when either side is hidden', async () => {

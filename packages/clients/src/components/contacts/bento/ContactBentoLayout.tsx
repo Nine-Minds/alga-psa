@@ -246,7 +246,7 @@ export function ContactBentoLayout({
   onDocumentCreated,
 }: ContactBentoLayoutProps) {
   const { t } = useTranslation('msp/contacts');
-  const { formatDate: formatAppDate } = useFormatters();
+  const { formatDate: formatAppDate, formatNumber } = useFormatters();
   function formatDate(value?: string | Date | null): string {
     if (!value) return '—';
     const date = value instanceof Date ? value : new Date(value);
@@ -655,6 +655,17 @@ export function ContactBentoLayout({
                   ? `${formatDate(stats.lastInteraction.date)}${stats.lastInteraction.type ? ` · ${stats.lastInteraction.type.toLowerCase()}` : ''}`
                   : '—'}
               </span>
+              {stats?.satisfaction?.average != null && stats.satisfaction.count > 0 ? (
+                <span>
+                  {t('contactBento.surveyRating', {
+                    defaultValue: 'Survey rating {{rating}} ({{responseCount}} responses)',
+                    defaultValue_one: 'Survey rating {{rating}} ({{responseCount}} response)',
+                    count: stats.satisfaction.count,
+                    rating: formatNumber(stats.satisfaction.average, { maximumFractionDigits: 1 }),
+                    responseCount: formatNumber(stats.satisfaction.count),
+                  })}
+                </span>
+              ) : null}
             </div>
           </div>
         </div>

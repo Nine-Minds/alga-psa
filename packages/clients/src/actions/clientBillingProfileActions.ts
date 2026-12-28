@@ -2,6 +2,7 @@
 
 import { lockTenantBilling } from '@alga-psa/shared/billingClients/billingMutationLock';
 import type { IUserWithRoles } from '@alga-psa/types';
+import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import { authorizeRecordMutation, RecordMutationNotFoundError } from '@alga-psa/authorization/recordMutationAuthorization';
 import { assertPaymentTermAssignment, InvalidPaymentTermError } from '@alga-psa/shared/billingClients/paymentTermValidation';
 import { Knex } from 'knex';
@@ -138,8 +139,11 @@ export const getClientBillingProfiles = withAuth(async (
   try {
     await assertCanRead(user);
     const { knex } = await createTenantKnex();
-    return await withTransaction(knex, async (trx: Knex.Transaction) =>
-      listClientBillingProfiles(trx, tenant, clientId, options));
+    return await withTransaction(knex, async (trx: Knex.Transaction) => {
+      const scope = await createClientScopeContext(trx, tenant, user);
+      if (!await scope.permits('client', clientId)) throw new RecordMutationNotFoundError('client');
+      return listClientBillingProfiles(trx, tenant, clientId, options);
+    });
   } catch (error) {
     const expected = billingProfileActionErrorFrom(error);
     if (expected) return expected;

@@ -1,9 +1,10 @@
 import { readFileSync, readdirSync } from 'node:fs';
-import { basename, join, resolve } from 'node:path';
+import { join, relative, resolve } from 'node:path';
 import ts from 'typescript';
 import { expect, it } from 'vitest';
 
 const actionRoot = __dirname;
+
 const gateNames = new Set([
   'authorizeRecordMutation',
   'assertRecordCreateAllowed',
@@ -14,91 +15,525 @@ const gateNames = new Set([
   'updateContactAs',
   'deleteContactAs',
   'setClientContactsInactiveAs',
+  'authorizeClientContactLifecycle',
   'resolveContactAndVerifyPermission',
 ]);
 
-// These files operate on independently permissioned resources. Their client
-// IDs describe a relationship, rather than a write to a CRM record.
-const otherResourceActions = new Map<string, ReadonlySet<string>>([
-  ['clientContractActions.ts', new Set(['assignContractToClient', 'createClientContract', 'updateClientContract',
-    'deactivateClientContract', 'applyContractToClient'])],
-  ['clientContractLineActions.ts', new Set(['updateClientContractLine', 'addClientContractLine',
-    'removeClientContractLine', 'editClientContractLine'])],
-  ['interactionActions.ts', new Set(['addInteraction', 'updateInteraction', 'deleteInteraction'])],
-  ['interactionCreateHelper.ts', new Set(['createInteractionRecord', 'createInteractionWithSideEffects',
-    'createInteractionScheduleEntry', 'deleteInteractionScheduleEntries'])],
-  ['interactionTypeActions.ts', new Set(['createInteractionType', 'updateInteractionType', 'deleteInteractionType'])],
-]);
+const gatedActions: Record<string, readonly string[]> = {
+  'algapayBillingProfileActions.ts': [
+    'startMspBillingProfileAlgaPaySessionAction',
+    'updateMspBillingProfileAlgaPayPolicyAction',
+    'revokeMspBillingProfileAlgaPayConsentAction',
+  ],
+  'billingProfileContactActions.ts': [
+    'setBillingProfileContacts',
+  ],
+  'clientActions.ts': [
+    'updateClient',
+    'createClient',
+    'deleteClient',
+    'uploadClientLogo',
+    'recropClientLogo',
+    'deleteClientLogo',
+    'deactivateClientContacts',
+    'markClientInactiveWithContacts',
+    'markClientActiveWithContacts',
+    'reactivateClientContacts',
+  ],
+  'clientBillingProfileActions.ts': [
+    'startClientAutopaySetup',
+    'setClientAutopay',
+    'createClientBillingProfile',
+    'renameClientBillingProfile',
+    'setDefaultClientBillingProfile',
+    'archiveClientBillingProfile',
+    'unarchiveClientBillingProfile',
+    'deleteClientBillingProfile',
+    'assignBillingProfile',
+    'updateClientBillingProfileSettings',
+  ],
+  'clientInboundEmailDomainActions.ts': [
+    'addClientInboundEmailDomain',
+    'setClientInboundEmailDomainAutoCreateContacts',
+    'removeClientInboundEmailDomain',
+  ],
+  'clientLifecycleActions.ts': [
+    'setClientLifecycleStatus',
+  ],
+  'clientLocaleActions.ts': [
+    'updateClientLocaleAction',
+  ],
+  'clientLocationActions.ts': [
+    'createClientLocation',
+    'updateClientLocation',
+    'deleteClientLocation',
+    'setDefaultClientLocation',
+  ],
+  'clientMergeActions.ts': [
+    'mergeClientIntoParent',
+    'applyClientMergeAccountingRemap',
+  ],
+  'clientNameAliasActions.ts': [
+    'addClientNameAlias',
+    'removeClientNameAlias',
+  ],
+  'clientNoteActions.ts': [
+    'saveClientNote',
+    'deleteClientNote',
+  ],
+  'clientTaxRateActions.ts': [
+    'addClientTaxRate',
+    'removeClientTaxRate',
+    'updateDefaultClientTaxRate',
+  ],
+  'contact-actions/contactActions.tsx': [
+    'deleteContact',
+    'addContact',
+    'updateContact',
+    'updateContactsForClient',
+    'createClientContact',
+    'updateContactPortalAdminStatus',
+    'createClientPortalVisibilityGroupForContact',
+    'updateClientPortalVisibilityGroupForContact',
+    'deleteClientPortalVisibilityGroupForContact',
+    'assignClientPortalVisibilityGroupToContact',
+  ],
+  'contact-actions/contactNoteActions.ts': [
+    'saveContactNote',
+    'deleteContactNote',
+  ],
+  'contact-actions/portalInvitationBridgeActions.ts': [
+    'sendPortalInvitation',
+    'sendBulkPortalInvitations',
+    'revokePortalInvitation',
+    'updateClientUser',
+  ],
+  'contactAvatarActions.ts': [
+    'uploadContactAvatar',
+    'deleteContactAvatar',
+  ],
+  'entraClientSyncActions.ts': [
+    'startClientEntraSync',
+  ],
+  'inboundTicketDestinationActions.ts': [
+    'updateClientInboundTicketDestination',
+    'updateContactInboundTicketDestination',
+  ],
+  'invoiceCopyRecipientActions.ts': [
+    'saveInvoiceCopyRecipients',
+  ],
+  'portalBillingProfileAccessActions.ts': [
+    'setPortalUserBillingProfileAccess',
+  ],
+  'queryActions.ts': [
+    'createOrFindContactByEmail',
+  ],
+};
 
-/** These exports delegate to the real portal action; verify both ends of the delegate. */
+const nonMutatingActions: Record<string, readonly string[]> = {
+  'algapayBillingProfileActions.ts': [
+    'getMspBillingProfileAlgaPaySettingsAction',
+  ],
+  'billingProfileContactActions.ts': [
+    'getBillingProfileContacts',
+    'getContactBillingProfiles',
+  ],
+  'clientActions.ts': [
+    'getAllClientsPaginated',
+    'getClientsWithBillingCycleRangePaginated',
+    'validateClientDeletion',
+    'exportClientsToCSV',
+    'generateClientCSVTemplate',
+    'getAllClientIds',
+    'checkExistingClients',
+  ],
+  'clientBillingProfileActions.ts': [
+    'getClientAutopaySettings',
+    'getTenantDefaultPaymentTerms',
+    'getClientPaymentTerms',
+    'getClientBillingProfileSettings',
+    'getClientBillingProfileCardOnFile',
+  ],
+  'clientChecklistTemplateActions.ts': [
+    'getClientChecklistTemplates',
+  ],
+  'clientContractActions.ts': [
+    'getClientContracts',
+    'getActiveClientContractsByClientIds',
+    'getClientContractById',
+    'getDetailedClientContract',
+    'getClientContractLines',
+  ],
+  'clientContractLineActions.ts': [
+    'getClientContractLine',
+  ],
+  'clientInboundEmailDomainActions.ts': [
+    'listClientInboundEmailDomains',
+  ],
+  'clientListPageActions.ts': [
+    'loadClientsPage',
+    'loadClientListPage',
+  ],
+  'clientLocaleActions.ts': [
+    'getClientLocaleAction',
+  ],
+  'clientLocationActions.ts': [
+    'getClientLocations',
+    'getClientLocationContacts',
+    'getClientLocation',
+    'getDefaultClientLocation',
+    'getClientLocationsWithContacts',
+  ],
+  'clientMergeActions.ts': [
+    'previewClientMerge',
+  ],
+  'clientNameAliasActions.ts': [
+    'listClientNameAliases',
+  ],
+  'clientNoteActions.ts': [
+    'getClientNoteContent',
+  ],
+  'clientPickerActions.ts': [
+    'searchClientsForPicker',
+  ],
+  'clientTaxRateActions.ts': [
+    'getClientTaxRates',
+    'getClientDefaultTaxRegionCode',
+  ],
+  'clientTicketStatsActions.ts': [
+    'getClientOpenTicketCounts',
+  ],
+  'clientTimelineActions.ts': [
+    'listClientTimeline',
+  ],
+  'contact-actions/contactActions.tsx': [
+    'getContactByContactNameId',
+    'getContactsEligibleForInvitation',
+    'listContactPhoneTypeSuggestions',
+    'getCustomPhoneTypeUsageCount',
+    'getContactLastUsagePhoneTypes',
+    'exportContactsToCSV',
+    'generateContactCSVTemplate',
+    'checkExistingEmails',
+    'getContactByEmail',
+    'getUserByContactId',
+    'getClientPortalVisibilityGroupsForContact',
+    'getContactLocationCount',
+    'getContactReportCount',
+    'getClientPortalVisibilityBoardsByClient',
+    'getClientPortalVisibilityGroupById',
+    'getClientPortalVisibilityGroupAssignmentForContact',
+  ],
+  'contact-actions/contactBentoActions.ts': [
+    'getContactTicketsSummary',
+    'getContactStats',
+    'getContactPortalSummary',
+    'getContactRelatedWork',
+  ],
+  'contact-actions/contactNoteActions.ts': [
+    'getContactNoteContent',
+  ],
+  'contact-actions/portalInvitationBridgeActions.ts': [
+    'getPortalInvitations',
+    'getPortalInvitationStatesForClient',
+  ],
+  'contactBootstrapActions.ts': [
+    'getQuickAddContactBootstrap',
+  ],
+  'contactFormContextActions.ts': [
+    'getContactFormContext',
+  ],
+  'contactListPageActions.ts': [
+    'loadContactsPage',
+    'exportContactsList',
+  ],
+  'countryActions.ts': [
+    'getAllCountries',
+    'getTenantDefaultCountry',
+    'getClientCountryDefaultsPreview',
+    'getDateFormatPreference',
+  ],
+  'entraClientSyncActions.ts': [
+    'canManageEntraSync',
+    'getEntraFieldSyncRules',
+  ],
+  'inboundTicketDestinationActions.ts': [
+    'listInboundTicketDestinationOptions',
+  ],
+  'interactionActions.ts': [
+    'getInteractionById',
+    'getInteractionTypes',
+    'getInteractionsForEntity',
+    'getRecentInteractions',
+    'getInteractionsPage',
+    'getInteractionStatuses',
+  ],
+  'interactionCallArtifactActions.ts': [
+    'getInteractionCallArtifacts',
+    'getInteractionTranscript',
+  ],
+  'interactionCreateHelper.ts': [
+    'getDefaultInteractionStatusId',
+    'resolveInteractionWindow',
+    'resolveScheduleAssignees',
+  ],
+  'interactionTypeActions.ts': [
+    'getAllInteractionTypes',
+    'getSystemInteractionTypes',
+    'getSystemInteractionTypeById',
+    'getInteractionTypeById',
+  ],
+  'invoiceCopyRecipientActions.ts': [
+    'getInvoiceCopyRecipients',
+  ],
+  'onlineMeetingActions.ts': [
+    'getOnlineMeetingForInteraction',
+  ],
+  'queryActions.ts': [
+    'getClientById',
+    'getAllClients',
+    'getContactsByClient',
+    'searchContactListIds',
+    'getAllContacts',
+    'getContactsListPage',
+    'getContactListOutput',
+    'findContactByEmailAddress',
+    'getInteractionById',
+  ],
+};
+
+interface Exception {
+  reason: string;
+  check: (node: ts.Node) => boolean;
+}
+
+const calls = (...names: string[]): Exception['check'] => {
+  const targets = new Set(names);
+  function hasCall(node: ts.Node): boolean {
+    if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && targets.has(node.expression.text)) return true;
+    return Boolean(ts.forEachChild(node, (child) => hasCall(child) || undefined));
+  }
+  return hasCall;
+};
+
+const contractWrites: Exception = {
+  reason: 'Writes a contract or assignment under the independent contract RBAC checks in clientContractActions.ts:49.',
+  check: calls('assertCanCreateClientContracts', 'assertCanUpdateClientContracts'),
+};
+const contractLineWrites: Exception = {
+  reason: 'Writes a billing contract line under the independent contract RBAC check in clientContractLineActions.ts:116.',
+  check: calls('assertCanUpdateClientContractLines'),
+};
+const interactionWrites: Exception = {
+  reason: 'Operates on the separately permissioned interaction resource in interactionActions.ts:125, :320 and :457.',
+  check: calls('assertMspPermission'),
+};
+const interactionTypeWrites: Exception = {
+  reason: 'Operates on tenant-wide types under interaction RBAC in interactionTypeActions.ts:137, :186 and :239.',
+  check: calls('assertMspPermission'),
+};
+
+// These reads can initialize a missing system-managed default billing profile
+// (shared/billingClients/billingProfiles.ts:52). Their caller cannot supply profile data.
+function scopedDefaultProfileRead(reason: string, downstream: string): Exception {
+  return {
+    reason,
+    check(node) {
+      const body = node.getText();
+      const guard = body.indexOf(".permits('client',");
+      return calls('createClientScopeContext')(node) && guard !== -1 && guard < body.indexOf(`${downstream}(`);
+    },
+  };
+}
+
+const exceptions: Record<string, Record<string, Exception>> = {
+  'clientBillingProfileActions.ts': {
+    getClientBillingProfiles: scopedDefaultProfileRead(
+      'Client read scope is checked before system default materialization in clientBillingProfileActions.ts:143.',
+      'listClientBillingProfiles',
+    ),
+  },
+  'portalBillingProfileAccessActions.ts': {
+    getPortalUserBillingProfileAccess: scopedDefaultProfileRead(
+      'Client read scope is checked before system default materialization in portalBillingProfileAccessActions.ts:60.',
+      'listClientBillingProfiles',
+    ),
+  },
+  'clientPulseActions.ts': {
+    getClientPulse: scopedDefaultProfileRead(
+      'The parent client read gates the billing section in clientPulseActions.ts:1179.',
+      'fetchMoney',
+    ),
+  },
+  'clientBillingSetupBundleActions.ts': {
+    getClientBillingSetupBundle: scopedDefaultProfileRead(
+      'The parent client read gates the same profile getter in clientBillingSetupBundleActions.ts:89.',
+      'getClientBillingProfiles',
+    ),
+  },
+  'clientContractActions.ts': {
+    assignContractToClient: contractWrites,
+    createClientContract: contractWrites,
+    updateClientContract: contractWrites,
+    deactivateClientContract: contractWrites,
+    applyContractToClient: contractWrites,
+  },
+  'clientContractLineActions.ts': {
+    updateClientContractLine: contractLineWrites,
+    addClientContractLine: contractLineWrites,
+    removeClientContractLine: contractLineWrites,
+    editClientContractLine: contractLineWrites,
+  },
+  'interactionActions.ts': {
+    addInteraction: interactionWrites,
+    updateInteraction: interactionWrites,
+    deleteInteraction: interactionWrites,
+  },
+  'interactionTypeActions.ts': {
+    createInteractionType: interactionTypeWrites,
+    updateInteractionType: interactionTypeWrites,
+    deleteInteractionType: interactionTypeWrites,
+  },
+  'interactionCreateHelper.ts': Object.fromEntries([
+    'createInteractionRecord', 'publishInteractionSearchEvent', 'publishInteractionCreatedSideEffects',
+    'createInteractionWithSideEffects', 'createInteractionScheduleEntry', 'deleteInteractionScheduleEntries',
+    'syncInteractionScheduleEntries',
+  ].map((name) => [name, {
+    reason: 'Shared interaction and calendar helpers. The CRM action callers enforce interaction RBAC in interactionActions.ts:132, :327 and :459.',
+    check: (node: ts.Node) => ts.isFunctionDeclaration(node)
+      && !node.getSourceFile().statements.some((statement) =>
+        ts.isExpressionStatement(statement) && ts.isStringLiteral(statement.expression) && statement.expression.text === 'use server'),
+  }])),
+  'contact-actions/contactActions.tsx': {
+    deleteOrphanedPhoneTypes: {
+      reason: 'Tenant-level orphan cleanup with no target record ID in contact-actions/contactActions.tsx:642.',
+      check: (node) => calls('assertMspPermission')(node)
+        && node.getText().includes('ContactModel.findOrphanedPhoneTypeDefinitions(tenant, trx)')
+        && node.getText().includes('ContactModel.deletePhoneTypeDefinitions(idsToDelete, tenant, trx)'),
+    },
+  },
+  'inboundActions.ts': {
+    clientInboundActions: {
+      reason: 'System handlers registered in inboundActions.ts:448 and reached via webhook authentication in server/src/lib/inboundWebhooks/requestProcessor.ts:82.',
+      check(node) {
+        const source = node.getSourceFile().getText();
+        return ts.isVariableDeclaration(node) && !!node.initializer && ts.isArrayLiteralExpression(node.initializer)
+          && node.initializer.elements.map((entry) => entry.getText()).join(',') ===
+            'upsertClientByExternalIdAction,setClientActiveByExternalIdAction,upsertContactByExternalIdAction'
+          && node.initializer.elements.every((entry) => source.includes(`registerAction(${entry.getText()})`));
+      },
+    },
+  },
+};
+
+/** Verify both ends of each portal bridge. */
 const portalDelegates = new Map([
   ['sendPortalInvitation', 'sendPortalInvitationForContact'],
   ['sendBulkPortalInvitations', 'sendPortalInvitationForContact'],
   ['revokePortalInvitation', 'authorizeRecordMutation'],
   ['updateClientUser', 'authorizeRecordMutation'],
 ]);
-
-function hasCall(node: ts.Node, names: ReadonlySet<string>): boolean {
-  if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && names.has(node.expression.text)) return true;
-  return Boolean(ts.forEachChild(node, (child) => hasCall(child, names) || undefined));
-}
+const portalPath = resolve(actionRoot, '../../../portal-shared/src/actions/portalInvitationActions.ts');
 
 function collectFiles(root: string): string[] {
   return readdirSync(root, { withFileTypes: true }).flatMap((entry) => {
     const fullPath = join(root, entry.name);
     if (entry.isDirectory()) return collectFiles(fullPath);
-    if (!/\.(ts|tsx)$/.test(entry.name) || /\.test\./.test(entry.name)) return [];
-    return [fullPath];
+    return /\.(ts|tsx)$/.test(entry.name) && !/\.test\./.test(entry.name) ? [fullPath] : [];
   });
 }
 
-function exportsOf(fileName: string) {
-  const source = ts.createSourceFile(fileName, readFileSync(fileName, 'utf8'), ts.ScriptTarget.Latest, true);
-  const result = new Map<string, ts.Node>();
-  for (const statement of source.statements) {
-    if (!ts.canHaveModifiers(statement) || !ts.getModifiers(statement)?.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword)) continue;
-    if (ts.isFunctionDeclaration(statement) && statement.name) result.set(statement.name.text, statement);
-    if (ts.isVariableStatement(statement)) {
-      for (const declaration of statement.declarationList.declarations) {
-        if (ts.isIdentifier(declaration.name) && declaration.initializer) result.set(declaration.name.text, declaration.initializer);
+/** Use the TypeScript export table so named lists, aliases and barrels share discovery. */
+function checkInventory(actionSources: Map<string, string>) {
+  const sources = new Map(actionSources).set(portalPath, readFileSync(portalPath, 'utf8'));
+  const options: ts.CompilerOptions = { noLib: true, moduleResolution: ts.ModuleResolutionKind.Bundler, jsx: ts.JsxEmit.Preserve };
+  const host = ts.createCompilerHost(options);
+  host.fileExists = (file) => sources.has(file);
+  host.readFile = (file) => sources.get(file);
+  host.getSourceFile = (file, version) => {
+    const source = sources.get(file);
+    return source === undefined ? undefined : ts.createSourceFile(file, source, version, true);
+  };
+  const program = ts.createProgram([...sources.keys()], options, host);
+  const checker = program.getTypeChecker();
+  const problems: string[] = [];
+  const seen = new Set<string>();
+
+  function exportsOf(file: string) {
+    const source = program.getSourceFile(file);
+    const symbol = source && checker.getSymbolAtLocation(source);
+    return symbol ? checker.getExportsOfModule(symbol) : [];
+  }
+
+  for (const file of actionSources.keys()) {
+    const source = program.getSourceFile(file)!;
+    for (const statement of source.statements) {
+      if (ts.isExportDeclaration(statement) && !statement.isTypeOnly && statement.moduleSpecifier
+        && ts.isStringLiteral(statement.moduleSpecifier)
+        && !ts.resolveModuleName(statement.moduleSpecifier.text, file, options, host).resolvedModule) {
+        problems.push(`Unresolved export in ${relative(actionRoot, file)}`);
+      }
+    }
+    for (const exported of exportsOf(file)) {
+      if (exported.declarations?.every((node) =>
+        ts.isExportSpecifier(node) && (node.isTypeOnly || node.parent.parent.isTypeOnly))) continue;
+      const target = exported.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(exported) : exported;
+      const declaration = target.valueDeclaration;
+      if (!declaration && target.flags & ts.SymbolFlags.Type && !(target.flags & ts.SymbolFlags.Value)) continue;
+      const name = exported.getName();
+      // A barrel can forward an existing classification under the same name.
+      // Any rename needs an explicit entry on the exposing module.
+      const owner = target.getName() === name && declaration && actionSources.has(declaration.getSourceFile().fileName)
+        ? declaration.getSourceFile().fileName : file;
+      const module = relative(actionRoot, owner);
+      const label = `${module}:${name}`;
+      if (seen.has(label)) continue;
+      seen.add(label);
+
+      const gated = gatedActions[module]?.includes(name) ?? false;
+      const read = nonMutatingActions[module]?.includes(name) ?? false;
+      const exception = exceptions[module]?.[name];
+      if (Number(gated) + Number(read) + Number(Boolean(exception)) !== 1) {
+        problems.push(`Classify ${label}`);
+      } else if (exception) {
+        if (/^client(Location|Merge)Actions\.ts$/.test(module)
+          || !/\.tsx?:\d+/.test(exception.reason)
+          || !declaration || !exception.check(declaration)) problems.push(`Invalid exception for ${label}`);
+      } else if (gated) {
+        const delegate = module === 'contact-actions/portalInvitationBridgeActions.ts' && portalDelegates.get(name);
+        const implementation = delegate && exportsOf(portalPath).find((candidate) => candidate.name === name)?.valueDeclaration;
+        const ok = declaration && (delegate
+          ? calls(name + 'Action')(declaration) && implementation && calls(delegate)(implementation)
+          : calls(...gateNames)(declaration));
+        if (!ok) problems.push(`Missing gate for ${label}`);
       }
     }
   }
-  return result;
+  return { problems, seen };
 }
 
-it('T005 routes exported CRM mutations through the transaction-bound record gate', () => {
-  const ungated: string[] = [];
-  const checked = new Set<string>();
-  for (const fileName of collectFiles(actionRoot)) {
-    for (const [name, node] of exportsOf(fileName)) {
-      if (!/^(add|apply|archive|assign|create|deactivate|delete|edit|mark|merge|reactivate|recrop|remove|rename|revoke|save|send|set|start|unarchive|update|upload)/.test(name)) continue;
-      if (otherResourceActions.get(basename(fileName))?.has(name)) continue;
-      if (name === 'deleteOrphanedPhoneTypes' && fileName.endsWith('contactActions.tsx')) {
-        expect(hasCall(node, new Set(['assertMspPermission']))).toBe(true);
-        expect(node.getText()).toContain('ContactModel.findOrphanedPhoneTypeDefinitions(tenant, trx)');
-        expect(node.getText()).toContain('ContactModel.deletePhoneTypeDefinitions(idsToDelete, tenant, trx)');
-        continue;
-      }
-      const delegate = portalDelegates.get(name);
-      if (delegate && fileName.endsWith('portalInvitationBridgeActions.ts')) {
-        const portal = resolve(actionRoot, '../../../portal-shared/src/actions/portalInvitationActions.ts');
-        const target = exportsOf(portal).get(name);
-        if (!target || !hasCall(node, new Set([name + 'Action'])) || !hasCall(target, new Set([delegate]))) ungated.push(name);
-      } else if (!hasCall(node, gateNames)) {
-        ungated.push(name);
-      }
-      checked.add(name);
-    }
+it('T005 classifies every action export and checks the write gates and exceptions', () => {
+  const sources = new Map(collectFiles(actionRoot).map((file) => [file, readFileSync(file, 'utf8')]));
+  const { problems, seen } = checkInventory(sources);
+  expect(problems).toEqual([]);
+  for (const [file, actions] of Object.entries(gatedActions)) {
+    for (const action of actions) expect(seen.has(`${file}:${action}`)).toBe(true);
   }
-  expect(ungated).toEqual([]);
-  for (const name of [
-    'createClientLocation', 'updateClientLocation', 'deleteClientLocation', 'setDefaultClientLocation',
-    'mergeClientIntoParent', 'applyClientMergeAccountingRemap',
-  ]) expect(checked.has(name)).toBe(true);
 
   const importer = resolve(actionRoot, '../lib/recordsImport/clientRowImporter.ts');
-  const importSource = ts.createSourceFile(importer, readFileSync(importer, 'utf8'), ts.ScriptTarget.Latest, true);
-  expect(hasCall(importSource, new Set(['authorizeRecordCreate']))).toBe(true);
-  expect(hasCall(importSource, new Set(['authorizeRecordMutation']))).toBe(true);
+  const source = ts.createSourceFile(importer, readFileSync(importer, 'utf8'), ts.ScriptTarget.Latest, true);
+  const factory = source.statements.find((node) => ts.isFunctionDeclaration(node) && node.name?.text === 'createClientRowImporter');
+  const create = source.statements.find((node) => ts.isFunctionDeclaration(node) && node.name?.text === 'createClient');
+  expect(factory && calls('createClient')(factory) && calls('authorizeRecordMutation')(factory)).toBe(true);
+  expect(create && calls('authorizeRecordCreate')(create)).toBe(true);
+});
+
+it.each([
+  ['unfamiliar verb', 'export async function overwriteClient() { await writeClient(); }', 'overwriteClient'],
+  ['named export', 'async function updateClient() { await writeClient(); } export { updateClient };', 'updateClient'],
+  ['export alias', 'async function updateClient() { await writeClient(); } export { updateClient as overwriteClient };', 'overwriteClient'],
+])('T005 rejects an ungated mutation exposed through %s', (_form, source, name) => {
+  const file = 'clientActions.ts';
+  const { problems } = checkInventory(new Map([[join(actionRoot, file), source]]));
+  expect(problems).toEqual([name === 'updateClient' ? `Missing gate for ${file}:${name}` : `Classify ${file}:${name}`]);
 });

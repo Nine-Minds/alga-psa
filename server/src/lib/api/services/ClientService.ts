@@ -1,5 +1,5 @@
 import { authorizeBillingProfileContactWrites } from '@alga-psa/shared/billingClients/billingProfileContactScope';
-import { authorizeContactReparenting, setClientContactsInactiveAs } from '@alga-psa/shared/models/contactMutationCommands';
+import { authorizeClientContactLifecycle, authorizeContactReparenting } from '@alga-psa/shared/models/contactMutationCommands';
 /**
  * Client Service
  * Business logic for client-related operations
@@ -769,8 +769,9 @@ export class ClientService extends BaseService<IClient> {
     const { knex } = await this.getKnex();
     const result = await withTransaction(knex, async (trx) => {
       const db = tenantDb(trx, context.tenant);
-      const requestCache = new RequestLocalAuthorizationCache();
-      const before = await this.authorizeClientWrite(trx, id, context, 'update', requestCache);
+      const { client: before, setContactsInactive } = await authorizeClientContactLifecycle(trx, {
+        tenant: context.tenant, user: subjectFromServiceContext(context), clientId: id,
+      });
 
       // Prepare update data
       const normalized = normalizeLegacyClientTaxId(data as any);
@@ -838,10 +839,8 @@ export class ClientService extends BaseService<IClient> {
         if (!(await hasApiContextPermission(context, 'contact', 'update', trx))) {
           throw new ForbiddenError('Permission denied: Cannot update contacts');
         }
-        await setClientContactsInactiveAs(trx, {
-          tenant: context.tenant, user: subjectFromServiceContext(context),
-          clientId: id, inactive: true, includeAlreadyInactive: true,
-          requestCache,
+        await setContactsInactive({
+          inactive: true, includeAlreadyInactive: true,
           archiveEventAt: new Date(client.updated_at ?? Date.now()).toISOString(),
         });
       }

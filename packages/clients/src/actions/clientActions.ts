@@ -1,14 +1,13 @@
 'use server'
 
 import { randomUUID } from 'node:crypto';
-import { RequestLocalAuthorizationCache } from '@alga-psa/authorization/kernel';
 import { assertRecordCreateAllowed } from '@alga-psa/authorization/recordCreateAuthorization';
 import { authorizeRecordMutation, RecordMutationNotFoundError } from '@alga-psa/authorization/recordMutationAuthorization';
 import { assertPaymentTermAssignment, InvalidPaymentTermError } from '@alga-psa/shared/billingClients/paymentTermValidation';
 import { lockTenantBilling } from '@alga-psa/shared/billingClients/billingMutationLock';
 import { removeInvoiceCopyRecipientsForClient } from '@alga-psa/shared/billingClients/invoiceCopyRecipients';
 import { CLIENT_BILLING_PERMISSION, canReadClientBilling, omitClientBillingColumns, projectClientForSubject, projectClientsForSubject } from '@alga-psa/auth/lib/clientBillingProjection';
-import { setClientContactsInactiveAs } from '@alga-psa/shared/models/contactMutationCommands';
+import { authorizeClientContactLifecycle, setClientContactsInactiveAs } from '@alga-psa/shared/models/contactMutationCommands';
 import { deactivateClientScopedChecklistTemplates } from '@alga-psa/shared/lib/ticketChecklists';
 import { deactivateClientScopedTicketTemplates } from '@alga-psa/shared/lib/ticketTemplates';
 import type { DeletionValidationResult, IClient, IClientWithLocation, IUserWithRoles } from '@alga-psa/types';
@@ -1894,14 +1893,11 @@ export const markClientInactiveWithContacts = withAuth(async (
   try {
     const occurredAt = new Date().toISOString();
     const result = await withTransaction(knex, async (trx: Knex.Transaction) => {
-      const requestCache = new RequestLocalAuthorizationCache();
-      await authorizeRecordMutation(trx, {
-        tenant, user, resourceType: 'client', action: 'update', recordId: clientId, requestCache,
-      });
+      const { setContactsInactive } = await authorizeClientContactLifecycle(trx, { tenant, user, clientId });
       const db = tenantDb(trx, tenant);
       await assertClientPatchKeepsSeatArrangement(trx, tenant, clientId, { is_inactive: true });
       const changed = deactivateContacts
-        ? await setClientContactsInactiveAs(trx, { tenant, user, clientId, inactive: true, requestCache })
+        ? await setContactsInactive({ inactive: true })
         : [];
 
       // Mark the client as inactive
@@ -1958,25 +1954,16 @@ export const markClientActiveWithContacts = withAuth(async (
   try {
     const occurredAt = new Date().toISOString();
     const result = await withTransaction(knex, async (trx: Knex.Transaction) => {
-      const requestCache = new RequestLocalAuthorizationCache();
-      await authorizeRecordMutation(trx, {
-        tenant, user, resourceType: 'client', action: 'update', recordId: clientId, requestCache,
-      });
+      const { client: existing, setContactsInactive } = await authorizeClientContactLifecycle(trx, { tenant, user, clientId });
       const db = tenantDb(trx, tenant);
       let contactsReactivated = 0;
-
-      // Read the prior state so client.updated[is_inactive] is only emitted on a real inactive -> active flip.
-      const existing = await db.table('clients')
-        .select('is_inactive')
-        .where({ client_id: clientId })
-        .first();
 
       // Mark the client as active first
       await db.table('clients')
         .where({ client_id: clientId })
         .update({ is_inactive: false, updated_at: occurredAt });
 
-      if (existing && existing.is_inactive) {
+      if (existing.is_inactive) {
         const updatedPayload = buildClientUpdatedPayload({
           clientId,
           before: { is_inactive: true } as any,
@@ -1995,7 +1982,7 @@ export const markClientActiveWithContacts = withAuth(async (
       }
 
       if (reactivateContacts) {
-        contactsReactivated = (await setClientContactsInactiveAs(trx, { tenant, user, clientId, inactive: false, requestCache })).length;
+        contactsReactivated = (await setContactsInactive({ inactive: false })).length;
       }
 
       return { contactsReactivated };

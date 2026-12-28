@@ -5,6 +5,7 @@ import {
   authorizeRecordMutation,
   RecordMutationNotFoundError,
 } from '@alga-psa/authorization/recordMutationAuthorization';
+import { peekTenantAuthorizationScope } from '@alga-psa/authorization/subject';
 import { deleteEntityWithValidation } from '@alga-psa/core/server';
 import { publishNonCatalogWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { deleteEntityTags } from '@alga-psa/tags/lib/tagCleanup';
@@ -65,22 +66,42 @@ export async function updateContactAs(trx: Knex.Transaction, command: ContactUpd
   return after;
 }
 
-/** Bulk lifecycle changes preserve the existing explicit bulk reactivation of linked portal users. */
-export async function setClientContactsInactiveAs(
-  trx: Knex.Transaction,
-  command: ContactActor & {
-    clientId: string;
-    inactive: boolean;
-    includeAlreadyInactive?: boolean;
-    /** The REST client archive historically emits only CONTACT_ARCHIVED for its contacts. */
-    archiveEventAt?: string;
-  },
-): Promise<string[]> {
-  const { tenant, user, clientId, inactive } = command;
-  const requestCache = command.requestCache ?? new RequestLocalAuthorizationCache();
-  await authorizeRecordMutation(trx, {
+interface ClientContactLifecycle {
+  inactive: boolean;
+  includeAlreadyInactive?: boolean;
+  /** The REST client archive historically emits only CONTACT_ARCHIVED for its contacts. */
+  archiveEventAt?: string;
+}
+
+/** Shares the authorized client lock between a client write and its optional contact cascade. */
+export async function authorizeClientContactLifecycle(
+  trx: Knex.Transaction, actor: ContactActor & { clientId: string },
+) {
+  const { tenant, user, clientId } = actor;
+  const requestCache = actor.requestCache ?? new RequestLocalAuthorizationCache();
+  const client = await authorizeRecordMutation(trx, {
     tenant, user, resourceType: 'client', action: 'update', recordId: clientId, requestCache,
   });
+  const lockedClientId: string = client.client_id;
+  return {
+    client,
+    setContactsInactive: (lifecycle: ClientContactLifecycle) =>
+      setLockedClientContactsInactive(trx, { ...lifecycle, tenant, user, clientId: lockedClientId, requestCache }),
+  };
+}
+
+export async function setClientContactsInactiveAs(
+  trx: Knex.Transaction, command: ContactActor & ClientContactLifecycle & { clientId: string },
+): Promise<string[]> {
+  const { setContactsInactive } = await authorizeClientContactLifecycle(trx, command);
+  return setContactsInactive(command);
+}
+
+async function setLockedClientContactsInactive(
+  trx: Knex.Transaction,
+  command: ContactActor & ClientContactLifecycle & { clientId: string; requestCache: AuthorizationRequestCache },
+): Promise<string[]> {
+  const { tenant, user, clientId, inactive, requestCache } = command;
   const db = tenantDb(trx, tenant);
   const contacts = db.table('contacts').where({ client_id: clientId }).orderBy('contact_name_id');
   if (!command.includeAlreadyInactive) {
@@ -90,29 +111,42 @@ export async function setClientContactsInactiveAs(
       contacts.where({ is_inactive: true });
     }
   }
-  const changed: string[] = [];
-  const lockedIds: string[] = [];
-  for (const { contact_name_id } of await contacts.select('contact_name_id')) {
-    const before = await authorizeRecordMutation(trx, {
-      tenant, user, resourceType: 'contact', action: 'update', recordId: contact_name_id, requestCache,
-    });
-    if (before.client_id !== clientId) throw new RecordMutationNotFoundError('contact');
-    if (Boolean(before.is_inactive) !== inactive) {
-      changed.push(contact_name_id);
-      const snapshot = { ...before, contact_name_id };
-      const options = { actorUserId: user.user_id ?? undefined };
-      if (inactive && command.archiveEventAt) {
-        queueContactArchived(trx, tenant, { contactId: contact_name_id, clientId }, options, command.archiveEventAt);
-      } else {
-        queueContactUpdated(trx, tenant, snapshot, { ...snapshot, is_inactive: inactive }, ['is_inactive'], options);
-      }
+  const tenantScope = peekTenantAuthorizationScope(requestCache, tenant);
+  const unscoped = tenantScope?.publishedAssignments === false && tenantScope.resolverSubjects === false;
+  let locked: Array<Pick<IContact, 'contact_name_id' | 'client_id'> & { is_inactive: boolean | null }>;
+  if (unscoped) {
+    // PostgreSQL rechecks the lifecycle predicate if a concurrent update wins the row lock.
+    locked = await contacts.select('contact_name_id', 'client_id', 'is_inactive').forUpdate();
+  } else {
+    locked = [];
+    for (const { contact_name_id } of await contacts.select('contact_name_id')) {
+      const before = await authorizeRecordMutation(trx, {
+        tenant, user, resourceType: 'contact', action: 'update', recordId: contact_name_id, requestCache,
+      });
+      if (before.client_id !== clientId) throw new RecordMutationNotFoundError('contact');
+      locked.push(before);
     }
-    lockedIds.push(contact_name_id);
+  }
+
+  const changed: string[] = [];
+  for (const before of locked) {
+    if (Boolean(before.is_inactive) === inactive) continue;
+    const contactId = before.contact_name_id;
+    changed.push(contactId);
+    const options = { actorUserId: user.user_id ?? undefined };
+    if (inactive && command.archiveEventAt) {
+      queueContactArchived(trx, tenant, { contactId, clientId }, options, command.archiveEventAt);
+    } else {
+      queueContactUpdated(trx, tenant, before, { ...before, is_inactive: inactive }, ['is_inactive'], options);
+    }
   }
   if (changed.length) {
     await db.table('contacts').whereIn('contact_name_id', changed).update({ is_inactive: inactive });
   }
-  await setPortalUsersInactive(trx, tenant, lockedIds, inactive);
+  // Archive can also repair active users linked to contacts already inactive.
+  // Reactivation only restores users whose contact transitioned under our lock.
+  const portalContactIds = inactive ? locked.map(({ contact_name_id }) => contact_name_id) : changed;
+  await setPortalUsersInactive(trx, tenant, portalContactIds, inactive);
   return changed;
 }
 

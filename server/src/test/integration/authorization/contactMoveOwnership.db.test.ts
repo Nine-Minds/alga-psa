@@ -281,6 +281,40 @@ describe('contact ownership on the migrated schema', () => {
     }),
   );
 
+  it.each([
+    ['direct requester', source, null, true],
+    ['direct requester with wrong contact owner', target, null, false],
+    ['same-client child requester', source, source, true],
+    ['child requester with wrong contact owner', target, target, false],
+    ['child ticket from another client', source, target, false],
+  ] as const)('T030 checks a public comment attachment audience for %s', async (_name, clientId, childClientId, admitted) =>
+    isolated(async (trx) => {
+      const { insert, tenant, userId } = await setup(trx);
+      const { resolveCommentEmailAudience } = await import('../../../lib/notifications/ticketCommentEmailAudience');
+      const ticketId = randomUUID();
+      const threadId = randomUUID();
+      const commentId = randomUUID();
+      await migration.down(trx);
+      await insert('tickets', {
+        ticket_id: ticketId, ticket_number: 'Audience master', client_id: clientId,
+        contact_name_id: childClientId ? null : contactId,
+      });
+      if (childClientId) {
+        await insert('tickets', {
+          ticket_number: 'Audience child', master_ticket_id: ticketId,
+          client_id: childClientId, contact_name_id: contactId,
+        });
+      }
+      await insert('comment_threads', { thread_id: threadId, ticket_id: ticketId, root_comment_id: commentId });
+      await insert('comments', {
+        ticket_id: ticketId, thread_id: threadId, comment_id: commentId, user_id: userId,
+        author_type: 'internal', note: '[]', publish_state: 'published', is_internal: false, is_resolution: false,
+      });
+      await expect(resolveCommentEmailAudience(trx, tenant, ticketId, commentId, 'person@example.test'))
+        .resolves.toEqual({ admitted, internalReader: false });
+    }),
+  );
+
   it('T030 resolves a comment author contact only for the ticket client', async () =>
     isolated(async (trx) => {
       const { insert, tenant } = await setup(trx);

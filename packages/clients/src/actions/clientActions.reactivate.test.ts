@@ -14,10 +14,10 @@ vi.mock('@alga-psa/authorization/recordMutationAuthorization', async (original) 
   const actual = await original<typeof import('@alga-psa/authorization/recordMutationAuthorization')>();
   return {
     ...actual,
-    authorizeRecordMutation: async (_trx: unknown, input: { resourceType: 'client' | 'contact' }) => {
-      if (input.resourceType === 'contact') return { client_id: 'client-1', is_inactive: true };
+    authorizeRecordMutation: async (_trx: unknown, input: { resourceType: 'client' | 'contact'; recordId: string }) => {
+      if (input.resourceType === 'contact') return { client_id: 'client-1', contact_name_id: input.recordId, is_inactive: true };
       if (!fake.clientRow) throw new actual.RecordMutationNotFoundError('client');
-      return fake.clientRow;
+      return { ...fake.clientRow, client_id: input.recordId };
     },
   };
 });

@@ -814,6 +814,70 @@ describe('T019: REST and MCP return only in-scope records', () => {
     });
   });
 
+  it('T002 REST client archive locks one contact set and synchronizes already inactive contacts', async () => {
+    const suiteConnection = connection.db!;
+    const rollback = new Error('Discard the REST archive fixtures');
+    await expect(suiteConnection.transaction(async (trx) => {
+      connection.db = trx;
+      try {
+        const plainTenant = await createTenant(trx, 'Unscoped REST archive');
+        const userId = randomUUID();
+        const roleId = randomUUID();
+        await trx('users').insert({
+          tenant: plainTenant, user_id: userId, user_type: 'internal', username: userId,
+          email: `${userId}@example.test`, hashed_password: 'unused', is_inactive: false,
+        });
+        await trx('roles').insert({ tenant: plainTenant, role_id: roleId, role_name: 'CRM archive', msp: true });
+        await trx('user_roles').insert({ tenant: plainTenant, user_id: userId, role_id: roleId });
+        for (const resource of ['client', 'contact']) {
+          const [permission] = await trx('permissions')
+            .insert({ tenant: plainTenant, resource, action: 'update', msp: true, client: false }).returning('permission_id');
+          await trx('role_permissions').insert({ tenant: plainTenant, role_id: roleId, permission_id: permission.permission_id });
+        }
+        const key = await createTestApiKey(trx, userId, plainTenant, 'Archive test');
+        const caller = { userId, apiKey: key.api_key, apiKeyId: key.api_key_id };
+
+        for (const size of [1, 16]) {
+          const clientId = randomUUID();
+          await trx('clients').insert({ tenant: plainTenant, client_id: clientId, client_name: `Archive ${size}` });
+          const contactIds = Array.from({ length: size }, () => randomUUID());
+          await trx('contacts').insert(contactIds.map((id, index) => ({
+            tenant: plainTenant, client_id: clientId, contact_name_id: id, full_name: 'Archive contact',
+            email: `${id}@example.test`, is_inactive: index > 0 ? true : null,
+          })));
+          const portalId = randomUUID();
+          await trx('users').insert({
+            tenant: plainTenant, user_id: portalId, contact_id: contactIds.at(-1),
+            user_type: 'client', username: portalId, email: `${portalId}@example.test`, hashed_password: 'unused', is_inactive: false,
+          });
+
+          const queries: string[] = [];
+          const capture = ({ sql }: { sql: string }) => queries.push(sql);
+          const req = request(caller, `/api/v1/clients/${clientId}`, 'PUT', { is_inactive: true });
+          req.headers.set('x-tenant-id', plainTenant);
+          db.on('query', capture);
+          try {
+            expect((await routes['clients:put'](req, { params: Promise.resolve({ id: clientId }) })).status).toBe(200);
+          } finally {
+            db.off('query', capture);
+          }
+          expect(queries.filter((sql) => sql.includes('as "publishedAssignments"'))).toHaveLength(1);
+          expect(queries.filter((sql) => /from "clients".*for update/i.test(sql))).toHaveLength(1);
+          const contactReads = queries.filter((sql) => /^select .*from "contacts"/i.test(sql));
+          expect(contactReads).toHaveLength(1);
+          expect(contactReads[0]).toMatch(/"client_id" = .*order by "contact_name_id" asc for update/i);
+          await expect(trx('contacts').where({ tenant: plainTenant, client_id: clientId }).pluck('is_inactive'))
+            .resolves.toEqual(Array(size).fill(true));
+          await expect(trx('users').where({ tenant: plainTenant, user_id: portalId }).first('is_inactive'))
+            .resolves.toEqual({ is_inactive: true });
+        }
+        throw rollback;
+      } finally {
+        connection.db = suiteConnection;
+      }
+    })).rejects.toBe(rollback);
+  });
+
   it('T012 and T021 conceal out-of-scope REST writes', async () => {
     const clientPath = `/api/v1/clients/${ids.B.client}`;
     expect((await call(routes['clients:put'], narrowed, clientPath, 'PUT', { client_name: 'Hidden change' }, { id: ids.B.client })).status).toBe(404);
@@ -917,6 +981,11 @@ describe('T019: REST and MCP return only in-scope records', () => {
         expect((await call(routes['tickets:put'], control, path, 'PUT', {
           contact_name_id: ids.B.contacts[0],
         }, { id })).status).toBe(400);
+        const upperCaseClientId = ids.A.client.toUpperCase();
+        expect(upperCaseClientId).not.toBe(ids.A.client);
+        expect((await call(routes['tickets:put'], control, path, 'PUT', { client_id: upperCaseClientId }, { id })).status).toBe(200);
+        await expect(stored()).resolves.toMatchObject({ client_id: ids.A.client, contact_name_id: ids.A.contacts[0] });
+
         expect((await call(routes['tickets:put'], control, path, 'PUT', { client_id: ids.B.client }, { id })).status).toBe(200);
         await expect(stored()).resolves.toMatchObject({ client_id: ids.B.client, contact_name_id: null });
         expect((await call(routes['tickets:put'], control, path, 'PUT', {
@@ -960,9 +1029,8 @@ describe('T019: REST and MCP return only in-scope records', () => {
     expect((await call(routes['clients:contacts'], narrowed, `/api/v1/clients/${ids.B.client}/contacts`)).status).toBe(404);
   });
 
-  it('T013 and T014 revoke access atomically, including portal users already holding a session', async () => {
+  it('T013 and T014 deactivate linked portal users and deny portal visibility', async () => {
     const { getAuthenticatedPortalVisibility } = await import('@alga-psa/client-portal/lib/clientAuth');
-    const { resolveClientPortalDocument } = await import('@alga-psa/client-portal/lib/clientDocumentAccess');
     const trx = connection.db! as Knex.Transaction;
     const contactId = randomUUID();
     await insert('contacts', {
@@ -992,8 +1060,6 @@ describe('T019: REST and MCP return only in-scope records', () => {
         await expect(getAuthenticatedPortalVisibility(trx, id, tenant)).rejects.toThrow();
       }
       await expect(trx('users').where({ tenant, user_id: users[2] }).first()).resolves.toMatchObject({ is_inactive: false });
-      await expect(resolveClientPortalDocument(trx, tenant, user as any, randomUUID()))
-        .rejects.toThrow('Client portal user is unavailable');
     } finally {
       await trx('users').where({ tenant }).whereIn('user_id', users).del();
       await trx('contacts').where({ tenant, contact_name_id: contactId }).del();

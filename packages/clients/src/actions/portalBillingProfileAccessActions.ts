@@ -1,5 +1,6 @@
 'use server'
 
+import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import { authorizeRecordMutation, RecordMutationNotFoundError } from '@alga-psa/authorization/recordMutationAuthorization';
 import { Knex } from 'knex';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
@@ -56,6 +57,8 @@ export const getPortalUserBillingProfileAccess = withAuth(async (
     await assertMspPermission(user, 'client', 'read', 'Permission denied: Cannot read portal access');
     const { knex } = await createTenantKnex();
     return await withTransaction(knex, async (trx: Knex.Transaction) => {
+      const scope = await createClientScopeContext(trx, tenant, user);
+      if (!await scope.permits('client', input.clientId)) throw new RecordMutationNotFoundError('client');
       const profiles = await listClientBillingProfiles(trx, tenant, input.clientId);
       const rows = await tenantDb(trx, tenant)
         .table(TABLE)

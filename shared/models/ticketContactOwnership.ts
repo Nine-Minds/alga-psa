@@ -23,7 +23,7 @@ export async function prepareTicketContactPatch(
   patch: { client_id?: string | null; contact_name_id?: string | null },
 ): Promise<void> {
   const clientId = patch.client_id === undefined ? current.client_id : patch.client_id;
-  if (patch.contact_name_id === undefined && current.client_id !== clientId) {
+  if (patch.contact_name_id === undefined && current.client_id?.toLowerCase() !== clientId?.toLowerCase()) {
     // The previous requester belonged to the old client. Selecting the new
     // client alone clears it; selecting an explicit requester validates it.
     patch.contact_name_id = null;

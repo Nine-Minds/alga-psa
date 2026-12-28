@@ -23,7 +23,7 @@ const PUBLISHED_WRITERS: Record<string, string> = {
   'packages/marketing/src/lib/capture.ts': 'queueContactUpdated',
   'packages/client-portal/src/actions/client-portal-actions/clientUserActions.ts': 'trackContactUpdates',
   'server/src/lib/api/services/ContactService.ts': 'updateContactAs',
-  'server/src/lib/api/services/ClientService.ts': 'setClientContactsInactiveAs',
+  'server/src/lib/api/services/ClientService.ts': 'setContactsInactive',
   'shared/workflow/actions/emailWorkflowActions.ts': 'CONTACT_CREATED',
   'shared/workflow/runtime/actions/businessOperations/contacts.ts': 'CONTACT_UPDATED',
   'shared/workflow/runtime/actions/businessOperations/clients.ts': 'CONTACT_ARCHIVED',
