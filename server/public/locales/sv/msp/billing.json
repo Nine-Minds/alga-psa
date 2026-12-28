@@ -1090,6 +1090,7 @@
       "paymentNotFound": "Ingen reglerad AlgaPay-betalning med den referensen hittades på fakturan.",
       "currencyMismatch": "Betalningens valuta stämmer inte med fakturans valuta och kräver manuell granskning.",
       "openDisputeBlocksRefund": "Det går inte att återbetala en betalning medan en tvist är öppen.",
+      "refundRefreshRequired": "Uppdatera fakturan och välj den avräknade betalningen igen. Om återbetalning fortfarande inte är tillgänglig, kontrollera AlgaPay-historiken innan du försöker igen.",
       "refundExceedsRemaining": "Återbetalningsbeloppet överskrider betalningens återstående återbetalningsbara saldo."
     },
     "adjustments": {
@@ -1099,7 +1100,20 @@
       "disabled": "AlgaPay-justeringar är inaktiverade för det här kontot.",
       "noCapacity": "Betalningen har inget tillgängligt belopp för det här alternativet.",
       "mappingRequired": "Kontrollera justeringsartikeln och kopplingarna för intäkter och skatt innan du begär en förhandsgranskning.",
-      "capacityExceeded": "Minska justeringen till det återstående tillgängliga beloppet."
+      "capacityExceeded": "Minska justeringen till det återstående tillgängliga beloppet.",
+      "pendingAch": "Vänta tills ACH-betalningen har avvecklats innan du granskar justeringsalternativen.",
+      "achServiceConfirmation": "AlgaPay måste bekräfta stöd för återbetalning av ACH-betalningar.",
+      "unsupportedCashMethod": "Kontrollera den ursprungliga betalningsmetoden. Återbetalning kräver en avvecklad kortbetalning.",
+      "refundConnectionUnavailable": "Återställ AlgaPay-handlaranslutningen innan du begär en återbetalning.",
+      "refundsDisabled": "Aktivera återbetalningar för AlgaPay-handlaranslutningen innan du begär en återbetalning.",
+      "missingRefundGrant": "Auktorisera AlgaPay-anslutningen på nytt med behörighet för återbetalningar innan du begär en återbetalning.",
+      "refundWriterUnavailable": "Stäm av AlgaPay-anslutningen och fakturadelegeringen med den aktiva skrivinstansen innan du begär en återbetalning.",
+      "invalidRefundPayload": "Kontrollera den ursprungliga betalningsreferensen och återbetalningsuppgifterna innan du försöker igen.",
+      "openDispute": "Lös den öppna AlgaPay-tvisten innan du gör en justering.",
+      "invalidSubmission": "Kontrollera justeringens uppgifter och ange en giltig anledning.",
+      "staleQuote": "Förhandsvisningen av justeringen har ändrats. Uppdatera den och kontrollera de nya beloppen.",
+      "submissionConflict": "Den här inskickningsnyckeln har redan använts för en annan justering.",
+      "submissionFailed": "Det gick inte att reservera justeringen. Försök igen med samma inskickningsnyckel."
     },
     "alerts": {
       "openReviewQueue": "Öppna granskningskö",

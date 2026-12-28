@@ -1090,6 +1090,7 @@
       "paymentNotFound": "Zu dieser Rechnung wurde keine abgeschlossene AlgaPay-Zahlung mit dieser Referenz gefunden.",
       "currencyMismatch": "Die Zahlungswährung stimmt nicht mit der Rechnungswährung überein und erfordert eine manuelle Prüfung.",
       "openDisputeBlocksRefund": "Eine Zahlung kann nicht erstattet werden, solange ein Streitfall offen ist.",
+      "refundRefreshRequired": "Aktualisieren Sie die Rechnung und wählen Sie die abgeschlossene Zahlung erneut aus. Wenn die Erstattung weiterhin nicht verfügbar ist, prüfen Sie vor einem erneuten Versuch den AlgaPay-Verlauf.",
       "refundExceedsRemaining": "Der Erstattungsbetrag überschreitet das verbleibende erstattungsfähige Guthaben dieser Zahlung."
     },
     "adjustments": {
@@ -1099,7 +1100,20 @@
       "disabled": "AlgaPay-Anpassungen sind für dieses Konto deaktiviert.",
       "noCapacity": "Für diese Auswahl steht bei dieser Zahlung kein anpassbarer Betrag zur Verfügung.",
       "mappingRequired": "Klären Sie den Anpassungsartikel sowie die Erlös- und Steuerzuordnungen, bevor Sie eine Vorschau anfordern.",
-      "capacityExceeded": "Reduzieren Sie die Anpassung auf den verbleibenden zulässigen Betrag."
+      "capacityExceeded": "Reduzieren Sie die Anpassung auf den verbleibenden zulässigen Betrag.",
+      "pendingAch": "Warten Sie auf den Abschluss der ACH-Zahlung, bevor Sie die Korrekturoptionen prüfen.",
+      "achServiceConfirmation": "AlgaPay muss die Unterstützung für Erstattungen von ACH-Zahlungen bestätigen.",
+      "unsupportedCashMethod": "Prüfen Sie die ursprüngliche Zahlungsmethode. Eine Rückzahlung setzt eine abgeschlossene Kartenzahlung voraus.",
+      "refundConnectionUnavailable": "Stellen Sie die AlgaPay-Händlerverbindung wieder her, bevor Sie eine Rückzahlung anfordern.",
+      "refundsDisabled": "Aktivieren Sie Rückzahlungen für die AlgaPay-Händlerverbindung, bevor Sie eine Rückzahlung anfordern.",
+      "missingRefundGrant": "Autorisieren Sie die AlgaPay-Verbindung erneut mit der Berechtigung für Rückzahlungen, bevor Sie eine Rückzahlung anfordern.",
+      "refundWriterUnavailable": "Gleichen Sie die AlgaPay-Verbindung und die Rechnungsdelegierung mit der aktiven Schreibinstanz ab, bevor Sie eine Rückzahlung anfordern.",
+      "invalidRefundPayload": "Prüfen Sie die ursprüngliche Zahlungsreferenz und die Rückzahlungsdetails, bevor Sie es erneut versuchen.",
+      "openDispute": "Klären Sie den offenen AlgaPay-Zahlungskonflikt, bevor Sie eine Korrektur vornehmen.",
+      "invalidSubmission": "Prüfen Sie die Angaben zur Korrektur und geben Sie einen gültigen Grund an.",
+      "staleQuote": "Die Vorschau der Korrektur hat sich geändert. Aktualisieren Sie sie und prüfen Sie die neuen Beträge.",
+      "submissionConflict": "Dieser Einreichungsschlüssel wurde bereits für eine andere Korrektur verwendet.",
+      "submissionFailed": "Die Korrektur konnte nicht reserviert werden. Versuchen Sie es erneut mit demselben Einreichungsschlüssel."
     },
     "alerts": {
       "openReviewQueue": "Prüfwarteschlange öffnen",

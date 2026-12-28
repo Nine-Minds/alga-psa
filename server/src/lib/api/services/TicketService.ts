@@ -112,7 +112,7 @@ import {
   publishExternalLinkEvent,
 } from '@alga-psa/tickets/actions/externalLinks/externalLinkPersistence';
 import { NotFoundError, ValidationError, ConflictError, ForbiddenError, UnprocessableEntityError, throwServerActionError } from '../middleware/apiMiddleware';
-import { locationAddressSql } from './locationAddressSql';
+import { formatRestLocationAddress, selectLocationAddressParts } from './locationAddress';
 import { inboundSenderLabel, retainedCommentAuthorLabel } from './ticketCommentAuthor';
 import { hasPermission } from '../../auth/rbac';
 import { TicketModel, CreateTicketInput, HISTORICAL_TICKET_ERROR_PREFIX } from '@shared/models/ticketModel';
@@ -676,8 +676,10 @@ export class TicketService extends BaseService<ITicket> {
       async (trx, tenant) => {
         await authorizeDelete(trx, tenant);
 
+        // Serialize child cleanup with creation of conversations that lock this ticket.
         const ticket = await tenantScopedTable(trx, 'tickets', tenant)
           .where({ ticket_id: id })
+          .forUpdate()
           .first();
 
         if (!ticket) {
@@ -1076,7 +1078,7 @@ export class TicketService extends BaseService<ITicket> {
         'comp.client_name',
         'cl.location_name as location_name',
         // One-line postal address for map links; the name alone is a poor geocoding query.
-        knex.raw(`${locationAddressSql('cl')} as location_address`),
+        selectLocationAddressParts(knex),
         'cl.email as client_email',
         'cl.phone as client_phone',
         'cont.full_name as contact_name',
@@ -1109,8 +1111,10 @@ export class TicketService extends BaseService<ITicket> {
       this.attachPartyDisplayTags(knex, context, [ticket], { contact: true, client: true }),
     ]);
 
+    const { location_address_parts, ...ticketFields } = ticket;
     return {
-      ...this.withDescriptionHtml(ticket as ITicketWithDetails),
+      ...this.withDescriptionHtml(ticketFields as ITicketWithDetails),
+      location_address: formatRestLocationAddress(location_address_parts),
       documents,
       contact_avatar_url: contactAvatarUrl,
       client_logo_url: clientLogoUrl,
@@ -3587,6 +3591,7 @@ export class TicketService extends BaseService<ITicket> {
     return withTransaction(knex, async (trx) => {
       const comment = await tenantScopedTable(trx, 'comments', context.tenant)
         .where({ comment_id: commentId, ticket_id: ticketId })
+        .whereRaw('?', [mainStreamCommentSql(trx, 'comments')])
         .first();
 
       if (!comment) {

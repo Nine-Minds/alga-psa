@@ -48,6 +48,7 @@ function fakeKnex(initialTicket: Record<string, any> | null) {
     const query: any = {
       where: vi.fn().mockReturnThis(),
       select: vi.fn().mockReturnThis(),
+      forUpdate: vi.fn().mockReturnThis(),
       first: vi.fn(async () => table === 'tickets' ? ticket : undefined),
       delete: table === 'tickets' ? ticketDelete : vi.fn(async () => 1),
       then: (resolve: (rows: unknown[]) => unknown) => resolve([]),

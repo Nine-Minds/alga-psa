@@ -1,7 +1,7 @@
 /**
  * T007 (ticket conversations): tenant and ticket lifecycle of the conversation tables, against a
  * really migrated Postgres (FAILS when the database is unreachable). The fixtures seed
- * container and publication rows directly. Conversation files (F021) are outside this suite.
+ * container, publication and draft rows directly. Conversation files (F021) are outside this suite.
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import knexFactory, { type Knex } from 'knex';
@@ -23,7 +23,7 @@ vi.mock('@ee/lib/storage/s3-client', () => ({
 }));
 
 /** One row of each conversation table, owned by the given conversation's tenant. */
-const CONVERSATION_TABLES = ['conversations', 'conversation_message_publications'] as const;
+const CONVERSATION_TABLES = ['conversations', 'conversation_message_publications', 'conversation_drafts'] as const;
 
 const MIGRATIONS = [
   '20261224200000_create_conversations',
@@ -31,6 +31,7 @@ const MIGRATIONS = [
   '20261224200200_validate_comment_thread_conversation',
   '20261224200300_add_comment_thread_conversation_index',
   '20261227060100_create_conversation_message_publications',
+  '20261228031800_create_conversation_drafts',
 ];
 
 interface Conversation {
@@ -109,6 +110,11 @@ async function seedTicket(tenant: string, clientId: string) {
     author_id: named.created_by, comment_id: root_comment_id, thread_id: namedThread, request_hash: 'a'.repeat(64),
     created_at: new Date(),
   });
+  const now = new Date();
+  await db('conversation_drafts').insert([named.conversation_id, null].map((conversationId) => ({
+    tenant, draft_id: randomUUID(), owner_type: 'ticket', owner_id: ticketId, conversation_id: conversationId,
+    author_id: named.created_by, revision: 1, content: 'Private draft', created_at: now, updated_at: now,
+  })));
   return { tenant, ticketId, conversationId: named.conversation_id, mainThread, namedThread, operationId };
 }
 
@@ -177,6 +183,10 @@ describe('conversation tables across tenant and ticket lifecycle', () => {
 
     expect(await db('conversation_message_publications').where({ tenant: mine.tenant }).pluck('operation_id')).toEqual([survivor.operationId]);
     expect(await db('conversation_message_publications').where({ tenant: other.tenant }).pluck('operation_id')).toEqual([neighbour.operationId]);
+    expect(await db('conversation_drafts').where({ tenant: mine.tenant }).pluck('owner_id'))
+      .toEqual([survivor.ticketId, survivor.ticketId]);
+    expect(await db('conversation_drafts').where({ tenant: other.tenant }).pluck('owner_id'))
+      .toEqual([neighbour.ticketId, neighbour.ticketId]);
     expect(await conversationIds(mine.tenant)).toEqual([survivor.conversationId, otherOwnerType.conversation_id].sort());
     expect(await threadIds(mine.tenant)).toEqual([survivor.mainThread, survivor.namedThread].sort());
     expect(await conversationIds(other.tenant)).toEqual([neighbour.conversationId, sameIdElsewhere.conversation_id].sort());
@@ -196,8 +206,11 @@ describe('conversation tables across tenant and ticket lifecycle', () => {
     const exported = JSON.parse(exportHarness.uploads[0]);
     for (const table of CONVERSATION_TABLES) {
       expect(tenantExportOrder().indexOf(table)).toBeGreaterThan(tenantExportOrder().indexOf('tickets'));
-      expect(exported.tables[table].map((row: { tenant: string }) => row.tenant)).toEqual([mine.tenant]);
+      expect(exported.tables[table].map((row: { tenant: string }) => row.tenant))
+        .toEqual(Array(table === 'conversation_drafts' ? 2 : 1).fill(mine.tenant));
     }
+    expect(exported.tables.conversation_drafts.map((draft: { conversation_id: string | null }) => draft.conversation_id))
+      .toEqual(expect.arrayContaining([null, seeded.conversationId]));
     expect(exported.tables.conversations[0].conversation_id).toBe(seeded.conversationId);
     expect(exported.tables.conversation_message_publications[0].operation_id).toBe(seeded.operationId);
   });
@@ -212,7 +225,7 @@ describe('conversation tables across tenant and ticket lifecycle', () => {
 
     for (const table of CONVERSATION_TABLES) {
       expect(await db(table).where({ tenant: doomed.tenant })).toEqual([]);
-      expect(await db(table).where({ tenant: neighbour.tenant })).toHaveLength(1);
+      expect(await db(table).where({ tenant: neighbour.tenant })).toHaveLength(table === 'conversation_drafts' ? 2 : 1);
     }
     expect(await db('tenants').where({ tenant: doomed.tenant })).toEqual([]);
     expect(await threadIds(neighbour.tenant)).toEqual([kept.mainThread, kept.namedThread].sort());
@@ -223,6 +236,8 @@ describe('conversation tables across tenant and ticket lifecycle', () => {
     const conversations = literal.indexOf("'conversations',");
     expect(receipts).toBeGreaterThan(literal.indexOf("'comment_threads',"));
     expect(receipts).toBeLessThan(conversations);
+    expect(literal.indexOf("'conversation_drafts',")).toBeGreaterThan(-1);
+    expect(literal.indexOf("'conversation_drafts',")).toBeLessThan(conversations);
   });
 });
 
@@ -243,6 +258,23 @@ describe('conversation schema rules', () => {
   it('pins a named thread to its conversation\'s ticket', async () => {
     await expect(insertThread(tenant, otherTicketId, row.conversation_id)).rejects.toThrow(/comment_threads_conversation_fk/);
     await expect(insertThread(tenant, ticketId, randomUUID())).rejects.toThrow(/comment_threads_conversation_fk/);
+  });
+
+  it('pins the draft to the named conversation owner and allows only one NULL destination', async () => {
+    const now = new Date();
+    const draft = {
+      tenant, owner_type: 'ticket', owner_id: ticketId, author_id: randomUUID(), conversation_id: row.conversation_id,
+      revision: 1, content: 'Draft', created_at: now, updated_at: now,
+    };
+    const insertDraft = (fields: Partial<typeof draft>) =>
+      db('conversation_drafts').insert({ ...draft, ...fields, draft_id: randomUUID() });
+    await expect(insertDraft({ owner_type: 'opportunity' })).rejects.toThrow(/conversation_drafts_conversation_fk/);
+    await expect(insertDraft({ owner_id: otherTicketId })).rejects.toThrow(/conversation_drafts_conversation_fk/);
+    await insertDraft({});
+    await expect(insertDraft({})).rejects.toThrow(/conversation_drafts_destination_unique/);
+    const insertMain = () => db('conversation_drafts').insert({ ...draft, conversation_id: null, draft_id: randomUUID() });
+    await insertMain();
+    await expect(insertMain()).rejects.toThrow(/conversation_drafts_destination_unique/);
   });
 
   it('keeps project-task threads out of conversations', async () => {
@@ -299,7 +331,7 @@ describe('conversation migrations', () => {
 
   it('re-run cleanly, refuse to discard rows, and reverse once the rows are gone', async () => {
     const migrations = load();
-    const [create, column, , , receipts] = migrations;
+    const [create, column, , , receipts, drafts] = migrations;
     const up = async () => { for (const migration of migrations) await migration.up(db); };
     await up();
 
@@ -307,16 +339,19 @@ describe('conversation migrations', () => {
     await seedTicket(tenant, clientId);
     await expect(column.down(db)).rejects.toThrow('Cannot discard retained comment thread conversation membership');
     await expect(create.down(db)).rejects.toThrow('Cannot discard retained conversations rows');
+    await expect(drafts.down(db)).rejects.toThrow('Cannot discard retained conversation_drafts rows');
     await expect(receipts.down(db)).rejects.toThrow('Cannot discard retained conversation_message_publications rows');
 
     for (const id of tenants) await deleteTenantInManifestOrder(id);
     for (const migration of [...migrations].reverse()) await migration.down(db);
     expect(await db.schema.hasTable('conversation_message_publications')).toBe(false);
     expect(await db.schema.hasTable('conversations')).toBe(false);
+    expect(await db.schema.hasTable('conversation_drafts')).toBe(false);
     expect(await db.schema.hasColumn('comment_threads', 'conversation_id')).toBe(false);
     await up();
     expect(await db.schema.hasTable('conversation_message_publications')).toBe(true);
     expect(await db.schema.hasTable('conversations')).toBe(true);
+    expect(await db.schema.hasTable('conversation_drafts')).toBe(true);
     expect(await db.schema.hasColumn('comment_threads', 'conversation_id')).toBe(true);
   }, 120000);
 });

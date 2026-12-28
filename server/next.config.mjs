@@ -548,6 +548,7 @@ const nextConfig = {
   // outside the build, so no equivalent setting needed.
   typescript: { ignoreBuildErrors: true },
   transpilePackages: [
+    ...(isEE ? ['@alga-psa/ee-email-conversations'] : []),
     '@blocknote/core',
     '@blocknote/react',
     '@blocknote/mantine',
