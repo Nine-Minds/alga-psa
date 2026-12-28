@@ -284,7 +284,9 @@ describe('Entra user filter PostgreSQL integration', () => {
     await state.trx('entra_contact_links').insert({ tenant: state.tenant, contact_name_id: contact.contact_name_id, client_id: clientId, entra_tenant_id: entraTenantId, entra_object_id: 'excluded-active', link_status: 'active', is_active: true });
 
     const identity = { entraTenantId, entraObjectId: 'excluded-active' };
-    expect(await selectDeactivatableExcludedEntraIdentities(state.tenant, clientId, [identity])).toEqual([{ identity, linkedContactCount: 1 }]);
+    expect(await selectDeactivatableExcludedEntraIdentities(state.tenant, clientId, [identity])).toEqual([
+      { identity, linkedContactCount: 1, contactNameIds: [contact.contact_name_id] },
+    ]);
 
     const result = await executeEntraSync({
       tenantId: state.tenant, clientId, managedTenantId,

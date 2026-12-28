@@ -148,7 +148,7 @@ const Drawer = ({
         >
           {/* Visually hidden title for accessibility */}
           <Dialog.Title className="sr-only">
-            {t('dialogs.contentTitle', { defaultValue: 'Dialog Content' })}
+            {t('dialogs.contentTitle', { defaultValue: 'Dialog content' })}
           </Dialog.Title>
           <InsideDialogContext.Provider value={true}>
             <InsideDrawerContext.Provider value={true}>

@@ -40,6 +40,7 @@ interface PersistAttachmentInput {
   consumedInlineCids?: Set<string>;
   clientVisibleAttachments?: boolean;
   clientVisibleEmbeddedImages?: boolean;
+  staffOnly?: boolean;
   maxAttachmentBytes?: number | null;
 }
 
@@ -49,6 +50,7 @@ interface PersistOriginalEmailInput {
   emailId: string;
   ticketId: string;
   emailData: EmailMessageDetails;
+  staffOnly?: boolean;
 }
 
 export interface ProcessInboundEmailArtifactsInput {
@@ -68,6 +70,11 @@ export interface ProcessInboundEmailArtifactsInput {
    * image, so a plain reply costs nothing to answer it.
    */
   clientVisibleEmbeddedImages?: boolean | (() => boolean | Promise<boolean>);
+  /**
+   * These artifacts belong to an internal note: nothing is client-visible, not even through a
+   * client-visible attachment folder. Wins over the two flags above.
+   */
+  staffOnly?: boolean;
 }
 
 export interface EmbeddedImageUrlMapping {
@@ -1379,8 +1386,9 @@ async function persistInboundEmailAttachment(input: PersistAttachmentInput): Pro
     fileName: resolvedFileName,
     mimeType: resolvedMimeType,
     buffer,
-    clientVisibleOverride:
-      input.clientVisibleAttachments || (allowInlineProcessing && input.clientVisibleEmbeddedImages)
+    clientVisibleOverride: input.staffOnly
+      ? false
+      : input.clientVisibleAttachments || (allowInlineProcessing && input.clientVisibleEmbeddedImages)
         ? true
         : undefined,
   });
@@ -1523,6 +1531,7 @@ async function persistInboundOriginalEmail(input: PersistOriginalEmailInput): Pr
     fileName,
     mimeType: contentType,
     buffer,
+    clientVisibleOverride: input.staffOnly ? false : undefined,
   });
   if (!persistResult.success) {
     return {
@@ -1657,6 +1666,7 @@ export async function processInboundEmailArtifactsBestEffort(
         consumedInlineCids,
         clientVisibleAttachments: input.clientVisibleAttachments,
         clientVisibleEmbeddedImages,
+        staffOnly: input.staffOnly,
         maxAttachmentBytes,
       });
 
@@ -1740,6 +1750,7 @@ export async function processInboundEmailArtifactsBestEffort(
       emailId: input.emailData.id,
       ticketId: input.ticketId,
       emailData: input.emailData,
+      staffOnly: input.staffOnly,
     });
     if (!originalEmailResult?.success) {
       console.warn(`processInboundEmailInApp:[${input.scopeLabel}] original-email persistence failed`, {

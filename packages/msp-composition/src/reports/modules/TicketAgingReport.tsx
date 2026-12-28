@@ -58,7 +58,7 @@ export default function TicketAgingView({ range, onWindowLoaded }: { range: Repo
   if (!report) return <LoadingReport />;
 
   const emptyText = t('reportsPage.empty.noData', { defaultValue: 'No data for this report.' });
-  const printTitle = t('reportsPage.reportCatalog.ticketAging.title', { defaultValue: 'Ticket Aging' });
+  const printTitle = t('reportsPage.reportCatalog.ticketAging.title', { defaultValue: 'Ticket aging' });
   const printSubtitle = rangeSubtitle(report, t, formatDay);
 
   type OldestTicket = (typeof report.oldestOpenTickets)[number];
@@ -169,7 +169,7 @@ export function buildCsv(report: TicketAgingReport, t: TranslateFn): CsvDocument
     filename: csvFilename(['ticket-aging', rangeFilenamePart(report)]),
     sections: [
       {
-        title: t('reportsPage.reportCatalog.ticketAging.title', { defaultValue: 'Ticket Aging' }),
+        title: t('reportsPage.reportCatalog.ticketAging.title', { defaultValue: 'Ticket aging' }),
         headers: [t('reportsPage.table.metric', { defaultValue: 'Metric' }), t('reportsPage.table.value', { defaultValue: 'Value' })],
         rows: [
           [t('reportsPage.metrics.openNow', { defaultValue: 'Open now' }), report.summary.open],

@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@alga-psa/ui/components/Card';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
@@ -161,7 +162,7 @@ const ServiceTypeSettings: React.FC = () => {
     // Validation
     const errors: string[] = [];
     if (!editingType.name?.trim()) {
-      errors.push(t('serviceTypes.validation.name', { defaultValue: 'Service Type name' }));
+      errors.push(t('serviceTypes.validation.name', { defaultValue: 'Service type name' }));
     }
     
     if (!editingType.order_number && editingType.order_number !== 0) {
@@ -356,7 +357,7 @@ const ServiceTypeSettings: React.FC = () => {
               id={`servicetype-actions-${id}`}
               onClick={(e) => e.stopPropagation()}
             >
-              <span className="sr-only">Open menu</span>
+              <span className="sr-only">{t('common.a11y.openMenu', { defaultValue: 'Open menu' })}</span>
               <MoreVertical className="h-4 w-4" />
             </Button>
           </DropdownMenuTrigger>
@@ -397,7 +398,7 @@ const ServiceTypeSettings: React.FC = () => {
         <CardHeader>
           <div className="flex justify-between items-center">
             <div>
-              <CardTitle>{t('serviceTypes.title', { defaultValue: 'Custom Service Types' })}</CardTitle>
+              <CardTitle>{t('serviceTypes.title', { defaultValue: 'Custom service types' })}</CardTitle>
               <CardDescription>
                 {t('serviceTypes.description', {
                   defaultValue: "Manage your organization's custom service types."
@@ -416,12 +417,12 @@ const ServiceTypeSettings: React.FC = () => {
                 }}
               >
                 {t('serviceTypes.actions.importFromStandard', {
-                  defaultValue: 'Import from Standard Service Types'
+                  defaultValue: 'Import from standard service types'
                 })}
               </Button>
               <Button id="add-custom-service-type-button" onClick={handleOpenAddDialog}>
                 <Plus className="mr-2 h-4 w-4" />
-                {t('serviceTypes.actions.add', { defaultValue: 'Add Custom Type' })}
+                {t('serviceTypes.actions.add', { defaultValue: 'Add custom type' })}
               </Button>
             </div>
           </div>
@@ -446,22 +447,17 @@ const ServiceTypeSettings: React.FC = () => {
         isOpen={isEditDialogOpen}
         onClose={handleCloseEditDialog}
         title={editingType?.id
-          ? t('serviceTypes.dialog.editTitle', { defaultValue: 'Edit Custom Service Type' })
-          : t('serviceTypes.dialog.addTitle', { defaultValue: 'Add Custom Service Type' })}
+          ? t('serviceTypes.dialog.editTitle', { defaultValue: 'Edit custom service type' })
+          : t('serviceTypes.dialog.addTitle', { defaultValue: 'Add custom service type' })}
         footer={(
-          <div className="flex justify-end space-x-2">
-            <Button id="cancel-edit-type-button" variant="outline" onClick={handleCloseEditDialog}>
-              {t('common.actions.cancel', { defaultValue: 'Cancel' })}
-            </Button>
-            <Button
-              id="save-type-button"
-              type="button"
-              onClick={() => (document.getElementById('service-type-edit-form') as HTMLFormElement | null)?.requestSubmit()}
-              className={!editingType?.name?.trim() || (!editingType?.order_number && editingType?.order_number !== 0) ? 'opacity-50' : ''}
-            >
-              {t('serviceTypes.actions.save', { defaultValue: 'Save' })}
-            </Button>
-          </div>
+          <FormActions
+            id="service-type"
+            cancelId="cancel-edit-type-button"
+            saveId="save-type-button"
+            mode="edit"
+            onCancel={handleCloseEditDialog}
+            onSave={() => (document.getElementById('service-type-edit-form') as HTMLFormElement | null)?.requestSubmit()}
+          />
         )}
       >
         <DialogContent>
@@ -493,7 +489,7 @@ const ServiceTypeSettings: React.FC = () => {
                   clearErrorIfSubmitted();
                 }}
                 placeholder={t('serviceTypes.fields.name.placeholder', {
-                  defaultValue: 'e.g., Custom Support Tier *'
+                  defaultValue: 'e.g., Custom support tier *'
                 })}
                 required
                 className={hasAttemptedSubmit && !editingType?.name?.trim() ? 'border-red-500' : ''}
@@ -501,7 +497,7 @@ const ServiceTypeSettings: React.FC = () => {
             </div>
             <div>
               <label htmlFor="typeDescription" className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
-                {t('serviceTypes.fields.description.label', { defaultValue: 'Description (Optional)' })}
+                {t('serviceTypes.fields.description.label', { defaultValue: 'Description (optional)' })}
               </label>
               <TextArea
                 id="typeDescription"
@@ -514,7 +510,7 @@ const ServiceTypeSettings: React.FC = () => {
             </div>
             <div>
               <Label htmlFor="order-number">
-                {t('serviceTypes.fields.displayOrder.label', { defaultValue: 'Display Order *' })}
+                {t('serviceTypes.fields.displayOrder.label', { defaultValue: 'Display order *' })}
               </Label>
               <Input
                 id="order-number"
@@ -559,7 +555,7 @@ const ServiceTypeSettings: React.FC = () => {
         isOpen={isDeleteDialogOpen}
         onClose={handleCloseDeleteDialog}
         onConfirm={handleConfirmDelete}
-        title={t('serviceTypes.dialog.deleteTitle', { defaultValue: 'Delete Service Type' })}
+        title={t('serviceTypes.dialog.deleteTitle', { defaultValue: 'Delete service type' })}
         message={
           error && error.includes("in use")
             ? t('serviceTypes.delete.errorPrefix', {
@@ -584,7 +580,7 @@ const ServiceTypeSettings: React.FC = () => {
           setShowImportDialog(false);
           setSelectedImportTypes([]);
         }}
-        title={t('serviceTypes.import.title', { defaultValue: 'Import Standard Service Types' })}
+        title={t('serviceTypes.import.title', { defaultValue: 'Import standard service types' })}
         footer={(
           <div className="flex justify-end space-x-2">
             <Button
@@ -602,7 +598,7 @@ const ServiceTypeSettings: React.FC = () => {
               onClick={handleCheckConflicts}
               disabled={selectedImportTypes.length === 0}
             >
-              {t('common.actions.importSelected', { defaultValue: 'Import Selected' })}
+              {t('common.actions.importSelected', { defaultValue: 'Import selected' })}
             </Button>
           </div>
         )}
@@ -671,7 +667,7 @@ const ServiceTypeSettings: React.FC = () => {
           setImportConflicts([]);
           setConflictResolutions({});
         }}
-        title={t('import.title', { defaultValue: 'Resolve Import Conflicts' })}
+        title={t('import.title', { defaultValue: 'Resolve import conflicts' })}
         footer={(
           <div className="flex justify-end space-x-2">
             <Button
@@ -688,7 +684,7 @@ const ServiceTypeSettings: React.FC = () => {
               id="confirm-import-with-resolutions"
               onClick={handleImport}
             >
-              {t('common.actions.importWithResolutions', { defaultValue: 'Import with Resolutions' })}
+              {t('common.actions.importWithResolutions', { defaultValue: 'Import with resolutions' })}
             </Button>
           </div>
         )}

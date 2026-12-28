@@ -13,6 +13,7 @@ import { withAuth } from '../lib/withAuth';
 import { isManagedRole } from '../lib/managedRoles';
 import { filterPermissionsByServedCapabilities, filterRolesByServedCapabilities, omitManagedRoles } from '../lib/permissionCapabilities';
 import { hasPermission } from '../lib/rbac';
+import { assertSecuritySettingsPermission } from '../lib/securitySettingsPermission';
 import { isBuiltInRoleName } from '../lib/policy/builtInRoles';
 import { deleteEntityWithValidation } from '@alga-psa/core/server';
 
@@ -109,25 +110,6 @@ function authActionErrorFrom(error: unknown): AuthActionError | null {
   }
 
   return null;
-}
-
-/**
- * Roles, permissions and policies are governed by the `security_settings`
- * resource (see preCheckDeletion.ts, which maps the `role` entity to
- * `security_settings`). Every RBAC/ABAC mutation must be gated on the
- * corresponding security_settings permission; without this an authenticated
- * but unprivileged user could create/rename/delete roles or attach arbitrary
- * permissions to a role they already hold and self-escalate to admin.
- */
-async function assertSecuritySettingsPermission(
-  user: IUserWithRoles,
-  action: 'create' | 'read' | 'update' | 'delete',
-  knexConnection?: Knex | Knex.Transaction,
-): Promise<void> {
-  const allowed = await hasPermission(user, 'security_settings', action, knexConnection);
-  if (!allowed) {
-    throw new Error('Permission denied: You do not have permission to manage roles and permissions.');
-  }
 }
 
 function tenantScopedTable(

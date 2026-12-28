@@ -632,7 +632,7 @@ export function AccountingMappingBulkGrid({
             onClick={() => void handleSaveAll()}
           >
             {isSaving
-              ? t('integrations.accounting.dialog.saving', { defaultValue: 'Saving…' })
+              ? t('common:actions.saving')
               : t('integrations.accounting.bulk.saveAll', { defaultValue: 'Save all' })}
           </Button>
         </div>

@@ -199,7 +199,7 @@ export const ProjectPhases: React.FC<ProjectPhasesProps> = ({
     <div className={styles.phasesPanel}>
       {/* Fixed header section */}
       <div className={styles.phasesPanelHeader}>
-        <h2 className="text-xl font-bold mb-2">{t('projectPhases.title', 'Project Phases')}</h2>
+        <h2 className="text-xl font-bold mb-2">{t('projectPhases.title', 'Project phases')}</h2>
         <div className="flex gap-2 flex-wrap">
           {!createHidden && <Button
             id="add-task-button"
@@ -207,7 +207,7 @@ export const ProjectPhases: React.FC<ProjectPhasesProps> = ({
             size="sm"
             disabled={!selectedPhase || isAddingTask}
           >
-            {isAddingTask ? t('projectPhases.adding', 'Adding...') : t('projectPhases.addTask', '+ Add Task')}
+            {isAddingTask ? t('projectPhases.adding', 'Adding...') : t('projectPhases.addTask', 'Add task')}
           </Button>}
           {viewMode !== 'billing' && !createHidden && (
             <Button
@@ -215,7 +215,7 @@ export const ProjectPhases: React.FC<ProjectPhasesProps> = ({
               onClick={onAddPhase}
               size="sm"
             >
-              {t('projectPhases.addPhase', '+ Add Phase')}
+              {t('projectPhases.addPhase', 'Add phase')}
             </Button>
           )}
           {viewMode !== 'billing' && !createHidden && onImport && (

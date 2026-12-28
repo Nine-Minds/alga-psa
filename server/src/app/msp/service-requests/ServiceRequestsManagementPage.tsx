@@ -30,6 +30,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@alga-psa/ui/components/DropdownMenu';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 
 interface ServiceRequestDefinitionRow {
   definition_id: string;
@@ -258,99 +259,97 @@ export default function ServiceRequestsManagementPage() {
 
   return (
     <div className="p-6 space-y-6">
-      <div className="flex items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold">{t('management.title')}</h1>
-          <p className="text-sm text-[rgb(var(--color-text-600))]">
-            {t('management.description')}
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Switch
-            id="service-request-show-archived-toggle"
-            checked={showArchived}
-            onCheckedChange={(checked) => setShowArchived(checked === true)}
-            disabled={loading || archivedCount === 0}
-            label={
-              archivedCount > 0
-                ? t('management.showArchivedWithCount', { count: archivedCount })
-                : t('management.showArchived')
-            }
-          />
-          {canSubmitOnBehalf && (
-            <Button
-              id="service-request-submit-on-behalf"
-              variant="outline"
-              onClick={() => router.push('/msp/service-requests/submit')}
-            >
-              {t('submit.action', { defaultValue: 'Submit on behalf of…' })}
-            </Button>
-          )}
-          <Button
-            id="service-request-create-blank"
-            onClick={() =>
-              startTransition(async () => {
-                try {
-                  await createBlankServiceRequestDefinitionAction();
-                  await reload();
-                  toast.success(t('messages.success.draftCreated'));
-                } catch (error) {
-                  console.error('Failed to create draft definition', error);
-                  toast.error(t('messages.error.createDraftFailed'));
-                }
-              })
-            }
-            disabled={isPending}
-          >
-            <Plus className="mr-2 h-4 w-4" />
-            {t('management.createBlank')}
-          </Button>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
+      <PageHeader
+        title={t('management.title')}
+        subtitle={t('management.description')}
+        actions={
+          <>
+            <Switch
+              id="service-request-show-archived-toggle"
+              checked={showArchived}
+              onCheckedChange={(checked) => setShowArchived(checked === true)}
+              disabled={loading || archivedCount === 0}
+              label={
+                archivedCount > 0
+                  ? t('management.showArchivedWithCount', { count: archivedCount })
+                  : t('management.showArchived')
+              }
+            />
+            {canSubmitOnBehalf && (
               <Button
-                id="service-request-create-from-template"
+                id="service-request-submit-on-behalf"
                 variant="outline"
-                disabled={!hasTemplates || isPending}
+                onClick={() => router.push('/msp/service-requests/submit')}
               >
-                <Sparkles className="mr-2 h-4 w-4" />
-                {t('management.startFromExample')}
+                {t('submit.action', { defaultValue: 'Submit on behalf of…' })}
               </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              {templates.map((template) => (
-                <DropdownMenuItem
-                  key={`${template.providerKey}:${template.templateId}`}
-                  onClick={() =>
-                    startTransition(async () => {
-                      try {
-                        const result = await createServiceRequestDefinitionFromTemplateAction(
-                          template.providerKey,
-                          template.templateId
-                        );
-                        if (!result.success) {
-                          toast.error(result.message);
-                          return;
-                        }
-                        toast.success(
-                          t('messages.success.draftCreatedFromExample', {
-                            name: template.templateName,
-                          })
-                        );
-                        router.push(`/msp/service-requests/${result.data.definition_id}`);
-                      } catch (error) {
-                        console.error('Failed to create draft from template', error);
-                        toast.error(t('messages.error.createFromExampleFailed'));
-                      }
-                    })
-                  }
+            )}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  id="service-request-create-from-template"
+                  variant="outline"
+                  disabled={!hasTemplates || isPending}
                 >
-                  {template.templateName} <span className="ml-2 text-xs opacity-70">({template.providerDisplayName})</span>
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
-      </div>
+                  <Sparkles className="mr-2 h-4 w-4" />
+                  {t('management.startFromExample')}
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                {templates.map((template) => (
+                  <DropdownMenuItem
+                    key={`${template.providerKey}:${template.templateId}`}
+                    onClick={() =>
+                      startTransition(async () => {
+                        try {
+                          const result = await createServiceRequestDefinitionFromTemplateAction(
+                            template.providerKey,
+                            template.templateId
+                          );
+                          if (!result.success) {
+                            toast.error(result.message);
+                            return;
+                          }
+                          toast.success(
+                            t('messages.success.draftCreatedFromExample', {
+                              name: template.templateName,
+                            })
+                          );
+                          router.push(`/msp/service-requests/${result.data.definition_id}`);
+                        } catch (error) {
+                          console.error('Failed to create draft from template', error);
+                          toast.error(t('messages.error.createFromExampleFailed'));
+                        }
+                      })
+                    }
+                  >
+                    {template.templateName} <span className="ml-2 text-xs opacity-70">({template.providerDisplayName})</span>
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <Button
+              id="service-request-create-blank"
+              onClick={() =>
+                startTransition(async () => {
+                  try {
+                    await createBlankServiceRequestDefinitionAction();
+                    await reload();
+                    toast.success(t('messages.success.draftCreated'));
+                  } catch (error) {
+                    console.error('Failed to create draft definition', error);
+                    toast.error(t('messages.error.createDraftFailed'));
+                  }
+                })
+              }
+              disabled={isPending}
+            >
+              <Plus className="mr-2 h-4 w-4" />
+              {t('management.createBlank')}
+            </Button>
+          </>
+        }
+      />
 
       {/* LEVERAGE: friction datatable-client-paging — no-op variant: passes dummy currentPage/onPageChange because the paging props feel required even for plain client-side data */}
       <DataTable

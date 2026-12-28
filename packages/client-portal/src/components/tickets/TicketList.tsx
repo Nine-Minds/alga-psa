@@ -15,7 +15,7 @@ import Link from 'next/link';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import { format } from 'date-fns';
-import { getClientTickets, updateTicketStatus, getClientPortalTicketStatuses } from '@alga-psa/client-portal/actions';
+import { getClientTickets, isInClientContactGroup, updateTicketStatus, getClientPortalTicketStatuses } from '@alga-psa/client-portal/actions';
 import { getTicketStatuses } from '@alga-psa/reference-data/actions';
 import { getAllPriorities } from '@alga-psa/reference-data/actions';
 import { getTicketCategories } from '@alga-psa/tickets/actions/ticketCategoryActions';
@@ -33,7 +33,7 @@ import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import UserAvatar from '@alga-psa/ui/components/UserAvatar';
 import TeamAvatar from '@alga-psa/ui/components/TeamAvatar';
 import CustomSelect, { SelectOption } from '@alga-psa/ui/components/CustomSelect';
-import { ChevronDown, XCircle } from 'lucide-react';
+import { ChevronDown, Users, XCircle } from 'lucide-react';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { ClientAddTicket } from './ClientAddTicket';
@@ -90,6 +90,9 @@ export function TicketList() {
   const [selectedPriority, setSelectedPriority] = useState('all');
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
   const [excludedCategories, setExcludedCategories] = useState<string[]>([]);
+  // Offered only to someone who is in a contact group.
+  const [canFilterByGroup, setCanFilterByGroup] = useState(false);
+  const [onlyMyGroups, setOnlyMyGroups] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [isAddTicketOpen, setIsAddTicketOpen] = useState(false);
   const [ticketToUpdateStatus, setTicketToUpdateStatus] = useState<{
@@ -105,6 +108,12 @@ export function TicketList() {
   useEffect(() => {
     getTicketingDisplaySettings()
       .then((s) => setResponseStateTrackingEnabled(s?.responseStateTrackingEnabled ?? true))
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    isInClientContactGroup()
+      .then((result) => setCanFilterByGroup(result === true))
       .catch(() => {});
   }, []);
 
@@ -313,6 +322,10 @@ export function TicketList() {
         );
       }
 
+      if (onlyMyGroups) {
+        filteredTickets = filteredTickets.filter(ticket => ticket.shared_with_my_groups);
+      }
+
       if (debouncedSearchQuery) {
         const query = debouncedSearchQuery.toLowerCase();
         filteredTickets = filteredTickets.filter(ticket =>
@@ -356,7 +369,7 @@ export function TicketList() {
       setError(t('messages.loadingError', 'Failed to load tickets. Please try again.'));
     }
     setLoading(false);
-  }, [selectedStatus, selectedResponseStatus, selectedPriority, selectedCategories, excludedCategories, categoryAliases, retainedCategoryAliases, debouncedSearchQuery, sortField, sortDirection, t]);
+  }, [selectedStatus, selectedResponseStatus, selectedPriority, selectedCategories, excludedCategories, categoryAliases, retainedCategoryAliases, onlyMyGroups, debouncedSearchQuery, sortField, sortDirection, t]);
 
   // Load tickets on initial mount and when filters/sorting change
   useEffect(() => {
@@ -380,7 +393,7 @@ export function TicketList() {
     if (!ticketToUpdateStatus) return;
 
     const { ticketId, newStatus } = ticketToUpdateStatus;
-    const newStatusLabel = rawStatusOptions.find(s => s.value === newStatus)?.label || t('status.unknown', { defaultValue: 'Unknown Status' });
+    const newStatusLabel = rawStatusOptions.find(s => s.value === newStatus)?.label || t('status.unknown', { defaultValue: 'Unknown status' });
 
     try {
       const result = await updateTicketStatus(ticketId, newStatus);
@@ -394,7 +407,7 @@ export function TicketList() {
       // Refresh tickets by calling loadTickets
       loadTickets(); 
     } catch (error) {
-      handleError(error, t('messages.statusUpdateError', 'Failed to update ticket status.'));
+      handleError(error, t('messages.statusUpdateError', 'Failed to update ticket status'));
     } finally {
       setTicketToUpdateStatus(null);
     }
@@ -418,8 +431,9 @@ export function TicketList() {
       selectedPriority !== 'all' ||
       selectedCategories.length > 0 ||
       excludedCategories.length > 0 ||
+      onlyMyGroups ||
       searchQuery !== '';
-  }, [selectedStatus, selectedResponseStatus, selectedPriority, selectedCategories, excludedCategories, searchQuery]);
+  }, [selectedStatus, selectedResponseStatus, selectedPriority, selectedCategories, excludedCategories, onlyMyGroups, searchQuery]);
 
   const handleResetFilters = useCallback(() => {
     setSelectedStatus(TICKET_STATUS_FILTER_ALL);
@@ -427,6 +441,7 @@ export function TicketList() {
     setSelectedPriority('all');
     setSelectedCategories([]);
     setExcludedCategories([]);
+    setOnlyMyGroups(false);
     setSearchQuery('');
     setCurrentPage(1);
   }, []);
@@ -465,6 +480,12 @@ export function TicketList() {
                   <span className="truncate">{categoryLabel}</span>
                 </>
               )}
+              {record.contact_group_name && (
+                <span className="chip-primary inline-flex min-w-0 items-center gap-1 rounded-full px-1.5 py-0.5">
+                  <Users className="h-3 w-3 shrink-0" aria-hidden="true" />
+                  <span className="truncate">{t('contactGroup.sharedWithGroup', { defaultValue: 'Shared with {{group}}', group: record.contact_group_name })}</span>
+                </span>
+              )}
             </div>
           </div>
         );
@@ -494,7 +515,7 @@ export function TicketList() {
                   onClick={(e) => e.stopPropagation()}
                 >
                   <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: `rgb(${hue})` }} />
-                  <span className="overflow-hidden text-ellipsis">{value || t('fields.noStatus', { defaultValue: 'No Status' })}</span>
+                  <span className="overflow-hidden text-ellipsis">{value || t('fields.noStatus', { defaultValue: 'No status' })}</span>
                   <ChevronDown className="h-3 w-3 shrink-0 text-[rgb(var(--color-text-400))]" />
                 </button>
               </DropdownMenu.Trigger>
@@ -529,8 +550,8 @@ export function TicketList() {
                 size="sm"
                 className="ml-auto shrink-0"
                 labels={{
-                  awaitingClient: t('responseState.awaitingYourResponse', 'Awaiting Your Response'),
-                  awaitingInternal: t('responseState.awaitingSupportResponse', 'Awaiting Support Response'),
+                  awaitingClient: t('responseState.awaitingYourResponse', 'Awaiting your response'),
+                  awaitingInternal: t('responseState.awaitingSupportResponse', 'Awaiting support response'),
                   awaitingClientTooltip: t('responseState.awaitingYourResponseTooltip', 'Support is waiting for your response'),
                   awaitingInternalTooltip: t('responseState.awaitingSupportResponseTooltip', 'Your response has been received. Support will respond soon.'),
                 }}
@@ -550,14 +571,14 @@ export function TicketList() {
             className="h-3.5 w-[3px] shrink-0 rounded-full"
             style={{ backgroundColor: record.priority_color || '#94a3b8' }}
           />
-          <span className="font-medium text-[rgb(var(--color-text-700))]">{value || t('fields.noPriority', { defaultValue: 'No Priority' })}</span>
+          <span className="font-medium text-[rgb(var(--color-text-700))]">{value || t('fields.noPriority', { defaultValue: 'No priority' })}</span>
         </div>
       ),
     },
     {
       // Two-line due cell: smart primary label + a relative "in N days" hint,
       // colored for overdue/soon urgency. (No SLA line — clients don't see SLA.)
-      title: t('fields.dueDate', 'Due Date'),
+      title: t('fields.dueDate', 'Due date'),
       dataIndex: 'due_date',
       width: '13%',
       render: (value: string | null) => {
@@ -622,7 +643,7 @@ export function TicketList() {
               <Tooltip
                 content={
                   <div className="text-xs space-y-1.5">
-                    <div className="font-medium text-gray-300 mb-1">{t('info.additionalAgentsTooltip', { defaultValue: 'Additional Agents:' })}</div>
+                    <div className="font-medium text-gray-300 mb-1">{t('info.additionalAgentsTooltip', { defaultValue: 'Additional agents:' })}</div>
                     {additionalAgents.map((agent, i) => (
                       <div key={i} className="flex items-center gap-2">
                         <UserAvatar
@@ -691,16 +712,16 @@ export function TicketList() {
               setSelectedStatus(value);
               setCurrentPage(1);
             }}
-            placeholder={t('filters.selectStatus', { defaultValue: 'Select Status' })}
+            placeholder={t('filters.selectStatus', { defaultValue: 'Select status' })}
           />
 
           {responseStateTrackingEnabled && (
             <CustomSelect
               options={[
-                { value: 'all', label: t('filters.allResponseStatuses', 'All Response Statuses') },
-                { value: 'awaiting_client', label: t('responseState.awaitingYourResponse', 'Awaiting Your Response') },
-                { value: 'awaiting_internal', label: t('responseState.awaitingSupportResponse', 'Awaiting Support Response') },
-                { value: 'none', label: t('responseState.none', 'No Response Pending') },
+                { value: 'all', label: t('filters.allResponseStatuses', 'All response statuses') },
+                { value: 'awaiting_client', label: t('responseState.awaitingYourResponse', 'Awaiting your response') },
+                { value: 'awaiting_internal', label: t('responseState.awaitingSupportResponse', 'Awaiting support response') },
+                { value: 'none', label: t('responseState.none', 'No response state') },
               ]}
               value={selectedResponseStatus}
               onValueChange={(value) => {
@@ -711,7 +732,7 @@ export function TicketList() {
                 setSelectedResponseStatus(nextValue);
                 setCurrentPage(1);
               }}
-              placeholder={t('filters.responseStatus', 'Response Status')}
+              placeholder={t('filters.responseStatus', 'Response status')}
             />
           )}
 
@@ -722,8 +743,23 @@ export function TicketList() {
               setSelectedPriority(value);
               setCurrentPage(1);
             }}
-            placeholder={t('filters.allPriorities', { defaultValue: 'All Priorities' })}
+            placeholder={t('filters.allPriorities', { defaultValue: 'All priorities' })}
           />
+
+          {canFilterByGroup && (
+            <CustomSelect
+              id="client-portal-ticket-group-filter"
+              options={[
+                { value: 'all', label: t('filters.allTickets', 'All tickets') },
+                { value: 'my-groups', label: t('filters.sharedWithMyGroups', 'Shared with my groups') },
+              ]}
+              value={onlyMyGroups ? 'my-groups' : 'all'}
+              onValueChange={(value) => {
+                setOnlyMyGroups(value === 'my-groups');
+                setCurrentPage(1);
+              }}
+            />
+          )}
 
           <div className="h-6 w-px bg-gray-200 mx-1 shrink-0" />
 
@@ -773,7 +809,7 @@ export function TicketList() {
 
             <Button
               id="create-ticket-button"
-              className="ml-auto bg-[rgb(var(--color-primary-500))] text-white hover:bg-[rgb(var(--color-primary-600))] px-4 py-2 shrink-0"
+              className="ml-auto bg-[rgb(var(--color-primary-500))] text-white hover:bg-[rgb(var(--color-primary-600))] px-4 shrink-0"
               onClick={() => setIsAddTicketOpen(true)}
             >
               {t('createButton')}
@@ -809,7 +845,7 @@ export function TicketList() {
         isOpen={!!ticketToUpdateStatus}
         onClose={() => setTicketToUpdateStatus(null)}
         onConfirm={handleStatusChange}
-        title={t('statusChange.title', { defaultValue: 'Update Ticket Status' })}
+        title={t('statusChange.title', { defaultValue: 'Update ticket status' })}
         message={t('statusChange.message', {
           defaultValue: 'Are you sure you want to change the status from "{{from}}" to "{{to}}"?',
           from: ticketToUpdateStatus?.currentStatus,

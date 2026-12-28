@@ -17,6 +17,7 @@ import {
   type RecordsImportStatus,
 } from '@alga-psa/shared/lib/recordsImport/types';
 import type { IUserWithRoles } from '@alga-psa/types';
+import { isHeldForTenantImport } from '../tenantHold';
 import { recoverRecordsImports } from './maintenance';
 import { scheduleRecordsImportPreparation } from './prepare';
 import { parseRecordsImportProfile, recordsImportDefinition } from './registry';
@@ -28,7 +29,7 @@ const ACTIVE_STATES = ['uploaded', 'converting', 'inspecting', 'ready', 'queued'
 const IDLE_STATES = ['uploaded', 'ready', 'queued'];
 
 export class RecordsImportRequestError extends Error {
-  constructor(readonly code: 'permission' | 'not_found' | 'already_running', message: string) {
+  constructor(readonly code: 'permission' | 'not_found' | 'already_running' | 'tenant_import_active', message: string) {
     super(message);
     this.name = 'RecordsImportRequestError';
   }
@@ -39,7 +40,7 @@ const notFound = () => new RecordsImportRequestError('not_found', 'This import n
 async function assertMayImport(knex: Knex, tenant: string, user: IUserWithRoles, profile: RecordsImportProfile): Promise<void> {
   const definition = recordsImportDefinition(profile.recordType);
   const allowed = definition && user.user_type === 'internal'
-    && await hasPermission({ ...user, tenant }, definition.resource, 'create', knex)
+    && await hasPermission({ ...user, tenant }, definition.resource, definition.importAction ?? 'create', knex)
     && (profile.existing !== 'update' || await hasPermission({ ...user, tenant }, definition.resource, 'update', knex));
   if (!allowed) throw new RecordsImportRequestError('permission', 'Permission denied: Cannot import these records');
 }
@@ -59,6 +60,9 @@ export async function createRecordsImport(
   const migrationJobId = await withTransaction(knex, async (trx) => {
     const db = tenantDb(trx, tenant);
     await trx.raw('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', [`records-import:${tenant}:${user.user_id}:${profile.recordType}`]);
+    if (await isHeldForTenantImport(trx, tenant)) {
+      throw new RecordsImportRequestError('tenant_import_active', 'A full import into this workspace is not finished.');
+    }
     const file = await db.table('external_files')
       .where({ file_id: input.fileId, uploaded_by_id: user.user_id, is_deleted: false })
       .whereRaw("metadata ->> 'recordsImport' = 'true'")

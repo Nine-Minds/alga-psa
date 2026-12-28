@@ -48,7 +48,7 @@ export default function CoManagedProjectTaskHistory({ customerTenant, relationsh
   return <section id="co-managed-task-history" className="space-y-2">
     <h2 className="text-lg font-semibold text-[rgb(var(--color-text-900))]">{t('coManaged.sharedTasks.history', { defaultValue: 'History' })}</h2>
     {error && <p id="co-managed-task-history-error">{t('coManaged.sharedTasks.historyError', { defaultValue: 'Could not load the history.' })}</p>}
-    {entries && entries.length === 0 && <p id="co-managed-task-history-empty">{t('coManaged.sharedTasks.historyEmpty', { defaultValue: 'No changes have been made from Shared Tasks yet.' })}</p>}
+    {entries && entries.length === 0 && <p id="co-managed-task-history-empty">{t('coManaged.sharedTasks.historyEmpty', { defaultValue: 'No changes have been made from Shared tasks yet.' })}</p>}
     {entries && entries.length > 0 && <ul className="space-y-2">{entries.map(entry => <li key={entry.auditId} className="rounded border border-[rgb(var(--color-border-200))] p-2 text-sm">
       <div className="font-medium">{entry.authorName}{entry.organizationName ? ` (${entry.organizationName})` : ''}
         <span className="ml-2 font-normal text-[rgb(var(--color-text-500))]">{formatDate(new Date(entry.at), { dateStyle: 'medium', timeStyle: 'short' })}</span></div>

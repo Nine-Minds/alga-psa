@@ -19,7 +19,6 @@
       "requestChanges": "Richiedi modifiche",
       "resend": "Invia nuovamente",
       "revise": "Rivedere",
-      "save": "Salva",
       "saveQuote": "Salva preventivo",
       "saveTemplate": "Salva modello",
       "send": "Inviare",
@@ -71,7 +70,6 @@
     "states": {
       "generating": "Generazione...",
       "loading": "Caricamento...",
-      "saving": "Salvataggio...",
       "sending": "Invio..."
     }
   },
@@ -85,6 +83,11 @@
       "approval": "Coda di approvazione",
       "closed": "Chiuso ({{count}})",
       "sent": "Inviato ({{count}})"
+    },
+    "tabCrumbs": {
+      "active": "Attivo",
+      "sent": "Inviato",
+      "closed": "Chiuso"
     },
     "filters": {
       "allClients": "Tutti i clienti",
@@ -140,7 +143,6 @@
       "convertToInvoice": "Converti in fattura",
       "createNewRevision": "Crea nuova revisione",
       "sendQuote": "Invia preventivo",
-      "saving": "Salvataggio…",
       "saveTemplate": "Salva modello",
       "saveQuote": "Salva preventivo",
       "requestApproval": "Richiedi approvazione",
@@ -246,7 +248,8 @@
       "save": "Impossibile salvare il preventivo",
       "saveFailed": "Salvataggio del preventivo non riuscito",
       "workflowAction": "Impossibile {{action}}",
-      "removeItem": "Impossibile rimuovere la voce dal preventivo"
+      "removeItem": "Impossibile rimuovere la voce dal preventivo",
+      "loadSenders": "Impossibile caricare gli indirizzi mittente."
     },
     "loading": "Caricamento modulo preventivo...",
     "notices": {
@@ -267,7 +270,8 @@
     "validation": {
       "clientRequired": "Il cliente è obbligatorio",
       "titleRequired": "Il titolo è obbligatorio a meno che non si crei da un modello",
-      "priceRequired": "Inserisci un prezzo esplicito per {{item}} nella valuta del preventivo prima di salvare. Inserisci 0 se lo zero è intenzionale."
+      "priceRequired": "Inserisci un prezzo esplicito per {{item}} nella valuta del preventivo prima di salvare. Inserisci 0 se lo zero è intenzionale.",
+      "unnamedItem": "questa voce"
     },
     "header": {
       "editTemplate": "Modifica modello preventivo",
@@ -278,10 +282,8 @@
       "quoteTotalLabel": "Totale preventivo"
     },
     "breadcrumb": {
-      "billing": "Fatturazione",
-      "quoteTemplates": "Modelli di preventivo",
-      "quotes": "Preventivi",
-      "newQuote": "Nuovo preventivo"
+      "newQuote": "Nuovo preventivo",
+      "newQuoteTemplate": "Nuovo modello di preventivo"
     },
     "subtitle": {
       "template": "Modello · {{description}}",
@@ -303,7 +305,7 @@
       "title": "Essenziali",
       "subtitle": "Mostrato al cliente nel documento del preventivo.",
       "titleField": "Titolo",
-      "descriptionField": "Descrizione / Ambito",
+      "descriptionField": "Descrizione / ambito",
       "descriptionHelp": "Un breve paragrafo che appare proprio sotto il titolo nel PDF.",
       "client": "Cliente",
       "clientPlaceholder": "Seleziona cliente",
@@ -362,8 +364,12 @@
     },
     "footer": {
       "savedAgo": "Modifiche salvate · {{ago}}",
-      "saving": "Salvataggio…",
-      "unsaved": "Modifiche non salvate"
+      "unsaved": "Modifiche non salvate",
+      "justNow": "proprio ora",
+      "minutesAgo_one": "{{count}} min fa",
+      "minutesAgo_other": "{{count}} min fa",
+      "hoursAgo_one": "{{count}} h fa",
+      "hoursAgo_other": "{{count}} h fa"
     },
     "sidebar": {
       "quoteTotal": "Totale preventivo",
@@ -514,6 +520,37 @@
         "description": "Preventivo visualizzato tramite link email",
         "descriptionWithRecipient": "Preventivo visualizzato da {{email}} tramite link email",
         "type": "Visualizzato tramite link email"
+      },
+      "types": {
+        "created": "Creato",
+        "updated": "Aggiornato",
+        "createdRevision": "Revisione creata",
+        "createdFromQuote": "Creato da un preventivo",
+        "duplicated": "Duplicato",
+        "statusChanged": "Stato modificato",
+        "superseded": "Sostituito",
+        "sent": "Inviato",
+        "resent": "Inviato di nuovo",
+        "reminderSent": "Promemoria inviato",
+        "approvalSubmitted": "Inviato per approvazione",
+        "approved": "Approvato",
+        "changesRequested": "Modifiche richieste",
+        "accepted": "Accettato",
+        "rejected": "Rifiutato",
+        "cancelled": "Annullato",
+        "expired": "Scaduto",
+        "converted": "Convertito",
+        "convertedToContract": "Convertito in contratto",
+        "convertedToInvoice": "Convertito in fattura",
+        "convertedToSalesOrder": "Convertito in ordine di vendita",
+        "convertedInvoiceDeleted": "Fattura convertita eliminata",
+        "addedAsMaterials": "Aggiunto come materiali",
+        "signerConfirmationClaimed": "Conferma al firmatario in corso",
+        "signerConfirmationSent": "Conferma inviata al firmatario",
+        "signerConfirmationFailed": "Conferma al firmatario non riuscita",
+        "imagesLeftOut": "Immagini omesse",
+        "viewed": "Visualizzato",
+        "contractDeleted": "Contratto convertito eliminato"
       }
     }
   },
@@ -548,13 +585,15 @@
       "itemCountOther": "{{count}} elementi",
       "noPriceInCurrency": "Nessun prezzo in {{currencyCode}}",
       "optional": "Opzionale",
-      "phaseSection": "Fase/Sezione",
+      "phaseSection": "Fase/sezione",
       "preselected": "Preselezionato",
       "recurring": "Ricorrente",
       "service": "servizio",
       "setPrice": "Imposta il prezzo",
       "taxable": "Imponibile",
-      "ungroupedItems": "Elementi non raggruppati"
+      "ungroupedItems": "Elementi non raggruppati",
+      "itemCount_one": "{{count}} articolo",
+      "itemCount_other": "{{count}} articoli"
     },
     "placeholders": {
       "phaseSection": "per esempio. Scoperta, implementazione, in corso",
@@ -658,7 +697,7 @@
       "carriedDiscounts": "Sconti riportati sulle linee contrattuali",
       "contractItems": "Articoli contrattuali",
       "conversionMode": "Modalità di conversione",
-      "excludedFromConversion": "Escluso dalla Conversione",
+      "excludedFromConversion": "Escluso dalla conversione",
       "excludedItems": "Articoli esclusi",
       "invoiceItems": "Elementi della fattura",
       "itemMappingPreview": "Anteprima della mappatura degli articoli",
@@ -859,7 +898,16 @@
       "shape": "Forma",
       "renderFailed": "Rendering non riuscito.",
       "shapeFailed": "Shaping non riuscito.",
-      "shapingFailed": "Shaping non riuscito."
+      "shapingFailed": "Shaping non riuscito.",
+      "severities": {
+        "error": "Errore"
+      },
+      "statuses": {
+        "idle": "In attesa",
+        "running": "In corso",
+        "success": "Riuscito",
+        "error": "Errore"
+      }
     },
     "tabs": {
       "code": "Codice",

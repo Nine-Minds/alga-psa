@@ -209,7 +209,7 @@ export function ClientContractDialog({
         type="button"
         onClick={() => (document.getElementById('client-contract-dialog-form') as HTMLFormElement | null)?.requestSubmit()}
       >
-        {initialStartDate ? t('clientContractDialog.updateAssignment', { defaultValue: 'Update Assignment' }) : t('clientContractDialog.assignContract', { defaultValue: 'Assign Contract' })}
+        {initialStartDate ? t('clientContractDialog.updateAssignment', { defaultValue: 'Update assignment' }) : t('clientContractDialog.assignContract', { defaultValue: 'Assign contract' })}
       </Button>
     </div>
   );
@@ -224,7 +224,7 @@ export function ClientContractDialog({
       <Dialog
         isOpen={open}
         onClose={handleClose}
-        title={initialStartDate ? t('clientContractDialog.editTitle', { defaultValue: 'Edit Contract Assignment' }) : t('clientContractDialog.assignTitle', { defaultValue: 'Assign Contract to Client' })}
+        title={initialStartDate ? t('clientContractDialog.editTitle', { defaultValue: 'Edit contract assignment' }) : t('clientContractDialog.assignTitle', { defaultValue: 'Assign contract to client' })}
         className="max-w-md"
         footer={footer}
       >
@@ -233,7 +233,7 @@ export function ClientContractDialog({
             {/* Display Contract Line Names if provided (likely in edit mode) */}
             {contractLineNames && contractLineNames.length > 0 && (
               <div className="mb-4 border-b pb-4">
-                <h4 className="font-semibold mb-2 text-sm text-gray-700">{t('clientContractDialog.includedContractLines', { defaultValue: 'Included Contract Lines:' })}</h4>
+                <h4 className="font-semibold mb-2 text-sm text-gray-700">{t('clientContractDialog.includedContractLines', { defaultValue: 'Included contract lines:' })}</h4>
                 <ul className="list-disc list-inside space-y-1 text-sm text-gray-600">
                   {contractLineNames.map((contractLineName: string, index: number) => (
                     <li key={index}>{contractLineName}</li>
@@ -248,11 +248,11 @@ export function ClientContractDialog({
             )}
             
             <div>
-              <Label htmlFor="start-date">{t('clientContractDialog.startDate', { defaultValue: 'Start Date' })}</Label>
+              <Label htmlFor="start-date">{t('clientContractDialog.startDate', { defaultValue: 'Start date' })}</Label>
               <DatePicker
                 id="start-date"
-                label={t('clientContractDialog.startDate', { defaultValue: 'Start Date' })}
-                placeholder={t('clientContractDialog.startDate', { defaultValue: 'Start Date' })}
+                label={t('clientContractDialog.startDate', { defaultValue: 'Start date' })}
+                placeholder={t('clientContractDialog.startDate', { defaultValue: 'Start date' })}
                 clearable
                 className="w-full"
                 value={dateFromString(startDate)}
@@ -274,11 +274,11 @@ export function ClientContractDialog({
             {!isOngoing && (
               <>
                 <div>
-                  <Label htmlFor="end-date">{t('clientContractDialog.endDate', { defaultValue: 'End Date' })}</Label>
+                  <Label htmlFor="end-date">{t('clientContractDialog.endDate', { defaultValue: 'End date' })}</Label>
                   <DatePicker
                     id="end-date"
-                    label={t('clientContractDialog.endDate', { defaultValue: 'End Date' })}
-                    placeholder={t('clientContractDialog.endDate', { defaultValue: 'End Date' })}
+                    label={t('clientContractDialog.endDate', { defaultValue: 'End date' })}
+                    placeholder={t('clientContractDialog.endDate', { defaultValue: 'End date' })}
                     clearable
                     className="w-full"
                     value={dateFromString(endDate || '')}
@@ -289,7 +289,7 @@ export function ClientContractDialog({
 
                 <div className="border rounded-md p-3 space-y-3 bg-[rgb(var(--color-border-50))]">
                   <div>
-                    <h4 className="text-sm font-semibold">{t('clientContractDialog.renewalSettings', { defaultValue: 'Renewal Settings' })}</h4>
+                    <h4 className="text-sm font-semibold">{t('clientContractDialog.renewalSettings', { defaultValue: 'Renewal settings' })}</h4>
                     <p className="text-xs text-[rgb(var(--color-text-500))]">
                       {t('clientContractDialog.renewalSettingsHelp', { defaultValue: 'Set how this fixed-term assignment should be handled at renewal.' })}
                     </p>
@@ -303,7 +303,7 @@ export function ClientContractDialog({
 
                   {!useTenantRenewalDefaults && (
                     <div>
-                      <Label htmlFor="client-contract-renewal-mode">{t('clientContractDialog.renewalMode', { defaultValue: 'Renewal Mode' })}</Label>
+                      <Label htmlFor="client-contract-renewal-mode">{t('clientContractDialog.renewalMode', { defaultValue: 'Renewal mode' })}</Label>
                       <CustomSelect
                         id="client-contract-renewal-mode"
                         options={[
@@ -322,7 +322,7 @@ export function ClientContractDialog({
 
                   {!useTenantRenewalDefaults && renewalMode !== 'none' && (
                     <div>
-                      <Label htmlFor="client-contract-notice-period-days">{t('clientContractDialog.noticePeriodDays', { defaultValue: 'Notice Period (Days)' })}</Label>
+                      <Label htmlFor="client-contract-notice-period-days">{t('clientContractDialog.noticePeriodDays', { defaultValue: 'Notice period (days)' })}</Label>
                       <Input
                         id="client-contract-notice-period-days"
                         type="number"
@@ -337,7 +337,7 @@ export function ClientContractDialog({
 
                   {!useTenantRenewalDefaults && renewalMode === 'auto' && (
                     <div>
-                      <Label htmlFor="client-contract-renewal-term-months">{t('clientContractDialog.renewalTermMonths', { defaultValue: 'Renewal Term (Months)' })}</Label>
+                      <Label htmlFor="client-contract-renewal-term-months">{t('clientContractDialog.renewalTermMonths', { defaultValue: 'Renewal term (months)' })}</Label>
                       <Input
                         id="client-contract-renewal-term-months"
                         type="number"

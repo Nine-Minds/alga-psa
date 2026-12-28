@@ -11,6 +11,7 @@ import { withFileUploadTransaction } from '@alga-psa/storage/fileUploadTransacti
 import { getUploadPolicy } from '@alga-psa/storage/config/storage';
 import { tenantExportArtifactMetadata } from '@alga-psa/storage/productArtifacts';
 import { AmpExportService } from '../migrations/AmpExportService';
+import { UNFINISHED_CLOCKS, UNREADABLE_FILE_DETAIL, exclusionCode, hasUnfinishedClock } from '../migrations/transferBlockers';
 import { isMigrationConnectionInterruption } from '../migrations/apply/interruption';
 import { writeCsvBundle } from '../migrations/csvBundle';
 import { WorkspaceExportTooLargeError, estimateExportMemory, reserveExportMemory } from '../migrations/exportMemory';
@@ -68,34 +69,6 @@ const ARTIFACT_MEDIA_TYPES: Record<TenantExportFormat, string> = {
 };
 
 /**
- * Exclusions declared outside the record extractor, by the stable
- * `package_record_id` their producer gives them. Everything else arrives as a
- * structured note through `signals.onExclusion`.
- */
-const EXCLUSION_CODES_BY_ID: Record<string, string> = {
-  'credential-vault-excluded': 'CREDENTIALS',
-  'commercial-catalog-excluded': 'PRODUCT_CATALOG',
-  'provider-state-excluded': 'PROVIDER_STATE',
-  'msp-private-stores-excluded': 'MSP_PRIVATE_STORES',
-  'cross-tenant-stores-excluded': 'CROSS_TENANT_STORES',
-  'files-not-requested': 'FILES_NOT_REQUESTED',
-};
-
-const EXCLUSION_CODES_BY_PREFIX: Array<[string, string]> = [
-  ['unreadable-file:', 'FILE_UNREADABLE'],
-  ['private-conversation-file:', 'CONVERSATION_FILE_PRIVATE'],
-  ['unlinked-conversation-file:', 'CONVERSATION_FILE_UNLINKED'],
-  ['unreadable-conversation-file:', 'CONVERSATION_FILE_UNREADABLE'],
-];
-
-function exclusionCode(packageRecordId: string): string | undefined {
-  return (
-    EXCLUSION_CODES_BY_ID[packageRecordId] ??
-    EXCLUSION_CODES_BY_PREFIX.find(([prefix]) => packageRecordId.startsWith(prefix))?.[1]
-  );
-}
-
-/**
  * The package's exclusion rows as the exports screen shows them: one entry per
  * distinct statement, with the code and values that let it be translated, and
  * the number of rows that said the same thing.
@@ -109,7 +82,7 @@ export function summarizeExclusions(
     const packageRecordId = String(row.package_record_id);
     const note = notes.get(packageRecordId);
     const code = note?.code ?? exclusionCode(packageRecordId);
-    const detail = String(row.detail ?? '');
+    const detail = code === 'FILE_UNREADABLE' ? UNREADABLE_FILE_DETAIL : String(row.detail ?? '');
     const key = [row.reason, code ?? '', note?.entity ?? '', note?.fields ?? '', note?.count ?? '', detail].join('|');
     const existing = grouped.get(key);
     if (existing) {
@@ -355,6 +328,8 @@ async function writeTenantExport(run: TenantExportRun): Promise<TenantExportOutc
     const rowCounts = Object.fromEntries(
       Object.entries(snapshot.rows).map(([table, tableRows]) => [table, tableRows?.length ?? 0])
     );
+    const unfinished = snapshot.rows.tickets?.filter(ticket => hasUnfinishedClock({ ...ticket })).length;
+    if (unfinished) rowCounts[UNFINISHED_CLOCKS] = unfinished;
     const exclusions = summarizeExclusions(snapshot.rows.exclusions ?? [], notes);
     let packageId: string | null = null;
     // storeTenantExportArtifact commits the job inventory and releases durable

@@ -1,4 +1,4 @@
-import { admittedTransferDelivery } from '@alga-psa/jobs/lib/migrations/transferDispatch';
+import { admittedApplyDelivery } from '@alga-psa/jobs/lib/migrations/transferDispatch';
 import { Context } from '@temporalio/activity';
 import { handleMigrationApplyJob } from '@alga-psa/jobs/handlers/migrationApplyHandler';
 import { MigrationApplyInterruptedError } from '@alga-psa/jobs/lib/migrations/apply/interruption';
@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { createLogger, format, transports } from 'winston';
 import { isTenantSuspended, tenantDb } from '@alga-psa/db';
 import { getAdminConnection, withAdminTransactionRetryReadOnly } from '@alga-psa/db/admin';
+import { runWithWriteOrigin } from '@alga-psa/db/writeOrigin';
 import { getEventBus } from '@alga-psa/event-bus';
 import type { Knex } from 'knex';
 import {
@@ -41,7 +42,11 @@ import { handleMigrationPullJob } from '@alga-psa/jobs/handlers/migrationPullHan
 // Salesbuildr sync is native too, so its package (ee/packages/salesbuildr) must
 // stay loadable in plain Node; scripts/verify-salesbuildr-build.mjs enforces it.
 import { runSalesbuildrSyncJob } from '@alga-psa/ee-salesbuildr/lib/job';
-import { SALESBUILDR_SYNC_JOB, SalesbuildrSyncInterruptedError } from '@alga-psa/ee-salesbuildr/lib/contracts';
+import {
+  SALESBUILDR_APPLY_JOB,
+  SALESBUILDR_SYNC_JOB,
+  SalesbuildrSyncInterruptedError,
+} from '@alga-psa/ee-salesbuildr/lib/contracts';
 import {
   TenantExportInterruptedError,
   WorkspaceExportCancelledError,
@@ -584,6 +589,13 @@ export async function initializeJobHandlersForWorker(): Promise<void> {
   // so the worker forwards it over the event bus, like invoice_email.
   registerForwardedJobHandler(QUOTE_DECISION_MSP_NOTIFICATION_JOB);
 
+  // Salesbuildr orders and opportunities the sync has read. Applying them runs the
+  // billing import and the opportunity close gates, which are server-side.
+  registerJobHandlerForActivities(
+    SALESBUILDR_APPLY_JOB,
+    forwardJobToServerAndAwait(SALESBUILDR_APPLY_JOB),
+  );
+
   // User-defined workflow schedules: after the pg-boss → Temporal cutover these
   // arrive as Temporal Schedules (TemporalJobRunner.scheduleJobAt /
   // scheduleRecurringJob) that start genericJobWorkflow with jobName
@@ -695,7 +707,7 @@ export async function executeJobHandler(input: {
       });
     }
     if (suspended && jobName === MIGRATION_APPLY_JOB) {
-      suspended = !await admittedTransferDelivery(await getAdminConnection(), tenantId, data);
+      suspended = !await admittedApplyDelivery(await getAdminConnection(), tenantId, data);
     }
     if (suspended) {
       logger.info('Skipping job handler for suspended tenant', {
@@ -713,11 +725,11 @@ export async function executeJobHandler(input: {
     // and polling. Holding an outer tenant transaction across publication and
     // completion waiting can consume every connection in the shared admin pool.
     const invokeHandler = async () => {
-      const maybeResult = await handler(jobId, {
+      const maybeResult = await runWithWriteOrigin({ kind: 'system' }, () => handler(jobId, {
         ...data,
         tenantId,
         jobExecutionId,
-      });
+      }));
       if (maybeResult && typeof maybeResult === 'object') {
         return maybeResult as Record<string, unknown>;
       }

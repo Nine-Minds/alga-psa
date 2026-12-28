@@ -16,7 +16,8 @@
     "textColor": "Tekskleur",
     "preview": "Voorskou",
     "sampleTag": "Voorbeeldetiket",
-    "resetToDefault": "Stel terug na verstek"
+    "resetToDefault": "Stel terug na verstek",
+    "textSample": "Aa"
   },
   "clientNameCell": {
     "noClient": "Geen kliënt"
@@ -27,7 +28,11 @@
     "ariaSummary_other": "{{emoji}} {{count}} reaksies",
     "ariaYouReacted": ", u het gereageer",
     "ariaSummary_few": "{{emoji}} {{count}} reaksies",
-    "ariaSummary_many": "{{emoji}} {{count}} reaksies"
+    "ariaSummary_many": "{{emoji}} {{count}} reaksies",
+    "someone": "Iemand",
+    "namesAndMore_one": "{{names}} en nog {{count}}",
+    "namesAndMore_other": "{{names}} en nog {{count}}",
+    "addReaction": "Voeg reaksie by"
   },
   "credits": {
     "expiresInDaysOn_one": "Verval oor {{count}} dag op {{date}}",
@@ -37,7 +42,20 @@
     "expiresInDaysOn_few": "Verval oor {{count}} dae op {{date}}",
     "expiresInDaysOn_many": "Verval oor {{count}} dae op {{date}}",
     "expiringForClient_few": "{{count}} krediete vir {{clientName}} verval binnekort.",
-    "expiringForClient_many": "{{count}} krediete vir {{clientName}} verval binnekort."
+    "expiringForClient_many": "{{count}} krediete vir {{clientName}} verval binnekort.",
+    "expiringSoon": "Verval binnekort",
+    "expired": "Verval",
+    "noExpiration": "Geen vervaldatum",
+    "noExpirationDate": "Hierdie krediet het geen vervaldatum nie",
+    "expiredOn": "Het op {{date}} verval",
+    "expiredOnUnknownDate": "Het op ’n onbekende datum verval",
+    "expiresOn": "Verval op {{date}}",
+    "expiringTitle": "Krediete verval binnekort",
+    "totalAmount": "Totale bedrag:",
+    "earliestExpiration": "Vroegste vervaldatum:",
+    "expiringBetween_one": "{{count}} krediet verval tussen {{start}} en {{end}}",
+    "expiringBetween_other": "{{count}} krediete verval tussen {{start}} en {{end}}",
+    "viewCredits": "Wys krediete"
   },
   "staleAction": {
     "message": "Hierdie bladsy is verouderd. Verfris die bladsy om intydse bywerkings en aksies te herstel."
@@ -117,13 +135,14 @@
     "duplicate": "Dupliseer",
     "openMenu": "Maak kieslys oop",
     "confirmDeletion": "Bevestig skrapping",
-    "saving": "Word gestoor...",
+    "saving": "Stoor tans…",
     "print": "Druk",
     "printSelected_one": "Druk seleksie ({{count}})",
     "printSelected_other": "Druk seleksie ({{count}})",
     "printOptions": "Drukopsies",
     "resetPrintOptions": "Stel drukopsies terug",
     "share": "Deel",
+    "moreActions": "Meer aksies",
     "done": "Klaar",
     "continue": "Gaan voort",
     "printSelected": "Druk seleksie ({{count}})",
@@ -140,7 +159,8 @@
     "closeDialog": "Sluit dialoogvenster",
     "insertField": "Voeg veld in",
     "clearSearch": "Vee soektog uit",
-    "exportCsv": "Voer CSV uit"
+    "exportCsv": "Voer CSV uit",
+    "dismiss": "Maak toe"
   },
   "upgradePrompt": {
     "editionLabel": "Pro",
@@ -154,7 +174,10 @@
     "noResults": "Geen resultate gevind nie",
     "searchPlaceholder": "Soek...",
     "showingOfTotal": "{{shown}} van {{total}} word gewys — tik om die resultate te beperk",
-    "selected": "Gekies"
+    "selected": "Gekies",
+    "selectedOption": "{{label}} gekies",
+    "useCustomValue": "Gebruik “{{value}}”",
+    "addNew": "Voeg nuwe by"
   },
   "pickers": {
     "addNewClient": "Voeg nuwe kliënt by",
@@ -185,7 +208,28 @@
     "boards": "Borde",
     "inactiveSuffix": "(Onaktief)",
     "searchClients": "Soek kliënte...",
-    "noClientsFound": "Geen kliënte gevind nie."
+    "noClientsFound": "Geen kliënte gevind nie.",
+    "hasActiveContract": "Het ’n aktiewe kontrak",
+    "selectClient": "Kies kliënt",
+    "activeClients": "Aktiewe kliënte",
+    "inactiveClients": "Onaktiewe kliënte",
+    "allClients": "Alle kliënte",
+    "allClientTypes": "Alle tipes",
+    "companies": "Maatskappye",
+    "individuals": "Individue",
+    "clientType": "Tipe",
+    "selectContact": "Kies kontakpersoon",
+    "none": "Geen",
+    "searchContacts": "Soek kontakpersone...",
+    "contacts": "Kontakpersone",
+    "noContactsFound": "Geen kontakpersone gevind nie",
+    "selectUsers": "Kies gebruikers…",
+    "teams": "Spanne",
+    "team": "Span",
+    "unknownLead": "Onbekende spanleier",
+    "teamMembersAndLead_one": "{{count}} lid · Leier: {{lead}}",
+    "teamMembersAndLead_other": "{{count}} lede · Leier: {{lead}}",
+    "clearAll": "Vee alles uit"
   },
   "serviceTypeSelect": {
     "placeholder": "Kies dienstipe...",
@@ -206,7 +250,6 @@
   },
   "status": {
     "loading": "Word gelaai...",
-    "saving": "Word gestoor...",
     "processing": "Word verwerk...",
     "success": "Sukses",
     "error": "Fout",
@@ -359,7 +402,20 @@
       "rateLimited_one": "Te veel terugstelversoeke vir hierdie adres. Niks is dié keer gestuur nie. Wag {{count}} minuut en probeer weer.",
       "rateLimited_other": "Te veel terugstelversoeke vir hierdie adres. Niks is dié keer gestuur nie. Wag {{count}} minute en probeer weer.",
       "whatsNext": "Wat volg?",
-      "didntReceive": "Het u nie die e-posboodskap ontvang nie?"
+      "didntReceive": "Het u nie die e-posboodskap ontvang nie?",
+      "logoAlt": "Kliëntlogo",
+      "title": "Gaan u e-pos na",
+      "subtitle": "Ons het vir u ’n skakel gestuur om u wagwoord terug te stel",
+      "linkNote": "As daar ’n rekening met die e-posadres {{email}} bestaan, ontvang u binnekort ’n skakel om die wagwoord terug te stel.",
+      "stepInbox": "Kyk in u e-posinkassie",
+      "stepLink": "Klik op die terugstelskakel in die e-pos",
+      "stepPassword": "Stel u nuwe wagwoord",
+      "hintSpam": "Kyk in u gemorsposvouer",
+      "hintAddress": "Maak seker dat u die korrekte e-posadres ingevoer het",
+      "hintExpiry": "Die skakel verval oor 1 uur",
+      "sending": "Word gestuur...",
+      "requestAnother": "Vra nog ’n skakel aan",
+      "backToSignIn": "Terug na aanmelding"
     },
     "sso": {
       "signInWithGoogle": "Meld met Google aan",
@@ -387,6 +443,16 @@
         "tooCommon": "Hierdie wagwoord word te algemeen gebruik. Kies ’n sterker wagwoord.",
         "sequentialCharacters": "Die wagwoord mag nie opeenvolgende karakters bevat nie."
       }
+    },
+    "handoff": {
+      "missingToken": "Die aanmeldtoken ontbreek of is ongeldig. Probeer weer aanmeld.",
+      "networkIssue": "’n Netwerkprobleem het voorgekom terwyl u aanmelding afgehandel is.",
+      "sessionFailed": "Ons kon nie ’n sessie op hierdie domein skep nie. Probeer weer aanmeld.",
+      "tokenExpired": "Die eenmalige toegangstoken is nie meer geldig nie. Gaan terug na die aanmeldbladsy en probeer weer.",
+      "failedTitle": "Ons kon nie u aanmelding afhandel nie",
+      "redirectHint": "U word na ons veilige aanmeldbladsy herlei om weer te begin.",
+      "preparing": "Berei u veilige sessie voor",
+      "preparingHint": "Wag net ’n oomblik. Dit neem gewoonlik net ’n sekonde."
     }
   },
   "share": {
@@ -399,12 +465,18 @@
       "downloadFailed": "Aflaai het misluk",
       "linkNotAvailable": "Skakel nie beskikbaar nie",
       "linkExpired": "Hierdie deelskakel het verval.",
-      "downloadLimitReached": "Die aflaailimiet is bereik."
+      "downloadLimitReached": "Die aflaailimiet is bereik.",
+      "linkRevoked": "Hierdie deelskakel is herroep.",
+      "linkInvalid": "Ongeldige deelskakel",
+      "fileNotFound": "Lêer nie gevind nie"
     },
     "downloadStarted": "Die aflaai het suksesvol begin!",
     "enterPassword": "Voer wagwoord in",
     "downloadsUsed": "Aflaaie: {{used}} van {{max}} gebruik",
-    "expiresAt": "Verval op {{date}}"
+    "expiresAt": "Verval op {{date}}",
+    "loginRequired": "U moet aanmeld om hierdie lêer af te laai.",
+    "downloading": "Laai tans af...",
+    "downloadFile": "Laai lêer af"
   },
   "tickets": {
     "origin": {
@@ -764,6 +836,7 @@
     "videoUnsupported": "Die blaaier kan nie video’s in hierdie formaat ({{mimeType}}) afspeel nie.",
     "videoTagUnsupported": "U blaaier ondersteun nie die HTML-merker vir video nie.",
     "unnamed": "Sonder titel",
+    "untitledDocument": "Dokument sonder titel",
     "videoDownloadInfo": "Die video sal afgelaai word. U kan dit met u stelsel se verstekvideospeler afspeel.",
     "previewUnavailableNoId": "Voorskou nie beskikbaar nie (geen identifiseerder)",
     "previewLoadFailed": "Die voorskou kon nie gelaai word nie.",
@@ -790,7 +863,10 @@
       "bulkDeleteSuccess_few": "{{count}} dokumente is suksesvol geskrap.",
       "bulkDeleteSuccess_many": "{{count}} dokumente is suksesvol geskrap.",
       "moveDocumentsSuccess_few": "{{count}} dokumente is na {{destination}} geskuif.",
-      "moveDocumentsSuccess_many": "{{count}} dokumente is na {{destination}} geskuif."
+      "moveDocumentsSuccess_many": "{{count}} dokumente is na {{destination}} geskuif.",
+      "deleteValidationFailed": "Die skrapping kon nie gevalideer word nie. Probeer weer.",
+      "openFailed": "Kon nie die dokument oopmaak nie.",
+      "visibilityToggleFailed": "Kon nie sigbaarheid bywerk nie"
     },
     "empty": {
       "default": "Geen dokumente gevind nie",
@@ -847,7 +923,8 @@
       "showAllFolders": "Wys alle vouers",
       "showEntityFolders": "Wys entiteitsvouers",
       "bulkMoveDescription_few": "Kies bestemmingsvouer vir {{count}} dokumente",
-      "bulkMoveDescription_many": "Kies bestemmingsvouer vir {{count}} dokumente"
+      "bulkMoveDescription_many": "Kies bestemmingsvouer vir {{count}} dokumente",
+      "createTitle": "Skep nuwe vouer"
     },
     "filters": {
       "searchLabel": "Soek dokumente",
@@ -906,8 +983,11 @@
       },
       "clientVisibilityLabel": "Sigbaarheid vir kliënte",
       "entityOptions": {
-        "all": "Alle entiteite"
-      }
+        "all": "Alle entiteite",
+        "allTypes": "Alle entiteitstipes"
+      },
+      "show": "Wys filters",
+      "collapse": "Vou filters toe"
     },
     "selector": {
       "title": "Kies dokumente",
@@ -915,7 +995,6 @@
       "searchPlaceholder": "Soek dokumente...",
       "foldersLabel": "Vouers",
       "folderHint": "in vouer “{{folder}}”",
-      "saving": "Word gestoor...",
       "selectDocument": "Kies dokument",
       "associateSelected": "Koppel gekose dokumente",
       "errors": {
@@ -1018,6 +1097,27 @@
     "downloadAsPdf": "Laai as PDF af",
     "downloadAsMarkdown": "Laai as Markdown af",
     "move": "Skuif",
+    "entityTypes": {
+      "ticket": "Ondersteuningskaartjie",
+      "projectTask": "Projektaak",
+      "client": "Kliënt",
+      "contact": "Kontakpersoon",
+      "asset": "Bate",
+      "contract": "Kontrak",
+      "product": "Produk",
+      "quote": "Kwotasie",
+      "opportunity": "Verkoopsgeleentheid",
+      "invoice": "Faktuur",
+      "salesOrder": "Verkoopsbestelling",
+      "document": "Dokument",
+      "user": "Gebruiker",
+      "tenant": "Huurder",
+      "team": "Span",
+      "interaction": "Interaksie",
+      "project": "Projek",
+      "scheduleEntry": "Skedule-inskrywing",
+      "kbArticle": "Kennisbasisartikel"
+    },
     "associatedEntityPicker": {
       "allEntities": "Alle entiteite",
       "loadingClients": "Kliënte word gelaai...",
@@ -1029,7 +1129,18 @@
       "entityLabel": "{{entityType}}",
       "entityPlaceholder": "Kies {{entityType}}",
       "entitySearchPlaceholder": "Soek {{entityType}}...",
-      "noEntities": "Geen {{entityType}} gevind nie"
+      "noEntities": "Geen {{entityType}} gevind nie",
+      "entityNouns": {
+        "client": "kliënt",
+        "contact": "kontakpersoon",
+        "ticket": "ondersteuningskaartjie",
+        "asset": "bate",
+        "projectTask": "projektaak",
+        "contract": "kontrak",
+        "quote": "kwotasie",
+        "opportunity": "verkoopsgeleentheid",
+        "product": "produk"
+      }
     },
     "huduTab": {
       "documentsTabLabel": "Dokumente",
@@ -1043,9 +1154,7 @@
       "edit": "Wysig",
       "upload": "Laai op",
       "closePreview": "Sluit voorskou",
-      "cancel": "Kanselleer",
-      "save": "Stoor",
-      "saving": "Word gestoor..."
+      "cancel": "Kanselleer"
     },
     "viewMode": {
       "grid": "Rooster",
@@ -1062,7 +1171,20 @@
       "deleteMessage": "Is u seker u wil “{{name}}” skrap? Hierdie aksie kan nie ongedaan gemaak word nie. Kwotasies wat reeds hierdie beeld gebruik, sal dit steeds wys.",
       "use": "Gebruik as produkbeeld",
       "setFailed": "Kon nie die produkbeeld stel nie"
-    }
+    },
+    "page": {
+      "noCurrentUser": "Geen huidige gebruiker gevind nie",
+      "initializeFailed": "Inisialisering het misluk",
+      "defaultFolders": "Verstekvouers",
+      "configureDefaultFolders": "Stel verstekvouers op"
+    },
+    "card": {
+      "userWithId": "Gebruiker {{id}}...",
+      "unknownUser": "Onbekende gebruiker",
+      "type": "Soort: {{type}}",
+      "size": "Grootte: {{size}} KB"
+    },
+    "offlineManualSave": "Vanlyn – stoor self"
   },
   "surveys": {
     "common": {
@@ -1134,7 +1256,6 @@
         },
         "actions": {
           "create": "Skep sjabloon",
-          "save": "Stoor wysigings",
           "delete": "Skrap sjabloon"
         }
       },
@@ -1196,7 +1317,6 @@
         },
         "actions": {
           "create": "Skep sneller",
-          "save": "Stoor wysigings",
           "delete": "Skrap sneller"
         },
         "triggerTypes": {
@@ -1367,7 +1487,6 @@
     "loading": "Word gelaai...",
     "uploading": "Word opgelaai...",
     "error": "’n Fout het voorgekom.",
-    "save": "Stoor",
     "cancel": "Kanselleer",
     "delete": "Skrap",
     "edit": "Wysig",
@@ -1405,8 +1524,7 @@
     "deleteCommentConfirmation": "Is u seker u wil hierdie opmerking skrap? Hierdie aksie kan nie ongedaan gemaak word nie.",
     "update": "Werk by",
     "create": "Skep",
-    "replyComment": "Antwoord op opmerking",
-    "saving": "Word gestoor..."
+    "replyComment": "Antwoord op opmerking"
   },
   "sessionManagement": {
     "title": "Aktiewe sessies",
@@ -1509,7 +1627,17 @@
       "messages": "Boodskappe",
       "projects": "Projekte",
       "system": "Stelsel",
-      "appointments": "Afsprake"
+      "appointments": "Afsprake",
+      "assets": "Bates",
+      "inventory": "Voorraadbestuur",
+      "opportunities": "Verkoopsgeleenthede",
+      "quotes": "Kwotasies",
+      "sla": "SLA",
+      "schedule": "Skedule",
+      "workflow": "Werkvloei",
+      "co-managed": "Gesamentlike bestuur",
+      "prepaid-alerts": "Waarskuwings oor vooruitbetaling",
+      "rmm-alerts": "RMM-waarskuwings"
     },
     "theme": {
       "light": "Lig",
@@ -1569,7 +1697,11 @@
       "unknownError": "’n Onbekende fout het voorgekom.",
       "templateNotFoundDetail": "Die sjabloon waarna u soek, bestaan nie of is geskrap.",
       "teamLeadAccessDetail": "U moet ’n spanleier wees om u spanlede se tydstate goed te keur.",
-      "teamsTabEnableHint": "Vra ’n PSA-administrateur om die Teams-integrasie vir hierdie huurder te aktiveer voordat u die oortjie weer oopmaak."
+      "teamsTabEnableHint": "Vra ’n PSA-administrateur om die Teams-integrasie vir hierdie huurder te aktiveer voordat u die oortjie weer oopmaak.",
+      "ssoSettingsLoadFailed": "’n Onverwagte fout het voorgekom terwyl die SSO-instellings gelaai is",
+      "ssoAccountsLoadFailed": "Kon nie u gekoppelde SSO-rekeninge laai nie. Probeer weer.",
+      "teamsProOnly": "Microsoft Teams-integrasie is slegs in Pro beskikbaar.",
+      "withMessage": "Fout: {{message}}"
     },
     "actions": {
       "tryAgain": "Probeer weer",
@@ -1588,7 +1720,8 @@
       "editAsset": "Wysig bate",
       "slaSettings": "SLA-instellings",
       "documentEditor": "Dokumentredigeerder",
-      "accountManagement": "Rekeningbestuur"
+      "accountManagement": "Rekeningbestuur",
+      "activityFeedFor": "Aktiwiteitsvoer vir {{name}}"
     },
     "teamsTab": {
       "signedInAs": "Aangemeld as {{name}}",
@@ -1657,10 +1790,19 @@
       "finished": "Opstelling voltooi. U kan hierdie venster sluit.",
       "notFinished": "Die opstelling is nie voltooi nie. Keer terug na AlgaPSA om die fout na te gaan.",
       "returnLink": "Keer terug na AlgaPSA"
+    },
+    "descriptions": {
+      "emailLogs": "Gaan uitgaande e-posaktiwiteit na en los probleme met die aflewering van kennisgewings op.",
+      "accountManagement": "Bestuur u plan, lisensies, byvoegings en betaalbesonderhede."
     }
   },
   "feedback": {
-    "providePlaceholder": "Gee asseblief terugvoer"
+    "providePlaceholder": "Gee asseblief terugvoer",
+    "sent": "Dankie vir u terugvoer. U boodskap is gestuur.",
+    "sendFailed": "Kon nie die terugvoer stuur nie. Probeer weer.",
+    "thumbUp": "Duim op",
+    "thumbDown": "Duim af",
+    "send": "Stuur"
   },
   "presence": {
     "noOneElseEditing": "Niemand anders is besig om te wysig nie",
@@ -1669,7 +1811,8 @@
       "remoteValue": "Ander gebruiker se waarde:",
       "keepYours": "Behou u waarde",
       "takeTheirs": "Gebruik die ander waarde"
-    }
+    },
+    "unnamedUser": "Gebruiker"
   },
   "labels": {
     "printColumns": "Druk kolomme",
@@ -1786,7 +1929,8 @@
       "range_few": "{{first}}–{{last}} van {{count}} items",
       "range_many": "{{first}}–{{last}} van {{count}} items",
       "perPage": "{{count}} per bladsy"
-    }
+    },
+    "resizeColumn": "Verander breedte van kolom {{column}}"
   },
   "richTextEditorSkeleton": {
     "loading": "Redigeerder word gelaai…"
@@ -1935,7 +2079,9 @@
     "errors": {
       "providerRequired": "useTags moet binne ’n TagProvider gebruik word."
     },
-    "empty": "Geen etikette gevind nie"
+    "empty": "Geen etikette gevind nie",
+    "moreCount_one": "+{{count}} meer",
+    "moreCount_other": "+{{count}} meer"
   },
   "statusDialog": {
     "nameRequired": "’n Statusnaam word vereis.",
@@ -1988,7 +2134,8 @@
       "noUsername": "geen gebruikersnaam nie",
       "userTitle": "{{displayName}} ({{username}})",
       "fallback": "vermelding"
-    }
+    },
+    "placeholder": "Begin tik..."
   },
   "emailPreferences": {
     "loading": "E-posvoorkeure word gelaai…",
@@ -2026,7 +2173,6 @@
       "setDefault": "Stel as my verstekaansig",
       "clearDefault": "Verwyder my verstekkeuse",
       "copyLink": "Kopieer skakel",
-      "saveChanges": "Stoor wysigings",
       "saveChangesTo": "Stoor wysigings aan “{{name}}”",
       "saveAsNew": "Stoor as nuwe aansig…",
       "discardChanges": "Verwerp wysigings"
@@ -2433,6 +2579,39 @@
       "message": "Boodskap"
     }
   },
+  "csvFile": {
+    "format": {
+      "encoding": "Tekskodering",
+      "delimiter": "Kolomskeier",
+      "decimalMark": "Desimaalteken",
+      "comma": "Komma (,)",
+      "semicolon": "Kommapunt (;)",
+      "tab": "Tabulator",
+      "pipe": "Vertikale streep (|)",
+      "decimalPoint": "Punt (12.50)",
+      "decimalComma": "Komma (12,50)",
+      "detected": "{{name}} – bespeur",
+      "help": "Verander dit as letters verkeerd lyk of die kolomme nie klop nie.",
+      "sample": "Voorbeeldry:"
+    },
+    "unevenRows": {
+      "heading": "Rye met die verkeerde aantal kolomme, wat uitgelaat sal word: {{rows}}",
+      "none": "Geen ry het soveel kolomme soos die opskrifry nie, dus kan niks ingevoer word nie. Gaan die kolomskeier na of maak die lêer reg.",
+      "more": "…en nog {{rows}}"
+    },
+    "values": {
+      "ambiguousNumber": "{{column}}: “{{value}}” kan ’n desimale getal of duisende beteken en word dus nie ingevoer nie. Verander die desimaalteken of maak die lêer reg.",
+      "unusableAmount": "{{column}}: “{{value}}” is nie ’n bruikbare bedrag nie en word dus nie ingevoer nie. Gaan die desimaalteken na of maak die lêer reg.",
+      "ambiguousDate": "{{column}}: “{{value}}” sê nie watter getal die dag is en watter die maand nie en word dus nie ingevoer nie. Skryf dit as 2026-12-24 of 24.12.2026."
+    },
+    "errors": {
+      "empty": "Hierdie lêer is leeg of het geen rye onder die opskrifry nie.",
+      "noHeader": "Hierdie lêer het geen opskrifry nie. Die eerste ry moet die kolomname bevat.",
+      "columnCount": "Ry {{row}} het die verkeerde aantal kolomme: {{found}} in plaas van {{expected}}.",
+      "unclosedQuote": "’n Aanhalingsteken in ry {{row}} is nie behoorlik gesluit nie.",
+      "encoding": "Die tekskodering van hierdie lêer kon nie gelees word nie. Stoor dit as “CSV UTF-8” en probeer weer."
+    }
+  },
   "backTo": {
     "previous": "Terug",
     "tickets": "Terug na ondersteuningskaartjies",
@@ -2498,5 +2677,9 @@
     "workflowEvents": "Terug na gebeurtenisse",
     "deadLetter": "Terug na mislukte uitvoerings",
     "tasks": "Terug na take"
+  },
+  "treeSelect": {
+    "includeCategory": "Sluit kategorie in",
+    "excludeCategory": "Sluit kategorie uit"
   }
 }

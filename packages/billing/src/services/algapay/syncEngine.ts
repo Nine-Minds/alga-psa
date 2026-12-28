@@ -139,6 +139,8 @@ export interface AlgaPaySyncEngineDeps {
   outboxPolicy?: Partial<AlgaPayOutboxRetryPolicy>;
   pollerOptions?: Partial<AlgaPayEventPollerOptions>;
   snapshotOptions?: Partial<AlgaPaySnapshotRepairOptions>;
+  /** New collection admission and eligible zero-cash status rules. */
+  isCollectionEnabled?: (tenant: string) => Promise<boolean>;
   /** Optional resolver mapping a local delegation row to its remote `external_reference`. */
   externalReferenceResolver?: (delegation: AlgapayInvoiceDelegationRow) => string;
 }
@@ -1355,6 +1357,7 @@ export class AlgaPaySyncEngine {
   }> {
     const afterCommitCallbacks: Array<() => Promise<void>> = [];
 
+    const collectionEnabled = await this.deps.isCollectionEnabled?.(tenant);
     const outcome = await this.deps.store.connectionTransaction(tenant, connectionId, async (tx) => {
       const now = this.clock();
       const nowIso = now.toISOString();
@@ -1435,6 +1438,7 @@ export class AlgaPaySyncEngine {
             tx,
             clock: this.clock,
             rootKnex: this.deps.store.rootKnex,
+            collectionEnabled,
             externalReferenceResolver: this.deps.externalReferenceResolver,
             onAfterCommit: (callback) => {
               afterCommitCallbacks.push(callback);
@@ -1641,6 +1645,7 @@ export class AlgaPaySyncEngine {
   ): Promise<AlgaPaySnapshotRepairResult> {
     const afterCommitCallbacks: Array<() => Promise<void>> = [];
 
+    const collectionEnabled = await this.deps.isCollectionEnabled?.(tenant);
     const result = await this.deps.store.connectionTransaction(tenant, connectionId, async (tx) => {
       const now = this.clock();
       const nowIso = now.toISOString();
@@ -1683,6 +1688,7 @@ export class AlgaPaySyncEngine {
           clock: this.clock,
           recordDiscrepancy,
           rootKnex: this.deps.store.rootKnex,
+          collectionEnabled,
           externalReferenceResolver: this.deps.externalReferenceResolver,
           onAfterCommit: (callback) => {
             afterCommitCallbacks.push(callback);

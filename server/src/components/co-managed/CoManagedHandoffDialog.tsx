@@ -83,7 +83,7 @@ export default function CoManagedHandoffDialog({ action, side, resource, revisio
       <Button id={`${id}-cancel`} type="button" variant="outline" disabled={busy} onClick={uncertain ? onReload : dismiss}>
         {t(`coManaged.ticket.${uncertain ? 'reload' : 'cancel'}`)}</Button>
       <Button id={`${id}-submit`} type="button" disabled={busy || (!request.current && !note.trim())} onClick={() => void submit()}>
-        {t(`coManaged.ticket.${busy ? 'saving' : uncertain ? 'retry' : label}`)}</Button>
+        {t(busy ? 'common:actions.saving' : `coManaged.ticket.${uncertain ? 'retry' : label}`)}</Button>
     </div>}>
     <DialogContent><div className="space-y-3">
       <p className="text-sm text-[rgb(var(--color-text-700))]">{t(`coManaged.ticket.${action}Help`)}</p>

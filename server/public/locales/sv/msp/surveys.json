@@ -92,7 +92,6 @@
       },
       "actions": {
         "create": "Skapa mall",
-        "save": "Spara ändringar",
         "delete": "Radera mall"
       },
       "delete": {
@@ -176,7 +175,6 @@
       },
       "actions": {
         "create": "Skapa utlösare",
-        "save": "Spara ändringar",
         "delete": "Radera utlösare"
       },
       "noTemplates": "Skapa en enkätmall innan du lägger till utlösare.",

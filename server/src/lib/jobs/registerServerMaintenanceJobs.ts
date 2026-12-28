@@ -65,6 +65,9 @@ export const tenantsWithBoardUnassignedEscalationRules: TenantSelector = (db) =>
   .whereNotNull('unassigned_escalation_minutes')
   .distinct('tenant');
 
+// Loaded on use, like the handler, to keep the webhook model out of the registry's import graph.
+const webhookSubscriptionCleanup = () => import('./handlers/cleanupExpiredWebhookSubscriptionsHandler');
+
 let registered = false;
 
 export function registerServerMaintenanceJobs(): void {
@@ -191,6 +194,12 @@ export function registerServerMaintenanceJobs(): void {
     run: (tenantId) => algapaySyncHandler({ tenantId }),
     tenants: tenantsWithActiveAlgaPayConnections,
     concurrency: 3,
+  });
+  registerMaintenanceJob(SERVER_MAINTENANCE_JOBS.cleanupExpiredWebhookSubscriptions, {
+    scope: 'tenant',
+    includeSuspended: true,
+    run: async (tenantId) => (await webhookSubscriptionCleanup()).cleanupExpiredWebhookSubscriptionsHandler({ tenantId }),
+    tenants: async (db) => (await webhookSubscriptionCleanup()).tenantsWithWebhookSubscriptions(db),
   });
   // Marketplace subscription renewal-window scan (EE-only; inert no-op in CE).
   registerMaintenanceJob(SERVER_MAINTENANCE_JOBS.marketplaceRenewalWindowScan, {

@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Input } from '@alga-psa/ui/components/Input';
 import { UnitOfMeasureInput, type UnitSelection } from '@alga-psa/ui/components/UnitOfMeasureInput';
 import { listTenantUnitsOfMeasure, registerTenantUnitOfMeasure } from '@alga-psa/billing/actions/unitOfMeasureActions';
@@ -166,7 +167,7 @@ const ServiceCatalogManager: React.FC = () => {
         value,
         label:
           value === 'fixed'
-            ? t('common.billingMethod.fixedFee', { defaultValue: 'Fixed Fee' })
+            ? t('common.billingMethod.fixedFee', { defaultValue: 'Fixed fee' })
             : value === 'hourly'
               ? t('common.billingMethod.hourly', { defaultValue: 'Hourly' })
               : t('common.billingMethod.usage', { defaultValue: 'Usage' }),
@@ -400,7 +401,7 @@ const ServiceCatalogManager: React.FC = () => {
     if (!editingService) return;
     // Check for custom_service_type_id
     if (!editingService.custom_service_type_id) {
-      setError(t('serviceCatalog.errors.serviceTypeRequired', { defaultValue: 'Service Type is required' }));
+      setError(t('serviceCatalog.errors.serviceTypeRequired', { defaultValue: 'Service type is required' }));
       return;
     }
 
@@ -860,11 +861,11 @@ const ServiceCatalogManager: React.FC = () => {
 
     const baseColumns: ColumnDefinition<IService>[] = [
       {
-        title: t('serviceCatalog.table.serviceName', { defaultValue: 'Service Name' }),
+        title: t('serviceCatalog.table.serviceName', { defaultValue: 'Service name' }),
         dataIndex: 'service_name',
       },
       {
-        title: t('serviceCatalog.table.serviceType', { defaultValue: 'Service Type' }),
+        title: t('serviceCatalog.table.serviceType', { defaultValue: 'Service type' }),
         dataIndex: 'service_type_name', // Use the service_type_name field that comes from the join
         // Rendered from the client-side service-type lookup; see SORTABLE_COLUMN_IDS.
         sortable: false,
@@ -874,11 +875,11 @@ const ServiceCatalogManager: React.FC = () => {
         },
       },
       {
-        title: t('common.columns.billingMethod', { defaultValue: 'Billing Method' }),
+        title: t('common.columns.billingMethod', { defaultValue: 'Billing method' }),
         dataIndex: 'billing_method',
         render: (value) => {
           if (value === 'fixed') {
-            return t('common.billingMethod.fixedFee', { defaultValue: 'Fixed Fee' });
+            return t('common.billingMethod.fixedFee', { defaultValue: 'Fixed fee' });
           }
           if (value === 'hourly') {
             return t('common.billingMethod.hourly', { defaultValue: 'Hourly' });
@@ -947,11 +948,11 @@ const ServiceCatalogManager: React.FC = () => {
       },
       // Updated Tax Column
       {
-        title: t('serviceCatalog.table.taxRate', { defaultValue: 'Tax Rate' }),
+        title: t('serviceCatalog.table.taxRate', { defaultValue: 'Tax rate' }),
         dataIndex: 'tax_rate_id', // Use the new field from the DB
         sortable: false,
         render: (tax_rate_id) => {
-          if (!tax_rate_id) return t('serviceCatalog.table.nonTaxable', { defaultValue: 'Non-Taxable' });
+          if (!tax_rate_id) return t('serviceCatalog.table.nonTaxable', { defaultValue: 'Non-taxable' });
           const rate = taxRates.find(r => r.tax_rate_id === tax_rate_id);
           // Construct label using description/region_code from ITaxRate
           const descriptionPart =
@@ -1082,7 +1083,7 @@ const ServiceCatalogManager: React.FC = () => {
         <CardHeader>
           <div className="flex items-center justify-between gap-2">
             <h3 className="text-lg font-semibold">
-              {t('serviceCatalog.title', { defaultValue: 'Service Catalog Management' })}
+              {t('serviceCatalog.title', { defaultValue: 'Service catalog management' })}
             </h3>
             {/* First-class entry point into rate review (plan §3.3). Legacy
                 `unreviewed` lines need a route to reclassification that does
@@ -1124,7 +1125,7 @@ const ServiceCatalogManager: React.FC = () => {
                 <CustomSelect
                   id="service-catalog-service-type-filter"
                   options={[
-                    { value: 'all', label: t('serviceCatalog.filters.allServiceTypes', { defaultValue: 'All Service Types' }) },
+                    { value: 'all', label: t('serviceCatalog.filters.allServiceTypes', { defaultValue: 'All service types' }) },
                     ...allServiceTypes.map(type => ({
                       value: type.id,
                       label: type.name
@@ -1141,7 +1142,7 @@ const ServiceCatalogManager: React.FC = () => {
                   id="service-catalog-billing-method-filter"
                   options={[{
                     value: 'all',
-                    label: t('serviceCatalog.filters.allBillingMethods', { defaultValue: 'All Billing Methods' })
+                    label: t('serviceCatalog.filters.allBillingMethods', { defaultValue: 'All billing methods' })
                   }, ...billingMethodOptions]}
                   value={selectedBillingMethod}
                   onValueChange={setSelectedBillingMethod}
@@ -1292,7 +1293,7 @@ const ServiceCatalogManager: React.FC = () => {
         isOpen={isBulkDeleteOpen}
         onClose={() => setIsBulkDeleteOpen(false)}
         onConfirm={runBulkDelete}
-        title={t('serviceCatalog.bulk.deleteDialog.title', { defaultValue: 'Delete Services' })}
+        title={t('serviceCatalog.bulk.deleteDialog.title', { defaultValue: 'Delete services' })}
         message={t('serviceCatalog.bulk.deleteDialog.message', {
           defaultValue:
             'Permanently delete {{count}} selected service(s)? Services still referenced by contracts or invoices are skipped. This cannot be undone.',
@@ -1305,37 +1306,37 @@ const ServiceCatalogManager: React.FC = () => {
         <Dialog
         isOpen={isEditDialogOpen}
         onClose={() => setIsEditDialogOpen(false)}
-        title={t('serviceCatalog.dialog.editTitle', { defaultValue: 'Edit Service' })}
+        title={t('serviceCatalog.dialog.editTitle', { defaultValue: 'Edit service' })}
         footer={(
-          <div className="flex justify-end space-x-2">
-            <Button id='cancel-button' variant="outline" onClick={() => {
+          <FormActions
+            id="edit-service"
+            cancelId="cancel-button"
+            saveId="save-button"
+            mode="edit"
+            onCancel={() => {
               setIsEditDialogOpen(false);
               setEditingService(null);
               setRateInput('');
               setEditingPrices([]);
-            }}>
-              {t('serviceCatalog.actions.cancel', { defaultValue: 'Cancel' })}
-            </Button>
-            <Button id='save-button' onClick={() => {
+            }}
+            onSave={() => {
               // Just call handleUpdateService - it will close the dialog
               handleUpdateService();
               // Don't call setIsEditDialogOpen(false) here as it's already done in handleUpdateService
               // and might cause race conditions with the pagination state
-            }}>
-              {t('serviceCatalog.actions.saveChanges', { defaultValue: 'Save Changes' })}
-            </Button>
-          </div>
+            }}
+          />
         )}
       >
         <DialogContent>
           <div className="space-y-4">
             <div>
               <label htmlFor="service-name" className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
-                {t('serviceCatalog.fields.serviceName.label', { defaultValue: 'Service Name' })}
+                {t('serviceCatalog.fields.serviceName.label', { defaultValue: 'Service name' })}
               </label>
               <Input
                 id="service-name"
-                placeholder={t('serviceCatalog.fields.serviceName.placeholder', { defaultValue: 'Service Name' })}
+                placeholder={t('serviceCatalog.fields.serviceName.placeholder', { defaultValue: 'Service name' })}
                 value={editingService?.service_name || ''}
                 onChange={(e) => setEditingService({ ...editingService!, service_name: e.target.value })}
               />
@@ -1343,7 +1344,7 @@ const ServiceCatalogManager: React.FC = () => {
             {/* Updated to use EditableServiceTypeSelect */}
             <div>
               <EditableServiceTypeSelect
-                label={t('serviceCatalog.fields.serviceType.label', { defaultValue: 'Service Type' })}
+                label={t('serviceCatalog.fields.serviceType.label', { defaultValue: 'Service type' })}
                 value={editingService?.custom_service_type_id || ''}
                 onChange={(value) => {
                   setEditingService({
@@ -1381,7 +1382,7 @@ const ServiceCatalogManager: React.FC = () => {
             {/* Added Billing Method dropdown */}
             <div>
               <label htmlFor="billing-method" className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
-                {t('serviceCatalog.fields.billingMethod.label', { defaultValue: 'Billing Method' })}
+                {t('serviceCatalog.fields.billingMethod.label', { defaultValue: 'Billing method' })}
               </label>
               <CustomSelect
                 id="billing-method"
@@ -1415,7 +1416,7 @@ const ServiceCatalogManager: React.FC = () => {
                     {editingService?.billing_method === 'fixed'
                       ? t('serviceCatalog.fields.pricing.rateType.monthly', { defaultValue: 'Monthly' })
                       : editingService?.billing_method === 'hourly'
-                        ? t('serviceCatalog.fields.pricing.rateType.perHour', { defaultValue: 'Per Hour' })
+                        ? t('serviceCatalog.fields.pricing.rateType.perHour', { defaultValue: 'Per hour' })
                         : t('serviceCatalog.fields.pricing.rateType.usage', { defaultValue: 'Usage' })}
                     )
                   </span>
@@ -1435,7 +1436,7 @@ const ServiceCatalogManager: React.FC = () => {
                   }}
                   disabled={editingPrices.length >= CURRENCY_OPTIONS.length}
                 >
-                  {t('serviceCatalog.actions.addCurrency', { defaultValue: '+ Add Currency' })}
+                  {t('serviceCatalog.actions.addCurrency', { defaultValue: '+ Add currency' })}
                 </Button>
               </div>
 
@@ -1566,7 +1567,7 @@ const ServiceCatalogManager: React.FC = () => {
               <>
                 <div>
                   <label htmlFor="unit-of-measure" className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
-                    {t('serviceCatalog.fields.unitOfMeasure.label', { defaultValue: `Unit of Measure${editingService.billing_method === 'usage' ? ' *' : ''}` })}
+                    {t('serviceCatalog.fields.unitOfMeasure.label', { defaultValue: `Unit of measure${editingService.billing_method === 'usage' ? ' *' : ''}` })}
                   </label>
                   <UnitOfMeasureInput
                     id="unit-of-measure"
@@ -1592,13 +1593,13 @@ const ServiceCatalogManager: React.FC = () => {
             {/* Replaced Tax Region/Is Taxable with Tax Rate Selector */}
             <CustomSelect
                 id="edit-service-tax-rate-select"
-                label={t('serviceCatalog.fields.taxRate.label', { defaultValue: 'Tax Rate (Optional)' })}
+                label={t('serviceCatalog.fields.taxRate.label', { defaultValue: 'Tax rate (optional)' })}
                 value={editingService?.tax_rate_id || ''} // Bind to tax_rate_id from IService
                 placeholder={
                   isLoadingTaxRates
                     ? t('serviceCatalog.fields.taxRate.loading', { defaultValue: 'Loading rates...' })
                     : t('serviceCatalog.fields.taxRate.placeholder', {
-                        defaultValue: 'Select Tax Rate (or leave blank for Non-Taxable)'
+                        defaultValue: 'Select tax rate (or leave blank for non-taxable)'
                       })
                 }
                 onValueChange={(value) => {
@@ -1646,13 +1647,13 @@ const ServiceCatalogManager: React.FC = () => {
                 </div>
                 <div>
                   <label htmlFor="inventory-count" className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
-                    {t('serviceCatalog.fields.inventoryCount.label', { defaultValue: 'Inventory Count' })}
+                    {t('serviceCatalog.fields.inventoryCount.label', { defaultValue: 'Inventory count' })}
                   </label>
                   <Input
                     id="inventory-count"
                     type="number"
                     placeholder={t('serviceCatalog.fields.inventoryCount.placeholder', {
-                      defaultValue: 'Inventory Count'
+                      defaultValue: 'Inventory count'
                     })}
                     value={editingService?.inventory_count ?? ''} // Use ?? for 0
                     onChange={(e) => {
@@ -1672,13 +1673,13 @@ const ServiceCatalogManager: React.FC = () => {
               <>
                 <div>
                   <label htmlFor="seat-limit" className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
-                    {t('serviceCatalog.fields.seatLimit.label', { defaultValue: 'Seat Limit' })}
+                    {t('serviceCatalog.fields.seatLimit.label', { defaultValue: 'Seat limit' })}
                   </label>
                   <Input
                     id="seat-limit"
                     type="number"
                     placeholder={t('serviceCatalog.fields.seatLimit.placeholder', {
-                      defaultValue: 'Seat Limit'
+                      defaultValue: 'Seat limit'
                     })}
                     value={editingService?.seat_limit ?? ''} // Use ?? for 0
                     onChange={(e) => {
@@ -1693,7 +1694,7 @@ const ServiceCatalogManager: React.FC = () => {
                 </div>
                 <div>
                   <label htmlFor="license-term" className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
-                    {t('serviceCatalog.fields.licenseTerm.label', { defaultValue: 'License Term' })}
+                    {t('serviceCatalog.fields.licenseTerm.label', { defaultValue: 'License term' })}
                   </label>
                   <CustomSelect
                     id="license-term"

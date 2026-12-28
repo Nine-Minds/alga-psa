@@ -48,10 +48,12 @@ vi.mock('@alga-psa/ui/components/DataTable', () => ({
 vi.mock('@alga-psa/ui/components/DatePicker', () => ({ DatePicker: () => null }));
 vi.mock('@alga-psa/ui/components/CustomSelect', () => ({ __esModule: true, default: () => null }));
 vi.mock('@alga-psa/ui/components/SearchInput', () => ({ SearchInput: () => null }));
+// `t` keeps one identity, as in the app: the list reloads whenever it changes.
+const { t } = vi.hoisted(() => ({
+  t: (key: string, options?: Record<string, unknown>) => String(options?.defaultValue ?? key),
+}));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
-  useTranslation: () => ({
-    t: (key: string, options?: Record<string, unknown>) => String(options?.defaultValue ?? key),
-  }),
+  useTranslation: () => ({ t }),
   useFormatters: () => ({ formatDate: (value: unknown) => String(value) }),
 }));
 
@@ -92,7 +94,7 @@ describe('WorkflowEventList URL-driven selection', () => {
 
   it('Back removes eventId and keeps section', async () => {
     render(<WorkflowEventList isActive />);
-    fireEvent.click(await screen.findByText('backTo.workflowEvents'));
+    fireEvent.click(await screen.findByRole('button', { name: 'backTo.workflowEvents' }));
     expect(navigationMocks.replace).toHaveBeenCalledWith('/msp/workflow-control?section=events', { scroll: false });
   });
 

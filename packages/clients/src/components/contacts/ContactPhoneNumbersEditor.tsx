@@ -107,7 +107,7 @@ export function compactContactPhoneNumbers(
  */
 export type PhoneValidationTranslator = (key: string, options?: Record<string, unknown>) => string;
 
-const englishPhoneFallback: PhoneValidationTranslator = (_key, options) => {
+export const englishPhoneFallback: PhoneValidationTranslator = (_key, options) => {
   const { defaultValue = '', ...params } = (options ?? {}) as Record<string, unknown>;
   return String(defaultValue).replace(/\{\{(\w+)\}\}/g, (_match, name: string) =>
     String(params[name] ?? '')
@@ -381,7 +381,7 @@ const ContactPhoneRow: React.FC<ContactPhoneRowProps> = ({
 
   return (
     <Card
-      className="p-4"
+      className="p-tile"
       data-testid={`${id}-row-${index}`}
     >
       <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
@@ -469,7 +469,7 @@ const ContactPhoneRow: React.FC<ContactPhoneRowProps> = ({
         </div>
       </div>
 
-      <div className="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(240px,0.9fr)] xl:items-start">
+      <div className="mt-head grid gap-field xl:grid-cols-[minmax(0,1.6fr)_minmax(240px,0.9fr)] xl:items-start">
         <div>
           <PhoneInput
             id={`${id}-phone-${index}`}
@@ -497,7 +497,7 @@ const ContactPhoneRow: React.FC<ContactPhoneRowProps> = ({
             htmlFor={`${id}-type-${index}`}
             className="block text-gray-700"
           >
-            {t('contactPhoneNumbersEditor.fields.phoneType', { defaultValue: 'Phone Type' })}
+            {t('contactPhoneNumbersEditor.fields.phoneType', { defaultValue: 'Phone type' })}
           </Label>
           <CustomSelect
             id={`${id}-type-${index}`}
@@ -515,7 +515,7 @@ const ContactPhoneRow: React.FC<ContactPhoneRowProps> = ({
             }}
             options={phoneTypeOptions}
             disabled={disabled}
-            className="h-[42px] rounded-md"
+            className="rounded-md"
           />
           {typeValue === 'custom' && (
             <div className="space-y-1">
@@ -524,7 +524,7 @@ const ContactPhoneRow: React.FC<ContactPhoneRowProps> = ({
                 className="block text-[rgb(var(--color-text-700))]"
               >
                 {t('contactPhoneNumbersEditor.fields.customPhoneType', {
-                  defaultValue: 'Custom Phone Type',
+                  defaultValue: 'Custom phone type',
                 })}
               </Label>
               <SearchableSelect
@@ -550,7 +550,7 @@ const ContactPhoneRow: React.FC<ContactPhoneRowProps> = ({
                   value,
                 })}
                 disabled={disabled}
-                className="h-[42px] rounded-md"
+                className="rounded-md"
                 dropdownMode="overlay"
                 data-automation-id={`${id}-custom-type-${index}`}
               />
@@ -780,11 +780,11 @@ const ContactPhoneNumbersEditor: React.FC<ContactPhoneNumbersEditorProps> = ({
   };
 
   return (
-    <div className="space-y-4" data-testid={id}>
+    <div className="space-y-head" data-testid={id}>
       <div className="flex items-center justify-between gap-3">
         <div>
           <Label className="text-sm font-medium text-gray-900">
-            {t('contactPhoneNumbersEditor.title', { defaultValue: 'Phone Numbers' })}
+            {t('contactPhoneNumbersEditor.title', { defaultValue: 'Phone numbers' })}
           </Label>
           <p className="text-xs text-gray-500">
             {t('contactPhoneNumbersEditor.description', {
@@ -858,17 +858,17 @@ const ContactPhoneNumbersEditor: React.FC<ContactPhoneNumbersEditorProps> = ({
         onConfirm={handleConfirmRemoveAndDeleteType}
         onCancel={handleRemoveAndKeepType}
         title={t('contactPhoneNumbersEditor.lastTypeUsage.title', {
-          defaultValue: 'Last Phone Type Usage',
+          defaultValue: 'Last phone type usage',
         })}
         message={t('contactPhoneNumbersEditor.lastTypeUsage.message', {
           defaultValue: 'This is the last use of custom phone type "{{label}}". Delete the type definition, or keep it for future use?',
           label: pendingRemoveTypeLabel,
         })}
         confirmLabel={t('contactPhoneNumbersEditor.lastTypeUsage.removeAndDelete', {
-          defaultValue: 'Remove & Delete Type',
+          defaultValue: 'Remove & delete type',
         })}
         thirdButtonLabel={t('contactPhoneNumbersEditor.lastTypeUsage.removeAndKeep', {
-          defaultValue: 'Remove & Keep Type',
+          defaultValue: 'Remove & keep type',
         })}
         cancelLabel={t('common.actions.cancel', { defaultValue: 'Cancel' })}
       />

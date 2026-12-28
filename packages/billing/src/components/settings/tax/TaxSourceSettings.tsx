@@ -137,7 +137,7 @@ export function TaxSourceSettings({
     return (
       <Card id="tax-source-settings-card">
         <CardHeader>
-          <CardTitle>{t('tax.source.title', { defaultValue: 'Tax Calculation Source' })}</CardTitle>
+          <CardTitle>{t('tax.source.title', { defaultValue: 'Tax calculation source' })}</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="text-center p-4 text-muted-foreground">
@@ -152,7 +152,7 @@ export function TaxSourceSettings({
     <Card id="tax-source-settings-card">
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
-          {t('tax.source.title', { defaultValue: 'Tax Calculation Source' })}
+          {t('tax.source.title', { defaultValue: 'Tax calculation source' })}
           <Tooltip content={t('tax.source.tooltip', {
             defaultValue: 'Choose whether taxes are calculated by AlgaPSA or delegated to your external accounting system'
           })}>
@@ -169,7 +169,7 @@ export function TaxSourceSettings({
         <div className="space-y-4">
           <Label className="text-sm font-medium">
             {t('tax.source.fields.defaultMethod.label', {
-              defaultValue: 'Default Tax Calculation Method'
+              defaultValue: 'Default tax calculation method'
             })}
           </Label>
           <RadioGroup
@@ -190,7 +190,7 @@ export function TaxSourceSettings({
               {
                 value: 'external',
                 label: t('tax.source.options.external.label', {
-                  defaultValue: 'External (Accounting Package)'
+                  defaultValue: 'External (accounting package)'
                 }),
                 description: t('tax.source.options.external.description', {
                   defaultValue: 'Invoices are exported without tax. Tax is calculated by your accounting system and imported back.'
@@ -205,7 +205,7 @@ export function TaxSourceSettings({
           <Alert variant="info" showIcon>
             <AlertDescription>
               <p className="font-medium">
-                {t('tax.source.workflow.title', { defaultValue: 'External Tax Calculation Workflow' })}
+                {t('tax.source.workflow.title', { defaultValue: 'External tax calculation workflow' })}
               </p>
               <ol className="list-decimal list-inside mt-2 space-y-1 text-sm">
                 <li>{t('tax.source.workflow.step1', { defaultValue: 'Invoice is created without tax amounts' })}</li>
@@ -252,8 +252,8 @@ export function TaxSourceSettings({
               disabled={isSaving || !hasChanges}
             >
               {isSaving
-                ? t('tax.source.actions.saving', { defaultValue: 'Saving...' })
-                : t('tax.source.actions.save', { defaultValue: 'Save Settings' })}
+                ? t('common:actions.saving')
+                : t('tax.source.actions.save', { defaultValue: 'Save settings' })}
             </Button>
           </div>
         )}

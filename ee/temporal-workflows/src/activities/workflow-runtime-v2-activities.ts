@@ -5,6 +5,8 @@ import { getAdminConnection, retryOnAdminReadOnly } from '@alga-psa/db/admin';
 import logger from '@alga-psa/core/logger';
 import { getFormValidationService } from '@shared/task-inbox';
 import { tenantDb } from '@alga-psa/db';
+import { runWithWriteOrigin } from '@alga-psa/db/writeOrigin';
+import { isHeldForTenantImport } from '@alga-psa/jobs/lib/migrations/tenantHold';
 import {
   WorkflowRuntimeV2,
   workflowDefinitionSchema,
@@ -663,6 +665,7 @@ export async function executeWorkflowRuntimeV2NodeStep(input: {
           runId: input.runId,
           stepPath: input.stepPath,
           tenantId: input.tenantId,
+          workflowId: input.scopes.system.workflowId,
           actionId,
           version,
           args,
@@ -740,6 +743,7 @@ export async function executeWorkflowRuntimeV2ActionStep(input: {
     runId: input.runId,
     stepPath: input.stepPath,
     tenantId: input.tenantId,
+    workflowId: input.scopes.system.workflowId,
     actionId: config.actionId,
     version: config.version,
     args: resolvedInput,
@@ -931,6 +935,7 @@ async function executeActionInvocation(input: {
   runId: string;
   stepPath: string;
   tenantId: string | null;
+  workflowId: string;
   actionId: string;
   version: number;
   args: unknown;
@@ -943,6 +948,11 @@ async function executeActionInvocation(input: {
   const action = actionRegistry.get(input.actionId, input.version);
   if (!action) {
     throw new Error(`Unknown action ${input.actionId}@${input.version}`);
+  }
+
+  // Before anything is claimed: the step fails, and the run can be started again after the hold.
+  if (input.tenantId && await isHeldForTenantImport(input.knex, input.tenantId)) {
+    throw new Error('Workflow actions are off until the full import into this workspace is confirmed (TENANT_IMPORT_ACTIVE)');
   }
 
   // Not a bare schema.parse: a step whose input the schema refuses is the
@@ -1004,7 +1014,7 @@ async function executeActionInvocation(input: {
   }
 
   try {
-    const output = await action.handler(parsedInput, {
+    const output = await runWithWriteOrigin({ kind: 'workflow', id: input.workflowId }, () => action.handler(parsedInput, {
       runId: input.runId,
       stepPath: input.stepPath,
       stepConfig: input.stepConfig,
@@ -1015,7 +1025,7 @@ async function executeActionInvocation(input: {
       nowIso: () => new Date().toISOString(),
       env: {},
       knex: input.knex,
-    });
+    }));
     const parsedOutput = action.outputSchema.parse(output);
     await WorkflowActionInvocationModelV2.update(input.knex, invocation.invocation_id, {
       status: 'SUCCEEDED',

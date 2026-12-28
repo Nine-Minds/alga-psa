@@ -9,6 +9,7 @@ import { tenantDb } from '@alga-psa/db';
 import { AMP_LIMITS, type AmpPackageRows } from '@alga-psa/migration-spec';
 import { conversationFileExportSource } from '@alga-psa/shared/lib/conversationFileExport';
 import { createAmpTemporaryDirectory, type AmpAttachmentInput } from '@alga-psa/migration-sdk';
+import { UNREADABLE_FILE_DETAIL, unreadableFileDetail } from './transferBlockers';
 import { StorageProviderFactory } from '@alga-psa/storage/StorageProviderFactory';
 import type { StorageProviderInterface } from '@alga-psa/storage/providers/StorageProvider';
 import {
@@ -97,7 +98,7 @@ export async function exportWorkspaceFiles(
       } catch (error) {
         await rm(path, { force: true });
         if (error instanceof WorkspaceExportLimitError || signals?.abortSignal?.aborted) throw error;
-        appendRow(rows, 'exclusions', { package_record_id: `unreadable-file:${id}`, reason: 'attachment_unreadable', detail: 'A tenant file was unreadable, changed, deleted, unsafe, or exceeded an attachment/package limit.' });
+        appendRow(rows, 'exclusions', { package_record_id: `unreadable-file:${id}`, reason: 'attachment_unreadable', detail: profile.includeBilling ? unreadableFileDetail(String(record.name)) : UNREADABLE_FILE_DETAIL });
       }
     }
     rows.files = (rows.files ?? []).filter(row => successful.has(row.package_record_id));

@@ -4,7 +4,7 @@ const HOSTS = new Set(["Button", "button", "Link", "a"]);
 const ARROWS = new Set(["ArrowLeft", "ArrowLeftIcon", "LucideArrowLeft"]);
 const CHEVRONS = new Set(["ChevronLeft", "ChevronLeftIcon", "LucideChevronLeft"]);
 const GLYPH = "←";
-// BackNav's own label strings, `common:backTo.*`.
+// BackNav's own label strings, `common:backTo.*`: its tooltip and accessible name.
 const LABEL_KEY = /^(?:common:)?backTo\./;
 
 const elementName = (node) => node.openingElement.name.name;
@@ -47,7 +47,7 @@ export default createRatchetRule({
   name: "ui-back-nav",
   description: "Disallow new hand-made back controls",
   pattern: "Hand-made back control",
-  sharedControl: "`BackNav` from @alga-psa/ui/components/BackNav",
+  sharedControl: "`BackNav` from @alga-psa/ui/components/BackNav, first in the title row,",
   visitors(context, add) {
     const arrows = new Set();
     const chevrons = new Set();

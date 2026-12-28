@@ -2,7 +2,7 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { pipeline } from 'node:stream/promises';
 import type { AmpManifest } from '@alga-psa/migration-spec';
-import { migrationTargetPolicies } from './types';
+import { migrationTargetPolicies, tenantImportScope } from './types';
 
 export async function workspacePackageDigest(path: string): Promise<string> {
   const hash = createHash('sha256');
@@ -20,9 +20,14 @@ export function assertWorkspacePackageBinding(
   digest: string,
   manifest: AmpManifest,
 ): void {
-  if (job.created_target !== true) return; // Ordinary partial imports retain their upload contract.
-  if (!migrationTargetPolicies(job)) throw new Error('Fresh workspace target safety policies are missing');
-  const expected = job.package_sha256;
+  const policies = migrationTargetPolicies(job);
+  const admitted = tenantImportScope(policies);
+  if (job.created_target !== true && !admitted) return; // Ordinary partial imports retain their upload contract.
+  if (!policies) throw new Error('Fresh workspace target safety policies are missing');
+  if (admitted && (admitted.target !== targetTenant || admitted.packageId !== manifest.package_id)) {
+    throw new Error('Workspace package or tenant differs from the admission');
+  }
+  const expected = admitted ? admitted.digest : job.package_sha256;
   if (typeof expected !== 'string' || !/^[a-f0-9]{64}$/i.test(expected) || !/^[a-f0-9]{64}$/i.test(digest)
     || !timingSafeEqual(Buffer.from(expected, 'hex'), Buffer.from(digest, 'hex'))) {
     throw new Error('Workspace package does not match the admitted target. Resume with the original downloaded AMP package; provision a different fresh target for another package.');

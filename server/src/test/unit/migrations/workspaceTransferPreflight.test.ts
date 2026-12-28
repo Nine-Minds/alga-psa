@@ -73,6 +73,30 @@ describe('read-only full-transfer preflight', () => {
     expect(result.issues).toContainEqual(expect.objectContaining({ code: 'TRANSFER_FIELDS_MISSING', fields: expect.arrayContaining(['tenant', 'contract_id', 'contract_name']) }));
   });
 
+  it('counts the clocks that arrive paused, and asks an older package for none of what 2.10 added', async () => {
+    const record = (package_record_id: string, more = {}) => ({ package_record_id, source_record_id: package_record_id, external_identifier_namespace: 'alga:source', ...more });
+    const ticket = (id: string, more = {}) => record(id, { organization_package_record_id: 'o', title: id, ...more });
+    const organizations = [record('o', { name: 'Acme' })], service_policies = [record('p', { name: 'Gold' })];
+    const { db } = database();
+    const running = await pkg({}, { organizations, service_policies, tickets: [ticket('running', { policy_package_record_id: 'p' }), ticket('finished', { policy_package_record_id: 'p', sla_resolution_at: '2026-11-03T10:00:00Z' }), ticket('none')] });
+    expect((await preflightWorkspaceTransfer(db, running, randomUUID())).unfinishedClocks).toBe(1);
+    const older = await preflightWorkspaceTransfer(db, await pkg({ format_version: '2.9.0' }, { organizations, tickets: [ticket('none')] }), randomUUID());
+    expect(older.unfinishedClocks).toBe(0);
+    expect(older.issues.map(({ code }) => code)).not.toContain('TRANSFER_PACKAGE_INVALID');
+    expect(JSON.stringify(older.issues)).not.toMatch(/tag_links|attribute_definitions|requires AMP 2\.10/);
+  });
+
+  it('asks a 2.10 package for no contract templates', async () => {
+    const record = (package_record_id: string, more = {}) => ({ package_record_id, source_record_id: package_record_id, external_identifier_namespace: 'alga:source', ...more });
+    const manifest = { format_version: '2.10.0', producer_name: 'alga-export', producer_version: '1.0.0', source_instance_id: 'source' };
+    const everyColumn = new Proxy({}, { get: () => ({}) });
+    const report = await preflightWorkspaceTransfer(database(undefined, undefined, everyColumn).db, await pkg(manifest, {
+      workspaces: [record('source', { name: 'MSP', extension_json: JSON.stringify({ profile: 'tenant_owner', files: true, currency: 'USD', numbering: [] }) })],
+    }), randomUUID());
+    expect(report.issues.map(({ code }) => code)).not.toContain('TRANSFER_CAPABILITY_MISSING');
+    expect(JSON.stringify(report.issues)).not.toMatch(/contract_template|contract_line_preset|requires AMP 2\.11/);
+  });
+
   it('refuses an unrelated existing target but recognizes a server-admitted same-package resume', async () => {
     const target = randomUUID();
     const path = await pkg();
@@ -126,6 +150,13 @@ describe('read-only full-transfer preflight', () => {
     }
   });
 
+  it('still accepts a package from before document folders named their record', async () => {
+    const report = await preflightWorkspaceTransfer(database().db, await pkg({}, { exclusions: [{ package_record_id: 'not-carried:details:document_folders', reason: 'deferred',
+      detail: 'document_folders: the records travel without additional fields.' }] }), randomUUID());
+    expect(report.notCarried).toEqual(['document_folders: the records travel without additional fields.']);
+    expect(report.issues.some(issue => issue.code === 'TRANSFER_EXCLUSIONS')).toBe(false);
+  });
+
   it('refuses a role whose name the destination reserves, and nothing that only resembles it', async () => {
     const role = { package_record_id: 'r', source_record_id: 'r', external_identifier_namespace: 'alga:source', name: ' seat technician ', internal: 1, external: 0 };
     for (const [row, blocked] of [[role, true], [{ ...role, name: 'Technician' }, false], [{ ...role, internal: 0, external: 1 }, false]] as const) {
@@ -142,7 +173,7 @@ describe('read-only full-transfer preflight', () => {
   });
 
   it('refuses newer formats before any destination lookup', async () => {
-    const path = await pkg({ format_version: '2.8.0' });
+    const path = await pkg({ format_version: '2.12.0' });
     const { db, reads } = database();
     const result = await preflightWorkspaceTransfer(db, path, randomUUID());
     expect(result.issues).toContainEqual(expect.objectContaining({ code: 'AMP_UNSUPPORTED_VERSION' }));

@@ -233,7 +233,7 @@ function type(editor: HTMLElement, text: string) {
   fireEvent.input(editor);
 }
 
-const confirmationTitle = () => screen.queryByText('Unsaved Changes');
+const confirmationTitle = () => screen.queryByText('Unsaved changes');
 const textboxText = () => screen.getByRole('textbox', { name: 'Comment editor' }).textContent;
 
 beforeEach(() => {
@@ -281,7 +281,7 @@ describe.each<Placement>(['top', 'bottom'])(
 
       fireEvent.click(screen.getByLabelText('Next ticket'));
 
-      expect(await screen.findByText('Unsaved Changes')).toBeTruthy();
+      expect(await screen.findByText('Unsaved changes')).toBeTruthy();
       expect(hrefAssignments).toEqual([]);
 
       fireEvent.click(screen.getByRole('button', { name: 'Stay' }));
@@ -290,7 +290,7 @@ describe.each<Placement>(['top', 'bottom'])(
       expect(textboxText()).toBe('half-written reply');
 
       fireEvent.click(screen.getByLabelText('Previous ticket'));
-      fireEvent.click(await screen.findByRole('button', { name: 'Leave Without Saving' }));
+      fireEvent.click(await screen.findByRole('button', { name: 'Leave without saving' }));
       expect(hrefAssignments).toEqual(['/msp/tickets/ticket-1']);
     });
 
@@ -407,7 +407,7 @@ describe.each<Placement>(['top', 'bottom'])(
       await waitFor(() => expect(screen.getByRole('textbox', { name: 'Comment editor' })).toBeTruthy());
 
       fireEvent.click(screen.getByLabelText('Next ticket'));
-      expect(await screen.findByText('Unsaved Changes')).toBeTruthy();
+      expect(await screen.findByText('Unsaved changes')).toBeTruthy();
       expect(hrefAssignments).toEqual([]);
     });
 

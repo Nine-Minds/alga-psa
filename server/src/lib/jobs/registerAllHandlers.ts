@@ -5,6 +5,9 @@ import { JobHandlerRegistry } from './jobHandlerRegistry';
 import { BaseJobData } from './interfaces';
 import { StorageService } from '@alga-psa/storage/StorageService';
 import { JobService } from '../../services/job.service';
+// Reserves the seat role's name in the process that runs migration_prepare, so a package using it is
+// refused. The Temporal worker gets this from its co-managed activities.
+import '@alga-psa/co-managed/seatRole';
 
 // Import all job handlers
 import { generateInvoiceHandler, GenerateInvoiceData } from './handlers/generateInvoiceHandler';
@@ -211,6 +214,11 @@ import {
   HUDU_AUTO_SYNC_JOB,
   HuduAutoSyncJobData,
 } from './handlers/huduAutoSyncHandler';
+import {
+  salesbuildrApplyHandler,
+  SALESBUILDR_APPLY_JOB,
+  SalesbuildrApplyJobData,
+} from './handlers/salesbuildrApplyHandler';
 import {
   MARKETPLACE_READER_INGEST_JOB,
   marketplaceReaderIngestHandler,
@@ -1193,6 +1201,17 @@ export async function registerAllJobHandlers(
         },
         retry: { maxAttempts: 1 },
         workflowExecutionTimeoutMs: 65 * 60 * 1000,
+      },
+      registerOpts
+    );
+    JobHandlerRegistry.register<SalesbuildrApplyJobData>(
+      {
+        name: SALESBUILDR_APPLY_JOB,
+        handler: async (_jobId, data) => {
+          await salesbuildrApplyHandler(data);
+        },
+        // A record that failed is offered again by the next sync.
+        retry: { maxAttempts: 1 },
       },
       registerOpts
     );

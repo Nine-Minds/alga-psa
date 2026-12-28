@@ -30,7 +30,7 @@ export interface ConfirmedEntraMapping {
   deactivateExcludedContacts: boolean | null;
   clientPortalEntraProvisioningMode: EntraPortalProvisioningMode;
   clientPortalEntitlementGroupId: string | null;
-  clientPortalEntitlementMembershipMode: 'transitive';
+  clientPortalEntitlementMembershipMode: 'direct' | 'transitive';
   clientPortalDefaultRoleName: string | null;
   clientPortalWorkflowTarget: string | null;
   clientPortalWorkflowConfig: Record<string, unknown> | null;
@@ -228,7 +228,10 @@ export async function listConfirmedEntraMappingsWithDb(
         clientPortalEntitlementGroupId: row.client_portal_entitlement_group_id
           ? String(row.client_portal_entitlement_group_id)
           : null,
-        clientPortalEntitlementMembershipMode: 'transitive' as const,
+        clientPortalEntitlementMembershipMode:
+          row.client_portal_entitlement_membership_mode === 'direct'
+            ? ('direct' as const)
+            : ('transitive' as const),
         clientPortalDefaultRoleName: row.client_portal_default_role_name
           ? String(row.client_portal_default_role_name)
           : null,

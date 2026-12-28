@@ -20,6 +20,10 @@ import {
   defaultEntraTransitionEffectRegistry,
   persistPlannedEntraTransitionEffectsInTrx,
 } from './transitionEffectsLedger';
+import {
+  collectNormalizedIdentityEmails,
+  recordSuspectLegacyCoManagedSeatReviewsInTrx,
+} from './legacyCoManagedSeatReview';
 
 export {
   EntraContactLinkGuardError,
@@ -175,7 +179,7 @@ export async function upsertEntraContactLinkActive(
       contact_name_id: input.contactNameId,
       client_id: clientId,
     })
-    .first(['contact_name_id', 'client_id']);
+    .first(['contact_name_id', 'client_id', 'email', 'entra_user_principal_name']);
 
   if (!contactRow?.contact_name_id) {
     throw new EntraContactLinkGuardError(
@@ -419,10 +423,47 @@ export async function upsertEntraContactLinkActive(
       snapshotRevision: input.snapshotFreshness?.snapshotRevision ?? null,
       syncRunId: input.syncRunId ?? null,
     };
-    const plannedEffects = effectRegistry.planEffects(planContext);
+    const plannedEffects = await effectRegistry.planEffectsInTrx(trx, planContext);
     await persistPlannedEntraTransitionEffectsInTrx(trx, {
       context: planContext,
       plannedEffects,
+    });
+  }
+
+  // S12 (F038): On join, surface suspect legacy co-managed seats (`contact_id IS NULL`)
+  // on the target client or a sibling client in the same managed directory for manual
+  // review without auto-granting, restoring, or backfilling `contact_id`.
+  if (resolvedTransitionKind === 'join') {
+    const joinReviewClientIds = Array.from(
+      new Set([clientId, ...activeMappings.map((mapping) => mapping.clientId)])
+    );
+    await recordSuspectLegacyCoManagedSeatReviewsInTrx(trx, {
+      tenantId: input.tenantId,
+      managedTenantId: resolvedManagedTenantId,
+      entraTenantId: input.user.entraTenantId,
+      entraObjectId: input.user.entraObjectId,
+      triggerKind: 'join',
+      clientIds: joinReviewClientIds,
+      candidateEmails: collectNormalizedIdentityEmails({
+        email: input.user.email,
+        userPrincipalName: input.user.userPrincipalName,
+        contactEmails: [
+          contactRow.email ? String(contactRow.email) : null,
+          contactRow.entra_user_principal_name
+            ? String(contactRow.entra_user_principal_name)
+            : null,
+        ],
+      }),
+      linkId: resolvedLinkId,
+      destinationClientId: clientId,
+      destinationContactNameId: input.contactNameId,
+      entraDisplayName: input.user.displayName,
+      entraEmail: input.user.email,
+      entraUserPrincipalName: input.user.userPrincipalName,
+      snapshotId: input.snapshotFreshness?.snapshotId ?? null,
+      snapshotRevision: input.snapshotFreshness?.snapshotRevision ?? null,
+      syncRunId: input.syncRunId ?? null,
+      reason: 'legacy_seat_unlinked_join',
     });
   }
 }

@@ -168,7 +168,7 @@ describe('ShareLinkDialog', () => {
     });
 
     // The create form (and its share-type select) is behind the toggle.
-    fireEvent.click(screen.getByText('Create New Share Link'));
+    fireEvent.click(screen.getByText('Create new share link'));
     expect(screen.getByTestId('select')).toBeInTheDocument();
   });
 

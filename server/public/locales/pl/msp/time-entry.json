@@ -7,9 +7,6 @@
   "common": {
     "actions": {
       "view": "Zobacz",
-      "save": "Zapisz wpis",
-      "saveGeneric": "Zapisz",
-      "saving": "Zapisywanie...",
       "cancel": "Anuluj",
       "reset": "Resetuj",
       "delete": "Usuń",
@@ -284,7 +281,7 @@
       "rejectionReason": "Wpisz powód odrzucenia"
     },
     "confirm": {
-      "reject": "Potwierdź Odrzuć",
+      "reject": "Potwierdź odrzuć",
       "changes": "Potwierdź zmiany"
     }
   },
@@ -321,7 +318,10 @@
     },
     "reverseApproval": {
       "reason": "Zatwierdzenie cofnięte przez menedżera",
-      "error": "Nie udało się cofnąć zatwierdzenia: {{error}}"
+      "error": "Nie udało się cofnąć zatwierdzenia: {{error}}",
+      "unknownError": "Nieznany błąd",
+      "confirmNamed": "Czy na pewno chcesz cofnąć zatwierdzenie tego arkusza czasu pracy dla {{name}}?",
+      "confirm": "Czy na pewno chcesz cofnąć zatwierdzenie tego arkusza czasu pracy?"
     },
     "bulk": {
       "actionBar": {
@@ -582,6 +582,17 @@
     "reflectionLabel": "Zarządzanie arkuszami czasu pracy",
     "delegationDisabledPrefix": "Delegowane wprowadzanie czasu jest obecnie wyłączone. Włącz flagę funkcji",
     "delegationDisabledSuffix": "aby edytować arkusze czasu pracy innych użytkowników."
+  },
+  "timeEntryDialog": {
+    "saveFailed": "Nie udało się zapisać wpisu czasu. Spróbuj ponownie.",
+    "deleteFailed": "Nie udało się usunąć wpisu czasu. Spróbuj ponownie.",
+    "addTitle": "Dodaj nowy wpis czasu dla {{name}}",
+    "editTitle": "Edytuj wpis czasu dla {{name}}",
+    "viewTitle": "Wyświetl wpis czasu dla {{name}}",
+    "deleteConfirm": "Czy na pewno chcesz usunąć ten wpis czasu?",
+    "discardTitle": "Odrzuć zmiany",
+    "discardConfirm": "Masz niezapisane zmiany. Czy na pewno chcesz je odrzucić?",
+    "discard": "Odrzuć"
   },
   "stopwatch": {
     "pausedNotice_one": "Zarejestrowano {{active}} w {{count}} segmencie (wstrzymanie: {{paused}})",

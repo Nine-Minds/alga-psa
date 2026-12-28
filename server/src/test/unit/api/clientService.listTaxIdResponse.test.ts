@@ -12,6 +12,7 @@ const listRows = [{
   tax_id_number: 'canonical',
   client_since: new Date(2021, 4, 17),
   properties: { tax_id: 'legacy', industry: 'IT' },
+  location_address_parts: { address_line2: '\t', address_line3: '\n' },
 }];
 
 function fakeQuery(result: unknown) {
@@ -77,6 +78,7 @@ describe('ClientService.list response rows', () => {
       tax_id_number: 'canonical',
       client_since: '2021-05-17',
       properties: { industry: 'IT' },
+      address: null,
       logoUrl: 'https://logo.example/acme.png',
       display_tags: [],
     }]);

@@ -7,9 +7,6 @@
   "common": {
     "actions": {
       "view": "Visa",
-      "save": "Spara tidpost",
-      "saveGeneric": "Spara",
-      "saving": "Sparar…",
       "cancel": "Avbryt",
       "reset": "Återställ",
       "delete": "Radera",
@@ -321,7 +318,10 @@
     },
     "reverseApproval": {
       "reason": "Godkännandet återkallades av chefen",
-      "error": "Det gick inte att återkalla godkännandet: {{error}}"
+      "error": "Det gick inte att återkalla godkännandet: {{error}}",
+      "unknownError": "Okänt fel",
+      "confirmNamed": "Vill du återkalla godkännandet av tidrapporten för {{name}}?",
+      "confirm": "Vill du återkalla godkännandet av tidrapporten?"
     },
     "bulk": {
       "actionBar": {
@@ -582,6 +582,17 @@
     "reflectionLabel": "Hantering av tidrapporter",
     "delegationDisabledPrefix": "Delegerad tidsregistrering är för närvarande inaktiverad. Aktivera funktionsflaggan",
     "delegationDisabledSuffix": "för att redigera andra användares tidrapporter."
+  },
+  "timeEntryDialog": {
+    "saveFailed": "Det gick inte att spara tidposten. Försök igen.",
+    "deleteFailed": "Det gick inte att radera tidposten. Försök igen.",
+    "addTitle": "Lägg till tidpost för {{name}}",
+    "editTitle": "Redigera tidpost för {{name}}",
+    "viewTitle": "Visa tidpost för {{name}}",
+    "deleteConfirm": "Vill du radera tidposten?",
+    "discardTitle": "Kasta ändringar",
+    "discardConfirm": "Du har osparade ändringar. Vill du verkligen kasta dem?",
+    "discard": "Kasta"
   },
   "stopwatch": {
     "pausedNotice_one": "{{active}} spårat i {{count}} segment (pausat {{paused}})",

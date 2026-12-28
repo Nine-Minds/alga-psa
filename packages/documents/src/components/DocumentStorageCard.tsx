@@ -10,7 +10,7 @@ import { isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { getDocumentDownloadUrl, downloadDocument } from '@alga-psa/documents/lib/documentUtils';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
-import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
     Download,
     Trash2,
@@ -194,7 +194,7 @@ function VideoModalComponent({ fileId, documentId, mimeType, fileName }: VideoMo
                     className="mb-2"
                 >
                     <Download className="w-4 h-4 mr-2" />
-                    {t('documents.downloadToPlay', 'Download to Play')}
+                    {t('documents.downloadToPlay', 'Download to play')}
                 </Button>
                 <div className="text-xs text-[rgb(var(--color-text-400))] mt-2">
                     {t('documents.videoDownloadInfo', "The video will be downloaded and can be played with your system's default video player")}
@@ -240,7 +240,7 @@ function VideoModalComponent({ fileId, documentId, mimeType, fileName }: VideoMo
                     size="sm"
                 >
                     <Download className="w-4 h-4 mr-2" />
-                    {t('documents.downloadVideo', 'Download Video')}
+                    {t('documents.downloadVideo', 'Download video')}
                 </Button>
             </div>
         </div>
@@ -331,6 +331,7 @@ function DocumentStorageCardComponent({
     forceRefresh
 }: DocumentStorageCardProps): React.JSX.Element {
     const { t } = useTranslation('common');
+    const { formatDate, formatNumber } = useFormatters();
     const [previewContent, setPreviewContent] = useState<{
         content?: string;
         previewImage?: string;
@@ -350,8 +351,8 @@ function DocumentStorageCardComponent({
     const documentName = document.document_name || t('documents.unnamed', 'Untitled');
     const isVideoDocument = Boolean(document.mime_type && document.mime_type.startsWith('video/'));
     const removeTitle = isVideoDocument
-        ? t('documents.removeVideoTitle', 'Detach Video')
-        : t('documents.removeTitle', 'Detach Document');
+        ? t('documents.removeVideoTitle', 'Detach video')
+        : t('documents.removeTitle', 'Detach document');
     const removeMessage = isVideoDocument
         ? t('documents.removeVideoMessage', {
             name: documentName,
@@ -517,7 +518,9 @@ function DocumentStorageCardComponent({
             setDeleteValidation({
                 canDelete: false,
                 code: 'VALIDATION_FAILED',
-                message: 'Failed to validate deletion. Please try again.',
+                message: t('documents.messages.deleteValidationFailed', {
+                  defaultValue: 'Failed to validate deletion. Please try again.',
+                }),
                 dependencies: [],
                 alternatives: []
             });
@@ -549,7 +552,7 @@ function DocumentStorageCardComponent({
             setDeleteValidation({
                 canDelete: false,
                 code: 'VALIDATION_FAILED',
-                message: 'Failed to delete document.',
+                message: t('documents.messages.deleteFailed', { defaultValue: 'Failed to delete document' }),
                 dependencies: [],
                 alternatives: []
             });
@@ -631,7 +634,7 @@ function DocumentStorageCardComponent({
     };
 
     return (<>
-        <ReflectionContainer id={id} label={`Document Card - ${document.document_name}`}>
+        <ReflectionContainer id={id} label={`Document card - ${document.document_name}`}>
             <div
                 ref={cardRef}
                 className={`bg-[rgb(var(--color-card))] rounded-lg border border-[rgb(var(--color-border-200))] card-elevated p-4 h-full flex flex-col transition-all hover:border-[rgb(var(--color-border-300))] ${(isContentDocument || !document.file_id) ? 'cursor-pointer' : ''
@@ -658,21 +661,29 @@ function DocumentStorageCardComponent({
                                 </h3>
                             </div>
                             <p className="mt-1 text-xs text-[rgb(var(--color-text-500))] truncate">
-                                {document.created_by_full_name || (document.created_by ? `User ${document.created_by.substring(0, 8)}...` : "Unknown User")}
+                                {document.created_by_full_name || (document.created_by
+                                    ? t('documents.card.userWithId', {
+                                      id: document.created_by.substring(0, 8),
+                                      defaultValue: 'User {{id}}...',
+                                    })
+                                    : t('documents.card.unknownUser', { defaultValue: 'Unknown user' }))}
                                 {document.entered_at && (
                                     <span className="ml-1">
-                                        • {new Date(document.entered_at).toLocaleDateString()}
+                                        • {formatDate(document.entered_at)}
                                     </span>
                                 )}
                                 {!document.entered_at && document.updated_at && (
                                     <span className="ml-1">
-                                        • {new Date(document.updated_at).toLocaleDateString()}
+                                        • {formatDate(document.updated_at)}
                                     </span>
                                 )}
                             </p>
                             {document.type_name && (
                                 <p className="mt-1 text-xs text-[rgb(var(--color-text-500))] truncate">
-                                    Type: {document.type_name}
+                                    {t('documents.card.type', {
+                                      type: document.type_name,
+                                      defaultValue: 'Type: {{type}}',
+                                    })}
                                 </p>
                             )}
                             {(productImage === 'chosen' || productImage === 'default') && (
@@ -719,7 +730,10 @@ function DocumentStorageCardComponent({
 
                         {document.file_size && (
                             <p className="text-xs text-[rgb(var(--color-text-500))]">
-                                Size: {(document.file_size / 1024).toFixed(1)} KB
+                                {t('documents.card.size', {
+                                  size: formatNumber(document.file_size / 1024, { minimumFractionDigits: 1, maximumFractionDigits: 1 }),
+                                  defaultValue: 'Size: {{size}} KB',
+                                })}
                             </p>
                         )}
                     </div>
@@ -727,7 +741,9 @@ function DocumentStorageCardComponent({
                     {/* Preview Content */}
                     {!isInView ? (
                         <div className="mt-4 flex justify-center h-48 items-center bg-gray-50 dark:bg-[rgb(var(--color-border-50))] rounded">
-                            <span className="text-sm text-gray-400 dark:text-[rgb(var(--color-text-400))]">Loading...</span>
+                            <span className="text-sm text-gray-400 dark:text-[rgb(var(--color-text-400))]">{t('status.loading', {
+                              defaultValue: 'Loading...',
+                            })}</span>
                         </div>
                     ) : isLoading ? (
                         <div className="mt-4 flex justify-center">
@@ -938,7 +954,7 @@ function DocumentStorageCardComponent({
                             </Tooltip>
                         )}
                         {onDelete && (
-                            <Tooltip content={t('documents.deletePermanently', 'Delete Permanently')}>
+                            <Tooltip content={t('documents.deletePermanently', 'Delete permanently')}>
                                 <Button
                                     id={`delete-document-${document.document_id}-button`}
                                     variant="ghost"
@@ -1052,7 +1068,7 @@ function DocumentStorageCardComponent({
                                         className="mt-4"
                                     >
                                         <Download className="w-4 h-4 mr-2" />
-                                        {t('documents.downloadFile', 'Download File')}
+                                        {t('documents.downloadFile', 'Download file')}
                                     </Button>
                                 </div>
                             )}

@@ -15,6 +15,7 @@ import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import BackNav from '@alga-psa/ui/components/BackNav';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
@@ -25,6 +26,7 @@ import FormCardsSkeleton from '@alga-psa/ui/components/skeletons/FormCardsSkelet
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { TimePicker } from '@alga-psa/ui/components/TimePicker';
 import { RecurrenceRuleEditor, defaultRuleForFrequency } from '@alga-psa/ui/components/recurrence/RecurrenceRuleEditor';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import {
   TranslatedUnsavedChangesProvider,
   useRegisterUnsavedChanges,
@@ -423,22 +425,18 @@ function RecurringTicketEditorBody({ definitionId }: RecurringTicketEditorProps)
 
   return (
     <div id={`${ID}-editor`} className="space-y-6 p-6">
-      <div className="space-y-3">
-        <BackNav id={`${ID}-back`} href="/msp/tickets/recurring" backTo="recurringTickets" />
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex min-w-0 flex-wrap items-center gap-3">
-            <h1 className="text-2xl font-bold">
-              {isNew ? t('recurring.editor.newTitle', 'New recurring ticket') : form.name}
-            </h1>
-            {!isNew && (
-              <Badge variant={archived ? 'default-muted' : isActive ? 'success' : 'warning'}>
-                {archived
-                  ? t('recurring.status.archived', 'Archived')
-                  : isActive ? t('recurring.status.active', 'Active') : t('recurring.status.paused', 'Paused')}
-              </Badge>
-            )}
-          </div>
-          <div className="flex gap-2">
+      <PageHeader
+        back={<BackNav id={`${ID}-back`} href="/msp/tickets/recurring" backTo="recurringTickets" />}
+        title={isNew ? t('recurring.editor.newTitle', 'New recurring ticket') : form.name}
+        badges={!isNew && (
+          <Badge variant={archived ? 'default-muted' : isActive ? 'success' : 'warning'}>
+            {archived
+              ? t('recurring.status.archived', 'Archived')
+              : isActive ? t('recurring.status.active', 'Active') : t('recurring.status.paused', 'Paused')}
+          </Badge>
+        )}
+        actions={
+          <>
             {!isNew && !archived && permissions.update && (
               <Button id={`${ID}-toggle-active`} type="button" variant="outline" onClick={() => void toggleActive()}>
                 {isActive ? t('recurring.actions.pause', 'Pause') : t('recurring.actions.resume', 'Resume')}
@@ -450,13 +448,17 @@ function RecurringTicketEditorBody({ definitionId }: RecurringTicketEditorProps)
               </Button>
             )}
             {!readOnly && (
-              <Button id={`${ID}-save`} type="button" disabled={saving || reference.loading} onClick={() => void save()}>
-                {saving ? t('recurring.actions.saving', 'Saving…') : t('recurring.actions.save', 'Save')}
-              </Button>
+              <FormActions
+                id={ID}
+                mode={isNew ? 'create' : 'edit'}
+                isSaving={saving}
+                saveDisabled={reference.loading}
+                onSave={() => void save()}
+              />
             )}
-          </div>
-        </div>
-      </div>
+          </>
+        }
+      />
 
       {archived && (
         <Alert id={`${ID}-archived-alert`}><AlertDescription>{t('recurring.editor.archivedNotice', 'This recurring ticket is archived and can no longer be changed.')}</AlertDescription></Alert>

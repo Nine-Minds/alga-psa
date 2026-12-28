@@ -17,7 +17,7 @@ const mocks = vi.hoisted(() => ({
   cancelRequested: false,
   attempt: 1,
 }));
-vi.mock('@alga-psa/jobs/lib/migrations/transferDispatch', () => ({ admittedTransferDelivery: mocks.admitted }));
+vi.mock('@alga-psa/jobs/lib/migrations/transferDispatch', () => ({ admittedApplyDelivery: mocks.admitted }));
 vi.mock('@alga-psa/jobs/handlers/migrationApplyHandler', () => ({ handleMigrationApplyJob: mocks.apply }));
 vi.mock('@temporalio/activity', () => ({ Context: { current: () => ({
   heartbeat: mocks.heartbeat, cancellationSignal: mocks.cancellation.signal,

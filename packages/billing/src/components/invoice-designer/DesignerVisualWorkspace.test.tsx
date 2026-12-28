@@ -227,7 +227,7 @@ describe('DesignerVisualWorkspace', () => {
   it('defaults to Design view on initial render', async () => {
     renderWorkspace();
     expect(screen.getByText('Designer Shell')).toBeTruthy();
-    expect(screen.queryByText('Sample Scenario')).toBeNull();
+    expect(screen.queryByText('Sample scenario')).toBeNull();
   });
 
   it('switches Design -> Transforms -> Preview -> Design without losing workspace nodes', async () => {
@@ -238,7 +238,7 @@ describe('DesignerVisualWorkspace', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Transforms' }));
     expect(screen.getByText('Transforms Designer')).toBeTruthy();
     fireEvent.click(screen.getByRole('tab', { name: 'Preview' }));
-    expect(screen.getByText('Sample Scenario')).toBeTruthy();
+    expect(screen.getByText('Sample scenario')).toBeTruthy();
     fireEvent.click(screen.getByRole('tab', { name: 'Design' }));
     expect(screen.getByText('Designer Shell')).toBeTruthy();
 
@@ -305,7 +305,7 @@ describe('DesignerVisualWorkspace', () => {
   it('updates sample scenario selection while in Sample source mode', async () => {
     renderWorkspace('preview');
     fireEvent.click(screen.getByRole('combobox', { name: 'Select scenario...' }));
-    fireEvent.click(await screen.findByText('High Line Count'));
+    fireEvent.click(await screen.findByText('High line count'));
     expect(
       document.querySelector('[data-automation-id=\"invoice-designer-preview-sample-description\"]')?.textContent
     ).toContain('Large invoice');
@@ -593,10 +593,10 @@ describe('DesignerVisualWorkspace', () => {
       expect(document.querySelector('[data-automation-id=\"invoice-designer-preview-loading-state\"]')).toBeTruthy();
       expect(
         document.querySelector('[data-automation-id=\"invoice-designer-preview-shape-status\"]')?.textContent
-      ).toContain('running');
+      ).toContain('Running');
       expect(
         document.querySelector('[data-automation-id=\"invoice-designer-preview-render-status\"]')?.textContent
-      ).toContain('running');
+      ).toContain('Running');
     });
   });
 

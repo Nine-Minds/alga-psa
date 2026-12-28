@@ -43,7 +43,6 @@ const EXEMPT: Record<string, string> = {
   'packages/billing/src/lib/adapters/invoiceAdapters.server.ts': 'reads time already invoiced (invoice_time_entries join)',
   'packages/billing/src/models/invoice.ts': 'snapshots time already invoiced',
   'packages/billing/src/services/invoiceService.ts': 'marks the entries a finished charge list names as invoiced; the list is built from the guarded engine reads',
-  'packages/billing/src/actions/serviceActions.ts': 'existence check before deleting a service (any entry blocks it, operational or not)',
   'packages/billing/src/lib/billing/timeEntryWorkContext.ts': 'work-context join contract; no entry filtering',
   'packages/billing/src/actions/projectBillingConfigActions.ts': 'project labour cost report, not billing or unbilled time (reviewer: confirm client IT effort should not count as MSP cost)',
   'packages/billing/src/actions/profitabilityReportActions.ts': 'profitability report over invoiced and recorded time, not a billing run, preview, unbilled list or approval queue',

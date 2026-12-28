@@ -183,14 +183,14 @@ export function EditorToolbar({ editor, onUploadImage, onUploadError }: EditorTo
         onClick={() => editor.chain().focus().toggleBulletList().run()}
         isActive={editor.isActive('bulletList')}
         icon={<List className="w-4 h-4" />}
-        title={t('editor.toolbar.bulletList', { defaultValue: 'Bullet List' })}
+        title={t('editor.toolbar.bulletList', { defaultValue: 'Bullet list' })}
       />
       <ToolbarButton
         id="editor-toolbar-ordered-list"
         onClick={() => editor.chain().focus().toggleOrderedList().run()}
         isActive={editor.isActive('orderedList')}
         icon={<ListOrdered className="w-4 h-4" />}
-        title={t('editor.toolbar.orderedList', { defaultValue: 'Ordered List' })}
+        title={t('editor.toolbar.orderedList', { defaultValue: 'Ordered list' })}
       />
       <ToolbarButton
         id="editor-toolbar-quote"

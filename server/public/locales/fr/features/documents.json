@@ -1,7 +1,20 @@
 {
   "templatesSettings": {
     "folderCount_one": "{{count}} dossier",
-    "folderCount_other": "{{count}} dossiers"
+    "folderCount_other": "{{count}} dossiers",
+    "help": {
+      "visibleFolders": "Les dossiers marqués avec {{icon}} sont visibles dans le portail client.",
+      "title": "Fonctionnement des dossiers par défaut",
+      "description": "Ces dossiers sont créés automatiquement lors du premier accès aux documents d’une entité (par exemple, à l’ouverture des documents d’un client). Chaque client, ticket ou autre entité reçoit sa propre copie de ces dossiers — les documents sont toujours séparés par entité. Inutile de créer des dossiers comme « Client A / Factures » ou « Client B / Factures » — définissez « /Factures » une seule fois et chaque client aura le sien."
+    },
+    "empty": "Aucun dossier par défaut configuré pour le moment",
+    "loadSuggested": "Charger les valeurs par défaut suggérées",
+    "addEntityType": "Ajouter un type d’entité",
+    "noFolders": "Aucun dossier pour le moment",
+    "visibleInPortal": "Visible dans le portail client",
+    "hiddenFromPortal": "Masqué dans le portail client",
+    "folderPathPlaceholder": "{{folder}} ou {{nested}}",
+    "unsaved": "non enregistré"
   },
   "title": "Documents",
   "noDocuments": "Aucun document joint",
@@ -29,6 +42,7 @@
   "videoUnsupported": "Format vidéo ({{mimeType}}) non pris en charge pour la lecture dans le navigateur",
   "videoTagUnsupported": "Votre navigateur ne prend pas en charge la balise vidéo.",
   "unnamed": "Sans titre",
+  "untitledDocument": "Document sans titre",
   "videoDownloadInfo": "La vidéo sera téléchargée et pourra être lue avec le lecteur vidéo par défaut de votre système.",
   "previewUnavailableNoId": "Aperçu indisponible (aucun identifiant)",
   "previewLoadFailed": "Échec du chargement de l'aperçu",
@@ -70,7 +84,9 @@
     "suggestedDefaultsLoadFailed": "Échec du chargement des valeurs par défaut suggérées",
     "entityTypesAllConfigured": "Tous les types d'entités ont déjà des dossiers par défaut configurés",
     "defaultFoldersLoadFailed": "Échec du chargement des dossiers par défaut",
-    "parseContentFailed": "Impossible d’analyser le contenu du document"
+    "parseContentFailed": "Impossible d’analyser le contenu du document",
+    "openFailed": "Impossible d’ouvrir le document",
+    "visibilityToggleFailed": "Échec de la mise à jour de la visibilité"
   },
   "validation": {
     "nameRequired": "Le nom du document est obligatoire",
@@ -117,7 +133,10 @@
     "namePlaceholder": "Saisissez le nom du dossier",
     "loading": "Chargement des dossiers...",
     "rootOption": "Racine (aucun dossier)",
-    "empty": "Aucun dossier disponible. Les documents seront enregistrés à la racine."
+    "empty": "Aucun dossier disponible. Les documents seront enregistrés à la racine.",
+    "createTitle": "Créer un nouveau dossier",
+    "showEntityFolders": "Afficher les dossiers de l'entité",
+    "showAllFolders": "Afficher tous les dossiers"
   },
   "filters": {
     "searchLabel": "Rechercher des documents",
@@ -175,7 +194,6 @@
     "searchPlaceholder": "Rechercher des documents...",
     "foldersLabel": "Dossiers",
     "folderHint": "dans le dossier \"{{folder}}\"",
-    "saving": "Enregistrement...",
     "selectDocument": "Sélectionner un document",
     "associateSelected": "Associer la sélection",
     "errors": {
@@ -249,7 +267,9 @@
     "no": "Non",
     "feedbackThanks": "Merci pour votre retour !",
     "feedbackError": "Échec de l'envoi du retour",
-    "filterByTags": "Filtrer par tags..."
+    "filterByTags": "Filtrer par tags...",
+    "showCategories": "Afficher les catégories",
+    "collapseCategories": "Réduire les catégories"
   },
   "visibility": {
     "cascadeTitle": "Mettre à jour la visibilité des documents",
@@ -261,7 +281,8 @@
     "hiddenFromClients": "Masqué pour les clients"
   },
   "empty": {
-    "default": "Aucun document trouvé"
+    "default": "Aucun document trouvé",
+    "folder": "Aucun document trouvé dans ce dossier"
   },
   "shared": {
     "statusLabels": {
@@ -309,8 +330,6 @@
     "edit": "Modifier",
     "upload": "Téléverser",
     "closePreview": "Fermer l’aperçu",
-    "save": "Enregistrer",
-    "saving": "Enregistrement...",
     "cancel": "Annuler"
   },
   "card": {
@@ -330,7 +349,8 @@
     "connection": {
       "connected": "Connecté",
       "connecting": "Connexion en cours",
-      "disconnected": "Déconnecté"
+      "disconnected": "Déconnecté",
+      "restoreFailed": "Impossible de rétablir l’édition collaborative. Vérifiez votre connexion et votre accès au document, puis rechargez l’éditeur."
     },
     "presence": {
       "unknownUser": "Utilisateur"
@@ -394,7 +414,32 @@
     "confirm": "Abandonner les modifications",
     "cancel": "Continuer la modification"
   },
+  "shareLinks": {
+    "types": {
+      "public": "Public",
+      "passwordProtected": "Protégé par mot de passe",
+      "portalUsers": "Utilisateurs du portail",
+      "password": "Mot de passe",
+      "portal": "Portail"
+    },
+    "title": "Lien de partage",
+    "description": "Créer et gérer les liens de partage pour « {{name}} »",
+    "activeLinks": "Liens actifs",
+    "downloads": "{{used}}/{{max}} téléchargements",
+    "created": "Créé le {{date}}",
+    "expires": "Expire le {{date}}",
+    "typeLabel": "Type de partage",
+    "typePlaceholder": "Sélectionner le type de partage",
+    "passwordPlaceholder": "Saisissez un mot de passe",
+    "setExpiration": "Définir une date d’expiration",
+    "expirationPlaceholder": "Sélectionnez la date d'expiration",
+    "limitDownloads": "Limiter les téléchargements",
+    "maxDownloadsPlaceholder": "Téléchargements max.",
+    "create": "Créer le lien",
+    "createNew": "Créer un lien de partage"
+  },
   "skeleton": {
     "cardLabel": "Carte de chargement de document"
-  }
+  },
+  "offlineManualSave": "Hors ligne — enregistrement manuel"
 }

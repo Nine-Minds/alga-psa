@@ -52,7 +52,7 @@ describe('production capability decisions (co-managed)', () => {
       'capability:ticket-conversations': false,
       'capability:ticket-conversations:admit': flag,
     });
-    for (const [flagKey] of checker.mock.calls) expect(flagKey).toBe('release-v2-0-feature');
+    for (const [flagKey] of checker.mock.calls) expect(flagKey).toBe('ticket-conversations');
   });
 
   it('keeps the kill switch above eligibility and participation', async () => {

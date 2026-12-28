@@ -1,4 +1,5 @@
 import { migrationTargetPolicies } from '../migrations/types';
+import { RECORDS_FAILED } from '../migrations/tenantImportAdmission';
 import { MigrationApplyInterruptedError, isMigrationConnectionInterruption } from '../migrations/apply/interruption';
 import type { Job } from 'pg-boss';
 import { tenantDb, runWithTenant, getConnection } from '@alga-psa/db';
@@ -108,7 +109,7 @@ export async function handleMigrationApplyJob(job: Job<MigrationApplyJobData>, o
           const result = await applier.applyJob(migrationJobId, userId);
 
           if (result.failed && !result.cancelled && migrationTargetPolicies(migrationJob)?.transfer) {
-            throw new Error('Transfer incomplete. Review failed record outcomes and resume with the same package.');
+            throw new Error(`${RECORDS_FAILED} Review failed record outcomes and resume with the same package.`);
           }
           const terminalState = result.cancelled
             ? 'cancelled'

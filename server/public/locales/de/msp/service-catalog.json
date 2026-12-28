@@ -264,7 +264,6 @@
     },
     "actions": {
       "cancel": "Abbrechen",
-      "saving": "Speichern...",
       "save": "Konfiguration speichern"
     },
     "title": "Dienstkonfiguration",
@@ -393,7 +392,6 @@
       "unlimited": "Unbegrenzt"
     },
     "actions": {
-      "saving": "Speichern...",
       "addTier": "Stufe hinzufügen",
       "save": "Tarifstufen speichern"
     },
@@ -428,7 +426,6 @@
       "save": "Steuereinstellungen konnten nicht gespeichert werden"
     },
     "actions": {
-      "saving": "Speichern...",
       "save": "Steuereinstellungen speichern"
     },
     "title": "Steuereinstellungen",

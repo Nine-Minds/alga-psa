@@ -22,10 +22,13 @@ import { toResolverPartitionCriteria } from '../projection/projectLicenseHolders
 import type { EntraProviderAdapter } from '../providers/types';
 import {
   ENTRA_OWNERSHIP_CONFLICT_REASON,
-  reconcileEntraOwnershipConflictQueue,
   reconcileEntraOwnershipConflictQueueWithDb,
   type ReconcileEntraOwnershipConflictQueueResult,
 } from '../reconciliationQueueService';
+import {
+  collectNormalizedIdentityEmails,
+  recordSuspectLegacyCoManagedSeatReviewsInTrx,
+} from './legacyCoManagedSeatReview';
 import type {
   EntraCollectDirectorySnapshotInput,
   EntraDirectorySnapshot,
@@ -33,10 +36,10 @@ import type {
   EntraSnapshotIncompleteReason,
 } from '../snapshot/types';
 import {
-  normalizeProvisioningModeOverride,
   normalizeWorkspaceProvisioningMode,
   resolveEffectiveDefaultRoleName,
-  resolveEffectiveProvisioningMode,
+  resolveMappingClientPortalPolicy,
+  type ClientPortalEntitlementMembershipMode,
   type ClientPortalProvisioningMode,
   type ClientPortalProvisioningModeOverride,
 } from './clientPortalEntitlementResolution';
@@ -65,6 +68,7 @@ export interface EntraSyncPlannedMapping {
   readonly managedTenantId: string;
   readonly entraTenantId: string;
   readonly clientId: string;
+  readonly clientName?: string | null;
   readonly revision: number;
   readonly partitionCriteria: EntraMappingPartitionCriteria | null;
   readonly resolverPartitionCriteria: EntraPartitionCriteria | null;
@@ -79,7 +83,7 @@ export interface EntraSyncPlannedMapping {
   readonly clientPortalEntraProvisioningMode?: ClientPortalProvisioningMode;
   readonly clientPortalEntraProvisioningModeOverride?: ClientPortalProvisioningModeOverride;
   readonly clientPortalEntitlementGroupId?: string | null;
-  readonly clientPortalEntitlementMembershipMode?: 'transitive';
+  readonly clientPortalEntitlementMembershipMode?: ClientPortalEntitlementMembershipMode;
   readonly clientPortalDefaultRoleName?: string | null;
   readonly clientPortalDefaultRoleNameOverride?: string | null;
   readonly clientPortalWorkflowTarget?: string | null;
@@ -237,6 +241,7 @@ export interface EntraSyncHeldConflictSummary extends EntraSyncIdentityRefSummar
   competingClientIds: readonly string[];
   competingMappingIds: readonly string[];
   priorClientId: string | null;
+  priorContactNameId?: string | null;
 }
 
 export interface EntraSyncDeferredIdentitySummary {
@@ -924,6 +929,7 @@ export function planDirectorySyncTransitions(
         competingClientIds: decision.competingOwners.map((owner) => owner.clientId),
         competingMappingIds: decision.competingOwners.map((owner) => owner.mappingId),
         priorClientId: activePriorOwner?.clientId ?? null,
+        priorContactNameId: activePriorOwner?.contactNameId ?? null,
       };
 
       for (const clientId of affectedClientIds) {
@@ -1143,6 +1149,13 @@ export async function loadManagedDirectorySyncContextWithDb(
     'm.managed_tenant_id',
     't.managed_tenant_id'
   );
+  if (typeof (mappingsQuery as { leftJoin?: unknown }).leftJoin === 'function') {
+    mappingsQuery.select({ client_name: 'c.client_name' });
+    db.tenantJoin(mappingsQuery, 'clients as c', 'c.client_id', 'm.client_id', {
+      type: 'left',
+      rootTenantColumn: 'm.tenant',
+    });
+  }
 
   const [rawMappingRows, settingsRow, overrideRow, tenantSettingsRow] = await Promise.all([
     mappingsQuery,
@@ -1212,13 +1225,27 @@ export async function loadManagedDirectorySyncContextWithDb(
     );
     const parsedRevision = Number(row.revision ?? 1);
     const revision = Number.isInteger(parsedRevision) && parsedRevision >= 1 ? parsedRevision : 1;
-    const rawWorkflowConfig = row.client_portal_workflow_config;
+    const portalPolicy = resolveMappingClientPortalPolicy(
+      {
+        provisioningModeOverride: row.client_portal_entra_provisioning_mode,
+        entitlementGroupId: row.client_portal_entitlement_group_id,
+        entitlementMembershipMode: row.client_portal_entitlement_membership_mode,
+        defaultRoleNameOverride: row.client_portal_default_role_name,
+        workflowTarget: row.client_portal_workflow_target,
+        workflowConfig: row.client_portal_workflow_config,
+      },
+      {
+        defaultProvisioningMode: ssoDefaults.defaultProvisioningMode,
+        defaultRoleName: ssoDefaults.defaultRoleName,
+      }
+    );
 
     return {
       mappingId: row.mapping_id ? String(row.mapping_id) : `legacy-${String(row.client_id)}`,
       managedTenantId,
       entraTenantId,
       clientId: String(row.client_id),
+      clientName: row.client_name != null && String(row.client_name).trim().length > 0 ? String(row.client_name) : null,
       revision,
       partitionCriteria,
       resolverPartitionCriteria: toResolverPartitionCriteria(partitionCriteria),
@@ -1229,33 +1256,14 @@ export async function loadManagedDirectorySyncContextWithDb(
           : effectiveFilterConfig.deactivateExcludedContacts,
       displayName,
       primaryDomain,
-      clientPortalEntraProvisioningMode: resolveEffectiveProvisioningMode(
-        row.client_portal_entra_provisioning_mode,
-        ssoDefaults.defaultProvisioningMode
-      ),
-      clientPortalEntraProvisioningModeOverride: normalizeProvisioningModeOverride(
-        row.client_portal_entra_provisioning_mode
-      ),
-      clientPortalEntitlementGroupId: row.client_portal_entitlement_group_id
-        ? String(row.client_portal_entitlement_group_id)
-        : null,
-      clientPortalEntitlementMembershipMode: 'transitive',
-      clientPortalDefaultRoleName: resolveEffectiveDefaultRoleName(
-        row.client_portal_default_role_name,
-        ssoDefaults.defaultRoleName
-      ),
-      clientPortalDefaultRoleNameOverride: row.client_portal_default_role_name
-        ? String(row.client_portal_default_role_name)
-        : null,
-      clientPortalWorkflowTarget: row.client_portal_workflow_target
-        ? String(row.client_portal_workflow_target)
-        : null,
-      clientPortalWorkflowConfig:
-        rawWorkflowConfig &&
-        typeof rawWorkflowConfig === 'object' &&
-        !Array.isArray(rawWorkflowConfig)
-          ? (rawWorkflowConfig as Record<string, unknown>)
-          : null,
+      clientPortalEntraProvisioningMode: portalPolicy.provisioningMode,
+      clientPortalEntraProvisioningModeOverride: portalPolicy.provisioningModeOverride,
+      clientPortalEntitlementGroupId: portalPolicy.entitlementGroupId,
+      clientPortalEntitlementMembershipMode: portalPolicy.entitlementMembershipMode,
+      clientPortalDefaultRoleName: portalPolicy.defaultRoleName,
+      clientPortalDefaultRoleNameOverride: portalPolicy.defaultRoleNameOverride,
+      clientPortalWorkflowTarget: portalPolicy.workflowTarget,
+      clientPortalWorkflowConfig: portalPolicy.workflowConfig,
     };
   });
 
@@ -1409,7 +1417,24 @@ export async function reconcilePlannedDirectoryConflictsWithDb(
   plan: EntraDirectorySyncPlan,
   options?: { dryRun?: boolean }
 ): Promise<ReconcileEntraOwnershipConflictQueueResult> {
-  return reconcileEntraOwnershipConflictQueueWithDb(knex, {
+  if (options?.dryRun) {
+    return { inserted: 0, updated: 0, resolved: 0, queueItemIds: [] };
+  }
+
+  const groupDisplayNames: Record<string, string> = {};
+  for (const group of plan.snapshot?.groups?.groups ?? []) {
+    const normalizedId = normalizeEntraId(group.id);
+    const displayName =
+      typeof group.displayName === 'string' && group.displayName.trim().length > 0
+        ? group.displayName.trim()
+        : null;
+    if (normalizedId && displayName) {
+      groupDisplayNames[normalizedId] = displayName;
+    }
+  }
+  const hasGroupDisplayNames = Object.keys(groupDisplayNames).length > 0;
+
+  const queueResult = await reconcileEntraOwnershipConflictQueueWithDb(knex, {
     tenantId: plan.tenantId,
     managedTenantId: plan.managedTenantId,
     entraTenantId: plan.entraTenantId,
@@ -1431,12 +1456,66 @@ export async function reconcilePlannedDirectoryConflictsWithDb(
             isActive: transition.priorOwner.isActive,
           }
         : null,
+      ...(hasGroupDisplayNames ? { groupDisplayNames } : {}),
     })),
     resolvedIdentities: plan.resolvedNonConflictIdentities,
     snapshotId: plan.snapshotId,
     snapshotRevision: plan.snapshotRevision,
-    dryRun: Boolean(options?.dryRun),
+    dryRun: false,
   });
+
+  // S12 (F038): For overlapping identities, detect suspect legacy co-managed seat
+  // assignments (`contact_id IS NULL`) across the prior-owner client and all
+  // competing clients without revoking, backfilling, or granting broader authority.
+  if (plan.conflictTransitions.length > 0) {
+    const db = tenantDb(knex, plan.tenantId);
+    for (const conflict of plan.conflictTransitions) {
+      const priorContactEmails: Array<string | null> = [];
+      if (conflict.priorOwner?.contactNameId && conflict.priorOwner?.clientId) {
+        const priorContact = (await db
+          .table('contacts')
+          .where({
+            contact_name_id: conflict.priorOwner.contactNameId,
+            client_id: conflict.priorOwner.clientId,
+          })
+          .first(['email', 'entra_user_principal_name'])) as
+          | { email?: unknown; entra_user_principal_name?: unknown }
+          | undefined;
+        if (priorContact?.email) {
+          priorContactEmails.push(String(priorContact.email));
+        }
+        if (priorContact?.entra_user_principal_name) {
+          priorContactEmails.push(String(priorContact.entra_user_principal_name));
+        }
+      }
+
+      await recordSuspectLegacyCoManagedSeatReviewsInTrx(knex, {
+        tenantId: plan.tenantId,
+        managedTenantId: plan.managedTenantId,
+        entraTenantId: conflict.identity.entraTenantId,
+        entraObjectId: conflict.identity.entraObjectId,
+        triggerKind: 'overlap',
+        clientIds: conflict.affectedClientIds,
+        candidateEmails: collectNormalizedIdentityEmails({
+          email: conflict.user.email,
+          userPrincipalName: conflict.user.userPrincipalName,
+          contactEmails: priorContactEmails,
+        }),
+        linkId: conflict.priorOwner?.linkId ?? null,
+        sourceClientId: conflict.priorOwner?.clientId ?? null,
+        sourceContactNameId: conflict.priorOwner?.contactNameId ?? null,
+        entraDisplayName: conflict.user.displayName,
+        entraEmail: conflict.user.email,
+        entraUserPrincipalName: conflict.user.userPrincipalName,
+        snapshotId: plan.snapshotId,
+        snapshotRevision: plan.snapshotRevision,
+        reason: 'ownership_conflict',
+        competingClientIds: conflict.competingOwners.map((owner) => owner.clientId),
+      });
+    }
+  }
+
+  return queueResult;
 }
 
 export async function reconcilePlannedDirectoryConflicts(
@@ -1446,33 +1525,9 @@ export async function reconcilePlannedDirectoryConflicts(
   if (options?.dryRun) {
     return { inserted: 0, updated: 0, resolved: 0, queueItemIds: [] };
   }
-  return reconcileEntraOwnershipConflictQueue({
-    tenantId: plan.tenantId,
-    managedTenantId: plan.managedTenantId,
-    entraTenantId: plan.entraTenantId,
-    conflicts: plan.conflictTransitions.map((transition) => ({
-      entraObjectId: transition.identity.entraObjectId,
-      userPrincipalName: transition.user.userPrincipalName,
-      displayName: transition.user.displayName,
-      email: transition.user.email,
-      competingOwners: transition.competingOwners.map((owner) => ({
-        mappingId: owner.mappingId,
-        clientId: owner.clientId,
-        matchedCriteria: owner.matchedCriteria,
-      })),
-      priorOwner: transition.priorOwner
-        ? {
-            linkId: transition.priorOwner.linkId,
-            clientId: transition.priorOwner.clientId,
-            contactNameId: transition.priorOwner.contactNameId,
-            isActive: transition.priorOwner.isActive,
-          }
-        : null,
-    })),
-    resolvedIdentities: plan.resolvedNonConflictIdentities,
-    snapshotId: plan.snapshotId,
-    snapshotRevision: plan.snapshotRevision,
-    dryRun: false,
+  return runWithTenant(plan.tenantId, async () => {
+    const { knex } = await createTenantKnex();
+    return reconcilePlannedDirectoryConflictsWithDb(knex, plan, { dryRun: false });
   });
 }
 

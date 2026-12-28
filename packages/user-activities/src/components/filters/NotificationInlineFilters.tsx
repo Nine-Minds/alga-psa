@@ -109,10 +109,10 @@ export function NotificationInlineFilters({ filters, onChange, disabled = false 
           value={filters.search || 'all'}
           onValueChange={setCategory}
           options={[
-            { value: 'all', label: t('sections.notifications.filterDialog.fields.allCategories', { defaultValue: 'All Categories' }) },
+            { value: 'all', label: t('sections.notifications.filterDialog.fields.allCategories', { defaultValue: 'All categories' }) },
             ...categories,
           ]}
-          placeholder={t('sections.notifications.filterDialog.fields.categoryPlaceholder', { defaultValue: 'Select Category...' })}
+          placeholder={t('sections.notifications.filterDialog.fields.categoryPlaceholder', { defaultValue: 'Select category...' })}
           disabled={disabled}
         />
       </div>
@@ -139,7 +139,7 @@ export function NotificationInlineFilters({ filters, onChange, disabled = false 
 
       <div className="flex items-center gap-2">
         <Label htmlFor="notification-date-range" className="text-sm font-medium mb-0">
-          {t('sections.notifications.filterDialog.fields.dateRange', { defaultValue: 'Date Range' })}
+          {t('sections.notifications.filterDialog.fields.dateRange', { defaultValue: 'Date range' })}
         </Label>
         <StringDateRangePicker
           id="notification-date-range"

@@ -333,6 +333,19 @@ After a merge, a target client may carry multiple billing profiles — one per a
 
 A contact designated as a profile manager with `can_view_profile_tickets: true` gains read access to tickets attributed to that billing profile. Clients that have only one billing profile do not require profile contact management and behave exactly as before.
 
+#### Invoice Copy Recipients
+
+People who get a copy (Cc) of invoice emails and payment receipts, besides the billing recipient the invoice is addressed to. The client has one list; a billing profile can have its own, or ask for no copies.
+
+| Method | Path | Purpose |
+|--------|------|-------|
+| `GET` | `/clients/{id}/invoice-copy-recipients` | The client's own list |
+| `PUT` | `/clients/{id}/invoice-copy-recipients` | Replace the client's whole list |
+| `GET` | `/clients/{id}/billing-profiles/{profileId}/invoice-copy-recipients` | The profile's own list and its `no_copies` switch |
+| `PUT` | `/clients/{id}/billing-profiles/{profileId}/invoice-copy-recipients` | Replace the profile's whole list and its `no_copies` switch |
+
+A profile with an empty list and `no_copies: false` uses the client's list. The lists are client billing data: reading requires both `client:read` and `billing:read`, and changing requires both `client:update` and `billing:update`; a caller missing either gets `403 FORBIDDEN`.
+
 #### Asset Procurement Fields
 
 Assets carry `manufacturer`, `model`, `vendor_id`, `purchase_cost`, `purchase_cost_currency`, and `order_number`. `purchase_cost` is an integer in minor units (cents) paired with a 3-letter `purchase_cost_currency`. Existing RMM-managed assets were backfilled from their hardware data when the fields were introduced.
@@ -462,6 +475,8 @@ The request body is JSON. Identify the target entity with `entity_type` (`ticket
 - Ticket multipart uploads (`POST /api/v1/tickets/{id}/documents`) are bounded the same way before the form is parsed: `411` without a numeric `Content-Length`, `413` past the smaller of the 100 MiB proxy body cap and the per-file limit plus a 64 KiB envelope. The file part is then streamed into storage.
 
 Size errors name the limit that applied and point to the `url` source or the upload-session API (`/api/documents/uploads`) for larger files.
+
+Creating an upload session (`POST /api/documents/uploads`) sends file metadata only, so its JSON body is limited to 16 KiB. The body is read against the cap before it is parsed or any upload permission is checked: a declared or actual body over 16 KiB returns `413 PAYLOAD_TOO_LARGE` with `error.limit` (`16384`), and a malformed `Content-Length` or invalid JSON returns `400 INVALID_REQUEST`. A small body without `Content-Length` is accepted. Clients that pad the request with large unknown fields must drop them. File size limits and chunk uploads (`PUT /api/documents/uploads/:id`) are unchanged; see [file_storage_system.md](../architecture/file_storage_system.md).
 
 **Download host allowlist:** when using a `url` source, the hostname must appear in the tenant's **Allowed download hosts** list under **Settings → MCP Server → Allowed download hosts**. A URL on an unlisted host, including one reached through a redirect, is rejected with `400` and the error code `FETCH_HOST_NOT_ALLOWED`. The allowlist is not checked for `base64` sources.
 
