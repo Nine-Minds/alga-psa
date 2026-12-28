@@ -1,4 +1,5 @@
 import { resolveMimeForBuffer } from '../ingest/mime';
+import { MAX_BUFFERED_IMAGE_BYTES } from '../ingest/bufferedCap';
 import { isUploadContentTypeError } from '../ingest/errors';
 import { SNIFF_HEAD_BYTES } from '../ingest/pipeline';
 import { DEFAULT_MAX_FILE_SIZE_BYTES } from '../config/storage';
@@ -149,7 +150,14 @@ export class LocalStorageProvider extends BaseStorageProvider {
                 if (local.origin !== 'system-artifact' && allowlist && !allowlist.some((type) => type.trim() === '*/*')) {
                     const head = Buffer.alloc(Math.min(total, SNIFF_HEAD_BYTES));
                     const { bytesRead } = await out.read(head, 0, head.length, 0);
-                    mime = (await resolveMimeForBuffer(mime, head.subarray(0, bytesRead), allowlist, total > bytesRead)).mime;
+                    mime = (await resolveMimeForBuffer(
+                        mime,
+                        head.subarray(0, bytesRead),
+                        allowlist,
+                        total > bytesRead,
+                        // A genuine entity image can have a root tag beyond the sniff window.
+                        () => createReadStream(partial, { start: bytesRead, end: MAX_BUFFERED_IMAGE_BYTES - 1 }),
+                    )).mime;
                 }
                 await out.sync();
             } finally {

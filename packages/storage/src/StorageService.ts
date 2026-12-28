@@ -20,6 +20,7 @@ import type { FileStore } from './types/storage';
 import { StorageError, type SeekableInput } from './providers/StorageProvider';
 import { UploadContentTypeError, isUploadContentTypeError, isUploadSizeLimitError } from './ingest/errors';
 import { hasSvgRoot, resolveUploadMime } from './ingest/mime';
+import { MAX_BUFFERED_IMAGE_BYTES } from './ingest/bufferedCap';
 import { normalizeMime } from './config/storage-mime';
 import { byteCounter, collect, ingestToWriteSession, runPipeline } from './ingest/pipeline';
 import { renderSquareMark, type LogoCropRect } from './imageCrop';
@@ -69,9 +70,6 @@ import {
 function toSourceStream(input: Buffer | Readable): Readable {
   return Buffer.isBuffer(input) ? Readable.from([input]) : input;
 }
-
-/** Ceiling for inputs that are buffered on purpose because sharp needs the whole image. */
-const MAX_BUFFERED_IMAGE_BYTES = 5 * 1024 * 1024;
 
 export interface UploadFileOptions {
       mime_type?: string;

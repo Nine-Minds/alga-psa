@@ -4,6 +4,9 @@ import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { Readable } from 'node:stream';
+import { fileTypeFromBuffer } from 'file-type';
+
+vi.mock('file-type', { spy: true });
 
 vi.mock('@alga-psa/core/secrets', () => ({
   getSecretProviderInstance: vi.fn(async () => ({ getAppSecret: vi.fn(async () => null) })),
@@ -381,6 +384,7 @@ describe('resource consumption plan', () => {
 
   it.each([16 * MiB, 98, 0])('T002: only sniffs a bounded prefix of %i bytes', async (length) => {
     const input = Buffer.alloc(length, 89);
+    const detect = vi.mocked(fileTypeFromBuffer).mockClear();
     const decide = vi.fn(() => 'text/plain');
     const sniff = sniffHead(decide);
     const chunks: Buffer[] = [];
@@ -388,6 +392,7 @@ describe('resource consumption plan', () => {
     await new Promise<void>((resolve, reject) => {
       sniff.on('end', resolve).on('error', reject).end(input);
     });
+    expect(detect).toHaveBeenCalledExactlyOnceWith(input.subarray(0, SNIFF_HEAD_BYTES));
     expect(decide).toHaveBeenCalledWith(undefined, expect.objectContaining({
       empty: length === 0,
       head: input.subarray(0, SNIFF_HEAD_BYTES),
@@ -444,6 +449,30 @@ describe('resource consumption plan', () => {
     expect(reads.mock.calls.some(([target]) => target === parent)).toBe(false);
     expect(await fs.readFile(path.join(parent, '1999'), 'utf8')).toBe('old');
     expect((await b.listFiles('')).some((file) => file.startsWith(staging))).toBe(false);
+  });
+
+  it('T004: local completion validates SVG beyond the MIME prefix before publication', async () => {
+    const local = new LocalStorageProvider({
+      type: 'local', basePath: dir, maxFileSize: MiB, allowedMimeTypes: ['image/*'], retentionDays: 30,
+    });
+    // The first byte of é lands at the end of the sniff buffer.
+    const preamble = '<?xml version="1.0"?><!--';
+    const comment = preamble + 'x'.repeat(SNIFF_HEAD_BYTES - preamble.length - 1) + 'é-->';
+    const valid = Buffer.from(comment + '<svg/>');
+    const invalid = Buffer.from(comment + '<svg');
+    const detect = vi.mocked(fileTypeFromBuffer).mockClear();
+
+    await expect(local.upload(valid, 'valid.svg', { mime_type: 'image/svg+xml' }))
+      .resolves.toMatchObject({ mime_type: 'image/svg+xml' });
+    await expect(local.upload(invalid, 'invalid.svg', { mime_type: 'image/svg+xml' }))
+      .rejects.toMatchObject({ code: 'UPLOAD_CONTENT_TYPE_REJECTED' });
+    expect(detect.mock.calls).toEqual([
+      [valid.subarray(0, SNIFF_HEAD_BYTES)],
+      [invalid.subarray(0, SNIFF_HEAD_BYTES)],
+    ]);
+    expect(await local.download('valid.svg')).toEqual(valid);
+    expect(await local.listFiles('')).toEqual(['valid.svg']);
+    expect(await fs.readdir(path.join(dir, '.alga-upload-staging'))).toEqual([]);
   });
 
   it('T004: rejects spoofed entity SVGs with or without a crop, and keeps SVG preambles', async () => {

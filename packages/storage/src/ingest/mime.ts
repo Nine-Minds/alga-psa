@@ -41,29 +41,48 @@ function canonicalMime(mime: string): string {
   return Object.hasOwn(MIME_ALIASES, bare) ? MIME_ALIASES[bare] : bare;
 }
 
-function decodeUploadText(bytes: Buffer, prefix: boolean): string | undefined {
+function decodeUploadText(bytes: Buffer, prefix: boolean, decoder = new TextDecoder('utf-8', { fatal: true })): string | undefined {
   try {
-    const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes, { stream: prefix });
+    const text = decoder.decode(bytes, { stream: prefix });
     return /[\x00-\x08\x0b\x0e-\x1f\x7f]/.test(text) ? undefined : text;
   } catch {
     return undefined;
   }
 }
 
-/** Recognize an SVG root after common XML declarations, comments and a doctype. */
-export function hasSvgRoot(bytes: Buffer, prefix = false): boolean {
-  const text = decodeUploadText(bytes, prefix);
-  if (text === undefined) return false;
+/** A decision requires a complete opening tag. Errors before it reject the root. */
+function svgRootProbe() {
   const svg = Symbol('SVG root');
   const parser = new SaxesParser({ xmlns: true });
   parser.on('opentag', (tag) => {
     if (tag.local === 'svg' && (tag.uri === 'http://www.w3.org/2000/svg' || !tag.uri)) throw svg;
     throw new Error('Unexpected XML root');
   });
-  try {
-    parser.write(text).close();
-  } catch (error) {
-    return error === svg;
+  return (text: string | undefined): boolean | undefined => {
+    if (text === undefined) return false;
+    try {
+      parser.write(text);
+    } catch (error) {
+      return error === svg;
+    }
+    return undefined;
+  };
+}
+
+/** Recognize an SVG root after common XML declarations, comments and a doctype. */
+export function hasSvgRoot(bytes: Buffer, prefix = false): boolean {
+  return svgRootProbe()(decodeUploadText(bytes, prefix)) === true;
+}
+
+async function hasSvgRootBeyondPrefix(head: Buffer, readRemainder: () => AsyncIterable<Buffer>): Promise<boolean> {
+  const decoder = new TextDecoder('utf-8', { fatal: true });
+  const probe = svgRootProbe();
+  const check = (bytes: Buffer) => probe(decodeUploadText(bytes, true, decoder));
+  const headResult = check(head);
+  if (headResult !== undefined) return headResult;
+  for await (const bytes of readRemainder()) {
+    const result = check(bytes);
+    if (result !== undefined) return result;
   }
   return false;
 }
@@ -93,7 +112,7 @@ export function resolveUploadMime(
   declaredMime: string,
   detectedMime: string | undefined,
   allowedMimeTypes: string[] | null,
-  { empty = false, head, prefix = false }: { empty?: boolean; head?: Buffer; prefix?: boolean } = {}
+  { empty = false, head, prefix = false, svgRoot }: { empty?: boolean; head?: Buffer; prefix?: boolean; svgRoot?: boolean } = {}
 ): ResolvedUploadMime {
   const allowed = (mime: string) => allowedMimeTypes === null || isMimeAllowed(allowedMimeTypes, mime);
   const reject = (why: string) => new UploadContentTypeError(why, declaredMime, detectedMime);
@@ -125,7 +144,7 @@ export function resolveUploadMime(
     return { mime: detectedMime!, source: 'detected' };
   }
 
-  if (head && declared === 'image/svg+xml' && !hasSvgRoot(head, prefix)) {
+  if (head && declared === 'image/svg+xml' && !(svgRoot ?? hasSvgRoot(head, prefix))) {
     throw reject('File content is not SVG');
   }
   if (head && ['text/plain', 'text/csv', 'application/json'].includes(declared)) {
@@ -152,16 +171,20 @@ function isJsonText(text: string, prefix: boolean): boolean {
 }
 
 /**
- * Resolves the type of an already-stored object whose declared type is unknown (null in the row),
- * by sniffing its bytes, through the same rule as an upload. Types that file-type cannot recognise
- * fall back to application/octet-stream, which the allowlist then judges.
+ * Resolve MIME from a buffer or sniff prefix. A staged file can supply a bounded
+ * stream following the prefix for SVG root validation.
  */
 export async function resolveMimeForBuffer(
   declaredMime: string | null,
   content: Buffer,
   allowedMimeTypes: string[] | null,
   prefix = false,
+  readSvgRemainder?: () => AsyncIterable<Buffer>,
 ): Promise<ResolvedUploadMime> {
   const detected = (await fileTypeFromBuffer(content))?.mime;
-  return resolveUploadMime(declaredMime || GENERIC_MIME, detected, allowedMimeTypes, { empty: content.length === 0, head: content, prefix });
+  const declared = declaredMime || GENERIC_MIME;
+  const svgRoot = prefix && readSvgRemainder && canonicalMime(declared) === 'image/svg+xml' && (!detected || isTextual(detected))
+    ? await hasSvgRootBeyondPrefix(content, readSvgRemainder)
+    : undefined;
+  return resolveUploadMime(declared, detected, allowedMimeTypes, { empty: content.length === 0, head: content, prefix, svgRoot });
 }

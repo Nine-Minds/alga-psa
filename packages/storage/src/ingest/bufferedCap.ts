@@ -9,6 +9,9 @@
  */
 import { UploadSizeLimitError } from './errors';
 
+/** Ceiling for entity-image buffering and extended SVG root validation. */
+export const MAX_BUFFERED_IMAGE_BYTES = 5 * 1024 * 1024;
+
 /**
  * Fails fast on a cap that cannot limit anything (NaN from `Number("10MB")`, zero, negative,
  * Infinity): such a value would silently turn the limit off or refuse every file.
