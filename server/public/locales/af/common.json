@@ -2148,6 +2148,10 @@
     "mixed": "Gedeeltelik geaktiveer",
     "empty": "Geen kategorieë vir e-poskennisgewings beskikbaar nie."
   },
+  "listToolbar": {
+    "filters": "Filters",
+    "removeFilter": "Verwyder filter: {{label}}"
+  },
   "listViews": {
     "defaultView": "Verstekaansig",
     "unsavedChanges": "Hierdie aansig bevat wysigings wat nog nie gestoor is nie.",

@@ -2148,6 +2148,10 @@
     "mixed": "Partially enabled",
     "empty": "No email notification categories available."
   },
+  "listToolbar": {
+    "filters": "Filters",
+    "removeFilter": "Remove filter: {{label}}"
+  },
   "listViews": {
     "defaultView": "Default view",
     "unsavedChanges": "This view has unsaved changes",

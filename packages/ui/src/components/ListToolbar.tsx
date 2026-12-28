@@ -243,7 +243,7 @@ export function ListCardBody({ className, ...rest }: React.HTMLAttributes<HTMLDi
 }
 
 /** First toolbar row: search, Filters, Reset on the left and view controls pushed right by ListToolbarEnd. */
-export function ListToolbarRow({ className, ...rest }: React.HTMLAttributes<HTMLDivElement>) {
+export function ListToolbarRow({ className, ...rest }: React.ComponentProps<'div'>) {
   return <div className={cn('flex flex-wrap items-center gap-x-toolbar gap-y-head', className)} {...rest} />;
 }
 

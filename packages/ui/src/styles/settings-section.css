@@ -11,6 +11,12 @@
   max-width: 100%;
   vertical-align: top;
 }
+/* In a filter row the toolbar gives every control its width. */
+[data-settings-group] [data-list-filter]
+  :is(button[role='combobox'], button[aria-haspopup='listbox'], button[data-automation-type='user-picker']) {
+  width: 100%;
+  min-width: 0;
+}
 /* A short text field keeps the width of its class, but a narrow group shrinks it. */
 [data-settings-group] .w-short-control {
   max-width: 100%;

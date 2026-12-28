@@ -1,0 +1,140 @@
+'use client';
+
+import * as React from 'react';
+import type { ListToolbarController } from '../hooks/useListController';
+import { useFormatters, useTranslation } from '../lib/i18n/client';
+import { cn } from '../lib/utils';
+import { LIST_SEARCH_MIN_WIDTH, LIST_SEARCH_WIDTH, listFiltersFit } from './listFilterFit';
+import { ListFilterCell, ListFilterWidth } from './ListFilters';
+import {
+  ListFilterChips,
+  ListFilterPanel,
+  ListFilterRow,
+  ListToolbarFiltersToggle,
+  ListToolbarResetButton,
+  ListToolbarRow,
+  ListToolbarSearchInput,
+} from './ListToolbar';
+
+/**
+ * The filter row of a list: search, filters, Reset and the view controls. It measures itself: while
+ * every filter fits on the line all of them stand in it, otherwise all of them go behind the Filters
+ * button, with a count on the button and a chip for each active one. The screen decides neither.
+ */
+export function ListFilterToolbar({ controller, start, end, className }: {
+  controller: ListToolbarController;
+  /** Before search: select-all of a list of cards. */
+  start?: React.ReactNode;
+  /** At the right edge: the controls that change the look of the list, not its rows. */
+  end?: React.ReactNode;
+  className?: string;
+}) {
+  const { t } = useTranslation('common');
+  const { formatDate } = useFormatters();
+  const { id, search, filters } = controller;
+  const [open, setOpen] = React.useState(false);
+
+  // Null until the first measurement, which happens before the browser paints.
+  const [inRow, setInRow] = React.useState<boolean | null>(null);
+  const placed = React.useRef({ inRow, rowWidth: 0 });
+  const rowRef = React.useRef<HTMLDivElement>(null);
+  const startRef = React.useRef<HTMLDivElement>(null);
+  const filtersRef = React.useRef<HTMLDivElement>(null);
+  const resetRef = React.useRef<HTMLDivElement>(null);
+  const endRef = React.useRef<HTMLDivElement>(null);
+
+  const measure = React.useCallback(() => {
+    const row = rowRef.current;
+    if (!row) return;
+    const rowWidth = row.clientWidth;
+    const { inRow: before, rowWidth: widthBefore } = placed.current;
+    // Something beside the filters grew, such as the number of selected rows: search gives way first.
+    const searchGivesWay = before === true && rowWidth === widthBefore;
+    const fits = rowWidth === 0 ? before ?? true : listFiltersFit({
+      rowWidth,
+      searchWidth: searchGivesWay ? LIST_SEARCH_MIN_WIDTH : LIST_SEARCH_WIDTH,
+      gap: parseFloat(getComputedStyle(row).columnGap) || 0,
+      parts: [startRef, filtersRef, resetRef, endRef].map((part) => part.current?.offsetWidth ?? 0),
+    });
+    placed.current = { inRow: fits, rowWidth };
+    setInRow(fits);
+  }, []);
+
+  React.useLayoutEffect(() => {
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    for (const part of [rowRef, startRef, filtersRef, resetRef, endRef]) {
+      if (part.current) observer.observe(part.current);
+    }
+    return () => observer.disconnect();
+  }, [measure]);
+
+  const behindButton = inRow === false && filters.length > 0;
+  const active = behindButton ? filters.filter((filter) => filter.active) : [];
+  const cells = filters.map((filter) => <ListFilterCell key={filter.filter.key} {...filter} />);
+
+  return (
+    <div className={cn('space-y-head', className)}>
+      <ListToolbarRow ref={rowRef} className={cn('relative', !behindButton && 'flex-nowrap', inRow === null && 'overflow-hidden')}>
+        <div ref={startRef} className="shrink-0 empty:hidden">{start}</div>
+        <ListToolbarSearchInput
+          id={`${id}-search`}
+          className="w-full text-ellipsis text-sm"
+          containerClassName={cn('flex-1 max-w-[460px]', behindButton ? 'min-w-[260px]' : 'min-w-[180px]')}
+          placeholder={search.placeholder}
+          aria-label={search.placeholder}
+          value={search.draft}
+          onChange={(event) => search.setDraft(event.target.value)}
+          onKeyDown={(event) => { if (event.key === 'Enter') search.flush(); }}
+        />
+        {behindButton ? (
+          <ListToolbarFiltersToggle
+            id={`${id}-filters-toggle`}
+            open={open}
+            activeCount={active.length}
+            label={t('listToolbar.filters', { defaultValue: 'Filters' })}
+            onToggle={() => setOpen(!open)}
+            aria-expanded={open}
+            aria-controls={open ? `${id}-filters` : undefined}
+          />
+        ) : (
+          filters.length > 0 && <div className={cn('shrink-0', inRow === null && 'invisible')}><ListFilterRow>{cells}</ListFilterRow></div>
+        )}
+        <div ref={resetRef} className="shrink-0">
+          <ListToolbarResetButton
+            id={`${id}-reset`}
+            active={controller.isFiltered}
+            label={t('actions.reset', { defaultValue: 'Reset' })}
+            onClick={controller.reset}
+          />
+        </div>
+        <div ref={endRef} className="ml-auto flex shrink-0 items-center gap-toolbar empty:hidden">{end}</div>
+        <div aria-hidden="true" className="invisible absolute start-0 top-0 h-0 max-w-full overflow-hidden">
+          <div ref={filtersRef} className="flex w-max gap-toolbar">
+            {filters.map(({ filter }) => <ListFilterWidth key={filter.key} filter={filter} />)}
+          </div>
+        </div>
+      </ListToolbarRow>
+
+      <ListFilterChips
+        chips={active.map(({ filter, id: filterId, value, clear }) => {
+          const label = `${filter.name}: ${filter.valueText(value, { formatDate })}`;
+          return {
+            key: filter.key,
+            label,
+            onRemove: clear,
+            removeId: `${filterId}-remove`,
+            removeLabel: t('listToolbar.removeFilter', { label, defaultValue: 'Remove filter: {{label}}' }),
+          };
+        })}
+      />
+
+      {behindButton && open && (
+        <div id={`${id}-filters`}>
+          <ListFilterPanel><ListFilterRow>{cells}</ListFilterRow></ListFilterPanel>
+        </div>
+      )}
+    </div>
+  );
+}

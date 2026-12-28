@@ -2148,6 +2148,10 @@
     "mixed": "Parzialmente attivato",
     "empty": "Nessuna categoria di notifiche email disponibile."
   },
+  "listToolbar": {
+    "filters": "Filtri",
+    "removeFilter": "Rimuovi filtro: {{label}}"
+  },
   "listViews": {
     "defaultView": "Vista predefinita",
     "unsavedChanges": "Questa vista ha modifiche non salvate",

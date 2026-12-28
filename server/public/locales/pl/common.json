@@ -2174,6 +2174,10 @@
     "mixed": "Częściowo włączone",
     "empty": "Brak kategorii powiadomień e-mail."
   },
+  "listToolbar": {
+    "filters": "Filtry",
+    "removeFilter": "Usuń filtr: {{label}}"
+  },
   "listViews": {
     "defaultView": "Widok domyślny",
     "unsavedChanges": "Ten widok ma niezapisane zmiany",

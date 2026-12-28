@@ -2148,6 +2148,10 @@
     "mixed": "Gedeeltelijk ingeschakeld",
     "empty": "Geen categorieën voor e-mailmeldingen beschikbaar."
   },
+  "listToolbar": {
+    "filters": "Filters",
+    "removeFilter": "Filter verwijderen: {{label}}"
+  },
   "listViews": {
     "defaultView": "Standaardweergave",
     "unsavedChanges": "Deze weergave heeft niet-opgeslagen wijzigingen",

@@ -2137,6 +2137,10 @@
     },
     "placeholder": "Börja skriva…"
   },
+  "listToolbar": {
+    "filters": "Filter",
+    "removeFilter": "Ta bort filter: {{label}}"
+  },
   "listViews": {
     "defaultView": "Standardvy",
     "unsavedChanges": "Den här vyn har osparade ändringar",
