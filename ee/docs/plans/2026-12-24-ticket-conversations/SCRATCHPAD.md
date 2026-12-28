@@ -62,8 +62,9 @@ One reached an open PR (4254, a behaviour-neutral composer refactor). This plan 
   an import holds them back. Only a package that holds one is stamped 2.12.0.
 - Ticket deletion records stored objects in `file_upload_sessions`; `recover-file-uploads` retries.
   Tenant deletion removes the objects before the rows that record them.
-- T010: the download half is proven (`ticketConversationsEngine.integration.test.ts`). Edit, delete and
-  react belong to S8 and are not on this base, so T010 stays unflipped.
+- T010 is proven in `ticketConversationsEngine.integration.test.ts`: S8 brought edit, delete and
+  react, this slice the download half. A published file stays downloadable and exported after its
+  message is deleted.
 - The Temporal worker must reach the same file storage as the app. `ee/helm/temporal-worker` sets no
   `STORAGE_*` values by default, so setting them on the deployed worker is a rollout prerequisite:
   without them, deletion of a tenant that has conversation files fails and removes nothing.
