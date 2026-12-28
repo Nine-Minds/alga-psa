@@ -7,6 +7,7 @@ import { useTranslation } from '../lib/i18n/client';
 import { cn } from '../lib/utils';
 import { Button, type ButtonProps } from './Button';
 import { Checkbox } from './Checkbox';
+import { CreateButton } from './CreateButton';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './DropdownMenu';
 import { Input } from './Input';
 import { PageHeader, type PageHeaderProps } from './PageHeader';
@@ -153,22 +154,24 @@ export function ListPageHeading({ summary, badges, ...header }: Omit<PageHeaderP
   );
 }
 
-export interface ListPageAction {
+export type ListPageAction = {
   id: string;
-  label: React.ReactNode;
-  icon?: LucideIcon;
   /** What it does, or `href`: where it leads. */
   onSelect?: () => void;
   href?: string;
   disabled?: boolean;
-}
+} & (
+  | { label: React.ReactNode; icon?: LucideIcon; create?: false }
+  /** It starts something new, "New from template": a `CreateButton`, which never goes into the menu. */
+  | { label: string; icon?: never; create: true }
+);
 
 /**
  * The actions of a list page, for `ListPageHeading`: view controls and the share menu, secondary
  * buttons, the primary button last. Where the heading row is under 768 px wide the secondary buttons
- * go into one menu beside the primary button.
+ * go into one menu beside the primary button; a `create` action stays outside it.
  */
-export function ListPageActions({ id, controls, secondary = [], primary }: {
+export function ListPageActions({ id, controls, secondary: actions = [], primary }: {
   id: string;
   controls?: React.ReactNode;
   secondary?: ListPageAction[];
@@ -176,6 +179,7 @@ export function ListPageActions({ id, controls, secondary = [], primary }: {
 }) {
   const { t } = useTranslation('common');
   const moreLabel = t('actions.moreActions', { defaultValue: 'More actions' });
+  const secondary = actions.filter((action) => !action.create);
   return (
     <>
       {controls}
@@ -212,6 +216,9 @@ export function ListPageActions({ id, controls, secondary = [], primary }: {
           </div>
         </>
       )}
+      {actions.map((action) => (action.create ? (
+        <CreateButton key={action.id} id={action.id} variant="outline" label={action.label} onClick={action.onSelect} href={action.href} disabled={action.disabled} />
+      ) : null))}
       {primary}
     </>
   );
@@ -244,7 +251,7 @@ export function ListCardBody({ className, ...rest }: React.HTMLAttributes<HTMLDi
 
 /** First toolbar row: search, Filters, Reset on the left and view controls pushed right by ListToolbarEnd. */
 export function ListToolbarRow({ className, ...rest }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn('flex flex-wrap items-center gap-x-toolbar gap-y-head', className)} {...rest} />;
+  return <div className={cn('flex flex-wrap items-center gap-x-toolbar gap-y-head', className)} data-action-row {...rest} />;
 }
 
 export function ListToolbarEnd({ children }: { children: React.ReactNode }) {
