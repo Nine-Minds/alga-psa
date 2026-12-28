@@ -2,6 +2,7 @@ import { evaluateWorkflowExpression } from '@alga-psa/workflows/runtime/expressi
 import { tenantDb } from '@alga-psa/db';
 import type { Knex } from 'knex';
 import type { InboundWebhookIdempotencySource } from './types';
+import { idempotencyFingerprint } from '../../../migrations/utils/inboundDeliveryHeaderPolicy.cjs';
 
 export async function extractInboundWebhookIdempotencyKey(args: {
   source: InboundWebhookIdempotencySource | null;
@@ -44,8 +45,8 @@ export async function findDuplicateInboundDelivery(args: {
   const row = await tenantDb(args.knex, args.tenant).table('inbound_webhook_deliveries')
     .where({
       inbound_webhook_id: args.inboundWebhookId,
-      idempotency_key: args.idempotencyKey,
     })
+    .whereIn('idempotency_key', [args.idempotencyKey, idempotencyFingerprint(args.idempotencyKey)])
     .where('received_at', '>=', since)
     .whereIn('dispatch_status', ['pending', 'dispatched', 'duplicate'])
     .orderBy('received_at', 'desc')

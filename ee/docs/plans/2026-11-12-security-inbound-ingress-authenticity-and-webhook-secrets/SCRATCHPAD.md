@@ -216,3 +216,9 @@ The scrubber now uses the default and configured HMAC header names. A hexadecima
 Settings updates and rotations serialize on the tenant-scoped webhook row. An edit uses the current credential reference from the database. A same-credential edit preserves the pending remediation flag, including when it explicitly resubmits the same value. Tests cover path-token and HMAC edits before remediation, stale settings submitted after rotation, and both the old and replacement credentials.
 
 The inbound-webhook unit suite passed 236 tests in 39 files. The final PostgreSQL credential suite passed eight tests. The Citus 12.1 backfill preserved unrelated hexadecimal keys, scrubbed known credentials, and passed tenant-isolation and idempotence checks. The application remained stopped for all checks.
+
+### Historical signature review follow-up
+
+Delivery writes now store the signature-header names used at capture, without storing the header values. The backfill and read mapper use that policy when it exists. The follow-up migration revisits rows marked by the earlier Boolean-only scrub and records completion independently of that flag. Rows without a capture-time policy use conservative redaction. Ambiguous diagnostic values get stable fingerprints, and duplicate detection checks the original idempotency value and its fingerprint. Exact hexadecimal values remain available when the capture-time policy establishes their purpose. Replay receives the sanitized headers and stored body.
+
+The final inbound-webhook unit run passed 236 tests in 39 files. Eleven PostgreSQL tests passed, covering renamed or unavailable configurations, read-only history, replay, correlated idempotency, and repeat backfills. The Citus 12.1 check passed with a previously marked delivery whose webhook configuration was unavailable. CE and EE typechecks passed. The application remained stopped.

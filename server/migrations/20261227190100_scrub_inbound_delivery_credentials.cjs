@@ -1,17 +1,16 @@
 const { tenantDb } = require('./utils/tenantDb.cjs');
+const { deliverySignatureHeaders, scrubHeaderFields } = require('./utils/inboundDeliveryHeaderPolicy.cjs');
 
 const BATCH_SIZE = 250;
-const SENSITIVE = new Set([
-  'authorization', 'cookie', 'set-cookie', 'proxy-authorization', 'x-api-key', 'x-alga-signature',
-]);
 
 async function scrubTenant(knex, tenant) {
   const db = tenantDb(knex, tenant);
   let cursor;
   for (;;) {
     const query = db.table('inbound_webhook_deliveries')
-      .select('delivery_id', 'inbound_webhook_id', 'request_path', 'request_headers', 'idempotency_key', 'user_agent')
-      .where('request_credentials_scrubbed', false)
+      .select('delivery_id', 'inbound_webhook_id', 'request_path', 'request_headers', 'idempotency_key', 'user_agent',
+        'request_credentials_scrubbed', 'request_signature_headers')
+      .where(builder => builder.where('request_credentials_scrubbed', false).orWhereNull('request_signature_headers'))
       .orderBy('delivery_id').limit(BATCH_SIZE);
     if (cursor) query.where('delivery_id', '>', cursor);
     const rows = await query;
@@ -24,22 +23,12 @@ async function scrubTenant(knex, tenant) {
       const scoped = tenantDb(trx, tenant);
       for (const row of rows) {
         const webhook = byId.get(row.inbound_webhook_id);
-        const config = webhook?.auth_config ?? {};
-        const customSignature = webhook?.auth_type === 'hmac_sha256'
-          ? String(config.signature_header ?? config.signatureHeader ?? '').toLowerCase()
-          : '';
-        const headers = Object.entries(row.request_headers ?? {});
-        const filtered = headers.filter(([name]) => {
-          const key = name.toLowerCase();
-          return !SENSITIVE.has(key) && key !== customSignature;
-        });
-        const requestPath = row.request_path.split('?')[0];
-        const clearIdempotency = row.idempotency_key !== null && headers.some(([name, value]) => {
-          const key = name.toLowerCase();
-          return (key === 'x-alga-signature' || key === customSignature) &&
-            [value].flat().some(signature => typeof signature === 'string' && signature.trim() === row.idempotency_key);
-        });
-        const clearUserAgent = customSignature === 'user-agent';
+        const captured = row.request_signature_headers;
+        const signatureHeaders = deliverySignatureHeaders(webhook, captured);
+        const scrubbed = scrubHeaderFields(
+          Object.entries(row.request_headers ?? {}), row.idempotency_key, row.user_agent, signatureHeaders, captured == null,
+        );
+        const requestPath = row.request_credentials_scrubbed ? row.request_path : row.request_path.split('?')[0];
         if (webhook?.auth_type === 'path_token' && requestPath !== row.request_path) {
           const target = () => scoped.table('inbound_webhooks').where({
             inbound_webhook_id: row.inbound_webhook_id, auth_type: 'path_token',
@@ -50,13 +39,17 @@ async function scrubTenant(knex, tenant) {
             await target().update({ auth_config: { ...latestConfig, credential_rotation_required: true } });
           }
         }
-        await scoped.table('inbound_webhook_deliveries').where({ delivery_id: row.delivery_id }).update({
-          request_path: requestPath,
-          request_headers: Object.fromEntries(filtered),
-          request_credentials_scrubbed: true,
-          ...(clearIdempotency ? { idempotency_key: null } : {}),
-          ...(clearUserAgent ? { user_agent: null } : {}),
-        });
+        await scoped.table('inbound_webhook_deliveries')
+          .where({ delivery_id: row.delivery_id })
+          .where(builder => builder.where('request_credentials_scrubbed', false).orWhereNull('request_signature_headers'))
+          .update({
+            request_path: requestPath,
+            request_headers: scrubbed.requestHeaders,
+            request_credentials_scrubbed: true,
+            request_signature_headers: JSON.stringify(signatureHeaders),
+            idempotency_key: scrubbed.idempotencyKey,
+            user_agent: scrubbed.userAgent,
+          });
       }
     });
     cursor = rows.at(-1).delivery_id;
@@ -67,7 +60,8 @@ exports.scrubTenant = scrubTenant;
 exports.up = async function up(knex) {
   await knex.raw(`
     ALTER TABLE inbound_webhook_deliveries
-    ADD COLUMN IF NOT EXISTS request_credentials_scrubbed boolean NOT NULL DEFAULT false
+    ADD COLUMN IF NOT EXISTS request_credentials_scrubbed boolean NOT NULL DEFAULT false,
+    ADD COLUMN IF NOT EXISTS request_signature_headers jsonb
   `);
   const tenants = await tenantDb(knex, 'delivery-scrub')
     .unscoped('tenants', 'enumerate workspaces for the credential scrub migration').select('tenant');

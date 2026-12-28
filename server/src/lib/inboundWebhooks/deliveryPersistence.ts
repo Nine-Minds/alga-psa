@@ -1,6 +1,6 @@
 import { tenantDb } from '@alga-psa/db';
 import type { Knex } from 'knex';
-import { scrubDeliveryResponse, type DeliveryAuthConfig } from './headerFilter';
+import { deliverySignatureHeaders, scrubDeliveryResponse, type DeliveryAuthConfig } from './headerFilter';
 import type { InboundWebhookAuthStatus, InboundWebhookDispatchStatus } from './types';
 
 export interface CreateInboundDeliveryInput {
@@ -36,6 +36,7 @@ export async function createInboundDelivery(
       request_path: scrubbed.requestPath,
       request_headers: scrubbed.requestHeaders,
       request_credentials_scrubbed: true,
+      request_signature_headers: JSON.stringify(deliverySignatureHeaders(input.webhook)),
       request_body: input.authStatus === 'verified' ? input.requestBody ?? null : null,
       source_ip: input.sourceIp ?? null,
       user_agent: scrubbed.userAgent ?? null,

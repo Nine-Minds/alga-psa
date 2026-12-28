@@ -1,10 +1,8 @@
-const SENSITIVE_HEADER_NAMES = new Set([
-  'authorization',
-  'cookie',
-  'set-cookie',
-  'proxy-authorization',
-  'x-api-key',
-]);
+import {
+  deliverySignatureHeaders, SENSITIVE_HEADER_NAMES, scrubHeaderFields,
+} from '../../../migrations/utils/inboundDeliveryHeaderPolicy.cjs';
+
+export { deliverySignatureHeaders };
 
 export type PersistableHeaders = Record<string, string | string[]>;
 type DeliveryPathProvenance = 'ingress' | 'legacy' | 'scrubbed';
@@ -35,13 +33,8 @@ export interface DeliveryAuthConfig {
 
 type DeliveryHeaders = Headers | Record<string, string | string[] | undefined>;
 
-function signatureHeaderNames(webhook?: DeliveryAuthConfig | null): Set<string> {
-  const names = new Set(['x-alga-signature']);
-  if (webhook?.auth_type === 'hmac_sha256') {
-    const config = webhook.auth_config;
-    names.add(String(config?.signature_header ?? config?.signatureHeader ?? 'X-Alga-Signature').toLowerCase());
-  }
-  return names;
+function headerEntries(headers: DeliveryHeaders) {
+  return headers instanceof Headers ? headers.entries() : Object.entries(headers);
 }
 
 export function scrubDeliveryIdempotencyKey(
@@ -49,15 +42,8 @@ export function scrubDeliveryIdempotencyKey(
   headers: DeliveryHeaders,
   webhook?: DeliveryAuthConfig | null,
 ): string | null {
-  if (!key) return null;
-  const entries = headers instanceof Headers ? headers.entries() : Object.entries(headers);
-  const names = signatureHeaderNames(webhook);
-  for (const [name, value] of entries) {
-    if (names.has(name.toLowerCase()) && [value].flat().some(signature => signature?.trim() === key)) {
-      return null;
-    }
-  }
-  return key;
+  return scrubHeaderFields(headerEntries(headers), key, undefined, deliverySignatureHeaders(webhook), !webhook)
+    .idempotencyKey ?? null;
 }
 
 export function scrubDeliveryCredentials(
@@ -66,10 +52,14 @@ export function scrubDeliveryCredentials(
   webhook?: DeliveryAuthConfig | null,
   pathProvenance: DeliveryPathProvenance = 'ingress',
 ): { requestPath: string; requestHeaders: PersistableHeaders } {
-  const headers = filterInboundWebhookHeaders(requestHeaders);
-  const config = webhook?.auth_config;
-  for (const name of signatureHeaderNames(webhook)) delete headers[name];
+  const scrubbed = scrubDeliveryResponse({ requestPath, requestHeaders }, webhook, pathProvenance);
+  return { requestPath: scrubbed.requestPath, requestHeaders: scrubbed.requestHeaders };
+}
 
+function scrubDeliveryPath(
+  requestPath: string, webhook: DeliveryAuthConfig | null | undefined, pathProvenance: DeliveryPathProvenance,
+): string {
+  const config = webhook?.auth_config;
   const queryStart = requestPath.indexOf('?');
   if (queryStart !== -1) {
     const pathname = requestPath.slice(0, queryStart);
@@ -91,7 +81,7 @@ export function scrubDeliveryCredentials(
     }
   }
 
-  return { requestPath, requestHeaders: headers };
+  return requestPath;
 }
 
 export function scrubDeliveryResponse<T extends {
@@ -99,13 +89,22 @@ export function scrubDeliveryResponse<T extends {
   requestHeaders: Parameters<typeof scrubDeliveryCredentials>[1];
   idempotencyKey?: string | null;
   userAgent?: string | null;
-}>(delivery: T, webhook?: DeliveryAuthConfig | null, pathProvenance: DeliveryPathProvenance = 'legacy') {
+}>(
+  delivery: T,
+  webhook?: DeliveryAuthConfig | null,
+  pathProvenance: DeliveryPathProvenance = 'legacy',
+  capturedSignatureHeaders?: readonly string[] | null,
+) {
+  const headers = deliverySignatureHeaders(webhook, capturedSignatureHeaders);
+  const unresolved = capturedSignatureHeaders == null && (pathProvenance !== 'ingress' || !webhook?.auth_config);
+  const scrubbed = scrubHeaderFields(
+    headerEntries(delivery.requestHeaders), delivery.idempotencyKey, delivery.userAgent, headers, unresolved,
+  );
   return {
     ...delivery,
-    ...scrubDeliveryCredentials(delivery.requestPath, delivery.requestHeaders, webhook, pathProvenance),
-    ...(delivery.idempotencyKey === undefined ? {} : {
-      idempotencyKey: scrubDeliveryIdempotencyKey(delivery.idempotencyKey, delivery.requestHeaders, webhook),
-    }),
-    ...(signatureHeaderNames(webhook).has('user-agent') ? { userAgent: null } : {}),
+    ...scrubbed,
+    idempotencyKey: scrubbed.idempotencyKey ?? null,
+    userAgent: scrubbed.userAgent ?? null,
+    requestPath: scrubDeliveryPath(delivery.requestPath, webhook, pathProvenance),
   };
 }
