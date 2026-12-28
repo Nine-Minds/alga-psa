@@ -367,7 +367,10 @@ describe('resource consumption plan', () => {
     await sink.write(input);
     expect(writePart).toHaveBeenCalledTimes(7);
     await sink.commit();
-    const copied = copy.mock.calls.reduce((total, [, , start, end]) => total + ((end ?? 0) - (start ?? 0)), 0);
+    const copied = copy.mock.results.reduce(
+      (total, result) => total + (result.type === 'return' ? result.value : 0),
+      0,
+    );
     expect(copied).toBe(input.length);
     expect(concat).not.toHaveBeenCalled();
     expect(dataAllocations.size).toBe(1);
@@ -426,6 +429,7 @@ describe('resource consumption plan', () => {
     rename.mockRejectedValueOnce(new Error('Temporary rename failure'));
     await expect(b.completeWrite(restored, [receipt])).rejects.toThrow('Temporary rename failure');
     expect(await b.exists('many/good.png')).toBe(false);
+    await expect(b.writePart(restored, 1, PNG_1X1, PNG_1X1.length, { final: true })).resolves.toEqual(receipt);
     await expect(b.completeWrite(restored, [receipt])).resolves.toMatchObject({ mime_type: 'image/png' });
     expect(rename.mock.calls.filter(([, target]) => target === path.join(parent, 'good.png'))).toHaveLength(2);
     expect(await a.download('many/good.png')).toEqual(PNG_1X1);
@@ -526,9 +530,23 @@ it.each(['retiring', 'removing'])('T003: failure %s staging after publication ca
   await expect(provider.completeWrite(handle, [part])).resolves.toMatchObject({ path: 'tenant/new.txt' });
   expect(warning).toHaveBeenCalledOnce();
   const resumed = new LocalStorageProvider({ type: 'local', basePath: dir } as any);
-  await expect(resumed.completeWrite(JSON.parse(JSON.stringify(handle)), [part])).rejects.toMatchObject({
-    code: phase === 'retiring' ? 'WRITE_SESSION_PUBLISHED' : 'WRITE_SESSION_CLOSED',
-  });
+  const restored: typeof handle = JSON.parse(JSON.stringify(handle));
+  if (restored.provider !== 'local') throw new Error('Expected local handle');
+  const sessionDir = path.join(dir, path.dirname(restored.partialPath));
+  const sidecar = path.join(dir, `${restored.partialPath}.1`);
+  const error = { code: phase === 'retiring' ? 'WRITE_SESSION_PUBLISHED' : 'WRITE_SESSION_CLOSED' };
+  const stagingEntries = phase === 'retiring' ? (await fs.readdir(sessionDir)).sort() : undefined;
+  const stagedPart = phase === 'retiring' ? await fs.readFile(sidecar) : undefined;
+  const replacement = Buffer.from('changed');
+  for (const partNumber of [1, 2]) {
+    await expect.soft(resumed.writePart(restored, partNumber, replacement, replacement.length, { final: true }))
+      .rejects.toMatchObject(error);
+  }
+  await expect(resumed.completeWrite(restored, [part])).rejects.toMatchObject(error);
+  if (phase === 'retiring') {
+    expect.soft((await fs.readdir(sessionDir)).sort()).toEqual(stagingEntries);
+    expect.soft(await fs.readFile(sidecar)).toEqual(stagedPart);
+  }
   expect(renamed.mock.calls.filter(([, target]) => target === path.join(dir, 'tenant/new.txt'))).toHaveLength(1);
   expect(await resumed.download('tenant/new.txt')).toEqual(content);
 });

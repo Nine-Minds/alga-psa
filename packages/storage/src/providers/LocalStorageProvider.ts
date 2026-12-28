@@ -66,7 +66,7 @@ export class LocalStorageProvider extends BaseStorageProvider {
         signal?: AbortSignal
     ): Promise<Partial<PartReceipt>> {
         const { partialPath } = this.localHandle(handle);
-        const partial = await this.stagedFile(partialPath);
+        const { partial } = await this.openSessionState(partialPath);
         const sidecar = `${partial}.${partNumber}`;
         if (size > this.maxFileSize) throw this.writeError('FILE_TOO_LARGE', 'Part exceeds the upload size limit');
         const file = await fs.open(sidecar, 'w');
@@ -101,19 +101,9 @@ export class LocalStorageProvider extends BaseStorageProvider {
 
     protected async doCompleteWrite(handle: WriteSessionHandle, parts: PartReceipt[]): Promise<UploadResult> {
         const local = this.localHandle(handle);
-        const partial = await this.stagedFile(local.partialPath).catch((error) => {
-            if (error?.code === 'ENOENT') {
-                throw this.writeError('WRITE_SESSION_CLOSED', 'Write session staging directory is missing');
-            }
-            throw error;
-        });
+        const { partial, publicationMarker, readyToPublish } = await this.openSessionState(local.partialPath);
         const finalPath = this.resolveRelative(local.path);
         const sessionDir = path.dirname(partial);
-        const publicationMarker = path.join(sessionDir, 'ready-to-publish');
-        const readyToPublish = await fs.stat(publicationMarker).then(() => true, (error) => {
-            if (error.code === 'ENOENT') return false;
-            throw error;
-        });
         let total = 0;
         let mime = local.mimeType || 'application/octet-stream';
 
@@ -194,6 +184,26 @@ export class LocalStorageProvider extends BaseStorageProvider {
         const { partialPath } = this.localHandle(handle);
         const partial = await this.stagedFile(partialPath, true);
         await fs.rm(path.dirname(partial), { recursive: true, force: true });
+    }
+
+    private async openSessionState(partialPath: string) {
+        const partial = await this.stagedFile(partialPath).catch((error) => {
+            if (error.code === 'ENOENT') {
+                throw this.writeError('WRITE_SESSION_CLOSED', 'Write session staging directory is missing');
+            }
+            throw error;
+        });
+        const publicationMarker = path.join(path.dirname(partial), 'ready-to-publish');
+        const exists = (file: string) => fs.stat(file).then(() => true, (error) => {
+            if (error.code === 'ENOENT') return false;
+            throw error;
+        });
+        const readyToPublish = await exists(publicationMarker);
+        // A failed rename leaves the assembled file in place for retry.
+        if (readyToPublish && !(await exists(partial))) {
+            throw this.writeError('WRITE_SESSION_PUBLISHED', 'Write session has already published its file');
+        }
+        return { partial, publicationMarker, readyToPublish };
     }
 
     private async stagedFile(partialPath: string, allowMissing = false): Promise<string> {
