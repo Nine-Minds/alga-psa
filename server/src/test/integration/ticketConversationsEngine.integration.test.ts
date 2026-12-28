@@ -1,5 +1,5 @@
 /**
- * T002, T006, T008, T009, T011 and T012 against migrated PostgreSQL.
+ * T002, T006, T008, T009, the mutation portion of T010, T011 and T012 against migrated PostgreSQL.
  */
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import knexFactory, { type Knex } from 'knex';
@@ -19,6 +19,8 @@ import {
   ticketConversationParticipants, unregisterConversationAccessProvider, unregisterSharedConversationAccessProvider,
   type SaveConversationDraftInput, type ConversationActor, type ConversationOwnerRef, type CreateConversationInput,
 } from '@alga-psa/conversations/server';
+import { updateComment, deleteComment } from '@alga-psa/tickets/actions/comment-actions/commentActions';
+import { getCommentsReactionsBatch, toggleCommentReaction } from '@alga-psa/tickets/actions/comment-actions/commentReactionActions';
 import Comment from '@alga-psa/tickets/models/comment';
 import { CO_MANAGED_SEAT_RESOLVER_ID } from '@alga-psa/co-managed/seatAuthority';
 import { resetMutationAdmissionGate } from '@alga-psa/authorization/kernel/mutationAdmission';
@@ -45,7 +47,20 @@ vi.mock('@alga-psa/ee-email-conversations', () => {
   throw new Error('Community boot loaded the Enterprise email engine');
 });
 
-const effects = vi.hoisted(() => ({ publishEvent: vi.fn(), sendEventEmail: vi.fn(), enqueue: vi.fn() }));
+const effects = vi.hoisted(() => ({
+  publishEvent: vi.fn(), sendEventEmail: vi.fn(), enqueue: vi.fn(), liveUpdate: vi.fn(), commentEvent: vi.fn(),
+}));
+vi.mock('@alga-psa/tickets/lib/liveUpdates', async (load) => ({
+  ...await load<typeof import('@alga-psa/tickets/lib/liveUpdates')>(),
+  publishTicketUpdate: effects.liveUpdate,
+}));
+vi.mock('@alga-psa/db/commentEventRegistry', async (load) => ({
+  ...await load<typeof import('@alga-psa/db/commentEventRegistry')>(),
+  publishCommentEvent: vi.fn(async (_trx, _entity, _payload, publish) => {
+    effects.commentEvent();
+    await publish();
+  }),
+}));
 vi.mock('@alga-psa/event-bus/publishers', async (load) => ({
   ...await load<typeof import('@alga-psa/event-bus/publishers')>(),
   publishEvent: effects.publishEvent,
@@ -60,16 +75,18 @@ vi.mock('../../lib/notifications/sendEventEmail', async (load) => ({
 }));
 
 const harness = vi.hoisted(() => ({
-  admin: undefined as unknown, app: undefined as unknown, session: null as { tenant: string; user_id: string } | null,
+  admin: undefined as unknown, app: undefined as unknown, session: null as { tenant: string; user_id: string; user_type: string } | null,
 }));
 vi.mock('@alga-psa/db/admin', () => ({ getAdminConnection: async () => harness.admin }));
 vi.mock('@alga-psa/db', async (load) => ({
   ...await load<typeof import('@alga-psa/db')>(),
   getConnection: async () => harness.app,
+  createTenantKnex: async () => ({ knex: harness.app, tenant: harness.session?.tenant }),
 }));
 vi.mock('@alga-psa/auth', async (load) => ({
   ...await load<typeof import('@alga-psa/auth')>(),
   ...await import('@alga-psa/auth/withAuth'),
+  ...await import('@alga-psa/authorization/rbac'),
 }));
 vi.mock('../../../../packages/auth/src/lib/getCurrentUser', () => ({
   getCurrentUserWithRevocationCheck: async () => harness.session,
@@ -233,6 +250,7 @@ beforeEach(() => {
   harness.session = null;
   flagOn = true;
   delete process.env.FORCE_CAPABILITIES;
+  for (const effect of Object.values(effects)) effect.mockClear();
   registerFeatureFlagChecker(async (flag) => flag === 'ticket-conversations' && flagOn);
   registerTicketConversationAccess();
   invalidateCapability('ticket-conversations');
@@ -598,8 +616,8 @@ describe('T006: tickets shared between tenants', () => {
   });
 });
 
-function signIn(actor: ConversationActor) {
-  harness.session = { tenant: actor.tenant, user_id: actor.userId };
+function signIn(actor: ConversationActor, userType = 'internal') {
+  harness.session = { tenant: actor.tenant, user_id: actor.userId, user_type: userType };
 }
 
 const actionInput = (overrides: Partial<CreateTicketConversationInput> = {}): CreateTicketConversationInput => ({
@@ -1613,6 +1631,240 @@ describe('T012: private revisioned drafts', () => {
     expect(await consumeEdited()).toEqual({ ok: true, result: null });
     expect(await db('conversation_drafts').where({ tenant, owner_id: owner.ownerId }).whereNull('conversation_id').first())
       .toMatchObject({ revision: 4, consumed_revision: 3, consumed_comment_id: editedCommentId, content: null });
+  });
+});
+
+describe('T010: named message mutations', () => {
+  const emoji = '👍';
+  const note = JSON.stringify([{ type: 'paragraph', content: 'Edited message' }]);
+  const concealment = { messageKey: 'features/tickets:errors.action.commentNotFound' };
+  const comments = (tenant: string) => db('comments').where({ tenant });
+  const reactions = (tenant: string) => db('comment_reactions').where({ tenant });
+  const storedState = async (tenant: string) => [
+    ...await publicationState(tenant),
+    await reactions(tenant).orderBy('reaction_id'),
+  ];
+
+  async function expectConcealed(commentId: string) {
+    expect(await updateComment(commentId, { note })).toMatchObject(concealment);
+    expect(await deleteComment(commentId)).toMatchObject(concealment);
+    await expect(toggleCommentReaction(commentId, emoji)).rejects.toThrow('Permission denied: Cannot access ticket');
+  }
+
+  it('applies posting mention visibility rules when editing a named message', async () => {
+    const { tenant, clientId, tech } = await world();
+    const boardId = await createBoard(tenant);
+    const { ownerId } = await createTicket(tenant, clientId, boardId);
+    const seat = await makeSeat(tenant, clientId, boardId);
+    const reader = await createUser(tenant, ['read']);
+    signIn(tech);
+    const { conversationId } = await createViaAction(ownerId);
+    const { commentId } = published(await postTicketConversationMessage(ownerId, conversationId, messageInput()));
+    const storedMessage = () => comments(tenant).where('comment_id', commentId).first();
+    const before = await storedMessage();
+
+    const nestedMention = JSON.stringify([{ type: 'table', content: {
+      type: 'tableContent', rows: [{ cells: [[{ type: 'mention', props: { userId: seat.userId } }]] }],
+    } }]);
+    for (const invalidNote of [mention(seat.userId), mention('@everyone'), nestedMention]) {
+      await expect(updateComment(commentId, { note: invalidNote })).rejects.toMatchObject({
+        code: 'CONVERSATION_MENTION_NOT_ALLOWED',
+      });
+      expect(await storedMessage()).toEqual(before);
+    }
+
+    const authorizedMention = mention(reader.userId);
+    expect(await updateComment(commentId, { note: authorizedMention })).toBeUndefined();
+    expect(await storedMessage()).toMatchObject({ note: authorizedMention });
+  });
+
+  it('edits, reacts and deletes with ordinary ownership and no native ticket side effects', async () => {
+    const { tenant, owner, tech } = await world();
+    const user = await createUser(tenant, ['read', 'update', 'delete']);
+    signIn(user);
+    const { conversationId } = await createViaAction(owner.ownerId);
+    const root = published(await postTicketConversationMessage(owner.ownerId, conversationId, messageInput()));
+    const reply = published(await replyToTicketConversationMessage(owner.ownerId, conversationId,
+      { ...messageInput('Original reply'), parentCommentId: root.commentId }));
+    const thread = () => db('comment_threads').where({ tenant, thread_id: root.threadId }).first();
+    const originalThread = await thread();
+    const tables = [
+      'tickets', 'conversations', 'conversation_message_publications', 'ticket_bundle_mirrors',
+      'ticket_bundle_status_propagations', 'sla_audit_log', 'sla_notifications_sent',
+      'ticket_comment_email_deliveries', 'email_reply_tokens',
+    ];
+    const sideEffects = () => Promise.all(tables.map((table) => db(table).where({ tenant })));
+    const before = await sideEffects();
+    for (const effect of Object.values(effects)) effect.mockClear();
+    const writes: string[] = [];
+    const captureWrite = ({ sql }: { sql: string }) => {
+      const match = sql.match(/^(?:insert into|update|delete from) "([^"]+)"/i);
+      if (match) writes.push(match[1]);
+    };
+    appDb.on('query', captureWrite);
+
+    try {
+      setFlag(false);
+      expect(await updateComment(reply.commentId, {
+        note, ticket_id: randomUUID(), thread_id: randomUUID(), parent_comment_id: null,
+        collaboration_audience: 'shared_it', is_resolution: true,
+      })).toBeUndefined();
+      expect(await comments(tenant).where('comment_id', reply.commentId).first()).toMatchObject({
+        note, ticket_id: owner.ownerId, thread_id: root.threadId, parent_comment_id: root.commentId,
+        is_internal: true, is_resolution: false,
+      });
+      expect(await thread()).toEqual(originalThread);
+      expect((await getTicketConversation(owner.ownerId, conversationId))?.messages).toEqual(
+        expect.arrayContaining([expect.objectContaining({ comment_id: reply.commentId, note })]),
+      );
+      await expect(updateComment(reply.commentId, { is_internal: false })).rejects.toThrow('must remain internal');
+      await expect(updateComment(reply.commentId, { note: ' ' })).rejects.toThrow('Invalid conversation message');
+
+      expect(await toggleCommentReaction(reply.commentId, emoji)).toEqual({ added: true });
+      signIn(tech);
+      expect(await toggleCommentReaction(reply.commentId, emoji)).toEqual({ added: true });
+      expect(await reactions(tenant).pluck('user_id')).toEqual(expect.arrayContaining([user.userId, tech.userId]));
+      expect(await toggleCommentReaction(reply.commentId, emoji)).toEqual({ added: false });
+      expect(await reactions(tenant).pluck('user_id')).toEqual([user.userId]);
+      expect(await getCommentsReactionsBatch([reply.commentId])).toEqual({ reactions: {}, userNames: {} });
+
+      signIn(user);
+      expect(await deleteComment(root.commentId)).toBeUndefined();
+      expect(await comments(tenant).where('comment_id', root.commentId).first()).toMatchObject({
+        deleted_at: expect.any(Date), note: '[deleted]',
+      });
+      expect(await comments(tenant).where('comment_id', reply.commentId).first('note')).toEqual({ note });
+      expect(await deleteComment(reply.commentId)).toBeUndefined();
+      expect(await comments(tenant).where('comment_id', reply.commentId)).toEqual([]);
+      expect(await reactions(tenant)).toEqual([]);
+      expect(await thread()).toMatchObject({ ...originalThread, reply_count: 0 });
+    } finally {
+      appDb.removeListener('query', captureWrite);
+    }
+    expect(await sideEffects()).toEqual(before);
+    expect([...new Set(writes)].sort()).toEqual(['comment_reactions', 'comment_threads', 'comments']);
+    for (const effect of Object.values(effects)) expect(effect).not.toHaveBeenCalled();
+  });
+
+  it('conceals private roots and replies from seats, including a former staff author', async () => {
+    const { tenant, clientId, tech } = await world();
+    const boardId = await createBoard(tenant);
+    const owner = await createTicket(tenant, clientId, boardId);
+    const seat = await makeSeat(tenant, clientId, boardId);
+    signIn(tech);
+    const { conversationId } = await createViaAction(owner.ownerId);
+    const root = published(await postTicketConversationMessage(owner.ownerId, conversationId, messageInput()));
+    const reply = published(await replyToTicketConversationMessage(owner.ownerId, conversationId,
+      { ...messageInput(), parentCommentId: root.commentId }));
+    const before = await storedState(tenant);
+
+    signIn(seat);
+    expect(await getTicketConversation(owner.ownerId, conversationId)).toBeNull();
+    await expectConcealed(root.commentId);
+    await expectConcealed(reply.commentId);
+    signIn(tech);
+    const { arrangement_id } = await db('co_managed_seat_arrangements').where({ tenant, client_id: clientId }).first();
+    await db.transaction(async (trx) => {
+      await retainBuiltinResolverSubject(trx, { tenant, userId: tech.userId }, CO_MANAGED_SEAT_RESOLVER_ID);
+      await trx('co_managed_seat_assignments').insert({
+        tenant, assignment_id: randomUUID(), arrangement_id, user_id: tech.userId, state: 'active',
+      });
+    });
+    expect(await resolveConversationAccess(owner, tech, { db })).toMatchObject({ status: 'allowed', audiences: ['shared_it'] });
+    await expectConcealed(root.commentId);
+    await expectConcealed(reply.commentId);
+    expect(await storedState(tenant)).toEqual(before);
+  });
+
+  it('uses ordinary permissions for staff and for seats in readable shared IT conversations', async () => {
+    const { tenant, clientId, tech } = await world();
+    const boardId = await createBoard(tenant);
+    const owner = await createTicket(tenant, clientId, boardId);
+    const seat = await makeSeat(tenant, clientId, boardId);
+    signIn(tech);
+    const { conversationId } = await createViaAction(owner.ownerId, actionInput({ audience: 'shared_it' }));
+    const root = published(await postTicketConversationMessage(owner.ownerId, conversationId, messageInput()));
+    const before = await storedState(tenant);
+    signIn(seat);
+    expect(await getTicketConversation(owner.ownerId, conversationId)).not.toBeNull();
+    expect(await updateComment(root.commentId, { note })).toMatchObject({ actionError: expect.stringMatching(/own comments/i) });
+    expect(await deleteComment(root.commentId)).toMatchObject({ actionError: expect.stringMatching(/own comments/i) });
+    expect(await storedState(tenant)).toEqual(before);
+    expect(await toggleCommentReaction(root.commentId, emoji)).toEqual({ added: true });
+    const reply = published(await replyToTicketConversationMessage(owner.ownerId, conversationId,
+      { ...messageInput(), parentCommentId: root.commentId }));
+    expect(await updateComment(reply.commentId, { note })).toBeUndefined();
+    expect(await comments(tenant).where('comment_id', reply.commentId).first('note')).toEqual({ note });
+    const leaf = published(await postTicketConversationMessage(owner.ownerId, conversationId, messageInput()));
+    expect(await deleteComment(leaf.commentId)).toBeUndefined();
+    expect(await comments(tenant).where('comment_id', leaf.commentId)).toEqual([]);
+    expect(await db('comment_threads').where({ tenant, thread_id: leaf.threadId })).toEqual([]);
+    const afterSeatEdit = await storedState(tenant);
+    await db('co_managed_seat_board_scopes').where({ tenant, board_id: boardId }).delete();
+    await expectConcealed(reply.commentId);
+    expect(await storedState(tenant)).toEqual(afterSeatEdit);
+
+    signIn(tech);
+    await db('role_permissions').where({ tenant }).whereIn('role_id',
+      db('user_roles').where({ tenant, user_id: tech.userId }).select('role_id'),
+    ).whereIn('permission_id', db('permissions').where({ tenant, action: 'update' }).select('permission_id')).delete();
+    const readOnlyState = await storedState(tenant);
+    expect(await getTicketConversation(owner.ownerId, conversationId)).not.toBeNull();
+    expect(await updateComment(root.commentId, { note })).toMatchObject({ permissionError: expect.any(String) });
+    expect(await deleteComment(root.commentId)).toMatchObject({ permissionError: expect.any(String) });
+    expect(await storedState(tenant)).toEqual(readOnlyState);
+  });
+
+  it('conceals a revoked author, a closed capability, and missing or foreign IDs with no writes', async () => {
+    const { tenant, owner, tech } = await world();
+    const outsider = await world();
+    signIn(outsider.tech);
+    const other = await createViaAction(outsider.owner.ownerId);
+    const foreign = published(await postTicketConversationMessage(outsider.owner.ownerId, other.conversationId, messageInput()));
+    signIn(tech);
+    const { conversationId } = await createViaAction(owner.ownerId);
+    const root = published(await postTicketConversationMessage(owner.ownerId, conversationId, messageInput()));
+    expect(await toggleCommentReaction(root.commentId, emoji)).toEqual({ added: true });
+    const before = await storedState(tenant);
+    const foreignBefore = await storedState(outsider.tenant);
+    const client = await createUser(tenant, ['read', 'update'], 'client');
+    signIn(client, 'client');
+    await expectConcealed(root.commentId);
+    signIn(tech);
+    await expectConcealed(foreign.commentId);
+    await expectConcealed(randomUUID());
+    await expectConcealed('invalid-id');
+
+    process.env.FORCE_CAPABILITIES = 'ticket-conversations:off';
+    await expectConcealed(root.commentId);
+    delete process.env.FORCE_CAPABILITIES;
+
+    await db('role_permissions').where({ tenant }).whereIn('permission_id',
+      db('permissions').where({ tenant, action: 'read' }).select('permission_id'),
+    ).delete();
+    expect(await getTicketConversation(owner.ownerId, conversationId)).toBeNull();
+    await expectConcealed(root.commentId);
+    expect(await storedState(tenant)).toEqual(before);
+    expect(await storedState(outsider.tenant)).toEqual(foreignBefore);
+  });
+
+  it('keeps main-stream edit, reaction and deletion working with the kill switch on', async () => {
+    const { tenant, owner } = await world();
+    const user = await createUser(tenant, ['read', 'update', 'delete']);
+    signIn(user);
+    const native = await Comment.insertRecord(appDb, tenant, {
+      ticket_id: owner.ownerId, user_id: user.userId, author_type: 'internal',
+      note: 'Native note', is_internal: true, is_resolution: false,
+    });
+    const id = native.comment_id!;
+    process.env.FORCE_CAPABILITIES = 'ticket-conversations:off';
+    expect(await updateComment(id, { note })).toBeUndefined();
+    expect(await comments(tenant).where('comment_id', id).first('note')).toEqual({ note });
+    expect(await toggleCommentReaction(id, emoji)).toEqual({ added: true });
+    expect(await reactions(tenant).pluck('user_id')).toEqual([user.userId]);
+    expect(await deleteComment(id)).toBeUndefined();
+    expect(await comments(tenant).where('comment_id', id)).toEqual([]);
+    expect(await reactions(tenant)).toEqual([]);
   });
 });
 
