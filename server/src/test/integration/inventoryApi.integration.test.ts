@@ -811,22 +811,38 @@ describe('inventory REST API (integration)', () => {
       const fixture = await seedFixture();
       await table(fixture.tenantId, 'default_billing_settings').insert({ tenant: fixture.tenantId, default_currency_code: 'CAD' });
       const created = await create(fixture, {
+        vendor_id: fixture.vendorId.toUpperCase(),
         po_id: fixture.poId,
         bill_date: '2026-11-11',
         notes: 'Invoice received',
         lines: [
-          { service_id: fixture.stockedServiceId, quantity: 2, unit_cost: 200 },
+          { service_id: fixture.stockedServiceId, quantity: 3, unit_cost: 200 },
           { description: 'Freight', quantity: 1, unit_cost: 25 },
         ],
       });
       expect(created.status).toBe(201);
       const { data: bill } = await created.json();
-      expect(bill).toMatchObject({ status: 'draft', total_amount: 425, currency_code: 'EUR' });
+      expect(bill).toMatchObject({ status: 'draft', total_amount: 625, currency_code: 'EUR' });
+      const billRow = await table(fixture.tenantId, 'vendor_bills').where({ bill_id: bill.bill_id }).first();
+      expect(billRow).toMatchObject({
+        vendor_id: fixture.vendorId, po_id: fixture.poId, currency_code: 'EUR',
+      });
+      expect(Number(billRow.total_amount)).toBe(625);
+      const lines = await table(fixture.tenantId, 'vendor_bill_lines')
+        .where({ bill_id: bill.bill_id }).orderBy('unit_cost');
+      expect(lines.map((line) => ({
+        service_id: line.service_id,
+        quantity: Number(line.quantity),
+        unit_cost: Number(line.unit_cost),
+      }))).toEqual([
+        { service_id: null, quantity: 1, unit_cost: 25 },
+        { service_id: fixture.stockedServiceId, quantity: 3, unit_cost: 200 },
+      ]);
 
       const stored = await detail(fixture, bill.bill_id);
       expect(stored.status).toBe(200);
       expect((await stored.json()).data).toMatchObject({
-        total_amount: 425,
+        total_amount: 625,
         currency_code: 'EUR',
         po_id: fixture.poId,
         po_number: `PO-${fixture.poId.slice(0, 8)}`,
@@ -835,7 +851,7 @@ describe('inventory REST API (integration)', () => {
         variance_vs_received_cents: null,
         lines: expect.arrayContaining([
           expect.objectContaining({
-            service_id: fixture.stockedServiceId, quantity: 2, unit_cost: 200, amount: 400,
+            service_id: fixture.stockedServiceId, quantity: 3, unit_cost: 200, amount: 600,
             po_unit_cost: 180, line_variance_cents: null,
           }),
           expect.objectContaining({
@@ -884,7 +900,9 @@ describe('inventory REST API (integration)', () => {
         const created = await fromPo(fixture, billNumber, fixture.poId, currencyCode);
         expect(created.status).toBe(201);
         const { data: bill } = await created.json();
-        expect(bill).toMatchObject({ po_id: fixture.poId, total_amount: 180, currency_code: 'USD' });
+        expect(bill).toMatchObject({
+          vendor_id: fixture.vendorId, po_id: fixture.poId, total_amount: 180, currency_code: 'USD',
+        });
         const stored = await detail(fixture, bill.bill_id);
         expect(stored.status).toBe(200);
         expect((await stored.json()).data).toMatchObject({
@@ -973,12 +991,46 @@ describe('inventory REST API (integration)', () => {
       expect((await table(fixture.tenantId, 'vendor_bills').where({ bill_id: rolledBack }).first()).status).toBe('draft');
     });
 
+    it.each([
+      { label: 'omitted currency', currency_code: undefined },
+      { label: 'explicit PO currency', currency_code: 'USD' },
+    ])('rejects a direct bill linked to another vendor’s purchase order with $label', async ({ currency_code }) => {
+      const fixture = await seedFixture();
+      const otherVendorId = randomUUID();
+      await table(fixture.tenantId, 'vendors').insert({
+        tenant: fixture.tenantId,
+        vendor_id: otherVendorId,
+        vendor_name: 'Other Inventory Test Vendor',
+        is_active: true,
+      });
+
+      const response = await create(fixture, {
+        vendor_id: otherVendorId,
+        po_id: fixture.poId,
+        currency_code,
+        lines: [{ service_id: fixture.stockedServiceId, quantity: 1, unit_cost: 200 }],
+      });
+
+      expect(response.status).toBe(400);
+      expect((await response.json()).error.details).toEqual([
+        expect.objectContaining({ path: ['po_id'] }),
+      ]);
+      expect(await table(fixture.tenantId, 'vendor_bills')).toEqual([]);
+      expect(await table(fixture.tenantId, 'vendor_bill_lines')).toEqual([]);
+    });
+
     it('T005 maps guard failures and rolls back both bill and lines', async () => {
       const fixture = await seedFixture();
       expect((await create(fixture)).status).toBe(201);
       const cases = [
-        { input: { vendor_id: randomUUID() }, status: 404 },
-        { input: { po_id: randomUUID() }, status: 404 },
+        {
+          input: { vendor_id: randomUUID(), po_id: fixture.poId, lines: [{ quantity: 1, unit_cost: 1 }] },
+          status: 404,
+        },
+        {
+          input: { po_id: randomUUID(), lines: [{ quantity: 1, unit_cost: 1 }] },
+          status: 404,
+        },
         { input: { bill_number: '  ' }, status: 400, path: ['bill_number'] },
         { input: { vendor_id: undefined }, status: 400, path: ['vendor_id'] },
         { input: { currency_code: undefined, bill_number: 'No currency' }, status: 400, path: ['currency_code'] },

@@ -62,6 +62,7 @@ function vendorBillActionErrorFrom(error: unknown): VendorBillActionError | null
         return actionError('Receive stock on this purchase order before creating a vendor bill from it.', 'features/inventory:errors.vendorBills.receiveStockFirst');
       case 'duplicateNumber':
         return actionError(error.message, 'features/inventory:errors.vendorBills.duplicateNumber');
+      case 'poVendorMismatch':
       case 'serviceNotFound':
         return vendorBillRecordInvalid();
       default:

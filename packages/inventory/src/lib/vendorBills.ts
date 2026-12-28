@@ -5,7 +5,7 @@ import { resolveConfiguredTenantCurrency, resolveTenantCurrency } from './tenant
 import { queueVendorBillAutoExport } from './vendorBillAutoExport';
 
 type VendorBillErrorCode =
-  | 'billNotFound' | 'vendorNotFound' | 'poNotFound'
+  | 'billNotFound' | 'vendorNotFound' | 'poNotFound' | 'poVendorMismatch'
   | 'vendorRequired' | 'numberRequired' | 'invalidQuantity' | 'invalidCost'
   | 'invalidTotal' | 'invalidDate' | 'currencyRequired' | 'currencyMismatch' | 'serviceNotFound'
   | 'nothingReceived' | 'invalidTransition' | 'duplicateNumber';
@@ -191,7 +191,7 @@ async function insertVendorBill(
   if (!billNumber) throw new VendorBillError('numberRequired', 'bill_number is required', ['bill_number']);
 
   const db = tenantDb(trx, tenant);
-  const vendor = await db.table('vendors').where({ vendor_id: input.vendor_id }).first('payment_terms');
+  const vendor = await db.table('vendors').where({ vendor_id: input.vendor_id }).first('vendor_id', 'payment_terms');
   if (!vendor) throw new VendorBillError('vendorNotFound', 'Vendor not found', ['vendor_id']);
 
   const billDate = input.bill_date ? parseBillDate(input.bill_date, 'bill_date') : new Date();
@@ -204,6 +204,9 @@ async function insertVendorBill(
     ? await db.table<BillPurchaseOrder>('purchase_orders').where({ po_id: input.po_id }).first()
     : null);
   if (input.po_id && !po) throw new VendorBillError('poNotFound', 'Purchase order not found', ['po_id']);
+  if (po && po.vendor_id !== vendor.vendor_id) {
+    throw new VendorBillError('poVendorMismatch', 'Purchase order belongs to a different vendor', ['po_id']);
+  }
   const currency = input.currency_code ?? po?.currency_code ?? (options.legacyCurrencyFallback
     ? await resolveTenantCurrency(trx, tenant)
     : await resolveConfiguredTenantCurrency(trx, tenant));
