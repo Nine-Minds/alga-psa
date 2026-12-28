@@ -662,6 +662,7 @@ describe('historical activity assumptions', () => {
     expect(assumptions['hourly-line:shared-service']).toEqual({
       flat: 0,
       overrides: { 0: 0, 1: 1, 2: 0 },
+      entries_per_period: 1,
     });
   });
 
@@ -716,7 +717,21 @@ describe('historical activity assumptions', () => {
     expect(assumptions['block-line:support']).toEqual({
       flat: 0,
       overrides: { 0: 0, 1: 14 },
+      entries_per_period: 1,
     });
+  });
+
+  it('omits shape when zero-minute history or a usage service cannot establish it', () => {
+    const assumptions = aggregateActivityAssumptions({
+      scenario,
+      periods,
+      mode: 'average',
+      timeRows: [{ contract_line_id: 'hourly-origin', service_id: 'shared-service', entry_date: '2026-06-15' }],
+      usageRows: [{ service_id: 'usage-service', usage_date: '2026-06-15', quantity: 3 }],
+    });
+    expect(assumptions['hourly-line:shared-service']).toEqual({ flat: 0 });
+    expect(assumptions['usage-line:usage-service']).toEqual({ flat: 1 });
+    expect(assumptions['second-hourly-line:shared-service']).toBeUndefined();
   });
 
   it('keeps average mode on the window the work falls in', () => {

@@ -50,6 +50,8 @@ import {
   getRecentContractSimulationAssumptions,
   runContractSimulation,
 } from "@alga-psa/billing/actions/contractSimulationActions";
+import type { ActivityShapeField } from "../../../lib/billing/simulator/activityShape";
+import { readScenarioSession, scenarioSessionKey } from "../../../lib/billing/simulator/scenarioSession";
 import ScenarioPanel from "./ScenarioPanel";
 import AssumptionsPanel, {
   type AssumptionPrefillFeedback,
@@ -93,6 +95,7 @@ const ContractSimulatorWorkspace: React.FC<ContractSimulatorWorkspaceProps> = ({
   const { t } = useTranslation("msp/contracts");
   const { formatCurrency } = useFormatters();
   const hasSimulatorAccess = useTierFeature(TIER_FEATURES.CONTRACT_SIMULATOR);
+  const workspaceRef = useRef<HTMLDivElement>(null);
   const scenarioRevisionRef = useRef(0);
   const lastProjectedScenarioRef = useRef<string | null>(null);
   const appliedScenarioRef = useRef<string | null>(null);
@@ -119,6 +122,7 @@ const ContractSimulatorWorkspace: React.FC<ContractSimulatorWorkspaceProps> = ({
   const [horizonCount, setHorizonCount] = useState(6);
   const [compareEnabled, setCompareEnabled] = useState(false);
   const [isSimulating, setIsSimulating] = useState(false);
+  const [scenarioSessionFeedback, setScenarioSessionFeedback] = useState<{ error: boolean; message: string } | null>(null);
   const [runError, setRunError] = useState<string | null>(null);
   const [result, setResult] = useState<ContractSimulationResult | null>(null);
   const [baselineResult, setBaselineResult] =
@@ -322,6 +326,85 @@ const ContractSimulatorWorkspace: React.FC<ContractSimulatorWorkspaceProps> = ({
     [updateWorking],
   );
 
+  const handleShapeChange = useCallback(
+    (key: string, field: ActivityShapeField, value: number | undefined) => {
+      setPrefillFeedback(null);
+      updateWorking((draft) => {
+        const assumption = draft.assumptions[key] ?? { flat: 0 };
+        if (value === undefined) delete assumption[field];
+        else assumption[field] = value;
+        draft.assumptions[key] = assumption;
+      });
+    },
+    [updateWorking],
+  );
+
+  const validateShapeInputs = useCallback(() => {
+    const invalid = workspaceRef.current?.querySelector<HTMLInputElement>(
+      '[data-activity-shape][aria-invalid="true"]',
+    );
+    invalid?.focus();
+    return !invalid;
+  }, []);
+
+  const saveScenario = () => {
+    if (!working || !pristine || !validateShapeInputs()) return;
+    try {
+      window.sessionStorage.setItem(
+        scenarioSessionKey(pristine, clientContractId),
+        JSON.stringify({ ...working, horizon: { ...working.horizon, period_count: horizonCount } }),
+      );
+      setScenarioSessionFeedback({
+        error: false,
+        message: t("contractSimulator.scenario.savedInTab", { defaultValue: "Scenario saved in this tab." }),
+      });
+    } catch {
+      setScenarioSessionFeedback({
+        error: true,
+        message: t("contractSimulator.scenario.saveFailed", { defaultValue: "This browser couldn’t save the scenario." }),
+      });
+    }
+  };
+
+  const reloadScenario = () => {
+    if (!pristine) return;
+    try {
+      const json = window.sessionStorage.getItem(scenarioSessionKey(pristine, clientContractId));
+      if (!json) {
+        setScenarioSessionFeedback({
+          error: true,
+          message: t("contractSimulator.scenario.noSavedScenario", { defaultValue: "There’s no saved scenario for this contract in this tab." }),
+        });
+        return;
+      }
+      const saved = readScenarioSession(json, pristine);
+      updateWorking((draft) => {
+        if (readOnlyScenario) {
+          // The wizard owns the current draft's contract terms.
+          for (const key of Object.keys(draft.assumptions)) {
+            if (saved.assumptions[key]) draft.assumptions[key] = saved.assumptions[key];
+          }
+          draft.horizon = saved.horizon;
+        } else {
+          Object.assign(draft, saved);
+        }
+      });
+      setHorizonCount(saved.horizon.period_count);
+      setPrefillFeedback(null);
+      setPrefillPeriodLabels([]);
+      setActualReplayInvoices([]);
+      setScenarioSessionFeedback({
+        error: false,
+        message: t("contractSimulator.scenario.reloaded", { defaultValue: "Saved scenario loaded." }),
+      });
+    } catch {
+      setScenarioSessionFeedback({
+        error: true,
+        message: t("contractSimulator.scenario.reloadFailed", { defaultValue: "This browser couldn’t load the saved scenario." }),
+      });
+    }
+  };
+
   const handleResetAll = useCallback(() => {
     if (!pristine) return;
     scenarioRevisionRef.current += 1;
@@ -374,12 +457,24 @@ const ContractSimulatorWorkspace: React.FC<ContractSimulatorWorkspaceProps> = ({
       kind: AssumptionPrefillFeedback["kind"],
     ) => {
       const before = working?.assumptions ?? {};
+      const prefills = Object.fromEntries(
+        Object.entries(prefill.assumptions).map(([key, value]) => [key, {
+          entries_per_period: before[key]?.entries_per_period,
+          after_hours_percent: before[key]?.after_hours_percent,
+          overrides: undefined,
+          ...value,
+        }]),
+      );
       const changed = Object.fromEntries(
-        Object.entries(prefill.assumptions)
+        Object.entries(prefills)
           .filter(
-            ([key, value]) =>
-              JSON.stringify(before[key] ?? { flat: 0 }) !==
-              JSON.stringify(value),
+            ([key, value]) => {
+              const prior = before[key];
+              return (prior?.flat ?? 0) !== value.flat ||
+                prior?.entries_per_period !== value.entries_per_period ||
+                prior?.after_hours_percent !== value.after_hours_percent ||
+                JSON.stringify(prior?.overrides ?? {}) !== JSON.stringify(value.overrides ?? {});
+            },
           )
           .map(([key, value]) => [
             key,
@@ -399,7 +494,7 @@ const ContractSimulatorWorkspace: React.FC<ContractSimulatorWorkspaceProps> = ({
         updateWorking((draft) => {
           draft.assumptions = {
             ...draft.assumptions,
-            ...prefill.assumptions,
+            ...prefills,
           };
           if (prefill.horizon) draft.horizon = prefill.horizon;
         });
@@ -472,7 +567,7 @@ const ContractSimulatorWorkspace: React.FC<ContractSimulatorWorkspaceProps> = ({
   );
 
   const handleSimulate = useCallback(async () => {
-    if (!working || !pristine) return;
+    if (!working || !pristine || !validateShapeInputs()) return;
     const revisionAtStart = scenarioRevisionRef.current;
     setIsSimulating(true);
     setRunError(null);
@@ -526,7 +621,7 @@ const ContractSimulatorWorkspace: React.FC<ContractSimulatorWorkspaceProps> = ({
     } finally {
       setIsSimulating(false);
     }
-  }, [working, pristine, horizonCount, compareEnabled]);
+  }, [working, pristine, horizonCount, compareEnabled, validateShapeInputs]);
 
   // A replacement scenario arrived while a projection was on screen: re-run it
   // so the totals describe the scenario in hand instead of waiting for someone
@@ -669,7 +764,7 @@ const ContractSimulatorWorkspace: React.FC<ContractSimulatorWorkspaceProps> = ({
   }
 
   return (
-    <div className="relative overflow-hidden">
+    <div ref={workspaceRef} className="relative overflow-hidden">
       <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[390px_minmax(0,1fr)]">
         <div className="flex flex-col gap-4">
           {/* Absent on scenarios persisted before billing_identity existed. */}
@@ -681,6 +776,7 @@ const ContractSimulatorWorkspace: React.FC<ContractSimulatorWorkspaceProps> = ({
             periodCount={horizonCount}
             periodLabels={periodLabels}
             onFlatChange={handleFlatAssumptionChange}
+            onShapeChange={handleShapeChange}
             onOverrideChange={handleOverrideChange}
             onUseRecentAverages={() => void handleUseRecentAverages()}
             onReplay={(start, end) => void handleReplay(start, end)}
@@ -778,6 +874,12 @@ const ContractSimulatorWorkspace: React.FC<ContractSimulatorWorkspaceProps> = ({
                 }}
               />
             )}
+            <Button id="save-simulator-scenario" variant="outline" size="sm" onClick={saveScenario}>
+              {t("contractSimulator.scenario.saveScenario", { defaultValue: "Save scenario" })}
+            </Button>
+            <Button id="reload-simulator-scenario" variant="ghost" size="sm" onClick={reloadScenario}>
+              {t("contractSimulator.scenario.reloadScenario", { defaultValue: "Load saved scenario" })}
+            </Button>
             <div className="ml-auto flex items-center gap-1.5 text-xs text-[rgb(var(--color-text-400))]">
               {projectionStale ? (
                 <>
@@ -810,6 +912,11 @@ const ContractSimulatorWorkspace: React.FC<ContractSimulatorWorkspaceProps> = ({
             </div>
           </div>
 
+          {scenarioSessionFeedback && (
+            <p role={scenarioSessionFeedback.error ? "alert" : "status"} className="px-1 text-xs text-[rgb(var(--color-text-600))]">
+              {scenarioSessionFeedback.message}
+            </p>
+          )}
           {runError && (
             <Alert variant="destructive">
               <AlertDescription>{runError}</AlertDescription>

@@ -138,10 +138,15 @@ function scenarioFor(line: ScenarioLine): ContractScenario {
 }
 
 /** The charge the simulator produces for one invoice window of this line. */
-async function simulatedHourlyCharge(line: ScenarioLine) {
+async function simulatedHourlyCharge(
+  line: ScenarioLine,
+  assumption = { flat: ASSUMED_HOURS } as ContractScenario["assumptions"][string],
+) {
+  const scenario = scenarioFor(line);
+  scenario.assumptions[assumptionKey(LINE_KEY, SERVICE_ID)] = assumption;
   const diagnostics: SimulationDiagnostic[] = [];
   const source = new ScenarioChargeSource({
-    scenario: scenarioFor(line),
+    scenario,
     line,
     lineFacts: {
       tenantId: "tenant-1",
@@ -246,6 +251,18 @@ const billedShape = (charges: Awaited<ReturnType<typeof simulatedHourlyCharge>>[
   }));
 
 describe("simulated hourly minimum / rounding", () => {
+  it("applies minimums per nonempty split when the requested count exceeds worked minutes", async () => {
+    const line = scenarioLine({ minimum_billable_time: 15, round_up_to_nearest: 0 });
+    const { charges } = await simulatedHourlyCharge(line, { flat: 2.5 / 60, entries_per_period: 10 });
+    expect(charges.map((charge) => charge.workItemSnapshot?.billedMinutes)).toEqual([15, 15]);
+  });
+
+  it("produces no hourly charge at zero assumed hours even with a minimum and entry count", async () => {
+    const line = scenarioLine({ minimum_billable_time: 15 });
+    await expect(simulatedHourlyCharge(line, { flat: 0, entries_per_period: 10 }))
+      .rejects.toThrow("the scenario produced no hourly charge");
+  });
+
   it("carries the line's own terms into the charge facts", async () => {
     const { facts } = await simulatedHourlyCharge(
       scenarioLine({ minimum_billable_time: 0, round_up_to_nearest: 0 }),

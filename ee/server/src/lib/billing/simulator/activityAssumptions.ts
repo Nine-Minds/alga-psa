@@ -11,6 +11,12 @@ import type {
 } from "@alga-psa/types";
 import { tenantDb } from "@alga-psa/db";
 import { toISODate, toPlainDate } from "@alga-psa/core";
+import { loadPoolBusinessHoursSchedule } from "@alga-psa/shared/billingClients/bucketUsageService";
+import {
+  segmentSpanByBusinessHours,
+  type BusinessHoursScheduleInput,
+} from "@alga-psa/shared/lib/businessHours/businessHoursSegmentation";
+import { hasAfterHoursRule, scenarioPoolForService } from "./scenarioPools";
 import { assumptionKey } from "./syntheticActivity";
 import {
   assignServicePeriodsToInvoicePeriods,
@@ -229,6 +235,7 @@ export function aggregateActivityAssumptions(input: {
   timeRows: HistoricalTimeActivityRow[];
   usageRows: HistoricalUsageActivityRow[];
   mode: "average" | "replay";
+  schedules?: ReadonlyMap<string, BusinessHoursScheduleInput>;
 }): Record<string, ScenarioAssumption> {
   const { scenario, periods, timeRows, usageRows, mode } = input;
   const replayIndexer =
@@ -240,6 +247,7 @@ export function aggregateActivityAssumptions(input: {
       ? replayIndexer.indexFor(line, date)
       : periodIndexForDate(periods, date);
   const values = new Map<string, number[]>();
+  const shapes = new Map<string, { entries: number; worked: number; afterHours: number }>();
   const add = (key: string, periodIndex: number, value: number) => {
     if (periodIndex < 0 || !Number.isFinite(value)) return;
     const perPeriod = values.get(key) ?? Array(periods.length).fill(0);
@@ -255,11 +263,32 @@ export function aggregateActivityAssumptions(input: {
       "time",
     );
     if (!line) continue;
-    add(
-      assumptionKey(line.key, row.service_id),
-      indexOf(line, row.entry_date),
-      durationMinutes(row) / 60,
-    );
+    const key = assumptionKey(line.key, row.service_id);
+    const index = indexOf(line, row.entry_date);
+    const minutes = durationMinutes(row);
+    add(key, index, minutes / 60);
+    if (index < 0 || !Number.isFinite(minutes) || minutes <= 0) continue;
+    if (!line.services.some((service) =>
+      service.service_id === row.service_id && service.item_kind !== "product" &&
+      (service.configuration.configuration_type === "Hourly" ||
+        service.configuration.configuration_type === "Bucket")
+    )) continue;
+
+    const shape = shapes.get(key) ?? { entries: 0, worked: 0, afterHours: 0 };
+    shape.entries += 1;
+    shapes.set(key, shape);
+    const pool = scenarioPoolForService(line, row.service_id);
+    const schedule = hasAfterHoursRule(pool) && input.schedules?.get(pool.business_hours_schedule_id);
+    if (!schedule || !row.start_time || !row.end_time) continue;
+    const start = new Date(row.start_time);
+    const end = new Date(row.end_time);
+    if (!(end.getTime() > start.getTime())) continue;
+    shape.worked += end.getTime() - start.getTime();
+    for (const segment of segmentSpanByBusinessHours(schedule, start, end)) {
+      if (!segment.isBusinessHours) {
+        shape.afterHours += segment.end.getTime() - segment.start.getTime();
+      }
+    }
   }
   for (const row of usageRows) {
     const line = activityLine(
@@ -278,6 +307,7 @@ export function aggregateActivityAssumptions(input: {
 
   const assumptions: Record<string, ScenarioAssumption> = {};
   for (const [key, perPeriod] of values) {
+    const shape = shapes.get(key);
     assumptions[key] =
       mode === "average"
         ? {
@@ -291,6 +321,12 @@ export function aggregateActivityAssumptions(input: {
               perPeriod.map((value, index) => [index, value]),
             ),
           };
+    if (shape) {
+      assumptions[key].entries_per_period = Math.max(1, Math.round(shape.entries / periods.length));
+      if (shape.worked > 0) {
+        assumptions[key].after_hours_percent = 100 * (shape.afterHours / shape.worked);
+      }
+    }
   }
   return assumptions;
 }
@@ -304,8 +340,10 @@ async function loadActivityRows(
 ): Promise<{
   timeRows: HistoricalTimeActivityRow[];
   usageRows: HistoricalUsageActivityRow[];
+  schedules: ReadonlyMap<string, BusinessHoursScheduleInput>;
 }> {
-  if (periods.length === 0) return { timeRows: [], usageRows: [] };
+  const schedules = new Map<string, BusinessHoursScheduleInput>();
+  if (periods.length === 0) return { timeRows: [], usageRows: [], schedules };
   const db = tenantDb(knex, tenant);
   const start = periods[0].start;
   const end = periods[periods.length - 1].endExclusive;
@@ -343,7 +381,17 @@ async function loadActivityRows(
           .select("contract_line_id", "service_id", "usage_date", "quantity")
       : Promise.resolve([]),
   ]);
-  return { timeRows, usageRows };
+  const scheduleIds = new Set<string>();
+  for (const row of timeRows) {
+    const line = activityLine(scenario, row.service_id, row.contract_line_id, "time");
+    const pool = line && scenarioPoolForService(line, row.service_id);
+    if (pool && hasAfterHoursRule(pool)) scheduleIds.add(pool.business_hours_schedule_id);
+  }
+  await Promise.all(Array.from(scheduleIds, async (scheduleId) => {
+    const schedule = await loadPoolBusinessHoursSchedule(knex, tenant, scheduleId);
+    if (schedule) schedules.set(scheduleId, schedule);
+  }));
+  return { timeRows, usageRows, schedules };
 }
 
 /**

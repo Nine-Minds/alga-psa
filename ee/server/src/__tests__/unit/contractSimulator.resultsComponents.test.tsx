@@ -262,6 +262,20 @@ describe("contract simulator result components", () => {
       ],
       assumptions: { "line-1:service-1": { flat: 2 } },
     } as unknown as ContractScenario;
+    scenario.lines[0].contract_line_name = "Monthly support";
+    const pool = {
+      pool_id: "pool-1",
+      pool_name: "Support hours",
+      covers_all_services: true,
+      total_minutes: 600,
+      billing_period: "monthly",
+      overage_rate: 15000,
+      allow_rollover: false,
+      after_hours_multiplier: 2,
+      business_hours_schedule_id: "schedule-1",
+      members: [],
+    };
+    const shape = vi.fn();
     const flat = vi.fn();
     const override = vi.fn();
     const recent = vi.fn();
@@ -272,6 +286,7 @@ describe("contract simulator result components", () => {
         periodCount={2}
         periodLabels={["Aug", "Sep"]}
         onFlatChange={flat}
+        onShapeChange={shape}
         onOverrideChange={override}
         onUseRecentAverages={recent}
         onReplay={replay}
@@ -280,6 +295,13 @@ describe("contract simulator result components", () => {
         prefillFeedback={null}
       />,
     );
+    const entries = screen.getByRole("spinbutton", { name: /Entries per period.*Remote support/ });
+    expect(screen.queryByRole("spinbutton", { name: /After-hours %/ })).toBeNull();
+    fireEvent.change(entries, { target: { value: "2.5" } });
+    expect(entries).toHaveAttribute("aria-invalid", "true");
+    expect(shape).not.toHaveBeenCalled();
+    fireEvent.change(entries, { target: { value: "3" } });
+    expect(shape).toHaveBeenCalledWith("line-1:service-1", "entries_per_period", 3);
     fireEvent.change(
       screen.getByLabelText(
         "Assumed hrs per service period — Remote support",
@@ -315,10 +337,15 @@ describe("contract simulator result components", () => {
 
     rerender(
       <AssumptionsPanel
-        scenario={scenario}
+        scenario={{
+          ...scenario,
+          lines: [{ ...scenario.lines[0], pools: [pool] }],
+          assumptions: { "line-1:service-1": { flat: 3, after_hours_percent: 0 } },
+        }}
         periodCount={2}
         periodLabels={["Aug", "Sep"]}
         onFlatChange={flat}
+        onShapeChange={shape}
         onOverrideChange={override}
         onUseRecentAverages={recent}
         onReplay={replay}
@@ -342,6 +369,14 @@ describe("contract simulator result components", () => {
         }}
       />,
     );
+    const afterHours = screen.getByRole("spinbutton", { name: /After-hours %.*Remote support/ });
+    expect(afterHours).toHaveValue(0);
+    fireEvent.change(afterHours, { target: { value: "100" } });
+    expect(shape).toHaveBeenCalledWith("line-1:service-1", "after_hours_percent", 100);
+    fireEvent.change(afterHours, { target: { value: "101" } });
+    expect(afterHours).toHaveAttribute("aria-invalid", "true");
+    fireEvent.change(afterHours, { target: { value: "" } });
+    expect(shape).toHaveBeenLastCalledWith("line-1:service-1", "after_hours_percent", undefined);
     expect(
       screen.getByText(/Activity average loaded from 2026-05-01 – 2026-07-31/),
     ).toBeInTheDocument();

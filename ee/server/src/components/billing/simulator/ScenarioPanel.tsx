@@ -5,6 +5,9 @@ import { isSupportedContractCadenceFrequency } from "@alga-psa/shared/billingCli
 import React, { useEffect, useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { Button } from "@alga-psa/ui/components/Button";
+import { Dialog, DialogContent } from "@alga-psa/ui/components/Dialog";
+import { Input } from "@alga-psa/ui/components/Input";
+import { Checkbox } from "@alga-psa/ui/components/Checkbox";
 import { DatePicker } from "@alga-psa/ui/components/DatePicker";
 import { UnitOfMeasureInput } from "@alga-psa/ui/components/UnitOfMeasureInput";
 import { currencyFractionDigits, toCalendarDateString } from "@alga-psa/core";
@@ -32,6 +35,12 @@ import type {
   ScenarioPricingSchedule,
   ScenarioServiceConfig,
 } from "@alga-psa/types";
+
+import {
+  lineOwnedPoolEditTarget,
+  updateLineOwnedPool,
+  type ScenarioPoolTerms,
+} from "../../../lib/billing/simulator/scenarioPools";
 
 interface ScenarioPanelProps {
   lines: ScenarioLine[];
@@ -313,6 +322,101 @@ const fieldClass =
 const fieldLabelClass =
   "flex min-w-0 flex-col gap-1 text-[11px] font-medium text-[rgb(var(--color-text-500))]";
 
+function PoolTermsEditor({ pool, isUsage, currencyCode, onClose, onApply }: {
+  pool: ScenarioPoolTerms & { pool_name: string | null };
+  isUsage: boolean;
+  currencyCode: string;
+  onClose: () => void;
+  onApply: (terms: ScenarioPoolTerms) => void;
+}) {
+  const { t } = useTranslation("msp/contracts");
+  const factor = isUsage ? 1 : 60;
+  const [quantity, setQuantity] = useState(String(pool.total_minutes / factor));
+  const [overage, setOverage] = useState(String(pool.overage_rate / 100));
+  const [rollover, setRollover] = useState(pool.allow_rollover);
+  const title = t("contractSimulator.scenario.editPool", { defaultValue: "Edit included pool" });
+  const formId = "scenario-pool-terms-form";
+
+  return (
+    <Dialog
+      id="scenario-pool-editor"
+      isOpen
+      onClose={onClose}
+      title={pool.pool_name || title}
+      className="max-w-sm"
+      footer={
+        <div className="flex justify-end gap-2">
+          <Button id="cancel-scenario-pool-edit" type="button" variant="outline" onClick={onClose}>
+            {t("contractSimulator.scenario.cancelPoolEdit", { defaultValue: "Cancel" })}
+          </Button>
+          <Button
+            id="apply-scenario-pool-edit"
+            type="button"
+            onClick={() => (document.getElementById(formId) as HTMLFormElement | null)?.requestSubmit()}
+          >
+            {t("contractSimulator.scenario.applyPoolEdit", { defaultValue: "Apply to simulation" })}
+          </Button>
+        </div>
+      }
+    >
+      <DialogContent>
+        <form
+          id={formId}
+          className="mt-2 space-y-3"
+          onSubmit={(event) => {
+            event.preventDefault();
+            onApply({
+              total_minutes: Math.round(Number(quantity) * factor),
+              overage_rate: Math.round(Number(overage) * 100),
+              allow_rollover: rollover,
+            });
+          }}
+        >
+          <p className="text-sm text-[rgb(var(--color-text-600))]">
+            {t("contractSimulator.scenario.sharedPoolHint", {
+              defaultValue: "These terms apply to every service in this pool.",
+            })}
+          </p>
+          <Input
+            id="scenario-pool-allowance"
+            label={isUsage
+              ? t("contractSimulator.scenario.fields.includedUnits", { defaultValue: "Included units" })
+              : t("contractSimulator.scenario.fields.includedHours", { defaultValue: "Included hours" })}
+            type="number"
+            min={0}
+            max={Number.MAX_SAFE_INTEGER / factor}
+            step="any"
+            required
+            preserveCursor={false}
+            value={quantity}
+            onChange={(event) => setQuantity(event.target.value)}
+          />
+          <Input
+            id="scenario-pool-overage-rate"
+            label={isUsage
+              ? t("contractSimulator.scenario.poolOveragePerUnit", { defaultValue: "Overage per unit ({{currency}})", currency: currencyCode })
+              : t("contractSimulator.scenario.poolOveragePerHour", { defaultValue: "Overage per hour ({{currency}})", currency: currencyCode })}
+            type="number"
+            min={0}
+            max={Number.MAX_SAFE_INTEGER / 100}
+            step={0.01}
+            required
+            preserveCursor={false}
+            value={overage}
+            onChange={(event) => setOverage(event.target.value)}
+          />
+          <Checkbox
+            id="scenario-pool-rollover"
+            label={t("contractSimulator.scenario.poolRollover", { defaultValue: "Roll over unused allowance" })}
+            checked={rollover}
+            onChange={(event) => setRollover(event.target.checked)}
+          />
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
   lines,
   pristineLines,
@@ -356,6 +460,10 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
   // Keep inactive lines available for historical bindings; only the warning
   // counts active lines. Older snapshots and scenario-added lines omit status.
   const activeScheduleLineCount = eligibleScheduleLines.filter((line) => line.is_active !== false).length;
+  const [poolEditor, setPoolEditor] = useState<{ lineKey: string; serviceId: string; poolId: string } | null>(null);
+  const [poolEditError, setPoolEditError] = useState(false);
+  const poolLine = lines.find((line) => line.key === poolEditor?.lineKey);
+  const editingPool = poolLine?.pools?.find((pool) => pool.pool_id === poolEditor?.poolId);
   const [newScheduleLineKey, setNewScheduleLineKey] = useState("");
   const selectedScheduleLineKey = eligibleScheduleLines.some((line) => line.key === newScheduleLineKey)
     ? newScheduleLineKey
@@ -470,6 +578,31 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
 
   return (
     <section className="overflow-hidden rounded-xl border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))]">
+      {poolEditError && (
+        <p role="alert" className="p-3 text-sm text-[rgb(var(--badge-error-text))]">
+          {t("contractSimulator.scenario.poolEditChanged", {
+            defaultValue: "The selected service’s pool changed. Open the pool editor again.",
+          })}
+        </p>
+      )}
+      {editingPool && poolLine && poolEditor && (
+        <PoolTermsEditor
+          key={editingPool.pool_id}
+          pool={editingPool}
+          isUsage={poolLine.contract_line_type === "Usage"}
+          currencyCode={currencyCode}
+          onClose={() => setPoolEditor(null)}
+          onApply={(terms) => {
+            const next = updateLineOwnedPool(poolLine, poolEditor.serviceId, poolEditor.poolId, terms);
+            setPoolEditor(null);
+            if (!next) {
+              setPoolEditError(true);
+              return;
+            }
+            onLinesChange(lines.map((line) => line === poolLine ? next : line));
+          }}
+        />
+      )}
       <div className="flex items-center gap-2 border-b border-[rgb(var(--color-border-200))] px-4 py-3">
         <h3 className="text-sm font-semibold text-[rgb(var(--color-text-900))]">
           {t("contractSimulator.scenario.title", {
@@ -1074,6 +1207,15 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
 
                   {line.services.map((service, serviceIndex) => {
                     const config = service.configuration;
+                    const poolTarget = service.item_kind !== "product"
+                      ? lineOwnedPoolEditTarget(line, service.service_id)
+                      : null;
+                    const shadowedBucket = config.configuration_type === "Bucket" && (
+                      poolTarget?.kind === "line-pool" ||
+                      poolTarget?.kind === "unsupported" ||
+                      (poolTarget?.kind === "service-pool" &&
+                        poolTarget.pool.pool_id !== (config.pool_id ?? `${line.key}:${service.service_id}`))
+                    );
                     const updateService = (
                       update: (draft: ScenarioLineService) => void,
                     ) =>
@@ -1107,7 +1249,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                       line.contract_line_type === "Fixed" &&
                       line.custom_rate !== null;
                     const editor =
-                      fixedServiceRateIsOverridden ? null : service.item_kind ===
+                      fixedServiceRateIsOverridden || shadowedBucket ? null : service.item_kind ===
                         "product" ? (
                         <InlineRateEditor
                           id={`edit-rate-${line.key}-${service.service_id}`}
@@ -1540,7 +1682,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                             </button>
                           </div>
                         )}
-                        {config.configuration_type === "Bucket" && (
+                        {config.configuration_type === "Bucket" && !shadowedBucket && (
                           <div className="mt-1.5 grid grid-cols-2 gap-1.5">
                             <label className={fieldLabelClass}>
                               {t(
@@ -1602,39 +1744,53 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                             </label>
                           </div>
                         )}
-                        {service.item_kind !== "product" &&
-                          config.configuration_type !== "Bucket" &&
-                          !line.services.some(
-                            (candidate) =>
-                              candidate.service_id === service.service_id &&
-                              candidate.configuration.configuration_type ===
-                                "Bucket",
-                          ) && (
-                            <button
-                              type="button"
-                              className="mt-1 text-[10px] text-[rgb(var(--color-primary-600))]"
-                              onClick={() =>
-                                updateLine(line.key, (draft) => {
-                                  draft.services.push({
-                                    ...structuredClone(service),
-                                    configuration_id: `scenario-bucket-${Date.now()}`,
-                                    configuration:
-                                      defaultConfiguration("Bucket"),
-                                  });
-                                })
-                              }
-                            >
-                              {line.contract_line_type === "Usage"
-                                ? t(
-                                    "contractSimulator.scenario.addIncludedUnits",
-                                    { defaultValue: "Add included units" },
-                                  )
-                                : t(
-                                    "contractSimulator.scenario.addIncludedHours",
-                                    { defaultValue: "Add included hours" },
-                                  )}
-                            </button>
-                          )}
+                        {poolTarget?.kind === "line-pool" && (
+                          <Button
+                            id={`edit-scenario-pool-${line.key}-${serviceIndex}`}
+                            type="button"
+                            variant="ghost"
+                            size="xs"
+                            onClick={() => {
+                              setPoolEditError(false);
+                              setPoolEditor({ lineKey: line.key, serviceId: service.service_id, poolId: poolTarget.pool.pool_id });
+                            }}
+                          >
+                            {t("contractSimulator.scenario.editPool", { defaultValue: "Edit included pool" })}
+                          </Button>
+                        )}
+                        {(poolTarget?.kind === "unsupported" ||
+                          (shadowedBucket && poolTarget?.kind === "service-pool") ||
+                          (poolTarget?.kind === "service-pool" && !line.services.some((candidate) =>
+                            candidate.service_id === service.service_id &&
+                            candidate.configuration.configuration_type === "Bucket"
+                          ))) && (
+                          <p className="text-xs text-[rgb(var(--color-text-600))]">
+                            {t("contractSimulator.scenario.poolEditUnavailable", {
+                              defaultValue: "This service’s pool can’t be edited here. Check its pool configuration.",
+                            })}
+                          </p>
+                        )}
+                        {config.configuration_type !== "Bucket" && poolTarget?.kind === "unpooled" && (
+                          <Button
+                            id={`add-scenario-pool-${line.key}-${serviceIndex}`}
+                            type="button"
+                            variant="ghost"
+                            size="xs"
+                            onClick={() =>
+                              updateLine(line.key, (draft) => {
+                                draft.services.push({
+                                  ...structuredClone(service),
+                                  configuration_id: `scenario-bucket-${Date.now()}`,
+                                  configuration: defaultConfiguration("Bucket"),
+                                });
+                              })
+                            }
+                          >
+                            {line.contract_line_type === "Usage"
+                              ? t("contractSimulator.scenario.addIncludedUnits", { defaultValue: "Add included units" })
+                              : t("contractSimulator.scenario.addIncludedHours", { defaultValue: "Add included hours" })}
+                          </Button>
+                        )}
                       </div>
                     );
                   })}

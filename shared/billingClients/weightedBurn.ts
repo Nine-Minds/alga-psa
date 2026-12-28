@@ -50,6 +50,42 @@ export interface WeightedBurnResult {
 
 const round2 = (value: number): number => Math.round(value * 100) / 100;
 
+interface BurnPortion {
+  isBusinessHours: boolean;
+  billableMinutes: number;
+}
+
+function weightPortions<T extends BurnPortion>(
+  portions: readonly T[],
+  memberMultiplier: number,
+  afterHoursMultiplier: number | null,
+) {
+  const member = memberMultiplier > 0 ? memberMultiplier : 1;
+  const segments = portions.map((portion) => {
+    const multiplier = portion.isBusinessHours || afterHoursMultiplier === null
+      ? member
+      : Math.max(member, afterHoursMultiplier);
+    return { ...portion, multiplier, weightedMinutes: portion.billableMinutes * multiplier };
+  });
+  return {
+    segments,
+    weightedMinutes: round2(segments.reduce((sum, segment) => sum + segment.weightedMinutes, 0)),
+  };
+}
+
+/** Weighted minutes for one entry whose schedule classification is already known. */
+export function computeWeightedMinutesFromShare(
+  billableMinutes: number,
+  afterHoursShare: number,
+  memberMultiplier: number,
+  afterHoursMultiplier: number | null,
+): number {
+  return weightPortions([
+    { isBusinessHours: true, billableMinutes: billableMinutes * (1 - afterHoursShare) },
+    { isBusinessHours: false, billableMinutes: billableMinutes * afterHoursShare },
+  ], memberMultiplier, afterHoursMultiplier).weightedMinutes;
+}
+
 /**
  * Compute weighted burn minutes for one draw.
  *
@@ -76,7 +112,6 @@ export function computeWeightedMinutes(
   afterHoursRule: AfterHoursRule | null
 ): WeightedBurnResult {
   const { startTime, endTime, billableDuration } = input;
-  const normalizedMemberMultiplier = memberMultiplier > 0 ? memberMultiplier : 1;
 
   let baseSegments: BusinessHourSegment[];
   if (afterHoursRule) {
@@ -87,16 +122,7 @@ export function computeWeightedMinutes(
 
   const wallClockMs = Math.max(0, endTime.getTime() - startTime.getTime());
 
-  const segments: WeightedBurnSegment[] = baseSegments.map((segment) => {
-    let multiplier: number;
-    if (!afterHoursRule) {
-      multiplier = normalizedMemberMultiplier;
-    } else if (segment.isBusinessHours) {
-      multiplier = normalizedMemberMultiplier;
-    } else {
-      multiplier = Math.max(normalizedMemberMultiplier, afterHoursRule.multiplier);
-    }
-
+  const portions = baseSegments.map((segment) => {
     let billableMinutes: number;
     if (wallClockMs === 0) {
       // Zero-length span: attribute the entire billable duration to the single
@@ -107,19 +133,10 @@ export function computeWeightedMinutes(
       billableMinutes = billableDuration * (segmentMs / wallClockMs);
     }
 
-    return {
-      start: segment.start,
-      end: segment.end,
-      isBusinessHours: segment.isBusinessHours,
-      multiplier,
-      billableMinutes,
-      weightedMinutes: billableMinutes * multiplier,
-    };
+    return { ...segment, billableMinutes };
   });
 
-  const weightedMinutes = round2(segments.reduce((sum, segment) => sum + segment.weightedMinutes, 0));
-
-  return { weightedMinutes, segments };
+  return weightPortions(portions, memberMultiplier, afterHoursRule?.multiplier ?? null);
 }
 
 /**

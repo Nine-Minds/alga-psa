@@ -1,6 +1,7 @@
 import type { Knex } from "knex";
 import type { ContractScenario } from "@alga-psa/types";
 import { tenantDb } from "@alga-psa/db";
+import { hasValidActivityShape } from "./activityShape";
 import { simulationRefusal } from "./simulationRefusal";
 
 /** Reject identifiers that do not resolve inside the authenticated tenant. */
@@ -10,6 +11,12 @@ export async function validateScenarioTenantScope(
   scenario: ContractScenario,
 ): Promise<void> {
   if (!tenant) throw new Error("Tenant context is required");
+  if (Object.values(scenario.assumptions).some((assumption) => !hasValidActivityShape(assumption))) {
+    throw simulationRefusal(
+      "CONTRACT_SIMULATION_INVALID_ACTIVITY_SHAPE",
+      "Use a positive whole number for entries per period and an after-hours percentage from 0 to 100.",
+    );
+  }
   const db = tenantDb(knex, tenant);
 
   if (scenario.contract_id) {

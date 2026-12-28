@@ -126,7 +126,7 @@ describe("contract simulator blocked result", () => {
         <ContractSimulatorWorkspace initialScenario={scenario} readOnlyScenario />,
       );
       await act(async () => {
-        fireEvent.click(screen.getByRole("button"));
+        fireEvent.click(document.getElementById("simulate-scenario-button")!);
       });
       const callout = await screen.findByRole("alert");
       expect(callout).toHaveTextContent("Magic Service");

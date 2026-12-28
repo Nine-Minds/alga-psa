@@ -198,3 +198,20 @@ describe("contract simulator scenario refresh", () => {
     expect(screen.getByText("Update simulation")).toBeInTheDocument();
   });
 });
+
+it("saves and reloads shape in the tab, including an explicit zero", async () => {
+  window.sessionStorage.clear();
+  const initial = scenarioWith([]);
+  initial.assumptions = {
+    "line:shaped": { flat: 2, entries_per_period: 3, after_hours_percent: 0 },
+    "line:legacy": { flat: 4 },
+  };
+  const first = render(<ContractSimulatorWorkspace initialScenario={initial} />);
+  fireEvent.click(screen.getByRole("button", { name: "Save scenario" }));
+  first.unmount();
+  render(<ContractSimulatorWorkspace initialScenario={{ ...initial, assumptions: {} }} />);
+  fireEvent.click(screen.getByRole("button", { name: "Load saved scenario" }));
+  await simulate();
+  expect(simulation.scenarios.at(-1)?.assumptions).toEqual(initial.assumptions);
+  window.sessionStorage.clear();
+});

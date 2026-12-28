@@ -145,7 +145,7 @@ describe("contract simulator run-bar locale resources", () => {
 
       expect(screen.getByRole("option", { name: horizonOption })).toBeInTheDocument();
       await act(async () => {
-        fireEvent.click(screen.getByRole("button"));
+        fireEvent.click(document.getElementById("simulate-scenario-button")!);
       });
       expect(await screen.findByText(lastRun)).toBeInTheDocument();
       unmount();
