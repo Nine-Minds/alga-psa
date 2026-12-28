@@ -9,6 +9,7 @@ import {
   ListPage,
   ListPageActions,
   ListPageHeading,
+  ListToolbarEnd,
   ListToolbarRow,
   ListToolbarSelectAll,
 } from '@alga-psa/ui/components/ListToolbar';
@@ -1578,7 +1579,7 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
               {t('clientsPage.reset', { defaultValue: 'Reset' })}
             </Button>
 
-            <div className="ml-auto flex shrink-0 items-center gap-2">
+            <ListToolbarEnd>
               {viewMode === 'list' && (
                 <ListColumnChooser
                   id="clients-column-chooser"
@@ -1589,7 +1590,7 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
                 />
               )}
               <ListViewPicker id="clients-view-picker" controller={listViews} />
-            </div>
+            </ListToolbarEnd>
         </ListToolbarRow>
 
       <div className="app-print-root app-print-only">
