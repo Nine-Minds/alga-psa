@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   normalizeLocalBaseUrl,
   UniFiApiClient,
@@ -31,6 +31,8 @@ function makeClient(responses: Array<Response | Error>, extra: Record<string, un
   return { client, calls, sleepImpl, fetchImpl };
 }
 
+afterEach(() => vi.unstubAllEnvs());
+
 describe('UniFiApiClient', () => {
   it('sends the key only in the X-API-KEY header', async () => {
     const { client, calls } = makeClient([json({ data: [] })]);
@@ -41,18 +43,14 @@ describe('UniFiApiClient', () => {
   });
 
   it('sends Site Manager and Cloud Connector calls to UNIFI_SITE_MANAGER_BASE_URL when set (simulator smoke)', async () => {
-    const previous = process.env.UNIFI_SITE_MANAGER_BASE_URL;
-    process.env.UNIFI_SITE_MANAGER_BASE_URL = 'http://172.17.0.1:18795/';
-    try {
-      const { client, calls } = makeClient([json({ data: [] }), json({ data: [], totalCount: 0 })]);
-      await client.testConnection();
-      await client.listSitesForHost({ hostId: 'h1', name: 'One' });
-      expect(calls[0].url).toContain('http://172.17.0.1:18795/v1/hosts');
-      expect(calls[1].url).toContain('http://172.17.0.1:18795/v1/connector/consoles/h1/proxy/network/integration/v1/sites');
-    } finally {
-      if (previous === undefined) delete process.env.UNIFI_SITE_MANAGER_BASE_URL;
-      else process.env.UNIFI_SITE_MANAGER_BASE_URL = previous;
-    }
+    vi.stubEnv('NODE_ENV', 'test');
+    vi.stubEnv('UNIFI_SITE_MANAGER_BASE_URL', 'http://172.17.0.1:18795/');
+    vi.stubEnv('UNIFI_SITE_MANAGER_ALLOW_UNSAFE_ADDRESSES', 'true');
+    const { client, calls } = makeClient([json({ data: [] }), json({ data: [], totalCount: 0 })]);
+    await client.testConnection();
+    await client.listSitesForHost({ hostId: 'h1', name: 'One' });
+    expect(calls[0].url).toContain('http://172.17.0.1:18795/v1/hosts');
+    expect(calls[1].url).toContain('http://172.17.0.1:18795/v1/connector/consoles/h1/proxy/network/integration/v1/sites');
   });
 
   it('follows nextToken across Site Manager pages without truncating', async () => {

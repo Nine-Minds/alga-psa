@@ -141,7 +141,9 @@ beforeEach(async () => {
   state.delete.mockImplementation(async (tenant, name) => { state.secrets.delete(`${tenant}:${name}`); });
   recordFetch.mockImplementation(async () => Response.json({ data: [], totalCount: 0 }));
   vi.stubGlobal('fetch', recordFetch);
-  vi.stubEnv('UNIFI_SITE_MANAGER_BASE_URL', 'http://127.0.0.1:65535');
+  // Site Manager requests use the recording fetch. Use a public-classified literal
+  // so the real transport policy needs neither a DNS fixture nor a simulator exception.
+  vi.stubEnv('UNIFI_SITE_MANAGER_BASE_URL', 'http://8.8.4.4:65535');
   trx = await db.transaction();
   state.knex.mockResolvedValue(trx);
   state.tenant = randomUUID();
@@ -373,6 +375,7 @@ describe('outbound credential lifecycle on migrated Postgres', () => {
   });
 
   it('T017 ignores tenant Site Manager URLs on action payloads and rejects overrides in committed secrets', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
     const tenantClientFactory = vi.fn();
     const attempts = {
       localBaseUrl: otherUrl, siteManagerBaseUrl: otherUrl, connectionMode: 'site_manager' as const,
@@ -388,7 +391,7 @@ describe('outbound credential lifecycle on migrated Postgres', () => {
     expect(recordFetch).toHaveBeenCalledTimes(4);
     expect(tenantClientFactory).not.toHaveBeenCalled();
     for (const [url] of recordFetch.mock.calls) {
-      expect(String(url)).toBe('http://127.0.0.1:65535/v1/hosts?pageSize=1');
+      expect(String(url)).toBe('http://8.8.4.4:65535/v1/hosts?pageSize=1');
     }
 
     recordFetch.mockClear();

@@ -162,7 +162,7 @@ const defaultLookup: LookupFn = async (hostname) => {
 export interface OutboundPolicy extends SafeFetchDeps {
   allowHttp?: boolean;
   allowLan?: boolean;
-  /** Only for deployment-controlled destinations or explicit development fixtures. */
+  /** Only for explicit non-production fixtures. Independent of the HTTP allowance. */
   allowUnsafeAddresses?: boolean;
 }
 

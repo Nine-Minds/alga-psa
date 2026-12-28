@@ -27,9 +27,9 @@ export const UNIFI_CLOUD_BASE_URL = 'https://api.ui.com';
 
 /**
  * Site Manager origin. `UNIFI_SITE_MANAGER_BASE_URL` points Site Manager mode at a
- * simulator for smoke tests (tools/smoke-sim/unifi-sim/unifi-site-manager-sim.mjs),
- * the same deployment-level override Huntress and Level offer. It is server
- * configuration only: no tenant input can change it.
+ * deployment-configured origin and permits HTTP. Private simulators also need
+ * UNIFI_SITE_MANAGER_ALLOW_UNSAFE_ADDRESSES=true in development or test.
+ * Tenant inputs cannot change either setting.
  */
 export function unifiSiteManagerBaseUrl(): string {
   const override = process.env.UNIFI_SITE_MANAGER_BASE_URL?.trim();
@@ -196,10 +196,12 @@ export class UniFiApiClient {
     this.mode = options.mode ?? 'site_manager';
     this.siteManagerBaseUrl = unifiSiteManagerBaseUrl();
     const deploymentOverride = this.mode === 'site_manager' && Boolean(process.env.UNIFI_SITE_MANAGER_BASE_URL?.trim());
+    const simulatorEnabled = (process.env.NODE_ENV === 'development' || process.env.NODE_ENV === 'test')
+      && process.env.UNIFI_SITE_MANAGER_ALLOW_UNSAFE_ADDRESSES === 'true';
     this.policy = {
       allowLan: this.mode === 'local',
       allowHttp: deploymentOverride || Boolean(options.fetchImpl),
-      allowUnsafeAddresses: deploymentOverride,
+      allowUnsafeAddresses: deploymentOverride && simulatorEnabled,
       lookup: options.lookup,
     };
     if (this.mode === 'local') {

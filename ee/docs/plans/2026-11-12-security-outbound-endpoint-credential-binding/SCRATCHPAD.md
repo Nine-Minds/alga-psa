@@ -186,3 +186,38 @@ The tenant sync entry point now uses the same committed credential resolver as t
 - The EE regression selector had 1,018 passing cases in 61 files. Both ordinary transport skips passed in the 18-case isolated run. EE TypeScript and whitespace checks passed.
 - The application remained stopped under the source hold. The previous full offline build is pinned to `e52ff52b790b`. This follow-up verified the sync change through the suites and typecheck above.
 - The guide at `http://100.89.126.10:4174/index.html` links to `hudu-sync-verification.txt` and retains the earlier repair packet. For live review, repeat the rejected B update with and without mappings, observe the persisted sync error and previous successful timestamps, then reconnect and sync again.
+
+## UniFi Site Manager override follow-up
+
+At `e315f3424809`, a nonempty `UNIFI_SITE_MANAGER_BASE_URL` enabled both HTTP and `allowUnsafeAddresses`. The shared transport skipped its literal address check and allowed prohibited DNS answers to reach the socket. The deployment setting still selects the Site Manager origin and permits HTTP under the shared public-only policy. The address exception now also requires `UNIFI_SITE_MANAGER_ALLOW_UNSAFE_ADDRESSES=true` and `NODE_ENV=development` or `NODE_ENV=test`. A private smoke simulator needs both settings in one of those environments. Production enforces the address checks even when the simulator flag is set. The shared classifier, guarded resolution, redirect checks, TLS verification, and response limits continue to handle requests.
+
+### Regression evidence
+
+- T008, T016, and T017 ran against the original implementation before the code change. The 50-case isolated run had 32 expected failures and 18 passes. Reachable prohibited targets recorded one TCP connection, one HTTP request, and one fixture credential delivery per attempted request. The repaired run passed all 50 cases. Literal and DNS tests cover IPv4 and IPv6 loopback, link-local and metadata, RFC1918, IPv6 unique-local, unspecified addresses, and IPv4-mapped IPv6. The real Undici client rejects a mixed answer set and a prohibited second resolution after a permitted preflight. Listeners recorded zero connections, requests, and credential deliveries for the blocked cases.
+- The same isolated suite verifies a production HTTP override that resolves to a locally assigned public-classified address, explicit simulator opt-in in both development and test, real Hudu Axios redirects and bounds, and production TLS to an allowed private UniFi controller. The local controller case checks wrong trust and hostname, then succeeds with the configured CA and matching hostname.
+- The migrated PostgreSQL suite passed all 12 cases. It checks tenant action payloads and stored UniFi fields against the deployment origin in production mode. Existing tests cover mode, destination and CA binding across actions, fleet, sync, and alerts, plus failure-safe persistence and lazy migration. The mapped and unmapped Hudu tests reject a sync after a failed instance change, persist the reconnect error, preserve both previous successful timestamps and the run summary, record zero outbound requests during the failed sync, and pass after reconnect.
+- The isolated suite uses the namespace recipe above with additional IPv4 loopback-interface addresses `10.1.2.3/32`, `172.16.2.4/32`, `192.168.1.2/32`, and `169.254.2.2/32`, and IPv6 addresses `fc00::1/128` and `fe80::1/128` with `nodad`. The namespace has no external interface. The repaired literal cases require the configuration rejection and every prohibited case checks listener counters.
+
+### Prepare Human Review
+
+Recommend approving the implementation based on the isolated transport, migrated database, and EE verification. Approve the guide after its setup and linked evidence have been checked for QA login values and other secrets, and it accounts for all five findings at the published revision.
+
+Start with the production override and the zero-connection cases above. Then repeat the Hudu instance-change failure for a mapped and an unmapped tenant. Capture the error, previous successful timestamps and summary, outbound request counts before and after the failed sync, and the subsequent successful reconnect and sync. The existing guide for `e315f3424809` records live UniFi HTTPS and stored-key verification and live unmapped Hudu fail-closed recovery. The mapped and unmapped database rejection evidence on this repair comes from automated tests. The repair used isolated test fixtures and the migrated Seattle database. Live vendor accounts and production Citus were outside this verification.
+
+The five-finding evidence is split across T001/T022 for stored-key reuse, T002/T003/T019 for persistence, T004/T011/T012/T021 for HTTPS and certificate trust, T006/T007 for response and collection bounds, and T009/T010/T014/T015 for the real Hudu redirect, DNS, and response enforcement. T013/T020 and the Hudu follow-up cases cover generation mismatch, failed operation, and recovery.
+
+### Verification results
+
+| Check | Result |
+| --- | --- |
+| Original revision, isolated transport with new regressions | 32 expected failures, 18 passed. |
+| Repaired isolated transport | 50 passed, zero skips. |
+| Migrated PostgreSQL outbound credential binding | 12 passed. |
+| EE UniFi, Hudu, and outbound transport regressions | 1,019 passed in 61 files. The 33 namespace-only skips all passed in the isolated run. The historical selector had 1,018 passes and 2 skips. The replacement for the old loopback-success test adds two explicit simulator cases in the ordinary lane and checks production HTTP success in isolation. |
+| EE TypeScript | Passed with no diagnostics. Ran offline with a 12 GiB V8 heap after the EE regression run. |
+| Offline EE production build | Passed with the repository's `build:enterprise:turbo` command on Node 22.24.0. Compiled in 6.9 minutes, generated 78 of 78 static pages, and emitted the Hudu API and integrations settings routes. Turbopack reported 20 warnings, including broad dynamic filesystem tracing. |
+| Scope and whitespace | Passed. The five tracked plan files retain all 16 feature and 22 test completion records. Only this scratchpad changed within the tracked plan. The board plan was untouched. |
+
+The first concurrent checks were interrupted. The EE regression and typecheck retries ran sequentially and finished before the offline production builds. Webpack exhausted V8 memory at 16, 20, and 24 GiB heap limits. The first Turbopack attempt hit a permission error while tracing the workspace tenant-secrets directory. The successful Turbopack run used a private mount namespace with an empty temporary secrets directory and a network namespace with only loopback. The workspace secrets directory retained its original permissions. The build used `EDITION=ee`, `NEXT_BUILD_CPUS=2`, `NEXT_TELEMETRY_DISABLED=1`, `NODE_OPTIONS=--max-old-space-size=12288`, and a separate build output directory. Webpack build completion remains unverified for this revision.
+
+The application was already running at entry. It was stopped and the marker for the existing reconciliation hold was restored. Verification used isolated listeners and migrated PostgreSQL. The app was left stopped.

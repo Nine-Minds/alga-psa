@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createServer as httpServer, type RequestListener, type Server } from 'node:http';
 import { createServer as httpsServer } from 'node:https';
-import type { AddressInfo } from 'node:net';
+import { isIP, type AddressInfo } from 'node:net';
 import { networkInterfaces, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -16,7 +16,13 @@ import { decideDestination, DESTINATION_CHANGE_NEEDS_KEY } from '../../../lib/in
 
 const fixtureHost = 'controller.example.test';
 const fixtureKey = 'outbound-test-key';
-const resolveTo = (address: string) => async () => [{ address, family: 4 }];
+const answer = (address: string) => ({ address, family: isIP(address) });
+const resolveTo = (address: string) => async (_hostname: string) => [answer(address)];
+const prohibitedSiteManagerAddresses = [
+  '127.0.0.1', '169.254.2.2', '169.254.169.254', '10.1.2.3', '172.16.2.4', '192.168.1.2',
+  '0.0.0.0', '::1', '::', 'fc00::1', 'fe80::1', '::ffff:127.0.0.1',
+  '::ffff:169.254.169.254', '::ffff:c0a8:0102',
+];
 const lanIp = Object.values(networkInterfaces()).flat().find((entry) =>
   entry?.family === 'IPv4' && isAllowedOutboundAddress(entry.address, true) && !isAllowedOutboundAddress(entry.address)
 )?.address;
@@ -42,6 +48,19 @@ async function listen(host: string, handler: RequestListener, secure = false) {
   await new Promise<void>((resolve, reject) => server.listen(0, host, resolve).once('error', reject));
   return { server, port: (server.address() as AddressInfo).port };
 }
+
+async function observeSiteManager(host: string) {
+  const hits = { connections: 0, requests: 0, credentialDeliveries: 0 };
+  const { server, port } = await listen(host, (req, res) => {
+    hits.requests++;
+    if (req.headers['x-api-key'] === fixtureKey) hits.credentialDeliveries++;
+    res.end(JSON.stringify({ data: [] }));
+  });
+  server.on('connection', () => { hits.connections++; });
+  return { port, hits };
+}
+
+const noSiteManagerHits = { connections: 0, requests: 0, credentialDeliveries: 0 };
 
 beforeAll(() => {
   temp = mkdtempSync(join(tmpdir(), 'alga-outbound-tls-'));
@@ -140,6 +159,7 @@ describe('UniFi outbound transport', () => {
   });
 
   it('T011 uses the configured TLS certificate and binds certificate changes to a fresh key', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
     expect(lanIp, 'A private LAN fixture address is required').toBeDefined();
     const requests = vi.fn();
     const { port } = await listen(lanIp!, (req, res) => {
@@ -181,14 +201,88 @@ describe('UniFi outbound transport', () => {
     expect(received).not.toHaveBeenCalled();
   });
 
-  it('T017 takes the Site Manager origin exclusively from the deployment', async () => {
+  it.skipIf(!publicFixtureIp).each(prohibitedSiteManagerAddresses)(
+    'T008/T017 rejects the production override literal %s before connecting',
+    async (address) => {
+      vi.stubEnv('NODE_ENV', 'production');
+      vi.stubEnv('UNIFI_SITE_MANAGER_ALLOW_UNSAFE_ADDRESSES', 'true');
+      const { port, hits } = await observeSiteManager('::');
+      const host = isIP(address) === 6 ? `[${address}]` : address;
+      vi.stubEnv('UNIFI_SITE_MANAGER_BASE_URL', `http://${host}:${port}`);
+      const lookup = vi.fn(resolveTo(publicFixtureIp!));
+      const client = new UniFiApiClient({ apiKey: fixtureKey, lookup, requestTimeoutMs: 3000 });
+      await expect.soft(client.listConsoles()).rejects.toMatchObject({
+        kind: 'config', message: 'The endpoint targets a disallowed address.',
+      });
+      expect(lookup).not.toHaveBeenCalled();
+      expect(hits).toEqual(noSiteManagerHits);
+    },
+  );
+
+  it.skipIf(!publicFixtureIp).each(prohibitedSiteManagerAddresses)(
+    'T016/T017 rejects the production override DNS answer %s before connecting',
+    async (address) => {
+      vi.stubEnv('NODE_ENV', 'production');
+      vi.stubEnv('UNIFI_SITE_MANAGER_ALLOW_UNSAFE_ADDRESSES', 'true');
+      const { port, hits } = await observeSiteManager('::');
+      vi.stubEnv('UNIFI_SITE_MANAGER_BASE_URL', `http://${fixtureHost}:${port}`);
+      const lookup = vi.fn(resolveTo(address));
+      const client = new UniFiApiClient({ apiKey: fixtureKey, lookup, requestTimeoutMs: 3000 });
+      await expect.soft(client.listConsoles()).rejects.toMatchObject({ kind: 'network' });
+      expect(lookup).toHaveBeenCalledExactlyOnceWith(fixtureHost);
+      expect(hits).toEqual(noSiteManagerHits);
+    },
+  );
+
+  it.skipIf(!publicFixtureIp)('T008/T016 rejects the whole mixed DNS answer set on the production override', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    const { port, hits } = await observeSiteManager('::');
+    vi.stubEnv('UNIFI_SITE_MANAGER_BASE_URL', `http://${fixtureHost}:${port}`);
+    const lookup = vi.fn(async () => [answer(publicFixtureIp!), answer('::ffff:127.0.0.1')]);
+    const client = new UniFiApiClient({ apiKey: fixtureKey, lookup, requestTimeoutMs: 3000 });
+    await expect.soft(client.listConsoles()).rejects.toMatchObject({ kind: 'network' });
+    expect(lookup).toHaveBeenCalledExactlyOnceWith(fixtureHost);
+    expect(hits).toEqual(noSiteManagerHits);
+  });
+
+  it.skipIf(!publicFixtureIp)('T016/T017 guards connect-time DNS after permitted production preflight', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    const { port, hits } = await observeSiteManager('::');
+    vi.stubEnv('UNIFI_SITE_MANAGER_BASE_URL', `http://${fixtureHost}:${port}`);
+    const lookup = vi.fn(resolveTo('127.0.0.1')).mockResolvedValueOnce([answer(publicFixtureIp!)]);
+    const client = new UniFiApiClient({ apiKey: fixtureKey, lookup, requestTimeoutMs: 3000 });
+    await expect.soft(client.testConnection()).rejects.toMatchObject({ kind: 'network' });
+    expect(lookup.mock.calls).toEqual([[fixtureHost], [fixtureHost]]);
+    expect(hits).toEqual(noSiteManagerHits);
+  });
+
+  it.each(['test', 'development'])('T017 requires explicit simulator opt-in in %s', async (environment) => {
+    vi.stubEnv('NODE_ENV', environment);
+    vi.stubEnv('UNIFI_SITE_MANAGER_ALLOW_UNSAFE_ADDRESSES', undefined);
+    const { port, hits } = await observeSiteManager('127.0.0.1');
+    vi.stubEnv('UNIFI_SITE_MANAGER_BASE_URL', `http://127.0.0.1:${port}`);
+    await expect.soft(new UniFiApiClient({ apiKey: fixtureKey }).listConsoles()).rejects.toMatchObject({ kind: 'config' });
+    expect(hits).toEqual(noSiteManagerHits);
+
+    vi.stubEnv('UNIFI_SITE_MANAGER_ALLOW_UNSAFE_ADDRESSES', 'true');
+    await new UniFiApiClient({ apiKey: fixtureKey }).testConnection();
+    expect(hits).toEqual({ connections: 1, requests: 1, credentialDeliveries: 1 });
+  });
+
+  it.skipIf(!publicFixtureIp)('T017 uses the public HTTP deployment origin in production and ignores tenant input', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('UNIFI_SITE_MANAGER_ALLOW_UNSAFE_ADDRESSES', undefined);
     const requests = vi.fn();
-    const { port } = await listen('127.0.0.1', (req, res) => {
+    const { port } = await listen(publicFixtureIp!, (req, res) => {
       requests(req.headers['x-api-key'], req.url);
       res.end(JSON.stringify({ data: [] }));
     });
-    vi.stubEnv('UNIFI_SITE_MANAGER_BASE_URL', `http://127.0.0.1:${port}`);
-    await new UniFiApiClient({ apiKey: fixtureKey, mode: 'site_manager', localBaseUrl: 'https://tenant-input.test' }).testConnection();
+    vi.stubEnv('UNIFI_SITE_MANAGER_BASE_URL', `http://${fixtureHost}:${port}`);
+    const lookup = vi.fn(resolveTo(publicFixtureIp!));
+    await new UniFiApiClient({
+      apiKey: fixtureKey, mode: 'site_manager', localBaseUrl: 'https://tenant-input.test', lookup,
+    }).testConnection();
+    expect(lookup.mock.calls).toEqual([[fixtureHost], [fixtureHost]]);
     expect(requests).toHaveBeenCalledExactlyOnceWith(fixtureKey, '/v1/hosts?pageSize=1');
   });
 });
@@ -307,8 +401,7 @@ describe('Hudu outbound transport', () => {
 
 describe('shared outbound policy', () => {
   it('T008 classifies literal and mixed DNS answers without treating mapped IPv6 as public', async () => {
-    for (const ip of ['10.1.2.3', '172.16.2.4', '192.168.1.2', '100.64.0.1', '127.0.0.1',
-      '169.254.169.254', '224.0.0.1', '240.0.0.1', 'fc00::1', 'fe80::1', '::ffff:c0a8:0102']) {
+    for (const ip of [...prohibitedSiteManagerAddresses, '100.64.0.1', '224.0.0.1', '240.0.0.1']) {
       expect(isAllowedOutboundAddress(ip), ip).toBe(false);
     }
     for (const ip of ['10.1.2.3', '172.16.2.4', '192.168.1.2', '::ffff:c0a8:0102']) {
