@@ -84,9 +84,8 @@ async function requireLiveSession(session: Session | null): Promise<Session | nu
     return null;
   }
 
-  // The edge-decoded path never runs the jwt callback, so the SSO-required
-  // cutoff is enforced here too. Uses the cached policy and fails open on an
-  // unreadable policy (same as the jwt callback).
+  // Edge decoding skips the JWT callback, so enforce the same cutoff and
+  // current break-glass eligibility here.
   if (
     await isSessionRevokedByLoginPolicy({
       tenant,

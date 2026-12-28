@@ -17,6 +17,7 @@ import {
   saveTenantAuthPolicy,
 } from '@alga-psa/auth/lib/authPolicyStore';
 import { applyPolicyChange, normalizeTenantAuthPolicy, validatePolicyChange } from '@alga-psa/auth/lib/authPolicy';
+import { isSessionRevokedByLoginPolicy } from '../../../../packages/auth/src/lib/passwordLoginGate';
 
 describe('login policy: tenant-scoped audits, atomic save, SSO-required revocation', () => {
   let db: Knex;
@@ -180,6 +181,32 @@ describe('login policy: tenant-scoped audits, atomic save, SSO-required revocati
 
     expect(result.revokedSessions).toBe(0);
     expect((await db('sessions').where({ session_id: sessionIds.late }).first()).revoked_at).toBeNull();
+  });
+
+  it('does not preserve a session using an eligible break-glass candidate from another tenant', async () => {
+    const otherTenant = await createTenant(db, 'Other Login Policy Tenant');
+    const otherAdmin = await createUser(db, otherTenant, { two_factor_enabled: true });
+    const [role] = await db('roles')
+      .insert({ tenant: otherTenant, role_name: 'Admin', msp: true, client: false })
+      .returning('role_id');
+    await db('user_roles').insert({ tenant: otherTenant, user_id: otherAdmin, role_id: role.role_id });
+    const before = normalizeTenantAuthPolicy({});
+    const after = applyPolicyChange(before, {
+      requireSsoForInternalUsers: true,
+      passwordBreakGlassUserIds: [otherAdmin],
+    });
+    await saveTenantAuthPolicy({ knex: db, tenant, actorUserId: adminId, currentSettings: {}, before, after });
+
+    expect(await listBreakGlassCandidates(otherTenant, [otherAdmin])).toEqual([
+      { userId: otherAdmin, userType: 'internal', isInactive: false, isAdmin: true, twoFactorEnabled: true },
+    ]);
+    await expect(isSessionRevokedByLoginPolicy({
+      tenant,
+      userId: otherAdmin,
+      userType: 'internal',
+      loginMethod: 'credentials',
+      authIssuedAtMs: Date.now(),
+    })).resolves.toBe(true);
   });
 
   describe('stale break-glass ids (2FA reset after selection)', () => {

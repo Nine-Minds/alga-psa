@@ -32,8 +32,12 @@ vi.mock('@alga-psa/db/models/UserSession', () => ({
   },
 }));
 
-const loadTenantAuthPolicy = vi.hoisted(() => vi.fn());
+const { listBreakGlassCandidates, loadTenantAuthPolicy } = vi.hoisted(() => ({
+  listBreakGlassCandidates: vi.fn(),
+  loadTenantAuthPolicy: vi.fn(),
+}));
 vi.mock('./authPolicyStore', () => ({
+  listBreakGlassCandidates,
   loadTenantAuthPolicy,
   recordLoginRefusal: vi.fn(),
 }));
@@ -64,6 +68,7 @@ beforeEach(() => {
   vi.mocked(UserSession.getRejectionReason).mockReset();
   vi.mocked(UserSession.logLifecycle).mockReset();
   vi.mocked(logger.warn).mockReset();
+  listBreakGlassCandidates.mockReset();
   loadTenantAuthPolicy.mockReset();
   loadTenantAuthPolicy.mockResolvedValue({
     requireSsoForInternalUsers: false,
@@ -246,6 +251,9 @@ describe('getSession login policy (SSO required)', () => {
 
   it('accepts break-glass, SSO, post-cutoff and client sessions', async () => {
     loadTenantAuthPolicy.mockResolvedValue(ssoPolicy(['user-1']));
+    listBreakGlassCandidates.mockResolvedValue([
+      { userId: 'user-1', userType: 'internal', isInactive: false, isAdmin: true, twoFactorEnabled: true },
+    ]);
     const breakGlass = sessionWith({});
     vi.mocked(edgeAuth).mockResolvedValue(breakGlass);
     expect(await getSession()).toBe(breakGlass);
