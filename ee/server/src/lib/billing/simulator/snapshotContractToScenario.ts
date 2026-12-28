@@ -44,6 +44,8 @@ import {
 } from "@alga-psa/shared/billingClients/contractMonthlyValue";
 import { assumptionKey } from "./syntheticActivity";
 
+import { scenarioCatalogQuery } from "./effectiveScenarioCatalogPrices";
+
 const DEFAULT_HORIZON_PERIOD_COUNT = 6;
 
 export interface SnapshotContractToScenarioParams {
@@ -89,6 +91,7 @@ interface CatalogRateRow {
   default_rate: number | string | null;
   tax_rate_id: string | null;
   currency_rate: number | string | null;
+  price_retired?: boolean;
   item_kind: string | null;
   is_license: boolean | null;
 }
@@ -514,26 +517,15 @@ export async function snapshotContractToScenario(
   // service_catalog.default_rate — the same resolution production time-based
   // and usage rate lookups use.
   const catalogByServiceId = new Map<string, CatalogRateRow>();
-  const catalogQuery = db.table("service_catalog as sc");
-  db.tenantJoin(
-    catalogQuery,
-    "service_prices as sp",
-    "sp.service_id",
-    "sc.service_id",
-    {
-      type: "left",
-      on(join) {
-        join.andOn("sp.currency_code", "=", knex.raw("?", [currencyCode]));
-        join.andOnVal("sp.is_retired", "=", false);
-      },
-    },
-  );
+  const today = Temporal.Now.plainDateISO("UTC");
+  const catalogQuery = scenarioCatalogQuery(db, currencyCode, toISODate(today));
   const catalogRows = (await catalogQuery.select(
     "sc.service_id",
     "sc.service_name",
     "sc.default_rate",
     "sc.tax_rate_id",
-    "sp.rate as currency_rate",
+    "esp.rate as currency_rate",
+    "esp.is_retired as price_retired",
     "sc.item_kind",
     "sc.is_license",
   )) as CatalogRateRow[];
@@ -616,8 +608,6 @@ export async function snapshotContractToScenario(
     }
   }
 
-  const today = Temporal.Now.plainDateISO("UTC");
-
   return {
     scenario_id: uuidv4(),
     name: `${contract.contract_name} scenario`,
@@ -640,7 +630,7 @@ export async function snapshotContractToScenario(
     available_services: catalogRows.map((catalog) => ({
       service_id: catalog.service_id,
       service_name: catalog.service_name,
-      currency_rate: toCents(catalog.currency_rate),
+      currency_rate: catalog.price_retired ? null : toCents(catalog.currency_rate),
       legacy_default_rate: toCents(catalog.default_rate),
       tax_rate_id: catalog.tax_rate_id ?? null,
       item_kind: catalog.item_kind ?? null,
@@ -722,7 +712,7 @@ async function buildScenarioLine(
           Math.round(configurationQuantity ?? serviceQuantity ?? 1),
         ),
         custom_rate: configurationCustomRate ?? serviceCustomRate,
-        default_rate: toCents(catalog.currency_rate),
+        default_rate: catalog.price_retired ? null : toCents(catalog.currency_rate),
         legacy_default_rate: toCents(catalog.default_rate),
         service_quantity: serviceQuantity,
         service_custom_rate: serviceCustomRate,
@@ -923,7 +913,7 @@ function buildTemplateScenarioLine(
         Math.round(configurationQuantity ?? serviceQuantity ?? 1),
       ),
       custom_rate: customRate,
-      default_rate: toCents(catalog.currency_rate),
+      default_rate: catalog.price_retired ? null : toCents(catalog.currency_rate),
       legacy_default_rate: toCents(catalog.default_rate),
       service_quantity: serviceQuantity,
       service_custom_rate: serviceCustomRate,

@@ -1946,6 +1946,11 @@ export class BillingEngine {
     const resolvedContractCharges: ResolvedLineCharge[] = [];
     const usageServicePeriodStatuses: IUsageServicePeriodStatus[] = [];
     for (const clientContractLine of clientContractLines) {
+      const timings = recurringTimingSelections[clientContractLine.client_contract_line_id];
+      // Persisted selections are scoped to the invoice. Other active lines
+      // remain available for attribution, but have no charges on this invoice.
+      if (!options.projectTarget && options.recurringTimingSelectionSource === "persisted" &&
+          !timings?.line && !timings?.prepaid_block) continue;
       console.log(
         `Processing contract line: ${clientContractLine.contract_line_name}`,
       );
@@ -1971,8 +1976,7 @@ export class BillingEngine {
         billingPeriod,
         line: clientContractLine,
         cycle,
-        timings:
-          recurringTimingSelections[clientContractLine.client_contract_line_id],
+        timings,
         timingSource: options.recurringTimingSelectionSource,
         projectContext: projectBillingContext,
         projectTarget: options.projectTarget,

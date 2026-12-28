@@ -30,6 +30,7 @@ vi.mock('@alga-psa/db', () => {
     tenantDb: () => ({
       table: () => query,
       tenantJoin: () => undefined,
+      tenantJoinFirstMatching: (builder: unknown) => builder,
     }),
   };
 });

@@ -13,7 +13,7 @@ Future pricing, proration, tax, adjustment, schedule, charge-key, explanation, a
 
 ## Contract configuration checks
 
-Before collecting charges, the resolver checks persisted service configuration types against the charge family registry. It rejects unsupported and missing types on active invoice lines, including services covered by pools. Invoice previews and generation report the line, service, and type. Generation fails before the invoice or source links are written.
+Before collecting charges, the resolver checks persisted service configuration types against the charge family registry. It rejects unsupported and missing types on invoice lines, including services covered by pools. In a persisted recurring run, the selected service periods determine which contract lines are validated. Invoice previews and generation report the line, service, and type. Generation fails before the invoice or source links are written.
 
 Use **Repair service configuration** on the affected live contract line. Repair reuses the existing configuration ID and terms when its typed detail rows identify a single supported type and no sibling has that type. An ambiguous configuration requires explicit correction.
 
@@ -24,3 +24,5 @@ The hourly service setting takes precedence over the line setting. Where older t
 The hourly calculator resolves the base rate and applies the entry minimum and rounding first. It distributes the resulting billable minutes by elapsed time across business-hours boundaries. A zero-length entry uses the classification at its start. Overtime still starts at the existing threshold on the adjusted minutes. Out-of-hours slices multiply the applicable regular or overtime rate. Rates round up to minor units and the entry total rounds once. Taxes, discounts, and adjustments use the resulting charges.
 
 The simulator's aggregate hours represent one continuous span beginning at midnight UTC on the first service-period day. Its estimate matches live billing when the physical spans and per-entry terms match that assumption. Forecasts based on aggregate hours can differ from invoices for work performed at other times or split across entries.
+
+Catalog rates use the latest published price effective at the start of each service period. Retirement applies to the selected row, so a retired price cannot revive an older catalog rate.

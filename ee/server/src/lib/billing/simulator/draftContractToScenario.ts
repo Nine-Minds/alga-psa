@@ -21,6 +21,8 @@ import { hourlyMinutesOrNull } from "@alga-psa/billing/lib/billing/compute/hourl
 import { assumptionKey } from "./syntheticActivity";
 import { simulationRefusal } from "./simulationRefusal";
 
+import { scenarioCatalogQuery } from "./effectiveScenarioCatalogPrices";
+
 const midnight = (value: string): string =>
   `${toISODate(toPlainDate(value))}T00:00:00Z`;
 
@@ -125,20 +127,8 @@ export async function draftContractToScenario(
   }
 
   const currencyCode = draft.currency_code || "USD";
-  const catalogQuery = db.table("service_catalog as sc");
-  db.tenantJoin(
-    catalogQuery,
-    "service_prices as sp",
-    "sp.service_id",
-    "sc.service_id",
-    {
-      type: "left",
-      on(join) {
-        join.andOn("sp.currency_code", "=", knex.raw("?", [currencyCode]));
-        join.andOnVal("sp.is_retired", "=", false);
-      },
-    },
-  );
+  const catalogAsOf = draft.start_date ? toISODate(toPlainDate(draft.start_date)) : new Date().toISOString().slice(0, 10);
+  const catalogQuery = scenarioCatalogQuery(db, currencyCode, catalogAsOf);
   const catalogRows = await catalogQuery.select(
     "sc.service_id",
     "sc.service_name",
@@ -146,14 +136,15 @@ export async function draftContractToScenario(
     "sc.tax_rate_id",
     "sc.item_kind",
     "sc.is_license",
-    "sp.rate as currency_rate",
+    "esp.rate as currency_rate",
+    "esp.is_retired as price_retired",
   );
   const availableServices: ScenarioCatalogService[] = catalogRows.map(
     (row) => ({
       service_id: row.service_id,
       service_name: row.service_name,
       currency_rate:
-        row.currency_rate == null
+        row.price_retired || row.currency_rate == null
           ? null
           : Math.round(Number(row.currency_rate)),
       legacy_default_rate:

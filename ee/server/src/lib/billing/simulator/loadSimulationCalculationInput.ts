@@ -70,6 +70,7 @@ import {
   hasRecurringQuantityPrice,
   uniqueProductServices,
 } from "./scenarioChargeSource";
+import { loadScenarioCatalogPrices } from "./effectiveScenarioCatalogPrices";
 import { createReadOnlyTaxPorts } from "./readOnlyTaxPorts";
 import { buildCadencePrepaidBlockLedger, buildPrepaidBlockLedger } from "./prepaidBlockLedger";
 import { validateScenarioTenantScope } from "./validateScenarioTenantScope";
@@ -255,8 +256,34 @@ export async function loadSimulationCalculationInput(
     semantics: RECURRING_RANGE_SEMANTICS,
   };
 
+  const serviceIds = [...new Set(scenario.lines.flatMap((line) => line.services.map((service) => service.service_id)))];
+  const catalogPricesByDate = new Map<string, ReturnType<typeof loadScenarioCatalogPrices>>();
+  const catalogPricesAt = (date: string) => {
+    let prices = catalogPricesByDate.get(date);
+    if (!prices) {
+      prices = loadScenarioCatalogPrices(db, currencyCode, date, serviceIds);
+      catalogPricesByDate.set(date, prices);
+    }
+    return prices;
+  };
+
+  const priceLineAt = async (line: ScenarioLine, date: string): Promise<ScenarioLine> => {
+    const prices = await catalogPricesAt(date);
+    return {
+      ...line,
+      services: line.services.map((service) => {
+        const price = prices.get(service.service_id);
+        return {
+          ...service,
+          default_rate: price?.rate ?? null,
+          legacy_default_rate: price?.retired ? null : service.legacy_default_rate,
+        };
+      }),
+    };
+  };
+
   for (const line of scenario.lines) {
-    simulateLineDiagnostics(line, diagnostics, currencyCode);
+    simulateLineDiagnostics(line, diagnostics);
 
     const lineCycle = line.cadence_owner === "contract"
       ? normalizeBillingCycle(line.billing_frequency)
@@ -338,6 +365,10 @@ export async function loadSimulationCalculationInput(
     }
 
     if (assignedPeriods === 0) {
+      if (uniqueProductServices(line.services).length > 0) {
+        const pricedLine = await priceLineAt(line, toISODate(toPlainDate(scenario.horizon.start_date)));
+        reportMissingRecurringPrices(pricedLine, diagnostics, currencyCode);
+      }
       diagnostics.push({
         severity: "warning",
         line_key: line.key,
@@ -359,10 +390,10 @@ export async function loadSimulationCalculationInput(
         startDate: accumulator.window.startDate,
         endDate: accumulator.window.endDateExclusive,
       };
-      const sourceFor = (timings: StreamTimings) =>
+      const sourceFor = (timings: StreamTimings, pricedLine = line) =>
         new ScenarioChargeSource({
           scenario,
-          line,
+          line: pricedLine,
           lineFacts,
           client,
           billingPeriod,
@@ -389,9 +420,11 @@ export async function loadSimulationCalculationInput(
       // Which charges the line produces is decided by the shared resolver, the
       // same one the billing engine calls; this loop only supplies scenario data.
       for (const timings of rounds) {
+        const pricedLine = timings.line ? await priceLineAt(line, timings.line.servicePeriodStart) : line;
+        if (timings.line) reportMissingRecurringPrices(pricedLine, diagnostics, currencyCode);
         collect(
           index,
-          await resolveContractLineCharges(sourceFor(timings), {
+          await resolveContractLineCharges(sourceFor(timings, pricedLine), {
             families: TIMED_CHARGE_FAMILIES,
           }),
         );
@@ -427,7 +460,6 @@ export async function loadSimulationCalculationInput(
 function simulateLineDiagnostics(
   line: ScenarioLine,
   diagnostics: SimulationDiagnostic[],
-  currencyCode: string,
 ): void {
   if (line.cadence_owner === "contract" && !isSupportedBillingFrequency(line.billing_frequency)) {
     diagnostics.push({
@@ -444,14 +476,22 @@ function simulateLineDiagnostics(
       message: "Has no services, so it adds no charges.",
     });
   }
+}
 
+function reportMissingRecurringPrices(
+  line: ScenarioLine,
+  diagnostics: SimulationDiagnostic[],
+  currencyCode: string,
+): void {
   for (const service of uniqueProductServices(line.services)) {
     if (hasRecurringQuantityPrice(service)) continue;
     const chargeType = service.is_license ? "license" : "product";
+    const message = `${service.service_name} has no ${currencyCode} ${chargeType} price. Add a catalog or service rate to include it.`;
+    if (diagnostics.some((diagnostic) => diagnostic.line_key === line.key && diagnostic.message === message)) continue;
     diagnostics.push({
       severity: "warning",
       line_key: line.key,
-      message: `${service.service_name} has no ${currencyCode} ${chargeType} price. Add a catalog or service rate to include it.`,
+      message,
     });
   }
 }

@@ -32,6 +32,7 @@ import {
 } from "@main-test-utils/billingTestHelpers";
 import { createTicket as createBillingTestTicket } from "@main-test-utils/billingProfileTestHelpers";
 import {
+  draftContractToScenario,
   simulateContractScenario,
   snapshotContractToScenario,
 } from "@ee/lib/billing/simulator";
@@ -248,6 +249,88 @@ describe("Contract charge resolution parity (simulator vs engine dry run)", () =
     expect(await context.db("invoices").where({ tenant: context.tenantId, client_id: context.clientId })).toHaveLength(1);
     expect(await context.db("time_entries").where({ tenant: context.tenantId, service_id: contract.hourlyServiceId }).pluck("invoiced")).toEqual([true]);
     expect(await context.db("usage_tracking").where({ tenant: context.tenantId, service_id: contract.usageServiceId }).pluck("invoiced")).toEqual([true]);
+  });
+
+  it("blocks the invalid selected line while an unrelated valid selection can invoice", async () => {
+    const contract = await seedParityContract(context, { hourlyMinutes: [60], usageQuantities: [3] });
+    const tenant = context.tenantId;
+    await context.db("contract_line_service_configuration")
+      .where({ tenant, contract_line_id: contract.usageLineId, service_id: contract.usageServiceId })
+      .update({ configuration_type: "LegacyMeter" });
+
+    await expect(runEngineDryRun(context, contract)).rejects.toThrow(/Cloud backup.*LegacyMeter/);
+    expect(await context.db("invoices").where({ tenant, client_id: context.clientId })).toHaveLength(0);
+    const result = await runEngineDryRun(context, {
+      ...contract,
+      scenario: {
+        ...contract.scenario,
+        lines: contract.scenario.lines.filter((line) => line.key === contract.hourlyLineId),
+      },
+    });
+    expect(result).toEqual([{ kind: "hourly", serviceId: contract.hourlyServiceId, quantity: 1, net: 5_000 }]);
+    expect(await context.db("invoices").where({ tenant, client_id: context.clientId })).toHaveLength(1);
+    expect(await context.db("time_entries").where({ tenant, service_id: contract.hourlyServiceId }).pluck("invoiced")).toEqual([true]);
+    expect(await context.db("usage_tracking").where({ tenant, service_id: contract.usageServiceId }).pluck("invoiced")).toEqual([false]);
+  });
+
+  it("uses each service period's published price and respects an effective retirement", async () => {
+    const contract = await seedParityContract(context, { hourlyMinutes: [60], usageQuantities: [3] });
+    const tenant = context.tenantId;
+    const [config] = await context.db("contract_line_service_configuration")
+      .where({ tenant, contract_line_id: contract.hourlyLineId, configuration_type: "Hourly" })
+      .update({ custom_rate: 0 }).returning("config_id");
+    await context.db("contract_line_service_hourly_configs")
+      .where({ tenant, config_id: config.config_id }).update({ hourly_rate: 0 });
+    await setHourlyPremium(context, contract, true, 1.1);
+    await setParityBusinessHours(context, "16:00");
+    await moveParityTimeEntries(context, contract, [60]);
+
+    const retirementBookId = uuidv4();
+    const draftBookId = uuidv4();
+    await context.db("catalog_price_books").insert([
+      { tenant, price_book_id: retirementBookId, name: "Retirement", status: "scheduled", effective_date: "2025-01-01" },
+      { tenant, price_book_id: draftBookId, name: "Draft replacement", status: "draft", effective_date: "2025-01-10" },
+    ]);
+    const price = { tenant, service_id: contract.hourlyServiceId, currency_code: "USD" };
+    await context.db("service_prices").insert([
+      { ...price, rate: 5_000, is_retired: true, effective_date: "2025-01-01", price_book_id: retirementBookId },
+      { ...price, rate: 9_000, effective_date: "2025-01-10", price_book_id: draftBookId },
+      { ...price, rate: 6_000, effective_date: "2025-02-15" },
+    ]);
+
+    const reason = /Engineering.*has no USD hourly rate/;
+    await expect(runEngineDryRun(context, contract)).rejects.toThrow(reason);
+    const scenario = await loadParitySnapshot(context, contract);
+    scenario.lines = scenario.lines.filter((line) => line.key === contract.hourlyLineId);
+    expect(scenario.lines[0].services[0].default_rate).toBe(6_000);
+    scenario.horizon = { start_date: "2025-01-15", period_count: 3 };
+    const activityKey = assumptionKey(contract.hourlyLineId, contract.hourlyServiceId);
+    scenario.assumptions[activityKey] = { flat: 1 };
+    const blocked = await simulateContractScenario(context.db, tenant, scenario);
+    expect(blocked.periods).toEqual([]);
+    expect(blocked.diagnostics).toContainEqual(expect.objectContaining({
+      code: "CONTRACT_SIMULATION_HOURLY_PRICING_BLOCKED", message: expect.stringMatching(reason),
+    }));
+
+    // Simulate only February activity. The future replacement becomes billable in February.
+    scenario.assumptions[activityKey] = { flat: 0, overrides: { 2: 1 } };
+    const resumed = await simulateContractScenario(context.db, tenant, scenario);
+    expect(resumed.periods[2]?.lines).toContainEqual(expect.objectContaining({ service_id: contract.hourlyServiceId, net_amount: 6_600 }));
+
+    const draft = await draftContractToScenario(context.db, tenant, {
+      client_id: context.clientId, contract_name: "Engineering draft", start_date: "2025-01-15",
+      currency_code: "USD", billing_frequency: "monthly", cadence_owner: "contract",
+      enable_proration: false, fixed_lines: [], product_services: [],
+      hourly_services: [{ service_id: contract.hourlyServiceId, hourly_rate: 0 }],
+    });
+    expect(draft.lines[0].services[0].default_rate).toBeNull();
+    draft.horizon = { start_date: "2025-01-15", period_count: 2 };
+    draft.assumptions[assumptionKey(draft.lines[0].key, contract.hourlyServiceId)] = { flat: 1 };
+    const draftResult = await simulateContractScenario(context.db, tenant, draft);
+    expect(draftResult.periods.flatMap((period) => period.lines)).toEqual([]);
+    expect(draftResult.diagnostics).toContainEqual(expect.objectContaining({
+      message: expect.stringContaining("Engineering has no USD hourly rate"),
+    }));
   });
 
   it("requires explicit correction when multiple typed detail rows exist", async () => {
