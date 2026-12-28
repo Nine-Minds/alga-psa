@@ -698,7 +698,6 @@
         },
         "displayOrder": {
           "label": "Visningsordning",
-          "placeholder": "Ange visningsordning",
           "help": "Styr i vilken ordning tavlorna visas i listan"
         },
         "inactive": "Markera som inaktiv",

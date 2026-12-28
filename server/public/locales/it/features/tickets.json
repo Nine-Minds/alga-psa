@@ -1449,7 +1449,6 @@
       "enterCategoryName": "Inserisci il nome della categoria",
       "selectBoard": "Seleziona una bacheca",
       "displayOrder": "Ordine di visualizzazione",
-      "enterDisplayOrder": "Inserisci l'ordine di visualizzazione",
       "displayOrderHelp": "Controlla l'ordine in cui le categorie compaiono nei menu a discesa in tutta la piattaforma. I numeri più bassi vengono mostrati per primi.",
       "boardChangeWarning": "Cambiare la bacheca di questa categoria padre aggiornerà anche tutte le sottocategorie alla stessa bacheca.",
       "importTitle": "Importa categorie standard",

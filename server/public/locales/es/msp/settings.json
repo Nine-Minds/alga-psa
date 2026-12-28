@@ -698,7 +698,6 @@
         },
         "displayOrder": {
           "label": "Orden de visualización",
-          "placeholder": "Ingrese el orden de visualización",
           "help": "Controla el orden en que aparecen los tableros en la lista"
         },
         "inactive": "Marcar como inactivo",

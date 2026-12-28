@@ -1449,7 +1449,6 @@
       "enterCategoryName": "Enter category name",
       "selectBoard": "Select a board",
       "displayOrder": "Display order",
-      "enterDisplayOrder": "Enter display order",
       "displayOrderHelp": "Controls the order in which categories appear in dropdown menus throughout the platform. Lower numbers appear first.",
       "boardChangeWarning": "Changing the board for this parent category will also update all its subcategories to the same board.",
       "importTitle": "Import standard categories",

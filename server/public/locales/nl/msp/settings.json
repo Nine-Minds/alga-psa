@@ -698,7 +698,6 @@
         },
         "displayOrder": {
           "label": "Weergavevolgorde",
-          "placeholder": "Voer de weergavevolgorde in",
           "help": "Bepaalt de volgorde waarin borden in de lijst verschijnen"
         },
         "inactive": "Markeer als inactief",

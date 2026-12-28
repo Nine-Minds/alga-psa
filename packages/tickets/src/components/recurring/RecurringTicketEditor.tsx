@@ -20,6 +20,7 @@ import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Label } from '@alga-psa/ui/components/Label';
 import { SectionCard } from '@alga-psa/ui/components/SectionCard';
 import FormCardsSkeleton from '@alga-psa/ui/components/skeletons/FormCardsSkeleton';
@@ -629,14 +630,14 @@ function RecurringTicketEditorBody({ definitionId }: RecurringTicketEditorProps)
           </div>
           <div>
             <Label htmlFor={`${ID}-lead-days`}>{t('recurring.schedule.leadDays', 'Create days before due')}</Label>
-            <Input
+            <NumericInput
               id={`${ID}-lead-days`}
-              type="number"
+              maxDecimals={0}
               min={0}
               max={365}
               value={form.lead_days}
               disabled={readOnly}
-              onChange={(event) => patch({ lead_days: Number.parseInt(event.target.value || '0', 10) })}
+              onChange={(value) => patch({ lead_days: value ?? 0 })}
             />
           </div>
         </div>

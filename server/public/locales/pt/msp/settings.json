@@ -698,7 +698,6 @@
         },
         "displayOrder": {
           "label": "Ordem de exibição",
-          "placeholder": "Insira a ordem de exibição",
           "help": "Controla os quadros de pedidos que aparecem na lista"
         },
         "inactive": "Marcar como inativo",

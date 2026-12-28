@@ -698,7 +698,6 @@
         },
         "displayOrder": {
           "label": "Anzeigereihenfolge",
-          "placeholder": "Anzeigereihenfolge eingeben",
           "help": "Steuert die Reihenfolge, in der Boards in der Liste erscheinen"
         },
         "inactive": "Als inaktiv markieren",

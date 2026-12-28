@@ -704,7 +704,6 @@
         },
         "displayOrder": {
           "label": "Kolejność wyświetlania",
-          "placeholder": "Wprowadź kolejność wyświetlania",
           "help": "Kontroluje kolejność wyświetlania tablic na liście"
         },
         "inactive": "Oznacz jako nieaktywną",

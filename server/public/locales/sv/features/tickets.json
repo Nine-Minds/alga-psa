@@ -1345,7 +1345,6 @@
       "enterCategoryName": "Ange kategorinamn",
       "selectBoard": "Välj en tavla",
       "displayOrder": "Visningsordning",
-      "enterDisplayOrder": "Ange visningsordning",
       "displayOrderHelp": "Styr i vilken ordning kategorier visas i rullgardinsmenyer på hela plattformen. Lägre nummer visas först.",
       "boardChangeWarning": "Om du ändrar tavlan för den här överordnade kategorin flyttas även alla dess underkategorier till samma tavla.",
       "importTitle": "Importera standardkategorier",

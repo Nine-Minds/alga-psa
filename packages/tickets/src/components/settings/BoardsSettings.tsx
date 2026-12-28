@@ -64,6 +64,7 @@ import {
 } from '@alga-psa/ui/lib/errorHandling';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { Label } from '@alga-psa/ui/components/Label';
@@ -2288,12 +2289,11 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
             </div>
             <div>
               <Label htmlFor="display_order">{t('ticketing.boards.fields.displayOrder.label')}</Label>
-              <Input
+              <NumericInput
                 id="display_order"
-                type="number"
+                maxDecimals={0}
                 value={formData.display_order}
-                onChange={(e) => setFormData({ ...formData, display_order: parseInt(e.target.value) || 0 })}
-                placeholder={t('ticketing.boards.fields.displayOrder.placeholder')}
+                onChange={(value) => setFormData({ ...formData, display_order: value ?? 0 })}
               />
               <p className="text-xs text-muted-foreground mt-1">
                 {t('ticketing.boards.fields.displayOrder.help')}
@@ -2664,17 +2664,12 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
 
               <div>
                 <Label htmlFor="inbound_reply_reopen_cutoff_hours">{t('ticketing.boards.fields.inboundReplyReopen.cutoffHoursLabel')}</Label>
-                <Input
+                <NumericInput
                   id="inbound_reply_reopen_cutoff_hours"
-                  type="number"
+                  maxDecimals={0}
                   min={1}
                   value={formData.inbound_reply_reopen_cutoff_hours}
-                  onChange={(e) =>
-                    setFormData({
-                      ...formData,
-                      inbound_reply_reopen_cutoff_hours: Math.max(1, parseInt(e.target.value || '168', 10) || 168),
-                    })
-                  }
+                  onChange={(value) => setFormData({ ...formData, inbound_reply_reopen_cutoff_hours: value ?? 168 })}
                   disabled={!formData.inbound_reply_reopen_enabled}
                 />
                 <p className="text-xs text-muted-foreground mt-1">
@@ -2914,30 +2909,23 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
                         </div>
                         <div>
                           <Label htmlFor={`auto-close-days-${index}`}>{t('ticketing.boards.closeRules.inactivityDaysLabel')}</Label>
-                          <Input
+                          <NumericInput
                             id={`auto-close-days-${index}`}
-                            type="number"
+                            maxDecimals={0}
                             min={1}
                             value={rule.inactivity_days}
-                            onChange={(e) =>
-                              updateRule({ inactivity_days: Math.max(1, parseInt(e.target.value || '1', 10) || 1) })
-                            }
+                            onChange={(value) => updateRule({ inactivity_days: value ?? 1 })}
                           />
                         </div>
                         <div>
                           <Label htmlFor={`auto-close-warning-${index}`}>{t('ticketing.boards.closeRules.warningDaysLabel')}</Label>
-                          <Input
+                          <NumericInput
                             id={`auto-close-warning-${index}`}
-                            type="number"
+                            maxDecimals={0}
                             min={1}
-                            value={rule.warning_days_before ?? ''}
+                            value={rule.warning_days_before}
                             placeholder={t('ticketing.boards.closeRules.warningDaysPlaceholder')}
-                            onChange={(e) => {
-                              const raw = e.target.value;
-                              updateRule({
-                                warning_days_before: raw === '' ? null : Math.max(1, parseInt(raw, 10) || 1),
-                              });
-                            }}
+                            onChange={(value) => updateRule({ warning_days_before: value ?? null })}
                           />
                         </div>
                       </div>

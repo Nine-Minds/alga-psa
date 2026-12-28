@@ -698,7 +698,6 @@
         },
         "displayOrder": {
           "label": "Display order",
-          "placeholder": "Enter display order",
           "help": "Controls the order boards appear in the list"
         },
         "inactive": "Mark as inactive",

@@ -698,7 +698,6 @@
         },
         "displayOrder": {
           "label": "Ordine di visualizzazione",
-          "placeholder": "Inserisci l'ordine di visualizzazione",
           "help": "Controlla l'ordine di visualizzazione delle bacheche nell'elenco"
         },
         "inactive": "Contrassegna come inattivo",
