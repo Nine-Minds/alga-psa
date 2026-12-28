@@ -9,7 +9,7 @@
  *   DB_PASSWORD_SERVER=postgres STORAGE_S3_ENDPOINT=http://127.0.0.1:59747 \
  *   npx vitest run src/test/integration/documentUploadSessions.integration.test.ts
  */
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -61,12 +61,13 @@ vi.mock('@alga-psa/authorization/rbac', async (importOriginal) => ({
   },
 }));
 
-import { tenantDb } from '@alga-psa/db';
-import { CreateBucketCommand, ListMultipartUploadsCommand, S3Client } from '@aws-sdk/client-s3';
+import { runWithTenant, tenantDb } from '@alga-psa/db';
+import { CreateBucketCommand, ListMultipartUploadsCommand, ListObjectsV2Command, S3Client } from '@aws-sdk/client-s3';
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
 import { StorageProviderFactory } from '@alga-psa/storage/StorageProviderFactory';
 import { clearCachedStorageConfig, getUploadPolicy } from '@alga-psa/storage/config/storage';
 import type { StorageProviderInterface } from '@alga-psa/storage/providers/StorageProvider';
+import { uploadDocument } from '@alga-psa/documents/actions/documentActions';
 import { expireUploadSessions } from '@alga-psa/documents/lib/documentUploadSessions';
 import {
   abortUploadHandler,
@@ -173,6 +174,76 @@ describe.each<Provider>(['s3', 'local'])('resumable document uploads (%s storage
     jobs.scheduleJob.mockClear();
     events.workflow.mockClear();
     await configureProvider(providerType, localDir);
+  });
+
+  describe('T004: document library classification', () => {
+    beforeEach(async () => {
+      vi.stubEnv(`STORAGE_${providerType.toUpperCase()}_ALLOWED_MIME_TYPES`, 'image/*');
+      await configureProvider(providerType, localDir);
+      expect((await getUploadPolicy()).allowedMimeTypes).toEqual(['image/*']);
+    });
+
+    afterEach(() => {
+      vi.unstubAllEnvs();
+      clearCachedStorageConfig();
+      StorageProviderFactory.clearProvider();
+    });
+
+    async function upload(bytes: Buffer<ArrayBuffer>, name: string, type = 'image/png') {
+      const form = new FormData();
+      form.set('file', new File([bytes], name, { type }));
+      return runWithTenant(fx.tenant, () => uploadDocument(form, { userId: fx.uploader }));
+    }
+
+    async function storedObjects() {
+      if (providerType === 's3') {
+        const result = await s3!.send(new ListObjectsV2Command({
+          Bucket: process.env.STORAGE_S3_BUCKET!,
+          Prefix: `/${fx.tenant}/`,
+        }));
+        expect(result.IsTruncated).toBe(false);
+        return (result.Contents ?? []).map(({ Key }) => Key).sort();
+      }
+      const provider = await StorageProviderFactory.createProvider();
+      return (await provider.listFiles!('')).sort();
+    }
+
+    it.each([
+      { kind: 'HTML', bytes: Buffer.from('<!doctype html><html><body>Not a PNG</body></html>') },
+      { kind: 'executable', bytes: Buffer.concat([Buffer.from('MZ'), Buffer.alloc(512)]) },
+    ])('rejects $kind declared as image/png without persisting anything', async ({ kind, bytes }) => {
+      const tables = tenantDb(db, fx.tenant);
+      const objectsBefore = await storedObjects();
+      const documentsBefore = await tables.table('documents').select('document_id').orderBy('document_id');
+      const filesBefore = await tables.table('external_files').select('file_id').orderBy('file_id');
+
+      const result = await upload(bytes, `${kind}.png`);
+
+      expect(result).toEqual({
+        success: false,
+        error: expect.stringContaining("contents don't match its file type"),
+      });
+      expect(await storedObjects()).toEqual(objectsBefore);
+      expect(await tables.table('documents').select('document_id').orderBy('document_id')).toEqual(documentsBefore);
+      expect(await tables.table('external_files').select('file_id').orderBy('file_id')).toEqual(filesBefore);
+    });
+
+    it('stores genuine PNG bytes and records the detected MIME', async () => {
+      const png = Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+        'base64',
+      );
+      // The image allowlist accepts this declaration, but metadata must use the detected type.
+      const result = await upload(png, 'library.png', 'image/png; fixture=declared');
+      expect(result).toMatchObject({ success: true });
+      if (!('success' in result) || !result.success) throw new Error('Expected document creation');
+      const document = await storedDocument(result.document.document_id);
+      expect(document).toMatchObject({ document_name: 'library.png', mime_type: 'image/png' });
+      const file = await tenantDb(db, fx.tenant).table('external_files').where({ file_id: document.file_id }).first();
+      expect(file).toMatchObject({ mime_type: 'image/png' });
+      const provider = await StorageProviderFactory.createProvider();
+      expect(await provider.download(file.storage_path)).toEqual(png);
+    });
   });
 
   it('creates a session with the provider limit and a chunk size of 8-16 MiB', async () => {

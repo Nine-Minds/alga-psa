@@ -60,7 +60,8 @@ export function request(
   } else if (options.body) {
     body = options.body as BodyInit;
   }
-  return new NextRequest(`http://localhost${path}`, { method, headers, body, duplex: 'half' } as RequestInit);
+  const init = { method, headers, body, duplex: 'half' } as const;
+  return new NextRequest(`http://localhost${path}`, init);
 }
 
 export function contentRange(start: number, length: number, total: number): Record<string, string> {
