@@ -66,3 +66,50 @@ No finding looks fixed; `verifyFirst` is set only on extra features whose curren
 - Legacy profile remediation reports each affected ticket or project and clears its profile reference without changing its client. The forward migration then adds the tenant/client/profile unique key and matching foreign keys. The original tenant/profile foreign keys are retained. On Citus the migration requires colocation and truncates stale local heaps through the Citus function before adding relational constraints. Review the migration logs before retrying any invoice run that encountered a legacy reference.
 
 - F011/F019 partial refutation pinned to `ecd1fe7b1a:packages/billing/src/lib/billing/contractLineMembership.ts:399–415,538–574`. The older unlocked server removal and bulk-removal paths were already gone. F020 remained at `server/src/lib/api/services/ContractLineService.ts:885–1115`: add and update used only the tenant billing lock, while removal took neither the tenant nor the line lock. The draft shares one live-first resolver with REST and the server actions, and resolves membership permissions in the writing transaction.
+
+## Finding resolutions
+
+The finding IDs map to the six original cards in [source-findings.md](source-findings.md). Test IDs refer to [tests.json](tests.json).
+
+| Finding | Enforcement point | Regression evidence |
+| --- | --- | --- |
+| F001 Usage dashboard update | `usageActions.ts` checks MSP permission and both client scopes in the transaction. It validates the stored and resulting attribution before applying bucket deltas. | T001–T002 compare usage and bucket rows after denial, exercise both ends of a client move, and allow an authorized update. |
+| F002 `updateClientTaxSettingsAsync` | `shared/billingClients/taxSettings.ts` applies `billing:update` and client update scope for both entry points. | T004 and T008 check denial and a successful write with the entity grant. T010 checks the billing-only form path. |
+| F003 `updateClientTaxExemptStatusAsync` | The shared exemption mutation applies `client:update`, verifies client scope, and writes the exemption and its audit record together. | T004, T008 and T018 cover both entry points and compare the client and audit rows on denial. T010 covers an exemption-only editor without tax settings. |
+| F004 `addTaxRateAsync` | `shared/billingClients/taxRates.ts` applies `tax_configuration:create` and the same date and overlap validation for both callers. | T004, T006 and T019 cover portal denial, an MSP billing creator without the dedicated grant, invalid rates, overlaps and valid creation. |
+| F005 `updateClientBillingScheduleAsync` | `shared/billingClients/clientBillingMutations.ts` checks `billing:update` and client scope under the tenant billing lock before applying the cadence. | T004 compares the affected state on denial and allows the cadence operation. T010 covers the independent schedule and cycle controls. |
+| F006 `createNextBillingCycleAsync` | The shared cycle writer checks `billing:create`, client scope and the latest active cycle under the tenant billing lock. | T004 and T005 verify denial and confirm that a second manual call leaves the cycle rows unchanged. |
+| F007 `setClientTemplateAsync` | `shared/billingClients/invoiceTemplates.ts` checks `billing:update` and client scope, then accepts a tenant-owned custom template or a standard template. | T004 tests principal, client and foreign-template denial and verifies saved custom and standard assignments. T010 verifies the control gate and a server denial on save. |
+| F008 `updateTaxRate` | `taxRateActions.ts` requires the dedicated action grant inside the transaction. | T006 checks create, update and delete, including denials against a real stored rate and successful MSP mutations. |
+| F009 `updateTenantTaxSettings` | `taxSettingsActions.ts` requires `tax_configuration:update` before changing tenant delegation. | T007 compares tenant settings before and after portal and MSP denials and checks an authorized update. |
+| F010 `loadChargeComputeTaxContext` | `billingEngine.ts` validates the effective client's profiles before reading or provisioning their tax settings. The shared work-item validator and composite foreign keys enforce persistence ownership. | T014 exercises charge computation with a legacy ticket assignment. T015–T017 cover writer validation, client changes and migration remediation. |
+| F011 `authorizeMembershipWrite` | `contractLineMembership.ts` locks the tenant and live parent first, with template fallback for template-capable callers. REST live-line add, update and removal take that same lock. | T011–T013 cover both write orders, placement of the bulk-removal lock, REST serialization and create-vs-update decisions. See the baseline partial refutation above. |
+
+## Supporting requirements
+
+- F012/F016. T003 proves uniform denial and principal/tenant isolation even with the test bypass set. T009 checks both default MSP roles, excludes client roles, and re-runs the existing-tenant synchronization. Custom MSP roles need explicit `tax_configuration` grants before enforcement. The PSA-only catalog migration runs before deployment of the enforcing actions.
+- F013. T001–T002 cover the five current usage actions. The `getClients` refutation above is pinned to `ecd1fe7b1a`. The current `packages/billing/src/components/billing-dashboard/UsageTracking.tsx:674,818` renders the shared paginated `ClientPicker`.
+- F014/F015. T006–T008 and T019 cover the dedicated tax configuration actions and the independent client-entity grants. Tax component create and reassignment also verify that their parent rate belongs to the tenant. Threshold and holiday lookups use parent ownership through the tax rate.
+- F017/F018. T004, T005, T010 and T018–T019 cover shared writes, cycle eligibility, independent controls and audit behavior. The client package gets shared mutations from `shared/billingClients`. The invoice-template picker applies both loading state and its write permission. An exemption denial leaves the form available for retry when calculation settings are absent.
+- F019/F020. T011 runs both add/remove orders on live and template lines. T012 and T013 check `pg_blocking_pids` from another connection while the first transaction holds the parent row lock. The REST service addresses live contract lines.
+- F021–F024. T014–T017 cover profile consumption, ticket and project persistence, and the composite relationship. The model and REST project service both call `projectInsertWithCompletion` and `projectUpdateWithCompletion`. REST ticket creation validates inherited and internally supplied profiles through `TicketModel`. The public request schema is unchanged.
+
+T016 evidence from the previous disposable Citus 12.1 run still applies to migration blob `e4629c982dae5033c681bf1fddf01d23a2a52a63`. It verified preexisting local heap rows, logged and cleared invalid ticket and project assignments, rejected invalid references through both foreign keys, and reapplied the migration. The PostgreSQL regression runs the preflight against temporary tables and checks that both constraints reject foreign references. The migration preserves the work item's client and clears only its invalid profile. Before running invoices again after remediation, review the migration's ticket and project IDs.
+
+## Offline verification
+
+The implementation commits for this recovery are `965c99f852` and `e30c745076`. Database suites ran from `server/` with `vitest run --maxWorkers=1` against isolated PostgreSQL test databases. The application server was unnecessary for these checks.
+
+| Vitest suites | Passed |
+| --- | ---: |
+| `mspPermission`, `TaxSettingsForm.permissions`, `invoiceCopyRecipientsSave`, `authorizeMembershipWrite`, `cadenceResyncWiring`, `taxRateActions.deleteErrorLeak`, `usageActions.effectiveDate`, both permission-coverage contract suites, `usageContractSemantics.ui` and `usageTrackingPickerDecoupling.static` | 64 |
+| `taxAndUsageAuthorization`, `permissionCatalogSync` and `contractActionsMspAuthorization` | 42 |
+| `workItemBillingProfileOwnership` and `contractBillingTrace` | 24 |
+| `contractLineServiceMembershipAuthz`, `contractLineMidPeriodTrueUpApi` and `contractServicesPerSeatApi` | 65 |
+| `defaultTaxRate`, `taxRateCaps.db`, `taxSettingsSharedCreateDefault` and `taxSettingsEnsureDefault` | 49 |
+
+The build uses the repository's `npm run build` entry point, which builds the Community production bundle. `NEXT_DIST_DIR=.next-draft-billing/recovery-ce` keeps the output outside the active server store. A private mount namespace exposes an empty directory at the workspace tenant-secrets path so Turbopack can trace dependencies without reading tenant secrets. A first build retry ran alongside a full typecheck and the host killed the Next worker for memory pressure. Both the next run and the final rerun with template ownership completed compilation, page-data collection and all 78 static pages. The final build exited zero at `e30c745076`. See `/tmp/alga-recovery-build-template.log`.
+
+Typechecking passed in the authorization, billing, clients, projects, shared and tickets workspaces with `npm run typecheck -w <workspace>`. The final server check passed with `NODE_OPTIONS=--max-old-space-size=15000 npm run typecheck -w server -- --incremental --tsBuildInfoFile .next-draft-billing/server-recovery.tsbuildinfo`. Its log is `/tmp/alga-recovery-server-types-verified.log`.
+
+The user-scoped source reconciliation timer and Compose watcher are stopped. The runtime-only `$XDG_RUNTIME_DIR/systemd/user/alga-workspace-source.service.d/99-draft-offline.conf` override blocks explicit source reconciliation requests while the app is offline. It guards the review workspace against automatic server starts following source changes or card repair requests.
