@@ -1965,37 +1965,50 @@ interface DeferredRefundEvidence {
   eventId: string | null;
 }
 
-function compatibleRefundEvidence(left: RefundEvidence, right: RefundEvidence): boolean {
-  return left.status === right.status && left.requestId === right.requestId &&
-    left.externalReference === right.externalReference && left.paymentId === right.paymentId &&
-    left.transactionId === right.transactionId && left.allocationId === right.allocationId &&
-    left.originalTransactionId === right.originalTransactionId && left.amount === right.amount &&
-    left.currency === right.currency && !(left.refundId && right.refundId && left.refundId !== right.refundId) &&
-    !(left.snapshotReversalId && right.snapshotReversalId && left.snapshotReversalId !== right.snapshotReversalId);
+const OPTIONAL_REFUND_IDENTITIES = ['requestId', 'externalReference', 'refundId', 'snapshotReversalId'] as const;
+
+function mergeRefundEvidence(prior: RefundEvidence, incoming: RefundEvidence): RefundEvidence | null {
+  if (prior.status !== incoming.status || prior.paymentId !== incoming.paymentId ||
+    prior.transactionId !== incoming.transactionId || prior.allocationId !== incoming.allocationId ||
+    prior.originalTransactionId !== incoming.originalTransactionId || prior.amount !== incoming.amount ||
+    prior.currency !== incoming.currency ||
+    OPTIONAL_REFUND_IDENTITIES.some(key => prior[key] !== null && incoming[key] !== null && prior[key] !== incoming[key])) {
+    return null;
+  }
+  return {
+    ...prior,
+    requestId: prior.requestId ?? incoming.requestId,
+    externalReference: prior.externalReference ?? incoming.externalReference,
+    refundId: prior.refundId ?? incoming.refundId,
+    snapshotReversalId: prior.snapshotReversalId ?? incoming.snapshotReversalId,
+  };
 }
 
 async function applyRefundEvidence(
   ctx: MoneyExecutionContext,
-  evidence: RefundEvidence,
+  incoming: RefundEvidence,
 ): Promise<Exclude<AlgaPayEventHandlerOutcome, void>> {
   const { tenant, connectionId, trx } = ctx;
-  const existing = await findTransactionIdentityInTx(trx, tenant, connectionId, evidence.transactionId);
+  const existing = await findTransactionIdentityInTx(trx, tenant, connectionId, incoming.transactionId);
   const deferred = existing?.transaction_kind === DEFERRED_REFUND_KIND
     ? existing.metadata?.deferred_refund as DeferredRefundEvidence | undefined : undefined;
   const conflict = async () => {
     const detail = 'Refund evidence conflicts with local command, settlement or prior reversal identity.';
     await recordBothDiscrepancies(ctx, {
-      dedupeKey: `refund_identity:${evidence.transactionId}`,
+      dedupeKey: `refund_identity:${incoming.transactionId}`,
       conflictKind: 'identity',
-      eventId: ctx.eventId,
-      transactionId: evidence.transactionId,
-      allocationId: evidence.allocationId,
-      originalTransactionId: evidence.originalTransactionId,
+      eventId: ctx.eventId ?? deferred?.eventId,
+      transactionId: incoming.transactionId,
+      allocationId: incoming.allocationId,
+      originalTransactionId: incoming.originalTransactionId,
       detail,
     });
     return { status: 'quarantined' as const, discrepancyCode: 'refund_identity_conflict', detail };
   };
-  if (deferred && !compatibleRefundEvidence(deferred.evidence, evidence)) return conflict();
+  // Validate all known identities together, including a refund ID learned from
+  // an event when the current snapshot only supplies its own reversal ID.
+  const evidence = deferred ? mergeRefundEvidence(deferred.evidence, incoming) : incoming;
+  if (!evidence) return conflict();
 
   const route = await resolveDelegationForMoneyEvent(ctx, evidence.requestId, evidence.externalReference);
   const correlation = await correlateAdjustmentRefund(trx, tenant, connectionId, evidence, route.ok ? route.delegation : null);
@@ -2029,8 +2042,8 @@ async function applyRefundEvidence(
     } else if (!deferred) {
       // An already-recorded legacy refund requires no second posting.
       return existing?.applied_at ? { status: 'applied' } : conflict();
-    } else if ((evidence.refundId && !deferred.evidence.refundId) ||
-      (evidence.snapshotReversalId && !deferred.evidence.snapshotReversalId)) {
+    } else if ((!deferred.eventId && ctx.eventId) ||
+      OPTIONAL_REFUND_IDENTITIES.some(key => evidence[key] !== deferred.evidence[key])) {
       await algapayTables(trx, tenant).transactionIdentities()
         .where({ connection_id: connectionId, transaction_id: evidence.transactionId })
         .update({
@@ -2039,11 +2052,7 @@ async function applyRefundEvidence(
           metadata: JSON.stringify({ deferred_refund: {
             ...deferred,
             eventId: deferred.eventId ?? ctx.eventId,
-            evidence: {
-              ...deferred.evidence,
-              refundId: deferred.evidence.refundId ?? evidence.refundId,
-              snapshotReversalId: deferred.evidence.snapshotReversalId ?? evidence.snapshotReversalId,
-            },
+            evidence,
           } }),
         } as never);
     }
@@ -2052,7 +2061,7 @@ async function applyRefundEvidence(
 
   const match = correlation.kind === 'matched' ? correlation.match : undefined;
   const refundId = match?.refundId ?? evidence.refundId ?? evidence.snapshotReversalId!;
-  const snapshotReversalId = evidence.snapshotReversalId ?? deferred?.evidence.snapshotReversalId ?? null;
+  const { snapshotReversalId } = evidence;
   const recordedEvidence = match?.attempt.outcome_evidence;
   const ledger = algapayAdjustmentTables(trx, tenant);
   if (match) {

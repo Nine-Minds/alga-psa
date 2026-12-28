@@ -33,6 +33,7 @@ import type {
  */
 
 export const ALGAPAY_OPERATION_REFUND_CREATE = 'refund.create';
+export const REFUND_ACK_IDENTITY_CONFLICT = 'refund_ack_identity_conflict';
 
 export const RefundCreateCommandPayloadSchema = z
   .object({
@@ -201,7 +202,7 @@ export function createAlgaPayRefundCreateHandler(): AlgaPayCommandHandler {
           refund.payment_id !== payload.payment_id || refund.amount !== payload.amount ||
           refund.currency !== payload.currency || (pinnedRequestId && refund.request_id !== pinnedRequestId)
         )) {
-          return { outcome: 'park', errorCode: 'refund_ack_identity_conflict' };
+          return { outcome: 'park', errorCode: REFUND_ACK_IDENTITY_CONFLICT };
         }
 
         transactionId = refund.transaction_id;

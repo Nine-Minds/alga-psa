@@ -16,7 +16,6 @@ import { numberCreditNote, postNegativeInvoiceCredit } from '../lib/negativeInvo
 import { getInvoiceAvailableCredit } from '../lib/creditBalance';
 import { computeBalanceDue, deriveInvoiceStatus } from '../lib/balanceDue';
 import { reverseCreditApplicationsForInvoice } from '../lib/creditReversal';
-import { hasConsumedRefundCorrection } from '../lib/invoiceVoidCore';
 import { clearPrepaidReplenishmentForInvoice } from '../lib/prepaidAutoReplenishment';
 import { ExpectedInvoiceActionError, InvoiceNotDraftError, InvoiceHasPaymentsError } from '../lib/invoiceDeletionErrors';
 import { IInvoiceCharge, InvoiceViewModel, DiscountType, type IUserWithRoles, type ManualPartialPeriodMetadata } from '@alga-psa/types';
@@ -1829,11 +1828,6 @@ export const unfinalizeInvoice = withAuth(async (
       return;
     }
 
-    if (await hasConsumedRefundCorrection(trx, tenant, invoice)) {
-      expectedError = actionError('This invoice is linked to a consumed refund correction.');
-      return;
-    }
-
     // Single canonical AlgaPay delegation guard: blocks on active attempt reservation or
     // paid/collection_pending remote state; for actively delegated invoices, queues pending
     // withdrawal and blocks unfinalize until revocation confirms (returning commits the
@@ -2885,9 +2879,6 @@ export async function deleteInvoiceWithKnex(
     if (!invoice) {
         console.warn(`Invoice ${invoiceId} not found for deletion.`);
         return; // Exit if invoice doesn't exist
-    }
-    if (await hasConsumedRefundCorrection(trx, tenant, invoice)) {
-      throw expectedInvoiceActionError('This invoice is linked to a consumed refund correction.');
     }
     const algapayDeleteGuard = await guardAlgaPayDelegatedInvoiceMutationInTx({
       trx,

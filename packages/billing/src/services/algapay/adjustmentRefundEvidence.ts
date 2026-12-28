@@ -5,7 +5,8 @@ import {
   type AlgapayInvoiceDelegationRow,
 } from '@alga-psa/db';
 import {
-  ALGAPAY_OPERATION_REFUND_CREATE, RefundCreateCommandPayloadSchema, type RefundCreateCommandPayload,
+  ALGAPAY_OPERATION_REFUND_CREATE, REFUND_ACK_IDENTITY_CONFLICT, RefundCreateCommandPayloadSchema,
+  type RefundCreateCommandPayload,
 } from './refundHandlers';
 
 export interface RefundEvidence {
@@ -80,9 +81,11 @@ export async function correlateAdjustmentRefund(
       command.idempotency_key === attempt.leg_id && parsed.data.initiator_reference === attempt.leg_id &&
       parsed.data.payment_id === evidence.paymentId && parsed.data.amount === evidence.amount &&
       parsed.data.currency === evidence.currency && parsed.data.original_transaction_id === evidence.originalTransactionId &&
-      (command.attempt_count > 0 || command.status === 'in_flight')) {
+      (command.attempt_count > 0 || command.status === 'in_flight' ||
+        command.last_error_code === REFUND_ACK_IDENTITY_CONFLICT)) {
       // These fields identify plausible early evidence. Only the remote
-      // identities returned for this command can establish ownership.
+      // identities returned for this command can establish ownership. A parked
+      // acknowledgment conflict proves dispatch even on the first attempt.
       awaitingIdentity = true;
     }
   }
@@ -101,7 +104,8 @@ export async function correlateAdjustmentRefund(
     !payload.remote_refund_id || payload.remote_transaction_id !== evidence.transactionId ||
     (evidence.refundId && payload.remote_refund_id !== evidence.refundId) ||
     (payload.remote_allocation_id && payload.remote_allocation_id !== evidence.allocationId) ||
-    (payload.remote_external_reference && payload.remote_external_reference !== evidence.externalReference) ||
+    (evidence.externalReference && payload.remote_external_reference &&
+      payload.remote_external_reference !== evidence.externalReference) ||
     (payload.remote_request_id ?? delegation.remote_request_id) !== evidence.requestId ||
     payload.invoice_id !== adjustment.source_invoice_id || payload.invoice_id !== delegation.invoice_id ||
     payload.payment_id !== evidence.paymentId || payload.original_transaction_id !== evidence.originalTransactionId ||
