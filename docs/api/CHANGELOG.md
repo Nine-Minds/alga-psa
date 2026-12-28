@@ -32,6 +32,18 @@ Use `approval_notes` on the approval endpoint or post free-form comments to `/ap
 
 **Migration note:** Integrations that delete tasks or phases should handle `409` by leaving the task in place or removing its time entries first. Subscribers that react to `project.task.assigned` will no longer see it for by-product assignee changes.
 
+## 2026-12-24 — Contact group endpoints; a contact can be in several groups
+
+**Affected endpoints:** new `/api/v1/clients/{id}/contact-groups` (`GET`, `POST`), `/api/v1/clients/{id}/contact-groups/{groupId}` (`GET`, `PUT`, `DELETE`), `/api/v1/clients/{id}/contact-groups/{groupId}/members` (`GET`, `POST`, `PUT`), `/api/v1/clients/{id}/contact-groups/{groupId}/members/{contactId}` (`DELETE`), `/api/v1/contacts/{id}/contact-groups` (`GET`, `PUT`); contact responses
+
+**Changes:**
+
+- **New endpoints.** Contact groups and their members can be managed over the API. Reads need `contact:read`, writes `contact:update`.
+- **Fields.** A group has `name`, `description`, `limits_portal_visibility`, `board_ids`, `ticket_scope`, `asset_scope` and `project_scope`. A group created over the API starts with `limits_portal_visibility: false`. The boards and the three scopes apply only while it is `true`. An update keeps the fields it leaves out.
+- **Members.** `POST …/members` adds `contact_ids`, `PUT …/members` replaces the set, and `DELETE …/members/{contactId}` removes one. `PUT /api/v1/contacts/{id}/contact-groups` replaces a contact's `group_ids`. A contact can be in several groups, but contacts and groups must belong to the same client, otherwise the request answers `400`. A request may name at most 500 IDs.
+- **Contact responses** carry `contact_groups` (`group_id`, `name`, `limits_portal_visibility`).
+- **Deleting a group** that is in use answers `409` with the impact in `details`. Repeat it with `force=true` to delete it anyway.
+
 ## 2026-12-24 — Tickets can be shared with a contact group
 
 **Affected endpoints:** `GET`, `POST` and `PUT /api/v1/tickets`, `DELETE /api/v1/clients/{id}/contact-groups/{groupId}`
