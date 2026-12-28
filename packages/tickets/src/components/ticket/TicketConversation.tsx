@@ -829,7 +829,7 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
 
   const visibleConversations = useMemo(
     () => filterHiddenNoiseComments(conversations, linkedComment?.commentId),
-    [conversations]
+    [conversations, linkedComment?.commentId]
   );
 
   const threadGroups = useMemo(

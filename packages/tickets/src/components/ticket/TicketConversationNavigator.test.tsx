@@ -404,6 +404,41 @@ describe('S17 ticket conversation destinations', () => {
     expect(screen.queryByText('Some other message')).toBeNull();
   });
 
+  it.each([false, true])('revalidates a missing named message without disclosing stale metadata (revoked=%s)', async (revoked) => {
+    history.replaceState(null, '', '?conversation=conversation-a#comment-missing');
+    const refreshed = deferred<Conversation[]>();
+    list.mockResolvedValueOnce([privateRow, sharedRow]).mockReturnValueOnce(refreshed.promise);
+    read.mockResolvedValue(null);
+    render(view(serving));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('This conversation is unavailable.');
+    expect(screen.queryByRole('button', { name: /Escalation/ })).toBeNull();
+    expect(list).toHaveBeenCalledTimes(2);
+    await act(async () => refreshed.resolve(revoked ? [sharedRow] : [privateRow, sharedRow]));
+
+    expect(Boolean(screen.queryByRole('button', { name: /Escalation/ }))).toBe(!revoked);
+    expect(screen.getByRole('alert')).toHaveTextContent('This conversation is unavailable.');
+    expect(read).toHaveBeenCalledTimes(1);
+  });
+
+  it('refreshes the navigator after an unavailable All activity anchor and reloads only readable activity', async () => {
+    history.replaceState(null, '', '?conversation=all#comment-revoked');
+    list.mockResolvedValueOnce([privateRow, sharedRow]).mockResolvedValueOnce([sharedRow]);
+    activity.mockResolvedValueOnce(null).mockResolvedValueOnce([mainActivity, namedActivity]);
+    render(view(serving));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('This conversation is unavailable.');
+    expect(await screen.findByRole('button', { name: /Triage/ })).toBeVisible();
+    expect(screen.queryByRole('button', { name: /Escalation/ })).toBeNull();
+    expect(list).toHaveBeenCalledTimes(2);
+    expect(activity).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Ticket' }));
+    fireEvent.click(screen.getByRole('button', { name: 'All activity' }));
+    expect(await screen.findByRole('region', { name: 'All activity' })).toHaveTextContent('Named entry');
+    expect(screen.queryByText(/Escalation/)).toBeNull();
+    expect(activity).toHaveBeenLastCalledWith('ticket-a', undefined);
+  });
+
   it('handles main-stream targets and ignores a late result after leaving the anchor', async () => {
     history.replaceState(null, '', '#comment-main-message');
     canReadAnchor.mockResolvedValueOnce(true);

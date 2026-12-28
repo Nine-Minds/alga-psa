@@ -1,7 +1,7 @@
 /* @vitest-environment jsdom */
 
 import React from 'react';
-import { render, waitFor } from '@testing-library/react';
+import { act, render, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { IComment } from '@alga-psa/types';
 import TicketConversation from './TicketConversation';
@@ -113,6 +113,43 @@ describe('useFocusComment', () => {
     expect(scrolled.mock.calls[0][0]).toBe(reply);
     expect(reply).toHaveAttribute('aria-current', 'true');
     expect(reply).toHaveFocus();
+  });
+
+  it.each([['Entry', entryView], ['Grid', gridView]])('focuses a linked reply arriving after the first attempt in %s', async (_name, view) => {
+    const focus = { commentId: 'late-reply' };
+    const replies = Array.from({ length: 5 }, (_, index) => ({
+      ...conversations[0],
+      comment_id: index === 0 ? focus.commentId : `late-reply-${index}`,
+      parent_comment_id: COMMENT_ID,
+      created_at: `2026-12-10T12:00:0${index + 1}.000Z`,
+    }));
+    const content = (comments: IComment[]) => (
+      <TicketConversationViewContext.Provider value={{ hidden: false, managesAnchors: true, focus }}>
+        {view(null, 'all-comments', comments)}
+      </TicketConversationViewContext.Provider>
+    );
+    const { container, rerender } = render(content(conversations));
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 80)); });
+    expect(scrolled).not.toHaveBeenCalled();
+
+    rerender(content([...conversations, ...replies]));
+    await waitFor(() => expect(scrolled).toHaveBeenCalledTimes(1));
+    const reply = container.querySelector('[id="late-reply"]');
+    expect(scrolled.mock.calls[0][0]).toBe(reply);
+    expect(reply).toHaveFocus();
+  });
+
+  it('recomputes Entry comment visibility when only the link changes', async () => {
+    const comments = [{ ...conversations[0], note: '' }];
+    const content = (focus: FocusCommentRequest | null) => (
+      <TicketConversationViewContext.Provider value={{ hidden: false, managesAnchors: true, focus }}>
+        {entryView(null, 'all-comments', comments)}
+      </TicketConversationViewContext.Provider>
+    );
+    const { container, rerender } = render(content(null));
+    expect(container.querySelector(`[id="${COMMENT_ID}"]`)).toBeNull();
+    rerender(content({ commentId: COMMENT_ID }));
+    await waitFor(() => expect(container.querySelector(`[id="${COMMENT_ID}"]`)).toHaveFocus());
   });
 
   it('opens the All Comments tab first when the current tab hides the comment', async () => {

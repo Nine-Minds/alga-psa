@@ -1,17 +1,17 @@
 /**
  * T018. Run against a migrated test app with ticket-conversations admitted.
- * For a local Playwright server, set NEXT_PUBLIC_FORCE_FEATURE_FLAGS=ticket-conversations:true.
- * Against an existing test server, set PLAYWRIGHT_SKIP_WEB_SERVER=true and match its flag and auth environment.
+ * Set FORCE_CAPABILITIES=ticket-conversations:on for the Playwright process and the app server.
+ * Against an existing test server, set PLAYWRIGHT_SKIP_WEB_SERVER=true and match its capability override and auth environment.
  */
 import { test, expect, type Page } from '@playwright/test';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { forcedValue } from '@alga-psa/core/capability';
 import { tenantDb } from '@alga-psa/db';
 import { applyTestEnvDefaults, createTenantAndLogin, createTestDbConnection, getBaseUrl } from './helpers/testSetup';
 
 applyTestEnvDefaults();
 
-const flagRequested = process.env.NEXT_PUBLIC_FORCE_FEATURE_FLAGS?.split(',')
-  .some((entry) => entry.trim() === 'ticket-conversations:true');
+const capabilityForced = forcedValue(process.env.FORCE_CAPABILITIES, 'ticket-conversations') === 'on';
 const destination = '[id$="-conversation-navigator-destination"]';
 const neutral = 'This conversation is unavailable.';
 
@@ -29,7 +29,7 @@ async function chooseConversation(page: Page, name: string | RegExp) {
 
 for (const layout of ['entry', 'grid'] as const) {
   test(`T018: conversation activity and links in the ${layout} layout`, async ({ page }) => {
-    test.skip(!flagRequested, 'Set NEXT_PUBLIC_FORCE_FEATURE_FLAGS=ticket-conversations:true for this test and its app.');
+    test.skip(!capabilityForced, 'Set FORCE_CAPABILITIES=ticket-conversations:on for Playwright and the app server.');
     test.setTimeout(180_000);
     const db = createTestDbConnection();
 
@@ -77,6 +77,9 @@ for (const layout of ['entry', 'grid'] as const) {
       });
 
       const baseUrl = getBaseUrl();
+      const capability = await page.request.get(`${baseUrl}/api/v1/capabilities/ticket-conversations`);
+      expect(capability.ok(), 'The test server must admit ticket conversations. Check its FORCE_CAPABILITIES setting.').toBe(true);
+      expect(await capability.json()).toMatchObject({ admitted: true });
       const ticketUrl = `${baseUrl}/msp/tickets/${ticketId}?returnFilters=page%3D2`;
       await page.goto(ticketUrl);
       await page.locator('[id$="-conversation-navigator-new"]').click();

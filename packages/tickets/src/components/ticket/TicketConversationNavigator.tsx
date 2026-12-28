@@ -149,6 +149,10 @@ function ConversationSurface({ id, ticketId, namedConversations, canStart, isInD
   const [creating, setCreating] = useState(false);
   const alive = useRef(false);
   const selected = target.conversationId;
+  const targetKey = JSON.stringify(target);
+  const [unavailableTarget, setUnavailableTarget] = useState<string | null>(null);
+  if (unavailableTarget !== null && unavailableTarget !== targetKey) setUnavailableTarget(null);
+  const unavailable = unavailableTarget === targetKey;
   const currentTarget = useRef(target);
   currentTarget.current = target;
   const creationTarget = useRef(target);
@@ -189,9 +193,18 @@ function ConversationSurface({ id, ticketId, namedConversations, canStart, isInD
   const canCreate = canStart && audiences.length > 0;
   const current = rows.find(({ conversationId }) => conversationId === selected);
 
-  const removeUnavailable = useCallback((conversationId: string) => {
-    setRows((readable) => readable.filter((row) => row.conversationId !== conversationId));
-  }, []);
+  const handleUnavailable = useCallback(() => {
+    // A missing message and revoked conversation access share the same response.
+    // Keep the unavailable destination settled while the list is revalidated.
+    setUnavailableTarget(targetKey);
+    if (target.commentId !== null || selected === ALL_ACTIVITY) {
+      setRows([]);
+      setListStatus('loading');
+      setRefresh((value) => value + 1);
+    } else {
+      setRows((readable) => readable.filter((row) => row.conversationId !== selected));
+    }
+  }, [selected, target.commentId, targetKey]);
 
   return (
     <>
@@ -222,15 +235,16 @@ function ConversationSurface({ id, ticketId, namedConversations, canStart, isInD
           {canStart && audienceError && selected === null && target.commentId === null && <p role="alert" className="text-sm text-destructive">{t('navigator.audiencesFailed')}</p>}
         </div>
       )}
-      {selected !== null && listStatus === 'error' && (
+      {selected !== null && !unavailable && listStatus === 'error' && (
         <Button id={`${id}-return`} type="button" variant="outline" onClick={() => onSelect(null)}>
           {t('navigator.backToTicket')}
         </Button>
       )}
-      {selected !== null && listStatus === 'ready' && (
+      {unavailable && <DestinationStatus id={id} status="ready" onReturn={() => onSelect(null)} />}
+      {selected !== null && !unavailable && listStatus === 'ready' && (
         (current || (selected === ALL_ACTIVITY && rows.length > 0)) ? (
           <ConversationDestination
-            key={JSON.stringify(target)}
+            key={targetKey}
             id={id}
             ticketId={ticketId}
             conversationId={selected}
@@ -238,7 +252,7 @@ function ConversationSurface({ id, ticketId, namedConversations, canStart, isInD
             isInDrawer={isInDrawer}
             namedConversations={namedConversations}
             onSelect={onSelect}
-            onUnavailable={removeUnavailable}
+            onUnavailable={handleUnavailable}
           />
         ) : <DestinationStatus id={id} status="ready" onReturn={() => onSelect(null)} />
       )}
@@ -383,7 +397,7 @@ function ConversationDestination({ id, ticketId, conversationId, commentId, isIn
   isInDrawer: boolean;
   namedConversations: TicketNamedConversationMethods;
   onSelect: SelectDestination;
-  onUnavailable: (conversationId: string) => void;
+  onUnavailable: () => void;
 }) {
   const { t } = useTranslation('features/tickets');
   const { formatDate } = useFormatters();
@@ -408,9 +422,12 @@ function ConversationDestination({ id, ticketId, conversationId, commentId, isIn
   const result = useDestinationRead(load);
   const detail = result.status === 'ready' ? result.value : null;
   const ref = useRef<HTMLLIElement>(null);
+  const missing = result.status === 'ready' && (
+    !detail || (commentId !== null && !detail.entries.some((message) => message.commentId === commentId))
+  );
   useLayoutEffect(() => {
-    if (result.status === 'ready' && !detail && !activity && commentId === null) onUnavailable(conversationId);
-  }, [result.status, detail, activity, commentId, conversationId, onUnavailable]);
+    if (missing) onUnavailable();
+  }, [missing, onUnavailable]);
   useEffect(() => {
     const target = ref.current;
     if (!target) return;
@@ -418,7 +435,7 @@ function ConversationDestination({ id, ticketId, conversationId, commentId, isIn
     target.focus({ preventScroll: true });
   }, [detail, commentId]);
 
-  if (!detail || (commentId !== null && !detail.entries.some((message) => message.commentId === commentId))) {
+  if (!detail || missing) {
     return <DestinationStatus id={id} status={result.status} onRetry={result.retry} onReturn={() => onSelect(null)} />;
   }
 
