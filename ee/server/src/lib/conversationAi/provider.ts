@@ -1,4 +1,5 @@
 import { isTicketConversationsProAvailable } from '@alga-psa/licensing';
+import type { ChatCompletionCreateParamsNonStreaming } from 'openai/resources/chat/completions';
 import type { ConversationAiSource } from './context';
 import { resolveChatProvider } from '../../services/chatProviderResolver';
 
@@ -28,7 +29,7 @@ export async function resolveConversationAiProvider(tenantId: string): Promise<
     return {
       status: 'available',
       async generate({ instructions, request, sources, maxTokens, signal }) {
-        const response = await provider.client.chat.completions.create({
+        const params: ChatCompletionCreateParamsNonStreaming = {
           model: provider.model,
           stream: false,
           n: 1,
@@ -37,7 +38,11 @@ export async function resolveConversationAiProvider(tenantId: string): Promise<
             { role: 'system', content: instructions },
             { role: 'user', content: JSON.stringify({ request, sources }) },
           ],
-        }, signal ? { signal, maxRetries: 0 } : undefined);
+        };
+        const completions = provider.client.chat.completions;
+        const response = signal
+          ? await completions.create(params, { signal, maxRetries: 0 })
+          : await completions.create(params);
         const choice = response.choices[0];
         const requestedTools = response.choices.some(({ finish_reason, message }) =>
           finish_reason === 'tool_calls' || finish_reason === 'function_call' ||
