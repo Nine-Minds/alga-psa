@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Knex } from 'knex';
-import { tenantDb } from '@alga-psa/db';
+import { tenantDb, withSavepoint, withTransaction } from '@alga-psa/db';
 import { mainStreamThreadSql } from '@alga-psa/shared/lib/commentAudience';
 import { isConversationUuid, resolveConversationAccess } from './access';
 import { assertConversationPostable } from './conversations';
@@ -166,7 +166,7 @@ export async function publishConversationDraft(
     throw new ConversationError('INVALID_CONVERSATION_DRAFT');
   }
 
-  return db.transaction(async (trx) => {
+  const write = async (trx: Knex.Transaction): Promise<ConversationMessagePublication> => {
     await authorize(trx, actor, owner, conversationId);
     const key = destinationKey(actor, owner, conversationId);
     const row: DraftRow | undefined = await drafts(trx, owner).where(key).forUpdate().first();
@@ -194,7 +194,8 @@ export async function publishConversationDraft(
     }, draft.parent_comment_id, draft.revision);
     await drafts(trx, owner).where(key).update({ ...CLEARED_PAYLOAD, ...nextRevision(draft.revision) });
     return publication;
-  });
+  };
+  return db.isTransaction ? withSavepoint(db as Knex.Transaction, write) : withTransaction(db, write);
 }
 
 export async function consumePreparedConversationDraft(

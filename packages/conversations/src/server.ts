@@ -26,3 +26,4 @@ export {
   consumePreparedConversationDraft, discardConversationDraft, getConversationDraft, publishConversationDraft,
   registerConversationDraftExtensionField, saveConversationDraft,
 } from './drafts';
+export { reconcileConversationMessageEvents } from './messageWorkflowDelivery';
