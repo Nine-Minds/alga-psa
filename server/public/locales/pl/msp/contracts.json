@@ -2636,7 +2636,15 @@
       "title": "Zakładana aktywność",
       "useRecent": "Użyj średniej z ostatnich 3 okresów rozliczeniowych",
       "varyByPeriod": "Ustaw aktywność dla każdej faktury",
-      "zeroActivity": "Ta usługa nic nie wnosi, dopóki zakładana aktywność nie będzie większa od zera."
+      "zeroActivity": "Ta usługa nic nie wnosi, dopóki zakładana aktywność nie będzie większa od zera.",
+      "advanceTiming": "Z góry",
+      "arrearsTiming": "Z dołu",
+      "entriesPerPeriod": "Wpisy na okres",
+      "afterHoursPercent": "% poza godzinami pracy",
+      "historyLoaded": "Wczytano historyczną aktywność",
+      "invalidEntries": "Wprowadź dodatnią liczbę całkowitą.",
+      "invalidAfterHours": "Wprowadź wartość procentową od 0 do 100.",
+      "shapeHint": "Rozkład dotyczy każdego okresu. Puste pola oznaczają jeden wpis i standardową stawkę zużycia pakietu."
     },
     "compare": {
       "added": "Dodano",
@@ -2894,7 +2902,22 @@
         "hourly": "Godzinowa",
         "usage": "Zużycie"
       },
-      "usageRate": "Stawka za zużycie"
+      "usageRate": "Stawka za zużycie",
+      "editPool": "Edytuj pakiet",
+      "sharedPoolHint": "Te warunki dotyczą wszystkich usług w tym pakiecie.",
+      "poolOveragePerHour": "Przekroczenie za godzinę ({{currency}})",
+      "poolOveragePerUnit": "Przekroczenie za jednostkę ({{currency}})",
+      "poolRollover": "Przenoś niewykorzystany limit",
+      "applyPoolEdit": "Zastosuj w symulacji",
+      "poolEditChanged": "Pakiet wybranej usługi się zmienił. Otwórz ponownie edytor pakietu.",
+      "poolEditUnavailable": "Pakietu tej usługi nie można tutaj edytować. Sprawdź jego konfigurację.",
+      "saveScenario": "Zapisz scenariusz",
+      "reloadScenario": "Wczytaj zapisany scenariusz",
+      "savedInTab": "Scenariusz zapisano w tej karcie.",
+      "saveFailed": "Ta przeglądarka nie mogła zapisać scenariusza.",
+      "noSavedScenario": "W tej karcie nie ma zapisanego scenariusza dla tego kontraktu.",
+      "reloaded": "Wczytano zapisany scenariusz.",
+      "reloadFailed": "Ta przeglądarka nie mogła wczytać zapisanego scenariusza."
     },
     "timeline": {
       "deltaDown": "−{{amount}} względem bieżącego kontraktu",

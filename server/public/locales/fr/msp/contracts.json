@@ -2626,7 +2626,15 @@
       "title": "Activité prévue",
       "useRecent": "Utiliser la moyenne des 3 dernières périodes de facturation",
       "varyByPeriod": "Définir l'activité pour chaque facture",
-      "zeroActivity": "Ce service ne contribue à rien tant que l'activité prévue n'est pas supérieure à zéro."
+      "zeroActivity": "Ce service ne contribue à rien tant que l'activité prévue n'est pas supérieure à zéro.",
+      "advanceTiming": "À l'avance",
+      "arrearsTiming": "À terme échu",
+      "entriesPerPeriod": "Saisies par période",
+      "afterHoursPercent": "% hors horaires",
+      "historyLoaded": "Activité historique chargée",
+      "invalidEntries": "Saisissez un nombre entier positif.",
+      "invalidAfterHours": "Saisissez un pourcentage de 0 à 100.",
+      "shapeHint": "La répartition s'applique à chaque période. Les champs vides utilisent une seule saisie et le taux de consommation normal du forfait."
     },
     "compare": {
       "added": "Ajouté",
@@ -2880,7 +2888,22 @@
         "timing": "Moment de facturation",
         "minimum": "Valeur minimale",
         "maximum": "Valeur maximale"
-      }
+      },
+      "editPool": "Modifier le forfait inclus",
+      "sharedPoolHint": "Ces conditions s'appliquent à tous les services de ce forfait.",
+      "poolOveragePerHour": "Dépassement par heure ({{currency}})",
+      "poolOveragePerUnit": "Dépassement par unité ({{currency}})",
+      "poolRollover": "Reporter le solde non utilisé",
+      "applyPoolEdit": "Appliquer à la simulation",
+      "poolEditChanged": "Le forfait du service sélectionné a changé. Rouvrez l'éditeur du forfait.",
+      "poolEditUnavailable": "Le forfait de ce service ne peut pas être modifié ici. Vérifiez sa configuration.",
+      "saveScenario": "Enregistrer le scénario",
+      "reloadScenario": "Charger le scénario enregistré",
+      "savedInTab": "Scénario enregistré dans cet onglet.",
+      "saveFailed": "Ce navigateur n'a pas pu enregistrer le scénario.",
+      "noSavedScenario": "Aucun scénario n'est enregistré pour ce contrat dans cet onglet.",
+      "reloaded": "Scénario enregistré chargé.",
+      "reloadFailed": "Ce navigateur n'a pas pu charger le scénario enregistré."
     },
     "timeline": {
       "deltaDown": "−{{amount}} par rapport au contrat actuel",

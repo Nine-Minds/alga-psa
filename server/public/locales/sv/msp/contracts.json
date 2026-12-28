@@ -2626,7 +2626,15 @@
       "prefillUnchanged": "Inlästa värden från {{window}} matchar den nuvarande antagna aktiviteten.",
       "loadingHistory": "Läser in historisk aktivitet…",
       "prefillChange": "Inläst värde: {{before}} → {{after}} {{unit}} per tjänsteperiod",
-      "prefillOverrides": "Periodvärden har lästs in: {{count}}"
+      "prefillOverrides": "Periodvärden har lästs in: {{count}}",
+      "advanceTiming": "I förskott",
+      "arrearsTiming": "I efterskott",
+      "entriesPerPeriod": "Poster per period",
+      "afterHoursPercent": "% utanför kontorstid",
+      "historyLoaded": "Historisk aktivitet inläst",
+      "invalidEntries": "Ange ett positivt heltal.",
+      "invalidAfterHours": "Ange en procentsats från 0 till 100.",
+      "shapeHint": "Fördelningen gäller varje period. Tomma fält använder en post och pottens vanliga förbrukningstakt."
     },
     "compare": {
       "added": "Tillagd",
@@ -2880,7 +2888,22 @@
         "timing": "Tidpunkt",
         "minimum": "Minimum",
         "maximum": "Maximum"
-      }
+      },
+      "editPool": "Redigera ingående pott",
+      "sharedPoolHint": "Villkoren gäller alla tjänster i den här potten.",
+      "poolOveragePerHour": "Överförbrukning per timme ({{currency}})",
+      "poolOveragePerUnit": "Överförbrukning per enhet ({{currency}})",
+      "poolRollover": "För över outnyttjat saldo",
+      "applyPoolEdit": "Använd i simuleringen",
+      "poolEditChanged": "Den valda tjänstens pott har ändrats. Öppna pottredigeraren igen.",
+      "poolEditUnavailable": "Tjänstens pott kan inte redigeras här. Kontrollera pottens konfiguration.",
+      "saveScenario": "Spara scenario",
+      "reloadScenario": "Läs in sparat scenario",
+      "savedInTab": "Scenariot har sparats på den här fliken.",
+      "saveFailed": "Webbläsaren kunde inte spara scenariot.",
+      "noSavedScenario": "Det finns inget sparat scenario för det här avtalet på den här fliken.",
+      "reloaded": "Det sparade scenariot har lästs in.",
+      "reloadFailed": "Webbläsaren kunde inte läsa in det sparade scenariot."
     },
     "timeline": {
       "deltaDown": "−{{amount}} jämfört med nuvarande avtal",

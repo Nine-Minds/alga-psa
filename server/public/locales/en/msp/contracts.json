@@ -2626,7 +2626,15 @@
       "prefillUnchanged": "Loaded values from {{window}} match the current assumed activity.",
       "loadingHistory": "Loading historical activity…",
       "prefillChange": "Loaded value: {{before}} → {{after}} {{unit}} per service period",
-      "prefillOverrides": "{{count}} period values loaded"
+      "prefillOverrides": "{{count}} period values loaded",
+      "advanceTiming": "In advance",
+      "arrearsTiming": "In arrears",
+      "entriesPerPeriod": "Entries per period",
+      "afterHoursPercent": "After-hours %",
+      "historyLoaded": "Historical activity loaded",
+      "invalidEntries": "Enter a positive whole number.",
+      "invalidAfterHours": "Enter a percentage from 0 to 100.",
+      "shapeHint": "Shape applies to every period. Blank fields use one entry and the pool’s regular burn rate."
     },
     "compare": {
       "added": "Added",
@@ -2880,7 +2888,22 @@
         "timing": "Timing",
         "minimum": "Minimum",
         "maximum": "Maximum"
-      }
+      },
+      "editPool": "Edit included pool",
+      "sharedPoolHint": "These terms apply to every service in this pool.",
+      "poolOveragePerHour": "Overage per hour ({{currency}})",
+      "poolOveragePerUnit": "Overage per unit ({{currency}})",
+      "poolRollover": "Roll over unused allowance",
+      "applyPoolEdit": "Apply to simulation",
+      "poolEditChanged": "The selected service’s pool changed. Open the pool editor again.",
+      "poolEditUnavailable": "This service’s pool can’t be edited here. Check its pool configuration.",
+      "saveScenario": "Save scenario",
+      "reloadScenario": "Load saved scenario",
+      "savedInTab": "Scenario saved in this tab.",
+      "saveFailed": "This browser couldn’t save the scenario.",
+      "noSavedScenario": "There’s no saved scenario for this contract in this tab.",
+      "reloaded": "Saved scenario loaded.",
+      "reloadFailed": "This browser couldn’t load the saved scenario."
     },
     "timeline": {
       "deltaDown": "−{{amount}} from current contract",

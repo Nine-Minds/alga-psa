@@ -17,7 +17,7 @@ export const PALETTE_BASELINE = new Map<string, number>([
   ['ee/server/src/components/assets/AssetAlertsSection.tsx', 31],
   ['ee/server/src/components/assets/AssetPatchStatusSection.tsx', 40],
   ['ee/server/src/components/assets/AssetSoftwareInventory.tsx', 20],
-  ['ee/server/src/components/billing/simulator/AssumptionsPanel.tsx', 18],
+  ['ee/server/src/components/billing/simulator/AssumptionsPanel.tsx', 16],
   ['ee/server/src/components/billing/simulator/ContractSimulatorWorkspace.tsx', 2],
   ['ee/server/src/components/billing/simulator/ScenarioPanel.tsx', 13],
   ['ee/server/src/components/billing/simulator/SimulatedInvoiceDetail.tsx', 4],

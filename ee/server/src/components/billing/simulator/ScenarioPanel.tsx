@@ -347,7 +347,7 @@ function PoolTermsEditor({ pool, isUsage, currencyCode, onClose, onApply }: {
       footer={
         <div className="flex justify-end gap-2">
           <Button id="cancel-scenario-pool-edit" type="button" variant="outline" onClick={onClose}>
-            {t("contractSimulator.scenario.cancelPoolEdit", { defaultValue: "Cancel" })}
+            {t("common:actions.cancel", { defaultValue: "Cancel" })}
           </Button>
           <Button
             id="apply-scenario-pool-edit"

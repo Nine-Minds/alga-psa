@@ -2626,7 +2626,15 @@
       "title": "Angenommene Aktivität",
       "useRecent": "Durchschnitt der letzten 3 Abrechnungszeiträume verwenden",
       "varyByPeriod": "Aktivität je Rechnung festlegen",
-      "zeroActivity": "Dieser Service trägt nichts bei, bis die angenommene Aktivität größer als null ist."
+      "zeroActivity": "Dieser Service trägt nichts bei, bis die angenommene Aktivität größer als null ist.",
+      "advanceTiming": "Im Voraus",
+      "arrearsTiming": "Nachträglich",
+      "entriesPerPeriod": "Einträge je Zeitraum",
+      "afterHoursPercent": "Außerhalb der Geschäftszeiten (%)",
+      "historyLoaded": "Historische Aktivität geladen",
+      "invalidEntries": "Geben Sie eine positive ganze Zahl ein.",
+      "invalidAfterHours": "Geben Sie einen Prozentsatz von 0 bis 100 ein.",
+      "shapeHint": "Die Aufteilung gilt für jeden Zeitraum. Leere Felder verwenden einen Eintrag und den regulären Verbrauchsfaktor des Kontingents."
     },
     "compare": {
       "added": "Hinzugefügt",
@@ -2880,7 +2888,22 @@
         "hourly": "Stündlich",
         "usage": "Nutzung"
       },
-      "usageRate": "Nutzungssatz"
+      "usageRate": "Nutzungssatz",
+      "editPool": "Inklusivkontingent bearbeiten",
+      "sharedPoolHint": "Diese Bedingungen gelten für alle Leistungen in diesem Kontingent.",
+      "poolOveragePerHour": "Überschreitung pro Stunde ({{currency}})",
+      "poolOveragePerUnit": "Überschreitung pro Einheit ({{currency}})",
+      "poolRollover": "Nicht genutztes Kontingent übertragen",
+      "applyPoolEdit": "Auf Simulation anwenden",
+      "poolEditChanged": "Das Kontingent der ausgewählten Leistung hat sich geändert. Öffnen Sie den Kontingent-Editor erneut.",
+      "poolEditUnavailable": "Das Kontingent dieser Leistung kann hier nicht bearbeitet werden. Prüfen Sie die Kontingentkonfiguration.",
+      "saveScenario": "Szenario speichern",
+      "reloadScenario": "Gespeichertes Szenario laden",
+      "savedInTab": "Szenario in diesem Tab gespeichert.",
+      "saveFailed": "Dieser Browser konnte das Szenario nicht speichern.",
+      "noSavedScenario": "In diesem Tab gibt es kein gespeichertes Szenario für diesen Vertrag.",
+      "reloaded": "Gespeichertes Szenario geladen.",
+      "reloadFailed": "Dieser Browser konnte das gespeicherte Szenario nicht laden."
     },
     "timeline": {
       "deltaDown": "−{{amount}} gegenüber aktuellem Vertrag",
