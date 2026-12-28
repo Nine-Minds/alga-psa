@@ -202,11 +202,24 @@ for (const layout of ['entry', 'grid'] as const) {
         // Record scope stays readable while both organization-private destinations become unreadable.
         const arrangementId = randomUUID();
         const assignmentId = randomUUID();
+        const allocationId = randomUUID();
+        const entitlementReference = `sub_${randomUUID()}`;
         await db.transaction(async (trx) => {
           const table = tenantDb(trx, tenant).table;
+          // Without a funded allocation the seat counts as ended and reads nothing.
+          await table('co_managed_entitlements').insert({
+            tenant, source: 'hosted', source_reference: entitlementReference, capacity: 1,
+            verified_at: new Date(), valid_until: new Date(Date.now() + 86_400_000),
+          });
+          await table('co_managed_allocations').insert({
+            tenant, allocation_id: allocationId, sponsor_client_id: tenantData.client!.clientId,
+            operation_id: randomUUID(), request_fingerprint: 'a'.repeat(64),
+            allocation_kind: 'seat', funding_source: 'paid', state: 'active', seats: 1,
+          });
+          await table('users').where({ user_id: userId }).update({ seat_reader: true });
           await table('co_managed_seat_arrangements').insert({
             tenant, arrangement_id: arrangementId, client_id: tenantData.client!.clientId,
-            allocation_id: randomUUID(), state: 'active',
+            allocation_id: allocationId, state: 'active',
           });
           await table('co_managed_seat_board_scopes').insert({
             tenant, arrangement_id: arrangementId, board_id: boardId, can_create: false,
@@ -231,6 +244,9 @@ for (const layout of ['entry', 'grid'] as const) {
             await table('co_managed_seat_assignments').where({ assignment_id: assignmentId }).delete();
             await table('co_managed_seat_board_scopes').where({ arrangement_id: arrangementId }).delete();
             await table('co_managed_seat_arrangements').where({ arrangement_id: arrangementId }).delete();
+            await table('co_managed_allocations').where({ allocation_id: allocationId }).delete();
+            await table('co_managed_entitlements').where({ source_reference: entitlementReference }).delete();
+            await table('users').where({ user_id: userId }).update({ seat_reader: false });
           });
         }
       });
