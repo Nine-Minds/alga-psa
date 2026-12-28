@@ -7,10 +7,11 @@
 import { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 import { z } from 'zod';
-import { tenantDb } from '@alga-psa/db';
+import { auditLog, tenantDb } from '@alga-psa/db';
 import { isEnterprise } from '@alga-psa/core';
 import { closeOpenAssignmentsForContact } from './assetAssignmentModel';
 import { clearGroupContactLinksForContact } from './assetGroupContactModel';
+import { removeAllForContact } from './contactGroupMembership';
 import {
   captureAddressesUsedByInvoiceCopies,
   reconcileInvoiceCopyRecipientsForContactEmails,
@@ -83,6 +84,8 @@ export async function clearContactLinksBeforeDelete(
   // FR-E6: the contact stops being a workspace user; a deleted bundle owner
   // leaves its members unassigned through the checkout engine.
   await clearGroupContactLinksForContact(db, tenant, contactId);
+  // The membership key cascades only where both tables share a distribution state.
+  await removeAllForContact(db, tenant, contactId);
   // FR-C5 / F011: the checkouts and assignments the contact held are closed
   // through the engine (preserving asset status and clearing descendant effective
   // contacts), not deleted — "who had this laptop in March" must survive the
@@ -594,6 +597,50 @@ function derivePrimaryEmailType(
   return primaryCanonicalType;
 }
 
+/** Who is changing a contact and through which path, for the audit trail. */
+export interface ContactUpdateOrigin {
+  actorUserId?: string;
+  source?: string;
+}
+
+/**
+ * A contact group belongs to one client, so a contact that changes client leaves all its groups. Call in
+ * the same transaction as every `contacts.client_id` write; the removal is recorded in the audit log.
+ */
+export async function clearContactGroupForClientChange(
+  trx: Knex.Transaction,
+  tenant: string,
+  change: ContactUpdateOrigin & { contactId: string; previousClientId: string | null; nextClientId: string | null }
+): Promise<Array<{ group_id: string; name: string }>> {
+  const { contactId, previousClientId, nextClientId, actorUserId, source } = change;
+  if (previousClientId === nextClientId) return [];
+
+  // Held until the client change commits, so nobody adds the contact to a group of the old client meanwhile.
+  await tenantScopedTable(trx, 'contacts', tenant)
+    .where('contact_name_id', contactId)
+    .forUpdate()
+    .first('contact_name_id');
+  const removed = await removeAllForContact(trx, tenant, contactId);
+  if (removed.length === 0) return [];
+
+  await auditLog(trx, {
+    tenant,
+    userId: actorUserId,
+    operation: 'contact_group_removed_on_client_change',
+    tableName: 'contacts',
+    recordId: contactId,
+    changedData: { contact_group_ids: { from: removed.map((group) => group.group_id), to: [] } },
+    details: {
+      group_names: removed.map((group) => group.name),
+      previous_client_id: previousClientId,
+      new_client_id: nextClientId,
+      source: source ?? null,
+    },
+  });
+
+  return removed;
+}
+
 // =============================================================================
 // CORE CONTACT MODEL
 // =============================================================================
@@ -1064,7 +1111,8 @@ export class ContactModel {
     contactId: string,
     input: UpdateContactInput,
     tenant: string,
-    trx: Knex.Transaction
+    trx: Knex.Transaction,
+    origin: ContactUpdateOrigin = {}
   ): Promise<IContact> {
     const validation = this.validateUpdateContactInput(input);
     if (!validation.valid) {
@@ -1214,6 +1262,14 @@ export class ContactModel {
       // Moving to another client drops the old manager: a manager never crosses clients.
       (updateData as { manager_contact_id?: string | null }).manager_contact_id = null;
     }
+    const removedGroups = updateData.client_id === undefined
+      ? []
+      : await clearContactGroupForClientChange(trx, tenant, {
+          ...origin,
+          contactId,
+          previousClientId: existingContact.client_id ?? null,
+          nextClientId: updateData.client_id || null,
+        });
     let removedLocationCount = 0;
     if (clientChanged) {
       // ...and detaches everyone who reported to this contact in the old client.
@@ -1313,7 +1369,7 @@ export class ContactModel {
       throw new Error('SYSTEM_ERROR: Failed to load contact after update');
     }
 
-    return { ...hydratedContact, removedLocationCount };
+    return { ...hydratedContact, removedLocationCount, removedGroups } as IContact;
   }
 
   static async replacePhoneNumbers(

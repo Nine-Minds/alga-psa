@@ -3,7 +3,7 @@
  */
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 
 const accountManagementMock = vi.hoisted(() => vi.fn());
 
@@ -34,6 +34,13 @@ describe('/msp/add-ons', () => {
     expect(accountManagementMock).toHaveBeenCalledWith({
       selectedAddOn: 'enterprise',
     });
+  });
+
+  it('has the frame of a settings screen, with a title and a sentence', async () => {
+    render(await AddOnsPage({ searchParams: Promise.resolve({}) }));
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Add-ons' })).toBeInTheDocument();
+    expect(screen.getByText('pages.descriptions.accountManagement')).toBeInTheDocument();
   });
 
   it.each([

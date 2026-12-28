@@ -83,6 +83,40 @@ beforeEach(() => {
   });
 });
 
+describe('ClientLocations address', () => {
+  const location = {
+    ...warehouse,
+    address_line1: '2315 W Ayleen St',
+    city: 'Tampa',
+    postal_code: '33612',
+  };
+
+  it.each([' ', '\t', '\n', ' \t\n '])('omits blank address lines containing %j', async (blank) => {
+    hoisted.getClientLocations.mockResolvedValueOnce([{
+      ...location,
+      address_line2: blank,
+      address_line3: blank,
+      state_province: blank,
+    }]);
+    render(<ClientLocations clientId="acme" isEditing={false} showContacts={false} />);
+
+    expect(await screen.findByText('2315 W Ayleen St, Tampa, 33612, United States')).toBeInTheDocument();
+  });
+
+  it('keeps line three and groups state with postal code', async () => {
+    hoisted.getClientLocations.mockResolvedValueOnce([{
+      ...location,
+      address_line2: 'Building A',
+      address_line3: ' Suite 4 ',
+      state_province: ' FL ',
+    }]);
+    render(<ClientLocations clientId="acme" isEditing={false} showContacts={false} />);
+
+    expect(await screen.findByText('2315 W Ayleen St, Building A, Suite 4, Tampa, FL 33612, United States'))
+      .toBeInTheDocument();
+  });
+});
+
 describe('ClientLocations contact chip', () => {
   it('T036: counts the contacts on the card and expands to links to each of them', async () => {
     render(<ClientLocations clientId="acme" isEditing />);

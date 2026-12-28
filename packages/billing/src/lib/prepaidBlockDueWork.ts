@@ -143,6 +143,7 @@ export async function fetchPrepaidBlockIssuanceDueWorkRows(
   const issuances = await query
     .where('iss.status', 'scheduled')
     .where('cc.is_active', true)
+    .where('cl.is_active', true)
     .select(
       'iss.issuance_id',
       'iss.contract_line_id',

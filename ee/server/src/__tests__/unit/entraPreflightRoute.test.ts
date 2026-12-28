@@ -53,7 +53,7 @@ vi.mock('@ee/lib/integrations/entra/sync/disableHandler', () => ({
   excludeSharedMailboxEntraIdentities: excludeSharedMailboxEntraIdentitiesMock,
 }));
 
-function buildKnexDouble() {
+function buildKnexDouble({ hasConfirmedMapping = true } = {}) {
   const insertMock = vi.fn(async () => [1]);
   const createChain = (rows: unknown[], firstRow?: unknown) => {
     const chain: Record<string, any> = {
@@ -77,7 +77,7 @@ function buildKnexDouble() {
   const knexMock = vi.fn((table: string) => {
     if (table.startsWith('entra_client_tenant_mappings')) {
       return withTenantScope(
-        createChain([
+        createChain(hasConfirmedMapping ? [
           {
             mapping_id: 'mapping-1',
             managed_tenant_id: 'managed-1',
@@ -90,7 +90,7 @@ function buildKnexDouble() {
             display_name: 'Contoso',
             primary_domain: 'contoso.com',
           },
-        ])
+        ] : [])
       );
     }
     if (table === 'clients') {
@@ -207,6 +207,23 @@ describe('POST /api/integrations/entra/sync/preflight (S15 preview contract)', (
   });
 
   afterEach(() => vi.restoreAllMocks());
+
+  it('returns a bad request when no confirmed mapping matches the preview scope', async () => {
+    const dbDouble = buildKnexDouble({ hasConfirmedMapping: false });
+    createTenantKnexMock.mockResolvedValue({ knex: dbDouble.knexMock });
+    const { POST } = await import('@ee/app/api/integrations/entra/sync/preflight/route');
+    const response = await POST(new Request('http://localhost/api/integrations/entra/sync/preflight', {
+      method: 'POST',
+      body: JSON.stringify({ managedTenantId: 'unmapped-directory' }),
+    }));
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({
+      success: false,
+      error: 'No confirmed mapping matches the requested preflight scope.',
+    });
+    expect(dbDouble.insertMock).not.toHaveBeenCalled();
+  });
 
   async function previewError(): Promise<string> {
     const { POST } = await import('@ee/app/api/integrations/entra/sync/preflight/route');

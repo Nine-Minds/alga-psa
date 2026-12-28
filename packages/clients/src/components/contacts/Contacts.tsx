@@ -17,12 +17,7 @@ import { useContactsListPage } from '../../hooks/useContactsListPage';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Badge } from '@alga-psa/ui/components/Badge';
-import { Tooltip } from '@alga-psa/ui/components/Tooltip';
-import {
-  DropdownMenuContent as StyledDropdownMenuContent,
-  DropdownMenuItem as StyledDropdownMenuItem,
-  DropdownMenuSeparator as StyledDropdownMenuSeparator,
-} from '@alga-psa/ui/components/DropdownMenu';
+import { ShareActionsMenu } from '@alga-psa/ui/components/ShareActionsMenu';
 import { usePrintAction } from '@alga-psa/ui/components/PrintButton';
 import {
   PrintOptionsDialog,
@@ -33,7 +28,7 @@ import { PrintableTable } from '@alga-psa/ui/components/PrintableTable';
 import { AsyncClientPicker } from '@alga-psa/ui/components/AsyncClientPicker';
 import { useClientPickerSearch } from '@alga-psa/ui/context';
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
-import { Pen, Eye, CloudDownload, MoreVertical, Upload, Trash2, XCircle, ExternalLink, Power, RotateCcw, Printer, Settings2, Share2 } from 'lucide-react';
+import { Pen, Eye, CloudDownload, MoreVertical, Upload, Trash2, XCircle, ExternalLink, Power, RotateCcw, Printer, Settings2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import {
   handleError,
@@ -960,53 +955,41 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
           title={t('contactsPage.heading', { defaultValue: 'Contacts' })}
           actions={
             <>
-              <DropdownMenu.Root>
-                <Tooltip content={t('contactsPage.shareTooltip', { defaultValue: 'Print, import and export' })}>
-                  <DropdownMenu.Trigger asChild>
-                    <Button
-                      id="contacts-actions-button"
-                      variant="outline"
-                      size="default"
-                      className="w-10 px-0"
-                      aria-label={t('contactsPage.shareTooltip', { defaultValue: 'Print, import and export' })}
-                    >
-                      <Share2 className="h-4 w-4" />
-                    </Button>
-                  </DropdownMenu.Trigger>
-                </Tooltip>
-                <StyledDropdownMenuContent align="end" className="w-56">
-                  <StyledDropdownMenuItem
-                    onSelect={(event) => { event.preventDefault(); void triggerPrintContacts(); }}
-                    disabled={isPreparingContactPrint}
-                    className="gap-2"
-                  >
-                    <Printer className="h-4 w-4 text-[rgb(var(--color-text-500))]" />
-                    <span className="flex-1">{t('actions.print', { defaultValue: 'Print' })}</span>
-                  </StyledDropdownMenuItem>
-                  <StyledDropdownMenuItem
-                    onSelect={(event) => { event.preventDefault(); setIsPrintOptionsOpen(true); }}
-                    className="gap-2"
-                  >
-                    <Settings2 className="h-4 w-4 text-[rgb(var(--color-text-500))]" />
-                    <span className="flex-1">{t('actions.printOptions', { defaultValue: 'Print options' })}</span>
-                  </StyledDropdownMenuItem>
-                  <StyledDropdownMenuSeparator />
-                  <StyledDropdownMenuItem
-                    onSelect={() => setIsImportDialogOpen(true)}
-                    className="gap-2"
-                  >
-                    <Upload className="h-4 w-4 text-[rgb(var(--color-text-500))]" />
-                    <span className="flex-1">{t('common.actions.uploadCsv', { defaultValue: 'Upload CSV' })}</span>
-                  </StyledDropdownMenuItem>
-                  <StyledDropdownMenuItem
-                    onSelect={() => void handleExportToCSV()}
-                    className="gap-2"
-                  >
-                    <CloudDownload className="h-4 w-4 text-[rgb(var(--color-text-500))]" />
-                    <span className="flex-1">{t('common.actions.downloadCsv', { defaultValue: 'Download CSV' })}</span>
-                  </StyledDropdownMenuItem>
-                </StyledDropdownMenuContent>
-              </DropdownMenu.Root>
+              <ShareActionsMenu
+                id="contacts-actions-button"
+                aria-label={t('contactsPage.shareTooltip', { defaultValue: 'Print, import and export' })}
+                triggerClassName="w-10"
+                actions={[
+                  {
+                    id: 'contacts-actions-print',
+                    icon: Printer,
+                    label: t('actions.print', { defaultValue: 'Print' }),
+                    disabled: isPreparingContactPrint,
+                    onSelect: () => { void triggerPrintContacts(); },
+                  },
+                  {
+                    id: 'contacts-actions-print-options',
+                    icon: Settings2,
+                    label: t('actions.printOptions', { defaultValue: 'Print options' }),
+                    onSelect: () => setIsPrintOptionsOpen(true),
+                  },
+                  {
+                    id: 'contacts-actions-upload-csv',
+                    icon: Upload,
+                    label: t('common.actions.uploadCsv', { defaultValue: 'Upload CSV' }),
+                    separator: true,
+                    closeOnSelect: true,
+                    onSelect: () => setIsImportDialogOpen(true),
+                  },
+                  {
+                    id: 'contacts-actions-download-csv',
+                    icon: CloudDownload,
+                    label: t('common.actions.downloadCsv', { defaultValue: 'Download CSV' }),
+                    closeOnSelect: true,
+                    onSelect: () => { void handleExportToCSV(); },
+                  },
+                ]}
+              />
               <Button
                 id="new-contact-dialog-button"
                 onClick={openQuickAddContact}

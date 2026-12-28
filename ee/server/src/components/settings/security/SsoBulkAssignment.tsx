@@ -1,10 +1,18 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@alga-psa/ui/components/Card";
 import { Alert, AlertDescription } from "@alga-psa/ui/components/Alert";
 import { Badge } from "@alga-psa/ui/components/Badge";
-import { Switch } from "@alga-psa/ui/components/Switch";
+import CustomSelect from "@alga-psa/ui/components/CustomSelect";
+import { Input } from "@alga-psa/ui/components/Input";
+import {
+  SettingsFact,
+  SettingsFacts,
+  SettingsField,
+  SettingsSection,
+  SettingsSections,
+  SettingsSwitchField,
+} from "@alga-psa/ui/components/SettingsSection";
 import SettingsTabSkeleton from "@alga-psa/ui/components/skeletons/SettingsTabSkeleton";
 import type { SsoProviderOption } from "@ee/lib/auth/providerConfig";
 import { getSsoProviderOptionsAction } from "@ee/lib/actions/auth/getSsoProviderOptions";
@@ -138,185 +146,132 @@ export default function SsoBulkAssignment() {
   }
 
   return (
-    <div className="space-y-6">
+    <SettingsSections>
       {!shouldShowFallback && (
-        <Card>
-          <CardHeader>
-            <CardTitle>{t("ssoBulk.status.title")}</CardTitle>
-            <CardDescription>{t("ssoBulk.status.caption")}</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-2">
+        <SettingsSection title={t("ssoBulk.status.title")} description={t("ssoBulk.status.caption")}>
+          <SettingsFacts>
             {providerOptions!.map((option) => (
-              <div
-                key={option.id}
-                className="flex items-center justify-between rounded-lg border border-muted-foreground/20 p-3"
-              >
-                <span className="text-sm font-medium">{option.name}</span>
+              <SettingsFact key={option.id} label={option.name}>
                 <Badge variant={option.configured ? "success" : "secondary"}>
                   {option.configured
                     ? t("ssoBulk.status.available")
                     : t("ssoBulk.status.notConfigured")}
                 </Badge>
-              </div>
+              </SettingsFact>
             ))}
-          </CardContent>
-        </Card>
+          </SettingsFacts>
+        </SettingsSection>
       )}
 
-      <Card>
-        <CardHeader>
-          <CardTitle>{t("ssoBulk.autoLink.title")}</CardTitle>
-          <CardDescription>
-            {t("ssoBulk.autoLink.description")}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="flex items-center justify-between rounded-lg border border-muted-foreground/20 p-4">
-            <div className="max-w-xl space-y-1">
-              <p className="text-sm font-medium">{t("ssoBulk.autoLink.internalTitle", { defaultValue: "Auto-link internal users" })}</p>
-              <p className="text-sm text-muted-foreground">
-                {t("ssoBulk.autoLink.internalBody", {
-                  defaultValue: "When enabled, matching MSP/internal users are automatically linked to their SSO identities on login.",
-                })}
-              </p>
-            </div>
-            <Switch
-              checked={autoLinkInternalEnabled}
-              onCheckedChange={handleInternalAutoLinkToggle}
-              disabled={prefPending}
-              aria-label={t("ssoBulk.autoLink.internalToggleLabel", { defaultValue: "Toggle internal auto-linking" })}
-            />
-          </div>
-          <div className="space-y-2 rounded-lg border border-muted-foreground/20 p-4">
-            <p className="text-sm font-medium">
-              {t("ssoBulk.clientPortalProvisioning.defaultRoleTitle", {
-                defaultValue: "MSP workspace default client portal role",
-              })}
-            </p>
-            <p className="text-sm text-muted-foreground">
-              {t("ssoBulk.clientPortalProvisioning.defaultRoleBody", {
+      <SettingsSection title={t("ssoBulk.autoLink.title")} description={t("ssoBulk.autoLink.description")}>
+        <SettingsSwitchField
+          id="sso-auto-link-internal"
+          checked={autoLinkInternalEnabled}
+          onCheckedChange={handleInternalAutoLinkToggle}
+          disabled={prefPending}
+          label={t("ssoBulk.autoLink.internalTitle", { defaultValue: "Auto-link internal users" })}
+          help={t("ssoBulk.autoLink.internalBody", {
+            defaultValue: "When enabled, matching MSP/internal users are automatically linked to their SSO identities on login.",
+          })}
+        />
+        <SettingsField
+          htmlFor="sso-client-portal-default-role"
+          label={t("ssoBulk.clientPortalProvisioning.defaultRoleTitle", {
+            defaultValue: "MSP workspace default client portal role",
+          })}
+          help={t("ssoBulk.clientPortalProvisioning.defaultRoleBody", {
+            defaultValue:
+              "Used for newly provisioned client portal users in built-in mode when a client mapping does not override the role.",
+          })}
+        >
+          <Input
+            id="sso-client-portal-default-role"
+            className="w-short-control"
+            defaultValue={clientPortalDefaultRoleName}
+            disabled={prefPending}
+            onBlur={(event) => void handleDefaultRoleNameBlur(event.target.value)}
+          />
+        </SettingsField>
+        <SettingsSwitchField
+          id="sso-auto-link-client"
+          checked={autoLinkClientEnabled}
+          onCheckedChange={handleClientAutoLinkToggle}
+          disabled={prefPending}
+          label={t("ssoBulk.autoLink.clientTitle", { defaultValue: "Auto-link client portal users" })}
+          help={t("ssoBulk.autoLink.clientBody", {
+            defaultValue: "When enabled, matching client portal users are automatically linked to their SSO identities on login.",
+          })}
+        />
+        {!autoLinkInternalEnabled && !autoLinkClientEnabled && (
+          <Alert variant="info">
+            <AlertDescription>
+              {t("ssoBulk.autoLink.disabledInfo")}
+            </AlertDescription>
+          </Alert>
+        )}
+        <SettingsField
+          help={t("ssoBulk.clientPortalProvisioning.modeBody", {
+            defaultValue:
+              "Choose whether client portal access from Entra sync is disabled, handled by built-in provisioning, or delegated to workflows.",
+          })}
+        >
+          <CustomSelect
+            id="sso-client-portal-provisioning-mode"
+            label={t("ssoBulk.clientPortalProvisioning.modeTitle", {
+              defaultValue: "Client portal Entra provisioning mode",
+            })}
+            containerClassName="mb-0"
+            value={clientPortalEntraProvisioningMode}
+            disabled={prefPending}
+            onValueChange={(value) =>
+              void handleProvisioningModeChange(value as SsoPreferences["clientPortalEntraProvisioningMode"])
+            }
+            options={[
+              { value: "disabled", label: t("ssoBulk.clientPortalProvisioning.modeDisabled", { defaultValue: "Disabled" }) },
+              { value: "built_in", label: t("ssoBulk.clientPortalProvisioning.modeBuiltIn", { defaultValue: "Built-in" }) },
+              {
+                value: "workflow_managed",
+                label: t("ssoBulk.clientPortalProvisioning.modeWorkflowManaged", { defaultValue: "Workflow-managed" }),
+              },
+            ]}
+          />
+        </SettingsField>
+        {clientPortalEntraProvisioningMode === "workflow_managed" ? (
+          <Alert variant="info">
+            <AlertDescription>
+              {t("ssoBulk.clientPortalProvisioning.workflowManagedInfo", {
                 defaultValue:
-                  "Used for newly provisioned client portal users in built-in mode when a client mapping does not override the role.",
+                  "Workflow-managed mode publishes Entra access events only. The selected workflow is responsible for client portal user provisioning, role assignment, invitations, and lifecycle changes.",
               })}
-            </p>
-            <input
-              className="h-control w-48 rounded-md border border-input bg-background px-3 text-sm"
-              defaultValue={clientPortalDefaultRoleName}
-              disabled={prefPending}
-              aria-label={t("ssoBulk.clientPortalProvisioning.defaultRoleLabel", {
-                defaultValue: "MSP workspace default client portal role",
-              })}
-              onBlur={(event) => void handleDefaultRoleNameBlur(event.target.value)}
-            />
-          </div>
-          <div className="flex items-center justify-between rounded-lg border border-muted-foreground/20 p-4">
-            <div className="max-w-xl space-y-1">
-              <p className="text-sm font-medium">{t("ssoBulk.autoLink.clientTitle", { defaultValue: "Auto-link client portal users" })}</p>
-              <p className="text-sm text-muted-foreground">
-                {t("ssoBulk.autoLink.clientBody", {
-                  defaultValue: "When enabled, matching client portal users are automatically linked to their SSO identities on login.",
-                })}
-              </p>
-            </div>
-            <Switch
-              checked={autoLinkClientEnabled}
-              onCheckedChange={handleClientAutoLinkToggle}
-              disabled={prefPending}
-              aria-label={t("ssoBulk.autoLink.clientToggleLabel", { defaultValue: "Toggle client auto-linking" })}
-            />
-          </div>
-          {!autoLinkInternalEnabled && !autoLinkClientEnabled && (
-            <Alert variant="info">
-              <AlertDescription>
-                {t("ssoBulk.autoLink.disabledInfo")}
-              </AlertDescription>
-            </Alert>
-          )}
-          <div className="space-y-2 rounded-lg border border-muted-foreground/20 p-4">
-            <p className="text-sm font-medium">
-              {t("ssoBulk.clientPortalProvisioning.modeTitle", {
-                defaultValue: "Client portal Entra provisioning mode",
-              })}
-            </p>
-            <p className="text-sm text-muted-foreground">
-              {t("ssoBulk.clientPortalProvisioning.modeBody", {
-                defaultValue:
-                  "Choose whether client portal access from Entra sync is disabled, handled by built-in provisioning, or delegated to workflows.",
-              })}
-            </p>
-            <select
-              className="h-control rounded-md border border-input bg-background px-3 text-sm"
-              value={clientPortalEntraProvisioningMode}
-              disabled={prefPending}
-              onChange={(event) =>
-                handleProvisioningModeChange(event.target.value as SsoPreferences["clientPortalEntraProvisioningMode"])
-              }
-              aria-label={t("ssoBulk.clientPortalProvisioning.modeLabel", {
-                defaultValue: "Client portal Entra provisioning mode",
-              })}
-            >
-              <option value="disabled">{t("ssoBulk.clientPortalProvisioning.modeDisabled", { defaultValue: "Disabled" })}</option>
-              <option value="built_in">{t("ssoBulk.clientPortalProvisioning.modeBuiltIn", { defaultValue: "Built-in" })}</option>
-              <option value="workflow_managed">
-                {t("ssoBulk.clientPortalProvisioning.modeWorkflowManaged", { defaultValue: "Workflow-managed" })}
-              </option>
-            </select>
-            {clientPortalEntraProvisioningMode === "workflow_managed" ? (
-              <Alert variant="info">
-                <AlertDescription>
-                  {t("ssoBulk.clientPortalProvisioning.workflowManagedInfo", {
-                    defaultValue:
-                      "Workflow-managed mode publishes Entra access events only. The selected workflow is responsible for client portal user provisioning, role assignment, invitations, and lifecycle changes.",
-                  })}
-                </AlertDescription>
-              </Alert>
-            ) : null}
-          </div>
-          <div className="flex items-center justify-between rounded-lg border border-muted-foreground/20 p-4">
-            <div className="max-w-xl space-y-1">
-              <p className="text-sm font-medium">
-                {t("ssoBulk.clientPortalProvisioning.deactivateTitle", {
-                  defaultValue: "Deactivate Entra-managed users on entitlement removal",
-                })}
-              </p>
-              <p className="text-sm text-muted-foreground">
-                {t("ssoBulk.clientPortalProvisioning.deactivateBody", {
-                  defaultValue:
-                    "When enabled, users managed by Entra provisioning are deactivated when access-group entitlement is removed.",
-                })}
-              </p>
-            </div>
-            <Switch
-              checked={deactivateOnEntitlementRemoval}
-              onCheckedChange={handleDeactivateToggle}
-              disabled={prefPending}
-              aria-label={t("ssoBulk.clientPortalProvisioning.deactivateLabel", {
-                defaultValue: "Toggle deactivation on entitlement removal",
-              })}
-            />
-          </div>
-        </CardContent>
-      </Card>
+            </AlertDescription>
+          </Alert>
+        ) : null}
+        <SettingsSwitchField
+          id="sso-deactivate-on-entitlement-removal"
+          checked={deactivateOnEntitlementRemoval}
+          onCheckedChange={handleDeactivateToggle}
+          disabled={prefPending}
+          label={t("ssoBulk.clientPortalProvisioning.deactivateTitle", {
+            defaultValue: "Deactivate Entra-managed users on entitlement removal",
+          })}
+          help={t("ssoBulk.clientPortalProvisioning.deactivateBody", {
+            defaultValue:
+              "When enabled, users managed by Entra provisioning are deactivated when access-group entitlement is removed.",
+          })}
+        />
+      </SettingsSection>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>{t("ssoBulk.bulk.title")}</CardTitle>
-          <CardDescription>
-            {t("ssoBulk.bulk.description")}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {shouldShowFallback ? (
-            <Alert variant="info">
-              <AlertDescription>
-                {error ?? t("ssoBulk.bulk.noProviders")}
-              </AlertDescription>
-            </Alert>
-          ) : (
-            <SsoBulkAssignmentForm providerOptions={providerOptions} />
-          )}
-        </CardContent>
-      </Card>
-    </div>
+      <SettingsSection title={t("ssoBulk.bulk.title")} description={t("ssoBulk.bulk.description")}>
+        {shouldShowFallback ? (
+          <Alert variant="info">
+            <AlertDescription>
+              {error ?? t("ssoBulk.bulk.noProviders")}
+            </AlertDescription>
+          </Alert>
+        ) : (
+          <SsoBulkAssignmentForm providerOptions={providerOptions} />
+        )}
+      </SettingsSection>
+    </SettingsSections>
   );
 }

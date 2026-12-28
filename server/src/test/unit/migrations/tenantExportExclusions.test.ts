@@ -113,6 +113,10 @@ describe('the sentence an admin reads', () => {
     // The records arrive; only details of them do not.
     expect(say('FINANCIAL_HISTORY_UNSUPPORTED', 'invoices', 'billing_layout,refund_origin')).toBe('Invoices: the records travel without these details: chosen layout, link to the online refund.');
     expect(say('FINANCIAL_HISTORY_UNSUPPORTED', 'quotes')).toBe('Quotes: the records travel, but some of their billing details do not. Those details stay in the exported workspace.');
+    // An older export left the templates out; this one leaves out single amounts of them.
+    expect(say('FINANCIAL_HISTORY_UNSUPPORTED', 'contract_templates')).toMatch(/^Contract templates and presets: the format does not carry/);
+    expect(say('FINANCIAL_HISTORY_UNSUPPORTED', 'contract_template_prices', 'unmatched_prices'))
+      .toBe('Contract template prices in further currencies: the records travel without these details: amounts that match nothing in their template.');
     // An export made before areas existed stored the table.
     expect(say('FINANCIAL_HISTORY_UNSUPPORTED', 'sales_order_lines')).toMatch(/^Sales orders: /);
     // An area of an older export can have the name of a record type of this one.

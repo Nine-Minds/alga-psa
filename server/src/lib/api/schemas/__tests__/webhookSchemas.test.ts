@@ -30,6 +30,7 @@ describe('webhookEventTypeSchema', () => {
       'project.task.completed',
       'project.task.unassigned',
       'project.task.deleted',
+      'project.task.checklist.updated',
       'project.task.comment.added',
       'project.task.comment.updated',
       'project.task.comment.deleted',

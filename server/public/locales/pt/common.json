@@ -142,6 +142,7 @@
     "printOptions": "Opções de impressão",
     "resetPrintOptions": "Redefinir opções de impressão",
     "share": "Compartilhar",
+    "moreActions": "Mais ações",
     "done": "Feito",
     "continue": "Continuar",
     "printSelected": "Imprimir selecionado ({{count}})",
@@ -1791,7 +1792,8 @@
       "returnLink": "Voltar ao AlgaPSA"
     },
     "descriptions": {
-      "emailLogs": "Revise a atividade de e-mail enviado e solucione problemas de entrega de notificações."
+      "emailLogs": "Revise a atividade de e-mail enviado e solucione problemas de entrega de notificações.",
+      "accountManagement": "Gerencie seu plano, licenças, complementos e dados de pagamento."
     }
   },
   "feedback": {

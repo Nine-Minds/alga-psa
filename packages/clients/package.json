@@ -85,6 +85,10 @@
       "import": "./src/lib/contactActionErrorCodes.ts",
       "types": "./src/lib/contactActionErrorCodes.ts"
     },
+    "./lib/contactGroupRecords": {
+      "import": "./src/lib/contactGroupRecords.ts",
+      "types": "./src/lib/contactGroupRecords.ts"
+    },
     "./lib/createContactRoute": {
       "import": "./src/lib/createContactRoute.ts",
       "types": "./src/lib/createContactRoute.ts"

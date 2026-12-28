@@ -243,6 +243,7 @@
     "subtitle": "Verwalten Sie die Funktionsstufe für diese selbst gehostete Appliance.",
     "notSelfHost": {
       "title": "Lizenz",
+      "sectionDescription": "Die Lizenz bestimmt, welche Funktionen eine selbst gehostete Installation hat.",
       "description": "Die Lizenzverwaltung ist nur für selbst gehostete Installationen verfügbar."
     },
     "tiers": {
@@ -253,7 +254,6 @@
     },
     "status": {
       "trial": {
-        "eyebrow": "Pro-Testversion",
         "title": "Ihre Pro-Testversion ist aktiv",
         "description_one": "Ihnen bleibt noch {{count}} Tag, um alle Pro-Funktionen zu nutzen.",
         "description_other": "Ihnen bleiben noch {{count}} Tage, um alle Pro-Funktionen zu nutzen.",
@@ -263,7 +263,6 @@
         "description_many": "Ihnen bleiben noch {{count}} Tage, um alle Pro-Funktionen zu nutzen."
       },
       "licensed": {
-        "eyebrow": "Kostenpflichtige Lizenz",
         "title": "{{tier}} ist aktiv",
         "description": "Ihre kostenpflichtige Lizenz ist auf dieser Appliance aktiv.",
         "descriptionWithExpiry": "Ihre Lizenz ist bis zum {{date}} aktiv.",
@@ -274,31 +273,26 @@
         "descriptionPaymentFailedEnded": "Ihr Pro-Abonnement wurde beendet — Zahlung fehlgeschlagen. Pro bleibt bis zum {{date}} aktiv."
       },
       "licenseExpired": {
-        "eyebrow": "Lizenz erfordert Ihre Aufmerksamkeit",
         "title": "Ihre Lizenz ist abgelaufen",
         "description": "Die Appliance verwendet Essentials-Funktionen, bis Sie einen neuen Lizenzschlüssel oder Aktivierungscode aktivieren.",
         "badge": "Abgelaufen"
       },
       "licenseWrongTenant": {
-        "eyebrow": "Lizenz erfordert Ihre Aufmerksamkeit",
         "title": "Diese Lizenz ist hier nicht gültig",
         "description": "Die gespeicherte Lizenz wurde für einen anderen Appliance-Mandanten ausgestellt. Aktivieren Sie die richtige Lizenz, um kostenpflichtige Funktionen freizuschalten.",
         "badge": "Falsche Installation"
       },
       "trialExpired": {
-        "eyebrow": "Essentials-Tarif",
         "title": "Sie verwenden Essentials",
         "description": "Ihre Pro-Testversion ist abgelaufen. Essentials bleibt für den zentralen PSA-Funktionsumfang aktiv.",
         "badge": "Essentials aktiv"
       },
       "essentials": {
-        "eyebrow": "Essentials-Tarif",
         "title": "Sie verwenden Essentials",
         "description": "Essentials ist auf dieser Appliance aktiv. Nutzen Sie weiterhin den zentralen Funktionsumfang oder starten Sie einmalig eine 15-tägige Pro-Testversion.",
         "badge": "Essentials aktiv"
       },
       "subscriptionLapsed": {
-        "eyebrow": "Abonnement beendet",
         "title": "Sie nutzen jetzt die kostenlose Edition",
         "description": "Ihr Pro-Abonnement ist beendet. Ihre Daten bleiben erhalten, und die Pro-Funktionen werden mit einem neuen Abonnement wieder aktiviert.",
         "badge": "Kostenlose Edition"
@@ -329,6 +323,7 @@
     },
     "advanced": {
       "summary": "Haben Sie einen Lizenzcode oder -schlüssel?",
+      "description": "Aktivieren Sie diese Installation mit einem Aktivierungscode oder, wenn sie nicht mit dem Internet verbunden ist, mit einem Lizenzschlüssel.",
       "introPrefix": "Geben Sie den Aktivierungscode oder Offline-Lizenzschlüssel ein, den Sie vom",
       "introLink": "Lizenzportal",
       "introSuffix": "oder vom Nine-Minds-Support erhalten haben.",

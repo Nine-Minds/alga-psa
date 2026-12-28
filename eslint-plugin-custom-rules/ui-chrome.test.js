@@ -7,6 +7,7 @@ import { RuleTester } from 'eslint';
 import uiBackNav from './ui-back-nav.js';
 import uiPageHeading from './ui-page-heading.js';
 import uiRawButton from './ui-raw-button.js';
+import uiSettingsGroup from './ui-settings-group.js';
 
 RuleTester.describe = describe;
 RuleTester.it = it;
@@ -21,15 +22,16 @@ const ruleTester = new RuleTester({
   },
 });
 
-for (const { name, rule, fixture, count, occurrence } of [
+for (const { name, rule, fixture, count, occurrence, dir = '.' } of [
   { name: 'ui-back-nav', rule: uiBackNav, fixture: 'back-nav', count: 11, occurrence: '<a href="/msp">← Home</a>' },
   { name: 'ui-page-heading', rule: uiPageHeading, fixture: 'page-heading', count: 2, occurrence: '<h1>Extra</h1>' },
   { name: 'ui-raw-button', rule: uiRawButton, fixture: 'raw-button', count: 2, occurrence: '<button>Extra</button>' },
+  { name: 'ui-settings-group', rule: uiSettingsGroup, fixture: 'settings-group', count: 5, occurrence: '<h2>Extra</h2>', dir: 'components/settings' },
 ]) {
-  const filename = path.join(FIXTURES, `${fixture}.fixture.tsx`);
+  const filename = path.join(FIXTURES, dir, `${fixture}.fixture.tsx`);
   const code = fs.readFileSync(filename, 'utf8');
-  const cleanFile = path.join(FIXTURES, 'clean.fixture.tsx');
-  const clean = fs.readFileSync(cleanFile, 'utf8');
+  const clean = fs.readFileSync(path.join(FIXTURES, 'clean.fixture.tsx'), 'utf8');
+  const cleanFile = path.join(FIXTURES, dir, 'clean.fixture.tsx');
   const extra = `const extra = ${occurrence};\n`;
   const lineCount = code.split('\n').length;
 
@@ -70,3 +72,15 @@ for (const { name, rule, fixture, count, occurrence } of [
     ],
   });
 }
+
+ruleTester.run('ui-settings-group outside settings', uiSettingsGroup, {
+  valid: [
+    {
+      name: 'a card title on another page is not counted',
+      code: 'const card = <CardTitle>Open tickets</CardTitle>;',
+      filename: path.join(FIXTURES, 'dashboard.fixture.tsx'),
+      options,
+    },
+  ],
+  invalid: [],
+});

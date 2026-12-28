@@ -13,12 +13,7 @@ import {
   usePrintColumnSelection,
 } from '@alga-psa/ui/components/PrintOptionsDialog';
 import { PrintableTable } from '@alga-psa/ui/components/PrintableTable';
-import { Tooltip } from '@alga-psa/ui/components/Tooltip';
-import {
-  DropdownMenuContent as StyledDropdownMenuContent,
-  DropdownMenuItem as StyledDropdownMenuItem,
-  DropdownMenuSeparator as StyledDropdownMenuSeparator,
-} from '@alga-psa/ui/components/DropdownMenu';
+import { ShareActionsMenu } from '@alga-psa/ui/components/ShareActionsMenu';
 import QuickAddClient from './QuickAddClient';
 import { getAllClients, getClientOpenTicketCounts } from '@alga-psa/clients/actions';
 import {
@@ -37,8 +32,7 @@ import { useRouter } from 'next/navigation';
 import { useSearchParams } from 'next/navigation';
 import ClientsGrid from './ClientsGrid';
 import ViewSwitcher, { ViewSwitcherOption } from '@alga-psa/ui/components/ViewSwitcher';
-import { TrashIcon, MoreVertical, CloudDownload, Upload, LayoutGrid, List, XCircle, Power, RotateCcw, Printer, Settings2, Share2 } from 'lucide-react';
-import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
+import { TrashIcon, MoreVertical, CloudDownload, Upload, LayoutGrid, List, XCircle, Power, RotateCcw, Printer, Settings2 } from 'lucide-react';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { useUserPreference } from '@alga-psa/user-composition/hooks';
 import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
@@ -1394,60 +1388,45 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
               {t('clientsPage.createClientShort', { defaultValue: '+ Create client' })}
             </Button>
 
-            <DropdownMenu.Root>
-              <Tooltip content={t('clientsPage.shareTooltip', { defaultValue: 'Print, import and export' })}>
-                <DropdownMenu.Trigger asChild>
-                  <Button
-                    id="clients-actions-button"
-                    variant="outline"
-                    size="default"
-                    className="w-control px-0"
-                    aria-label={t('clientsPage.shareTooltip', { defaultValue: 'Print, import and export' })}
-                  >
-                    <Share2 className="h-4 w-4" />
-                  </Button>
-                </DropdownMenu.Trigger>
-              </Tooltip>
-              <StyledDropdownMenuContent align="end" className="w-56">
-                <StyledDropdownMenuItem
-                  onSelect={(event) => { event.preventDefault(); void triggerPrintClients(); }}
-                  disabled={isPreparingClientPrint}
-                  className="gap-2"
-                >
-                  <Printer className="h-4 w-4 text-[rgb(var(--color-text-500))]" />
-                  <span className="flex-1">
-                    {selectedClients.length > 0
-                      ? t('actions.printSelected', {
-                          count: selectedClients.length,
-                          defaultValue: 'Print selected ({{count}})',
-                        })
-                      : t('actions.print', { defaultValue: 'Print' })}
-                  </span>
-                </StyledDropdownMenuItem>
-                <StyledDropdownMenuItem
-                  onSelect={(event) => { event.preventDefault(); setIsPrintOptionsOpen(true); }}
-                  className="gap-2"
-                >
-                  <Settings2 className="h-4 w-4 text-[rgb(var(--color-text-500))]" />
-                  <span className="flex-1">{t('actions.printOptions', { defaultValue: 'Print options' })}</span>
-                </StyledDropdownMenuItem>
-                <StyledDropdownMenuSeparator />
-                <StyledDropdownMenuItem
-                  onSelect={() => setIsImportDialogOpen(true)}
-                  className="gap-2"
-                >
-                  <Upload className="h-4 w-4 text-[rgb(var(--color-text-500))]" />
-                  <span className="flex-1">{t('common.actions.uploadCsv', { defaultValue: 'Upload CSV' })}</span>
-                </StyledDropdownMenuItem>
-                <StyledDropdownMenuItem
-                  onSelect={() => void handleExportToCSV()}
-                  className="gap-2"
-                >
-                  <CloudDownload className="h-4 w-4 text-[rgb(var(--color-text-500))]" />
-                  <span className="flex-1">{t('common.actions.downloadCsv', { defaultValue: 'Download CSV' })}</span>
-                </StyledDropdownMenuItem>
-              </StyledDropdownMenuContent>
-            </DropdownMenu.Root>
+            <ShareActionsMenu
+              id="clients-actions-button"
+              aria-label={t('clientsPage.shareTooltip', { defaultValue: 'Print, import and export' })}
+              actions={[
+                {
+                  id: 'clients-actions-print',
+                  icon: Printer,
+                  label: selectedClients.length > 0
+                    ? t('actions.printSelected', {
+                        count: selectedClients.length,
+                        defaultValue: 'Print selected ({{count}})',
+                      })
+                    : t('actions.print', { defaultValue: 'Print' }),
+                  disabled: isPreparingClientPrint,
+                  onSelect: () => { void triggerPrintClients(); },
+                },
+                {
+                  id: 'clients-actions-print-options',
+                  icon: Settings2,
+                  label: t('actions.printOptions', { defaultValue: 'Print options' }),
+                  onSelect: () => setIsPrintOptionsOpen(true),
+                },
+                {
+                  id: 'clients-actions-upload-csv',
+                  icon: Upload,
+                  label: t('common.actions.uploadCsv', { defaultValue: 'Upload CSV' }),
+                  separator: true,
+                  closeOnSelect: true,
+                  onSelect: () => setIsImportDialogOpen(true),
+                },
+                {
+                  id: 'clients-actions-download-csv',
+                  icon: CloudDownload,
+                  label: t('common.actions.downloadCsv', { defaultValue: 'Download CSV' }),
+                  closeOnSelect: true,
+                  onSelect: () => { void handleExportToCSV(); },
+                },
+              ]}
+            />
           </div>
 
           <ViewSwitcher

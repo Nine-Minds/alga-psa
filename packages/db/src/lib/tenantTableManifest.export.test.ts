@@ -4,12 +4,23 @@ import path from 'node:path';
 import { TENANT_TABLE_MANIFEST, tenantExportOrder } from './tenantTableManifest';
 
 describe('tenant export order', () => {
-  it('is the declared export ranks, 56 unique names', () => {
+  it('is the declared export ranks, 61 unique names', () => {
     const order = tenantExportOrder();
-    expect(order).toHaveLength(56);
-    expect(new Set(order).size).toBe(56);
+    expect(order).toHaveLength(61);
+    expect(new Set(order).size).toBe(61);
     expect(order).toContain('tenant_payment_terms');
     expect(order.every(t => TENANT_TABLE_MANIFEST.some(e => e.table === t))).toBe(true);
+  });
+
+  it('exports drafts after their conversations and message receipts after their comments', () => {
+    const order = tenantExportOrder();
+    expect(order).toContain('conversations');
+    expect(order).toContain('comments');
+    expect(order).toContain('conversation_drafts');
+    expect(order.indexOf('conversations')).toBeLessThan(order.indexOf('conversation_drafts'));
+    expect(order).toContain('conversation_message_publications');
+    expect(order.indexOf('conversations')).toBeLessThan(order.indexOf('conversation_message_publications'));
+    expect(order.indexOf('comments')).toBeLessThan(order.indexOf('conversation_message_publications'));
   });
 
   it('exports fixed-fee service entries alongside ticket materials', () => {
