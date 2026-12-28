@@ -9,12 +9,12 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../test-utils/dbConfig';
 import { runWithTenant } from '@alga-psa/db';
 import { tenantDeletionOrder, tenantExportOrder } from '@alga-psa/db/tenantTableManifest';
 import { deleteTicketChildRecords } from '@alga-psa/tickets/lib/deleteTicketChildRecords';
 import { recoverFileUploads, scheduleStoredObjectDeletion } from '@alga-psa/storage/fileUploadTransaction';
-import { deleteTenantData, removeTenantConversationFileObjects } from '../../../../ee/temporal-workflows/src/activities/tenant-deletion-activities';
 import { exportTenantData } from '../../../../ee/server/src/lib/tenant-management/tenant-export';
 
 const exportHarness = vi.hoisted(() => ({ admin: undefined as unknown, uploads: [] as string[] }));
@@ -39,6 +39,11 @@ vi.mock('@ee/lib/storage/s3-client', () => ({
   getBucket: () => 'test-bucket',
   putObject: async (_key: string, body: Buffer) => { exportHarness.uploads.push(body.toString('utf8')); },
 }));
+
+// The separately deployed worker, loaded as a runtime fixture. A literal module specifier here makes
+// Nx build the EE worker as a CE server dependency (server -> temporal-workflows).
+const { deleteTenantData, removeTenantConversationFileObjects } = await import(
+  fileURLToPath(new URL('../../../../ee/temporal-workflows/src/activities/tenant-deletion-activities.ts', import.meta.url)));
 
 /** One row of each conversation table, owned by the given conversation's tenant. */
 const CONVERSATION_TABLES = ['conversations', 'conversation_message_publications', 'conversation_file_publications', 'conversation_files'] as const;
