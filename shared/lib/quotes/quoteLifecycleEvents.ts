@@ -200,13 +200,21 @@ export interface QuoteLifecycleOptions {
   workflowLineage?: string[];
 }
 
+/** A refusal whose message is safe to return without a quote read decision. */
+export class QuoteLifecycleCommandError extends Error {
+  constructor(message = 'Invalid quote status transition') {
+    super(message);
+    this.name = 'QuoteLifecycleCommandError';
+  }
+}
+
 export function assertQuoteLifecycleTransition(
   before: IQuote,
   to: QuoteStatus,
   options: QuoteLifecycleOptions = {}
 ): void {
   if (before.is_template)
-    throw new Error('Quote templates do not participate in status transitions');
+    throw new QuoteLifecycleCommandError('Quote templates do not participate in status transitions');
   if (before.status === to) return;
   if (
     options.system &&
@@ -235,9 +243,7 @@ export function assertQuoteLifecycleTransition(
     !before.status ||
     !QUOTE_ALLOWED_STATUS_TRANSITIONS[before.status]?.includes(to)
   ) {
-    throw new Error(
-      `Invalid quote status transition from ${before.status} to ${to}`
-    );
+    throw new QuoteLifecycleCommandError();
   }
 }
 

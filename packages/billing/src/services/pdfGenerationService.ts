@@ -1,5 +1,4 @@
 import { isQuoteExternallyViewable } from '@alga-psa/shared/lib/quotes/quoteStatusTransitions';
-import { createRecordProjectionPolicy, QUOTE_RECORD_SOURCE, QUOTE_RENDER_RECORD_SOURCE } from '@alga-psa/authorization/recordProjectionDescriptors';
 import { loadQuoteDecisionSnapshot } from './quoteDecisionSnapshots';
 import { v4 as uuidv4 } from 'uuid';
 import type { BrowserContext, Page } from 'puppeteer';
@@ -31,7 +30,7 @@ import { sanitizeEmailHtml } from '@alga-psa/shared/lib/email/sanitizeEmailHtml'
 import { enrichContractChangeDescriptions } from '../lib/billing/contractChangeInvoiceProjection.server';
 import { mapDbInvoiceToWasmViewModel } from '../lib/adapters/invoiceAdapters';
 import { enrichInvoiceViewModelWithLocations } from '../lib/adapters/invoiceAdapters.server';
-import { OPTIONAL_INCLUDED_LABEL, OPTIONAL_PENDING_LABEL, UNASSIGNED_LOCATION_LABEL, mapDbQuoteToViewModel } from '../lib/adapters/quoteAdapters';
+import { OPTIONAL_INCLUDED_LABEL, OPTIONAL_PENDING_LABEL, UNASSIGNED_LOCATION_LABEL, mapDbQuoteToViewModel, projectQuoteViewModel } from '../lib/adapters/quoteAdapters';
 import { mapDbSalesOrderToViewModel } from '../lib/adapters/salesOrderAdapters';
 import { fetchTenantParty } from '../lib/adapters/tenantPartyAdapter';
 import { attachQuoteLineImages } from './quoteLineImageService';
@@ -1086,11 +1085,8 @@ export class PDFGenerationService {
       }
       await attachQuoteLineImages(knex, this.tenant, quoteViewModel, templateAst);
 
-      const evaluation = evaluateTemplateAst(
-        templateAst,
-        createRecordProjectionPolicy(options.redactedFields ?? [], QUOTE_RECORD_SOURCE)
-          .project(quoteViewModel as unknown as Record<string, unknown>, QUOTE_RENDER_RECORD_SOURCE) ?? {}
-      );
+      const model = projectQuoteViewModel(quoteViewModel, options.redactedFields);
+      const evaluation = evaluateTemplateAst(templateAst, { ...model });
       const localized = await localizeTemplateAstForLocale(templateAst, renderLocale);
       const dateFormat = await this.resolveRenderCountry({ quoteId: options.quoteId });
       const rendered = await renderEvaluatedTemplateAst(localized.ast, evaluation, {
@@ -1439,11 +1435,8 @@ export class PDFGenerationService {
       }
       if (!saved) await attachQuoteLineImages(knex, this.tenant, quoteViewModel, templateAst);
 
-      const evaluation = evaluateTemplateAst(
-        templateAst,
-        createRecordProjectionPolicy(options.redactedFields ?? [], QUOTE_RECORD_SOURCE)
-          .project(quoteViewModel as unknown as Record<string, unknown>, QUOTE_RENDER_RECORD_SOURCE) ?? {}
-      );
+      const model = projectQuoteViewModel(quoteViewModel, options.redactedFields);
+      const evaluation = evaluateTemplateAst(templateAst, { ...model });
 
       const renderedHtml = await renderTemplateAstHtmlDocument(templateAst, evaluation, {
         title: `Quote ${quoteViewModel.quote_number ?? ''}`.trim(),
@@ -1456,10 +1449,10 @@ export class PDFGenerationService {
       // finished document rather than authored into each template, so a signed
       // copy shows who accepted whichever layout the quote uses. The view model
       // carries the same fields for templates that want to bind them.
-      const htmlContent = quoteViewModel.acceptance
+      const htmlContent = model?.acceptance
         ? appendAcceptanceBlockToHtmlDocument(
             renderedHtml,
-            renderQuoteAcceptanceBlockHtml(quoteViewModel.acceptance, {
+            renderQuoteAcceptanceBlockHtml(model.acceptance, {
               locale,
               dateFormat,
               timeZone: options.acceptance?.timeZone,

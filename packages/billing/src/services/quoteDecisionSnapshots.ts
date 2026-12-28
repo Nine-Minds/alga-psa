@@ -1,8 +1,8 @@
 import { createHash, randomUUID } from 'node:crypto';
 import type { Knex } from 'knex';
-import type { IQuote, QuoteViewModel, TemplateAst } from '@alga-psa/types';
+import type { IQuote, TemplateAst } from '@alga-psa/types';
 import { tenantDb } from '@alga-psa/db';
-import { mapLoadedQuoteToViewModel } from '../lib/adapters/quoteAdapters';
+import { mapLoadedQuoteToViewModel, type QuoteRenderViewModel } from '../lib/adapters/quoteAdapters';
 import type { QuoteAcceptanceDetails } from '../lib/quoteAcceptance';
 import { resolveQuoteTemplateAst } from '../lib/quote-template-ast/templateSelection';
 import { attachQuoteLineImages } from './quoteLineImageService';
@@ -13,7 +13,7 @@ interface QuoteDecisionSnapshot {
   images: Record<string, string>;
   agreement: { version: string | null; text: string | null; hash: string | null };
   pdf: {
-    viewModel: QuoteViewModel;
+    viewModel: QuoteRenderViewModel;
     templateAst: TemplateAst;
     templateId: string | null;
   };

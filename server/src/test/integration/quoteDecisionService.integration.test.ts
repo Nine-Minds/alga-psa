@@ -9,6 +9,7 @@ import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 
 import { tenantDb } from '@alga-psa/db';
+import { TEMPLATE_AST_VERSION, type TemplateAst } from '@alga-psa/types';
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
 
 vi.mock('server/src/lib/utils/getSecret', () => ({
@@ -106,7 +107,8 @@ async function cleanupTenant(tenantId: string) {
     await tt(tenantId, 'opportunities').del();
   }
   for (const table of [
-    'quote_decisions', 'quote_activities', 'quote_access_links', 'quote_items', 'quotes', 'next_number', 'user_roles',
+    'quote_decisions', 'quote_activities', 'quote_access_links', 'quote_items', 'quotes', 'quote_document_templates',
+    'next_number', 'user_roles',
     'role_permissions', 'roles', 'permissions', 'users', 'contacts', 'client_locations', 'clients', 'tax_rates',
     'tax_regions', 'tenant_settings',
   ]) {
@@ -217,6 +219,114 @@ describe('decideQuote (alga-2026-0002820 1/6)', () => {
     if (db) await db.destroy();
   });
 
+  it.each([
+    { fallback: false, redaction: 'clients.billing_email', hideClient: true, hideContact: false },
+    { fallback: true, redaction: 'client_locations.email', hideClient: true, hideContact: false },
+    { fallback: false, redaction: 'client_locations.email', hideClient: false, hideContact: false },
+    { fallback: true, redaction: 'clients.billing_email', hideClient: false, hideContact: false },
+    { fallback: false, redaction: 'contacts.email', hideClient: false, hideContact: true },
+    { fallback: true, redaction: 'quotes.description', hideClient: false, hideContact: false },
+    { fallback: false, redaction: null, hideClient: false, hideContact: false },
+    { fallback: true, redaction: null, hideClient: false, hideContact: false },
+  ])('T005 projects staff document data, HTML and PDF with fallback=$fallback and redaction=$redaction',
+    async ({ fallback, redaction, hideClient, hideContact }) => {
+      const { getQuoteForRendering, renderQuotePreview, downloadQuotePdf } =
+        await import('@alga-psa/billing/actions/quoteActions');
+      const { PDFGenerationService } = await import('@alga-psa/billing/services/pdfGenerationService');
+      const tenant = await createTenantFixture();
+      const client = await addClient(tenant);
+      const contact = await addContact(tenant, client);
+      const { quoteId } = await addQuote(tenant, client, 'draft');
+      mockCurrentUser = await addUser(tenant, { permissions: [['billing', 'read']] });
+      const billingEmail = 'render-billing-only@example.test';
+      const locationEmail = 'render-location-only@example.test';
+      const contactEmail = 'render-contact-only@example.test';
+      const description = 'Unique render description fixture';
+      await tt(tenant, 'clients').where({ client_id: client }).update({ billing_email: fallback ? null : billingEmail });
+      await tt(tenant, 'contacts').where({ contact_name_id: contact }).update({ email: contactEmail });
+      await tt(tenant, 'client_locations').insert({
+        tenant, client_id: client, location_id: uuidv4(), location_name: 'Billing office',
+        is_default: true, is_billing_address: true, email: locationEmail,
+        address_line1: '123 Test Lane', city: 'Test city', country_code: 'US', country_name: 'United States',
+      });
+
+      const templateId = uuidv4();
+      const templateAst: TemplateAst = {
+        kind: 'invoice-template-ast',
+        version: TEMPLATE_AST_VERSION,
+        layout: {
+          id: 'root', type: 'document',
+          children: ['client.email', 'contact.email', 'description', 'scope_of_work'].map((path) => ({
+            id: path, type: 'text', content: { type: 'path', path },
+          })),
+        },
+      };
+      await tt(tenant, 'quote_document_templates').insert({
+        tenant, template_id: templateId, name: 'Document projection fixture', version: 1, templateAst,
+      });
+      await tt(tenant, 'quotes').where({ quote_id: quoteId }).update({ description, contact_id: contact, template_id: templateId });
+      actionBundleRules.set(tenant, (action) => action === 'read' && redaction ? [{
+        id: 'render-policy', resource: 'billing', action, templateKey: 'selected_clients',
+        selectedClientIds: [client], redactedFields: [redaction],
+      }] : []);
+
+      // Capture the complete document sent to the PDF renderer without invoking Chromium.
+      const print = vi.spyOn(PDFGenerationService.prototype as unknown as {
+        generatePDFBuffer: (html: string) => Promise<Buffer>;
+      }, 'generatePDFBuffer').mockResolvedValue(Buffer.from('fixture PDF'));
+      try {
+        const data = JSON.stringify(await getQuoteForRendering(quoteId));
+        const preview = await renderQuotePreview(quoteId);
+        expect(preview).toHaveProperty('html');
+        expect(await downloadQuotePdf(quoteId)).toHaveProperty('pdfData');
+        expect(print).toHaveBeenCalledOnce();
+        for (const output of [data, JSON.stringify(preview), print.mock.calls[0][0]]) {
+          expect(output).not.toContain(fallback ? billingEmail : locationEmail);
+          const clientEmail = fallback ? locationEmail : billingEmail;
+          if (hideClient) expect(output).not.toContain(clientEmail);
+          else expect(output).toContain(clientEmail);
+          if (hideContact) expect(output).not.toContain(contactEmail);
+          else expect(output).toContain(contactEmail);
+          expect(output.split(description)).toHaveLength(redaction === 'quotes.description' ? 1 : 3);
+        }
+      } finally {
+        print.mockRestore();
+      }
+    },
+  );
+
+  it.each(['hidden status', 'denied read'])('T018 staff send refuses an invalid transition with %s', async (access) => {
+    const { sendQuote } = await import('@alga-psa/billing/actions/quoteActions');
+    const { mint } = await import('../../../../packages/billing/src/services/quoteAccessLinks');
+    const tenant = await createTenantFixture();
+    const client = await addClient(tenant);
+    const { quoteId } = await addQuote(tenant, client, 'rejected');
+    mockCurrentUser = await addUser(tenant, { permissions: [['billing', 'update'], ['billing', 'read']] });
+    actionBundleRules.set(tenant, (action) => action === 'read' ? [{
+      id: 'read-policy', resource: 'billing', action, templateKey: 'selected_clients',
+      selectedClientIds: [access === 'denied read' ? uuidv4() : client], redactedFields: ['quotes.status'],
+    }] : []);
+    await mint(db, tenant, {
+      quote: await quoteRow(tenant, quoteId),
+      recipient: { contactId: null, email: 'staff-rejection@example.test' },
+    });
+    const links = tt(tenant, 'quote_access_links').where({ quote_id: quoteId });
+    const before = await quoteRow(tenant, quoteId);
+    const linksBefore = await links.clone();
+    sendQuoteEmail.mockClear();
+    publishQuoteEvent.mockClear();
+
+    const result = await sendQuote(quoteId, { email_addresses: ['staff-attempt@example.test'] });
+    if (access === 'denied read') expect(result).toMatchObject({ permissionError: 'Permission denied for quote action' });
+    else expect(result).toMatchObject({ actionError: 'Invalid quote status transition' });
+    expect(JSON.stringify(result)).not.toContain('rejected');
+    expect(await quoteRow(tenant, quoteId)).toEqual(before);
+    expect(await links).toEqual(linksBefore);
+    expect(await tt(tenant, 'quote_activities').where({ quote_id: quoteId })).toHaveLength(0);
+    expect(sendQuoteEmail).not.toHaveBeenCalled();
+    expect(publishQuoteEvent).not.toHaveBeenCalled();
+  });
+
   describe.each(['resendQuote', 'sendQuoteReminder'] as const)('%s validity', (operation) => {
     it.each(['yesterday', 'today', 'tomorrow', 'no expiry'] as const)('checks %s before delivery', async (validity) => {
       const { [operation]: run } = await import('@alga-psa/billing/actions/quoteActions');
@@ -242,13 +352,13 @@ describe('decideQuote (alga-2026-0002820 1/6)', () => {
 
       if (validity === 'yesterday') {
         // Assert the committed state before a second call can trigger any expiry.
-        expect(await invoke()).toMatchObject({ actionError: expect.stringContaining('expired') });
+        expect(await invoke()).toMatchObject({ actionError: 'Invalid quote status transition' });
         expect(await quoteRow(tenant, quoteId)).toMatchObject({ status: 'expired', expired_at: expect.anything() });
         const links = await tt(tenant, 'quote_access_links').where({ quote_id: quoteId });
         expect(links).toMatchObject([{ link_id: link.link_id, revoked_at: expect.anything(), revoked_reason: 'cancelled' }]);
         expect(sendQuoteEmail).not.toHaveBeenCalled();
         expect(await activities(tenant, quoteId, deliveryType)).toHaveLength(0);
-        expect(await invoke()).toMatchObject({ actionError: expect.stringContaining('expired') });
+        expect(await invoke()).toMatchObject({ actionError: 'Invalid quote status transition' });
         expect(await activities(tenant, quoteId, 'expired')).toMatchObject([{
           description: 'Quote automatically expired on access',
           performed_by: null,

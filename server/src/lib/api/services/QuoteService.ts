@@ -41,7 +41,8 @@ import type {
   ConvertQuoteApi,
 } from '../schemas/quoteSchemas';
 import { QUOTE_SORT_FIELDS } from '../schemas/quoteSchemas';
-import { lockQuoteCommand, QuoteLifecycleCommandError, runQuoteLifecycleCommand } from '@alga-psa/shared/lib/quotes/quoteLifecycleCommands';
+import { QuoteLifecycleCommandError } from '@alga-psa/shared/lib/quotes/quoteLifecycleEvents';
+import { lockQuoteCommand, runQuoteLifecycleCommand } from '@alga-psa/shared/lib/quotes/quoteLifecycleCommands';
 import { createQuoteActionAuthorizer, type QuoteAction } from '@alga-psa/authorization/quoteActionAuthorization';
 import { resolveAuthorizationSubject } from '@alga-psa/authorization/subject';
 import { getQuoteApprovalWorkflowSettings } from '@alga-psa/billing/lib/quoteApprovalSettings';
@@ -97,8 +98,6 @@ function throwQuoteApiError(error: unknown): never {
   }
 
   if (
-    message === 'Quote templates do not participate in status transitions' ||
-    message.startsWith('Invalid quote status transition from ') ||
     message === 'Quote templates cannot be revised' ||
     message === 'Only sent or rejected quotes can be revised' ||
     message.startsWith('Quote templates cannot be converted') ||

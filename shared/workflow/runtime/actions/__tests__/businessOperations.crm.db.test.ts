@@ -37,6 +37,8 @@ type PublishedWorkflowEvent = {
   [key: string]: unknown;
 };
 
+const sendEmailMock = vi.fn(async () => ({ success: true, messageId: 'msg-test-1' }));
+
 const publishWorkflowEventMock = vi.hoisted(() =>
   vi.fn(async (_event: PublishedWorkflowEvent) => undefined)
 );
@@ -552,6 +554,7 @@ describe('crm workflow runtime DB-backed action handlers', () => {
 
   beforeEach(async () => {
     publishWorkflowEventMock.mockClear();
+    sendEmailMock.mockClear();
 
     const tenantId = await createTenant(db, `Workflow CRM Runtime Test ${Date.now()}`);
     const actorUserId = await createUser(db, tenantId, {
@@ -566,7 +569,7 @@ describe('crm workflow runtime DB-backed action handlers', () => {
     registerWorkflowEmailProvider({
       TenantEmailService: {
         getInstance: () => ({
-          sendEmail: async () => ({ success: true, messageId: 'msg-test-1' }),
+          sendEmail: sendEmailMock,
         }),
         getTenantEmailSettings: async () => ({ providerConfigs: [] }),
         resolveOutboundSenderForTenant: async (_request: { tenantId: string; mailClass: string; senderId?: string }, _settings: unknown, _knex: unknown) => ({ from: { email: 'support@example.test' } }),
@@ -1949,7 +1952,12 @@ describe('crm workflow runtime DB-backed action handlers', () => {
     { action: 'crm.send_quote', status: 'sent', repeat: true },
   ] as const;
 
-  describe.each(lifecycleOutputs)('$action (repeat=$repeat)', ({ action, status, repeat }) => {
+  describe.each([
+    ...lifecycleOutputs.map((test) => ({ ...test, refused: false })),
+    { action: 'crm.submit_quote_for_approval', status: 'rejected', repeat: false, refused: true },
+    { action: 'crm.send_quote', status: 'rejected', repeat: false, refused: true },
+    { action: 'crm.send_quote', status: 'sent', repeat: true, refused: true },
+  ] as const)('$action (repeat=$repeat, refused=$refused)', ({ action, status, repeat, refused }) => {
     const sending = action === 'crm.send_quote';
     const cases = [
       { access: 'denied', redactedFields: [] },
@@ -1962,14 +1970,14 @@ describe('crm workflow runtime DB-backed action handlers', () => {
         { access: 'billing email redacted', redactedFields: ['clients.billing_email'] },
       ] : []),
     ];
-    it.each(cases)('projects the entire response with $access', async ({ access, redactedFields }) => {
+    it.each(refused ? cases.slice(0, 3) : cases)('projects the entire response with $access', async ({ access, redactedFields }) => {
       const { tenantId, actorUserId } = runtimeState;
       const clientId = await createClient(db, tenantId, 'Projection client');
       if (sending) {
         await tenantTable(db, tenantId, 'clients').where({ client_id: clientId })
           .update({ billing_email: 'billing@example.test' });
       }
-      const initialStatus = repeat ? status : 'draft';
+      const initialStatus = repeat || refused ? status : 'draft';
       const quoteId = await createQuote(db, { tenantId, actorUserId, clientId, status: initialStatus });
       const quoteQuery = tenantTable(db, tenantId, 'quotes').where({ quote_id: quoteId });
       if (sending && repeat) await quoteQuery.clone().update({ sent_at: '2026-12-01T12:00:00Z' });
@@ -1998,6 +2006,26 @@ describe('crm workflow runtime DB-backed action handlers', () => {
         await tenantTable(db, tenantId, 'authorization_bundle_assignments').insert({
           tenant: tenantId, bundle_id: bundleId, target_type: 'user', target_id: actorUserId, status: 'active',
         });
+      }
+
+      if (refused) {
+        const activities = tenantTable(db, tenantId, 'quote_activities').where({ quote_id: quoteId });
+        const links = tenantTable(db, tenantId, 'quote_access_links').where({ quote_id: quoteId });
+        const audits = tenantTable(db, tenantId, 'audit_logs').where({ operation: `workflow_action:${action}` });
+        const before = await quoteQuery.clone().first();
+        const result = await invokeAction(action, {
+          quote_id: quoteId,
+          ...(sending ? { no_op_if_already_sent: false } : { no_op_if_already_pending: false }),
+        }).catch((error: unknown) => JSON.parse(JSON.stringify(error)));
+        expect(result).toMatchObject({ category: 'ValidationError', code: 'VALIDATION_ERROR' });
+        expect(JSON.stringify(result)).not.toMatch(new RegExp(`\\b${status}\\b`));
+        expect(await quoteQuery.first()).toEqual(before);
+        expect(await activities).toHaveLength(0);
+        expect(await links).toHaveLength(0);
+        expect(await audits).toHaveLength(0);
+        expect(publishWorkflowEventMock).not.toHaveBeenCalled();
+        expect(sendEmailMock).not.toHaveBeenCalled();
+        return;
       }
 
       const result = await invokeAction(action, {

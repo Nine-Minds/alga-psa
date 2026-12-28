@@ -1,4 +1,5 @@
-import { lockQuoteCommand, QuoteLifecycleCommandError, runQuoteLifecycleCommand } from '../../../../lib/quotes/quoteLifecycleCommands';
+import { QuoteLifecycleCommandError } from '../../../../lib/quotes/quoteLifecycleEvents';
+import { lockQuoteCommand, runQuoteLifecycleCommand } from '../../../../lib/quotes/quoteLifecycleCommands';
 import { recordWorkflowQuotePublication } from '../../registries/workflowQuotePublication';
 import { createRecordProjectionPolicy, QUOTE_RECORD_SOURCE, QUOTE_LINE_RECORD_SOURCE } from '@alga-psa/authorization/recordProjectionDescriptors';
 import { generatePendingQuotePreviews, templateLineImageOf } from '../../../../lib/quotes/quoteLineImages';
@@ -1099,6 +1100,9 @@ async function runWorkflowQuoteCommand(
     authorize: async (trx, action, quote) => (await workflowQuoteAuthorizer(trx, tx.tenantId, tx.actorUserId))(action, quote),
     approvalRequired: async (trx) => (await getQuoteApprovalWorkflowSettings(trx, tx.tenantId)).approvalRequired,
     options: { workflowRunId: runId, workflowLineage: [...tx.lineage, tx.workflowId] },
+    beforeTransition: command === 'send' ? (trx) => generatePendingQuotePreviews(
+      trx, tx.tenantId, quoteId, (documentId) => getWorkflowDocumentPreviewGenerator()(documentId),
+    ) : undefined,
     recordEffects: command === 'send' ? (trx, _before, after) => recordWorkflowQuotePublication(trx, after) : undefined,
   });
 }
@@ -1970,7 +1974,7 @@ export function registerCrmActions(): void {
             category: 'ValidationError',
             code: 'VALIDATION_ERROR',
             message: 'Only draft quotes can be submitted for approval',
-            details: { quote_id: input.quote_id, status: previousStatus },
+            details: { quote_id: input.quote_id },
           });
         }
 
@@ -2880,7 +2884,7 @@ export function registerCrmActions(): void {
             throwActionError(ctx, {
               category: 'ValidationError',
               code: 'VALIDATION_ERROR',
-              message: 'Quote is already sent; resend behavior is not supported by crm.send_quote v1',
+              message: 'This workflow action cannot resend quotes',
               details: { quote_id: input.quote_id },
             });
           }
@@ -2905,8 +2909,6 @@ export function registerCrmActions(): void {
           });
         }
 
-        await generatePendingQuotePreviews(tx.trx, tx.tenantId, input.quote_id,
-          async (documentId) => getWorkflowDocumentPreviewGenerator()(documentId));
         const { quote: updatedQuote } = await runWorkflowQuoteCommand(tx, ctx.runId, input.quote_id, 'send')
           .catch((error: unknown) => {
             if (error instanceof QuoteLifecycleCommandError) {

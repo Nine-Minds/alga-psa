@@ -811,6 +811,38 @@ const QUOTE_RENDER_GROUP_SOURCE: RedactableRecordSource = {
   children: { items: QUOTE_LINE_RECORD_SOURCE, optional_items: QUOTE_LINE_RECORD_SOURCE },
 };
 
+export type QuoteClientEmailSource = 'billing' | 'location';
+
+const QUOTE_RENDER_BILLING_EMAIL_SOURCES = ids(
+  'billing_email', 'clients', 'clients.billing_email', 'values.clients.billing_email', 'clients.client_id',
+);
+const QUOTE_RENDER_LOCATION_EMAIL_SOURCES = ids(
+  'location_email', 'client_locations', 'client_locations.email', 'values.client_locations.email', 'client_locations.location_id',
+);
+
+function quoteRenderClientSource(emailSources: readonly string[]): RedactableRecordSource {
+  return {
+    resource: ['clients'],
+    identifier: [],
+    fields: { email: emailSources },
+    derived: {},
+  };
+}
+
+const QUOTE_RENDER_CONTACT_SOURCE: RedactableRecordSource = {
+  resource: ['contacts'],
+  identifier: [],
+  fields: { email: ids('contact_email', 'values.contacts.email', 'contacts.contact_name_id') },
+  derived: {},
+};
+
+const QUOTE_RENDER_ACCEPTANCE_SOURCE: RedactableRecordSource = {
+  resource: ['quote_decisions'],
+  identifier: [],
+  fields: { signer_email: quoteRecipients },
+  derived: {},
+};
+
 /** Alternate item collections and groups in the document model share the source policy. */
 export const QUOTE_RENDER_RECORD_SOURCE: RedactableRecordSource = {
   ...QUOTE_RECORD_SOURCE,
@@ -822,10 +854,15 @@ export const QUOTE_RENDER_RECORD_SOURCE: RedactableRecordSource = {
       [`${kind}_tax`, ids('quote_items.tax_amount')],
       [`${kind}_total`, ids('quote_items.total_price', 'quote_items.tax_amount')],
     ])),
+    scope_of_work: ids('description'),
     terms_and_conditions_rich: ids('terms_and_conditions', 'terms_and_conditions_block'),
   },
   children: {
     ...QUOTE_RECORD_SOURCE.children,
+    // Older decision snapshots have no provenance. Honor either source restriction.
+    client: quoteRenderClientSource([...QUOTE_RENDER_BILLING_EMAIL_SOURCES, ...QUOTE_RENDER_LOCATION_EMAIL_SOURCES]),
+    contact: QUOTE_RENDER_CONTACT_SOURCE,
+    acceptance: QUOTE_RENDER_ACCEPTANCE_SOURCE,
     line_items: QUOTE_LINE_RECORD_SOURCE,
     recurring_items: QUOTE_LINE_RECORD_SOURCE,
     onetime_items: QUOTE_LINE_RECORD_SOURCE,
@@ -837,3 +874,19 @@ export const QUOTE_RENDER_RECORD_SOURCE: RedactableRecordSource = {
     groups_by_cadence_with_optionals: QUOTE_RENDER_GROUP_SOURCE,
   },
 };
+
+const QUOTE_RENDER_BY_CLIENT_EMAIL_SOURCE = {
+  billing: {
+    ...QUOTE_RENDER_RECORD_SOURCE,
+    children: { ...QUOTE_RENDER_RECORD_SOURCE.children, client: quoteRenderClientSource(QUOTE_RENDER_BILLING_EMAIL_SOURCES) },
+  },
+  location: {
+    ...QUOTE_RENDER_RECORD_SOURCE,
+    children: { ...QUOTE_RENDER_RECORD_SOURCE.children, client: quoteRenderClientSource(QUOTE_RENDER_LOCATION_EMAIL_SOURCES) },
+  },
+} satisfies Record<QuoteClientEmailSource, RedactableRecordSource>;
+
+export function quoteRenderRecordSource(emailSource?: QuoteClientEmailSource): RedactableRecordSource {
+  if (emailSource === 'billing' || emailSource === 'location') return QUOTE_RENDER_BY_CLIENT_EMAIL_SOURCE[emailSource];
+  return QUOTE_RENDER_RECORD_SOURCE;
+}

@@ -24,7 +24,7 @@ import { loadQuoteAcceptance } from '../lib/quoteAcceptance';
 import { fetchTenantParty } from '../lib/adapters/tenantPartyAdapter';
 import { quoteLineImageOf, templateLineImageOf, type QuoteLineImageChoice } from '@alga-psa/shared/lib/quotes/quoteLineImages';
 import { attachQuoteLineImages, generatePendingQuoteImagePreviews, loadQuoteLineThumbnails } from '../services/quoteLineImageService';
-import { mapLoadedQuoteToViewModel, resolveQuoteAcceptedByName } from '../lib/adapters/quoteAdapters';
+import { mapLoadedQuoteToViewModel, projectQuoteViewModel, resolveQuoteAcceptedByName } from '../lib/adapters/quoteAdapters';
 import { buildTenantPortalUrl } from '@alga-psa/tenancy/server';
 import { resolveEmailLocale } from '@alga-psa/notifications/notifications/emailLocaleResolver';
 import { getQuoteApprovalWorkflowSettings as loadQuoteApprovalWorkflowSettings, setQuoteApprovalWorkflowRequired as persistQuoteApprovalWorkflowRequired, getQuoteEmailLinkReviewSettings as loadQuoteEmailLinkReviewSettings, setQuoteEmailLinkReviewSettings as persistQuoteEmailLinkReviewSettings, type QuoteApprovalWorkflowSettings, type QuoteEmailLinkReviewSettings, validateQuoteEmailLinkLifetimeHours } from '../lib/quoteApprovalSettings';
@@ -36,11 +36,12 @@ import { loadQuoteExternalSource } from '../services/orderedQuoteImport/mappingR
 import { RequestLocalAuthorizationCache } from '@alga-psa/authorization/kernel';
 import { resolveAuthorizationSubject } from '@alga-psa/authorization/subject';
 import { createQuoteActionAuthorizer, type QuoteAction } from '@alga-psa/authorization/quoteActionAuthorization';
-import { createRecordProjectionPolicy, QUOTE_RECORD_SOURCE, QUOTE_LINE_RECORD_SOURCE, QUOTE_CONVERSION_PREVIEW_SOURCE, QUOTE_RENDER_RECORD_SOURCE } from '@alga-psa/authorization/recordProjectionDescriptors';
+import { createRecordProjectionPolicy, QUOTE_RECORD_SOURCE, QUOTE_LINE_RECORD_SOURCE, QUOTE_CONVERSION_PREVIEW_SOURCE } from '@alga-psa/authorization/recordProjectionDescriptors';
 import { SELF_APPROVAL_AUDIT_METADATA, allowSelfQuoteApproval } from '@alga-psa/authorization/quoteSelfApproval';
 import { buildAuthorizationAwarePage } from '@alga-psa/authorization/pagination';
 import { getQuotePdfFileName } from '../lib/quoteFileNames';
 import { getClientLogoUrlsBatch } from '@alga-psa/formatting/avatarUtils';
+import { QuoteLifecycleCommandError } from '@alga-psa/shared/lib/quotes/quoteLifecycleEvents';
 import { assertQuoteDecisionCommand, lockQuoteCommand, runQuoteLifecycleCommand } from '@alga-psa/shared/lib/quotes/quoteLifecycleCommands';
 import { changeQuoteOpportunity } from '@alga-psa/opportunities/lib/changeQuoteOpportunity';
 import { onQuoteSent } from '@alga-psa/opportunities/lib/quoteLifecycleHooks';
@@ -199,7 +200,6 @@ function quoteActionErrorFrom(error: unknown): QuoteActionError | null {
       return actionError('Quote not found. It may have been updated or deleted. Please refresh and try again.', 'msp/quotes:errors.quote.notFoundRefresh');
     }
 
-    if (error.message.startsWith('Invalid quote status transition from ')) return actionError(error.message);
     const expectedMessages = new Set([
       'Quote content can only be edited in draft status',
       'Quote item location_id must belong to the quote client',
@@ -229,7 +229,7 @@ function quoteActionErrorFrom(error: unknown): QuoteActionError | null {
       return actionError(error.message, 'msp/quotes:errors.quote.onlySentCanBeAccepted');
     }
 
-    if (expectedMessages.has(error.message) || /^Quote .+ is not a template$/.test(error.message)) {
+    if (error instanceof QuoteLifecycleCommandError || expectedMessages.has(error.message) || /^Quote .+ is not a template$/.test(error.message)) {
       return actionError(error.message);
     }
   }
@@ -1005,8 +1005,7 @@ export const getQuoteForRendering = withAuth(async (
   if (!decision.allowed) return null;
   const viewModel = await mapLoadedQuoteToViewModel(knex, tenant, quote);
   await attachQuoteLineImages(knex, tenant, viewModel);
-  return createRecordProjectionPolicy(decision.redactedFields, QUOTE_RECORD_SOURCE)
-    .project(viewModel as unknown as Record<string, unknown>, QUOTE_RENDER_RECORD_SOURCE) as unknown as QuoteViewModel | null;
+  return projectQuoteViewModel(viewModel, decision.redactedFields);
 });
 
 export const listQuotes = withAuth(async (

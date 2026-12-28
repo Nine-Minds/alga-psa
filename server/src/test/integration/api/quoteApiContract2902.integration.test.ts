@@ -658,6 +658,50 @@ describe('API quote contract gaps (alga-2026-0002902)', () => {
       },
     );
 
+    it.each(['hidden status', 'denied read'])('T006/T018 REST send keeps a safe conflict with %s', async (access) => {
+      const fixture = await createFixture();
+      const { payload } = await createQuote(fixture, { title: 'REST refusal fixture', client_id: fixture.clientId });
+      const id = payload.data.quote_id;
+      await setQuoteStatus(fixture, id, 'rejected');
+      const { mint } = await import('../../../../../packages/billing/src/services/quoteAccessLinks');
+      const publishers = await import('@alga-psa/event-bus/publishers');
+      const publish = vi.spyOn(publishers, 'publishWorkflowEvent').mockResolvedValue(undefined);
+      const { TenantEmailService } = await import('@alga-psa/email');
+      const emailService = vi.spyOn(TenantEmailService, 'getInstance');
+      quoteRules.forTenant.set(fixture.tenantId, (action) => action === 'read' ? [{
+        id: 'read-policy', resource: 'billing', action, templateKey: 'selected_clients',
+        selectedClientIds: [access === 'denied read' ? fixture.otherClientId : fixture.clientId],
+        redactedFields: ['quotes.status'],
+      }] : []);
+      await mint(db, fixture.tenantId, {
+        quote: await quoteRow(fixture, id),
+        recipient: { contactId: null, email: 'rest-rejection@example.test' },
+      });
+      const links = tenantTable(fixture.tenantId, 'quote_access_links').where({ quote_id: id });
+      const activities = tenantTable(fixture.tenantId, 'quote_activities').where({ quote_id: id });
+      const before = await quoteRow(fixture, id);
+      const linksBefore = await links.clone();
+      const activitiesBefore = await activities.clone();
+
+      const result = await controllerFor(fixture).send()(
+        buildRequest(`/api/v1/quotes/${id}/send`, 'POST', {}, { id }),
+      );
+      const denied = access === 'denied read';
+      expect(result.status).toBe(denied ? 403 : 409);
+      const response = await result.text();
+      expect(JSON.parse(response)).toMatchObject({
+        error: denied
+          ? { code: 'FORBIDDEN' }
+          : { code: 'CONFLICT', message: 'Invalid quote status transition' },
+      });
+      expect(response).not.toContain('rejected');
+      expect(await quoteRow(fixture, id)).toEqual(before);
+      expect(await links).toEqual(linksBefore);
+      expect(await activities).toEqual(activitiesBefore);
+      expect(emailService).not.toHaveBeenCalled();
+      expect(publish).not.toHaveBeenCalled();
+    });
+
     it('T012 enforces required approval on send and resend and publishes only once', async () => {
       const fixture = await createFixture();
       await tenantTable(fixture.tenantId, 'tenant_settings').insert({

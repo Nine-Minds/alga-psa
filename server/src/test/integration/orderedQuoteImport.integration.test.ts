@@ -210,7 +210,7 @@ describe('the accepted quote', () => {
     const quote = await Quote.create(db, tenant, {
       client_id: clientId, title: 'Draft', currency_code: 'USD', is_template: false, subtotal: 0, discount_total: 0, tax: 0, total_amount: 0,
     } as any);
-    await expect(Quote.update(db, tenant, quote.quote_id, { status: 'accepted' })).rejects.toThrow('Invalid quote status transition from draft to accepted');
+    await expect(Quote.update(db, tenant, quote.quote_id, { status: 'accepted' })).rejects.toThrow('Invalid quote status transition');
     await expect(Quote.update(db, tenant, quote.quote_id, { status: 'accepted' }, { system: true })).rejects.toThrow('Invalid quote status transition');
   });
 
