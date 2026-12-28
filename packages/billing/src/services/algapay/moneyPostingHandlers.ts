@@ -1879,7 +1879,7 @@ async function applyRefundFailed(
     reason: string;
     failureReason: string | null;
   },
-): Promise<AlgaPayEventHandlerOutcome> {
+): Promise<Exclude<AlgaPayEventHandlerOutcome, void>> {
   const now = ctx.clock();
   const currency = input.currency.trim().toUpperCase();
 
@@ -2126,7 +2126,7 @@ async function applyRefundEvidence(
         } : {}),
       },
     }, match);
-  if (match && outcome?.status === 'applied') {
+  if (match && outcome.status === 'applied') {
     const now = ctx.clock();
     const resolved = { state: evidence.status, resolved_at: now, updated_at: now };
     await ledger.attempts().update({ attempt_id: match.attempt.attempt_id }, {
@@ -2145,7 +2145,7 @@ async function applyRefundEvidence(
     });
     await ledger.legs().update({ leg_id: match.attempt.leg_id }, resolved);
   }
-  return outcome ?? { status: 'applied' };
+  return outcome;
 }
 
 /** Replay independently committed authoritative evidence after the original command is acknowledged. */
