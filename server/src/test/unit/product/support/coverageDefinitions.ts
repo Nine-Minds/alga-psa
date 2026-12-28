@@ -104,11 +104,15 @@ export const COVERED_TABLES: ReadonlyMap<string, string> = new Map(
  * checks: they decide which client, never whether the caller may do the thing, so a portal action that
  * only calls them is still pinned by the permission-coverage contract.
  * Verified by grep: each name is defined once, in `packages/billing/src/lib/clientPortalAccess.ts`,
- * `packages/client-portal/src/lib/clientAuth.ts` and `packages/authorization/src/portal/visibility.server.ts`.
+ * `packages/client-portal/src/lib/clientAuth.ts`, `packages/authorization/src/portal/visibility.server.ts` and
+ * `packages/authorization/src/serviceRequestReadAuthorization.ts`.
  */
 // LEVERAGE: pattern portal-own-client-helper — five local copies of session-contact -> client derivation (getClientIdFromUser in client-portal/account.ts, getClientPortalUserClientId in billing/invoiceQueries.ts and clients/authHelpers.ts, ...) cannot be recognised by name; one shared helper would let this set name it
 export const CLIENT_PORTAL_OWN_CLIENT_SCOPE: ReadonlySet<string> = new Set([
   'getClientIdFromPortalUser', 'getAuthenticatedClientId', 'getClientContactVisibilityContext',
+  // Service Request submissions, narrowed to the ones the caller can read. Its rows carry the only
+  // ticket ids the portal uses to look up a request's latest public reply.
+  'selectReadableServiceRequests',
 ]);
 
 /**
