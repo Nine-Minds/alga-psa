@@ -1002,11 +1002,15 @@ export class AutopayService {
       const nextRetryAt = retryAt(new Date(), retryDays, Number(attempt.attempt_number));
       return { status: attempt.status, retryAt: classification.retryable && !classification.hardDecline ? nextRetryAt?.toISOString() ?? null : null, hard: classification.hardDecline };
     }
+    const reservation = attempt.submission_reservation as AutopaySubmissionReservation | null;
+    const ownership = attempt.submission_pending !== true && !reservation
+      ? await this.readAutopayOwnership(attempt.invoice_id) : undefined;
+    if (ownership && !ownership.initialCreditResolved &&
+        ownership.reason !== 'credit-held' && ownership.reason !== 'provider-error') {
+      return this.reconcileOrdinaryAttempt(attempt, noIntentFound);
+    }
     if (attempt.status !== 'processing') return this.outcomeForExistingAttempt(attemptId, attempt);
     if (attempt.submission_pending === true && !attempt.payment_intent_id) return this.executeAttempt(attemptId);
-    const reservation = attempt.submission_reservation as AutopaySubmissionReservation | null;
-    const ownership = attempt.submission_pending == null && !reservation
-      ? await this.readAutopayOwnership(attempt.invoice_id) : undefined;
     const legacy = ownership && isProtectedLegacyAttempt(attempt, ownership);
     const unresolved = {
       status: 'unresolved',
@@ -1092,6 +1096,49 @@ export class AutopayService {
       return result.status === 'processing' ? unresolved : result;
     }
     if (reservation) await this.bindObservedIntent(attempt, reservation, intent.id, false);
+    return unresolved;
+  }
+
+  /**
+   * Attempts that credit recovery never touched. A Stripe success settles them
+   * even if a rolled-back posting is refused, for example because another
+   * payment already paid the invoice. Attempts that require collection
+   * verification stay unsettled on a refused posting.
+   */
+  private async reconcileOrdinaryAttempt(attempt: any, noIntentFound: boolean): Promise<any> {
+    const attemptId: string = attempt.attempt_id;
+    const unresolved = { status: 'unresolved', processingStartedAt: new Date(attempt.updated_at).toISOString() } as const;
+    // failAttempt only changes a processing row.
+    const fail = async (failure: any) => attempt.status === 'processing'
+      ? this.failAttempt(attempt, failure)
+      : { status: 'failed', retryAt: null, hard: false } as const;
+    const verifyCollection = await this.requiresCollectionVerification(attempt.invoice_id);
+    const stripe = createStripePaymentProvider(this.tenantId);
+    const intent = verifyCollection && attempt.payment_intent_id
+      ? await stripe.retrieveAttemptPaymentIntent(attemptId, attempt.payment_intent_id)
+      : await stripe.retrieveAttemptPaymentIntent(attemptId);
+    // More than one matching intent is not evidence of absence.
+    if (intent === undefined) return unresolved;
+    if (!intent) {
+      if (!noIntentFound || verifyCollection) return unresolved;
+      return fail({ status: 'failed', failureCode: 'no_intent_found', message: 'No Stripe payment intent was found after 72 hours' });
+    }
+    if (intent.status === 'succeeded') {
+      const paymentService = await PaymentService.create(this.tenantId);
+      const landed = await paymentService.recordAutoPaySuccess({
+        invoiceId: attempt.invoice_id, amount: Number(intent.amount_received || intent.amount),
+        currency: attempt.currency, paymentIntentId: intent.id, attemptId,
+      });
+      if (!landed.success && verifyCollection) {
+        throw new Error(landed.error ?? 'Unable to record auto-pay payment');
+      }
+      await this.table('invoice_autopay_attempts').where({ attempt_id: attemptId, status: 'processing' })
+        .update({ status: 'succeeded', payment_intent_id: intent.id, processed_at: this.knex.fn.now(), updated_at: this.knex.fn.now() });
+      return { status: 'succeeded' };
+    }
+    if (intent.status === 'requires_payment_method' || intent.status === 'canceled') {
+      return fail({ status: 'failed', paymentIntentId: intent.id, failureCode: intent.last_payment_error?.code, declineCode: intent.last_payment_error?.decline_code, message: intent.last_payment_error?.message });
+    }
     return unresolved;
   }
 

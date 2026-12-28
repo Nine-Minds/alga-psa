@@ -1197,16 +1197,17 @@ describe('journey: invoice email payment links against the Stripe emulator', () 
         expect(await autopay.executeAttempt(attempt.attemptId)).toMatchObject({ status: 'succeeded' });
         expect((await rows('invoice_payments').where({ invoice_id: invoiceId })).map((row) => Number(row.amount))).toEqual([15_000]);
       } else {
-        featureFlags.setOverride('alga-pay', false);
-        expect(await rows('invoice_autopay_attempts').where({ attempt_id: attempt.attemptId }).first())
-          .toMatchObject({ status: 'processing', submission_pending: false });
-        // The wire emulator has no PaymentIntent search endpoint.
-        const lookup = vi.spyOn(StripePaymentProvider.prototype, 'retrieveAttemptPaymentIntent').mockResolvedValueOnce(null);
-        try {
-          expect(await autopay.reconcileAttempt(attempt.attemptId, true)).toMatchObject({ status: 'unresolved' });
-          expect(lookup).toHaveBeenCalledExactlyOnceWith(attempt.attemptId);
-        } finally {
-          lookup.mockRestore();
+        if (delegated) {
+          featureFlags.setOverride('alga-pay', false);
+          // The wire emulator has no PaymentIntent search endpoint. Keep the
+          // recovery decision real and supply an inconclusive search result.
+          const lookup = vi.spyOn(StripePaymentProvider.prototype, 'retrieveAttemptPaymentIntent').mockResolvedValueOnce(null);
+          try {
+            expect(await autopay.reconcileAttempt(attempt.attemptId, true)).toMatchObject({ status: 'unresolved' });
+            expect(lookup).toHaveBeenCalledExactlyOnceWith(attempt.attemptId);
+          } finally {
+            lookup.mockRestore();
+          }
         }
         expect(await applyCreditToInvoice(clientId, invoiceId, 15_000)).toMatchObject({ actionError: expect.stringMatching(/direct payment/i) });
       }

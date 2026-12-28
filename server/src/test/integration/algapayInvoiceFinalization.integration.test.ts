@@ -5130,6 +5130,200 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
       expect(await sibling.link()).toMatchObject({ status: enabled ? 'active' : 'completed' });
     });
 
+    async function seedOrdinaryProcessingAttempt() {
+      vi.stubEnv('EDITION', 'enterprise');
+      vi.stubEnv('NEXT_PUBLIC_EDITION', 'enterprise');
+      const tenant = await createTenant(db, 'Ordinary autopay reconciliation');
+      const { invoiceId, clientId, profileId } = await seedCreditInvoice(tenant, { profile: true, credit: 0 });
+      const { autopay } = await seedDirectEnrollment(tenant, clientId, profileId!);
+      await db('invoices').where({ tenant, invoice_id: invoiceId }).update({ status: 'sent', finalized_at: db.fn.now() });
+      const prepared = await autopay.prepareInvoiceAutopay(invoiceId);
+      if (!('attemptId' in prepared)) throw new Error(prepared.reason);
+      const { attemptId } = prepared;
+      const attempt = () => db('invoice_autopay_attempts').where({ tenant, attempt_id: attemptId });
+      await attempt().update({ status: 'processing', payment_intent_id: 'pi_ordinary_debit', updated_at: db.fn.now() });
+      directPayment.retrieveIntent.mockResolvedValue({
+        id: 'pi_ordinary_debit', status: 'succeeded', amount: 50_000, amount_received: 50_000,
+        metadata: { autopay_attempt_id: attemptId },
+      });
+      const payments = () => db('invoice_payments').where({ tenant, invoice_id: invoiceId });
+      const payElsewhere = async () => {
+        const { recordExternalPayment } = await import('@alga-psa/billing/services/accountingSync/recordExternalPayment');
+        expect(await recordExternalPayment(db, tenant, {
+          invoiceId, amount: 50_000, provider: 'check', referenceNumber: 'paid-by-check',
+          currency: 'USD', source: 'online_payment',
+        })).toMatchObject({ success: true });
+      };
+      return { tenant, invoiceId, autopay, attemptId, attempt, payments, payElsewhere };
+    }
+
+    it.each([
+      { caller: 'service', status: 'processing' },
+      { caller: 'activity', status: 'processing' },
+      { caller: 'service', status: 'cancelled' },
+    ])('settles an ordinary flag-off $status attempt from the $caller when posting is refused', async ({ caller, status }) => {
+      featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, false);
+      const { tenant, invoiceId, autopay, attemptId, attempt, payments, payElsewhere } =
+        await seedOrdinaryProcessingAttempt();
+      await payElsewhere();
+      await attempt().update({ status });
+      const ledger = await payments();
+      const { PaymentService } = await import('../../../../ee/server/src/lib/payments/PaymentService');
+      const posting = vi.spyOn(PaymentService.prototype, 'recordAutoPaySuccess');
+      try {
+        const result = caller === 'activity'
+          ? await (await import('../../../../ee/temporal-workflows/src/activities/autopay-activities'))
+            .reconcileAutopayAttempt({ tenantId: tenant, invoiceId, attemptId })
+          : await autopay.reconcileAttempt(attemptId);
+        expect(result).toEqual({ status: 'succeeded' });
+        expect(await posting.mock.results[0].value).toMatchObject({ success: false });
+      } finally {
+        posting.mockRestore();
+      }
+      // As on main, only a processing row moves to succeeded.
+      expect(await attempt().first()).toMatchObject(status === 'processing'
+        ? { status: 'succeeded', payment_intent_id: 'pi_ordinary_debit', processed_at: expect.any(Date) }
+        : { status: 'cancelled', payment_intent_id: 'pi_ordinary_debit' });
+      expect(await payments()).toEqual(ledger);
+    });
+
+    it('leaves a verified attempt unsettled when posting is refused', async () => {
+      const { autopay, attemptId, attempt, payments, payElsewhere } = await seedOrdinaryProcessingAttempt();
+      await payElsewhere();
+      const ledger = await payments();
+      await expect(autopay.reconcileAttempt(attemptId)).rejects.toThrow();
+      expect(await attempt().first()).toMatchObject({ status: 'processing' });
+      expect(await payments()).toEqual(ledger);
+    });
+
+    it.each([true, false])('completes a credit-recovered attempt only with its matching posting (flag %s)', async (enabled) => {
+      const { tenant, invoiceId, autopay, attemptId } = await recoveredCheckoutFixture();
+      const intentId = 'pi_recovered_debit';
+      directPayment.charge.mockResolvedValueOnce({ status: 'processing', paymentIntentId: intentId });
+      expect(await autopay.executeAttempt(attemptId)).toMatchObject({ status: 'processing' });
+      const request = directPayment.charge.mock.calls[0][0];
+      directPayment.retrieveIntent.mockResolvedValue(autopayIntentEvidence(tenant, request, intentId));
+      const { recordExternalPayment } = await import('@alga-psa/billing/services/accountingSync/recordExternalPayment');
+      expect(await recordExternalPayment(db, tenant, {
+        invoiceId, amount: 45_000, provider: 'check', referenceNumber: 'paid-by-check',
+        currency: 'USD', source: 'online_payment',
+      })).toMatchObject({ success: true });
+      featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, enabled);
+      const attempt = () => db('invoice_autopay_attempts').where({ tenant, attempt_id: attemptId }).first();
+
+      const refused = await autopay.reconcileAttempt(attemptId).catch((error: Error) => error);
+      expect(refused).not.toEqual({ status: 'succeeded' });
+      expect(await attempt()).toMatchObject({ status: 'processing' });
+      await expectCheckoutLedger(tenant, invoiceId, [45_000]);
+
+      await db('invoice_payments').insert({
+        tenant, payment_id: randomUUID(), invoice_id: invoiceId, amount: 45_000, payment_date: host.clock.now(),
+        payment_method: 'stripe', status: 'completed', reference_number: intentId,
+      });
+      expect(await autopay.reconcileAttempt(attemptId)).toEqual({ status: 'succeeded' });
+      expect(await attempt()).toMatchObject({ status: 'succeeded', payment_intent_id: intentId });
+      expect(await db('invoice_payments').where({ tenant, invoice_id: invoiceId })).toHaveLength(2);
+    });
+
+    async function payPart(tenant: string, invoiceId: string) {
+      const { recordExternalPayment } = await import('@alga-psa/billing/services/accountingSync/recordExternalPayment');
+      expect(await recordExternalPayment(db, tenant, {
+        invoiceId, amount: 15_000, provider: 'check', referenceNumber: 'partial-check',
+        currency: 'USD', source: 'online_payment',
+      })).toMatchObject({ success: true });
+    }
+
+    async function reminderAmount(tenant: string, invoiceId: string) {
+      const { getAlgaPayInvoiceEmailCollection } = await import('@alga-psa/billing/services/algapay/hostedLinkResolver');
+      return getAlgaPayInvoiceEmailCollection(db, tenant, invoiceId, 'reminder');
+    }
+
+    it('delegated: publishes and reminds for the recovered balance, then follows a partial payment', async () => {
+      const tenant = await createTenant(db, 'S11 S12 delegated amounts');
+      const { connectionId, remoteConnectionId } = await connectTenant(tenant, { enabledCapabilities: { card: true } });
+      const { invoiceId } = await seedCreditInvoice(tenant);
+      await db.transaction((trx) => finalizeInvoiceWithKnex(invoiceId, trx, tenant, null));
+      await makeEngine().runTenantSync(tenant);
+      await expectCheckoutLedger(tenant, invoiceId, []);
+      expect(await readRequests(remoteConnectionId)).toEqual([expect.objectContaining({ amount: 45_000 })]);
+      expect(await reminderAmount(tenant, invoiceId)).toMatchObject({ balanceDue: 45_000, reason: null });
+
+      await payPart(tenant, invoiceId);
+      // The amendment is stamped with wall-clock time; the sync clock is simulated.
+      host.clock.advance(Math.max(0, Date.now() - host.clock.now().getTime()) + 60_000);
+      const { registerAlgaPayDelegationMutationHandlers } = await import('@alga-psa/billing/services/algapay/delegationMutationHandlers');
+      const engine = makeEngine();
+      registerAlgaPayDelegationMutationHandlers(
+        (engine as unknown as { registry: Parameters<typeof registerAlgaPayDelegationMutationHandlers>[0] }).registry,
+      );
+      await engine.runTenantSync(tenant);
+      expect(await readRequests(remoteConnectionId)).toEqual([expect.objectContaining({ amount_remaining: 30_000 })]);
+      expect(await reminderAmount(tenant, invoiceId)).toMatchObject({ balanceDue: 30_000, reason: null });
+    });
+
+    it('released to direct: Checkout and reminders follow the recovered balance and a partial payment', async () => {
+      const { tenant, invoiceId, service } = await recoveredCheckoutFixture();
+      const sessions = new Map<string, { amount: number; open: boolean; url: string }>();
+      directPayment.reserveLink.mockImplementation(async (params) => {
+        const id = `cs_amount_${sessions.size}`;
+        const session = { amount: params.line_items[0].price_data.unit_amount, open: true, url: `https://checkout.stripe.com/${id}` };
+        sessions.set(id, session);
+        return { id, status: 'open', url: session.url };
+      });
+      directPayment.linkStatus.mockImplementation(async (id) => {
+        const session = sessions.get(id)!;
+        const open = openCheckout(tenant, invoiceId, id, session.amount, session.url);
+        return session.open ? open
+          : { ...open, status: 'cancelled', checkout: { ...open.checkout!, status: 'expired', url: null } };
+      });
+      directPayment.expireLink.mockImplementation(async (id: string) => { sessions.get(id)!.open = false; });
+      const amounts = () => [...sessions.values()].map(({ amount, open }) => ({ amount, open }));
+
+      expect(await service.getOrCreatePaymentLink(invoiceId)).toMatchObject({ externalLinkId: 'cs_amount_0' });
+      expect(amounts()).toEqual([{ amount: 45_000, open: true }]);
+      expect(await reminderAmount(tenant, invoiceId)).toMatchObject({ balanceDue: 45_000 });
+
+      await payPart(tenant, invoiceId);
+      expect(await reminderAmount(tenant, invoiceId)).toMatchObject({ balanceDue: 30_000 });
+      expect(await service.getOrCreatePaymentLink(invoiceId)).toMatchObject({ externalLinkId: 'cs_amount_1' });
+      expect(amounts()).toEqual([{ amount: 45_000, open: false }, { amount: 30_000, open: true }]);
+    });
+
+    it.each([0, 15_000])('released to direct: autopay charges the current balance (partial payment %i)', async (partial) => {
+      const { tenant, invoiceId, autopay, attemptId } = await recoveredCheckoutFixture();
+      const attempt = () => db('invoice_autopay_attempts').where({ tenant, attempt_id: attemptId }).first();
+      // Scheduled for the recovered $450, not the $500 gross.
+      expect(Number((await attempt()).amount)).toBe(45_000);
+      if (partial) await payPart(tenant, invoiceId);
+      expect(await autopay.executeAttempt(attemptId)).toEqual({ status: 'succeeded' });
+      expect(directPayment.charge).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ attemptId, amount: 45_000 - partial }),
+      );
+      await expectCheckoutLedger(tenant, invoiceId, partial ? [partial, 45_000 - partial] : [45_000]);
+    });
+
+    it.each(['recovery', 'verified'] as const)('keeps one Checkout claim when the %s path claims first', async (first) => {
+      const { tenant, invoiceId, service } = await recoveredCheckoutFixture();
+      const { listOutstandingInvoicePaymentLinks } = await import('@alga-psa/billing/services/directCollectionState');
+      const claimVerified = () => (service as unknown as {
+        reserveCheckout(id: string, request: { amount: number; currency: string; expiresAt: Date }): Promise<string | null>;
+      }).reserveCheckout(invoiceId, { amount: 45_000, currency: 'USD', expiresAt: new Date(Date.now() + 3_600_000) });
+      directPayment.reserveLink.mockRejectedValue(new Error('Synthetic lost Checkout response'));
+      if (first === 'recovery') {
+        await expect(service.getOrCreatePaymentLink(invoiceId)).rejects.toThrow('Synthetic lost Checkout response');
+        expect(await claimVerified()).toBeNull();
+      } else {
+        expect(await claimVerified()).toEqual(expect.any(String));
+        // The other writer's claim has no request to replay, so it only holds.
+        expect(await service.getOrCreatePaymentLink(invoiceId)).toBeNull();
+        expect(directPayment.reserveLink).not.toHaveBeenCalled();
+      }
+      expect(await db('invoice_payment_links').where({ tenant, invoice_id: invoiceId }))
+        .toMatchObject([{ status: 'checkout_creating', amount: 45_000 }]);
+      expect(await hasPendingDirectCheckout(db, tenant, invoiceId)).toBe(true);
+      expect(await listOutstandingInvoicePaymentLinks(db, tenant, invoiceId)).toHaveLength(1);
+    });
+
     async function expectCheckoutLedger(tenant: string, invoiceId: string, amounts: number[]) {
       const [invoice, credits, payments] = await Promise.all([
         db('invoices').where({ tenant, invoice_id: invoiceId }).first(),
