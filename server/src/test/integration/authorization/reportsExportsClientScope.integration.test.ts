@@ -29,7 +29,7 @@ import { setUserClientPortfolio } from '@alga-psa/authorization/portfolios/servi
 import { TICKET_STATUS_FILTER_ALL } from '@alga-psa/tickets/lib';
 import type { ITicketListFilters } from '@alga-psa/types';
 
-const ref = vi.hoisted(() => ({ knex: null as Knex | null, tenant: '', user: null as any, deny: new Set<string>() }));
+const ref = vi.hoisted(() => ({ knex: null as Knex | null, tenant: '', user: null as any, deny: new Set<string>(), ticketReadDeniedFor: '' }));
 
 vi.mock('next/cache', async (importOriginal) => ({ ...(await importOriginal<any>()), revalidatePath: vi.fn() }));
 vi.mock('@alga-psa/db', async (importOriginal) => ({
@@ -44,7 +44,9 @@ vi.mock('@alga-psa/db/tenant', async (importOriginal) => ({
 vi.mock('@alga-psa/auth', async (importOriginal) => ({
   ...(await importOriginal<any>()),
   withAuth: (action: any) => (...args: any[]) => action(ref.user, { tenant: ref.tenant }, ...args),
-  hasPermission: vi.fn(async (_user: unknown, resource: string) => !ref.deny.has(resource)),
+  hasPermission: vi.fn(async (user: { user_id: string }, resource: string) =>
+    !ref.deny.has(resource) && !(resource === 'ticket' && ref.ticketReadDeniedFor === user?.user_id),
+  ),
   getApiKeyUserOverride: () => null,
   getSession: async () => null,
 }));
@@ -107,12 +109,13 @@ import { getSurveyResponsesPage } from '../../../../../packages/surveys/src/acti
 import { getSurveyDashboardData } from '../../../../../packages/surveys/src/actions/survey-actions/surveyDashboardActions';
 import { getSurveyFilterOptions } from '../../../../../packages/surveys/src/actions/survey-actions/surveyResponseFilterActions';
 import { checkScheduledReportAccess } from '../../../../../packages/reporting/src/lib/schedulable/reportAccess';
+import { findReport } from '../../../../../packages/reporting/src/catalog/reportCatalog';
 import { findSchedulableReport } from '../../../../../packages/reporting/src/lib/schedulable/catalog';
 import { qualifyRecipients } from '../../../../../packages/reporting/src/lib/schedulable/recipients';
 import { buildGhostUsageCsv } from '../../../../../packages/inventory/src/lib/GhostUsageReportCsv';
 import { getGhostUsageReport } from '../../../../../packages/inventory/src/actions/ghostUsageActions';
 import { getSlaBreachedTickets } from '../../../../../packages/sla/src/actions/slaBreachReportActions';
-import { getProfitabilitySummary } from '../../../../../packages/billing/src/actions/profitabilityReportActions';
+import { getProfitabilitySummary, getTicketProfitability } from '../../../../../packages/billing/src/actions/profitabilityReportActions';
 import { getChargesForBillingProfile, getSpendByBillingProfile } from '../../../../../packages/billing/src/actions/billingProfileReportActions';
 
 const HOOK_TIMEOUT = 900_000;
@@ -135,6 +138,7 @@ describe('T017: reports and exports honor client scope (real kernel, real DB)', 
   const asUser = (userId: string) => {
     ref.tenant = tenant;
     ref.deny.clear();
+    ref.ticketReadDeniedFor = '';
     ref.user = { user_id: userId, user_type: 'internal', tenant, roles: [{ role_name: 'admin' }], email: `${userId}@example.com` };
   };
   const subject = (userId: string) => ({ user_id: userId, user_type: 'internal', tenant }) as any;
@@ -789,6 +793,49 @@ describe('T017: reports and exports honor client scope (real kernel, real DB)', 
         expect.objectContaining({ ticketId: tickets.b }),
       ]),
     });
+  });
+
+  it('requires ticket read for live Profitability ticket details even with unrestricted scope', async () => {
+    asUser(ids.unrestricted);
+    const dates = { startDate: '2026-01-01', endDate: '2026-02-01' };
+    expect(await getTicketProfitability(dates)).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        ticketId: tickets.a,
+        ticketNumber: `T-${mark}-A`,
+        title: `Ticket A ${mark}`,
+        clientName: nameOf('a'),
+      }),
+    ]));
+
+    expect((await resolveReportClientScope(db, {
+      tenant, user: ref.user, dataResources: findReport('profitability')!.dataResources,
+    })).narrowed).toBe(false);
+    ref.ticketReadDeniedFor = ids.unrestricted;
+    expect(await getTicketProfitability(dates)).toHaveProperty('permissionError');
+  });
+
+  it('refuses a scheduled Profitability owner without ticket read', async () => {
+    asUser(ids.unrestricted);
+    expect(await scheduleAccess('profitability')).toEqual({ ok: true });
+    ref.ticketReadDeniedFor = ids.unrestricted;
+    expect(await scheduleAccess('profitability')).toMatchObject({ ok: false, reason: 'missing_permission' });
+  });
+
+  it('refuses a scheduled Profitability recipient without ticket read independently of the owner', async () => {
+    asUser(ids.admin);
+    ref.ticketReadDeniedFor = ids.unrestricted;
+    expect(await scheduleAccess('profitability')).toEqual({ ok: true });
+    const { users, refused } = await qualifyRecipients(db, {
+      tenant,
+      report: findSchedulableReport('profitability')!,
+      entitlement: { productCode: 'psa', tier: 'pro' },
+      clientId: null,
+      dataOwnerId: ids.admin,
+      userIds: [ids.unrestricted, ids.colleague],
+      contactIds: [],
+    });
+    expect(users.map(({ userId }) => userId)).toEqual([ids.colleague]);
+    expect(refused).toMatchObject([{ id: ids.unrestricted, code: 'missing_permission' }]);
   });
 
   it('refuses live Profitability on billing-only scope', async () => {

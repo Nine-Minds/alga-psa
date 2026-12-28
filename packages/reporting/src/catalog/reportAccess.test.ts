@@ -149,15 +149,16 @@ describe('accessibleReports', () => {
 });
 
 /**
- * AR aging, SLA breach rate and inventory value each require a pair of permissions, so each has two
+ * AR aging, SLA breach rate, inventory value and Profitability each require a pair of permissions, so each has two
  * ways to be hidden. Both have to work: a report listed to someone its data action will refuse is the
  * failure the catalog exists to prevent.
  */
-describe('the three paired-permission reports are hidden when either half is missing', () => {
+describe('paired-permission reports are hidden when either half is missing', () => {
   const PAIRS: ReadonlyArray<[ReportId, string, string]> = [
     ['ar-aging', 'reports', 'billing'],
     ['sla-breach', 'reports', 'ticket'],
     ['inventory-value', 'reports', 'inventory'],
+    ['profitability', 'billing', 'ticket'],
   ];
 
   it.each(PAIRS)('%s is hidden without %s:read', (reportId, missing) => {
@@ -168,7 +169,7 @@ describe('the three paired-permission reports are hidden when either half is mis
     );
   });
 
-  it.each(PAIRS)('%s is hidden without its domain permission', (reportId, _reports, domain) => {
+  it.each(PAIRS)('%s is hidden without its domain permission', (reportId, _first, domain) => {
     const narrowed = subject({ grantedPermissions: withoutPermission(domain) });
     expect(idsOf(accessibleReports(REPORT_CATALOG, narrowed))).not.toContain(reportId);
     expect(reportRefusalFor(findReport(reportId)!, narrowed)).toBe('permission');

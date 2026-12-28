@@ -215,3 +215,9 @@ EDITION=enterprise NEXT_PUBLIC_EDITION=enterprise USE_PREBUILT=true \
   NEXT_DIST_DIR=.next-report-auth-repair-turbo NODE_OPTIONS=--max-old-space-size=24576 \
   ../node_modules/.bin/next build --turbopack
 ```
+
+#### Profitability ticket grant review follow-up
+
+- The Profitability catalog entry requires `billing:read` for financial data and `ticket:read` for ticket details. The shared gate applies to the live actions and to scheduled owners and recipients. Profitability still requires unrestricted row scope.
+- All three missing-ticket-grant cases reproduced against the preceding catalog. The live action returned populated ticket rows, and scheduled access accepted both the owner and the recipient in their respective cases. The repaired run passed 303 tests across the full report/export integration suite, catalog, scheduling, hosted runner, and send-handler coverage. The existing billing-only scope cases passed. The new cases also verified populated ticket details for an authorized reader and showed that an authorized recipient still qualifies when a second recipient lacks ticket read.
+- The separate Profitability arithmetic suite passed all 14 tests. Run the focused checks with `vitest run` using the disposable PostgreSQL settings above. The selected files and directories were `src/test/integration/authorization/reportsExportsClientScope.integration.test.ts`, `src/test/integration/billing/profitabilityReporting.integration.test.ts`, `../packages/reporting/src/catalog`, `../packages/reporting/src/lib/schedulable/reportAccess.test.ts`, `../packages/reporting/src/actions/reportScheduleActions.behaviour.test.ts`, `src/lib/jobs/handlers/hostedRunners.test.ts`, and `src/test/unit/jobs/reportScheduleSendHandler.test.ts`.

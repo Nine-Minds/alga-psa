@@ -421,10 +421,8 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
     icon: 'percent',
     products: ['psa'],
     minimumTier: 'pro',
-    // billing:read is the existing gate on cost rates (profitabilityReportActions, projectBillingConfigActions):
-    // there is no narrower cost-visibility permission to adopt, so this report keeps that gate rather than
-    // inventing one that no role is granted.
-    requiredPermissions: [READ_BILLING],
+    // Billing read covers cost rates. Ticket read covers ticket details in live and scheduled output.
+    requiredPermissions: [READ_BILLING, READ_TICKETS],
     href: '/msp/billing?tab=reports',
     rangeMode: 'days',
     // Audited during implementation: every profitability figure comes from hand-written CTE SQL
