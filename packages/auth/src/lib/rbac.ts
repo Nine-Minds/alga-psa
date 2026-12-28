@@ -185,3 +185,25 @@ export function statusMutationPermission(
   }
   return null;
 }
+
+/** Ticket status deletion through onboarding is a board settings update. */
+export function statusDeletionPermissions(
+  status: { status_type: string; item_type?: string | null; board_id?: string | null },
+  user: Pick<IUser, 'user_type'>,
+): PermissionCheck[] | null {
+  if (status.status_type === 'ticket' && (!status.item_type || status.item_type === 'ticket')) {
+    return status.board_id && isLicensedUserType(user.user_type)
+      ? [{ resource: 'ticket_settings', action: 'update' }]
+      : null;
+  }
+
+  const permissions: PermissionCheck[] = [];
+  for (const type of new Set([status.status_type, status.item_type ?? status.status_type])) {
+    const permission = statusMutationPermission(type, 'delete', user);
+    if (!permission) return null;
+    if (!permissions.some(existing => existing.resource === permission.resource && existing.action === permission.action)) {
+      permissions.push(permission);
+    }
+  }
+  return permissions;
+}

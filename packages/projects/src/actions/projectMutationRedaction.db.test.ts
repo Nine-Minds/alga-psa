@@ -25,6 +25,7 @@ vi.mock('@alga-psa/auth', () => ({
   withAuth: (fn: any) => (...args: unknown[]) => fn(testState.user, { tenant: testState.tenant }, ...args),
   withOptionalAuth: (fn: any) => (...args: unknown[]) => fn(testState.user, { tenant: testState.tenant }, ...args),
   localizeActionError: (value: unknown) => value,
+  hasPermission: async (_user: unknown, resource: string, action: string) => testState.permissions.has(`${resource}:${action}`),
 }));
 vi.mock('@alga-psa/auth/rbac', async (original) => ({
   ...await original<typeof import('@alga-psa/auth/rbac')>(),
@@ -63,6 +64,7 @@ import ProjectModel from '../models/project';
 import { createTemplateFromProject } from './projectTemplateActions';
 import { reorderProjectStatuses } from './projectTaskStatusActions';
 import { createStatus, updateStatus, deleteStatus } from '../../../reference-data/src/actions/status-actions/statusActions';
+import { deleteReferenceDataItem } from '../../../reference-data/src/actions/referenceDataActions';
 import { preCheckDeletion } from '@alga-psa/auth/lib/preCheckDeletion';
 import { ProjectService } from 'server/src/lib/api/services/ProjectService';
 import { ApiProjectController } from 'server/src/lib/api/controllers/ApiProjectController';
@@ -567,6 +569,32 @@ describe('project authorization acceptance against persisted records', () => {
       .toMatchObject({ notes: 'Secret dependency note' });
   });
 
+  it.each(['task_resources', 'project_task_dependencies'])('T009 skips the hidden %s relation when cloning', async relation => {
+    const f = await fixture();
+    const successorId = await createTask(f.phaseId, 'Successor');
+    const additional = await trx()('users').where({ tenant }).whereNot('user_id', f.userId).first('user_id');
+    await trx()('task_resources').insert({
+      tenant, task_id: f.taskId, assigned_to: f.userId, additional_user_id: additional.user_id,
+    });
+    await trx()('project_task_dependencies').insert({
+      tenant, predecessor_task_id: f.taskId, successor_task_id: successorId, dependency_type: 'blocks',
+    });
+    await assignProjectRule(f.userId, [relation], [f.clientId], 'read');
+
+    const templateId = await createTemplateFromProject(f.projectId, { template_name: 'Projected clone' }, { copyAssignments: true });
+    expect(templateId).toEqual(expect.any(String));
+    const dependencies = () => trx()('project_template_dependencies').where({ tenant });
+    const resources = () => trx()('project_template_task_resources').where({ tenant });
+    expect(await resources()).toHaveLength(relation === 'task_resources' ? 0 : 1);
+    expect(await dependencies()).toHaveLength(relation === 'project_task_dependencies' ? 0 : 1);
+
+    await trx()('authorization_bundle_assignments').where({ tenant, target_id: f.userId }).delete();
+    await expect(createTemplateFromProject(f.projectId, { template_name: 'Full clone' }, { copyAssignments: true }))
+      .resolves.toEqual(expect.any(String));
+    expect(await resources()).toHaveLength(relation === 'task_resources' ? 1 : 2);
+    expect(await dependencies()).toHaveLength(relation === 'project_task_dependencies' ? 1 : 2);
+  });
+
   const interactionStatus = {
     name: 'Acceptance interaction status',
     status_type: 'interaction',
@@ -680,6 +708,52 @@ describe('project authorization acceptance against persisted records', () => {
     await expect(preCheckDeletion('status', statusId)).resolves.toMatchObject({ canDelete: false, code: 'PERMISSION_DENIED', dependencies: [] });
     await expect(deleteStatus(statusId)).resolves.toMatchObject({ success: false, message: expect.stringContaining('board settings') });
     expect(await trx()('statuses').where({ tenant, status_id: statusId }).first()).toMatchObject({ item_type: 'ticket' });
+  });
+
+  it('T011 allows authorized onboarding board-status deletion and checks dependencies after permission', async () => {
+    await createInternalUser();
+    const usedStatus = await trx()('statuses').where({ tenant, status_type: 'ticket' }).first();
+    const statusId = randomUUID();
+    await trx()('statuses').insert({
+      ...interactionStatus, tenant, status_id: statusId, board_id: usedStatus.board_id,
+      status_type: 'ticket', item_type: 'ticket', order_number: 100,
+    });
+    testState.permissions = new Set(['settings:delete', 'ticket:delete']);
+    const denied = { canDelete: false, code: 'PERMISSION_DENIED', dependencies: [] };
+    await expect(preCheckDeletion('status', statusId)).resolves.toMatchObject(denied);
+    await expect(deleteReferenceDataItem('statuses', usedStatus.status_id)).resolves.toMatchObject(denied);
+
+    testState.permissions = new Set(['ticket_settings:update']);
+    testState.user.user_type = 'client';
+    await expect(preCheckDeletion('status', statusId)).resolves.toMatchObject(denied);
+    await expect(deleteReferenceDataItem('statuses', statusId)).resolves.toMatchObject(denied);
+    expect(await trx()('statuses').where({ tenant, status_id: statusId }).first()).toBeDefined();
+
+    testState.user.user_type = 'internal';
+    await expect(preCheckDeletion('status', usedStatus.status_id)).resolves.toMatchObject({ canDelete: false, code: 'DEPENDENCIES_EXIST' });
+    await expect(preCheckDeletion('status', statusId)).resolves.toMatchObject({ canDelete: true });
+    await expect(deleteReferenceDataItem('statuses', statusId)).resolves.toMatchObject({ success: true, deleted: true });
+    expect(await trx()('statuses').where({ tenant, status_id: statusId }).first()).toBeUndefined();
+  });
+
+  it.each([
+    ['project', 'project:update'], ['project_task', 'project:update'], ['interaction', 'settings:delete'],
+  ] as const)('T011 gates generic %s deletion with %s', async (type, permission) => {
+    await createInternalUser();
+    const statusId = randomUUID();
+    await trx()('statuses').insert({
+      ...interactionStatus, tenant, status_id: statusId, status_type: type, item_type: type, order_number: 100,
+    });
+    testState.permissions = new Set(['ticket_settings:update', 'settings:update']);
+    const denied = { canDelete: false, code: 'PERMISSION_DENIED', dependencies: [] };
+    await expect(preCheckDeletion('status', statusId)).resolves.toMatchObject(denied);
+    await expect(deleteReferenceDataItem('statuses', statusId)).resolves.toMatchObject(denied);
+    expect(await trx()('statuses').where({ tenant, status_id: statusId }).first()).toBeDefined();
+
+    testState.permissions = new Set([permission]);
+    await expect(preCheckDeletion('status', statusId)).resolves.toMatchObject({ canDelete: true });
+    await expect(deleteReferenceDataItem('statuses', statusId)).resolves.toMatchObject({ success: true, deleted: true });
+    expect(await trx()('statuses').where({ tenant, status_id: statusId }).first()).toBeUndefined();
   });
 
   it('T012 conceals an inaccessible project exactly like a missing project', async () => {

@@ -9,7 +9,7 @@ import { createProjectActionDecider } from '@alga-psa/authorization/projectReadA
 import { projectReadableRecord } from '@alga-psa/authorization/recordProjection';
 import type { IUserWithRoles } from '@alga-psa/types';
 import type { Knex } from 'knex';
-import { hasPermission, statusMutationPermission } from './rbac';
+import { hasPermission, statusDeletionPermissions } from './rbac';
 
 function buildPermissionDenied(message: string): DeletionValidationResult {
   return {
@@ -110,18 +110,18 @@ export async function preCheckDeletion(
 
     if (entityType === 'status') {
       const status = await tenantDb(trx, tenant).table('statuses')
-        .select('status_type', 'item_type')
+        .select('status_type', 'item_type', 'board_id')
         .where({
           status_id: entityId
         })
-        .first<{ status_type: string; item_type?: string }>();
+        .first<{ status_type: string; item_type?: string | null; board_id?: string | null }>();
 
       if (status) {
-        for (const type of new Set([status.status_type, status.item_type ?? status.status_type])) {
-          const requiredPermission = statusMutationPermission(type, 'delete', user);
-          if (!requiredPermission || !await hasPermission(user, requiredPermission.resource, requiredPermission.action, trx)) {
-            return buildPermissionDenied("You don't have permission to delete status records.");
-          }
+        const denied = buildPermissionDenied("You don't have permission to delete status records.");
+        const permissions = statusDeletionPermissions(status, user);
+        if (!permissions) return denied;
+        for (const { resource, action } of permissions) {
+          if (!await hasPermission(user, resource, action, trx)) return denied;
         }
         return validateDeletion(trx, config, entityId, tenant);
       }

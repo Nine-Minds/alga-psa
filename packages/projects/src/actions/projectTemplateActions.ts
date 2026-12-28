@@ -10,8 +10,8 @@ import {
   PROJECT_TASK_RECORD_SOURCE,
   PROJECT_STATUS_MAPPING_SOURCE,
   PROJECT_TASK_CHECKLIST_ITEM_SOURCE,
+  type RedactableRecordSource,
 } from '@alga-psa/authorization/recordProjectionDescriptors';
-import { isProjectChildFieldRedacted } from '../lib/projectReadProjection';
 import { assertProjectActionAllowed, assertProjectCreateAllowed } from '../lib/projectReadAuthorization';
 import { Knex } from 'knex';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
@@ -136,6 +136,20 @@ async function checkPermission(
     throw new Error(`Permission denied: Cannot ${action} ${resource}`);
   }
 }
+
+const TASK_RESOURCE_SOURCE: RedactableRecordSource = {
+  resource: ['task_resource', 'task_resources'],
+  identifier: ['assignment_id'],
+  fields: {},
+  derived: {},
+};
+
+const TASK_DEPENDENCY_SOURCE: RedactableRecordSource = {
+  resource: ['project_task_dependency', 'project_task_dependencies'],
+  identifier: ['dependency_id'],
+  fields: {},
+  derived: {},
+};
 
 type ProjectTemplateStatusMappingRow = TemplateStatusMappingRow & {
   template_id: string;
@@ -411,8 +425,8 @@ export const createTemplateFromProject = withAuth(async (
       // Copy additional agents from task_resources if enabled
       if (copyOptions.copyAssignments &&
           policy.readable('assigned_to', PROJECT_TASK_RECORD_SOURCE) &&
-          !isProjectChildFieldRedacted(redactedFields, 'task_resources', 'additional_user_id') &&
-          !isProjectChildFieldRedacted(redactedFields, 'task_resources', 'task_id')) {
+          policy.readable('additional_user_id', TASK_RESOURCE_SOURCE) &&
+          policy.readable('task_id', TASK_RESOURCE_SOURCE)) {
         // Note: Primary assignment (assigned_to) is already copied via the task insert above
 
         // Copy additional agents from task_resources
@@ -436,27 +450,27 @@ export const createTemplateFromProject = withAuth(async (
     // Copy dependencies (with remapped IDs)
     const taskIds = Array.from(taskMap.keys());
     if (taskIds.length > 0) {
-      const dependencies = await tenantScopedTable(trx, 'project_task_dependencies', tenant)
-        .whereIn('predecessor_task_id', taskIds);
+      if (['predecessor_task_id', 'successor_task_id', 'dependency_type'].every(field =>
+        policy.readable(field, TASK_DEPENDENCY_SOURCE))) {
+        const dependencies = await tenantScopedTable(trx, 'project_task_dependencies', tenant)
+          .whereIn('predecessor_task_id', taskIds);
 
-      const dependencyFieldHidden = (field: string) =>
-        isProjectChildFieldRedacted(redactedFields, 'project_task_dependencies', field);
-      for (const dep of dependencies) {
-        if (['dependency_id', 'predecessor_task_id', 'successor_task_id', 'dependency_type'].some(dependencyFieldHidden)) continue;
-        const newPredecessorId = taskMap.get(dep.predecessor_task_id);
-        const newSuccessorId = taskMap.get(dep.successor_task_id);
+        for (const dep of dependencies) {
+          const newPredecessorId = taskMap.get(dep.predecessor_task_id);
+          const newSuccessorId = taskMap.get(dep.successor_task_id);
 
-        if (newPredecessorId && newSuccessorId) {
-          await tenantScopedTable(trx, 'project_template_dependencies', tenant)
-            .insert({
-              tenant,
-              template_id: template.template_id,
-              predecessor_task_id: newPredecessorId,
-              successor_task_id: newSuccessorId,
-              dependency_type: dep.dependency_type,
-              lead_lag_days: dependencyFieldHidden('lead_lag_days') ? 0 : dep.lead_lag_days || 0,
-              notes: dependencyFieldHidden('notes') ? null : dep.notes
-            });
+          if (newPredecessorId && newSuccessorId) {
+            await tenantScopedTable(trx, 'project_template_dependencies', tenant)
+              .insert({
+                tenant,
+                template_id: template.template_id,
+                predecessor_task_id: newPredecessorId,
+                successor_task_id: newSuccessorId,
+                dependency_type: dep.dependency_type,
+                lead_lag_days: policy.readable('lead_lag_days', TASK_DEPENDENCY_SOURCE) ? dep.lead_lag_days || 0 : 0,
+                notes: policy.readable('notes', TASK_DEPENDENCY_SOURCE) ? dep.notes : null
+              });
+          }
         }
       }
 

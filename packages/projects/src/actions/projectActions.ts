@@ -57,7 +57,7 @@ import { applyTicketLinkRestriction } from '../lib/taskTicketMapping';
 import { revalidatePath } from 'next/cache';
 import { assertProjectActionAllowed, assertProjectCreateAllowed, assertProjectReadAllowed, assertProjectCandidateAllowed, createProjectReadAuthorizer } from '../lib/projectReadAuthorization';
 import { resolveProjectDeletionEffects, type ProjectDeletionRoot } from '../lib/projectDeletionFootprint';
-import { assertProjectChildFieldsWritable, assertProjectFieldsWritable, authorizeAndProjectProjectRecords, authorizeProjectRecordsForDisplay, isProjectChildFieldRedacted, isProjectFieldRedacted, isWholeProjectRedacted, projectRecord, PROJECT_SEARCH_INDEX_FIELD_SOURCES, PROJECT_SEARCH_INDEX_TYPES, type ProjectReadDecision } from '../lib/projectReadProjection';
+import { assertProjectChildFieldsWritable, assertProjectFieldsWritable, authorizeAndProjectProjectRecords, authorizeProjectRecordsForDisplay, isWholeProjectRedacted, projectRecord, PROJECT_SEARCH_INDEX_TYPES, type ProjectReadDecision } from '../lib/projectReadProjection';
 import { projectFamilyRow, projectFamilyRows } from '../lib/projectFamilyProjection';
 import { resolveResourceSurface } from '@alga-psa/authorization/recordCreateAuthorization';
 import { isRecordFieldHidden, projectReadableRecord } from '@alga-psa/authorization/recordProjection';
@@ -65,6 +65,7 @@ import {
     createRecordProjectionPolicy,
     PROJECT_RECORD_SOURCE,
     PROJECT_PHASE_RECORD_SOURCE,
+    PROJECT_TASK_RECORD_SOURCE,
     PROJECT_STATUS_MAPPING_SOURCE,
 } from '@alga-psa/authorization/recordProjectionDescriptors';
 import { countActiveStockClaims } from '@alga-psa/inventory/lib/staging';
@@ -877,64 +878,55 @@ export const searchProjectListIds = withAuth(async (
       .select<IProject[]>('project_id', 'assigned_to', 'client_id');
     const authorizeProjectRead = await createProjectReadAuthorizer(trx, tenant, user as IUserWithRoles);
     const decisions = await Promise.all(candidateProjects.map((project) => authorizeProjectRead(project)));
-    const allowedProjects = candidateProjects.flatMap((project, index) => {
+    // Field readability depends on the redaction set. Reuse that projection across projects
+    // with the same result while keeping each project's authorization decision independent.
+    const projectionsByRedaction = new Map<string, {
+      ids: string[];
+      policy: ReturnType<typeof createRecordProjectionPolicy>;
+      hasRedactions: boolean;
+    }>();
+    candidateProjects.forEach((project, index) => {
       const decision = decisions[index];
-      return decision?.allowed && !isWholeProjectRedacted(decision.redactedFields ?? []) ? [{ project, decision }] : [];
+      if (!decision?.allowed || !project.project_id) return;
+      const redactions = decision.redactedFields ?? [];
+      const key = JSON.stringify(redactions);
+      let projection = projectionsByRedaction.get(key);
+      if (!projection) {
+        projection = {
+          ids: [],
+          policy: createRecordProjectionPolicy(redactions, PROJECT_RECORD_SOURCE),
+          hasRedactions: redactions.length > 0,
+        };
+        projectionsByRedaction.set(key, projection);
+      }
+      projection.ids.push(project.project_id);
     });
-    const allowedProjectIds = allowedProjects.map(({ project }) => project.project_id).filter((id): id is string => Boolean(id));
+    const projections = [...projectionsByRedaction.values()]
+      .filter(({ policy }) => policy.readable('project_id', PROJECT_RECORD_SOURCE));
+    const allowedProjectIds = projections.flatMap(({ ids }) => ids);
     if (allowedProjectIds.length === 0) return [];
-    const redactedProjectIdsFor = (source: string) => {
-      const [resource, field] = source.split('.', 2);
-      return allowedProjects.flatMap(({ project, decision }) => {
-        if (!project.project_id) return [];
-        const redacted = resource === 'projects'
-          ? isProjectFieldRedacted(decision.redactedFields, field)
-          : isProjectChildFieldRedacted(decision.redactedFields, resource as 'project_phases' | 'project_tasks' | 'project_task_comments', field);
-        return redacted ? [project.project_id] : [];
-      });
-    };
-    const redactedSourceIds: Record<string, string[]> = Object.fromEntries(
-      [...new Set(Object.values(PROJECT_SEARCH_INDEX_FIELD_SOURCES).flatMap((fields) => Object.values(fields).flatMap((sources) => sources)))].map((source) => [source, redactedProjectIdsFor(source)])
-    );
-    const hiddenProjectNumberIds = allowedProjects.flatMap(({ project, decision }) =>
-      isProjectFieldRedacted(decision.redactedFields, 'project_number') && project.project_id ? [project.project_id] : []);
-    const projectsWithAnyRedactionIds = allowedProjects.flatMap(({ project, decision }) =>
-      decision.redactedFields.length > 0 && project.project_id ? [project.project_id] : []);
+    const hiddenIds = (field: string, source = PROJECT_RECORD_SOURCE) =>
+      projections.flatMap(({ ids, policy }) => policy.readable(field, source) ? [] : ids);
+    const hiddenProjectNumberIds = hiddenIds('project_number');
+    const projectsWithAnyRedactionIds = projections.flatMap(({ ids, hasRedactions }) => hasRedactions ? ids : []);
     const projectIdExpression = `CASE
       WHEN si.object_type = 'project' THEN si.object_id::uuid
       WHEN si.object_type = 'project_task_comment' THEN ph.project_id
       ELSE si.parent_id::uuid
     END`;
-    const sourceExpressions: Record<string, string> = {
-      'projects.project_name': 'p.project_name',
-      'projects.description': 'p.description',
-      'project_phases.phase_name': 'indexed_phase.phase_name',
-      'project_phases.description': 'indexed_phase.description',
-      'project_tasks.task_name': "CASE WHEN si.object_type = 'project_task_comment' THEN pt.task_name ELSE indexed_task.task_name END",
-      'project_tasks.description': 'indexed_task.description',
-      'project_task_comments.task_name': 'pt.task_name',
-      'project_task_comments.body': 'si.body',
-    };
-    const projectSourceProjection = (field: 'title' | 'subtitle' | 'body') => {
-      const branches = PROJECT_LIST_SEARCH_TYPES.map((type) => {
-        const source = PROJECT_SEARCH_INDEX_FIELD_SOURCES[type][field]?.[0];
-        if (!source) return `WHEN '${type}' THEN si.${field}`;
-        const expression = sourceExpressions[source];
-        const redactedIds = redactedSourceIds[source];
-        const projected = redactedIds
-          ? `CASE WHEN p.project_id = ANY(?::uuid[]) THEN NULL ELSE ${expression} END`
-          : expression;
-        return `WHEN '${type}' THEN ${projected}`;
-      });
-      const bindings = PROJECT_LIST_SEARCH_TYPES.flatMap((type) => {
-        const source = PROJECT_SEARCH_INDEX_FIELD_SOURCES[type][field]?.[0];
-        return source && redactedSourceIds[source] ? [redactedSourceIds[source]] : [];
-      });
-      return { sql: `CASE si.object_type ${branches.join(' ')} ELSE si.${field} END`, bindings };
-    };
-    const effectiveTitle = projectSourceProjection('title');
-    const effectiveSubtitle = projectSourceProjection('subtitle');
-    const effectiveBody = projectSourceProjection('body');
+    const visibleText = (sql: string, field: string, source = PROJECT_RECORD_SOURCE) => ({
+      sql: `CASE WHEN p.project_id = ANY(?::uuid[]) THEN NULL ELSE ${sql} END`,
+      bindings: [hiddenIds(field, source)],
+    });
+    const projectTitle = visibleText('p.project_name', 'project_name');
+    const clientName = visibleText('c.client_name', 'client_name');
+    const projectNumber = visibleText('p.project_number', 'project_number');
+    const phaseTitle = visibleText('indexed_phase.phase_name', 'phase_name', PROJECT_PHASE_RECORD_SOURCE);
+    const taskTitle = visibleText('indexed_task.task_name', 'task_name', PROJECT_TASK_RECORD_SOURCE);
+    const projectBody = visibleText('p.description', 'description');
+    const phaseBody = visibleText('indexed_phase.description', 'description', PROJECT_PHASE_RECORD_SOURCE);
+    const taskBody = visibleText('indexed_task.description', 'description', PROJECT_TASK_RECORD_SOURCE);
+    const clients = tenantScopedDerivedTableSql(scopedDb, 'clients', 'c');
     const searchQuerySql = `
         WITH q AS (
           SELECT
@@ -950,9 +942,22 @@ export const searchProjectListIds = withAuth(async (
             si.*,
             p.project_id AS owning_project_id,
             p.project_number AS project_number,
-            ${effectiveTitle.sql} AS effective_title,
-            ${effectiveSubtitle.sql} AS effective_subtitle,
-            ${effectiveBody.sql} AS effective_body
+            CASE si.object_type
+              WHEN 'project' THEN ${projectTitle.sql}
+              WHEN 'project_phase' THEN ${phaseTitle.sql}
+              WHEN 'project_task' THEN ${taskTitle.sql}
+              ELSE pt.task_name
+            END AS effective_title,
+            CASE WHEN si.object_type = 'project'
+              THEN concat_ws(' | ', nullif(trim(${clientName.sql}), ''), nullif(trim(${projectNumber.sql}), ''))
+              ELSE ${projectTitle.sql}
+            END AS effective_subtitle,
+            CASE si.object_type
+              WHEN 'project' THEN ${projectBody.sql}
+              WHEN 'project_phase' THEN ${phaseBody.sql}
+              WHEN 'project_task' THEN ${taskBody.sql}
+              ELSE si.body
+            END AS effective_body
           FROM ${searchIndex.sql}
           LEFT JOIN ${indexedTasks.sql} ON indexed_task.tenant = si.tenant
             AND si.object_type = 'project_task' AND indexed_task.task_id = si.object_id::uuid
@@ -961,6 +966,9 @@ export const searchProjectListIds = withAuth(async (
           ${projectTaskCommentJoin.sql}
           ${projectPhaseJoin.sql}
           JOIN ${projects.sql} ON p.tenant = si.tenant AND p.project_id = ${projectIdExpression}
+          LEFT JOIN ${clients.sql} ON c.tenant = p.tenant AND c.client_id = p.client_id
+          WHERE NOT (si.object_type = 'project_phase' AND p.project_id = ANY(?::uuid[]))
+            AND NOT (si.object_type = 'project_task' AND p.project_id = ANY(?::uuid[]))
         ),
         searchable_with_vector AS (
           SELECT
@@ -1014,15 +1022,24 @@ export const searchProjectListIds = withAuth(async (
       identifier,
       identifierPrefix,
       !isFullNumber,
-      ...effectiveTitle.bindings,
-      ...effectiveSubtitle.bindings,
-      ...effectiveBody.bindings,
+      ...projectTitle.bindings,
+      ...phaseTitle.bindings,
+      ...taskTitle.bindings,
+      ...clientName.bindings,
+      ...projectNumber.bindings,
+      ...projectTitle.bindings,
+      ...projectBody.bindings,
+      ...phaseBody.bindings,
+      ...taskBody.bindings,
       ...searchIndex.bindings,
       ...indexedTasks.bindings,
       ...indexedPhases.bindings,
       ...projectTaskCommentJoin.bindings,
       ...projectPhaseJoin.bindings,
       ...projects.bindings,
+      ...clients.bindings,
+      hiddenIds('phase_id', PROJECT_PHASE_RECORD_SOURCE),
+      hiddenIds('task_id', PROJECT_TASK_RECORD_SOURCE),
       allowedProjectIds,
       [...PROJECT_LIST_SEARCH_TYPES],
       ['project:read'],

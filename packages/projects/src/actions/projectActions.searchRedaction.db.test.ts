@@ -201,6 +201,8 @@ describe('project list search respects effective redacted fields', () => {
     await addIndexEntry({ type: 'project_task', id: taskId, parentId: projectId, title: 'CobaltNightingale', subtitle: 'Visible child search parent', body: 'ZitherMonolith' });
     await addIndexEntry({ type: 'project_task_comment', id: randomUUID(), parentId: taskId, title: 'CobaltNightingale', subtitle: 'Visible child search parent', body: 'MarzipanTelescope' });
 
+    expect(await searchProjectListIds('IodineCanister')).toContain(projectId);
+    expect(await searchProjectListIds('ZitherMonolith')).toContain(projectId);
     const redactionCases = [
       ['project_phases.phase_name', 'MoonGalleon'],
       ['project_phases.description', 'IodineCanister'],
@@ -208,7 +210,13 @@ describe('project list search respects effective redacted fields', () => {
       ['project_tasks.description', 'ZitherMonolith'],
       ['project_task_comments.body', 'MarzipanTelescope'],
       ['project_phases.*', 'IodineCanister'],
+      ['project_phases', 'MoonGalleon'],
+      ['project_phases', 'IodineCanister'],
+      ['project_phases.phase_id', 'IodineCanister'],
       ['project_tasks.*', 'ZitherMonolith'],
+      ['project_tasks', 'CobaltNightingale'],
+      ['project_tasks', 'ZitherMonolith'],
+      ['project_tasks.task_id', 'ZitherMonolith'],
       ['project_task_comments.*', 'MarzipanTelescope'],
     ] as const;
 
@@ -216,6 +224,25 @@ describe('project list search respects effective redacted fields', () => {
       testState.decisions.set(projectId, { allowed: true, redactedFields: [redactedField] });
       expect(await searchProjectListIds(query), `redaction ${redactedField} must hide ${query}`).not.toContain(projectId);
     }
+    testState.decisions.set(projectId, { allowed: true, redactedFields: ['project_tasks'] });
+    expect(await searchProjectListIds('IodineCanister')).toContain(projectId);
+    testState.decisions.set(projectId, { allowed: true, redactedFields: ['project_phases'] });
+    expect(await searchProjectListIds('ZitherMonolith')).toContain(projectId);
+  });
+
+  it.each(['projects.project_id', 'projects.project_number'])('suppresses search hits when %s is hidden', async redaction => {
+    const projectId = await makeProject('Visible Meridian', 'PRJ-9176');
+    await addIndexEntry({
+      type: 'project', id: projectId, parentId: null, title: 'Visible Meridian',
+      subtitle: 'Inventory customer | PRJ-9176', metadata: { identifier: 'PRJ-9176' },
+    });
+
+    expect(await searchProjectListIds('PRJ-9176')).toContain(projectId);
+    expect(await searchProjectListIds('Meridian')).toContain(projectId);
+    testState.decisions.set(projectId, { allowed: true, redactedFields: [redaction] });
+    expect(await searchProjectListIds('PRJ-9176')).not.toContain(projectId);
+    expect(await searchProjectListIds('9176')).not.toContain(projectId);
+    expect(await searchProjectListIds('Meridian')).not.toContain(projectId);
   });
 
   it('keeps visible project numbers and child text searchable, while excluding denied and wholly redacted projects', async () => {
