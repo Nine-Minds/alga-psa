@@ -202,7 +202,7 @@ export async function projectReadableTicketRows<T extends TicketRecordRow>(
   if (!tenantScope.publishedAssignments && !tenantScope.resolverSubjects) return rows;
 
   const context = await createTicketAuthorizationContext(trx, tenant, user);
-  const readable = await Promise.all(rows.map(async (row) => {
+  const readable: (T | null)[] = await Promise.all(rows.map(async (row) => {
     const decision = await context.authorizationKernel.authorizeResource({
       subject: context.authorizationSubject,
       resource: { type: 'ticket', action: 'read', id: row.ticket_id },
@@ -220,7 +220,7 @@ export async function projectReadableTicketRows<T extends TicketRecordRow>(
     }
     return projected;
   }));
-  return readable.filter((row) => row !== null);
+  return readable.filter((row): row is T => row !== null);
 }
 
 async function resolveTicketRecord(
