@@ -23,7 +23,11 @@ export default defineConfig({
     'lib/billing/timeEntryWorkContext': 'src/lib/billing/timeEntryWorkContext.ts',
     'lib/billing/seatRevisions': 'src/lib/billing/seatRevisions.ts',
     'lib/billing/reconcileContractChangeAdjustments': 'src/lib/billing/reconcileContractChangeAdjustments.ts',
-    'lib/billing/contractLineMembership': 'src/lib/billing/contractLineMembership.ts',
+    // The REST authorization entry uses the lock and permission checks without
+    // loading the server action's service configuration writers.
+    'lib/billing/contractLineMembership': 'src/lib/billing/contractLineMembershipAuthorization.ts',
+    'lib/billing/contractLineMembershipTarget': 'src/lib/billing/contractLineMembershipTarget.ts',
+    'lib/billing/contractLineClientScope': 'src/lib/billing/contractLineClientScope.ts',
     'lib/billing/billingMutationLock': 'src/lib/billing/billingMutationLock.ts',
     'lib/payments/invoicePaymentUrls': 'src/lib/payments/invoicePaymentUrls.ts',
     'lib/invoiceAdjustmentAllocation': 'src/lib/invoiceAdjustmentAllocation.ts',

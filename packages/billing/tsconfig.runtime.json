@@ -1,0 +1,6 @@
+{
+  // Keep package imports intact while adding Node ESM extensions to relative imports.
+  "compilerOptions": {
+    "outDir": "./dist/lib/billing"
+  }
+}

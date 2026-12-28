@@ -16,6 +16,10 @@
     "./billingClients/contractMonthlyValue": "./dist/billingClients/contractMonthlyValue.js",
     "./billingClients/contractCadenceServicePeriods": "./dist/billingClients/contractCadenceServicePeriods.js",
     "./billingClients/billingProfileOwnership": "./dist/billingClients/billingProfileOwnership.js",
+    "./billingClients/contractClientScope": {
+      "types": "./billingClients/contractClientScope.ts",
+      "import": "./dist/billingClients/contractClientScope.js"
+    },
     "./billingClients/billingClientAuthorization": "./dist/billingClients/billingClientAuthorization.js",
     "./billingClients/clientBillingMutations": "./dist/billingClients/clientBillingMutations.js",
     "./billingClients/invoiceTemplates": "./dist/billingClients/invoiceTemplates.js",

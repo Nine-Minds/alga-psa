@@ -7,4 +7,4 @@ export {
   assertContractClientScope,
   assertContractConfigurationClientScope,
   assertContractLineClientScope,
-} from '@shared/billingClients/contractClientScope';
+} from '@alga-psa/shared/billingClients/contractClientScope';
