@@ -14,7 +14,15 @@ import { ClientNameCell } from '@alga-psa/ui/components/ClientNameCell';
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
 import { EmptyState } from '@alga-psa/ui/components/EmptyState';
 import { AsyncSearchableSelect, type SelectOption } from '@alga-psa/ui/components/AsyncSearchableSelect';
-import { PageHeader } from '@alga-psa/ui/components/PageHeader';
+import {
+  ListCard,
+  ListCardBody,
+  ListPage,
+  ListPageActions,
+  ListPageHeading,
+  ListToolbarRow,
+  ListToolbarSurface,
+} from '@alga-psa/ui/components/ListToolbar';
 import { PackageSearch } from 'lucide-react';
 import { stockUnitCsvHeaders } from './stockUnitsCsv';
 import { UnitHistoryDialog, type UnitDetail } from './UnitHistoryDialog';
@@ -657,10 +665,10 @@ export function StockUnitsManager({
   ];
 
   return (
-    <div className="p-6 space-y-4" id="stock-units-page">
-      <PageHeader
+    <ListPage edge="shell" id="stock-units-page">
+      <ListPageHeading
         title={t('stockUnits.title', 'Stock units')}
-        subtitle={
+        summary={
           <>
             {visibleUnits.length === 1
               ? t('stockUnits.summary.one', '{{n}} unit', { n: visibleUnits.length })
@@ -671,95 +679,99 @@ export function StockUnitsManager({
           </>
         }
         actions={
-          <>
-            {restockReturnWithFee && (
-              <Button id="stock-units-restock-button" variant="outline" onClick={openRestock}>
-                {t('stockUnits.restock.headerAction', 'Restock a return')}
-              </Button>
-            )}
-            <Button id="stock-units-refresh-button" variant="outline" onClick={reload} disabled={loading}>
-              {t('common.refresh', 'Refresh')}
-            </Button>
-          </>
+          <ListPageActions
+            id="stock-units"
+            secondary={[
+              ...(restockReturnWithFee
+                ? [{ id: 'stock-units-restock-button', label: t('stockUnits.restock.headerAction', 'Restock a return'), onSelect: openRestock }]
+                : []),
+              { id: 'stock-units-refresh-button', label: t('common.refresh', 'Refresh'), onSelect: reload, disabled: loading },
+            ]}
+          />
         }
       />
 
-      <div className="flex items-end gap-2">
-        <div>
-          <CustomSelect
-            id="stock-units-search-mode"
-            label={t('stockUnits.searchBy', 'Search by')}
-            options={SEARCH_MODE_OPTIONS}
-            value={searchMode}
-            onValueChange={(value) => setSearchMode(value as SearchMode)}
-          />
-        </div>
-        <div>
-          <CustomSelect
-            id="stock-units-status-filter"
-            label={t('stockUnits.filter.status', 'Status')}
-            options={STATUS_FILTER_OPTIONS}
-            value={statusFilter}
-            onValueChange={setStatusFilter}
-          />
-        </div>
-        <div>
-          <CustomSelect
-            id="stock-units-client-filter"
-            label={t('stockUnits.filter.client', 'Client')}
-            options={CLIENT_FILTER_OPTIONS}
-            value={clientFilter}
-            onValueChange={setClientFilter}
-          />
-        </div>
-        <div className="flex-1">
-          <SearchInput
-            id="stock-units-search-input"
-            className="w-full"
-            value={query}
-            loading={loading}
-            onChange={(e) => setQuery(e.target.value)}
-            onClear={clearSearch}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') runSearch();
-            }}
-            placeholder={searchMode === 'serial' ? t('stockUnits.searchPlaceholder.serial', 'e.g. SSD990-0007') : t('stockUnits.searchPlaceholder.mac', 'e.g. AA:BB:CC:00:00:01')}
-          />
-        </div>
-        <Button id="stock-units-search-button" onClick={runSearch} disabled={loading}>
-          {t('common.search', 'Search')}
-        </Button>
-        <Button id="stock-units-export-csv" variant="outline" onClick={exportCsv} disabled={visibleUnits.length === 0}>
-          {t('stockUnits.exportCsv', 'Export CSV')}
-        </Button>
-      </div>
-
-      {!loading && visibleUnits.length === 0 ? (
-        isFiltered ? (
-          <EmptyState
-            icon={<PackageSearch size={20} />}
-            title={
-              query.trim()
-                ? t('stockUnits.empty.noMatchTitle', 'No units match "{{term}}"', { term: query.trim() })
-                : t('stockUnits.empty.noFilterMatchTitle', 'No units match this filter')
-            }
-            description={t('stockUnits.empty.noMatchDescription', 'Clear the search and filters to see all units.')}
-            action={
-              <Button id="stock-units-empty-clear" variant="link" onClick={clearFilters}>
-                {t('stockUnits.empty.clearFilters', 'Clear filters')}
-              </Button>
-            }
-          />
-        ) : (
-          <EmptyState
-            icon={<PackageSearch size={20} />}
-            title={t('stockUnits.empty.noUnitsTitle', 'No stock units yet')}
-            description={t('stockUnits.empty.noUnitsDescription', 'Serialized units appear here once stock is received against a serialized product.')}
-          />
-        )
-      ) : (
-        <DataTable id="stock-units-table" data={visibleUnits} columns={columns} />
-      )}
+      <ListCard>
+        <ListToolbarSurface>
+          <ListToolbarRow className="items-end">
+            <div>
+              <CustomSelect
+                id="stock-units-search-mode"
+                label={t('stockUnits.searchBy', 'Search by')}
+                options={SEARCH_MODE_OPTIONS}
+                value={searchMode}
+                onValueChange={(value) => setSearchMode(value as SearchMode)}
+              />
+            </div>
+            <div>
+              <CustomSelect
+                id="stock-units-status-filter"
+                label={t('stockUnits.filter.status', 'Status')}
+                options={STATUS_FILTER_OPTIONS}
+                value={statusFilter}
+                onValueChange={setStatusFilter}
+              />
+            </div>
+            <div>
+              <CustomSelect
+                id="stock-units-client-filter"
+                label={t('stockUnits.filter.client', 'Client')}
+                options={CLIENT_FILTER_OPTIONS}
+                value={clientFilter}
+                onValueChange={setClientFilter}
+              />
+            </div>
+            <div className="flex-1">
+              <SearchInput
+                id="stock-units-search-input"
+                className="w-full"
+                value={query}
+                loading={loading}
+                onChange={(e) => setQuery(e.target.value)}
+                onClear={clearSearch}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') runSearch();
+                }}
+                placeholder={searchMode === 'serial' ? t('stockUnits.searchPlaceholder.serial', 'e.g. SSD990-0007') : t('stockUnits.searchPlaceholder.mac', 'e.g. AA:BB:CC:00:00:01')}
+              />
+            </div>
+            <Button id="stock-units-search-button" onClick={runSearch} disabled={loading}>
+              {t('common.search', 'Search')}
+            </Button>
+            <Button id="stock-units-export-csv" variant="outline" onClick={exportCsv} disabled={visibleUnits.length === 0}>
+              {t('stockUnits.exportCsv', 'Export CSV')}
+            </Button>
+          </ListToolbarRow>
+        </ListToolbarSurface>
+        <ListCardBody>
+          {!loading && visibleUnits.length === 0 ? (
+            isFiltered ? (
+              <EmptyState
+                icon={<PackageSearch size={20} />}
+                title={
+                  query.trim()
+                    ? t('stockUnits.empty.noMatchTitle', 'No units match "{{term}}"', { term: query.trim() })
+                    : t('stockUnits.empty.noFilterMatchTitle', 'No units match this filter')
+                }
+                description={t('stockUnits.empty.noMatchDescription', 'Clear the search and filters to see all units.')}
+                action={
+                  <Button id="stock-units-empty-clear" variant="link" onClick={clearFilters}>
+                    {t('stockUnits.empty.clearFilters', 'Clear filters')}
+                  </Button>
+                }
+              />
+            ) : (
+              <EmptyState
+                icon={<PackageSearch size={20} />}
+                title={t('stockUnits.empty.noUnitsTitle', 'No stock units yet')}
+                description={t('stockUnits.empty.noUnitsDescription', 'Serialized units appear here once stock is received against a serialized product.')}
+              />
+            )
+          ) : (
+            <DataTable id="stock-units-table" data={visibleUnits} columns={columns} />
+          )}
+        </ListCardBody>
+      </ListCard>
 
       {restockReturnWithFee && (
         <Dialog
@@ -884,6 +896,6 @@ export function StockUnitsManager({
         onClose={closeUnitDialog}
         locations={locations || []}
       />
-    </div>
+    </ListPage>
   );
 }

@@ -116,7 +116,6 @@
   },
   "assetDashboardClient": {
     "title": "Asset-Arbeitsbereich",
-    "description": "Arbeiten Sie auch bei großen Beständen effizient – mit Filtern, gespeicherten Ansichten und Massenaktionen.",
     "reflection": {
       "label": "Asset-Dashboard"
     },
@@ -1522,7 +1521,6 @@
   },
   "maintenanceCommandCenter": {
     "title": "Wartungsleitstelle",
-    "description": "Der nächste Fälligkeitstermin richtet sich nach dem tatsächlichen Abschlussdatum.",
     "assetsLink": "Assets",
     "notRecorded": "Nicht erfasst",
     "system": "System",
@@ -3121,7 +3119,6 @@
   },
   "checkoutLedger": {
     "title": "Ausgaben",
-    "description": "Alle Ausgaben von Assets, Lizenzen und Lagerbestand: wer was hält, wann die Rückgabe fällig ist und ob die Annahme erfolgt ist.",
     "filters": {
       "itemKind": "Artikelart",
       "holderKind": "Empfängerart",

@@ -12,7 +12,14 @@ import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
 import CustomSelect, { type SelectOption } from '@alga-psa/ui/components/CustomSelect';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
-import { PageHeader } from '@alga-psa/ui/components/PageHeader';
+import {
+  ListCard,
+  ListCardBody,
+  ListPage,
+  ListPageHeading,
+  ListToolbarRow,
+  ListToolbarSurface,
+} from '@alga-psa/ui/components/ListToolbar';
 import { downloadCsv } from '@alga-psa/ui/lib/csv';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { unwrapAssetActionResult } from '../../actions/assetActionErrors';
@@ -319,12 +326,9 @@ export function CheckoutLedger() {
   const exportLabel = tc('actions.exportCsv', { defaultValue: 'Export CSV' });
 
   return (
-    <div id="checkout-ledger-page" className="space-y-4 p-6">
-      <PageHeader
+    <ListPage id="checkout-ledger-page">
+      <ListPageHeading
         title={t('checkoutLedger.title', { defaultValue: 'Checkouts' })}
-        subtitle={t('checkoutLedger.description', {
-          defaultValue: 'Every checkout across assets, licenses and stock: who holds what, when it is due and whether it has been accepted.',
-        })}
         actions={
           <Button
             id="checkout-ledger-export"
@@ -339,124 +343,129 @@ export function CheckoutLedger() {
         }
       />
 
-      <div className="flex flex-wrap items-end gap-3">
-        <CustomSelect
-          id="checkout-ledger-filter-item-kind"
-          label={t('checkoutLedger.filters.itemKind', { defaultValue: 'Item kind' })}
-          options={itemKindOptions}
-          value={itemKind}
-          onValueChange={(value) => { setItemKind(value); resetPage(); }}
-        />
-        <CustomSelect
-          id="checkout-ledger-filter-holder-kind"
-          label={t('checkoutLedger.filters.holderKind', { defaultValue: 'Holder kind' })}
-          options={holderKindOptions}
-          value={holderKind}
-          onValueChange={(value) => { setHolderKind(value); resetPage(); }}
-        />
-        <div className="flex flex-col gap-1">
-          <span className="text-sm font-medium text-[rgb(var(--color-text-700))]">
-            {t('checkoutLedger.filters.client', { defaultValue: 'Client' })}
-          </span>
-          <ClientPicker
-            id="checkout-ledger-filter-client"
-            selectedClientId={clientId}
-            onSelect={(id) => { setClientId(id); resetPage(); }}
-            filterState={clientFilterState}
-            onFilterStateChange={setClientFilterState}
-            clientTypeFilter={clientTypeFilter}
-            onClientTypeFilterChange={setClientTypeFilter}
-            placeholder={t('checkoutLedger.filters.allClients', { defaultValue: 'All clients' })}
-            fitContent
-            triggerVariant="ghost"
-            triggerSize="sm"
-          />
-        </div>
-        <CustomSelect
-          id="checkout-ledger-filter-status"
-          label={t('checkoutLedger.filters.status', { defaultValue: 'Status' })}
-          options={statusOptions}
-          value={status}
-          onValueChange={(value) => { setStatus(value); resetPage(); }}
-        />
-        <CustomSelect
-          id="checkout-ledger-filter-acceptance"
-          label={t('checkoutLedger.filters.acceptance', { defaultValue: 'Acceptance' })}
-          options={acceptanceOptions}
-          value={acceptance}
-          onValueChange={(value) => { setAcceptance(value); resetPage(); }}
-        />
-        <div className="flex flex-col gap-1">
-          <span className="text-sm font-medium text-[rgb(var(--color-text-700))]">
-            {t('checkoutLedger.filters.from', { defaultValue: 'Checked out from' })}
-          </span>
-          <DatePicker
-            id="checkout-ledger-filter-from"
-            value={from}
-            onChange={(date) => { setFrom(date); resetPage(); }}
-            clearable
-          />
-        </div>
-        <div className="flex flex-col gap-1">
-          <span className="text-sm font-medium text-[rgb(var(--color-text-700))]">
-            {t('checkoutLedger.filters.to', { defaultValue: 'Checked out to' })}
-          </span>
-          <DatePicker
-            id="checkout-ledger-filter-to"
-            value={to}
-            onChange={(date) => { setTo(date); resetPage(); }}
-            clearable
-          />
-        </div>
-        {filtersActive ? (
-          <Button id="checkout-ledger-clear-filters" variant="ghost" size="sm" onClick={clearFilters}>
-            {t('checkoutLedger.filters.clear', { defaultValue: 'Clear filters' })}
-          </Button>
-        ) : null}
-      </div>
+      <ListCard>
+        <ListToolbarSurface>
+          <ListToolbarRow className="items-end">
+            <CustomSelect
+              id="checkout-ledger-filter-item-kind"
+              label={t('checkoutLedger.filters.itemKind', { defaultValue: 'Item kind' })}
+              options={itemKindOptions}
+              value={itemKind}
+              onValueChange={(value) => { setItemKind(value); resetPage(); }}
+            />
+            <CustomSelect
+              id="checkout-ledger-filter-holder-kind"
+              label={t('checkoutLedger.filters.holderKind', { defaultValue: 'Holder kind' })}
+              options={holderKindOptions}
+              value={holderKind}
+              onValueChange={(value) => { setHolderKind(value); resetPage(); }}
+            />
+            <div className="flex flex-col gap-label">
+              <span className="text-sm font-medium text-[rgb(var(--color-text-700))]">
+                {t('checkoutLedger.filters.client', { defaultValue: 'Client' })}
+              </span>
+              <ClientPicker
+                id="checkout-ledger-filter-client"
+                selectedClientId={clientId}
+                onSelect={(id) => { setClientId(id); resetPage(); }}
+                filterState={clientFilterState}
+                onFilterStateChange={setClientFilterState}
+                clientTypeFilter={clientTypeFilter}
+                onClientTypeFilterChange={setClientTypeFilter}
+                placeholder={t('checkoutLedger.filters.allClients', { defaultValue: 'All clients' })}
+                fitContent
+                triggerVariant="ghost"
+                triggerSize="sm"
+              />
+            </div>
+            <CustomSelect
+              id="checkout-ledger-filter-status"
+              label={t('checkoutLedger.filters.status', { defaultValue: 'Status' })}
+              options={statusOptions}
+              value={status}
+              onValueChange={(value) => { setStatus(value); resetPage(); }}
+            />
+            <CustomSelect
+              id="checkout-ledger-filter-acceptance"
+              label={t('checkoutLedger.filters.acceptance', { defaultValue: 'Acceptance' })}
+              options={acceptanceOptions}
+              value={acceptance}
+              onValueChange={(value) => { setAcceptance(value); resetPage(); }}
+            />
+            <div className="flex flex-col gap-label">
+              <span className="text-sm font-medium text-[rgb(var(--color-text-700))]">
+                {t('checkoutLedger.filters.from', { defaultValue: 'Checked out from' })}
+              </span>
+              <DatePicker
+                id="checkout-ledger-filter-from"
+                value={from}
+                onChange={(date) => { setFrom(date); resetPage(); }}
+                clearable
+              />
+            </div>
+            <div className="flex flex-col gap-label">
+              <span className="text-sm font-medium text-[rgb(var(--color-text-700))]">
+                {t('checkoutLedger.filters.to', { defaultValue: 'Checked out to' })}
+              </span>
+              <DatePicker
+                id="checkout-ledger-filter-to"
+                value={to}
+                onChange={(date) => { setTo(date); resetPage(); }}
+                clearable
+              />
+            </div>
+            {filtersActive ? (
+              <Button id="checkout-ledger-clear-filters" variant="ghost" size="sm" onClick={clearFilters}>
+                {t('checkoutLedger.filters.clear', { defaultValue: 'Clear filters' })}
+              </Button>
+            ) : null}
+          </ListToolbarRow>
+        </ListToolbarSurface>
+        <ListCardBody>
+          {error ? (
+            <p id="checkout-ledger-error" role="alert" className="text-sm text-[rgb(var(--badge-error-text))]">
+              {error instanceof Error && error.message
+                ? error.message
+                : t('checkoutLedger.loadError', { defaultValue: 'Unable to load the checkout ledger.' })}
+            </p>
+          ) : null}
 
-      {error ? (
-        <p id="checkout-ledger-error" role="alert" className="text-sm text-[rgb(var(--badge-error-text))]">
-          {error instanceof Error && error.message
-            ? error.message
-            : t('checkoutLedger.loadError', { defaultValue: 'Unable to load the checkout ledger.' })}
-        </p>
-      ) : null}
+          {isLoading ? (
+            <p id="checkout-ledger-loading" className="text-sm text-[rgb(var(--color-text-500))]">
+              {t('checkoutLedger.loading', { defaultValue: 'Loading checkouts…' })}
+            </p>
+          ) : null}
 
-      {isLoading ? (
-        <p id="checkout-ledger-loading" className="text-sm text-[rgb(var(--color-text-500))]">
-          {t('checkoutLedger.loading', { defaultValue: 'Loading checkouts…' })}
-        </p>
-      ) : null}
-
-      <DataTable
-        id="checkout-ledger-table"
-        data={rows}
-        columns={columns}
-        pagination
-        currentPage={page}
-        pageSize={pageSize}
-        totalItems={data?.total ?? 0}
-        onPageChange={setPage}
-        onItemsPerPageChange={(size) => { setPageSize(size); setPage(1); }}
-        manualSorting
-        sortBy={sortBy}
-        sortDirection={sortDir}
-        onSortChange={(column, direction) => {
-          if (!SORTABLE.includes(column)) return;
-          setSortBy(column as CheckoutLedgerSortColumn);
-          setSortDir(direction);
-          setPage(1);
-        }}
-      />
-      {!isLoading && !error && rows.length === 0 ? (
-        <p id="checkout-ledger-empty" className="text-sm text-[rgb(var(--color-text-500))]">
-          {filtersActive
-            ? t('checkoutLedger.emptyFiltered', { defaultValue: 'No checkouts match these filters.' })
-            : t('checkoutLedger.empty', { defaultValue: 'No checkouts have been recorded yet.' })}
-        </p>
-      ) : null}
-    </div>
+          <DataTable
+            id="checkout-ledger-table"
+            data={rows}
+            columns={columns}
+            pagination
+            currentPage={page}
+            pageSize={pageSize}
+            totalItems={data?.total ?? 0}
+            onPageChange={setPage}
+            onItemsPerPageChange={(size) => { setPageSize(size); setPage(1); }}
+            manualSorting
+            sortBy={sortBy}
+            sortDirection={sortDir}
+            onSortChange={(column, direction) => {
+              if (!SORTABLE.includes(column)) return;
+              setSortBy(column as CheckoutLedgerSortColumn);
+              setSortDir(direction);
+              setPage(1);
+            }}
+          />
+          {!isLoading && !error && rows.length === 0 ? (
+            <p id="checkout-ledger-empty" className="text-sm text-[rgb(var(--color-text-500))]">
+              {filtersActive
+                ? t('checkoutLedger.emptyFiltered', { defaultValue: 'No checkouts match these filters.' })
+                : t('checkoutLedger.empty', { defaultValue: 'No checkouts have been recorded yet.' })}
+            </p>
+          ) : null}
+        </ListCardBody>
+      </ListCard>
+    </ListPage>
   );
 }
 

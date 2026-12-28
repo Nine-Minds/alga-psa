@@ -7,6 +7,7 @@ import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { BulkActionBar } from '@alga-psa/ui/components/BulkActionBar';
+import { ListPage, ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
 import { Settings, Trash2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { formatISO, parseISO } from 'date-fns';
@@ -36,6 +37,8 @@ interface TimePeriodListProps {
   canManagePeriods?: boolean;
   /** Whether the viewer can open the time settings route. */
   showTimeSettingsLink?: boolean;
+  /** Whose time periods these are; shown between the heading and the list. */
+  subjectPicker?: React.ReactNode;
 }
 
 function formatPeriodRange(startDate: string, endDate: string): string {
@@ -49,6 +52,7 @@ export function TimePeriodList({
   onDeletePeriods,
   canManagePeriods = false,
   showTimeSettingsLink = true,
+  subjectPicker,
 }: TimePeriodListProps) {
   const { t } = useTranslation('msp/time-entry');
   const { formatDate, formatNumber } = useFormatters();
@@ -366,23 +370,21 @@ export function TimePeriodList({
   const columns = removalEnabled ? [selectionColumn, ...baseColumns] : baseColumns;
 
   return (
-    <div className="space-y-4 w-full">
-      <div className="flex justify-between items-center mb-4">
-        <h2 className="text-2xl font-bold">
-          {t('timePeriodList.title', { defaultValue: 'Select a time period' })}
-        </h2>
-        {showTimeSettingsLink && (
+    <ListPage>
+      <ListPageHeading
+        title={t('timePeriodList.title', { defaultValue: 'Select a time period' })}
+        actions={showTimeSettingsLink && (
           <Button
             id="manage-time-periods-button"
             onClick={navigateToTimeSettings}
             variant="soft"
-            className="flex items-center gap-2"
           >
-            <Settings className="h-4 w-4" />
+            <Settings className="mr-2 h-4 w-4" />
             {t('common.actions.manageTimePeriods', { defaultValue: 'Manage time periods' })}
           </Button>
         )}
-      </div>
+      />
+      {subjectPicker && <div className="mb-head">{subjectPicker}</div>}
       <DataTable
         id="time-periods-list"
         data={timePeriods}
@@ -452,6 +454,6 @@ export function TimePeriodList({
           confirmLabel={t('common.actions.remove', { defaultValue: 'Remove' })}
         />
       )}
-    </div>
+    </ListPage>
   );
 }

@@ -1,4 +1,4 @@
-# AMP format v2.11.0
+# AMP format v2.13.0
 
 ## Container
 
@@ -32,7 +32,7 @@ trigger, view, or unexpected column is invalid. A producer does not select nativ
 ## Manifest
 
 `amp_manifest` has exactly one row. Required values include format version
-`2.11.0`, package id, UTC creation time, producer name/version, source system,
+`2.13.0`, package id, UTC creation time, producer name/version, source system,
 `content_sha256`, and `attachments_sha256`. Content hashes entity rows, identifiers, custom fields, attachment ownership metadata and exclusions using
 the canonical ordering rules below. The attachment hash is SHA-256 of UTF-8
 lines for unique content digests sorted by byte order, each line exactly
@@ -85,7 +85,7 @@ storage. The Alga web app's framework may deliver the stream with chunked transf
 
 ## Compatibility and validation
 
-This implementation accepts AMP `2.0.x` through `2.11.x`. AMP 1 SQLite-only files
+This implementation accepts AMP `2.0.x` through `2.13.x`. AMP 1 SQLite-only files
 are not AMP 2 ZIP packages and are rejected; there is no compatibility
 conversion path.
 
@@ -113,6 +113,13 @@ decimals: 2.10 comes after 2.9.
 
 AMP 2.11 adds contract templates with everything a contract made from one gets, and contract
 line presets. The same rules apply with version `2.11.0` (`AMP_211_REQUIRED`).
+
+AMP 2.12 adds the pricing rules of the Enterprise marketplace with their history. The same rules
+apply with version `2.12.0` (`AMP_212_REQUIRED`). An installation may not have these record types.
+A reader accepts the package all the same, restores the rest and reports the records it left out.
+
+AMP 2.13 adds the audit log of recorded changes as `audit_entries`. The same rules apply with version
+`2.13.0` (`AMP_213_REQUIRED`).
 
 A minor version can add optional tables or columns while preserving the
 meaning of existing fields. A column a later minor added (`AMP_ADDITIVE_COLUMNS`) is
@@ -222,7 +229,23 @@ Added in 2.11: `contract_templates`, `contract_template_lines`, `contract_templa
 of a `client_contracts` row. They are written by the tenant-owner export only. See the
 [dictionary](data-dictionary.md#contract-templates-and-line-presets-amp-211).
 
-A 2.7 to 2.10 package is still a complete transfer: it is checked against the tables and
+Added in 2.12: `marketplace_supplier_offers`, `marketplace_offer_costs`,
+`marketplace_pricing_policies`, `marketplace_pricing_policy_versions`,
+`marketplace_pricing_assignments`, `marketplace_pricing_decisions`,
+`marketplace_pricing_publications`, `marketplace_quantity_links`,
+`marketplace_pricing_review_issues`, `marketplace_reconciliation_issues`,
+`marketplace_reconciliation_issue_events`, `marketplace_invoice_evidence`,
+`marketplace_invoice_evidence_segments` and `marketplace_renewal_rules`. They are written by the
+tenant-owner export of an Enterprise workspace only. See the
+[dictionary](data-dictionary.md#marketplace-pricing-amp-212).
+
+Added in 2.13: `audit_entries`, written by the tenant-owner export only. An entry can be about a record or a
+person that no longer exists, so it carries their original ids as text beside the references.
+`record_package_record_id` is set only when that record is in the package, and then resolves in the table
+`record_entity` names (`AMP_INVALID_REFERENCE` otherwise). No other record may point at an audit entry. See the
+[dictionary](data-dictionary.md#audit-log-amp-213).
+
+A 2.7 to 2.12 package is still a complete transfer: it is checked against the tables and
 columns of its own minor, and what it left out is in its exclusions.
 
 A contract service inherits its currency through the line's contract.

@@ -30,7 +30,6 @@
       "description": "Vårt omarbetade faktureringssystem är för närvarande i beta. Du kan stöta på problem eller ofullständiga funktioner. Tack för ditt tålamod medan vi fortsätter att förbättra upplevelsen."
     },
     "errorPrefix": "Fel:",
-    "quoteTemplatesHeading": "Offertmallar",
     "tabs": {
       "quotes": "Offerter",
       "quoteLayouts": "Offertlayouter",
@@ -143,7 +142,6 @@
     "bucketLoadError": "Det gick inte att läsa in timpotternas saldon. Försök igen för att se aktuella saldon.",
     "retryBucketBalances": "Försök läsa in timpotternas saldon igen",
     "bucketHoursOverview": "Översikt över timpotter",
-    "usageRecords": "Förbrukningsposter",
     "actions": {
       "addUsage": "Lägg till förbrukning",
       "updateUsage": "Uppdatera förbrukning",
@@ -396,7 +394,6 @@
     }
   },
   "accountingExports": {
-    "title": "Bokföringsexporter",
     "description": "Skapa exportbatcher, validera mappningar och leverera filer för manuell import till ditt bokföringssystem.",
     "table": {
       "batch": "Batch",
@@ -842,11 +839,6 @@
     "more": "och {{count}} till"
   },
   "payments": {
-    "header": {
-      "title": "AlgaPay-betalningar",
-      "description": "Övervaka indrivningar, utbetalningar, synkroniseringsstatus och granskningskonflikter samt hantera din AlgaPay-handlaranslutning.",
-      "staffDescription": "Övervaka AlgaPay-indrivningar, utbetalningar, synkroniseringsstatus och avstämningskonflikter."
-    },
     "tabs": {
       "collections": "Indrivningar",
       "payouts": "Utbetalningar",
@@ -1514,7 +1506,6 @@
       "unmappedSubjects": "Omappade / tvetydiga objekt",
       "expectedUnusedCapacity": "Förväntad outnyttjad kapacitet"
     },
-    "title": "Ärendekö för marketplace-fakturering",
     "varianceCodes": {
       "expected_pool_residual": "Förväntad återstående poolkapacitet",
       "expected_contracted_commitment": "Förväntat avtalat åtagande",

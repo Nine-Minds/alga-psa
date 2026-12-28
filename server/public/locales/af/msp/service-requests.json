@@ -1,7 +1,6 @@
 {
   "management": {
     "title": "Diensversoeke",
-    "description": "Bestuur konsepdefinisies van diensversoeke en dié wat reeds gepubliseer of geargiveer is.",
     "showArchived": "Wys geargiveerde definisies",
     "showArchivedWithCount": "Wys geargiveerde definisies ({{count}})",
     "createBlank": "Skep leë vorm",
