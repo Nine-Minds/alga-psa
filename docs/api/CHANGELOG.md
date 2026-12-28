@@ -2,6 +2,30 @@
 
 Notable, externally visible changes to the Alga PSA REST API, newest first.
 
+## 2026-12-28 — Vendor bills over REST
+
+**Affected endpoints:** `GET`, `POST /api/v1/inventory/vendor-bills`, `GET /api/v1/inventory/vendor-bills/{billId}`, `POST /api/v1/inventory/vendor-bills/{billId}/status`, `GET /api/v1/inventory/vendor-bills/aging`, `POST /api/v1/inventory/purchase-orders/{poId}/vendor-bills`
+
+**Changes:**
+
+- **New resource.** Integrations can now record what a vendor charged for purchased stock. List bills (filter by `status`, `vendor_id` or `po_id`), fetch one bill with its lines and, for bills linked to a purchase order, its variance against the value received, and create a bill directly with `vendor_id`, `bill_number` and optional `lines`. Permissions use the existing `vendor_bill` resource.
+- **Bill from a purchase order.** `POST /api/v1/inventory/purchase-orders/{poId}/vendor-bills` opens a draft whose lines are the quantities received so far on that order at the order's unit costs. It fails if nothing has been received. The bill always takes the order's currency; a `currency_code` that differs returns `400`.
+- **Linked orders must belong to the vendor.** A directly created bill with a `po_id` from a different vendor returns `400` at `po_id` and writes nothing. A bill number already used for the same vendor is refused.
+- **Status lifecycle.** Bills start as `draft`. `POST .../status` moves `draft` to `open` or `void` and `open` to `paid` or `void`; `paid` and `void` are final, and any other move is refused. Opening a bill queues it for accounting export once the change commits.
+- **Aging.** `GET /api/v1/inventory/vendor-bills/aging` returns every draft and open bill ordered by due date, with its vendor, total, currency and `days_overdue`.
+
+## 2026-12-28 — Purchase orders can be created and changed over REST
+
+**Affected endpoints:** `POST /api/v1/inventory/purchase-orders`, `DELETE /api/v1/inventory/purchase-orders/{poId}`, `POST /api/v1/inventory/purchase-orders/{poId}/lines`, `PUT` and `DELETE /api/v1/inventory/purchase-orders/{poId}/lines/{lineId}`, `POST /api/v1/inventory/purchase-orders/{poId}/submit`, `POST /api/v1/inventory/purchase-orders/{poId}/cancel`
+
+**Changes:**
+
+- **Writes, not just reads and receiving.** Procurement tools can now raise and manage orders through the API instead of only listing them and receiving against them. The writes use the existing `purchase_order` permissions and publish the same inventory events as the screens after the change commits.
+- **Create a draft.** `POST /api/v1/inventory/purchase-orders` takes `vendor_id` and optional `currency_code`, `order_date`, `expected_date`, `ship_to_location_id`, `notes` and `lines` (`service_id`, `quantity_ordered`, optional `unit_cost` in minor units and `cost_currency`). The order currency is the explicit `currency_code` if given; otherwise the currency of the vendor's priced offer for the first line service that has one, in request order; otherwise the tenant's configured currency. If none resolves, the request fails with a field-level `400` at `currency_code`.
+- **Edit lines.** Lines can be added and edited until the order is fully received or cancelled. A line that has already received stock cannot be removed.
+- **Submit.** Only a draft with at least one line, all in the order's currency, can be submitted; submitting moves it to `open`. Stock can be received only after submission.
+- **Cancel and delete.** An order can be cancelled until any stock has been received against it; cancelling an already cancelled order changes nothing. Only drafts can be deleted, and a successful delete returns `204`.
+
 ## 2026-12-27 — Time sheets ignore scalar notes on create and update
 
 The OpenAPI schemas for `POST /api/v1/time-sheets` and `PUT /api/v1/time-sheets/{id}` now list only supported request fields. Clients can still send scalar `notes` with valid requests. The API ignores the value and never saves or returns it. A permitted PUT containing only that field returns the current sheet.
