@@ -20,7 +20,7 @@ const mocks = vi.hoisted(() => ({
     credit_applied: 0,
     payment_method: 'ach_debit' as string | null,
   },
-  permittedProfiles: [] as Array<{ billing_profile_id: string }>,
+  permittedProfiles: null as Set<string> | null,
 }));
 
 vi.mock('@alga-psa/auth', () => ({
@@ -40,10 +40,7 @@ vi.mock('@alga-psa/db', () => ({
     table: (tableName: string) => {
       const query: any = {
         where: () => query,
-        select: () =>
-          tableName.startsWith('client_portal_user_billing_profiles')
-            ? Promise.resolve(mocks.permittedProfiles)
-            : query,
+        select: () => query,
         sum: () => query,
         first: async () =>
           tableName === 'contacts'
@@ -55,6 +52,10 @@ vi.mock('@alga-psa/db', () => ({
       return query;
     },
   }),
+}));
+
+vi.mock('./client-portal-actions/clientBillingProfileAccess', () => ({
+  getPermittedBillingProfileIds: async () => mocks.permittedProfiles,
 }));
 
 vi.mock('@alga-psa/billing/actions/paymentActions', () => ({
@@ -75,7 +76,7 @@ describe('getClientPortalInvoicePaymentLink — AlgaPay hosted link & pending re
     vi.clearAllMocks();
     mocks.invoice.payment_method = 'ach_debit';
     mocks.invoice.billing_profile_id = 'profile-a';
-    mocks.permittedProfiles = [];
+    mocks.permittedProfiles = null;
   });
 
   it('returns the AlgaPay hosted_url for online ach_debit without requiring a public PSA origin', async () => {
@@ -91,7 +92,7 @@ describe('getClientPortalInvoicePaymentLink — AlgaPay hosted link & pending re
 
   it('denies a portal user restricted to Profile A from retrieving the hosted pay link for Profile B', async () => {
     mocks.invoice.billing_profile_id = 'profile-b';
-    mocks.permittedProfiles = [{ billing_profile_id: 'profile-a' }];
+    mocks.permittedProfiles = new Set(['profile-a']);
 
     const result = await getClientPortalInvoicePaymentLink('invoice-algapay-1');
     expect(result).toEqual({

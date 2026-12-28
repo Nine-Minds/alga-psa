@@ -223,7 +223,11 @@ export async function resolveReportClientScope(
           // Compile eagerly so an unmapped optional table cannot postpone a refusal until SQL execution.
           apply(builder.client.queryBuilder());
           builder.andWhere(function optionalAnchor(this: Knex.QueryBuilder) {
-            this.whereNull(`${anchor.alias}.tenant`).orWhere((query) => apply(query));
+            this.whereNull(`${anchor.alias}.tenant`).orWhere((query) => {
+              // Knex omits an empty branch when this anchor's scopes are open.
+              query.whereRaw('1 = 1');
+              apply(query);
+            });
           });
         } else {
           apply(builder);

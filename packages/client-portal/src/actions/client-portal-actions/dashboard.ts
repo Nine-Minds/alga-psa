@@ -2,7 +2,7 @@
 
 /* eslint-disable custom-rules/no-feature-to-feature-imports -- Client portal dashboard actions intentionally compose ticket visibility helpers to keep dashboard counts and recent activity aligned with canonical client portal ticket visibility rules. */
 
-import { createTenantKnex, tenantDb } from '@alga-psa/db';
+import { createTenantKnex, portalInvoiceProfileFilter, tenantDb } from '@alga-psa/db';
 import { withTransaction } from '@alga-psa/db';
 import { Knex } from 'knex';
 import { hasPermission, withAuth, type AuthContext } from '@alga-psa/auth';
@@ -256,12 +256,14 @@ export const getDashboardMetrics = withAuth(async (
         // metrics. They should not silently pivot to recurring coverage dates.
         // Only for roles granted billing:read.
         canReadBilling
-          ? scopedDb.table('invoices')
-              .where({
-                'invoices.client_id': clientId
-              })
-              .whereNull('finalized_at')
-              .count('* as count') as unknown as Promise<Array<{ count: string }>>
+          ? (async () => {
+              const filter = await portalInvoiceProfileFilter(trx, tenant, user, clientId, 'invoices.billing_profile_id');
+              return scopedDb.table('invoices')
+                .where('invoices.client_id', clientId)
+                .whereNull('finalized_at')
+                .modify(filter)
+                .count<{ count: string }[]>('* as count');
+            })()
           : Promise.resolve([{ count: '0' }]),
 
         // Active assets: FR-B5 reads "deployed" from the status registry's
@@ -406,6 +408,7 @@ export const getRecentActivity = withAuth(async (
       // Only for roles granted billing:read.
       let invoices: RecentInvoiceActivityRow[] = [];
       if (canReadBilling) {
+        const filter = await portalInvoiceProfileFilter(trx, tenant, user, clientId, 'inv.billing_profile_id');
         const invoicesQuery = scopedDb.table('invoices as inv')
           .select([
             'inv.invoice_number',
@@ -422,6 +425,7 @@ export const getRecentActivity = withAuth(async (
           .where({
             'inv.client_id': clientId
           })
+          .modify(filter)
           .groupBy('inv.invoice_id', 'inv.invoice_number', 'inv.total_amount', 'inv.currency_code', 'inv.updated_at')
           .orderBy('inv.updated_at', 'desc')
           .limit(3);

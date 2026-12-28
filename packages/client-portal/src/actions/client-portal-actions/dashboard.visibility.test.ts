@@ -16,6 +16,7 @@ vi.mock('@alga-psa/auth', () => ({
 }));
 
 vi.mock('@alga-psa/db', () => ({
+  portalInvoiceProfileFilter: async () => () => {},
   createTenantKnex: (...args: any[]) => createTenantKnexMock(...args),
   withTransaction: (...args: any[]) => withTransactionMock(...args),
   tenantDb: (conn: any, _tenant: string) => ({
@@ -101,6 +102,7 @@ describe('client portal dashboard visibility enforcement', () => {
             whereNull: vi.fn().mockReturnThis(),
             andWhere: vi.fn().mockReturnThis(),
             whereIn: vi.fn().mockReturnThis(),
+            modify: vi.fn().mockReturnThis(),
             count: vi.fn().mockResolvedValue([{ count: 1 }]),
           };
         }

@@ -12,14 +12,14 @@ export const contractRevenueReport: ReportDefinition = {
   version: '1.0.0',
 
   dataResources: {
-    client_contracts: ['billing'],
-    contracts: ['billing'],
+    client_contracts: ['billing', 'contracts'],
+    contracts: ['billing', 'contracts'],
     clients: ['client'],
-    contract_lines: ['billing'],
-    invoice_charges: ['billing'],
-    invoices: ['billing'],
-    invoice_charge_details: ['billing'],
-    invoice_charge_fixed_details: ['billing'],
+    contract_lines: ['billing', 'contracts'],
+    invoice_charges: ['billing', 'contracts'],
+    invoices: ['billing', 'contracts'],
+    invoice_charge_details: ['billing', 'contracts'],
+    invoice_charge_fixed_details: ['billing', 'contracts'],
   },
   permissions: {
     roles: ['admin', 'billing_manager', 'account_manager'],

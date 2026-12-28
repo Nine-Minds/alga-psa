@@ -351,3 +351,8 @@ export {
 export * from './services/acceptance/acceptanceEngine';
 
 export { getClientIdFromPortalUser } from './lib/portalClientIdentity';
+export {
+  getPermittedBillingProfileIdsForPortalUser,
+  portalInvoiceProfileFilter,
+  resolveEffectiveInvoiceBillingProfileId,
+} from './lib/portalBillingProfiles';

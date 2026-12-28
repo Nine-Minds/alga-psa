@@ -17,6 +17,9 @@ import { findReport } from '@alga-psa/reporting/catalog/reportCatalog';
 
 import { createTenantKnex, withTransaction } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
+import { RequestLocalAuthorizationCache } from '@alga-psa/authorization/kernel';
+import { projectReadableTicketRows, TICKET_AUTHORIZATION_COLUMNS } from '@alga-psa/authorization/ticketRecordAuthorization';
+import { canUseTicketFields } from '@alga-psa/authorization/ticketSearchAuthorization';
 import { reportAccessRefusal } from '@alga-psa/reporting/catalog/assertReportAccess';
 import {
   isActionMessageError,
@@ -239,7 +242,9 @@ export const getBreachRateByClient = withAuth(async (
   if (refused) return refused;
 
   return withTransaction(db, async (trx: Knex.Transaction) => {
-    const scopedDb = await clientScopedTenantDb(trx, tenant, user, { reportId: 'sla', dataResources: findReport('sla')?.dataResources ?? {} });
+    const requestCache = new RequestLocalAuthorizationCache();
+    if (!await canUseTicketFields(trx, tenant, user, ['client_id', 'client_name'], requestCache)) return [];
+    const scopedDb = await clientScopedTenantDb(trx, tenant, user, { reportId: 'sla', dataResources: findReport('sla')?.dataResources ?? {}, requestCache });
     let query = scopedDb.table<any>('tickets as t')
       .whereNotNull('t.sla_policy_id')
       .where(function() {
@@ -357,7 +362,8 @@ export const getRecentBreaches = withAuth(async (
   if (refused) return refused;
 
   return withTransaction(db, async (trx: Knex.Transaction) => {
-    const scopedDb = await clientScopedTenantDb(trx, tenant, user, { reportId: 'sla', dataResources: findReport('sla')?.dataResources ?? {} });
+    const requestCache = new RequestLocalAuthorizationCache();
+    const scopedDb = await clientScopedTenantDb(trx, tenant, user, { reportId: 'sla', dataResources: findReport('sla')?.dataResources ?? {}, requestCache });
     let query = scopedDb.table<any>('tickets as t')
       .whereNotNull('t.sla_policy_id')
       .where(function() {
@@ -372,30 +378,38 @@ export const getRecentBreaches = withAuth(async (
 
     const results = await query
       .select(
-        't.ticket_id',
+        ...TICKET_AUTHORIZATION_COLUMNS.map((column) => `t.${column}`),
         't.ticket_number',
-        't.title as ticket_title',
+        't.title',
         'c.client_name',
         'p.priority_name',
-        trx.raw(`COALESCE(u.first_name || ' ' || u.last_name, NULL) as assignee_name`),
+        trx.raw(`COALESCE(u.first_name || ' ' || u.last_name, NULL) as assigned_to_name`),
         't.sla_response_met',
         't.sla_resolution_met',
-        trx.raw(`COALESCE(t.sla_resolution_at, t.sla_response_at, t.updated_at) as breached_at`)
+        't.sla_resolution_at',
+        't.sla_response_at',
+        't.updated_at'
       )
-      .orderBy('breached_at', 'desc')
+      .orderByRaw('COALESCE(t.sla_resolution_at, t.sla_response_at, t.updated_at) DESC')
       .limit(limit);
 
-    return results.map(row => ({
-      ticketId: row.ticket_id,
-      ticketNumber: row.ticket_number,
-      ticketTitle: row.ticket_title,
-      companyName: row.client_name,
-      priorityName: row.priority_name,
-      assigneeName: row.assignee_name?.trim() || null,
-      responseBreached: row.sla_response_met === false,
-      resolutionBreached: row.sla_resolution_met === false,
-      breachedAt: row.breached_at instanceof Date ? row.breached_at.toISOString() : row.breached_at
-    }));
+    const readable = await projectReadableTicketRows(trx, tenant, user, results, requestCache);
+    return readable.map((row) => {
+      const breachedAt = 'sla_resolution_at' in row && 'sla_response_at' in row && 'updated_at' in row
+        ? row.sla_resolution_at ?? row.sla_response_at ?? row.updated_at
+        : null;
+      return {
+        ticketId: row.ticket_id,
+        ticketNumber: row.ticket_number ?? '',
+        ticketTitle: row.title ?? '',
+        companyName: row.client_name ?? '',
+        priorityName: row.priority_name ?? '',
+        assigneeName: row.assigned_to_name?.trim() || null,
+        responseBreached: row.sla_response_met === false,
+        resolutionBreached: row.sla_resolution_met === false,
+        breachedAt: breachedAt instanceof Date ? breachedAt.toISOString() : breachedAt ?? '',
+      };
+    });
   });
 });
 
@@ -416,7 +430,8 @@ export const getTicketsAtRisk = withAuth(async (
   if (refused) return refused;
 
   return withTransaction(db, async (trx: Knex.Transaction) => {
-    const scopedDb = await clientScopedTenantDb(trx, tenant, user, { reportId: 'sla', dataResources: findReport('sla')?.dataResources ?? {} });
+    const requestCache = new RequestLocalAuthorizationCache();
+    const scopedDb = await clientScopedTenantDb(trx, tenant, user, { reportId: 'sla', dataResources: findReport('sla')?.dataResources ?? {}, requestCache });
     const now = new Date();
 
     // Get open tickets with SLA tracking
@@ -441,12 +456,12 @@ export const getTicketsAtRisk = withAuth(async (
         });
       })
       .select(
-        't.ticket_id',
+        ...TICKET_AUTHORIZATION_COLUMNS.map((column) => `t.${column}`),
         't.ticket_number',
-        't.title as ticket_title',
+        't.title',
         'c.client_name',
         'p.priority_name',
-        trx.raw(`COALESCE(u.first_name || ' ' || u.last_name, NULL) as assignee_name`),
+        trx.raw(`COALESCE(u.first_name || ' ' || u.last_name, NULL) as assigned_to_name`),
         't.sla_response_at',
         't.sla_response_due_at',
         't.sla_resolution_due_at',
@@ -462,11 +477,21 @@ export const getTicketsAtRisk = withAuth(async (
 
     const atRiskTickets: ISlaTicketAtRisk[] = [];
 
-    for (const ticket of tickets) {
-      // Check response SLA first (if not yet responded)
-      if (!ticket.sla_response_at && ticket.sla_response_due_at) {
+    const readable = await projectReadableTicketRows(trx, tenant, user, tickets, requestCache);
+    for (const ticket of readable) {
+      if (!('sla_started_at' in ticket)) continue;
+      const startedAt = new Date(ticket.sla_started_at);
+      const detail = {
+        ticketId: ticket.ticket_id,
+        ticketNumber: ticket.ticket_number ?? '',
+        ticketTitle: ticket.title ?? '',
+        companyName: ticket.client_name ?? '',
+        priorityName: ticket.priority_name ?? '',
+        assigneeName: ticket.assigned_to_name?.trim() || null,
+      };
+      // Check response SLA first (if not yet responded).
+      if ('sla_response_at' in ticket && !ticket.sla_response_at && ticket.sla_response_due_at) {
         const dueAt = new Date(ticket.sla_response_due_at);
-        const startedAt = new Date(ticket.sla_started_at);
         const totalMinutes = (dueAt.getTime() - startedAt.getTime()) / (1000 * 60);
         const elapsedMinutes = (now.getTime() - startedAt.getTime()) / (1000 * 60);
         const minutesRemaining = (dueAt.getTime() - now.getTime()) / (1000 * 60);
@@ -475,12 +500,7 @@ export const getTicketsAtRisk = withAuth(async (
         // At risk if > 50% elapsed
         if (percentElapsed >= 50) {
           atRiskTickets.push({
-            ticketId: ticket.ticket_id,
-            ticketNumber: ticket.ticket_number,
-            ticketTitle: ticket.ticket_title,
-            companyName: ticket.client_name,
-            priorityName: ticket.priority_name,
-            assigneeName: ticket.assignee_name?.trim() || null,
+            ...detail,
             minutesRemaining: Math.round(minutesRemaining),
             percentElapsed: Math.round(percentElapsed * 10) / 10,
             slaType: 'response',
@@ -492,7 +512,6 @@ export const getTicketsAtRisk = withAuth(async (
       // Check resolution SLA
       if (ticket.sla_resolution_due_at) {
         const dueAt = new Date(ticket.sla_resolution_due_at);
-        const startedAt = new Date(ticket.sla_started_at);
         const totalMinutes = (dueAt.getTime() - startedAt.getTime()) / (1000 * 60);
         const elapsedMinutes = (now.getTime() - startedAt.getTime()) / (1000 * 60);
         const minutesRemaining = (dueAt.getTime() - now.getTime()) / (1000 * 60);
@@ -501,12 +520,7 @@ export const getTicketsAtRisk = withAuth(async (
         // At risk if > 50% elapsed
         if (percentElapsed >= 50) {
           atRiskTickets.push({
-            ticketId: ticket.ticket_id,
-            ticketNumber: ticket.ticket_number,
-            ticketTitle: ticket.ticket_title,
-            companyName: ticket.client_name,
-            priorityName: ticket.priority_name,
-            assigneeName: ticket.assignee_name?.trim() || null,
+            ...detail,
             minutesRemaining: Math.round(minutesRemaining),
             percentElapsed: Math.round(percentElapsed * 10) / 10,
             slaType: 'resolution',

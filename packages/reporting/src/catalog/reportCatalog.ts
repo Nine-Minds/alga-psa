@@ -408,7 +408,12 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
     fixedWindowDefault: 'Live contract book, revenue year to date',
     // Contracts hang off clients, so every figure can be limited to the viewer's clients.
     clientScope: 'narrowed',
-    dataResources: { client_contracts: ['billing'], contracts: ['billing'], invoice_charges: ['billing'], hour_blocks: ['billing'] },
+    dataResources: {
+      client_contracts: ['billing', 'contracts'],
+      contracts: ['billing', 'contracts'],
+      invoice_charges: ['billing', 'contracts'],
+      hour_blocks: ['billing', 'contracts'],
+    },
     employeeScope: 'none',
   },
   {

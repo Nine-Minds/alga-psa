@@ -12,9 +12,9 @@ export const contractExpirationReport: ReportDefinition = {
   version: '1.0.0',
 
   dataResources: {
-    client_contracts: ['billing'],
-    contract_lines: ['billing'],
-    contracts: ['billing'],
+    client_contracts: ['billing', 'contracts'],
+    contract_lines: ['billing', 'contracts'],
+    contracts: ['billing', 'contracts'],
     clients: ['client'],
   },
   permissions: {

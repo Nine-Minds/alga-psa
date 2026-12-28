@@ -766,11 +766,11 @@ export const getContractReportSummary = withAuth(async (user, { tenant }): Promi
         .select('cc.client_contract_id', 'c.currency_code');
       db.tenantJoin(currencyQuery, 'contracts as c', 'cc.contract_id', 'c.contract_id');
       const currencyRows = (await currencyQuery) as Array<{ client_contract_id: string; currency_code: string }>;
-      const currencyByAssignment = new Map(currencyRows.map((row) => [row.client_contract_id, row.currency_code]));
+      // The scoped assignment query must admit the assignment before its charges enter the summary.
       ytdRevenueByCurrency = aggregateCentsByCurrency(
-        Array.from(ytdByAssignment.entries()).map(([clientContractId, amountCents]) => ({
-          currencyCode: currencyByAssignment.get(clientContractId) ?? 'USD',
-          amountCents,
+        currencyRows.map((row) => ({
+          currencyCode: row.currency_code ?? 'USD',
+          amountCents: ytdByAssignment.get(row.client_contract_id) ?? 0,
         })),
       );
     }

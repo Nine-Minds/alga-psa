@@ -114,6 +114,8 @@ import { findSchedulableReport } from '../../../../../packages/reporting/src/lib
 import { qualifyRecipients } from '../../../../../packages/reporting/src/lib/schedulable/recipients';
 import { buildGhostUsageCsv } from '../../../../../packages/inventory/src/lib/GhostUsageReportCsv';
 import { getGhostUsageReport } from '../../../../../packages/inventory/src/actions/ghostUsageActions';
+import { getBreachRateByClient, getRecentBreaches, getTicketsAtRisk } from '../../../../../packages/sla/src/actions/slaReportingActions';
+import { getContractRevenueReport, getContractExpirationReport, getBucketUsageReport, getContractReportSummary } from '../../../../../packages/billing/src/actions/contractReportActions';
 import { getSlaBreachedTickets } from '../../../../../packages/sla/src/actions/slaBreachReportActions';
 import { getProfitabilitySummary, getTicketProfitability } from '../../../../../packages/billing/src/actions/profitabilityReportActions';
 import { getChargesForBillingProfile, getSpendByBillingProfile } from '../../../../../packages/billing/src/actions/billingProfileReportActions';
@@ -214,16 +216,22 @@ describe('T017: reports and exports honor client scope (real kernel, real DB)', 
     await createBundleAssignment(db, { tenant, bundleId: bundle.bundleId, targetType: 'user', targetId: ids.restricted, actorUserId: ids.admin });
     await setUserClientPortfolio(db, { tenant, userId: ids.restricted, clientIds: [clients.a, clients.b] });
 
-    for (const resourceType of ['ticket', 'time_entry', 'project', 'billing', 'asset']) {
+    for (const resourceType of ['ticket', 'time_entry', 'project', 'billing', 'asset', 'contracts', 'contractsAndBilling']) {
       const userId = await createUser(db, tenant, { user_type: 'internal' });
       resourceReaders[resourceType] = userId;
       const bundle = await createAuthorizationBundle(db, { tenant, name: `${resourceType}-only-${mark}`, actorUserId: ids.admin });
-      await upsertBundleRule(db, {
-        tenant, bundleId: bundle.bundleId, revisionId: bundle.revisionId, resourceType,
-        action: 'read', templateKey: 'selected_clients', actorUserId: ids.admin,
-        ...(resourceType === 'ticket' ? { constraintKey: 'hide_sensitive_fields' } : {}),
-        config: { selectedClientIds: [clients.a], ...(resourceType === 'ticket' ? { redactedFields: ['title', 'client_name'] } : {}) },
-      });
+      const resources = resourceType === 'contractsAndBilling' ? ['contracts', 'billing'] : [resourceType];
+      for (const resource of resources) {
+        await upsertBundleRule(db, {
+          tenant, bundleId: bundle.bundleId, revisionId: bundle.revisionId, resourceType: resource,
+          action: 'read', templateKey: 'selected_clients', actorUserId: ids.admin,
+          ...(resource === 'ticket' ? { constraintKey: 'hide_sensitive_fields' } : {}),
+          config: {
+            selectedClientIds: [resourceType === 'contractsAndBilling' && resource === 'billing' ? clients.b : clients.a],
+            ...(resource === 'ticket' ? { redactedFields: ['title', 'client_name'] } : {}),
+          },
+        });
+      }
       await publishBundleRevision(db, { tenant, bundleId: bundle.bundleId, revisionId: bundle.revisionId, actorUserId: ids.admin });
       await createBundleAssignment(db, { tenant, bundleId: bundle.bundleId, targetType: 'user', targetId: userId, actorUserId: ids.admin });
     }
@@ -681,7 +689,7 @@ describe('T017: reports and exports honor client scope (real kernel, real DB)', 
   });
 
   const scheduleAccess = (
-    reportId: 'profitability' | 'spend-by-billing-profile' | 'inventory-ghost-usage',
+    reportId: 'profitability' | 'spend-by-billing-profile' | 'inventory-ghost-usage' | 'contract-reports',
     clientId?: string,
     dataOwnerId?: string,
   ) => {
@@ -792,6 +800,153 @@ describe('T017: reports and exports honor client scope (real kernel, real DB)', 
         expect.objectContaining({ ticketId: tickets.a, title: `Ticket A ${mark}`, clientName: nameOf('a') }),
         expect.objectContaining({ ticketId: tickets.b }),
       ]),
+    });
+  });
+
+  describe('SLA dashboard ticket field authorization', () => {
+    const startedAt = new Date(Date.now() - 60 * 60_000);
+    const dueAt = new Date(Date.now() + 15 * 60_000);
+    let policy: string;
+
+    beforeAll(async () => {
+      policy = uuidv4();
+      await db('sla_policies').insert({ tenant, sla_policy_id: policy, policy_name: 'Dashboard SLA' });
+      await db('tickets').where({ tenant }).whereIn('ticket_id', [tickets.a, tickets.b]).update({
+        sla_policy_id: policy, sla_response_met: false, sla_started_at: startedAt,
+        sla_response_due_at: dueAt, sla_resolution_due_at: dueAt,
+      });
+    });
+
+    it.each([
+      ['recent breach', getRecentBreaches, [{ ticketId: tickets.a, responseBreached: true }]],
+      ['at risk', getTicketsAtRisk, [{ ticketId: tickets.a, slaType: 'response' }, { ticketId: tickets.a, slaType: 'resolution' }]],
+    ] as const)('projects %s rows before renaming fields', async (_name, run, expectedRows) => {
+      asUser(resourceReaders.ticket);
+      const restricted = await run();
+      expect(restricted).toMatchObject(expectedRows);
+      for (const hidden of [`Ticket A ${mark}`, nameOf('a'), tickets.b]) {
+        expect(JSON.stringify(restricted)).not.toContain(hidden);
+      }
+      asUser(ids.unrestricted);
+      expect(await run()).toEqual(expect.arrayContaining([
+        expect.objectContaining({ ticketId: tickets.a, ticketTitle: `Ticket A ${mark}`, companyName: nameOf('a') }),
+        expect.objectContaining({ ticketId: tickets.b, ticketTitle: `Ticket B ${mark}`, companyName: nameOf('b') }),
+      ]));
+    });
+
+    it('suppresses grouping by a restricted client field', async () => {
+      asUser(resourceReaders.ticket);
+      expect(await getBreachRateByClient()).toEqual([]);
+      asUser(ids.unrestricted);
+      expect(await getBreachRateByClient()).toEqual(expect.arrayContaining(['a', 'b'].map((key) => expect.objectContaining({
+        dimensionName: nameOf(key as 'a' | 'b'), totalTickets: 1, breachedCount: 1, breachRate: 100,
+      }))));
+    });
+
+    afterAll(async () => {
+      await db('tickets').where({ tenant, sla_policy_id: policy }).update({
+        sla_policy_id: null, sla_response_met: null, sla_started_at: null, sla_response_due_at: null, sla_resolution_due_at: null,
+      });
+    });
+  });
+
+  describe('contract reports enforce both contracts and billing scope', () => {
+    const seeded = { a: uuidv4(), b: uuidv4() };
+    const today = new Date().toISOString().slice(0, 10);
+    const expires = new Date(Date.now() + 10 * 86_400_000).toISOString().slice(0, 10);
+    const execute = (id: string) => executeReport({
+      reportId: `contracts.${id}`,
+      parameters: { today, in_30_days: expires, in_90_days: expires },
+      options: { skipCache: true, locale: 'en' },
+    });
+
+    beforeAll(async () => {
+      for (const key of ['a', 'b'] as const) {
+        const contractId = seeded[key];
+        const lineId = uuidv4();
+        const bucketId = uuidv4();
+        const assignmentId = uuidv4();
+        const invoiceId = uuidv4();
+        const billed = key === 'a' ? 12000 : 45000;
+        await db('contracts').insert({
+          tenant, contract_id: contractId, owner_client_id: clients[key], contract_name: `Report contract ${key} ${mark}`,
+          status: 'active', is_template: false, currency_code: 'USD',
+        });
+        await db('client_contracts').insert({
+          tenant, client_contract_id: assignmentId, contract_id: contractId, client_id: clients[key],
+          start_date: today, end_date: expires, is_active: true,
+        });
+        await db('contract_lines').insert({
+          tenant, contract_line_id: lineId, contract_id: contractId, contract_line_name: 'Test bucket line',
+          contract_line_type: 'Bucket', custom_rate: billed, billing_frequency: 'monthly', is_active: true,
+        });
+        await db('contract_line_buckets').insert({
+          tenant, contract_line_id: lineId, bucket_id: bucketId, total_minutes: key === 'a' ? 120 : 300,
+        });
+        await db('bucket_usage').insert({
+          tenant, contract_line_id: lineId, bucket_id: bucketId, client_id: clients[key],
+          period_start: today, period_end: expires, minutes_used: key === 'a' ? 60 : 180, overage_minutes: 0,
+        });
+        await db('invoices').insert({
+          tenant, invoice_id: invoiceId, client_id: clients[key], invoice_number: `CONTRACT-${key}-${mark}`,
+          status: 'sent', invoice_date: today, due_date: today, subtotal: billed, tax: 0, total_amount: billed,
+        });
+        await db('invoice_charges').insert({
+          tenant, item_id: uuidv4(), invoice_id: invoiceId, client_contract_id: assignmentId,
+          description: 'Contract charge', quantity: 1, unit_price: billed, net_amount: billed, tax_amount: 0, total_price: billed,
+        });
+      }
+    });
+
+    it.each([
+      ['revenue', { active_contracts_count: { raw: '2' }, ytd_total_billed: { raw: '57000' } }],
+      ['bucket_usage', { bucket_contracts_count: { raw: '2' }, total_used_minutes: { formatted: '4.0 hours' } }],
+    ] as const)('refuses narrowed registry %s when it has an unsupported metric', async (id, metrics) => {
+      asUser(ids.unrestricted);
+      expect(await execute(id)).toMatchObject({ metrics });
+      for (const resource of ['contracts', 'billing', 'contractsAndBilling']) {
+        asUser(resourceReaders[resource]);
+        expect(await execute(id)).toHaveProperty('actionError');
+      }
+    });
+
+    it.each([
+      ['contracts', '1'],
+      ['billing', '1'],
+      ['contractsAndBilling', '0'],
+    ])('intersects registry expiration scopes for %s', async (resource, count) => {
+      asUser(ids.unrestricted);
+      expect(await execute('expiration')).toMatchObject({ metrics: { expiring_contracts_count: { raw: '2' }, expiring_contracts_revenue: { raw: '57000' } } });
+      asUser(resourceReaders[resource]);
+      expect(await execute('expiration')).toMatchObject({
+        metrics: { expiring_contracts_count: { raw: count }, expiring_contracts_revenue: { formatted: count === '1' ? '$120.00' : '$0.00' } },
+      });
+    });
+
+    it('narrows hosted contract details and year-to-date billing', async () => {
+      for (const resource of ['contracts', 'billing', 'contractsAndBilling', 'unrestricted']) {
+        asUser(resource === 'unrestricted' ? ids.unrestricted : resourceReaders[resource]);
+        const expected = resource === 'unrestricted' ? [clients.a, clients.b]
+          : resource === 'contractsAndBilling' ? [] : [clients.a];
+        for (const action of [getContractRevenueReport, getContractExpirationReport, getBucketUsageReport]) {
+          const rows = await action();
+          expect(Array.isArray(rows)).toBe(true);
+          if (Array.isArray(rows)) expect(rows.map((row) => row.client_id).sort()).toEqual([...expected].sort());
+        }
+        expect(await getContractReportSummary()).toMatchObject({
+          ytdRevenueByCurrency: expected.length ? [{ currencyCode: 'USD', totalCents: expected.length === 2 ? 57000 : 12000 }] : [],
+        });
+      }
+    });
+
+    it.each(['owner', 'recipient'])('refuses a scheduled contract report %s restricted on contracts alone', async (reader) => {
+      asUser(resourceReaders.contracts);
+      expect(await scheduleAccess('contract-reports', undefined, reader === 'recipient' ? ids.unrestricted : undefined))
+        .toMatchObject(reader === 'recipient'
+          ? { users: [], refused: [{ id: resourceReaders.contracts, code: 'client_narrowed_user' }] }
+          : { ok: false, reason: 'client_narrowed_user' });
+      asUser(ids.unrestricted);
+      expect(await scheduleAccess('contract-reports')).toEqual({ ok: true });
     });
   });
 

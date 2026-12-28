@@ -1,6 +1,6 @@
 'use server';
 
-import { createTenantKnex, localDateForInstant, resolveEffectiveTimeZone } from '@alga-psa/db';
+import { createTenantKnex, localDateForInstant, portalInvoiceProfileFilter, resolveEffectiveTimeZone } from '@alga-psa/db';
 import { withTransaction } from '@alga-psa/db';
 import type { IInvoice } from '@alga-psa/types';
 import { z } from 'zod';
@@ -54,6 +54,12 @@ export const getRecentClientInvoices = withAuth(async (
 
   try {
     const invoices: RecentInvoice[] = await withTransaction(knex, async (trx: Knex.Transaction) => {
+      const invoiceQuery = trx('invoices as i').where({ 'i.client_id': clientId, 'i.tenant': tenant });
+      if (user.user_type === 'client') {
+        const filter = await portalInvoiceProfileFilter(trx, tenant, user, clientId, 'i.billing_profile_id');
+        invoiceQuery.whereNot('i.status', 'draft').modify(filter);
+      }
+
       const zone = await resolveEffectiveTimeZone(trx, tenant, user.user_id);
       const today = localDateForInstant(new Date(), zone).toString();
       // `tenant` rides along so the join can match on the distribution key —
@@ -61,12 +67,15 @@ export const getRecentClientInvoices = withAuth(async (
       const netPayments = trx('invoice_payments')
         .modify(whereSettledPayment, today, zone)
         .where({ tenant })
+        .modify((query) => {
+          if (user.user_type === 'client') query.whereIn('invoice_id', invoiceQuery.clone().select('i.invoice_id'));
+        })
         .groupBy('tenant', 'invoice_id')
         .select('tenant', 'invoice_id')
         .sum({ paid_amount: 'amount' })
         .as('ip');
 
-      const rows = await trx('invoices as i')
+      const rows = await invoiceQuery
         .leftJoin(netPayments, function joinNetPayments() {
           this.on('ip.invoice_id', '=', 'i.invoice_id').andOn('ip.tenant', '=', 'i.tenant');
         })
@@ -82,13 +91,6 @@ export const getRecentClientInvoices = withAuth(async (
           'i.finalized_at',
           'ip.paid_amount'
         )
-        .where({
-          'i.client_id': clientId,
-          'i.tenant': tenant,
-        })
-        .modify((query) => {
-          if (user.user_type === 'client') query.whereNot('i.status', 'draft');
-        })
         .orderBy('i.invoice_date', 'desc')
         .limit(limit);
 
