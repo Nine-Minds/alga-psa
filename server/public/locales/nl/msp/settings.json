@@ -5081,6 +5081,7 @@
           "link": "Koppeling",
           "product": "Product"
         },
+        "description": "Wat een bron per uitvoering heeft gelezen: klaargezette pagina’s, afgewezen rijen en waarnemingen, en de contracten waarop dit van invloed is.",
         "loading": "Uitvoeringsgeschiedenis, klaargezette pagina’s en waarnemingen laden...",
         "noObservations": "Nog geen waarnemingen opgeslagen voor deze bron.",
         "noRuns": "Nog geen opname-uitvoeringen vastgelegd voor deze bron.",
@@ -5218,7 +5219,8 @@
         "stale": "Verouderd",
         "removed": "Verwijderd"
       }
-    }
+    },
+    "heading": "Integratie-instellingen"
   },
   "orgChart": {
     "emptyState": "Geen gebruikers beschikbaar.",

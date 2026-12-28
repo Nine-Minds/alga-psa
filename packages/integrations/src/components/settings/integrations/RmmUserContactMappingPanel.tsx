@@ -6,6 +6,7 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { ContactPicker } from '@alga-psa/ui/components/ContactPicker';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
+import { SettingsPart, SettingsRow } from '@alga-psa/ui/components/SettingsSection';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { ColumnDefinition } from '@alga-psa/types';
 import { RMM_CONTACT_ASSIGNMENT_MODES } from '@alga-psa/shared/rmm/contactAssignmentModes';
@@ -59,12 +60,15 @@ export function RmmUserContactMappingPanel({
   clientId,
   contacts,
   idPrefix = 'rmm-user-mapping',
+  organizationName,
 }: {
   /** The organization mapping row; the action derives integration and provider. */
   mappingId: string;
   clientId: string | null;
   contacts: IContact[];
   idPrefix?: string;
+  /** Named in the heading where one group holds the panels of several organizations. */
+  organizationName?: string;
 }) {
   const { t } = useTranslation('msp/integrations');
   const [rows, setRows] = useState<SignedInUserRow[]>([]);
@@ -114,6 +118,7 @@ export function RmmUserContactMappingPanel({
     {
       title: t('integrations.rmm.signedInUsers.columns.user', { defaultValue: 'Signed-in user' }),
       dataIndex: 'key',
+      minWidth: '160px',
       sortable: false,
       render: (_value, row) => (
         <span className="font-mono text-sm" title={row.samples.join(', ')}>{row.rawUser}</span>
@@ -123,6 +128,7 @@ export function RmmUserContactMappingPanel({
       title: t('integrations.rmm.signedInUsers.columns.devices', { defaultValue: 'Devices' }),
       dataIndex: 'deviceCount',
       keep: 3,
+      minWidth: '90px',
       sortable: false,
       render: (value: number) => <span className="text-sm">{value}</span>,
     },
@@ -130,6 +136,7 @@ export function RmmUserContactMappingPanel({
       title: t('integrations.rmm.signedInUsers.columns.method', { defaultValue: 'Matched by' }),
       dataIndex: 'method',
       keep: 2,
+      minWidth: '120px',
       sortable: false,
       render: (_value, row) => <span className="text-sm">{methodLabel(row.method)}</span>,
     },
@@ -137,6 +144,7 @@ export function RmmUserContactMappingPanel({
       title: t('integrations.rmm.signedInUsers.columns.contact', { defaultValue: 'Contact' }),
       dataIndex: 'contactId',
       keep: 1,
+      minWidth: '240px',
       sortable: false,
       render: (_value, row) => (
         <ContactPicker
@@ -148,7 +156,7 @@ export function RmmUserContactMappingPanel({
           disabled={!clientId}
           buttonWidth="fit"
           placeholder={t('integrations.rmm.signedInUsers.selectContact', { defaultValue: 'Select contact' })}
-          className="min-w-[220px]"
+          className="w-full"
         />
       ),
     },
@@ -165,36 +173,33 @@ export function RmmUserContactMappingPanel({
   }
 
   return (
-    <div id={`${idPrefix}-panel`} className="space-y-3">
-      <div className="flex items-center justify-between gap-3">
-        <div>
-          <h4 className="text-sm font-semibold">
-            {t('integrations.rmm.signedInUsers.title', { defaultValue: 'Signed-in users' })}
-          </h4>
-          <p className="text-xs text-[rgb(var(--color-text-500))]">
-            {t('integrations.rmm.signedInUsers.description', {
-              defaultValue: 'The user names this organization’s devices report, and the contact each one resolves to.',
-            })}
+    <div id={`${idPrefix}-panel`}>
+      <SettingsPart
+        title={[organizationName, t('integrations.rmm.signedInUsers.title', { defaultValue: 'Signed-in users' })].filter(Boolean).join(' · ')}
+        help={t('integrations.rmm.signedInUsers.description', {
+          defaultValue: 'The user names this organization’s devices report, and the contact each one resolves to.',
+        })}
+      >
+        {error ? (
+          <Alert variant="destructive">
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        ) : null}
+
+        {rows.length === 0 ? (
+          <p className="text-sm text-[rgb(var(--color-text-500))]">
+            {t('integrations.rmm.signedInUsers.empty', { defaultValue: 'No signed-in users reported yet.' })}
           </p>
-        </div>
-        <Button id={`${idPrefix}-refresh`} variant="ghost" size="sm" disabled={loading} onClick={() => void load()}>
-          {t('integrations.rmm.signedInUsers.refresh', { defaultValue: 'Refresh' })}
-        </Button>
-      </div>
+        ) : (
+          <DataTable id={`${idPrefix}-table`} data={rows} columns={columns} pagination={false} />
+        )}
 
-      {error ? (
-        <Alert variant="destructive">
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      ) : null}
-
-      {rows.length === 0 ? (
-        <p className="text-sm text-[rgb(var(--color-text-500))]">
-          {t('integrations.rmm.signedInUsers.empty', { defaultValue: 'No signed-in users reported yet.' })}
-        </p>
-      ) : (
-        <DataTable id={`${idPrefix}-table`} data={rows} columns={columns} pagination={false} />
-      )}
+        <SettingsRow>
+          <Button id={`${idPrefix}-refresh`} variant="ghost" size="sm" disabled={loading} onClick={() => void load()}>
+            {t('integrations.rmm.signedInUsers.refresh', { defaultValue: 'Refresh' })}
+          </Button>
+        </SettingsRow>
+      </SettingsPart>
     </div>
   );
 }

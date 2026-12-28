@@ -170,8 +170,8 @@ function violations(found: Scope[], allowances: Allowance[]): string[] {
 }
 
 /**
- * Readers that show named conversations on purpose, having applied the conversation's own access
- * rule.
+ * Readers that intentionally include named conversations and enforce conversation-specific
+ * boundaries before exposing content.
  */
 const CONVERSATION_AWARE_READERS: Allowance[] = [
   {
@@ -191,9 +191,16 @@ const CONVERSATION_AWARE_READERS: Allowance[] = [
   {
     file: 'ee/server/src/lib/conversationAi/context.ts',
     scope: 'loadConversationAiContext',
-    reads: 3,
+    reads: 5,
     guards: 0,
-    reason: 'Reads published ticket-local source candidates and admits text through asker and destination audience checks.',
+    reason: 'Enumerates published membership by tenant, ticket, and selected conversation. Text is admitted through asker and destination audience checks, and whole-conversation synthesis requires every member to pass.',
+  },
+  {
+    file: 'ee/server/src/lib/conversationAi/context.ts',
+    scope: 'lockWholeConversationSnapshot',
+    reads: 2,
+    guards: 0,
+    reason: 'Locks only thread and comment IDs scoped to the tenant, ticket, and selected source during completion revalidation. The locks fence membership changes without exposing message content.',
   },
   {
     file: 'packages/conversations/src/drafts.ts',

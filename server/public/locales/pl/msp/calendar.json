@@ -7,8 +7,6 @@
         "description": "Połącz swój osobisty kalendarz Google lub Microsoft, aby synchronizować przypisane Ci wpisy harmonogramu. Wydarzenia, które tworzysz w Aldze, pojawią się w Twoim kalendarzu zewnętrznym, gdy zostaną Ci przypisane."
       },
       "buttons": {
-        "googleCalendar": "Kalendarz Google",
-        "outlookCalendar": "Kalendarz Outlook",
         "addGoogleCalendar": "Dodaj Google Calendar",
         "addOutlookCalendar": "Dodaj kalendarz Outlook"
       },
@@ -107,6 +105,9 @@
       },
       "errors": {
         "notAuthorized": "Ten dostawca kalendarza nie ukończył jeszcze autoryzacji OAuth. Otwórz jego ustawienia, kliknij Autoryzuj i ponów synchronizację."
+      },
+      "connection": {
+        "description": "Jak ten kalendarz jest połączony, w którym kierunku się synchronizuje i kiedy ostatnio był synchronizowany."
       }
     },
     "sync": {

@@ -5081,6 +5081,7 @@
           "link": "Link",
           "product": "Product"
         },
+        "description": "What one source read, run by run: its staged pages, rejected rows and observations, and the contracts it affects.",
         "loading": "Loading run history, staged pages, and observations...",
         "noObservations": "No observations stored for this source yet.",
         "noRuns": "No ingestion runs recorded for this source yet.",
@@ -5218,7 +5219,8 @@
         "stale": "Stale",
         "removed": "Removed"
       }
-    }
+    },
+    "heading": "Integration settings"
   },
   "orgChart": {
     "emptyState": "No users available.",
