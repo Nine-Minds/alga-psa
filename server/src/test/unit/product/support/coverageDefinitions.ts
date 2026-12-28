@@ -122,6 +122,8 @@ export const AUTHORIZATION_ENTRY_POINTS: ReadonlySet<string> = new Set([
   'createTicketReadScope', 'createTicketReadScopeFromRules', 'narrowTicketQueryToReadable', 'narrowTicketsToReadable',
   'readableTicketIds', 'authorizeTicketRecordAccess', 'authorizeTicketRecordAccessConcealed', 'createTicketAuthorizationContext',
   'applyTicketReadAuthorizationSql',
+  // The ticket linked to a Service Request, resolved only through a submission the portal caller can read.
+  'resolveServiceRequestLinkedTicket',
   // The conversation engine delegates record authorization to the owner provider, then applies audience visibility.
   'resolveConversationAccess',
   // projects

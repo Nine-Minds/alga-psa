@@ -11,10 +11,7 @@ export function portalPublicTicketComments(trx: Knex, tenant: string, ticketId: 
   const scopedDb = tenantDb(trx, tenant);
   const conversationsQuery = scopedDb.table('comments');
   scopedDb.tenantJoin(conversationsQuery, 'comment_threads as ct', 'comments.thread_id', 'ct.thread_id', { type: 'left' });
-  scopedDb.tenantJoin(conversationsQuery, 'comments as rc', 'rc.comment_id', 'ct.root_comment_id', {
-    type: 'left',
-    on: join => join.andOn('rc.ticket_id', '=', 'comments.ticket_id'),
-  });
+  scopedDb.tenantJoin(conversationsQuery, 'comments as rc', 'rc.comment_id', 'ct.root_comment_id', { type: 'left' });
   return conversationsQuery
     .where({
       'comments.ticket_id': ticketId,
@@ -30,6 +27,9 @@ export function portalPublicTicketComments(trx: Knex, tenant: string, ticketId: 
     .where(function (this: Knex.QueryBuilder) {
       this.whereNull('comments.thread_id').orWhereRaw('?? = ??', ['ct.ticket_id', 'comments.ticket_id']);
     })
+    // Same-ticket root. Citus rejects this comparison inside the outer join; the requester audience
+    // below already needs a root row, so filtering here serves the same comments.
+    .whereRaw('?? = ??', ['rc.ticket_id', 'comments.ticket_id'])
     .whereRaw('?', [mainStreamThreadSql(trx, 'ct')])
     // Audience is an additional restriction (never a grant): thread, root and comment flags must
     // agree on `requester`, so a damaged or relabelled row can only narrow what the portal sees.

@@ -252,17 +252,17 @@ describe('Ticket bundling client portal author resolution', () => {
 
   it('selects no master ticket columns when loading portal conversations', () => {
     const source = fs.readFileSync(
-      path.resolve(__dirname, '../../../../packages/client-portal/src/actions/client-portal-actions/client-tickets.ts'),
+      path.resolve(__dirname, '../../../../packages/client-portal/src/lib/clientTicketConversation.server.ts'),
       'utf8'
     );
-    const start = source.indexOf('const conversationsQuery = scopedDb.table(');
-    const end = source.indexOf('const [ticket, conversations, documents, users, linkedAssets]', start);
+    const start = source.indexOf('export function portalPublicTicketComments(');
+    const end = source.indexOf('export function portalConversationUsers(', start);
 
     expect(start).toBeGreaterThanOrEqual(0);
     expect(end).toBeGreaterThan(start);
 
     const section = source.slice(start, end);
-    expect(section).toContain("scopedDb.tenantJoin(conversationsQuery, 'ticket_bundle_mirrors as bm'");
+    expect(section).toContain("tenantJoin(query, 'ticket_bundle_mirrors as bm'");
     expect(section).toContain("'bm.source_comment_id as bundle_mirror_source_comment_id'");
     expect(section).not.toContain('tickets as mt');
     expect(section).not.toContain('master_ticket_id');

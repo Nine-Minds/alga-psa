@@ -304,11 +304,10 @@ export async function canReadCommentAttachment(
   if (!await db.table('documents').where({ document_id: documentId, is_client_visible: true }).first('document_id')) return false;
   const query = db.table('comments as c').where({ 'c.comment_id': row.comment_id, 'c.ticket_id': row.ticket_id });
   db.tenantJoin(query, 'comment_threads as ct', 'ct.thread_id', 'c.thread_id');
-  db.tenantJoin(query, 'comments as rc', 'rc.comment_id', 'ct.root_comment_id', {
-    type: 'left',
-    on: join => join.andOn('rc.ticket_id', '=', 'c.ticket_id'),
-  });
+  db.tenantJoin(query, 'comments as rc', 'rc.comment_id', 'ct.root_comment_id', { type: 'left' });
   return Boolean(await query
+    // Citus rejects this comparison inside the outer join. The requester audience needs a root row anyway.
+    .whereRaw('?? = ??', ['rc.ticket_id', 'c.ticket_id'])
     .whereRaw('?', [mainStreamThreadSql(conn, 'ct')])
     .whereRaw('?', [
       commentAudienceVisibleSql(conn, { kind: 'requester', tenant }, { thread: 'ct', root: 'rc', comment: 'c', ownerTenant: 'c.tenant' }),
