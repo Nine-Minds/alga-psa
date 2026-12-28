@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { hasPendingDirectCheckout, hasUnresolvedDirectCollection } from '@alga-psa/billing/services/directCollectionState';
 import { listUnresolvedStripeCheckoutLinks } from '@alga-psa/billing/services/accountingSync/invoiceTerminalStatusHandlers';
 import { createHash, randomUUID } from 'node:crypto';
@@ -5171,9 +5172,11 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
       const { PaymentService } = await import('../../../../ee/server/src/lib/payments/PaymentService');
       const posting = vi.spyOn(PaymentService.prototype, 'recordAutoPaySuccess');
       try {
+        // A runtime path keeps the worker out of the server project's build graph.
+        const activities = fileURLToPath(new URL(
+          '../../../../ee/temporal-workflows/src/activities/autopay-activities.ts', import.meta.url));
         const result = caller === 'activity'
-          ? await (await import('../../../../ee/temporal-workflows/src/activities/autopay-activities'))
-            .reconcileAutopayAttempt({ tenantId: tenant, invoiceId, attemptId })
+          ? await (await import(activities)).reconcileAutopayAttempt({ tenantId: tenant, invoiceId, attemptId })
           : await autopay.reconcileAttempt(attemptId);
         expect(result).toEqual({ status: 'succeeded' });
         expect(await posting.mock.results[0].value).toMatchObject({ success: false });
