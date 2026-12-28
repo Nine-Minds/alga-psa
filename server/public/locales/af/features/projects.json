@@ -2334,6 +2334,7 @@
   "allOpenProjects": "Alle oop projekte",
   "allClosedProjects": "Alle afgeslote projekte",
   "taskList": {
+    "hiddenName": "Taaknaam versteek",
     "clickToEdit": "Klik om te wysig"
   },
   "taskCompletionHelp": "Wys die persentasie voltooide take in die hele projek"

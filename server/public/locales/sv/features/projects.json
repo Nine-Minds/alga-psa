@@ -2334,6 +2334,7 @@
   "allOpenProjects": "Alla öppna projekt",
   "allClosedProjects": "Alla avslutade projekt",
   "taskList": {
+    "hiddenName": "Uppgiftsnamnet är dolt",
     "clickToEdit": "Klicka för att redigera"
   },
   "taskCompletionHelp": "Visar andelen slutförda uppgifter i hela projektet"
