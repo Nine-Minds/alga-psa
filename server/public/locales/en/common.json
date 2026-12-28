@@ -1792,7 +1792,6 @@
       "returnLink": "Return to AlgaPSA"
     },
     "descriptions": {
-      "emailLogs": "Review outbound email activity and troubleshoot notification delivery.",
       "accountManagement": "Manage your plan, licenses, add-ons and payment details."
     }
   },
@@ -2149,6 +2148,11 @@
     "empty": "No email notification categories available."
   },
   "listViews": {
+    "columnChooser": {
+      "title": "Columns",
+      "moveUp": "Move {{column}} up",
+      "moveDown": "Move {{column}} down"
+    },
     "defaultView": "Default view",
     "unsavedChanges": "This view has unsaved changes",
     "searchPlaceholder": "Search views",

@@ -1792,7 +1792,6 @@
       "returnLink": "Torna ad AlgaPSA"
     },
     "descriptions": {
-      "emailLogs": "Esamina l'attività delle email in uscita e risolvi i problemi di consegna delle notifiche.",
       "accountManagement": "Gestisci il piano, le licenze, i componenti aggiuntivi e i dati di pagamento."
     }
   },
@@ -2149,6 +2148,11 @@
     "empty": "Nessuna categoria di notifiche email disponibile."
   },
   "listViews": {
+    "columnChooser": {
+      "title": "Colonne",
+      "moveUp": "Sposta {{column}} verso l’alto",
+      "moveDown": "Sposta {{column}} verso il basso"
+    },
     "defaultView": "Vista predefinita",
     "unsavedChanges": "Questa vista ha modifiche non salvate",
     "searchPlaceholder": "Cerca viste",

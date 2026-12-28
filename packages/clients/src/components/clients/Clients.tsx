@@ -5,7 +5,14 @@ import { formatPhoneForDisplay, formatPhoneLabel } from '@alga-psa/validation';
 import { ITag } from '@alga-psa/types';
 import { Button } from '@alga-psa/ui/components/Button';
 import { BulkActionBar } from '@alga-psa/ui/components/BulkActionBar';
-import { Checkbox } from '@alga-psa/ui/components/Checkbox';
+import {
+  ListPage,
+  ListPageActions,
+  ListPageHeading,
+  ListToolbarEnd,
+  ListToolbarRow,
+  ListToolbarSelectAll,
+} from '@alga-psa/ui/components/ListToolbar';
 import { usePrintAction } from '@alga-psa/ui/components/PrintButton';
 import {
   PrintOptionsDialog,
@@ -55,6 +62,8 @@ import {
 } from '@alga-psa/ui/lib/errorHandling';
 import { useListViews } from '@alga-psa/list-views/hooks';
 import { ListViewPicker } from '@alga-psa/list-views/components';
+import { ListColumnChooser } from '../ListColumnChooser';
+import { CLIENT_LIST_COLUMNS, normalizeListColumns, type ListColumnPreferences } from '../../lib/clientListColumns';
 import {
   createClientListViewAdapter,
   type ClientListLiveState,
@@ -110,6 +119,7 @@ interface ClientResultsProps {
   viewMode: 'grid' | 'list';
   selectedClients: string[];
   onSelectionChange: (clientIds: string[]) => void;
+  onSelectAll: () => void;
   onCheckboxChange: (clientId: string) => void;
   onEditClient: (clientId: string) => void;
   onDeleteClient: (client: IClient) => void;
@@ -129,6 +139,7 @@ interface ClientResultsProps {
   onSortChange?: (sortBy: string, sortDirection: 'asc' | 'desc') => void;
   columnSizing?: Record<string, number>;
   onColumnSizingChange?: (columnSizing: Record<string, number>) => void;
+  tableColumns: ListColumnPreferences;
 }
 
 const ClientResults = memo(({
@@ -142,6 +153,7 @@ const ClientResults = memo(({
   viewMode,
   selectedClients,
   onSelectionChange,
+  onSelectAll,
   onCheckboxChange,
   onEditClient,
   onDeleteClient,
@@ -161,6 +173,7 @@ const ClientResults = memo(({
   onSortChange,
   columnSizing,
   onColumnSizingChange,
+  tableColumns,
 }: ClientResultsProps) => {
   const { t } = useTranslation('msp/clients');
   const [page, setPage] = useState(initial?.page);
@@ -274,6 +287,7 @@ const ClientResults = memo(({
           selectedClients={selectedClients}
           filteredClients={filteredClients}
           setSelectedClients={onSelectionChange}
+          onSelectAll={onSelectAll}
           handleEditClient={onEditClient}
           handleDeleteClient={onDeleteClient}
           onQuickView={onQuickView}
@@ -291,6 +305,7 @@ const ClientResults = memo(({
           onSortChange={onSortChange}
           columnSizing={columnSizing}
           onColumnSizingChange={onColumnSizingChange}
+          tableColumns={tableColumns}
         />
         </Suspense>
       )}
@@ -970,6 +985,7 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
   // The filters live in separate pieces of state; they are assembled into one
   // typed live state for capture and spread back out on apply.
   const [columnSizing, setColumnSizing] = useState<Record<string, number> | undefined>(initial?.live.columnSizing);
+  const [tableColumns, setTableColumns] = useState(() => normalizeListColumns(CLIENT_LIST_COLUMNS, initial?.live));
 
   const listViewLive = useMemo<ClientListLiveState>(() => ({
     filters: {
@@ -981,7 +997,8 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
     sort: { by: sortBy, direction: sortDirection },
     pageSize: listPageSize ?? 10,
     columnSizing,
-  }), [filterStatus, clientTypeFilter, lifecycleFilter, selectedTags, sortBy, sortDirection, listPageSize, columnSizing]);
+    ...tableColumns,
+  }), [filterStatus, clientTypeFilter, lifecycleFilter, selectedTags, sortBy, sortDirection, listPageSize, columnSizing, tableColumns]);
 
   const clientListViewAdapter = useMemo(() => createClientListViewAdapter({
     defaultPageSize: 10,
@@ -1001,6 +1018,7 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
     setSortDirection(next.sort.direction);
     setListPageSize(next.pageSize);
     setColumnSizing(next.columnSizing);
+    setTableColumns(normalizeListColumns(CLIENT_LIST_COLUMNS, next));
     setCurrentPage(1);
   }, [setListPageSize]);
 
@@ -1358,19 +1376,23 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
 
   if (viewMode === null || areClientPreferencesLoading) {
     return (
-      <div className="w-full pb-page-edge">
-        <div className="flex justify-end mb-page-head flex-wrap gap-toolbar">
-          {/* Show loading skeleton for controls */}
+      <ListPage>
+        <ListPageHeading title={t('clientsPage.print.title', { defaultValue: 'Clients' })} />
+        <ListToolbarRow className="items-end">
+          {/* Show loading skeleton for controls; one has the line of the filter names, so the row keeps its height */}
           <div className="w-64 h-control bg-[rgb(var(--color-skeleton))] rounded animate-pulse" />
-          <div className="w-64 h-control bg-[rgb(var(--color-skeleton))] rounded animate-pulse" />
+          <div className="w-64">
+            <div className="mb-label h-5 w-32 bg-[rgb(var(--color-skeleton))] rounded animate-pulse" />
+            <div className="h-control bg-[rgb(var(--color-skeleton))] rounded animate-pulse" />
+          </div>
           <div className="w-32 h-control bg-[rgb(var(--color-skeleton))] rounded animate-pulse" />
-        </div>
-      </div>
+        </ListToolbarRow>
+      </ListPage>
     );
   }
 
   return (
-    <div className="flex flex-col min-h-full pb-page-edge">
+    <ListPage>
         {/* Quick Add Client Dialog */}
         <QuickAddClient
           open={isDialogOpen}
@@ -1378,70 +1400,90 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
           onClientAdded={handleClientAdded}
         />
 
-        {/* Actions row */}
-        <div className="flex flex-wrap justify-end items-center mb-page-head gap-toolbar">
-          <div className="flex gap-toolbar">
-            <Button
-              id="create-client-button"
-              onClick={openCreateClient}
-            >
-              {t('clientsPage.createClientShort', { defaultValue: '+ Create client' })}
-            </Button>
-
-            <ShareActionsMenu
-              id="clients-actions-button"
-              aria-label={t('clientsPage.shareTooltip', { defaultValue: 'Print, import and export' })}
-              actions={[
-                {
-                  id: 'clients-actions-print',
-                  icon: Printer,
-                  label: selectedClients.length > 0
-                    ? t('actions.printSelected', {
-                        count: selectedClients.length,
-                        defaultValue: 'Print selected ({{count}})',
-                      })
-                    : t('actions.print', { defaultValue: 'Print' }),
-                  disabled: isPreparingClientPrint,
-                  onSelect: () => { void triggerPrintClients(); },
-                },
-                {
-                  id: 'clients-actions-print-options',
-                  icon: Settings2,
-                  label: t('actions.printOptions', { defaultValue: 'Print options' }),
-                  onSelect: () => setIsPrintOptionsOpen(true),
-                },
-                {
-                  id: 'clients-actions-upload-csv',
-                  icon: Upload,
-                  label: t('common.actions.uploadCsv', { defaultValue: 'Upload CSV' }),
-                  separator: true,
-                  closeOnSelect: true,
-                  onSelect: () => setIsImportDialogOpen(true),
-                },
-                {
-                  id: 'clients-actions-download-csv',
-                  icon: CloudDownload,
-                  label: t('common.actions.downloadCsv', { defaultValue: 'Download CSV' }),
-                  closeOnSelect: true,
-                  onSelect: () => { void handleExportToCSV(); },
-                },
-              ]}
+        <ListPageHeading
+          title={t('clientsPage.print.title', { defaultValue: 'Clients' })}
+          actions={
+            <ListPageActions
+              id="clients-page"
+              controls={
+                <>
+                  <ViewSwitcher
+                    currentView={viewMode}
+                    onChange={(mode) => void handleViewModeChange(mode)}
+                    options={viewOptions}
+                  />
+                  <ShareActionsMenu
+                    id="clients-actions-button"
+                    aria-label={t('clientsPage.shareTooltip', { defaultValue: 'Print, import and export' })}
+                    actions={[
+                      {
+                        id: 'clients-actions-print',
+                        icon: Printer,
+                        label: selectedClients.length > 0
+                          ? t('actions.printSelected', {
+                              count: selectedClients.length,
+                              defaultValue: 'Print selected ({{count}})',
+                            })
+                          : t('actions.print', { defaultValue: 'Print' }),
+                        disabled: isPreparingClientPrint,
+                        onSelect: () => { void triggerPrintClients(); },
+                      },
+                      {
+                        id: 'clients-actions-print-options',
+                        icon: Settings2,
+                        label: t('actions.printOptions', { defaultValue: 'Print options' }),
+                        onSelect: () => setIsPrintOptionsOpen(true),
+                      },
+                      {
+                        id: 'clients-actions-upload-csv',
+                        icon: Upload,
+                        label: t('common.actions.uploadCsv', { defaultValue: 'Upload CSV' }),
+                        separator: true,
+                        closeOnSelect: true,
+                        onSelect: () => setIsImportDialogOpen(true),
+                      },
+                      {
+                        id: 'clients-actions-download-csv',
+                        icon: CloudDownload,
+                        label: t('common.actions.downloadCsv', { defaultValue: 'Download CSV' }),
+                        closeOnSelect: true,
+                        onSelect: () => { void handleExportToCSV(); },
+                      },
+                    ]}
+                  />
+                </>
+              }
+              primary={
+                <Button
+                  id="create-client-button"
+                  onClick={openCreateClient}
+                >
+                  {t('clientsPage.createClientShort', { defaultValue: '+ Create client' })}
+                </Button>
+              }
             />
-          </div>
-
-          <ViewSwitcher
-            currentView={viewMode}
-            onChange={(mode) => void handleViewModeChange(mode)}
-            options={viewOptions}
-          />
-        </div>
+          }
+        />
 
         {/* Grid view drops the card panel: the cards ARE card-surfaced, so a
             card-surfaced container behind them left nothing to see. The table
             keeps it — a table needs a surface to sit on. */}
         <div className={`flex flex-col rounded-lg ${viewMode === 'grid' ? '' : 'bg-card shadow-sm p-card'}`}>
         {/* Filter row */}
-        <div className="flex flex-wrap items-end mb-head gap-x-toolbar gap-y-head">
+        <ListToolbarRow className="mb-head items-end">
+            {viewMode === 'grid' && (
+              <ListToolbarSelectAll
+                id="select-all-clients"
+                checked={selectedClients.length > 0}
+                onChange={handleSelectAll}
+                summary={selectedClients.length > 0 && (isSelectAllMode
+                  ? t('clientsPage.allSelected', {
+                      defaultValue: 'All {{count}} clients selected',
+                      count: selectedClients.length,
+                    })
+                  : formatSelectedSummary(selectedClients.length))}
+              />
+            )}
             <SearchInput
               id="search-clients"
               className="w-64 text-sm"
@@ -1537,31 +1579,19 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
               {t('clientsPage.reset', { defaultValue: 'Reset' })}
             </Button>
 
-            <div className="ml-auto shrink-0">
+            <ListToolbarEnd>
+              {viewMode === 'list' && (
+                <ListColumnChooser
+                  id="clients-column-chooser"
+                  namespace="msp/clients"
+                  catalog={CLIENT_LIST_COLUMNS}
+                  columns={tableColumns}
+                  onChange={setTableColumns}
+                />
+              )}
               <ListViewPicker id="clients-view-picker" controller={listViews} />
-            </div>
-        </div>
-
-      {/* Selection */}
-      <div className="flex items-center gap-8 mb-group-label ms-[calc(var(--ui-space-card-x)+1px)]">
-        <div className="[&>div]:flex [&>div]:items-center">
-          <Checkbox
-            id="select-all-clients"
-            checked={selectedClients.length > 0}
-            onChange={handleSelectAll}
-          />
-        </div>
-        {selectedClients.length > 0 && (
-          <span className="text-sm font-medium text-[rgb(var(--color-text-500))]">
-            {isSelectAllMode
-              ? t('clientsPage.allSelected', {
-                  defaultValue: 'All {{count}} clients selected',
-                  count: selectedClients.length,
-                })
-              : formatSelectedSummary(selectedClients.length)}
-          </span>
-        )}
-      </div>
+            </ListToolbarEnd>
+        </ListToolbarRow>
 
       <div className="app-print-root app-print-only">
         <PrintableTable
@@ -1621,6 +1651,7 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
           setSelectedClients(clientIds);
           setIsSelectAllMode(false);
         }}
+        onSelectAll={handleSelectAll}
         onCheckboxChange={handleCheckboxChange}
         onEditClient={handleEditClient}
         onDeleteClient={handleDeleteClient}
@@ -1648,6 +1679,7 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
         onSortChange={handleSortChange}
         columnSizing={columnSizing}
         onColumnSizingChange={setColumnSizing}
+        tableColumns={tableColumns}
       />
         </div>
 
@@ -1874,7 +1906,7 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
         )}
       </Drawer>
 
-    </div>
+    </ListPage>
   );
 };
 

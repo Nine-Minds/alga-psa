@@ -523,7 +523,6 @@
         "selectTypePlaceholder": "Sélectionnez le type"
       }
     },
-    "heading": "Préréglages de ligne de contrat",
     "loading": "Chargement des préréglages de ligne de contrat",
     "toast": {
       "contractLinePresetDeletedSuccessfully": "Le préréglage de ligne de contrat a été supprimé avec succès"

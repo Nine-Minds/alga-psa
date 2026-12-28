@@ -40,7 +40,6 @@ import {
 } from '@alga-psa/ui/lib/errorHandling';
 // Import ITaxRate interface
 import { ITaxRate } from '@alga-psa/types'; // Corrected import path if needed
-import { Card, CardContent, CardHeader } from '@alga-psa/ui/components/Card';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
@@ -57,6 +56,15 @@ import {
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
 import { useTranslation, useFormatters } from '@alga-psa/ui/lib/i18n/client';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
+import {
+  ListCard,
+  ListCardBody,
+  ListPage,
+  ListPageActions,
+  ListToolbarRow,
+  ListToolbarSurface,
+} from '@alga-psa/ui/components/ListToolbar';
+import { PageHeaderActions } from '@alga-psa/ui/components/PageHeaderActions';
 
 const BILLING_METHOD_OPTION_VALUES = ['fixed', 'hourly', 'usage'] as const;
 
@@ -1078,161 +1086,155 @@ const ServiceCatalogManager: React.FC = () => {
   const columns = getColumns();
 
   return (
-    <>
-      <Card>
-        <CardHeader>
-          <div className="flex items-center justify-between gap-2">
-            <h3 className="text-lg font-semibold">
-              {t('serviceCatalog.title', { defaultValue: 'Service catalog management' })}
-            </h3>
-            {/* First-class entry point into rate review (plan §3.3). Legacy
-                `unreviewed` lines need a route to reclassification that does
-                not depend on making a price change first. */}
-            <Button
-              id="open-rate-review"
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setIsRateReviewOpen(true)}
-            >
-              {t('priceChangeRollout.reviewRates', { defaultValue: 'Review rates' })}
-            </Button>
-          </div>
-        </CardHeader>
-        <CardContent>
-          {error && <div className="text-red-500 mb-4">{error}</div>}
-          {errorTaxRates && <div className="text-red-500 mb-4">{errorTaxRates}</div>} {/* Show tax rate error */}
-          <div className="space-y-4">
-            <div className="flex justify-between items-center">
-              <div className="flex flex-wrap gap-2">
-                <SearchInput
-                  id="service-catalog-search"
-                  value={searchInputValue}
-                  onInput={(event) => setSearchInputValue(event.currentTarget.value)}
-                  onChange={(event) => setSearchTerm(event.target.value)}
-                  debounceMs={300}
-                  onClear={() => {
-                    setSearchInputValue('');
-                    setSearchTerm('');
-                  }}
-                  placeholder={t('serviceCatalog.filters.searchPlaceholder', {
-                    defaultValue: 'Search services by name, SKU, or description...',
-                  })}
-                  className="w-[280px]"
-                  loading={isLoading && hasLoadedOnce}
-                />
-                {/* Service Type filter */}
-                <CustomSelect
-                  id="service-catalog-service-type-filter"
-                  options={[
-                    { value: 'all', label: t('serviceCatalog.filters.allServiceTypes', { defaultValue: 'All service types' }) },
-                    ...allServiceTypes.map(type => ({
-                      value: type.id,
-                      label: type.name
-                    }))
-                  ]}
-                  value={selectedServiceType}
-                  onValueChange={setSelectedServiceType}
-                  placeholder={t('serviceCatalog.filters.serviceTypePlaceholder', {
-                    defaultValue: 'Filter by service type...'
-                  })}
-                  className="w-[200px]"
-                />
-                <CustomSelect
-                  id="service-catalog-billing-method-filter"
-                  options={[{
-                    value: 'all',
-                    label: t('serviceCatalog.filters.allBillingMethods', { defaultValue: 'All billing methods' })
-                  }, ...billingMethodOptions]}
-                  value={selectedBillingMethod}
-                  onValueChange={setSelectedBillingMethod}
-                  placeholder={t('serviceCatalog.filters.billingMethodPlaceholder', {
-                    defaultValue: 'Filter by billing method...'
-                  })}
-                  className="w-[200px]"
-                />
-              </div>
-              <QuickAddService
-                onServiceAdded={fetchServices}
-                allServiceTypes={allServiceTypes}
-                onServiceTypesChange={fetchAllServiceTypes}
-              /> {/* Pass prop */}
-            </div>
-            {isLoading && services.length === 0 && !hasLoadedOnce ? (
-              <LoadingIndicator
-                layout="stacked"
-                className="py-10 text-muted-foreground"
-                spinnerProps={{ size: 'md' }}
-                text={t('serviceCatalog.loading', { defaultValue: 'Loading services' })}
-              />
-            ) : totalCount === 0 && (searchTerm.trim() || selectedServiceType !== 'all' || selectedBillingMethod !== 'all') ? (
-              <div className="flex flex-col items-center gap-3 py-10 text-center">
-                <p>{t('serviceCatalog.emptySearch', { defaultValue: 'No services match your search.' })}</p>
-                <Button
-                  id="service-catalog-clear-filters-button"
-                  type="button"
-                  variant="outline"
-                  onClick={() => {
-                    setSearchInputValue('');
-                    setSearchTerm('');
-                    setSelectedServiceType('all');
-                    setSelectedBillingMethod('all');
-                  }}
-                >
-                  {t('serviceCatalog.clearFilters', { defaultValue: 'Clear filters' })}
-                </Button>
-              </div>
-            ) : (
-              <DataTable
-                id="service-catalog-manager-table"
-                data={memoizedFilteredServices}
-                columns={columns}
-                pagination={true} // Keep this to enable pagination UI
-                currentPage={currentPage}
-                pageSize={pageSize}
-                totalItems={totalCount} // Pass total count for server-side pagination
-                onPageChange={handlePageChange}
-                onItemsPerPageChange={handlePageSizeChange}
-                manualSorting={true}
-                sortBy={sortBy}
-                sortDirection={sortDirection}
-                onSortChange={handleSortChange}
-                rowClassName={(record: IService) =>
-                  record.service_id && selectedServiceIds.has(record.service_id)
-                    ? 'bg-table-selected'
-                    : ''
-                }
-                onRowClick={(record: IService) => { // Use updated IService
-                  // Store the current page before opening the dialog
-                  const currentPageBeforeDialog = currentPage;
-
-                  // Add optional UI fields if needed when setting state
-                  setEditingService({
-                    ...record,
-                    // sku: record.sku || '', // Example if sku was fetched
-                  });
-                  originalPriceCentsRef.current = Math.round(
-                    Number(record.prices?.[0]?.rate ?? record.default_rate ?? 0),
-                  );
-                  // Initialize editingPrices from service prices or create default entry with tenant currency
-                  const prices = record.prices && record.prices.length > 0
-                    ? record.prices.map(p => ({ currency_code: p.currency_code, rate: p.rate }))
-                    : [{ currency_code: defaultCurrency, rate: record.default_rate ?? 0 }];
-                  setEditingPrices(prices);
-                  // Set rate input for the first/primary price
-                  const primaryRate = prices.length > 0 ? prices[0].rate : record.default_rate;
-                  setRateInput(minorUnitsToRateText(Number(primaryRate ?? 0), prices[0]?.currency_code ?? defaultCurrency));
-                  setIsEditDialogOpen(true);
-
-                  // Ensure the current page is preserved
-                  setCurrentPage(currentPageBeforeDialog);
+    <ListPage edge="shell">
+      <PageHeaderActions>
+        <ListPageActions
+          id="service-catalog"
+          // First-class entry point into rate review (plan §3.3). Legacy
+          // `unreviewed` lines need a route to reclassification that does
+          // not depend on making a price change first.
+          secondary={[{
+            id: 'open-rate-review',
+            label: t('priceChangeRollout.reviewRates', { defaultValue: 'Review rates' }),
+            onSelect: () => setIsRateReviewOpen(true),
+          }]}
+          primary={
+            <QuickAddService
+              onServiceAdded={fetchServices}
+              allServiceTypes={allServiceTypes}
+              onServiceTypesChange={fetchAllServiceTypes}
+            />
+          }
+        />
+      </PageHeaderActions>
+      {error && <div className="text-red-500 mb-block">{error}</div>}
+      {errorTaxRates && <div className="text-red-500 mb-block">{errorTaxRates}</div>} {/* Show tax rate error */}
+      <ListCard>
+        <ListToolbarSurface>
+          <ListToolbarRow>
+            <SearchInput
+              id="service-catalog-search"
+              value={searchInputValue}
+              onInput={(event) => setSearchInputValue(event.currentTarget.value)}
+              onChange={(event) => setSearchTerm(event.target.value)}
+              debounceMs={300}
+              onClear={() => {
+                setSearchInputValue('');
+                setSearchTerm('');
+              }}
+              placeholder={t('serviceCatalog.filters.searchPlaceholder', {
+                defaultValue: 'Search services by name, SKU, or description...',
+              })}
+              className="w-[280px]"
+              loading={isLoading && hasLoadedOnce}
+            />
+            {/* Service Type filter */}
+            <CustomSelect
+              id="service-catalog-service-type-filter"
+              options={[
+                { value: 'all', label: t('serviceCatalog.filters.allServiceTypes', { defaultValue: 'All service types' }) },
+                ...allServiceTypes.map(type => ({
+                  value: type.id,
+                  label: type.name
+                }))
+              ]}
+              value={selectedServiceType}
+              onValueChange={setSelectedServiceType}
+              placeholder={t('serviceCatalog.filters.serviceTypePlaceholder', {
+                defaultValue: 'Filter by service type...'
+              })}
+              className="w-[200px]"
+            />
+            <CustomSelect
+              id="service-catalog-billing-method-filter"
+              options={[{
+                value: 'all',
+                label: t('serviceCatalog.filters.allBillingMethods', { defaultValue: 'All billing methods' })
+              }, ...billingMethodOptions]}
+              value={selectedBillingMethod}
+              onValueChange={setSelectedBillingMethod}
+              placeholder={t('serviceCatalog.filters.billingMethodPlaceholder', {
+                defaultValue: 'Filter by billing method...'
+              })}
+              className="w-[200px]"
+            />
+          </ListToolbarRow>
+        </ListToolbarSurface>
+        <ListCardBody>
+          {isLoading && services.length === 0 && !hasLoadedOnce ? (
+            <LoadingIndicator
+              layout="stacked"
+              className="text-muted-foreground"
+              spinnerProps={{ size: 'md' }}
+              text={t('serviceCatalog.loading', { defaultValue: 'Loading services' })}
+            />
+          ) : totalCount === 0 && (searchTerm.trim() || selectedServiceType !== 'all' || selectedBillingMethod !== 'all') ? (
+            <div className="flex flex-col items-center gap-block p-card text-center">
+              <p>{t('serviceCatalog.emptySearch', { defaultValue: 'No services match your search.' })}</p>
+              <Button
+                id="service-catalog-clear-filters-button"
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setSearchInputValue('');
+                  setSearchTerm('');
+                  setSelectedServiceType('all');
+                  setSelectedBillingMethod('all');
                 }}
-                key={`service-catalog-table-${currentPage}`} // Include currentPage in the key to force proper re-rendering
-              />
-            )}
-          </div>
-        </CardContent>
-      </Card>
+              >
+                {t('serviceCatalog.clearFilters', { defaultValue: 'Clear filters' })}
+              </Button>
+            </div>
+          ) : (
+            <DataTable
+              id="service-catalog-manager-table"
+              data={memoizedFilteredServices}
+              columns={columns}
+              pagination={true} // Keep this to enable pagination UI
+              currentPage={currentPage}
+              pageSize={pageSize}
+              totalItems={totalCount} // Pass total count for server-side pagination
+              onPageChange={handlePageChange}
+              onItemsPerPageChange={handlePageSizeChange}
+              manualSorting={true}
+              sortBy={sortBy}
+              sortDirection={sortDirection}
+              onSortChange={handleSortChange}
+              rowClassName={(record: IService) =>
+                record.service_id && selectedServiceIds.has(record.service_id)
+                  ? 'bg-table-selected'
+                  : ''
+              }
+              onRowClick={(record: IService) => { // Use updated IService
+                // Store the current page before opening the dialog
+                const currentPageBeforeDialog = currentPage;
+
+                // Add optional UI fields if needed when setting state
+                setEditingService({
+                  ...record,
+                  // sku: record.sku || '', // Example if sku was fetched
+                });
+                originalPriceCentsRef.current = Math.round(
+                  Number(record.prices?.[0]?.rate ?? record.default_rate ?? 0),
+                );
+                // Initialize editingPrices from service prices or create default entry with tenant currency
+                const prices = record.prices && record.prices.length > 0
+                  ? record.prices.map(p => ({ currency_code: p.currency_code, rate: p.rate }))
+                  : [{ currency_code: defaultCurrency, rate: record.default_rate ?? 0 }];
+                setEditingPrices(prices);
+                // Set rate input for the first/primary price
+                const primaryRate = prices.length > 0 ? prices[0].rate : record.default_rate;
+                setRateInput(minorUnitsToRateText(Number(primaryRate ?? 0), prices[0]?.currency_code ?? defaultCurrency));
+                setIsEditDialogOpen(true);
+
+                // Ensure the current page is preserved
+                setCurrentPage(currentPageBeforeDialog);
+              }}
+              key={`service-catalog-table-${currentPage}`} // Include currentPage in the key to force proper re-rendering
+            />
+          )}
+        </ListCardBody>
+      </ListCard>
       <BulkActionBar
         idPrefix="service-catalog-bulk-action-bar"
         count={selectedServiceIds.size}
@@ -1768,7 +1770,7 @@ const ServiceCatalogManager: React.FC = () => {
         isOpen={isRateReviewOpen}
         onClose={() => setIsRateReviewOpen(false)}
       />
-    </>
+    </ListPage>
   );
 };
 

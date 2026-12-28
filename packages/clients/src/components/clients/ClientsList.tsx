@@ -18,12 +18,14 @@ import { FormFieldComponent, ButtonComponent } from '@alga-psa/ui/ui-reflection/
 import { CommonActions } from '@alga-psa/ui/ui-reflection/actionBuilders';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { PhoneText } from '@alga-psa/ui/components/PhoneText';
+import { OPTIONAL_CLIENT_COLUMNS, type ListColumnPreferences } from '../../lib/clientListColumns';
 
 
 interface ClientsListProps {
     selectedClients: string[];
     filteredClients: IClient[];
     setSelectedClients: (clients: string[]) => void;
+    onSelectAll: () => void;
     handleEditClient: (clientId: string) => void;
     handleDeleteClient: (client: IClient) => void;
     onQuickView?: (client: IClient) => void;
@@ -41,6 +43,7 @@ interface ClientsListProps {
     onSortChange?: (sortBy: string, sortDirection: 'asc' | 'desc') => void;
     columnSizing?: Record<string, number>;
     onColumnSizingChange?: (columnSizing: Record<string, number>) => void;
+    tableColumns: ListColumnPreferences;
 }
 
 // Component for client selection checkbox
@@ -128,6 +131,7 @@ const ClientsList = ({
   selectedClients,
   filteredClients,
   setSelectedClients,
+  onSelectAll,
   handleEditClient,
   handleDeleteClient,
   onQuickView,
@@ -145,9 +149,11 @@ const ClientsList = ({
   onSortChange,
   columnSizing,
   onColumnSizingChange,
+  tableColumns,
 }: ClientsListProps) => {
   const router = useRouter(); // Get router instance
   const { t } = useTranslation('msp/clients');
+  const { t: tCommon } = useTranslation('common');
   const { formatDate } = useFormatters();
   const selectedClientSet = React.useMemo(() => new Set(selectedClients), [selectedClients]);
   const rangeSelect = useRangeSelection<IClient>({
@@ -164,9 +170,19 @@ const ClientsList = ({
 
     const columns: ColumnDefinition<IClientWithLocation>[] = [
         {
-            title: '',
+            title: (
+                <div className="flex justify-center" onClick={(e) => e.stopPropagation()}>
+                  <Checkbox
+                    id="select-all-clients"
+                    checked={selectedClients.length > 0}
+                    onChange={onSelectAll}
+                    aria-label={tCommon('common.selectAll', { defaultValue: 'Select all' })}
+                  />
+                </div>
+            ),
             dataIndex: 'checkbox',
             width: '5%',
+            sortable: false,
             render: (value: string, record: IClient) => {
                 const isChecked = rangeSelect.isSelected(record.client_id);
                 return (
@@ -294,6 +310,13 @@ const ClientsList = ({
                 );
             },
         },
+        ...OPTIONAL_CLIENT_COLUMNS.map(({ id, labelKey, label }): ColumnDefinition<IClientWithLocation> => ({
+            title: t(labelKey, { defaultValue: label }),
+            dataIndex: id,
+            width: '12%',
+            sortable: false,
+            render: (value: string | null | undefined) => value || t('common.states.na', { defaultValue: 'N/A' }),
+        })),
         {
             title: t('clientsList.actions', { defaultValue: 'Actions' }),
             dataIndex: 'actions',
@@ -373,6 +396,7 @@ const ClientsList = ({
                 onSortChange={onSortChange}
                 columnSizing={columnSizing}
                 onColumnSizingChange={onColumnSizingChange}
+                {...tableColumns}
             />
         </div>
     );

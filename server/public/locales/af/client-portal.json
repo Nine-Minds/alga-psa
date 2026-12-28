@@ -1541,7 +1541,6 @@
       "description": "Wat tydens ’n rondgang by u vestiging gevind is, wat nie gevind is nie en wat nie daar verwag is nie.",
       "detailTitle": "Vestigingsoudit",
       "detailSubtitle": "{{location}} — {{date}}",
-      "intro": "Elke oudit lys die toestelle wat by ’n vestiging gevind is en dié wat nie gevind is nie.",
       "empty": "U verskaffer het nog nie ’n vestigingsoudit met u gedeel nie.",
       "emptyRestricted": "’n Vestigingsoudit dek elke toestel by ’n ligging en word dus slegs gewys aan mense wat al u toestelle kan sien. U toegang is tot sommige van hulle beperk.",
       "truncated": "{{count}} toestelle word gewys, met enige ontbrekende of onverwagte toestelle eerste; die getalle hierbo dek die hele oudit.",

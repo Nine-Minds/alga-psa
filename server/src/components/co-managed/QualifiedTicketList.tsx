@@ -26,8 +26,9 @@ import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { ShareActionsMenu } from '@alga-psa/ui/components/ShareActionsMenu';
 import {
-  LIST_FILTER_DENSITY_PRESETS,
   ListCard,
+  ListCardBody,
+  ListPage,
   ListPageHeading,
   ListToolbarResetButton,
   ListToolbarRow,
@@ -35,6 +36,7 @@ import {
   ListToolbarSurface,
   useDebouncedSearchField,
 } from '@alga-psa/ui/components/ListToolbar';
+import ViewSwitcher from '@alga-psa/ui/components/ViewSwitcher';
 import { useCapability } from '@alga-psa/ui/hooks';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { exportCoManagedTicketQueueAction, getCoManagedTicketQueueAction } from '@/lib/actions/coManagedTicketQueueActions';
@@ -136,7 +138,6 @@ export default function QualifiedTicketList({ scope, presentation, idPrefix = 'c
     presentation.searchQuery,
     searchQuery => { if (searchQuery !== presentation.searchQuery) apply({ searchQuery }); },
   );
-  const density = LIST_FILTER_DENSITY_PRESETS[0];
 
   const exportTickets = useCallback(async () => {
     if (exporting) return;
@@ -280,7 +281,7 @@ export default function QualifiedTicketList({ scope, presentation, idPrefix = 'c
   const selectView = (view: TicketQueueView) => { if (view !== scope.view) apply({ signal: undefined }, switchTicketListView(scope, view)); };
 
   return (
-    <div id={idPrefix} data-automation-id={idPrefix} className="p-6">
+    <ListPage id={idPrefix} data-automation-id={idPrefix}>
       <ListPageHeading
         title={t('coManaged.customerTickets.title', 'Customer tickets')}
         subtitle={t(`coManaged.queue.${scope.view}Description`)}
@@ -298,23 +299,19 @@ export default function QualifiedTicketList({ scope, presentation, idPrefix = 'c
           />
         )}
       />
-      <div role="group" aria-label={t('coManaged.queue.view', 'View')} className="mb-4 inline-flex rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-0.5">
-        {(['working', 'oversight'] as const).map(candidate => (
-          <Button
-            key={candidate}
-            id={`${idPrefix}-view-${candidate}`}
-            type="button"
-            size="sm"
-            variant={scope.view === candidate ? 'soft' : 'ghost'}
-            aria-pressed={scope.view === candidate}
-            onClick={() => selectView(candidate)}
-          >
-            {t(`coManaged.queue.${candidate}`, candidate === 'working' ? 'Working queue' : 'Customer oversight')}
-          </Button>
-        ))}
-      </div>
+      <ViewSwitcher
+        aria-label={t('coManaged.queue.view', 'View')}
+        className="mb-head"
+        currentView={scope.view}
+        onChange={selectView}
+        options={(['working', 'oversight'] as const).map(candidate => ({
+          value: candidate,
+          id: `${idPrefix}-view-${candidate}`,
+          label: t(`coManaged.queue.${candidate}`, candidate === 'working' ? 'Working queue' : 'Customer oversight'),
+        }))}
+      />
       <ListCard>
-        <ListToolbarSurface id={`${idPrefix}-toolbar`} density={density}>
+        <ListToolbarSurface id={`${idPrefix}-toolbar`}>
           <ListToolbarRow>
             <ListToolbarSearchInput
               id={`${idPrefix}-search`}
@@ -342,9 +339,9 @@ export default function QualifiedTicketList({ scope, presentation, idPrefix = 'c
             <ListToolbarResetButton id={`${idPrefix}-reset`} active={isFiltered} label={t('coManaged.queue.reset', 'Reset')} onClick={reset} />
           </ListToolbarRow>
         </ListToolbarSurface>
-        <div className={`${density.filterPadding} pt-0`}>
+        <ListCardBody>
           {error ? (
-            <div role="alert" className="flex flex-wrap items-center gap-3 text-destructive">
+            <div role="alert" className="flex flex-wrap items-center gap-toolbar text-destructive">
               <span>{t(error === 'export' ? 'coManaged.queue.exportError' : 'coManaged.queue.loadError')}</span>
               <Button id={`${idPrefix}-retry`} type="button" variant="outline" size="sm" onClick={() => { setError(null); setRefresh(value => value + 1); }}>
                 {t('coManaged.queue.retry', 'Retry')}
@@ -358,7 +355,7 @@ export default function QualifiedTicketList({ scope, presentation, idPrefix = 'c
                 {t('coManaged.queue.counts', { count: result.totalCount, open: result.openCount, closed: result.closedCount })}
               </p>
               {targets.length > 0 && (
-                <div className="mt-3">
+                <div className="mt-head">
                   <CoManagedTicketHandbackComposer
                     idPrefix={`${idPrefix}-handback`}
                     targets={targets}
@@ -367,11 +364,11 @@ export default function QualifiedTicketList({ scope, presentation, idPrefix = 'c
                 </div>
               )}
               {!result.items.length ? (
-                <p className="mt-4">{isFiltered
+                <p className="mt-head">{isFiltered
                   ? t('coManaged.queue.empty', 'No permitted tickets match these filters.')
                   : t('coManaged.queue.emptyUnfiltered', 'No customer tickets to show yet.')}</p>
               ) : (
-                <div className="mt-3">
+                <div className="mt-head">
                   <DataTable
                     id={`${idPrefix}-table`}
                     data={result.items}
@@ -397,8 +394,8 @@ export default function QualifiedTicketList({ scope, presentation, idPrefix = 'c
               )}
             </>
           )}
-        </div>
+        </ListCardBody>
       </ListCard>
-    </div>
+    </ListPage>
   );
 }

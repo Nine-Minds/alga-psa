@@ -29,6 +29,7 @@ export interface AlgaPayCommandHandlerContext {
   route: ResolvedAlgaPayRoute;
   store: AlgaPaySyncStore;
   clock: () => Date;
+  externalReferenceResolver?: (delegation: AlgapayInvoiceDelegationRow) => string;
 }
 
 export interface AlgaPayCommandExecutionResult {

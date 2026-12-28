@@ -536,14 +536,12 @@ export const DataTable = <T extends object>(props: ExtendedDataTableProps<T>): R
   // Recalculate which columns fit the container (see computeColumnFit for the algorithm).
   // `showAllColumns` bypasses this and renders everything with horizontal scroll.
   useEffect(() => {
-    if (showAllColumns) {
+    // Until the container is measured, render the current configured columns.
+    if (showAllColumns || !containerWidth) {
       setVisibleColumnIds(columns.map(col => getColumnId(col)));
       setFittedSizeOverrides({});
       return;
     }
-    // Not measured yet (e.g. rendered inside a hidden tab) — keep the current set until the
-    // ResizeObserver reports a real width.
-    if (!containerWidth) return;
 
     const { visibleColumnIds: fittedColumnIds, sizeOverrides } = computeColumnFit(columns, containerWidth, columnLayout);
     setFittedSizeOverrides(sizeOverrides);

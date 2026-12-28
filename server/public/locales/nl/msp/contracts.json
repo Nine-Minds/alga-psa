@@ -1326,7 +1326,6 @@
         "renewing": "Verlengend",
         "snoozed": "Uitgesteld"
       },
-      "title": "Aankomende verlengingen",
       "type": {
         "evergreen": "Doorlopend",
         "fixedTerm": "Bepaalde tijd"

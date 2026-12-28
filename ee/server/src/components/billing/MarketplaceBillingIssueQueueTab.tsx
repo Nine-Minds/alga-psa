@@ -19,6 +19,8 @@ import { TextArea } from '@alga-psa/ui/components/TextArea';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import { formatCurrencyFromMinorUnits } from '@alga-psa/core/formatters';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { ListCard, ListPage, ListToolbarRow, ListToolbarSurface } from '@alga-psa/ui/components/ListToolbar';
+import { PageHeaderActions } from '@alga-psa/ui/components/PageHeaderActions';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -27,7 +29,6 @@ import {
   Info,
   Link2,
   RefreshCw,
-  ShieldAlert,
 } from 'lucide-react';
 import type {
   MarketplaceBillingIssueDetailView,
@@ -647,109 +648,98 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
   const systemName = t('marketplaceIssues.issue.system', { defaultValue: 'system' });
 
   return (
-    <div className="space-y-6" id="marketplace-billing-issue-queue">
-      {/* Header & Summary */}
-      <Card>
-        <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <CardTitle className="flex items-center gap-2">
-              <ShieldAlert className="h-5 w-5 text-primary" />
-              {t('marketplaceIssues.title', {
-                defaultValue: 'Marketplace billing issue queue',
-              })}
-            </CardTitle>
-            <CardDescription>
-              {t('marketplaceIssues.description', {
-                defaultValue:
-                  'Compare procurement, assignment/usage, and contract-billed quantities over compatible periods, repair unmapped subjects, and resolve billing holds without disturbing unaffected clients.',
-              })}
-            </CardDescription>
+    <ListPage edge="shell" className="space-y-block" id="marketplace-billing-issue-queue">
+      <PageHeaderActions>
+        <Button
+          id="marketplace-issues-refresh-button"
+          type="button"
+          variant="outline"
+          onClick={() => void loadQueue()}
+          disabled={loading}
+        >
+          <RefreshCw className="mr-2 h-4 w-4" />
+          {t('marketplaceIssues.actions.refresh', { defaultValue: 'Refresh' })}
+        </Button>
+      </PageHeaderActions>
+      <p className="text-sm text-muted-foreground">
+        {t('marketplaceIssues.description', {
+          defaultValue:
+            'Compare procurement, assignment/usage, and contract-billed quantities over compatible periods, repair unmapped subjects, and resolve billing holds without disturbing unaffected clients.',
+        })}
+      </p>
+
+      {!canMutate && (
+        <Alert id="marketplace-issues-readonly-notice">
+          <AlertDescription>
+            {t('marketplaceIssues.readOnlyNotice', {
+              defaultValue:
+                'Read-only view: you can inspect issues, evidence links, and audit history, but billing update permissions are required to map, retry, acknowledge, or resolve exceptions.',
+            })}
+          </AlertDescription>
+        </Alert>
+      )}
+
+      {error && (
+        <Alert variant="destructive" id="marketplace-issues-error">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      )}
+
+      {actionNotice && (
+        <Alert id="marketplace-issues-notice">
+          <AlertDescription>{actionNotice}</AlertDescription>
+        </Alert>
+      )}
+
+      {summary && (
+        <div
+          className="grid grid-cols-2 gap-block sm:grid-cols-3 lg:grid-cols-5"
+          id="marketplace-issues-summary"
+        >
+          <div className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-tile">
+            <p className="text-xs text-muted-foreground">
+              {t('marketplaceIssues.summary.openExceptions', { defaultValue: 'Open exceptions' })}
+            </p>
+            <p className="mt-label text-xl font-semibold">{summary.openIssuesCount}</p>
           </div>
-          <Button
-            id="marketplace-issues-refresh-button"
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => void loadQueue()}
-            disabled={loading}
-          >
-            <RefreshCw className="mr-1.5 h-4 w-4" />
-            {t('marketplaceIssues.actions.refresh', { defaultValue: 'Refresh' })}
-          </Button>
-        </CardHeader>
+          <div className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-tile">
+            <p className="text-xs text-muted-foreground">
+              {t('marketplaceIssues.summary.blockingHolds', {
+                defaultValue: 'Blocking billing holds',
+              })}
+            </p>
+            <p className="mt-label text-xl font-semibold">{summary.blockingHoldsCount}</p>
+          </div>
+          <div className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-tile">
+            <p className="text-xs text-muted-foreground">
+              {t('marketplaceIssues.summary.acknowledgedHeld', {
+                defaultValue: 'Acknowledged (held)',
+              })}
+            </p>
+            <p className="mt-label text-xl font-semibold">{summary.acknowledgedIssuesCount}</p>
+          </div>
+          <div className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-tile">
+            <p className="text-xs text-muted-foreground">
+              {t('marketplaceIssues.summary.unmappedSubjects', {
+                defaultValue: 'Unmapped / ambiguous subjects',
+              })}
+            </p>
+            <p className="mt-label text-xl font-semibold">{summary.openMappingReviewsCount}</p>
+          </div>
+          <div className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-tile">
+            <p className="text-xs text-muted-foreground">
+              {t('marketplaceIssues.summary.expectedUnusedCapacity', {
+                defaultValue: 'Expected unused capacity',
+              })}
+            </p>
+            <p className="mt-label text-xl font-semibold">{summary.expectedVariancesCount}</p>
+          </div>
+        </div>
+      )}
 
-        <CardContent className="space-y-4">
-          {!canMutate && (
-            <Alert id="marketplace-issues-readonly-notice">
-              <AlertDescription>
-                {t('marketplaceIssues.readOnlyNotice', {
-                  defaultValue:
-                    'Read-only view: you can inspect issues, evidence links, and audit history, but billing update permissions are required to map, retry, acknowledge, or resolve exceptions.',
-                })}
-              </AlertDescription>
-            </Alert>
-          )}
-
-          {error && (
-            <Alert variant="destructive" id="marketplace-issues-error">
-              <AlertDescription>{error}</AlertDescription>
-            </Alert>
-          )}
-
-          {actionNotice && (
-            <Alert id="marketplace-issues-notice">
-              <AlertDescription>{actionNotice}</AlertDescription>
-            </Alert>
-          )}
-
-          {summary && (
-            <div
-              className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5"
-              id="marketplace-issues-summary"
-            >
-              <div className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-3">
-                <p className="text-xs text-muted-foreground">
-                  {t('marketplaceIssues.summary.openExceptions', { defaultValue: 'Open exceptions' })}
-                </p>
-                <p className="mt-1 text-xl font-semibold">{summary.openIssuesCount}</p>
-              </div>
-              <div className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-3">
-                <p className="text-xs text-muted-foreground">
-                  {t('marketplaceIssues.summary.blockingHolds', {
-                    defaultValue: 'Blocking billing holds',
-                  })}
-                </p>
-                <p className="mt-1 text-xl font-semibold">{summary.blockingHoldsCount}</p>
-              </div>
-              <div className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-3">
-                <p className="text-xs text-muted-foreground">
-                  {t('marketplaceIssues.summary.acknowledgedHeld', {
-                    defaultValue: 'Acknowledged (held)',
-                  })}
-                </p>
-                <p className="mt-1 text-xl font-semibold">{summary.acknowledgedIssuesCount}</p>
-              </div>
-              <div className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-3">
-                <p className="text-xs text-muted-foreground">
-                  {t('marketplaceIssues.summary.unmappedSubjects', {
-                    defaultValue: 'Unmapped / ambiguous subjects',
-                  })}
-                </p>
-                <p className="mt-1 text-xl font-semibold">{summary.openMappingReviewsCount}</p>
-              </div>
-              <div className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-3">
-                <p className="text-xs text-muted-foreground">
-                  {t('marketplaceIssues.summary.expectedUnusedCapacity', {
-                    defaultValue: 'Expected unused capacity',
-                  })}
-                </p>
-                <p className="mt-1 text-xl font-semibold">{summary.expectedVariancesCount}</p>
-              </div>
-            </div>
-          )}
-
-          {/* Filters */}
-          <div className="flex flex-wrap items-center gap-3">
+      <ListCard>
+        <ListToolbarSurface>
+          <ListToolbarRow>
             <div className="min-w-[200px] flex-1">
               <Input
                 id="marketplace-issues-search-input"
@@ -812,14 +802,14 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
                 {t('marketplaceIssues.filters.warnings', { defaultValue: 'Warnings' })}
               </option>
             </select>
-          </div>
-        </CardContent>
-      </Card>
+          </ListToolbarRow>
+        </ListToolbarSurface>
+      </ListCard>
 
       {/* Section 1: Actionable Reconciliation Exceptions */}
       <Card id="marketplace-actionable-issues-section">
         <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-lg">
+          <CardTitle className="flex items-center gap-toolbar text-lg">
             <AlertTriangle className="h-4 w-4 text-[rgb(var(--color-accent-700))]" />
             {t('marketplaceIssues.sections.actionable', {
               defaultValue: 'Actionable billing exceptions',
@@ -833,29 +823,29 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
         </CardHeader>
         <CardContent>
           {filteredIssues.length === 0 ? (
-            <p className="py-6 text-center text-sm text-muted-foreground" id="marketplace-no-issues">
+            <p className="p-card text-center text-sm text-muted-foreground" id="marketplace-no-issues">
               {t('marketplaceIssues.empty.issues', {
                 defaultValue: 'No actionable billing exceptions match the current filters.',
               })}
             </p>
           ) : (
-            <div className="space-y-4">
+            <div className="space-y-block">
               {filteredIssues.map((issue) => (
                 <div
                   key={issue.issueId}
                   id={`marketplace-issue-card-${issue.issueId}`}
-                  className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-4 space-y-3"
+                  className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-card space-y-head"
                 >
-                  <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-                    <div className="space-y-1">
-                      <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex flex-col gap-toolbar sm:flex-row sm:items-start sm:justify-between">
+                    <div className="space-y-label">
+                      <div className="flex flex-wrap items-center gap-toolbar">
                         <span className="font-semibold">{issue.clientName}</span>
                         <span className="text-muted-foreground">·</span>
                         <span className="font-medium">{issue.contractName}</span>
                         <span className="text-muted-foreground">·</span>
                         <span>{issue.serviceName}</span>
                       </div>
-                      <div className="flex flex-wrap items-center gap-1.5">
+                      <div className="flex flex-wrap items-center gap-label">
                         <Badge variant={getIssueStatusBadgeVariant(issue.status)} size="sm">
                           {issueStatusLabel(t, issue.status)}
                         </Badge>
@@ -910,7 +900,7 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
                   <p className="text-sm">{issue.summary}</p>
 
                   {/* Quantity & Pricing Comparison Strip */}
-                  <div className="grid grid-cols-2 gap-2 rounded-md bg-muted/40 p-3 text-xs sm:grid-cols-5">
+                  <div className="grid grid-cols-2 gap-toolbar rounded-md bg-muted/40 p-tile text-xs sm:grid-cols-5">
                     <div>
                       <span className="text-muted-foreground">
                         {t('marketplaceIssues.issue.procured', { defaultValue: 'Procured' })}
@@ -969,7 +959,7 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
 
                   {/* Acknowledgement / Resolution banner */}
                   {issue.status === 'acknowledged' && issue.acknowledgedReason && (
-                    <div className="rounded-md chip-accent px-3 py-2 text-xs">
+                    <div className="rounded-md chip-accent p-tile text-xs">
                       {issue.blocksBilling
                         ? t('marketplaceIssues.issue.acknowledgedHeldBanner', {
                           defaultValue: 'Acknowledged by {{actor}} on {{date}}: “{{reason}}” — Billing hold remains active; acknowledgement does not supply cost or authorize a held charge.',
@@ -987,7 +977,7 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
                   )}
 
                   {issue.status === 'resolved' && issue.resolutionReason && (
-                    <div className="rounded-md chip-secondary px-3 py-2 text-xs">
+                    <div className="rounded-md chip-secondary p-tile text-xs">
                       {issue.resolutionKind
                         ? t('marketplaceIssues.issue.resolvedKindBanner', {
                           defaultValue: 'Resolved ({{kind}}) by {{actor}} on {{date}}: “{{reason}}”',
@@ -1006,11 +996,11 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
                   )}
 
                   {/* Deep Links */}
-                  <div className="flex flex-wrap items-center gap-3 text-xs">
+                  <div className="flex flex-wrap items-center gap-block text-xs">
                     <a
                       id={`marketplace-issue-contract-link-${issue.issueId}`}
                       href={issue.links.contractHref}
-                      className="inline-flex items-center gap-1 text-primary underline"
+                      className="inline-flex items-center gap-label text-primary underline"
                     >
                       <ExternalLink className="h-3.5 w-3.5" />
                       {t('marketplaceIssues.issue.contractLink', {
@@ -1023,7 +1013,7 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
                       <a
                         id={`marketplace-issue-evidence-link-${issue.issueId}`}
                         href={issue.links.sourceEvidenceHref}
-                        className="inline-flex items-center gap-1 text-primary underline"
+                        className="inline-flex items-center gap-label text-primary underline"
                       >
                         <Link2 className="h-3.5 w-3.5" />
                         {t('marketplaceIssues.issue.sourceEvidence', {
@@ -1041,7 +1031,7 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
                         key={draft.invoiceId}
                         id={`marketplace-issue-draft-link-${issue.issueId}-${draft.invoiceId}`}
                         href={draft.href}
-                        className="inline-flex items-center gap-1 text-primary underline"
+                        className="inline-flex items-center gap-label text-primary underline"
                       >
                         <ExternalLink className="h-3.5 w-3.5" />
                         {t('marketplaceIssues.issue.draftWithAmount', {
@@ -1054,7 +1044,7 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
                   </div>
 
                   {/* Actions */}
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[rgb(var(--color-border-200))] pt-3">
+                  <div className="flex flex-wrap items-center justify-between gap-toolbar border-t border-[rgb(var(--color-border-200))] pt-head">
                     <Button
                       id={`marketplace-issue-history-button-${issue.issueId}`}
                       type="button"
@@ -1070,7 +1060,7 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
                     </Button>
 
                     {canMutate && issue.status !== 'resolved' && (
-                      <div className="flex flex-wrap items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-toolbar">
                         {(issue.supplierOfferId ||
                           (issue.subjectMappingId &&
                             issue.subjectExternalIdentityId &&
@@ -1149,7 +1139,7 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
         </CardHeader>
         <CardContent>
           {filteredReviews.length === 0 ? (
-            <p className="py-4 text-center text-sm text-muted-foreground" id="marketplace-no-reviews">
+            <p className="p-card text-center text-sm text-muted-foreground" id="marketplace-no-reviews">
               {t('marketplaceIssues.empty.reviews', {
                 defaultValue: 'No unmapped or ambiguous subjects require review.',
               })}
@@ -1159,25 +1149,25 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
               <table className="w-full text-left text-sm">
                 <thead className="border-b border-[rgb(var(--color-border-200))] text-xs uppercase text-muted-foreground">
                   <tr>
-                    <th className="py-2 pr-4">
+                    <th className="py-head pe-block">
                       {t('marketplaceIssues.reviews.columns.subject', { defaultValue: 'Subject' })}
                     </th>
-                    <th className="py-2 pr-4">
+                    <th className="py-head pe-block">
                       {t('marketplaceIssues.reviews.columns.kindStatus', {
                         defaultValue: 'Kind / status',
                       })}
                     </th>
-                    <th className="py-2 pr-4">
+                    <th className="py-head pe-block">
                       {t('marketplaceIssues.reviews.columns.sourceReason', {
                         defaultValue: 'Source & reason',
                       })}
                     </th>
-                    <th className="py-2 pr-4">
+                    <th className="py-head pe-block">
                       {t('marketplaceIssues.reviews.columns.affected', {
                         defaultValue: 'Affected contracts & drafts',
                       })}
                     </th>
-                    <th className="py-2 text-right">
+                    <th className="py-head text-right">
                       {t('marketplaceIssues.reviews.columns.action', { defaultValue: 'Action' })}
                     </th>
                   </tr>
@@ -1185,7 +1175,7 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
                 <tbody className="divide-y divide-[rgb(var(--color-border-200))]">
                   {filteredReviews.map((review) => (
                     <tr key={review.reviewId} id={`marketplace-review-row-${review.reviewId}`}>
-                      <td className="py-3 pr-4">
+                      <td className="py-head pe-block">
                         <div className="font-medium">{review.subjectDisplayName}</div>
                         {review.externalSku && (
                           <div className="text-xs text-muted-foreground">
@@ -1196,8 +1186,8 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
                           </div>
                         )}
                       </td>
-                      <td className="py-3 pr-4">
-                        <div className="flex flex-wrap gap-1.5">
+                      <td className="py-head pe-block">
+                        <div className="flex flex-wrap gap-label">
                           <Badge variant="outline" size="sm">
                             {subjectKindLabel(t, review.subjectKind)}
                           </Badge>
@@ -1215,9 +1205,9 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
                           </Badge>
                         </div>
                       </td>
-                      <td className="py-3 pr-4">
+                      <td className="py-head pe-block">
                         <div className="text-xs">{review.reasonDetail}</div>
-                        <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                        <div className="mt-label flex flex-wrap items-center gap-toolbar text-xs text-muted-foreground">
                           {review.connectionDisplayName && (
                             <span>{review.connectionDisplayName}</span>
                           )}
@@ -1240,7 +1230,7 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
                           )}
                         </div>
                       </td>
-                      <td className="py-3 pr-4 text-xs">
+                      <td className="py-head pe-block text-xs">
                         {review.affectedContracts.length === 0 &&
                         review.affectedDraftInvoices.length === 0 ? (
                           <span className="text-muted-foreground">
@@ -1249,7 +1239,7 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
                             })}
                           </span>
                         ) : (
-                          <div className="space-y-1">
+                          <div className="space-y-label">
                             {review.affectedContracts.map((c) => (
                               <div key={c.clientContractId}>
                                 <a
@@ -1278,7 +1268,7 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
                           </div>
                         )}
                       </td>
-                      <td className="py-3 text-right">
+                      <td className="py-head text-right">
                         {canMutate && review.reviewStatus !== 'resolved' ? (
                           <Button
                             id={`marketplace-map-review-button-${review.reviewId}`}
@@ -1309,7 +1299,7 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
       {/* Section 3: Expected Variances / Normal Unused Capacity (strictly separated from exceptions) */}
       <Card id="marketplace-expected-variances-section">
         <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-lg">
+          <CardTitle className="flex items-center gap-toolbar text-lg">
             <Info className="h-4 w-4 text-[rgb(var(--color-primary-700))]" />
             {t('marketplaceIssues.sections.expectedVariances', {
               defaultValue: 'Expected variances & normal unused pool capacity',
@@ -1323,7 +1313,7 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
         </CardHeader>
         <CardContent>
           {expectedVariances.length === 0 ? (
-            <p className="py-4 text-center text-sm text-muted-foreground">
+            <p className="p-card text-center text-sm text-muted-foreground">
               {t('marketplaceIssues.empty.variances', {
                 defaultValue: 'No expected variances or unused pool capacity recorded for active periods.',
               })}
@@ -1333,25 +1323,25 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
               <table className="w-full text-left text-sm">
                 <thead className="border-b border-[rgb(var(--color-border-200))] text-xs uppercase text-muted-foreground">
                   <tr>
-                    <th className="py-2 pr-4">
+                    <th className="py-head pe-block">
                       {t('marketplaceIssues.variances.columns.item', {
                         defaultValue: 'Client / contract / product',
                       })}
                     </th>
-                    <th className="py-2 pr-4">
+                    <th className="py-head pe-block">
                       {t('marketplaceIssues.variances.columns.classification', {
                         defaultValue: 'Classification',
                       })}
                     </th>
-                    <th className="py-2 pr-4">
+                    <th className="py-head pe-block">
                       {t('marketplaceIssues.variances.columns.quantities', {
                         defaultValue: 'Procured vs. assigned / residual',
                       })}
                     </th>
-                    <th className="py-2 pr-4">
+                    <th className="py-head pe-block">
                       {t('marketplaceIssues.variances.columns.period', { defaultValue: 'Period' })}
                     </th>
-                    <th className="py-2 text-right">
+                    <th className="py-head text-right">
                       {t('marketplaceIssues.variances.columns.contract', { defaultValue: 'Contract' })}
                     </th>
                   </tr>
@@ -1359,19 +1349,19 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
                 <tbody className="divide-y divide-[rgb(var(--color-border-200))]">
                   {expectedVariances.map((ev) => (
                     <tr key={`${ev.bindingId}-${ev.code}`}>
-                      <td className="py-3 pr-4">
+                      <td className="py-head pe-block">
                         <div className="font-medium">
                           {ev.clientName} · {ev.contractName}
                         </div>
                         <div className="text-xs text-muted-foreground">{ev.serviceName}</div>
                       </td>
-                      <td className="py-3 pr-4">
+                      <td className="py-head pe-block">
                         <Badge variant="info" size="sm">
                           {varianceCodeLabel(t, ev.code)}
                         </Badge>
-                        <div className="mt-1 text-xs text-muted-foreground">{ev.message}</div>
+                        <div className="mt-label text-xs text-muted-foreground">{ev.message}</div>
                       </td>
-                      <td className="py-3 pr-4 text-xs">
+                      <td className="py-head pe-block text-xs">
                         <div>
                           {t('marketplaceIssues.variances.procured', {
                             defaultValue: 'Procured: {{quantity}}',
@@ -1393,10 +1383,10 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
                           </div>
                         )}
                       </td>
-                      <td className="py-3 pr-4 text-xs text-muted-foreground">
+                      <td className="py-head pe-block text-xs text-muted-foreground">
                         {formatPeriodDay(ev.periodStart)} – {formatPeriodDay(ev.periodEnd)}
                       </td>
-                      <td className="py-3 text-right text-xs">
+                      <td className="py-head text-right text-xs">
                         <a
                           id={`marketplace-expected-contract-${ev.bindingId}`}
                           href={ev.contractHref}
@@ -1419,7 +1409,7 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
       {/* Issue Audit History Detail Card */}
       {selectedIssueId && (
         <Card id="marketplace-issue-history-panel">
-          <CardHeader className="flex flex-row items-center justify-between gap-2">
+          <CardHeader className="flex flex-row items-center justify-between gap-toolbar">
             <div>
               <CardTitle className="text-base">
                 {issueDetail
@@ -1457,7 +1447,7 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
           </CardHeader>
           <CardContent>
             {detailLoading ? (
-              <div className="flex items-center gap-2 py-4 text-sm text-muted-foreground">
+              <div className="flex items-center gap-toolbar p-card text-sm text-muted-foreground">
                 <Spinner size="sm" />
                 <span>
                   {t('marketplaceIssues.history.loading', {
@@ -1466,14 +1456,14 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
                 </span>
               </div>
             ) : issueDetail ? (
-              <ol className="space-y-3" id="marketplace-issue-history-list">
+              <ol className="space-y-head" id="marketplace-issue-history-list">
                 {issueDetail.history.map((entry) => (
                   <li
                     key={entry.historyId}
-                    className="rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-3 text-xs"
+                    className="rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-tile text-xs"
                   >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center justify-between gap-toolbar">
+                      <div className="flex items-center gap-toolbar">
                         <Badge variant="outline" size="sm">
                           #{entry.sequenceNumber} {historyEventLabel(t, entry.eventType)}
                         </Badge>
@@ -1492,9 +1482,9 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
                         {formatDateTime(entry.occurredAt)}
                       </span>
                     </div>
-                    <p className="mt-1.5 text-sm">{entry.reason}</p>
+                    <p className="mt-label text-sm">{entry.reason}</p>
                     {entry.actor && (
-                      <p className="mt-1 text-muted-foreground">
+                      <p className="mt-label text-muted-foreground">
                         {t('marketplaceIssues.history.actor', {
                           defaultValue: 'Actor: {{actor}}',
                           actor: entry.actor,
@@ -1772,7 +1762,7 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
           </form>
         </DialogContent>
       </Dialog>
-    </div>
+    </ListPage>
   );
 };
 
