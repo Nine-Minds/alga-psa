@@ -2,6 +2,18 @@
 
 Notable, externally visible changes to the Alga PSA REST API, newest first.
 
+## 2026-12-28 — Vendor bills over REST
+
+**Affected endpoints:** `GET`, `POST /api/v1/inventory/vendor-bills`, `GET /api/v1/inventory/vendor-bills/{billId}`, `POST /api/v1/inventory/vendor-bills/{billId}/status`, `GET /api/v1/inventory/vendor-bills/aging`, `POST /api/v1/inventory/purchase-orders/{poId}/vendor-bills`
+
+**Changes:**
+
+- **New resource.** Integrations can now record what a vendor charged for purchased stock. List bills (filter by `status`, `vendor_id` or `po_id`), fetch one bill with its lines and, for bills linked to a purchase order, its variance against the value received, and create a bill directly with `vendor_id`, `bill_number` and optional `lines`. Permissions use the existing `vendor_bill` resource.
+- **Bill from a purchase order.** `POST /api/v1/inventory/purchase-orders/{poId}/vendor-bills` opens a draft whose lines are the quantities received so far on that order at the order's unit costs. It fails if nothing has been received. The bill always takes the order's currency; a `currency_code` that differs returns `400`.
+- **Linked orders must belong to the vendor.** A directly created bill with a `po_id` from a different vendor returns `400` at `po_id` and writes nothing. A bill number already used for the same vendor is refused.
+- **Status lifecycle.** Bills start as `draft`. `POST .../status` moves `draft` to `open` or `void` and `open` to `paid` or `void`; `paid` and `void` are final, and any other move is refused. Opening a bill queues it for accounting export once the change commits.
+- **Aging.** `GET /api/v1/inventory/vendor-bills/aging` returns every draft and open bill ordered by due date, with its vendor, total, currency and `days_overdue`.
+
 ## 2026-12-28 — Purchase orders can be created and changed over REST
 
 **Affected endpoints:** `POST /api/v1/inventory/purchase-orders`, `DELETE /api/v1/inventory/purchase-orders/{poId}`, `POST /api/v1/inventory/purchase-orders/{poId}/lines`, `PUT` and `DELETE /api/v1/inventory/purchase-orders/{poId}/lines/{lineId}`, `POST /api/v1/inventory/purchase-orders/{poId}/submit`, `POST /api/v1/inventory/purchase-orders/{poId}/cancel`
