@@ -90,6 +90,7 @@ export interface IContractLineMapping extends TenantEntity {
   cadence_owner?: CadenceOwner;
   billing_frequency?: string;
   location_id?: string | null;
+  billing_profile_id?: string | null;
   created_at?: ISO8601String;
 }
 

@@ -210,6 +210,8 @@ export const createClientLocationSchema = z.object({
   fax_extension: locationFaxExtensionField,
   email: locationEmailField,
   notes: z.string().nullable().optional(),
+  // Pre-fills new tickets and assets at the location; contract charges do not follow it.
+  default_billing_profile_id: uuidSchema.nullable().optional(),
   is_active: z.boolean().optional().default(true)
 });
 
@@ -243,6 +245,7 @@ export const clientLocationResponseSchema = z.object({
   fax_extension: z.string().nullable().optional(),
   email: z.string().nullable(),
   notes: z.string().nullable(),
+  default_billing_profile_id: uuidSchema.nullable().optional(),
   is_active: z.boolean(),
   /** How many contacts work at this location; a non-zero count is why a delete is refused. */
   contact_count: z.number().int().min(0).optional(),

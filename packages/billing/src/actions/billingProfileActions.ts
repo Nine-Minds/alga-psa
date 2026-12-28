@@ -1,6 +1,5 @@
 'use server';
 
-import { lockTenantBilling } from '../lib/billing/billingMutationLock';
 import type { Knex } from 'knex';
 import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import { listPaymentTerms } from '@alga-psa/shared/billingClients/tenantPaymentTerms';
@@ -13,6 +12,7 @@ import {
   listClientBillingProfiles,
   type ClientBillingProfileRow,
 } from '@alga-psa/shared/billingClients/billingProfiles';
+import { setContractLineBillingProfile } from '@alga-psa/shared/billingClients/billingProfileAssignment';
 
 /**
  * Billing-profile reads and assignment for the billing surfaces (F044, F045).
@@ -100,28 +100,8 @@ export const assignContractLineBillingProfile = withAuth(async (
 ): Promise<{ success: true }> => {
   await assertBillingUpdate(user);
   const { knex } = await createTenantKnex();
-  await withTransaction(knex, async (trx: Knex.Transaction) => {
-    await lockTenantBilling(trx, tenant);
-    const db = tenantDb(trx, tenant);
-    if (input.billingProfileId) {
-      const query = db.table('contract_lines');
-      db.tenantJoin(query, 'client_contracts', 'client_contracts.contract_id', 'contract_lines.contract_id');
-      const owner = await query
-        .where({ 'contract_lines.contract_line_id': input.contractLineId })
-        .first('client_contracts.client_id');
-      const profile = await db
-        .table('client_billing_profiles')
-        .where({ billing_profile_id: input.billingProfileId })
-        .first('client_id');
-      if (!owner || !profile || owner.client_id !== profile.client_id) {
-        throw new Error('That billing profile belongs to a different client.');
-      }
-    }
-    await db
-      .table('contract_lines')
-      .where({ contract_line_id: input.contractLineId })
-      .update({ billing_profile_id: input.billingProfileId, updated_at: knex.fn.now() });
-  });
+  await withTransaction(knex, async (trx: Knex.Transaction) =>
+    setContractLineBillingProfile(trx, tenant, input));
   return { success: true };
 });
 

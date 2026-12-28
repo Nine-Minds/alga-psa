@@ -21,6 +21,7 @@ import {
   type BillingProfileRuleCode,
   type ClientBillingProfileSettingsInput,
 } from '@alga-psa/shared/billingClients/billingProfileMutations';
+import { BillingProfileAssignmentError } from '@alga-psa/shared/billingClients/billingProfileAssignment';
 import { assertPaymentTermAssignment, InvalidPaymentTermError } from '@alga-psa/shared/billingClients/paymentTermValidation';
 import {
   CLIENT_BILLING_COLUMNS,
@@ -169,6 +170,11 @@ function billingProfileSettingsFrom(
 function throwClientLocationApiError(error: unknown): never {
   if ((error as { code?: string })?.code === '23505') {
     throw new ConflictError('Another location is already the default for this client');
+  }
+  if (error instanceof BillingProfileAssignmentError) {
+    throw new ValidationError('Validation failed', [
+      { path: ['default_billing_profile_id'], message: error.message },
+    ]);
   }
 
   if (error instanceof Error) {

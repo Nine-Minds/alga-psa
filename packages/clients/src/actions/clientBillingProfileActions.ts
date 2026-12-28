@@ -13,6 +13,11 @@ import {
   type ClientBillingProfileSettingsInput,
 } from '@alga-psa/shared/billingClients/billingProfileMutations';
 import {
+  assertAssignableBillingProfile,
+  BillingProfileAssignmentError,
+  setContractLineBillingProfile,
+} from '@alga-psa/shared/billingClients/billingProfileAssignment';
+import {
   resolveEffectiveBillingIdentity,
   type EffectiveBillingIdentity,
 } from '@alga-psa/shared/billingClients/billingProfileSettings';
@@ -66,6 +71,10 @@ function billingProfileActionErrorFrom(error: unknown): ClientBillingProfileActi
     return error.references.length > 0
       ? actionError(error.message, `msp/clients:errors.billingProfile.${error.code}`, { references: error.references.join(', ') })
       : actionError(error.message, `msp/clients:errors.billingProfile.${error.code}`);
+  }
+  if (error instanceof BillingProfileAssignmentError) {
+    const key = error.code === 'noOwningClient' ? 'recordNotFound' : error.code;
+    return actionError(error.message, `msp/clients:errors.billingProfile.${key}`);
   }
   if (error instanceof Error) {
     if (error.message.includes('Permission denied')) {
@@ -273,29 +282,21 @@ interface AssignmentSpec {
   keyColumn: string;
   keyField: string;
   profileColumn: string;
-  /**
-   * How to reach the owning client. Contract lines hang off a contract rather
-   * than a client, so they resolve through `client_contracts`.
-   */
-  clientColumn: string | null;
+  clientColumn: string;
   tracksActor: boolean;
 }
 
-const ASSIGNMENT_TABLES: Record<ProfileAssignmentTarget['kind'], AssignmentSpec> = {
+// Contract lines hang off a contract rather than a client, so they are assigned
+// through `setContractLineBillingProfile`.
+type DirectAssignmentKind = Exclude<ProfileAssignmentTarget['kind'], 'contract_line'>;
+
+const ASSIGNMENT_TABLES: Record<DirectAssignmentKind, AssignmentSpec> = {
   contract: {
     table: 'client_contracts',
     keyColumn: 'client_contract_id',
     keyField: 'clientContractId',
     profileColumn: 'billing_profile_id',
     clientColumn: 'client_id',
-    tracksActor: false,
-  },
-  contract_line: {
-    table: 'contract_lines',
-    keyColumn: 'contract_line_id',
-    keyField: 'contractLineId',
-    profileColumn: 'billing_profile_id',
-    clientColumn: null,
     tracksActor: false,
   },
   location: {
@@ -328,24 +329,14 @@ const ASSIGNMENT_TABLES: Record<ProfileAssignmentTarget['kind'], AssignmentSpec>
 async function ownerClientIdFor(
   trx: Knex.Transaction,
   tenant: string,
-  target: ProfileAssignmentTarget,
+  spec: AssignmentSpec,
   keyValue: string,
 ): Promise<string | null> {
-  const db = tenantDb(trx, tenant);
-  if (target.kind === 'contract_line') {
-    const query = db.table('contract_lines');
-    db.tenantJoin(query, 'client_contracts', 'client_contracts.contract_id', 'contract_lines.contract_id');
-    const row = await query
-      .where({ 'contract_lines.contract_line_id': keyValue })
-      .first('client_contracts.client_id');
-    return (row?.client_id as string | undefined) ?? null;
-  }
-  const spec = ASSIGNMENT_TABLES[target.kind];
-  const row = await db
+  const row = await tenantDb(trx, tenant)
     .table(spec.table)
     .where({ [spec.keyColumn]: keyValue })
-    .first(spec.clientColumn as string);
-  return (row?.[spec.clientColumn as string] as string | undefined) ?? null;
+    .first(spec.clientColumn);
+  return (row?.[spec.clientColumn] as string | undefined) ?? null;
 }
 
 /**
@@ -364,25 +355,21 @@ export const assignBillingProfile = withAuth(async (
     await assertCanUpdate(user);
     const { knex } = await createTenantKnex();
     return await withTransaction(knex, async (trx: Knex.Transaction) => {
+      if (input.target.kind === 'contract_line') {
+        await setContractLineBillingProfile(trx, tenant, {
+          contractLineId: input.target.contractLineId,
+          billingProfileId: input.billingProfileId,
+        });
+        return { success: true as const };
+      }
       const db = tenantDb(trx, tenant);
       const spec = ASSIGNMENT_TABLES[input.target.kind];
       const keyValue = (input.target as unknown as Record<string, string>)[spec.keyField];
 
       if (input.billingProfileId) {
-        const ownerClientId = await ownerClientIdFor(trx, tenant, input.target, keyValue);
-        const profile = await db
-          .table('client_billing_profiles')
-          .where({ billing_profile_id: input.billingProfileId })
-          .first('client_id', 'is_active');
-        if (!ownerClientId || !profile) {
-          return actionError('That record or billing profile no longer exists.', 'msp/clients:errors.billingProfile.recordNotFound');
-        }
-        if (ownerClientId !== profile.client_id) {
-          return actionError('That billing profile belongs to a different client.', 'msp/clients:errors.billingProfile.otherClient');
-        }
-        if (!profile.is_active) {
-          return actionError('That billing profile is archived.', 'msp/clients:errors.billingProfile.archived');
-        }
+        const ownerClientId = await ownerClientIdFor(trx, tenant, spec, keyValue);
+        if (!ownerClientId) throw new BillingProfileAssignmentError('recordNotFound');
+        await assertAssignableBillingProfile(trx, tenant, ownerClientId, input.billingProfileId);
       }
 
       await db

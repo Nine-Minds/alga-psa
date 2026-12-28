@@ -7566,6 +7566,15 @@ components:
           format: email
         notes:
           type: string
+        default_billing_profile_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+          description: "Billing profile pre-filled on new tickets and assets at this
+            location. It does not move contract charges: assign the contract or
+            the contract line for that. Must be an active profile of the client
+            in the path; null clears it."
         is_active:
           type: boolean
       required:
@@ -8163,6 +8172,15 @@ components:
         client_contract_id:
           type: string
           format: uuid
+        billing_profile_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+          description: Billing profile the line's charges are invoiced on. Must be an
+            active profile of the client that owns the contract. Without one
+            (null) the line follows the contract's billing profile, and after
+            that the client's default profile.
         divergent_frequency_resolution:
           type: string
           enum:
@@ -9187,6 +9205,11 @@ components:
                 type:
                   - string
                   - "null"
+              default_billing_profile_id:
+                type:
+                  - string
+                  - "null"
+                format: uuid
               is_active:
                 type: boolean
               contact_count:
@@ -9304,6 +9327,11 @@ components:
               type:
                 - string
                 - "null"
+            default_billing_profile_id:
+              type:
+                - string
+                - "null"
+              format: uuid
             is_active:
               type: boolean
             contact_count:
@@ -11442,6 +11470,17 @@ components:
             - string
             - "null"
           format: uuid
+        billing_profile_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+          description: "Billing profile the line's charges are invoiced on. Must be an
+            active profile of the client that owns the contract. Without one
+            (null) the line follows the contract's billing profile, and after
+            that the client's default profile. A line created here is on no
+            contract yet, so only null is accepted: name the profile when the
+            line is attached to a contract, or update the line afterwards."
       required:
         - contract_line_name
         - billing_frequency
@@ -11528,6 +11567,16 @@ components:
             - string
             - "null"
           format: uuid
+        billing_profile_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+          description: Billing profile the line's charges are invoiced on. Must be an
+            active profile of the client that owns the contract. Without one
+            (null) the line follows the contract's billing profile, and after
+            that the client's default profile. Sending null clears the line's
+            own assignment; leaving the field out keeps it.
     ContractLineFixedConfigBody:
       type: object
       properties:
@@ -11675,6 +11724,16 @@ components:
           enum:
             - contract-cadence
             - client-period
+        billing_profile_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+          description: Billing profile the line's charges are invoiced on. Must be an
+            active profile of the client that owns the contract. Without one
+            (null) the line follows the contract's billing profile, and after
+            that the client's default profile. Leave the field out to keep the
+            source line's profile; null leaves the copy unassigned.
       required:
         - source_contract_line_id
         - new_contract_line_name
@@ -11881,6 +11940,15 @@ components:
             - client-period
           description: Required when the template invoices on the client billing schedule
             at a frequency other than the client billing cycle.
+        billing_profile_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+          description: Billing profile the line's charges are invoiced on. Must be an
+            active profile of the client that owns the contract. Without one
+            (null) the line follows the contract's billing profile, and after
+            that the client's default profile.
       required:
         - contract_id
     ContractLineApiSuccess:
@@ -14740,6 +14808,15 @@ components:
           enum:
             - contract-cadence
             - client-period
+        billing_profile_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+          description: Billing profile the line's charges are invoiced on. Must be an
+            active profile of the client that owns the contract. Without one
+            (null) the line follows the contract's billing profile, and after
+            that the client's default profile.
       required:
         - client_id
         - contract_line_id
@@ -28104,6 +28181,8 @@ components:
             - string
             - "null"
           format: uuid
+          description: "Billing profile for every line that has none of its own. null or
+            unset: the client's default profile."
         po_required:
           type: boolean
         po_number:
@@ -28125,6 +28204,20 @@ components:
               custom_rate:
                 type: number
                 minimum: 0
+              divergent_frequency_resolution:
+                type: string
+                enum:
+                  - contract-cadence
+                  - client-period
+              billing_profile_id:
+                type:
+                  - string
+                  - "null"
+                format: uuid
+                description: Billing profile the line's charges are invoiced on. Must be an
+                  active profile of the client that owns the contract. Without
+                  one (null) the line follows the contract's billing profile,
+                  and after that the client's default profile.
             required:
               - contract_line_id
           description: Optional contract lines attached in the same transaction. Any
@@ -45276,6 +45369,15 @@ paths:
                   description: null clears the email
                 notes:
                   type: string
+                default_billing_profile_id:
+                  type:
+                    - string
+                    - "null"
+                  format: uuid
+                  description: "Billing profile pre-filled on new tickets and assets at this
+                    location. It does not move contract charges: assign the
+                    contract or the contract line for that. Must be an active
+                    profile of the client in the path; null clears it."
                 is_active:
                   type: boolean
       responses:
@@ -48383,11 +48485,12 @@ paths:
                 $ref: "#/components/schemas/ContractLineApiError"
     post:
       summary: Create contract line
-      description: Creates a contract line row in contract_lines. Validation uses
-        createContractLineSchema (including overtime/after-hours constraints).
-        ID is generated by service with uuidv4. Route currently relies on
-        request context presence and can fail when context is unavailable.
-        Requires billing:create.
+      description: "Creates a contract line row in contract_lines, on no contract: a
+        non-null billing_profile_id is refused (400) because the line has no
+        client yet. Validation uses createContractLineSchema (including
+        overtime/after-hours constraints). ID is generated by service with
+        uuidv4. Route currently relies on request context presence and can fail
+        when context is unavailable. Requires billing:create."
       tags:
         - Contract Lines
       security:
@@ -48456,7 +48559,8 @@ paths:
     get:
       summary: Get contract line
       description: Returns one non-template contract line by contract_line_id,
-        including optional related data through include query flags. Template
+        including its billing_profile_id (null when the line has no profile of
+        its own) and optional related data through include query flags. Template
         line IDs are rejected with 409 directing callers to
         /api/v1/contract-templates/{templateId}/lines/{templateLineId}. Requires
         billing:read.
@@ -48547,9 +48651,11 @@ paths:
         accepted and silently ignored by the billing engine. A request that
         repeats the stored values of an existing divergent line, or that changes
         unrelated fields, still succeeds and leaves billing_frequency untouched.
-        Changing is_active updates the invoicing schedule, and can be refused
-        (409), the same way as PUT /api/v1/contract-lines/{id}/activation.
-        Requires billing:update.
+        Sending billing_profile_id assigns the line to a billing profile and
+        null clears the assignment; the caller needs access to the client that
+        owns the contract. Changing is_active updates the invoicing schedule,
+        and can be refused (409), the same way as PUT
+        /api/v1/contract-lines/{id}/activation. Requires billing:update.
       tags:
         - Contract Lines
       security:
@@ -94170,7 +94276,9 @@ paths:
   /api/v1/contracts/{contractId}:
     get:
       summary: Get contract
-      description: Gets a contract with its assignments and contract lines.
+      description: Gets a contract with its assignments and contract lines. Each line
+        carries its own billing_profile_id; null means it follows the contract's
+        billing profile, and after that the client's default.
       tags:
         - Quotes & Contracts v1
       security:
@@ -94993,10 +95101,11 @@ paths:
     post:
       summary: Attach contract line
       description: Attaches contract line to contract via addContractLine() using body
-        contract_line_id/custom_rate. A template line that invoices on the
-        client billing schedule at a frequency other than the client billing
-        cycle requires divergent_frequency_resolution; without it the request is
-        refused (400). Requires billing:create.
+        contract_line_id/custom_rate, and assigns it to billing_profile_id when
+        one is sent. A template line that invoices on the client billing
+        schedule at a frequency other than the client billing cycle requires
+        divergent_frequency_resolution; without it the request is refused (400).
+        Requires billing:create.
       tags:
         - Quotes & Contracts v1
       security:
@@ -95039,6 +95148,15 @@ paths:
                   enum:
                     - contract-cadence
                     - client-period
+                billing_profile_id:
+                  type:
+                    - string
+                    - "null"
+                  format: uuid
+                  description: Billing profile the line's charges are invoiced on. Must be an
+                    active profile of the client that owns the contract. Without
+                    one (null) the line follows the contract's billing profile,
+                    and after that the client's default profile.
               required:
                 - contract_line_id
       responses:

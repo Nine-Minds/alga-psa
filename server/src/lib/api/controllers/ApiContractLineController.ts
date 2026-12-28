@@ -596,7 +596,8 @@ export class ApiContractLineController {
         validation.data.contract_line_id,
         validation.data.custom_rate,
         requestContext,
-        validation.data.divergent_frequency_resolution
+        validation.data.divergent_frequency_resolution,
+        validation.data.billing_profile_id
       );
       
       return createApiResponse(contractLineMapping, 201);

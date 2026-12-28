@@ -80,6 +80,10 @@ import {
   getContractLineDeactivationRefusal,
 } from '@shared/billingClients/contractLineDeactivationGuard';
 import {
+  BillingProfileAssignmentError,
+  setContractLineBillingProfile,
+} from '@shared/billingClients/billingProfileAssignment';
+import {
   discardFinishedUnbilledPeriods,
   retireContractLineBilling,
   retirePeriodsOfInactiveLine,
@@ -547,6 +551,7 @@ export class ContractLineService extends BaseService<IContractLine> {
   async create(data: Partial<IContractLine>, context: ServiceContext): Promise<IContractLine>;
   async create(data: CreateContractLineData, context: ServiceContext): Promise<any>;
   async create(data: any, context: ServiceContext): Promise<any> {
+      this.refuseProfileOnUnownedLine(data);
       const { knex } = await this.getKnex();
       
       const result = await withTransaction(knex, async (trx) => {
@@ -661,6 +666,9 @@ export class ContractLineService extends BaseService<IContractLine> {
           delete updateData.hourly_rate;
         }
 
+        delete (updateData as any).billing_profile_id;
+        await this.applyLineBillingProfile(trx, context, id, (data as any).billing_profile_id);
+
         // prepaid_block is an overlay table, never a contract_lines column.
         const prepaidBlockInput = (data as any).prepaid_block as Record<string, unknown> | null | undefined;
         delete (updateData as any).prepaid_block;
@@ -743,6 +751,9 @@ export class ContractLineService extends BaseService<IContractLine> {
           delete updateData.hourly_rate;
         }
         
+        delete (updateData as any).billing_profile_id;
+        await this.applyLineBillingProfile(trx, context, id, (data as any).billing_profile_id);
+
         // prepaid_block is an overlay table, never a contract_lines column.
         const prepaidBlockInput = (data as any).prepaid_block as Record<string, unknown> | null | undefined;
         delete (updateData as any).prepaid_block;
@@ -777,6 +788,32 @@ export class ContractLineService extends BaseService<IContractLine> {
       });
     }
 
+
+  /** A line created outside a contract has no client whose profile it could bill on. */
+  private refuseProfileOnUnownedLine(data: { billing_profile_id?: string | null }): void {
+    if (data.billing_profile_id) this.throwLineProfileError(new BillingProfileAssignmentError('noOwningClient'));
+  }
+
+  private throwLineProfileError(error: BillingProfileAssignmentError): never {
+    throw new ValidationError(error.message, [{ path: ['billing_profile_id'], message: error.message }]);
+  }
+
+  /** Set (or, with null, clear) the billing profile a line's charges are invoiced on. */
+  private async applyLineBillingProfile(
+    trx: Knex.Transaction,
+    context: ServiceContext,
+    contractLineId: string,
+    billingProfileId: string | null | undefined,
+  ): Promise<void> {
+    if (billingProfileId === undefined) return;
+    await assertContractLineClientScope(trx, context.tenant, subjectFromServiceContext(context), contractLineId);
+    try {
+      await setContractLineBillingProfile(trx, context.tenant, { contractLineId, billingProfileId });
+    } catch (error) {
+      if (error instanceof BillingProfileAssignmentError) this.throwLineProfileError(error);
+      throw error;
+    }
+  }
 
   private async syncUpdatedLinePeriods(
     trx: Knex.Transaction,
@@ -1441,6 +1478,7 @@ export class ContractLineService extends BaseService<IContractLine> {
         contract_line_id: string;
         custom_rate?: number;
         divergent_frequency_resolution?: DivergentFrequencyResolution;
+        billing_profile_id?: string | null;
       }>) {
         lines.push(
           await this.addContractLineInTransaction(
@@ -1449,7 +1487,8 @@ export class ContractLineService extends BaseService<IContractLine> {
             line.custom_rate,
             context,
             trx,
-            line.divergent_frequency_resolution
+            line.divergent_frequency_resolution,
+            line.billing_profile_id
           )
         );
       }
@@ -1513,7 +1552,8 @@ export class ContractLineService extends BaseService<IContractLine> {
           'billing_frequency',
           'custom_rate',
           'display_order',
-          'is_active'
+          'is_active',
+          'billing_profile_id'
         ),
     ]);
 
@@ -1930,13 +1970,14 @@ export class ContractLineService extends BaseService<IContractLine> {
     contractLineId: string,
     customRate: number | undefined,
     context: ServiceContext,
-    divergentFrequencyResolution?: DivergentFrequencyResolution
+    divergentFrequencyResolution?: DivergentFrequencyResolution,
+    billingProfileId?: string | null
   ): Promise<IContractLineMapping> {
     const { knex } = await this.getKnex();
 
     return withTransaction(knex, async (trx) => {
       const line = await this.addContractLineInTransaction(
-        contractId, contractLineId, customRate, context, trx, divergentFrequencyResolution,
+        contractId, contractLineId, customRate, context, trx, divergentFrequencyResolution, billingProfileId,
       );
       // Use the cloned live identity, not the source template line. The
       // create-with-lines caller syncs its whole contract after all copies.
@@ -1960,14 +2001,15 @@ export class ContractLineService extends BaseService<IContractLine> {
     customRate: number | undefined,
     context: ServiceContext,
     trx: Knex.Transaction,
-    divergentFrequencyResolution?: DivergentFrequencyResolution
+    divergentFrequencyResolution?: DivergentFrequencyResolution,
+    billingProfileId?: string | null
   ): Promise<IContractLineMapping> {
     await lockTenantBilling(trx, context.tenant);
     await this.validateContractExists(contractId, context, trx);
     await assertContractClientScope(trx, context.tenant, subjectFromServiceContext(context), contractId);
 
     try {
-      return await repositoryAddContractLine(
+      const line = await repositoryAddContractLine(
         trx,
         context.tenant,
         contractId,
@@ -1975,6 +2017,11 @@ export class ContractLineService extends BaseService<IContractLine> {
         customRate,
         divergentFrequencyResolution,
       );
+      // A new line starts unassigned, so null has nothing to clear.
+      if (billingProfileId) {
+        await this.applyLineBillingProfile(trx, context, line.contract_line_id, billingProfileId);
+      }
+      return { ...line, billing_profile_id: billingProfileId ?? null };
     } catch (error) {
       if (error instanceof ContractLineSourceNotFoundError) {
         throw new NotFoundError('Contract Line not found');
@@ -2226,6 +2273,7 @@ export class ContractLineService extends BaseService<IContractLine> {
         effectiveDate: data.start_date,
         amounts: templateAmounts,
       });
+      await this.applyLineBillingProfile(trx, context, newContractLineId, data.billing_profile_id);
 
       await syncRecurringServicePeriodsForContractLine(trx, {
         tenant: context.tenant,
@@ -2237,6 +2285,7 @@ export class ContractLineService extends BaseService<IContractLine> {
       // Return response in legacy format for backwards compatibility
       const response = {
         ...newContractLine,
+        billing_profile_id: data.billing_profile_id ?? null,
         client_contract_line_id: newContractLine.contract_line_id,
         client_id: data.client_id,
         client_contract_id: data.client_contract_id,
@@ -2415,6 +2464,12 @@ export class ContractLineService extends BaseService<IContractLine> {
         Object.assign(newPlan, await this.getExistingPlan(newPlan.contract_line_id, context, trx));
       }
 
+      // The copy inherits the source line's billing profile unless the request names one.
+      if (data.billing_profile_id !== undefined) {
+        await this.applyLineBillingProfile(trx, context, newPlan.contract_line_id, data.billing_profile_id);
+        newPlan.billing_profile_id = data.billing_profile_id;
+      }
+
       // The copy retains the source contract and active state. Persist its own
       // invoice schedule before committing that live identity.
       await syncRecurringServicePeriodsForContractLine(trx, {
@@ -2545,6 +2600,7 @@ export class ContractLineService extends BaseService<IContractLine> {
         }
         throw error;
       });
+      await this.applyLineBillingProfile(trx, context, contractLineId, data.billing_profile_id);
       return this.getExistingPlan(contractLineId, context, trx);
     });
 
@@ -2681,6 +2737,7 @@ export class ContractLineService extends BaseService<IContractLine> {
         const results: ContractLineResponse[] = [];
         
         for (const planData of data.plans) {
+          this.refuseProfileOnUnownedLine(planData);
           // Validate each plan
           await this.validatePlanCreation(planData, context, trx);
 

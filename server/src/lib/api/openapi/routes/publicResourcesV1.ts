@@ -1,5 +1,6 @@
 import type { ZodTypeAny } from 'zod';
 import { ApiOpenApiRegistry, zOpenApi } from '../registry';
+import { LINE_BILLING_PROFILE_DESCRIPTION } from '../../schemas/contractLineSchemas';
 
 /**
  * Real metadata for assorted single-endpoint public resources that were
@@ -193,6 +194,7 @@ export function registerPublicResourcesV1Routes(
       client_contract_id: zOpenApi.string().guid().optional(),
       custom_rate: zOpenApi.number().optional(),
       divergent_frequency_resolution: zOpenApi.enum(['contract-cadence', 'client-period']).optional(),
+      billing_profile_id: zOpenApi.string().guid().nullable().optional().describe(LINE_BILLING_PROFILE_DESCRIPTION),
     })) } },
     responses: { 201: { description: 'Assignment created.', schema: Success }, ...stdErrs() },
     extensions: { 'x-tenant-scoped': true, 'x-deprecated': true, 'x-replaced-by': '/api/v1/client-contract-lines' },

@@ -2,6 +2,19 @@
 
 Notable, externally visible changes to the Alga PSA REST API, newest first.
 
+## 2026-12-28 — Contract lines and client locations accept a billing profile
+
+**Affected endpoints:** `POST /api/v1/contracts`, `GET /api/v1/contracts/{contractId}`, `POST /api/v1/contracts/{contractId}/contract-lines`, `GET`, `PUT /api/v1/contract-lines/{id}`, `POST /api/v1/contract-lines/{id}/copy`, `PUT /api/v1/contract-lines/bulk/update`, `POST /api/v1/contract-line-templates/{id}/create-contract-line`, `GET`, `POST /api/v1/client-contract-lines`, `GET`, `POST`, `PUT /api/v1/clients/{id}/locations`
+
+**Changes:**
+
+- **Contract lines.** `billing_profile_id` says which billing profile a line's charges are invoiced on. It can be sent wherever a line is updated, attached to a contract, copied or created from a template, and is returned by every read, including `contract_lines[]` of a contract. `null` clears it: the line then follows the contract's billing profile, and after that the client's default.
+- **Copies.** A copied line keeps the source line's profile unless the request names another one or `null`.
+- **Locations.** `default_billing_profile_id` pre-fills the profile on new tickets and assets at the location. It does not move contract charges.
+- **Checks.** The profile must belong to the same client and be active, otherwise `400`. A line that is on no contract has no client, so a profile on it is refused with `400`. A value that is already stored is not checked again, so records on a since-archived profile stay editable.
+
+**Migration note:** `billing_profile_id` in the body of `PUT /api/v1/contract-lines/{id}` and `default_billing_profile_id` in a location body used to be dropped silently while the call answered `200`. They now take effect. Remove them from the body if a change is not intended.
+
 ## 2026-12-28 — Client billing profiles can be managed over REST
 
 **Affected endpoints:** `POST /api/v1/clients/{id}/billing-profiles`, `GET`, `PATCH`, `PUT` and `DELETE /api/v1/clients/{id}/billing-profiles/{profileId}`

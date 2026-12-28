@@ -214,7 +214,7 @@ describe('ContractLineService client-owned mutation paths', () => {
       // No divergent-frequency resolution: this copy does not need one.
       undefined
     );
-    expect(result).toEqual(mapping);
+    expect(result).toEqual({ ...mapping, billing_profile_id: null });
     expect(syncLinePeriods).toHaveBeenCalledExactlyOnceWith(trx, {
       tenant: 'tenant-1', contractLineId: mapping.contract_line_id, sourceRunPrefix: 'api_contract_line_attach',
     });

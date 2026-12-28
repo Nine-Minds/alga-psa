@@ -336,6 +336,14 @@ A billing profile lets one client be billed as several sites, facilities or lega
 
 A `null` setting inherits the client's value. Writes require `client:update`, plus `billing:update` when the body contains a billing setting. Without `billing:read` the billing settings are left out of every response.
 
+Point records at a profile with these fields; the profile must be an active one of the same client:
+
+| Field | On | Effect |
+|-------|----|--------|
+| `billing_profile_id` | Contract line | The line's charges go to this profile. `null`: the contract's profile, then the client's default |
+| `billing_profile_id` | Contract (`POST /contracts`) or its assignment | Used by every line without a profile of its own |
+| `default_billing_profile_id` | Client location | Pre-filled on new tickets and assets there; contract charges do not follow it |
+
 #### Billing Profile Contacts
 
 After a merge, a target client may carry multiple billing profiles — one per absorbed source client. Each profile can have dedicated contacts designated as profile managers, who gain visibility into that profile's tickets from the client portal without affecting any other contact's access.

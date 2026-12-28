@@ -5,6 +5,7 @@ import {
   clientResponseSchema,
   clientStatsResponseSchema,
 } from '../../schemas/client';
+import { LINE_BILLING_PROFILE_DESCRIPTION } from '../../schemas/contractLineSchemas';
 import {
   registerArrayEnvelope,
   registerPaginatedEnvelope,
@@ -134,6 +135,7 @@ export function registerClientContactRoutes(registry: ApiOpenApiRegistry) {
       fax: zOpenApi.string().optional(),
       email: zOpenApi.string().email().optional(),
       notes: zOpenApi.string().optional(),
+      default_billing_profile_id: zOpenApi.string().guid().nullable().optional().describe('Billing profile pre-filled on new tickets and assets at this location. It does not move contract charges: assign the contract or the contract line for that. Must be an active profile of the client in the path; null clears it.'),
       is_active: zOpenApi.boolean().optional(),
     }),
   );
@@ -225,6 +227,7 @@ export function registerClientContactRoutes(registry: ApiOpenApiRegistry) {
       is_active: zOpenApi.boolean().optional(),
       custom_rate: zOpenApi.number().min(0).optional(),
       client_contract_id: zOpenApi.string().guid().optional(),
+      billing_profile_id: zOpenApi.string().guid().nullable().optional().describe(LINE_BILLING_PROFILE_DESCRIPTION),
       // The assignment clones a template line onto the client's contract. A
       // client-cadence line bills once per CLIENT billing period at its full
       // rate, so a template frequency the client's cycle does not match needs an
