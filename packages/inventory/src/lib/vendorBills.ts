@@ -7,7 +7,7 @@ import { queueVendorBillAutoExport } from './vendorBillAutoExport';
 type VendorBillErrorCode =
   | 'billNotFound' | 'vendorNotFound' | 'poNotFound'
   | 'vendorRequired' | 'numberRequired' | 'invalidQuantity' | 'invalidCost'
-  | 'invalidTotal' | 'invalidDate' | 'currencyRequired' | 'serviceNotFound'
+  | 'invalidTotal' | 'invalidDate' | 'currencyRequired' | 'currencyMismatch' | 'serviceNotFound'
   | 'nothingReceived' | 'invalidTransition' | 'duplicateNumber';
 
 export class VendorBillError extends Error {
@@ -118,8 +118,9 @@ export async function queryVendorBill(
   const bill = await getBillOrThrow(db, billId);
   const vendor = await db.table('vendors').where({ vendor_id: bill.vendor_id }).first('vendor_name');
   const po = bill.po_id
-    ? await db.table('purchase_orders').where({ po_id: bill.po_id }).first('po_number')
+    ? await db.table('purchase_orders').where({ po_id: bill.po_id }).first('po_number', 'currency_code')
     : null;
+  const canCompareCosts = po != null && po.currency_code === bill.currency_code;
   const query = db.table('vendor_bill_lines as vbl').where('vbl.bill_id', billId);
   db.tenantJoin(query, 'service_catalog as sc', 'sc.service_id', 'vbl.service_id', { type: 'left' });
   query.select('vbl.*', 'sc.service_name').orderBy('vbl.created_at', 'asc');
@@ -142,12 +143,14 @@ export async function queryVendorBill(
     return {
       ...line,
       po_unit_cost: poUnitCost,
-      line_variance_cents: poUnitCost == null ? null : (Number(line.unit_cost) - poUnitCost) * Number(line.quantity),
+      line_variance_cents: canCompareCosts && poUnitCost != null
+        ? (Number(line.unit_cost) - poUnitCost) * Number(line.quantity)
+        : null,
     };
   });
 
   let variance: number | null = null;
-  if (bill.po_id) {
+  if (bill.po_id && canCompareCosts) {
     const received = await db.table('purchase_order_lines')
       .where({ po_id: bill.po_id }).select('unit_cost', 'quantity_received');
     const receivedValue = received.reduce((total, line) =>
@@ -297,6 +300,9 @@ export async function createVendorBillFromPoCore(
     .select('service_id', 'quantity_received', 'unit_cost');
   if (!received.length) {
     throw new VendorBillError('nothingReceived', 'Nothing received on this purchase order yet');
+  }
+  if (input.currency_code != null && input.currency_code !== po.currency_code) {
+    throw new VendorBillError('currencyMismatch', 'Currency must match the purchase order currency', ['currency_code']);
   }
   return insertVendorBill(trx, tenant, userId, {
     ...input,

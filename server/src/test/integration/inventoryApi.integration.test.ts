@@ -795,9 +795,9 @@ describe('inventory REST API (integration)', () => {
       }), { params: Promise.resolve({ billId }) });
     }
 
-    async function fromPo(fixture: Fixture, billNumber: string, poId = fixture.poId) {
+    async function fromPo(fixture: Fixture, billNumber: string, poId = fixture.poId, currencyCode?: string) {
       return routes.fromPo.POST(request(fixture, `/api/v1/inventory/purchase-orders/${poId}/vendor-bills`, {
-        method: 'POST', body: { bill_number: billNumber },
+        method: 'POST', body: { bill_number: billNumber, currency_code: currencyCode },
       }), { params: Promise.resolve({ poId }) });
     }
 
@@ -815,23 +815,32 @@ describe('inventory REST API (integration)', () => {
         bill_date: '2026-11-11',
         notes: 'Invoice received',
         lines: [
-          { service_id: fixture.stockedServiceId, quantity: 2, unit_cost: 180 },
+          { service_id: fixture.stockedServiceId, quantity: 2, unit_cost: 200 },
           { description: 'Freight', quantity: 1, unit_cost: 25 },
         ],
       });
       expect(created.status).toBe(201);
       const { data: bill } = await created.json();
-      expect(bill).toMatchObject({ status: 'draft', total_amount: 385, currency_code: 'EUR' });
+      expect(bill).toMatchObject({ status: 'draft', total_amount: 425, currency_code: 'EUR' });
 
       const stored = await detail(fixture, bill.bill_id);
       expect(stored.status).toBe(200);
       expect((await stored.json()).data).toMatchObject({
-        total_amount: 385,
+        total_amount: 425,
+        currency_code: 'EUR',
+        po_id: fixture.poId,
+        po_number: `PO-${fixture.poId.slice(0, 8)}`,
         notes: 'Invoice received',
         vendor_name: 'Inventory Test Vendor',
+        variance_vs_received_cents: null,
         lines: expect.arrayContaining([
-          expect.objectContaining({ quantity: 2, unit_cost: 180, amount: 360, po_unit_cost: 180 }),
-          expect.objectContaining({ quantity: 1, unit_cost: 25, amount: 25, description: 'Freight' }),
+          expect.objectContaining({
+            service_id: fixture.stockedServiceId, quantity: 2, unit_cost: 200, amount: 400,
+            po_unit_cost: 180, line_variance_cents: null,
+          }),
+          expect.objectContaining({
+            quantity: 1, unit_cost: 25, amount: 25, description: 'Freight', line_variance_cents: null,
+          }),
         ]),
       });
       expect((await detail(fixture, randomUUID())).status).toBe(404);
@@ -846,8 +855,10 @@ describe('inventory REST API (integration)', () => {
       expect((await tenantCurrency.json()).data.currency_code).toBe('CAD');
     });
 
-    it('T002 refuses an unreceived PO and bills only the received quantity', async () => {
+    it('T002 refuses unreceived orders and currency mismatches and bills received quantities in PO currency', async () => {
       const fixture = await seedFixture();
+      const enqueue = vi.fn(async () => {});
+      registerVendorBillAutoExporter(enqueue);
       const refused = await fromPo(fixture, 'PO-invoice');
       expect(refused.status).toBe(409);
       expect(await table(fixture.tenantId, 'vendor_bills')).toEqual([]);
@@ -860,12 +871,44 @@ describe('inventory REST API (integration)', () => {
       ), { poId: fixture.poId, lineId: fixture.poLineId }));
       expect(receipt.status).toBe(200);
 
-      const created = await fromPo(fixture, 'PO-invoice');
+      const mismatch = await fromPo(fixture, 'PO-invoice', fixture.poId, 'EUR');
+      expect(mismatch.status).toBe(400);
+      expect((await mismatch.json()).error.details).toEqual(
+        expect.arrayContaining([expect.objectContaining({ path: ['currency_code'] })]),
+      );
+      expect(await table(fixture.tenantId, 'vendor_bills')).toEqual([]);
+      expect(await table(fixture.tenantId, 'vendor_bill_lines')).toEqual([]);
+      expect(enqueue).not.toHaveBeenCalled();
+
+      for (const [billNumber, currencyCode] of [['PO-invoice', undefined], ['PO-invoice-USD', 'USD']] as const) {
+        const created = await fromPo(fixture, billNumber, fixture.poId, currencyCode);
+        expect(created.status).toBe(201);
+        const { data: bill } = await created.json();
+        expect(bill).toMatchObject({ po_id: fixture.poId, total_amount: 180, currency_code: 'USD' });
+        const stored = await detail(fixture, bill.bill_id);
+        expect(stored.status).toBe(200);
+        expect((await stored.json()).data).toMatchObject({
+          variance_vs_received_cents: 0,
+          lines: [{
+            service_id: fixture.stockedServiceId, quantity: 1, unit_cost: 180, amount: 180, line_variance_cents: 0,
+          }],
+        });
+      }
+
+      const created = await create(fixture, {
+        po_id: fixture.poId,
+        currency_code: 'USD',
+        lines: [{ service_id: fixture.stockedServiceId, quantity: 2, unit_cost: 200 }],
+      });
       expect(created.status).toBe(201);
       const { data: bill } = await created.json();
-      expect(bill).toMatchObject({ po_id: fixture.poId, total_amount: 180, currency_code: 'USD' });
-      const { data } = await (await detail(fixture, bill.bill_id)).json();
-      expect(data.lines).toMatchObject([{ service_id: fixture.stockedServiceId, quantity: 1, unit_cost: 180 }]);
+      const stored = await detail(fixture, bill.bill_id);
+      expect(stored.status).toBe(200);
+      expect((await stored.json()).data).toMatchObject({
+        total_amount: 400,
+        variance_vs_received_cents: 220,
+        lines: [{ po_unit_cost: 180, line_variance_cents: 40 }],
+      });
     });
 
     it('T003 preserves the transition table and leaves rejected rows unchanged', async () => {
