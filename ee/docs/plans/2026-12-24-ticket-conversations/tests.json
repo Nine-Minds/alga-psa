@@ -64,7 +64,7 @@
   {
     "id": "T008",
     "description": "Migrated database: create, list, read, post and reply across staff, seat technician, other client's seat technician, other tenant and revoked user, including names and counts",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F013",
       "F014",
@@ -76,7 +76,7 @@
   {
     "id": "T009",
     "description": "Migrated database: a named post leaves response state, SLA, first response, status and bundles unchanged and sends no external email",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F017",
       "F018"
@@ -94,7 +94,7 @@
   {
     "id": "T011",
     "description": "REST: list, read, create and post succeed for an authorized key and answer 404 when the capability is closed",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F022"
     ]
@@ -102,7 +102,7 @@
   {
     "id": "T012",
     "description": "Migrated database: draft save, conflict, discard, late autosave, author isolation, and publish-once with replay and conflicting reuse",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F023",
       "F025",
@@ -132,6 +132,7 @@
     "id": "T015",
     "description": "Notification link opens the exact message; its email has no reply token; Done reopens on an outside reply and not on an internal post; close warning does not block; drafts, AI and automated mail stay silent",
     "implemented": false,
+    "verificationNote": "S18 covers the F033 warning projection, audience and serve gating, and nonblocking closure in the resolution prompt and status-after-posting flow. The existing engine suite covers explicit Done and reopen. Notification and outside-reply coverage remains with the other slices.",
     "featureIds": [
       "F031",
       "F032",
@@ -142,7 +143,7 @@
   {
     "id": "T016",
     "description": "Workflow: the event fires once per published message with kind, direction, audience and author type, carries no name or body, and filters to an inbound email reply",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F035",
       "F036"
@@ -151,7 +152,8 @@
   {
     "id": "T017",
     "description": "Component: a plain ticket shows only New conversation; the navigator lists readable rows with audience text; both layouts, narrow width and drawer behave the same",
-    "implemented": false,
+    "implemented": true,
+    "verificationNote": "S15 verified creation, read-only selection, Entry and Grid native composer preservation, narrow selection and drawer URL stability. S18 adds unread, personal draft and Done indicators across Entry, Grid, narrow and drawer coverage, displayed-message acknowledgement, follow and status controls, and draft privacy checks. Named composers remain tracked separately.",
     "featureIds": [
       "F037",
       "F038",
@@ -175,7 +177,8 @@
   {
     "id": "T019",
     "description": "Query budget: ticket open, comment add, portal ticket view and inbound reply counts are unchanged for tenants with no named conversations",
-    "implemented": false,
+    "implemented": true,
+    "verificationNote": "S15 verified exact PostgreSQL statement counts for ticket.open (30), comment.add (22) and portal.ticketView (19) for tenants without named conversations with admission off and on. S24 verified inbound.replyHandling at the existing budget of 43 statements and 5 locks, with the formatted reply reaching its original ticket.",
     "featureIds": [
       "F039",
       "F065"
@@ -258,7 +261,7 @@
   {
     "id": "T027",
     "description": "Migrated database: AI context per audience and asker, an injection fixture that cannot widen it, and a result discarded after an access change",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F072",
       "F073"
@@ -267,7 +270,7 @@
   {
     "id": "T028",
     "description": "Local AI provider: ask and get an attributed answer with no email; synthesize a long source in full or refuse; late output does not overwrite edits; AI unavailable hides only AI",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F074",
       "F075",

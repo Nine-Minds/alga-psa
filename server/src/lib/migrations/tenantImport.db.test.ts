@@ -902,7 +902,7 @@ describe('the contracts, discounts and tax rules of a tenant admin', { timeout: 
   });
 });
 
-describe('contract templates and presets', () => {
+describe('contract templates and presets', { timeout: WHOLE_IMPORT_TIMEOUT_MS }, () => {
   it('restores them beside a template and a preset of the same name, and lists those', async () => {
     const source = await createWorkspace('community', 'Clinic MSP');
     await seedContractTemplates(db, { tenant: source.tenant, user: source.admin });

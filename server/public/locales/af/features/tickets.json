@@ -3718,5 +3718,43 @@
     "mobileDevice": "Mobiele toestel",
     "printer": "Drukker",
     "unknown": "Ander"
+  },
+  "navigator": {
+    "unread_one": "{{count}} ongelees",
+    "unread_other": "{{count}} ongelees",
+    "draft": "Konsep",
+    "done": "Afgehandel",
+    "follow": "Volg",
+    "unfollow": "Ontvolg",
+    "markDone": "Merk as afgehandel",
+    "reopen": "Heropen",
+    "attentionFailed": "Kon nie die gesprek opdateer nie. Probeer weer.",
+    "openEmailWarning_one": "{{count}} e-posgesprek op hierdie kaartjie is steeds oop.",
+    "openEmailWarning_other": "{{count}} e-posgesprekke op hierdie kaartjie is steeds oop.",
+    "label": "Gesprekke",
+    "ticket": "Ondersteuningskaartjie",
+    "newConversation": "Nuwe gesprek",
+    "name": "Naam",
+    "audience": "Gehoor",
+    "privateAudience": "U organisasie",
+    "sharedAudience": "U organisasie en die kliënt se IT-span",
+    "kind": {
+      "internal": "Intern",
+      "email": "E-pos",
+      "other": "Ander soort"
+    },
+    "create": "Skep",
+    "creating": "Besig om te skep…",
+    "invalidName": "Voer ’n naam van 1 tot {{max}} karakters in.",
+    "createFailed": "Kon nie die gesprek skep nie. Probeer weer.",
+    "loading": "Laai tans gesprekke…",
+    "listFailed": "Kon nie die gesprekke laai nie.",
+    "retry": "Probeer weer",
+    "audiencesFailed": "Kon nie die beskikbare gehore laai nie.",
+    "loadingMessages": "Laai tans boodskappe…",
+    "noMessages": "Nog geen boodskappe nie.",
+    "readFailed": "Hierdie gesprek is nie beskikbaar nie.",
+    "choice": "{{name}} · {{kind}} · {{audience}}",
+    "metadata": "{{kind}} · {{audience}}"
   }
 }

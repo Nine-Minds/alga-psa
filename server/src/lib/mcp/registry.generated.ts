@@ -1982,7 +1982,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/teams/hierarchy",
     "displayName": "Get team hierarchy",
     "summary": "Get team hierarchy",
-    "description": "Current controller parses team id from URL tail; this route passes literal \"hierarchy\" as id and can fail validation/service lookup.",
+    "description": "Returns each team in the requesting tenant as a root with its manager name and active member count. An empty tenant returns an empty array.",
     "tags": [
       "Access Control & Users v1"
     ],
@@ -1992,19 +1992,63 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
       "type": "object",
       "properties": {
         "data": {
-          "anyOf": [
-            {
-              "type": "object",
-              "additionalProperties": {}
-            },
-            {
-              "type": "array",
-              "items": {
-                "type": "object",
-                "additionalProperties": {}
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "team_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "team_name": {
+                "type": "string"
+              },
+              "manager_id": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uuid"
+              },
+              "manager_name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "parent_team_id": {
+                "type": "null"
+              },
+              "level": {
+                "type": "number",
+                "enum": [
+                  0
+                ]
+              },
+              "member_count": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "subteams": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {}
+                },
+                "maxItems": 0
               }
-            }
-          ]
+            },
+            "required": [
+              "team_id",
+              "team_name",
+              "manager_id",
+              "manager_name",
+              "parent_team_id",
+              "level",
+              "member_count",
+              "subteams"
+            ]
+          }
         },
         "meta": {
           "type": "object",
@@ -2433,12 +2477,12 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     }
   },
   {
-    "id": "post-_api_v1_teams_id_hierarchy",
-    "method": "post",
+    "id": "get-_api_v1_teams_id_hierarchy",
+    "method": "get",
     "path": "/api/v1/teams/{id}/hierarchy",
-    "displayName": "Attach team to parent hierarchy",
-    "summary": "Attach team to parent hierarchy",
-    "description": "Creates parent relationship for team UUID using parent_team_id payload.",
+    "displayName": "Get hierarchy for a team",
+    "summary": "Get hierarchy for a team",
+    "description": "Returns the team in the requesting tenant with parent set to null and children set to an empty array.",
     "tags": [
       "Access Control & Users v1"
     ],
@@ -2456,34 +2500,150 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         }
       }
     ],
-    "requestBodySchema": {
-      "type": "object",
-      "properties": {
-        "parent_team_id": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "format": "uuid"
-        }
-      }
-    },
     "responseBodySchema": {
       "type": "object",
       "properties": {
         "data": {
-          "anyOf": [
-            {
-              "type": "object",
-              "additionalProperties": {}
+          "type": "object",
+          "properties": {
+            "team_id": {
+              "type": "string",
+              "format": "uuid"
             },
-            {
+            "tenant": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "team_name": {
+              "type": "string"
+            },
+            "description": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "manager_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "manager_name": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "manager_email": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "created_at": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            },
+            "updated_at": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            },
+            "members": {
               "type": "array",
               "items": {
                 "type": "object",
-                "additionalProperties": {}
+                "properties": {
+                  "user_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "username": {
+                    "type": "string"
+                  },
+                  "email": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "first_name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "last_name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "user_id",
+                  "username",
+                  "email",
+                  "first_name",
+                  "last_name"
+                ]
               }
+            },
+            "_links": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "object",
+                "properties": {
+                  "href": {
+                    "type": "string"
+                  },
+                  "method": {
+                    "type": "string"
+                  },
+                  "rel": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "href",
+                  "method",
+                  "rel"
+                ]
+              }
+            },
+            "parent": {
+              "type": "null"
+            },
+            "children": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {}
+              },
+              "maxItems": 0
             }
+          },
+          "required": [
+            "team_id",
+            "tenant",
+            "team_name",
+            "description",
+            "manager_id",
+            "manager_name",
+            "manager_email",
+            "created_at",
+            "updated_at",
+            "members",
+            "_links",
+            "parent",
+            "children"
           ]
         },
         "meta": {
@@ -2497,12 +2657,37 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     }
   },
   {
+    "id": "post-_api_v1_teams_id_hierarchy",
+    "method": "post",
+    "path": "/api/v1/teams/{id}/hierarchy",
+    "displayName": "Attach team to parent hierarchy",
+    "summary": "Attach team to parent hierarchy",
+    "description": "Returns 501 because team hierarchy relationships are not supported.",
+    "tags": [
+      "Access Control & Users v1"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "Team UUID from teams.team_id.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Team UUID from teams.team_id."
+        }
+      }
+    ]
+  },
+  {
     "id": "delete-_api_v1_teams_id_hierarchy",
     "method": "delete",
     "path": "/api/v1/teams/{id}/hierarchy",
     "displayName": "Detach team from hierarchy",
     "summary": "Detach team from hierarchy",
-    "description": "Removes hierarchy relationship for team UUID.",
+    "description": "Returns 501 because team hierarchy relationships are not supported.",
     "tags": [
       "Access Control & Users v1"
     ],
@@ -57148,7 +57333,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/time-sheets",
     "displayName": "Create time sheet",
     "summary": "Create time sheet",
-    "description": "Creates a time sheet. A time sheet is unique per tenant, effective owner (`user_id`, defaulting to the caller) and `period_id`, in every approval status. The first request returns 201 with a DRAFT sheet; a request for a user and period that already has a sheet returns 409 CONFLICT (\"A time sheet already exists for this user and period\") and changes nothing. To recover, GET /api/v1/time-sheets filtered by `user_id` and `period_id`.",
+    "description": "Creates a time sheet. A time sheet is unique per tenant, effective owner (`user_id`, defaulting to the caller) and `period_id`, in every approval status. The first request returns 201 with a DRAFT sheet. A request for a user and period that already has a sheet returns 409 CONFLICT (\"A time sheet already exists for this user and period\"). To recover, GET /api/v1/time-sheets filtered by `user_id` and `period_id`. Scalar `notes` is unsupported. The API ignores it when supplied and never stores or returns it. Use the comments endpoint for free-form comments and `approval_notes` on the approval endpoint. The `notes` array in the detailed response contains lifecycle history.",
     "tags": [
       "Work Management v1"
     ],
@@ -57157,43 +57342,595 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "requestBodySchema": {
       "type": "object",
       "properties": {
-        "user_id": {
-          "type": "string",
-          "format": "uuid"
-        },
         "period_id": {
           "type": "string",
           "format": "uuid"
         },
-        "status": {
-          "type": "string"
-        },
-        "notes": {
-          "type": "string"
+        "user_id": {
+          "type": "string",
+          "format": "uuid"
         }
-      }
+      },
+      "required": [
+        "period_id"
+      ]
     },
     "responseBodySchema": {
       "type": "object",
       "properties": {
         "data": {
-          "anyOf": [
-            {
-              "type": "object",
-              "additionalProperties": {}
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid"
             },
-            {
+            "period_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "user_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "approval_status": {
+              "type": "string",
+              "enum": [
+                "DRAFT",
+                "SUBMITTED",
+                "APPROVED",
+                "CHANGES_REQUESTED"
+              ]
+            },
+            "submitted_at": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            },
+            "approved_at": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            },
+            "approved_by": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "approved_via_principal_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "tenant": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "user_name": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "approver_name": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "period_start": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            },
+            "period_end": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            },
+            "total_hours": {
+              "type": "number"
+            },
+            "billable_hours": {
+              "type": "number"
+            },
+            "entry_count": {
+              "type": "number"
+            },
+            "user": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "properties": {
+                "user_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "first_name": {
+                  "type": "string"
+                },
+                "last_name": {
+                  "type": "string"
+                },
+                "email": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "user_id",
+                "first_name",
+                "last_name",
+                "email"
+              ]
+            },
+            "approved_by_user": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "properties": {
+                "user_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "first_name": {
+                  "type": "string"
+                },
+                "last_name": {
+                  "type": "string"
+                },
+                "email": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "user_id",
+                "first_name",
+                "last_name",
+                "email"
+              ]
+            },
+            "time_period": {
+              "type": "object",
+              "properties": {
+                "period_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "start_date": {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                },
+                "end_date": {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                  "description": "Exclusive end of the period: the first day after the period. A period covering Aug 16–22 has end_date 2026-08-23."
+                },
+                "is_current": {
+                  "type": "boolean"
+                },
+                "is_closed": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "period_id",
+                "start_date",
+                "end_date",
+                "is_current",
+                "is_closed"
+              ]
+            },
+            "time_entries": {
               "type": "array",
               "items": {
                 "type": "object",
-                "additionalProperties": {}
+                "properties": {
+                  "tenant": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "entry_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "user_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "start_time": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date-time"
+                  },
+                  "end_time": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "notes": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "work_item_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "billable_duration": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "work_item_type": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "ticket",
+                      "project_task",
+                      "non_billable_category",
+                      "ad_hoc",
+                      "interaction",
+                      "co_managed",
+                      null
+                    ]
+                  },
+                  "approval_status": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "DRAFT",
+                      "SUBMITTED",
+                      "APPROVED",
+                      "REJECTED",
+                      "CHANGES_REQUESTED",
+                      null
+                    ]
+                  },
+                  "time_sheet_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "created_at": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date-time"
+                  },
+                  "updated_at": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date-time"
+                  },
+                  "service_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "tax_region": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "invoiced": {
+                    "type": [
+                      "boolean",
+                      "null"
+                    ]
+                  },
+                  "tax_rate_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "contract_line_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "work_date": {
+                    "type": "string",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                  },
+                  "work_timezone": {
+                    "type": "string"
+                  },
+                  "created_by": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "updated_by": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "contract_line_source": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "explicit",
+                      "auto_unique_service",
+                      "auto_bucket_overlay",
+                      "unresolved",
+                      "reconciled_at_generation",
+                      "auto_billing_profile",
+                      null
+                    ]
+                  },
+                  "contract_line_unresolved_reason": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "ambiguous",
+                      "no_match",
+                      "error",
+                      null
+                    ]
+                  },
+                  "catalog_pricing_acknowledged_at": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date-time"
+                  },
+                  "catalog_pricing_acknowledged_by": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "billing_mode": {
+                    "type": "string",
+                    "enum": [
+                      "commercial",
+                      "operational"
+                    ]
+                  }
+                },
+                "required": [
+                  "tenant",
+                  "entry_id",
+                  "user_id",
+                  "start_time",
+                  "end_time",
+                  "notes",
+                  "work_item_id",
+                  "billable_duration",
+                  "work_item_type",
+                  "approval_status",
+                  "time_sheet_id",
+                  "created_at",
+                  "updated_at",
+                  "service_id",
+                  "tax_region",
+                  "invoiced",
+                  "tax_rate_id",
+                  "contract_line_id",
+                  "work_date",
+                  "work_timezone",
+                  "created_by",
+                  "updated_by",
+                  "contract_line_source",
+                  "contract_line_unresolved_reason",
+                  "catalog_pricing_acknowledged_at",
+                  "catalog_pricing_acknowledged_by",
+                  "billing_mode"
+                ]
               }
+            },
+            "comments": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "comment_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "time_sheet_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "comment": {
+                    "type": "string"
+                  },
+                  "user_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "user_name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "is_approver": {
+                    "type": "boolean"
+                  },
+                  "created_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "tenant": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                },
+                "required": [
+                  "comment_id",
+                  "time_sheet_id",
+                  "comment",
+                  "user_id",
+                  "is_approver",
+                  "created_at",
+                  "tenant"
+                ]
+              }
+            },
+            "notes": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "note_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "time_sheet_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "submission",
+                      "approval",
+                      "request_changes",
+                      "reverse_approval",
+                      "legacy"
+                    ]
+                  },
+                  "note": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "detail": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "created_by": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "created_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "tenant": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "user_name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "note_id",
+                  "time_sheet_id",
+                  "kind",
+                  "note",
+                  "detail",
+                  "created_by",
+                  "created_at",
+                  "tenant"
+                ]
+              }
+            },
+            "summary": {
+              "type": "object",
+              "properties": {
+                "total_hours": {
+                  "type": "number"
+                },
+                "billable_hours": {
+                  "type": "number"
+                },
+                "non_billable_hours": {
+                  "type": "number"
+                },
+                "entries_by_type": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "number"
+                  }
+                },
+                "entries_by_day": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "number"
+                  }
+                },
+                "approval_ready": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "total_hours",
+                "billable_hours",
+                "non_billable_hours",
+                "entries_by_type",
+                "entries_by_day",
+                "approval_ready"
+              ]
             }
+          },
+          "required": [
+            "id",
+            "period_id",
+            "user_id",
+            "approval_status",
+            "submitted_at",
+            "approved_at",
+            "approved_by",
+            "tenant"
           ]
-        },
-        "meta": {
-          "type": "object",
-          "additionalProperties": {}
         }
       },
       "required": [
@@ -57845,7 +58582,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/time-sheets/{id}",
     "displayName": "Update time sheet",
     "summary": "Update time sheet",
-    "description": "Updates time sheet UUID.",
+    "description": "Requests a time sheet approval status transition. Requesting CHANGES_REQUESTED requires `change_reason` and accepts `detailed_feedback`. An empty update returns the current sheet if the caller can update it. Scalar `notes` is unsupported. The API ignores it when supplied and never stores or returns it. Use the comments endpoint for free-form comments and `approval_notes` on the approval endpoint.",
     "tags": [
       "Work Management v1"
     ],
@@ -57865,30 +58602,130 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     ],
     "requestBodySchema": {
       "type": "object",
-      "additionalProperties": {},
-      "description": "Controller/service-specific payload; see source route/controller for exact required shape."
+      "properties": {
+        "approval_status": {
+          "type": "string",
+          "enum": [
+            "DRAFT",
+            "SUBMITTED",
+            "APPROVED",
+            "CHANGES_REQUESTED"
+          ]
+        },
+        "change_reason": {
+          "type": "string",
+          "minLength": 1
+        },
+        "detailed_feedback": {
+          "type": "string"
+        }
+      }
     },
     "responseBodySchema": {
       "type": "object",
       "properties": {
         "data": {
-          "anyOf": [
-            {
-              "type": "object",
-              "additionalProperties": {}
-            },
-            {
-              "type": "array",
-              "items": {
-                "type": "object",
-                "additionalProperties": {}
-              }
-            }
-          ]
-        },
-        "meta": {
           "type": "object",
-          "additionalProperties": {}
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "period_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "user_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "approval_status": {
+              "type": "string",
+              "enum": [
+                "DRAFT",
+                "SUBMITTED",
+                "APPROVED",
+                "CHANGES_REQUESTED"
+              ]
+            },
+            "submitted_at": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            },
+            "approved_at": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            },
+            "approved_by": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "approved_via_principal_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "tenant": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "user_name": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "approver_name": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "period_start": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            },
+            "period_end": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            },
+            "total_hours": {
+              "type": "number"
+            },
+            "billable_hours": {
+              "type": "number"
+            },
+            "entry_count": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "id",
+            "period_id",
+            "user_id",
+            "approval_status",
+            "submitted_at",
+            "approved_at",
+            "approved_by",
+            "tenant"
+          ]
         }
       },
       "required": [
@@ -59221,6 +60058,557 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
             "session",
             "time_entry",
             "time_entries"
+          ]
+        }
+      },
+      "required": [
+        "data"
+      ]
+    }
+  },
+  {
+    "id": "listTicketConversations",
+    "method": "get",
+    "path": "/api/v1/tickets/{id}/conversations",
+    "displayName": "List named ticket conversations",
+    "summary": "List named ticket conversations",
+    "description": "Returns the named conversations visible to the key owner, oldest first. Requires ticket:read to see any conversations. An admitted tenant can list before its first creation. A participating tenant can list after the rollout flag is disabled. The kill switch closes the endpoint.",
+    "tags": [
+      "Work Management v1"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "Ticket UUID.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Ticket UUID."
+        }
+      }
+    ],
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "conversationId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "tenant": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "ownerType": {
+                "type": "string",
+                "enum": [
+                  "ticket"
+                ]
+              },
+              "ownerId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string"
+              },
+              "audience": {
+                "type": "string",
+                "enum": [
+                  "organization_private",
+                  "shared_it"
+                ]
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "open",
+                  "done"
+                ]
+              },
+              "revision": {
+                "type": "integer"
+              },
+              "attentionVersion": {
+                "type": "integer"
+              },
+              "createdBy": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "createdAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "updatedAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "kindRegistered": {
+                "type": "boolean"
+              },
+              "canPost": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "conversationId",
+              "tenant",
+              "ownerType",
+              "ownerId",
+              "name",
+              "kind",
+              "audience",
+              "status",
+              "revision",
+              "attentionVersion",
+              "createdBy",
+              "createdAt",
+              "updatedAt",
+              "kindRegistered",
+              "canPost"
+            ]
+          }
+        }
+      },
+      "required": [
+        "data"
+      ]
+    }
+  },
+  {
+    "id": "createTicketConversation",
+    "method": "post",
+    "path": "/api/v1/tickets/{id}/conversations",
+    "displayName": "Create an internal ticket conversation",
+    "summary": "Create an internal ticket conversation",
+    "description": "Creates a named internal conversation when the ticket-conversations capability admits creation. Requires ticket:read and ticket:update. Retrying the same request with the same creationOperationId returns the original conversation. The kill switch closes the endpoint.",
+    "tags": [
+      "Work Management v1"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "Ticket UUID.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Ticket UUID."
+        }
+      }
+    ],
+    "requestBodySchema": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Conversation name, up to 160 characters after trimming."
+        },
+        "creationOperationId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Caller-supplied creation operation ID. Reuse it to retry the same request."
+        },
+        "audience": {
+          "type": "string",
+          "enum": [
+            "organization_private",
+            "shared_it"
+          ],
+          "default": "organization_private",
+          "description": "Shared IT requires a live seat arrangement for the ticket client."
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "internal"
+          ],
+          "default": "internal"
+        }
+      },
+      "required": [
+        "name",
+        "creationOperationId"
+      ],
+      "additionalProperties": false
+    },
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "object",
+          "properties": {
+            "conversationId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "tenant": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "ownerType": {
+              "type": "string",
+              "enum": [
+                "ticket"
+              ]
+            },
+            "ownerId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "name": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string"
+            },
+            "audience": {
+              "type": "string",
+              "enum": [
+                "organization_private",
+                "shared_it"
+              ]
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "open",
+                "done"
+              ]
+            },
+            "revision": {
+              "type": "integer"
+            },
+            "attentionVersion": {
+              "type": "integer"
+            },
+            "createdBy": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "createdAt": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "updatedAt": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "kindRegistered": {
+              "type": "boolean"
+            },
+            "canPost": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "conversationId",
+            "tenant",
+            "ownerType",
+            "ownerId",
+            "name",
+            "kind",
+            "audience",
+            "status",
+            "revision",
+            "attentionVersion",
+            "createdBy",
+            "createdAt",
+            "updatedAt",
+            "kindRegistered",
+            "canPost"
+          ]
+        }
+      },
+      "required": [
+        "data"
+      ]
+    }
+  },
+  {
+    "id": "getTicketConversation",
+    "method": "get",
+    "path": "/api/v1/tickets/{id}/conversations/{conversationId}",
+    "displayName": "Read a named ticket conversation",
+    "summary": "Read a named ticket conversation",
+    "description": "Returns conversation metadata and published internal messages in chronological order. Requires ticket:read and access to the conversation audience. A participating tenant retains access after the rollout flag is disabled. The kill switch closes the endpoint.",
+    "tags": [
+      "Work Management v1"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "Ticket UUID.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Ticket UUID."
+        }
+      },
+      {
+        "name": "conversationId",
+        "in": "path",
+        "required": true,
+        "description": "Named conversation UUID on this ticket.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Named conversation UUID on this ticket."
+        }
+      }
+    ],
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "object",
+          "properties": {
+            "conversation": {
+              "type": "object",
+              "properties": {
+                "conversationId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "tenant": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "ownerType": {
+                  "type": "string",
+                  "enum": [
+                    "ticket"
+                  ]
+                },
+                "ownerId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "audience": {
+                  "type": "string",
+                  "enum": [
+                    "organization_private",
+                    "shared_it"
+                  ]
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "open",
+                    "done"
+                  ]
+                },
+                "revision": {
+                  "type": "integer"
+                },
+                "attentionVersion": {
+                  "type": "integer"
+                },
+                "createdBy": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "createdAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "updatedAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "kindRegistered": {
+                  "type": "boolean"
+                },
+                "canPost": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "conversationId",
+                "tenant",
+                "ownerType",
+                "ownerId",
+                "name",
+                "kind",
+                "audience",
+                "status",
+                "revision",
+                "attentionVersion",
+                "createdBy",
+                "createdAt",
+                "updatedAt",
+                "kindRegistered",
+                "canPost"
+              ]
+            },
+            "messages": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "comment_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "thread_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "parent_comment_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "user_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "note": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "markdown_content": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "created_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                },
+                "required": [
+                  "comment_id",
+                  "thread_id",
+                  "parent_comment_id",
+                  "user_id",
+                  "note",
+                  "markdown_content",
+                  "created_at"
+                ]
+              }
+            }
+          },
+          "required": [
+            "conversation",
+            "messages"
+          ]
+        }
+      },
+      "required": [
+        "data"
+      ]
+    }
+  },
+  {
+    "id": "postTicketConversationMessage",
+    "method": "post",
+    "path": "/api/v1/tickets/{id}/conversations/{conversationId}/messages",
+    "displayName": "Post a message or reply to an internal ticket conversation",
+    "summary": "Post a message or reply to an internal ticket conversation",
+    "description": "Publishes an internal message or replies to a published message in the same conversation. Requires ticket:read, ticket:update, and access to the conversation audience. Retrying the same request with the same operationId returns the original publication. A participating tenant can post after the rollout flag is disabled. The kill switch closes the endpoint.",
+    "tags": [
+      "Work Management v1"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "Ticket UUID.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Ticket UUID."
+        }
+      },
+      {
+        "name": "conversationId",
+        "in": "path",
+        "required": true,
+        "description": "Named conversation UUID on this ticket.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Named conversation UUID on this ticket."
+        }
+      }
+    ],
+    "requestBodySchema": {
+      "type": "object",
+      "properties": {
+        "content": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Plain text or a serialized ticket rich-text document."
+        },
+        "operationId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Caller-supplied publication operation ID. Reuse it to retry the same request."
+        },
+        "parentCommentId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "ID of a published message in this conversation to reply to."
+        }
+      },
+      "required": [
+        "content",
+        "operationId"
+      ],
+      "additionalProperties": false
+    },
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "object",
+          "properties": {
+            "commentId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "threadId": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "required": [
+            "commentId",
+            "threadId"
           ]
         }
       },
@@ -76697,6 +78085,339 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     }
   },
   {
+    "id": "post-_api_v1_inventory_purchaseorders",
+    "method": "post",
+    "path": "/api/v1/inventory/purchase-orders",
+    "displayName": "Create a draft purchase order",
+    "summary": "Create a draft purchase order",
+    "description": "Creates a draft with optional lines. If currency_code is omitted, use the first priced vendor offer among the supplied lines, then the tenant default. Costs are in integer minor units.",
+    "tags": [
+      "Inventory v1"
+    ],
+    "approvalRequired": false,
+    "parameters": [],
+    "requestBodySchema": {
+      "type": "object",
+      "properties": {
+        "vendor_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "currency_code": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$"
+        },
+        "order_date": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date"
+            },
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "expected_date": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date"
+            },
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "ship_to_location_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "notes": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "lines": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "quantity_ordered": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 2147483647
+              },
+              "unit_cost": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "cost_currency": {
+                "type": "string",
+                "pattern": "^[A-Z]{3}$"
+              },
+              "service_id": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            "required": [
+              "quantity_ordered",
+              "service_id"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "vendor_id"
+      ],
+      "additionalProperties": false
+    },
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "object",
+          "properties": {
+            "tenant": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "po_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "po_number": {
+              "type": "string"
+            },
+            "vendor_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "vendor_name": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "draft",
+                "open",
+                "partially_received",
+                "received",
+                "cancelled"
+              ]
+            },
+            "order_date": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            },
+            "expected_date": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            },
+            "ship_to_location_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "is_drop_ship": {
+              "type": "boolean"
+            },
+            "drop_ship_client_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "drop_ship_address": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "additionalProperties": {}
+            },
+            "currency_code": {
+              "type": "string"
+            },
+            "notes": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "created_by": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "created_at": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            },
+            "updated_at": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            },
+            "lines": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "tenant": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "po_line_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "po_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "service_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "service_name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "sku": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "is_serialized": {
+                    "type": "boolean"
+                  },
+                  "quantity_ordered": {
+                    "type": "integer"
+                  },
+                  "quantity_received": {
+                    "type": "integer"
+                  },
+                  "unit_cost": {
+                    "type": "integer"
+                  },
+                  "cost_currency": {
+                    "type": "string"
+                  },
+                  "vendor_sku": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "source_so_line_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "created_at": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date-time"
+                  },
+                  "updated_at": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date-time"
+                  }
+                },
+                "required": [
+                  "tenant",
+                  "po_line_id",
+                  "po_id",
+                  "service_id",
+                  "service_name",
+                  "sku",
+                  "is_serialized",
+                  "quantity_ordered",
+                  "quantity_received",
+                  "unit_cost",
+                  "cost_currency",
+                  "vendor_sku",
+                  "source_so_line_id",
+                  "created_at",
+                  "updated_at"
+                ]
+              }
+            }
+          },
+          "required": [
+            "tenant",
+            "po_id",
+            "po_number",
+            "vendor_id",
+            "vendor_name",
+            "status",
+            "order_date",
+            "expected_date",
+            "ship_to_location_id",
+            "is_drop_ship",
+            "drop_ship_client_id",
+            "drop_ship_address",
+            "currency_code",
+            "notes",
+            "created_by",
+            "created_at",
+            "updated_at",
+            "lines"
+          ]
+        }
+      },
+      "required": [
+        "data"
+      ]
+    }
+  },
+  {
     "id": "get-_api_v1_inventory_purchaseorders_poid",
     "method": "get",
     "path": "/api/v1/inventory/purchase-orders/{poId}",
@@ -76722,6 +78443,1342 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
       "properties": {
         "data": {}
       }
+    }
+  },
+  {
+    "id": "delete-_api_v1_inventory_purchaseorders_poid",
+    "method": "delete",
+    "path": "/api/v1/inventory/purchase-orders/{poId}",
+    "displayName": "Delete a draft purchase order",
+    "summary": "Delete a draft purchase order",
+    "tags": [
+      "Inventory v1"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "poId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      }
+    ]
+  },
+  {
+    "id": "post-_api_v1_inventory_purchaseorders_poid_lines",
+    "method": "post",
+    "path": "/api/v1/inventory/purchase-orders/{poId}/lines",
+    "displayName": "Add a purchase-order line",
+    "summary": "Add a purchase-order line",
+    "tags": [
+      "Inventory v1"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "poId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      }
+    ],
+    "requestBodySchema": {
+      "type": "object",
+      "properties": {
+        "quantity_ordered": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 2147483647
+        },
+        "unit_cost": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "cost_currency": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$"
+        },
+        "service_id": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "quantity_ordered",
+        "service_id"
+      ],
+      "additionalProperties": false
+    },
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "object",
+          "properties": {
+            "tenant": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "po_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "po_number": {
+              "type": "string"
+            },
+            "vendor_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "vendor_name": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "draft",
+                "open",
+                "partially_received",
+                "received",
+                "cancelled"
+              ]
+            },
+            "order_date": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            },
+            "expected_date": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            },
+            "ship_to_location_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "is_drop_ship": {
+              "type": "boolean"
+            },
+            "drop_ship_client_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "drop_ship_address": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "additionalProperties": {}
+            },
+            "currency_code": {
+              "type": "string"
+            },
+            "notes": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "created_by": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "created_at": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            },
+            "updated_at": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            },
+            "lines": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "tenant": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "po_line_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "po_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "service_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "service_name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "sku": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "is_serialized": {
+                    "type": "boolean"
+                  },
+                  "quantity_ordered": {
+                    "type": "integer"
+                  },
+                  "quantity_received": {
+                    "type": "integer"
+                  },
+                  "unit_cost": {
+                    "type": "integer"
+                  },
+                  "cost_currency": {
+                    "type": "string"
+                  },
+                  "vendor_sku": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "source_so_line_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "created_at": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date-time"
+                  },
+                  "updated_at": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date-time"
+                  }
+                },
+                "required": [
+                  "tenant",
+                  "po_line_id",
+                  "po_id",
+                  "service_id",
+                  "service_name",
+                  "sku",
+                  "is_serialized",
+                  "quantity_ordered",
+                  "quantity_received",
+                  "unit_cost",
+                  "cost_currency",
+                  "vendor_sku",
+                  "source_so_line_id",
+                  "created_at",
+                  "updated_at"
+                ]
+              }
+            }
+          },
+          "required": [
+            "tenant",
+            "po_id",
+            "po_number",
+            "vendor_id",
+            "vendor_name",
+            "status",
+            "order_date",
+            "expected_date",
+            "ship_to_location_id",
+            "is_drop_ship",
+            "drop_ship_client_id",
+            "drop_ship_address",
+            "currency_code",
+            "notes",
+            "created_by",
+            "created_at",
+            "updated_at",
+            "lines"
+          ]
+        }
+      },
+      "required": [
+        "data"
+      ]
+    }
+  },
+  {
+    "id": "put-_api_v1_inventory_purchaseorders_poid_lines_lineid",
+    "method": "put",
+    "path": "/api/v1/inventory/purchase-orders/{poId}/lines/{lineId}",
+    "displayName": "Update a purchase-order line",
+    "summary": "Update a purchase-order line",
+    "description": "Supply at least one of quantity_ordered, unit_cost, or cost_currency.",
+    "tags": [
+      "Inventory v1"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "poId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      {
+        "name": "lineId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      }
+    ],
+    "requestBodySchema": {
+      "type": "object",
+      "properties": {
+        "quantity_ordered": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 2147483647
+        },
+        "unit_cost": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "cost_currency": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$"
+        }
+      },
+      "additionalProperties": false
+    },
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "object",
+          "properties": {
+            "tenant": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "po_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "po_number": {
+              "type": "string"
+            },
+            "vendor_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "vendor_name": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "draft",
+                "open",
+                "partially_received",
+                "received",
+                "cancelled"
+              ]
+            },
+            "order_date": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            },
+            "expected_date": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            },
+            "ship_to_location_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "is_drop_ship": {
+              "type": "boolean"
+            },
+            "drop_ship_client_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "drop_ship_address": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "additionalProperties": {}
+            },
+            "currency_code": {
+              "type": "string"
+            },
+            "notes": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "created_by": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "created_at": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            },
+            "updated_at": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            },
+            "lines": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "tenant": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "po_line_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "po_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "service_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "service_name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "sku": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "is_serialized": {
+                    "type": "boolean"
+                  },
+                  "quantity_ordered": {
+                    "type": "integer"
+                  },
+                  "quantity_received": {
+                    "type": "integer"
+                  },
+                  "unit_cost": {
+                    "type": "integer"
+                  },
+                  "cost_currency": {
+                    "type": "string"
+                  },
+                  "vendor_sku": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "source_so_line_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "created_at": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date-time"
+                  },
+                  "updated_at": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date-time"
+                  }
+                },
+                "required": [
+                  "tenant",
+                  "po_line_id",
+                  "po_id",
+                  "service_id",
+                  "service_name",
+                  "sku",
+                  "is_serialized",
+                  "quantity_ordered",
+                  "quantity_received",
+                  "unit_cost",
+                  "cost_currency",
+                  "vendor_sku",
+                  "source_so_line_id",
+                  "created_at",
+                  "updated_at"
+                ]
+              }
+            }
+          },
+          "required": [
+            "tenant",
+            "po_id",
+            "po_number",
+            "vendor_id",
+            "vendor_name",
+            "status",
+            "order_date",
+            "expected_date",
+            "ship_to_location_id",
+            "is_drop_ship",
+            "drop_ship_client_id",
+            "drop_ship_address",
+            "currency_code",
+            "notes",
+            "created_by",
+            "created_at",
+            "updated_at",
+            "lines"
+          ]
+        }
+      },
+      "required": [
+        "data"
+      ]
+    }
+  },
+  {
+    "id": "delete-_api_v1_inventory_purchaseorders_poid_lines_lineid",
+    "method": "delete",
+    "path": "/api/v1/inventory/purchase-orders/{poId}/lines/{lineId}",
+    "displayName": "Remove an unreceived purchase-order line",
+    "summary": "Remove an unreceived purchase-order line",
+    "tags": [
+      "Inventory v1"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "poId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      {
+        "name": "lineId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      }
+    ],
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "object",
+          "properties": {
+            "tenant": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "po_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "po_number": {
+              "type": "string"
+            },
+            "vendor_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "vendor_name": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "draft",
+                "open",
+                "partially_received",
+                "received",
+                "cancelled"
+              ]
+            },
+            "order_date": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            },
+            "expected_date": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            },
+            "ship_to_location_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "is_drop_ship": {
+              "type": "boolean"
+            },
+            "drop_ship_client_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "drop_ship_address": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "additionalProperties": {}
+            },
+            "currency_code": {
+              "type": "string"
+            },
+            "notes": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "created_by": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "created_at": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            },
+            "updated_at": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            },
+            "lines": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "tenant": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "po_line_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "po_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "service_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "service_name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "sku": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "is_serialized": {
+                    "type": "boolean"
+                  },
+                  "quantity_ordered": {
+                    "type": "integer"
+                  },
+                  "quantity_received": {
+                    "type": "integer"
+                  },
+                  "unit_cost": {
+                    "type": "integer"
+                  },
+                  "cost_currency": {
+                    "type": "string"
+                  },
+                  "vendor_sku": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "source_so_line_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "created_at": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date-time"
+                  },
+                  "updated_at": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date-time"
+                  }
+                },
+                "required": [
+                  "tenant",
+                  "po_line_id",
+                  "po_id",
+                  "service_id",
+                  "service_name",
+                  "sku",
+                  "is_serialized",
+                  "quantity_ordered",
+                  "quantity_received",
+                  "unit_cost",
+                  "cost_currency",
+                  "vendor_sku",
+                  "source_so_line_id",
+                  "created_at",
+                  "updated_at"
+                ]
+              }
+            }
+          },
+          "required": [
+            "tenant",
+            "po_id",
+            "po_number",
+            "vendor_id",
+            "vendor_name",
+            "status",
+            "order_date",
+            "expected_date",
+            "ship_to_location_id",
+            "is_drop_ship",
+            "drop_ship_client_id",
+            "drop_ship_address",
+            "currency_code",
+            "notes",
+            "created_by",
+            "created_at",
+            "updated_at",
+            "lines"
+          ]
+        }
+      },
+      "required": [
+        "data"
+      ]
+    }
+  },
+  {
+    "id": "post-_api_v1_inventory_purchaseorders_poid_submit",
+    "method": "post",
+    "path": "/api/v1/inventory/purchase-orders/{poId}/submit",
+    "displayName": "Submit a draft purchase order with lines",
+    "summary": "Submit a draft purchase order with lines",
+    "tags": [
+      "Inventory v1"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "poId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      }
+    ],
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "object",
+          "properties": {
+            "tenant": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "po_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "po_number": {
+              "type": "string"
+            },
+            "vendor_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "vendor_name": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "draft",
+                "open",
+                "partially_received",
+                "received",
+                "cancelled"
+              ]
+            },
+            "order_date": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            },
+            "expected_date": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            },
+            "ship_to_location_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "is_drop_ship": {
+              "type": "boolean"
+            },
+            "drop_ship_client_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "drop_ship_address": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "additionalProperties": {}
+            },
+            "currency_code": {
+              "type": "string"
+            },
+            "notes": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "created_by": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "created_at": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            },
+            "updated_at": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            },
+            "lines": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "tenant": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "po_line_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "po_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "service_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "service_name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "sku": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "is_serialized": {
+                    "type": "boolean"
+                  },
+                  "quantity_ordered": {
+                    "type": "integer"
+                  },
+                  "quantity_received": {
+                    "type": "integer"
+                  },
+                  "unit_cost": {
+                    "type": "integer"
+                  },
+                  "cost_currency": {
+                    "type": "string"
+                  },
+                  "vendor_sku": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "source_so_line_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "created_at": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date-time"
+                  },
+                  "updated_at": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date-time"
+                  }
+                },
+                "required": [
+                  "tenant",
+                  "po_line_id",
+                  "po_id",
+                  "service_id",
+                  "service_name",
+                  "sku",
+                  "is_serialized",
+                  "quantity_ordered",
+                  "quantity_received",
+                  "unit_cost",
+                  "cost_currency",
+                  "vendor_sku",
+                  "source_so_line_id",
+                  "created_at",
+                  "updated_at"
+                ]
+              }
+            }
+          },
+          "required": [
+            "tenant",
+            "po_id",
+            "po_number",
+            "vendor_id",
+            "vendor_name",
+            "status",
+            "order_date",
+            "expected_date",
+            "ship_to_location_id",
+            "is_drop_ship",
+            "drop_ship_client_id",
+            "drop_ship_address",
+            "currency_code",
+            "notes",
+            "created_by",
+            "created_at",
+            "updated_at",
+            "lines"
+          ]
+        }
+      },
+      "required": [
+        "data"
+      ]
+    }
+  },
+  {
+    "id": "post-_api_v1_inventory_purchaseorders_poid_cancel",
+    "method": "post",
+    "path": "/api/v1/inventory/purchase-orders/{poId}/cancel",
+    "displayName": "Cancel a purchase order before receipt",
+    "summary": "Cancel a purchase order before receipt",
+    "description": "Returns an already cancelled order unchanged.",
+    "tags": [
+      "Inventory v1"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "poId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      }
+    ],
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "object",
+          "properties": {
+            "tenant": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "po_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "po_number": {
+              "type": "string"
+            },
+            "vendor_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "vendor_name": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "draft",
+                "open",
+                "partially_received",
+                "received",
+                "cancelled"
+              ]
+            },
+            "order_date": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            },
+            "expected_date": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            },
+            "ship_to_location_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "is_drop_ship": {
+              "type": "boolean"
+            },
+            "drop_ship_client_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "drop_ship_address": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "additionalProperties": {}
+            },
+            "currency_code": {
+              "type": "string"
+            },
+            "notes": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "created_by": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "created_at": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            },
+            "updated_at": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            },
+            "lines": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "tenant": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "po_line_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "po_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "service_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "service_name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "sku": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "is_serialized": {
+                    "type": "boolean"
+                  },
+                  "quantity_ordered": {
+                    "type": "integer"
+                  },
+                  "quantity_received": {
+                    "type": "integer"
+                  },
+                  "unit_cost": {
+                    "type": "integer"
+                  },
+                  "cost_currency": {
+                    "type": "string"
+                  },
+                  "vendor_sku": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "source_so_line_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "created_at": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date-time"
+                  },
+                  "updated_at": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date-time"
+                  }
+                },
+                "required": [
+                  "tenant",
+                  "po_line_id",
+                  "po_id",
+                  "service_id",
+                  "service_name",
+                  "sku",
+                  "is_serialized",
+                  "quantity_ordered",
+                  "quantity_received",
+                  "unit_cost",
+                  "cost_currency",
+                  "vendor_sku",
+                  "source_so_line_id",
+                  "created_at",
+                  "updated_at"
+                ]
+              }
+            }
+          },
+          "required": [
+            "tenant",
+            "po_id",
+            "po_number",
+            "vendor_id",
+            "vendor_name",
+            "status",
+            "order_date",
+            "expected_date",
+            "ship_to_location_id",
+            "is_drop_ship",
+            "drop_ship_client_id",
+            "drop_ship_address",
+            "currency_code",
+            "notes",
+            "created_by",
+            "created_at",
+            "updated_at",
+            "lines"
+          ]
+        }
+      },
+      "required": [
+        "data"
+      ]
     }
   },
   {
@@ -76758,6 +79815,369 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
       "type": "object",
       "additionalProperties": {}
     },
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {}
+      }
+    }
+  },
+  {
+    "id": "get-_api_v1_inventory_vendorbills",
+    "method": "get",
+    "path": "/api/v1/inventory/vendor-bills",
+    "displayName": "List vendor bills",
+    "summary": "List vendor bills",
+    "tags": [
+      "Inventory v1"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "page",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 1
+        }
+      },
+      {
+        "name": "limit",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "default": 25
+        }
+      },
+      {
+        "name": "status",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "type": "string",
+          "enum": [
+            "draft",
+            "open",
+            "paid",
+            "void"
+          ]
+        }
+      },
+      {
+        "name": "vendor_id",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      {
+        "name": "po_id",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      }
+    ],
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {}
+      }
+    }
+  },
+  {
+    "id": "post-_api_v1_inventory_vendorbills",
+    "method": "post",
+    "path": "/api/v1/inventory/vendor-bills",
+    "displayName": "Create a draft vendor bill",
+    "summary": "Create a draft vendor bill",
+    "tags": [
+      "Inventory v1"
+    ],
+    "approvalRequired": false,
+    "parameters": [],
+    "requestBodySchema": {
+      "type": "object",
+      "properties": {
+        "bill_number": {
+          "type": "string",
+          "minLength": 1
+        },
+        "bill_date": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date"
+            },
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "due_date": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date"
+            },
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "currency_code": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 3,
+          "pattern": "^[A-Z]{3}$"
+        },
+        "notes": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "vendor_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "po_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "lines": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "service_id": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uuid"
+              },
+              "description": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "quantity": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 2147483647
+              },
+              "unit_cost": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "quantity",
+              "unit_cost"
+            ]
+          }
+        }
+      },
+      "required": [
+        "bill_number",
+        "vendor_id"
+      ]
+    },
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {}
+      }
+    }
+  },
+  {
+    "id": "get-_api_v1_inventory_vendorbills_billid",
+    "method": "get",
+    "path": "/api/v1/inventory/vendor-bills/{billId}",
+    "displayName": "Get a vendor bill with its lines",
+    "summary": "Get a vendor bill with its lines",
+    "tags": [
+      "Inventory v1"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "billId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      }
+    ],
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {}
+      }
+    }
+  },
+  {
+    "id": "post-_api_v1_inventory_purchaseorders_poid_vendorbills",
+    "method": "post",
+    "path": "/api/v1/inventory/purchase-orders/{poId}/vendor-bills",
+    "displayName": "Create a draft vendor bill from received PO quantities",
+    "summary": "Create a draft vendor bill from received PO quantities",
+    "tags": [
+      "Inventory v1"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "poId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      }
+    ],
+    "requestBodySchema": {
+      "type": "object",
+      "properties": {
+        "bill_number": {
+          "type": "string",
+          "minLength": 1
+        },
+        "bill_date": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date"
+            },
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "due_date": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date"
+            },
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "currency_code": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 3,
+          "pattern": "^[A-Z]{3}$"
+        },
+        "notes": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "bill_number"
+      ]
+    },
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {}
+      }
+    }
+  },
+  {
+    "id": "post-_api_v1_inventory_vendorbills_billid_status",
+    "method": "post",
+    "path": "/api/v1/inventory/vendor-bills/{billId}/status",
+    "displayName": "Change a vendor bill status",
+    "summary": "Change a vendor bill status",
+    "tags": [
+      "Inventory v1"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "billId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      }
+    ],
+    "requestBodySchema": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": [
+            "draft",
+            "open",
+            "paid",
+            "void"
+          ]
+        }
+      },
+      "required": [
+        "status"
+      ]
+    },
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {}
+      }
+    }
+  },
+  {
+    "id": "get-_api_v1_inventory_vendorbills_aging",
+    "method": "get",
+    "path": "/api/v1/inventory/vendor-bills/aging",
+    "displayName": "List aging for draft and open vendor bills",
+    "summary": "List aging for draft and open vendor bills",
+    "tags": [
+      "Inventory v1"
+    ],
+    "approvalRequired": false,
+    "parameters": [],
     "responseBodySchema": {
       "type": "object",
       "properties": {

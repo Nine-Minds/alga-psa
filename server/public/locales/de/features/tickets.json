@@ -3580,5 +3580,43 @@
     "mobileDevice": "Mobilgerät",
     "printer": "Drucker",
     "unknown": "Sonstiges"
+  },
+  "navigator": {
+    "unread_one": "{{count}} ungelesen",
+    "unread_other": "{{count}} ungelesen",
+    "draft": "Entwurf",
+    "done": "Erledigt",
+    "follow": "Folgen",
+    "unfollow": "Nicht mehr folgen",
+    "markDone": "Als erledigt markieren",
+    "reopen": "Wieder öffnen",
+    "attentionFailed": "Die Konversation konnte nicht aktualisiert werden. Versuchen Sie es erneut.",
+    "openEmailWarning_one": "{{count}} E-Mail-Konversation zu diesem Ticket ist noch offen.",
+    "openEmailWarning_other": "{{count}} E-Mail-Konversationen zu diesem Ticket sind noch offen.",
+    "label": "Unterhaltungen",
+    "ticket": "Ticket",
+    "newConversation": "Neue Unterhaltung",
+    "name": "Name",
+    "audience": "Zielgruppe",
+    "privateAudience": "Ihre Organisation",
+    "sharedAudience": "Ihre Organisation und die Kunden-IT",
+    "kind": {
+      "internal": "Intern",
+      "email": "E-Mail",
+      "other": "Anderer Typ"
+    },
+    "create": "Erstellen",
+    "creating": "Wird erstellt…",
+    "invalidName": "Geben Sie einen Namen mit 1 bis {{max}} Zeichen ein.",
+    "createFailed": "Die Unterhaltung konnte nicht erstellt werden. Versuchen Sie es erneut.",
+    "loading": "Unterhaltungen werden geladen…",
+    "listFailed": "Unterhaltungen konnten nicht geladen werden.",
+    "retry": "Erneut versuchen",
+    "audiencesFailed": "Verfügbare Zielgruppen konnten nicht geladen werden.",
+    "loadingMessages": "Nachrichten werden geladen…",
+    "noMessages": "Noch keine Nachrichten.",
+    "readFailed": "Diese Unterhaltung ist nicht verfügbar.",
+    "choice": "{{name}} · {{kind}} · {{audience}}",
+    "metadata": "{{kind}} · {{audience}}"
   }
 }

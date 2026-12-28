@@ -436,6 +436,23 @@ describe('AlgaPay Slice S10 — automatic debit confirmation & reservation handl
       });
     });
 
+    it('confirms the exact verified remainder of a finalized online prepayment', () => {
+      const input = baseInput();
+      input.liveInvoice = makeLiveInvoice({
+        invoice_type: 'prepayment',
+        payment_method: 'ach_debit',
+        total_amount: 150_000,
+        credit_applied: 5_000,
+        total_paid: 20_000,
+        balance_due: 125_000,
+      });
+      expect(evaluateAlgaPayConfirmationPreconditions(input)).toEqual({ decision: 'approve' });
+      input.liveInvoice.payment_method = 'bank_transfer';
+      expect(evaluateAlgaPayConfirmationPreconditions(input)).toMatchObject({
+        decision: 'defer', reason: 'invoice_not_collectible',
+      });
+    });
+
     it.each([
       ['offline connection', (i: ReturnType<typeof baseInput>) => { i.connection = makeConnection({ status: 'offline' }); }, 'connection_not_usable'],
       ['restricted connection', (i: ReturnType<typeof baseInput>) => { i.connection = makeConnection({ status: 'restricted' }); }, 'connection_not_usable'],
@@ -457,6 +474,9 @@ describe('AlgaPay Slice S10 — automatic debit confirmation & reservation handl
       ['credit note', (i: ReturnType<typeof baseInput>) => { i.liveInvoice = makeLiveInvoice({ invoice_type: 'credit_note' }); }, 'invoice_not_collectible'],
       ['currency mismatch', (i: ReturnType<typeof baseInput>) => { i.liveInvoice = makeLiveInvoice({ currency_code: 'USD' }); }, 'currency_mismatch'],
       ['balance mismatch', (i: ReturnType<typeof baseInput>) => { i.liveInvoice = makeLiveInvoice({ balance_due: 100_000 }); }, 'balance_mismatch'],
+      ['zero balance due', (i: ReturnType<typeof baseInput>) => { i.liveInvoice = makeLiveInvoice({ balance_due: 0 }); }, 'balance_mismatch'],
+      ['collection_pending delegation', (i: ReturnType<typeof baseInput>) => { i.delegation = makeDelegation({ state: 'collection_pending' }); }, 'payment_pending'],
+      ['competing pending payment', (i: ReturnType<typeof baseInput>) => { i.delegation = makeDelegation({ coordination_state: { pending_payment: { payment_id: 'pay_other', transaction_id: 'txn_other', amount_minor: 125_000, currency: 'EUR', method: 'ach_debit', started_at: NOW.toISOString() } } }); }, 'payment_pending'],
       ['reconciliation_required', (i: ReturnType<typeof baseInput>) => { i.delegation = makeDelegation({ coordination_state: { reconciliation_required: true } }); }, 'pending_local_changes'],
       ['unresolved outside settlement mismatch', (i: ReturnType<typeof baseInput>) => { i.delegation = makeDelegation({ coordination_state: { outside_settlement_mismatches: [{ code: 'outside_payment', amount_minor: 5000, local_balance_after_minor: 120_000, detected_at: NOW.toISOString() }] } }); }, 'pending_local_changes'],
       ['pending amend command', (i: ReturnType<typeof baseInput>) => { i.openCommands = [{ command_id: 'cmd_a', delegation_id: DEL_ID, operation: ALGAPAY_OPERATION_PAYMENT_REQUEST_AMEND, status: 'pending' }]; }, 'pending_local_changes'],
@@ -595,6 +615,39 @@ describe('AlgaPay Slice S10 — automatic debit confirmation & reservation handl
       expect(h.commands[0].idempotency_key).toBe(
         buildAlgaPayConfirmationDeferIdempotencyKey(DEL_ID, 'att_1'),
       );
+    });
+
+    it('T023: defers a confirmation without reserving when a competing payment is already in flight', async () => {
+      const h = createHarness({
+        delegation: makeDelegation({
+          coordination_state: {
+            pending_payment: {
+              payment_id: 'pay_other',
+              transaction_id: 'txn_other',
+              amount_minor: 125_000,
+              currency: 'EUR',
+              method: 'ach_debit',
+              started_at: NOW.toISOString(),
+            },
+          },
+        }),
+      });
+      const handler = createAlgaPayConfirmationRequestedEventHandler();
+      const outcome = await handler({
+        tenant: TENANT,
+        connectionId: CONN_ID,
+        event: makeConfirmationEvent(),
+        tx: h.tx,
+        clock: () => NOW,
+      });
+
+      expect(outcome).toEqual({ status: 'applied' });
+      expect(h.reservations).toHaveLength(0);
+      expect(h.commands.map((c) => c.operation)).toEqual([
+        ALGAPAY_OPERATION_CONFIRMATION_DEFER,
+        ALGAPAY_OPERATION_PAYMENT_REQUEST_READ_STATUS,
+      ]);
+      expect(h.commands[0].payload).toMatchObject({ reason: 'payment_pending' });
     });
 
     it('resolves default billing profile for null-profile invoices and approves matching default-profile authorization', async () => {
@@ -894,7 +947,7 @@ describe('AlgaPay Slice S10 — automatic debit confirmation & reservation handl
       };
     }
 
-    it('TOCTOU defense (attempt_count === 0): downgrades to defer without calling POST /confirmations approve or releasing reservation prematurely', async () => {
+    it.each([0, 1])('rejects changed balance before approving on dispatch attempt %s', async (attemptCount) => {
       const res = makeReservation();
       const h = createHarness({
         reservations: [res],
@@ -905,7 +958,7 @@ describe('AlgaPay Slice S10 — automatic debit confirmation & reservation handl
       const ctx = {
         tenant: TENANT,
         connectionId: CONN_ID,
-        command: makeApproveCommand(res.reservation_id, 0),
+        command: makeApproveCommand(res.reservation_id, attemptCount),
         client: { submitConfirmation },
         route: { writerGeneration: 1, delegation: makeDelegation() },
         store: h.store,
@@ -918,6 +971,7 @@ describe('AlgaPay Slice S10 — automatic debit confirmation & reservation handl
       // Reservation stays active until remote confirms defer!
       expect(h.reservations[0].status).toBe('reserved');
       expect(h.commands.map((c) => c.operation)).toEqual([
+        ...(attemptCount > 0 ? [ALGAPAY_OPERATION_CONFIRMATION_RECONCILE] : []),
         ALGAPAY_OPERATION_CONFIRMATION_DEFER,
         ALGAPAY_OPERATION_PAYMENT_REQUEST_READ_STATUS,
       ]);
@@ -927,8 +981,7 @@ describe('AlgaPay Slice S10 — automatic debit confirmation & reservation handl
       const res = makeReservation();
       const h = createHarness({
         reservations: [res],
-        // Even if local balance changed after the first POST's response was lost, retry replays exact intent.
-        liveInvoice: makeLiveInvoice({ balance_due: 0 }),
+        liveInvoice: makeLiveInvoice(),
       });
       const submitConfirmation = vi.fn(
         async (): Promise<ConfirmationResponse> => ({

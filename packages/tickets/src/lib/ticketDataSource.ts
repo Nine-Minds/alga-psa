@@ -27,6 +27,16 @@
 import type React from 'react';
 import type { CommentAudience, ITicket, TicketTimeEntriesSummary, WorkItemType } from '@alga-psa/types';
 import type { BackToKey } from '@alga-psa/ui/components/BackNav';
+import type {
+  getTicketConversationAttention,
+  acknowledgeTicketConversationMessages,
+  setTicketConversationFollowing,
+  setTicketConversationStatus,
+  createTicketConversation,
+  getTicketConversation,
+  getTicketConversationCreationAudiences,
+  listTicketConversations,
+} from '../actions/ticketConversationActions';
 
 // Types only: `typeof` on a type-only import erases at runtime, so this
 // module never loads an action. The native implementation owns the runtime
@@ -717,6 +727,22 @@ export interface TicketResponsibilityMethods {
   handTicketToClientIt: typeof handTicketToClientIt;
 }
 
+/**
+ * Ticket-scoped named conversations (S15). Native only: a ticket in another tenant has no local
+ * conversations surface, so non-native sources omit this group.
+ */
+export interface TicketNamedConversationMethods {
+  getTicketConversationAttention: typeof getTicketConversationAttention;
+  acknowledgeTicketConversationMessages: typeof acknowledgeTicketConversationMessages;
+  setTicketConversationFollowing: typeof setTicketConversationFollowing;
+  setTicketConversationStatus: typeof setTicketConversationStatus;
+  countOpenTicketEmailConversations: (ticketId: string, signal: AbortSignal) => Promise<number>;
+  listTicketConversations: typeof listTicketConversations;
+  getTicketConversation: typeof getTicketConversation;
+  getTicketConversationCreationAudiences: typeof getTicketConversationCreationAudiences;
+  createTicketConversation: typeof createTicketConversation;
+}
+
 export interface TicketDataSource {
   readonly kind: TicketDataSourceKind;
   /**
@@ -752,6 +778,8 @@ export interface TicketDataSource {
   readonly viewer: TicketViewerMethods;
   /** Optional, native only: see {@link TicketResponsibilityMethods}. */
   readonly responsibility?: TicketResponsibilityMethods;
+  /** Optional, native only: see {@link TicketNamedConversationMethods}. */
+  readonly namedConversations?: TicketNamedConversationMethods;
 }
 
 /** One level of partial: each group may be overridden method by method. */
@@ -812,6 +840,9 @@ export function composeTicketDataSource(
   }
   if (overrides.kind && overrides.kind !== base.kind && !overrides.materials?.getTicketCatalogCategories) {
     merged.materials = { ...(merged.materials as TicketMaterialMethods), getTicketCatalogCategories: undefined };
+  }
+  if (overrides.kind && overrides.kind !== base.kind && !overrides.namedConversations) {
+    merged.namedConversations = undefined;
   }
   // A read-only screen offers no pure-write action, whatever the base allowed.
   if ((merged.screen as TicketScreenBehavior | undefined)?.readOnly) {

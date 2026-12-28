@@ -1,5 +1,6 @@
 'use server'
 
+import { catalogCostPolicyForUser, resolveCatalogCostPolicy } from '@alga-psa/auth/lib/catalogCostPolicy';
 import { revalidatePath } from 'next/cache'
 import Service, { parseServiceReadRows } from '../models/service';
 import type { IService, IServiceType, IServicePrice, DeletionValidationResult } from '@alga-psa/types';
@@ -224,8 +225,7 @@ export const searchServiceCatalogForPicker = withAuth(async (
   if (!await hasCommercialReadPermission(user)) {
     return permissionError(COMMERCIAL_READ_DENIED_MESSAGE);
   }
-  // Cost is internal: only callers who can edit the catalog may see it.
-  const canViewCost = await hasPermission(user, 'service', 'update');
+  const costPolicy = await catalogCostPolicyForUser(user);
   const canReadImages = options.include_images === true && await hasPermission(user, 'document', 'read');
 
   const { knex: db } = await createTenantKnex();
@@ -304,12 +304,8 @@ export const searchServiceCatalogForPicker = withAuth(async (
       for (const row of rows) row.image_document_id = images.get(row.service_id)?.document_id ?? null;
     }
 
-    const maskedRows = canViewCost
-      ? rows
-      : rows.map((row) => ({ ...row, cost: null, cost_currency: null }));
-
     if (!options.currency_code || rows.length === 0) {
-      return { items: maskedRows, totalCount };
+      return { items: rows.map(costPolicy.project), totalCount };
     }
 
     // Pricebook rows are effective-dated, while the catalog contains all
@@ -335,7 +331,7 @@ export const searchServiceCatalogForPicker = withAuth(async (
     ]);
     const hasCurrencyPrices = new Set(currencyPriceIds.map((row: any) => String(row.service_id)));
     const latestByCurrency = latestEffectivePriceRowsIncludingRetiredByCurrency(effectivePriceRows as any[], today);
-    const items = maskedRows.map((item) => {
+    const items = rows.map((item) => {
       const exact = latestByCurrency.get(`${item.service_id}|${currencyCode}`) as
         { rate: number | string; is_retired?: boolean | null } | undefined;
       const primaryCurrency = primaryCurrencyFromEffectiveRows(latestByCurrency.values(), item.service_id);
@@ -358,24 +354,11 @@ export const searchServiceCatalogForPicker = withAuth(async (
     });
 
     return {
-      items,
+      items: items.map(costPolicy.project),
       totalCount,
     };
   });
 });
-
-/**
- * Cost is internal data: callers without 'service:update' get `cost` and
- * `cost_currency` nulled at the action layer (same policy as the picker and
- * getServiceCatalogCostInfo). The Service model stays unmasked for internal callers.
- */
-function maskCatalogCost<T extends { cost?: number | null; cost_currency?: string | null }>(
-  rows: T[],
-  canViewCost: boolean,
-): T[] {
-  if (canViewCost) return rows;
-  return rows.map((row) => ({ ...row, cost: null, cost_currency: null }));
-}
 
 /**
  * Catalog price per service in one currency, keyed by service id (null when the
@@ -442,9 +425,9 @@ export const getServiceCatalogCostInfo = withAuth(async (
   serviceIds: string[]
 ): Promise<ProductCatalogCostInfoResult> => {
   const uniqueServiceIds = Array.from(new Set(serviceIds.filter(Boolean)));
-  const canViewCost = await hasPermission(user, 'service', 'update');
+  const costPolicy = await catalogCostPolicyForUser(user);
   if (uniqueServiceIds.length === 0) {
-    return { canViewCost, items: {} };
+    return { canViewCost: costPolicy.canViewCost, items: {} };
   }
 
   const { knex: db } = await createTenantKnex();
@@ -461,13 +444,13 @@ export const getServiceCatalogCostInfo = withAuth(async (
 
     const items: Record<string, ProductCatalogCostInfo> = {};
     for (const row of rows) {
-      items[row.service_id] = {
+      items[row.service_id] = costPolicy.project({
         default_rate: row.default_rate != null ? Math.round(row.default_rate) : null,
-        cost: canViewCost && row.cost != null ? Math.round(row.cost) : null,
-        cost_currency: canViewCost ? row.cost_currency ?? null : null,
-      };
+        cost: row.cost != null ? Math.round(row.cost) : null,
+        cost_currency: row.cost_currency ?? null,
+      });
     }
-    return { canViewCost, items };
+    return { canViewCost: costPolicy.canViewCost, items };
   });
 });
 
@@ -481,7 +464,7 @@ export const getServices = withAuth(async (
     if (!await hasCommercialReadPermission(user)) {
         return permissionError(COMMERCIAL_READ_DENIED_MESSAGE);
     }
-    const canViewCost = await hasPermission(user, 'service', 'update');
+    const costPolicy = await catalogCostPolicyForUser(user);
     try {
         const { knex: db } = await createTenantKnex();
         return withTransaction(db, async (trx: Knex.Transaction) => {
@@ -651,7 +634,7 @@ export const getServices = withAuth(async (
 
             // Return paginated response
             return {
-                services: maskCatalogCost(validatedServices, canViewCost),
+                services: validatedServices.map(costPolicy.project),
                 totalCount,
                 page,
                 pageSize
@@ -672,14 +655,14 @@ export const getServiceById = withAuth(async (user, { tenant }, serviceId: strin
     if (!await hasCommercialReadPermission(user)) {
         return permissionError(COMMERCIAL_READ_DENIED_MESSAGE);
     }
-    const canViewCost = await hasPermission(user, 'service', 'update');
+    const costPolicy = await catalogCostPolicyForUser(user);
     const { knex: db } = await createTenantKnex();
     try {
         const service = await withTransaction(db, async (trx: Knex.Transaction) => {
             await activateDuePriceBookItems(trx, tenant);
             return Service.getById(trx, serviceId);
         });
-        return service ? maskCatalogCost([service], canViewCost)[0] : service;
+        return service ? costPolicy.project(service) : service;
     } catch (error) {
         const expected = serviceActionErrorFrom(error);
         if (expected) return expected;
@@ -829,12 +812,13 @@ export const createService = withAuth(async (
     }
 
     try {
+        const costPolicy = await catalogCostPolicyForUser(user);
         console.log('[serviceActions] createService called with data:', serviceData);
         const { knex: db } = await createTenantKnex();
         return await withTransaction(db, async (trx: Knex.Transaction) => {
             const service = await insertCatalogServiceInTransaction(trx, user.user_id, tenant, serviceData);
             safeRevalidate('/msp/billing'); // Revalidate the billing page
-            return service;
+            return costPolicy.project(service);
         });
     } catch (error) {
         console.error('[serviceActions] Error creating service:', error);
@@ -863,6 +847,7 @@ export const createServiceWithPricing = withAuth(async (
     }
 
     try {
+        const costPolicy = await catalogCostPolicyForUser(user);
         const { knex: db } = await createTenantKnex();
         return await withTransaction(db, async (trx: Knex.Transaction) => {
             const created = await insertCatalogServiceInTransaction(trx, user.user_id, tenant, serviceData);
@@ -874,7 +859,7 @@ export const createServiceWithPricing = withAuth(async (
             }
             const complete = await Service.getById(trx, created.service_id);
             safeRevalidate('/msp/billing');
-            return (complete ?? created) as IService;
+            return costPolicy.project(complete ?? created);
         });
     } catch (error) {
         if (isServiceCatalogPricingError(error)) {
@@ -900,6 +885,7 @@ export const updateService = withAuth(async (
       return permissionError('Permission denied: Cannot update services/products', 'msp/service-catalog:errors.permissions.updateServices');
     }
 
+    const costPolicy = await resolveCatalogCostPolicy(user, async () => canUpdate);
     const { knex: db } = await createTenantKnex();
     try {
         return await withTransaction(db, async (trx: Knex.Transaction) => {
@@ -922,7 +908,7 @@ export const updateService = withAuth(async (
                 changedFields: Object.keys(normalizedServiceData),
             });
 
-            return updatedService as IService;
+            return costPolicy.project(updatedService as IService);
         });
     } catch (error) {
         console.error(`Error updating service with id ${serviceId}:`, error);
@@ -1066,13 +1052,13 @@ export const getServicesByCategory = withAuth(async (user, { tenant }, categoryI
     if (!await hasCommercialReadPermission(user)) {
         return permissionError(COMMERCIAL_READ_DENIED_MESSAGE);
     }
-    const canViewCost = await hasPermission(user, 'service', 'update');
+    const costPolicy = await catalogCostPolicyForUser(user);
     const { knex: db } = await createTenantKnex();
     try {
         return await withTransaction(db, async (trx: Knex.Transaction) => {
             await activateDuePriceBookItems(trx, tenant);
             const services = await Service.getByCategoryId(trx, categoryId)
-            return maskCatalogCost(services, canViewCost)
+            return services.map(costPolicy.project);
         });
     } catch (error) {
         const expected = serviceActionErrorFrom(error);
@@ -1462,6 +1448,7 @@ export const updateServicePricing = withAuth(async (
     return permissionError('Permission denied: Cannot update services/products', 'msp/service-catalog:errors.permissions.updateServices');
   }
 
+  const costPolicy = await resolveCatalogCostPolicy(user, async () => canUpdate);
   const { knex: db } = await createTenantKnex();
   try {
     return await withTransaction(db, async (trx: Knex.Transaction) => {
@@ -1508,7 +1495,7 @@ export const updateServicePricing = withAuth(async (
       safeRevalidate('/msp/billing');
       safeRevalidate('/msp/settings/billing');
 
-      return { service: updatedService as IService, prices: updatedPrices };
+      return { service: costPolicy.project(updatedService as IService), prices: updatedPrices };
     });
   } catch (error) {
     if (isServiceCatalogPricingError(error)) {

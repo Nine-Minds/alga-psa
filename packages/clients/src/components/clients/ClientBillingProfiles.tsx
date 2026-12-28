@@ -23,6 +23,7 @@ import {
   type ClientBillingProfile,
 } from '../../actions/clientBillingProfileActions';
 import { ClientBillingProfileSettings } from './ClientBillingProfileSettings';
+import type { AutopayOverviewResult } from '@alga-psa/types';
 import { ClientAutopaySettings } from './ClientAutopaySettings';
 import { AlgaPayBillingProfileAutopay } from './AlgaPayBillingProfileAutopay';
 import MergeClientsDialog from './MergeClientsDialog';
@@ -43,7 +44,7 @@ interface ClientBillingProfilesProps {
   clientId: string;
   /** Preloaded by the billing-setup bundle; absent callers fetch their own. */
   initialProfiles?: ClientBillingProfile[];
-  initialAutopayByProfileId?: Record<string, unknown>;
+  initialAutopayByProfileId?: Partial<Record<string, AutopayOverviewResult>>;
   /** A profile, its settings or the choice of default was saved. */
   onChanged?: () => void;
 }

@@ -163,4 +163,5 @@ export {
   discoverAlgaPayInvoiceAdjustmentsAction,
   discoverAlgaPayCollectionsAdjustmentsAction,
   quoteAlgaPayAdjustmentAction,
+  submitAlgaPayAdjustmentAction,
 } from './algapayAdjustmentActions';

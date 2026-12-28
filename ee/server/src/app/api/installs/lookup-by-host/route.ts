@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { lookupByHost as lookupByHostAction } from '@ee/lib/actions/installDomainActions';
+import { lookupByHost } from '@ee/lib/services/installDomains';
 
 export const dynamic = 'force-dynamic';
 
@@ -21,7 +21,7 @@ export async function GET(request: Request) {
     return r;
   }
   try {
-    const result = await lookupByHostAction(host);
+    const result = await lookupByHost(host);
     if (!result) {
       try { console.info('[lookup-by-host] not found', { host }); } catch {}
       const r = NextResponse.json({ error: 'not found' }, { status: 404 });

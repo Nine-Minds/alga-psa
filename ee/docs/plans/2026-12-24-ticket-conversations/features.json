@@ -111,7 +111,7 @@
     "id": "F013",
     "area": "Internal",
     "description": "A technician can create an internal conversation with a name and an audience",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 3"
     ]
@@ -120,7 +120,7 @@
     "id": "F014",
     "area": "Internal",
     "description": "The seat audience is offered only when the ticket client has a live seat arrangement",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 3"
     ]
@@ -129,7 +129,7 @@
     "id": "F015",
     "area": "Internal",
     "description": "A technician can list and read the conversations they are allowed to see on a ticket",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 4"
     ]
@@ -138,7 +138,7 @@
     "id": "F016",
     "area": "Internal",
     "description": "A seat technician sees only shared conversations on their own client tickets, with no trace of private ones",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 4"
     ]
@@ -147,7 +147,7 @@
     "id": "F017",
     "area": "Internal",
     "description": "A technician can post and reply in an internal conversation without emailing anyone outside",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 6"
     ]
@@ -156,7 +156,7 @@
     "id": "F018",
     "area": "Internal",
     "description": "Posting in a named conversation leaves response state, SLA, ticket status and bundles unchanged",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 6"
     ]
@@ -165,7 +165,7 @@
     "id": "F019",
     "area": "Internal",
     "description": "Authorized users can edit, delete and react to messages in a named conversation under today's comment rules",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 6"
     ]
@@ -192,7 +192,7 @@
     "id": "F022",
     "area": "Internal",
     "description": "Conversations can be listed, read, created and posted to through the REST API",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 10"
     ]
@@ -201,7 +201,7 @@
     "id": "F023",
     "area": "Drafts",
     "description": "A named conversation draft saves automatically and is visible only to its author",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 6"
     ]
@@ -219,7 +219,7 @@
     "id": "F025",
     "area": "Drafts",
     "description": "Publishing consumes the exact draft revision once, and a retry returns the original result",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 6"
     ]
@@ -228,7 +228,7 @@
     "id": "F026",
     "area": "Drafts",
     "description": "A late autosave cannot restore a discarded or published draft",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 6"
     ]
@@ -246,7 +246,7 @@
     "id": "F028",
     "area": "Attention",
     "description": "Each viewer has an unread count per named conversation, and opening one does not clear another",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 7"
     ]
@@ -264,7 +264,7 @@
     "id": "F030",
     "area": "Attention",
     "description": "Following and unfollowing persists, including an assignee's choice to unfollow",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 7"
     ]
@@ -282,7 +282,7 @@
     "id": "F032",
     "area": "Attention",
     "description": "A conversation can be marked Done and reopened, and an accepted outside reply reopens it",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 7"
     ]
@@ -291,7 +291,7 @@
     "id": "F033",
     "area": "Attention",
     "description": "Closing a ticket warns about open email conversations without blocking",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 7"
     ]
@@ -300,7 +300,7 @@
     "id": "F034",
     "area": "Attention",
     "description": "Drafts, AI output and automated mail create no unread state or notification",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 7"
     ]
@@ -309,7 +309,7 @@
     "id": "F035",
     "area": "Workflow",
     "description": "Every published named-conversation message emits a catalogued workflow event without its name or body",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 8"
     ]
@@ -318,7 +318,7 @@
     "id": "F036",
     "area": "Workflow",
     "description": "A workflow can filter that event by kind, direction, audience and author type",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 8"
     ]
@@ -327,7 +327,7 @@
     "id": "F037",
     "area": "Navigator",
     "description": "A ticket with no readable named conversation shows only a New conversation action",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 5"
     ]
@@ -336,7 +336,7 @@
     "id": "F038",
     "area": "Navigator",
     "description": "The navigator lists the main stream first, then readable conversations with audience in words",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 5"
     ]
@@ -345,7 +345,7 @@
     "id": "F039",
     "area": "Navigator",
     "description": "Selecting the main stream shows today's stream and composer unchanged in Entry and Grid",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 5"
     ]
@@ -390,7 +390,7 @@
     "id": "F044",
     "area": "Navigator",
     "description": "Narrow layouts and embedded drawers offer the same navigation without changing the host page URL",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 5"
     ]
@@ -399,7 +399,7 @@
     "id": "F045",
     "area": "Navigator",
     "description": "The navigator shows the author's own draft marker, unread counts and Done state",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 5"
     ]
@@ -453,7 +453,7 @@
     "id": "F051",
     "area": "Email send",
     "description": "Pro: a technician can create an email conversation with a mailbox that can receive replies",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 8"
     ]
@@ -498,7 +498,7 @@
     "id": "F056",
     "area": "Email send",
     "description": "Pro: correspondents never become contacts, users, watchers or portal users",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 8"
     ]
@@ -570,7 +570,7 @@
     "id": "F064",
     "area": "Email receive",
     "description": "Conversation replies are quarantined when Pro is absent or the kill switch is on, and never reach the main stream",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 10"
     ]
@@ -579,7 +579,7 @@
     "id": "F065",
     "area": "Email receive",
     "description": "Tenants without conversation mail run no extra inbound statements",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 11"
     ]
@@ -642,7 +642,7 @@
     "id": "F072",
     "area": "AI",
     "description": "Pro: AI context includes only sources that every reader of the output and the asker can read",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 9"
     ]
@@ -651,7 +651,7 @@
     "id": "F073",
     "area": "AI",
     "description": "Pro: an AI result is discarded when access, audience or source changed during generation",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 9"
     ]
@@ -669,7 +669,7 @@
     "id": "F075",
     "area": "AI",
     "description": "Pro: a whole conversation can be synthesized into a private draft for a destination chosen beforehand",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 9"
     ]
@@ -678,7 +678,7 @@
     "id": "F076",
     "area": "AI",
     "description": "Pro: synthesis uses the full source or says it cannot be completed",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 9"
     ]

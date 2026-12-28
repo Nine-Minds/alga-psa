@@ -83,6 +83,7 @@
     "./lib/rma/recordRmaEvent": "./dist/lib/rma/recordRmaEvent.js",
     "./lib/quotes/quoteLifecycleEvents": "./dist/lib/quotes/quoteLifecycleEvents.js",
     "./lib/quotes/quoteLineImages": "./dist/lib/quotes/quoteLineImages.js",
+    "./lib/mentionUserIds": "./dist/lib/mentionUserIds.js",
     "./lib/quoteTerms": "./dist/lib/quoteTerms.js",
     "./lib/quoteTerms.js": "./dist/lib/quoteTerms.js",
     "./lib/sla/organizationSlaClock": "./dist/lib/sla/organizationSlaClock.js",
