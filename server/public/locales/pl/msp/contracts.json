@@ -2676,6 +2676,7 @@
       "clientRequired": "Przed symulacją wybierz klienta.",
       "historyRequiresClient": "Założenia historyczne wymagają scenariusza powiązanego z prawdziwym klientem. Wybierz klienta dla tej symulacji i spróbuj ponownie.",
       "invalidReplayRange": "Zakres odtwarzania jest nieprawidłowy. Wybierz zakres, który kończy się po swoim początku i obejmuje nie więcej niż 120 okresów rozliczeniowych.",
+      "invalidActivityShape": "Wzorzec aktywności jest nieprawidłowy. Użyj dodatniej liczby całkowitej wpisów na okres i wartości procentowej poza godzinami pracy od 0 do 100.",
       "scenarioInvalid": "Tego scenariusza nie można zasymulować, ponieważ jego konfiguracja jest niekompletna. Odśwież stronę i spróbuj ponownie.",
       "scenarioReferenceInvalid": "Ten scenariusz odwołuje się do czegoś, co jest już niedostępne, na przykład pozycji umowy, usługi, stawki podatku lub lokalizacji klienta. Odśwież stronę, aby zacząć od bieżącej umowy.",
       "horizonTooLong": "Symulacja może obejmować najwyżej {{maxPeriods}} pełnych okresów rozliczeniowych. Wybierz krótszy horyzont.",

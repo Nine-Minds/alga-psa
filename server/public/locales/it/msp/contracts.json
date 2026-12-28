@@ -2666,6 +2666,7 @@
       "clientRequired": "Seleziona un cliente prima di simulare.",
       "historyRequiresClient": "Le ipotesi storiche richiedono uno scenario associato a un cliente reale. Scegli un cliente per questa simulazione, poi riprova.",
       "invalidReplayRange": "L'intervallo di riproduzione non è valido. Scegli un intervallo che termini dopo il suo inizio e non copra più di 120 periodi di fatturazione.",
+      "invalidActivityShape": "Il profilo di attività non è valido. Usa un numero intero positivo di registrazioni per periodo e una percentuale fuori orario da 0 a 100.",
       "scenarioInvalid": "Questo scenario non può essere simulato perché la sua configurazione è incompleta. Ricarica la pagina e riprova.",
       "scenarioReferenceInvalid": "Questo scenario fa riferimento a qualcosa che non è più disponibile, come una riga di contratto, un servizio, un'aliquota fiscale o una sede del cliente. Ricarica la pagina per ripartire dal contratto attuale.",
       "horizonTooLong": "Una simulazione può coprire al massimo {{maxPeriods}} periodi di fatturazione interi. Scegli un orizzonte più breve.",

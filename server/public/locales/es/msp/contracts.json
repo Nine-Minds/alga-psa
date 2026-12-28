@@ -2666,6 +2666,7 @@
       "clientRequired": "Seleccione un cliente antes de simular.",
       "historyRequiresClient": "Los supuestos históricos requieren un escenario vinculado a un cliente real. Elija un cliente para esta simulación e inténtelo de nuevo.",
       "invalidReplayRange": "El rango de reproducción no es válido. Elija un rango que termine después de empezar y que no abarque más de 120 períodos de facturación.",
+      "invalidActivityShape": "El patrón de actividad no es válido. Use un número entero positivo de registros por período y un porcentaje fuera de horario de 0 a 100.",
       "scenarioInvalid": "Este escenario no se puede simular porque su configuración está incompleta. Recargue la página e inténtelo de nuevo.",
       "scenarioReferenceInvalid": "Este escenario hace referencia a algo que ya no está disponible, como una línea de contrato, un servicio, una tasa de impuesto o una ubicación del cliente. Recargue la página para empezar desde el contrato actual.",
       "horizonTooLong": "Una simulación puede abarcar como máximo {{maxPeriods}} períodos de facturación completos. Elija un horizonte más corto.",

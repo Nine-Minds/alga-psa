@@ -2666,6 +2666,7 @@
       "clientRequired": "Selecteer een klant voordat u simuleert.",
       "historyRequiresClient": "Historische aannames vereisen een scenario dat aan een echte klant is gekoppeld. Kies een klant voor deze simulatie en probeer het opnieuw.",
       "invalidReplayRange": "Het afspeelbereik is ongeldig. Kies een bereik dat eindigt na het begin en niet meer dan 120 factureringsperiodes beslaat.",
+      "invalidActivityShape": "Het activiteitenpatroon is ongeldig. Gebruik een positief geheel getal voor registraties per periode en een percentage buiten kantooruren van 0 tot 100.",
       "scenarioInvalid": "Dit scenario kan niet worden gesimuleerd omdat de opzet onvolledig is. Laad de pagina opnieuw en probeer het opnieuw.",
       "scenarioReferenceInvalid": "Dit scenario verwijst naar iets dat niet meer beschikbaar is, zoals een contractregel, dienst, belastingtarief of klantlocatie. Laad de pagina opnieuw om met het huidige contract te beginnen.",
       "horizonTooLong": "Een simulatie kan maximaal {{maxPeriods}} volledige factureringsperioden beslaan. Kies een kortere horizon.",

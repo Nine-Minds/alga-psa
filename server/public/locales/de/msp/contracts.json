@@ -2666,6 +2666,7 @@
       "clientRequired": "Wählen Sie vor der Simulation einen Kunden aus.",
       "historyRequiresClient": "Historische Annahmen benötigen ein Szenario, das an einen echten Kunden gebunden ist. Wählen Sie einen Kunden für diese Simulation und versuchen Sie es erneut.",
       "invalidReplayRange": "Der Wiedergabezeitraum ist ungültig. Wählen Sie einen Zeitraum, der nach seinem Beginn endet und höchstens 120 Abrechnungszeiträume umfasst.",
+      "invalidActivityShape": "Das Aktivitätsmuster ist ungültig. Verwenden Sie für die Einträge je Zeitraum eine positive ganze Zahl und für den Anteil außerhalb der Geschäftszeiten einen Prozentsatz von 0 bis 100.",
       "scenarioInvalid": "Dieses Szenario kann nicht simuliert werden, weil seine Einrichtung unvollständig ist. Laden Sie die Seite neu und versuchen Sie es erneut.",
       "scenarioReferenceInvalid": "Dieses Szenario verweist auf etwas, das nicht mehr verfügbar ist, etwa eine Vertragsposition, Leistung, einen Steuersatz oder Kundenstandort. Laden Sie die Seite neu, um mit dem aktuellen Vertrag zu beginnen.",
       "horizonTooLong": "Eine Simulation kann höchstens {{maxPeriods}} ganze Abrechnungszeiträume umfassen. Wählen Sie einen kürzeren Zeitraum.",

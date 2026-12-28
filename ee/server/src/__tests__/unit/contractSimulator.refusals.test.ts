@@ -1,7 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ContractScenario } from "@alga-psa/types";
-import { isSimulationBlocked } from "@alga-psa/types";
+import {
+  CONTRACT_SIMULATION_ERROR_CODES,
+  isSimulationBlocked,
+} from "@alga-psa/types";
 import { simulationRefusal } from "@ee/lib/billing/simulator/simulationRefusal";
+import englishContracts from "../../../../../server/public/locales/en/msp/contracts.json";
 
 const loadSimulationCalculationInput = vi.fn();
 vi.mock("@ee/lib/billing/simulator/loadSimulationCalculationInput", () => ({
@@ -55,5 +59,16 @@ describe("simulateContractScenario refusals", () => {
     await expect(
       simulateContractScenario({} as any, "tenant", scenario),
     ).rejects.toThrow("boom");
+  });
+});
+
+describe("simulation refusal messages", () => {
+  it.each(CONTRACT_SIMULATION_ERROR_CODES)("resolves %s in the English resource", (code) => {
+    const [namespace, path] = simulationRefusal(code, "fallback").messageKey!.split(":");
+    expect(namespace).toBe("msp/contracts");
+    const message = path
+      .split(".")
+      .reduce<any>((node, part) => node?.[part], englishContracts);
+    expect(message).toEqual(expect.any(String));
   });
 });

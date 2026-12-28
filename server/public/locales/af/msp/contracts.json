@@ -2660,6 +2660,7 @@
       "clientRequired": "Kies ’n kliënt voordat u simuleer.",
       "historyRequiresClient": "Aannames op grond van vorige aktiwiteit vereis ’n scenario wat aan ’n werklike kliënt gekoppel is. Kies ’n kliënt vir hierdie simulasie en probeer dan weer.",
       "invalidReplayRange": "Die datumreeks vir die hersimulasie is ongeldig. Kies ’n reeks wat ná die begindatum eindig en hoogstens 120 faktureringstydperke dek.",
+      "invalidActivityShape": "Die aktiwiteitspatroon is ongeldig. Gebruik 'n positiewe heelgetal vir inskrywings per tydperk en 'n persentasie ná ure van 0 tot 100.",
       "scenarioInvalid": "Hierdie scenario kan nie gesimuleer word nie omdat die opstelling onvolledig is. Herlaai die bladsy en probeer weer.",
       "scenarioReferenceInvalid": "Hierdie scenario verwys na iets wat nie meer beskikbaar is nie, soos ’n kontrakreël, diens, belastingkoers of kliëntligging. Herlaai die bladsy om met die huidige kontrak te begin.",
       "horizonTooLong": "’n Simulasie kan hoogstens {{maxPeriods}} volle faktureringstydperke dek. Kies ’n korter tydperk.",

@@ -386,7 +386,12 @@ const ContractSimulatorWorkspace: React.FC<ContractSimulatorWorkspaceProps> = ({
           for (const key of Object.keys(draft.assumptions)) {
             if (saved.assumptions[key]) draft.assumptions[key] = saved.assumptions[key];
           }
-          draft.horizon = saved.horizon;
+          // That includes the start date the horizon follows; only a saved
+          // replay carries a start of its own.
+          draft.horizon =
+            saved.horizon.start_date === saved.contract_start_date
+              ? { ...pristine.horizon, period_count: saved.horizon.period_count }
+              : saved.horizon;
         } else {
           Object.assign(draft, saved);
         }
