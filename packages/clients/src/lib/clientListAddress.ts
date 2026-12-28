@@ -1,5 +1,5 @@
-import { choiceParam, textListParam, type ListParams, type ListState } from '@alga-psa/ui/lib/listAddress';
-import type { ClientListViewFilters } from '@alga-psa/list-views';
+import { choiceParam, pickListAddress, textListParam, type ListParams, type ListState } from '@alga-psa/ui/lib/listAddress';
+import { LIST_VIEW_URL_PARAM, NO_LIST_VIEW, type ClientListViewFilters } from '@alga-psa/list-views';
 import type { ListViewSummary } from '@alga-psa/types';
 import {
   createClientListViewAdapter,
@@ -21,6 +21,16 @@ export const CLIENT_LIST_PARAMS: ListParams<ClientListValues> = {
 
 /** The page size of the client list is a user preference, so it is not in the address. */
 export const CLIENT_LIST_ADDRESS = { pageSize: false } as const;
+
+/**
+ * The saved view an address asks for: its id, `null` for none, or `undefined` when the address says
+ * nothing at all, as on a first visit. Only then does the personal default apply.
+ */
+export function addressedClientView(address: URLSearchParams): string | null | undefined {
+  const view = address.get(LIST_VIEW_URL_PARAM);
+  if (view) return view === NO_LIST_VIEW ? null : view;
+  return pickListAddress(address, CLIENT_LIST_PARAMS, CLIENT_LIST_ADDRESS) === '' ? undefined : null;
+}
 
 /** What the list opens with: a saved view, or the defaults. */
 export function openClientList(

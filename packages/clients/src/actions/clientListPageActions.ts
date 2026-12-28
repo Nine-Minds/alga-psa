@@ -1,12 +1,12 @@
 'use server';
 
-import { LIST_VIEW_URL_PARAM, type ClientListViewFilters } from '@alga-psa/list-views';
-import { pickListAddress, readListAddress } from '@alga-psa/ui/lib/listAddress';
+import type { ClientListViewFilters } from '@alga-psa/list-views';
+import { readListAddress } from '@alga-psa/ui/lib/listAddress';
 import { getAllClientsPaginated, type ClientPaginationParams } from './clientActions';
 import { getClientOpenTicketCounts } from './clientTicketStatsActions';
 import { loadInitialListView } from '../lib/loadInitialListView';
 import { loadListTagMappings, loadListTagPermissions } from '../lib/listTagSeed';
-import { CLIENT_LIST_ADDRESS, CLIENT_LIST_PARAMS, openClientList, toClientListState } from '../lib/clientListAddress';
+import { addressedClientView, CLIENT_LIST_ADDRESS, CLIENT_LIST_PARAMS, openClientList, toClientListState } from '../lib/clientListAddress';
 import { DEFAULT_CLIENT_LIST_SORT } from '../lib/clientListViewAdapters';
 import {
   COMPANY_VIEW_MODE_SETTING,
@@ -20,8 +20,7 @@ import { getCurrentUserAsync } from '../lib/usersHelpers';
 /** `address` is the query of the page: the saved view, and the filters, sort and page the list keeps there. */
 export async function loadClientsPage(address?: string) {
   const params = new URLSearchParams(address);
-  const requestedView = params.get(LIST_VIEW_URL_PARAM) || undefined;
-  const saysWhatToShow = pickListAddress(params, CLIENT_LIST_PARAMS, CLIENT_LIST_ADDRESS) !== '';
+  const requestedView = addressedClientView(params);
 
   // Wave 1: identity, preferences and list views are independent. The preference read resolves the
   // caller inside its own authenticated action, so it no longer waits for the user lookup.
@@ -39,7 +38,7 @@ export async function loadClientsPage(address?: string) {
   userRequest.catch(() => undefined); // surfaced where it is awaited below
   const [preferences, listViews] = await Promise.all([
     preferencesRequest,
-    loadInitialListView<ClientListViewFilters>('clients', requestedView, !saysWhatToShow),
+    loadInitialListView<ClientListViewFilters>('clients', requestedView ?? undefined, requestedView === undefined),
   ]);
   const mode = preferences[COMPANY_VIEW_MODE_SETTING];
   const viewMode = mode === 'grid' || mode === 'list' ? mode : null;

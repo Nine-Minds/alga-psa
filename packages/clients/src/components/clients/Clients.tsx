@@ -60,15 +60,16 @@ import {
   isActionMessageError,
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
-import { useListViews } from '@alga-psa/list-views/hooks';
+import { useListViews, writeViewParam } from '@alga-psa/list-views/hooks';
 import { ListViewPicker } from '@alga-psa/list-views/components';
-import { LIST_VIEW_URL_PARAM } from '@alga-psa/list-views';
+import { LIST_VIEW_URL_PARAM, NO_LIST_VIEW } from '@alga-psa/list-views';
 import {
   createClientListViewAdapter,
   DEFAULT_CLIENT_LIST_SORT,
   type ClientListLiveState,
 } from '../../lib/clientListViewAdapters';
 import {
+  addressedClientView,
   CLIENT_LIST_ADDRESS,
   CLIENT_LIST_PARAMS,
   clientListValues,
@@ -102,16 +103,26 @@ const EMPTY_CLIENTS: IClient[] = [];
 const ClientQuickView = lazy(() => import('./ClientQuickView'));
 
 /**
- * The browser's Back button can restore the data of the first load, while the address names a view
- * that was chosen after it. The list then opens with that view.
+ * The browser's Back button can restore the data of the first load, while another view, or none, was
+ * chosen after it. The address counts.
  */
-function openAtView(initial: ClientsPageData | undefined, viewId: string | null): ClientsPageData | undefined {
+function openAtAddress(initial: ClientsPageData | undefined, address: URLSearchParams): ClientsPageData | undefined {
   const { listViews } = initial ?? {};
-  if (!initial || !listViews || !viewId || listViews.invalidView || listViews.view?.view_id === viewId) return initial;
-  const view = listViews.collection.views.find((candidate) => candidate.view_id === viewId);
-  // A view the collection does not have yet is loaded by the list itself.
-  if (!view) return { ...initial, listViews: undefined };
-  return { ...initial, listViews: { ...listViews, view }, live: openClientList(view, initial.listPageSize) };
+  if (!initial || !listViews) return initial;
+  const { collection, invalidView } = listViews;
+  const loadedId = listViews.view?.view_id ?? null;
+  const addressed = addressedClientView(address);
+  // On a first visit the address says nothing, and only the personal default can be there.
+  const viewId = addressed === undefined && loadedId === collection.defaultViewId ? loadedId : addressed ?? null;
+  if (viewId === loadedId && !invalidView) return initial;
+  const view = viewId === null ? null : collection.views.find((candidate) => candidate.view_id === viewId);
+  if (view === undefined && invalidView) return initial;
+  return {
+    ...initial,
+    // A view the collection does not have yet is loaded by the list itself.
+    listViews: view === undefined ? undefined : { ...listViews, view, invalidView: false },
+    live: openClientList(view ?? null, initial.listPageSize),
+  };
 }
 
 const isReturnedActionError = (value: unknown) =>
@@ -349,7 +360,7 @@ ClientResults.displayName = 'ClientResults';
 
 const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPageLoader }> = ({ initial: initialProp, loadPageAction = loadClientListPage }) => {
   const searchParams = useSearchParams();
-  const [initial] = useState(() => openAtView(initialProp, searchParams?.get(LIST_VIEW_URL_PARAM) ?? null));
+  const [initial] = useState(() => openAtAddress(initialProp, new URLSearchParams(searchParams?.toString())));
   const tagPermissions = useListTagPermissions('client', initial?.tagPermissions);
   const { t } = useTranslation('msp/clients');
   const { formatDate } = useFormatters();
@@ -1018,8 +1029,14 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
     knownTags: allUniqueTags && allUniqueTags.length > 0 ? new Set(allUniqueTags.map((tag) => tag.tag_text)) : undefined,
   }), [allUniqueTags]);
 
+  const loadedViews = initial?.listViews;
   const handleListViewApply = (next: ClientListLiveState, { viewId }: { viewId: string | null }) => {
-    list.applyView({ values: clientListValues(next.filters), sort: next.sort }, { [LIST_VIEW_URL_PARAM]: viewId });
+    // Without a personal default an address that says nothing already means "no view".
+    const hasDefault = listViews.defaultViewId ?? loadedViews?.collection.defaultViewId;
+    list.applyView(
+      { values: clientListValues(next.filters), sort: next.sort },
+      { [LIST_VIEW_URL_PARAM]: viewId ?? (hasDefault ? NO_LIST_VIEW : null) },
+    );
     setListPageSize(next.pageSize);
     setColumnSizing(next.columnSizing);
   };
@@ -1031,8 +1048,13 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
     onApply: handleListViewApply,
     ownsUrl: true,
     urlHasExplicitState: pickListAddress(searchParams ?? new URLSearchParams(), CLIENT_LIST_PARAMS, CLIENT_LIST_ADDRESS) !== '',
-    initial: initial?.listViews,
+    initial: loadedViews,
   });
+  // Opened by a link with filters: once they are cleared, the default must not return in their place.
+  const withoutDefault = Boolean(loadedViews?.collection.defaultViewId && !loadedViews.view && !loadedViews.invalidView);
+  useEffect(() => {
+    if (withoutDefault) writeViewParam(NO_LIST_VIEW);
+  }, [withoutDefault]);
   const andKeepInAddress = <Args extends unknown[]>(save: (...args: Args) => Promise<boolean>) => async (...args: Args) => {
     const { values, sort } = list.query;
     const saved = await save(...args);

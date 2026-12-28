@@ -23,7 +23,7 @@ import {
   setMyDefaultListView,
   updateListView,
 } from '../actions/listViewActions';
-import { LIST_VIEW_URL_PARAM } from '../lib/registry';
+import { LIST_VIEW_URL_PARAM, NO_LIST_VIEW } from '../lib/registry';
 
 /**
  * Everything a list screen needs to support named views, so that screens
@@ -293,6 +293,7 @@ export function useListViews<TLive, F = Record<string, unknown>>({
     resolvedInitialRef.current = true;
 
     const requested = readViewParam();
+    if (requested === NO_LIST_VIEW) return;
     if (requested) {
       const listed = collection.views.find((view) => view.view_id === requested);
       if (listed) {

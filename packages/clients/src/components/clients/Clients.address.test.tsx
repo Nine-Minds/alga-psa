@@ -36,7 +36,18 @@ vi.mock('@alga-psa/user-composition/hooks', () => ({
 vi.mock('@alga-psa/list-views/hooks', () => ({
   useListViews: (options: any) => {
     views.options = options;
-    return { isLoading: false, views: [], saveChanges: views.save, saveAsNew: views.save };
+    return {
+      isLoading: false,
+      views: [],
+      defaultViewId: options.initial?.collection.defaultViewId ?? null,
+      saveChanges: views.save,
+      saveAsNew: views.save,
+    };
+  },
+  writeViewParam: (id: string) => {
+    const address = new URLSearchParams(window.location.search);
+    address.set('view', id);
+    window.history.replaceState(null, '', `/msp/clients?${address}`);
   },
 }));
 vi.mock('@alga-psa/list-views/components', () => ({
@@ -80,9 +91,24 @@ const initial = () => ({
   page: { clients: [{ client_id: 'emerald' }], totalCount: 30, rowTags: [] },
 }) as any;
 
-const open = async (address: string) => {
+/** What the server returns when it opens the list with the view. */
+const initialWithView = (defaultViewId: string | null = null) => {
+  const plain = initial();
+  return {
+    ...plain,
+    listViews: { collection: { ...plain.listViews.collection, defaultViewId }, view, invalidView: false },
+    live: openClientList(view, 10),
+    query: { ...plain.query, statusFilter: 'all', lifecycleFilter: 'active', selectedTags: ['vip'], sortBy: 'created_at', sortDirection: 'desc' },
+  } as any;
+};
+const withDefault = () => {
+  const plain = initial();
+  return { ...plain, listViews: { ...plain.listViews, collection: { ...plain.listViews.collection, defaultViewId: 'v1' } } };
+};
+
+const open = async (address: string, data = initial()) => {
   window.history.replaceState(null, '', `/msp/clients${address}`);
-  render(<Clients initial={initial()} loadPageAction={load} />);
+  render(<Clients initial={data} loadPageAction={load} />);
   await screen.findByTestId('clients');
 };
 
@@ -120,6 +146,59 @@ describe('client list and its address', () => {
       false,
     ));
     expect(window.location.search).toBe('?view=v1');
+  });
+
+  it.each([
+    ['nothing set', '', 'active'],
+    ['a filter set', '?status=inactive', 'inactive'],
+  ])('stays without a view that was switched off after the first load, with %s', async (_case, address, statusFilter) => {
+    await open(address, initialWithView());
+    expect(views.options.initial.view).toBeNull();
+    await waitFor(() => expect(load).toHaveBeenLastCalledWith(
+      expect.objectContaining({ statusFilter, selectedTags: [], sortBy: 'client_name', sortDirection: 'asc' }),
+      false,
+    ));
+    expect(window.location.search).toBe(address);
+  });
+
+  it('opens with the personal default on a first visit only', async () => {
+    await open('', initialWithView('v1'));
+    expect(views.options.initial.view.view_id).toBe('v1');
+    expect(load).not.toHaveBeenCalled();
+    cleanup();
+
+    for (const address of ['?view=none', '?status=inactive']) {
+      await open(address, initialWithView('v1'));
+      expect(views.options.initial.view).toBeNull();
+      cleanup();
+    }
+  });
+
+  it('says in the address that a personal default was switched off', async () => {
+    await open('?view=v1', initialWithView('v1'));
+    act(() => views.options.onApply(openClientList(null, 10), { viewId: null }));
+    expect(window.location.search).toBe('?view=none');
+    act(() => table.props.onPageChange(2));
+    const back = encodeURIComponent(encodeURIComponent('view=none&page=2'));
+    expect(table.props.recordHref('/msp/clients/emerald')).toBe(`/msp/clients/emerald?returnFilters=${back}`);
+  });
+
+  it('keeps the personal default away when the filters of a link are cleared', async () => {
+    await open('?status=all', withDefault());
+    fireEvent.click(document.getElementById('clients-reset')!);
+    expect(window.location.search).toBe('?view=none');
+  });
+
+  it('reports a view that is gone once, not again on the way back', async () => {
+    const gone = () => ({ ...initial(), listViews: { ...initial().listViews, invalidView: true } });
+    await open('?view=gone', gone());
+    expect(views.options.initial.invalidView).toBe(true);
+    cleanup();
+    await open('', gone());
+    expect(views.options.initial.invalidView).toBe(false);
+    cleanup();
+    await open('?view=v1', gone());
+    expect(views.options.initial).toMatchObject({ view: { view_id: 'v1' }, invalidView: false });
   });
 
   it('writes a view and what differs from it, until the change is saved', async () => {

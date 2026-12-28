@@ -49,6 +49,7 @@ const clientRows = Array.from({ length: 12 }, (_, i) => ({
 const prefValues: Record<string, unknown> = { contacts_page_size: 25 };
 // Test knobs: a saved view that sets the page size, and a preference read that is much slower than a round trip.
 let savedView: unknown = null;
+let listViewArgs: unknown[] = [];
 let clientLookup: () => unknown = () => ({ clients: [], total: 0 });
 let preferenceDelay = RTT_MS;
 let userDelay = RTT_MS;
@@ -63,7 +64,7 @@ vi.mock('@alga-psa/user-composition/actions', () => ({
   getUserPreferencesBatch: () => dep('preferences', { company_view_mode: 'grid' }),
 }));
 vi.mock('../lib/loadInitialListView', () => ({
-  loadInitialListView: () => dep('listViews', { collection: { views: [], defaultViewId: null, canShare: false }, view: savedView, invalidView: false }),
+  loadInitialListView: (...args: unknown[]) => (listViewArgs = args) && dep('listViews', { collection: { views: [], defaultViewId: null, canShare: false }, view: savedView, invalidView: false }),
 }));
 vi.mock('../lib/listTagSeed', () => ({
   loadListTagPermissions: () => dep('tagPermissions', { canAdd: true }),
@@ -222,6 +223,17 @@ describe('page bootstrap waves (modelled, not observed latency)', () => {
     const userCall = calls.find((c) => c.name === 'user')!;
     expect(pageCall.end).toBeLessThan(userCall.end);
     expect(m.result!.userId).toBe('user-1');
+  });
+
+  it.each([
+    ['', undefined, true],
+    ['view=v1&status=all', 'v1', false],
+    ['view=none', undefined, false],
+    ['status=all', undefined, false],
+  ])('loadClientsPage: "%s" asks for the view %s, or the personal default: %s', async (address, requested, useDefault) => {
+    const { loadClientsPage } = await import('./clientListPageActions');
+    await loadClientsPage(address);
+    expect(listViewArgs).toEqual(['clients', requested, useDefault]);
   });
 
   it('loadClientsPage: the address changes the query, not what the list opened with', async () => {
