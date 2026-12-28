@@ -54,7 +54,7 @@ vi.mock('server/src/lib/productAccess', () => ({ getTenantProduct: async () => '
 vi.mock('@alga-psa/licensing/lifecycle', () => ({ isCoManagedAwaitingAcceptanceLazily: async () => false }));
 vi.mock('server/src/lib/auth/rbac', () => ({ hasPermission: async () => true }));
 vi.mock('@/lib/db', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../../../../server/src/lib/db')>()),
+  ...(await importOriginal() as typeof import('../../../../../server/src/lib/db')),
   createTenantKnex: async () => ({ knex: fixture.trx, tenant: fixture.tenant }),
 }));
 vi.mock('@alga-psa/jobs/handlers/rmmAlertPollingHandlers', async () => {
