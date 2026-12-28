@@ -1036,7 +1036,7 @@ export function EntraConsole({
 
         {/* The machinery, three abreast rather than stacked in a third of the
             width. The run table is six columns wide; squeezed into two thirds
-            it hid three of them behind DataTable's "show all" banner, and the
+            it hid three of them behind DataTable's "+3" button, and the
             rail it was making room for is three short cards that read better
             side by side anyway. */}
         <div className="grid gap-4 md:grid-cols-3" id="entra-console-side-rail">
