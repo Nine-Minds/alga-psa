@@ -70,6 +70,7 @@ vi.mock('@alga-psa/tickets/actions/board-actions/boardActions', () => ({
 
 vi.mock('@alga-psa/tickets/actions/clientLookupActions', () => ({
   listTicketFilterLocations: listTicketFilterLocationsMock,
+  listTicketFilterContactGroups: async () => [],
 }));
 
 vi.mock('@alga-psa/list-views/actions/listViewActions', () => ({
@@ -98,6 +99,7 @@ vi.mock('@alga-psa/ui/lib/i18n/serverOnly', () => ({
   getServerTranslation: async () => ({ t: (_key: string, fallback: string) => fallback }),
 }));
 
+const { contactGroupTicketsHref } = await import('../../../../../../../packages/clients/src/lib/contactGroupTicketsHref');
 const { default: TicketsPage } = await import('server/src/app/msp/tickets/page');
 
 const renderProps = async (search: Record<string, string>) => {
@@ -169,6 +171,29 @@ describe('MSP tickets page initial board resolution', () => {
     expect(getUserPreferenceMock).not.toHaveBeenCalledWith(expect.anything(), 'tickets_last_active_board');
     expect(findBoardByIdMock).not.toHaveBeenCalled();
     expect(initialFiltersOf(props).boardId).toBe('c2222222-2222-4222-8222-222222222222');
+    expect(initialFiltersOf(props).boardIds).toBeUndefined();
+  });
+
+  it('opens a contact group\'s tickets on every board, whatever board or view the user last used', async () => {
+    listListViewsMock.mockResolvedValue({
+      views: [{ view_id: 'view-1', name: 'Mine', settings: { filters: { boardIds: [BOARD_ID] } } }],
+      defaultViewId: 'view-1',
+      canShare: false,
+    });
+    const groupId = 'e4444444-4444-4444-8444-444444444444';
+    const link = new URL(contactGroupTicketsHref(groupId), 'https://alga.example');
+
+    const props = await renderProps(Object.fromEntries(link.searchParams));
+
+    const fetched = getConsolidatedTicketListDataMock.mock.calls[0][0];
+    expect(fetched).toMatchObject({
+      statusId: 'all',
+      showOpenOnly: false,
+      boardFilterState: 'all',
+      bundleView: 'individual',
+      where: { join: 'and', clauses: [{ path: 'contact_group_id', operator: 'in', value: [groupId] }] },
+    });
+    expect(fetched.boardIds).toBeUndefined();
     expect(initialFiltersOf(props).boardIds).toBeUndefined();
   });
 

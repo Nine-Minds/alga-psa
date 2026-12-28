@@ -365,6 +365,15 @@
       "nextInvoice": "Zostanie rozliczony na następnej fakturze",
       "outsideLookback": "Poza okresem wstecznym — nie rozliczono"
     },
+    "inactiveLineWork": {
+      "title": "Nierozliczone: praca na nieaktywnych liniach kontraktu",
+      "description": "Ten zatwierdzony czas i zużycie nigdy nie zostały zafakturowane, a ich linia kontraktu została usunięta lub dezaktywowana. Dopóki linia jest nieaktywna, nie obejmie ich żadna faktura.",
+      "columns": {
+        "contractLine": "Linia kontraktu",
+        "quantity": "Ilość"
+      },
+      "hours": "{{hours}} godz."
+    },
     "billingProfile": {
       "label": "Profil rozliczeniowy — {{client}}, faktura {{index}}",
       "automatic": "Użyj profilu przypisanego do wybranych prac"
@@ -703,7 +712,6 @@
     }
   },
   "recurringServicePeriods": {
-    "title": "Powtarzające się okresy świadczenia usług",
     "description": "Przejrzyj okresy obowiązywania faktury okresowej dla pozycji umowy klienta, rozwiąż problemy, dlaczego prace są wymagane lub nie, i sprawdź historię rozliczeń powiązaną z wierszami szczegółów faktury.",
     "fields": {
       "scheduleSelect": "Wybierz harmonogram",
@@ -798,6 +806,8 @@
       "integrity_repair": "Naprawiony pod kątem integralności",
       "invoice_linkage_repair": "Naprawiony po korekcie powiązania faktury",
       "admin_correction": "Poprawione administracyjnie",
+      "contract_line_inactive": "Linia kontraktu była nieaktywna",
+      "contract_line_fee_discarded": "Opłata anulowana przy usunięciu linii kontraktu",
       "initial_materialization": "Wygenerowano na podstawie rytmu źródłowego",
       "backfill_materialization": "Wygenerowane podczas uzupełniania",
       "hourly_usage_arrears_repair": "Przeniesiono na rozliczanie z dołu (linie godzinowe i oparte na zużyciu są rozliczane z dołu)",
@@ -847,8 +857,6 @@
     }
   },
   "billingCycles": {
-    "title": "Cykle rozliczeniowe",
-    "tooltip": "Skonfiguruj harmonogramy rozliczeń klientów i przeglądaj okna fakturowania tworzone dla usług cyklicznych z częstotliwością obsługi klienta.",
     "description": "Harmonogramy rozliczeń klienta definiują okna fakturowania dla wierszy cyklicznych, które wystawiają faktury zgodnie z harmonogramem rozliczeń klienta. Linie z okazji rocznicy kontraktu mogą przebiegać według własnego rytmu i nie są tutaj wyświetlane.",
     "searchPlaceholder": "Wyszukaj klientów...",
     "dateRange": "Zakres dat cyklu rozliczeniowego",
@@ -1169,7 +1177,6 @@
     }
   },
   "templates": {
-    "title": "Układy faktur",
     "columns": {
       "templateName": "Nazwa szablonu",
       "type": "Typ",
@@ -1362,7 +1369,11 @@
       "notConfigured": "Dla tego klienta nie skonfigurowano żadnego adresu e-mail.",
       "billingProfile": "Profil rozliczeniowy",
       "billingProfileNamed": "Profil rozliczeniowy: {{name}}",
-      "billingProfileDefault": "domyślny profil klienta"
+      "billingProfileDefault": "domyślny profil klienta",
+      "onlyCopies_one": "Brak głównego odbiorcy. Kopię ma otrzymać {{count}} osoba, ale faktura wymaga najpierw kontaktu ds. rozliczeń lub e-maila rozliczeniowego.",
+      "onlyCopies_few": "Brak głównego odbiorcy. Kopie mają otrzymać {{count}} osoby, ale faktura wymaga najpierw kontaktu ds. rozliczeń lub e-maila rozliczeniowego.",
+      "onlyCopies_many": "Brak głównego odbiorcy. Kopie ma otrzymać {{count}} osób, ale faktura wymaga najpierw kontaktu ds. rozliczeń lub e-maila rozliczeniowego.",
+      "onlyCopies_other": "Brak głównego odbiorcy. Kopie ma otrzymać {{count}} osoby, ale faktura wymaga najpierw kontaktu ds. rozliczeń lub e-maila rozliczeniowego."
     },
     "fields": {
       "due": "Termin",
@@ -1515,7 +1526,6 @@
     }
   },
   "hub": {
-    "title": "Fakturowanie",
     "tabs": {
       "generate": "Spowodować",
       "drafts": "Wersje robocze",
@@ -3733,7 +3743,6 @@
   "documentTemplates": {
     "defaultTypeLabel": "Dokument",
     "title": "Układy dokumentu: {{type}}",
-    "description": "Projektuj układy służące do generowania plików PDF i podglądów dla dokumentów typu „{{type}}”.",
     "availableLayouts": "Dostępne układy",
     "actions": {
       "newLayout": "Nowy układ",

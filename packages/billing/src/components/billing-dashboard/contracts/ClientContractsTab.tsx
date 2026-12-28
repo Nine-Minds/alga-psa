@@ -53,6 +53,14 @@ import {
 } from '@alga-psa/ui/lib/errorHandling';
 import { toast } from 'react-hot-toast';
 import { useTranslation, useFormatters } from '@alga-psa/ui/lib/i18n/client';
+import {
+  ListCard,
+  ListCardBody,
+  ListPage,
+  ListToolbarRow,
+  ListToolbarSurface,
+} from '@alga-psa/ui/components/ListToolbar';
+import { PageHeaderActions } from '@alga-psa/ui/components/PageHeaderActions';
 import { useFormatBillingFrequency } from '@alga-psa/billing/hooks/useBillingEnumOptions';
 import { resolveEffectiveContractCadence } from '@shared/billingClients/clientCadenceFrequencyRule';
 import { useFormatClientBillingCycleLabel } from './ClientCadenceFrequencyNotice';
@@ -1091,9 +1099,9 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
   if (isLoading) {
     return (
       <Card>
-        <div className="p-4">
+        <div className="p-card">
           <LoadingIndicator
-            className="py-12 text-muted-foreground"
+            className="text-muted-foreground"
             layout="stacked"
             spinnerProps={{ size: 'md' }}
             text={t('clientContracts.loading', { defaultValue: 'Loading client contracts...' })}
@@ -1107,7 +1115,7 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
   if (error) {
     return (
       <Card>
-        <div className="p-4">
+        <div className="p-card">
           <Alert variant="destructive">
             <AlertDescription>{error}</AlertDescription>
           </Alert>
@@ -1117,28 +1125,55 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
   }
 
   return (
-    <>
-      <Card>
-        <div className="p-4">
-          <Tabs
-            value={contractsViewTab}
-            onValueChange={setContractsViewTab}
-            data-testid="client-contracts-upcoming-renewals-tabs"
-          >
-            <TabsList className="mb-4">
-              <TabsTrigger value="contracts" data-testid="client-contracts-tab-trigger">
-                {t('clientContracts.tabs.contracts', { defaultValue: 'Contracts' })}
-              </TabsTrigger>
-              <TabsTrigger value="upcoming-renewals" data-testid="upcoming-renewals-tab-trigger">
-                {t('clientContracts.tabs.upcomingRenewals', {
-                  defaultValue: 'Upcoming renewals ({{count}})',
-                  count: totalUpcomingRenewals,
-                })}
-              </TabsTrigger>
-            </TabsList>
+    <ListPage edge="shell">
+      <Tabs
+        value={contractsViewTab}
+        onValueChange={setContractsViewTab}
+        data-testid="client-contracts-upcoming-renewals-tabs"
+      >
+        <TabsList className="mb-head">
+          <TabsTrigger value="contracts" data-testid="client-contracts-tab-trigger">
+            {t('clientContracts.tabs.contracts', { defaultValue: 'Contracts' })}
+          </TabsTrigger>
+          <TabsTrigger value="upcoming-renewals" data-testid="upcoming-renewals-tab-trigger">
+            {t('clientContracts.tabs.upcomingRenewals', {
+              defaultValue: 'Upcoming renewals ({{count}})',
+              count: totalUpcomingRenewals,
+            })}
+          </TabsTrigger>
+        </TabsList>
 
-            <TabsContent value="contracts">
-              <div className="mb-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+        <TabsContent value="contracts">
+          <PageHeaderActions>
+            <ContractDialog
+              onContractSaved={() => {
+                void fetchClientContracts();
+                onRefreshNeeded?.();
+              }}
+              triggerButton={
+                <Button
+                  id="quick-add-contract-button"
+                  variant="outline"
+                >
+                  <Plus className="mr-2 h-4 w-4" />
+                  {t('contractsList.actions.quickAdd', { defaultValue: 'Quick add' })}
+                </Button>
+              }
+            />
+            <Button
+              id="client-wizard-button"
+              onClick={() => {
+                setDraftToResume(null);
+                setShowClientWizard(true);
+              }}
+            >
+              <Wand2 className="mr-2 h-4 w-4" />
+              {t('contractsList.actions.createContract', { defaultValue: 'Create contract' })}
+            </Button>
+          </PageHeaderActions>
+          <ListCard>
+            <ListToolbarSurface>
+              <ListToolbarRow>
                 <div className="relative max-w-md w-full">
                   <SearchInput
                     placeholder={t('clientContracts.search.placeholder', {
@@ -1147,43 +1182,15 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
                     value={clientSearchTerm}
                     onChange={(event) => setClientSearchTerm(event.target.value)}
                     onClear={() => setClientSearchTerm('')}
-                    className="w-full h-9 text-sm"
+                    className="w-full text-sm"
                     aria-label={t('clientContracts.search.ariaLabel', { defaultValue: 'Search client contracts' })}
                   />
                 </div>
-                <div className="flex flex-wrap gap-2">
-                  <ContractDialog
-                    onContractSaved={() => {
-                      void fetchClientContracts();
-                      onRefreshNeeded?.();
-                    }}
-                    triggerButton={
-                      <Button
-                        id="quick-add-contract-button"
-                        variant="outline"
-                        className="inline-flex items-center gap-2"
-                      >
-                        <Plus className="h-4 w-4" />
-                        {t('contractsList.actions.quickAdd', { defaultValue: 'Quick add' })}
-                      </Button>
-                    }
-                  />
-                  <Button
-                    id="client-wizard-button"
-                    onClick={() => {
-                      setDraftToResume(null);
-                      setShowClientWizard(true);
-                    }}
-                    className="inline-flex items-center gap-2 bg-gradient-to-r from-blue-600 to-[rgb(var(--color-primary-600))] text-white hover:from-blue-700 hover:to-[rgb(var(--color-primary-700))]"
-                  >
-                    <Wand2 className="h-4 w-4" />
-                    {t('contractsList.actions.createContract', { defaultValue: 'Create contract' })}
-                  </Button>
-                </div>
-              </div>
-
+              </ListToolbarRow>
+            </ListToolbarSurface>
+            <ListCardBody>
               {filteredClientContracts.length === 0 ? (
-                <div className="py-8 text-center text-muted-foreground">
+                <div className="p-card text-center text-muted-foreground">
                   {t('clientContracts.empty.noMatches', { defaultValue: 'No client contracts match your search.' })}
                 </div>
               ) : (
@@ -1195,60 +1202,54 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
                   rowClassName={() => 'cursor-pointer'}
                 />
               )}
-            </TabsContent>
+            </ListCardBody>
+          </ListCard>
+        </TabsContent>
 
-            <TabsContent value="upcoming-renewals">
-              <section
-                data-testid="upcoming-renewals-widget"
-                className="mb-4 rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-100))] p-4"
-              >
-                <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-                  <div>
-                    <h3 className="text-sm font-semibold">
-                      {t('clientContracts.upcoming.title', { defaultValue: 'Upcoming renewals' })}
-                    </h3>
-                    <p className="text-xs text-[rgb(var(--color-text-500))]">
-                      {t('clientContracts.upcoming.description', {
-                        defaultValue: 'Contracts with renewal decisions due within the selected window.',
-                      })}
-                    </p>
-                  </div>
-                  <div
-                    className="w-full md:w-[240px]"
-                    data-testid="upcoming-renewals-bucket-filter-dropdown"
-                  >
-                    <CustomSelect
-                      id="upcoming-renewals-bucket-filter-select"
-                      options={renewalBucketOptions}
-                      value={renewalsWindow}
-                      onValueChange={(value) => setRenewalsWindow(value as UpcomingRenewalWindow)}
-                      placeholder={t('clientContracts.upcoming.windowPlaceholder', {
-                        defaultValue: 'Select renewal window',
-                      })}
-                    />
-                  </div>
+        <TabsContent value="upcoming-renewals">
+          <ListCard>
+            <ListToolbarSurface>
+              <ListToolbarRow data-testid="upcoming-renewals-widget">
+                <div className="relative max-w-md w-full">
+                  <SearchInput
+                    placeholder={t('clientContracts.upcoming.filterPlaceholder', {
+                      defaultValue: 'Filter upcoming renewals...',
+                    })}
+                    value={renewalsSearchTerm}
+                    onChange={(event) => setRenewalsSearchTerm(event.target.value)}
+                    onClear={() => setRenewalsSearchTerm('')}
+                    className="w-full text-sm"
+                    aria-label={t('clientContracts.upcoming.filterAriaLabel', {
+                      defaultValue: 'Filter upcoming renewals',
+                    })}
+                    data-testid="upcoming-renewals-list-filter"
+                  />
                 </div>
-              </section>
-
-              <div className="mb-4 relative max-w-md w-full">
-                <SearchInput
-                  placeholder={t('clientContracts.upcoming.filterPlaceholder', {
-                    defaultValue: 'Filter upcoming renewals...',
+                <div
+                  className="w-full md:w-[240px]"
+                  data-testid="upcoming-renewals-bucket-filter-dropdown"
+                >
+                  <CustomSelect
+                    id="upcoming-renewals-bucket-filter-select"
+                    options={renewalBucketOptions}
+                    value={renewalsWindow}
+                    onValueChange={(value) => setRenewalsWindow(value as UpcomingRenewalWindow)}
+                    placeholder={t('clientContracts.upcoming.windowPlaceholder', {
+                      defaultValue: 'Select renewal window',
+                    })}
+                  />
+                </div>
+                <p className="text-xs text-[rgb(var(--color-text-500))]">
+                  {t('clientContracts.upcoming.description', {
+                    defaultValue: 'Contracts with renewal decisions due within the selected window.',
                   })}
-                  value={renewalsSearchTerm}
-                  onChange={(event) => setRenewalsSearchTerm(event.target.value)}
-                  onClear={() => setRenewalsSearchTerm('')}
-                  className="w-full h-9 text-sm"
-                  aria-label={t('clientContracts.upcoming.filterAriaLabel', {
-                    defaultValue: 'Filter upcoming renewals',
-                  })}
-                  data-testid="upcoming-renewals-list-filter"
-                />
-              </div>
-
+                </p>
+              </ListToolbarRow>
+            </ListToolbarSurface>
+            <ListCardBody>
               {filteredUpcomingRenewals.length === 0 ? (
                 <div
-                  className="rounded-md border border-dashed border-[rgb(var(--color-border-200))] p-4 text-sm text-[rgb(var(--color-text-500))]"
+                  className="rounded-md border border-dashed border-[rgb(var(--color-border-200))] p-card text-sm text-[rgb(var(--color-text-500))]"
                   data-testid="upcoming-renewals-empty-state"
                 >
                   {t('clientContracts.upcoming.empty', {
@@ -1266,11 +1267,11 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
               )}
 
               {lapsedAutoRenewRows.length > 0 && (
-                <section className="mt-6" data-testid="lapsed-auto-renewals-section">
+                <section className="pt-block" data-testid="lapsed-auto-renewals-section">
                   <h3 className="text-sm font-semibold">
                     {t('clientContracts.lapsed.title', { defaultValue: 'Lapsed auto-renew contracts' })}
                   </h3>
-                  <p className="mb-3 text-xs text-[rgb(var(--color-text-500))]">
+                  <p className="mb-head text-xs text-[rgb(var(--color-text-500))]">
                     {t('clientContracts.lapsed.description', {
                       defaultValue: 'Auto-renew contracts whose term already ended. They are not renewed or back-billed automatically: create a renewal draft, adjust its dates and activate it, or confirm non-renewal.',
                     })}
@@ -1301,10 +1302,10 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
                   )}
                 </section>
               )}
-            </TabsContent>
-          </Tabs>
-        </div>
-      </Card>
+            </ListCardBody>
+          </ListCard>
+        </TabsContent>
+      </Tabs>
       <ContractWizard
         open={showClientWizard}
         onOpenChange={(open) => {
@@ -1407,7 +1408,7 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
           : t('contractsList.actions.terminate', { defaultValue: 'Terminate' })}
         isConfirming={isTerminatingContract}
       />
-    </>
+    </ListPage>
   );
 };
 

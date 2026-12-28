@@ -1346,15 +1346,25 @@ export async function findEmailProviderMailboxAddress(
   providerId: string,
   tenant: string
 ): Promise<string | null> {
+  return (await findInboundEmailProviderMailbox(providerId, tenant)).address;
+}
+
+export async function findInboundEmailProviderMailbox(
+  providerId: string,
+  tenant: string
+): Promise<{ address: string | null; conversationReplyAcceptedAt: Date | null }> {
   const { withAdminTransaction } = await import('@alga-psa/db');
 
   return withAdminTransaction(async (trx: Knex.Transaction) => {
     const provider = await tenantDb(trx, tenant).table('email_providers')
-      .select('mailbox')
+      .select('mailbox', 'conversation_reply_accepted_at')
       .where({ id: providerId })
-      .first<{ mailbox?: string | null }>();
+      .first<{ mailbox: string | null; conversation_reply_accepted_at: Date | null }>();
 
-    return normalizeEmailAddress(provider?.mailbox ?? undefined);
+    return {
+      address: normalizeEmailAddress(provider?.mailbox ?? undefined),
+      conversationReplyAcceptedAt: provider?.conversation_reply_accepted_at ?? null,
+    };
   });
 }
 

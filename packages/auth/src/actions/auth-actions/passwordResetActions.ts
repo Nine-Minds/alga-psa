@@ -1,11 +1,12 @@
 'use server'
 
 import { PasswordResetService } from '@alga-psa/auth';
+import { createTenantKnex } from '@alga-psa/db';
 import { isInteractiveUserType } from '@alga-psa/types';
 
 import { recoverPassword } from '../useRegister';
 import { redeemResetToken } from '../../lib/passwordReset';
-import { hasPermission } from '../../lib/rbac';
+import { assertSecuritySettingsPermission, SecuritySettingsPermissionError } from '../../lib/securitySettingsPermission';
 import { withAuth } from '../../lib/withAuth';
 
 export interface RequestResetResult {
@@ -151,15 +152,22 @@ export async function completePasswordReset(
 /**
  * Get a user's password reset history for audit purposes.
  * Requires a signed-in user with `security_settings:read`; there is no
- * exception for reading one's own history.
+ * exception for reading one's own history. A caller without the permission
+ * receives a typed permission error before any history is read.
  */
 export const getPasswordResetHistory = withAuth(async (
   currentUser,
   { tenant },
   userId: string
 ): Promise<PasswordResetHistoryEntry[] | PasswordResetHistoryPermissionError> => {
-  if (!await hasPermission(currentUser, 'security_settings', 'read')) {
-    return { permissionError: 'Permission denied: You do not have permission to view password reset history.' };
+  const { knex } = await createTenantKnex(tenant);
+  try {
+    await assertSecuritySettingsPermission(currentUser, 'read', knex);
+  } catch (error) {
+    if (error instanceof SecuritySettingsPermissionError) {
+      return { permissionError: 'Permission denied: You do not have permission to view password reset history.' };
+    }
+    throw error;
   }
 
   try {

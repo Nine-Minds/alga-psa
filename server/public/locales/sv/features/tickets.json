@@ -170,6 +170,9 @@
     "allStatuses": "Alla statusar",
     "allClients": "Alla kunder",
     "unknownClient": "Okänd kund",
+    "unknownContactGroup": "Okänd grupp",
+    "allTickets": "Alla ärenden",
+    "sharedWithMyGroups": "Delade med mina grupper",
     "allOpen": "Alla öppna ärenden",
     "allClosed": "Alla stängda ärenden",
     "allPriorities": "Alla prioriteter",
@@ -275,6 +278,7 @@
     "requester": "Beställare",
     "client": "Kund",
     "contact": "Kontakt",
+    "contactGroup": "Kontaktgrupp",
     "dueDate": "Måldatum",
     "resolution": "Lösning",
     "timeSpent": "Nedlagd tid",
@@ -316,6 +320,7 @@
     "tags": "Taggar",
     "sla": "SLA",
     "updated": "Uppdaterad",
+    "sharedWith": "Delas med",
     "updatedAtBy": "Uppdaterad {{time}} av {{name}}",
     "byName": "av {{name}}",
     "openInNewTab": "Öppna i ny flik",
@@ -443,6 +448,8 @@
     "updateContactFailed": "Det gick inte att uppdatera kontakten",
     "updateClientFailed": "Det gick inte att uppdatera kunden",
     "updateLocationFailed": "Det gick inte att uppdatera platsen",
+    "contactGroupUpdated": "Kontaktgruppen har uppdaterats",
+    "updateContactGroupFailed": "Det gick inte att uppdatera kontaktgruppen",
     "deleteCommentFailed": "Det gick inte att radera kommentaren",
     "pastedImagesDeleted_one": "{{count}} inklistrad bild har raderats.",
     "pastedImagesDeleted_other": "{{count}} inklistrade bilder har raderats.",
@@ -1272,6 +1279,7 @@
     "changeContactTitle": "Ändra ärendets kontakt?",
     "removeContactTitle": "Ta bort ärendets kontakt?",
     "changeContactPrompt": "Kontakten, den ansvarige och bevakarna meddelas om den här ändringen om du inte stänger av deras aviseringar.",
+    "changeContactPromptWithGroup": "Kontakten, kontaktgruppen, den ansvarige och bevakarna meddelas om den här ändringen om du inte stänger av deras aviseringar.",
     "changeContact": "Ändra kontakt",
     "removeContact": "Ta bort kontakt"
   },
@@ -1335,6 +1343,7 @@
   "settings": {
     "categories": {
       "title": "Kategorier",
+      "sectionDescription": "Sortera en tavlas ärenden efter ämne. Varje kategori hör till en tavla och kan ha underkategorier.",
       "allBoards": "Alla tavlor",
       "filterByBoard": "Filtrera efter tavla",
       "addCategory": "Lägg till kategori",
@@ -1721,6 +1730,7 @@
       "ticketResourceNotFound": "Ärenderesursen hittades inte. Ladda om sidan och försök igen.",
       "agentAlreadyAssigned": "Den här användaren är redan tilldelad som ytterligare handläggare.",
       "teamNotFound": "Teamet hittades inte. Det kan ha raderats. Ladda om sidan och försök igen.",
+      "contactGroupUnavailable": "Den här kontaktgruppen är inte tillgänglig för ärendets kund. Välj en annan grupp.",
       "teamLeadNotFound": "Det valda teamet har ingen teamledare. Välj ett annat team eller tilldela en teamledare först.",
       "commentNotFound": "Kommentaren hittades inte. Den kan ha raderats. Ladda om sidan och försök igen.",
       "boardNotFound": "Tavlan hittades inte. Den kan ha raderats. Ladda om sidan och försök igen.",
@@ -2337,6 +2347,7 @@
         "client": "kund",
         "contact_name": "kontakt",
         "contact": "kontakt",
+        "contact_group": "kontaktgrupp",
         "due_date": "måldatum",
         "response_state": "svarsstatus",
         "closed_at": "stängningsdatum",
@@ -3317,6 +3328,7 @@
       "subcategory": "underkategori",
       "client": "kund",
       "contact": "kontakt",
+      "contactGroup": "kontaktgrupp",
       "dueDate": "måldatum",
       "responseState": "svarsstatus",
       "closedAt": "stängningstid",
@@ -3371,7 +3383,16 @@
       "externalLinkAdded": "{{actor}} länkade {{reference}}",
       "externalLinkUpdated": "{{actor}} uppdaterade länken till {{reference}}",
       "externalLinkRemoved": "{{actor}} tog bort länken till {{reference}}",
-      "fallback": "{{actor}} • {{eventType}}"
+      "fallback": "{{actor}} • {{eventType}}",
+      "contactGroupNotified_one": "Kontaktgruppen {{group}} har meddelats: {{count}} medlem",
+      "contactGroupNotified_few": "Kontaktgruppen {{group}} har meddelats: {{count}} medlemmar",
+      "contactGroupNotified_many": "Kontaktgruppen {{group}} har meddelats: {{count}} medlemmar",
+      "contactGroupNotified_other": "Kontaktgruppen {{group}} har meddelats: {{count}} medlemmar",
+      "contactGroupNotifiedPartly_one": "Kontaktgruppen {{group}} har meddelats: {{notified}} av {{count}} medlem",
+      "contactGroupNotifiedPartly_few": "Kontaktgruppen {{group}} har meddelats: {{notified}} av {{count}} medlemmar",
+      "contactGroupNotifiedPartly_many": "Kontaktgruppen {{group}} har meddelats: {{notified}} av {{count}} medlemmar",
+      "contactGroupNotifiedPartly_other": "Kontaktgruppen {{group}} har meddelats: {{notified}} av {{count}} medlemmar",
+      "contactGroupNotifiedNobody": "Ingen i kontaktgruppen {{group}} har meddelats: ingen aktiv medlem har en e-postadress"
     },
     "comment": {
       "added": "Kommentar tillagd",
@@ -3406,7 +3427,8 @@
         "duplicatedFrom": "Duplicerat från",
         "duplicatedTo": "Duplicerat till",
         "bundleReopened": "Ärendegrupp öppnad igen",
-        "bundleStatusPropagated": "Gruppstatus överförd till underärenden"
+        "bundleStatusPropagated": "Gruppstatus överförd till underärenden",
+        "contactGroupNotified": "Kontaktgrupp meddelad"
       },
       "sources": {
         "all": "Alla källor",
@@ -3553,6 +3575,19 @@
       "codeEmailBody": "Din kod för att ladda ner bilagan är {{code}}. Den gäller i tio minuter. Om du inte har begärt den kan du ignorera det här e-postmeddelandet."
     }
   },
+  "contactGroup": {
+    "none": "Ingen",
+    "sharedWithGroup": "Delas med {{group}}",
+    "optionWithCount_one": "{{name}} ({{count}} medlem)",
+    "optionWithCount_few": "{{name}} ({{count}} medlemmar)",
+    "optionWithCount_many": "{{name}} ({{count}} medlemmar)",
+    "optionWithCount_other": "{{name}} ({{count}} medlemmar)",
+    "nobodyNotified": "Ingen kommer att meddelas",
+    "portalBlocked_one": "{{count}} medlem kan inte öppna det här ärendet i portalen",
+    "portalBlocked_few": "{{count}} medlemmar kan inte öppna det här ärendet i portalen",
+    "portalBlocked_many": "{{count}} medlemmar kan inte öppna det här ärendet i portalen",
+    "portalBlocked_other": "{{count}} medlemmar kan inte öppna det här ärendet i portalen"
+  },
   "assetTypes": {
     "workstation": "Arbetsstation",
     "server": "Server",
@@ -3560,5 +3595,43 @@
     "mobileDevice": "Mobil enhet",
     "printer": "Skrivare",
     "unknown": "Annat"
+  },
+  "navigator": {
+    "unread_one": "{{count}} oläst",
+    "unread_other": "{{count}} olästa",
+    "draft": "Utkast",
+    "done": "Klar",
+    "follow": "Följ",
+    "unfollow": "Sluta följa",
+    "markDone": "Markera som klar",
+    "reopen": "Öppna igen",
+    "attentionFailed": "Det gick inte att uppdatera konversationen. Försök igen.",
+    "openEmailWarning_one": "{{count}} e-postkonversation på ärendet är fortfarande öppen.",
+    "openEmailWarning_other": "{{count}} e-postkonversationer på ärendet är fortfarande öppna.",
+    "label": "Konversationer",
+    "ticket": "Ärende",
+    "newConversation": "Ny konversation",
+    "name": "Namn",
+    "audience": "Målgrupp",
+    "privateAudience": "Din organisation",
+    "sharedAudience": "Din organisation och kundens IT-team",
+    "kind": {
+      "internal": "Intern",
+      "email": "E-post",
+      "other": "Annan typ"
+    },
+    "create": "Skapa",
+    "creating": "Skapar…",
+    "invalidName": "Ange ett namn med 1 till {{max}} tecken.",
+    "createFailed": "Konversationen kunde inte skapas. Försök igen.",
+    "loading": "Läser in konversationer…",
+    "listFailed": "Konversationerna kunde inte läsas in.",
+    "retry": "Försök igen",
+    "audiencesFailed": "Tillgängliga målgrupper kunde inte läsas in.",
+    "loadingMessages": "Läser in meddelanden…",
+    "noMessages": "Inga meddelanden än.",
+    "readFailed": "Den här konversationen är inte tillgänglig.",
+    "choice": "{{name}} · {{kind}} · {{audience}}",
+    "metadata": "{{kind}} · {{audience}}"
   }
 }

@@ -1,7 +1,6 @@
 {
   "management": {
     "title": "Zgłoszenia serwisowe",
-    "description": "Zarządzaj definicjami zgłoszeń serwisowych w stanie wersji roboczej, opublikowanej i zarchiwizowanej.",
     "showArchived": "Pokaż zarchiwizowane",
     "showArchivedWithCount": "Pokaż zarchiwizowane ({{count}})",
     "createBlank": "Utwórz pusty",
@@ -274,10 +273,10 @@
           "noClients": "Nie wybrano jeszcze klientów.",
           "selectedClients": "Wybrani klienci",
           "removeClient": "Usuń {{name}}",
-          "groupsOf": "Grupy użytkowników klienta {{name}}",
+          "groupsOf": "Grupy kontaktów klienta {{name}}",
           "groupLabel": "{{group}} ({{client}})",
           "loadingGroups": "Ładowanie grup...",
-          "noGroups": "Ten klient nie ma grup użytkowników.",
+          "noGroups": "Ten klient nie ma grup kontaktów.",
           "groupsHelp": "Każdy klient oznacza albo wszystkich jego użytkowników, albo tylko członków wybranych grup. Grupa daje dostęp tylko członkom własnego klienta. Klient nie może mieć ustawionych wszystkich użytkowników i jednocześnie wybranych grup.",
           "emptyWarning": "Nikt nie widzi tego formularza, dopóki nie dodasz odbiorców.",
           "save": "Zapisz odbiorców",

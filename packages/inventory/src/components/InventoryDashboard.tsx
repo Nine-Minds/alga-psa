@@ -98,7 +98,7 @@ function InventoryDashboardBody({ data: d, loadError, canOpenValueReport }: Inve
   );
 
   return (
-    <div id="inventory-dashboard-page" className="space-y-4 p-4 md:p-6">
+    <div id="inventory-dashboard-page" className="space-y-4">
       <PageHeader
         title={t('dashboard.title', 'Inventory')}
         subtitle={subtitle}

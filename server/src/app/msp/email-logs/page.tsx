@@ -1,5 +1,4 @@
 import SystemMonitoringWrapper from '@alga-psa/ui/components/system-monitoring/SystemMonitoringWrapper';
-import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import EmailLogsClient from './EmailLogsClient';
 import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
 import { getEmailLogMetrics, getEmailLogs } from '@alga-psa/email/actions';
@@ -31,11 +30,7 @@ export default async function EmailLogsPage() {
 
   return (
     <SystemMonitoringWrapper>
-      <div className="space-y-6">
-        <PageHeader title={t('pages.titles.emailLogs')} subtitle={t('pages.descriptions.emailLogs', { defaultValue: 'Review outbound email activity and troubleshoot notification delivery.' })} />
-
-        <EmailLogsClient initialLogs={initialLogs} initialMetrics={initialMetrics} />
-      </div>
+      <EmailLogsClient title={t('pages.titles.emailLogs')} initialLogs={initialLogs} initialMetrics={initialMetrics} />
     </SystemMonitoringWrapper>
   );
 }

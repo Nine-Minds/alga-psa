@@ -11,6 +11,7 @@ export const ticketFormSchema = z.object({
   location_id: z.string().guid().nullable().optional(),
   billing_profile_id: z.string().guid().nullable().optional(),
   contact_name_id: z.string().guid().nullable(),
+  contact_group_id: z.string().guid().nullable().optional(),
   status_id: z.string().guid(),
   assigned_to: z.string().guid().nullable(),
   priority_id: z.string().guid().nullable(), // Required - used for both custom and ITIL priorities
@@ -50,6 +51,7 @@ export const ticketSchema = z.object({
   location_id: z.string().guid().nullable().optional(),
   billing_profile_id: z.string().guid().nullable().optional(),
   contact_name_id: z.string().guid().nullable(),
+  contact_group_id: z.string().guid().nullable().optional(),
   status_id: z.string().guid(),
   category_id: z.string().guid().nullable(),
   subcategory_id: z.string().guid().nullable(),
@@ -114,6 +116,7 @@ const baseTicketSchema = z.object({
   location_id: z.string().guid().nullable().optional(),
   billing_profile_id: z.string().guid().nullable().optional(),
   contact_name_id: z.string().guid().nullable(),
+  contact_group_id: z.string().guid().nullable().optional(),
   closed_by: z.string().guid().nullable(),
   assigned_to: z.string().guid().nullable(),
   assigned_team_id: z.string().guid().nullable().optional(),

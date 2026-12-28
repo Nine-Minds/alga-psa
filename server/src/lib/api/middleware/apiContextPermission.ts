@@ -1,3 +1,4 @@
+import { authorizeRecordCreate } from '@alga-psa/authorization/recordCreateAuthorization';
 import { runWithTenant } from '@alga-psa/db';
 import { findUserByIdForApi } from '@alga-psa/users/actions';
 import { hasPermission } from '../../auth/rbac';
@@ -7,6 +8,7 @@ interface PermissionSubjectContext {
   /** The verified effective user id. When set it wins over whatever the loaded user object says. */
   userId?: string;
   user?: unknown;
+  apiKeyId?: string;
   viaPrincipalUserId?: string | null;
 }
 
@@ -39,34 +41,41 @@ function permissionSubject(context: PermissionSubjectContext): PermissionSubject
  *
  * The roles are read in the context's tenant. The API context is authoritative for its tenant, so
  * the answer does not depend on whether the caller also put the tenant on the user object or ran
- * the call inside an ambient tenant scope.
+ * the call inside an ambient tenant scope. Opt in to bundle and built-in scope
+ * evaluation for tenant-wide decisions that have no individual record.
  */
 export async function hasApiContextPermission(
   context: PermissionSubjectContext,
   resource: string,
   action: string,
   knex?: Parameters<typeof hasPermission>[3],
+  options?: { enforceScope: boolean },
 ): Promise<boolean> {
   // Preserve the documented rule that a context with no user sees nothing, even if it carries an id.
   if (!context.user) return false;
   const subject = permissionSubject(context);
   if (!subject) return false;
-  return runWithTenant(context.tenant, () => effectiveAndPrincipalHold(context, subject, resource, action, knex));
-}
+  return runWithTenant(context.tenant, async () => {
+    const holds = async (user: Parameters<typeof hasPermission>[0], apiKeyId?: string): Promise<boolean> => {
+      if (!(await hasPermission(user, resource, action, knex))) return false;
+      if (!options?.enforceScope) return true;
+      if (!knex) throw new Error('A database connection is required to evaluate API permission scope');
 
-async function effectiveAndPrincipalHold(
-  context: PermissionSubjectContext,
-  subject: PermissionSubject,
-  resource: string,
-  action: string,
-  knex?: Parameters<typeof hasPermission>[3],
-): Promise<boolean> {
-  if (!(await hasPermission(subject, resource, action, knex))) {
-    return false;
-  }
-  if (!context.viaPrincipalUserId) return true;
-  // findUserByIdForApi only returns active users; an inactive principal holds nothing.
-  const principal = await findUserByIdForApi(context.viaPrincipalUserId, context.tenant);
-  if (!principal) return false;
-  return hasPermission(principal as Parameters<typeof hasPermission>[0], resource, action, knex);
+      const decision = await authorizeRecordCreate(knex, {
+        tenant: context.tenant,
+        user: { ...user, ...(apiKeyId ? { apiKeyId } : {}) },
+        resourceType: resource,
+        record: {},
+      }, action);
+      return decision.allowed;
+    };
+
+    if (!(await holds(subject, context.apiKeyId))) return false;
+    if (!context.viaPrincipalUserId) return true;
+
+    // Resolve the delegating principal separately so its role and scope also apply.
+    // The authenticated key's scope has already been evaluated with the effective user.
+    const principal = await findUserByIdForApi(context.viaPrincipalUserId, context.tenant);
+    return principal ? holds(principal as Parameters<typeof hasPermission>[0]) : false;
+  });
 }

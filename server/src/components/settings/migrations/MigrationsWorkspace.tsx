@@ -5,6 +5,7 @@ import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useSearchParams } from 'next/navigation';
 import CustomTabs from '@alga-psa/ui/components/CustomTabs';
 import { useTabCrumb } from '@alga-psa/ui/components/RecordCrumb';
+import { SettingsPageFrame } from '@alga-psa/ui/components/SettingsPageFrame';
 import MigrationJobsHome from './MigrationJobsHome';
 import MigrationJobDetail from './MigrationJobDetail';
 import ExportsHome from './ExportsHome';
@@ -16,6 +17,7 @@ type WorkspaceView = 'imports' | 'exports';
  * Top-level AMP workspace: Imports (upload, configure, preflight, apply) and
  * Exports (take a copy of this tenant's data out). The selected view and the
  * selected job both live in the URL, so a link lands where it was shared from.
+ * Every view renders its own page frame: an open import or export names the page.
  */
 const MigrationsWorkspace = (): React.JSX.Element => {
   const { t } = useTranslation('msp/settings');
@@ -115,29 +117,31 @@ const MigrationsWorkspace = (): React.JSX.Element => {
   }
 
   return (
-    <CustomTabs
-      idPrefix="import-export-view"
-      value={view}
-      onTabChange={handleViewChange}
-      tabs={[
-        {
-          id: 'imports',
-          label: tabLabels.imports,
-          content: <MigrationJobsHome onSelectJob={handleSelectJob} />,
-        },
-        {
-          id: 'exports',
-          label: tabLabels.exports,
-          content: (
-            <ExportsHome
-              onSelectExport={handleSelectExport}
-              startNewExport={startExportOnList}
-              onNewExportHandled={() => setStartExportOnList(false)}
-            />
-          ),
-        },
-      ]}
-    />
+    <SettingsPageFrame crumb={false} title={t('importExport.heading', { defaultValue: 'Import and export settings' })}>
+      <CustomTabs
+        idPrefix="import-export-view"
+        value={view}
+        onTabChange={handleViewChange}
+        tabs={[
+          {
+            id: 'imports',
+            label: tabLabels.imports,
+            content: <MigrationJobsHome onSelectJob={handleSelectJob} />,
+          },
+          {
+            id: 'exports',
+            label: tabLabels.exports,
+            content: (
+              <ExportsHome
+                onSelectExport={handleSelectExport}
+                startNewExport={startExportOnList}
+                onNewExportHandled={() => setStartExportOnList(false)}
+              />
+            ),
+          },
+        ]}
+      />
+    </SettingsPageFrame>
   );
 };
 
