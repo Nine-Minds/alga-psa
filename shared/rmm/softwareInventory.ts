@@ -451,11 +451,6 @@ export async function syncAssetSoftwareList(
       const exact = byKey.get(JSON.stringify([softwareId, installationKey(requestedTuple)]));
       if (exact) assertIdentity(exact, requestedTuple);
 
-      // A migrated row keeps its legacy key and metadata when Add repeats its identity.
-      if (options.replace === false && options.preserveCurrent && !target && stored.some(row =>
-        row.is_current && row.install_key === 'legacy' && isUnboundInstallation(row)
-          && identityTuple(null, row) === identityTuple(null, fields))) continue;
-
       let existing = manualReplacement ? replacementMatches.get(candidate) : target ?? exact;
       if (!existing && !manualReplacement && options.replace !== false) {
         const unbound = stored.filter(row => isUnboundInstallation(row) && compatibleUnbound(row, fields)
@@ -470,7 +465,13 @@ export async function syncAssetSoftwareList(
       const scopedKey = JSON.stringify([softwareId, installKey]);
       const occupied = byKey.get(scopedKey);
       if (occupied) assertIdentity(occupied, tuple);
-      if (occupied && occupied.install_id !== existing?.install_id) {
+
+      // Migration and AMP can assign different keys to the same unbound identity.
+      const duplicateUnbound = options.replace === false && (options.preserveCurrent || target) && stored.some(row =>
+        row.is_current && row.install_id !== target?.install_id && isUnboundInstallation(row)
+          && identityTuple(null, row) === identityTuple(null, identity));
+      if (duplicateUnbound && !target) continue;
+      if (duplicateUnbound || (occupied && occupied.install_id !== existing?.install_id)) {
         throw new SoftwareInventoryInputError('Another installation already has these identity fields');
       }
       if (keys.has(scopedKey)) {

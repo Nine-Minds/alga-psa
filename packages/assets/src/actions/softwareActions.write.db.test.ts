@@ -137,8 +137,7 @@ async function seedTenant(conn: Knex, tenant: string, clientId: string): Promise
   });
 }
 
-async function seedAsset(conn: Knex, tenant: string, clientId: string): Promise<string> {
-  const assetId = randomUUID();
+async function seedAsset(conn: Knex, tenant: string, clientId: string, assetId = randomUUID()): Promise<string> {
   await insertTestAssets(conn, {
     tenant,
     asset_id: assetId,
@@ -155,7 +154,7 @@ async function seedAsset(conn: Knex, tenant: string, clientId: string): Promise<
   return assetId;
 }
 
-it('preserves a migrated installation when Add repeats its identity and installs a different version', async () => {
+it('preserves a migrated installation through duplicate Add, side-by-side Add and targeted Edit', async () => {
   const name = 'Compiler';
   const publisher = 'Example Org';
   const tenant = randomUUID();
@@ -273,6 +272,24 @@ it('preserves a migrated installation when Add repeats its identity and installs
     }
     expect(await summary()).toMatchObject(twoVersionSummary);
 
+    const edit = (version?: string) => upsertAssetSoftwareEntry(assetId, {
+      software_id: softwareId, install_id: rows[1].install_id, version,
+    });
+    expect(await edit('1')).toMatchObject({
+      actionError: 'Another installation already has these identity fields',
+    });
+    expect(await installs()).toEqual(rows);
+    expect(await summary()).toMatchObject(twoVersionSummary);
+
+    expect(await edit('3')).toEqual(duplicate);
+    const [one, three] = await installs();
+    expect(one).toEqual(expanded);
+    expect(three).toMatchObject({ install_id: rows[1].install_id, version: '3', is_current: true });
+    expect(await edit()).toEqual(duplicate);
+    expect(await summary()).toMatchObject({
+      total: 1, rows: [{ asset_count: 1, install_count: 2, versions: ['1', '3'] }],
+    });
+
     for (const identity of [{ install_path: '/opt/compiler' }, { architecture: 'arm64' }]) {
       const addSibling = () => upsertAssetSoftwareEntry(assetId, { intent: 'add', name, publisher, version: '1', ...identity });
       expect(await addSibling()).toEqual({ software_id: softwareId, installed: true });
@@ -321,6 +338,140 @@ describe('asset software writes against the database', () => {
 
   afterEach(async () => {
     await trx?.rollback().catch(() => undefined);
+  });
+
+  it.each([false, true])('preserves an AMP-restored install on duplicate Add (fallback key: %s)', async fallback => {
+    const name = 'Portable Compiler';
+    const publisher = 'Example Org';
+    const softwareId = randomUUID();
+    await trx('software_catalog').insert({
+      tenant, software_id: softwareId, name, normalized_name: 'portable compiler', publisher,
+    });
+    // Exercise the AMP applier's key allocation. Only the references already
+    // resolved by the import ledger are supplied by the fixture.
+    const { WORKSPACE_APPLIERS } = await vi.importActual<{
+      WORKSPACE_APPLIERS: {
+        software_installations: {
+          apply(
+            trx: Knex.Transaction,
+            context: {
+              tenant: string;
+              targetPolicies: { transfer: true };
+              columns: (trx: Knex, table: string) => Promise<Record<string, Knex.ColumnInfo>>;
+              resolveReference: (trx: Knex, entity: string, reference: string) => Promise<string>;
+            },
+            payload: Record<string, unknown>,
+          ): Promise<{ targetEntityId: string }>;
+        };
+      };
+    }>('@alga-psa/jobs/lib/migrations/apply/workspaceAppliers');
+    const restore = (current: number) => WORKSPACE_APPLIERS.software_installations.apply(trx, {
+      tenant,
+      targetPolicies: { transfer: true },
+      columns: async (db, table) => db(table).columnInfo(),
+      resolveReference: async (_db, _entity, reference) => reference,
+    }, {
+      asset_package_record_id: assetId, software_package_record_id: softwareId,
+      version: '1', path: null, architecture: null, current,
+      first_seen_at: '2026-10-01T08:00:00Z', last_seen_at: '2026-10-02T08:00:00Z',
+      installed_at: '2026-10-01', last_installed_at: '2026-10-01T08:00:00Z', size: 42,
+      removed_at: current ? null : '2026-10-03T08:00:00Z',
+    });
+    if (fallback) await restore(0);
+    const { targetEntityId } = await restore(1);
+    const byId = () => installs().orderBy('install_id');
+    const before = await byId();
+    const restored = before.find(row => row.install_id === targetEntityId);
+    expect(restored).toMatchObject({
+      install_key: fallback ? `legacy:${targetEntityId}` : expect.stringMatching(/^v1:[0-9a-f]{64}$/),
+      inventory_source: null, version: '1', install_path: null, architecture: null, is_current: true,
+    });
+
+    const add = (version: string) => upsertAssetSoftwareEntry(assetId, {
+      intent: 'add', name, publisher, version, install_path: null, architecture: null,
+    });
+    expect(await add(' 1 ')).toEqual({ software_id: softwareId, installed: false });
+    expect(await byId()).toEqual(before);
+    expect(await getClientSoftwareSummary({ clientId })).toMatchObject({
+      total: 1, rows: [{ asset_count: 1, install_count: 1, versions: ['1'] }],
+    });
+
+    expect(await add('2')).toEqual({ software_id: softwareId, installed: true });
+    const after = await byId();
+    const added = after.find(row => row.version === '2');
+    expect(added).toMatchObject({ install_id: expect.any(String), software_id: softwareId, is_current: true });
+    expect(after.filter(row => row.install_id !== added.install_id)).toEqual(before);
+    expect(await getClientSoftwareSummary({ clientId })).toMatchObject({
+      total: 1, rows: [{ asset_count: 1, install_count: 2, versions: ['1', '2'] }],
+    });
+
+    expect(await upsertAssetSoftwareEntry(assetId, {
+      software_id: softwareId, install_id: added.install_id, version: '1',
+    })).toMatchObject({ actionError: 'Another installation already has these identity fields' });
+    expect(await byId()).toEqual(after);
+  });
+
+  it('checks an edited installation using its retained path and architecture', async () => {
+    const name = 'Compiler';
+    const fields = { install_path: '/opt/compiler', architecture: 'arm64' };
+    const softwareId = randomUUID();
+    await trx('software_catalog').insert({ tenant, software_id: softwareId, name, normalized_name: 'compiler' });
+    await trx('asset_software').insert({
+      tenant, asset_id: assetId, software_id: softwareId, install_key: 'legacy', version: '1', ...fields,
+    });
+    expect(await upsertAssetSoftwareEntry(assetId, {
+      intent: 'add', name, version: '2', ...fields,
+    })).toEqual({ software_id: softwareId, installed: true });
+    const byVersion = () => installs().orderBy('version');
+    const before = await byVersion();
+    const target = { software_id: softwareId, install_id: before[1].install_id };
+
+    expect(await upsertAssetSoftwareEntry(assetId, { ...target, version: '1' })).toMatchObject({
+      actionError: 'Another installation already has these identity fields',
+    });
+    expect(await byVersion()).toEqual(before);
+
+    expect(await upsertAssetSoftwareEntry(assetId, { ...target, version: '1', install_path: null }))
+      .toEqual({ software_id: softwareId, installed: false });
+    expect(await installs().where({ install_id: target.install_id }).first()).toMatchObject({
+      version: '1', install_path: null, architecture: 'arm64',
+    });
+
+    const legacyId = before[0].install_id;
+    expect(await markAssetSoftwareUninstalled(assetId, softwareId, legacyId)).toEqual({ uninstalled: true });
+    const history = () => installs().where({ install_id: legacyId }).first();
+    const inactive = await history();
+    expect(await upsertAssetSoftwareEntry(assetId, { ...target, ...fields }))
+      .toEqual({ software_id: softwareId, installed: false });
+    expect(await history()).toEqual(inactive);
+    expect(await installs().where({ install_id: target.install_id }).first()).toMatchObject({
+      version: '1', is_current: true, ...fields,
+    });
+  });
+
+  it('keeps unbound duplicate checks scoped to the asset and tenant', async () => {
+    const name = 'Compiler';
+    const softwareId = randomUUID();
+    await trx('software_catalog').insert({ tenant, software_id: softwareId, name, normalized_name: 'compiler' });
+    await trx('asset_software').insert({
+      tenant, asset_id: assetId, software_id: softwareId, install_key: 'legacy', version: '1',
+    });
+    const [original] = await installs();
+    const add = (id: string) => upsertAssetSoftwareEntry(id, { intent: 'add', name, version: '1' });
+    expect(await add(await seedAsset(trx, tenant, clientId))).toEqual({ software_id: softwareId, installed: true });
+
+    const otherTenant = randomUUID();
+    const otherClient = randomUUID();
+    await seedTenant(trx, otherTenant, otherClient);
+    await seedAsset(trx, otherTenant, otherClient, assetId);
+    await trx('software_catalog').insert({ tenant: otherTenant, software_id: softwareId, name, normalized_name: 'compiler' });
+    holder.tenant = otherTenant;
+    holder.readableClientIds.add(otherClient);
+    expect(await add(assetId)).toEqual({ software_id: softwareId, installed: true });
+    expect(await installs()).toEqual([original]);
+    expect(await getClientSoftwareSummary({ clientId: otherClient })).toMatchObject({
+      total: 1, rows: [{ asset_count: 1, install_count: 1, versions: ['1'] }],
+    });
   });
 
   it('installs a list, then marks the titles missing from the next list uninstalled', async () => {
