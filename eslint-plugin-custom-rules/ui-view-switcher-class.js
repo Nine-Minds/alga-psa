@@ -25,6 +25,7 @@ export default createRatchetRule({
   description: "Disallow colour, border, height and text size classes on <ViewSwitcher>",
   pattern: "Look set by the caller of <ViewSwitcher>",
   sharedControl: "the shared look, `size` for the height and layout classes only",
+  section: "view-switcher",
   visitors(_context, add) {
     const check = (node, text) => {
       if (typeof text === "string" && text.split(/\s+/).some(setsLook)) add(enclosingElement(node));

@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, it } from 'node:test';
@@ -85,4 +86,10 @@ ruleTester.run('ui-settings-group outside settings', uiSettingsGroup, {
     },
   ],
   invalid: [],
+});
+
+it('the failure message links to the guideline section of the rule', () => {
+  const link = (rule) => rule.meta.messages.overCeiling.match(/design_guidelines\.md#[\w-]+/)[0];
+  assert.equal(link(uiRawButton), 'design_guidelines.md#page-chrome');
+  assert.equal(link(uiViewSwitcherClass), 'design_guidelines.md#view-switcher');
 });
