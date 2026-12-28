@@ -184,14 +184,17 @@ export function customFilter<const K extends string, V>(filter: ListFilter<K, V>
 
 const CELL = 'grid min-w-[7rem] max-w-[15rem] shrink-0 grid-cols-[minmax(0,auto)]';
 
-/** Drawn by the stylesheet, so neither a screen reader nor a page search finds these texts. */
+/**
+ * Drawn by the stylesheet, so neither a screen reader nor a page search finds these texts. In the
+ * type of `ListFilterRow`, with room for the padding, the border and the icon of a control.
+ */
 function ListFilterTexts({ texts }: { texts: readonly string[] }) {
   return texts.map((text) => (
     <span
       key={text}
       aria-hidden="true"
       data-text={text}
-      className="invisible h-0 overflow-hidden whitespace-nowrap pe-14 text-sm font-medium before:content-[attr(data-text)]"
+      className="invisible h-0 overflow-hidden whitespace-nowrap pe-[52px] text-[13px] font-medium before:content-[attr(data-text)]"
     />
   ));
 }
