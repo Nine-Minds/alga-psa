@@ -8,6 +8,7 @@ import { getDeletionConfig, validateDeletion } from '@alga-psa/core/server';
 import { tenantDb } from '@alga-psa/db';
 import { projectUpdateWithCompletion } from '../../../../lib/projects/projectCompletion';
 import {
+  addProjectTaskChecklistItems,
   assignProjectTask,
   createProjectTask,
   deleteProjectTasks,
@@ -2427,21 +2428,11 @@ export function registerProjectActions(): void {
             const checklistRows = await tenantScopedTable(tx, 'task_checklist_items')
               .where('task_id', input.source_task_id)
               .select('*');
-            if (checklistRows.length > 0) {
-              const checklistColumns = await getTableColumns(tx, 'task_checklist_items');
-              const checklistInserts = checklistRows.map((row: Record<string, unknown>) => {
-                const item: Record<string, unknown> = {
-                  ...row,
-                  checklist_item_id: uuidv4(),
-                  task_id: copiedTaskId,
-                };
-                if (checklistColumns.has('created_at')) item.created_at = nowIso;
-                if (checklistColumns.has('updated_at')) item.updated_at = nowIso;
-                return item;
-              });
-              await tenantScopedTable(tx, 'task_checklist_items').insert(checklistInserts);
-              copiedChecklistCount = checklistInserts.length;
-            }
+            const copiedItems = await addProjectTaskChecklistItems(tx.trx, tx.tenantId, taskActor(ctx, tx), {
+              taskId: copiedTaskId,
+              items: checklistRows,
+            });
+            copiedChecklistCount = copiedItems.length;
           }
         }
 

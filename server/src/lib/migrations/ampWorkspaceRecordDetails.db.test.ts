@@ -198,8 +198,8 @@ const LEFT_BEHIND: ReadonlyArray<readonly [reason: string, columns: Readonly<Rec
     workflow_tasks: 'assigned_roles assigned_users claimed_at claimed_by completed_by context_data event_id execution_id hidden_at hidden_by is_hidden system_task_definition_task_type task_definition_type' }],
   ['who wrote it in another tenant; the name shown travels', { historical_people: 'actor_tenant actor_user_id', work_activity: 'actor_contact_id actor_reference_id actor_type actor_user_id source',
     ticket_comments: 'actor_display_name actor_organization_name actor_reference_id deleted_at', work_messages: 'actor_display_name actor_organization_name actor_reference_id collaboration_revision deleted_at edited_at request_hash' }],
-  ['part of an area that is declared as a whole', { tickets: 'created_from_template_id', assets: 'holder_kind' }],
-  ['dead, nothing reads or writes it', { work_boards: 'display_itil_impact display_itil_urgency' }],
+  ['part of an area that is declared as a whole', { tickets: 'created_from_template_id', assets: 'holder_kind', conversation_threads: 'conversation_id' }],
+  ['dead, nothing reads or writes it', { work_boards: 'display_itil_impact display_itil_urgency', contacts: 'portal_visibility_group_id' }],
 ];
 /** Left behind for the same reasons, in the Enterprise schema only: directory sync, search indexes, the limit of a license, and which service account wrote a record. */
 const LEFT_BEHIND_ENTERPRISE: Readonly<Record<string, string>> = {
@@ -219,7 +219,7 @@ describe('the details, tags and custom fields of a full transfer', { timeout: 18
     // The fixture is complete: a value in every field, and a row in every table, that 2.10 brought.
     const reader = new AmpSqliteReader(path);
     try {
-      expect(reader.manifestRows()[0].format_version).toBe('2.10.0');
+      expect(reader.manifestRows()[0].format_version).toBe('2.11.0');
       for (const table of AMP_210_TABLES) expect(record.rowCounts[table], table).toBeGreaterThan(0);
       const empty = Object.entries({ ...AMP_210_COLUMNS, ...Object.fromEntries(AMP_210_TABLES.map(table => [table, Object.keys(workspaceFields(table))])) })
         .flatMap(([entity, fields]) => fields.filter(field => !reader.allRows(entity as AmpTable).some(row => row[field] != null)).map(field => `${entity}.${field}`));

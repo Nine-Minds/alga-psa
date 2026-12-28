@@ -167,6 +167,28 @@ jobs:
           sudo apt-get install -y poppler-utils
           pdftotext -v
 
+      # The service request search suite requires shards on a worker node, which
+      # the single-node service above cannot give it. It gets its own cluster so
+      # the other suites keep their topology. Every shard starts one because the
+      # partition decides which of them runs the suite.
+      - name: Start a two-node Citus cluster
+        run: |
+          set -euo pipefail
+          docker network create sr-citus
+          for node in coordinator worker; do
+            docker run -d --name "sr-citus-$node" --network sr-citus -p 127.0.0.1::5432 \
+              -e POSTGRES_PASSWORD=citus_test -e POSTGRES_HOST_AUTH_METHOD=trust citusdata/citus:12.1
+          done
+          # Probe over TCP: the image's init-time server listens on the socket only.
+          for node in coordinator worker; do
+            timeout 120 bash -c "until docker exec sr-citus-$node pg_isready -h 127.0.0.1 -U postgres; do sleep 2; done"
+          done
+          docker exec sr-citus-coordinator psql -v ON_ERROR_STOP=1 -U postgres \
+            -c "SELECT citus_set_coordinator_host('sr-citus-coordinator', 5432)" \
+            -c "SELECT citus_add_node('sr-citus-worker', 5432)"
+          address=$(docker port sr-citus-coordinator 5432/tcp)
+          echo "SERVICE_REQUEST_CITUS_URL=postgres://postgres:citus_test@$address/postgres" >> "$GITHUB_ENV"
+
       - name: Run workflow and invoice regressions on distributed tables
         working-directory: server
         env:

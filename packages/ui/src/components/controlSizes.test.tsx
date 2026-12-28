@@ -7,6 +7,7 @@ import { Button } from './Button';
 import CustomSelect from './CustomSelect';
 import { Input } from './Input';
 import { SettingsField, SettingsSection } from './SettingsSection';
+import ViewSwitcher from './ViewSwitcher';
 
 afterEach(cleanup);
 
@@ -57,6 +58,13 @@ describe('shared control sizes', () => {
       const classes = document.getElementById(`grow-${size}`)!.className.split(/\s+/);
       expect(classes).toEqual(expect.arrayContaining(['h-fit', `min-h-${name}`]));
     }
+  });
+
+  it('lets a view switch put its options under each other', () => {
+    render(<ViewSwitcher currentView="a" onChange={() => {}} options={[{ value: 'a', label: 'Email' }, { value: 'b', label: 'Internal' }]} />);
+    const group = screen.getByRole('group').className.split(/\s+/);
+    expect(group).toEqual(expect.arrayContaining(['min-h-control', 'flex-wrap', 'max-w-full']));
+    expect(heightOf(screen.getByRole('button', { name: 'Email' }))).toEqual(['h-auto']);
   });
 
   it('drops the minimum when a caller sets a height or a minimum', () => {

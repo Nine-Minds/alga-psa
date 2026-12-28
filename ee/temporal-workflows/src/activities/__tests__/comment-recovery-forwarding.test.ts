@@ -89,6 +89,20 @@ describe('recover-comment-publications worker forwarding', () => {
     expect(mocks.wait).toHaveBeenCalledOnce();
   });
 
+  it('runs a job as the system', async () => {
+    const { getWriteOrigin } = await import('@alga-psa/db/writeOrigin');
+    await initializeJobHandlersForWorker();
+    const tenantId = randomUUID(), jobId = randomUUID();
+    mocks.jobs.set(jobId, { metadata: '{}' });
+    let seen: unknown;
+    mocks.publish.mockImplementationOnce(async () => { seen = getWriteOrigin(); });
+    await executeJobHandler({
+      jobName: 'publish-scheduled-comment', jobId, tenantId, jobExecutionId: randomUUID(),
+      data: { tenantId, ticketId: randomUUID(), commentId: randomUUID() },
+    });
+    expect(seen).toEqual({ kind: 'system' });
+  });
+
   it('forwards scheduled RMM device syncs to the application server', async () => {
     await initializeJobHandlersForWorker();
     const tenantId = randomUUID(), jobId = randomUUID(), executionId = randomUUID();

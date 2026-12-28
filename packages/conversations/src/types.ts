@@ -62,11 +62,64 @@ export interface CreateConversationInput {
   audience: ConversationAudience;
   /** Caller-supplied idempotency key, unique per tenant. */
   creationOperationId: string;
+  /** Validated by the registered kind when it has additional creation inputs. */
+  kindInput?: unknown;
+}
+
+export interface PostConversationMessageInput {
+  /** Plain text or the serialized rich-text document used by ticket comments. */
+  content: string;
+  /** Caller-supplied idempotency key, unique per tenant for message publication. */
+  operationId: string;
+}
+
+export interface ReplyToConversationMessageInput extends PostConversationMessageInput {
+  parentCommentId: string;
+}
+
+export interface ConversationMessagePublication {
+  commentId: string;
+  threadId: string;
+}
+
+export type DraftExtensionValue = string | number | boolean | null |
+  DraftExtensionValue[] | { [key: string]: DraftExtensionValue };
+
+export interface ConversationDraftPayload {
+  content: string;
+  parentCommentId: string | null;
+  selectedFileIds: string[];
+  extensionFields: Record<string, DraftExtensionValue>;
+}
+
+export interface ConversationDraft {
+  /** Zero means no row. The first save or discard creates revision one. */
+  revision: number;
+  /** Null after discard or publish, or before the first save. */
+  payload: ConversationDraftPayload | null;
+}
+
+export interface SaveConversationDraftInput {
+  expectedRevision: number;
+  payload: ConversationDraftPayload;
+}
+
+export interface PublishConversationDraftInput {
+  revision: number;
+  operationId: string;
+}
+
+/** The published native comment that consumes this prepared main-stream revision. */
+export interface ConsumePreparedConversationDraftInput {
+  revision: number;
+  commentId: string;
 }
 
 export const CONVERSATION_ERROR_CODES = [
   'CONVERSATION_UNAVAILABLE', 'INVALID_CONVERSATION', 'CONVERSATION_NOT_FOUND', 'CONVERSATION_FORBIDDEN',
   'CONVERSATION_NOT_SUPPORTED', 'CONVERSATION_KIND_UNAVAILABLE', 'CONVERSATION_AUDIENCE_NOT_ALLOWED',
-  'CONVERSATION_OPERATION_CONFLICT',
+  'CONVERSATION_OPERATION_CONFLICT', 'INVALID_CONVERSATION_MESSAGE', 'CONVERSATION_PARENT_NOT_FOUND',
+  'CONVERSATION_MENTION_NOT_ALLOWED', 'INVALID_CONVERSATION_DRAFT', 'CONVERSATION_DRAFT_CONFLICT',
+  'CONVERSATION_DRAFT_FILES_UNSUPPORTED', 'CONVERSATION_DRAFT_COMMENT_NOT_FOUND',
 ] as const;
 export type ConversationErrorCode = (typeof CONVERSATION_ERROR_CODES)[number];

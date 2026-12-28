@@ -99,6 +99,7 @@
   },
   "planTier": {
     "sectionTitle": "Plan en vlak",
+    "sectionDescription": "Die vlak waarop u nou is en die funksies wat dit insluit.",
     "currentTier": "Huidige vlak",
     "tierDescription": "Die vlak van u intekening bepaal watter funksies beskikbaar is.",
     "soloNotice": "U Solo-plan sluit die kernfunksies van die PSA-stelsel, die werkvloeiontwerper en mobiele toegang in. Gradeer na Pro op vir gevorderde integrasies en spansamewerking.",
@@ -175,6 +176,7 @@
   },
   "licenseDetails": {
     "sectionTitle": "Lisensiebesonderhede",
+    "sectionDescription": "Hoeveel lisensies u het, hoeveel in gebruik is en wat dit elke maand kos.",
     "currentPlan": "Huidige plan",
     "planLabel": "{{plan}}-plan",
     "totalLicenses": "Totale getal lisensies",
@@ -188,6 +190,7 @@
   },
   "paymentInfo": {
     "sectionTitle": "Betalingsbesonderhede",
+    "sectionDescription": "Die kaart waarmee u intekening betaal word en die e-posadres wat vir fakturering gebruik word.",
     "currentPaymentMethod": "Huidige betaalmetode",
     "expires": "Verval {{month}}/{{year}}",
     "billingEmail": "E-posadres vir rekeningadministrasie",
@@ -195,6 +198,7 @@
   },
   "subscriptionDetails": {
     "sectionTitle": "Intekeningbesonderhede",
+    "sectionDescription": "U faktureringsiklus, die huidige tydperk en die volgende betaling. U kan hier tussen maandelikse en jaarlikse fakturering wissel.",
     "subscriptionStatus": "Intekeningstatus",
     "billingCycle": "Faktureringsiklus",
     "annual": "Jaarliks",
@@ -208,6 +212,7 @@
   },
   "invoices": {
     "sectionTitle": "Onlangse fakture",
+    "sectionDescription": "Die jongste fakture vir u intekening, met ’n PDF waar daar een is.",
     "paidOn": "Betaal op {{date}}",
     "statusLine": "Status: {{status}}",
     "viewPdf": "Bekyk PDF",
@@ -222,6 +227,7 @@
   },
   "dangerZone": {
     "title": "Gevaarsone",
+    "description": "Kanselleer die intekening vir u hele organisasie.",
     "body": "As u die intekening kanselleer, verloor alle gebruikers aan die einde van die huidige faktureringstydperk toegang.",
     "cancelSubscription": "Kanselleer intekening",
     "scheduledBody": "U intekening sal volgens skedule op {{date}} eindig. Almal kan AlgaPSA tot dan bly gebruik."

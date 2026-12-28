@@ -1,4 +1,4 @@
-# AMP format v2.10.0
+# AMP format v2.11.0
 
 ## Container
 
@@ -32,7 +32,7 @@ trigger, view, or unexpected column is invalid. A producer does not select nativ
 ## Manifest
 
 `amp_manifest` has exactly one row. Required values include format version
-`2.10.0`, package id, UTC creation time, producer name/version, source system,
+`2.11.0`, package id, UTC creation time, producer name/version, source system,
 `content_sha256`, and `attachments_sha256`. Content hashes entity rows, identifiers, custom fields, attachment ownership metadata and exclusions using
 the canonical ordering rules below. The attachment hash is SHA-256 of UTF-8
 lines for unique content digests sorted by byte order, each line exactly
@@ -85,7 +85,7 @@ storage. The Alga web app's framework may deliver the stream with chunked transf
 
 ## Compatibility and validation
 
-This implementation accepts AMP `2.0.x` through `2.10.x`. AMP 1 SQLite-only files
+This implementation accepts AMP `2.0.x` through `2.11.x`. AMP 1 SQLite-only files
 are not AMP 2 ZIP packages and are rejected; there is no compatibility
 conversion path.
 
@@ -110,6 +110,9 @@ AMP 2.10 adds the details of tickets, clients, contacts, projects, assets, board
 other records that earlier minors named as not carried, and tags and custom fields. The
 same rules apply with version `2.10.0` (`AMP_210_REQUIRED`). Minors are numbers, not
 decimals: 2.10 comes after 2.9.
+
+AMP 2.11 adds contract templates with everything a contract made from one gets, and contract
+line presets. The same rules apply with version `2.11.0` (`AMP_211_REQUIRED`).
 
 A minor version can add optional tables or columns while preserving the
 meaning of existing fields. A column a later minor added (`AMP_ADDITIVE_COLUMNS`) is
@@ -205,7 +208,21 @@ Added in 2.10: `tags`, `tag_links`, `tag_display_rules`, `tag_references`,
 of workspace entities. They are written by the tenant-owner export only, so the content of
 a co-managed export did not change. See the
 [dictionary](data-dictionary.md#record-details-tags-and-custom-fields-amp-210).
-A 2.7 to 2.9 package is still a complete transfer: it is checked against the tables and
+
+Added in 2.11: `contract_templates`, `contract_template_lines`, `contract_template_line_terms`,
+`contract_template_line_services`, `contract_template_service_configs`,
+`contract_template_service_fixed_configs`, `contract_template_service_hourly_configs`,
+`contract_template_service_usage_configs`, `contract_template_service_bucket_configs`,
+`contract_template_line_fixed_configs`, `contract_template_buckets`,
+`contract_template_bucket_services`, `contract_template_prepaid_blocks`,
+`contract_template_service_defaults`, `contract_template_legacy_services`,
+`contract_template_price_schedules`, `contract_template_price_sets`, `contract_template_prices`,
+`contract_template_discount_copies`, `contract_line_presets`, `contract_line_preset_services`,
+`contract_line_preset_fixed_configs` and `contract_line_preset_prepaid_blocks`, and the template
+of a `client_contracts` row. They are written by the tenant-owner export only. See the
+[dictionary](data-dictionary.md#contract-templates-and-line-presets-amp-211).
+
+A 2.7 to 2.10 package is still a complete transfer: it is checked against the tables and
 columns of its own minor, and what it left out is in its exclusions.
 
 A contract service inherits its currency through the line's contract.

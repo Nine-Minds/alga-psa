@@ -51,6 +51,8 @@ controls is square: `h-control w-control p-0`. A loading placeholder of a contro
 same step as the control.
 
 **No label is cut.** A button's height is a minimum: a label that wraps makes it taller.
+A row of tabs (`CustomTabs`) and the options of a `ViewSwitcher` go to a second line in a
+narrow window.
 Let a row of buttons wrap (`flex-wrap`), so that a narrow window or a longer language
 moves a button to the next line before its label breaks.
 
@@ -90,8 +92,10 @@ The side menu values were set on 2026-12-24, the top bar and control heights on
 have the same top bar height, and the logo row is as tall as the bar beside it. The search
 field and the collapsed menu follow the entry height.
 
-**Page edge.** The shell gives it: `DefaultLayout` and `AlgaDeskMspShell` around every page of
-the main menu, `ClientPortalLayout` in the portal. A page adds no edge of its own. Pages that
+**Page edge.** The shell gives it: `DefaultLayout`, `AlgaDeskMspShell` and
+`CoManagedCustomerShell` around every page of the main menu, `ClientPortalLayout` in the
+portal. The MSP shells give the sides and the top; a page there ends with `pb-page-edge`. A
+page adds no other edge of its own. Pages that
 replace the main menu with their own (settings, billing, inventory, extensions) bring the edge
 themselves, with `px-page-edge pt-page-top pb-page-edge`.
 
@@ -125,8 +129,45 @@ at the right, stacked when the card is under 900 px wide.
 ```
 
 `SettingsSwitchField` puts a switch beside its label. `SettingsPart` starts a second
-subject inside a section, under a line. A table stands at the right like any other
-control, with its "Add" button under it.
+subject inside a section, under a line; directly at the top of a section it has none.
+
+- **Frame.** `SettingsPageFrame` (`@alga-psa/ui/components/SettingsPageFrame`) holds the
+  scroll area with the page edge, the page title and the sentence under it. Tabs come next, then
+  the sections, directly on the page: never a card around them, and never a second title.
+  A page of the MSP main menu (Profile, Security, Account, Add-ons, License) passes
+  `edge="bottom"`, and a client portal page `edge="shell"`: the layout already gives the rest of
+  the edge and the scroll area.
+  `SettingsTab` and `SettingsPage` render it with the `headingKey` and `descriptionKey` of the
+  tab in `settingsTabsRegistry.ts`. A screen whose header changes with its view (Users,
+  Notifications) renders the frame itself and passes `ownFrame`.
+- **Page title.** "Billing settings", "Team management", "Email configuration": what the screen
+  is, not the menu label. A new screen reads "\<Name\> settings". The menu, the breadcrumb and
+  the browser tab keep the menu label.
+- **Tables** stand at the right like any other control, with their "Add" button under them.
+  Give every column a `minWidth`, so that all of them show in a 1440 px window (the right column
+  is about 790 px there).
+- **`wide`** puts the title and description above the content, in the same card. Use it only
+  when a table still hides a column at 1440 px, or for two panes side by side.
+- **`SettingsRow`** holds controls that stand beside each other: a picker and its button,
+  filters, the buttons of a group. It sets the `toolbar` step and one bottom line. Never put two
+  controls side by side without it.
+- **Width of a control.** A dropdown, a picker, a date and a number field have one width in every
+  group (`--ui-short-control-width`). `styles/settings-section.css` sets it, so a screen gives such
+  a control no width class. A dropdown is wider only when its chosen text is longer, so that no
+  language is cut. In a `SettingsRow` a dropdown is as wide as its text, from 8rem up: short values
+  such as "High" and "Low" keep one width, and the dropdown does not push its neighbours to a
+  second line while the row has room. Free text (a name, an address, a domain, a key) fills the
+  column, and so does the time zone picker: its value names the zone and its current time, and its
+  list opens in place. A text field for a short value, such as "30, 7, 1", takes `w-short-control`;
+  a narrow group shrinks it.
+- **Saving.** A group's own Save stands at the right, under its fields: `FormActions` with
+  `className="justify-start"`, or a `SettingsRow` when the button has its own label.
+- **`actions`** puts a control for the whole group, such as "Refresh", beside its title.
+- **Narrow windows.** A group is never wider than a 390 px window. A `grid` names its columns at
+  every width (`grid-cols-1 sm:grid-cols-2`), because a grid without them is as wide as its
+  longest label. A plain `Table` stands in an `overflow-x-auto` block; `DataTable` does this itself.
+- **`SettingsFacts` and `SettingsFact`** show a read-only label and value.
+- **`tone="danger"`** marks a group that deletes or disconnects something.
 
 **Cards of different heights** stand in `CardColumns` (`@alga-psa/ui/components/CardColumns`),
 not in a grid, so a short card leaves no hole under it. It gives 1 to 4 columns by window
@@ -382,7 +423,7 @@ only the last crumb is left. The full text of a cut crumb shows on hover.
 
 ### How the rules are enforced
 
-Three ratchets run in the required check "Run ext-v2 guard and ESLint". Each holds
+Four ratchets run in the required check "Run ext-v2 guard and ESLint". Each holds
 today's count as a ceiling that may fall but never rise. The same check runs the
 ratchets' own tests.
 
@@ -391,6 +432,7 @@ ratchets' own tests.
 | `custom-rules/ui-back-nav` | A button or link holding an `ArrowLeft` icon, a typed "←", a `common:backTo.*` label, or a `ChevronLeft` whose text or id says "back"; any `<BackButton>` | `BackNav` | per file, `eslint-plugin-custom-rules/ui-chrome-baseline.json` |
 | `custom-rules/ui-page-heading` | `<h1>` | `PageHeader` | same file |
 | `custom-rules/ui-raw-button` | `<button>` | `Button` | same file |
+| `custom-rules/ui-settings-group` | On settings, profile and account screens: `CardHeader`, `CardTitle`, `CardDescription`, `<h2>`, `<h3>` | `SettingsSection` and `SettingsPart` | same file |
 | `tools/i18n/check-chrome-labels.cjs` | English values outside `common.json` that read "Save", "Save changes", "Saving…" or "Cancel", start with the word "Back", or contain "←" (any letter case) | `common:actions.*` | per namespace, `tools/i18n/chrome-labels-baseline.json` |
 | `tools/i18n/sentence-case.cjs --check` | Title case in supported languages except German, and code fallbacks that differ from their English labels | See [Capitalisation](#capitalisation) | zero findings in every namespace |
 | `tools/i18n/find-untranslated-ui.cjs --fail-on-high` | English page text or a label written in a component instead of a translation key; runs in "Validate translations" | A key in `server/public/locales/en`, or an `i18n-literal` comment with the reason | none |

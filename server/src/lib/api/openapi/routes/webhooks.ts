@@ -1,4 +1,5 @@
 import type { ZodTypeAny } from 'zod';
+import { WRITE_ORIGIN_KINDS } from '@alga-psa/db/writeOrigin';
 import { WEBHOOK_EVENT_NAMES, webhookEventsForEntity } from '../../../webhooks/eventRegistry';
 import {
   EVENT_FILTER_DESCRIPTIONS,
@@ -765,6 +766,16 @@ export function registerWebhookRoutes(registry: ApiOpenApiRegistry) {
       due_date: zOpenApi.string().nullable().optional(),
       ticket_origin: zOpenApi.string().nullable().optional(),
       source: zOpenApi.string().nullable().optional(),
+      origin: zOpenApi
+        .object({
+          kind: zOpenApi.enum(WRITE_ORIGIN_KINDS),
+          id: zOpenApi
+            .string()
+            .optional()
+            .describe('The API key, service principal, workflow, inbound webhook or email provider, where one applies.'),
+        })
+        .nullable()
+        .describe('Which door this change came through; null when unknown. Always present, whatever payload_fields or payload_mode says.'),
       tags: zOpenApi.array(zOpenApi.string()).optional(),
       changes: zOpenApi
         .record(zOpenApi.string(), TicketChangeEntry)

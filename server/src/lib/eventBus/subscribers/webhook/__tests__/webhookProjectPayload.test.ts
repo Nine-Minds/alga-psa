@@ -100,6 +100,7 @@ function createQueryResult(result: unknown) {
     select: () => chainable,
     where: () => chainable,
     whereNull: () => chainable,
+    orderBy: () => chainable,
     orderByRaw: () => chainable,
     first: async () => (Array.isArray(result) ? result[0] : result),
     then: (resolve: (value: unknown) => unknown, reject: (reason: unknown) => unknown) =>
@@ -115,6 +116,7 @@ function createFakeKnex(options: {
   phaseRows?: unknown[];
   taskCountRows?: unknown[];
   commentRow?: Record<string, unknown> | null;
+  checklistRows?: unknown[];
 } = {}) {
   const calls = {
     projects: 0,
@@ -143,6 +145,9 @@ function createFakeKnex(options: {
     }
     if (table === 'project_task_comments as c') {
       return createQueryResult(options.commentRow === undefined ? makeCommentRow() : options.commentRow);
+    }
+    if (table === 'task_checklist_items') {
+      return createQueryResult(options.checklistRows ?? []);
     }
     throw new Error(`Unexpected table ${String(table)}`);
   };
@@ -443,6 +448,44 @@ describe('webhookProjectPayload', () => {
     );
 
     expect(payload).toMatchObject({ assigned_to: null, assigned_to_name: null, previous_assigned_to: 'user-1' });
+  });
+
+  it('carries the item ids of a checklist change and the checklist as it is now', async () => {
+    tagMappingState.getByEntityMock.mockResolvedValue([]);
+    const { knex } = createFakeKnex({
+      checklistRows: [{
+        checklist_item_id: 'item-1', item_name: 'Buy paint', description: null, assigned_to: 'user-1', completed: true,
+        due_date: new Date('2026-05-20T00:00:00.000Z'), order_number: 1,
+      }],
+    });
+    const checklist = { added: [], changed: ['item-1'], completed: ['item-1'], removed: ['item-2'] };
+
+    const payload = await buildProjectTaskWebhookPayload(
+      { ...TASK_EVENT, eventType: 'PROJECT_TASK_CHECKLIST_UPDATED', payload: { ...TASK_EVENT.payload, checklist } },
+      knex,
+    );
+
+    expect(payload).toMatchObject({
+      task_id: TASK_ID,
+      task_name: 'Draft plan',
+      checklist,
+      checklist_items: [{
+        checklist_item_id: 'item-1', item_name: 'Buy paint', description: null, assigned_to: 'user-1', completed: true,
+        due_date: '2026-05-20T00:00:00.000Z', order_number: 1,
+      }],
+    });
+    expect(await buildProjectTaskWebhookPayload(TASK_EVENT, knex)).not.toHaveProperty('checklist_items');
+  });
+
+  it('says where this change came from, also for a deleted task, or null when the event does not', async () => {
+    tagMappingState.getByEntityMock.mockResolvedValue([]);
+    const { knex } = createFakeKnex();
+    const origin = { kind: 'inbound_webhook', id: 'hook-1' } as const;
+    const from = (event: ProjectWebhookSourceEvent) => buildProjectTaskWebhookPayload({ ...event, payload: { ...event.payload, origin } }, knex);
+
+    expect((await from(TASK_EVENT))?.origin).toEqual(origin);
+    expect((await from({ ...TASK_EVENT, eventType: 'PROJECT_TASK_DELETED' }))?.origin).toEqual(origin);
+    expect((await buildProjectTaskWebhookPayload(TASK_EVENT, knex))?.origin).toBeNull();
   });
 
   describe('task comments', () => {

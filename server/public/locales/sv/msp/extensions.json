@@ -323,6 +323,13 @@
     "installUnexpected": "Ett oväntat fel uppstod under installationen",
     "finalizeRequireManifest": "Klistra in manifestet i JSON-format innan du slutför installationen.",
     "finalizeProvidedFailed": "Det gick inte att slutföra installationen med det angivna manifestet",
+    "errors": {
+      "versionExists": "Version ”{{version}}” av tillägget finns redan. Publicera en ny version och försök igen.",
+      "entryUnassigned": "Tillägget är inte tilldelat din arbetsyta, så du kan inte ladda upp nya versioner av det. Kontakta supporten för att få det tilldelat din arbetsyta.",
+      "publisherRequired": "Din arbetsyta har mer än ett tillägg med det här namnet. Lägg till en utgivare i manifestet och försök igen.",
+      "packageMissing": "Tillägget installerades inte eftersom din arbetsyta saknar en kopia av paketet för den här versionen. Ladda upp paketet igen som en ny version.",
+      "packageCheckFailed": "Tillägget installerades inte eftersom paketet inte kunde kontrolleras i lagringen. Kontakta supporten om problemet kvarstår."
+    },
     "pro": {
       "title": "Tillägg (Pro)",
       "description": "Installation och hantering av tillägg är tillgängliga i AlgaPSA Pro.",

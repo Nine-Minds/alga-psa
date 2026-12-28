@@ -711,6 +711,7 @@ export async function getAvailableServicesForClient(
     // Now get services from the contract lines (contract_lines contains contract_id directly)
     const servicesQuery = scopedDb.table('contract_lines as cl')
       .whereIn('cl.contract_id', contractIds)
+      .where('cl.is_active', true)
       .select(
         'sc.service_id',
         'sc.service_name',

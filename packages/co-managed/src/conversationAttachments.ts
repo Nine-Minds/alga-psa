@@ -1,3 +1,4 @@
+import { mainStreamThreadSql } from '@alga-psa/shared/lib/commentAudience';
 import { coManagedAttachmentParent, isRegisteredAttachmentThreadKind } from './attachmentParent';
 import { assertCoManagedAttachmentPath } from './attachmentStoragePath';
 import { createHash } from 'node:crypto';
@@ -68,7 +69,8 @@ async function withComment<T>(db: Knex, actor: CoManagedSessionActor, resource: 
       const query = owner.table('comments as c').where({ 'c.comment_id': comment.commentId, 'c.thread_id': comment.threadId, 'c.ticket_id': resource.id });
       owner.tenantJoin(query, 'comment_threads as t', 'c.thread_id', 't.thread_id', { on: join => join.andOn('t.ticket_id', '=', 'c.ticket_id') });
       owner.tenantJoin(query, 'comments as root', 't.root_comment_id', 'root.comment_id', { on: join => join.andOn('root.thread_id', '=', 't.thread_id').andOn('root.ticket_id', '=', 't.ticket_id') });
-      query.where('c.publish_state', 'published').where('root.publish_state', 'published');
+      query.where('c.publish_state', 'published').where('root.publish_state', 'published')
+        .whereRaw('?', [mainStreamThreadSql(trx, 't')]);
       const row = await query.whereNull('c.deleted_at').forShare('c', 't', 'root')
         .select('c.*', { audience: commentAudienceSql(trx, 't', 'root', 'c') }).first();
       if (!row || (foreign && !['requester', 'shared_it'].includes(row.audience))) deny();

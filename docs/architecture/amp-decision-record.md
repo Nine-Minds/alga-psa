@@ -105,8 +105,10 @@ six-entity roster above.
    record needs every field and never a guess, as with `billing_contracts` and `contracts`. A pointer to one of
    several record types becomes typed references and a kind (`AMP_SOURCE_REFERENCES`). AMP 2.9 (2026-12-24) added
    contract buckets, prepaid blocks, usage totals, discounts and special tax rules. Where the product has such a pointer
-   without a kind, the exporter looks the type up (`lookedUpLinks.ts`) and fills the reference that fits. Contract
-   templates and marketplace pricing are still left out. Each takes the next free minor and can be released on its own.
+   without a kind, the exporter looks the type up (`lookedUpLinks.ts`) and fills the reference that fits. AMP 2.11
+   (2026-12-26) added contract templates and line presets. A key the product makes of identities, such as the one of a
+   template price, does not travel: the importer makes it again from the references. Marketplace pricing is still left out
+   and takes the next free minor.
 11. **Details of a core record are additive columns, written for the tenant owner only.** AMP 2.10 (2026-12-24) adds the
    missing fields to the core tables and the workspace entities instead of a second entity per record, and tags,
    invoice custom fields and attribute definitions as entities of their own. The co-managed export writes none of them

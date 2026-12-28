@@ -66,7 +66,8 @@ import { NextRequest } from 'next/server';
 const post = (url: string, body: unknown) =>
   new NextRequest(url, { method: 'POST', body: JSON.stringify(body), headers: { 'content-type': 'application/json' } });
 const sessionOf = (user_type: string) => ({ user: { id: 'u1', tenant: 't1', user_type }, session_id: 's1' });
-const handoffReq = () => new NextRequest('http://localhost/auth/mobile/handoff?redirect=alga%3A%2F%2Fauth%2Fcallback&state=st');
+const handoffReq = (redirect = 'alga://auth/callback') =>
+  new NextRequest(`http://localhost/auth/mobile/handoff?${new URLSearchParams({ redirect, state: 'st' })}`);
 
 beforeEach(() => {
   m.session = null;
@@ -94,10 +95,23 @@ describe('T011: handoff route', () => {
     expect(new URL(res.headers.get('location')!).searchParams.get('error')).toBe('not_allowed');
   });
 
-  it('issues an OTT for an active internal user', async () => {
+  it.each([
+    'alga://auth/callback',
+    'exp://192.168.1.20:8081/--/auth/callback',
+  ])('issues an OTT for an active internal user and redirects to %s', async (redirect) => {
     m.session = sessionOf('internal');
-    const res = await handoff(handoffReq());
-    expect(new URL(res.headers.get('location')!).searchParams.get('ott')).toBe('ott-1');
+    const res = await handoff(handoffReq(redirect));
+    expect(res.status).toBe(302);
+    expect(res.headers.get('location')).toBe(`${redirect}?ott=ott-1&state=st`);
+    expect(res.headers.get('cache-control')).toBe('no-store');
+  });
+
+  it('returns to sign-in without issuing an OTT for an unregistered redirect', async () => {
+    m.session = sessionOf('internal');
+    const res = await handoff(handoffReq('https://app.example/auth/callback'));
+    expect(res.status).toBe(302);
+    expect(res.headers.get('location')).toBe('/auth/signin?error=invalid_redirect');
+    expect(m.issueMobileOtt).not.toHaveBeenCalled();
   });
 });
 
