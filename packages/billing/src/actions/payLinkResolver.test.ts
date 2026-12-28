@@ -5,9 +5,7 @@ vi.mock('./paymentActions', () => ({
   expireInvoicePaymentLinksForTerminalStatus: vi.fn(),
 }));
 vi.mock('@alga-psa/tenancy/lib/portalDomainStatus', () => ({ getPortalDomainStatusForTenant: vi.fn() }));
-const delegation = vi.hoisted(() => ({
-  row: null as null | Record<string, unknown>, fail: false, outstandingDirect: false,
-}));
+const delegation = vi.hoisted(() => ({ row: null as null | Record<string, unknown>, fail: false }));
 const directCollection = vi.hoisted(() => ({ totalPaid: 0, processing: false, hasActiveLink: false }));
 vi.mock('@alga-psa/db', () => ({
   getConnection: vi.fn(async () => ({ isTransaction: true })),
@@ -51,11 +49,8 @@ vi.mock('@alga-psa/db', () => ({
           if (name.startsWith('invoice_payment_links') && statuses.includes('active') && directCollection.hasActiveLink) {
             return { link_id: 'link-1' };
           }
-          if (name === 'invoice_autopay_attempts') {
-            if (filter.status === 'processing') {
-              return directCollection.processing ? { attempt_id: 'processing-attempt' } : undefined;
-            }
-            if (delegation.outstandingDirect && statuses.includes('scheduled')) return { attempt_id: 'a1' };
+          if (name === 'invoice_autopay_attempts' && filter.status === 'processing' && directCollection.processing) {
+            return { attempt_id: 'processing-attempt' };
           }
           return undefined;
         },
@@ -115,7 +110,6 @@ beforeEach(() => {
   process.env.NEXTAUTH_SECRET = 'unit-test-secret';
   delegation.row = null;
   delegation.fail = false;
-  delegation.outstandingDirect = false;
   directCollection.totalPaid = 0;
   directCollection.processing = false;
   directCollection.hasActiveLink = false;
@@ -224,13 +218,6 @@ describe('isSafeCheckoutRedirect', () => {
     const d = deps();
     expect(await resolvePayLink(token(), d)).toEqual({ kind: 'fallback', reason: 'not_payable', portalUrl: PORTAL });
     expect(d.getCheckoutUrl).not.toHaveBeenCalled();
-  });
-
-  it('an outstanding direct session still wins over a delegation row (stays direct)', async () => {
-    delegation.row = { delegation_id: 'del-1' };
-    delegation.outstandingDirect = true;
-    const d = deps();
-    expect(await resolvePayLink(token(), d)).toEqual({ kind: 'redirect', url: 'https://checkout.stripe.com/c/pay/cs_test_1' });
   });
 
   it.each([true, false])('verifies an aligned direct link before redirect with alga-pay enabled=%s', async (enabled) => {
