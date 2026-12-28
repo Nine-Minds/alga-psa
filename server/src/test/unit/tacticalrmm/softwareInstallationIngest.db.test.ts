@@ -224,6 +224,46 @@ it('resolves a punctuated NinjaOne title for manual Add without merging other ti
   expect(await installs()).toEqual(ambiguousInstalls);
 });
 
+it('keeps a punctuated manual title separate from an earlier unpunctuated NinjaOne title', async () => {
+  const plain = { name: 'Tool x64', publisher: 'Example Org' };
+  const punctuated = { ...plain, name: 'Tool (x64)' };
+  const user = { user_id: 'fixture', user_type: 'internal' };
+  const add = (title: typeof plain, version: string): ReturnType<typeof upsertAssetSoftwareEntry> =>
+    Reflect.apply(upsertAssetSoftwareEntry, undefined, [user, { tenant }, assetId, { ...title, intent: 'add', version }]);
+
+  await trx('software_catalog').where({ tenant, software_id: softwareId }).delete();
+  upstream.fetchSoftware.mockResolvedValue([{ ...plain, version: '1' }]);
+  expect(await ingestProvider('ninjaone')).toMatchObject({ success: true });
+  const [provider] = await installs();
+  expect(provider).toMatchObject({ version: '1', inventory_source: 'ninjaone' });
+
+  const firstAdd = await add(punctuated, '1');
+  const catalog = await trx('software_catalog').where({ tenant }).orderBy('normalized_name');
+  expect(catalog).toMatchObject([
+    { ...punctuated, normalized_name: 'tool (x64)' },
+    { ...plain, normalized_name: 'tool x64', software_id: provider.software_id },
+  ]);
+  const punctuatedId = catalog[0].software_id;
+  expect(punctuatedId).not.toBe(provider.software_id);
+  expect(firstAdd).toEqual({ software_id: punctuatedId, installed: true });
+
+  for (const [title, id] of [[punctuated, punctuatedId], [plain, provider.software_id]] as const) {
+    expect(await add(title, '1')).toEqual({ software_id: id, installed: false });
+    expect(await add(title, '2')).toEqual({ software_id: id, installed: true });
+    expect(await add(title, '2')).toEqual({ software_id: id, installed: false });
+  }
+
+  const rows = await installs();
+  expect(rows.filter(row => row.software_id === provider.software_id)).toMatchObject([
+    provider, { version: '2', inventory_source: 'manual', is_current: true },
+  ]);
+  expect(rows.filter(row => row.software_id === punctuatedId)).toMatchObject([
+    { version: '1', inventory_source: 'manual', is_current: true },
+    { version: '2', inventory_source: 'manual', is_current: true },
+  ]);
+  expect(await trx('software_catalog').where({ tenant }).orderBy('normalized_name')).toEqual(catalog);
+});
+
 describe.each(['ninjaone', 'tactical'] as const)('%s software ingest', provider => {
   const ingest = () => ingestProvider(provider);
   const source = provider === 'tactical' ? 'tacticalrmm' : provider;

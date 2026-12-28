@@ -134,23 +134,32 @@ async function resolveSoftwareCatalogIds(
 ): Promise<{ ids: Map<string, string>; created: number }> {
   const db = tenantDb(trx, tenant);
   const ids = new Map<string, string>();
+  const insertNames = new Map<CatalogPair, string>();
   const lookup = async (pending: readonly CatalogPair[]) => {
-    // Manual Add can recognize a punctuation-preserving catalog key. Require
-    // the displayed title and publisher to agree before preferring that match.
+    // For a lossy manual name, use both keys to find candidates, then require
+    // the displayed title and publisher to agree before reusing either row.
     for (const pair of pending) {
       if (pair.displayNameKey === undefined) continue;
-      const matches = await db.table('software_catalog')
+      const candidates = await db.table('software_catalog')
         .where({ publisher: pair.publisher })
         .whereIn('normalized_name', [pair.normalizedName, pair.displayNameKey])
-        .whereRaw('lower(btrim(name)) = ?', [pair.displayNameKey])
-        .limit(2)
-        .select('software_id');
+        .select('software_id', 'normalized_name', 'name');
+      const matches = candidates.filter(row => row.name.trim().toLowerCase() === pair.displayNameKey);
       if (matches.length > 1) {
         throw new SoftwareInventoryInputError('Multiple catalog titles match this name and publisher');
       }
-      if (matches.length === 1) ids.set(catalogKey(pair), matches[0].software_id);
+      if (matches.length === 1) {
+        ids.set(catalogKey(pair), matches[0].software_id);
+        continue;
+      }
+      const insertName = candidates.some(row => row.normalized_name === pair.normalizedName)
+        ? pair.displayNameKey : pair.normalizedName;
+      if (candidates.some(row => row.normalized_name === insertName)) {
+        throw new SoftwareInventoryInputError('Software catalog key is already used by another title');
+      }
+      insertNames.set(pair, insertName);
     }
-    for (const group of chunked(pending.filter(pair => !ids.has(catalogKey(pair))), CATALOG_LOOKUP_CHUNK)) {
+    for (const group of chunked(pending.filter(pair => pair.displayNameKey === undefined), CATALOG_LOOKUP_CHUNK)) {
       const rows = await db.table('software_catalog')
         .where(builder => {
           for (const pair of group) {
@@ -176,21 +185,27 @@ async function resolveSoftwareCatalogIds(
   await lookup(missing());
   let created = 0;
   for (const group of chunked(missing(), WRITE_CHUNK)) {
-    const rows = await db.table('software_catalog').insert(group.map(pair => ({
-      tenant,
-      name: pair.name,
-      normalized_name: pair.normalizedName,
-      publisher: pair.publisher,
-      category: 'application',
-      software_type: 'application',
-      is_managed: false,
-      is_security_relevant: false,
-      ...catalogAttributes?.(pair.name),
-    })))
+    const requestedKeys = new Map<string, string>();
+    const rows = await db.table('software_catalog').insert(group.map(pair => {
+      const normalizedName = insertNames.get(pair) ?? pair.normalizedName;
+      requestedKeys.set(catalogKey({ normalizedName, publisher: pair.publisher }), catalogKey(pair));
+      return {
+        tenant,
+        name: pair.name,
+        normalized_name: normalizedName,
+        publisher: pair.publisher,
+        category: 'application',
+        software_type: 'application',
+        is_managed: false,
+        is_security_relevant: false,
+        ...catalogAttributes?.(pair.name),
+      };
+    }))
       .onConflict(['tenant', 'normalized_name', 'publisher']).ignore()
       .returning(['software_id', 'normalized_name', 'publisher']);
     for (const row of rows) {
-      ids.set(catalogKey({ normalizedName: row.normalized_name, publisher: row.publisher }), row.software_id);
+      const insertedKey = catalogKey({ normalizedName: row.normalized_name, publisher: row.publisher });
+      ids.set(requestedKeys.get(insertedKey) ?? insertedKey, row.software_id);
       created++;
     }
   }
