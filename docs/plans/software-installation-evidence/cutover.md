@@ -55,7 +55,7 @@ SOFTWARE_TEST_PORT=15437 node docs/plans/software-installation-evidence/verify-m
 
 Remove the disposable clusters with `docker stop software-rehearsal-pg software-rehearsal-citus`.
 
-The upgrade fixture has 120,000 installs across 12 tenants, 40 assets per tenant and 250 titles per asset. It reuses logical asset and software UUIDs across tenants and includes inactive rows with nullable publisher, version and path. It checks bidirectional `EXCEPT ALL`, catalog and tenant/status totals, view grants and dependencies, duplicate keys, foreign keys, cascades, and Citus shard-side definitions. It forces late DDL failure on both databases by replacing the target view name with a table, then checks that the pre-migration state survived. Both database runs hold a reader lock and verify lock-timeout recovery.
+The upgrade fixture has 120,000 installs across 12 tenants, 40 assets per tenant and 250 titles per asset. It reuses logical asset and software UUIDs across tenants and includes inactive rows with nullable publisher, version and path. It checks and prints bidirectional `EXCEPT ALL` comparisons and row totals, and checks catalog and tenant/status totals, view grants and dependencies, duplicate keys, foreign keys, cascades, and Citus shard-side definitions. It forces late DDL failure on both databases by replacing the target view name with a table, then checks that the pre-migration state survived. Both database runs hold a reader lock and verify lock-timeout recovery.
 
 ### 120,000-row upgrade results
 
@@ -63,16 +63,30 @@ Times are in milliseconds. Each initial activation followed a successful Knex ex
 
 | Engine | Expansion | Initial lock wait | Initial lock held | Initial activation | Repeat activation | Expansion contention | Activation contention |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| PostgreSQL 15.20 | 1,828 | 1.5 | 260.8 | 267.9 | 6.5 | 5,037 | 5,006.8 |
-| PostgreSQL 16.6 / Citus 12.1.6 | 5,103 | 0.5 | 1,028.5 | 1,032.0 | 13.0 | 5,043 | 5,006.2 |
+| PostgreSQL 15.20 | 1,804 | 0.7 | 316.5 | 320.4 | 6.8 | 5,040 | 5,004.2 |
+| PostgreSQL 16.6 / Citus 12.1.6 | 8,551 | 0.3 | 814.2 | 819.3 | 11.0 | 5,049 | 5,006.4 |
 
-Both activation contention probes returned SQLSTATE `55P03` from the exclusive lock request after about 5,001 ms. Both subsequent activations committed. Citus used 16 colocated shards on a single coordinator and a 16,662,528-byte stale coordinator heap. Fresh schema and early deployment guard activation also passed on both engines. The earlier 2.1-second and 5.9-second figures measured expansion. [Rehearsal output](activation-rehearsal.txt)
+Both activation contention probes returned SQLSTATE `55P03` from the exclusive lock request, after 5,001.1 ms on PostgreSQL and 5,002.1 ms on Citus. Both subsequent activations committed. Citus used 16 colocated shards on a single coordinator and a 16,662,528-byte stale coordinator heap. Fresh schema and early deployment guard activation also passed on both engines. [Rehearsal output](activation-rehearsal.txt)
+
+### 120,000-row comparison
+
+Both engines measured the same values.
+
+| Measure | Before | After expansion | After activation |
+| --- | ---: | ---: | ---: |
+| Rows | 120,000 | 120,000 | 120,000 |
+| Current installations | 80,160 | | 80,160 |
+| Inactive installations | 39,840 | | 39,840 |
+| Original rows missing (`EXCEPT ALL`) | | 0 | 0 |
+| Rows added or changed (`EXCEPT ALL`) | | 0 | 0 |
+
+The comparison covers the columns that existed before the upgrade. Activation also left every installation ID and key as expansion assigned them: 120,000 rows compared, none missing and none added or changed.
 
 The harness uses a client-side monotonic clock. Expansion covers Knex's migration runner, backfill, DDL and commit. Activation runs the same transaction helper as the `--writers-drained` command. Lock wait spans the explicit coordinator `LOCK TABLE` request and its acknowledgment. Lock held spans that acknowledgment and transaction completion, including the commit acknowledgment. Total activation spans submission of `BEGIN` through transaction completion. These intervals include client scheduling and query round trips. The lock acknowledgment approximates the start of the hold. Any later wait for shard locks during Citus DDL is included in the hold and total. Repeat activation checks the enabled guard under lock and commits without rebuilding the primary key.
 
-Budget the writer pause from the start of draining until the new writers resume. Add the time to drain in-flight work, run post-activation checks and resume writers to the database activation estimate. Rehearse on the target topology and representative hardware before scheduling that pause.
+Budget the writer pause from the start of draining until the new writers resume. Add the time to drain in-flight work, run post-activation checks and resume writers to the database activation estimate. These runs shared the host with the review stack. Citus expanded the same 120,000 rows in 8,551 ms in the upgrade run and 4,620 ms in the early deployment run. Rehearse on the target topology and representative hardware before scheduling that pause.
 
-For the human review walkthrough, show the upgrade table alongside the `initial activation`, `repeat activation` and `activation contention` records. Show the expansion and writer-drained activation steps separately. Use the two upgrade commands above to reproduce the rehearsal. [Rehearsal output](activation-rehearsal.txt)
+For the human review walkthrough, show both tables above alongside the `original columns compared`, `row totals`, `installation identities across activation`, `initial activation`, `repeat activation` and `activation contention` records. Show the expansion and writer-drained activation steps separately. Use the two upgrade commands above to reproduce the rehearsal. [Rehearsal output](activation-rehearsal.txt)
 
 ## Export and deletion checks
 
