@@ -12,7 +12,8 @@ import { ENTRA_DIRECT_SECRET_KEYS } from '../../secrets';
 import { normalizeEntraSyncUser } from '../../sync/types';
 import {
   EntraOperatorError,
-  isProviderNetworkError,
+  classifyDirectTransportError,
+  directConnectivityGuidance,
   isTimeoutError,
 } from '../../entraOperatorError';
 import {
@@ -240,10 +241,17 @@ function toObject(value: unknown): Record<string, unknown> {
 function sanitizeGraphError(error: unknown): Error;
 function sanitizeGraphError(error: unknown, preserveUnexpectedError: boolean): unknown;
 function sanitizeGraphError(error: unknown, preserveUnexpectedError = false): unknown {
-  if (isTimeoutError(error)) {
+  const transport = classifyDirectTransportError(error);
+  if (transport === 'timeout') {
     return new EntraOperatorError(
       'timeout',
-      `Microsoft did not answer within ${Math.round(GRAPH_REQUEST_TIMEOUT_MS / 1000)} seconds. Large directories are read in pages — try again in a moment.`
+      `Microsoft Graph did not answer within ${Math.round(GRAPH_REQUEST_TIMEOUT_MS / 1000)} seconds. Large directories are read in pages — try again in a moment.`
+    );
+  }
+  if (transport) {
+    return new EntraOperatorError(
+      'unreachable',
+      `Microsoft Graph could not be reached. ${directConnectivityGuidance(transport, 'Microsoft Graph')}`
     );
   }
   if (axios.isAxiosError(error)) {
@@ -255,12 +263,6 @@ function sanitizeGraphError(error: unknown, preserveUnexpectedError = false): un
           ? 'Microsoft Graph rejected the access token (HTTP 401). Reconnect Microsoft Entra and retry.'
           : 'Microsoft Graph denied access (HTTP 403). Verify the app permissions and grant admin consent in the managed tenant, then retry.'
       ), { status });
-    }
-    if (isProviderNetworkError(error)) {
-      return new EntraOperatorError(
-        'unreachable',
-        'Microsoft Graph could not be reached. Check outbound HTTPS connectivity to Microsoft Graph, then retry.'
-      );
     }
     if (!preserveUnexpectedError) {
       if (status) {

@@ -226,15 +226,26 @@ describe('refreshEntraDirectToken', () => {
     });
 
     it.each([
-      ['ETIMEDOUT', 'timeout'],
-      ['ENOTFOUND', 'unreachable'],
-    ])('classifies %s as %s', async (networkCode, operatorCode) => {
-      axiosPostMock.mockRejectedValue(Object.assign(new Error('Network error'), {
+      ['ETIMEDOUT', undefined, 'timeout', 'Microsoft sign-in timed out'],
+      ['ENOTFOUND', undefined, 'unreachable', 'Check DNS resolution'],
+      ['ESOCKETTIMEDOUT', undefined, 'timeout', 'Microsoft sign-in timed out'],
+      ['CERT_HAS_EXPIRED', undefined, 'unreachable', 'trusted certificate chain'],
+      ['ERR_NETWORK', 'ENOTFOUND', 'unreachable', 'Check DNS resolution'],
+    ])('classifies %s (cause %s) during token refresh', async (networkCode, cause, operatorCode, guidance) => {
+      axiosPostMock.mockRejectedValue(Object.assign(new Error('refresh_token=private-refresh-token'), {
         isAxiosError: true,
         code: networkCode,
+        cause: cause && Object.assign(new Error('Private socket details'), { code: cause }),
       }));
       const { refreshEntraDirectToken } = await import('@ee/lib/integrations/entra/auth/refreshDirectToken');
-      await expect(refreshEntraDirectToken('tenant-x')).rejects.toMatchObject({ code: operatorCode });
+      const failure = await refreshEntraDirectToken('tenant-x').catch((error: unknown) => error);
+      expect(failure).toMatchObject({
+        name: 'EntraOperatorError',
+        code: operatorCode,
+        message: expect.stringContaining(guidance),
+      });
+      expect(String(failure)).not.toMatch(/private-refresh-token|Private socket details/);
+      expect(saveEntraDirectTokenSetMock).not.toHaveBeenCalled();
     });
 
     it('keeps the existing message for an unmapped 401 (AADSTS70008)', async () => {

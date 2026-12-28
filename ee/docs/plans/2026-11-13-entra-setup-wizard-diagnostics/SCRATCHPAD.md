@@ -108,3 +108,54 @@ documentation diff check passed.
   The preflight route tests exercise both credential types and direct and
   wrapped certificate errors, DNS failure, and socket timeout.
 - The EE typecheck, EE import counterpart guard, and staged diff check passed.
+
+## Preview recheck and Direct Graph review follow-up
+
+- An unsuccessful preview clears the previous report for both an error result
+  and an exception. The inline diagnostics action remains available. A successful
+  retry shows a fresh report and clears the error. The regression tests change a
+  field rule before rechecking the same client.
+- Direct Graph user reads and Microsoft token refresh classify socket timeouts,
+  TLS failures, and recognized network errors from the request or a bounded
+  cause chain. Preflight returns operator guidance for these errors. An
+  unrecognized failure still returns the protected fallback and logs the
+  tenant, route, exception name, redacted message, and redacted stack.
+
+The focused diagnostics suite passed 68 tests across four files. The
+`vitest.unit.config.ts entra cipp directProvider` regression run passed 879
+tests across 84 files. The targeted pilot, Graph adapter, and token refresh run
+passed 31 tests across three files. The server and sebastian-ee typechecks
+passed with the 14 GiB heap setting. The EE import counterpart and translation
+checks passed. The preview hint and diagnostics label resolve in all 12 shipped
+bundles.
+
+The selective Enterprise Webpack compile emitted the Entra settings page and
+15 Entra API entry points. The server chunks include the preflight server
+action's EE handler and transport guidance. The browser bundle includes the
+inline diagnostics action. The compile used one worker and an empty read-only
+secret directory in a private mount namespace. Full application build and
+browser verification remain outside this result.
+
+### Prepare Human Review
+
+The guide and recording in
+`/home/alga/card-reviews/d93bf0d2-2db2-4c55-96e3-1c9e0a5faa20/`
+show the earlier revision. Refresh them against the repair revision. Capture
+disconnected and restricted states, diagnostics on all four steps with a
+saved connection, connection and mapped-client reports, and recommendations
+with and without a reachable destination.
+
+Start with a successful preview, change a field rule, and use the existing
+Graph fixture's `deny` and `unexpected` faults for separate same-client
+rechecks. Confirm the previous report disappears for each failure, open
+diagnostics from the error, then clear the fault and verify that retry shows a
+fresh report. Pair the unexpected failure with the matching redacted server log.
+The fixture returns HTTP 403 and 418. The offline route tests exercise wrapped
+transport errors from both Graph and token refresh. Use the isolated, owner-only
+fixture secret store for browser evidence and preserve the workspace's original
+tenant secret mount and permissions.
+
+Include the local `nm-store` diff from
+`5cd755ab126434ea50b4a0ce00c371098d31cd19` for F014. It adds the inline action
+under **Preview & pilot** and lists the four setup entry points under
+**Run connection diagnostics**.

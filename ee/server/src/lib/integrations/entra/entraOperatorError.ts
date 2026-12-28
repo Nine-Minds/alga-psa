@@ -72,6 +72,44 @@ export function isProviderNetworkError(error: { code?: string; response?: unknow
   ].includes(error.code ?? '');
 }
 
+/** Classify only recognized transport codes, with at most two wrapped causes. */
+export function classifyDirectTransportError(error: unknown): 'timeout' | 'tls' | 'dns' | 'network' | undefined {
+  let current = error;
+  let network = false;
+  for (let depth = 0; depth <= 2 && current && typeof current === 'object'; depth++) {
+    const failure = current as { code?: unknown; response?: unknown; cause?: unknown };
+    if (failure.response) return undefined;
+
+    const code = typeof failure.code === 'string' ? failure.code.toUpperCase() : '';
+    if (isTimeoutError({ code }) || code === 'ESOCKETTIMEDOUT') return 'timeout';
+    if (
+      /^(CERT_|ERR_SSL_|ERR_OSSL_SSL_|ERR_TLS)/.test(code) ||
+      ['DEPTH_ZERO_SELF_SIGNED_CERT', 'SELF_SIGNED_CERT_IN_CHAIN', 'UNABLE_TO_VERIFY_LEAF_SIGNATURE',
+        'UNABLE_TO_GET_ISSUER_CERT', 'UNABLE_TO_GET_ISSUER_CERT_LOCALLY'].includes(code)
+    ) {
+      return 'tls';
+    }
+    if (['ENOTFOUND', 'EAI_AGAIN', 'EAI_NONAME'].includes(code)) return 'dns';
+    network ||= isProviderNetworkError({ code });
+    current = failure.cause;
+  }
+  return network ? 'network' : undefined;
+}
+
+export function directConnectivityGuidance(
+  cause: 'tls' | 'dns' | 'network',
+  endpoint: 'Microsoft Graph' | 'Microsoft sign-in'
+): string {
+  switch (cause) {
+    case 'tls':
+      return `Check the TLS certificate and trusted certificate chain for ${endpoint}, including any HTTPS proxy, then retry.`;
+    case 'dns':
+      return `Check DNS resolution for ${endpoint} from the Alga server, then retry.`;
+    case 'network':
+      return `Check outbound HTTPS connectivity to ${endpoint}, then retry.`;
+  }
+}
+
 /** Only known OAuth codes may be copied into operator messages. */
 export function safeOAuthErrorCode(value: unknown): string | undefined {
   return typeof value === 'string' && [

@@ -129,6 +129,7 @@ export function PilotSyncControl({
         ...(fieldSyncConfig ? { fieldSyncConfig } : {}),
       });
       if ('error' in result) {
+        setPreflight(null);
         // The route sends a nonempty generic fallback. Localize it here and
         // keep the specific operator guidance returned for known failures.
         setPreflightError(
@@ -140,6 +141,7 @@ export function PilotSyncControl({
       }
       setPreflight(result.data || null);
     } catch {
+      setPreflight(null);
       setPreflightError(t('integrations.entra.pilot.errors.preflightFailed'));
     } finally {
       setPreflightBusy(false);

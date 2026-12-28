@@ -6,7 +6,12 @@ import {
   formatMicrosoftOAuthFailureForMailboxFlow,
   toSafeMicrosoftOAuthFailure,
 } from '@alga-psa/shared/services/email/microsoftOAuthErrors';
-import { EntraOperatorError, isProviderNetworkError, isTimeoutError, safeOAuthErrorCode } from '../entraOperatorError';
+import {
+  EntraOperatorError,
+  classifyDirectTransportError,
+  directConnectivityGuidance,
+  safeOAuthErrorCode,
+} from '../entraOperatorError';
 import { resolveMicrosoftCredentialsForTenant } from './microsoftCredentialResolver';
 import {
   getEntraDirectRefreshToken,
@@ -132,12 +137,6 @@ async function refreshEntraDirectTokenForAuthority(
         });
         throw credentialError;
       }
-      if (isTimeoutError(error)) {
-        throw new EntraOperatorError('timeout', 'Microsoft sign-in timed out while refreshing the Entra access token. Try again in a moment.');
-      }
-      if (isProviderNetworkError(error)) {
-        throw new EntraOperatorError('unreachable', 'Microsoft sign-in could not be reached to refresh the Entra access token. Check outbound HTTPS connectivity and retry.');
-      }
       if (status === 429 || (status && status >= 500 && status <= 599)) {
         throw Object.assign(
           new EntraOperatorError(
@@ -147,6 +146,16 @@ async function refreshEntraDirectTokenForAuthority(
           { status, requestId: error.response?.headers?.['request-id'] }
         );
       }
+    }
+    const transport = classifyDirectTransportError(error);
+    if (transport === 'timeout') {
+      throw new EntraOperatorError('timeout', 'Microsoft sign-in timed out while refreshing the Entra access token. Try again in a moment.');
+    }
+    if (transport) {
+      throw new EntraOperatorError(
+        'unreachable',
+        `Microsoft sign-in could not be reached to refresh the Entra access token. ${directConnectivityGuidance(transport, 'Microsoft sign-in')}`
+      );
     }
     throw error;
   }

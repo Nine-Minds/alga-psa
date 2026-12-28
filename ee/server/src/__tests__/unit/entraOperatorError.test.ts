@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { entraRouteErrorMessage } from '@ee/app/api/integrations/entra/_errors';
 import {
   EntraOperatorError,
+  classifyDirectTransportError,
   isEntraOperatorError,
   isTimeoutError,
 } from '@ee/lib/integrations/entra/entraOperatorError';
@@ -77,6 +78,26 @@ describe('entraRouteErrorMessage', () => {
 
     expect(isEntraOperatorError(lookalike)).toBe(true);
     expect(entraRouteErrorMessage(lookalike, fallback, context)).toContain('rejected');
+  });
+});
+
+describe('classifyDirectTransportError', () => {
+  it.each([
+    [{ code: 'ESOCKETTIMEDOUT' }, 'timeout'],
+    [{ code: 'CERT_HAS_EXPIRED' }, 'tls'],
+    [{ code: 'ERR_NETWORK', cause: { code: 'ENOTFOUND' } }, 'dns'],
+    [{ cause: { cause: { code: 'ECONNRESET' } } }, 'network'],
+    [{ code: 'UNKNOWN', cause: { code: 'UNKNOWN_CAUSE' } }, undefined],
+    [{ response: { status: 403 }, cause: { code: 'ENOTFOUND' } }, undefined],
+    [{ cause: { cause: { cause: { code: 'ENOTFOUND' } } } }, undefined],
+  ])('classifies %j as %s', (error, cause) => {
+    expect(classifyDirectTransportError(error)).toBe(cause);
+  });
+
+  it('stops when a cause chain is cyclic', () => {
+    const failure = new Error('Unexpected failure');
+    failure.cause = failure;
+    expect(classifyDirectTransportError(failure)).toBeUndefined();
   });
 });
 
