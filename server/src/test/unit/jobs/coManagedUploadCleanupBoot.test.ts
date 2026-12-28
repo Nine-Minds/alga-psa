@@ -20,7 +20,7 @@ vi.mock('../../../lib/jobs/handlers/accountingSyncCycleHandler', stub('accountin
 vi.mock('../../../lib/jobs/handlers/huduAutoSyncHandler', stub('huduAutoSyncHandler'));
 vi.mock('../../../lib/jobs/handlers/publishScheduledCommentHandler', stub('reconcileScheduledCommentPublications'));
 vi.mock('../../../lib/jobs/handlers/generateRecurringTicketsHandler', stub('generateRecurringTicketsHandler', 'tenantsWithActiveRecurringTickets'));
-vi.mock('../../../lib/jobs/handlers/algapaySyncHandler', stub('algapaySyncHandler', 'tenantsWithActiveAlgaPayConnections'));
+vi.mock('../../../lib/jobs/handlers/algapaySyncHandler', stub('algapaySyncHandler', 'tenantsWithAlgaPaySyncWork'));
 vi.mock('../../../lib/jobs/handlers/reportScheduleDispatchHandler', stub('reportScheduleDispatchHandler', 'tenantsWithActiveReportSchedules'));
 vi.mock('../../../lib/migrations/cleanupAmpStaging', stub('cleanupAmpStaging', 'cleanupMigrationSources', 'cleanupOrphanedMigrationUploads'));
 vi.mock('../../../lib/migrations/migrationRunnerRecovery', stub('reclaimAbandonedPreparations'));
