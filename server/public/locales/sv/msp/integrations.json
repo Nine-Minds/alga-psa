@@ -164,7 +164,8 @@
         "noPermission": {
           "title": "Ingen åtkomst till bokföringsintegrationer",
           "description": "Du har inte behörighet att visa eller konfigurera bokföringsintegrationer. Be en administratör om åtkomst."
-        }
+        },
+        "title": "Bokföringsintegrationer"
       },
       "modules": {
         "tabs": {
@@ -761,7 +762,8 @@
             "info": "För kännedom",
             "warning": "Varning"
           },
-          "title": "Kräver åtgärd"
+          "title": "Kräver åtgärd",
+          "description": "Det som stoppar eller begränsar synkroniseringen just nu, det mest brådskande först, var och en med steget som åtgärdar det."
         },
         "clients": {
           "columns": {
@@ -803,7 +805,9 @@
           "syncFinished": "Synkroniseringen för {{client}} är klar.",
           "syncing": "Synkroniserar…",
           "syncTrackingFailed": "Synkroniseringen startade, men sidan kunde inte följa den till slutet. Ladda om sidan för att se det senaste resultatet.",
-          "syncWorkerUnavailable": "Synkroniseringen är köad, men inget bearbetar bakgrundskön just nu. Den körs när workern är tillbaka; om den fortsätter att sitta fast, starta om tjänsten temporal-worker."
+          "syncWorkerUnavailable": "Synkroniseringen är köad, men inget bearbetar bakgrundskön just nu. Den körs när workern är tillbaka; om den fortsätter att sitta fast, starta om tjänsten temporal-worker.",
+          "title": "Mappade kunder",
+          "description": "Kunderna som synkroniseras med Microsoft Entra och hur deras senaste synkronisering gick. Synkronisera en kund nu, förhandsgranska ändringarna eller ta bort länken."
         },
         "connection": {
           "changeAction": "Ändra anslutning",
@@ -815,7 +819,9 @@
           "rotate": "Rotera autentiseringsuppgift",
           "validate": "Testa anslutning",
           "validated": "Anslutningen fungerar.",
-          "validating": "Testar…"
+          "validating": "Testar…",
+          "detailsDescription": "Hur AlgaPSA når Microsoft och vilken klientorganisation det är anslutet till.",
+          "permissionsDescription": "Vad den här anslutningen får läsa i Microsoft och vad den aldrig kan ändra."
         },
         "errors": {
           "loadFailed": "Det gick inte att läsa in vyn. Informationen som visas kan därför vara ofullständig.",
@@ -852,7 +858,9 @@
             "all": "Alla körningar",
             "manual": "Manuell",
             "scheduled": "Schemalagd"
-          }
+          },
+          "title": "Synkroniseringshistorik",
+          "description": "Varje synkroniseringskörning och vad den ändrade. Filtrera listan och exportera den som CSV."
         },
         "lastRun": {
           "columns": {
@@ -893,7 +901,8 @@
             "unknown": "Senaste körning {{time}}."
           },
           "title": "Senaste synkronisering",
-          "unavailable": "Det gick inte att läsa körningshistoriken."
+          "unavailable": "Det gick inte att läsa körningshistoriken.",
+          "description": "Vad den senaste synkroniseringen gjorde för varje kund: kontakter som skapades, länkades, ändrades och inaktiverades."
         },
         "lead": "{{clients}} kunder mappade · ansluten via {{method}}",
         "overwrites": {
@@ -901,7 +910,8 @@
           "inactivateOff": "Inaktiverade Microsoft-konton lämnas oförändrade.",
           "inactivateOn": "Inaktiverade Microsoft-konton markeras som inaktiva.",
           "none": "Inget skrivs över.",
-          "title": "Tillåtna överskrivningar"
+          "title": "Tillåtna överskrivningar",
+          "description": "De kontaktfält som en synkronisering får ersätta med värdena från Microsoft. Du ändrar dem på fliken Fältregler."
         },
         "schedule": {
           "cadence": {
@@ -930,7 +940,8 @@
           "saveFailed": "Det gick inte att spara schemat.",
           "saved": "Schemat har sparats.",
           "savedPending": "Inställningen har sparats. Själva schemat uppdateras vid bakgrundsprocessens nästa avstämning.",
-          "title": "Automatisk synkronisering"
+          "title": "Automatisk synkronisering",
+          "overviewDescription": "Om alla mappade kunder synkroniseras enligt schema och hur ofta. Du ändrar det på fliken Synkronisering och schema."
         },
         "sideRail": {
           "runs": "Körs {{cadence}}",
@@ -963,7 +974,7 @@
         "empty": "Bekräfta först en mappning mellan klientorganisation och kund. Det finns inget att pilotköra ännu.",
         "errors": {
           "loadMappings": "Det gick inte att läsa in de mappade kunderna.",
-          "preflightFailed": "Det gick inte att slutföra förhandsgranskningen.",
+          "preflightFailed": "Det gick inte att slutföra förhandsgranskningen. Kör diagnostik för att kontrollera din Entra-anslutning.",
           "syncFailed": "Det gick inte att starta synkroniseringen."
         },
         "gateNote": "Synkronisera en kund först. Resten blir tillgängliga när körningen är klar.",
@@ -1252,7 +1263,8 @@
             "coManagedSeat": "Avstämning av samförvaltad plats",
             "pendingLinkPromotion": "Väntande aktivering av kontaktkoppling"
           }
-        }
+        },
+        "description": "Microsoft-användare som synkroniseringen inte säkert kunde matcha med en enda kontakt. Länka var och en till en befintlig kontakt, skapa en ny eller avfärda den."
       },
       "settings": {
         "actions": {
@@ -1445,7 +1457,8 @@
           "empty": "Inga klientorganisationer är markerade som överhoppade.",
           "noPrimaryDomain": "Ingen primär domän",
           "remap": "Mappa om",
-          "title": "Överhoppade klientorganisationer"
+          "title": "Överhoppade klientorganisationer",
+          "description": "Microsoft-klientorganisationer som du valde att inte mappa till en kund. De hålls utanför all synkronisering tills du mappar om dem."
         },
         "status": {
           "connectionHealth": "Anslutningens hälsa",
@@ -1909,7 +1922,8 @@
             "sameClient": "Välj en annan målkund.",
             "alreadyMappedSibling": "Denna kund är redan mappad till denna katalog."
           }
-        }
+        },
+        "clientRowDescription": "Välj vilka användare och grupper i den här katalogen som hör till den här kunden och hur deras portalåtkomst hanteras."
       }
     },
     "google": {
@@ -2635,7 +2649,6 @@
           "capabilitiesHelp": "Endast markerade tjänster kan använda den här Microsoft-appen."
         },
         "empty": {
-          "createButton": "Skapa Microsoft-app",
           "descriptionCe": "Skapa en Microsoft-appregistrering för Outlook-e-post.",
           "descriptionEe": "Skapa en Microsoft-appregistrering och välj sedan vilka tjänster som kan använda den.",
           "title": "Inga Microsoft-appar ännu"
@@ -2691,7 +2704,7 @@
           "setDefault": "Ange som standard",
           "storedSecret": "Lagrad hemlighet",
           "teamsAppIdUri": "URI för Teams-program-ID",
-          "tenantIdLabel": "Microsoft-klientorganisations-ID:",
+          "tenantIdLabel": "Microsoft-klientorganisations-ID",
           "updating": "Uppdaterar…",
           "enabledCapabilities": "Tjänster som den här appen kan hantera",
           "noEnabledCapabilities": "Inga tjänster är aktiverade"
@@ -3808,7 +3821,7 @@
           "devices": "Enheter",
           "devicesDescription": "Synkronisera Datto-enheter till Alga-tillgångar för platser där automatisk synkronisering är aktiverad.",
           "alerts": "Larm",
-          "alertsDescription": "Larm hämtas enligt det schema som anges under Automatisering av larm nedan. Använd ”Synkronisera larm” för att hämta öppna larm direkt.",
+          "alertsDescription": "Larm hämtas enligt det schema som anges under ”Larmavfrågning” nedan. Använd ”Synkronisera larm” för att hämta öppna larm direkt.",
           "webhooks": "Webhook (valfri snabbväg)",
           "webhooksDescription": "Regelbunden hämtning är den garanterade vägen. För att få larm inom några sekunder lägger du till en webhook-svarsåtgärd i dina Datto-övervakningspolicyer med URL:en, det anpassade HTTP-huvudet och brödtextmallen nedan.",
           "assetActions": "Tillgångsåtgärder",
@@ -5473,7 +5486,8 @@
         "configure": "Konfigurera",
         "selectedAction": "Vald",
         "currentIntegration": "Telefonileverantör",
-        "changeIntegration": "Välj en annan"
+        "changeIntegration": "Välj en annan",
+        "title": "Telefonileverantörer"
       },
       "providers": {
         "teamsPhone": {
@@ -5501,7 +5515,7 @@
           "missingScopes": "Bevilja de behörighetsomfång som krävs för Zoom Phone.",
           "requestFailed": "Begäran misslyckades. Försök igen.",
           "permission": "Du behöver behörighet att hantera systeminställningar.",
-          "heading": "Zoom Phone · OAuth mellan servrar"
+          "connectionDescription": "Appen för OAuth mellan servrar som ansluter AlgaPSA till ditt Zoom-konto, och om matchade samtal och röstmeddelanden skapar ärenden."
         },
         "threecx": {
           "label": "3CX",
@@ -5533,7 +5547,8 @@
             "lastChecked": "Senast kontrollerad",
             "notConnectedHint": "Anslut PBX-API:et ovan för att använda funktionen.",
             "usersBlocked": "3CX API-appens roll kan inte läsa användare. Ge den nödvändiga rättigheter i 3CX Admin Console > Integrations > API > (app) > Role.",
-            "contactsBlocked": "3CX API-appens roll kan inte hantera kontakter. Ge den nödvändiga rättigheter i 3CX Admin Console > Integrations > API > (app) > Role."
+            "contactsBlocked": "3CX API-appens roll kan inte hantera kontakter. Ge den nödvändiga rättigheter i 3CX Admin Console > Integrations > API > (app) > Role.",
+            "description": "Ansluter AlgaPSA till 3CX API:er för samtalsstyrning och konfiguration. Popupinformation, klicka för att ringa, import av samtalshistorik och telefonbokssynkronisering kräver den här anslutningen."
           },
           "extensions": {
             "title": "Anknytningar",
@@ -5545,7 +5560,8 @@
             "pbxUser": "PBX-användare",
             "algaUser": "AlgaPSA-användare",
             "unmapped": "Inte mappad",
-            "auto": "matchad via e-post"
+            "auto": "matchad via e-post",
+            "description": "Matcha varje 3CX-anknytning med en AlgaPSA-användare, så att samtal på anknytningen visas för och registreras på den användaren. Anknytningar matchas via e-post när det går."
           },
           "cdr": {
             "title": "Import av samtalshistorik",
@@ -5583,7 +5599,8 @@
             "email": "E-post",
             "number": "Telefonnummer",
             "cancel": "Avbryt",
-            "save": "Skapa kontakt"
+            "save": "Skapa kontakt",
+            "description": "Kontakter som lagts till från 3CX-klienten och som ännu saknar kund eller e-postadress. Välj en kund, komplettera kontakten eller avfärda den."
           }
         },
         "yeastar": {
@@ -5606,7 +5623,8 @@
             "lastChecked": "Senast kontrollerad",
             "notConnectedHint": "Anslut PBX-API:et ovan för att använda funktionen.",
             "unreachable": "AlgaPSA kunde inte nå PBX-adressen. Samtal registreras fortfarande via webhooken, men inspelningar, anknytningsmappningen och klicka-för-att-ringa kräver att våra servrar når telefonväxeln.",
-            "refused": "Telefonväxeln avvisade dessa uppgifter. Kontrollera API-appens Client ID och Client Secret."
+            "refused": "Telefonväxeln avvisade dessa uppgifter. Kontrollera API-appens Client ID och Client Secret.",
+            "description": "Ansluter AlgaPSA till din Yeastar-växel. Inspelningar, anknytningslistan och klicka för att ringa kräver den här anslutningen."
           },
           "webhook": {
             "title": "Händelseutskick via webhook",
@@ -5618,7 +5636,8 @@
             "notVerified": "Inte verifierad än",
             "verifiedAt": "Verifierad",
             "awaiting": "Väntar på den första signerade händelsen från telefonväxeln.",
-            "callStatusMonitor": "Kort i realtid kräver att ”Call Status Monitor” är aktiverat på växelns trunkar. Utan det registreras samtal fortfarande när de avslutas, men ingen ser kortet för inkommande samtal."
+            "callStatusMonitor": "Kort i realtid kräver att ”Call Status Monitor” är aktiverat på växelns trunkar. Utan det registreras samtal fortfarande när de avslutas, men ingen ser kortet för inkommande samtal.",
+            "description": "Gör att växeln meddelar AlgaPSA när ett samtal ringer och när det avslutas, så att samtal registreras och teknikern ser vem som ringer."
           },
           "extensions": {
             "title": "Anknytningar",
@@ -5630,7 +5649,8 @@
             "pbxUser": "PBX-användare",
             "algaUser": "AlgaPSA-användare",
             "unmapped": "Inte mappad",
-            "auto": "matchad via e-post"
+            "auto": "matchad via e-post",
+            "description": "Matcha varje Yeastar-anknytning med en AlgaPSA-användare, så att samtal på anknytningen visas för och registreras på den användaren."
           }
         }
       },
@@ -6113,6 +6133,10 @@
           "remote_refused": "Salesbuildr godtog inte AlgaPSA-värdet.",
           "close_gate": "AlgaPSA kunde inte markera affärsmöjligheten som vunnen.",
           "changed_again": "Affärsmöjligheten har ändrats sedan den visades eller avgjordes. Kontrollera värdena och välj igen."
+        },
+        "itemDescriptions": {
+          "progress": "Var affärsmöjligheten står på varje sida.",
+          "value": "Vad affärsmöjligheten är värd på varje sida."
         }
       },
       "closeRefusals": {
@@ -6123,6 +6147,11 @@
         "title": "Affärsmöjlighet från Salesbuildr",
         "nextAction": "Granska affärsmöjligheten från Salesbuildr"
       }
+    },
+    "setup": {
+      "configure": "Konfigurera",
+      "overview": "Översikt",
+      "connection": "Anslutning"
     }
   },
   "errors": {

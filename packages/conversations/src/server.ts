@@ -28,7 +28,7 @@ export {
 } from './viewerAttention';
 export {
   consumePreparedConversationDraft, discardConversationDraft, getConversationDraft, publishConversationDraft,
-  registerConversationDraftExtensionField, saveConversationDraft,
+  registerConversationDraftExtensionField, saveConversationDraft, savePreparedConversationDraft,
 } from './drafts';
 export { reconcileConversationMessageEvents } from './messageWorkflowDelivery';
 export { registerConversationNotificationDispatcher, type ConversationNotificationKey } from './messageNotificationDispatch';

@@ -132,6 +132,7 @@
     "id": "T015",
     "description": "Notification link opens the exact message; its email has no reply token; Done reopens on an outside reply and not on an internal post; close warning does not block; drafts, AI and automated mail stay silent",
     "implemented": true,
+    "verificationNote": "S18 covers the F033 warning projection, audience and serve gating, and nonblocking closure in the resolution prompt and status-after-posting flow. The existing engine suite covers explicit Done and reopen. The S13 suite covers the notification link, the token-free email and notification of accepted outside replies.",
     "featureIds": [
       "F031",
       "F032",
@@ -152,7 +153,7 @@
     "id": "T017",
     "description": "Component: a plain ticket shows only New conversation; the navigator lists readable rows with audience text; both layouts, narrow width and drawer behave the same",
     "implemented": true,
-    "verificationNote": "S15 verified creation, read-only selection, Entry and Grid native composer preservation, narrow selection and drawer URL stability. Named composers and attention indicators are tracked by their later slices.",
+    "verificationNote": "S15 verified creation, read-only selection, Entry and Grid native composer preservation, narrow selection and drawer URL stability. S18 adds unread, personal draft and Done indicators across Entry, Grid, narrow and drawer coverage, displayed-message acknowledgement, follow and status controls, and draft privacy checks. Named composers remain tracked separately.",
     "featureIds": [
       "F037",
       "F038",
@@ -269,7 +270,7 @@
   {
     "id": "T028",
     "description": "Local AI provider: ask and get an attributed answer with no email; synthesize a long source in full or refuse; late output does not overwrite edits; AI unavailable hides only AI",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F074",
       "F075",

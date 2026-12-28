@@ -712,7 +712,6 @@
     }
   },
   "recurringServicePeriods": {
-    "title": "Powtarzające się okresy świadczenia usług",
     "description": "Przejrzyj okresy obowiązywania faktury okresowej dla pozycji umowy klienta, rozwiąż problemy, dlaczego prace są wymagane lub nie, i sprawdź historię rozliczeń powiązaną z wierszami szczegółów faktury.",
     "fields": {
       "scheduleSelect": "Wybierz harmonogram",
@@ -858,8 +857,6 @@
     }
   },
   "billingCycles": {
-    "title": "Cykle rozliczeniowe",
-    "tooltip": "Skonfiguruj harmonogramy rozliczeń klientów i przeglądaj okna fakturowania tworzone dla usług cyklicznych z częstotliwością obsługi klienta.",
     "description": "Harmonogramy rozliczeń klienta definiują okna fakturowania dla wierszy cyklicznych, które wystawiają faktury zgodnie z harmonogramem rozliczeń klienta. Linie z okazji rocznicy kontraktu mogą przebiegać według własnego rytmu i nie są tutaj wyświetlane.",
     "searchPlaceholder": "Wyszukaj klientów...",
     "dateRange": "Zakres dat cyklu rozliczeniowego",
@@ -1180,7 +1177,6 @@
     }
   },
   "templates": {
-    "title": "Układy faktur",
     "columns": {
       "templateName": "Nazwa szablonu",
       "type": "Typ",
@@ -1530,7 +1526,6 @@
     }
   },
   "hub": {
-    "title": "Fakturowanie",
     "tabs": {
       "generate": "Spowodować",
       "drafts": "Wersje robocze",
@@ -3748,7 +3743,6 @@
   "documentTemplates": {
     "defaultTypeLabel": "Dokument",
     "title": "Układy dokumentu: {{type}}",
-    "description": "Projektuj układy służące do generowania plików PDF i podglądów dla dokumentów typu „{{type}}”.",
     "availableLayouts": "Dostępne układy",
     "actions": {
       "newLayout": "Nowy układ",

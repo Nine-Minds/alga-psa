@@ -22,8 +22,7 @@ vi.mock('@alga-psa/db', async () => {
   const actual = await vi.importActual<typeof import('@alga-psa/db')>('@alga-psa/db');
   return {
     ...actual,
-    createTenantKnex: createTenantKnexMock,
-    withTransaction: vi.fn(async (knex: any, fn: any) => fn(knex))
+    createTenantKnex: createTenantKnexMock
   };
 });
 
@@ -47,6 +46,7 @@ function makeDb(currentStatus: string, billId = 'bill-1') {
     return builder;
   });
   db.fn = { now: vi.fn(() => 'now()') };
+  db.transaction = vi.fn(async (work) => work(db));
   return db;
 }
 

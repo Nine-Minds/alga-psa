@@ -682,7 +682,6 @@
     }
   },
   "recurringServicePeriods": {
-    "title": "Períodos de serviço recorrentes",
     "description": "Revise as janelas de cobertura de faturas recorrentes para uma linha de contrato do cliente, resolva os motivos pelos quais o trabalho está ou não vencido e inspecione o histórico faturado vinculado às linhas de detalhes da fatura.",
     "fields": {
       "scheduleSelect": "Escolha um horário",
@@ -828,8 +827,6 @@
     }
   },
   "billingCycles": {
-    "title": "Ciclos de cobrança",
-    "tooltip": "Configure programações de faturamento de clientes e visualize as janelas de fatura criadas para serviços recorrentes de cadência de cliente.",
     "description": "As programações de faturamento do cliente definem janelas de fatura para linhas recorrentes faturadas na programação de faturamento do cliente. As linhas de aniversário de contrato podem seguir sua própria cadência e não são visualizadas aqui.",
     "searchPlaceholder": "Pesquisar clientes...",
     "dateRange": "Período do ciclo de faturamento",
@@ -1150,7 +1147,6 @@
     }
   },
   "templates": {
-    "title": "Layouts de fatura",
     "columns": {
       "templateName": "Nome do modelo",
       "type": "Tipo",
@@ -1474,7 +1470,6 @@
     }
   },
   "hub": {
-    "title": "Faturamento",
     "tabs": {
       "generate": "Gerar",
       "drafts": "Rascunhos",
@@ -3690,7 +3685,6 @@
   "documentTemplates": {
     "defaultTypeLabel": "Documento",
     "title": "Layouts de {{type}}",
-    "description": "Crie os layouts usados para gerar PDFs e pré-visualizações de {{type}}.",
     "availableLayouts": "Layouts disponíveis",
     "actions": {
       "newLayout": "Novo layout",

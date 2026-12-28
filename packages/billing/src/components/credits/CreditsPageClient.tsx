@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
-import { PageHeader } from '@alga-psa/ui/components/PageHeader';
+import { ListPage, ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   getErrorMessage,
@@ -51,15 +51,15 @@ export default function CreditsPageClient({ settings }: CreditsPageClientProps) 
   const settingsError = isCreditExpirationSettingsError(settings);
 
   return (
-    <div className="container mx-auto py-6 space-y-6">
-      <PageHeader
+    <ListPage edge="shell">
+      <ListPageHeading
         title={t('page.title', { defaultValue: 'Credit management' })}
-        subtitle={settingsError ? undefined : <ExpirationCaption settings={settings} />}
+        summary={settingsError ? undefined : <ExpirationCaption settings={settings} />}
         actions={<AddCreditButton />}
       />
 
       {settingsError && (
-        <Alert variant="destructive">
+        <Alert variant="destructive" className="mb-block">
           <AlertDescription>
             {t('settings.loadErrorPrefix', { defaultValue: 'Error loading credit expiration settings:' })}{' '}
             {getErrorMessage(settings)}
@@ -68,6 +68,6 @@ export default function CreditsPageClient({ settings }: CreditsPageClientProps) 
       )}
 
       <CreditsTable />
-    </div>
+    </ListPage>
   );
 }

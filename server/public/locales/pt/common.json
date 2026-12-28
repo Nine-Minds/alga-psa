@@ -1792,7 +1792,6 @@
       "returnLink": "Voltar ao AlgaPSA"
     },
     "descriptions": {
-      "emailLogs": "Revise a atividade de e-mail enviado e solucione problemas de entrega de notificações.",
       "accountManagement": "Gerencie seu plano, licenças, complementos e dados de pagamento."
     }
   },
@@ -2676,7 +2675,10 @@
     "workflow": "Voltar para o fluxo de trabalho",
     "workflowEvents": "Voltar para eventos",
     "deadLetter": "Voltar para mensagens com falha",
-    "tasks": "Voltar para tarefas"
+    "tasks": "Voltar para tarefas",
+    "accountingIntegrations": "Voltar para integrações contábeis",
+    "telephonyProviders": "Voltar para provedores de telefonia",
+    "integrationProviders": "Voltar para Google e Microsoft"
   },
   "treeSelect": {
     "includeCategory": "Incluir categoria",

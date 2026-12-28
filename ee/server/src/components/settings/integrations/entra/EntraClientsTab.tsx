@@ -8,6 +8,7 @@ import { EmptyState } from '@alga-psa/ui/components/EmptyState';
 import { Loader2 } from 'lucide-react';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import type { ColumnDefinition } from '@alga-psa/types';
+import { SettingsRow } from '@alga-psa/ui/components/SettingsSection';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   getEntraSyncRunDetail,
@@ -20,6 +21,7 @@ import {
 } from '@alga-psa/integrations/actions';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { ContactPreflightReport } from './ContactPreflightReport';
+import { EntraSection } from './EntraSection';
 import {
   EntraMappingUnmapDialog,
   type EntraMappingLifecycleTarget,
@@ -340,13 +342,22 @@ export function EntraClientsTab({
   }, [getRowKey, onChanged, t, unlinkTarget, unnamedDirectoryLabel]);
 
   if (loading) {
-    return <div className="h-24 animate-pulse rounded-md bg-muted" id="entra-clients-loading" />;
+    return (
+      <EntraSection
+        title={t('integrations.entra.console.clients.title')}
+        description={t('integrations.entra.console.clients.description')}
+        wide
+      >
+        <div className="h-24 animate-pulse rounded-md bg-muted" id="entra-clients-loading" />
+      </EntraSection>
+    );
   }
 
   const columns: ColumnDefinition<EntraConfirmedMapping>[] = [
     {
       title: t('integrations.entra.console.lastRun.columns.client'),
       dataIndex: 'clientName',
+      minWidth: '200px',
       render: (_value, mapping) => {
         const isShared = isSharedManagedTenant(mapping.managedTenantId);
         const directorySubtitle =
@@ -436,7 +447,8 @@ export function EntraClientsTab({
         const previewing = busy && busyRow?.action === 'preview';
         const syncing = busy && busyRow?.action === 'sync';
         return (
-          <div className="flex flex-nowrap justify-end gap-1 whitespace-nowrap">
+          <div className="flex flex-nowrap items-center justify-end gap-1 whitespace-nowrap">
+            {/* The table keeps a button on one line and cuts it; the span lets a long label wrap. */}
             {/* Preview is the encouraged move — it writes nothing — so it
                 leads. Sync writes to contacts and is not the loudest thing on
                 a 200-row table. */}
@@ -448,11 +460,13 @@ export function EntraClientsTab({
               onClick={() => void handlePreview(mapping)}
               disabled={busy}
             >
-              {previewing
-                ? t('integrations.entra.pilot.actions.previewing')
-                : isExpanded
-                  ? t('integrations.entra.console.clients.hidePreview')
-                  : t('integrations.entra.pilot.actions.preview')}
+              <span className="whitespace-normal">
+                {previewing
+                  ? t('integrations.entra.pilot.actions.previewing')
+                  : isExpanded
+                    ? t('integrations.entra.console.clients.hidePreview')
+                    : t('integrations.entra.pilot.actions.preview')}
+              </span>
             </Button>
             <Button
               id={`entra-client-sync-${key}`}
@@ -475,7 +489,7 @@ export function EntraClientsTab({
                 onClick={() => setRemapTarget(mapping)}
                 disabled={busy}
               >
-                {t('integrations.entra.sharedDirectory.actions.remap')}
+                <span className="whitespace-normal">{t('integrations.entra.sharedDirectory.actions.remap')}</span>
               </Button>
             ) : null}
             <Button
@@ -486,7 +500,7 @@ export function EntraClientsTab({
               onClick={() => setUnlinkTarget(mapping)}
               disabled={busy}
             >
-              {t('integrations.entra.console.clients.unlink')}
+              <span className="whitespace-normal">{t('integrations.entra.console.clients.unlink')}</span>
             </Button>
           </div>
         );
@@ -495,200 +509,204 @@ export function EntraClientsTab({
   ];
 
   return (
-    <div className="space-y-3" id="entra-console-clients">
-      {/* items-center, not items-end: both children are the same height, and
-          the filter group was being baseline-dragged out of line. */}
-      <div className="flex flex-wrap items-center gap-2">
-        {/* SearchInput's own input has no width rule, so without w-full it
-            renders at the browser's default size, overflows this wrapper, and
-            the filter group draws on top of it. */}
-        <div className="min-w-[14rem] max-w-sm flex-1">
-          <SearchInput
-            id="entra-clients-search"
-            className="w-full"
-            placeholder={t('integrations.entra.console.clients.searchPlaceholder')}
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            onClear={() => setSearch('')}
+    <div id="entra-console-clients">
+      <EntraSection
+        title={t('integrations.entra.console.clients.title')}
+        description={t('integrations.entra.console.clients.description')}
+        wide
+      >
+        <SettingsRow>
+          {/* SearchInput's own input has no width rule, so without w-full it
+              renders at the browser's default size, overflows this wrapper, and
+              the filter group draws on top of it. */}
+          <div className="min-w-[14rem] max-w-sm flex-1">
+            <SearchInput
+              id="entra-clients-search"
+              className="w-full"
+              placeholder={t('integrations.entra.console.clients.searchPlaceholder')}
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              onClear={() => setSearch('')}
+            />
+          </div>
+          {/* A segmented set, not four buttons: the chrome lives on the
+              container so the neutral "All" state stops being the loudest
+              control on the screen. Counts say whether a filter is worth a
+              click — "Failing" alone answers nothing. */}
+          <div
+            className="flex min-w-0 flex-wrap items-center gap-0.5 rounded-md border border-border/70 p-0.5"
+            role="group"
+          >
+            {ENTRA_CLIENT_FILTERS.map((candidate) => (
+              <Button
+                key={candidate}
+                id={`entra-clients-filter-${candidate}`}
+                type="button"
+                size="xs"
+                variant={filter === candidate ? 'soft' : 'ghost'}
+                aria-pressed={filter === candidate}
+                onClick={() => setFilter(candidate)}
+              >
+                {t(`integrations.entra.console.clients.filters.${candidate}`)}
+                <span className="ml-1.5 tabular-nums text-muted-foreground">
+                  {filterCounts[candidate]}
+                </span>
+              </Button>
+            ))}
+          </div>
+        </SettingsRow>
+
+        {message ? (
+          <p className="text-sm text-muted-foreground" id="entra-clients-message">{message}</p>
+        ) : null}
+        {error ? (
+          <p className="text-sm text-destructive" id="entra-clients-error">{error}</p>
+        ) : null}
+
+        {mappings.length === 0 ? (
+          /* Nothing mapped is a setup problem, not a filter problem. Telling a
+             tenant that has never mapped a tenant that its filter matched nothing
+             describes the wrong screen and names no way forward. */
+          <div id="entra-clients-empty-unmapped">
+          <EmptyState
+            title={t('integrations.entra.console.clients.emptyTitle')}
+            description={t('integrations.entra.console.clients.emptyDescription')}
+            action={
+              onOpenConnection ? (
+                <Button
+                  id="entra-clients-open-connection"
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={onOpenConnection}
+                >
+                  {t('integrations.entra.console.clients.emptyAction')}
+                </Button>
+              ) : undefined
+            }
           />
-        </div>
-        {/* A segmented set, not four buttons: the chrome lives on the
-            container so the neutral "All" state stops being the loudest
-            control on the screen. Counts say whether a filter is worth a
-            click — "Failing" alone answers nothing. */}
-        <div
-          className="flex flex-shrink-0 flex-wrap items-center gap-0.5 rounded-md border border-border/70 p-0.5"
-          role="group"
-        >
-          {ENTRA_CLIENT_FILTERS.map((candidate) => (
+          </div>
+        ) : visible.length === 0 ? (
+          <div className="flex flex-col items-start gap-2 py-6" id="entra-clients-empty">
+            <p className="text-sm text-muted-foreground">
+              {t('integrations.entra.console.clients.empty')}
+            </p>
             <Button
-              key={candidate}
-              id={`entra-clients-filter-${candidate}`}
+              id="entra-clients-clear-filters"
               type="button"
               size="xs"
-              variant={filter === candidate ? 'soft' : 'ghost'}
-              aria-pressed={filter === candidate}
-              onClick={() => setFilter(candidate)}
+              variant="outline"
+              onClick={() => {
+                setSearch('');
+                setFilter('all');
+              }}
             >
-              {t(`integrations.entra.console.clients.filters.${candidate}`)}
-              <span className="ml-1.5 tabular-nums text-muted-foreground">
-                {filterCounts[candidate]}
-              </span>
+              {t('integrations.entra.console.clients.clearFilters')}
             </Button>
-          ))}
-        </div>
-      </div>
+          </div>
+        ) : (
+          <DataTable
+            id="entra-clients-table"
+            data={visible}
+            columns={columns}
+            pagination={visible.length > CLIENTS_PAGE_SIZE}
+            pageSize={CLIENTS_PAGE_SIZE}
+            expandedRowRender={(mapping) => {
+              const key = getRowKey(mapping);
+              if (expanded !== key) return null;
+              const preview = previewByRow[key];
+              const busy = busyRow?.id === key && busyRow.action === 'preview';
 
-      {message ? (
-        <p className="text-sm text-muted-foreground" id="entra-clients-message">{message}</p>
-      ) : null}
-      {error ? (
-        <p className="text-sm text-destructive" id="entra-clients-error">{error}</p>
-      ) : null}
-
-      {mappings.length === 0 ? (
-        /* Nothing mapped is a setup problem, not a filter problem. Telling a
-           tenant that has never mapped a tenant that its filter matched nothing
-           describes the wrong screen and names no way forward. */
-        <div id="entra-clients-empty-unmapped">
-        <EmptyState
-          title={t('integrations.entra.console.clients.emptyTitle')}
-          description={t('integrations.entra.console.clients.emptyDescription')}
-          action={
-            onOpenConnection ? (
-              <Button
-                id="entra-clients-open-connection"
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={onOpenConnection}
-              >
-                {t('integrations.entra.console.clients.emptyAction')}
-              </Button>
-            ) : undefined
-          }
-        />
-        </div>
-      ) : visible.length === 0 ? (
-        <div className="flex flex-col items-start gap-2 py-6" id="entra-clients-empty">
-          <p className="text-sm text-muted-foreground">
-            {t('integrations.entra.console.clients.empty')}
-          </p>
-          <Button
-            id="entra-clients-clear-filters"
-            type="button"
-            size="xs"
-            variant="outline"
-            onClick={() => {
-              setSearch('');
-              setFilter('all');
-            }}
-          >
-            {t('integrations.entra.console.clients.clearFilters')}
-          </Button>
-        </div>
-      ) : (
-        <DataTable
-          id="entra-clients-table"
-          data={visible}
-          columns={columns}
-          pagination={visible.length > CLIENTS_PAGE_SIZE}
-          pageSize={CLIENTS_PAGE_SIZE}
-          expandedRowRender={(mapping) => {
-            const key = getRowKey(mapping);
-            if (expanded !== key) return null;
-            const preview = previewByRow[key];
-            const busy = busyRow?.id === key && busyRow.action === 'preview';
-
-            // A first read has nothing to show yet; a re-check keeps the old
-            // report on screen and marks the button busy, so the panel does
-            // not blank out under the operator.
-            if (busy && !preview) {
-              return (
-                <div
-                  className="flex items-start gap-3"
-                  id={`entra-client-preview-loading-${key}`}
-                  aria-busy="true"
-                >
-                  <Loader2
-                    className="mt-0.5 h-4 w-4 flex-shrink-0 animate-spin text-[rgb(var(--color-primary-500))]"
-                    aria-hidden="true"
-                  />
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium">
-                      {t('integrations.entra.console.clients.previewLoading', {
-                        client: clientLabel(mapping, unnamedDirectoryLabel),
-                      })}
-                    </p>
-                    <p className="text-sm text-muted-foreground">
-                      {t('integrations.entra.console.clients.previewLoadingHint')}
-                    </p>
+              // A first read has nothing to show yet; a re-check keeps the old
+              // report on screen and marks the button busy, so the panel does
+              // not blank out under the operator.
+              if (busy && !preview) {
+                return (
+                  <div
+                    className="flex items-start gap-3"
+                    id={`entra-client-preview-loading-${key}`}
+                    aria-busy="true"
+                  >
+                    <Loader2
+                      className="mt-0.5 h-4 w-4 flex-shrink-0 animate-spin text-[rgb(var(--color-primary-500))]"
+                      aria-hidden="true"
+                    />
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium">
+                        {t('integrations.entra.console.clients.previewLoading', {
+                          client: clientLabel(mapping, unnamedDirectoryLabel),
+                        })}
+                      </p>
+                      <p className="text-sm text-muted-foreground">
+                        {t('integrations.entra.console.clients.previewLoadingHint')}
+                      </p>
+                    </div>
                   </div>
-                </div>
-              );
+                );
+              }
+
+              return <div><ManagedTenantUserFilterPanel mapping={mapping} onSaved={() => void runPreview(mapping)} />{preview ? (
+                <ContactPreflightReport
+                  report={preview}
+                  onRecheck={() => void runPreview(mapping)}
+                  rechecking={busy}
+                />
+              ) : null}</div>;
+            }}
+          />
+        )}
+
+        {sharedDirectoryWrites && unlinkTarget?.mappingId ? (
+          <EntraMappingUnmapDialog
+            isOpen={unlinkTarget !== null}
+            onClose={() => setUnlinkTarget(null)}
+            mapping={toLifecycleTarget(unlinkTarget)}
+            onCompleted={async () => {
+              const label = unlinkTarget ? clientLabel(unlinkTarget, unnamedDirectoryLabel) : '';
+              setUnlinkTarget(null);
+              setMessage(t('integrations.entra.console.clients.unlinked', { client: label }));
+              await onChanged();
+            }}
+          />
+        ) : (
+          <ConfirmationDialog
+            id="entra-client-unlink-dialog"
+            isOpen={unlinkTarget !== null}
+            onClose={() => setUnlinkTarget(null)}
+            onConfirm={() => handleUnlink()}
+            isConfirming={Boolean(unlinkTarget && busyRow?.id === getRowKey(unlinkTarget))}
+            title={t('integrations.entra.console.clients.unlinkConfirm.title', {
+              client: unlinkTarget ? clientLabel(unlinkTarget, unnamedDirectoryLabel) : '',
+            })}
+            message={t('integrations.entra.console.clients.unlinkConfirm.body', {
+              client: unlinkTarget ? clientLabel(unlinkTarget, unnamedDirectoryLabel) : '',
+            })}
+            confirmLabel={t('integrations.entra.console.clients.unlink')}
+            cancelLabel={t('integrations.entra.settings.actions.cancel')}
+          />
+        )}
+
+        {sharedDirectoryWrites ? (
+          <EntraMappingRemapDialog
+            isOpen={remapTarget !== null && Boolean(remapTarget.mappingId)}
+            onClose={() => setRemapTarget(null)}
+            mapping={remapTarget?.mappingId ? toLifecycleTarget(remapTarget) : null}
+            siblingClientIds={
+              remapTarget
+                ? (siblingClientIdsByManagedTenant.get(remapTarget.managedTenantId) ?? [])
+                : []
             }
-
-            return <div><ManagedTenantUserFilterPanel mapping={mapping} onSaved={() => void runPreview(mapping)} />{preview ? (
-              <ContactPreflightReport
-                report={preview}
-                onRecheck={() => void runPreview(mapping)}
-                rechecking={busy}
-              />
-            ) : null}</div>;
-          }}
-        />
-      )}
-
-      {sharedDirectoryWrites && unlinkTarget?.mappingId ? (
-        <EntraMappingUnmapDialog
-          isOpen={unlinkTarget !== null}
-          onClose={() => setUnlinkTarget(null)}
-          mapping={toLifecycleTarget(unlinkTarget)}
-          onCompleted={async () => {
-            const label = unlinkTarget ? clientLabel(unlinkTarget, unnamedDirectoryLabel) : '';
-            setUnlinkTarget(null);
-            setMessage(t('integrations.entra.console.clients.unlinked', { client: label }));
-            await onChanged();
-          }}
-        />
-      ) : (
-        <ConfirmationDialog
-          id="entra-client-unlink-dialog"
-          isOpen={unlinkTarget !== null}
-          onClose={() => setUnlinkTarget(null)}
-          onConfirm={() => handleUnlink()}
-          isConfirming={Boolean(unlinkTarget && busyRow?.id === getRowKey(unlinkTarget))}
-          title={t('integrations.entra.console.clients.unlinkConfirm.title', {
-            client: unlinkTarget ? clientLabel(unlinkTarget, unnamedDirectoryLabel) : '',
-          })}
-          message={t('integrations.entra.console.clients.unlinkConfirm.body', {
-            client: unlinkTarget ? clientLabel(unlinkTarget, unnamedDirectoryLabel) : '',
-          })}
-          confirmLabel={t('integrations.entra.console.clients.unlink')}
-          cancelLabel={t('integrations.entra.settings.actions.cancel')}
-        />
-      )}
-
-      {sharedDirectoryWrites ? (
-        <EntraMappingRemapDialog
-          isOpen={remapTarget !== null && Boolean(remapTarget.mappingId)}
-          onClose={() => setRemapTarget(null)}
-          mapping={remapTarget?.mappingId ? toLifecycleTarget(remapTarget) : null}
-          siblingClientIds={
-            remapTarget
-              ? (siblingClientIdsByManagedTenant.get(remapTarget.managedTenantId) ?? [])
-              : []
-          }
-          onCompleted={async () => {
-            const label = remapTarget ? clientLabel(remapTarget, unnamedDirectoryLabel) : '';
-            setRemapTarget(null);
-            setMessage(
-              t('integrations.entra.sharedDirectory.feedback.remapped', { client: label })
-            );
-            await onChanged();
-          }}
-        />
-      ) : null}
+            onCompleted={async () => {
+              const label = remapTarget ? clientLabel(remapTarget, unnamedDirectoryLabel) : '';
+              setRemapTarget(null);
+              setMessage(
+                t('integrations.entra.sharedDirectory.feedback.remapped', { client: label })
+              );
+              await onChanged();
+            }}
+          />
+        ) : null}
+      </EntraSection>
     </div>
   );
 }

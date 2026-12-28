@@ -2,6 +2,7 @@
  * T002, T006, T008, T009, the mutation portion of T010, T011, T012, T016 and the attention clauses of T014
  * against migrated PostgreSQL.
  */
+import { GET as getOpenEmailConversationCount } from '../../app/api/tickets/[id]/open-email-conversations/route';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import knexFactory, { type Knex } from 'knex';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
@@ -49,7 +50,7 @@ import {
   createTicketConversation, getTicketConversation, getTicketConversationCreationAudiences, listTicketConversations,
   postTicketConversationMessage, replyToTicketConversationMessage,
   acknowledgeTicketConversationMessages, getTicketConversationAttention, setTicketConversationFollowing,
-  setTicketConversationStatus,
+  setTicketConversationStatus, countOpenTicketEmailConversations,
   type CreateTicketConversationInput, type TicketConversationPublicationResult,
 } from '@alga-psa/tickets/actions/ticketConversationActions';
 
@@ -2977,5 +2978,92 @@ describe('S13: named conversation notification delivery (T014 and T015)', () => 
     expect(outsideRecipients.sort()).toEqual([w.tech.userId, w.peer.userId].sort());
     expect(transport).toHaveBeenCalledTimes(5);
     expect(await inbox(w.tenant)).toHaveLength(5);
+  });
+});
+
+describe('S18 attention and close warning projections', () => {
+  it('projects only active personal draft presence for readable named destinations', async () => {
+    const w = await attentionWorld();
+    const peerDraft = await storeRow(w.owner);
+    const discarded = await storeRow(w.owner);
+    const published = await storeRow(w.owner);
+    await saveConversationDraft(db, w.peer, w.owner, peerDraft, draftInput(0, 'Other author private text'));
+    await saveConversationDraft(db, w.tech, w.owner, null, draftInput(0, 'Main stream private text'));
+    await saveConversationDraft(db, w.tech, w.owner, w.conversationId, draftInput(0, 'Active private text'));
+    const discardedDraft = await saveConversationDraft(db, w.tech, w.owner, discarded, draftInput(0));
+    await discardConversationDraft(db, w.tech, w.owner, discarded, discardedDraft);
+    const publishedDraft = await saveConversationDraft(db, w.tech, w.owner, published, draftInput(0));
+    await publishConversationDraft(db, w.tech, w.owner, published, { revision: publishedDraft, operationId: randomUUID() });
+
+    signIn(w.tech);
+    const statements: string[] = [];
+    const capture = ({ sql }: { sql: string }) => statements.push(sql);
+    appDb.on('query', capture);
+    const projection = await getTicketConversationAttention(w.owner.ownerId)
+      .finally(() => appDb.removeListener('query', capture));
+    expect(projection.map(({ conversationId, hasDraft }) => [conversationId, hasDraft])).toEqual(
+      expect.arrayContaining([[w.conversationId, true], [peerDraft, false], [discarded, false], [published, false]]),
+    );
+    expect(projection).toHaveLength(4);
+    expect(JSON.stringify(projection)).not.toContain('Active private text');
+    const draftReads = statements.filter((sql) => sql.includes('"conversation_drafts"'));
+    expect(draftReads).toHaveLength(1);
+    expect(draftReads[0]).toMatch(/^select "conversation_id"/);
+  });
+
+  it('counts open email on this ticket using the authenticated audience, including with rollout off', async () => {
+    const { tenant, clientId, tech } = await world();
+    const boardId = await createBoard(tenant);
+    const owner = await createTicket(tenant, clientId, boardId);
+    const seat = await makeSeat(tenant, clientId, boardId);
+    await storeRow(owner, { kind: 'email' });
+    const shared = await storeRow(owner, { kind: 'email', audience: 'shared_it' });
+    await storeRow(owner, { kind: 'email', status: 'done' });
+    await storeRow(owner, { kind: 'internal', audience: 'shared_it' });
+    const otherTicket = await createTicket(tenant, clientId, boardId);
+    await storeRow(otherTicket, { kind: 'email', audience: 'shared_it' });
+
+    signIn(tech);
+    const response = await getOpenEmailConversationCount(
+      new Request(`http://localhost/api/tickets/${owner.ownerId}/open-email-conversations`),
+      { params: Promise.resolve({ id: owner.ownerId }) },
+    );
+    expect(response.status).toBe(200);
+    expect(response.headers.get('Cache-Control')).toBe('private, no-store');
+    expect(await response.json()).toEqual({ count: 2 });
+    flagOn = false;
+    invalidateCapability('ticket-conversations');
+    signIn(seat);
+    expect(await countOpenTicketEmailConversations(owner.ownerId)).toBe(1);
+    await db('conversations').where({ tenant, conversation_id: shared }).update({ status: 'done' });
+    expect(await countOpenTicketEmailConversations(owner.ownerId)).toBe(0);
+    const stranger = await world();
+    signIn(stranger.tech);
+    expect(await countOpenTicketEmailConversations(owner.ownerId)).toBe(0);
+  });
+
+  it.each(['admitted', 'flag off', 'kill switch'])('skips the count for an unserved tenant (%s)', async (mode) => {
+    const w = await world();
+    if (mode === 'flag off') flagOn = false;
+    if (mode === 'kill switch') {
+      await storeRow(w.owner, { kind: 'email' });
+      process.env.FORCE_CAPABILITIES = 'ticket-conversations:off';
+    }
+    invalidateCapability('ticket-conversations');
+    signIn(w.tech);
+    const statements: string[] = [];
+    const capture = ({ sql }: { sql: string }) => statements.push(sql);
+    appDb.on('query', capture);
+    db.on('query', capture);
+    try {
+      expect(await countOpenTicketEmailConversations(w.owner.ownerId)).toBe(0);
+      expect(await getTicketConversationAttention(w.owner.ownerId)).toEqual([]);
+      expect(statements.some((sql) => /count.*from "conversations"/i.test(sql))).toBe(false);
+      expect(statements.some((sql) => /conversation_drafts|conversation_message_events/.test(sql))).toBe(false);
+      if (mode === 'kill switch') expect(statements.some((sql) => /from "conversations"/.test(sql))).toBe(false);
+    } finally {
+      appDb.removeListener('query', capture);
+      db.removeListener('query', capture);
+    }
   });
 });

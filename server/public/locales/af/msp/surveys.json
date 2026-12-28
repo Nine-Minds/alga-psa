@@ -4,8 +4,6 @@
   },
   "moduleFrame": {
     "title": "Opnames oor kliëntetevredenheid",
-    "description": "Monitor die gehalte van antwoorde, ontleed tendense in kliëntetevredenheid en volg terugvoer op.",
-    "badge": "Insig in kliëntetevredenheid",
     "nav": {
       "dashboard": "Kontrolepaneel",
       "responses": "Antwoorde",
@@ -269,7 +267,6 @@
       }
     },
     "page": {
-      "filterTitle": "Filtreer antwoorde",
       "loading": "Verfris tans antwoorde...",
       "error": "Die opnameantwoorde kon nie gelaai word nie. Probeer weer.",
       "pageSizeOptions": {

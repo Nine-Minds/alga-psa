@@ -813,6 +813,8 @@ export const tenantTableMetadata: Record<string, TenantTableScope> = {
   acceptance_decisions: { scope: 'tenant' },
   v_asset_software_details: { scope: 'tenant' },
   vectors: { scope: 'tenant' },
+  vendor_bill_lines: { scope: 'tenant' },
+  vendor_bills: { scope: 'tenant' },
   vendor_products: { scope: 'tenant' },
   vendors: { scope: 'tenant' },
   webhook_deliveries: { scope: 'tenant' },

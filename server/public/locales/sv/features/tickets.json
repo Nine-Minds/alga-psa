@@ -3582,6 +3582,17 @@
     "unknown": "Annat"
   },
   "navigator": {
+    "unread_one": "{{count}} oläst",
+    "unread_other": "{{count}} olästa",
+    "draft": "Utkast",
+    "done": "Klar",
+    "follow": "Följ",
+    "unfollow": "Sluta följa",
+    "markDone": "Markera som klar",
+    "reopen": "Öppna igen",
+    "attentionFailed": "Det gick inte att uppdatera konversationen. Försök igen.",
+    "openEmailWarning_one": "{{count}} e-postkonversation på ärendet är fortfarande öppen.",
+    "openEmailWarning_other": "{{count}} e-postkonversationer på ärendet är fortfarande öppna.",
     "label": "Konversationer",
     "ticket": "Ärende",
     "newConversation": "Ny konversation",

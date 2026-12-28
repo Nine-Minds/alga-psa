@@ -43,6 +43,9 @@ vi.mock('@radix-ui/react-dropdown-menu', () => {
   const Pass = ({ children }: { children?: React.ReactNode }) => <>{children}</>;
   return {
     Root: Pass,
+    Group: Pass,
+    Sub: Pass,
+    RadioGroup: Pass,
     Trigger: Pass,
     Portal: Pass,
     Content: ({ children }: { children?: React.ReactNode }) => <div role="menu">{children}</div>,
@@ -96,6 +99,41 @@ describe('WorkflowList row actions and draft badge', () => {
   });
 
   afterEach(() => cleanup());
+
+  it('shows the heading, actions and filters before the list arrives, with unseen counts holding their place', async () => {
+    let resolve: (value: unknown) => void = () => undefined;
+    actionMocks.listWorkflowDefinitionsPagedAction.mockReturnValue(new Promise((done) => { resolve = done; }));
+    render(<WorkflowList headingSummary={<span>quota</span>} />);
+
+    const heading = screen.getByRole('heading', { level: 1 });
+    const create = document.getElementById('create-workflow-btn');
+    const search = screen.getByPlaceholderText('Search workflows...');
+    expect(create).toBeInTheDocument();
+    expect(document.getElementById('workflow-list-loading')).toBeInTheDocument();
+    expect(screen.getByText('0 total').parentElement).toHaveClass('invisible');
+
+    resolve({ items: rows, totalItems: rows.length, counts: { total: rows.length, active: 3, draft: 1, paused: 1 } });
+    await waitFor(() => expect(screen.getByText('Just published')).toBeInTheDocument());
+
+    // The same elements, not a second set drawn in the place of a skeleton.
+    expect(screen.getByRole('heading', { level: 1 })).toBe(heading);
+    expect(document.getElementById('create-workflow-btn')).toBe(create);
+    expect(screen.getByPlaceholderText('Search workflows...')).toBe(search);
+    expect(screen.getByText('4 total').parentElement).not.toHaveClass('invisible');
+  });
+
+  it('ignores the answer to an older filter when a newer one is on its way', async () => {
+    let resolveOld: (value: unknown) => void = () => undefined;
+    actionMocks.listWorkflowDefinitionsPagedAction.mockReturnValueOnce(new Promise((done) => { resolveOld = done; }));
+    render(<WorkflowList />);
+    fireEvent.change(screen.getByPlaceholderText('Search workflows...'), { target: { value: 'edited' } });
+    await waitFor(() => expect(screen.getByText('Just published')).toBeInTheDocument());
+
+    resolveOld({ items: [{ ...rows[0], workflow_id: 'wf-old', name: 'Old answer' }], totalItems: 1, counts: { total: 1, active: 1, draft: 0, paused: 0 } });
+    await new Promise((done) => setTimeout(done, 20));
+    expect(screen.queryByText('Old answer')).not.toBeInTheDocument();
+    expect(screen.getByText('Just published')).toBeInTheDocument();
+  });
 
   it('renders a row menu (not a second selection checkbox) in the Actions column', async () => {
     render(<WorkflowList onRunWorkflow={vi.fn()} />);

@@ -694,11 +694,9 @@
   "designer": {
     "page": {
       "controlPanelTitle": "Workflow control panel",
-      "controlPanelDescription": "Manage schedules, runs, events, and the event catalog.",
       "designerTitle": "Workflow designer",
       "designerDescription": "Build and maintain workflow automations.",
-      "editorTitle": "Workflow editor",
-      "editorDescription": "Choose a workflow to edit or create a new workflow."
+      "editorTitle": "Workflow editor"
     },
     "controlPanel": {
       "tabs": {
@@ -709,17 +707,14 @@
         "deadLetter": "Dead letter"
       },
       "quota": {
-        "consumedLabel": "Consumed",
         "consumedUnit": "consumed",
         "loading": "Loading...",
         "planLimit": "{{limit}} limit",
-        "remainingLabel": "Remaining",
         "remainingUnit": "remaining",
         "resetsOn": "Resets {{date}}",
         "title": "Workflow actions",
         "unavailable": "Unavailable",
         "unlimitedPlan": "Unlimited plan",
-        "unlimitedRemaining": "Unlimited",
         "unlimited": "Unlimited"
       }
     },
@@ -3176,9 +3171,7 @@
       "entityName": "schedule"
     },
     "heading": {
-      "reflectionLabel": "Workflow schedules",
-      "title": "Schedules",
-      "description": "Manage reusable workflow schedules and their saved payloads."
+      "reflectionLabel": "Workflow schedules"
     },
     "actions": {
       "new": "New schedule",
