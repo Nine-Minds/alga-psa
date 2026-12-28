@@ -988,6 +988,10 @@ export class AutopayService {
   }
 
   async reconcileAttempt(attemptId: string, noIntentFound = false): Promise<any> {
+    return this.reconcile(attemptId, noIntentFound, true);
+  }
+
+  private async reconcile(attemptId: string, noIntentFound: boolean, asMainForOrdinary: boolean): Promise<any> {
     const attempt = await this.table('invoice_autopay_attempts').where({ attempt_id: attemptId }).first(
       '*', this.knex.raw('created_at::text as created_at_exact, updated_at::text as updated_at_exact'),
     );
@@ -1005,7 +1009,7 @@ export class AutopayService {
     const reservation = attempt.submission_reservation as AutopaySubmissionReservation | null;
     const ownership = attempt.submission_pending !== true && !reservation
       ? await this.readAutopayOwnership(attempt.invoice_id) : undefined;
-    if (ownership && !ownership.initialCreditResolved &&
+    if (asMainForOrdinary && ownership && !ownership.initialCreditResolved &&
         ownership.reason !== 'credit-held' && ownership.reason !== 'provider-error') {
       return this.reconcileOrdinaryAttempt(attempt, noIntentFound);
     }
@@ -1858,7 +1862,10 @@ export class AutopayService {
   }
 
   private async reconcileProcessingAttempt(attempt: { attempt_id: string; updated_at: Date; submission_pending?: boolean | null }) {
-    const outcome = await this.reconcileAttempt(attempt.attempt_id);
+    // Reached from executeAttempt, where a refused posting or a failed Stripe
+    // read must not settle the debit the way reconciliation of an ordinary
+    // attempt does.
+    const outcome = await this.reconcile(attempt.attempt_id, false, false);
     if (outcome.status !== 'unresolved') return outcome;
     return { ...outcome, status: 'processing' as const };
   }

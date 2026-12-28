@@ -5187,6 +5187,17 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
       expect(await payments()).toEqual(ledger);
     });
 
+    it('keeps the refusal on the execute path for a flag-off processing claim', async () => {
+      featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, false);
+      const { autopay, attemptId, attempt, payments, payElsewhere } = await seedOrdinaryProcessingAttempt();
+      await attempt().update({ submission_pending: false });
+      await payElsewhere();
+      const ledger = await payments();
+      await expect(autopay.executeAttempt(attemptId)).rejects.toThrow();
+      expect(await attempt().first()).toMatchObject({ status: 'processing' });
+      expect(await payments()).toEqual(ledger);
+    });
+
     it('leaves a verified attempt unsettled when posting is refused', async () => {
       const { autopay, attemptId, attempt, payments, payElsewhere } = await seedOrdinaryProcessingAttempt();
       await payElsewhere();
