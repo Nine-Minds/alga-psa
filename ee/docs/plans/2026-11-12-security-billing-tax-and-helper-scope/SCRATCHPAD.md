@@ -135,3 +135,102 @@ sudo systemctl start alga-workspace-stack.service
 systemctl --user start alga-workspace-source.timer
 curl -fsS "http://$(tailscale ip -4):3000/api/readyz"
 ```
+
+## Draft Implementation repair
+
+The repair starts at `8fdb130fcafd80dbe4b14b969f69a038a41da5d3`. The Draft Implementation logs are in `/home/alga/card-reviews/f26c78dd-4b84-407d-9a36-1df0384a46d6/draft-repair/`.
+
+### Direct project profile assignment (F010, F022, F024, T017)
+
+`assignProjectBillingProfile` retains its billing update gate. It locks and reads the tenant-scoped project row within the writing transaction, then uses `assertOwnedActiveBillingProfile` for a non-null assignment. The validator takes a shared lock on the selected profile and checks its owner and active status. Explicit null clears the assignment. An unknown project produces an error.
+
+From `server/`, run against the isolated test database:
+
+```sh
+TEST_DB_PORT=5432 TEST_DB_NAME=test_billing_draft_repair \
+  ../node_modules/.bin/vitest run --maxWorkers=1 \
+  src/test/integration/billing/workItemBillingProfileOwnership.integration.test.ts \
+  -t 'direct project assignment'
+```
+
+The test invokes the action with an internal session fixture and a persisted billing role. It rereads the project after every call through an independent database query.
+
+| Requested profile | Observed result after repair | Database assertion |
+| --- | --- | --- |
+| Archived, owned by project client | Rejected with archived-profile error | Entire project row equals the saved pre-call row |
+| Active, owned by another client | Rejected with ownership error | Entire project row equals the saved pre-call row |
+| Active, owned by project client | Returns `{ success: true }` | Previously empty profile field equals the requested profile |
+| Explicit null | Returns `{ success: true }` | Previously assigned profile field is null |
+
+Before the action fix, the archived case returned success and the saved row changed to the archived profile. The other three cases passed. See `project-before.log`. After the repair, all 28 tests passed across `workItemBillingProfileOwnership.integration.test.ts` and `contractBillingTrace.integration.test.ts`. See `project-and-engine.log`.
+
+### Contract line membership package export (F011, F019, F020, T011–T013)
+
+The public subpath resolves `dist/lib/billing/contractLineMembership.mjs`. The build emits the authorization entry, target resolver, billing lock, and client scope gate as individual ESM files. The built scope gate uses the shared package export for the existing client-scope implementation. The action module and REST service use the same permission classifier and parent lock. REST keeps its public package import. Authorization still inspects the locked parent's membership and configuration, with live-first resolution and explicit template selection.
+
+From the repository root, with workspace dependency artifacts available:
+
+```sh
+npm run build -w @alga-psa/shared
+npm run build -w @alga-psa/billing
+node --no-experimental-strip-types --test scripts/tests/billing-membership-build-runtime.test.mjs
+```
+
+The first billing tsup pass cleans `dist/` before emitting files. On Node 22, the regression test passed with type stripping disabled and resolved the public subpath to the emitted `.mjs`. Both named exports loaded as functions. See `shared-build.log`, `billing-build.log`, `node-esm.log`, and `node-esm-no-strip.log`.
+
+### Tax configuration rollout (F016, T009)
+
+[Release notes](RELEASE_NOTES.md) cover the dedicated create, update, and delete grants, catalog synchronization for the default MSP Admin and Finance roles, custom MSP role grants, and existing per-client permissions. The navigation refers to the existing Security permissions and user roles tabs and Billing Tax tab.
+
+### Prepare Human Review handoff
+
+Start with the archived-profile before and after logs and the native Node import test. The existing guide at `http://100.92.73.110:8765/index.html` is pinned to the starting revision and serves as historical evidence. When authorized to restore the app, verify the deployed revision and attach a new HTML guide showing each of the eleven findings across the six source cards. Include allowed and denied operations with database state, archived and foreign profile rejection, profile assignment and clearing, and concurrent membership changes on live and template lines. Preserve the `ecd1fe7b1a` refutations for the removed usage-specific `getClients` export and the already locked server removal and bulk paths. The previous disposable Citus evidence remains pinned to the original migration blob.
+
+At assignment entry the application server was already running. It was stopped along with the Compose watcher and the user source timer. Restoring the dependencies briefly started the application via the workflow worker's Compose dependencies. The app was stopped again when detected, and review was kept offline.
+
+The user source service also reconciled independently while the timer was inactive. That brought up the baseline server briefly. The server was stopped again and a temporary user systemd condition now blocks reconciliation while offline checks are in progress. When authorized to restore the environment, remove the condition before following the earlier workspace restoration steps.
+
+```sh
+runtime_dir="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+rm -f "$runtime_dir/systemd/user/alga-workspace-source.service.d/90-draft-repair-offline.conf" \
+  "$runtime_dir/alga-draft-repair-offline"
+systemctl --user daemon-reload
+```
+
+The action and build repairs are in `61eb6f7a8f78f07eebd949dd3114a25727268f27` and `119c64a1893c45ed2cce3032c05654da0bffbf27`. The publication fact and `revision.txt` in the evidence directory identify the final PR head including the rollout notes.
+
+### Repair verification commands
+
+Run the following from `server/` with the workspace PostgreSQL connection pointed at an isolated test database. On Seattle, set `TEST_DB_PORT=5432`, `DB_HOST=127.0.0.1`, `DB_PORT=5432`, and set both `DB_NAME_SERVER` and `TEST_DB_NAME` to `test_billing_draft_repair_full`. Use the workspace database credentials from `secrets/`.
+
+```sh
+../node_modules/.bin/vitest run --maxWorkers=1 workItemBillingProfileOwnership contractBillingTrace
+../node_modules/.bin/vitest run --maxWorkers=1 contractLineServiceMembershipAuthz contractTemplateLineServiceTypes contractLineMidPeriodTrueUpApi contractServicesPerSeatApi
+../node_modules/.bin/vitest run --maxWorkers=1 taxAndUsageAuthorization permissionCatalogSync contractActionsMspAuthorization defaultTaxRate taxRateCaps.db taxSettingsSharedCreateDefault taxSettingsEnsureDefault projectCompletionWriters
+../node_modules/.bin/vitest run --maxWorkers=1 mspPermission TaxSettingsForm.permissions invoiceCopyRecipientsSave authorizeMembershipWrite cadenceResyncWiring taxRateActions.deleteErrorLeak usageActions.effectiveDate permissionCoverage.contract readAuthorizationCoverage.contract usageContractSemantics.ui usageTrackingPickerDecoupling.static contractLineUpdate.clientCadenceFrequency contractAuthoringDecouplingChecklist.static
+```
+
+For the offline Community build, run `NEXT_DIST_DIR=.next-draft-billing/repair-ce npm run build` from the repo root as `alga` inside a private mount namespace. Bind an empty directory over the `secrets/tenants` path inside that namespace. The build log is `community-build.log`. The output is isolated from the workspace supervisor's active store.
+
+| Fresh regression run | Passed | Evidence |
+| --- | ---: | --- |
+| Project profile ownership and billing engine | 28 | `project-and-engine.log` |
+| Membership authorization, concurrency, shared IDs, template service types, true-ups, and per-seat API | 80 | `membership-verified.log` |
+| Tax and usage authorization, client helpers, catalog sync, MSP contract authorization, tax defaults and caps, and project completion writers | 112 | `tax-permissions-project-verified.log` |
+| Unit, component, and authorization coverage | 91 | `unit-coverage.log` |
+| Native Node ESM package regression | 1 | `node-esm-no-strip.log` |
+
+The repair leaves the REST contract, live/template target resolver, permission classifier, and migrations intact. The ownership migration still hashes to `e4629c982dae5033c681bf1fddf01d23a2a52a63`, so its pinned Citus evidence remains applicable. The fresh ownership run verified the migration on PostgreSQL.
+
+The fresh Community production build exited zero after compiling, collecting page data, and generating all 78 static pages. The native Node ESM regression passed again after the Community build (`node-esm-post-build.log`).
+
+All three fresh typechecks passed after the Community build. The billing check includes the tooling tests. The default billing heap was exhausted on the first attempt, and the rerun used the larger heap below.
+
+```sh
+NODE_OPTIONS=--max-old-space-size=15000 npm run typecheck -w @alga-psa/billing
+NODE_OPTIONS=--max-old-space-size=15000 npm run typecheck -w @alga-psa/shared
+NODE_OPTIONS=--max-old-space-size=15000 npm run typecheck -w server -- \
+  --incremental --tsBuildInfoFile .next-draft-billing/server-repair.tsbuildinfo
+```
+
+See `typecheck-billing.log`, `typecheck-shared.log`, `typecheck-server.log`, and `offline-environment.log` in the repair evidence directory.
