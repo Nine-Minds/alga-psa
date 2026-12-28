@@ -28,14 +28,30 @@ vi.mock('@alga-psa/auth', async (importOriginal) => {
 });
 vi.mock('../../../lib/api/middleware/apiAuthMiddleware', async () => {
   const { buildAuthenticatedApiContext } = await import('../../../lib/api/middleware/apiMiddleware');
+  const authenticateApiKeyRequest = async (request: any) => {
+    request.context = await buildAuthenticatedApiContext({
+      user_id: holder.user.user_id, tenant: holder.tenant, api_key_id: request.headers.get('x-api-key'),
+    });
+    return request;
+  };
   return {
-    // Key lookup and rate limiting are stood in (the header carries the key id); the context is the real one.
-    authenticateApiKeyRequest: async (request: any) => {
-      request.context = await buildAuthenticatedApiContext({
-        user_id: holder.user.user_id, tenant: holder.tenant, api_key_id: request.headers.get('x-api-key'),
-      });
-      return request;
-    },
+    authenticateApiKeyRequest,
+    withApiKeyAuth: async (handler: (request: any) => Promise<Response>) => async (request: Request) =>
+      handler(await authenticateApiKeyRequest(request)),
+  };
+});
+const datto = vi.hoisted(() => ({ discovered: [] as string[] }));
+vi.mock('../../../../../ee/server/src/lib/integrations/datto/siteSync', () => ({
+  runDattoRmmSiteSync: async () => ({ success: true, created_site_uids: datto.discovered }),
+}));
+vi.mock('../../../../../ee/server/src/lib/integrations/datto/deviceSync', () => ({
+  runDattoRmmDeviceSync: async () => ({ success: true, items_processed: 0 }),
+}));
+vi.mock('@alga-psa/jobs/handlers/rmmAlertPollingHandlers', async () => {
+  const { dattoRmmDeviceSyncStrategy } = await import('../../../../../ee/server/src/lib/integrations/datto/deviceSyncStrategy');
+  return {
+    ensureRmmDeviceSyncStrategies: async () => {},
+    getRmmDeviceSyncStrategy: () => dattoRmmDeviceSyncStrategy,
   };
 });
 vi.mock('@alga-psa/db', async (importOriginal) => ({
@@ -95,6 +111,7 @@ import {
 import {
   countRmmOrganizationAssets,
   listRmmSignedInUsers,
+  mapRmmSignedInUserToContact,
 } from '@alga-psa/integrations/actions/integrations/rmmUserMappingActions';
 import { listSignedInUsersForOrganization } from '@alga-psa/shared/rmm/signedInUserMappings';
 import { POST as tacticalWebhook } from '../../../app/api/webhooks/tacticalrmm/route';
@@ -117,6 +134,8 @@ import {
   triggerRmmScript,
 } from '@alga-psa/integrations/actions/integrations/assetRmmActions';
 import { getAssetRmmDataForApi, refreshAssetRmmDataForApi } from '@alga-psa/integrations/lib/rmm/assetRmmApi';
+import { dattoRmmDeviceSyncStrategy } from '../../../../../ee/server/src/lib/integrations/datto/deviceSyncStrategy';
+import { POST as syncRoute } from '../../../app/api/v1/integrations/rmm/[provider]/sync/route';
 import { POST as scriptRoute } from '../../../app/api/v1/assets/[id]/rmm/script/route';
 import { GET as remoteRoute } from '../../../app/api/v1/assets/[id]/rmm/remote-control/route';
 import { POST as rebootRoute } from '../../../app/api/v1/assets/[id]/rmm/reboot/route';
@@ -610,7 +629,7 @@ describe('asset RMM actions: per-asset authorization', () => {
         tenant: holder.tenant, api_key_id: apiKeyId, api_key: `test-${randomUUID()}`, user_id: unrestricted.user_id,
         active: true, description: 'client A only',
       });
-      await assignBundle({ type: 'api_key', id: apiKeyId }, rules);
+      if (rules.length) await assignBundle({ type: 'api_key', id: apiKeyId }, rules);
       return apiKeyId;
     }
 
@@ -619,6 +638,84 @@ describe('asset RMM actions: per-asset authorization', () => {
       const context = await buildAuthenticatedApiContext({ user_id: unrestricted.user_id, tenant: holder.tenant, api_key_id: apiKeyId });
       return runWithApiKeyUser(context.user as any, fn);
     }
+
+    it('T005 preserves Datto site and asset records for scoped API keys and allows authorized or scheduled moves', async () => {
+      const dattoId = randomUUID();
+      await db().table('rmm_integrations').insert({
+        tenant: holder.tenant, integration_id: dattoId, provider: 'datto', is_active: true,
+        settings: { autoCreateClientsForNewSites: true },
+      });
+      const targetClient = await db().table('clients').where({ client_id: clientA }).first('client_name');
+      async function seedSite() {
+        const siteId = randomUUID();
+        const assetId = await createAsset(clientB, siteId);
+        await db().table('rmm_organization_mappings').insert({
+          tenant: holder.tenant, integration_id: dattoId, mapping_id: siteId,
+          external_organization_id: siteId, external_organization_name: targetClient.client_name,
+          client_id: null,
+        });
+        await db().table('assets').where({ asset_id: assetId }).update({
+          rmm_provider: 'datto', rmm_organization_id: siteId, location: 'Datto fixture location',
+        });
+        return { siteId, assetId };
+      }
+      const apiSite = await seedSite();
+      const scheduledSite = await seedSite();
+      const mapping = (siteId: string) => db().table('rmm_organization_mappings').where({ mapping_id: siteId }).first();
+      const history = (assetId: string) => db().table('asset_history').where({ asset_id: assetId }).select();
+      const scopedKey = await createApiKey(onlyClientA());
+      const allowedKey = await createApiKey([]);
+      const trigger = (key: string) => syncRoute(
+        new Request('http://localhost/api/v1/integrations/rmm/datto/sync', {
+          method: 'POST', headers: { 'x-api-key': key },
+        }) as Parameters<typeof syncRoute>[0],
+        { params: Promise.resolve({ provider: 'datto' }) },
+      );
+
+      datto.discovered = [apiSite.siteId];
+      const original = await Promise.all([mapping(apiSite.siteId), rows(apiSite.assetId), history(apiSite.assetId)]);
+      expect((await trigger(scopedKey)).status).toBe(200);
+      expect(await Promise.all([mapping(apiSite.siteId), rows(apiSite.assetId), history(apiSite.assetId)])).toEqual(original);
+
+      expect((await trigger(allowedKey)).status).toBe(200);
+      expect(await mapping(apiSite.siteId)).toMatchObject({ client_id: clientA });
+      expect((await rows(apiSite.assetId)).asset).toMatchObject({ client_id: clientA, location: '' });
+      expect(await history(apiSite.assetId)).toContainEqual(expect.objectContaining({ changed_by: unrestricted.user_id }));
+
+      datto.discovered = [scheduledSite.siteId];
+      await dattoRmmDeviceSyncStrategy.syncDevicesIncremental({
+        tenantId: holder.tenant, integrationId: dattoId, since: new Date(0), execution: { kind: 'scheduled' },
+      });
+      expect(await mapping(scheduledSite.siteId)).toMatchObject({ client_id: clientA });
+      expect((await rows(scheduledSite.assetId)).asset.client_id).toBe(clientA);
+      expect(await history(scheduledSite.assetId)).toContainEqual(expect.objectContaining({ changed_by: null }));
+    });
+
+    it('reuses mapping authorization for signed-in-user writes under API key narrowing', async () => {
+      const organization = randomUUID();
+      const target = await createAsset(clientA, organization);
+      await db().table('assets').where({ asset_id: target }).update({ rmm_organization_id: organization });
+      await db().table('rmm_organization_mappings').insert({
+        tenant: holder.tenant, integration_id: integrationId, mapping_id: organization,
+        external_organization_id: organization, client_id: clientA,
+      });
+      const input = { mappingId: organization, rawUser: `fixture-${organization}`, contactId, assignAssetId: target };
+      const countContactMappings = async () =>
+        db().table('tenant_external_entity_mappings').where({ external_realm_id: integrationId, alga_entity_type: 'contact' }).count('*');
+      const before = await Promise.all([rows(target), countContactMappings()]);
+      for (const resourceType of ['asset', 'contact', 'rmm_integration']) {
+        const key = await createApiKey([{
+          resourceType, action: resourceType === 'contact' ? 'read' : 'update',
+          templateKey: 'selected_clients', config: { selectedClientIds: [clientB] },
+        }]);
+        expect((await asApiKey(key, () => mapRmmSignedInUserToContact(input))).success, resourceType).toBe(false);
+        expect(await Promise.all([rows(target), countContactMappings()])).toEqual(before);
+      }
+
+      const allowed = await createApiKey([]);
+      expect(await asApiKey(allowed, () => mapRmmSignedInUserToContact(input))).toEqual({ success: true, assignedCount: 1 });
+      expect((await rows(target)).asset.contact_name_id).toBe(contactId);
+    });
 
     it('refuses every action on a client the key excludes', async () => {
       const apiKeyId = await createApiKey(onlyClientA());

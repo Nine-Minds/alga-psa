@@ -3468,7 +3468,11 @@
           "payloadTemplate": "Payload-Vorlage",
           "secret": "Header-Secret",
           "secretCopied": "Webhook-Secret in die Zwischenablage kopiert.",
-          "unavailable": "Webhook-Informationen nicht verfügbar. (Benötigt Leseberechtigung für Einstellungen.)",
+          "unavailable": "Für Webhook-Informationen ist die Berechtigung zur Verwaltung der Tactical-Integration erforderlich.",
+          "rotate": "Webhook-Geheimnis rotieren",
+          "rotateImpact": "Warnmeldungen werden abgelehnt, bis Sie das gemeinsame Geheimnis in Tactical aktualisieren.",
+          "rotateConfirm": "Geheimnis rotieren",
+          "rotateFailed": "Webhook-Rotation fehlgeschlagen",
           "url": "Webhook-URL",
           "urlCopied": "Webhook-URL in die Zwischenablage kopiert."
         },

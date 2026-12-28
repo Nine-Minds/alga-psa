@@ -3468,7 +3468,11 @@
           "payloadTemplate": "Modèle de charge utile",
           "secret": "Secret d'en-tête",
           "secretCopied": "Secret du webhook copié dans le presse-papiers.",
-          "unavailable": "Informations du webhook indisponibles. (Nécessite l'autorisation de lecture des paramètres.)",
+          "unavailable": "Pour afficher les informations du webhook, vous devez avoir l’autorisation de gérer l’intégration Tactical.",
+          "rotate": "Renouveler le secret du webhook",
+          "rotateImpact": "Les alertes seront rejetées tant que vous n’aurez pas mis à jour le secret partagé dans Tactical.",
+          "rotateConfirm": "Renouveler le secret",
+          "rotateFailed": "Échec du renouvellement du secret du webhook",
           "url": "URL du webhook",
           "urlCopied": "URL du webhook copiée dans le presse-papiers."
         },

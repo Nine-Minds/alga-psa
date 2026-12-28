@@ -3468,7 +3468,11 @@
           "payloadTemplate": "Plantilla de payload",
           "secret": "Secreto de la cabecera",
           "secretCopied": "Secreto del webhook copiado al portapapeles.",
-          "unavailable": "Información del webhook no disponible. (Requiere permiso de lectura de configuración.)",
+          "unavailable": "Para ver la información del webhook necesitas permiso para administrar la integración de Tactical.",
+          "rotate": "Rotar el secreto del webhook",
+          "rotateImpact": "Las alertas se rechazarán hasta que actualices el secreto compartido en Tactical.",
+          "rotateConfirm": "Rotar el secreto",
+          "rotateFailed": "No se pudo rotar el secreto del webhook",
           "url": "URL del webhook",
           "urlCopied": "URL del webhook copiada al portapapeles."
         },

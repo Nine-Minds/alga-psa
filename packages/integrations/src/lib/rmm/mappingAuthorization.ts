@@ -1,6 +1,6 @@
 import type { Knex } from 'knex';
 import { getApiKeyUserOverride, hasPermission } from '@alga-psa/auth';
-import { createAssetReadContext, isAssetActionAllowed, type AssetAuthUser } from '@alga-psa/authorization/assetReadAuthorization';
+import { createAssetReadContext, isAssetActionAllowed, type AssetAuthorizationInput, type AssetAuthUser } from '@alga-psa/authorization/assetReadAuthorization';
 import { tenantDb } from '@alga-psa/db';
 import { findRmmOrganizationAssetIds } from '@alga-psa/shared/rmm/moveRmmOrganizationAssets';
 export class RmmOrganizationMappingNotFoundError extends Error {
@@ -31,26 +31,35 @@ export function createRmmMappingAuthorization(trx: Knex, tenant: string, user: A
       await permits('client', 'read', clientId ?? integrationId, clientId);
   }
 
+  async function permitsContactRecord(contact: { contact_name_id: string; client_id: string | null }) {
+    return Boolean(contact.client_id)
+      && await hasPermission(user as any, 'contact', 'read', trx)
+      && await permits('contact', 'read', contact.contact_name_id, contact.client_id);
+  }
+
   async function permitsContact(id: string, clientId: string) {
-    if (!await hasPermission(user as any, 'contact', 'read', trx)) return false;
     const contact = await db.table('contacts')
       .where({ contact_name_id: id, client_id: clientId })
-      .whereNot({ contact_kind: 'shared_mailbox' }).first('contact_name_id');
-    return Boolean(contact) && await permits('contact', 'read', id, clientId);
+      .whereNot({ contact_kind: 'shared_mailbox' })
+      .first<{ contact_name_id: string; client_id: string }>('contact_name_id', 'client_id');
+    return Boolean(contact && await permitsContactRecord(contact));
+  }
+
+  async function permitsAsset(asset: AssetAuthorizationInput, action: 'read' | 'update') {
+    return isAssetActionAllowed(trx, tenant, await context(), asset, action);
   }
 
   async function visibleAssets(ids: readonly string[]) {
     if (!ids.length || !await hasPermission(user as any, 'asset', 'read', trx)) return [];
     const assets = await db.table('assets').whereIn('asset_id', ids).select('asset_id', 'client_id');
-    const authorization = await context();
     const visible: string[] = [];
     for (const asset of assets) {
-      if (await isAssetActionAllowed(trx, tenant, authorization, asset, 'read')) visible.push(String(asset.asset_id));
+      if (await permitsAsset(asset, 'read')) visible.push(String(asset.asset_id));
     }
     return visible;
   }
 
-  return { permits, permitsIntegration, permitsContact, visibleAssets, context };
+  return { permits, permitsIntegration, permitsContact, permitsContactRecord, permitsAsset, visibleAssets, context };
 }
 
 export async function authorizeRmmMappingUpdate(
@@ -103,11 +112,9 @@ export async function authorizeRmmMappingUpdate(
   const assets = await db.table('assets').whereIn('asset_id', assetIds).orderBy('asset_id').forUpdate()
     .select('asset_id', 'client_id');
   if (assets.length !== assetIds.length) throw new RmmOrganizationMappingNotFoundError();
-  const context = await auth.context();
   for (const asset of assets) {
     if (!await auth.permitsIntegration('update', mapping.integration_id, asset.client_id) ||
-        !await isAssetActionAllowed(trx, tenant, context, asset, 'read') ||
-        !await isAssetActionAllowed(trx, tenant, context, asset, 'update')) {
+        !await auth.permitsAsset(asset, 'update')) {
       throw new RmmOrganizationMappingNotFoundError();
     }
   }

@@ -3491,7 +3491,11 @@
           "payloadTemplate": "Dataladingsjabloon",
           "secret": "Kopveldgeheim",
           "secretCopied": "Webhook-geheim na die knipbord gekopieer.",
-          "unavailable": "Webhook-inligting is onbeskikbaar. (Leestoestemming vir instellings word vereis.)",
+          "unavailable": "Webhook-inligting vereis toestemming om die Tactical-integrasie te bestuur.",
+          "rotate": "Roteer webhook-geheim",
+          "rotateImpact": "Waarskuwings sal geweier word totdat jy die gedeelde geheim in Tactical bywerk.",
+          "rotateConfirm": "Roteer geheim",
+          "rotateFailed": "Webhook-rotasie het misluk",
           "url": "Webhook-URL",
           "urlCopied": "Webhook-URL na die knipbord gekopieer."
         },

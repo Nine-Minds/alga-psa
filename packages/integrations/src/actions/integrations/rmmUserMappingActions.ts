@@ -5,7 +5,6 @@ import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import { createTenantKnex, withTransaction } from '@alga-psa/db';
 import { tenantDb } from '@alga-psa/db';
-import { createAssetReadContext, isAssetActionAllowed, isAssetReadAllowed } from '@alga-psa/authorization/assetReadAuthorization';
 import { createRmmMappingAuthorization } from '../../lib/rmm/mappingAuthorization';
 import { findRmmOrganizationAssetIds } from '@alga-psa/shared/rmm/moveRmmOrganizationAssets';
 import {
@@ -115,8 +114,6 @@ export const mapRmmSignedInUserToContact = withAuth(async (
       if (!resolved || !await mappingAuth.permitsIntegration('update', resolved.integrationId, resolved.clientId)) {
         throw new Error('Mapping not found');
       }
-      // LEVERAGE: pattern rmm-action-record-authorization — the asset details action builds the same policy bridge.
-      let authorizationContextPromise: ReturnType<typeof createAssetReadContext> | undefined;
       const authorize = async ({ assetIds, contactId, integrationId }: RmmUserMappingAuthorizationRequest) => {
         const db = tenantDb(trx, tenant);
         const [integration, assetRows, contact] = await Promise.all([
@@ -135,26 +132,11 @@ export const mapRmmSignedInUserToContact = withAuth(async (
           (contactId && (!contact?.contact_name_id || !contact.client_id))) {
           throw new RmmUserMappingAuthorizationError();
         }
-        if (contactId && !await hasPermission(user as any, 'contact', 'read', trx as Knex)) {
-          throw new RmmUserMappingAuthorizationError();
+        for (const asset of assetRows) {
+          if (!await mappingAuth.permitsAsset(asset, 'update')) throw new RmmUserMappingAuthorizationError();
         }
-
-        const context = await (authorizationContextPromise ??= createAssetReadContext(trx, tenant, user as any));
-        const assetAllowed = await Promise.all(assetRows.map(async (asset) =>
-          await isAssetReadAllowed(trx, tenant, context, asset) &&
-          await isAssetActionAllowed(trx, tenant, context, asset, 'update')
-        ));
-        if (assetAllowed.some((allowed) => !allowed)) throw new RmmUserMappingAuthorizationError();
-
-        if (contactId && contact) {
-          const decision = await context.authorizationKernel.authorizeResource({
-            subject: context.subject,
-            resource: { type: 'contact', action: 'read', id: contactId },
-            record: { id: contactId, clientId: contact.client_id },
-            requestCache: context.requestCache,
-            knex: trx as Knex,
-          });
-          if (!decision.allowed) throw new RmmUserMappingAuthorizationError();
+        if (contact && !await mappingAuth.permitsContactRecord(contact)) {
+          throw new RmmUserMappingAuthorizationError();
         }
 
         const clientIds = new Set<string>();
@@ -166,14 +148,9 @@ export const mapRmmSignedInUserToContact = withAuth(async (
           for (const organization of organizations) if (organization.client_id) clientIds.add(organization.client_id);
         }
         for (const clientId of clientIds.size ? [...clientIds] : [null]) {
-          const decision = await context.authorizationKernel.authorizeResource({
-            subject: context.subject,
-            resource: { type: 'rmm_integration', action: 'update', id: integrationId },
-            record: { id: integrationId, clientId },
-            requestCache: context.requestCache,
-            knex: trx as Knex,
-          });
-          if (!decision.allowed) throw new RmmUserMappingAuthorizationError();
+          if (!await mappingAuth.permits('rmm_integration', 'update', integrationId, clientId)) {
+            throw new RmmUserMappingAuthorizationError();
+          }
         }
       };
 

@@ -1,5 +1,6 @@
 import logger from '@alga-psa/core/logger';
 import { runWithTenant } from '@alga-psa/db';
+import type { RmmDeviceSyncInput } from '@alga-psa/jobs/handlers/rmmAlertPollingHandlers';
 
 import { runDattoRmmDeviceSync } from './deviceSync';
 import { DATTO_RMM_PROVIDER } from './shared';
@@ -23,15 +24,11 @@ import { runDattoRmmSiteSync } from './siteSync';
  * ee/, so it is available in CE as well as EE.
  */
 export const dattoRmmDeviceSyncStrategy = {
-  async syncDevicesIncremental(input: {
-    tenantId: string;
-    integrationId: string;
-    since: Date;
-  }): Promise<{ devicesProcessed: number }> {
+  async syncDevicesIncremental(input: RmmDeviceSyncInput): Promise<{ devicesProcessed: number }> {
     // The engine resolves its own connection via createTenantKnex(), which reads
     // the AsyncLocalStorage tenant — a job has none, so establish it here.
     return runWithTenant(input.tenantId, async () => {
-      await refreshSitesBeforeDeviceSync(input.tenantId);
+      await refreshSitesBeforeDeviceSync(input);
 
       const result = await runDattoRmmDeviceSync(
         { tenant: input.tenantId },
@@ -61,7 +58,8 @@ export const dattoRmmDeviceSyncStrategy = {
  * the first time. Never fails the device sync: an unrefreshed site list only
  * means mapping waits for the next run.
  */
-async function refreshSitesBeforeDeviceSync(tenant: string): Promise<void> {
+async function refreshSitesBeforeDeviceSync({ tenantId: tenant, execution }: RmmDeviceSyncInput): Promise<void> {
+  const actor = execution.kind === 'on-demand' ? execution.actor : undefined;
   try {
     const sites = await runDattoRmmSiteSync({ tenant });
     if (!sites.success) {
@@ -76,6 +74,8 @@ async function refreshSitesBeforeDeviceSync(tenant: string): Promise<void> {
     const outcome = await provisionClientsForNewDattoSitesIfEnabled({
       tenant,
       newSiteUids: sites.created_site_uids,
+      actor,
+      actorUserId: actor?.user_id,
     });
     if (outcome) {
       logger.info('[DattoRmmDeviceSync] auto-created clients for new sites', {

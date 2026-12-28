@@ -28,9 +28,12 @@ vi.mock('../../../actions/integrations/rmmAlertRuleActions', () => ({
   getRmmIntegrationIdByProvider: async () => ({ success: false }),
 }));
 vi.mock('../../../actions/clientLookupActions', () => ({ getIntegrationContacts: async () => [] }));
-vi.mock('@alga-psa/ui/lib/i18n/client', () => {
-  const t = (key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? key;
-  return { useTranslation: () => ({ t }) };
+vi.mock('@alga-psa/ui/lib/i18n/client', async () => {
+  const { createInstance } = await import('i18next');
+  const { default: integrations } = await import('../../../../../../server/public/locales/en/msp/integrations.json');
+  const i18n = createInstance();
+  await i18n.init({ lng: 'en', fallbackLng: 'en', resources: { en: { translation: integrations } } });
+  return { useTranslation: () => ({ t: i18n.t.bind(i18n) }) };
 });
 vi.mock('@alga-psa/ui/context', () => ({
   useClientPickerSearch: () => ({}),
@@ -40,8 +43,9 @@ vi.mock('@alga-psa/ui/hooks/use-toast', () => ({ useToast: () => ({ toast: fixtu
 vi.mock('@alga-psa/ui/components/DataTable', () => ({ DataTable: () => null }));
 vi.mock('@alga-psa/ui/components/CustomSelect', () => ({ default: () => null }));
 vi.mock('@alga-psa/ui/components/ConfirmationDialog', () => ({
-  ConfirmationDialog: ({ isOpen, onConfirm }: { isOpen: boolean; onConfirm: () => void }) =>
-    isOpen ? <button onClick={onConfirm}>Confirm fixture action</button> : null,
+  ConfirmationDialog: ({ isOpen, onConfirm, message, confirmLabel }: {
+    isOpen: boolean; onConfirm: () => void; message: string; confirmLabel: string;
+  }) => isOpen ? <div role="dialog"><p>{message}</p><button onClick={onConfirm}>{confirmLabel}</button></div> : null,
 }));
 vi.mock('./RmmUserContactMappingPanel', () => ({ buildRmmPeopleModeOptions: () => [], RmmUserContactMappingPanel: () => null }));
 vi.mock('./RmmOrganizationClientChangeDialog', () => ({ RmmOrganizationClientChangeDialog: () => null }));
@@ -59,8 +63,8 @@ afterEach(() => {
 it('T007 omits the secret and rotate control when the server denies secret management', async () => {
   fixture.webhookInfo.mockResolvedValue({ success: false, error: 'Forbidden' });
   render(<TacticalRmmIntegrationSettings />);
-  await waitFor(() => expect(fixture.webhookInfo).toHaveBeenCalled());
-  expect(screen.getByText('Webhook information requires permission to manage the Tactical integration.')).toBeTruthy();
+  await screen.findByText('Webhook information requires permission to manage the Tactical integration.');
+  expect(screen.queryByText(/requires settings read permission/i)).toBeNull();
   expect(screen.queryByLabelText('Header secret')).toBeNull();
   expect(screen.queryByRole('button', { name: 'Rotate webhook secret' })).toBeNull();
 });
@@ -74,7 +78,19 @@ it('T007 masks the current secret and rotates only after confirmation', async ()
   expect(container.querySelector('#tacticalrmm-webhook-secret')?.getAttribute('type')).toBe('password');
   fireEvent.click(rotate);
   expect(fixture.rotate).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole('button', { name: 'Confirm fixture action' }));
+  expect(screen.getByText('Alerts will be rejected until you update the shared secret in Tactical.')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Rotate secret' }));
   await screen.findByDisplayValue('fixture-new');
   expect(container.querySelector('#tacticalrmm-webhook-secret')?.getAttribute('type')).toBe('password');
+});
+
+it('renders the localized rotation failure notice', async () => {
+  fixture.webhookInfo.mockResolvedValue({
+    success: true, webhook: { url: 'https://demo.example/webhook', headerName: 'X-Test', secret: 'fixture-old', payloadTemplate: '{}' },
+  });
+  fixture.rotate.mockResolvedValue({ success: false, error: 'Forbidden' });
+  render(<TacticalRmmIntegrationSettings />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Rotate webhook secret' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Rotate secret' }));
+  await waitFor(() => expect(fixture.toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Webhook rotation failed' })));
 });

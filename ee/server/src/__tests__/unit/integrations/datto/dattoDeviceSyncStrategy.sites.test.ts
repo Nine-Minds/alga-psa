@@ -29,7 +29,7 @@ vi.mock('@ee/lib/integrations/datto/deviceSync', () => ({
 
 import { dattoRmmDeviceSyncStrategy } from '@ee/lib/integrations/datto/deviceSyncStrategy';
 
-const input = { tenantId: 'tenant_1', integrationId: 'integration_1', since: new Date('2026-10-19T10:00:00.000Z') };
+const input = { tenantId: 'tenant_1', integrationId: 'integration_1', since: new Date('2026-10-19T10:00:00.000Z'), execution: { kind: 'scheduled' as const } };
 
 describe('dattoRmmDeviceSyncStrategy site refresh', () => {
   beforeEach(() => {
@@ -55,7 +55,7 @@ describe('dattoRmmDeviceSyncStrategy site refresh', () => {
 
   it('hands the newly found sites to the opt-in client hook', async () => {
     await dattoRmmDeviceSyncStrategy.syncDevicesIncremental(input);
-    expect(provision).toHaveBeenCalledWith({ tenant: 'tenant_1', newSiteUids: ['site-new'] });
+    expect(provision).toHaveBeenCalledWith({ tenant: 'tenant_1', newSiteUids: ['site-new'], actor: undefined, actorUserId: undefined });
   });
 
   it('does not call the hook when the site refresh failed', async () => {

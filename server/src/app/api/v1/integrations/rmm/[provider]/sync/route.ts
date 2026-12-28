@@ -55,7 +55,8 @@ export async function POST(
         knex,
         tenant!,
         provider as never,
-        parsed.data.syncType
+        parsed.data.syncType,
+        { ...req.context.user, apiKeyId: req.context.apiKeyId }
       );
       return createSuccessResponse(result);
     } catch (error) {

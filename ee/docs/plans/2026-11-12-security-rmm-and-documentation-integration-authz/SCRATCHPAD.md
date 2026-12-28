@@ -178,7 +178,8 @@ Mapping mutations lock the mapping and authorize the existing and proposed clien
 | NinjaOne | Shared authorizer in `ee/server/src/lib/actions/integrations/ninjaoneActions.ts:807` | T005 provider matrix |
 | Datto mapping | Shared authorizer in `ee/server/src/lib/actions/integrations/dattoRmmActions.ts:713` | T005 provider matrix |
 | Datto manual discovery and provisioning | Shared authorizer before the mapping and asset move in `ee/server/src/lib/integrations/datto/siteClientProvisioning.ts:151-172`. Manual entry points pass the actor at `dattoRmmActions.ts:550` and `:764`. A newly created client and its defaults roll back with the move if authorization fails. | T005 manual provisioning rollback in `dattoSiteClientProvisioning.test.ts:128` |
-| Datto scheduled discovery | The tenant-owned device sync strategy calls provisioning at `ee/server/src/lib/integrations/datto/deviceSyncStrategy.ts:76` with no user principal. It only provisions newly discovered sites when the integration opts in. It supplies the tenant's asset set to the same approved-set move at `siteClientProvisioning.ts:172`. | Opt-in and opt-out provisioning tests in `dattoSiteClientProvisioning.test.ts:244-269` |
+| Datto API-triggered discovery | The sync route passes the authenticated user and API-key ID to `triggerRmmDeviceSync`. Its on-demand execution carries the actor to Datto's provisioning hook, which authorizes the move in the same transaction as the mapping and asset writes. | T005 sends a scoped key through the route and real strategy with simulated provider discovery. The mapping, asset and history remain unchanged. The authorized case moves the asset and records the actor. |
+| Datto scheduled discovery | The job handler marks the strategy input as scheduled. Datto's opt-in hook provisions newly discovered sites under tenant ownership and supplies the tenant asset set to the approved-set move at `siteClientProvisioning.ts:172`. | T005 verifies a scheduled move with no acting user. The scheduled handler integration test verifies the execution marker. |
 | Level | Shared authorizer in `ee/server/src/lib/actions/integrations/levelIoActions.ts:552` | T005 provider matrix |
 | Tanium | Shared authorizer in `ee/server/src/lib/actions/integrations/taniumActions.ts:477` | T005 provider matrix |
 | Huntress | Shared authorizer in `ee/server/src/lib/actions/integrations/huntressActions.ts:475` | T005 provider matrix and T008 handler admission matrix |
@@ -256,3 +257,16 @@ The asset action resolver at `packages/integrations/src/lib/rmm/assetDeviceActio
 The recovery build ran `npm run build:ee` with the prebuilt dependencies, a 16 GiB Node heap, two Next.js build workers and a separate output directory. It exited 0 after Webpack compilation, 78 static pages and build trace collection. Build ID `build-1798423670379` and the server file and trace manifests were present. The build log and exit receipt are under `/tmp/alga-rmm-recovery.WOrMcU/` on the verification workstation. Generated output was moved there as well.
 
 The build-start index fingerprint matches the staged application sources. Subsequent changes were limited to repository plan records, the rotation runbook and a stronger test-only inventory assertion. The inventory regression passed after that edit. Before the implementation commit, a second Tailscale probe at 02:42 UTC confirmed the registered service was still ready on the earlier revision.
+
+
+## Review follow-up
+
+Datto's generic sync endpoint now preserves the API-key principal through the shared device-sync dispatch. Site discovery and device synchronization retain their existing behavior. A provisioning denial leaves the client, organization mapping and affected assets untouched by the move. The inventory above distinguishes direct settings actions, API-triggered discovery and scheduled discovery.
+
+Signed-in-user mapping mutations now share the transaction's asset, contact and integration policy checks, including the API-key context. The existing authorization callback still decides which contacts and assets can participate in the mutation. The regression checks asset, contact and integration scope denials and a successful assignment.
+
+Tactical's locale resources now require permission to manage the integration and explain the interruption caused by rotating its webhook secret. The settings test loads the shipped English resource and covers the denied view, confirmation and failure feedback.
+
+The review follow-up passed 49 cases on migrated Postgres, 46 EE unit cases, 14 server unit cases and nine integrations unit cases. Both repository typechecks passed. Translation validation reported zero errors or warnings, and all 12 Tactical locale files include the new rotation keys.
+
+The source-pinned offline EE build exited 0 after generating 78 static pages and collecting build traces. Build ID `build-1798426025928`. The build log, exit receipt and generated files are under `/tmp/alga-rmm-review.mC1ult/` on the verification workstation.

@@ -3491,7 +3491,11 @@
           "payloadTemplate": "Nyttolastmall",
           "secret": "HTTP-huvudets hemlighet",
           "secretCopied": "Webhook-hemligheten har kopierats till urklipp.",
-          "unavailable": "Webhook-information är inte tillgänglig. (Kräver läsbehörighet för inställningar.)",
+          "unavailable": "Du behöver behörighet att hantera Tactical-integrationen för att visa webhook-information.",
+          "rotate": "Rotera webhook-hemligheten",
+          "rotateImpact": "Aviseringar avvisas tills du uppdaterar den delade hemligheten i Tactical.",
+          "rotateConfirm": "Rotera hemligheten",
+          "rotateFailed": "Det gick inte att rotera webhook-hemligheten",
           "url": "Webhook-URL",
           "urlCopied": "Webhook-URL:en har kopierats till urklipp."
         },
