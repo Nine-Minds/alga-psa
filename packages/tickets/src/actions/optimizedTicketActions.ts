@@ -2994,7 +2994,10 @@ export async function updateTicketInTransaction(
       action: 'update',
       principal: collaboration ? { collaboration } : isSystemActor
         ? { system: AUTO_CLOSE_TICKET_AUTHORIZATION } : { user },
-      proposed: validatedData,
+      proposed: options?.clearTeamOnAssignment
+        ? { ...validatedData, assigned_team_id: null }
+        : validatedData,
+      dropTeamOnUnassignment: true,
       requireUpdatePermission: true,
     });
     // Close rules need to see the resolution comment in this transaction. Run

@@ -1495,6 +1495,7 @@ export const updateTicket = withAuth(async (user, { tenant }, id: string, data: 
         proposed: 'billing_profile_id' in validatedData
           ? { ...validatedData, billing_profile_id: validatedData.billing_profile_id ?? null }
           : validatedData,
+        dropTeamOnUnassignment: true,
         requireUpdatePermission: true,
       });
 
@@ -2591,6 +2592,13 @@ export const bulkAssignTickets = withAuth(async (
 
   if (uniqueIds.length === 0) {
     return { updatedIds: [], failed: [] };
+  }
+
+  if (!isActiveInternalMspPrincipal(user)) {
+    return {
+      updatedIds: [],
+      failed: ticketBulkFailuresForAll(uniqueIds, 'Permission denied: operation not available in client portal'),
+    };
   }
 
   // Authorize once up front. The team helpers and the per-ticket update each still

@@ -71,6 +71,8 @@ vi.mock('../../../../packages/tickets/src/lib/liveUpdates', async (importOrigina
 }));
 
 import { authorizeTicketRecordMutation } from '@alga-psa/authorization/ticketRecordAuthorization';
+import { hasPermission } from '@alga-psa/auth/rbac';
+import { publishTicketUpdate } from '@alga-psa/tickets/lib/liveUpdates';
 import { createTicketReadScope, readableTicketIds } from '@alga-psa/authorization/ticketReadAuthorization';
 import { canReadTicket, canWriteTicket } from '@alga-psa/authorization/portal/ticketAccess.server';
 import { createAuthorizationBundle, createBundleAssignment, publishBundleRevision, upsertBundleRule } from '@alga-psa/authorization/bundles/service';
@@ -1154,3 +1156,80 @@ it('T004 asset creation waits for a concurrent team-manager change before evalua
     await setTicketRule(revisionId, 'create', 'selected_clients');
   }
 });
+
+it('rejects a portal session with ticket:update before either bulk assignment branch loads a ticket', async () => {
+  const id = await insertTicket(db, visible, { assigned_team_id: teamId, assigned_to: admin.user_id });
+  expect(await hasPermission(portal, 'ticket', 'update', db)).toBe(true);
+  const before = await ticketRow(id);
+  const queries: string[] = [];
+  const record = ({ sql }: { sql: string }) => queries.push(sql);
+  db.on('query', record);
+  try {
+    for (const selection of [
+      { kind: 'user', userId: admin.user_id },
+      { kind: 'team', teamId },
+    ] as const) {
+      expect(await as(portal, () => bulkAssignTickets([id], selection))).toEqual({
+        updatedIds: [],
+        failed: [{ ticketId: id, message: 'Permission denied: operation not available in client portal' }],
+      });
+    }
+  } finally {
+    db.removeListener('query', record);
+  }
+  expect(queries).toEqual([]);
+  expect(await ticketRow(id)).toEqual(before);
+  expect(publishEvent).not.toHaveBeenCalled();
+  expect(publishWorkflowEvent).not.toHaveBeenCalled();
+  expect(publishTicketUpdate).not.toHaveBeenCalled();
+});
+
+it.each(['bulk user', 'native', 'cached', 'REST'] as const)(
+  '%s authorizes the resulting team removal before changing the assignee',
+  async surface => {
+    const tenant = dbRef.tenant;
+    const user = await addPrincipal('internal');
+    await grantUserPermissions(db, tenant, user.user_id, [
+      { resource: 'ticket', action: 'read' }, { resource: 'ticket', action: 'update' },
+    ]);
+    const scope = await createScope(user.user_id);
+    await setTicketRule(scope.revisionId, 'update', 'same_team');
+    await db('team_members').insert({ tenant, team_id: teamId, user_id: user.user_id });
+
+    const id = await insertTicket(db, visible, { assigned_team_id: teamId, assigned_to: admin.user_id });
+    const [resource] = await db('ticket_resources').insert({
+      tenant, ticket_id: id, assigned_to: admin.user_id, additional_user_id: user.user_id,
+      role: 'team_member', assigned_at: new Date(),
+    }).returning('*');
+    const before = await ticketRow(id);
+    const assignedTo = surface === 'bulk user' ? user.user_id : null;
+    const patch = { assigned_to: assignedTo };
+    const mutate = () => as<unknown>(user, () => {
+      switch (surface) {
+        case 'bulk user': return bulkAssignTickets([id], { kind: 'user', userId: user.user_id });
+        case 'native': return updateTicket(id, patch);
+        case 'cached': return updateTicketWithCache(id, patch);
+        case 'REST': return service.update(id, patch, serviceContext(user));
+      }
+    });
+
+    if (surface === 'REST') {
+      await expect(mutate()).rejects.toMatchObject({ statusCode: 403 });
+    } else if (surface === 'bulk user') {
+      await expect(mutate()).resolves.toMatchObject({ updatedIds: [], failed: [{ ticketId: id, message: expect.any(String) }] });
+    } else {
+      await expect(mutate()).resolves.toMatchObject({ permissionError: expect.any(String) });
+    }
+
+    expect(await ticketRow(id)).toEqual(before);
+    expect(await table('ticket_resources').where({ ticket_id: id })).toEqual([resource]);
+    expect(publishEvent).not.toHaveBeenCalled();
+    expect(publishWorkflowEvent).not.toHaveBeenCalled();
+    expect(publishTicketUpdate).not.toHaveBeenCalled();
+
+    await setTicketRule(scope.revisionId, 'update', 'selected_clients');
+    await mutate();
+    expect(await ticketRow(id)).toMatchObject({ assigned_to: assignedTo, assigned_team_id: null });
+    expect(await table('ticket_resources').where({ ticket_id: id })).toEqual([]);
+  },
+);

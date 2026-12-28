@@ -152,3 +152,11 @@ The implementation at `687a34069bc99fa5ef74af68d4bd5ca7e4c241ba` remains the bas
 | Builds | The authorization and shared package builds passed. The scoped EE Next.js compile covered `src/app/api/v1/tickets/**/route.ts`. The tickets and integrations scripts reproduced the baseline `tsup` entry-point error. Direct compilation passed for the native ticket actions, telephony actions and the REST service. |
 
 The database tests use independent connections to observe blocking on the ticket, retained authorization rows and a concurrent change of a default team's manager. They verify per-ticket bulk results and the absence of ticket, association and resource statements on the denied asset-create path. The PostgreSQL suite and source contracts supplement the inherited evidence above. The recovery did not run against Citus or through a browser.
+
+## Assignment review follow-up
+
+- Bulk assignment requires an active internal MSP session before either branch loads a ticket or checks update permission. The portal regression uses a principal with a persisted `ticket:update` grant and checks both branches.
+- The bulk single-user command proposes a null team because it removes team resources as part of the assignment. Legacy native, cached and REST updates derive a null team from the locked row when the command unassigns its existing primary assignee. The shared authorizer checks that placement before the command writes. A legacy row with no primary assignee does not trigger the unassignment cleanup.
+- The same-team regressions check both refusal and success. Refusal preserves the ticket, team resources and events. When the policy allows the resulting placement, the commands complete the reassignment or unassignment and remove the team resources.
+- The review run passed 110 CE+EE PostgreSQL checks, including all 54 ticket mutation tests, 53 co-managed ticket checks and three shared assignment concurrency checks. It also passed 149 targeted assignment, bundle, and REST contract tests.
+- All six CE query-budget checks passed. Authorization, tickets and full server typechecks passed.

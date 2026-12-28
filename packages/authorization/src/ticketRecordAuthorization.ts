@@ -568,6 +568,8 @@ export async function authorizeTicketRecordMutation(input: {
   viaPrincipalUserId?: string | null;
   conceal?: 'client' | 'all';
   proposed?: TicketProposedPlacement;
+  /** The command clears the team when it unassigns an existing primary assignee. */
+  dropTeamOnUnassignment?: boolean;
   requireUpdatePermission?: boolean;
 }): Promise<LockedTicketRow> {
   const { trx, tenant, ticketId, action, principal } = input;
@@ -592,6 +594,9 @@ export async function authorizeTicketRecordMutation(input: {
       apiKeyId: principal.subject.apiKeyId,
     };
     if ('subject' in principal && principal.subject.tenant !== tenant) throw new TicketRecordAccessDeniedError();
+    const proposed = input.dropTeamOnUnassignment && ticket.assigned_to && input.proposed?.assigned_to === null
+      ? { ...input.proposed, assigned_team_id: null }
+      : input.proposed;
     const contexts = await lockedTicketContexts(trx, tenant, identity, input.viaPrincipalUserId);
     for (const { user, context } of contexts) {
       const evaluation = ticketEvaluation(trx, context, action, ticket);
@@ -608,8 +613,8 @@ export async function authorizeTicketRecordMutation(input: {
       if (action === 'update' && input.requireUpdatePermission && !(await hasPermission(user, 'ticket', 'update', trx, { lock: true }))) {
         throw new Error('Permission denied: Cannot update ticket');
       }
-      if (action === 'update' && input.proposed) {
-        await assertProposedPlacementAllowed(trx, tenant, user, context, evaluation, ticket, input.proposed, { lock: true });
+      if (action === 'update' && proposed) {
+        await assertProposedPlacementAllowed(trx, tenant, user, context, evaluation, ticket, proposed, { lock: true });
       }
       if ('kernel' in principal && user.user_id === principal.subject.userId) {
         if (!(await principal.kernel.authorizeResource({

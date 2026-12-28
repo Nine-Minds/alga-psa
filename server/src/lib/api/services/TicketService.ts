@@ -544,7 +544,7 @@ export class TicketService extends BaseService<ITicket> {
   ) {
     try {
       return await authorizeTicketRecordMutation({
-        trx, tenant: context.tenant, ticketId, action, proposed,
+        trx, tenant: context.tenant, ticketId, action, proposed, dropTeamOnUnassignment: true,
         principal: { user: subjectFromServiceContext(context) },
         viaPrincipalUserId: context.viaPrincipalUserId,
         requireUpdatePermission: true,
