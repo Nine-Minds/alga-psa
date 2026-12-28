@@ -1025,11 +1025,16 @@ describe('files of named ticket conversations', { timeout: WHOLE_IMPORT_TIMEOUT_
     const { review } = (await getTenantImport(migrationJobId))!;
     expect(review!.state, JSON.stringify(review!.blockers)).toBe('ready');
     expect(review!.gaps).toContainEqual(held);
+    // Held back, so not also listed as something that arrives.
+    expect(review!.counts).toHaveProperty('tickets');
+    expect(review!.counts).not.toHaveProperty('protected_files');
     expect(await start(migrationJobId)).toEqual({ ok: true });
     await work();
     const job = await jobOf(target, migrationJobId);
     expect(job.state, job.error ?? String(lastApplyError)).toBe('completed');
-    expect((await getTenantImport(migrationJobId))!.report!.gaps).toContainEqual(held);
+    const { report } = (await getTenantImport(migrationJobId))!;
+    expect(report!.gaps).toContainEqual(held);
+    expect(report!.counts).not.toHaveProperty('protected_files');
     expect(await failedOutcomes(target)).toEqual([]);
 
     // Nothing here names, stores or can serve the file.

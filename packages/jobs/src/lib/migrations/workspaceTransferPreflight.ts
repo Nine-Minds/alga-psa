@@ -64,10 +64,12 @@ export async function preflightWorkspaceTransfer(knex: Knex, packagePath: string
   const bytes = (await stat(packagePath)).size;
   const sha256 = await workspacePackageDigest(packagePath);
   const validation: PackageValidation = options.validation ?? validateAmpPackage(packagePath);
+  // Protected files are held back, never staged, so they are a gap and not part of what arrives.
+  const { protected_files: _heldBack, ...stagedCounts } = validation.rowCounts;
   const report: WorkspaceTransferPreflight = {
     state: 'blocked',
     package: { sha256, bytes, manifest: validation.manifest ?? undefined, rowCounts: validation.rowCounts },
-    stagedCounts: { ...validation.rowCounts },
+    stagedCounts,
     unfinishedClocks: 0,
     destination: { targetTenant, reader: AMP_COMPATIBILITY }, limits: AMP_LIMITS,
     declaredCapabilities: null,
