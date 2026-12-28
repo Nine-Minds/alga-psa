@@ -145,7 +145,13 @@ function delimiterSample(encoding: CsvEncoding, spreadsheet: boolean) {
 }
 
 /** Sample the delimiter during the encoding pass, retaining counts and at most the leading encoding probe. */
-async function csvFormatProbe(path: string, chosen: Partial<CsvFormat>, spreadsheet: boolean) {
+async function csvFormatProbe(path: string, chosen: Partial<CsvFormat>, spreadsheet: boolean): Promise<{
+  encoding: CsvEncoding;
+  assumed: boolean;
+  delimiter: CsvDelimiter;
+  newline?: CsvSource['newline'];
+  unsupported?: boolean;
+}> {
   if (chosen.encoding && chosen.delimiter) return { encoding: chosen.encoding, assumed: false, delimiter: chosen.delimiter };
   const sniffer = chosen.encoding ? undefined : new CsvEncodingSniffer(spreadsheet);
   let head: Buffer[] = [];

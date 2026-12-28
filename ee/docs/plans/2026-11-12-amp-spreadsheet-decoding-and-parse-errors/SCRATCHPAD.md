@@ -267,3 +267,18 @@ sudo -n unshare --mount --propagation private bash -ec '
 
 The app server was already running at the start of the repair. The tests and
 build ran offline without using or managing that server.
+
+### Review preparation fixes (2026-12-28)
+
+CI on bb9a09171e reported three problems from this branch.
+
+- The EE server typecheck could not read `newline` and `unsupported` from the
+  format probe, whose early return omits them. The probe now declares its
+  return type.
+- The upload dialog told a user with a zero-byte CSV that the header row was
+  missing. The dialog's check for files without bytes again says that the file
+  is empty. F015 is unchanged: the parser throws `NO_HEADER` for an empty file.
+- `yy/msp/settings.json` is regenerated with `node scripts/generate-pseudo-locales.cjs`.
+
+The EE server typecheck, 245 connector tests, the upload-source tests and the
+pseudo-locale checks pass.

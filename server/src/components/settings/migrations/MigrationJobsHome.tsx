@@ -474,7 +474,7 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
     // Storage takes no file without bytes, so the converter never gets to say this one is empty.
     const empty = selected.find((file) => file.size === 0 && file.name.toLowerCase().endsWith('.csv'));
     if (empty) {
-      setUploadError({ ...migrationUploadErrorCopy(source === 'generic' ? 'AMP_SPREADSHEET_NO_HEADER' : 'AMP_CSV_EMPTY'), ...(selected.length > 1 && { file: empty.name }) });
+      setUploadError({ ...migrationUploadErrorCopy('AMP_CSV_EMPTY'), ...(selected.length > 1 && { file: empty.name }) });
       return false;
     }
     if (maxFileSize !== null && selected.some((file) => file.size > maxFileSize)) {
@@ -482,7 +482,7 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
       return false;
     }
     return true;
-  }, [maxFileSize, selected, source]);
+  }, [maxFileSize, selected]);
 
   /** Reads the columns of the chosen spreadsheet on the server and shows where they will go. */
   const handleReadColumns = useCallback(async () => {
