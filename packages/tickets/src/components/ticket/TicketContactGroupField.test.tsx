@@ -26,7 +26,7 @@ vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
 import { TicketContactGroupField } from './TicketContactGroupField';
 
 const group = (id: string, name: string, members: number, blocked = 0, mailable = members) => ({
-  group_id: id, name, member_count: members, mailable_count: mailable, portal_blocked_count: blocked,
+  group_id: id, name, member_count: members, mailable_count: mailable, portal_blocked_count: blocked, is_client_default: false,
 });
 
 function renderField(props: Partial<React.ComponentProps<typeof TicketContactGroupField>> = {}) {
@@ -98,6 +98,18 @@ describe('TicketContactGroupField', () => {
 
     update({ boardId: 'hidden' });
     await waitFor(() => expect(container.textContent).toContain('2 members cannot open this ticket in the portal'));
+  });
+
+  it('tells the form which groups the client has, also when they cannot be read', async () => {
+    const onOptionsLoaded = vi.fn();
+    const groups = [group('g1', 'Approvers', 1)];
+    const { update } = renderField({ loadOptions: async () => groups, onOptionsLoaded });
+    await waitFor(() => expect(onOptionsLoaded).toHaveBeenCalledWith('client-1', groups));
+
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    update({ clientId: 'client-2', loadOptions: async () => { throw new Error('nope'); } });
+    await waitFor(() => expect(onOptionsLoaded).toHaveBeenLastCalledWith('client-2', []));
+    quiet.mockRestore();
   });
 
   it('ignores the answer for a client that is no longer selected', async () => {

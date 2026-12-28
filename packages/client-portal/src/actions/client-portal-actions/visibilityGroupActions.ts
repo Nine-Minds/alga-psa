@@ -703,6 +703,7 @@ export const deleteClientPortalVisibilityGroup = withAuth(async (
           removed_contact_ids: removed.contactIds,
           service_request_definition_ids: removed.serviceRequestDefinitionIds,
           cleared_ticket_count: removed.clearedTicketCount,
+          was_client_default: removed.wasClientDefault,
         },
         details: { group_name: group.name, client_id: group.client_id },
       });

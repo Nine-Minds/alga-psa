@@ -4,10 +4,13 @@ import type { Knex } from 'knex';
 import type { IUserWithRoles } from '@alga-psa/types';
 import { withAuth } from '@alga-psa/auth';
 import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
-import { readContactGroupUsage, type ContactGroupUsage } from '@alga-psa/core/server';
+import { isContactGroupInUse, readContactGroupUsage, type ContactGroupUsage } from '@alga-psa/core/server';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
+import { setClientDefaultContactGroup as storeClientDefaultContactGroup } from '@alga-psa/shared/models/clientDefaultContactGroup';
+import { countMailableMembersForGroups } from '@alga-psa/shared/lib/tickets/ticketContactGroupRecipients';
 import {
   addContactsToGroup,
+  countMembersForGroups,
   isContactGroupMembershipError,
   listGroupsForContacts,
   listMembersForGroups,
@@ -52,6 +55,15 @@ export interface ClientContactGroup extends ContactGroupRecord {
 export interface ContactGroupOptions {
   boards: Array<{ board_id: string; board_name: string }>;
   contacts: Array<ContactGroupMember & { group_ids: string[] }>;
+}
+
+export interface ClientContactGroupOption {
+  group_id: string;
+  name: string;
+  member_count: number;
+  /** Members a ticket email reaches: active, with an email address. */
+  mailable_count: number;
+  is_client_default: boolean;
 }
 
 export type DeleteContactGroupResult =
@@ -167,6 +179,41 @@ export const listClientContactGroups = withAuth(async (
   };
 }));
 
+/** The client's groups as a picker shows them, with the one that is its default. */
+export const listClientContactGroupOptions = withAuth(async (
+  user,
+  { tenant },
+  clientId: string
+): Promise<{ groups: ClientContactGroupOption[]; canManage: boolean } | ContactGroupActionError> => run(async (trx) => {
+  await assertClientAccess({ trx, tenant, user }, clientId, 'read');
+  const groups = await listContactGroups(trx, tenant, { clientId });
+  const groupIds = groups.map((group) => group.group_id);
+  const members = await countMembersForGroups(trx, tenant, { clientId, groupIds });
+  const mailable = await countMailableMembersForGroups(trx, tenant, groupIds);
+  return {
+    canManage: await hasMspPermission(user, 'contact', 'update', trx),
+    groups: groups.map(({ group_id, name, is_client_default }) => ({
+      group_id,
+      name,
+      member_count: members.get(group_id) ?? 0,
+      mailable_count: mailable.get(group_id) ?? 0,
+      is_client_default,
+    })),
+  };
+}));
+
+/** Sets the group new tickets of the client start with, or clears it with `null`. */
+export const setClientDefaultContactGroup = withAuth(async (
+  user,
+  { tenant },
+  clientId: string,
+  groupId: string | null
+): Promise<{ group_id: string | null } | ContactGroupActionError> => run(async (trx) => {
+  await assertClientAccess({ trx, tenant, user }, clientId, 'update');
+  await storeClientDefaultContactGroup(trx, tenant, { clientId, groupId, actorUserId: user.user_id });
+  return { group_id: groupId };
+}));
+
 /** What the group forms offer: active boards and the client's contacts with the groups each is in now. */
 export const getClientContactGroupOptions = withAuth(async (
   user,
@@ -246,7 +293,7 @@ export const deleteClientContactGroup = withAuth(async (
   const group = await loadGroupForUpdate(access, groupId);
   if (options.confirmed !== true) {
     const usage = await readDeleteUsage(access, groupId);
-    if (usage.members.length > 0 || usage.hiddenMemberCount > 0 || usage.serviceRequests.length > 0 || usage.ticketCount > 0) {
+    if (isContactGroupInUse(usage)) {
       return { ok: false, code: 'CONFIRMATION_REQUIRED', usage };
     }
   }

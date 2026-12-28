@@ -399,6 +399,9 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
     [client.client_id, client.client_name, client.client_type, client.is_inactive, client.logoUrl],
   );
   const [locationsRefreshKey, setLocationsRefreshKey] = useState(0);
+  // The default group shows on two tabs; a change on one makes the other read again.
+  const [contactGroupsRevision, setContactGroupsRevision] = useState(0);
+  const handleContactGroupsChanged = useCallback(() => setContactGroupsRevision((prev) => prev + 1), []);
   const [tags, setTags] = useState<ITag[]>([]);
   const [defaultContactOptions, setDefaultContactOptions] = useState<IContact[]>(contacts);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -1314,6 +1317,14 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
     requestOpenTab('details');
   }, [isInDrawer, handleDrawerTabChange, requestOpenTab]);
 
+  const handleOpenContactGroups = useCallback(() => {
+    if (isInDrawer) {
+      void handleDrawerTabChange('contact-groups');
+      return;
+    }
+    requestOpenTab('contact-groups');
+  }, [isInDrawer, handleDrawerTabChange, requestOpenTab]);
+
   // Command-center focus views sync ?tab= with replace (no history spam), and
   // clear it when the focus view closes (D3).
   const handleFocusTabUrlChange = useCallback((tabId: string | null) => {
@@ -1663,6 +1674,9 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
           onTagsChange={handleTagsChange}
           onManageLocations={() => setIsLocationsDialogOpen(true)}
           onSave={handleSave}
+          contactGroupsRevision={contactGroupsRevision}
+          onContactGroupsChanged={handleContactGroupsChanged}
+          onOpenContactGroups={quickView ? undefined : handleOpenContactGroups}
           onAddTicket={() => setIsQuickAddTicketOpen(true)}
           renderSurveySummaryCard={renderSurveySummaryCard}
         />
@@ -1828,7 +1842,11 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       label: t('clientDetails.contactGroupsTab', { defaultValue: 'Contact groups' }),
       content: (
         <div className="bg-[rgb(var(--color-card))] p-6 rounded-lg shadow-sm">
-          <ClientContactGroupsTab clientId={client.client_id} />
+          <ClientContactGroupsTab
+            clientId={client.client_id}
+            revision={contactGroupsRevision}
+            onChanged={handleContactGroupsChanged}
+          />
         </div>
       )
     },
@@ -2075,6 +2093,10 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
     handleTagsChange,
     isInDrawer,
     locationsRefreshKey,
+    contactGroupsRevision,
+    handleContactGroupsChanged,
+    handleOpenContactGroups,
+    quickView,
     surveySummary,
     hasAttemptedSubmit,
     fieldErrors,
