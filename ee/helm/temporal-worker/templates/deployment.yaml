@@ -145,6 +145,15 @@ spec:
               value: "{{ .Values.temporal.namespace }}"
             - name: TEMPORAL_TASK_QUEUE
               value: "{{ .Values.temporal.taskQueue }}"
+            {{- if or .Values.runner.baseUrl .Values.runner.serviceTokenSecret.name }}
+            - name: RUNNER_BASE_URL
+              value: {{ required "runner.baseUrl is required for scheduled extensions" .Values.runner.baseUrl | quote }}
+            - name: RUNNER_SERVICE_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ required "runner.serviceTokenSecret.name is required for scheduled extensions" .Values.runner.serviceTokenSecret.name | quote }}
+                  key: {{ required "runner.serviceTokenSecret.key is required for scheduled extensions" .Values.runner.serviceTokenSecret.key | quote }}
+            {{- end }}
             
             # Database Configuration
             - name: DB_HOST

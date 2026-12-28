@@ -181,7 +181,8 @@ export async function extensionScheduledInvocationHandler(
 
       const runnerToken = getRunnerServiceToken();
       if (!runnerToken) throw new Error('Runner service credential is unavailable');
-      const runnerUrl = process.env.RUNNER_BASE_URL || 'http://localhost:8080';
+      const runnerUrl = process.env.RUNNER_BASE_URL?.trim().replace(/\/+$/, '');
+      if (!runnerUrl) throw new Error('Runner endpoint is unavailable');
       const timeoutMs = Number(process.env.EXT_GATEWAY_TIMEOUT_MS || '30000');
       const maxResponseBytes = Number(process.env.EXT_RUNNER_MAX_RESPONSE_BYTES || '262144');
       if (!Number.isSafeInteger(maxResponseBytes) || maxResponseBytes <= 0) {

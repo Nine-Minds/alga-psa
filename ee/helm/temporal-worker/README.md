@@ -59,6 +59,20 @@ The following table lists the configurable parameters and their default values.
 | `temporal.maxConcurrentActivityExecutions` | Max concurrent activities | `10` |
 | `temporal.maxConcurrentWorkflowTaskExecutions` | Max concurrent workflow tasks | `10` |
 
+### Scheduled extension invocations
+
+Set the runner URL and a Secret reference when this worker handles scheduled extension invocations.
+
+```yaml
+runner:
+  baseUrl: http://runner-exec.msp.svc.cluster.local
+  serviceTokenSecret:
+    name: extension-runner-credentials
+    key: RUNNER_SERVICE_TOKEN
+```
+
+Create the Secret in the worker's namespace before deploying. Provision its key from the same per-install service credential used by the runner and the web application. The runner can live in a different namespace, as shown in the URL. Update the worker Secret and restart the worker pods as part of runner credential rotation. Leave the runner settings empty for workers that do not handle scheduled extensions.
+
 ### Database Configuration
 
 | Parameter | Description | Default |

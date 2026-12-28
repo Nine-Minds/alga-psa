@@ -563,7 +563,11 @@ services:
     user: "1000:1000"
     entrypoint: ["docker-entrypoint.sh"]
     command: ["node", "dist/ee/temporal-workflows/src/worker.js"]
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     environment:
+      - RUNNER_BASE_URL=${RUNNER_BASE_URL:-http://host.docker.internal:8085}
+      - RUNNER_SERVICE_TOKEN=${RUNNER_SERVICE_TOKEN:-}
       - LOG_LEVEL=INFO
       - SECRET_READ_CHAIN=${SECRET_READ_CHAIN:-filesystem,env}
       - SECRET_WRITE_PROVIDER=${SECRET_WRITE_PROVIDER:-filesystem}

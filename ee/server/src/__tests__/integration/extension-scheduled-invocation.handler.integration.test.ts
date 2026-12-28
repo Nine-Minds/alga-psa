@@ -41,7 +41,7 @@ describe('extension-scheduled-invocation handler – DB integration', () => {
   beforeEach(async () => {
     vi.stubEnv('RUNNER_SERVICE_TOKEN', crypto.randomUUID());
     installConfigByInstallId.mockReset();
-    process.env.RUNNER_BASE_URL = 'http://runner.test';
+    vi.stubEnv('RUNNER_BASE_URL', 'http://runner.test/');
     process.env.EXT_GATEWAY_TIMEOUT_MS = '250';
 
     await db('tenant_extension_schedule').delete().catch(() => undefined);
@@ -319,6 +319,27 @@ describe('extension-scheduled-invocation handler – DB integration', () => {
     const row = await db('tenant_extension_schedule').where({ id: scheduleId, tenant_id: tenantId }).first();
     expect(row?.last_run_status).toBe('error');
     expect(String(row?.last_error)).toMatch(/too large/i);
+  });
+
+  it('records failure without sending the credential when the runner endpoint is absent', async () => {
+    const { tenantId, versionId, installId, scheduleId } = await seed(db, {
+      method: 'POST',
+      path: '/scheduled',
+      payload: {},
+    });
+    installConfigByInstallId.mockResolvedValueOnce({ tenantId, installId, versionId, contentHash: 'abc123' });
+    vi.stubEnv('RUNNER_BASE_URL', undefined);
+
+    const { extensionScheduledInvocationHandler } = await import(
+      '@alga-psa/jobs/handlers/extensionScheduledInvocationHandler'
+    );
+
+    await expect(extensionScheduledInvocationHandler('job-1', { tenantId, installId, scheduleId }))
+      .rejects.toThrow('Runner endpoint is unavailable');
+    expect(globalThis.fetch).not.toHaveBeenCalled();
+    const row = await db('tenant_extension_schedule').where({ id: scheduleId, tenant_id: tenantId }).first();
+    expect(row?.last_run_status).toBe('error');
+    expect(row?.last_error).toContain('Runner endpoint is unavailable');
   });
 
   it('records failure when install config cannot be loaded and does not call runner', async () => {

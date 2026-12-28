@@ -80,4 +80,12 @@ The workflow-worker container was running and waiting for Temporal. Its publishe
 
 The final staged sources passed server and EE typechecking and an isolated route-scoped EE production build. The build emitted the corrected document token route and eight other security routes. The full webpack retry reached its 12 GiB Node heap limit during compilation. The [verification log](SCRATCHPAD.md#recovery-verification-2026-12-28-utc) records each build outcome.
 
+## Deployment review follow-up
+
+Compose sets the worker's runner URL to the published runner endpoint and mounts the per-install token file. The standalone Kubernetes Deployment uses the runner Service in `msp` and references `extension-runner-credentials` in `temporal`. For Helm, set the runner URL and a Secret reference in the worker's namespace together. Provision the worker Secret with the same service token as the runner and application before enabling scheduled invocations. See the [worker Helm settings](../../../helm/temporal-worker/README.md#scheduled-extension-invocations) and [standalone deployment instructions](../../../temporal-workflows/README.md#configuration).
+
+Client, service, and invoicing host APIs still prefer their dedicated storage token. Otherwise, they resolve the runner service token from the environment or mounted file. Gateway service tenant resolution accepts only the runner service token and still rejects mixed session and service authentication.
+
+The focused Helm and deployment suites passed 24 tests. Seattle's Compose config rendered the default host endpoint, host mapping and token mount, and a second render confirmed the endpoint and token override reach the worker. The 12 scheduler integration tests passed against disposable PostgreSQL, including credential forwarding and refusal to send a request without a configured endpoint. The 16 host API tests and 44 gateway and runner-auth tests passed, including file-only credentials and credential precedence. Server, EE server and jobs typechecks passed. These checks ran without starting or deploying the application. The full-build and live Seattle limitations above still apply.
+
 The captain's review gate remains pending. Review publication ownership and rollback across the database and object store first, then runner authority and document mutation authorization.

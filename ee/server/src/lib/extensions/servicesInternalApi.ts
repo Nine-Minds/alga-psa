@@ -4,7 +4,7 @@ import { hasPermission } from '@alga-psa/auth/rbac'
 import { getInstallConfigByInstallId } from '@ee/lib/extensions/installConfig'
 import { CAP_SERVICE_READ, normalizeCapability } from '@ee/lib/extensions/providers'
 import { getServiceSummaryById, listServiceSummaries } from '@ee/lib/extensions/serviceReadService'
-import { isValidRunnerToken } from '@ee/lib/extensions/runnerAuth'
+import { getRunnerHostApiToken, isValidRunnerToken } from '@ee/lib/extensions/runnerAuth'
 
 export type ServicesInternalResponse = { status: number; body: any }
 
@@ -45,8 +45,7 @@ const userSchema = z.object({
 function ensureRunnerAuth(headers: Headers): void {
   if (!isValidRunnerToken(
     headers.get('x-runner-auth'),
-    process.env.RUNNER_STORAGE_API_TOKEN,
-    process.env.RUNNER_SERVICE_TOKEN,
+    getRunnerHostApiToken(),
   )) {
     throw new ServicesInternalError('UNAUTHORIZED', 401, 'Invalid runner token')
   }

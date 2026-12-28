@@ -163,6 +163,13 @@ affinity: {}
 
 # Additional environment variables
 extraEnv: []
+
+# Set both the runner URL and a Secret in the worker namespace to enable scheduled extensions.
+runner:
+  baseUrl: ""
+  serviceTokenSecret:
+    name: ""
+    key: RUNNER_SERVICE_TOKEN
   # - name: EXTRA_VAR
   #   value: "extra-value"
   # - name: SECRET_VAR
