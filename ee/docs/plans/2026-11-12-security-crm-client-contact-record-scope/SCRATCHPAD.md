@@ -209,3 +209,12 @@ MSP membership writes and `main`'s group actions use `authorizeRecordMutation`: 
 | Client merge | n/a | Moves tickets and contacts together under the deferred foreign key |
 
 `shared/services/emailService.ts:388` also inserts a ticket, but the method has no callers and names columns that do not exist. Left unchanged.
+
+### Results (code at `fd4ebff891`; the only later commits are these notes)
+
+- PostgreSQL and notification suites, run serially with `DB_PORT=5432`, `TEST_DB_PORT=5432` and a disposable `TEST_DB_NAME`: 378 passed in 23 files. These include client/contact scope, REST/MCP scope, import scope, move ownership, mutation lock, the T005 inventory, `main`'s contact group suites, client merge, recurring tickets and the requester drop cases. EE RMM and Huntress integration: 36 passed in 2 files.
+- Unit files referencing touched modules, server config: 6328 passed, 3 failed, 3 skipped (576 files). The three failures depend on test order (random seed): `ticketActions.moveToBoard`, `ticketResponsibilityActions` and `nativeTicketDataSource` fail the same way on `main`. Other runs also showed `threecx` smoke (fails on `main`) and `webhook-sink` smoke (passes alone).
+- EE unit: 514 passed, 16 failed. The same 16 fail on `main` (unresolved package subpaths and component imports).
+- Negative controls: the new requester tests (7) failed without the fix; the client ID case regressions failed when the contact create, billing contacts and merge engine changes were reverted one at a time; the from-asset check returned 500 without the error mapping.
+- A fresh CE+EE database migrated (1654 migrations) and `tickets_contact_same_client_fk` is deferred. `validate-tenant-management.ts` passed. `generate-tenant-manifest.ts --check` still reports drift for marketplace, co-managed, email OAuth and migration attachment keys that `main`'s snapshot lacks; this branch adds only its own line.
+- Typechecks passed for server, ee/server, shared and the touched packages. `validate-translations.cjs` and `find-missing-i18n-keys.cjs` passed. The enterprise production build (`build:enterprise`) succeeded. No application server was used and no live replay was run.
