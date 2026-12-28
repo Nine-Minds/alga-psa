@@ -129,8 +129,7 @@ export async function resolveInboundAuthTrust(params: {
   const lf = prefix.indexOf('\n\n');
   if (crlf === -1 && lf === -1) return result;
   const end = Math.min(crlf === -1 ? Infinity : crlf + 4, lf === -1 ? Infinity : lf + 2);
-  const parsed = await simpleParser(prefix.subarray(0, end));
-  const headerLines: Array<{ key: string; line: string }> = parsed.headerLines;
+  const { headerLines } = await simpleParser(prefix.subarray(0, end));
   const arcValues = (name: string) => headerLines
     .filter(({ key }) => key === name)
     .map(({ line }) => line.slice(line.indexOf(':') + 1).trim());

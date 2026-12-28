@@ -88,9 +88,10 @@ export function invalidateLegacyStripeKeyring(): void {
 export async function startLegacyStripeKeyring(): Promise<void> {
   if (process.env.NEXT_PUBLIC_EDITION !== 'enterprise' ||
       process.env.STRIPE_LEGACY_PAYMENTS_RETIRED === 'true') return;
-  if (!state().timer) {
-    state().timer = setInterval(() => void refreshLegacyStripeKeyring(), REFRESH_MS);
-    state().timer.unref();
+  const keyringState = state();
+  if (!keyringState.timer) {
+    keyringState.timer = setInterval(() => void refreshLegacyStripeKeyring(), REFRESH_MS);
+    keyringState.timer.unref();
   }
   await refreshLegacyStripeKeyring();
 }
