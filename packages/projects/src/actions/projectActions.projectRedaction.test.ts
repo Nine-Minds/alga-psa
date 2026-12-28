@@ -5,6 +5,7 @@ const h = vi.hoisted(() => ({
   enrichedInput: [] as any[],
   decision: { allowed: true, redactedFields: ['*'] },
   update: vi.fn(),
+  findUser: vi.fn(),
   decide: vi.fn(),
   tenant: 'tenant',
   taskName: 'Private task name',
@@ -47,7 +48,7 @@ vi.mock('@alga-psa/authorization/projectReadAuthorization', async importOriginal
 }));
 vi.mock('@alga-psa/user-composition/actions/userQueryActions', () => ({
   getAllUsers: async () => [],
-  findUserById: async () => null,
+  findUserById: h.findUser,
 }));
 vi.mock('../models/projectTask', () => ({ default: {
   getTasks: async () => [{ task_id: 'task-1', task_name: h.taskName }],
@@ -71,6 +72,7 @@ describe('project list/detail authorization and enrichment', () => {
     h.enrichedInput = [];
     h.decision = { allowed: true, redactedFields: ['*'] };
     h.update.mockReset();
+    h.findUser.mockReset().mockResolvedValue({ user_id: 'u1', first_name: 'Private manager' });
     h.tenant = 'tenant';
     h.decide.mockReset().mockImplementation(async () => h.decision);
   });
@@ -85,6 +87,23 @@ describe('project list/detail authorization and enrichment', () => {
       expect(project).not.toHaveProperty('description');
       expect(project).not.toHaveProperty('client_id');
       expect(project).not.toHaveProperty('client_name');
+    }
+  });
+
+  it.each(['assigned_user_name', 'users.first_name'])('guards the assignee lookup for %s', async (field) => {
+    for (const read of [getProjectMetadata, getProjectDetails]) {
+      h.decision.redactedFields = [field];
+      h.findUser.mockClear();
+      const hidden = await read('p1');
+      expect(hidden).toMatchObject({ assignedUser: null });
+      expect(hidden).not.toHaveProperty('project.assigned_to');
+      expect(JSON.stringify(hidden)).not.toContain('Private manager');
+      expect(h.findUser).not.toHaveBeenCalled();
+      expect(h.enrichedInput[0]).not.toHaveProperty('assigned_to');
+
+      h.decision.redactedFields = [];
+      expect(await read('p1')).toMatchObject({ assignedUser: { user_id: 'u1', first_name: 'Private manager' } });
+      expect(h.findUser).toHaveBeenCalledWith('u1');
     }
   });
 

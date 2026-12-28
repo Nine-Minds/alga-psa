@@ -103,6 +103,19 @@ describe('dependency endpoint project authorization and projection', () => {
     });
   });
 
+  it.each(['tasks.task_name', 'fields.project_tasks.task_name', 'fields.values.task_name'])(
+    'masks names through the canonical %s alias',
+    async (field) => {
+      state.decisions.set('p3', { allowed: true, redactedFields: [field] });
+      const result = await getTaskDependencies('request');
+      expect(result.predecessors[1]).toMatchObject({
+        predecessor_task_name: '',
+        predecessor_task: { task_name: '', wbs_code: '1.8' },
+      });
+      expect(JSON.stringify(result)).not.toContain('Redact name');
+    },
+  );
+
   it('suppresses wildcard protected endpoints while retaining unrestricted endpoint metadata', async () => {
     state.decisions.set('p2', { allowed: true, redactedFields: ['*'] });
 

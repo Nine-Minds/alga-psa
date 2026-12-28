@@ -58,6 +58,7 @@ import { assertProjectCreateAllowed, createProjectReadAuthorizer, readProjectRec
 import { resolveProjectDeletionEffects, type ProjectDeletionRoot } from '../lib/projectDeletionFootprint';
 import { assertProjectChildFieldsWritable, assertProjectFieldsWritable, authorizeAndProjectProjectRecords, authorizeProjectRecordsForDisplay, isProjectChildFieldRedacted, isProjectFieldRedacted, isWholeProjectRedacted, projectAuthorizedRecord, projectRecord, PROJECT_SEARCH_INDEX_FIELD_SOURCES, PROJECT_SEARCH_INDEX_TYPES, type ProjectReadDecision } from '../lib/projectReadProjection';
 import { projectFamilyRow, projectFamilyRows } from '../lib/projectFamilyProjection';
+import { isRecordFieldHidden } from '@alga-psa/authorization/recordProjection';
 import { resolveResourceSurface } from '@alga-psa/authorization/recordCreateAuthorization';
 import { countActiveStockClaims } from '@alga-psa/inventory/lib/staging';
 
@@ -356,10 +357,12 @@ async function filterAuthorizedProjects<T extends Partial<IProject>>(
 /** Loads display fields only after the project is authorized and its lookup keys are projected. */
 async function readProjectDetail(trx: Knex.Transaction, tenant: string, user: IUserWithRoles, projectId: string) {
     const { project, decision } = await readProjectRecord(trx, tenant, user, projectId);
-    const [enriched] = await ProjectModel.enrichDisplayData(trx, tenant, [project]);
+    const showAssignedUser = !isRecordFieldHidden('project', 'assigned_user_name', decision.redactedFields);
+    const { assigned_to, ...withoutAssignee } = project;
+    const [enriched] = await ProjectModel.enrichDisplayData(trx, tenant, [showAssignedUser ? project : withoutAssignee]);
     const projected = projectAuthorizedRecord(enriched, decision);
     if (!projected) throw new Error('Permission denied: Cannot read project');
-    const assignedUser = projected.assigned_to ? await findUserById(projected.assigned_to) || null : null;
+    const assignedUser = showAssignedUser && assigned_to ? await findUserById(assigned_to) || null : null;
     const contact = projected.contact_name ? { full_name: projected.contact_name } : undefined;
     return { project: projected, assignedUser, contact, projectRedactions: decision.redactedFields };
 }
