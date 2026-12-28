@@ -3,7 +3,7 @@
 import { withAuth } from '@alga-psa/auth';
 import { getConnection } from '@alga-psa/db';
 import {
-  acknowledgeConversationMessages, getConversationKind, INTERNAL_CONVERSATION_KIND,
+  acknowledgeConversationMessages, countOpenEmailConversations, getConversationKind, INTERNAL_CONVERSATION_KIND,
   isConversationError, isTicketConversationsOpen, listConversationAttention, listConversations, publishConversationMessage,
   resolveConversationAccess, setConversationFollowing, setConversationStatus,
   type Conversation, type ConversationAttention, type ConversationAudience, type ConversationErrorCode,
@@ -131,3 +131,8 @@ export const setTicketConversationStatus = withAuth(async (
 ): Promise<TicketConversationAttentionResult> =>
   attentionResult(async () => setConversationStatus(await getConnection(tenant),
     { tenant, userId: user.user_id }, ticketConversationOwner(tenant, ticketId), conversationId, status)));
+
+export const countOpenTicketEmailConversations = withAuth(async (
+  user, { tenant }, ticketId: string,
+): Promise<number> =>
+  countOpenEmailConversations(await getConnection(tenant), { tenant, userId: user.user_id }, ticketConversationOwner(tenant, ticketId)));

@@ -5081,6 +5081,7 @@
           "link": "Link",
           "product": "Produto"
         },
+        "description": "O que uma origem leu, execução por execução: páginas em preparação, linhas rejeitadas e observações, além dos contratos afetados.",
         "loading": "Carregando histórico de execuções, páginas em preparação e observações...",
         "noObservations": "Nenhuma observação armazenada para esta origem ainda.",
         "noRuns": "Nenhuma execução de ingestão registrada para esta origem ainda.",
@@ -5218,7 +5219,8 @@
         "stale": "Desatualizado",
         "removed": "Removido"
       }
-    }
+    },
+    "heading": "Configurações de integrações"
   },
   "orgChart": {
     "emptyState": "Nenhum usuário disponível.",

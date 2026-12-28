@@ -68,6 +68,18 @@ function drafts(db: Db, owner: ConversationOwnerRef) {
   return tenantDb(db, owner.tenant).table('conversation_drafts');
 }
 
+/** Only call with conversation IDs already authorized for this actor and owner. */
+export async function activeDraftDestinations(
+  db: Db, actor: ConversationActor, owner: ConversationOwnerRef, readableIds: string[],
+): Promise<Set<string>> {
+  const rows: Array<{ conversation_id: string }> = await drafts(db, owner)
+    .where({ owner_type: owner.ownerType, owner_id: owner.ownerId, author_id: actor.userId })
+    .whereIn('conversation_id', readableIds)
+    .whereNotNull('content')
+    .select('conversation_id');
+  return new Set(rows.map(({ conversation_id }) => conversation_id));
+}
+
 function requireActive(row: DraftRow | undefined, revision: number): DraftRow & { content: string } {
   if (!row || row.revision !== revision || row.content === null) {
     throw new ConversationError('CONVERSATION_DRAFT_CONFLICT');
@@ -105,8 +117,8 @@ async function writeDraftRevision(
     parent_comment_id: string | null;
     selected_files: string | null;
     extension_fields: string | null;
-    provenance: null;
-  },
+    provenance?: string | null;
+  }, requireEmpty = false,
 ): Promise<number> {
   return db.transaction(async (trx) => {
     await authorize(trx, actor, owner, conversationId);
@@ -118,7 +130,9 @@ async function writeDraftRevision(
       }).onConflict(['tenant', 'owner_type', 'owner_id', 'author_id', 'conversation_id']).ignore().returning('revision');
       if (!saved) throw new ConversationError('CONVERSATION_DRAFT_CONFLICT');
     } else {
-      const updated = await drafts(trx, owner).where(key).where('revision', expectedRevision).update(update);
+      const current = drafts(trx, owner).where(key).where('revision', expectedRevision);
+      if (requireEmpty) current.whereNull('content');
+      const updated = await current.update(update);
       if (updated !== 1) throw new ConversationError('CONVERSATION_DRAFT_CONFLICT');
     }
     // The unique check or update can wait for a competing writer.
@@ -130,6 +144,28 @@ async function writeDraftRevision(
 export async function saveConversationDraft(
   db: Db, actor: ConversationActor, owner: ConversationOwnerRef, conversationId: string | null,
   input: SaveConversationDraftInput,
+): Promise<number> {
+  return saveDraft(db, actor, owner, conversationId, input);
+}
+
+/** Server-authored provenance stays outside the ordinary draft payload. */
+export async function savePreparedConversationDraft(
+  db: Db, actor: ConversationActor, owner: ConversationOwnerRef, conversationId: string | null,
+  input: { content: string; expectedRevision: number; confirmedReplacementRevision?: number },
+  provenance: Readonly<Record<string, DraftExtensionValue>>,
+): Promise<number> {
+  return saveDraft(db, actor, owner, conversationId, {
+    expectedRevision: input.expectedRevision,
+    payload: { content: input.content, parentCommentId: null, selectedFileIds: [], extensionFields: {} },
+  }, {
+    provenance: JSON.stringify(provenance),
+    requireEmpty: input.confirmedReplacementRevision !== input.expectedRevision,
+  });
+}
+
+async function saveDraft(
+  db: Db, actor: ConversationActor, owner: ConversationOwnerRef, conversationId: string | null,
+  input: SaveConversationDraftInput, prepared?: { provenance: string; requireEmpty: boolean },
 ): Promise<number> {
   assertRevision(input?.expectedRevision);
   const payload = input?.payload;
@@ -146,8 +182,9 @@ export async function saveConversationDraft(
   return writeDraftRevision(db, actor, owner, conversationId, input.expectedRevision, {
     content: payload.content,
     parent_comment_id: payload.parentCommentId, selected_files: JSON.stringify(payload.selectedFileIds),
-    extension_fields: JSON.stringify(payload.extensionFields), provenance: null,
-  });
+    extension_fields: JSON.stringify(payload.extensionFields),
+    ...(prepared && { provenance: prepared.provenance }),
+  }, prepared?.requireEmpty);
 }
 
 export async function discardConversationDraft(

@@ -67,7 +67,10 @@ anonymized fixtures.
 
 The generic spreadsheet converter, driven by a JSON config from the CLI
 (`alga-migrate csv <config.json>`) or the `convertSpreadsheetsToAmp` API.
-Files may be `.csv` (parsed with papaparse) or `.xlsx` (first worksheet,
+Files may be `.csv` (parsed with papaparse after `@alga-psa/core/csvFile` detects
+the encoding — UTF-8, Windows-1252, UTF-16 LE/BE — and the separator; read failures
+are typed `csv_empty`, `csv_no_header`, `csv_column_count`, `csv_unclosed_quote` or
+`csv_encoding`) or `.xlsx` (first worksheet,
 header row first; parsed with exceljs — cells are read as values, formulas
 are never evaluated). File paths resolve relative to the config file.
 
@@ -137,6 +140,19 @@ alongside the file IDs or connection. For pull recount and start requests,
 send the field at the top level or inside `pullOptions`. Omitted options keep
 their saved values. Set `since` to `null` to clear the date, or send an empty
 array to clear `excludeBoards` or `excludeRecordTypes`.
+
+For a generic spreadsheet (`sourceType: "generic"` with an `entityType`), the
+Settings dialog first calls `POST /api/migrations/jobs/inspect`. The request body
+is the file, with `x-amp-file-name` and `x-amp-entity-type` headers. The route
+writes nothing and returns `headers`, `sampleRows`, the proposed `mapping`, the
+detected CSV `format` and the tenant `defaultCurrency`. Send the confirmed mapping
+(source header → field; omitted headers are kept in `extension_json`) as
+`columnMapping` on `POST /api/migrations/jobs`. It is checked against the entity
+type's fields and required fields
+(`@alga-psa/migration-connectors/spreadsheetMapping`), refused with
+`AMP_SPREADSHEET_MAPPING_INVALID` when invalid or sent with a connection, and
+stored in `migration_jobs.column_mapping` so retries reuse it. Without it,
+header names decide. Both routes require `import_export:manage`.
 
 Downloading a source file that can contain rates requires `billing:read`, like
 the deferred prices CSV. This covers ConnectWise products and agreements, MSP

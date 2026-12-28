@@ -2675,7 +2675,10 @@
     "workflow": "Torna al workflow",
     "workflowEvents": "Torna agli eventi",
     "deadLetter": "Torna ai messaggi non recapitabili",
-    "tasks": "Torna alle attività"
+    "tasks": "Torna alle attività",
+    "accountingIntegrations": "Torna alle integrazioni contabili",
+    "telephonyProviders": "Torna ai fornitori di telefonia",
+    "integrationProviders": "Torna a Google e Microsoft"
   },
   "treeSelect": {
     "includeCategory": "Includi categoria",

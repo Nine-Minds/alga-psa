@@ -7,8 +7,6 @@
         "description": "Anslut din personliga Google- eller Microsoft-kalender för att synkronisera schemaposter som du är tilldelad. Händelser som du skapar i Alga visas i din externa kalender när du är tilldelad dem."
       },
       "buttons": {
-        "googleCalendar": "Google Kalender",
-        "outlookCalendar": "Outlook-kalender",
         "addGoogleCalendar": "Lägg till Google Kalender",
         "addOutlookCalendar": "Lägg till Outlook-kalender"
       },
@@ -107,6 +105,9 @@
       },
       "errors": {
         "notAuthorized": "OAuth-auktoriseringen har ännu inte slutförts för den här kalenderanslutningen. Öppna dess inställningar och klicka på Auktorisera. Synkronisera sedan igen."
+      },
+      "connection": {
+        "description": "Hur den här kalendern är ansluten, i vilken riktning den synkroniseras och när den senast synkroniserades."
       }
     },
     "sync": {

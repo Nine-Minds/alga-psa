@@ -135,6 +135,14 @@ describe('shouldSkipApiKeyAuth', () => {
     expect(shouldSkipApiKeyAuth('/api/tickets/ticket-123/comments')).toBe(false);
   });
 
+  it('delegates the single-ticket close warning to session authentication', () => {
+    expect(shouldSkipApiKeyAuth('/api/tickets/ticket-123/open-email-conversations')).toBe(true);
+    expect(shouldSkipApiKeyAuth('/api/tickets/ticket-123/open-email-conversations-extra')).toBe(false);
+    expect(shouldSkipApiKeyAuth('/api/tickets/ticket-123/open-email-conversations/extra')).toBe(false);
+    expect(shouldSkipApiKeyAuth('/api/tickets/ticket-123/extra/open-email-conversations')).toBe(false);
+    expect(shouldSkipApiKeyAuth('/api/tickets/open-email-conversations')).toBe(false);
+  });
+
   it('allows the Level.io webhook route (X-Alga-Webhook-Secret authenticated in-route)', () => {
     expect(shouldSkipApiKeyAuth('/api/webhooks/levelio')).toBe(true);
     expect(shouldSkipApiKeyAuth('/api/webhooks/levelio/')).toBe(true);

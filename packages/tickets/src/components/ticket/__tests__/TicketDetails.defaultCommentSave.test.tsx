@@ -45,8 +45,19 @@ vi.mock('next-auth/react', () => ({
   useSession: () => ({ data: { user: { id: 'user-1' } } }),
 }));
 
+const warningToast = vi.hoisted(() => vi.fn());
+const served = vi.hoisted(() => ({ enabled: false }));
+
+vi.mock('@alga-psa/ui/hooks/useCapability', () => ({
+  useCapability: () => ({ enabled: served.enabled, admitted: false, resolved: true }),
+}));
+
+vi.mock('../../../actions/ticketConversationActions', () => ({
+  listTicketConversations: vi.fn().mockResolvedValue([]),
+}));
+
 vi.mock('react-hot-toast', () => ({
-  toast: { success: vi.fn(), error: vi.fn() },
+  toast: Object.assign(warningToast, { success: vi.fn(), error: vi.fn() }),
 }));
 
 vi.mock('@alga-psa/core', () => ({
@@ -140,6 +151,10 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   }),
   useTranslation: () => ({
     t: (key: string, fallback?: string | Record<string, unknown>) => {
+      if (key === 'navigator.openEmailWarning' && typeof fallback === 'object') {
+        const count = fallback.count;
+        return count === 1 ? '1 email conversation is still open.' : `${count} email conversations are still open.`;
+      }
       if (fallback && typeof fallback === 'object') {
         const value = (fallback as Record<string, unknown>).defaultValue;
         return typeof value === 'string' ? value : key;
@@ -347,6 +362,8 @@ describe('TicketDetails default comment save (hosts that supply no handler)', ()
 
   afterEach(() => {
     cleanup();
+    served.enabled = false;
+    vi.unstubAllGlobals();
   });
 
   async function submit(
@@ -510,8 +527,32 @@ describe('TicketDetails default comment save (hosts that supply no handler)', ()
     });
   });
 
-  it('posts a plain comment with no status rider when nothing was picked', async () => {
+  it.each([0, 2, 'unresolved'] as const)('keeps status-after-posting independent of advisory count %s', async (count) => {
+    served.enabled = true;
+    const fetchCount = vi.fn(async () => count === 'unresolved'
+      ? new Promise<Response>(() => {})
+      : Response.json({ count }));
+    vi.stubGlobal('fetch', fetchCount);
+    await act(async () => { renderAsDrawerHost(); });
+    expect(fetchCount).not.toHaveBeenCalled();
+    await act(async () => { conversationProps.onNewCommentContentChange(commentBlocks); });
+    await act(async () => {
+      expect(await conversationProps.onAddNewComment(false, true, 'status-closed')).toBe(true);
+    });
+    expect(fetchCount).toHaveBeenCalledExactlyOnceWith(
+      '/api/tickets/ticket-1/open-email-conversations', expect.objectContaining({ cache: 'no-store' }),
+    );
+    expect(addTicketCommentForCurrentUserMock.mock.calls[0][9]).toMatchObject({ statusId: 'status-closed' });
+    if (count === 2) expect(warningToast).toHaveBeenCalledExactlyOnceWith('2 email conversations are still open.', expect.any(Object));
+    else expect(warningToast).not.toHaveBeenCalled();
+  });
+
+  it('posts a plain comment with no status rider or warning lookup when nothing was picked', async () => {
+    served.enabled = true;
+    const fetchCount = vi.fn();
+    vi.stubGlobal('fetch', fetchCount);
     expect(await submit(false, null)).toBe(true);
+    expect(fetchCount).not.toHaveBeenCalled();
     expect(addTicketCommentForCurrentUserMock).toHaveBeenCalledTimes(1);
     expect(addTicketCommentForCurrentUserMock.mock.calls[0][9]).toBeUndefined();
     expect(createCommentMock).not.toHaveBeenCalled();

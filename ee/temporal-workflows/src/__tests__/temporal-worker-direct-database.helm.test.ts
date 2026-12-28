@@ -21,6 +21,12 @@ function environment(documents: any[], kind = 'Deployment'): Record<string, any>
   return Object.fromEntries(container.env.map((entry: any) => [entry.name, entry]));
 }
 
+it('keeps maintenance tracker retirement off until the deployment opts in', () => {
+  const setting = 'ALGA_RETIRE_LEGACY_MAINTENANCE_TRACKERS';
+  expect(environment(render(chartPath))[setting].value).toBe('false');
+  expect(environment(render(chartPath, ['--set', 'maintenanceTrackerRetirement.enabled=true']))[setting].value).toBe('true');
+});
+
 describe('temporal-worker direct database Helm rendering', () => {
   it('uses the same direct endpoint as alga-core, distinct from the appliance pool', () => {
     const worker = environment(render(chartPath, [
