@@ -1578,7 +1578,6 @@
       "textPlaceholder": "Valor",
       "removeValue": "Quitar valor",
       "addValue": "Añadir valor",
-      "builderUnavailable": "El generador solo puede mostrar condiciones que sean una lista de comprobaciones de campos unidas todas con “y” o todas con “o”.",
       "modes": {
         "builder": "Generador",
         "expression": "Expresión"

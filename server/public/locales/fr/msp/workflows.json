@@ -1578,7 +1578,6 @@
       "textPlaceholder": "Valeur",
       "removeValue": "Supprimer la valeur",
       "addValue": "Ajouter une valeur",
-      "builderUnavailable": "Le générateur ne peut afficher que les conditions constituées d’une liste de vérifications de champs reliées uniquement par « et » ou uniquement par « ou ».",
       "modes": {
         "builder": "Générateur",
         "expression": "Expression"

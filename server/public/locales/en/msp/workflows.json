@@ -1456,7 +1456,6 @@
       "textPlaceholder": "Value",
       "removeValue": "Remove value",
       "addValue": "Add value",
-      "builderUnavailable": "The builder can only show conditions that are a list of field checks joined by all \"and\" or all \"or\".",
       "modes": {
         "builder": "Builder",
         "expression": "Expression"

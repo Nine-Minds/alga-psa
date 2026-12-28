@@ -1270,7 +1270,7 @@
     "ui-raw-button": 4
   },
   "server/src/components/settings/general/CustomThemeEditor.tsx": {
-    "ui-raw-button": 2
+    "ui-raw-button": 1
   },
   "server/src/components/settings/general/SignInPagePreview.tsx": {
     "ui-settings-group": 1

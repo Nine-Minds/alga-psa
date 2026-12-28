@@ -1578,7 +1578,6 @@
       "textPlaceholder": "Wartość",
       "removeValue": "Usuń wartość",
       "addValue": "Dodaj wartość",
-      "builderUnavailable": "Kreator może pokazywać tylko warunki będące listą sprawdzeń pól połączonych wyłącznie przez \"and\" lub wyłącznie przez \"or\".",
       "modes": {
         "builder": "Kreator",
         "expression": "Wyrażenie"
