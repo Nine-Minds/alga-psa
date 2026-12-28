@@ -5189,13 +5189,21 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
 
     it('keeps the refusal on the execute path for a flag-off processing claim', async () => {
       featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, false);
-      const { autopay, attemptId, attempt, payments, payElsewhere } = await seedOrdinaryProcessingAttempt();
-      await attempt().update({ submission_pending: false });
-      await payElsewhere();
-      const ledger = await payments();
-      await expect(autopay.executeAttempt(attemptId)).rejects.toThrow();
+      const { autopay, attemptId, attempt, payments } = await seedOrdinaryProcessingAttempt();
+      // Past the replay window, execution reconciles the claim instead of resubmitting it.
+      await attempt().update({ submission_pending: null, updated_at: db.raw("now() - interval '25 hours'") });
+      const { PaymentService } = await import('../../../../ee/server/src/lib/payments/PaymentService');
+      const posting = vi.spyOn(PaymentService.prototype, 'recordAutoPaySuccess')
+        .mockResolvedValue({ success: false, error: 'Posting refused' } as any);
+      try {
+        await expect(autopay.executeAttempt(attemptId)).rejects.toThrow('Posting refused');
+        expect(posting).toHaveBeenCalledOnce();
+      } finally {
+        posting.mockRestore();
+      }
       expect(await attempt().first()).toMatchObject({ status: 'processing' });
-      expect(await payments()).toEqual(ledger);
+      expect(await payments()).toEqual([]);
+      expect(directPayment.charge).not.toHaveBeenCalled();
     });
 
     it('leaves a verified attempt unsettled when posting is refused', async () => {
