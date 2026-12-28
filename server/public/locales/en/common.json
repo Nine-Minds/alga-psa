@@ -142,6 +142,7 @@
     "printOptions": "Print options",
     "resetPrintOptions": "Reset print options",
     "share": "Share",
+    "moreActions": "More actions",
     "done": "Done",
     "continue": "Continue",
     "printSelected": "Print selected ({{count}})",
