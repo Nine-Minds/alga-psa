@@ -1,5 +1,6 @@
 import { beforeAll, beforeEach, afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
+import { addDays, format } from 'date-fns';
 import { v4 as uuidv4 } from 'uuid';
 import { tenantDb } from '@alga-psa/db';
 
@@ -650,13 +651,9 @@ describe('Appointment Availability Integration Tests', () => {
     it('blocks portal booking on the exact dates created by the exception range', async () => {
       const { serviceId, userId } = await setupTestData(db, tenantId);
       const monday = getNextWeekday(1);
-      const nextMonday = new Date(monday);
-      nextMonday.setDate(monday.getDate() + 7);
-      const thirdMonday = new Date(monday);
-      thirdMonday.setDate(monday.getDate() + 14);
-      const start = monday.toISOString().slice(0, 10);
-      const end = nextMonday.toISOString().slice(0, 10);
-      const outside = thirdMonday.toISOString().slice(0, 10);
+      const start = format(monday, 'yyyy-MM-dd');
+      const end = format(addDays(monday, 7), 'yyyy-MM-dd');
+      const outside = format(addDays(monday, 14), 'yyyy-MM-dd');
       const slots = (date: string) => getAvailableTimeSlots(tenantId, date, serviceId, 60, userId);
 
       expect(await slots(start)).not.toHaveLength(0);
