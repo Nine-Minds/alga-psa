@@ -1,3 +1,4 @@
+import { reconcileConversationMessageEvents } from '@alga-psa/conversations/server';
 import { mainStreamCommentSql } from '@alga-psa/shared/lib/commentAudience';
 import { cleanupCommentAttachmentDrafts } from './cleanupCommentAttachmentDrafts';
 import { dispatchCommentPublication, resolveCommentAuthorDisplay } from '@shared/lib/ticketCommentAttachments';
@@ -138,6 +139,11 @@ export async function publishScheduledCommentHandler(data: PublishScheduledComme
 /** Re-arms persisted future schedules and immediately catches up overdue rows. */
 export async function reconcileScheduledCommentPublications(rearmFutureSchedules = true, tenantId?: string): Promise<void> {
   const root = await getConnection(null);
+  try {
+    await reconcileConversationMessageEvents(root, tenantId);
+  } catch {
+    console.error('Conversation workflow event recovery failed', { tenantId });
+  }
   const scope = (query: any) => { if (tenantId) query.where('tenant', tenantId); };
   const rows = await root('comments').modify(scope).where({ publish_state: 'scheduled' }).whereNull('deleted_at')
     .select('tenant', 'comment_id', 'ticket_id', 'scheduled_publish_at', 'schedule_job_id');

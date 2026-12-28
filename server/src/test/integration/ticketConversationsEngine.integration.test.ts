@@ -1,5 +1,5 @@
 /**
- * T002, T006, T008, T009, the mutation portion of T010, and T011 against migrated PostgreSQL.
+ * T002, T006, T008, T009, the mutation portion of T010, T011, T012 and T016 against migrated PostgreSQL.
  */
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import knexFactory, { type Knex } from 'knex';
@@ -12,10 +12,20 @@ import { registerFeatureFlagChecker } from '@alga-psa/core';
 import { evaluateCapability, invalidateCapability } from '@alga-psa/core/capability';
 import { withTransaction } from '@alga-psa/db';
 import {
+  convertToWorkflowEvent, EventSchemas, getWorkflowEventSchemaRef, workflowEventPayloadSchemas,
+  type Event,
+} from '@alga-psa/event-schemas';
+import {
+  filterVisibleWorkflowEvents, filterVisibleWorkflowSchemaRefs, getHiddenWorkflowEventTypes,
+  isWorkflowEventVisibleForTenant,
+} from '../../../../ee/packages/workflows/src/lib/featureGatedEvents';
+import {
+  consumePreparedConversationDraft, discardConversationDraft, getConversationDraft, publishConversationDraft,
+  registerConversationDraftExtensionField, saveConversationDraft,
   assertConversationPostable, createConversation, getConversation, isTicketConversationsOpen, listConversations, publishConversationMessage, registerConversationKind, unregisterConversationKind,
-  registerSharedConversationAccessProvider, requireTicketConversations, resolveConversationAccess,
+  registerSharedConversationAccessProvider, reconcileConversationMessageEvents, requireTicketConversations, resolveConversationAccess,
   ticketConversationParticipants, unregisterConversationAccessProvider, unregisterSharedConversationAccessProvider,
-  type ConversationActor, type ConversationOwnerRef, type CreateConversationInput,
+  type SaveConversationDraftInput, type ConversationActor, type ConversationOwnerRef, type CreateConversationInput,
 } from '@alga-psa/conversations/server';
 import { updateComment, deleteComment } from '@alga-psa/tickets/actions/comment-actions/commentActions';
 import { getCommentsReactionsBatch, toggleCommentReaction } from '@alga-psa/tickets/actions/comment-actions/commentReactionActions';
@@ -33,6 +43,11 @@ import {
   type CreateTicketConversationInput, type TicketConversationPublicationResult,
 } from '@alga-psa/tickets/actions/ticketConversationActions';
 
+import {
+  consumePreparedTicketConversationDraft, discardTicketConversationDraft, getTicketConversationDraft,
+  publishTicketConversationDraft, saveTicketConversationDraft,
+} from '@alga-psa/tickets/actions/ticketConversationDraftActions';
+
 vi.mock('../../../../ee/server/src/lib/conversations/registerEmailConversationKind', () => {
   throw new Error('Community boot loaded the Enterprise email registration');
 });
@@ -41,7 +56,12 @@ vi.mock('@alga-psa/ee-email-conversations', () => {
 });
 
 const effects = vi.hoisted(() => ({
-  publishEvent: vi.fn(), sendEventEmail: vi.fn(), enqueue: vi.fn(), liveUpdate: vi.fn(), commentEvent: vi.fn(),
+  publishEvent: vi.fn(),
+  publishStoredWorkflowEvent: vi.fn(),
+  sendEventEmail: vi.fn(),
+  enqueue: vi.fn(),
+  liveUpdate: vi.fn(),
+  commentEvent: vi.fn(),
 }));
 vi.mock('@alga-psa/tickets/lib/liveUpdates', async (load) => ({
   ...await load<typeof import('@alga-psa/tickets/lib/liveUpdates')>(),
@@ -57,6 +77,7 @@ vi.mock('@alga-psa/db/commentEventRegistry', async (load) => ({
 vi.mock('@alga-psa/event-bus/publishers', async (load) => ({
   ...await load<typeof import('@alga-psa/event-bus/publishers')>(),
   publishEvent: effects.publishEvent,
+  publishStoredWorkflowEvent: effects.publishStoredWorkflowEvent,
 }));
 vi.mock('../../lib/notifications/EventEmailRetryQueue', async (load) => ({
   ...await load<typeof import('../../lib/notifications/EventEmailRetryQueue')>(),
@@ -178,6 +199,8 @@ async function makeSeat(tenant: string, clientId: string, boardId: string): Prom
   });
   await insert('co_managed_seat_board_scopes', { tenant, arrangement_id: arrangementId, board_id: boardId, can_create: true });
   await db.transaction(async (trx) => {
+    // The seat invitation sets the marker before inserting the assignment on Citus.
+    await trx('users').where({ tenant, user_id: seat.userId }).update({ seat_reader: true });
     await retainBuiltinResolverSubject(trx, { tenant, userId: seat.userId }, CO_MANAGED_SEAT_RESOLVER_ID);
     await trx('co_managed_seat_assignments').insert({
       tenant, assignment_id: randomUUID(), arrangement_id: arrangementId, user_id: seat.userId, state: 'active',
@@ -239,8 +262,10 @@ afterAll(async () => {
 
 beforeEach(() => {
   harness.session = null;
+  effects.publishStoredWorkflowEvent.mockReset();
   flagOn = true;
   delete process.env.FORCE_CAPABILITIES;
+  for (const effect of Object.values(effects)) effect.mockClear();
   registerFeatureFlagChecker(async (flag) => flag === 'ticket-conversations' && flagOn);
   registerTicketConversationAccess();
   invalidateCapability('ticket-conversations');
@@ -1172,6 +1197,7 @@ describe('named publication receipts', () => {
     expect(child.threadId).toBe(root.threadId);
     expect(child.commentId).not.toBe(root.commentId);
     const before = await publicationState(tenant);
+    expect(effects.publishStoredWorkflowEvent).toHaveBeenCalledTimes(2);
     expect(before.map((records) => records.length)).toEqual([2, 1, 2]);
     expect(before[1][0].reply_count).toBe(1);
 
@@ -1187,6 +1213,7 @@ describe('named publication receipts', () => {
     expect(await post()).toEqual({ ok: false, code: 'CONVERSATION_NOT_FOUND' });
     expect(await reply()).toEqual({ ok: false, code: 'CONVERSATION_NOT_FOUND' });
     expect(await publicationState(tenant)).toEqual(before);
+    expect(effects.publishStoredWorkflowEvent).toHaveBeenCalledTimes(2);
 
     const foreign = await world();
     signIn(foreign.tech);
@@ -1220,6 +1247,7 @@ describe('named publication receipts', () => {
     }
     expect(await publicationState(tenant)).toEqual(before);
     expect(await publicationState(foreign.tenant)).toEqual(foreignBefore);
+    expect(effects.publishStoredWorkflowEvent).not.toHaveBeenCalled();
   });
 
   it('rolls back a claimed operation and root thread when the message insert fails, then accepts the same operation', async () => {
@@ -1236,6 +1264,7 @@ describe('named publication receipts', () => {
         .rejects.toMatchObject({ code: '23514', constraint: 'reject_s7_fixture' });
       expect(await publicationState(tenant, trx)).toEqual(before);
       await trx.raw('ALTER TABLE comments DROP CONSTRAINT reject_s7_fixture');
+      expect(effects.publishStoredWorkflowEvent).not.toHaveBeenCalled();
     });
 
     signIn(tech);
@@ -1304,6 +1333,7 @@ describe('T009: named publications leave the ticket stream, operations and email
       db.removeListener('query', captureMutation);
     }
     expect([...new Set(mutations)].sort()).toEqual(['comment_threads', 'comments', 'conversation_message_publications']);
+    expect(effects.publishStoredWorkflowEvent).toHaveBeenCalledTimes(2);
     expect(effects.publishEvent).not.toHaveBeenCalled();
     expect(effects.sendEventEmail).not.toHaveBeenCalled();
     expect(effects.enqueue).not.toHaveBeenCalled();
@@ -1330,6 +1360,459 @@ describe('T009: named publications leave the ticket stream, operations and email
     expect(after).toEqual(before);
     expect((after[9] as Array<{ comment_id: string }>).map((comment) => comment.comment_id).sort())
       .toEqual([native.root, native.reply].sort());
+  });
+});
+
+const draftInput = (expectedRevision: number, content = 'Private note', parentCommentId: string | null = null):
+SaveConversationDraftInput => ({
+  expectedRevision, payload: { content, parentCommentId, selectedFileIds: [], extensionFields: {} },
+});
+const draftConflict = { code: 'CONVERSATION_DRAFT_CONFLICT' };
+const operationConflict = { code: 'CONVERSATION_OPERATION_CONFLICT' };
+
+describe('T012: private revisioned drafts', () => {
+  it('saves the full payload, advances independently of other posts, and retains a cleared tombstone', async () => {
+    const { owner, tech, tenant } = await world();
+    const conversationId = await storeRow(owner);
+    const colleague = await createUser(tenant);
+    const root = await publishConversationMessage(appDb, colleague, owner, conversationId, messageInput(), null);
+    registerConversationDraftExtensionField('testSelection', (value) => typeof value === 'boolean');
+    const draft = draftInput(0, 'My reply', root.commentId);
+    draft.payload.selectedFileIds = [randomUUID()];
+    draft.payload.extensionFields = { testSelection: true };
+
+    signIn(tech);
+    const ticket = owner.ownerId;
+    expect(await getTicketConversationDraft(ticket, conversationId)).toEqual({ ok: true, result: { revision: 0, payload: null } });
+    expect(await saveTicketConversationDraft(ticket, conversationId, draft)).toEqual({ ok: true, result: 1 });
+    expect(await getTicketConversationDraft(ticket, conversationId))
+      .toEqual({ ok: true, result: { revision: 1, payload: draft.payload } });
+
+    await publishConversationMessage(appDb, colleague, owner, conversationId, messageInput(), root.commentId);
+    expect(await saveTicketConversationDraft(ticket, conversationId, { ...draft, expectedRevision: 1 }))
+      .toEqual({ ok: true, result: 2 });
+    expect(await saveTicketConversationDraft(ticket, conversationId, draftInput(1, 'Stale')))
+      .toEqual({ ok: false, ...draftConflict });
+    expect(await getTicketConversationDraft(ticket, conversationId))
+      .toEqual({ ok: true, result: { revision: 2, payload: draft.payload } });
+
+    const scope = { tenant, author_id: tech.userId, owner_id: ticket, conversation_id: conversationId };
+    const { draft_id } = await db('conversation_drafts').where(scope).first('draft_id');
+    expect(await discardTicketConversationDraft(ticket, conversationId, 2)).toEqual({ ok: true, result: 3 });
+    expect(await db('conversation_drafts').where(scope).first()).toMatchObject({
+      draft_id, revision: 3, content: null, parent_comment_id: null, selected_files: null, extension_fields: null, provenance: null,
+    });
+    expect(await saveTicketConversationDraft(ticket, conversationId, { ...draft, expectedRevision: 2 }))
+      .toEqual({ ok: false, ...draftConflict });
+    expect(await saveTicketConversationDraft(ticket, conversationId, draftInput(3, 'Intentional new draft')))
+      .toEqual({ ok: true, result: 4 });
+  });
+
+  it('fences a delayed first autosave when discard arrives first', async () => {
+    const { owner, tech } = await world();
+    const conversationId = await storeRow(owner);
+    expect(await discardConversationDraft(appDb, tech, owner, conversationId, 0)).toBe(1);
+    await expect(saveConversationDraft(appDb, tech, owner, conversationId, draftInput(0))).rejects.toMatchObject(draftConflict);
+    expect(await getConversationDraft(appDb, tech, owner, conversationId)).toEqual({ revision: 1, payload: null });
+    expect(await saveConversationDraft(appDb, tech, owner, conversationId, draftInput(1))).toBe(2);
+  });
+
+  it.each(['named', 'main'])('serializes first and subsequent saves for the %s destination', async (destination) => {
+    const { owner, tech, tenant } = await world();
+    const conversationId = destination === 'named' ? await storeRow(owner) : null;
+    for (const expectedRevision of [0, 1]) {
+      const results = await Promise.allSettled(['First edit', 'Second edit'].map((content) =>
+        saveConversationDraft(appDb, tech, owner, conversationId, draftInput(expectedRevision, content))));
+      expect(results.filter((result) => result.status === 'fulfilled'))
+        .toEqual([{ status: 'fulfilled', value: expectedRevision + 1 }]);
+      expect(results.filter((result) => result.status === 'rejected'))
+        .toEqual([{ status: 'rejected', reason: expect.objectContaining(draftConflict) }]);
+      const winner = results[0].status === 'fulfilled' ? 'First edit' : 'Second edit';
+      expect(await getConversationDraft(appDb, tech, owner, conversationId))
+        .toEqual({ revision: expectedRevision + 1, payload: draftInput(expectedRevision, winner).payload });
+    }
+    expect(await db('conversation_drafts').where({ tenant, author_id: tech.userId })).toHaveLength(1);
+  });
+
+  it('isolates authors, tickets, destinations and tenants, and denies seats outside the audience', async () => {
+    const { tenant, clientId, tech } = await world();
+    const boardId = await createBoard(tenant);
+    const owner = await createTicket(tenant, clientId, boardId);
+    const otherTicket = await createTicket(tenant, clientId, boardId);
+    const colleague = await createUser(tenant);
+    const seat = await makeSeat(tenant, clientId, boardId);
+    const foreign = await world();
+    const conversationId = await storeRow(owner);
+    const sharedId = await storeRow(owner, { audience: 'shared_it' });
+    const otherId = await storeRow(otherTicket);
+    // Use the same conversation id in both tenants.
+    await storeRow(foreign.owner, { conversation_id: conversationId });
+
+    await saveConversationDraft(appDb, tech, owner, conversationId, draftInput(0));
+    const empty = { revision: 0, payload: null };
+    expect(await getConversationDraft(appDb, colleague, owner, conversationId)).toEqual(empty);
+    expect(await getConversationDraft(appDb, tech, owner, sharedId)).toEqual(empty);
+    expect(await getConversationDraft(appDb, tech, owner, null)).toEqual(empty);
+    expect(await getConversationDraft(appDb, tech, otherTicket, otherId)).toEqual(empty);
+    expect(await getConversationDraft(appDb, foreign.tech, foreign.owner, conversationId)).toEqual(empty);
+    await expect(getConversationDraft(appDb, foreign.tech, owner, conversationId))
+      .rejects.toMatchObject({ code: 'CONVERSATION_NOT_FOUND' });
+    await expect(getConversationDraft(appDb, tech, otherTicket, conversationId))
+      .rejects.toMatchObject({ code: 'CONVERSATION_NOT_FOUND' });
+    await expect(saveConversationDraft(appDb, seat, owner, conversationId, draftInput(0)))
+      .rejects.toMatchObject({ code: 'CONVERSATION_NOT_FOUND' });
+    await expect(publishConversationDraft(appDb, seat, owner, conversationId, { revision: 1, operationId: randomUUID() }))
+      .rejects.toMatchObject({ code: 'CONVERSATION_NOT_FOUND' });
+    expect(await saveConversationDraft(appDb, seat, owner, sharedId, draftInput(0))).toBe(1);
+    expect(await getConversationDraft(appDb, tech, owner, sharedId)).toEqual(empty);
+  });
+
+  it('rejects a reply draft with selected files and preserves the full draft for retry', async () => {
+    const { owner, tech, tenant } = await world();
+    const conversationId = await storeRow(owner);
+    const root = await publishConversationMessage(appDb, tech, owner, conversationId, messageInput(), null);
+    registerConversationDraftExtensionField('testSelection', (value) => typeof value === 'boolean');
+    const draft = draftInput(0, 'Reply with a selected file', root.commentId);
+    draft.payload.selectedFileIds = [randomUUID()];
+    draft.payload.extensionFields = { testSelection: true };
+    const ticket = owner.ownerId;
+    const scope = { tenant, owner_id: ticket, author_id: tech.userId, conversation_id: conversationId };
+    const request = { revision: 1, operationId: randomUUID() };
+    signIn(tech);
+    expect(await saveTicketConversationDraft(ticket, conversationId, draft)).toEqual({ ok: true, result: 1 });
+    const beforeDraft = await db('conversation_drafts').where(scope).first();
+    const beforePublication = await publicationState(tenant);
+
+    expect(await publishTicketConversationDraft(ticket, conversationId, request))
+      .toEqual({ ok: false, code: 'CONVERSATION_DRAFT_FILES_UNSUPPORTED' });
+    expect(await db('conversation_drafts').where(scope).first()).toEqual(beforeDraft);
+    expect(await getTicketConversationDraft(ticket, conversationId))
+      .toEqual({ ok: true, result: { revision: 1, payload: draft.payload } });
+    expect(await publicationState(tenant)).toEqual(beforePublication);
+
+    const textOnly = { ...draft.payload, selectedFileIds: [] };
+    expect(await saveTicketConversationDraft(ticket, conversationId, { expectedRevision: 1, payload: textOnly }))
+      .toEqual({ ok: true, result: 2 });
+    const retry = { ...request, revision: 2 };
+    const publishedReply = await publishTicketConversationDraft(ticket, conversationId, retry);
+    expect(publishedReply).toEqual({
+      ok: true, result: { commentId: expect.any(String), threadId: root.threadId },
+    });
+    expect(await saveTicketConversationDraft(ticket, conversationId, { ...draft, expectedRevision: 3 }))
+      .toEqual({ ok: true, result: 4 });
+    expect(await publishTicketConversationDraft(ticket, conversationId, retry)).toEqual(publishedReply);
+    expect(await getTicketConversationDraft(ticket, conversationId))
+      .toEqual({ ok: true, result: { revision: 4, payload: draft.payload } });
+  });
+
+  it('publishes the stored root and reply once and replays after later saves without changing the draft', async () => {
+    const { owner, tech, tenant } = await world();
+    const conversationId = await storeRow(owner);
+    const otherId = await storeRow(owner);
+    signIn(tech);
+    const ticket = owner.ownerId;
+    const request = { revision: 1, operationId: randomUUID() };
+    await saveConversationDraft(appDb, tech, owner, conversationId, draftInput(0, 'Stored root'));
+    expect(await publishTicketConversationDraft(ticket, conversationId, { ...request, revision: 2 }))
+      .toEqual({ ok: false, ...draftConflict });
+    expect((await publicationState(tenant)).map((records) => records.length)).toEqual([0, 0, 0]);
+
+    // Even an extra field from an untyped caller cannot replace the stored text.
+    const extra = { ...request, content: 'Injected replacement' };
+    const result = await publishTicketConversationDraft(ticket, conversationId, extra);
+    if (!result.ok) throw new Error(result.code);
+    const root = result.result;
+    expect(await getConversationDraft(appDb, tech, owner, conversationId)).toEqual({ revision: 2, payload: null });
+    await expect(saveConversationDraft(appDb, tech, owner, conversationId, draftInput(1))).rejects.toMatchObject(draftConflict);
+    await saveConversationDraft(appDb, tech, owner, conversationId, draftInput(2, 'Stored root'));
+    await expect(publishConversationDraft(appDb, tech, owner, conversationId, {
+      ...request, operationId: randomUUID(),
+    })).rejects.toMatchObject(draftConflict);
+    expect(await publishTicketConversationDraft(ticket, conversationId, { ...request, revision: 3 }))
+      .toEqual({ ok: false, ...operationConflict });
+    expect(await publishTicketConversationDraft(ticket, conversationId, request)).toEqual(result);
+    expect(await getConversationDraft(appDb, tech, owner, conversationId))
+      .toEqual({ revision: 3, payload: draftInput(2, 'Stored root').payload });
+    await saveConversationDraft(appDb, tech, owner, otherId, draftInput(0, 'Stored root'));
+    await expect(publishConversationDraft(appDb, tech, owner, otherId, request)).rejects.toMatchObject(operationConflict);
+    await expect(publishConversationMessage(appDb, tech, owner, conversationId,
+      { operationId: request.operationId, content: 'Stored root' }, null)).rejects.toMatchObject(operationConflict);
+
+    const replyDraft = draftInput(3, 'Stored reply', root.commentId);
+    await saveConversationDraft(appDb, tech, owner, conversationId, replyDraft);
+    const replyRequest = { revision: 4, operationId: randomUUID() };
+    const replies = await Promise.all(Array.from({ length: 3 }, () =>
+      publishConversationDraft(appDb, tech, owner, conversationId, replyRequest)));
+    expect(replies).toEqual(Array(3).fill(replies[0]));
+    expect(replies[0].threadId).toBe(root.threadId);
+    const state = await publicationState(tenant);
+    expect(state.map((records) => records.length)).toEqual([2, 1, 2]);
+    expect(state[0].filter((receipt) => receipt.operation_id === replyRequest.operationId)).toEqual([
+      expect.objectContaining({ comment_id: replies[0].commentId, thread_id: root.threadId, draft_revision: 4 }),
+    ]);
+    expect(state[1][0]).toMatchObject({ conversation_id: conversationId, reply_count: 1 });
+    expect(state[2]).toEqual(expect.arrayContaining([
+      expect.objectContaining({ comment_id: root.commentId, parent_comment_id: null, note: 'Stored root' }),
+      expect.objectContaining({ comment_id: replies[0].commentId, parent_comment_id: root.commentId, note: 'Stored reply' }),
+    ]));
+    expect(await db('conversation_drafts').where({ tenant, conversation_id: conversationId }).first())
+      .toMatchObject({ revision: 5, content: null, parent_comment_id: null, selected_files: null, extension_fields: null });
+    expect(effects.publishEvent).not.toHaveBeenCalled();
+    expect(effects.sendEventEmail).not.toHaveBeenCalled();
+  });
+
+  it('allows only one competing publication with different operation IDs and rechecks access for replay', async () => {
+    const { owner, tech, tenant } = await world();
+    const conversationId = await storeRow(owner);
+    await saveConversationDraft(appDb, tech, owner, conversationId, draftInput(0));
+    const requests = Array.from({ length: 2 }, () => ({ revision: 1, operationId: randomUUID() }));
+    const results = await Promise.allSettled(requests.map((request) =>
+      publishConversationDraft(appDb, tech, owner, conversationId, request)));
+    expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
+    expect(results.filter((result) => result.status === 'rejected'))
+      .toEqual([{ status: 'rejected', reason: expect.objectContaining(draftConflict) }]);
+    const replay = requests[results.findIndex((result) => result.status === 'fulfilled')];
+    expect((await publicationState(tenant)).map((records) => records.length)).toEqual([1, 1, 1]);
+    await saveConversationDraft(appDb, tech, owner, conversationId, draftInput(2));
+
+    signIn(tech);
+    process.env.FORCE_CAPABILITIES = 'ticket-conversations:off';
+    invalidateCapability('ticket-conversations', tenant);
+    expect(await publishTicketConversationDraft(owner.ownerId, conversationId, replay))
+      .toEqual({ ok: false, code: 'CONVERSATION_UNAVAILABLE' });
+    delete process.env.FORCE_CAPABILITIES;
+    invalidateCapability('ticket-conversations', tenant);
+    await db('users').where({ tenant, user_id: tech.userId }).update({ is_inactive: true });
+    const denied = { ok: false, code: 'CONVERSATION_NOT_FOUND' };
+    expect(await publishTicketConversationDraft(owner.ownerId, conversationId, replay)).toEqual(denied);
+    expect(await publishTicketConversationDraft(owner.ownerId, conversationId, { ...replay, revision: 3 })).toEqual(denied);
+    expect(await getTicketConversationDraft(owner.ownerId, conversationId)).toEqual(denied);
+    expect(await saveTicketConversationDraft(owner.ownerId, conversationId, draftInput(3))).toEqual(denied);
+    expect(await discardTicketConversationDraft(owner.ownerId, conversationId, 3)).toEqual(denied);
+  });
+
+  it('rolls back a failed publication and keeps the exact draft for retry', async () => {
+    const { owner, tech, tenant } = await world();
+    const conversationId = await storeRow(owner);
+    const draft = draftInput(0);
+    const request = { revision: 1, operationId: randomUUID() };
+    await saveConversationDraft(appDb, tech, owner, conversationId, draft);
+    const before = await publicationState(tenant);
+    await db.transaction(async (trx) => {
+      await trx.raw('ALTER TABLE comments ADD CONSTRAINT reject_s11_fixture CHECK (false) NOT VALID');
+      await expect(publishConversationDraft(trx, tech, owner, conversationId, request))
+        .rejects.toMatchObject({ code: '23514', constraint: expect.stringMatching(/^reject_s11_fixture(?:_\d+)?$/) });
+      expect(await publicationState(tenant, trx)).toEqual(before);
+      expect(await getConversationDraft(trx, tech, owner, conversationId)).toEqual({ revision: 1, payload: draft.payload });
+      await trx.raw('ALTER TABLE comments DROP CONSTRAINT reject_s11_fixture');
+    });
+    await expect(publishConversationDraft(appDb, tech, owner, conversationId, request))
+      .resolves.toMatchObject({ commentId: expect.any(String), threadId: expect.any(String) });
+  });
+
+  it('consumes serialized and edited native comments and keeps a newer main-stream draft on replay', async () => {
+    const { owner, tech, tenant, clientId } = await world();
+    const draft = draftInput(0, 'Prepared note');
+    const nativeComment = (ticketId = owner.ownerId, userId = tech.userId, text = draft.payload.content) =>
+      Comment.insert(db, tenant, {
+        ticket_id: ticketId, user_id: userId, author_type: 'internal', is_internal: true, is_resolution: false,
+        note: JSON.stringify([{ type: 'paragraph', content: [{ type: 'text', text, styles: {} }] }]),
+      });
+    const oldComment = await nativeComment();
+    await saveConversationDraft(appDb, tech, owner, null, draft);
+    const conversationId = await storeRow(owner);
+    const named = await publishConversationMessage(appDb, tech, owner, conversationId, messageInput(draft.payload.content), null);
+    const otherTicket = await createTicket(tenant, clientId);
+    const colleague = await createUser(tenant);
+    for (const commentId of [oldComment, named.commentId, await nativeComment(otherTicket.ownerId),
+      await nativeComment(owner.ownerId, colleague.userId)]) {
+      await expect(consumePreparedConversationDraft(appDb, tech, owner, { revision: 1, commentId }))
+        .rejects.toMatchObject({ code: 'CONVERSATION_DRAFT_COMMENT_NOT_FOUND' });
+    }
+    const commentId = await nativeComment();
+    await expect(consumePreparedConversationDraft(appDb, tech, owner, { revision: 2, commentId })).rejects.toMatchObject(draftConflict);
+    signIn(tech);
+    const consume = () => consumePreparedTicketConversationDraft(owner.ownerId, { revision: 1, commentId });
+    expect(await consume()).toEqual({ ok: true, result: null });
+    expect(await db('conversation_drafts').where({ tenant, owner_id: owner.ownerId }).whereNull('conversation_id').first())
+      .toMatchObject({ revision: 2, consumed_revision: 1, consumed_comment_id: commentId, content: null });
+    await saveConversationDraft(appDb, tech, owner, null, draftInput(2, 'New prepared draft'));
+    expect(await consume()).toEqual({ ok: true, result: null });
+    await expect(consumePreparedConversationDraft(appDb, tech, owner, { revision: 3, commentId }))
+      .rejects.toMatchObject({ code: 'CONVERSATION_DRAFT_COMMENT_NOT_FOUND' });
+    expect(await getConversationDraft(appDb, tech, owner, null))
+      .toEqual({ revision: 3, payload: draftInput(2, 'New prepared draft').payload });
+
+    const editedCommentId = await nativeComment(owner.ownerId, tech.userId, 'Edited before posting');
+    await expect(consumePreparedConversationDraft(appDb, tech, owner, { revision: 1, commentId: editedCommentId }))
+      .rejects.toMatchObject(draftConflict);
+    const consumeEdited = () => consumePreparedTicketConversationDraft(owner.ownerId, { revision: 3, commentId: editedCommentId });
+    expect(await consumeEdited()).toEqual({ ok: true, result: null });
+    expect(await consumeEdited()).toEqual({ ok: true, result: null });
+    expect(await db('conversation_drafts').where({ tenant, owner_id: owner.ownerId }).whereNull('conversation_id').first())
+      .toMatchObject({ revision: 4, consumed_revision: 3, consumed_comment_id: editedCommentId, content: null });
+  });
+});
+
+describe('T016: named conversation workflow events', () => {
+  const eventType = 'TICKET_CONVERSATION_MESSAGE_ADDED';
+  const schemaRef = getWorkflowEventSchemaRef(eventType);
+
+  it('publishes only the identifiers and classifications for a root and its reply', async () => {
+    const { tenant, owner, tech } = await world();
+    signIn(tech);
+    const name = 'T016-PRIVATE-CONVERSATION-NAME';
+    const { conversationId } = await createViaAction(owner.ownerId, actionInput({ name }));
+    const root = published(await postTicketConversationMessage(owner.ownerId, conversationId, messageInput('T016-PRIVATE-ROOT-BODY')));
+    const reply = published(await replyToTicketConversationMessage(owner.ownerId, conversationId, {
+      ...messageInput('T016-PRIVATE-REPLY-BODY'), parentCommentId: root.commentId,
+    }));
+
+    expect(effects.publishStoredWorkflowEvent).toHaveBeenCalledTimes(2);
+    for (const [index, message] of [root, reply].entries()) {
+      const [publishedEvent, options] = effects.publishStoredWorkflowEvent.mock.calls[index] as [
+        { eventType: typeof eventType; payload: Record<string, unknown> },
+        { eventId: string; strict: boolean },
+      ];
+      expect(publishedEvent.eventType).toBe(eventType);
+      expect(options).toEqual({ eventId: message.commentId, strict: true });
+      const timestamp = new Date().toISOString();
+      const event = EventSchemas[eventType].parse({
+        id: options.eventId, eventType, timestamp,
+        payload: publishedEvent.payload,
+      }) as Event;
+      const workflow = convertToWorkflowEvent(event);
+      expect(workflow.tenant).toBe(tenant);
+      expect(workflowEventPayloadSchemas[schemaRef].parse(workflow.payload)).toMatchObject({
+        tenantId: tenant, occurredAt: expect.any(String),
+        ticketId: owner.ownerId, conversationId, messageId: message.commentId, threadId: root.threadId,
+        kind: 'internal', audience: 'organization_private', direction: 'internal', authorType: 'internal',
+      });
+      expect(JSON.stringify([publishedEvent, event, workflow])).not.toMatch(/T016-PRIVATE-/);
+    }
+  });
+
+  it('waits for a managed outer commit and drops an enclosing savepoint rollback', async () => {
+    const { owner, tech } = await world();
+    const conversationId = await storeRow(owner);
+    const aborted = messageInput();
+    await withTransaction(appDb, async (trx) => {
+      await expect(trx.transaction(async (savepoint) => {
+        await publishConversationMessage(savepoint, tech, owner, conversationId, aborted, null);
+        throw new Error('rollback parent savepoint');
+      })).rejects.toThrow('rollback parent savepoint');
+
+      const request = messageInput();
+      const publication = await publishConversationMessage(trx, tech, owner, conversationId, request, null);
+      const intent = await trx('conversation_message_publications').where({
+        tenant: owner.tenant, operation_id: request.operationId,
+      }).first('workflow_event_payload');
+      expect(intent.workflow_event_payload).toMatchObject({ messageId: publication.commentId });
+      await reconcileConversationMessageEvents(appDb, owner.tenant);
+      expect(effects.publishStoredWorkflowEvent).not.toHaveBeenCalled();
+    });
+    expect(effects.publishStoredWorkflowEvent).toHaveBeenCalledTimes(1);
+    expect((await publicationState(owner.tenant)).map((rows) => rows.length)).toEqual([1, 1, 1]);
+  });
+
+  it('waits for a raw outer commit and handles explicit rollback that resolves without error', async () => {
+    const { owner, tech } = await world();
+    const conversationId = await storeRow(owner);
+    const request = messageInput();
+
+    const rolledBack = await appDb.transaction();
+    const abandoned = await publishConversationMessage(rolledBack, tech, owner, conversationId, request, null);
+    expect(effects.publishStoredWorkflowEvent).not.toHaveBeenCalled();
+    await rolledBack.rollback();
+    await expect(rolledBack.executionPromise).resolves.toBeUndefined();
+    expect(await publicationState(owner.tenant)).toEqual([[], [], []]);
+
+    const committed = await appDb.transaction(async (trx) => {
+      const result = await publishConversationMessage(trx, tech, owner, conversationId, request, null);
+      expect(effects.publishStoredWorkflowEvent).not.toHaveBeenCalled();
+      return result;
+    });
+    expect(committed.commentId).not.toBe(abandoned.commentId);
+    await vi.waitFor(() => {
+      expect(effects.publishStoredWorkflowEvent).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ payload: expect.objectContaining({ messageId: committed.commentId }) }),
+        expect.objectContaining({ eventId: committed.commentId }),
+      );
+    });
+  });
+
+  it('preserves the committed intent during forced closure and recovers it with rollout off', async () => {
+    const { owner, tech } = await world();
+    const conversationId = await storeRow(owner);
+    const request = messageInput('T016-PRIVATE-RECOVERY-BODY');
+    effects.publishStoredWorkflowEvent.mockRejectedValueOnce(new Error('stream acknowledgement unavailable'));
+    const publication = await publishConversationMessage(appDb, tech, owner, conversationId, request, null);
+    const receipt = () => appDb('conversation_message_publications').where({ tenant: owner.tenant, operation_id: request.operationId });
+    const pending = await receipt().first();
+    expect(pending.workflow_event_payload).toMatchObject({ messageId: publication.commentId, tenantId: owner.tenant });
+    expect(JSON.stringify(pending.workflow_event_payload)).not.toContain('T016-PRIVATE-RECOVERY-BODY');
+    expect(pending.workflow_event_due_at).toBeInstanceOf(Date);
+
+    expect(await publishConversationMessage(appDb, tech, owner, conversationId, request, null)).toEqual(publication);
+    await reconcileConversationMessageEvents(appDb, owner.tenant);
+    expect(effects.publishStoredWorkflowEvent).toHaveBeenCalledTimes(1);
+
+    // Advance the expired lease without waiting for the recovery interval.
+    await receipt().update({ workflow_event_due_at: new Date(0) });
+    setFlag(false);
+    expect(await isTicketConversationsOpen(owner.tenant, 'serve')).toBe(true);
+    process.env.FORCE_CAPABILITIES = 'ticket-conversations:off';
+    const paused = await receipt().first();
+    await reconcileConversationMessageEvents(appDb, owner.tenant);
+    expect(effects.publishStoredWorkflowEvent).toHaveBeenCalledTimes(1);
+    expect(await receipt().first()).toEqual(paused);
+
+    delete process.env.FORCE_CAPABILITIES;
+    expect(await isTicketConversationsOpen(owner.tenant, 'start')).toBe(false);
+    expect(await isTicketConversationsOpen(owner.tenant, 'serve')).toBe(true);
+    const anotherTenant = await createTenant();
+    await reconcileConversationMessageEvents(appDb, anotherTenant);
+    expect(effects.publishStoredWorkflowEvent).toHaveBeenCalledTimes(1);
+    await Promise.all(Array.from({ length: 3 }, () => reconcileConversationMessageEvents(appDb, owner.tenant)));
+    await reconcileConversationMessageEvents(appDb, owner.tenant);
+
+    expect(effects.publishStoredWorkflowEvent).toHaveBeenCalledTimes(2);
+    expect(effects.publishStoredWorkflowEvent.mock.calls[1]).toEqual(effects.publishStoredWorkflowEvent.mock.calls[0]);
+    expect(effects.publishStoredWorkflowEvent.mock.calls[1][1]).toEqual({ eventId: publication.commentId, strict: true });
+    expect(await receipt().first()).toMatchObject({ workflow_event_payload: null, workflow_event_due_at: null });
+  });
+
+  it.each([
+    [false, false, false, false],
+    [true, false, false, true],
+    [true, true, false, true],
+    [false, true, false, true],
+    [false, false, true, false],
+    [false, true, true, false],
+    [true, false, true, false],
+    [true, true, true, false],
+  ])('catalog visibility with rollout=%s, participation=%s, kill switch=%s', async (rollout, existing, killed, visible) => {
+    const { tenant, owner } = await world();
+    const anotherTenant = await createTenant();
+    if (existing) await storeRow(owner);
+    if (killed) process.env.FORCE_CAPABILITIES = 'ticket-conversations:off';
+    // Keep the retired release flag enabled to prove it has no effect on admission.
+    registerFeatureFlagChecker(async (flag, context) =>
+      flag === 'release-v2-0-feature' ||
+      (flag === 'ticket-conversations' && context?.tenantId === tenant && rollout)
+    );
+    const context = { tenantId: tenant };
+    const rows = await db('system_event_catalog').where({ event_type: eventType });
+    expect(rows).toEqual([expect.objectContaining({ payload_schema_ref: schemaRef })]);
+    expect(workflowEventPayloadSchemas[schemaRef]).toBeDefined();
+
+    const legacy = { event_type: 'TICKET_COMMENT_ADDED' };
+    expect(await filterVisibleWorkflowEvents([...rows, legacy], context)).toEqual(visible ? [...rows, legacy] : [legacy]);
+    expect(await isWorkflowEventVisibleForTenant(eventType, context)).toBe(visible);
+    expect((await getHiddenWorkflowEventTypes(context)).has(eventType)).toBe(!visible);
+    expect(await filterVisibleWorkflowSchemaRefs([schemaRef], context)).toEqual(visible ? [schemaRef] : []);
+    expect(await isWorkflowEventVisibleForTenant(eventType, { tenantId: anotherTenant })).toBe(false);
+    expect(await isWorkflowEventVisibleForTenant(eventType)).toBe(false);
   });
 });
 
