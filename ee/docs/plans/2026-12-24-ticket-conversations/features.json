@@ -570,7 +570,7 @@
     "id": "F064",
     "area": "Email receive",
     "description": "Conversation replies are quarantined when Pro is absent or the kill switch is on, and never reach the main stream",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 10"
     ]
@@ -579,7 +579,7 @@
     "id": "F065",
     "area": "Email receive",
     "description": "Tenants without conversation mail run no extra inbound statements",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 11"
     ]
