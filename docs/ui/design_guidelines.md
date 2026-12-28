@@ -517,14 +517,16 @@ ratchets' own tests.
 | `custom-rules/ui-page-heading` | `<h1>` | `PageHeader` | same file |
 | `custom-rules/ui-raw-button` | `<button>` | `Button` | same file |
 | `custom-rules/ui-list-filter` | In a file that renders a `DataTable`: a search field, or a button that clears or resets the search or filters | [`ListFilterToolbar`](#list-filters) with `useListController` | same file |
-| `custom-rules/ui-settings-group` | On settings, profile and account screens: `CardHeader`, `CardTitle`, `CardDescription`, `<h2>`, `<h3>` | `SettingsSection` and `SettingsPart` | same file |
+| `custom-rules/ui-settings-group` | On settings, profile and account screens, and in any file that uses `SettingsSection` or another part of the settings layout ("Settings pages" above): `CardHeader`, `CardTitle`, `CardDescription`, `<h2>` to `<h6>`, and a `SettingsSection` without a `description`. `<h4>` to `<h6>` inside a dialog, drawer or alert are not judged here; they belong to the dialogs and forms rules | `SettingsSection` with a `description`, and `SettingsPart` for a sub-heading | same file |
 | `custom-rules/ui-list-spacing` | In a file that renders `<ListPage>`: margin, padding and gap classes with a number, and control heights with a number (`h-7` to `h-12`) | The named steps, see [List pages](#list-pages) | same file |
 | `tools/i18n/check-chrome-labels.cjs` | English values outside `common.json` that read "Save", "Save changes", "Saving…" or "Cancel", start with the word "Back", or contain "←" (any letter case) | `common:actions.*` | per namespace, `tools/i18n/chrome-labels-baseline.json` |
 | `tools/i18n/sentence-case.cjs --check` | Title case in supported languages except German, and code fallbacks that differ from their English labels | See [Capitalisation](#capitalisation) | zero findings in every namespace |
 | `tools/i18n/find-untranslated-ui.cjs --fail-on-high` | English page text or a label written in a component instead of a translation key; runs in "Validate translations" | A key in `server/public/locales/en`, or an `i18n-literal` comment with the reason | none |
 
 For checks with a baseline, unlisted files and namespaces have a ceiling of zero. The lint
-rules skip `packages/ui`, `packages/ui-kit`, tests and stories.
+rules skip `packages/ui`, `packages/ui-kit`, tests and stories. They read one file at a time:
+`ui-settings-group` misses a heading in a child component from another file, unless that file is in
+a settings folder or uses the settings layout itself.
 
 - **You removed one.** If a check asks for a lower ceiling, run
   `npm run lint:ui-chrome:baseline` or

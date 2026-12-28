@@ -2178,6 +2178,11 @@
     "removeFilter": "Usuń filtr: {{label}}"
   },
   "listViews": {
+    "columnChooser": {
+      "title": "Kolumny",
+      "moveUp": "Przenieś kolumnę {{column}} w górę",
+      "moveDown": "Przenieś kolumnę {{column}} w dół"
+    },
     "defaultView": "Widok domyślny",
     "unsavedChanges": "Ten widok ma niezapisane zmiany",
     "searchPlaceholder": "Szukaj widoków",

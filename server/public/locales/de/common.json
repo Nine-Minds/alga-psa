@@ -2150,6 +2150,11 @@
     "removeFilter": "Filter entfernen: {{label}}"
   },
   "listViews": {
+    "columnChooser": {
+      "title": "Spalten",
+      "moveUp": "{{column}} nach oben verschieben",
+      "moveDown": "{{column}} nach unten verschieben"
+    },
     "defaultView": "Standardansicht",
     "unsavedChanges": "Diese Ansicht hat ungespeicherte Änderungen",
     "searchPlaceholder": "Ansichten durchsuchen",

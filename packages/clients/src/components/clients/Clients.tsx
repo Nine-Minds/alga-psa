@@ -63,6 +63,8 @@ import {
 import { useListViews, writeViewParam } from '@alga-psa/list-views/hooks';
 import { ListViewPicker } from '@alga-psa/list-views/components';
 import { LIST_VIEW_URL_PARAM, NO_LIST_VIEW } from '@alga-psa/list-views';
+import { ListColumnChooser } from '../ListColumnChooser';
+import { CLIENT_LIST_COLUMNS, normalizeListColumns, type ListColumnPreferences } from '../../lib/clientListColumns';
 import {
   createClientListViewAdapter,
   DEFAULT_CLIENT_LIST_SORT,
@@ -173,6 +175,7 @@ interface ClientResultsProps {
   onColumnSizingChange?: (columnSizing: Record<string, number>) => void;
   recordHref: (href: string) => string;
   openRecord: (href: string) => void;
+  tableColumns: ListColumnPreferences;
 }
 
 const ClientResults = memo(({
@@ -208,6 +211,7 @@ const ClientResults = memo(({
   onColumnSizingChange,
   recordHref,
   openRecord,
+  tableColumns,
 }: ClientResultsProps) => {
   const { t } = useTranslation('msp/clients');
   const [page, setPage] = useState(initial?.page);
@@ -349,6 +353,7 @@ const ClientResults = memo(({
           onColumnSizingChange={onColumnSizingChange}
           recordHref={recordHref}
           openRecord={openRecord}
+          tableColumns={tableColumns}
         />
         </Suspense>
       )}
@@ -1010,6 +1015,7 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
   // ── Named list views ──────────────────────────────────────────────────────
   // The list writes the address, `?view=` included, so a view and its filters go there in one step.
   const [columnSizing, setColumnSizing] = useState<Record<string, number> | undefined>(initial?.live.columnSizing);
+  const [tableColumns, setTableColumns] = useState(() => normalizeListColumns(CLIENT_LIST_COLUMNS, initial?.live));
 
   const listViewLive = useMemo<ClientListLiveState>(() => ({
     filters: {
@@ -1021,7 +1027,8 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
     sort: { by: sortBy, direction: sortDirection },
     pageSize: listPageSize ?? 10,
     columnSizing,
-  }), [filterStatus, clientTypeFilter, lifecycleFilter, selectedTags, sortBy, sortDirection, listPageSize, columnSizing]);
+    ...tableColumns,
+  }), [filterStatus, clientTypeFilter, lifecycleFilter, selectedTags, sortBy, sortDirection, listPageSize, columnSizing, tableColumns]);
 
   const clientListViewAdapter = useMemo(() => createClientListViewAdapter({
     defaultPageSize: 10,
@@ -1039,6 +1046,7 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
     );
     setListPageSize(next.pageSize);
     setColumnSizing(next.columnSizing);
+    setTableColumns(normalizeListColumns(CLIENT_LIST_COLUMNS, next));
   };
 
   const listViews = useListViews({
@@ -1518,7 +1526,20 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
                 : formatSelectedSummary(selectedClients.length))}
             />
           )}
-          end={<ListViewPicker id="clients-view-picker" controller={viewPicker} />}
+          end={
+            <>
+              {viewMode === 'list' && (
+                <ListColumnChooser
+                  id="clients-column-chooser"
+                  namespace="msp/clients"
+                  catalog={CLIENT_LIST_COLUMNS}
+                  columns={tableColumns}
+                  onChange={setTableColumns}
+                />
+              )}
+              <ListViewPicker id="clients-view-picker" controller={viewPicker} />
+            </>
+          }
         />
 
       <div className="app-print-root app-print-only">
@@ -1601,6 +1622,7 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
         onColumnSizingChange={setColumnSizing}
         recordHref={list.recordHref}
         openRecord={list.openRecord}
+        tableColumns={tableColumns}
       />
         </div>
 

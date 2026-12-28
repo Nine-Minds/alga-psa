@@ -2152,6 +2152,11 @@
     "removeFilter": "Rimuovi filtro: {{label}}"
   },
   "listViews": {
+    "columnChooser": {
+      "title": "Colonne",
+      "moveUp": "Sposta {{column}} verso l’alto",
+      "moveDown": "Sposta {{column}} verso il basso"
+    },
     "defaultView": "Vista predefinita",
     "unsavedChanges": "Questa vista ha modifiche non salvate",
     "searchPlaceholder": "Cerca viste",

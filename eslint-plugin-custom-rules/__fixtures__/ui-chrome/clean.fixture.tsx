@@ -13,6 +13,7 @@ import {
 import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import SearchableSelect from '@alga-psa/ui/components/SearchableSelect';
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
+import { SettingsPart, SettingsSection, SettingsSections } from '@alga-psa/ui/components/SettingsSection';
 import { ArrowLeft, ChevronLeft, ListFilter } from 'lucide-react';
 
 export function Clean({ t, dateNavigator, density, rows, columns }) {
@@ -45,6 +46,11 @@ export function Clean({ t, dateNavigator, density, rows, columns }) {
       <Button id="reset-layout">Reset to default</Button>
       <Button id="open-rules"><ListFilter /> Rules</Button>
       <SearchableSelect placeholder="Search clients" />
+      <SettingsSections>
+        <SettingsSection title="Currency" description={t('currency.description')}>
+          <SettingsPart title="Rounding" />
+        </SettingsSection>
+      </SettingsSections>
     </>
   );
 }

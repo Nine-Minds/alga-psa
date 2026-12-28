@@ -2141,6 +2141,11 @@
     "removeFilter": "Ta bort filter: {{label}}"
   },
   "listViews": {
+    "columnChooser": {
+      "title": "Kolumner",
+      "moveUp": "Flytta upp {{column}}",
+      "moveDown": "Flytta ned {{column}}"
+    },
     "defaultView": "Standardvy",
     "unsavedChanges": "Den här vyn har osparade ändringar",
     "searchPlaceholder": "Sök vyer",
