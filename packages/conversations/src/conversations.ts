@@ -1,3 +1,4 @@
+import { CONVERSATION_NAME_MAX_CHARACTERS } from './limits';
 /**
  * Conversation primitives. Every one applies the capability gate, the owner access provider and
  * the audience predicate, and scopes every statement to the owner's tenant.
@@ -21,8 +22,6 @@ import {
 } from './types';
 
 const TABLE = 'conversations';
-/** Mirrors `conversations_name_check`, which counts characters rather than UTF-16 units. */
-const NAME_MAX_CHARACTERS = 160;
 type Db = Knex | Knex.Transaction;
 type Allowed = Extract<ConversationAccess, { status: 'allowed' }>;
 
@@ -128,7 +127,7 @@ export async function createConversation(db: Db, actor: ConversationActor, owner
 
   const name = typeof input?.name === 'string' ? input.name.trim() : '';
   // PostgreSQL text cannot store NUL, and UTF-8 encoding would replace lone surrogates before replay.
-  if (!name || name.includes('\0') || /\p{Surrogate}/u.test(name) || [...name].length > NAME_MAX_CHARACTERS ||
+  if (!name || name.includes('\0') || /\p{Surrogate}/u.test(name) || [...name].length > CONVERSATION_NAME_MAX_CHARACTERS ||
       !isConversationUuid(input.creationOperationId) || !CONVERSATION_AUDIENCES.includes(input.audience)) {
     throw new ConversationError('INVALID_CONVERSATION');
   }

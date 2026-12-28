@@ -21,7 +21,7 @@ export * from './conversations';
 export {
   TICKET_CONVERSATIONS_CAPABILITY, ticketConversationParticipants, registerTicketConversationsParticipation,
 } from './participation';
-export { publishConversationMessage } from './messages';
+export { assertMentionsReadable, publishConversationMessage } from './messages';
 export { recordConversationMessageAttention, type ConversationMessageAttention } from './attention';
 export {
   listConversationAttention, acknowledgeConversationMessages, setConversationFollowing, setConversationStatus,
