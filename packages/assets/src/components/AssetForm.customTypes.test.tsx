@@ -524,7 +524,7 @@ describe('AssetForm custom asset types', () => {
     const confirmation = () => within(document.getElementById('asset-type-change-confirmation-dialog')!);
     expect(confirmation().getByText(/permanently delete the saved hardware details/)).toBeTruthy();
     await user.click(confirmation().getByRole('button', { name: 'Cancel' }));
-    expect(screen.getByText('Workstation Details')).toBeTruthy();
+    expect(screen.getByText('Workstation details')).toBeTruthy();
     expect(screen.queryByLabelText('asset-edit-field-account_name')).toBeNull();
 
     await user.selectOptions(typeSelect, 'cloud_account');
