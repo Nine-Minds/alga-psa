@@ -963,7 +963,7 @@
         "empty": "Bevestig eerst een tenant-naar-klant koppeling; er valt nog niets te piloten.",
         "errors": {
           "loadMappings": "De gekoppelde klanten konden niet worden geladen.",
-          "preflightFailed": "De preview kon niet worden voltooid. Voer een diagnose uit om je Entra-verbinding te controleren.",
+          "preflightFailed": "De preview kon niet worden voltooid. Voer een diagnose uit om uw Entra-verbinding te controleren.",
           "syncFailed": "De synchronisatie kon niet worden gestart."
         },
         "gateNote": "Synchroniseer eerst één klant. De rest komt vrij zodra die run klaar is.",

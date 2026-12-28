@@ -963,7 +963,7 @@
         "empty": "Bevestig eers ’n kartering van ’n huurder na ’n kliënt. Daar is nog niks om te toets nie.",
         "errors": {
           "loadMappings": "Kon nie die gekarteerde kliënte laai nie.",
-          "preflightFailed": "Kon nie die voorskou voltooi nie. Voer diagnostiek uit om jou Entra-verbinding na te gaan.",
+          "preflightFailed": "Kon nie die voorskou voltooi nie. Voer diagnostiek uit om u Entra-verbinding na te gaan.",
           "syncFailed": "Kon nie sinchronisasie begin nie."
         },
         "gateNote": "Sinchroniseer eers een kliënt. Die res word beskikbaar sodra dié uitvoering voltooi is.",

@@ -963,7 +963,7 @@
         "empty": "Confirme primero una asignación de inquilino a cliente; todavía no hay nada que pilotar.",
         "errors": {
           "loadMappings": "No se pudieron cargar los clientes asignados.",
-          "preflightFailed": "No se pudo completar la previsualización. Ejecuta el diagnóstico para comprobar tu conexión con Entra.",
+          "preflightFailed": "No se pudo completar la previsualización. Ejecute el diagnóstico para comprobar su conexión con Entra.",
           "syncFailed": "No se pudo iniciar la sincronización."
         },
         "gateNote": "Sincronice un cliente primero. El resto se desbloquea cuando termine su ejecución.",
