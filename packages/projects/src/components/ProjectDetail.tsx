@@ -3613,21 +3613,22 @@ export default function ProjectDetail({
     // inside the chart toolbar.
     const idSuffix = viewMode === 'kanban' ? 'kanban' : 'list';
     return (
-      <div className="@container mb-4 space-y-3 flex-shrink-0">
+      <div className="mb-4 space-y-3 flex-shrink-0">
         {/* Top row: Project name + Zoom or Density + Pin + View Switcher. A long name wraps to
-            8rem first, then the switcher stacks; under 36rem the controls go under the name. */}
-        <div className="flex flex-wrap justify-between items-center gap-x-4 gap-y-2 @[36rem]:flex-nowrap">
+            8rem first, then the switcher stacks. It goes under the name, where it has a whole line,
+            when even the stack does not fit; how wide that is depends on the language. */}
+        <div className="flex flex-wrap justify-between items-center gap-x-4 gap-y-2">
           <h2
-            className="min-w-28 flex-[1_1_8rem] text-xl font-bold line-clamp-2 break-words"
+            className="flex-[1_1_8rem] text-xl font-bold line-clamp-2 break-words"
             title={project.project_name}
           >
             {project.project_name}
           </h2>
-          <div className="flex shrink-[99] flex-wrap items-center gap-x-4 gap-y-2 @[36rem]:flex-nowrap">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             {viewMode === 'kanban' && <KanbanZoomControl
               zoomLevel={kanbanZoomLevel}
               onZoomChange={setKanbanZoomLevel}
-              className="flex-wrap @[36rem]:flex-nowrap"
+              className="flex-wrap"
             />}
             {viewMode === 'list' && <ViewDensityControl
               idPrefix="project-task-list-density"
@@ -3640,7 +3641,7 @@ export default function ProjectDetail({
               decreaseTitle={t('projectDetail.spacing.decrease', 'Decrease list spacing')}
               increaseTitle={t('projectDetail.spacing.increase', 'Increase list spacing')}
               resetTitle={t('projectDetail.spacing.reset', 'Reset list spacing')}
-              className="flex-wrap @[36rem]:flex-nowrap"
+              className="flex-wrap"
             />}
             <Tooltip content={isHeaderPinned ? t('projectDetail.unpinHeader', 'Unpin header') : t('projectDetail.pinHeader', 'Pin header to top')}>
               <Button
@@ -3658,6 +3659,9 @@ export default function ProjectDetail({
                 <Pin className={`h-4 w-4 ${isHeaderPinned ? 'fill-current' : ''}`} />
               </Button>
             </Tooltip>
+          </div>
+          {/* From nothing up to the width of one row, so the stack is tried before a new line. */}
+          <div className="min-w-min max-w-max flex-[99_1_0%]">
             <ViewSwitcher
               currentView={viewMode}
               onChange={(v) => setViewMode(v as ProjectViewMode)}
