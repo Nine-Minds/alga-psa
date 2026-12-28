@@ -31,7 +31,7 @@ const MIGRATIONS = [
   '20261224200200_validate_comment_thread_conversation',
   '20261224200300_add_comment_thread_conversation_index',
   '20261227060100_create_conversation_message_publications',
-  '20261227060200_create_conversation_drafts',
+  '20261228031800_create_conversation_drafts',
 ];
 
 interface Conversation {
