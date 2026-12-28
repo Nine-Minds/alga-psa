@@ -9,10 +9,13 @@ import { isTemplateActionError, templateErrorResponse } from '../templateRouteEr
 
 export async function GET(
   request: NextRequest,
-  { params }: { params: { templateId: string } }
+  { params }: { params: Promise<{ templateId: string }> }
 ) {
   try {
-    const template = await runWithApiKeyOrSession(request, () => getTemplateWithDetails(params.templateId));
+    const template = await runWithApiKeyOrSession(request, async () => {
+      const { templateId } = await params;
+      return getTemplateWithDetails(templateId);
+    });
     if (isTemplateActionError(template)) {
       return templateErrorResponse(template, 'Failed to fetch template');
     }
@@ -32,7 +35,7 @@ export async function GET(
 
 export async function PATCH(
   request: NextRequest,
-  { params }: { params: { templateId: string } }
+  { params }: { params: Promise<{ templateId: string }> }
 ) {
   try {
     let body: { template_name?: unknown; description?: unknown; category?: unknown };
@@ -43,13 +46,14 @@ export async function PATCH(
     }
     const { template_name, description, category } = body;
 
-    const template = await runWithApiKeyOrSession(request, () =>
-      updateTemplate(params.templateId, {
+    const template = await runWithApiKeyOrSession(request, async () => {
+      const { templateId } = await params;
+      return updateTemplate(templateId, {
         template_name: typeof template_name === 'string' ? template_name : undefined,
         description: typeof description === 'string' ? description : undefined,
         category: typeof category === 'string' ? category : undefined
-      })
-    );
+      });
+    });
     if (isTemplateActionError(template)) {
       return templateErrorResponse(template, 'Failed to update template');
     }
@@ -62,10 +66,13 @@ export async function PATCH(
 
 export async function DELETE(
   request: NextRequest,
-  { params }: { params: { templateId: string } }
+  { params }: { params: Promise<{ templateId: string }> }
 ) {
   try {
-    const result = await runWithApiKeyOrSession(request, () => deleteTemplate(params.templateId));
+    const result = await runWithApiKeyOrSession(request, async () => {
+      const { templateId } = await params;
+      return deleteTemplate(templateId);
+    });
     if (isTemplateActionError(result)) {
       return templateErrorResponse(result, 'Failed to delete template');
     }

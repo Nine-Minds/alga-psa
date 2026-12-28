@@ -5,7 +5,7 @@ import { isTemplateActionError, templateErrorResponse } from '../../templateRout
 
 export async function POST(
   request: NextRequest,
-  { params }: { params: { templateId: string } }
+  { params }: { params: Promise<{ templateId: string }> }
 ) {
   try {
     let body: {
@@ -29,15 +29,16 @@ export async function POST(
       );
     }
 
-    const projectId = await runWithApiKeyOrSession(request, () =>
-      applyTemplate(params.templateId, {
+    const projectId = await runWithApiKeyOrSession(request, async () => {
+      const { templateId } = await params;
+      return applyTemplate(templateId, {
         project_name,
         client_id,
         start_date: typeof start_date === 'string' ? start_date : undefined,
         assigned_to: typeof assigned_to === 'string' ? assigned_to : undefined,
         options: options && typeof options === 'object' ? options as any : undefined
-      })
-    );
+      });
+    });
     if (isTemplateActionError(projectId)) {
       return templateErrorResponse(projectId, 'Failed to apply template');
     }

@@ -29,7 +29,7 @@ const h = vi.hoisted(() => {
       actionCalls: 0,
       listFilters: undefined as unknown,
       createdFrom: undefined as unknown,
-      applied: undefined as unknown,
+      templateId: undefined as string | undefined,
     },
   };
 });
@@ -80,25 +80,29 @@ vi.mock('@alga-psa/projects/actions/projectTemplateActions', () => {
       h.state.createdFrom = { projectId, data };
       return 'template-2';
     },
-    applyTemplate: async (templateId: string, data: unknown) => {
+    applyTemplate: async (templateId: string) => {
       requireUser();
-      h.state.applied = { templateId, data };
+      h.state.templateId = templateId;
       return 'project-9';
     },
-    getTemplateWithDetails: async () => {
+    getTemplateWithDetails: async (templateId: string) => {
       requireUser();
+      h.state.templateId = templateId;
       return { template_id: 'template-1' };
     },
-    updateTemplate: async () => {
+    updateTemplate: async (templateId: string) => {
       requireUser();
+      h.state.templateId = templateId;
       return { template_id: 'template-1' };
     },
-    deleteTemplate: async () => {
+    deleteTemplate: async (templateId: string) => {
       requireUser();
+      h.state.templateId = templateId;
       return { success: true };
     },
-    duplicateTemplate: async () => {
+    duplicateTemplate: async (templateId: string) => {
       requireUser();
+      h.state.templateId = templateId;
       return 'template-3';
     },
     getTemplateCategories: async () => {
@@ -107,6 +111,14 @@ vi.mock('@alga-psa/projects/actions/projectTemplateActions', () => {
     },
   };
 });
+
+const templateId = 'template-1';
+const prefix = 'http://localhost/api/projects/templates';
+
+// Next.js supplies a promise for dynamic route params.
+function templateContext() {
+  return { params: Promise.resolve({ templateId }) };
+}
 
 const API_KEY_HEADERS = { 'x-api-key': 'key-123' };
 
@@ -137,15 +149,41 @@ async function createTemplate(headers: Record<string, string> = {}) {
 async function applyTemplateRoute(headers: Record<string, string> = {}) {
   const { POST } = await import('../../../app/api/projects/templates/[templateId]/apply/route');
   const response = await POST(
-    request('http://localhost/api/projects/templates/template-1/apply', {
+    request(`${prefix}/${templateId}/apply`, {
       method: 'POST',
       headers: { ...headers, 'content-type': 'application/json' },
       body: JSON.stringify({ project_name: 'Rollout', client_id: 'client-1' }),
     }),
-    { params: { templateId: 'template-1' } },
+    templateContext(),
   );
   return { status: response.status, body: await response.json() };
 }
+
+const routes = {
+  list: () => listTemplates(API_KEY_HEADERS),
+  create: () => createTemplate(API_KEY_HEADERS),
+  apply: () => applyTemplateRoute(API_KEY_HEADERS),
+  categories: async () => (await import('../../../app/api/projects/templates/categories/route')).GET(
+    request(`${prefix}/categories`, { headers: API_KEY_HEADERS }),
+  ),
+  detail: async () => (await import('../../../app/api/projects/templates/[templateId]/route')).GET(
+    request(`${prefix}/${templateId}`, { headers: API_KEY_HEADERS }), templateContext(),
+  ),
+  update: async () => (await import('../../../app/api/projects/templates/[templateId]/route')).PATCH(
+    request(`${prefix}/${templateId}`, {
+      method: 'PATCH',
+      headers: { ...API_KEY_HEADERS, 'content-type': 'application/json' },
+      body: JSON.stringify({ template_name: 'Updated' }),
+    }),
+    templateContext(),
+  ),
+  delete: async () => (await import('../../../app/api/projects/templates/[templateId]/route')).DELETE(
+    request(`${prefix}/${templateId}`, { method: 'DELETE', headers: API_KEY_HEADERS }), templateContext(),
+  ),
+  duplicate: async () => (await import('../../../app/api/projects/templates/[templateId]/duplicate/route')).POST(
+    request(`${prefix}/${templateId}/duplicate`, { method: 'POST', headers: API_KEY_HEADERS }), templateContext(),
+  ),
+};
 
 beforeEach(() => {
   vi.resetModules();
@@ -155,7 +193,7 @@ beforeEach(() => {
   h.state.actionCalls = 0;
   h.state.listFilters = undefined;
   h.state.createdFrom = undefined;
-  h.state.applied = undefined;
+  h.state.templateId = undefined;
 });
 
 describe('project template routes with an API key and no session', () => {
@@ -180,7 +218,20 @@ describe('project template routes with an API key and no session', () => {
 
     expect(status).toBe(201);
     expect(body).toEqual({ project_id: 'project-9' });
-    expect(h.state.applied).toMatchObject({ templateId: 'template-1' });
+    expect(h.state.templateId).toBe(templateId);
+  });
+
+  it.each([
+    { operation: 'detail', status: 200, body: { template_id: templateId } },
+    { operation: 'update', status: 200, body: { template_id: templateId } },
+    { operation: 'duplicate', status: 201, body: { template_id: 'template-3' } },
+    { operation: 'delete', status: 200, body: { success: true } },
+  ] as const)('forwards the resolved ID for $operation', async ({ operation, status, body }) => {
+    const response = await routes[operation]();
+
+    expect(response.status).toBe(status);
+    expect(await response.json()).toEqual(body);
+    expect(h.state.templateId).toBe(templateId);
   });
 });
 
@@ -202,31 +253,6 @@ describe('project template routes without any identity', () => {
 });
 
 describe('T014 project template product entitlement', () => {
-  const headers = { ...API_KEY_HEADERS, 'content-type': 'application/json' };
-  const prefix = 'http://localhost/api/projects/templates';
-  const params = { params: { templateId: 'template-1' } };
-
-  const routes = {
-    list: () => listTemplates(headers),
-    create: () => createTemplate(headers),
-    apply: () => applyTemplateRoute(headers),
-    categories: async () => (await import('../../../app/api/projects/templates/categories/route')).GET(
-      request(`${prefix}/categories`, { headers }),
-    ),
-    detail: async () => (await import('../../../app/api/projects/templates/[templateId]/route')).GET(
-      request(`${prefix}/template-1`, { headers }), params,
-    ),
-    update: async () => (await import('../../../app/api/projects/templates/[templateId]/route')).PATCH(
-      request(`${prefix}/template-1`, { method: 'PATCH', headers, body: JSON.stringify({ template_name: 'Updated' }) }), params,
-    ),
-    delete: async () => (await import('../../../app/api/projects/templates/[templateId]/route')).DELETE(
-      request(`${prefix}/template-1`, { method: 'DELETE', headers }), params,
-    ),
-    duplicate: async () => (await import('../../../app/api/projects/templates/[templateId]/duplicate/route')).POST(
-      request(`${prefix}/template-1/duplicate`, { method: 'POST', headers }), params,
-    ),
-  };
-
   it.each(Object.entries(routes))('%s checks entitlement before entering the action', async (_name, route) => {
     for (const product of ['algadesk', 'co_managed'] as const) {
       h.state.product = product;
@@ -247,8 +273,8 @@ describe('T014 project template product entitlement', () => {
   it('keeps PSA asset and shared AlgaDesk client bridge routes available', async () => {
     const { runWithApiKeyOrSession } = await import('@/lib/api/middleware/runWithApiKeyOrSession');
     const action = vi.fn(async () => 'allowed');
-    const asset = request('http://localhost/api/v1/assets/asset-1/notes', { headers });
-    const client = request('http://localhost/api/v1/clients/client-1/notes', { headers });
+    const asset = request('http://localhost/api/v1/assets/asset-1/notes', { headers: API_KEY_HEADERS });
+    const client = request('http://localhost/api/v1/clients/client-1/notes', { headers: API_KEY_HEADERS });
     await expect(runWithApiKeyOrSession(asset, action)).resolves.toBe('allowed');
     h.state.product = 'algadesk';
     await expect(runWithApiKeyOrSession(client, action)).resolves.toBe('allowed');
