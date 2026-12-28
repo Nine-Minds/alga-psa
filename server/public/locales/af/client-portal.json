@@ -1406,6 +1406,9 @@
     "account": {
       "userNotLinkedToContact": "U gebruikersrekening op die portaal is nie aan ’n kontakpersoon gekoppel nie. Kontak die ondersteuningspan as die probleem voortduur.",
       "userNotLinkedToClient": "U gebruikersrekening op die portaal is nie aan ’n kliëntrekening gekoppel nie. Kontak die ondersteuningspan as die probleem voortduur.",
+      "billingProfileAccessDenied": "U het nie toegang tot daardie faktuurprofiel nie.",
+      "autopayProfileLoadFailed": "Kon nie die outomatiese betaalinstellings vir ’n faktuurprofiel laai nie. Probeer asseblief weer.",
+      "savedPaymentMethodsLoadFailed": "Kon nie gestoorde betaalmetodes laai nie. Probeer asseblief weer.",
       "contactNotLinkedToClient": "U rekord as kontakpersoon is nie aan ’n kliëntrekening gekoppel nie. Kontak die ondersteuningspan as die probleem voortduur.",
       "clientNotFound": "Die kliëntrekening is nie gevind nie. Dit is dalk geskrap of u het dalk nie meer toegang nie.",
       "serviceNotFound": "Die diens is nie gevind nie of is nie meer aktief nie. Verfris die bladsy en probeer weer.",

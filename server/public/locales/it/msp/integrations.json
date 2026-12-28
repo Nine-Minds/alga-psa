@@ -963,7 +963,7 @@
         "empty": "Conferma prima un'associazione tenant-client; non c'è ancora nulla da pilotare.",
         "errors": {
           "loadMappings": "Impossibile caricare i client associati.",
-          "preflightFailed": "Non è stato possibile completare l'anteprima.",
+          "preflightFailed": "Non è stato possibile completare l'anteprima. Esegui la diagnostica per verificare la connessione a Entra.",
           "syncFailed": "Non è stato possibile avviare la sincronizzazione."
         },
         "gateNote": "Sincronizza prima un client. Gli altri si sbloccano quando la sua esecuzione termina.",

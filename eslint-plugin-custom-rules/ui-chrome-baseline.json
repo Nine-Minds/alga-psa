@@ -686,7 +686,7 @@
     "ui-raw-button": 2
   },
   "packages/clients/src/components/clients/Clients.tsx": {
-    "ui-list-spacing": 15
+    "ui-list-spacing": 11
   },
   "packages/clients/src/components/clients/MergeClientsDialog.tsx": {
     "ui-raw-button": 1
@@ -716,7 +716,7 @@
     "ui-raw-button": 2
   },
   "packages/clients/src/components/contacts/Contacts.tsx": {
-    "ui-list-spacing": 18
+    "ui-list-spacing": 14
   },
   "packages/clients/src/components/contacts/QuickAddContact.tsx": {
     "ui-raw-button": 1

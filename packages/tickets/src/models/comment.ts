@@ -375,6 +375,7 @@ const Comment = {
       const existingComment = await tenantScopedTable<IComment>(trx, 'comments', tenant)
         .select('comment_id', 'parent_comment_id', 'thread_id', 'user_id')
         .where('comment_id', id)
+        .whereRaw('?', [mainStreamCommentSql(trx, 'comments')])
         .first();
 
       if (!existingComment) {
@@ -448,12 +449,13 @@ const Comment = {
   }),
 
   /** Delete a row already loaded by the command, retaining thread/attachment semantics. */
-  deleteRecord: (knexOrTrx: Knex | Knex.Transaction, tenant: string, existingComment: IComment): Promise<void> => withTransaction(knexOrTrx, async (trx) => {
+  deleteRecord: (knexOrTrx: Knex | Knex.Transaction, tenant: string, existingComment: IComment,
+    { withdrawNativeAttachments = true } = {}): Promise<void> => withTransaction(knexOrTrx, async (trx) => {
     const id = existingComment.comment_id;
     try {
       if (existingComment.tenant !== tenant || !id) throw new Error('Invalid comment identity');
 
-      await withdrawCommentAttachments(trx, tenant, id);
+      if (withdrawNativeAttachments) await withdrawCommentAttachments(trx, tenant, id);
 
       const child = await tenantScopedTable<IComment>(trx, 'comments', tenant)
         .select('comment_id')

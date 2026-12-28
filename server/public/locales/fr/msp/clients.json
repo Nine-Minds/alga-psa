@@ -2116,6 +2116,7 @@
     "emptyWarning": "Sélectionnez au moins un segment, ou désactivez la restriction pour tous les afficher."
   },
   "clientBillingProfileSettings": {
+    "cardLoadError": "Impossible de charger la carte enregistrée.",
     "saved": "Paramètres du profil de facturation enregistrés",
     "inherited": "Hérité : {{value}}",
     "notSet": "Non défini",
@@ -2420,6 +2421,9 @@
     "loadError": "Impossible de charger le service par défaut pour les saisies de temps"
   },
   "clientAutopay": {
+    "readDenied": "Vous n’avez pas l’autorisation de consulter les paramètres de paiement automatique.",
+    "loadError": "Impossible de charger les paramètres de paiement automatique. Veuillez réessayer.",
+    "updateError": "Impossible de mettre à jour les paramètres de paiement automatique. Veuillez réessayer.",
     "setupLinkTitle": "Lien de configuration de la carte",
     "setupLinkFallback": "Copiez ce lien pour le partager avec votre client.",
     "unknownUser": "Utilisateur inconnu",

@@ -3,7 +3,7 @@
 import { withAuth } from '@alga-psa/auth';
 import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import { createTenantKnex } from '@alga-psa/db';
-import type { IUserWithRoles } from '@alga-psa/types';
+import type { AutopayOverviewResult, IUserWithRoles } from '@alga-psa/types';
 import {
   getErrorMessage,
   isActionMessageError,
@@ -46,7 +46,7 @@ export interface ClientBillingSetupBundle {
   tenantDefaultPaymentTerms: PartOf<typeof getTenantDefaultPaymentTerms>;
   billingProfiles: PartOf<typeof getClientBillingProfiles>;
   /** Auto-pay overview keyed by billing_profile_id (entries that failed are absent). */
-  autopayByProfileId: Record<string, unknown>;
+  autopayByProfileId: Partial<Record<string, AutopayOverviewResult>>;
   clientTaxRates: PartOf<typeof getClientTaxRates>;
   taxRates: PartOf<typeof getTaxRatesAsync>;
   taxRegions: PartOf<typeof getActiveTaxRegionsAsync>;
@@ -125,7 +125,7 @@ export const getClientBillingSetupBundle = withAuth(async (
     settle(() => getInvoiceCopyRecipients({ clientId })),
   ]);
 
-  const autopayByProfileId: Record<string, unknown> = {};
+  const autopayByProfileId: Partial<Record<string, AutopayOverviewResult>> = {};
   if (billingProfiles.ok && Array.isArray(billingProfiles.data)) {
     const profiles = billingProfiles.data as Array<{ billing_profile_id: string; is_active?: boolean }>;
     await Promise.all(

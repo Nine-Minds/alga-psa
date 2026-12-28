@@ -1402,6 +1402,9 @@
     "account": {
       "userNotLinkedToContact": "Ihr Portal-Benutzer ist mit keinem Kontakt verknüpft. Wenden Sie sich an den Support, falls dies weiterhin auftritt.",
       "userNotLinkedToClient": "Ihr Portal-Benutzer ist mit keinem Kundenkonto verknüpft. Wenden Sie sich an den Support, falls dies weiterhin auftritt.",
+      "billingProfileAccessDenied": "Sie haben keinen Zugriff auf dieses Abrechnungsprofil.",
+      "autopayProfileLoadFailed": "Die Einstellungen für automatische Zahlungen eines Abrechnungsprofils konnten nicht geladen werden. Versuchen Sie es erneut.",
+      "savedPaymentMethodsLoadFailed": "Gespeicherte Zahlungsmethoden konnten nicht geladen werden. Versuchen Sie es erneut.",
       "contactNotLinkedToClient": "Ihr Kontakt ist mit keinem Kundenkonto verknüpft. Wenden Sie sich an den Support, falls dies weiterhin auftritt.",
       "clientNotFound": "Kundenkonto nicht gefunden. Es wurde möglicherweise gelöscht oder Sie haben keinen Zugriff mehr darauf.",
       "serviceNotFound": "Service nicht gefunden oder nicht mehr aktiv. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",

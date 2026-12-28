@@ -4,7 +4,11 @@ import { createHash, randomUUID } from 'node:crypto';
 import { NextRequest } from 'next/server';
 import type { Knex } from 'knex';
 
+import { registerInventoryActions } from '@alga-psa/shared/workflow/runtime/actions/businessOperations/inventory';
+import { getActionRegistryV2 } from '@alga-psa/shared/workflow/runtime/registries/actionRegistry';
 import { tenantDb } from '@alga-psa/db';
+import { publishBuiltWorkflowPayload } from '@alga-psa/event-bus/publishers';
+import type { PurchaseOrderApiRow } from '../../lib/api/services/InventoryService';
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
 import {
   createAuthorizationBundle,
@@ -13,7 +17,8 @@ import {
   upsertBundleRule,
 } from '@alga-psa/authorization/bundles/service';
 
-vi.mock('@alga-psa/event-bus/publishers', () => ({
+vi.mock('@alga-psa/event-bus/publishers', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@alga-psa/event-bus/publishers')>(),
   publishEvent: vi.fn().mockResolvedValue(undefined),
   publishWorkflowEvent: vi.fn().mockResolvedValue(undefined),
   publishNonCatalogWorkflowEvent: vi.fn(async () => undefined),
@@ -30,6 +35,8 @@ const columns: Record<string, Record<string, unknown>> = {};
 
 type Fixture = {
   tenantId: string;
+  userId: string;
+  vendorId: string;
   algadeskTenantId: string;
   apiKey: string;
   deniedApiKey: string;
@@ -185,6 +192,8 @@ async function seedFixture(): Promise<Fixture> {
     ['cycle_count', 'create'],
     ['cycle_count', 'update'],
     ['purchase_order', 'read'],
+    ['purchase_order', 'create'],
+    ['purchase_order', 'delete'],
     ['purchase_order', 'update'],
     ['stock_transfer', 'read'],
     ['stock_transfer', 'update'],
@@ -299,6 +308,11 @@ async function seedFixture(): Promise<Fixture> {
     vendor_name: 'Inventory Test Vendor',
     is_active: true,
   });
+  await table(tenantId, 'default_billing_settings').insert({ tenant: tenantId, default_currency_code: 'CAD' });
+  await table(tenantId, 'vendor_products').insert([
+    { tenant: tenantId, vendor_id: vendorId, service_id: stockedServiceId, unit_cost: 125, cost_currency: 'USD', vendor_sku: 'V-CABLE' },
+    { tenant: tenantId, vendor_id: vendorId, service_id: serializedServiceId, unit_cost: 9999, cost_currency: 'USD', vendor_sku: 'V-SWITCH' },
+  ]);
   const poId = randomUUID();
   const poLineId = randomUUID();
   await table(tenantId, 'purchase_orders').insert({
@@ -342,6 +356,8 @@ async function seedFixture(): Promise<Fixture> {
 
   return {
     tenantId,
+    userId,
+    vendorId,
     algadeskTenantId,
     apiKey,
     deniedApiKey,
@@ -378,6 +394,70 @@ function withParams(req: NextRequest, params: Record<string, string>): NextReque
   return req;
 }
 
+const poCollection = '/api/v1/inventory/purchase-orders';
+
+async function poRequest(
+  fixture: Fixture,
+  method: 'GET' | 'POST' | 'PUT' | 'DELETE',
+  poId?: string,
+  operation?: 'lines' | 'submit' | 'cancel',
+  body?: Record<string, unknown>,
+  lineId?: string,
+): Promise<Response> {
+  const path = [poCollection, poId, operation, lineId].filter(Boolean).join('/');
+  const req = request(fixture, path, { method, body });
+  if (!poId) {
+    const { POST } = await import('../../app/api/v1/inventory/purchase-orders/route');
+    return POST(req);
+  }
+  const context = { params: Promise.resolve({ poId }) };
+  if (lineId) {
+    const route = await import('../../app/api/v1/inventory/purchase-orders/[poId]/lines/[lineId]/route');
+    const handler = method === 'PUT' ? route.PUT : route.DELETE;
+    return handler(req, { params: Promise.resolve({ poId, lineId }) });
+  }
+  switch (operation) {
+    case 'lines': {
+      const { POST } = await import('../../app/api/v1/inventory/purchase-orders/[poId]/lines/route');
+      return POST(req, context);
+    }
+    case 'submit': {
+      const { POST } = await import('../../app/api/v1/inventory/purchase-orders/[poId]/submit/route');
+      return POST(req, context);
+    }
+    case 'cancel': {
+      const { POST } = await import('../../app/api/v1/inventory/purchase-orders/[poId]/cancel/route');
+      return POST(req, context);
+    }
+    default: {
+      const { GET, DELETE } = await import('../../app/api/v1/inventory/purchase-orders/[poId]/route');
+      return method === 'GET' ? GET(req, context) : DELETE(req, context);
+    }
+  }
+}
+
+async function orderResponse(response: Response, status: number): Promise<PurchaseOrderApiRow> {
+  const body = await response.json();
+  expect(response.status, JSON.stringify(body)).toBe(status);
+  return body.data;
+}
+
+async function createDraft(fixture: Fixture, input: Record<string, unknown>) {
+  return orderResponse(await poRequest(fixture, 'POST', undefined, undefined, {
+    vendor_id: fixture.vendorId, ...input,
+  }), 201);
+}
+
+async function expectPoDetails(fixture: Fixture, order: PurchaseOrderApiRow) {
+  expect(await orderResponse(await poRequest(fixture, 'GET', order.po_id), 200)).toEqual(order);
+}
+
+async function expectLineTotal(fixture: Fixture, poId: string, count: number, total: number) {
+  const lines = await table(fixture.tenantId, 'purchase_order_lines').where({ po_id: poId });
+  expect(lines).toHaveLength(count);
+  expect(lines.reduce((sum, line) => sum + Number(line.unit_cost) * Number(line.quantity_ordered), 0)).toBe(total);
+}
+
 // Best-effort: stock_movements is an append-only ledger (trg_stock_movements_immutable)
 // that app_user can't delete from or disable, and its rows FK-pin tenants/users/
 // stock_locations. DB is recreated per run with fresh UUIDs, so the residue is inert.
@@ -401,7 +481,10 @@ async function cleanupTenant(tenant: string): Promise<void> {
     'purchase_orders',
     'stock_levels',
     'product_inventory_settings',
+    'vendor_products',
     'vendors',
+    'default_billing_settings',
+    'next_number',
     'stock_locations',
     'service_prices',
     'service_catalog',
@@ -411,6 +494,9 @@ async function cleanupTenant(tenant: string): Promise<void> {
     'user_roles',
     'permissions',
     'roles',
+    'audit_logs',
+    'workflow_runs',
+    'workflow_definitions',
     'users',
   ]) {
     await safeDelete(name);
@@ -547,11 +633,358 @@ describe('inventory REST API (integration)', () => {
       columns[name] = await schemaTable(name).columnInfo();
     }
     ({ ApiInventoryController } = await import('../../lib/api/controllers/ApiInventoryController'));
+    registerInventoryActions();
   }, HOOK_TIMEOUT);
 
   afterAll(async () => {
     for (const tenant of cleanupTenants) await cleanupTenant(tenant);
     await db?.destroy().catch(() => undefined);
+  }, HOOK_TIMEOUT);
+
+  it('T001: creates two priced draft lines, submits, and receives through REST', async () => {
+    const fixture = await seedFixture();
+    const draft = await createDraft(fixture, {
+      ship_to_location_id: fixture.warehouseId,
+      order_date: '2026-11-11',
+      expected_date: '2026-12-01T00:00:00Z',
+      notes: 'Restock warehouse',
+      lines: [
+        { service_id: fixture.stockedServiceId, quantity_ordered: 2 },
+        { service_id: fixture.serializedServiceId, quantity_ordered: 3 },
+      ],
+    });
+    expect(draft).toMatchObject({
+      status: 'draft', currency_code: 'USD', vendor_name: 'Inventory Test Vendor',
+      created_by: fixture.userId, notes: 'Restock warehouse',
+      expected_date: '2026-12-01T00:00:00.000Z',
+    });
+    expect(draft.lines).toHaveLength(2);
+    expect(draft.lines).toEqual(expect.arrayContaining([
+      expect.objectContaining({ service_id: fixture.stockedServiceId, unit_cost: 125, cost_currency: 'USD', vendor_sku: 'V-CABLE', service_name: 'Patch Cable', is_serialized: false }),
+      expect.objectContaining({ service_id: fixture.serializedServiceId, unit_cost: 9999, cost_currency: 'USD', vendor_sku: 'V-SWITCH', is_serialized: true }),
+    ]));
+    const poPath = `${poCollection}/${draft.po_id}`;
+    await expectPoDetails(fixture, draft);
+
+    const opened = await orderResponse(await poRequest(fixture, 'POST', draft.po_id, 'submit'), 200);
+    expect(opened).toMatchObject({ status: 'open' });
+    await expectPoDetails(fixture, opened);
+    const line = draft.lines.find((row) => row.service_id === fixture.stockedServiceId)!;
+    const { POST: receive } = await import('../../app/api/v1/inventory/purchase-orders/[poId]/lines/[lineId]/receive/route');
+    const received = await receive(request(fixture, `${poPath}/lines/${line.po_line_id}/receive`, {
+      method: 'POST', body: { quantity: 1 },
+    }), { params: Promise.resolve({ poId: draft.po_id, lineId: line.po_line_id }) });
+    expect(received.status).toBe(200);
+    expect((await received.json()).data.quantity_received).toBe(1);
+    expect(await orderResponse(await poRequest(fixture, 'GET', draft.po_id), 200)).toMatchObject({
+      status: 'partially_received',
+      lines: expect.arrayContaining([expect.objectContaining({ po_line_id: line.po_line_id, quantity_received: 1 })]),
+    });
+    expect(await table(fixture.tenantId, 'purchase_orders').where({ po_id: draft.po_id }).first())
+      .toMatchObject({ status: 'partially_received' });
+  }, HOOK_TIMEOUT);
+
+  it('uses the vendor price and currency for an uppercase service UUID', async () => {
+    const fixture = await seedFixture();
+    const draft = await createDraft(fixture, {
+      lines: [{ service_id: fixture.stockedServiceId.toUpperCase(), quantity_ordered: 2 }],
+    });
+
+    expect(draft.currency_code).toBe('USD');
+    expect(draft.lines).toMatchObject([{
+      service_id: fixture.stockedServiceId,
+      cost_currency: 'USD',
+      unit_cost: 125,
+      vendor_sku: 'V-CABLE',
+    }]);
+    await expectPoDetails(fixture, draft);
+  }, HOOK_TIMEOUT);
+
+  it('honors explicit REST currency and requires a resolvable currency when omitted', async () => {
+    const fixture = await seedFixture();
+    const { tenantId, stockedServiceId, vendorId } = fixture;
+    const lines = [{ service_id: stockedServiceId, quantity_ordered: 2, unit_cost: 4321 }];
+    const explicitDraft = await createDraft(fixture, { currency_code: 'EUR', lines });
+    expect(explicitDraft.currency_code).toBe('EUR');
+    expect(explicitDraft.lines).toMatchObject([{ cost_currency: 'EUR', unit_cost: 4321 }]);
+
+    await table(tenantId, 'vendor_products').where({ vendor_id: vendorId }).del();
+    const tenantDraft = await createDraft(fixture, { lines });
+    expect(tenantDraft.currency_code).toBe('CAD');
+    expect(tenantDraft.lines).toMatchObject([{ cost_currency: 'CAD', unit_cost: 4321 }]);
+
+    await table(tenantId, 'default_billing_settings').del();
+    const before = await table(tenantId, 'purchase_orders').select('po_id').orderBy('po_id');
+    const response = await poRequest(fixture, 'POST', undefined, undefined, { vendor_id: vendorId, lines });
+    expect(response.status).toBe(400);
+    expect((await response.json()).error.details).toMatchObject([{ path: ['currency_code'] }]);
+    expect(await table(tenantId, 'purchase_orders').select('po_id').orderBy('po_id')).toEqual(before);
+  }, HOOK_TIMEOUT);
+
+  it.each([
+    { scenario: 'CAD tenant and USD priced offer', configured: true, currency: 'CAD' },
+    { scenario: 'no configured currency or vendor offer', configured: false, currency: 'USD' },
+  ])('saves the historical v1 workflow currency with $scenario', async ({ configured, currency }) => {
+    const { tenantId, userId, vendorId, stockedServiceId } = await seedFixture();
+    if (!configured) {
+      await table(tenantId, 'vendor_products').where({ vendor_id: vendorId }).del();
+      await table(tenantId, 'default_billing_settings').del();
+    }
+
+    const workflowId = randomUUID();
+    const runId = randomUUID();
+    await table(tenantId, 'workflow_definitions').insert({
+      tenant: tenantId,
+      workflow_id: workflowId,
+      name: 'Purchase order workflow currency regression',
+      payload_schema_ref: 'schema://test',
+      draft_definition: { id: workflowId },
+      draft_version: 1,
+      status: 'draft',
+      created_by: userId,
+      updated_by: userId,
+    });
+    await table(tenantId, 'workflow_runs').insert({
+      tenant: tenantId,
+      workflow_id: workflowId,
+      workflow_version: 1,
+      run_id: runId,
+      status: 'running',
+    });
+
+    const action = getActionRegistryV2().get('inventory.create_purchase_order_draft', 1)!;
+    const unitCost = 4321;
+    const output = await action.handler(action.inputSchema.parse({
+      vendor_id: vendorId,
+      lines: [{ service_id: stockedServiceId, quantity: 2, unit_cost: unitCost }],
+    }), {
+      knex: db,
+      tenantId,
+      runId,
+      stepPath: 'steps.createPo',
+      idempotencyKey: runId,
+      attempt: 1,
+      nowIso: () => new Date().toISOString(),
+      env: {},
+    });
+    const { po_id, po_number } = action.outputSchema.parse(output);
+    expect(await table(tenantId, 'purchase_orders').where({ po_id }).first()).toMatchObject({
+      status: 'draft', po_number, vendor_id: vendorId, created_by: userId, currency_code: currency,
+    });
+    const lines = await table(tenantId, 'purchase_order_lines').where({ po_id });
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatchObject({ service_id: stockedServiceId, cost_currency: currency });
+    expect(Number(lines[0].unit_cost)).toBe(unitCost);
+  }, HOOK_TIMEOUT);
+
+  it('T002: adds, edits, removes, and deletes a draft with persisted totals and hydrated responses', async () => {
+    const fixture = await seedFixture();
+    // Empty drafts fall back to tenant currency. Creation accepts a van assigned to another user.
+    const emptyDraft = await createDraft(fixture, { ship_to_location_id: fixture.scopedVanId });
+    expect(emptyDraft).toMatchObject({ currency_code: 'CAD', ship_to_location_id: fixture.scopedVanId, lines: [] });
+    const draft = await createDraft(fixture, { currency_code: 'USD' });
+
+    const added = await orderResponse(await poRequest(fixture, 'POST', draft.po_id, 'lines', {
+      service_id: fixture.stockedServiceId, quantity_ordered: 3,
+    }), 201);
+    const [line] = added.lines;
+    expect(line).toMatchObject({ quantity_ordered: 3, unit_cost: 125, vendor_sku: 'V-CABLE' });
+    await expectPoDetails(fixture, added);
+    await expectLineTotal(fixture, draft.po_id, 1, 375);
+
+    const edited = await orderResponse(await poRequest(fixture, 'PUT', draft.po_id, 'lines', {
+      quantity_ordered: 4, unit_cost: 172, cost_currency: 'USD',
+    }, line.po_line_id), 200);
+    expect(edited.lines).toMatchObject([{ po_line_id: line.po_line_id, quantity_ordered: 4, unit_cost: 172 }]);
+    await expectPoDetails(fixture, edited);
+    await expectLineTotal(fixture, draft.po_id, 1, 688);
+
+    const removed = await orderResponse(await poRequest(fixture, 'DELETE', draft.po_id, 'lines', undefined, line.po_line_id), 200);
+    expect(removed.lines).toEqual([]);
+    await expectPoDetails(fixture, removed);
+    await expectLineTotal(fixture, draft.po_id, 0, 0);
+
+    // Draft deletion also cascades existing lines.
+    await poRequest(fixture, 'POST', draft.po_id, 'lines', { service_id: fixture.stockedServiceId, quantity_ordered: 1 });
+    const deleted = await poRequest(fixture, 'DELETE', draft.po_id);
+    expect(deleted.status).toBe(204);
+    expect(await deleted.text()).toBe('');
+    expect(await table(fixture.tenantId, 'purchase_orders').where({ po_id: draft.po_id }).first()).toBeUndefined();
+    await expectLineTotal(fixture, draft.po_id, 0, 0);
+    expect((await poRequest(fixture, 'DELETE', draft.po_id)).status).toBe(404);
+  }, HOOK_TIMEOUT);
+
+  it('T003: rejects invalid writes and lifecycle conflicts without changing saved orders', async () => {
+    const fixture = await seedFixture();
+    const draft = await createDraft(fixture, { currency_code: 'USD' });
+    const lineInput = { service_id: fixture.stockedServiceId, quantity_ordered: 2 };
+    const failedCreate = await poRequest(fixture, 'POST', undefined, undefined, {
+      vendor_id: fixture.vendorId, currency_code: 'USD',
+      lines: [lineInput, { ...lineInput, cost_currency: 'EUR' }],
+    });
+    expect(failedCreate.status).toBe(400);
+    expect((await failedCreate.json()).error.details).toMatchObject([{ path: ['lines', 1, 'cost_currency'] }]);
+    expect(await table(fixture.tenantId, 'purchase_orders').select('po_id')).toHaveLength(2);
+    await expectLineTotal(fixture, draft.po_id, 0, 0);
+
+    const badCurrency = await poRequest(fixture, 'POST', draft.po_id, 'lines', { ...lineInput, cost_currency: 'EUR' });
+    expect(badCurrency.status).toBe(400);
+    expect((await badCurrency.json()).error.details).toMatchObject([{ path: ['cost_currency'] }]);
+    const badQuantity = await poRequest(fixture, 'POST', draft.po_id, 'lines', { ...lineInput, quantity_ordered: 0 });
+    expect(badQuantity.status).toBe(400);
+    expect((await badQuantity.json()).error.details).toMatchObject([{ path: ['quantity_ordered'] }]);
+    expect((await poRequest(fixture, 'POST', draft.po_id, 'submit')).status).toBe(409);
+    await expectPoDetails(fixture, draft);
+
+    // Imports or legacy rows may predate the currency guard on line writes.
+    const mixedLineId = randomUUID();
+    await table(fixture.tenantId, 'purchase_order_lines').insert({
+      tenant: fixture.tenantId, po_id: draft.po_id, po_line_id: mixedLineId,
+      ...lineInput, unit_cost: 125, cost_currency: 'EUR',
+    });
+    const mismatched = await orderResponse(await poRequest(fixture, 'GET', draft.po_id), 200);
+    expect((await poRequest(fixture, 'POST', draft.po_id, 'submit')).status).toBe(409);
+    await expectPoDetails(fixture, mismatched);
+    expect((await poRequest(fixture, 'DELETE', draft.po_id, 'lines', undefined, mixedLineId)).status).toBe(200);
+
+    const open = await orderResponse(await poRequest(fixture, 'GET', fixture.poId), 200);
+    expect((await poRequest(fixture, 'POST', fixture.poId, 'submit')).status).toBe(409);
+    expect((await poRequest(fixture, 'DELETE', fixture.poId)).status).toBe(409);
+    const invalidEdit = await poRequest(fixture, 'PUT', fixture.poId, 'lines', { cost_currency: 'EUR' }, fixture.poLineId);
+    expect(invalidEdit.status).toBe(400);
+    await expectPoDetails(fixture, open);
+
+    const { POST: receive } = await import('../../app/api/v1/inventory/purchase-orders/[poId]/lines/[lineId]/receive/route');
+    const receiveLine = (quantity: number) => receive(
+      request(fixture, `${poCollection}/${fixture.poId}/lines/${fixture.poLineId}/receive`, { method: 'POST', body: { quantity } }),
+      { params: Promise.resolve({ poId: fixture.poId, lineId: fixture.poLineId }) },
+    );
+    expect((await receiveLine(1)).status).toBe(200);
+    const partiallyReceived = await orderResponse(await poRequest(fixture, 'GET', fixture.poId), 200);
+    expect(partiallyReceived.status).toBe('partially_received');
+    expect((await poRequest(fixture, 'DELETE', fixture.poId, 'lines', undefined, fixture.poLineId)).status).toBe(409);
+    expect((await poRequest(fixture, 'POST', fixture.poId, 'cancel')).status).toBe(409);
+    await expectPoDetails(fixture, partiallyReceived);
+
+    expect((await receiveLine(1)).status).toBe(200);
+    const fullyReceived = await orderResponse(await poRequest(fixture, 'GET', fixture.poId), 200);
+    expect(fullyReceived.status).toBe('received');
+    expect((await poRequest(fixture, 'POST', fixture.poId, 'lines', lineInput)).status).toBe(409);
+    expect((await poRequest(fixture, 'PUT', fixture.poId, 'lines', { unit_cost: 42 }, fixture.poLineId)).status).toBe(409);
+    expect((await poRequest(fixture, 'POST', fixture.poId, 'cancel')).status).toBe(409);
+    await expectPoDetails(fixture, fullyReceived);
+
+    const cancelled = await orderResponse(await poRequest(fixture, 'POST', draft.po_id, 'cancel'), 200);
+    expect((await poRequest(fixture, 'POST', draft.po_id, 'lines', lineInput)).status).toBe(409);
+    await expectPoDetails(fixture, cancelled);
+  }, HOOK_TIMEOUT);
+
+  it('returns 409 for a duplicate order number and rolls back numbering', async () => {
+    const fixture = await seedFixture();
+    const draft = await createDraft(fixture, {});
+    const numbering = () => table(fixture.tenantId, 'next_number').where({ entity_type: 'PURCHASE_ORDER' });
+    await numbering().decrement('last_number', 1);
+    const before = await numbering().first();
+    vi.mocked(publishBuiltWorkflowPayload).mockClear();
+
+    const response = await poRequest(fixture, 'POST', undefined, undefined, { vendor_id: fixture.vendorId });
+    expect(response.status).toBe(409);
+    expect(await numbering().first()).toEqual(before);
+    expect(await table(fixture.tenantId, 'purchase_orders').where({ po_number: draft.po_number })).toHaveLength(1);
+    expect(publishBuiltWorkflowPayload).not.toHaveBeenCalled();
+    await expectPoDetails(fixture, draft);
+  }, HOOK_TIMEOUT);
+
+  it('T004/T006: publishes one event per committed transition, including concurrent cancellation', async () => {
+    const fixture = await seedFixture();
+    const publish = vi.mocked(publishBuiltWorkflowPayload);
+    publish.mockClear();
+    const committed: Array<{ type: string; status: string; userId: unknown; changedFields: unknown }> = [];
+    publish.mockImplementation(async ({ eventType, payload }) => {
+      const data = payload as Record<string, unknown>;
+      const order = await table(fixture.tenantId, 'purchase_orders').where({ po_id: data.po_id }).first();
+      committed.push({ type: eventType, status: order?.status, userId: data.user_id, changedFields: data.changed_fields });
+    });
+
+    try {
+      const draft = await createDraft(fixture, {
+        lines: [{ service_id: fixture.stockedServiceId, quantity_ordered: 1 }],
+      });
+      expect((await poRequest(fixture, 'POST', draft.po_id, 'submit')).status).toBe(200);
+      expect((await poRequest(fixture, 'POST', draft.po_id, 'submit')).status).toBe(409);
+      const responses = await Promise.all([
+        poRequest(fixture, 'POST', draft.po_id, 'cancel'),
+        poRequest(fixture, 'POST', draft.po_id, 'cancel'),
+      ]);
+      const [first, second] = await Promise.all(responses.map((response) => orderResponse(response, 200)));
+      expect(first.status).toBe('cancelled');
+      expect(first).toEqual(second);
+      await expectPoDetails(fixture, first);
+
+      const lineId = first.lines[0].po_line_id;
+      expect((await poRequest(fixture, 'PUT', first.po_id, 'lines', { unit_cost: 42 }, lineId)).status).toBe(409);
+      expect((await poRequest(fixture, 'DELETE', first.po_id, 'lines', undefined, lineId)).status).toBe(409);
+      await expectPoDetails(fixture, first);
+
+      const rejectedDraft = await poRequest(fixture, 'POST', undefined, undefined, {
+        vendor_id: fixture.vendorId,
+        currency_code: 'EUR',
+        lines: [{ service_id: fixture.stockedServiceId, quantity_ordered: 1, cost_currency: 'USD' }],
+      });
+      expect(rejectedDraft.status).toBe(400);
+      expect(publish).toHaveBeenCalledTimes(3);
+      expect(committed).toEqual([
+        { type: 'INVENTORY_PURCHASE_ORDER_CREATED', status: 'draft', userId: fixture.userId, changedFields: undefined },
+        { type: 'INVENTORY_PURCHASE_ORDER_UPDATED', status: 'open', userId: fixture.userId, changedFields: ['status'] },
+        { type: 'INVENTORY_PURCHASE_ORDER_UPDATED', status: 'cancelled', userId: fixture.userId, changedFields: ['status'] },
+      ]);
+    } finally {
+      publish.mockReset().mockResolvedValue(undefined);
+    }
+  }, HOOK_TIMEOUT);
+
+  it('T005: authorizes all seven writes through the API key owner permissions', async () => {
+    const fixture = await seedFixture();
+    const denied = { ...fixture, apiKey: fixture.deniedApiKey };
+    const responses = [
+      await poRequest(denied, 'POST', undefined, undefined, { vendor_id: fixture.vendorId }),
+      await poRequest(denied, 'POST', fixture.poId, 'lines', { service_id: fixture.stockedServiceId, quantity_ordered: 1 }),
+      await poRequest(denied, 'PUT', fixture.poId, 'lines', { unit_cost: 1 }, fixture.poLineId),
+      await poRequest(denied, 'DELETE', fixture.poId, 'lines', undefined, fixture.poLineId),
+      await poRequest(denied, 'POST', fixture.poId, 'submit'),
+      await poRequest(denied, 'POST', fixture.poId, 'cancel'),
+      await poRequest(denied, 'DELETE', fixture.poId),
+    ];
+    for (const [index, response] of responses.entries()) {
+      expect(response.status).toBe(403);
+      const action = index === 0 ? 'create' : index === 6 ? 'delete' : 'update';
+      expect((await response.json()).error.message).toContain(`Cannot ${action} purchase_order`);
+    }
+  }, HOOK_TIMEOUT);
+
+  it('checks order, line, vendor, service, and location ownership within a tenant', async () => {
+    const fixture = await seedFixture();
+    const other = await seedFixture();
+    const draft = await createDraft(fixture, {});
+    const before = await orderResponse(await poRequest(fixture, 'GET', fixture.poId), 200);
+
+    const requests = [
+      await poRequest(other, 'POST', fixture.poId, 'cancel'),
+      await poRequest(other, 'DELETE', draft.po_id),
+      await poRequest(fixture, 'PUT', draft.po_id, 'lines', { unit_cost: 1 }, fixture.poLineId),
+      await poRequest(fixture, 'DELETE', draft.po_id, 'lines', undefined, fixture.poLineId),
+      await poRequest(fixture, 'PUT', draft.po_id, 'lines', { unit_cost: 1 }, randomUUID()),
+      await poRequest(fixture, 'POST', draft.po_id, 'lines', { service_id: other.stockedServiceId, quantity_ordered: 1 }),
+      await poRequest(fixture, 'POST', undefined, undefined, { vendor_id: other.vendorId }),
+      await poRequest(fixture, 'POST', undefined, undefined, { vendor_id: fixture.vendorId, ship_to_location_id: other.warehouseId }),
+      await poRequest(fixture, 'POST', randomUUID(), 'submit'),
+    ];
+    for (const response of requests) expect(response.status).toBe(404);
+    const badRoute = await poRequest(fixture, 'DELETE', 'invalid');
+    expect(badRoute.status).toBe(400);
+    expect((await badRoute.json()).error.details).toMatchObject([{ path: ['poId'] }]);
+    await expectPoDetails(fixture, draft);
+    await expectPoDetails(fixture, before);
   }, HOOK_TIMEOUT);
 
   it('T025/T026: receives serialized stock, reports duplicate serial, validates adjustment reason, and enforces location scope', async () => {

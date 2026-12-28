@@ -142,6 +142,7 @@
     "printOptions": "Drukopsies",
     "resetPrintOptions": "Stel drukopsies terug",
     "share": "Deel",
+    "moreActions": "Meer aksies",
     "done": "Klaar",
     "continue": "Gaan voort",
     "printSelected": "Druk seleksie ({{count}})",

@@ -547,3 +547,27 @@ export interface IInvoiceAutopayAttempt extends TenantEntity {
   decline_code: string | null;
   processed_at: ISO8601String | null;
 }
+
+/** Profile-scoped auto-pay data safe to return to billing screens. */
+export interface AutopayOverview {
+  enabled: true;
+  consentText: string;
+  consentTextVersion: string;
+  enrollment: (Pick<IBillingProfileAutopay, 'is_enabled' | 'payment_method_id' | 'authorized_at' | 'authorization_source' | 'authorized_by_user_id'> & {
+    authorized_by_display_name: string | null;
+  }) | null;
+  methods: AutopayOverviewMethod[];
+  chargeableMethods: AutopayOverviewMethod[];
+  attempts: Array<Pick<IInvoiceAutopayAttempt, 'attempt_id' | 'attempt_number' | 'status' | 'scheduled_for' | 'failure_code' | 'failure_message'>>;
+}
+
+interface AutopayOverviewMethod {
+  payment_method_id: string;
+  brand: string | null;
+  last4: string;
+  exp_month: string;
+  exp_year: string;
+  status: string;
+}
+
+export type AutopayOverviewResult = AutopayOverview | { enabled: false; status: 'unavailable' };

@@ -1406,6 +1406,9 @@
     "account": {
       "userNotLinkedToContact": "Din portalanvändare är inte kopplad till en kontakt. Kontakta supporten om problemet kvarstår.",
       "userNotLinkedToClient": "Din portalanvändare är inte kopplad till ett kundkonto. Kontakta supporten om problemet kvarstår.",
+      "billingProfileAccessDenied": "Du har inte åtkomst till den faktureringsprofilen.",
+      "autopayProfileLoadFailed": "Det gick inte att läsa in inställningarna för automatisk betalning för en faktureringsprofil. Försök igen.",
+      "savedPaymentMethodsLoadFailed": "Det gick inte att läsa in sparade betalningsmetoder. Försök igen.",
       "contactNotLinkedToClient": "Din kontakt är inte kopplad till ett kundkonto. Kontakta supporten om problemet kvarstår.",
       "clientNotFound": "Kundkontot hittades inte. Det kan ha raderats eller så har du inte längre åtkomst.",
       "serviceNotFound": "Tjänsten hittades inte eller är inte längre aktiv. Ladda om sidan och försök igen.",
