@@ -254,7 +254,7 @@ describe('localized streaming download failures on both export screens (T098)', 
     });
     const onBack = vi.fn();
     render(<ExportDetail exportJobId="export-1" onBack={onBack} onRunAgain={vi.fn()} />);
-    await userEvent.click(await screen.findByRole('button', { name: 'Back to Exports' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Back to exports' }));
     expect(onBack).toHaveBeenCalledOnce();
   });
 

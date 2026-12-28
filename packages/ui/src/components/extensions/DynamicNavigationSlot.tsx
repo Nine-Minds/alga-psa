@@ -5,6 +5,7 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { listAppMenuItemsForTenant, type AppMenuItem } from '@alga-psa/product-extension-actions';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { sideMenu } from '@alga-psa/ui/components/sideMenu';
 
 interface DynamicNavigationSlotProps {
   collapsed?: boolean;
@@ -41,17 +42,17 @@ export const DynamicNavigationSlot: React.FC<DynamicNavigationSlotProps> = ({ co
   return (
     <div>
       {!collapsed && (
-        <div className="px-2 pb-2 text-xs uppercase tracking-wide text-gray-400">
+        <div className={sideMenu.sectionLabel(true)}>
           {t('navigation.heading', { defaultValue: 'Extensions' })}
         </div>
       )}
-      <ul className="space-y-1">
+      <ul className={sideMenu.list}>
         {items.map((it) => (
           <li key={it.id}>
             <Link
               prefetch={false}
               href={'/msp/extensions/' + encodeURIComponent(it.id) + '/'}
-              className="flex items-center gap-2 px-2 py-2 rounded hover:bg-[#2a2b32] text-sm text-gray-200"
+              className={sideMenu.entry(!collapsed)}
               data-automation-id={'ext-menu-' + it.id}
             >
               <span className="truncate">{it.label}</span>

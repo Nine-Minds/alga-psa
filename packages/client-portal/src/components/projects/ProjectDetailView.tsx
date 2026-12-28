@@ -266,7 +266,7 @@ export default function ProjectDetailView({ project, back }: ProjectDetailViewPr
               </p>
             </div>
             <div>
-              <p className="text-sm text-gray-600">{t('lastUpdated', 'Last Updated')}</p>
+              <p className="text-sm text-gray-600">{t('lastUpdated', 'Last updated')}</p>
               <p className="font-medium">
                 {project.updated_at
                   ? formatDistanceToNow(new Date(project.updated_at), { addSuffix: true, locale: dateLocale })
@@ -290,9 +290,9 @@ export default function ProjectDetailView({ project, back }: ProjectDetailViewPr
               <div className="flex items-center gap-4">
                 <h3 className="text-lg font-semibold">
                   {showPhases && showTasks
-                    ? t('phasesAndTasks', 'Phases & Tasks')
+                    ? t('phasesAndTasks', 'Phases & tasks')
                     : showPhases
-                      ? t('phases.title', 'Project Phases')
+                      ? t('phases.title', 'Project phases')
                       : t('tasks.title', 'Tasks')}
                 </h3>
               </div>

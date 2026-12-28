@@ -124,7 +124,7 @@ export default function HuduSyncAutomationManager() {
       const result = await importAllHuduClients();
       if (isSyncFailure(result)) {
         toast({
-          title: t('integrations.hudu.settings.sync.toastErrorTitle', { defaultValue: 'Hudu import failed' }),
+          title: t('integrations.hudu.settings.sync.toastErrorTitle', { defaultValue: 'Hudu sync error' }),
           description: result.error,
           variant: 'destructive',
         });
@@ -143,7 +143,7 @@ export default function HuduSyncAutomationManager() {
       const result = await syncAllHuduClients();
       if (isSyncFailure(result)) {
         toast({
-          title: t('integrations.hudu.settings.sync.toastErrorTitle', { defaultValue: 'Hudu sync failed' }),
+          title: t('integrations.hudu.settings.sync.toastErrorTitle', { defaultValue: 'Hudu sync error' }),
           description: result.error,
           variant: 'destructive',
         });
@@ -162,7 +162,7 @@ export default function HuduSyncAutomationManager() {
       const result = await setHuduAutoSync({ enabled });
       if (!result.success) {
         toast({
-          title: t('integrations.hudu.settings.sync.toastErrorTitle', { defaultValue: 'Hudu auto-sync update failed' }),
+          title: t('integrations.hudu.settings.sync.toastErrorTitle', { defaultValue: 'Hudu sync error' }),
           // EE tsconfig doesn't narrow this discriminated union on `!success`.
           description: (result as { success: false; error: string }).error,
           variant: 'destructive',

@@ -92,7 +92,7 @@ export const ConflictResolutionDialog: React.FC<ConflictResolutionDialogProps> =
         onClick={onResolve}
         className="bg-primary-500 text-white hover:bg-primary-600"
       >
-        {t('importConflicts.apply', 'Apply Resolutions')}
+        {t('importConflicts.apply', 'Apply resolutions')}
       </Button>
     </div>
   );
@@ -101,7 +101,7 @@ export const ConflictResolutionDialog: React.FC<ConflictResolutionDialogProps> =
     <Dialog
       isOpen={open}
       onClose={() => onOpenChange(false)}
-      title={t('importConflicts.title', 'Resolve Import Conflicts')}
+      title={t('importConflicts.title', 'Resolve import conflicts')}
       className="max-w-3xl"
       id="conflict-resolution-dialog"
       footer={footer}

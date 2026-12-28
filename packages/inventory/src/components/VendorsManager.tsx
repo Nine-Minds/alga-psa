@@ -157,7 +157,7 @@ export function VendorsManager({
     { title: t('vendors.columns.vendor', 'Vendor'), dataIndex: 'vendor_name' },
     { title: t('vendors.columns.contact', 'Contact'), dataIndex: 'contact_name', render: (v: any) => v || t('common.emptyValue', '—') },
     { title: t('vendors.columns.email', 'Email'), dataIndex: 'email', render: (v: any) => v || t('common.emptyValue', '—') },
-    { title: t('vendors.columns.paymentTerms', 'Payment Terms'), dataIndex: 'payment_terms', render: (v: any) => v || t('common.emptyValue', '—') },
+    { title: t('vendors.columns.paymentTerms', 'Payment terms'), dataIndex: 'payment_terms', render: (v: any) => v || t('common.emptyValue', '—') },
     {
       title: t('common.status', 'Status'),
       dataIndex: 'is_active',
@@ -203,7 +203,7 @@ export function VendorsManager({
         title={t('vendors.title', 'Vendors')}
         actions={
           <Button id="vendors-add-button" onClick={openCreate}>
-            {t('vendors.addVendor', 'Add Vendor')}
+            {t('vendors.addVendor', 'Add vendor')}
           </Button>
         }
       />
@@ -219,7 +219,7 @@ export function VendorsManager({
       <Dialog
         isOpen={dialogOpen}
         onClose={() => setDialogOpen(false)}
-        title={editing ? t('vendors.editVendor', 'Edit Vendor') : t('vendors.addVendor', 'Add Vendor')}
+        title={editing ? t('vendors.editVendor', 'Edit vendor') : t('vendors.addVendor', 'Add vendor')}
         id="vendor-dialog"
       >
         <div className="space-y-4 p-1">

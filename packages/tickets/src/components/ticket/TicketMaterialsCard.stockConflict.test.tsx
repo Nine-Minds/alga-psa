@@ -113,7 +113,7 @@ async function submitWhenEnabled() {
 
 async function openFormAndSubmit() {
   render(<TicketMaterialsCard ticketId="ticket-1" clientId="client-1" />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Add Material' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Add material' }));
   await chooseWidget();
   fireEvent.change(await screen.findByLabelText('Quantity'), { target: { value: '5' } });
   await submitWhenEnabled();
@@ -135,7 +135,7 @@ describe('TicketMaterialsCard stock reserved or held for sales orders (B1)', () 
 
   it('picker badge shows free stock, not on-hand', async () => {
     render(<TicketMaterialsCard ticketId="ticket-1" clientId="client-1" />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Add Material' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Add material' }));
     expect(await screen.findByText(/Widget \[Available: 2\]/)).toBeInTheDocument();
   });
 
@@ -178,7 +178,7 @@ describe('TicketMaterialsCard stock reserved or held for sales orders (B1)', () 
       unit_id: 'unit-1', serial_number: 'SERIAL-1',
     } as import('@alga-psa/types').IStockUnit]);
     render(<TicketMaterialsCard ticketId="ticket-1" clientId="client-1" />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Add Material' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Add material' }));
     fireEvent.change(screen.getByLabelText('Quantity'), { target: { value: '5' } });
     await chooseWidget();
     await waitFor(() => {
@@ -209,7 +209,7 @@ describe('TicketMaterialsCard stock reserved or held for sales orders (B1)', () 
       <TicketMaterialsCard ticketId="ticket-1" clientId="client-1" />
     </SWRConfig>);
     await waitFor(() => expect(loadAssets).toHaveBeenCalledOnce());
-    fireEvent.click(await screen.findByRole('button', { name: 'Add Material' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Add material' }));
     await chooseWidget();
     await submitWhenEnabled();
     await waitFor(() => expect(screen.getByTestId('linked-assets')).toHaveTextContent('SERIAL-1'));

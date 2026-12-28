@@ -2,13 +2,12 @@
 
 import { useEffect, useMemo, useState, useTransition, type MouseEvent, type ReactElement } from "react";
 import { Button } from "@alga-psa/ui/components/Button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@alga-psa/ui/components/Card";
 import { DataTable } from "@alga-psa/ui/components/DataTable";
-import { ColumnDefinition } from "server/src/interfaces/dataTable.interfaces";
+import type { ColumnDefinition } from "@alga-psa/types";
 import { Alert, AlertDescription } from "@alga-psa/ui/components/Alert";
 import { Badge } from "@alga-psa/ui/components/Badge";
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
-import { Label } from "@alga-psa/ui/components/Label";
+import { SettingsField, SettingsPart, SettingsRow } from "@alga-psa/ui/components/SettingsSection";
 import { Checkbox } from "@alga-psa/ui/components/Checkbox";
 import { Tooltip } from "@alga-psa/ui/components/Tooltip";
 import Spinner from "@alga-psa/ui/components/Spinner";
@@ -107,39 +106,41 @@ function ActionButtons({
       </Tooltip>
     ) : button;
   return (
-    <div className="flex flex-wrap gap-3" aria-label={t("ssoBulk.form.actions.bulkLabel", { location })}>
-      {withReason(<Button
-        id={`sso-bulk-${location}-preview-${mode}-button`}
-        type="button"
-        variant={isTop ? "secondary" : "outline"}
-        onClick={onPreview}
-        disabled={disableActions}
-      >
-        {isPending && lastMode === "preview" ? (
-          <>
-            <Loader2 className="mr-2 h-4 w-4 animate-spin" /> {t("ssoBulk.form.actions.preparingPreview")}
-          </>
-        ) : (
-          previewLabel
-        )}
-      </Button>)}
-      {withReason(<Button
-        id={`sso-bulk-${location}-execute-${mode}-button`}
-        type="button"
-        onClick={onExecute}
-        disabled={disableActions}
-      >
-        {isPending && lastMode === "execute" ? (
-          <>
-            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-            {mode === "unlink"
-              ? t("ssoBulk.form.actions.unlinking")
-              : t("ssoBulk.form.actions.linking")}
-          </>
-        ) : (
-          actionLabel
-        )}
-      </Button>)}
+    <div role="group" aria-label={t("ssoBulk.form.actions.bulkLabel", { location })}>
+      <SettingsRow>
+        {withReason(<Button
+          id={`sso-bulk-${location}-preview-${mode}-button`}
+          type="button"
+          variant={isTop ? "secondary" : "outline"}
+          onClick={onPreview}
+          disabled={disableActions}
+        >
+          {isPending && lastMode === "preview" ? (
+            <>
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" /> {t("ssoBulk.form.actions.preparingPreview")}
+            </>
+          ) : (
+            previewLabel
+          )}
+        </Button>)}
+        {withReason(<Button
+          id={`sso-bulk-${location}-execute-${mode}-button`}
+          type="button"
+          onClick={onExecute}
+          disabled={disableActions}
+        >
+          {isPending && lastMode === "execute" ? (
+            <>
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              {mode === "unlink"
+                ? t("ssoBulk.form.actions.unlinking")
+                : t("ssoBulk.form.actions.linking")}
+            </>
+          ) : (
+            actionLabel
+          )}
+        </Button>)}
+      </SettingsRow>
     </div>
   );
 }
@@ -408,6 +409,7 @@ export default function SsoBulkAssignmentForm({ providerOptions }: SsoBulkAssign
       ),
       dataIndex: "checkbox",
       width: "5%",
+      minWidth: "48px",
       sortable: false,
       render: (_: unknown, record: SsoAssignableUser) => {
         const isChecked = selectedUserIds.has(record.userId);
@@ -435,6 +437,7 @@ export default function SsoBulkAssignmentForm({ providerOptions }: SsoBulkAssign
       title: t("ssoBulk.form.table.email"),
       dataIndex: "email",
       width: "30%",
+      minWidth: "200px",
       render: (email: string | null, record: SsoAssignableUser) => (
         <div className="flex flex-col">
           <span className="font-medium text-foreground">{email || "—"}</span>
@@ -446,12 +449,14 @@ export default function SsoBulkAssignmentForm({ providerOptions }: SsoBulkAssign
       title: t("ssoBulk.form.table.name"),
       dataIndex: "displayName",
       width: "20%",
+      minWidth: "120px",
       render: (displayName: string | null) => displayName || "—",
     },
     {
       title: t("ssoBulk.form.table.status"),
       dataIndex: "inactive",
       width: "12%",
+      minWidth: "96px",
       render: (inactive: boolean) => (
         <div className="flex flex-wrap gap-2">
           {inactive ? (
@@ -466,6 +471,7 @@ export default function SsoBulkAssignmentForm({ providerOptions }: SsoBulkAssign
       title: t("ssoBulk.form.table.linkedProviders"),
       dataIndex: "linkedProviders",
       width: "18%",
+      minWidth: "130px",
       sortable: false,
       render: (linkedProviders: string[], record: SsoAssignableUser) => {
         if (linkedProviders.length === 0) {
@@ -486,221 +492,95 @@ export default function SsoBulkAssignmentForm({ providerOptions }: SsoBulkAssign
       title: t("ssoBulk.form.table.lastLogin"),
       dataIndex: "lastLoginAt",
       width: "15%",
+      minWidth: "120px",
       render: (lastLoginAt: string | null) => formatDate(lastLoginAt),
     },
   ];
 
   return (
-    <div className="space-y-8">
-      <Card>
-        <CardHeader>
-          <CardTitle>{t("ssoBulk.form.title")}</CardTitle>
-          <CardDescription>
-            {t("ssoBulk.form.description")}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-6">
-          <div className="space-y-2">
-            <Label className="block text-sm font-medium text-muted-foreground">{t("ssoBulk.form.providerLabel")}</Label>
-            <div className="flex flex-wrap gap-2">
-              {Array.from(providerMetadata.entries()).map(([provider, option]) => {
-                const selected = selectedProvider === provider;
-                return (
-                  <Button
-                    key={provider}
-                    id={`bulk-sso-provider-${provider}-button`}
-                    type="button"
-                    variant={selected ? "default" : "outline"}
-                    onClick={() => {
-                      setSelectedProvider(provider);
-                    }}
-                    disabled={!option.configured || isPending}
-                  >
-                    {option.name}
-                    {!option.configured && (
-                      <Badge className="ml-2" variant="secondary">
-                        {t("ssoBulk.form.notConfigured")}
-                      </Badge>
-                    )}
-                  </Button>
-                );
-              })}
-            </div>
-            {!selectedProviderConfigured && (
-              <Alert variant="info" className="mt-4">
-                <AlertDescription>
-                  {t("ssoBulk.form.providerNotConfiguredAlert")}
-                </AlertDescription>
-              </Alert>
-            )}
-          </div>
-
-          <div className="space-y-3">
-            <Label className="block text-sm font-medium text-muted-foreground">{t("ssoBulk.form.actionLabel")}</Label>
-            <ViewSwitcher
-              className="w-fit"
-              currentView={assignmentMode}
-              onChange={(value) => {
-                if (value === "link" || value === "unlink") {
-                  setAssignmentMode(value);
-                }
-              }}
-              options={[
-                { value: "link" as AssignmentMode, label: t("ssoBulk.form.linkSelected"), disabled: isPending },
-                { value: "unlink" as AssignmentMode, label: t("ssoBulk.form.unlinkSelected"), disabled: isPending },
-              ]}
-              aria-label={t("ssoBulk.form.actionPlaceholder")}
-            />
-            <p className="text-sm text-muted-foreground">
-              {t("ssoBulk.form.actionDescription")}
-            </p>
-          </div>
-
-          <div className="space-y-3">
-            <Label htmlFor="sso-search" className="block text-sm font-medium text-muted-foreground">
-              {t("ssoBulk.form.searchLabel")}
-            </Label>
-            <div className="relative">
-              <SearchInput
-                id="sso-search"
-                placeholder={t("ssoBulk.form.searchPlaceholder")}
-                value={searchInput}
-                onChange={(event) => setSearchInput(event.target.value)}
-                onClear={() => setSearchInput('')}
-                disabled={tableLoading && users.length === 0}
-                className="w-full h-9 text-sm"
-              />
-            </div>
-            <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-              <span>
-                {selectionCount === 0
-                  ? t("ssoBulk.form.noneSelected")
-                  : t("ssoBulk.form.selected", { count: selectionCount })}
-              </span>
-              {selectionCount > 0 && (
+    <>
+      <SettingsPart title={t("ssoBulk.form.title")} help={t("ssoBulk.form.description")}>
+        <SettingsField label={t("ssoBulk.form.providerLabel")}>
+          <SettingsRow>
+            {Array.from(providerMetadata.entries()).map(([provider, option]) => {
+              const selected = selectedProvider === provider;
+              return (
                 <Button
-                  id="bulk-sso-clear-selection-button"
+                  key={provider}
+                  id={`bulk-sso-provider-${provider}-button`}
                   type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={clearSelection}
+                  variant={selected ? "default" : "outline"}
+                  onClick={() => {
+                    setSelectedProvider(provider);
+                  }}
+                  disabled={!option.configured || isPending}
                 >
-                  {t("ssoBulk.form.clearSelection")}
+                  {option.name}
+                  {!option.configured && (
+                    <Badge className="ml-2" variant="secondary">
+                      {t("ssoBulk.form.notConfigured")}
+                    </Badge>
+                  )}
                 </Button>
-              )}
-            </div>
-
-            <ActionButtons
-              disableActions={disableActions}
-              disabledReason={disabledReason}
-              isPending={isPending}
-              lastMode={lastMode}
-              onPreview={handlePreview}
-              onExecute={handleExecute}
-              location="top"
-              mode={assignmentMode}
-            />
-
-            {tableError && (
-              <Alert variant="destructive">
-                <AlertDescription>{tableError}</AlertDescription>
-              </Alert>
-            )}
-
-            {tableLoading ? (
-              <div className="flex flex-col items-center justify-center py-12">
-                <Spinner size="sm" />
-                <p className="mt-4 text-sm text-muted-foreground">{t("ssoBulk.form.loadingUsers")}</p>
-              </div>
-            ) : users.length === 0 ? (
-              <div className="flex items-center justify-center py-12 text-sm text-muted-foreground">
-                {searchQuery ? t("ssoBulk.form.noMatch") : t("ssoBulk.form.noUsers")}
-              </div>
-            ) : (
-              <DataTable
-                key={`${page}-${pageSize}`}
-                id="sso-bulk-users-table"
-                data={users}
-                columns={userTableColumns}
-                pagination={true}
-                currentPage={page}
-                pageSize={pageSize}
-                totalItems={totalItems}
-                onPageChange={handlePageChange}
-                onItemsPerPageChange={handlePageSizeChange}
-              />
-            )}
-          </div>
-
+              );
+            })}
+          </SettingsRow>
+        </SettingsField>
+        {!selectedProviderConfigured && (
           <Alert variant="info">
             <AlertDescription>
-              {t("ssoBulk.form.clientPortalComing")}
+              {t("ssoBulk.form.providerNotConfiguredAlert")}
             </AlertDescription>
           </Alert>
-
-        </CardContent>
-      </Card>
-
-      <div className="space-y-6">
-        {result && (
-          <>
-          <Card>
-            <CardHeader>
-              <CardTitle>
-                {lastMode === "execute" ? t("ssoBulk.form.results.completeTitle") : t("ssoBulk.form.results.previewTitle")}
-              </CardTitle>
-              <CardDescription>
-                {result.summary.scannedUsers === 0
-                  ? t("ssoBulk.form.results.noneMatched")
-                  : t("ssoBulk.form.results.processed", { count: result.summary.scannedUsers })}
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {summaryProviders.map((summary) => {
-                  const actionLabel = activeResultMode === "unlink"
-                    ? lastMode === "execute"
-                      ? t("ssoBulk.form.results.unlinked")
-                      : t("ssoBulk.form.results.wouldUnlink")
-                    : lastMode === "execute"
-                      ? t("ssoBulk.form.results.linked")
-                      : t("ssoBulk.form.results.wouldLink");
-                  const alreadyLabel = activeResultMode === "unlink"
-                    ? t("ssoBulk.form.results.alreadyUnlinked")
-                    : t("ssoBulk.form.results.alreadyLinked");
-                  return (
-                    <div
-                      key={summary.provider}
-                      className="rounded-lg border border-muted-foreground/20 p-4 shadow-sm"
-                    >
-                      <div className="flex items-center justify-between">
-                        <p className="text-sm font-medium text-muted-foreground">
-                          {formatProviderName(summary.provider as LinkProvider)}
-                        </p>
-                        <Badge variant="secondary">{t("ssoBulk.form.results.candidatesSelected", { count: summary.candidates })}</Badge>
-                      </div>
-                      <dl className="mt-3 space-y-1 text-sm">
-                        <div className="flex justify-between">
-                          <dt>{actionLabel}</dt>
-                          <dd className="font-semibold">{summary.linked}</dd>
-                        </div>
-                        <div className="flex justify-between">
-                          <dt>{alreadyLabel}</dt>
-                          <dd>{summary.alreadyLinked}</dd>
-                        </div>
-                        <div className="flex justify-between">
-                          <dt>{t("ssoBulk.form.results.skippedInactive")}</dt>
-                          <dd>{summary.skippedInactive}</dd>
-                        </div>
-                      </dl>
-                    </div>
-                  );
-                })}
-              </div>
-            </CardContent>
-          </Card>
-          </>
         )}
+
+        <SettingsField label={t("ssoBulk.form.actionLabel")} help={t("ssoBulk.form.actionDescription")}>
+          <ViewSwitcher
+            currentView={assignmentMode}
+            onChange={(value) => {
+              if (value === "link" || value === "unlink") {
+                setAssignmentMode(value);
+              }
+            }}
+            options={[
+              { value: "link" as AssignmentMode, label: t("ssoBulk.form.linkSelected"), disabled: isPending },
+              { value: "unlink" as AssignmentMode, label: t("ssoBulk.form.unlinkSelected"), disabled: isPending },
+            ]}
+            aria-label={t("ssoBulk.form.actionPlaceholder")}
+          />
+        </SettingsField>
+
+        <SettingsField label={t("ssoBulk.form.searchLabel")} htmlFor="sso-search">
+          <SearchInput
+            id="sso-search"
+            placeholder={t("ssoBulk.form.searchPlaceholder")}
+            value={searchInput}
+            onChange={(event) => setSearchInput(event.target.value)}
+            onClear={() => setSearchInput('')}
+            disabled={tableLoading && users.length === 0}
+            containerClassName="p-0"
+            className="w-full"
+          />
+        </SettingsField>
+        <div className="flex flex-wrap items-center gap-toolbar text-sm text-muted-foreground">
+          <span>
+            {selectionCount === 0
+              ? t("ssoBulk.form.noneSelected")
+              : t("ssoBulk.form.selected", { count: selectionCount })}
+          </span>
+          {selectionCount > 0 && (
+            <Button
+              id="bulk-sso-clear-selection-button"
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={clearSelection}
+            >
+              {t("ssoBulk.form.clearSelection")}
+            </Button>
+          )}
+        </div>
+
         <ActionButtons
           disableActions={disableActions}
           disabledReason={disabledReason}
@@ -708,10 +588,107 @@ export default function SsoBulkAssignmentForm({ providerOptions }: SsoBulkAssign
           lastMode={lastMode}
           onPreview={handlePreview}
           onExecute={handleExecute}
-          location="bottom"
+          location="top"
           mode={assignmentMode}
         />
-      </div>
-    </div>
+
+        {tableError && (
+          <Alert variant="destructive">
+            <AlertDescription>{tableError}</AlertDescription>
+          </Alert>
+        )}
+
+        {tableLoading ? (
+          <div className="flex flex-col items-center justify-center py-12">
+            <Spinner size="sm" />
+            <p className="mt-4 text-sm text-muted-foreground">{t("ssoBulk.form.loadingUsers")}</p>
+          </div>
+        ) : users.length === 0 ? (
+          <div className="flex items-center justify-center py-12 text-sm text-muted-foreground">
+            {searchQuery ? t("ssoBulk.form.noMatch") : t("ssoBulk.form.noUsers")}
+          </div>
+        ) : (
+          <DataTable
+            key={`${page}-${pageSize}`}
+            id="sso-bulk-users-table"
+            data={users}
+            columns={userTableColumns}
+            pagination={true}
+            currentPage={page}
+            pageSize={pageSize}
+            totalItems={totalItems}
+            onPageChange={handlePageChange}
+            onItemsPerPageChange={handlePageSizeChange}
+          />
+        )}
+
+        <Alert variant="info">
+          <AlertDescription>
+            {t("ssoBulk.form.clientPortalComing")}
+          </AlertDescription>
+        </Alert>
+      </SettingsPart>
+
+      {result && (
+        <SettingsPart
+          title={lastMode === "execute" ? t("ssoBulk.form.results.completeTitle") : t("ssoBulk.form.results.previewTitle")}
+          help={result.summary.scannedUsers === 0
+            ? t("ssoBulk.form.results.noneMatched")
+            : t("ssoBulk.form.results.processed", { count: result.summary.scannedUsers })}
+        >
+          <div className="grid grid-cols-1 gap-field sm:grid-cols-2">
+            {summaryProviders.map((summary) => {
+              const actionLabel = activeResultMode === "unlink"
+                ? lastMode === "execute"
+                  ? t("ssoBulk.form.results.unlinked")
+                  : t("ssoBulk.form.results.wouldUnlink")
+                : lastMode === "execute"
+                  ? t("ssoBulk.form.results.linked")
+                  : t("ssoBulk.form.results.wouldLink");
+              const alreadyLabel = activeResultMode === "unlink"
+                ? t("ssoBulk.form.results.alreadyUnlinked")
+                : t("ssoBulk.form.results.alreadyLinked");
+              return (
+                <div
+                  key={summary.provider}
+                  className="rounded-lg border border-muted-foreground/20 p-tile"
+                >
+                  <div className="flex items-center justify-between">
+                    <p className="text-sm font-medium text-muted-foreground">
+                      {formatProviderName(summary.provider as LinkProvider)}
+                    </p>
+                    <Badge variant="secondary">{t("ssoBulk.form.results.candidatesSelected", { count: summary.candidates })}</Badge>
+                  </div>
+                  <dl className="mt-3 space-y-1 text-sm">
+                    <div className="flex justify-between">
+                      <dt>{actionLabel}</dt>
+                      <dd className="font-semibold">{summary.linked}</dd>
+                    </div>
+                    <div className="flex justify-between">
+                      <dt>{alreadyLabel}</dt>
+                      <dd>{summary.alreadyLinked}</dd>
+                    </div>
+                    <div className="flex justify-between">
+                      <dt>{t("ssoBulk.form.results.skippedInactive")}</dt>
+                      <dd>{summary.skippedInactive}</dd>
+                    </div>
+                  </dl>
+                </div>
+              );
+            })}
+          </div>
+        </SettingsPart>
+      )}
+      <ActionButtons
+        disableActions={disableActions}
+        disabledReason={disabledReason}
+        isPending={isPending}
+        lastMode={lastMode}
+        onPreview={handlePreview}
+        onExecute={handleExecute}
+        location="bottom"
+        mode={assignmentMode}
+      />
+    </>
   );
 }

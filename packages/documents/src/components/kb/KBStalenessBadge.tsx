@@ -57,7 +57,7 @@ export default function KBStalenessBadge({
             count: Math.abs(diffDays),
           })}</span>
         ) : (
-          <span>{t('staleness.badges.reviewOverdue', { defaultValue: 'Review Overdue' })}</span>
+          <span>{t('staleness.badges.reviewOverdue', { defaultValue: 'Review overdue' })}</span>
         )}
       </Badge>
     );
@@ -79,7 +79,7 @@ export default function KBStalenessBadge({
           count: diffDays,
         })}</span>
       ) : (
-        <span>{t('staleness.badges.reviewDueSoon', { defaultValue: 'Review Due Soon' })}</span>
+        <span>{t('staleness.badges.reviewDueSoon', { defaultValue: 'Review due soon' })}</span>
       )}
     </Badge>
   );

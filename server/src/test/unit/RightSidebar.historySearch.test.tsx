@@ -197,7 +197,7 @@ const baseProps = {
 
 const openHistory = async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Show chat history' }));
-  await screen.findByText('Recent Chats');
+  await screen.findByText('Recent chats');
 };
 
 const runSearchDebounce = async () => {
@@ -243,7 +243,7 @@ describe('RightSidebarContent history search', () => {
       expect(listCurrentUserChatsAction).toHaveBeenCalledWith(20);
     });
     expect(screen.getByText('Recent chat')).toBeInTheDocument();
-    expect(screen.getByText('Recent Chats')).toBeInTheDocument();
+    expect(screen.getByText('Recent chats')).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText('Search chat history'), { target: { value: 'se' } });
 
@@ -253,7 +253,7 @@ describe('RightSidebarContent history search', () => {
     await waitFor(() => {
       expect(searchCurrentUserChatsAction).toHaveBeenCalledWith('se', 20);
     });
-    expect(await screen.findByText('Search Results')).toBeInTheDocument();
+    expect(await screen.findByText('Search results')).toBeInTheDocument();
     expect(await screen.findByText('Search chat')).toBeInTheDocument();
   });
 
@@ -286,7 +286,7 @@ describe('RightSidebarContent history search', () => {
     await waitFor(() => {
       expect(listCurrentUserChatsAction).toHaveBeenCalledTimes(2);
     });
-    expect(screen.getByText('Recent Chats')).toBeInTheDocument();
+    expect(screen.getByText('Recent chats')).toBeInTheDocument();
     expect(screen.getByText('Recent chat')).toBeInTheDocument();
   });
 
@@ -411,7 +411,7 @@ describe('RightSidebarContent history search', () => {
     await waitFor(() => {
       expect(searchCurrentUserChatsAction).toHaveBeenCalledTimes(2);
     });
-    expect(screen.getByText('Search Results')).toBeInTheDocument();
+    expect(screen.getByText('Search results')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
     fireEvent.click(screen.getByRole('button', { name: 'confirm-confirm-delete-chat' }));
@@ -422,6 +422,6 @@ describe('RightSidebarContent history search', () => {
     await waitFor(() => {
       expect(searchCurrentUserChatsAction).toHaveBeenCalledTimes(3);
     });
-    expect(screen.getByText('Search Results')).toBeInTheDocument();
+    expect(screen.getByText('Search results')).toBeInTheDocument();
   });
 });

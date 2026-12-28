@@ -20,12 +20,11 @@ DefaultLayout (server/src/components/layout/DefaultLayout.tsx)
 
 ### Header Components
 
-- **TenantBadge**: Shows current tenant name
 - **QuickCreateMenu**: Global quick-create dropdown (tickets, clients, contacts, projects, assets, services, products)
 - **ThemeToggle**: Light/dark/system theme switcher
 - **NotificationBell**: Notification center
 - **JobActivityIndicator**: Background job metrics
-- **User Dropdown**: Profile, account, sign out
+- **User Dropdown**: Tenant ID with copy button, profile, account, sign out
 
 ### Sidebar Modes
 

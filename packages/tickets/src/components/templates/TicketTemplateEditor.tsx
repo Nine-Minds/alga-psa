@@ -397,7 +397,7 @@ function TicketTemplateEditorBody({ templateId, fromTicketId }: TicketTemplateEd
   const addLinkFromDraft = () => {
     const system = linkSystems.find((candidate) => candidate.key === linkDraft.system) ?? null;
     if (!linkDraft.system) return setLinkDialogError(t('externalLinks.errors.systemRequired', 'Choose an external system.'));
-    if (!linkDraft.externalId.trim()) return setLinkDialogError(t('externalLinks.errors.externalIdRequired', 'External ID is required.'));
+    if (!linkDraft.externalId.trim()) return setLinkDialogError(t('externalLinks.errors.externalIdRequired', 'External ID is required'));
     // Stored absolute: the template snapshot never re-resolves at ticket creation.
     const href = resolveExternalLinkPreview(system, linkDraft);
     if (!href) return setLinkDialogError(t('externalLinks.errors.urlRequired', 'A URL is required for systems without a URL template.'));

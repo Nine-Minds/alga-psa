@@ -24,6 +24,7 @@ interface AssetCommandPaletteProps {
   isOpen: boolean;
   assets: Asset[];
   filteredAssets: Asset[];
+  getTypeLabel: (type: string) => string;
   hasActiveFilters: boolean;
   onClose: () => void;
   onSelectAsset: (asset: Asset) => void;
@@ -36,6 +37,7 @@ export function AssetCommandPalette({
   isOpen,
   assets,
   filteredAssets,
+  getTypeLabel,
   hasActiveFilters,
   onClose,
   onSelectAsset,
@@ -50,8 +52,8 @@ export function AssetCommandPalette({
   const registerPalette = useRegisterUIComponent({
     id: 'asset-command-palette',
     type: 'dialog',
-    label: t('assetCommandPalette.register.label', { defaultValue: 'Asset Command Palette' }),
-    title: t('assetCommandPalette.register.title', { defaultValue: 'Asset Command Palette' }),
+    label: t('assetCommandPalette.register.label', { defaultValue: 'Asset command palette' }),
+    title: t('assetCommandPalette.register.title', { defaultValue: 'Asset command palette' }),
     open: isOpen
   });
 
@@ -148,7 +150,7 @@ export function AssetCommandPalette({
       hideCloseButton
       draggable={false}
       className="max-w-2xl"
-      title={t('assetCommandPalette.title', { defaultValue: 'Command Palette' })}
+      title={t('assetCommandPalette.title', { defaultValue: 'Command palette' })}
     >
       <div
         className="flex flex-col gap-4"
@@ -247,9 +249,7 @@ export function AssetCommandPalette({
                   </span>
                   <span className="flex items-center gap-2 text-xs text-gray-400">
                     <span className="inline-flex items-center gap-1 rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-gray-600">
-                      {t(`assetCommandPalette.assetTypes.${asset.asset_type}`, {
-                        defaultValue: asset.asset_type.replace('_', ' ')
-                      })}
+                      {getTypeLabel(asset.asset_type)}
                     </span>
                     <ArrowUpRight className="h-4 w-4" />
                   </span>

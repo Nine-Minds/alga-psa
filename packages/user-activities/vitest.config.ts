@@ -60,6 +60,10 @@ export default defineConfig({
         replacement: path.resolve(__dirname, '../core/src/lib/logger.ts'),
       },
       {
+        find: /^@alga-psa\/core\/builtinAssetSpecs$/,
+        replacement: path.resolve(__dirname, '../core/src/lib/builtinAssetSpecs.ts'),
+      },
+      {
         find: /^@alga-psa\/core\/formatters$/,
         replacement: path.resolve(__dirname, '../core/src/lib/formatters.ts'),
       },

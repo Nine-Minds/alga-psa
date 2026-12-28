@@ -134,7 +134,7 @@ const DocumentCard: React.FC<DocumentCardProps> = ({
   };
 
   return (
-    <ReflectionContainer id={id} label={t('card.reflectionLabel', { defaultValue: 'Document Card' })}>
+    <ReflectionContainer id={id} label={t('card.reflectionLabel', { defaultValue: 'Document card' })}>
       <Card
         data-automation-id={`${id}-container`}
         className={`p-4 ${onClick && !isEditing ? 'cursor-pointer hover:bg-[rgb(var(--color-border-50))]' : ''}`}

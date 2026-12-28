@@ -267,14 +267,14 @@ export default function CreateTicketFromAssetButton({ asset, defaultBoardId, var
                 variant={variant}
                 size={size}
             >
-                {t('createTicketFromAssetButton.actions.open', { defaultValue: 'Create Ticket' })}
+                {t('createTicketFromAssetButton.actions.open', { defaultValue: 'Create ticket' })}
             </Button>
 
             <Dialog
                 {...withDataAutomationId({ id: 'create-ticket-dialog' })}
                 isOpen={isDialogOpen}
                 onClose={() => setIsDialogOpen(false)}
-                title={t('createTicketFromAssetButton.title', { defaultValue: 'Create Ticket from Asset' })}
+                title={t('createTicketFromAssetButton.title', { defaultValue: 'Create ticket from asset' })}
                 footer={(
                     <div {...withDataAutomationId({ id: 'ticket-form-actions' })} className="flex justify-end space-x-2">
                         <Button
@@ -292,7 +292,7 @@ export default function CreateTicketFromAssetButton({ asset, defaultBoardId, var
                         >
                             {isSubmitting
                                 ? t('createTicketFromAssetButton.actions.creating', { defaultValue: 'Creating...' })
-                                : t('createTicketFromAssetButton.actions.create', { defaultValue: 'Create Ticket' })}
+                                : t('createTicketFromAssetButton.actions.create', { defaultValue: 'Create ticket' })}
                         </Button>
                     </div>
                 )}

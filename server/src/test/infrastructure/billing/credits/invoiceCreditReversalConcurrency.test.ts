@@ -298,7 +298,7 @@ describe('invoice credit reversal — real concurrency', () => {
     // in-flight timing assertions below don't measure pool spin-up.
     const warmupClientId = await newTestClient('Warmup Client');
     const warmup = await seedFinalizedInvoice({ clientId: warmupClientId, total: 100 });
-    await applyCreditToInvoiceInternal(tenant, currentUserRef.user, warmupClientId, warmup.invoiceId, 0);
+    await applyCreditToInvoiceInternal(tenant, currentUserRef.user, warmupClientId, warmup.invoiceId, 100);
   }, 180000);
 
   afterAll(async () => {

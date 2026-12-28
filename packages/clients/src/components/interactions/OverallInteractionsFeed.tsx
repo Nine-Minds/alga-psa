@@ -502,7 +502,7 @@ export default function OverallInteractionsFeed({
   );
 
   return (
-    <section className="overflow-hidden rounded-lg bg-[rgb(var(--color-card))] shadow" id="overall-interactions-feed" aria-label={t('interactions.overall.title', { defaultValue: 'Recent Interactions' })}>
+    <section className="overflow-hidden rounded-lg bg-[rgb(var(--color-card))] shadow" id="overall-interactions-feed" aria-label={t('interactions.overall.title', { defaultValue: 'Recent interactions' })}>
       <div className="space-y-3 border-b border-[rgb(var(--color-border-200))] p-4">
         <div className="flex flex-wrap items-center gap-2">
           <SearchInput
@@ -514,18 +514,18 @@ export default function OverallInteractionsFeed({
             className="h-[38px] w-full text-sm"
             containerClassName="min-w-[260px] max-w-[460px] flex-1"
           />
-          <Button id="overall-interactions-toggle-filters" variant={showFilters ? 'soft' : 'outline'} onClick={() => setShowFilters((visible) => !visible)} className="h-[38px] shrink-0 gap-1.5">
+          <Button id="overall-interactions-toggle-filters" variant={showFilters ? 'soft' : 'outline'} onClick={() => setShowFilters((visible) => !visible)} className="shrink-0 gap-1.5">
             <Filter className="h-4 w-4" />
             {t('interactions.feed.filter', { defaultValue: 'Filters' })}
             {activeFilterCount > 0 ? <span className="chip-primary ml-0.5 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-1.5 text-[11px] font-semibold">{activeFilterCount}</span> : null}
           </Button>
           <Button
             id="overall-interactions-add"
-            className="h-[38px] shrink-0 gap-1.5"
+            className="shrink-0 gap-1.5"
             onClick={() => setIsQuickAddInteractionOpen(true)}
           >
             <Plus className="h-4 w-4" />
-            {t('interactions.feed.addInteraction', { defaultValue: 'Add Interaction' })}
+            {t('interactions.feed.addInteraction', { defaultValue: 'Add interaction' })}
           </Button>
         </div>
 
@@ -534,19 +534,19 @@ export default function OverallInteractionsFeed({
             <CustomSelect
               id="overall-interactions-type-filter"
               options={[
-                { value: 'all', label: t('interactions.feed.allTypes', { defaultValue: 'All Types' }) },
+                { value: 'all', label: t('interactions.feed.allTypes', { defaultValue: 'All types' }) },
                 ...interactionTypes.map((type) => ({ value: type.type_id, label: type.type_name })),
               ]}
               value={selectedType}
               onValueChange={(value) => changeFilter(() => setSelectedType(value))}
-              placeholder={t('interactions.feed.typePlaceholder', { defaultValue: 'Interaction Type' })}
+              placeholder={t('interactions.feed.typePlaceholder', { defaultValue: 'Interaction type' })}
             />
             <UserPicker
               users={users}
               value={selectedUser === 'all' ? '' : selectedUser}
               onValueChange={(value) => changeFilter(() => setSelectedUser(value || 'all'))}
               getUserAvatarUrlsBatch={getUserAvatarUrlsBatchAction}
-              placeholder={t('interactions.overall.allUsers', { defaultValue: 'All Users' })}
+              placeholder={t('interactions.overall.allUsers', { defaultValue: 'All users' })}
               buttonWidth="full"
             />
             <ClientPicker
@@ -568,7 +568,7 @@ export default function OverallInteractionsFeed({
               value={selectedContact === 'all' ? '' : selectedContact}
               onValueChange={(value) => changeFilter(() => setSelectedContact(value || 'all'))}
               placeholder={selectedClient === 'all'
-                ? t('interactions.overall.allContacts', { defaultValue: 'All Contacts' })
+                ? t('interactions.overall.allContacts', { defaultValue: 'All contacts' })
                 : t('interactions.overall.contactsFromClient', { defaultValue: 'Contacts from selected client' })}
               buttonWidth="full"
               onAddNew={() => setIsQuickAddContactOpen(true)}
@@ -576,15 +576,15 @@ export default function OverallInteractionsFeed({
             <CustomSelect
               id="overall-interactions-status-filter"
               options={[
-                { value: 'all', label: t('interactions.overall.allStatuses', { defaultValue: 'All Statuses' }) },
+                { value: 'all', label: t('interactions.overall.allStatuses', { defaultValue: 'All statuses' }) },
                 ...statuses.map((status) => ({ value: status.status_id, label: status.name })),
               ]}
               value={selectedStatus}
               onValueChange={(value) => changeFilter(() => setSelectedStatus(value))}
               placeholder={t('interactions.overall.statusPlaceholder', { defaultValue: 'Status' })}
             />
-            <DateTimePicker id="overall-interactions-start-time" value={startTime} onChange={(value) => changeFilter(() => setStartTime(value))} placeholder={t('interactions.overall.startTimePlaceholder', { defaultValue: 'Filter from this start time' })} label={t('interactions.overall.startTime', { defaultValue: 'Start Time' })} />
-            <DateTimePicker id="overall-interactions-end-time" value={endTime} onChange={(value) => changeFilter(() => setEndTime(value))} placeholder={t('interactions.overall.endTimePlaceholder', { defaultValue: 'Filter until this end time' })} label={t('interactions.overall.endTime', { defaultValue: 'End Time' })} minDate={startTime} />
+            <DateTimePicker id="overall-interactions-start-time" value={startTime} onChange={(value) => changeFilter(() => setStartTime(value))} placeholder={t('interactions.overall.startTimePlaceholder', { defaultValue: 'Filter from this start time' })} label={t('interactions.overall.startTime', { defaultValue: 'Start time' })} />
+            <DateTimePicker id="overall-interactions-end-time" value={endTime} onChange={(value) => changeFilter(() => setEndTime(value))} placeholder={t('interactions.overall.endTimePlaceholder', { defaultValue: 'Filter until this end time' })} label={t('interactions.overall.endTime', { defaultValue: 'End time' })} minDate={startTime} />
             <div className="flex items-end justify-end">
               <Button
                 id="overall-interactions-reset-filters"

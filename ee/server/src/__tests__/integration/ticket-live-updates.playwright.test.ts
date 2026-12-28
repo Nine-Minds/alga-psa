@@ -502,7 +502,7 @@ test.describe('Ticket live updates (Playwright)', () => {
       hocuspocusStopped = true;
 
       await expect(pageA.getByTestId('ticket-live-connection-status')).toHaveText(
-        'Live updates offline — reconnecting…',
+        'Live updates offline - reconnecting...',
         { timeout: 35_000 }
       );
       await expect(pageA.locator('#ticket-details-container')).toBeVisible();

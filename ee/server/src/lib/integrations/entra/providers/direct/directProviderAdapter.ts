@@ -12,6 +12,8 @@ import { ENTRA_DIRECT_SECRET_KEYS } from '../../secrets';
 import { normalizeEntraSyncUser } from '../../sync/types';
 import {
   EntraOperatorError,
+  classifyDirectTransportError,
+  directConnectivityGuidance,
   isTimeoutError,
 } from '../../entraOperatorError';
 import {
@@ -233,30 +235,47 @@ function toObject(value: unknown): Record<string, unknown> {
 }
 
 /**
- * Never let a raw AxiosError escape the adapter: its config/request dump
- * carries the Authorization header (a live Graph token) into whatever logs the
- * failure, and its message ("Request failed with status code 400") names
- * neither the Graph error code nor the message Microsoft actually returned.
+ * Classify known Graph failures without returning provider response bodies.
+ * Preview passes unexpected exceptions to the route's redacted logger.
  */
-function sanitizeGraphError(error: unknown): Error {
-  if (isTimeoutError(error)) {
+function sanitizeGraphError(error: unknown): Error;
+function sanitizeGraphError(error: unknown, preserveUnexpectedError: boolean): unknown;
+function sanitizeGraphError(error: unknown, preserveUnexpectedError = false): unknown {
+  const transport = classifyDirectTransportError(error);
+  if (transport === 'timeout') {
     return new EntraOperatorError(
       'timeout',
-      `Microsoft did not answer within ${Math.round(GRAPH_REQUEST_TIMEOUT_MS / 1000)} seconds. Large directories are read in pages — try again in a moment.`
+      `Microsoft Graph did not answer within ${Math.round(GRAPH_REQUEST_TIMEOUT_MS / 1000)} seconds. Large directories are read in pages — try again in a moment.`
+    );
+  }
+  if (transport) {
+    return new EntraOperatorError(
+      'unreachable',
+      `Microsoft Graph could not be reached. ${directConnectivityGuidance(transport, 'Microsoft Graph')}`
     );
   }
   if (axios.isAxiosError(error)) {
-    if (error.response) {
-      const graphError = toObject(toObject(error.response.data).error);
-      const code = getNullableString(graphError.code);
-      const message = getNullableString(graphError.message);
-      return new Error(
-        `Microsoft Graph request failed (HTTP ${error.response.status}${code ? `, ${code}` : ''})${message ? `: ${message}` : '.'}`
-      );
+    const status = error.response?.status;
+    if (status === 401 || status === 403) {
+      return Object.assign(new EntraOperatorError(
+        'credential-rejected',
+        status === 401
+          ? 'Microsoft Graph rejected the access token (HTTP 401). Reconnect Microsoft Entra and retry.'
+          : 'Microsoft Graph denied access (HTTP 403). Verify the app permissions and grant admin consent in the managed tenant, then retry.'
+      ), { status });
     }
-    return new Error(`Microsoft Graph could not be reached${error.code ? ` (${error.code})` : ''}.`);
+    if (!preserveUnexpectedError) {
+      if (status) {
+        const graphError = toObject(toObject(error.response?.data).error);
+        const code = graphError.code === 'ServiceUnavailable' ? ', ServiceUnavailable' : '';
+        return new Error(`Microsoft Graph request failed (HTTP ${status}${code}).`);
+      }
+      return new Error('Microsoft Graph request failed.');
+    }
   }
-  return error instanceof Error ? error : new Error(String(error));
+  return preserveUnexpectedError || error instanceof Error
+    ? error
+    : new Error('Microsoft Graph threw a non-Error value.');
 }
 
 function getFirstString(value: unknown, fallback = ''): string {
@@ -426,7 +445,8 @@ export class DirectProviderAdapter implements EntraProviderAdapter {
   private async managedTenantGraphRequest(
     tenant: string,
     managedTenantId: string,
-    request: (accessToken: string) => Promise<AxiosResponse>
+    request: (accessToken: string) => Promise<AxiosResponse>,
+    preserveUnexpectedError = false
   ): Promise<Record<string, unknown>> {
     const accessToken = await this.getManagedTenantAccessToken(tenant, managedTenantId);
 
@@ -434,7 +454,7 @@ export class DirectProviderAdapter implements EntraProviderAdapter {
       const response = await request(accessToken);
       return toObject(response.data);
     } catch (error) {
-      const status = (error as AxiosError).response?.status;
+      const status = (error as AxiosError | null)?.response?.status;
       if (status === 401) {
         this.managedTenantTokenCache.delete(`${tenant}:${managedTenantId}`);
         const refreshedToken = await this.getManagedTenantAccessToken(tenant, managedTenantId);
@@ -442,10 +462,10 @@ export class DirectProviderAdapter implements EntraProviderAdapter {
           const retry = await request(refreshedToken);
           return toObject(retry.data);
         } catch (retryError) {
-          throw sanitizeGraphError(retryError);
+          throw sanitizeGraphError(retryError, preserveUnexpectedError);
         }
       }
-      throw sanitizeGraphError(error);
+      throw sanitizeGraphError(error, preserveUnexpectedError);
     }
   }
 
@@ -465,7 +485,7 @@ export class DirectProviderAdapter implements EntraProviderAdapter {
       const response = await request(accessToken);
       return toObject(response.data);
     } catch (error) {
-      const status = (error as AxiosError).response?.status;
+      const status = (error as AxiosError | null)?.response?.status;
       if (status === 401) {
         const refreshed = await refreshEntraDirectToken(tenant);
         accessToken = refreshed.accessToken;
@@ -974,7 +994,8 @@ export class DirectProviderAdapter implements EntraProviderAdapter {
     tenant: string,
     managedTenantId: string,
     pageUrl: string,
-    signal?: AbortSignal
+    signal?: AbortSignal,
+    preserveUnexpectedError = false
   ): Promise<Record<string, unknown>> {
     if (IS_SELF_TENANT_SMOKE) {
       const request = async (accessToken: string) =>
@@ -988,7 +1009,7 @@ export class DirectProviderAdapter implements EntraProviderAdapter {
         const response = await request(accessToken);
         return toObject(response.data);
       } catch (error) {
-        const status = (error as AxiosError).response?.status;
+        const status = (error as AxiosError | null)?.response?.status;
         if (status === 401) {
           const refreshed = await refreshEntraDirectToken(tenant);
           accessToken = refreshed.accessToken;
@@ -996,10 +1017,10 @@ export class DirectProviderAdapter implements EntraProviderAdapter {
             const retry = await request(accessToken);
             return toObject(retry.data);
           } catch (retryError) {
-            throw sanitizeGraphError(retryError);
+            throw sanitizeGraphError(retryError, preserveUnexpectedError);
           }
         }
-        throw sanitizeGraphError(error);
+        throw sanitizeGraphError(error, preserveUnexpectedError);
       }
     }
 
@@ -1008,7 +1029,8 @@ export class DirectProviderAdapter implements EntraProviderAdapter {
         headers: { Authorization: `Bearer ${accessToken}` },
         timeout: GRAPH_REQUEST_TIMEOUT_MS,
         signal,
-      })
+      }),
+      preserveUnexpectedError
     );
   }
 
@@ -1238,9 +1260,11 @@ export class DirectProviderAdapter implements EntraProviderAdapter {
           input.tenant,
           entraTenantId,
           pageUrl,
-          input.signal
+          input.signal,
+          input.throwOnUserReadFailure
         );
       } catch (error) {
+        if (input.throwOnUserReadFailure) throw error;
         const classified = classifyDirectSnapshotError(error, 'users', pages);
         reasons.push(...classified.reasons);
         detail = classified.detail;
@@ -1440,9 +1464,11 @@ export class DirectProviderAdapter implements EntraProviderAdapter {
           input.tenant,
           entraTenantId,
           pageUrl,
-          input.signal
+          input.signal,
+          input.throwOnUserReadFailure
         );
       } catch (error) {
+        if (input.throwOnUserReadFailure) throw error;
         const classified = classifyDirectSnapshotError(error, 'users', pages);
         reasons.push('incomplete_delta', ...classified.reasons);
         detail = classified.detail;

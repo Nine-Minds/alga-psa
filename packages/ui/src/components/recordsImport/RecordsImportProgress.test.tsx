@@ -41,21 +41,23 @@ const client = {
 const onFinished = vi.fn();
 let run: RecordsImportRun;
 
-function Dialog({ isOpen = true }: { isOpen?: boolean }) {
+function Dialog({ isOpen = true, skippedHint }: { isOpen?: boolean; skippedHint?: string }) {
   run = useRecordsImport('widgets', { isOpen, onFinished });
   return (
     <>
       {run.error && <p>{run.error}</p>}
       {run.shown && (
-        <RecordsImportProgress idPrefix="widgets" run={run} name={{ label: 'Widget', field: 'sku' }} detail={{ label: 'Size', field: 'size' }} />
+        <RecordsImportProgress
+          idPrefix="widgets" run={run} name={{ label: 'Widget', field: 'sku' }} detail={{ label: 'Size', field: 'size' }} skippedHint={skippedHint}
+        />
       )}
       <PreviousRecordsImportButton idPrefix="widgets" run={run} />
       <RecordsImportFooter idPrefix="widgets" run={run} onClose={() => undefined} />
     </>
   );
 }
-const tree = (isOpen = true) => (
-  <RecordsImportClientProvider client={client as RecordsImportClient}><Dialog isOpen={isOpen} /></RecordsImportClientProvider>
+const tree = (isOpen = true, skippedHint?: string) => (
+  <RecordsImportClientProvider client={client as RecordsImportClient}><Dialog isOpen={isOpen} skippedHint={skippedHint} /></RecordsImportClientProvider>
 );
 const poll = () => act(async () => { await vi.advanceTimersByTimeAsync(2_100); });
 
@@ -129,6 +131,15 @@ describe('a records import of any type', () => {
     expect(client.results).toHaveBeenCalledWith('job-1', { page: 1, pageSize: 10, onlyProblems: true });
     await act(async () => { fireEvent.click(screen.getByText('next')); });
     expect(client.results).toHaveBeenLastCalledWith('job-1', { page: 2, pageSize: 10, onlyProblems: true });
+  });
+
+  it('says how to change skipped rows, in the words of the record type if it has its own', async () => {
+    client.latest.mockResolvedValue(ended({ created: 9, skipped: 1 }));
+    const { rerender } = render(tree());
+    expect(await screen.findByText(/"update existing" turned on/)).toBeInTheDocument();
+    rerender(tree(true, 'Use another label.'));
+    expect(screen.getByText('Use another label.')).toBeInTheDocument();
+    expect(screen.queryByText(/update existing/)).not.toBeInTheDocument();
   });
 
   it('collects every problem row over several pages', async () => {

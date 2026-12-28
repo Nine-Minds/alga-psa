@@ -215,7 +215,7 @@ vi.mock("../src/hooks/useUnsavedNavigationGuard", () => ({
 }));
 
 const getPoInput = () =>
-  screen.getByText("PO Number").parentElement!.querySelector("input") as HTMLInputElement;
+  screen.getByText("PO number").parentElement!.querySelector("input") as HTMLInputElement;
 
 if (!HTMLElement.prototype.hasPointerCapture) {
   HTMLElement.prototype.hasPointerCapture = () => false;

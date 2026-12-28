@@ -118,7 +118,7 @@ function useRevisionSave(revision: number, onReload: () => void, submit: (revisi
 function SaveBar({ idPrefix, state, onReload }: { idPrefix: string; state: ReturnType<typeof useRevisionSave>; onReload: () => void }) {
   const { t } = useTranslation('msp/licensing');
   const failureText = (code: string) => ({
-    PERMISSION_DENIED: t('coManaged.policy.permissionDenied', { defaultValue: 'Your role does not include permission to change co-managed access.' }),
+    PERMISSION_DENIED: t('coManaged.policy.permissionDenied', { defaultValue: 'Your role does not include permission to view co-managed access. Ask an administrator for the co-management read permission.' }),
     FORBIDDEN: t('coManaged.policy.notAvailable', { defaultValue: 'This is no longer available.' }),
     INVALID_POLICY: t('coManaged.policy.invalid', { defaultValue: 'That selection is not valid.' }),
     RESOURCE_NOT_FOUND: t('coManaged.policy.resourceGone', { defaultValue: 'Something you selected is no longer available. Reload and try again.' }),
@@ -147,7 +147,7 @@ export function CoManagedScopeEditor({ relationshipId, loaded, onReload, onChang
   const state = useRevisionSave(loaded.policy.revision, onReload, revision => replaceCoManagedCustomerScopeAction(relationshipId, revision,
     { visibilityMode: mode, boards: toGrants(boards), projects: toGrants(projects) }), onChanged);
   const disabled = state.busy || state.conflict;
-  const access = [{ value: 'view', label: t('coManaged.policy.viewOnly', { defaultValue: 'View' }) },
+  const access = [{ value: 'view', label: t('coManaged.policy.viewOnly', { defaultValue: 'View only' }) },
     { value: 'collaborate', label: t('coManaged.policy.collaborate', { defaultValue: 'Collaborate' }) }];
   return <Card><CardHeader><CardTitle>{t('coManaged.policy.shareTitle', { defaultValue: 'What you share' })}</CardTitle></CardHeader>
     <CardContent className="space-y-4">

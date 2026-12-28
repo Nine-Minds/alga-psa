@@ -76,12 +76,15 @@ vi.mock('@alga-psa/sla', async () => ({
   ...await import('../../../../../../packages/sla/src/services/slaPauseService'),
   ...await import('../../../../../../packages/sla/src/services/slaBackendActions'),
 }));
+// The adapter reads the clock of a ticket without a workflow through this entry.
+vi.mock('@alga-psa/sla/services', async () => ({ ...await import('../../../../../../packages/sla/src/services/slaService') }));
 vi.mock('@alga-psa/event-bus/publishers', () => ({
   publishWorkflowEvent: (...args: unknown[]) => mocks.publish(...args),
 }));
 
 import { __testHooks } from '../../../../../../server/src/lib/eventBus/subscribers/slaSubscriber';
-import { pauseSla, resumeSla } from '../../../../../../packages/sla/src/services/slaPauseService';
+import { handleStatusChange, pauseSla, resumeSla } from '../../../../../../packages/sla/src/services/slaPauseService';
+import { dispatchSlaBackendActions } from '../../../../../../packages/sla/src/services/slaBackendActions';
 import { recordFirstResponse, recordResolution } from '../../../../../../packages/sla/src/services/slaService';
 import { slaTicketWorkflow } from '../../../../../temporal-workflows/src/workflows/sla-ticket-workflow';
 
@@ -411,5 +414,67 @@ describe('T278: committed creation pause survives publication recovery', () => {
       .toBe('2026-05-04T10:10:00.000Z');
     expect(mocks.escalations.find(n => n.phase === 'resolution' && n.thresholdPercent === 110)?.at)
       .toBe('2026-05-04T10:52:00.000Z');
+  });
+
+  describe('a ticket restored by a tenant import, whose paused clock has no workflow here', () => {
+    const activeStatusId = randomUUID();
+    const missing = () => Object.assign(new Error('workflow not found'), { name: 'WorkflowNotFoundError' });
+    const start = vi.fn(async (_name: string, _options: any) => undefined);
+    const signal = vi.fn();
+
+    beforeEach(async () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date('2026-04-28T23:50:00Z'));
+      start.mockClear();
+      signal.mockReset().mockRejectedValue(missing());
+      mocks.backend = new TemporalSlaBackend();
+      vi.spyOn(mocks.backend, 'getClient').mockResolvedValue({ workflow: { start, getHandle: () => ({ signal }) } });
+      await fixture.db('statuses').insert({ tenant, status_id: activeStatusId, is_closed: false });
+      await fixture.db('tickets').where({ tenant, ticket_id: ticketId }).update({
+        sla_policy_id: policyId, sla_started_at: '2026-04-28T22:00:00.000Z', sla_paused_at: '2026-04-28T22:50:00.000Z',
+        sla_response_due_at: '2026-04-28T23:00:00.000Z', sla_resolution_due_at: '2026-04-29T00:00:00.000Z',
+      });
+    });
+
+    const changeStatus = async () => {
+      const result = await fixture.db.transaction(trx => handleStatusChange(trx, tenant, ticketId, statusId, activeStatusId));
+      expect(result).toMatchObject({ success: true, was_paused: true, is_now_paused: false });
+      await dispatchSlaBackendActions(result.backendActions);
+    };
+
+    it('starts one with the time that is left, and repeats no warning of the time before', async () => {
+      await changeStatus();
+      expect(start).toHaveBeenCalledExactlyOnceWith('slaTicketWorkflow', expect.objectContaining({ workflowId: `sla-ticket-${tenant}-${ticketId}` }));
+      await slaTicketWorkflow(start.mock.calls[0][1].args[0]);
+
+      expect(mocks.notifications.filter(n => n.phase === 'response').map(n => [n.thresholdPercent, n.at])).toEqual([
+        [90, '2026-04-28T23:54:00.000Z'], [100, '2026-04-29T00:00:00.000Z'],
+      ]);
+      expect(mocks.escalations.filter(n => n.phase === 'response').map(n => [n.thresholdPercent, n.at])).toEqual([
+        [90, '2026-04-28T23:54:00.000Z'], [110, '2026-04-29T00:06:00.000Z'],
+      ]);
+      expect(mocks.notifications.find(n => n.phase === 'resolution' && n.thresholdPercent === 100)?.at).toBe('2026-04-29T01:00:00.000Z');
+      const ticket = await fixture.db('tickets').where({ tenant, ticket_id: ticketId }).first();
+      expect(mocks.handlers.get('getState')!()).toMatchObject({
+        responseDeadline: new Date(ticket.sla_response_due_at).toISOString(),
+        resolutionDeadline: new Date(ticket.sla_resolution_due_at).toISOString(),
+      });
+    });
+
+    it('says nothing more about a clock that had already run out', async () => {
+      await fixture.db('tickets').where({ tenant, ticket_id: ticketId }).update({ sla_paused_at: '2026-04-29T00:20:00.000Z' });
+      vi.setSystemTime(new Date('2026-04-29T09:00:00Z'));
+      await changeStatus();
+      await slaTicketWorkflow(start.mock.calls[0][1].args[0]);
+      expect(mocks.notifications).toEqual([]);
+      expect(mocks.escalations).toEqual([]);
+    });
+
+    it('starts none for any other failure of the backend', async () => {
+      signal.mockReset().mockRejectedValue(new Error('unavailable'));
+      vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      await changeStatus();
+      expect(start).not.toHaveBeenCalled();
+    });
   });
 });

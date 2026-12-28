@@ -16,7 +16,7 @@ const TEST_CONFIG = {
 };
 
 async function openAddContractLineDialog(page: Page) {
-  const dialogHeading = page.getByRole('heading', { name: 'Add Contract Line' });
+  const dialogHeading = page.getByRole('heading', { name: 'Add contract line' });
   await page.waitForSelector('[id="add-contract-line-button"]', { timeout: 15_000 });
   const openButton = page.locator('[id="add-contract-line-button"]');
   await openButton.waitFor({ state: 'visible' });
@@ -33,7 +33,7 @@ async function openAddContractLineDialog(page: Page) {
     }
   }
 
-  throw lastError ?? new Error('Failed to open Add Contract Line dialog');
+  throw lastError ?? new Error('Failed to open Add contract line dialog');
 }
 
 async function navigateToContractLines(page: Page, tenantId: string) {
@@ -94,10 +94,10 @@ test.describe('ContractLine creation', () => {
       await page.locator('#name').fill(planName);
       await selectFromCustomSelect(page, 'frequency', 'Annually');
 
-      await page.getByRole('button', { name: 'Fixed Fee' }).click();
+      await page.getByRole('button', { name: 'Fixed fee' }).click();
       await page.locator('#base-rate').fill('1999');
       await page.getByLabel('Enable Proration').click();
-      await selectFromCustomSelect(page, 'alignment', 'End of Billing Cycle');
+      await selectFromCustomSelect(page, 'alignment', 'End of billing cycle');
 
       await page.locator('#contract-line-submit').click();
       await expect(dialogHeading).toBeHidden({ timeout: 10_000 });
@@ -208,7 +208,7 @@ test.describe('ContractLine creation', () => {
       const dialogHeading = await openAddContractLineDialog(page);
       await page.locator('#name').fill(planName);
       await selectFromCustomSelect(page, 'frequency', 'Quarterly');
-      await page.getByRole('button', { name: 'Usage-Based' }).click();
+      await page.getByRole('button', { name: 'Usage-based' }).click();
 
       await page.locator('#contract-line-submit').click();
       await expect(dialogHeading).toBeHidden({ timeout: 10_000 });

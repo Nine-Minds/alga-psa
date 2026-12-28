@@ -75,6 +75,9 @@ vi.mock('@alga-psa/ui/components/Dialog', () => ({
   Dialog: ({ isOpen, children, footer }: any) => isOpen ? <div role="dialog">{children}{footer}</div> : null,
   DialogContent: ({ children }: any) => <div>{children}</div>, DialogFooter: ({ children }: any) => <div>{children}</div>,
 }));
+import { SPREADSHEET_FIELD_LABELS, spreadsheetFieldLabel } from '../../../components/settings/migrations/spreadsheetMappingLabels';
+import { spreadsheetMappingTargets } from '@alga-psa/migration-connectors/spreadsheetMapping';
+import { MIGRATION_SPREADSHEET_ENTITY_TYPES } from '../../../lib/migrations/types';
 import MigrationRunPanel from '../../../components/settings/migrations/MigrationRunPanel';
 import MigrationResultsPanel from '../../../components/settings/migrations/MigrationResultsPanel';
 import MigrationJobsHome from '../../../components/settings/migrations/MigrationJobsHome';
@@ -432,6 +435,44 @@ it('shows the conversion\'s own notes on a prepared job, translated, with the co
   expect(panel).toHaveTextContent(translator()('importExport.migration.detail.conversionNotesMore', { notes: 237 }));
 });
 
+it('says how a CSV file was read, with a tab named and the decimal mark shown', async () => {
+  actions.details.mockResolvedValue({
+    ...details,
+    state: 'needs_configuration',
+    conversionNotes: [
+      { code: 'CSV_FILE_FORMAT', message: 'English fallback', params: { encoding: 'windows-1252', delimiter: '\t', decimalMark: 'comma' } },
+      { code: 'CSV_AMBIGUOUS_VALUE', message: 'English fallback', sourceRow: 4, params: { column: 'Preis' } },
+    ],
+    conversionNoteCount: 2,
+  });
+  render(<MigrationJobDetail migrationJobId="job-123" onBack={vi.fn()} />);
+  const panel = await screen.findByTestId('amp-job-conversion-notes');
+  expect(panel).toHaveTextContent(translator()('importExport.migration.conversion.fileFormat', {
+    encoding: 'Windows-1252', delimiter: copy().conversion.tab, decimalMark: ',',
+  }));
+  expect(panel).toHaveTextContent(translator()('importExport.migration.conversion.ambiguousValue', { column: 'Preis' }));
+  expect(panel).not.toHaveTextContent('English fallback');
+});
+
+it('names the row of a CSV file that could not be read, and the file of an export that has several', async () => {
+  const failed = {
+    ...details, state: 'failed', failureCode: 'csv_column_count', error: 'CSV file /tmp/amp-prepare-x/tickets.csv: row 7 has 3 columns',
+    failureDiagnostics: [{ code: 'csv_column_count', message: 'English fallback', file: 'tickets.csv', row: 7, found: 3, expected: 5 }],
+  };
+  const sentence = translator()('importExport.migration.failures.csvColumnCount', { row: 7, found: 3, expected: 5 });
+  actions.details.mockResolvedValue({ ...failed, sourceType: 'generic', sourceFiles: [] });
+  render(<MigrationJobDetail migrationJobId="job-123" onBack={vi.fn()} />);
+  await screen.findByText(sentence);
+  expect(document.body).not.toHaveTextContent('/tmp/');
+  expect(document.body).not.toHaveTextContent('English fallback');
+  cleanup();
+
+  // An uploaded export lists no source files; only a pulled one does.
+  actions.details.mockResolvedValue({ ...failed, sourceType: 'connectwise-psa-csv', sourceFiles: [] });
+  render(<MigrationJobDetail migrationJobId="job-123" onBack={vi.fn()} />);
+  await screen.findByText(`tickets.csv: ${sentence}`);
+});
+
 it('shows no conversion-notes panel for a job that carried none', async () => {
   actions.details.mockResolvedValue({ ...details, state: 'needs_configuration', conversionNotes: [], conversionNoteCount: 0 });
   render(<MigrationJobDetail migrationJobId="job-123" onBack={vi.fn()} />);
@@ -567,4 +608,21 @@ it('updates an upload error without resubmitting the file', async () => {
   expect(fetch).toHaveBeenCalledOnce();
   expect(actions.jobs).toHaveBeenCalledOnce();
   expect(onSelectJob).not.toHaveBeenCalled();
+});
+
+it.each(['en', ...locales])('names every field a spreadsheet column can go to in %s', (language) => {
+  locale.language = language;
+  const { fields } = copy().spreadsheet;
+  expect(Object.keys(fields).sort()).toEqual([...Object.keys(SPREADSHEET_FIELD_LABELS), 'other_link'].sort());
+  if (language === 'en') expect(fields).toMatchObject(SPREADSHEET_FIELD_LABELS);
+  const t = translator();
+  for (const entityType of MIGRATION_SPREADSHEET_ENTITY_TYPES) {
+    const names = spreadsheetMappingTargets(entityType).map((target) => {
+      const label = spreadsheetFieldLabel(entityType, target.value, t as never);
+      // Only a link may go by the name of its column.
+      if (!target.link) expect(label).not.toContain('_');
+      return label;
+    });
+    expect(new Set(names).size).toBe(names.length);
+  }
 });
