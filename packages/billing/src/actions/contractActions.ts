@@ -901,10 +901,9 @@ export const getContractSummary = withAuth(async (
       po_required: Boolean(assignment.po_required),
     }));
 
-    const totalAssignments = assignments.length;
+    const totalAssignments = new Set(assignments.map((assignment) => assignment.client_contract_id)).size;
     const tenantToday = await getTenantLocalToday(knex, tenant);
-    // Summary "active clients" counts only assignments billing now: 'scheduled' (future start) is
-    // neither active nor draft, so it is not counted until its start date.
+    // Only assignments billing now contribute to the active count.
     const activeAssignments = assignments.filter((assignment) =>
       deriveClientContractStatus({
         now: tenantToday,
@@ -913,7 +912,10 @@ export const getContractSummary = withAuth(async (
         endDate: assignment.end_date,
         contractStatus: assignment.contract_status,
       }) === 'active'
-    ).length;
+    );
+    const activeClientCount = assignmentOptions.includeTemplateAssignments
+      ? new Set(activeAssignments.map((assignment) => assignment.client_id)).size
+      : activeAssignments.length;
     const poRequiredAssignments = assignments.filter((assignment) => assignment.po_required).length;
 
     const poNumbers = Array.from(
@@ -940,7 +942,7 @@ export const getContractSummary = withAuth(async (
       billedClientCadenceLineCount,
       billedContractCadenceFrequencies,
       totalClientAssignments: totalAssignments,
-      activeClientCount: activeAssignments,
+      activeClientCount,
       poRequiredCount: poRequiredAssignments,
       poNumbers,
       earliestStartDate: startDates[0] ?? null,

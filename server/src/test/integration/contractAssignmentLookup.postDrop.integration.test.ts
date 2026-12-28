@@ -103,12 +103,14 @@ async function createAssignment({
   contractId,
   templateId,
   startDate = '2025-01-01',
+  isActive = true,
 }: {
   tenant?: string;
   clientId: string;
   contractId: string;
   templateId?: string;
   startDate?: string;
+  isActive?: boolean;
 }) {
   const assignmentId = uuidv4();
   await db('client_contracts').insert({
@@ -118,7 +120,7 @@ async function createAssignment({
     client_contract_id: assignmentId,
     template_contract_id: templateId,
     start_date: startDate,
-    is_active: true,
+    is_active: isActive,
     po_required: true,
     po_number: 'PO-1',
   });
@@ -186,7 +188,7 @@ describe('Contract assignment lookup post-drop integration', () => {
     expect(await getContractAssignmentsAction(templateId, templateOptions)).toEqual(assignments);
     expect(await getContractSummaryAction(templateId, templateOptions)).toMatchObject({
       totalClientAssignments: 4,
-      activeClientCount: 4,
+      activeClientCount: 1,
       poRequiredCount: 4,
     });
   });
@@ -195,27 +197,45 @@ describe('Contract assignment lookup post-drop integration', () => {
     const templateId = await createTemplate();
     await createContract(tenantId, templateId);
     const clientId = await createClient(tenantId);
-    const directId = await createAssignment({ clientId, contractId: templateId });
     const overlapId = await createAssignment({
       clientId, contractId: templateId, templateId, startDate: '2025-02-01',
     });
+    const assignment = (id: string) => expect.objectContaining({ client_contract_id: id });
+
+    expect(await getContractAssignmentsAction(templateId, templateOptions)).toEqual([assignment(overlapId)]);
+    expect(await getContractSummaryAction(templateId, templateOptions)).toMatchObject({
+      totalClientAssignments: 1,
+      activeClientCount: 1,
+    });
+
+    const directId = await createAssignment({ clientId, contractId: templateId });
     const liveContractId = await createContract(tenantId);
     const linkedId = await createAssignment({
       clientId, contractId: liveContractId, templateId, startDate: '2025-03-01',
     });
-    const assignment = (id: string) => expect.objectContaining({ client_contract_id: id });
+    const inactiveId = await createAssignment({
+      clientId: await createClient(tenantId),
+      contractId: await createContract(tenantId),
+      templateId,
+      startDate: '2025-04-01',
+      isActive: false,
+    });
 
     expect(await getContractAssignmentsAction(templateId, templateOptions)).toEqual([
-      assignment(directId), assignment(overlapId), assignment(linkedId),
+      assignment(directId), assignment(overlapId), assignment(linkedId), assignment(inactiveId),
     ]);
     expect(await getContractSummaryAction(templateId, templateOptions)).toMatchObject({
-      totalClientAssignments: 3,
+      totalClientAssignments: 4,
+      activeClientCount: 1,
     });
 
     expect(await getContractAssignmentsAction(templateId)).toEqual([
       assignment(directId), assignment(overlapId),
     ]);
-    expect(await getContractSummaryAction(templateId)).toMatchObject({ totalClientAssignments: 2 });
+    expect(await getContractSummaryAction(templateId)).toMatchObject({
+      totalClientAssignments: 2,
+      activeClientCount: 2,
+    });
     expect(await getContractAssignmentsAction(liveContractId)).toEqual([assignment(linkedId)]);
     expect(await getContractSummaryAction(liveContractId)).toMatchObject({ totalClientAssignments: 1 });
   });
