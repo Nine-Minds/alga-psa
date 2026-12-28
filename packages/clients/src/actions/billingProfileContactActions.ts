@@ -4,6 +4,7 @@ import { RequestLocalAuthorizationCache } from '@alga-psa/authorization/kernel';
 import { authorizeBillingProfileContactWrites } from '@alga-psa/shared/billingClients/billingProfileContactScope';
 import { authorizeRecordMutation, RecordMutationNotFoundError } from '@alga-psa/authorization/recordMutationAuthorization';
 import { Knex } from 'knex';
+import { canonicalUuid } from '@alga-psa/types';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
 import {
@@ -166,7 +167,9 @@ export const setBillingProfileContacts = withAuth(async (
       await authorizeRecordMutation(trx, { tenant, user, resourceType: 'client', action: 'update', recordId: clientId, requestCache });
 
       const db = tenantDb(trx, tenant);
-      const requested = [...new Map(input.contacts.map((entry) => [entry.contactNameId, entry])).values()];
+      const requested = [...new Map(input.contacts.map((entry) => [
+        canonicalUuid(entry.contactNameId), { ...entry, contactNameId: canonicalUuid(entry.contactNameId) },
+      ])).values()];
 
       if (requested.length > 0) {
         // A contact from another client would be a cross-client grant, which is

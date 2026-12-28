@@ -6,6 +6,7 @@ import { authorizeClientContactLifecycle, authorizeContactReparenting } from '@a
  */
 
 import { randomUUID } from 'node:crypto';
+import { canonicalUuid } from '@alga-psa/types';
 import { assertRecordCreateAllowed, isRecordCreateDeniedError } from '@alga-psa/authorization/recordCreateAuthorization';
 import { authorizeRecordMutation, RecordMutationNotFoundError } from '@alga-psa/authorization/recordMutationAuthorization';
 import { RequestLocalAuthorizationCache, type AuthorizationRequestCache } from '@alga-psa/authorization/kernel';
@@ -1283,8 +1284,8 @@ export class ClientService extends BaseService<IClient> {
   ): Promise<ClientMergePreview> {
     const { knex } = await this.getKnex();
     return withTransaction(knex, async (trx) => {
-      await this.assertClientInScope(trx, sourceClientId, context);
-      await this.assertClientInScope(trx, clientId, context);
+      await this.assertClientInScope(trx, canonicalUuid(sourceClientId), context);
+      await this.assertClientInScope(trx, canonicalUuid(clientId), context);
       return previewClientMerge(trx, context.tenant, {
         sourceClientId,
         targetClientId: clientId,
@@ -1315,20 +1316,22 @@ export class ClientService extends BaseService<IClient> {
     context: ServiceContext
   ): Promise<ClientMergeResult> {
     const { knex } = await this.getKnex();
+    const targetClientId = canonicalUuid(clientId);
+    const sourceClientId = canonicalUuid(input.sourceClientId);
     let result: ClientMergeResult;
     try {
       result = await withTransaction(knex, async (trx) => {
         await lockTenantBilling(trx, context.tenant);
         const requestCache = new RequestLocalAuthorizationCache();
-        await this.authorizeClientWrite(trx, input.sourceClientId, context, 'delete', requestCache);
-        await this.authorizeClientWrite(trx, clientId, context, 'update', requestCache);
+        await this.authorizeClientWrite(trx, sourceClientId, context, 'delete', requestCache);
+        await this.authorizeClientWrite(trx, targetClientId, context, 'update', requestCache);
         await authorizeContactReparenting(trx, {
           tenant: context.tenant, user: subjectFromServiceContext(context),
-          sourceClientId: input.sourceClientId, targetClientId: clientId, requestCache,
+          sourceClientId, targetClientId, requestCache,
         });
         return executeClientMerge(trx, context.tenant, context.userId ?? null, {
-          sourceClientId: input.sourceClientId,
-          targetClientId: clientId,
+          sourceClientId,
+          targetClientId,
           contactAssignments: input.contactAssignments,
           contractDecisions: input.contractDecisions,
           pinPortalGrants: input.pinPortalGrants,
@@ -1567,7 +1570,9 @@ export class ClientService extends BaseService<IClient> {
       await this.assertProfileBelongsToClient(trx, clientId, billingProfileId, context, requestCache);
 
       const db = tenantDb(trx, context.tenant);
-      const requested = [...new Map(contacts.map((entry) => [entry.contact_name_id, entry])).values()];
+      const requested = [...new Map(contacts.map((entry) => [
+        canonicalUuid(entry.contact_name_id), { ...entry, contact_name_id: canonicalUuid(entry.contact_name_id) },
+      ])).values()];
 
       if (requested.filter((entry) => entry.is_manager).length > 1) {
         throw new ValidationError('A billing profile can only have one manager');
@@ -1719,12 +1724,12 @@ export class ClientService extends BaseService<IClient> {
     context: ServiceContext,
     requestCache?: AuthorizationRequestCache,
   ): Promise<void> {
-    await this.assertClientInScope(trx, clientId, context, requestCache);
+    await this.assertClientInScope(trx, canonicalUuid(clientId), context, requestCache);
     const profile = await tenantDb(trx, context.tenant)
       .table('client_billing_profiles')
       .where({ billing_profile_id: billingProfileId })
       .first('client_id');
-    if (!profile || profile.client_id !== clientId) {
+    if (!profile || profile.client_id !== canonicalUuid(clientId)) {
       throw new NotFoundError('Billing profile not found for this client');
     }
   }

@@ -29,7 +29,9 @@ export class RecordMutationNotFoundError extends Error {
  * Portal callers must enforce their own-client permission before entry.
  */
 export async function authorizeRecordMutation(trx: Knex.Transaction, input: RecordMutationInput) {
-  const { tenant, user, resourceType, recordId, action } = input;
+  const { tenant, user, resourceType, action } = input;
+  // Postgres matches a UUID in either case; the scope and client comparisons below are on strings.
+  const recordId = canonicalUuid(input.recordId);
   const destination = input.destination && { clientId: canonicalUuid(input.destination.clientId) };
   if (!tenant || !user.user_id) throw new Error('Record mutation requires tenant and user identity');
   const notFound = () => new RecordMutationNotFoundError(resourceType);

@@ -165,7 +165,9 @@ export async function authorizeContactReparenting(
   trx: Knex.Transaction,
   command: ContactActor & { sourceClientId: string; targetClientId: string },
 ): Promise<void> {
-  const { tenant, user, sourceClientId, targetClientId, requestCache } = command;
+  const { tenant, user, requestCache } = command;
+  const sourceClientId = canonicalUuid(command.sourceClientId);
+  const targetClientId = canonicalUuid(command.targetClientId);
   const contacts = await tenantDb(trx, tenant).table('contacts')
     .where({ client_id: sourceClientId }).orderBy('contact_name_id').select('contact_name_id');
   for (const { contact_name_id } of contacts) {

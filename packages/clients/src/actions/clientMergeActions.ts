@@ -6,6 +6,7 @@ import { RequestLocalAuthorizationCache } from '@alga-psa/authorization/kernel';
 import { lockTenantBilling } from '@alga-psa/shared/billingClients/billingMutationLock';
 import { authorizeRecordMutation, RecordMutationNotFoundError } from '@alga-psa/authorization/recordMutationAuthorization';
 import { Knex } from 'knex';
+import { canonicalUuid } from '@alga-psa/types';
 import { createTenantKnex, withTransaction } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
 import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
@@ -100,7 +101,8 @@ export const previewClientMerge = withAuth(async (
     const { knex } = await createTenantKnex();
     return await withTransaction(knex, async (trx: Knex.Transaction) => {
       const scope = await createClientScopeContext(trx, tenant, user);
-      if (!await scope.permits('client', input.sourceClientId) || !await scope.permits('client', input.targetClientId)) {
+      if (!await scope.permits('client', canonicalUuid(input.sourceClientId)) ||
+          !await scope.permits('client', canonicalUuid(input.targetClientId))) {
         throw new RecordMutationNotFoundError('client');
       }
       return previewClientMergeInternal(trx, tenant, input);

@@ -1079,6 +1079,83 @@ describe('T019: REST and MCP return only in-scope records', () => {
     }
   });
 
+  it('gives the upper-case and lower-case forms of an ID the same result on contact create, billing-profile contacts and merge', async () => {
+    const suiteConnection = connection.db!;
+    const rollback = new Error('Discard the ID case fixtures');
+    await expect(suiteConnection.transaction(async (trx) => {
+      connection.db = trx;
+      try {
+        const lower = (id: string) => id;
+        const upper = (id: string) => id.toUpperCase();
+        const seedClientWithContact = async () => {
+          const clientId = randomUUID();
+          const contactId = randomUUID();
+          const profileId = randomUUID();
+          await insert('clients', { client_id: clientId, client_name: `Case client ${clientId}`, billing_cycle: 'monthly', is_tax_exempt: false });
+          await insert('contacts', { contact_name_id: contactId, client_id: clientId, full_name: 'Case contact', email: `${contactId}@example.test` });
+          await insert('client_billing_profiles', { billing_profile_id: profileId, client_id: clientId, name: 'Main', is_default: true });
+          return { clientId, contactId, profileId };
+        };
+        // One source and target per caller and ID form, all of them in the scoped caller's bundle.
+        const pairs = [] as Array<{ source: Awaited<ReturnType<typeof seedClientWithContact>>; target: Awaited<ReturnType<typeof seedClientWithContact>> }>;
+        for (let i = 0; i < 4; i++) pairs.push({ source: await seedClientWithContact(), target: await seedClientWithContact() });
+        const merger = await createCaller(ids.owner, 'case merge key');
+        await publishRules('Case merge scope', NARROWED_RESOURCES.map((resourceType) => ({
+          resourceType, config: { selectedClientIds: pairs.flatMap(({ source, target }) => [source.clientId, target.clientId]) },
+        })), merger);
+
+        const billingPut = (await import('../../../app/api/v1/clients/[id]/billing-profiles/[profileId]/contacts/route')).PUT as Handler;
+        const previewPost = (await import('../../../app/api/v1/clients/[id]/merge/preview/route')).POST as Handler;
+        const mergePost = (await import('../../../app/api/v1/clients/[id]/merge/route')).POST as Handler;
+
+        let pair = 0;
+        for (const form of [lower, upper]) {
+          for (const [scope, caller] of [['unscoped', control], ['scoped', narrowed]] as const) {
+            const label = `${scope} ${form.name}`;
+            const email = `${randomUUID()}@example.test`;
+            const created = await call(routes['contacts:post'], caller, '/api/v1/contacts', 'POST', {
+              full_name: 'Case candidate', email, client_id: form(ids.A.client), manager_contact_id: form(ids.A.contacts[0]),
+            });
+            expect(created.status, `${label} contact create ${JSON.stringify(created.json)}`).toBe(201);
+            await expect(trx('contacts').where({ tenant, email }).first('client_id')).resolves.toEqual({ client_id: ids.A.client });
+
+            const profileId = randomUUID();
+            await insert('client_billing_profiles', { billing_profile_id: profileId, client_id: ids.A.client, name: `Case ${profileId}`, is_default: false });
+            const path = `/api/v1/clients/${form(ids.A.client)}/billing-profiles/${form(profileId)}/contacts`;
+            const written = await call(billingPut, caller, path, 'PUT', {
+              contacts: [{ contact_name_id: form(ids.A.contacts[0]) }],
+            }, { id: form(ids.A.client), profileId: form(profileId) });
+            expect(written.status, `${label} billing contacts ${JSON.stringify(written.json)}`).toBe(200);
+            await expect(trx('billing_profile_contacts').where({ tenant, billing_profile_id: profileId }).pluck('contact_name_id'))
+              .resolves.toEqual([ids.A.contacts[0]]);
+          }
+
+          for (const [scope, caller] of [['unscoped', control], ['scoped', merger]] as const) {
+            const label = `${scope} ${form.name}`;
+            const { source, target } = pairs[pair++];
+            const params = { id: form(target.clientId) };
+            const base = `/api/v1/clients/${form(target.clientId)}/merge`;
+            const preview = await call(previewPost, caller, `${base}/preview`, 'POST', { source_client_id: form(source.clientId) }, params);
+            expect(preview.status, `${label} preview ${JSON.stringify(preview.json)}`).toBe(200);
+            expect(preview.json.data.blockers, label).toEqual([]);
+            const merged = await call(mergePost, caller, base, 'POST', {
+              source_client_id: form(source.clientId),
+              contact_assignments: [{ contact_name_id: form(source.contactId), billing_profile_id: form(source.profileId) }],
+            }, params);
+            expect(merged.status, `${label} merge ${JSON.stringify(merged.json)}`).toBeLessThan(300);
+            await expect(trx('contacts').where({ tenant, contact_name_id: source.contactId }).first('client_id'))
+              .resolves.toEqual({ client_id: target.clientId });
+            await expect(trx('billing_profile_contacts').where({ tenant, billing_profile_id: source.profileId }).pluck('contact_name_id'))
+              .resolves.toEqual([source.contactId]);
+          }
+        }
+        throw rollback;
+      } finally {
+        connection.db = suiteConnection;
+      }
+    })).rejects.toBe(rollback);
+  });
+
   it('T019 admits contact listing only under a scoped parent', async () => {
     const roleId = randomUUID();
     const permission = await connection.db!('permissions').where({ tenant, resource: 'client', action: 'read' }).first('permission_id');
