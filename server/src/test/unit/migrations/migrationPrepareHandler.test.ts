@@ -539,42 +539,73 @@ describe('migration_prepare', () => {
     expect(JSON.stringify(hoisted.reports)).not.toContain('/tmp/amp-prepare-test');
   });
 
-  it('retains the first five distinct skip reasons when spreadsheet conversion yields no records', async () => {
+  it('persists five distinct localized reasons from a real all-skipped conversion', async () => {
     hoisted.job = {
       migration_job_id: 'job-1', state: 'uploaded', owner_user_id: 'user-1',
-      source_file_id: null, source_file_name: 'contacts.csv',
+      source_file_id: null, source_file_name: 'comments.csv',
       source_file_ids: JSON.stringify([CONNECTWISE_IDS[0]]),
-      source_type: 'generic', source_account_key: null, entity_type: 'contacts',
+      source_type: 'generic', source_account_key: null, entity_type: 'ticket_comments',
+      column_mapping: {
+        Body: 'body', Ticket: 'ticket_package_record_id', Scheduled: 'scheduled_at',
+        Published: 'published_at', Internal: 'is_internal',
+      },
     };
     const { downloadMigrationSources } = await import('@alga-psa/jobs/lib/migrations/migrationSourceFiles');
-    vi.mocked(downloadMigrationSources).mockImplementationOnce(async (_files, directory) => {
+    vi.mocked(downloadMigrationSources).mockImplementationOnce(async (files, directory) => {
       hoisted.workDirectories.push(directory);
-      return _files.map((file) => ({ ...file, path: `${directory}/source.csv`, size: 24, sha256: 'a'.repeat(64) }));
+      const path = `${directory}/source.csv`;
+      // The later missing-field reason is beyond both diagnostic sample caps.
+      const rows = Array.from({ length: 260 }, (_, index) => `Comment;;bad-${index};;`);
+      const csv = [
+        'Body;Ticket;Scheduled;Published;Internal', ...rows,
+        ';;bad-late;;', 'Comment;;;bad-published;', 'Comment;;;;bad-flag',
+        `${'x'.repeat(65_537)};;;;`,
+      ].join('\n');
+      writeFileSync(path, csv);
+      return files.map((file) => ({ ...file, path, size: Buffer.byteLength(csv), sha256: 'a'.repeat(64) }));
     });
-    const distinct = ['email', 'first_name', 'last_name', 'title', 'phone', 'mobile'];
-    const warnings = ['email', 'email', ...distinct.slice(1), 'last_name'];
-    hoisted.runConversionTask.mockImplementation(conversionProducing(
-      { ...VALID_VALIDATION, rowCounts: { package_diagnostics: warnings.length } },
-      { count: warnings.length, diagnostics: warnings.map((column, index) => ({
-        code: 'CSV_MISSING_REQUIRED', severity: 'warning', sourceRow: index + 2,
-        message: `source.csv row ${index + 2}: Required ${column} is missing.`,
-        params: { feed: 'source.csv', columns: column },
-      })) },
-    ));
+    const { runConversionTask } = await vi.importActual<typeof import('@alga-psa/jobs/lib/migrations/conversionWorker')>(
+      '@alga-psa/jobs/lib/migrations/conversionWorker',
+    );
+    hoisted.runConversionTask.mockImplementation(runConversionTask);
 
     await expect(runPrepare()).resolves.toBeUndefined();
 
     expect(hoisted.updates.at(-1)!.update).toMatchObject({ state: 'failed', failure_code: 'no_importable_records', error: null });
     const report = hoisted.reports.find((entry) => entry.report_type === 'conversion');
-    expect(JSON.parse(String(report?.summary))).toEqual({
-      diagnostics: distinct.slice(0, 5).map(column => ({
-        code: 'CSV_MISSING_REQUIRED', severity: 'warning', message: `Required ${column} is missing.`, params: { columns: column },
-      })),
-      diagnosticCount: 5,
-    });
+    const persisted = JSON.parse(String(report?.summary));
+    expect(persisted.diagnosticCount).toBe(5);
+    expect(persisted.diagnostics.map(({ code, severity, params, sourceRow }: import('@alga-psa/jobs/lib/migrations/conversionWorker').ConversionNote) =>
+      ({ code, severity, params, sourceRow }))).toEqual([
+      { code: 'CSV_INVALID_TIMESTAMP', severity: 'warning', params: { column: 'Scheduled' } },
+      { code: 'CSV_MISSING_REQUIRED', severity: 'warning', params: { columns: 'ticket_package_record_id' } },
+      { code: 'CSV_MISSING_REQUIRED', severity: 'warning', params: { columns: 'body, ticket_package_record_id' } },
+      { code: 'CSV_INVALID_TIMESTAMP', severity: 'warning', params: { column: 'Published' } },
+      { code: 'CSV_INVALID_FLAG', severity: 'warning', params: { column: 'Internal' } },
+    ]);
+    const { translateConversionDiagnostic } = await import('@/components/settings/migrations/migrationConversionMessages');
+    const { createInstance } = await import('i18next');
+    for (const locale of ['en', 'de']) {
+      const { default: settings } = locale === 'en' ? await import('../../../../public/locales/en/msp/settings.json')
+        : await import('../../../../public/locales/de/msp/settings.json');
+      const i18n = createInstance();
+      await i18n.init({ lng: locale, resources: { [locale]: { translation: settings } } });
+      const t = i18n.t.bind(i18n);
+      const translated = persisted.diagnostics.map((note: Parameters<typeof translateConversionDiagnostic>[0]) =>
+        translateConversionDiagnostic(note, t));
+      const key = 'importExport.migration.conversion.';
+      expect(translated).toEqual([
+        t(key + 'invalidValue', { column: 'Scheduled' }),
+        t(key + 'missingRequired', { columns: 'ticket_package_record_id' }),
+        t(key + 'missingRequired', { columns: 'body, ticket_package_record_id' }),
+        t(key + 'invalidValue', { column: 'Published' }),
+        t(key + 'invalidValue', { column: 'Internal' }),
+      ]);
+      expect(new Set(translated).size).toBe(5);
+    }
     expect(hoisted.uploadStream).not.toHaveBeenCalled();
     expect(hoisted.stage).not.toHaveBeenCalled();
-  });
+  }, 30_000);
 
   it('hands the job back to the runner while this host is already converting', async () => {
     const {

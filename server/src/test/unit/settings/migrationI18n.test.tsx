@@ -500,20 +500,36 @@ it('renders the generic spreadsheet failure without showing legacy exception det
   expect(document.body).not.toHaveTextContent('/tmp/amp-prepare-a21');
 });
 
-it('shows the localized skip reasons when all spreadsheet rows were skipped in preparation', async () => {
+it.each(['en', 'de'])('shows all five distinct spreadsheet skip reasons in %s', async (language) => {
+  locale.language = language;
+  const reasons = [
+    { code: 'CSV_INVALID_TIMESTAMP', params: { column: 'Scheduled' } },
+    { code: 'CSV_MISSING_REQUIRED', params: { columns: 'ticket_package_record_id' } },
+    { code: 'CSV_MISSING_REQUIRED', params: { columns: 'body, ticket_package_record_id' } },
+    { code: 'CSV_INVALID_TIMESTAMP', params: { column: 'Published' } },
+    { code: 'CSV_INVALID_FLAG', params: { column: 'Internal' } },
+  ];
   actions.details.mockResolvedValue({
     ...details, state: 'failed', sourceType: 'generic', failureCode: 'no_importable_records', failureDiagnostics: [],
     error: 'The converted package carries no record any entity could import',
-    conversionNotes: [{
-      code: 'CSV_MISSING_REQUIRED', severity: 'warning', message: 'English skip reason',
-      params: { columns: 'email' },
-    }],
-    conversionNoteCount: 1,
+    conversionNotes: reasons.map(reason => ({ ...reason, severity: 'warning', message: 'English skip reason' })),
+    conversionNoteCount: 5,
   });
   render(<MigrationJobDetail migrationJobId="job-123" onBack={vi.fn()} />);
-  await screen.findByText(translator()('importExport.migration.failures.noImportableRecords'));
+  const t = translator();
+  await screen.findByText(t('importExport.migration.failures.noImportableRecords'));
   const notes = await screen.findByTestId('amp-job-conversion-notes');
-  expect(notes).toHaveTextContent(translator()('importExport.migration.conversion.missingRequired', { columns: 'email' }));
+  const key = 'importExport.migration.conversion.';
+  const messages = [
+    t(key + 'invalidValue', { column: 'Scheduled' }),
+    t(key + 'missingRequired', { columns: 'ticket_package_record_id' }),
+    t(key + 'missingRequired', { columns: 'body, ticket_package_record_id' }),
+    t(key + 'invalidValue', { column: 'Published' }),
+    t(key + 'invalidValue', { column: 'Internal' }),
+  ];
+  expect(within(notes).getAllByRole('listitem')).toHaveLength(5);
+  expect(messages.map(message => within(notes).getByText(message).closest('li')))
+    .toEqual(within(notes).getAllByRole('listitem'));
   expect(notes).not.toHaveTextContent('English skip reason');
   expect(document.body).not.toHaveTextContent('The converted package carries no record');
 });

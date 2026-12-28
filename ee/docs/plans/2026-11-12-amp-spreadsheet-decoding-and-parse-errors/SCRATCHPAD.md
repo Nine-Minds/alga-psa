@@ -154,3 +154,116 @@ and enablement were left in place.
 - The core build and the core, connector and full server typechecks passed.
   The two parser copies still match byte for byte. The app server remained
   stopped.
+
+## Spreadsheet import repair on 2026-12-28
+
+- Delimiter inference counts the same first 50 nonblank logical records in
+  buffered and streaming CSV reads. Streaming collects separator counts during
+  its existing encoding scan. The scanner carries quote state between chunks
+  and counts the last record at EOF even without a line ending.
+- The production conversion worker retains up to five different warning
+  examples before its diagnostic sample limits. It uses the same translation
+  keys and interpolation parameters as the job detail. The all-skipped
+  ticket-comment fixture puts a missing body after 520 repeated findings and
+  preserves warnings for the Scheduled, Published and Internal columns.
+- The boundary fixture places byte 65,536 inside the Notes field for Doe,
+  Jane. Buffered parsing, inspection and conversion choose semicolon.
+  Inspection's 120-character preview still applies to the padding in the
+  preceding row. The inspection stream and AMP output preserve the full text.
+
+### Verification during this repair
+
+Commands below ran from the repository root unless they enter `server/`.
+The red runs bind-mounted the starting-revision connector parser, worker and
+preparation files in a private mount namespace while running the new tests.
+The first boundary test saw comma and merged fields. The EOF test saw a
+row-width failure. Preparation persisted repeated warnings instead of the
+later missing-body reason.
+
+```sh
+npm test -w @alga-psa/migration-connectors -- tests/spreadsheetParse.test.ts -t 'agrees on the delimiter|last record at EOF'
+(cd server && SKIP_DB_TESTS=1 npx vitest run src/test/unit/migrations/migrationPrepareHandler.test.ts -t 'real all-skipped conversion')
+```
+
+- Core CSV suites passed 107 tests. The full Clients and Contacts dialog
+  suites passed 33, the shared CSV controls passed 7, and server parser
+  parity passed 12.
+
+```sh
+npm test -w @alga-psa/core -- src/lib/csvFile.test.ts src/lib/csvParser.test.ts src/lib/csvValues.test.ts
+(
+  cd server
+  SKIP_DB_TESTS=1 npx vitest run \
+    ../packages/clients/src/components/clients/ClientsImportDialog.recordsImport.test.tsx \
+    ../packages/clients/src/components/contacts/ContactsImportDialog.tagsPresence.test.tsx \
+    ../packages/ui/src/components/csvFile/csvFile.test.tsx \
+    ../packages/ui/src/components/csvFile/csvFileFormatChange.test.tsx \
+    src/test/unit/utils/csvParserParity.test.ts
+)
+```
+
+- The full connector suite passed 245 tests across 20 files, including the
+  fixed-heap test with a generated export above 150 MiB. The targeted decoder
+  and spreadsheet suites passed 57 tests. The CLI passed 11 tests.
+- The migration inspection, preparation, conversion worker, UI localization,
+  mapping and price-book run passed 285 tests across 13 files. The nine
+  previously documented mapping-label cases were excluded by test name.
+  The final ticket-comment fixture and English and German job-detail cases
+  also passed in a focused rerun. Failure contracts and handler portability
+  passed another 32 tests across five files.
+
+```sh
+npm test -w @alga-psa/migration-connectors
+npm test -w @alga-psa/migration-connectors -- tests/spreadsheetParse.test.ts tests/csvEncoding.test.ts
+npm test -w @alga-psa/migration-cli
+(
+  cd server
+  SKIP_DB_TESTS=1 npx vitest run \
+    src/test/unit/migrations/{migrationSpreadsheetInspectRoute,conversionWorkerThread,migrationPrepareHandler,migrationSpreadsheetLocales,migrationMessages,migrationJobCreationRoute,tenantImportFailureReason,priceBookCsvFormat,priceBookImportIdentity,priceBookMarketplacePreviewFailClosed,priceBookUploadLimits}.test.ts \
+    src/test/unit/settings/{migrationI18n,migrationSpreadsheetMapping}.test.tsx \
+    -t '^(?!.*names every field a spreadsheet column can go to in)'
+  SKIP_DB_TESTS=1 npx vitest run src/test/unit/migrations/migrationPrepareHandler.test.ts \
+    src/test/unit/settings/migrationI18n.test.tsx -t 'real all-skipped conversion|all five distinct spreadsheet'
+  SKIP_DB_TESTS=1 npx vitest run \
+    src/test/unit/migrations/{migrationUploadErrors,pullFailureCodeParity,migrationPreflightFailureRecovery}.test.ts \
+    src/test/unit/api/removedMigrationBodyRoutes.contract.test.ts \
+    ../packages/jobs/src/lib/handlers/migrationPrepareHandlerPortability.contract.test.ts
+)
+```
+
+- The core build and direct TypeScript check passed. The first attempt at the
+  core typecheck used an npm script that core does not define. The
+  migration-spec and connector typechecks passed. The first full server
+  typecheck found a tuple inference error in the format probe. Explicitly
+  typing the candidate encodings and map entries resolved it, and the full
+  server typecheck passed on rerun. An ad hoc connector check using the
+  server's `--noImplicitAny false` override flagged inferred empty arrays in
+  connector test files. The repository's connector configuration and the
+  full server configuration both passed. The Nx graph contained the three
+  known cycles and no new cycles. The parser copies matched byte for byte.
+
+```sh
+npm run build -w @alga-psa/core
+npx tsc --noEmit -p packages/core/tsconfig.json
+npm run typecheck -w @alga-psa/migration-spec -w @alga-psa/migration-connectors
+NODE_OPTIONS=--max-old-space-size=16384 npm run typecheck -w server
+npx tsc --noEmit -p packages/migration-connectors/tsconfig.json --noImplicitAny false
+NX_DAEMON=false npx nx graph --file=/tmp/spreadsheet-repair-graph.json
+node scripts/check-circular-deps.mjs /tmp/spreadsheet-repair-graph.json --baseline .github/known-cycles.json
+cmp packages/core/src/lib/csvParser.ts server/src/lib/utils/csvParser.ts
+git diff --check
+```
+
+- The offline Community Edition source build passed with a 16 GB Node heap
+  and an empty secrets mount in a private mount namespace. Turbopack compiled
+  in 14.6 minutes, generated 78 pages and reported 19 warnings.
+
+```sh
+sudo -n unshare --mount --propagation private bash -ec '
+  mount -t tmpfs -o mode=0755 tmpfs /home/alga/alga-psa/secrets
+  exec runuser -u alga -- env NODE_OPTIONS=--max-old-space-size=16384 npm run build:source
+'
+```
+
+The app server was already running at the start of the repair. The tests and
+build ran offline without using or managing that server.

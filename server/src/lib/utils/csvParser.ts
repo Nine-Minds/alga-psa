@@ -38,56 +38,96 @@ export function detectDelimitedColumns<Delimiter extends string>(
   candidates: readonly Delimiter[],
   preferWider = false,
 ): Delimiter | ',' {
-  const lineEnd = text.includes('\n') ? '\n' : '\r'; // Excel for Mac can end its rows with a lone carriage return
-  const records: number[][] = [];
-  let counts = candidates.map(() => 0);
-  let hasContent = false;
-  let insideQuotes = false;
-  let atCellStart = true;
-  const finishRecord = () => {
-    if (hasContent || counts.some((count) => count > 0)) records.push(counts);
-    counts = candidates.map(() => 0);
-    hasContent = false;
-    atCellStart = true;
-  };
-  for (let i = 0; i < text.length && records.length < SAMPLED_RECORDS; i++) {
-    const char = text[i];
-    if (insideQuotes) {
-      if (char === '"') {
-        if (text[i + 1] === '"') i++;
-        else insideQuotes = false;
-      }
-      continue;
-    }
-    if (char === lineEnd) {
-      finishRecord();
-      continue;
-    }
-    const candidate = candidates.indexOf(char as Delimiter);
-    if (candidate >= 0) {
-      counts[candidate]++;
-      atCellStart = true;
-    } else if (char === '"' && atCellStart) {
-      insideQuotes = true;
-      hasContent = true;
-      atCellStart = false;
-    } else if (char.trim()) {
-      hasContent = true;
-      atCellStart = false;
-    }
-  }
-  // The text may stop in the middle of a record, which then says nothing. A header row alone still does.
-  if (records.length < SAMPLED_RECORDS) finishRecord();
+  const sample = new DelimitedColumnSample(candidates, preferWider);
+  sample.push(text);
+  return sample.finish();
+}
 
-  const [header] = records;
-  let best = { delimiter: ',' as Delimiter | ',', share: 0, columns: 0 };
-  for (const [index, delimiter] of candidates.entries()) {
-    const columns = header?.[index] ?? 0;
-    if (columns === 0) continue;
-    const share = records.filter((record) => record[index] === columns).length / records.length;
-    if (share > best.share || (preferWider && share === best.share && columns > best.columns)) best = { delimiter, share, columns };
+/** Counts complete records across chunks without storing their contents. */
+export class DelimitedColumnSample<Delimiter extends string> {
+  private readonly records: number[][] = [];
+  private counts: number[];
+  private hasContent = false;
+  private insideQuotes = false;
+  private afterQuote = false;
+  private atCellStart = true;
+  private initialCr = false;
+  newline?: '\n' | '\r' | '\r\n';
+
+  constructor(private readonly candidates: readonly Delimiter[], private readonly preferWider = false) {
+    this.counts = candidates.map(() => 0);
   }
-  return best.delimiter;
+
+  get complete(): boolean {
+    return this.records.length >= SAMPLED_RECORDS;
+  }
+
+  push(text: string): void {
+    for (let i = 0; i < text.length && !this.complete; i++) {
+      const char = text[i];
+      if (this.initialCr) {
+        this.initialCr = false;
+        if (char === '\n') {
+          this.newline = '\r\n';
+          continue;
+        }
+      }
+      if (this.afterQuote) {
+        this.afterQuote = false;
+        if (char === '"') continue;
+        this.insideQuotes = false;
+      }
+      if (this.insideQuotes) {
+        this.afterQuote = char === '"';
+        continue;
+      }
+      if (!this.newline && (char === '\r' || char === '\n')) {
+        this.newline = char;
+        this.initialCr = char === '\r';
+        this.finishRecord();
+        continue;
+      }
+      if (char === (this.newline === '\r' ? '\r' : '\n')) {
+        this.finishRecord();
+        continue;
+      }
+      const candidate = this.candidates.indexOf(char as Delimiter);
+      if (candidate >= 0) {
+        this.counts[candidate]++;
+        this.atCellStart = true;
+      } else if (char === '"' && this.atCellStart) {
+        this.insideQuotes = true;
+        this.hasContent = true;
+        this.atCellStart = false;
+      } else if (char.trim()) {
+        this.hasContent = true;
+        this.atCellStart = false;
+      }
+    }
+  }
+
+  /** EOF completes a final record even without a line ending. */
+  finish(): Delimiter | ',' {
+    if (!this.complete) this.finishRecord();
+    const [header] = this.records;
+    let best = { delimiter: ',' as Delimiter | ',', consistent: 0, columns: 0 };
+    for (const [index, delimiter] of this.candidates.entries()) {
+      const columns = header?.[index] ?? 0;
+      if (columns === 0) continue;
+      const consistent = this.records.filter(record => record[index] === columns).length;
+      if (consistent > best.consistent || (this.preferWider && consistent === best.consistent && columns > best.columns)) {
+        best = { delimiter, consistent, columns };
+      }
+    }
+    return best.delimiter;
+  }
+
+  private finishRecord(): void {
+    if (this.hasContent || this.counts.some(count => count > 0)) this.records.push(this.counts);
+    this.counts = this.candidates.map(() => 0);
+    this.hasContent = false;
+    this.atCellStart = true;
+  }
 }
 
 export interface CsvRecords {

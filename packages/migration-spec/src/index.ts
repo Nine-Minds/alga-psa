@@ -19,6 +19,7 @@ export {
   AMP_COST_ERROR_EXTENSION_KEY,
   AMP_BILLING_FREQUENCY_TEXT_EXTENSION_KEY,
 } from './tables';
+export { conversionDiagnosticCopy } from './conversionDiagnosticCopy';
 export { normalizeContractBillingFrequency } from './billingFrequency';
 export type { AmpContractBillingFrequency } from './billingFrequency';
 export type { AmpEntityType, AmpAuxiliaryTable, AmpTable } from './tables';

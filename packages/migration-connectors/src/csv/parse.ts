@@ -15,7 +15,7 @@ import {
   type CsvReadErrorCode,
   type CsvReadErrorDetail,
 } from '@alga-psa/core/csvFile';
-import { detectDelimitedColumns } from '@alga-psa/core/csvParser';
+import { DelimitedColumnSample, detectDelimitedColumns } from '@alga-psa/core/csvParser';
 import Papa from 'papaparse';
 import ExcelJS from 'exceljs';
 import { withFileRow } from './fileRows';
@@ -108,23 +108,80 @@ export class SpreadsheetReadError extends Error {
 }
 
 const DELIMITERS: readonly CsvDelimiter[] = [',', ';', '\t', '|'];
+const UNSUPPORTED_SEPARATORS = ['\x1e', '\x1f'] as const;
 
 function unsupportedSeparator(text: string): boolean {
   // Check outside quotes. Papa recognizes record and unit separators, but
   // AMP only supports the four separators above and genuine single columns.
-  return detectDelimitedColumns(text, ['\x1e', '\x1f']) !== ',';
+  return detectDelimitedColumns(text, UNSUPPORTED_SEPARATORS) !== ',';
 }
 
-/** Scan until the encoding is settled. An unmarked UTF-8 file must be checked through EOF. */
-async function sniffEncoding(path: string, spreadsheet: boolean): Promise<{ encoding: CsvEncoding; assumed: boolean }> {
-  const sniffer = new CsvEncodingSniffer(spreadsheet);
+function delimiterSample(encoding: CsvEncoding, spreadsheet: boolean) {
+  // The parser validates Unicode. While sampling, an unmarked UTF-8 candidate
+  // can still turn out to be Windows-1252.
+  const decoder = new TextDecoder(encoding);
+  const sample = new DelimitedColumnSample(DELIMITERS, true);
+  const unsupported = spreadsheet ? new DelimitedColumnSample(UNSUPPORTED_SEPARATORS) : undefined;
+  const complete = () => sample.complete && (!unsupported || unsupported.complete);
+  const push = (text: string) => {
+    sample.push(text);
+    unsupported?.push(text);
+  };
+  return {
+    complete,
+    push(chunk: Buffer) {
+      if (!complete()) push(decoder.decode(chunk, { stream: true }));
+    },
+    finish() {
+      if (!complete()) push(decoder.decode());
+      const delimiter = sample.finish();
+      return {
+        delimiter,
+        newline: sample.newline,
+        unsupported: delimiter === ',' && unsupported !== undefined && unsupported.finish() !== ',',
+      };
+    },
+  };
+}
+
+/** Sample the delimiter during the encoding pass, retaining counts and at most the leading encoding probe. */
+async function csvFormatProbe(path: string, chosen: Partial<CsvFormat>, spreadsheet: boolean) {
+  if (chosen.encoding && chosen.delimiter) return { encoding: chosen.encoding, assumed: false, delimiter: chosen.delimiter };
+  const sniffer = chosen.encoding ? undefined : new CsvEncodingSniffer(spreadsheet);
+  let head: Buffer[] = [];
+  let samples: Map<CsvEncoding, ReturnType<typeof delimiterSample>> | undefined;
+  const makeSamples = (encoding?: CsvEncoding) => {
+    const candidates: CsvEncoding[] = encoding ? [encoding] : ['utf-8', 'windows-1252'];
+    return new Map(candidates.map(candidate => [candidate, delimiterSample(candidate, spreadsheet)] as const));
+  };
   try {
     for await (const chunk of createReadStream(path)) {
-      sniffer.push(chunk as Buffer);
-      if (sniffer.settledSpreadsheetEncoding) break;
+      if (sniffer && !sniffer.settledSpreadsheetEncoding) sniffer.push(chunk as Buffer);
+      if (!chosen.delimiter) {
+        if (!samples) {
+          head.push(chunk as Buffer);
+          if (sniffer && !sniffer.hasLeadingSample) continue;
+          samples = makeSamples(chosen.encoding ?? sniffer?.identifiedUnicodeEncoding ?? sniffer?.settledSpreadsheetEncoding);
+          for (const leading of head) for (const sample of samples.values()) sample.push(leading);
+          head = [];
+        } else {
+          for (const sample of samples.values()) sample.push(chunk as Buffer);
+        }
+      }
+      if ((!sniffer || sniffer.settledSpreadsheetEncoding)
+        && (chosen.delimiter || (samples && [...samples.values()].every(sample => sample.complete())))) break;
     }
-    const encoding = sniffer.finish();
-    return { encoding, assumed: sniffer.assumed };
+    const encoding = chosen.encoding ?? sniffer!.finish();
+    if (!chosen.delimiter && !samples) {
+      samples = makeSamples(encoding);
+      for (const chunk of head) samples.get(encoding)!.push(chunk);
+    }
+    return {
+      encoding,
+      assumed: sniffer?.assumed ?? false,
+      delimiter: chosen.delimiter ?? ',',
+      ...samples?.get(encoding)?.finish(),
+    };
   } catch (error) {
     throw readError(path, error);
   }
@@ -157,8 +214,8 @@ export async function streamSpreadsheet(
     return { headers: sheet.headers, rows: { async *[Symbol.asyncIterator]() { yield* sheet.rows; } } };
   }
   const spreadsheet = mode === 'spreadsheet';
-  const { encoding, assumed } = chosen.encoding ? { encoding: chosen.encoding, assumed: false } : await sniffEncoding(path, spreadsheet);
-  const source: CsvSource = { path, encoding, delimiter: chosen.delimiter, spreadsheet };
+  const { encoding, assumed, delimiter, newline, unsupported } = await csvFormatProbe(path, chosen, spreadsheet);
+  const source: CsvSource = { path, encoding, delimiter, newline, spreadsheet };
   const first = csvCells(source);
   const headerRow = ((await first.next()).value as CsvRecord | undefined)?.cells;
   await first.return(undefined);
@@ -169,10 +226,9 @@ export async function streamSpreadsheet(
     const blank = (await stat(path)).size > 3; // more than a byte order mark
     throw new SpreadsheetReadError(blank ? 'no_header' : 'empty', path, 'The CSV has no header row.');
   }
-  if (source.unsupported && headersByColumn.length === 1) {
+  if (unsupported && headersByColumn.length === 1) {
     throw new SpreadsheetParseError({ code: 'UNDETECTABLE_DELIMITER', params: {} });
   }
-  const delimiter = source.delimiter ?? ',';
   const format: CsvFormat = { encoding, delimiter, decimalMark: chosen.decimalMark ?? defaultDecimalMark(delimiter) };
   return { headers, format, ...(assumed ? { encodingAssumed: true } : {}), rows: { async *[Symbol.asyncIterator]() {
     let isHeader = true;
@@ -215,9 +271,8 @@ interface CsvSource {
   path: string;
   encoding: CsvEncoding;
   spreadsheet: boolean;
-  unsupported?: boolean;
-  /** Found in the first chunk when the user did not choose it. */
-  delimiter?: CsvDelimiter;
+  delimiter: CsvDelimiter;
+  newline?: '\n' | '\r' | '\r\n';
 }
 
 interface CsvRecord {
@@ -256,13 +311,8 @@ async function* csvCells(csv: CsvSource): AsyncGenerator<CsvRecord> {
     // Keep empty records until after counting: Papa quote errors use the raw
     // chunk row index, before its skipEmptyLines filtering.
     header: false, skipEmptyLines: false,
-    delimiter(input) {
-      if (csv.delimiter === undefined) {
-        csv.delimiter = detectCsvDelimiter(input, DELIMITERS);
-        csv.unsupported = csv.spreadsheet && csv.delimiter === ',' && unsupportedSeparator(input);
-      }
-      return csv.delimiter;
-    },
+    delimiter: csv.delimiter,
+    newline: csv.newline,
     chunk(result, handle) {
       parser = handle;
       handle.pause();

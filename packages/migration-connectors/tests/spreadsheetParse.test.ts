@@ -116,3 +116,76 @@ it.each([
     files: [{ path, entityType: 'contacts', mapping: { Name: 'full_name', Email: 'email' } }],
   }, dir)).rejects.toMatchObject({ code });
 });
+
+it('agrees on the delimiter when the first streaming chunk ends inside a notes field', async () => {
+  const path = join(dir, 'notes-boundary.csv');
+  const padding = 'x'.repeat(65_455);
+  const notes = 'The complete notes for Jane Doe';
+  const text = `Last, First;Notes;Email\nSmith, Pat;${padding};pat@example.com\nDoe, Jane;${notes};jane@example.com`;
+  const notesStart = text.indexOf('Doe, Jane;') + 'Doe, Jane;'.length;
+  expect(Buffer.byteLength(text.slice(0, notesStart))).toBeLessThan(65_536);
+  expect(Buffer.byteLength(text.slice(0, notesStart + notes.length))).toBeGreaterThan(65_536);
+  await writeFile(path, text);
+
+  const rows = [
+    { 'Last, First': 'Smith, Pat', Notes: padding, Email: 'pat@example.com' },
+    { 'Last, First': 'Doe, Jane', Notes: notes, Email: 'jane@example.com' },
+  ];
+  await expect(parseSpreadsheet(path)).resolves.toMatchObject({ format: { delimiter: ';' }, rows });
+  await expect(inspectEntitySpreadsheet(path, 'contacts')).resolves.toMatchObject({
+    format: { delimiter: ';' },
+    sampleRows: [{ ...rows[0], Notes: padding.slice(0, 120) }, rows[1]],
+  });
+  // Inspection validates the full values from the stream and caps the preview at 120 characters.
+  const inspected = await streamSpreadsheet(path, {}, 'spreadsheet');
+  const inspectedRows = [];
+  for await (const row of inspected.rows) inspectedRows.push(row);
+  expect(inspectedRows).toEqual(rows);
+  const result = await convertSpreadsheets({
+    outputPath: join(dir, 'notes-boundary.amp'), namespace: 'boundary', sourceSystem: 'csv',
+    files: [{ path, entityType: 'contacts', mapping: { 'Last, First': 'first_name', Notes: 'notes', Email: 'email' } }],
+  }, dir);
+  expect(result.valid).toBe(true);
+  expect(result.diagnostics).toContainEqual(expect.objectContaining({
+    code: 'CSV_FILE_FORMAT', params: expect.objectContaining({ delimiter: ';' }),
+  }));
+  const reader = new AmpSqliteReader(result.outputPath);
+  try {
+    expect([...reader.rows('contacts')]).toMatchObject(rows.map(row => ({
+      first_name: row['Last, First'], notes: row.Notes, email: row.Email,
+    })));
+  } finally {
+    reader.close();
+  }
+});
+
+it('counts the last record at EOF when that record breaks a wider delimiter tie', async () => {
+  const path = join(dir, 'delimiter-eof.csv');
+  const notes = 'x'.repeat(65_536);
+  // The comma would win on width if the last record were left out.
+  await writeFile(path, `Last, First;Notes, details;Email, address\nDoe, Jane;${notes},extra;jane@example.com,work\nSmith;Last note;pat@example.com`);
+  const rows = [
+    { 'Last, First': 'Doe, Jane', 'Notes, details': notes + ',extra', 'Email, address': 'jane@example.com,work' },
+    { 'Last, First': 'Smith', 'Notes, details': 'Last note', 'Email, address': 'pat@example.com' },
+  ];
+  await expect(parseSpreadsheet(path)).resolves.toMatchObject({ format: { delimiter: ';' }, rows });
+  await expect(inspectEntitySpreadsheet(path, 'contacts')).resolves.toMatchObject({
+    format: { delimiter: ';' }, sampleRows: [{ ...rows[0], 'Notes, details': notes.slice(0, 120) }, rows[1]],
+  });
+});
+
+it('samples a quoted record with an escaped quote split across chunks and an embedded newline', async () => {
+  const path = join(dir, 'escaped-quote-boundary.csv');
+  const start = 'Last, First;Notes;Email\r\nDoe, Jane;"';
+  const padding = 'x'.repeat(65_535 - Buffer.byteLength(start));
+  const text = `${start}${padding}""with quotes""\r\nand a newline";jane@example.com`;
+  expect(Buffer.from(text).subarray(65_535, 65_537).toString()).toBe('""');
+  await writeFile(path, text);
+  const sheet = await streamSpreadsheet(path, {}, 'spreadsheet');
+  expect(sheet.format?.delimiter).toBe(';');
+  const rows = [];
+  for await (const row of sheet.rows) rows.push(row);
+  expect(rows).toEqual([{
+    'Last, First': 'Doe, Jane', Notes: `${padding}"with quotes"\r\nand a newline`, Email: 'jane@example.com',
+  }]);
+});

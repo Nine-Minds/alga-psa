@@ -1,5 +1,4 @@
 import type { AmpDiagnostic } from '@alga-psa/migration-sdk';
-import type { ConversionNote } from './conversionWorker';
 
 /**
  * Closed set of error codes the migration upload path may return — the
@@ -175,24 +174,6 @@ export function spreadsheetFailureFindings(code: unknown, diagnostics: readonly 
     ...(code === 'csv_column_count' && typeof found === 'number' && Number.isSafeInteger(found) && found >= 0 ? { found } : {}),
     ...(code === 'csv_column_count' && typeof expected === 'number' && Number.isSafeInteger(expected) && expected > 0 ? { expected } : {}),
   }];
-}
-
-/** Keep one example of each skip reason, even when it occurred on many rows. */
-export function spreadsheetSkipReasons(notes: readonly ConversionNote[]): ConversionNote[] {
-  const seen = new Set<string>();
-  const reasons: ConversionNote[] = [];
-  for (const note of notes) {
-    if (note.severity !== 'warning') continue;
-    const message = note.sourceRow === undefined ? note.message
-      : note.message.replace(new RegExp(`^.*? row ${note.sourceRow}: `), '');
-    const key = JSON.stringify([note.code, message]);
-    if (seen.has(key)) continue;
-    seen.add(key);
-    const { feed: _feed, ...params } = note.params ?? {};
-    reasons.push({ code: note.code, severity: 'warning', message, params });
-    if (reasons.length === 5) break;
-  }
-  return reasons;
 }
 
 /** Log an unrecognized (or storage-layer) throw with tenant and route context. */

@@ -73,7 +73,7 @@ import {
 import { mspManagerImportNamespace, validateMspManagerFiles } from '../migrations/mspManagerUpload';
 import { validateHaloPsaFiles } from '../migrations/haloPsaUpload';
 import { validateSnipeItFiles } from '../migrations/snipeItUpload';
-import { spreadsheetFailureFindings, spreadsheetSkipReasons } from '../migrations/migrationUploadErrors';
+import { spreadsheetFailureFindings } from '../migrations/migrationUploadErrors';
 import { packageDigest } from '../migrations/packageFile';
 import { assertWorkspacePackageBinding } from '../migrations/workspaceProvenance';
 import { PREPARE_CLAIM_STALE_MS, PREPARE_HEARTBEAT_MS } from '../migrations/preparationClaim';
@@ -416,10 +416,7 @@ async function prepare(
     return { ...converted, packagePath: outputPath, packageFileId: job.source_file_id ?? '', packageFileName: job.source_file_name, packageSha256: '' };
   }
   if (sourceType === 'generic' && !hasImportableRecords(validation)) {
-    const reasons = spreadsheetSkipReasons(converted.conversionNotes);
-    await writeConversionNotes(knex, tenant, job.migration_job_id, {
-      ...converted, conversionNotes: reasons, conversionNoteCount: reasons.length,
-    });
+    await writeConversionNotes(knex, tenant, job.migration_job_id, converted);
   }
   requireImportableRecords(validation, 'The converted package');
 

@@ -89,6 +89,8 @@ export interface RunConversionOptions {
    * package's `package_diagnostics` table and in the returned result.
    */
   extraDiagnostics?: CsvConversionDiagnostic[];
+  /** Observe findings in source order, before the package diagnostic sample is capped. */
+  onDiagnostic?: (diagnostic: CsvConversionDiagnostic) => void;
 }
 
 const PRODUCER_NAME = 'alga-csv-adapter';
@@ -128,7 +130,8 @@ export async function convertSpreadsheetsToAmp(configPath: string): Promise<CsvC
  */
 export async function convertSpreadsheets(
   config: CsvConvertConfig,
-  baseDir: string
+  baseDir: string,
+  onDiagnostic?: RunConversionOptions['onDiagnostic'],
 ): Promise<CsvConversionResult> {
   validateConfig(config);
 
@@ -159,6 +162,7 @@ export async function convertSpreadsheets(
     producerVersion: config.producerVersion ?? DEFAULT_PRODUCER_VERSION,
     inputs,
     extraDiagnostics: notes,
+    onDiagnostic,
   });
 }
 
@@ -204,9 +208,11 @@ export async function runConversion(options: RunConversionOptions): Promise<CsvC
     diagnostics.push({ severity: 'info', code: 'RECORD_TYPE_EXCLUDED', message: `${type}: Excluded by operator`, params: { type } });
   }
   let diagnosticCount = diagnostics.length;
+  if (options.onDiagnostic) diagnostics.forEach(options.onDiagnostic);
   diagnostics.length = Math.min(diagnostics.length, MAX_DIAGNOSTIC_ROWS);
   Object.defineProperty(diagnostics, 'push', { configurable: true, value: (...items: CsvConversionDiagnostic[]) => {
     diagnosticCount += items.length;
+    if (options.onDiagnostic) items.forEach(options.onDiagnostic);
     Array.prototype.push.apply(diagnostics, items.slice(0, Math.max(0, MAX_DIAGNOSTIC_ROWS - diagnostics.length)));
     return diagnosticCount;
   } });

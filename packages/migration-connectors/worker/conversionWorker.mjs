@@ -96,13 +96,34 @@ async function runSpreadsheet(task) {
     error.code = 'AMP_SPREADSHEET_NO_RECOGNIZED_HEADERS';
     throw error;
   }
+  const { AMP_ENTITY_TABLES, conversionDiagnosticCopy } = await import('@alga-psa/migration-spec');
+  const reasons = new Map();
+  const keepSkipReason = (note) => {
+    if (note.severity !== 'warning' || reasons.size === 5) return;
+    const copy = conversionDiagnosticCopy(note.code, note.params);
+    const prefix = note.sourceRow === undefined ? '' : `${note.params?.feed} row ${note.sourceRow}: `;
+    const message = prefix && note.message.startsWith(prefix) ? note.message.slice(prefix.length) : note.message;
+    const { feed: _feed, ...context } = note.params ?? {};
+    const key = copy
+      ? JSON.stringify([copy.key, Object.entries(copy.params).map(([field, value]) => [field, String(value)])])
+      : JSON.stringify([note.code, message]);
+    if (!reasons.has(key)) {
+      reasons.set(key, { code: note.code, severity: 'warning', message, params: copy?.params ?? context });
+    }
+  };
   const conversion = await convertSpreadsheets({
     outputPath: task.outputPath,
     namespace: task.namespace,
     sourceSystem: task.sourceSystem,
     ...(task.defaultCurrency ? { defaultCurrency: task.defaultCurrency } : {}),
     files: [{ entityType: task.entityType, path: task.inputPath, mapping }],
-  }, task.workDir);
+  }, task.workDir, keepSkipReason);
+  // The public notes on a successful conversion retain their original sample
+  // and count. An empty package instead needs the distinct reasons from the
+  // whole input, including findings after the package diagnostic sample.
+  if (conversion.valid && !AMP_ENTITY_TABLES.some(entity => (conversion.rowCounts[entity] ?? 0) > 0)) {
+    return notes([...reasons.values()]);
+  }
   return notes(conversion.diagnostics, conversion.diagnosticCount);
 }
 

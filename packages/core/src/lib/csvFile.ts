@@ -110,13 +110,21 @@ export class CsvEncodingSniffer {
 
   constructor(private readonly spreadsheet = false) {}
 
+  get hasLeadingSample(): boolean {
+    return this.validator !== null;
+  }
+
+  get identifiedUnicodeEncoding(): CsvEncoding | undefined {
+    return this.marked ?? this.guessed;
+  }
+
   get assumed(): boolean {
     return this.spreadsheet && !this.marked && (this.guessed !== undefined || !this.valid);
   }
 
   /** Once known, later bytes cannot change the spreadsheet encoding. */
   get settledSpreadsheetEncoding(): CsvEncoding | undefined {
-    if (this.spreadsheet) return this.marked ?? this.guessed ?? (this.valid ? undefined : 'windows-1252');
+    if (this.spreadsheet) return this.identifiedUnicodeEncoding ?? (this.valid ? undefined : 'windows-1252');
   }
 
   push(chunk: Uint8Array): void {
