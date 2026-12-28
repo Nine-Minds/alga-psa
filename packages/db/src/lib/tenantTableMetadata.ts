@@ -56,6 +56,7 @@ export const tenantTableMetadata: Record<string, TenantTableScope> = {
   conversation_file_publications: { scope: 'tenant' },
   conversation_files: { scope: 'tenant' },
   conversation_message_events: { scope: 'tenant' },
+  conversation_notification_deliveries: { scope: 'tenant' },
   conversation_message_publications: { scope: 'tenant' },
   conversation_participants: { scope: 'tenant' },
   conversations: { scope: 'tenant' },

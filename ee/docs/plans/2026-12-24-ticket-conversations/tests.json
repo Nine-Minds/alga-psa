@@ -131,7 +131,7 @@
   {
     "id": "T015",
     "description": "Notification link opens the exact message; its email has no reply token; Done reopens on an outside reply and not on an internal post; close warning does not block; drafts, AI and automated mail stay silent",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F031",
       "F032",

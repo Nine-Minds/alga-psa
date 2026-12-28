@@ -5,13 +5,17 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import knexFactory, { type Knex } from 'knex';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { createRequire } from 'node:module';
 import { NextRequest } from 'next/server';
+import Handlebars from 'handlebars';
 import { principalApiKeyPrefix } from '@alga-psa/types';
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../test-utils/dbConfig';
 import { insertBoundStripeCustomer } from '../../../test-utils/stripeCustomerFixtures';
 import { registerFeatureFlagChecker } from '@alga-psa/core';
 import { evaluateCapability, invalidateCapability } from '@alga-psa/core/capability';
 import { withTransaction } from '@alga-psa/db';
+import { TenantEmailService, type EmailSendResult } from '@alga-psa/email';
+import { dispatchConversationNotification, reconcileConversationNotifications } from '../../lib/notifications/conversationNotificationDelivery';
 import {
   convertToWorkflowEvent, EventSchemas, getWorkflowEventSchemaRef, workflowEventPayloadSchemas,
   type Event,
@@ -28,6 +32,7 @@ import {
   assertConversationPostable, INTERNAL_CONVERSATION_KIND, createConversation, getConversation, isTicketConversationsOpen, listConversations, publishConversationMessage, registerConversationKind, unregisterConversationKind,
   registerSharedConversationAccessProvider, reconcileConversationMessageEvents, requireTicketConversations, resolveConversationAccess,
   ticketConversationParticipants, unregisterConversationAccessProvider, unregisterSharedConversationAccessProvider,
+  registerConversationNotificationDispatcher,
   type SaveConversationDraftInput, type ConversationActor, type ConversationOwnerRef, type CreateConversationInput,
 } from '@alga-psa/conversations/server';
 import { updateComment, deleteComment } from '@alga-psa/tickets/actions/comment-actions/commentActions';
@@ -2637,5 +2642,274 @@ describe('T014: attention and saved drafts', () => {
     expect(await events(w.tenant, w.conversationId)).toMatchObject([{ position: 1, comment_id: commentId, origin: 'internal_post' }]);
     expect(await viewerState(w, w.peer)).toMatchObject({ unreadCount: 0, follow: 'on', status: 'done' });
     expect(await viewerState(w, w.tech)).toMatchObject({ unreadCount: 1, status: 'done' });
+  });
+});
+
+describe('S13: named conversation notification delivery (T014 and T015)', () => {
+  const origin = 'https://notifications.example.test';
+  type EmailParams = Parameters<TenantEmailService['sendEmail']>[0];
+  const immediate = new Map<string, Promise<void>>();
+  const registerImmediateDelivery = () => registerConversationNotificationDispatcher((connection, key) => {
+    const attempt = dispatchConversationNotification(connection, key);
+    immediate.set(key.commentId, attempt);
+    return attempt;
+  });
+  const awaitImmediateDelivery = async (commentId: string) => {
+    await vi.waitFor(() => expect(immediate.has(commentId)).toBe(true), { timeout: 5000 });
+    await immediate.get(commentId);
+  };
+
+  let transport: ReturnType<typeof vi.fn<(params: EmailParams) => Promise<EmailSendResult>>>;
+
+  beforeAll(async () => {
+    const require = createRequire(import.meta.url);
+    await require('../../../seeds/dev/87_internal_notification_templates.cjs').seed(db);
+    const { upsertEmailCategoriesAndSubtypes } = require('../../../migrations/utils/templates/_shared/emailCategoriesAndSubtypes.cjs');
+    await upsertEmailCategoriesAndSubtypes(db);
+  });
+
+  beforeEach(async () => {
+    immediate.clear();
+    vi.stubEnv('NEXTAUTH_URL', origin);
+    vi.stubEnv('EMAIL_ENABLE', 'true');
+    const real = await vi.importActual<typeof import('../../lib/notifications/sendEventEmail')>('../../lib/notifications/sendEventEmail');
+    effects.sendEventEmail.mockImplementation(real.sendEventEmail);
+    transport = vi.fn<(params: EmailParams) => Promise<EmailSendResult>>(async () => ({ success: true, rfcMessageId: '<named-message@example.test>' }));
+    vi.spyOn(TenantEmailService.prototype, 'sendEmail').mockImplementation(transport);
+  });
+
+  afterEach(() => {
+    registerConversationNotificationDispatcher(undefined);
+    effects.sendEventEmail.mockReset();
+    vi.restoreAllMocks();
+    vi.unstubAllEnvs();
+  });
+
+  const inbox = (tenant: string) => db('internal_notifications').where({ tenant });
+  const delivery = (tenant: string, commentId: string) => db('conversation_notification_deliveries').where({ tenant, comment_id: commentId });
+  const due = (tenant: string, commentId: string) => db('conversation_message_events').where({ tenant, comment_id: commentId });
+  const assign = (w: AttentionWorld, userId: string) => db('tickets').where({ tenant: w.tenant, ticket_id: w.owner.ownerId })
+    .update({ assigned_to: userId });
+
+  async function follow(w: AttentionWorld, actor: ConversationActor, following = true, conversationId = w.conversationId) {
+    await setConversationFollowing(db, actor, w.owner, conversationId, following);
+  }
+
+  it('deduplicates recipients across reasons and renders absolute token-free email and in-app links', async () => {
+    const w = await attentionWorld();
+    const follower = await createUser(w.tenant);
+    const assignee = await createUser(w.tenant);
+    const mentioned = await createUser(w.tenant);
+    const additional = await createUser(w.tenant);
+    const optedOut = await createUser(w.tenant);
+    await assign(w, assignee.userId);
+    await insert('ticket_resources', { tenant: w.tenant, ticket_id: w.owner.ownerId, assigned_to: assignee.userId, additional_user_id: additional.userId });
+    await follow(w, follower);
+    await follow(w, w.peer);
+    await follow(w, mentioned, false);
+    await follow(w, optedOut);
+    const emailSubtype = await db('notification_subtypes').where({ name: 'Ticket Comment Added' }).first('id');
+    const inboxSubtype = await db('internal_notification_subtypes').where({ name: 'ticket-comment-added' }).first('internal_notification_subtype_id');
+    await insert('user_notification_preferences', { tenant: w.tenant, user_id: optedOut.userId, subtype_id: emailSubtype.id, is_enabled: false });
+    await insert('user_internal_notification_preferences', { tenant: w.tenant, user_id: optedOut.userId, subtype_id: inboxSubtype.internal_notification_subtype_id, is_enabled: false });
+
+    const ticketMetadata = () => db('tickets').where({ ticket_id: w.owner.ownerId, tenant: w.tenant }).first('email_metadata');
+    const before = await ticketMetadata();
+    registerImmediateDelivery();
+    const request = messageInput(mention(w.peer.userId, mentioned.userId, w.tech.userId));
+    let releaseMail!: () => void;
+    const mailDelay = new Promise<void>(resolve => { releaseMail = resolve; });
+    transport.mockImplementationOnce(async () => {
+      await mailDelay;
+      return { success: true };
+    });
+    const publication = await post(w, w.tech, w.conversationId, db, request);
+    releaseMail();
+    expect(effects.publishStoredWorkflowEvent).toHaveBeenCalledOnce();
+    const key = { tenant: w.tenant, commentId: publication.commentId };
+    await Promise.all([post(w, w.tech, w.conversationId, db, request),
+      dispatchConversationNotification(appDb, key), reconcileConversationNotifications(appDb, w.tenant)]);
+    await awaitImmediateDelivery(publication.commentId);
+    const expected = [w.peer, follower, assignee, mentioned, additional].map(actor => actor.userId).sort();
+    const notifications = await inbox(w.tenant).orderBy('user_id');
+    expect(notifications.map(row => row.user_id)).toEqual(expected);
+    expect(transport.mock.calls.map(([mail]) => mail.userId).sort()).toEqual(expected);
+    const link = `/msp/tickets/${w.owner.ownerId}?conversation=${w.conversationId}#comment-${publication.commentId}`;
+    for (const row of notifications) expect(row.link).toBe(link);
+    for (const [mail] of transport.mock.calls) {
+      expect(mail.replyContext).toBeUndefined();
+      expect(mail.entityType).toBe('conversation_message');
+      expect(mail.entityId).toBe(publication.commentId);
+      expect(mail.revalidateCommentOnRetry).toBe(true);
+      const actual = await mail.templateProcessor!.process({ tenantId: w.tenant });
+      expect(actual.html).toContain(`href="${Handlebars.escapeExpression(origin + link)}"`);
+      expect(actual.html).not.toMatch(/data-alga-reply|please reply above this line|tc1:/i);
+    }
+    expect(await db('email_reply_tokens').where({ tenant: w.tenant })).toHaveLength(0);
+    expect(await ticketMetadata()).toEqual(before);
+    expect(await due(w.tenant, publication.commentId).first()).toMatchObject({ notification_due_at: null });
+    expect(effects.enqueue).not.toHaveBeenCalled();
+    expect(effects.publishStoredWorkflowEvent).toHaveBeenCalledOnce();
+    expect(effects.publishStoredWorkflowEvent.mock.calls[0][0].eventType).toBe('TICKET_CONVERSATION_MESSAGE_ADDED');
+  });
+
+  it('recovers through the recurring job with current assignments, follow choices and access', async () => {
+    const w = await attentionWorld();
+    const revoked = await createUser(w.tenant);
+    const scopeRevoked = await createUser(w.tenant);
+    const oldAssignee = await createUser(w.tenant);
+    const newAssignee = await createUser(w.tenant);
+    const newFollower = await createUser(w.tenant);
+    const unfollowedAssignee = await createUser(w.tenant);
+    const board = await createBoard(w.tenant);
+    await db('tickets').where({ tenant: w.tenant, ticket_id: w.owner.ownerId }).update({ board_id: board });
+    await follow(w, w.peer);
+    await follow(w, revoked);
+    await follow(w, scopeRevoked);
+    await follow(w, unfollowedAssignee, false);
+    await assign(w, oldAssignee.userId);
+    const first = await post(w, w.tech, w.conversationId, db, messageInput(mention(revoked.userId, scopeRevoked.userId)));
+    expect(transport).not.toHaveBeenCalled();
+    await assign(w, newAssignee.userId);
+    await insert('ticket_resources', { tenant: w.tenant, ticket_id: w.owner.ownerId, assigned_to: newAssignee.userId, additional_user_id: unfollowedAssignee.userId });
+    await follow(w, newFollower);
+    await follow(w, w.peer, false);
+    await db('users').where({ tenant: w.tenant, user_id: revoked.userId }).update({ is_inactive: true });
+    await db('user_roles').where({ tenant: w.tenant, user_id: scopeRevoked.userId }).delete();
+    setFlag(false);
+    process.env.FORCE_CAPABILITIES = 'ticket-conversations:off';
+    const marker = await due(w.tenant, first.commentId).first('notification_due_at');
+    await dispatchConversationNotification(appDb, { tenant: w.tenant, commentId: first.commentId });
+    await reconcileConversationNotifications(appDb);
+    expect(await due(w.tenant, first.commentId).first('notification_due_at')).toEqual(marker);
+    expect(await inbox(w.tenant)).toEqual([]);
+    expect(transport).not.toHaveBeenCalled();
+    delete process.env.FORCE_CAPABILITIES;
+
+    const factory = await import('../../lib/jobs/JobRunnerFactory');
+    vi.spyOn(factory, 'getJobRunner').mockResolvedValue({} as Awaited<ReturnType<typeof factory.getJobRunner>>);
+    const { reconcileScheduledCommentPublications } = await import('../../lib/jobs/handlers/publishScheduledCommentHandler');
+    await Promise.all([reconcileScheduledCommentPublications(false, w.tenant), reconcileConversationNotifications(appDb, w.tenant)]);
+    const expected = [newAssignee.userId, newFollower.userId].sort();
+    expect((await inbox(w.tenant).orderBy('user_id')).map(row => row.user_id)).toEqual(expected);
+    expect(transport.mock.calls.map(([mail]) => mail.userId).sort()).toEqual(expected);
+    expect(await due(w.tenant, first.commentId).first()).toMatchObject({ notification_due_at: null });
+  });
+
+  it('admits shared IT seat readers and excludes other clients, inactive seats, portal users and other tenants', async () => {
+    const w = await attentionWorld();
+    const board = await createBoard(w.tenant);
+    await db('tickets').where({ tenant: w.tenant, ticket_id: w.owner.ownerId }).update({ board_id: board });
+    const ineligible = await makeSeat(w.tenant, w.clientId, board);
+    const otherClient = await makeSeat(w.tenant, await createClient(w.tenant), board);
+    const portal = await createUser(w.tenant, ['read'], 'client');
+    const outsider = await createUser(await createTenant());
+    const shared = await createConversation(db, w.tech, w.owner, input({ audience: 'shared_it' }));
+    await follow(w, ineligible, true, shared.conversationId);
+    const { arrangement_id } = await db('co_managed_seat_assignments').where({ tenant: w.tenant, user_id: ineligible.userId }).first();
+    await db('co_managed_seat_arrangements').where({ tenant: w.tenant, arrangement_id }).update({ state: 'ended', ended_at: new Date() });
+    const seat = await makeSeat(w.tenant, w.clientId, board);
+    await follow(w, seat, true, shared.conversationId);
+    // Simulate stale participation data from before access was narrowed.
+    for (const actor of [otherClient, portal, outsider]) {
+      await insert('conversation_participants', {
+        tenant: w.tenant, conversation_id: shared.conversationId, owner_type: 'ticket', owner_id: w.owner.ownerId,
+        user_id: actor.userId, follow_state: 'on', created_at: new Date(), updated_at: new Date(),
+      });
+    }
+    await assign(w, seat.userId);
+    registerImmediateDelivery();
+    const privatePost = await post(w, w.tech);
+    await awaitImmediateDelivery(privatePost.commentId);
+    expect(transport).not.toHaveBeenCalled();
+    const publication = await post(w, w.tech, shared.conversationId);
+    await awaitImmediateDelivery(publication.commentId);
+    expect((await inbox(w.tenant)).map(row => row.user_id)).toEqual([seat.userId]);
+    expect(transport.mock.calls.map(([mail]) => mail.userId)).toEqual([seat.userId]);
+    expect(await delivery(w.tenant, publication.commentId)).toHaveLength(2);
+    expect(await inbox(outsider.tenant)).toHaveLength(0);
+  });
+
+  it('retries confirmed failures independently, suppresses revoked retries and leaves unknown outcomes terminal', async () => {
+    const w = await attentionWorld();
+    const revoked = await createUser(w.tenant);
+    const unknown = await createUser(w.tenant);
+    const sent = await createUser(w.tenant);
+    for (const recipient of [w.peer, revoked, unknown, sent]) await follow(w, recipient);
+    const mails = () => transport.mock.calls.map(([mail]) => mail).filter(mail => mail.tenantId === w.tenant);
+    const attempted = new Set<string>();
+    transport.mockImplementation(async (mail) => {
+      const id = mail.userId!;
+      if (attempted.has(id) || id === sent.userId) return { success: true };
+      attempted.add(id);
+      return id === unknown.userId
+        ? { success: false, error: 'Provider connection lost' }
+        : { success: false, error: 'rate limited', metadata: { definitelyNotSent: true, retryable: true, status: 429 } };
+    });
+    registerImmediateDelivery();
+    const { commentId } = await post(w, w.tech);
+    await awaitImmediateDelivery(commentId);
+    expect(await inbox(w.tenant)).toHaveLength(4);
+    expect(mails().map(mail => mail.userId).sort()).toEqual([w.peer, revoked, unknown, sent].map(actor => actor.userId).sort());
+    expect(await delivery(w.tenant, commentId).where({ user_id: unknown.userId, delivery_kind: 'email' }).first())
+      .toMatchObject({ state: 'sending', requires_reconciliation: true, attempts: 1 });
+    expect(await delivery(w.tenant, commentId).where({ user_id: w.peer.userId, delivery_kind: 'email' }).first())
+      .toMatchObject({ state: 'failed', attempts: 1 });
+
+    await db('users').where({ tenant: w.tenant, user_id: revoked.userId }).update({ is_inactive: true });
+    await due(w.tenant, commentId).update({ notification_due_at: new Date(0) });
+    await reconcileConversationNotifications(appDb, w.tenant);
+    await reconcileConversationNotifications(appDb, w.tenant);
+    expect(await inbox(w.tenant)).toHaveLength(4);
+    expect(mails()).toHaveLength(5);
+    expect(mails().at(-1)?.userId).toBe(w.peer.userId);
+    expect(await delivery(w.tenant, commentId).where({ user_id: w.peer.userId, delivery_kind: 'email' }).first())
+      .toMatchObject({ state: 'sent', attempts: 2 });
+    expect(await due(w.tenant, commentId).first()).toMatchObject({ notification_due_at: null });
+    expect(effects.enqueue).not.toHaveBeenCalled();
+  });
+
+  it('delivers only committed roots, replies, published drafts and accepted outside replies', async () => {
+    const w = await attentionWorld();
+    await follow(w, w.peer);
+    registerImmediateDelivery();
+    await expect(withTransaction(db, async (trx) => {
+      await post(w, w.tech, w.conversationId, trx);
+      expect(transport).not.toHaveBeenCalled();
+      throw new Error('rolled back');
+    })).rejects.toThrow('rolled back');
+    await withTransaction(db, async trx => {
+      await expect(trx.transaction(async savepoint => {
+        await post(w, w.tech, w.conversationId, savepoint);
+        throw new Error('nested rollback');
+      })).rejects.toThrow('nested rollback');
+    });
+    const revision = await saveConversationDraft(db, w.tech, w.owner, w.conversationId, draftInput(0));
+    for (const kind of ['automated_mail', 'ai', 'system'] as const) await record(w, await storeMessage(w), kind);
+    const deleted = await storeMessage(w, { deleted_at: new Date() });
+    await record(w, deleted, 'external_reply');
+    await reconcileConversationNotifications(appDb, w.tenant);
+    expect(transport).not.toHaveBeenCalled();
+    expect(await events(w.tenant, w.conversationId)).toEqual([]);
+
+    const root = await db.transaction(async (trx) => {
+      const result = await post(w, w.tech, w.conversationId, trx);
+      expect(transport).not.toHaveBeenCalled();
+      return result;
+    });
+    await awaitImmediateDelivery(root.commentId);
+    expect(transport).toHaveBeenCalledTimes(1);
+    const reply = await post(w, w.tech, w.conversationId, db, messageInput('Named reply'), root.commentId);
+    const request = { operationId: randomUUID(), revision };
+    const publishedDraft = await publishConversationDraft(db, w.tech, w.owner, w.conversationId, request);
+    await publishConversationDraft(db, w.tech, w.owner, w.conversationId, request);
+    await Promise.all([awaitImmediateDelivery(reply.commentId), awaitImmediateDelivery(publishedDraft.commentId)]);
+    const outside = await storeMessage(w);
+    await record(w, outside, 'external_reply');
+    await awaitImmediateDelivery(outside);
+    const outsideRecipients = transport.mock.calls.filter(([mail]) => mail.entityId === outside).map(([mail]) => mail.userId);
+    expect(outsideRecipients.sort()).toEqual([w.tech.userId, w.peer.userId].sort());
+    expect(transport).toHaveBeenCalledTimes(5);
+    expect(await inbox(w.tenant)).toHaveLength(5);
   });
 });

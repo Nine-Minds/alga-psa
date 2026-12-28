@@ -480,7 +480,13 @@ export async function resolveEventEmailLocale(
   return recipientLocale;
 }
 
-export async function sendEventEmail(params: SendEmailParams): Promise<void> {
+export async function sendEventEmail(
+  params: SendEmailParams,
+  options?: {
+    /** Used by a durable caller that reauthorizes each attempt and owns every retry. */
+    authorizeDelivery: () => Promise<boolean>;
+  },
+): Promise<void> {
   try {
     let sponsorRedactions: readonly string[] | null = null;
     if (params.coManagedRecipient) {
@@ -782,19 +788,34 @@ export async function sendEventEmail(params: SendEmailParams): Promise<void> {
         await recordCopyDeliveries(knex, claim!.ledger, claim!.tenant, params.delivery.copies, state);
       }
     };
+    if (options && !claim) throw new Error('Guarded email delivery requires a delivery ledger');
     if (claim && !await claimDelivery(knex, claim.ledger, claim.tenant, claim.key, params.delivery?.extra)) {
       const delivery = await readDelivery<{ state?: string }>(knex, claim.ledger, claim.tenant, claim.key);
       if (delivery?.state === 'sent') return;
       throw new EmailProviderError('Comment email has an unresolved provider outcome; reconcile before retrying.',
         'unknown', 'unknown', false, 'COMMENT_DELIVERY_RECONCILIATION_REQUIRED', { requiresReconciliation: true });
     }
+    if (options) {
+      let authorized: boolean;
+      try {
+        authorized = await options.authorizeDelivery();
+      } catch (error) {
+        // Authorization failed before transport started. The caller can safely retry.
+        await finishLedger('failed', { errorCode: 'DELIVERY_AUTHORIZATION_UNAVAILABLE' });
+        throw error;
+      }
+      if (!authorized) {
+        await finishLedger('sent'); // Terminal skip, as with an opted-out in-app notification.
+        return;
+      }
+    }
     const result = await service.sendEmail({
       mailClass: params.mailClass,
       boardId: params.boardId,
       senderId: params.senderId,
-      // Sponsor deliveries must return through EventEmailRetryQueue (or routing recovery)
-      // so persisted rendered messages cannot bypass current authorization on rate-limit retry.
-      revalidateCommentOnRetry: managedCommentDelivery || Boolean(params.coManagedRecipient) || Boolean(params.coManagedRouting),
+      // Authorization-bound deliveries return through their owning recovery path.
+      // The low-level rate-limit queue stores already rendered messages.
+      revalidateCommentOnRetry: Boolean(options) || managedCommentDelivery || Boolean(params.coManagedRecipient) || Boolean(params.coManagedRouting),
       to: params.to,
       ...(params.cc?.length ? { cc: params.cc } : {}),
       ...(params.bcc?.length ? { bcc: params.bcc } : {}),
