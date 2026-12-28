@@ -347,6 +347,55 @@ describe('quoteActions', () => {
     vi.spyOn(QuoteItem, 'reorder').mockResolvedValue([] as any);
   });
 
+  it.each([false, true])('projects every reordered item (service update = %s)', async (canUpdateService) => {
+    const { reorderQuoteItems } = await import('../../src/actions/quoteActions');
+    hasPermissionMock.mockImplementation(async (_user, resource, action) =>
+      resource !== 'service' || (action === 'update' && canUpdateService));
+    const reordered = [
+      { quote_item_id: '99999999-9999-4999-8999-999999999999', display_order: 0, cost: 1200, cost_currency: 'EUR' },
+      { quote_item_id: QUOTE_ITEM_ID, display_order: 1, cost: 2400, cost_currency: 'USD' },
+    ];
+    const order = reordered.map((line) => line.quote_item_id);
+    vi.mocked(QuoteItem.reorder).mockResolvedValue(reordered as Awaited<ReturnType<typeof QuoteItem.reorder>>);
+
+    const result = await reorderQuoteItems(QUOTE_ID, order);
+
+    expect(QuoteItem.reorder).toHaveBeenCalledWith(mockKnex, TENANT_ID, QUOTE_ID, order);
+    expect(result).toStrictEqual(canUpdateService ? reordered : reordered.map(({ quote_item_id, display_order }) => ({
+      quote_item_id, display_order,
+    })));
+    expect(hasPermissionMock.mock.calls.filter(([, resource, action]) =>
+      resource === 'service' && action === 'update')).toHaveLength(1);
+  });
+
+  it('denies reordering without billing update or access to the quote', async () => {
+    const { reorderQuoteItems } = await import('../../src/actions/quoteActions');
+    hasPermissionMock.mockResolvedValueOnce(false);
+    expect(await reorderQuoteItems(QUOTE_ID, [QUOTE_ITEM_ID])).toMatchObject({
+      permissionError: 'Permission denied: Cannot update quotes',
+    });
+    vi.mocked(Quote.getById).mockResolvedValueOnce(null);
+    expect(await reorderQuoteItems(QUOTE_ID, [QUOTE_ITEM_ID])).toMatchObject({
+      messageKey: 'msp/quotes:errors.quote.notFoundRefresh',
+    });
+
+    const bundles = await import('@alga-psa/authorization/bundles/service');
+    vi.spyOn(bundles, 'resolveBundleNarrowingRulesForEvaluation').mockResolvedValueOnce([{
+      id: 'hide-quote',
+      resource: 'billing',
+      action: 'read',
+      templateKey: 'selected_clients',
+      selectedClientIds: [CLIENT_ID],
+    }]);
+    vi.mocked(Quote.getById).mockResolvedValueOnce({
+      quote_id: QUOTE_ID, client_id: '99999999-9999-4999-8999-999999999999',
+    } as Awaited<ReturnType<typeof Quote.getById>>);
+    expect(await reorderQuoteItems(QUOTE_ID, [QUOTE_ITEM_ID])).toMatchObject({
+      permissionError: 'Permission denied: Cannot update quote',
+    });
+    expect(QuoteItem.reorder).not.toHaveBeenCalled();
+  });
+
   it.each([false, true])('projects costs on revisions, every version and acceptance (service update = %s)', async (canUpdateService) => {
     const { createQuoteRevision, listQuoteVersions, markQuoteAccepted } = await import('../../src/actions/quoteActions');
     hasPermissionMock.mockImplementation(async (_user, resource, action) =>

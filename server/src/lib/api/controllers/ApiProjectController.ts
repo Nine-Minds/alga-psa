@@ -2530,14 +2530,15 @@ export class ApiProjectController extends ApiBaseController {
     trx: Knex.Transaction,
     projectId: string,
     action: 'read' | 'update',
+    notFoundMessage = 'Project not found',
   ) {
     const { tenant, user, apiKeyId } = apiRequest.context;
     const query = tenantDb(trx, tenant).table('projects').where({ project_id: projectId });
     if (action === 'update') query.forUpdate();
     const project = await query.first();
-    if (!project) throw new NotFoundError('Project not found');
+    if (!project) throw new NotFoundError(notFoundMessage);
     const projection = await projectApiResourceRead({ knex: trx, tenant, user, apiKeyId, kind: 'project', record: project });
-    if (!projection) throw new NotFoundError('Project not found');
+    if (!projection) throw new NotFoundError(notFoundMessage);
     try {
       await assertResourceOperationOpen(trx, { tenant, user, resourceType: 'project', operation: 'project_materials' }, 'projects');
     } catch (error) {
@@ -2624,8 +2625,9 @@ export class ApiProjectController extends ApiBaseController {
           await withTransaction(knex, async (trx) => {
             const material = await tenantDb(trx, apiRequest.context.tenant).table('project_materials')
               .where({ project_material_id: materialId, project_id: projectId }).first('project_id');
-            if (!material) throw new NotFoundError('Project material not found');
-            await this.authorizeProjectMaterials(apiRequest, trx, material.project_id, 'update');
+            const notFoundMessage = 'Project material not found';
+            if (!material) throw new NotFoundError(notFoundMessage);
+            await this.authorizeProjectMaterials(apiRequest, trx, material.project_id, 'update', notFoundMessage);
             await this.projectService.deleteProjectMaterial(material.project_id, materialId, { ...apiRequest.context, db: trx });
           });
           return new NextResponse(null, { status: 204 });

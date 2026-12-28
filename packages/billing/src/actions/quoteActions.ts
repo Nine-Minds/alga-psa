@@ -1308,7 +1308,8 @@ export const reorderQuoteItems = withAuth(async (
     quoteId,
     'Permission denied: Cannot update quote'
   );
-  return await QuoteItem.reorder(knex, tenant, quoteId, orderedQuoteItemIds);
+  const items = await QuoteItem.reorder(knex, tenant, quoteId, orderedQuoteItemIds);
+  return await canViewQuoteCost(knex, user) ? items : items.map(omitQuoteItemCost);
   });
 });
 

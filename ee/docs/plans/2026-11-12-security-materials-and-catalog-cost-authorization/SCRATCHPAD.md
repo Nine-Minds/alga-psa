@@ -106,3 +106,97 @@ Not found: the group summary mentions "QBO catalog import", but none of the six 
 - `TEST_DB_PORT=5432 TEST_DB_NAME=test_material_authz node scripts/run-workspace-db-tests.mjs materialCatalogActions.db.test ticketMaterialBillingModeCore.db.test assetOwnershipEntryPoints.db.test` passed 52 tests across three files.
 - `npm -w @alga-psa/billing test -- quoteActions.test serviceActions materialActions.readAuthorization billingSmallTenantScoped` passed 126 tests across seven files after updating the template test's expectation for the trusted null snapshot on a custom item. The ticket authorization suite passed 13 tests, the project wrapper suite passed 21, and the inventory authorization contract suite passed 9.
 - `NODE_OPTIONS=--max-old-space-size=8192 npm -w @alga-psa/<package> run typecheck` exited 0 for authorization, inventory, projects, tickets, and billing, including billing tooling types. Verification used direct test runners and the existing Postgres infrastructure.
+
+## Published-branch repair from `ad805a9d16d9`
+
+### Repair decisions and baseline evidence
+
+- Quote reorder applies the same MSP `service:update` projection as item add and update. It checks the permission once after the authorized reorder and removes both cost keys from every returned row when the check fails. The model still reloads the trusted snapshots and preserves the requested order.
+- Project material DELETE uses `{"error":{"code":"NOT_FOUND","message":"Project material not found"}}` for all three concealed cases. The controller passes the endpoint message to the existing project gate for its two not-found branches. The gate's default message still applies to list and add. API validation, coarse and record-level update denials, and service failures use their existing responses.
+- Before the repairs, `quoteActions.test.ts` showed `cost` and `cost_currency` on both unauthorized response lines. The focused PostgreSQL quote test also found the persisted 2700 acquisition cost on the first returned line. The unit controller and PostgreSQL REST tests each received `Project not found` for the hidden project and `Project material not found` for the missing and mismatched material IDs. The REST fixture installs the real EE kernel because the default Vitest edition uses the CE kernel. Bundle rules persist in PostgreSQL.
+- The app server was already up when the repair began. Seattle's source repair restarted it after the initial stop attempts. The card's `dev-server` service was suspended and the user source timer and reconcile service were stopped. PostgreSQL remained available on loopback. When ready to start browser review, enable the card's `dev-server` service with `alga-dev workflow-set-service-enabled`, restore `alga-workspace-source.timer` with `systemctl --user start`, and confirm the running revision with `alga-workspace-source check`.
+
+### Reproduce the in-process checks
+
+The quote and REST suites recreate their named disposable databases using the checkout's migrations. Keep the targets on `127.0.0.1:5432` in the card VM and keep them separate from `server`. The workspace DB lane expects an already migrated test database. Verify `current_database()` and `knex_migrations` against the checkout and confirm there are no other users of the target before running it.
+
+```sh
+npm -w @alga-psa/billing test -- quoteActions.test serviceActions \
+  materialActions.readAuthorization billingSmallTenantScoped qboItemImportActions \
+  qboItemImportService QuoteLineItemsEditor.cost QuoteForm.locations
+
+(cd server && SKIP_DB_TESTS=1 ../node_modules/.bin/vitest run \
+  src/test/unit/api/projectMaterials src/test/unit/api/ticketMaterials \
+  src/test/unit/tickets/ticketCatalogCategoryQuery src/test/unit/api/quoteItemSchemas \
+  ../packages/projects/tests/projectMaterialsDrawer \
+  ../packages/projects/src/actions/materialCatalogActions.test \
+  ../packages/projects/src/lib/serviceOptions.test \
+  ../packages/tickets/src/actions/materialCatalogActions.authorization)
+
+(cd server && TEST_DB_PORT=5432 TEST_DB_NAME=test_material_repair_rest \
+  ../node_modules/.bin/vitest run src/test/integration/projectMaterialsApi.integration.test.ts \
+  src/test/integration/ticketMaterialsApi.integration.test.ts)
+
+(cd server && TEST_DB_PORT=5432 TEST_DB_NAME=test_material_repair_quote \
+  ../node_modules/.bin/vitest run src/test/integration/quoteLineImages.integration.test.ts \
+  src/test/unit/api/quoteAuthorizationParity.contract.test.ts)
+
+TEST_DB_PORT=5432 TEST_DB_NAME=test_material_authz \
+  node scripts/run-workspace-db-tests.mjs materials.db.test materialCatalogActions.db.test \
+  ticketMaterialBillingModeCore.db.test stagingActions.db.test materialsAllocation.db.test \
+  staging.db.test assetOwnershipEntryPoints.db.test ticketMaterialsRest.db.test
+
+npm -w @alga-psa/inventory test -- materialAuthorizationParity
+npm -w @alga-psa/scheduling test -- timeEntryServicePickerFilters timeEntryServiceDefaults
+```
+
+To replay the original failures, apply only the four test-file changes from this repair to a separate checkout at `ad805a9d16d9`. Use private test databases migrated from that checkout. Add `-t 'projects every reordered item'` to the billing command, `-t 'same public DELETE'` to the server unit command, `-t 'conceals missing'` to the REST command, and `-t 'reorders saved quote lines'` to the quote integration command. The restricted quote response contains both cost keys on the baseline. The hidden project produces the different 404 message in both baseline DELETE tests.
+
+### Prepare Human Review
+
+Use the published repair HEAD when preparing the new guide. The existing `http://100.111.243.94:3020/index.html` and recordings under `/home/alga/review/a7c35896-ab28-4c7b-b5a9-dcc534d0bccd` capture the earlier `ad805a9d16d9` revision. Replay the Materials panels on [TIC1007](http://100.111.243.94:3000/msp/tickets/9d3919c8-bfbf-447d-9558-1f628969aebe) and [PROJECT0001](http://100.111.243.94:3000/msp/projects/f14d0bfb-51d5-4e20-a1f2-145c4c62e512). Search for `REVIEW-A7C-CABLE` (Review Ethernet Patch Cable) in each picker. Read-only queries found all three fixtures and zero matching material lines on either parent. The cable's acquisition cost is 640 USD minor units and stock tracking is off. Use the seeded tracked Patch Cable and Serialized Router from the REST suite for stock evidence, or create equivalent disposable browser data.
+
+| Plan coverage | Fixture and expected result |
+|---|---|
+| F001–F004, F012–F016, F020 and T001–T008, T015–T016 | Use an MSP principal with the relevant coarse permission and a published client-scoped bundle. In-bundle ticket and project operations succeed. Out-of-bundle list, add, edit and delete fail without changing rows or stock. Test project billing options and commands by material ID. For billing wrappers, give the MSP principal `billing:read`, `billing:create` and `billing:delete` as needed. A portal Client Admin is denied even with portal billing grants. REST rejects a client override, and the core rejects a conflicting override and waits on a concurrent parent-client update. Keep project and ticket parents assigned to different clients when comparing billing selection. |
+| F002, F004, F015–F016 and T002–T004, T006 | Add two units of the tracked product from an on-hand quantity of five. The material takes the locked parent's client and stock falls to three. Match the consume ledger entry through `source_doc_id` and confirm the delivered serialized unit takes the same client when exercising the serial fixture. An authorized delete returns stock to five and writes a linked `return_restock` movement. A denied operation preserves material, level, ledger and serialized-unit state. Exercise staging install and undo with project update and owning-project scope. Install also requires billing create. Inspect stock and installed material at each step. |
+| Project REST DELETE repair and F012 | With the project-update grant, compare the full body and 404 status for a missing material UUID, an existing material under the wrong project UUID, and the same material under its real project UUID with the bundle-restricted key. The unit test verifies the deletion service receives zero calls. PostgreSQL verifies rows, stock levels and movements after each denial. The unrestricted key returns 204 and restores stock. Malformed UUIDs still produce 400, coarse update denial produces 403, and billed deletion produces 409. |
+| F005–F011, F017–F018 and T009–T013 | Compare MSP users with and without `service:read` and `inventory:read` in ticket and project material pickers, rates and serialized-unit choices. Both grants enable the material selector. Add `service:update` to see cost and currency in cost-bearing responses. Inspect exact keys in material lists and in project, scheduling and integration operational choices. Billing's commercial picker admits billing readers. Billing catalog detail requires service read. Compare billing pagination and item identity with and without the cost grant. |
+| F019 and T014 plus the reorder repair | Use a draft quote with two catalog products and distinct cost/currency snapshots. With billing read/update and without service update, reorder both lines and inspect the action payload for absence of both cost keys. Give the second editor MSP service update, reorder again and inspect both values. Compare persisted order and snapshots after each action. The database fixture uses 4000 USD and 2700 EUR. Exercise add, edit, revision, version listing and acceptance using the existing quote tests. Confirm markup remains usable with visible costs and disappears with concealed costs. |
+| F021 and T017 | Enable the QBO item import in EE and use an MSP principal with `accounting_integrations:catalog_read` to preview a new item and a mapped item with drift. Preview includes purchase cost and previous cost only with `service:update`. Execute requires `accounting_integrations:exports_execute` and both `service:create` and `service:update`. Attempt mixed import with create only, update only, and both. The first two are denied. With both, the new row is created and the mapped row is updated. The tests exercise in-process substitutes, so use a connected sandbox company to verify OAuth and live traffic separately. |
+| Default roles and T012 | With PSA Project Manager, try Project Materials on a writable project. The default role has project update and service read. Supply explicit `inventory:read` for material selection and `service:update` only for the cost-visible comparison. With PSA Technician, verify the task service selector on an accessible project and choose a service in time entry. Default service read and time-entry read cover the respective selectors. Project task edits require project update where the workflow permits it. For ticket materials, supply explicit inventory read and use an accessible writable ticket. A governed seat technician remains denied the project materials operation. |
+
+Start the browser step with the two repaired responses and the two baseline replay fixtures. Use test-only identities and remove any new unbilled replay lines. Browser playback and attachment of the updated HTML belong to Prepare Human Review. The direct tests invoke the API and action code in-process and leave browser navigation and live QBO verification for that review.
+
+### Current verification results
+
+| Check | Result |
+|---|---|
+| Billing regression | 169 passed in 11 files. The reorder tests cover both response projections, one cost permission check, coarse billing denial, missing quote and bundle-hidden quote. |
+| PostgreSQL quote reorder | The focused case passed on `test_material_repair_quote`. Both orders persisted with both snapshots intact. The unauthorized result omitted both cost keys from both rows. The full quote line integration and quote API authorization contract run passed 42 tests across two files. |
+| Workspace database | 113 passed in eight files on `test_material_authz`. The database's 1524 migration names matched the checkout. The report in `test-results/workspace-db/evidence.json` identifies the starting commit and the dirty repair tree tested before commit. |
+| PostgreSQL project DELETE | One focused test passed on `test_material_repair_rest` with the EE kernel. All three 404s matched and each denial preserved the complete material, level and ledger rows. The 204 restored on-hand stock from three to five and added the linked return movement. Both disposable integration databases applied 1524 migrations. |
+| Inventory and scheduling | The material authorization contract passed nine tests. The scheduling service selector and defaults run passed 13 tests in three files. |
+| Types | `NODE_OPTIONS=--max-old-space-size=8192 npm -w @alga-psa/<package> run typecheck` passed for authorization, inventory, integrations, scheduling, projects, tickets and billing. The scoped server check passed with `NODE_OPTIONS=--max-old-space-size=8192 node_modules/.bin/tsc -p server/.next-dev-material-check/tsconfig.json`. Its local config extends `server/tsconfig.json`, turns off incremental output, sets `noEmit`, and includes `next-env.d.ts`, `src/**/*.d.ts`, and the project and ticket REST controller and service entry points. |
+| Server unit and contract tests | 121 passed in 12 files, including the project materials controller and service, ticket REST contracts and service, both material action families, the project drawer and service options. |
+| PostgreSQL project and ticket REST suites | 16 passed in two files on `test_material_repair_rest`. This also verified billed DELETE refusal, read-only API key denial, serialized delivery and authorized REST creation. |
+
+The local logs and workspace DB evidence are under `/home/alga/.local/state/alga-workspace/material-authz-repair/`. The `red-*` logs capture the original failures. The `billing-final.log`, `rest-integration.log` and `green-quote.log` files capture the repaired behavior.
+
+The CE production build exited 0. Nx completed 74 dependency tasks, Turbopack compiled the app, and Next generated all 78 static pages. The build uses a private mount namespace with an empty directory over the owner-only tenant secrets directory for Turbopack traversal. The host secrets directory stays in place. Run the build as the checkout user inside that namespace.
+
+```sh
+empty_secrets=$(mktemp -d)
+sudo unshare --mount --propagation private bash -c '
+  mount --bind "$1" "$2/secrets/tenants"
+  cd "$2"
+  exec runuser -u alga -- env NX_DAEMON=false NEXT_BUILD_CPUS=2 NEXT_DIST_DIR="$3" npm run "$4"
+' bash "$empty_secrets" "$PWD" .next-dev-material-repair-ce build:ce
+rmdir "$empty_secrets"
+```
+
+The dedicated server typecheck supplies type evidence for the touched REST code. The build configuration skips integrated type validation.
+
+The isolated EE Webpack `build:ee` attempt ran in a transient systemd service with a 22 GiB memory limit, 512 MiB swap limit and 24-minute runtime limit. It reached that time limit during optimized production compilation. The service stopped with result `timeout` and the launcher exited 1. The CE build and in-process EE bundle tests passed. EE production build completion remains unverified.
+
+`git diff --check` passed. The server was stopped at the final check. The historical review guide and replay fixtures were preserved.
