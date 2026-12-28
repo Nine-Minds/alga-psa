@@ -141,42 +141,51 @@ Use the manifest from the same served build to investigate any unresolved action
     }
 
     const entries = [];
-    const pending = [];
-    const requestContext = new WeakMap();
     let stage;
     let sequence = 0;
-    page.on('request', (request) => {
+    const isTracked = (url) => url.origin === origin &&
+      (url.pathname === listRoute || url.pathname === detailRoute || url.pathname.startsWith('/api/'));
+    // Read bodies before delivery. Chromium can discard them on navigation or never return them.
+    // Documents go to the browser untouched, since a fulfilled one loses its network origin.
+    await context.route(isTracked, async (route) => {
+      const request = route.request();
       const url = new URL(request.url());
-      if (url.origin === origin && (url.pathname === listRoute || url.pathname === detailRoute || url.pathname.startsWith('/api/'))) {
-        const route = url.pathname.startsWith('/api/')
+      const captured = {
+        stage,
+        route: url.pathname.startsWith('/api/')
           ? url.pathname.replace(/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}/gi, ':id')
-          : url.pathname;
-        requestContext.set(request, { stage, route, sequence: ++sequence });
+          : url.pathname,
+        sequence: ++sequence,
+      };
+      const rawAction = await request.headerValue('next-action');
+      const nextAction = /^[a-f0-9]{40,64}$/i.test(rawAction ?? '') ? rawAction : null;
+      const info = { ...captured, method: request.method(), nextAction, action: resolveAction(manifest, nextAction) };
+      const isDocument = request.resourceType() === 'document';
+      let response;
+      let body;
+      try {
+        if (isDocument) {
+          await route.continue();
+          response = await request.response();
+        } else {
+          response = await route.fetch({ maxRedirects: 0, timeout: 30000 });
+        }
+        body = await response.text();
+      } catch {
+        if (captured.stage) entries.push({ ...info, bodyUnavailable: true });
+        if (!isDocument) await route.abort().catch(() => {});
+        return;
       }
-    });
-    page.on('response', (response) => {
-      const request = response.request();
-      const captured = requestContext.get(request);
-      if (!captured?.stage) return;
       const contentType = response.headers()['content-type'] ?? '';
       const format = /^(text\/x-component|application\/json|text\/html)(?:;|$)/.exec(contentType)?.[1];
-      if (!format) return;
-      pending.push((async () => {
-        const rawAction = await request.headerValue('next-action');
-        const nextAction = /^[a-f0-9]{40,64}$/i.test(rawAction ?? '') ? rawAction : null;
-        const info = {
-          ...captured, method: request.method(), status: response.status(), nextAction,
-          action: resolveAction(manifest, nextAction),
-          format,
-        };
-        let body;
-        try { body = await response.text(); } catch {
-          entries.push({ ...info, bodyUnavailable: true });
-          return;
-        }
+      if (captured.stage && format) {
         const shape = summarizeResponse(body, contentType, markers);
-        if (nextAction || shape.markerHits.length || shape.shapes.length) entries.push({ ...info, ...shape });
-      })());
+        if (nextAction || shape.markerHits.length || shape.shapes.length) {
+          entries.push({ ...info, status: response.status(), format, ...shape });
+        }
+      }
+      // The page may have navigated away while the body was read.
+      if (!isDocument) await route.fulfill({ response, body }).catch(() => {});
     });
 
     const waitForDetail = async () => {
@@ -200,7 +209,7 @@ Use the manifest from the same served build to investigate any unresolved action
     await link.click();
     await waitForDetail();
     stage = undefined;
-    await Promise.all(pending);
+    await context.unrouteAll({ behavior: 'wait' });
     await verifyBuild();
     entries.sort((left, right) => left.sequence - right.sequence);
     const detailMetadataStages = [...new Set(entries.filter(({ action }) => action?.exportedName === 'getProjectMetadata')
