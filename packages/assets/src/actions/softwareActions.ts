@@ -803,14 +803,13 @@ export const upsertAssetSoftwareEntry = withAuth(async (
       const lockedAsset = await lockAssetForSoftwareWrite(trx, tenant, assetId);
       await authorizeSoftwareAssetWrite(trx, tenant, user, assetId);
 
+      const adding = input.intent === 'add';
       const softwareId = input.software_id !== undefined
         ? await requireSoftwareCatalogId(trx, tenant, input.software_id)
         : await findOrCreateSoftwareCatalogEntry(trx, tenant, {
           name: input.name.trim(),
           publisher: emptyToNull(input.publisher),
-        });
-
-      const adding: boolean = input.intent === 'add';
+        }, { matchDisplayName: adding });
       const existing = adding ? undefined : await findInstallForMutation(trx, tenant, assetId, softwareId, input.install_id);
       if (input.install_id && !existing) throw softwareInputError('Installation not found on this asset');
 

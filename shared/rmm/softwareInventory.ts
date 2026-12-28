@@ -51,7 +51,12 @@ export interface SyncAssetSoftwareStats {
   uninstalledIds: string[];
 }
 
-type CatalogPair = { name: string; normalizedName: string; publisher: string | null };
+type CatalogPair = {
+  name: string;
+  normalizedName: string;
+  publisher: string | null;
+  displayNameKey?: string;
+};
 
 interface InstallFields {
   version: string | null;
@@ -110,9 +115,11 @@ export async function findOrCreateSoftwareCatalogEntry(
   knex: Knex,
   tenant: string,
   input: { name: string; publisher?: string | null },
-  options: Pick<SyncAssetSoftwareOptions, 'normalizeName' | 'catalogAttributes'> = {},
+  options: Pick<SyncAssetSoftwareOptions, 'normalizeName' | 'catalogAttributes'> & { matchDisplayName?: boolean } = {},
 ): Promise<string> {
   const pair = catalogPair(input, options.normalizeName ?? normalizeSoftwareName);
+  const displayNameKey = pair.name.toLowerCase();
+  if (options.matchDisplayName && displayNameKey !== pair.normalizedName) pair.displayNameKey = displayNameKey;
   return inTransaction(knex, async trx => {
     const { ids } = await resolveSoftwareCatalogIds(trx, tenant, [pair], options.catalogAttributes);
     return ids.get(catalogKey(pair))!;
@@ -128,7 +135,22 @@ async function resolveSoftwareCatalogIds(
   const db = tenantDb(trx, tenant);
   const ids = new Map<string, string>();
   const lookup = async (pending: readonly CatalogPair[]) => {
-    for (const group of chunked(pending, CATALOG_LOOKUP_CHUNK)) {
+    // Manual Add can recognize a punctuation-preserving catalog key. Require
+    // the displayed title and publisher to agree before preferring that match.
+    for (const pair of pending) {
+      if (pair.displayNameKey === undefined) continue;
+      const matches = await db.table('software_catalog')
+        .where({ publisher: pair.publisher })
+        .whereIn('normalized_name', [pair.normalizedName, pair.displayNameKey])
+        .whereRaw('lower(btrim(name)) = ?', [pair.displayNameKey])
+        .limit(2)
+        .select('software_id');
+      if (matches.length > 1) {
+        throw new SoftwareInventoryInputError('Multiple catalog titles match this name and publisher');
+      }
+      if (matches.length === 1) ids.set(catalogKey(pair), matches[0].software_id);
+    }
+    for (const group of chunked(pending.filter(pair => !ids.has(catalogKey(pair))), CATALOG_LOOKUP_CHUNK)) {
       const rows = await db.table('software_catalog')
         .where(builder => {
           for (const pair of group) {
@@ -439,6 +461,7 @@ export async function syncAssetSoftwareList(
     }
 
     const seen = new Set<string>();
+    const proposedIdentities = new Set<string>();
     const keys = new Map<string, string>();
     const inserts: Record<string, unknown>[] = [];
     const updateGroups = new Map<string, { patch: Record<string, unknown>; keys: string[][] }>();
@@ -479,6 +502,16 @@ export async function syncAssetSoftwareList(
         throw new SoftwareInventoryInputError('Multiple entries address the same installation');
       }
       keys.set(scopedKey, tuple);
+
+      if (manualReplacement) {
+        // Candidates already resolved against the locked pre-image describe
+        // the entire resulting current inventory, including omitted fields.
+        const proposed = JSON.stringify([softwareId, identityTuple(null, identity)]);
+        if (proposedIdentities.has(proposed)) {
+          throw new SoftwareInventoryInputError('Another installation already has these identity fields');
+        }
+        proposedIdentities.add(proposed);
+      }
 
       if (options.replace === false && options.preserveCurrent && existing?.is_current) continue;
 

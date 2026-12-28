@@ -156,6 +156,74 @@ function ingestProvider(provider: 'ninjaone' | 'tactical') {
     : (ingestTacticalRmmSoftwareInventory as any)({ user_id: 'fixture' }, { tenant });
 }
 
+it('resolves a punctuated NinjaOne title for manual Add without merging other titles or publishers', async () => {
+  const title = { name: 'Tool (x64)', publisher: 'Example Org' };
+  const user = { user_id: 'fixture', user_type: 'internal' };
+  const add = (version: string, entry = title): ReturnType<typeof upsertAssetSoftwareEntry> =>
+    Reflect.apply(upsertAssetSoftwareEntry, undefined, [
+      user, { tenant }, assetId, { ...entry, intent: 'add', version, install_path: '', architecture: '' },
+    ]);
+  const catalog = () => trx('software_catalog').where({ tenant }).orderBy('software_id');
+  const history = () => trx('asset_history').where({ tenant, asset_id: assetId }).orderBy('history_id');
+  // Start with an empty catalog so NinjaOne creates the title itself.
+  await trx('software_catalog').where({ tenant, software_id: softwareId }).delete();
+  upstream.fetchSoftware.mockResolvedValue([{
+    ...title, version: '1', location: '', architecture: '', size: 42, installDate: '2026-11-01',
+  }]);
+  expect(await ingestProvider('ninjaone')).toMatchObject({ success: true });
+  const beforeCatalog = await catalog();
+  const before = await installs();
+  const beforeHistory = await history();
+  expect(beforeCatalog).toMatchObject([{ ...title, normalized_name: 'tool (x64)' }]);
+  const [provider] = before;
+  expect(before).toMatchObject([{
+    inventory_source: 'ninjaone', is_current: true, version: '1', install_path: null, architecture: null,
+    size_bytes: '42', install_date: expect.any(Date),
+  }]);
+
+  expect(await add('1')).toEqual({ software_id: provider.software_id, installed: false });
+  expect(await installs()).toEqual(before);
+  expect(await catalog()).toEqual(beforeCatalog);
+  expect(await history()).toEqual(beforeHistory);
+
+  expect(await add('2')).toEqual({ software_id: provider.software_id, installed: true });
+  const two = await installs();
+  expect(two).toHaveLength(2);
+  expect(two[0]).toEqual(provider);
+  expect(two[1]).toMatchObject({
+    software_id: provider.software_id, version: '2', inventory_source: 'manual', is_current: true,
+  });
+  expect(two[1].install_id).not.toBe(provider.install_id);
+  const { client_id } = await trx('assets').where({ tenant, asset_id: assetId }).first('client_id');
+  for (const page of [1, 'all']) {
+    expect(await Reflect.apply(getClientSoftwareSummary, undefined, [user, { tenant }, { clientId: client_id, page }]))
+      .toMatchObject({
+        total: 1,
+        rows: [{
+          software_id: provider.software_id, title: title.name, versions: ['1', '2'],
+          asset_count: 1, install_count: 2, assets: [{ asset_id: assetId }],
+        }],
+      });
+  }
+
+  for (const distinct of [{ ...title, publisher: 'Other Org' }, { ...title, name: 'Tool x64' }]) {
+    const result = await add('1', distinct);
+    expect(result).toEqual({ software_id: expect.any(String), installed: true });
+    expect(result).not.toMatchObject({ software_id: provider.software_id });
+  }
+  expect(await catalog()).toHaveLength(3);
+  // The exact display name still wins after the stripped key is in use.
+  expect(await add('1')).toEqual({ software_id: provider.software_id, installed: false });
+
+  await trx('software_catalog').where({ tenant, normalized_name: 'tool x64', publisher: title.publisher })
+    .update({ name: title.name });
+  const ambiguousCatalog = await catalog();
+  const ambiguousInstalls = await installs();
+  expect(await add('3')).toMatchObject({ actionError: 'Multiple catalog titles match this name and publisher' });
+  expect(await catalog()).toEqual(ambiguousCatalog);
+  expect(await installs()).toEqual(ambiguousInstalls);
+});
+
 describe.each(['ninjaone', 'tactical'] as const)('%s software ingest', provider => {
   const ingest = () => ingestProvider(provider);
   const source = provider === 'tactical' ? 'tacticalrmm' : provider;

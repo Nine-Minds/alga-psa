@@ -494,17 +494,21 @@ describe('SoftwareInventoryTab write controls', () => {
     expect(updateSoftwareCatalogEntry).toHaveBeenCalledWith('s1', { category: null });
   });
 
-  it('submits explicit Add for a title already on the asset', async () => {
+  it('shows the duplicate notice for an explicit Add of a punctuated NinjaOne title', async () => {
+    const title = { name: 'Tool (x64)', publisher: 'Example Org', version: '1' };
+    getAssetSoftware.mockResolvedValue(list([{ ...chrome, ...title }]));
     upsertAssetSoftwareEntry.mockResolvedValue({ software_id: 's1', installed: false });
-    render(<SoftwareInventoryTab asset={asset} />);
-    await screen.findByText('Google Chrome');
+    render(<SoftwareInventoryTab asset={rmmAsset} />);
+    await screen.findByText(title.name);
     fireEvent.click(await screen.findByText('Add software'));
     await waitFor(() => expect(document.getElementById('asset-software-dialog-name')).toBeTruthy());
 
-    fireEvent.change(document.getElementById('asset-software-dialog-name')!, { target: { value: 'Google Chrome' } });
+    for (const [field, value] of Object.entries(title)) {
+      fireEvent.change(document.getElementById(`asset-software-dialog-${field}`)!, { target: { value } });
+    }
     await act(async () => { fireEvent.click(document.getElementById('asset-software-dialog-save')!); });
 
-    expect(upsertAssetSoftwareEntry).toHaveBeenCalledWith('a1', { intent: 'add', name: 'Google Chrome', publisher: null });
+    expect(upsertAssetSoftwareEntry).toHaveBeenCalledWith('a1', { intent: 'add', ...title });
     expect(vi.mocked(toast.success)).toHaveBeenCalledWith('This installation is already listed');
   });
 

@@ -2,6 +2,7 @@ import { insertTestAssets } from '../../../../shared/test-utils/assetFixtures';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import knex, { type Knex } from 'knex';
 import { randomUUID } from 'node:crypto';
+import { syncAssetSoftwareList } from '@alga-psa/shared/rmm/softwareInventory';
 import { createRequire } from 'node:module';
 import { createWorkspaceTestDbConnection } from '../../../db/test-utils/workspaceConnection';
 
@@ -93,6 +94,20 @@ import {
   replaceAssetSoftware,
   upsertAssetSoftwareEntry,
 } from './softwareActions';
+
+async function putSoftware(assetId: string, software: Parameters<typeof replaceAssetSoftware>[1]) {
+  // Load the Next route at runtime so the assets package typecheck stays
+  // independent of the server application's compiler configuration.
+  const { PUT } = await vi.importActual<{
+    PUT(request: Request, context: { params: Promise<{ id: string }> }): Promise<Response>;
+  }>('../../../../server/src/app/api/v1/assets/[id]/software/route');
+  const response = await PUT(new Request(`http://localhost/api/v1/assets/${assetId}/software`, {
+    method: 'PUT',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ software }),
+  }), { params: Promise.resolve({ id: assetId }) });
+  return { status: response.status, body: await response.json() };
+}
 
 let db: Knex;
 
@@ -776,27 +791,14 @@ describe('asset software writes against the database', () => {
   });
 
   it.each([false, true])('creates the first null-path sibling through PUT with reversed order %s', async reversed => {
-    // Load the Next route at runtime so the assets package typecheck stays
-    // independent of the server application's compiler configuration.
-    const { PUT } = await vi.importActual<{
-      PUT(request: Request, context: { params: Promise<{ id: string }> }): Promise<Response>;
-    }>('../../../../server/src/app/api/v1/assets/[id]/software/route');
     const withPath = { name: 'Compiler', version: '1', install_path: '/opt/a' };
     const withoutPath = { ...withPath, install_path: null };
-    const put = async (software: (typeof withPath | typeof withoutPath)[]) => {
-      const response = await PUT(new Request(`http://localhost/api/v1/assets/${assetId}/software`, {
-        method: 'PUT',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ software }),
-      }), { params: Promise.resolve({ id: assetId }) });
-      return { status: response.status, body: await response.json() };
-    };
     await replaceAssetSoftware(assetId, [{ ...withPath, size_bytes: 42, install_date: '2026-10-01' }]);
     const [original] = await installs();
     expect(await installs()).toHaveLength(1);
 
     const ordered = reversed ? [withoutPath, withPath] : [withPath, withoutPath];
-    expect(await put(ordered)).toMatchObject({
+    expect(await putSoftware(assetId, ordered)).toMatchObject({
       status: 200, body: { data: { installed: 1, uninstalled: 0, total_current: 2 } },
     });
     const stableRows = async () => (await installs().orderBy('install_id')).map(row =>
@@ -817,12 +819,50 @@ describe('asset software writes against the database', () => {
 
     const activity = await getRecentSoftwareChanges(assetId);
     for (const replay of [ordered, [...ordered].reverse()]) {
-      expect(await put(replay)).toMatchObject({
+      expect(await putSoftware(assetId, replay)).toMatchObject({
         status: 200, body: { data: { installed: 0, uninstalled: 0, total_current: 2 } },
       });
       expect(await stableRows()).toEqual(after);
       expect(await getRecentSoftwareChanges(assetId)).toEqual(activity);
     }
+  });
+
+  it.each([false, true])('rejects a cross-source duplicate via PUT with reversed order %s', async reversed => {
+    const title = { name: 'Compiler', publisher: 'Example Org' };
+    await syncAssetSoftwareList(trx, tenant, assetId, [{ ...title, version: '1' }],
+      new Date('2026-11-01T08:00:00Z'), { source: 'ninjaone' });
+    expect(await upsertAssetSoftwareEntry(assetId, { ...title, intent: 'add', version: '2' }))
+      .toMatchObject({ installed: true });
+    const snapshot = async () => ({
+      installs: await installs().orderBy('version'),
+      history: await trx('asset_history').where({ tenant, asset_id: assetId }).orderBy('history_id'),
+      catalog: await trx('software_catalog').where({ tenant }).orderBy('software_id'),
+      asset: await trx('assets').where({ tenant, asset_id: assetId }).first(),
+    });
+    const before = await snapshot();
+    const [provider, manual] = before.installs;
+    expect(before.installs).toMatchObject([
+      { version: '1', install_path: null, architecture: null, inventory_source: 'ninjaone', is_current: true },
+      { version: '2', install_path: null, architecture: null, inventory_source: 'manual', is_current: true },
+    ]);
+    const keep = { ...title, install_id: provider.install_id, version: '1' };
+    const edit = { ...title, install_id: manual.install_id, version: '1' };
+
+    expect(await putSoftware(assetId, reversed ? [edit, keep] : [keep, edit])).toEqual({
+      status: 400, body: { error: 'Another installation already has these identity fields' },
+    });
+    expect(await snapshot()).toEqual(before);
+
+    // The provider takes the manual row's old version while the manual row
+    // moves away from it. Only the final set of identities should be checked.
+    expect(await putSoftware(assetId, [{ ...keep, version: '2' }, { ...edit, version: '3' }]))
+      .toMatchObject({ status: 200, body: { data: { installed: 0, uninstalled: 0, total_current: 2 } } });
+    expect(await putSoftware(assetId, [keep, { ...edit, version: '3' }]))
+      .toMatchObject({ status: 200, body: { data: { installed: 0, uninstalled: 0, total_current: 2 } } });
+    expect(await installs().orderBy('version')).toMatchObject([
+      { install_id: provider.install_id, inventory_source: 'ninjaone', version: '1', is_current: true },
+      { install_id: manual.install_id, inventory_source: 'manual', version: '3', is_current: true },
+    ]);
   });
 
   it('adds three independent installations and edits and removes only the selected sibling', async () => {

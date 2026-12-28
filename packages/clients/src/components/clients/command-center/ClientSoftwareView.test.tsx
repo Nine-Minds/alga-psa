@@ -103,12 +103,14 @@ describe('ClientSoftwareView', () => {
   });
 
   it('exports with page "all" through the same action', async () => {
+    const title = { ...chrome, title: 'Tool (x64)', versions: ['1', '2'] };
+    getSummary.mockResolvedValue(response([title]));
     const createUrl = vi.fn(() => 'blob:x');
     URL.createObjectURL = createUrl;
     URL.revokeObjectURL = vi.fn();
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
     render(<ClientSoftwareView id="sw" clientId="c1" getSummary={getSummary} t={t} />);
-    await screen.findByText('Google Chrome');
+    await screen.findByText(title.title);
     fireEvent.click(document.getElementById('sw-export-csv')!);
     await waitFor(() => expect(click).toHaveBeenCalled());
     expect(getSummary).toHaveBeenCalledWith(expect.objectContaining({ page: 'all' }));
@@ -119,7 +121,7 @@ describe('ClientSoftwareView', () => {
       reader.readAsText(blob);
     });
     expect(csv).toContain('title,versions,assets,installs,last_seen');
-    expect(csv).toContain('Google Chrome,124; 125,1,2,');
+    expect(csv).toContain('Tool (x64),1; 2,1,2,');
     click.mockRestore();
   });
 });
