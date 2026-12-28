@@ -13,6 +13,7 @@ import { tenantDeletionOrder, tenantExportOrder } from '@alga-psa/db/tenantTable
 import {
   isContentAudienceVisible, type ContentAudience, type ContentAudienceReader,
 } from '@alga-psa/shared/lib/contentAudience';
+import { readTicketConversation } from '@alga-psa/tickets/lib/conversations/ticketConversations';
 import { createTestDbConnection } from '../../../../../server/test-utils/dbConfig';
 import { runConversationAi } from '../../lib/conversationAi/run';
 import type { ConversationAiGenerate } from '../../lib/conversationAi/provider';
@@ -487,6 +488,37 @@ describe('T028 Ask AI', () => {
     expect(complete.mock.calls[0][0].instructions).not.toContain(injection);
   });
 
+  it.each(['mismatched audience', 'non-internal thread', 'non-internal message'] as const)(
+    'excludes a %s from named sources and budget omissions', async invalid => {
+      const [visible, hidden] = fixture.sources;
+      const thread = scoped('comment_threads').where({ thread_id: hidden.threadId });
+      const message = scoped('comments').where({ comment_id: hidden.commentId });
+      if (invalid === 'mismatched audience') await thread.update({ collaboration_audience: PRIVATE });
+      if (invalid === 'non-internal thread') await thread.update({ is_internal: false, collaboration_audience: null });
+      if (invalid === 'non-internal message') await message.clone().update({ is_internal: false });
+
+      expect(await readTicketConversation(app, fixture.staff, owner(), fixture.sharedId)).toMatchObject({ messages: [] });
+      const destination = { ...request(), conversationId: fixture.privateId };
+      expect(await askConversationAi(app, { ...destination, sourceConversationIds: [fixture.sharedId] }))
+        .toEqual({ status: 'refused' });
+      expect(complete).not.toHaveBeenCalled();
+      await expectNoPublication();
+
+      await message.update({ note: 'x'.repeat(ASK_AI_SOURCE_BUDGET_BYTES) });
+      const result = await askConversationAi(app, {
+        ...destination, operationId: randomUUID(), sourceConversationIds: [fixture.sharedId, fixture.privateId],
+      });
+      expect(result.status).toBe('succeeded');
+      if (result.status !== 'succeeded') return;
+      expect(complete).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+        sources: [{ commentId: visible.commentId, text: visible.note }],
+      }));
+      const answer = await scoped('comments').where({ comment_id: result.answer.commentId }).first('note');
+      expect(answer.note).toContain(ANSWER);
+      expect(answer.note).not.toContain('Context limit');
+    },
+  );
+
   it('packs newest whole threads first, skips oversized threads and reports only admitted omissions', async () => {
     const input = request();
     const [, newest] = fixture.sources;
@@ -586,16 +618,23 @@ describe('T028 Ask AI', () => {
     await expectNoPublication();
   });
 
-  it.each(['permission', 'source', 'destination'] as const)('discards before publication when %s changes', async change => {
+  it.each(['permission', 'source', 'source thread audience', 'destination'] as const)('discards before publication when %s changes', async change => {
     complete.mockImplementationOnce(async () => {
       if (change === 'permission') await scoped('user_roles').where({ user_id: fixture.staff.userId }).delete();
       if (change === 'source') await scoped('comments').where({ comment_id: fixture.sources[1].commentId }).update({ note: 'changed' });
+      if (change === 'source thread audience') {
+        await scoped('comment_threads').where({ thread_id: fixture.sources[1].threadId })
+          .update({ collaboration_audience: PRIVATE });
+      }
       if (change === 'destination') {
         await scoped('conversations').where({ conversation_id: fixture.sharedId }).update({ audience: PRIVATE, revision: 2 });
       }
       return { choices };
     });
-    expect(await askConversationAi(app, request())).toEqual({ status: 'discarded' });
+    const input = change === 'source thread audience'
+      ? { ...request(), conversationId: fixture.privateId, sourceConversationIds: [fixture.sharedId] }
+      : request();
+    expect(await askConversationAi(app, input)).toEqual({ status: 'discarded' });
     expect(complete).toHaveBeenCalledTimes(1);
     expect(await scoped(TABLE).first('status')).toEqual({ status: 'discarded' });
     await expectNoPublication();

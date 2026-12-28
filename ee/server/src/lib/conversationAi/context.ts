@@ -204,7 +204,9 @@ async function readConversationAiSources(
     const row = byId.get(commentId);
     if (!row || typeof row.note !== 'string') continue;
     const conversation = row.conversation_id ? named.get(row.conversation_id) : undefined;
+    // Match the named reader's thread and message visibility before applying audience permissions.
     if (row.conversation_id && (!conversation || !isNamedAudience(conversation.audience) ||
+        row.collaboration_audience !== conversation.audience || !row.is_internal || !row.comment_is_internal ||
         !visibleToAll(conversation.audience))) continue;
     if (!visibleToAll(resolveCommentAudienceForRead(row))) continue;
 
