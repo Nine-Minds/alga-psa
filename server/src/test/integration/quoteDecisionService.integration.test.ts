@@ -225,6 +225,14 @@ describe('decideQuote (alga-2026-0002820 1/6)', () => {
     { fallback: false, redaction: 'client_locations.email', hideClient: false, hideContact: false },
     { fallback: true, redaction: 'clients.billing_email', hideClient: false, hideContact: false },
     { fallback: false, redaction: 'contacts.email', hideClient: false, hideContact: true },
+    ...['quotes.', 'billing.', 'values.quotes.', 'values.billing.'].flatMap((prefix) => [
+      { fallback: false, redaction: `${prefix}billing_email`, hideClient: true, hideContact: false },
+      { fallback: true, redaction: `${prefix}billing_email`, hideClient: false, hideContact: false },
+      { fallback: true, redaction: `${prefix}location_email`, hideClient: true, hideContact: false },
+      { fallback: false, redaction: `${prefix}location_email`, hideClient: false, hideContact: false },
+      { fallback: false, redaction: `${prefix}contact_email`, hideClient: false, hideContact: true },
+      { fallback: true, redaction: `${prefix}contact_email`, hideClient: false, hideContact: true },
+    ]),
     { fallback: true, redaction: 'quotes.description', hideClient: false, hideContact: false },
     { fallback: false, redaction: null, hideClient: false, hideContact: false },
     { fallback: true, redaction: null, hideClient: false, hideContact: false },
@@ -283,9 +291,9 @@ describe('decideQuote (alga-2026-0002820 1/6)', () => {
         for (const output of [data, JSON.stringify(preview), print.mock.calls[0][0]]) {
           expect(output).not.toContain(fallback ? billingEmail : locationEmail);
           const clientEmail = fallback ? locationEmail : billingEmail;
-          if (hideClient) expect(output).not.toContain(clientEmail);
+          if (hideClient) expect.soft(output).not.toContain(clientEmail);
           else expect(output).toContain(clientEmail);
-          if (hideContact) expect(output).not.toContain(contactEmail);
+          if (hideContact) expect.soft(output).not.toContain(contactEmail);
           else expect(output).toContain(contactEmail);
           expect(output.split(description)).toHaveLength(redaction === 'quotes.description' ? 1 : 3);
         }

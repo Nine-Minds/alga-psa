@@ -516,6 +516,10 @@ export const QUOTE_CONVERSION_PREVIEW_DISCOUNT_SOURCE: RedactableRecordSource = 
   },
 };
 
+const quoteRecipientValueAliases = (alias: string) => [alias, `values.${alias}`];
+const quoteRecipientFieldAliases = (field: string) =>
+  [field, `quotes.${field}`, `billing.${field}`].flatMap(quoteRecipientValueAliases);
+
 // Staff and workflow deliveries can combine explicit addresses with the quote
 // contact, billing contact, billing email and billing/default location email.
 // The stored outcome has no field-level provenance for individual addresses.
@@ -523,12 +527,14 @@ const QUOTE_RECIPIENT_SOURCES = [
   ...ids(
     'client_id', 'contact_id', 'billing_contact_id', 'billing_address', 'billing_location_id',
     'location_id', 'location_email', 'email', 'recipient_email', 'contact_email', 'billing_email',
-  ).flatMap(field => [field, `quotes.${field}`, `billing.${field}`]),
-  'clients', 'clients.client_id', 'clients.billing_contact_id', 'clients.billing_address', 'clients.billing_email',
-  'contacts', 'contacts.contact_name_id', 'contacts.email',
-  'client_locations', 'client_locations.location_id', 'client_locations.email',
-  'client_locations.is_billing_address', 'client_locations.is_default',
-].flatMap(alias => [alias, `values.${alias}`]);
+  ).flatMap(quoteRecipientFieldAliases),
+  ...ids(
+    'clients', 'clients.client_id', 'clients.billing_contact_id', 'clients.billing_address', 'clients.billing_email',
+    'contacts', 'contacts.contact_name_id', 'contacts.email',
+    'client_locations', 'client_locations.location_id', 'client_locations.email',
+    'client_locations.is_billing_address', 'client_locations.is_default',
+  ).flatMap(quoteRecipientValueAliases),
+];
 
 // Resolve recipient aliases against their own columns. Activity metadata can
 // contain several of these names at once, so resolving against the metadata
@@ -814,10 +820,11 @@ const QUOTE_RENDER_GROUP_SOURCE: RedactableRecordSource = {
 export type QuoteClientEmailSource = 'billing' | 'location';
 
 const QUOTE_RENDER_BILLING_EMAIL_SOURCES = ids(
-  'billing_email', 'clients', 'clients.billing_email', 'values.clients.billing_email', 'clients.client_id',
+  ...quoteRecipientFieldAliases('billing_email'), 'clients', 'clients.billing_email', 'values.clients.billing_email', 'clients.client_id',
 );
 const QUOTE_RENDER_LOCATION_EMAIL_SOURCES = ids(
-  'location_email', 'client_locations', 'client_locations.email', 'values.client_locations.email', 'client_locations.location_id',
+  ...quoteRecipientFieldAliases('location_email'), 'client_locations', 'client_locations.email',
+  'values.client_locations.email', 'client_locations.location_id',
 );
 
 function quoteRenderClientSource(emailSources: readonly string[]): RedactableRecordSource {
@@ -832,7 +839,7 @@ function quoteRenderClientSource(emailSources: readonly string[]): RedactableRec
 const QUOTE_RENDER_CONTACT_SOURCE: RedactableRecordSource = {
   resource: ['contacts'],
   identifier: [],
-  fields: { email: ids('contact_email', 'values.contacts.email', 'contacts.contact_name_id') },
+  fields: { email: ids(...quoteRecipientFieldAliases('contact_email'), 'values.contacts.email', 'contacts.contact_name_id') },
   derived: {},
 };
 
