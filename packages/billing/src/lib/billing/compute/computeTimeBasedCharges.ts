@@ -123,6 +123,25 @@ export function resolveConfiguredHourlyRate(config?: Pick<HourlyServiceConfigEnt
   return positiveOrUndefined(config?.hourly_rate) ?? positiveOrUndefined(config?.custom_rate);
 }
 
+type AfterHoursTerms = { enable_after_hours_rate?: boolean | null; after_hours_multiplier?: number | string | null };
+
+/**
+ * After-hours terms for one hourly service: its own when enabled, otherwise the
+ * contract line's. Lines made from a template, quote or copy always carry a
+ * service row defaulting to false, so a disabled service row cannot be read as
+ * overriding a line that has the rate switched on.
+ */
+export function resolveAfterHoursTerms(
+  service: AfterHoursTerms | null | undefined,
+  line: AfterHoursTerms | null | undefined,
+): { enabled: boolean; multiplier: number | null } {
+  const terms = service?.enable_after_hours_rate ? service : line;
+  return {
+    enabled: Boolean(terms?.enable_after_hours_rate),
+    multiplier: terms?.after_hours_multiplier == null ? null : Number(terms.after_hours_multiplier),
+  };
+}
+
 /**
  * The persisted contract terms one hourly entry is billed under. The contract
  * line's minimum and rounding are the values the contract screen shows and

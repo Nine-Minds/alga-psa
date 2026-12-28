@@ -382,6 +382,31 @@ describe("Contract charge resolution parity (simulator vs engine dry run)", () =
     expect(persistedAmounts).toEqual(amounts);
   });
 
+  it("applies a line's after-hours rate when its service row is left disabled, and after the line is copied", async () => {
+    // Template, quote and copied lines always carry a service row defaulting to
+    // disabled, while the API writes the setting on the contract line.
+    const contract = await seedParityContract(context, { hourlyMinutes: [60], usageQuantities: [3] });
+    const tenant = context.tenantId;
+    await setHourlyPremium(context, contract, false, null);
+    await setParityBusinessHours(context, "16:00");
+    await moveParityTimeEntries(context, contract, [60]);
+    await context.db("contract_lines").where({ tenant, contract_line_id: contract.hourlyLineId })
+      .update({ enable_after_hours_rate: true, after_hours_multiplier: 1.5 });
+
+    const copied = await context.db.transaction((trx) =>
+      cloneContractLineToContract(trx as never, tenant, contract.hourlyLineId, contract.contractId),
+    );
+    const snapshot = await loadParitySnapshot(context, contract);
+    expect(snapshot.lines.find((line) => line.key === copied.contract_line_id)?.services[0]?.configuration).toMatchObject({
+      enable_after_hours_rate: true, hourly_after_hours_multiplier: 1.5,
+    });
+
+    contract.scenario = { ...snapshot, lines: snapshot.lines.filter((line) => line.key !== copied.contract_line_id) };
+    const result = await compare(context, contract, { hourlyHours: 1 }, { kinds: ["hourly"] });
+    expect(result.engine).toEqual([{ kind: "hourly", serviceId: contract.hourlyServiceId, quantity: 1, net: 7_500 }]);
+    expect(result.simulator).toEqual(result.engine);
+  });
+
   it("uses the SLA policy's assigned schedule and timezone before the tenant default", async () => {
     const contract = await seedParityContract(context, { hourlyMinutes: [60], usageQuantities: [3] });
     await setHourlyPremium(context, contract, true, 2);

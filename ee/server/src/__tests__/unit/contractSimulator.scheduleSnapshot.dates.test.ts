@@ -35,6 +35,7 @@ describe('simulator pricing schedule snapshot calendar dates', () => {
     const lineWhere = vi.fn().mockReturnThis();
     const db = {
       tenantJoin: vi.fn(),
+      tenantJoinFirstMatching: vi.fn((query) => query),
       table: vi.fn((table: string) => ({
         where: table === 'contract_lines' ? lineWhere : vi.fn().mockReturnThis(),
         whereIn: vi.fn().mockReturnThis(),

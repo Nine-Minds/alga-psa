@@ -37,6 +37,7 @@ import {
   type ClientContractServiceConfigDetails,
 } from "@alga-psa/billing/services/clientContractServiceConfigurationService";
 import { loadContractBillingTrace } from "@alga-psa/shared/billingClients/contractBillingTrace";
+import { resolveAfterHoursTerms } from "@alga-psa/billing/lib/billing/compute/computeTimeBasedCharges";
 import { hourlyMinutesOrNull } from "@alga-psa/billing/lib/billing/compute/hourlyTerms";
 import { storedDiscountValueToPolicyValue } from "@alga-psa/billing/lib/billing/compute/contractInvoiceAdjustments";
 import {
@@ -825,13 +826,12 @@ function buildTemplateScenarioLine(
     let configuration: ScenarioServiceConfig;
     if (configurationType === "Hourly") {
       const hourly = config ? hourlyByConfigId.get(config.config_id) : undefined;
+      const afterHours = resolveAfterHoursTerms(hourly, lineRow);
       configuration = {
         configuration_type: "Hourly",
         hourly_rate: toCents(hourly?.hourly_rate) ?? customRate,
-        enable_after_hours_rate: Boolean(hourly?.enable_after_hours_rate ?? lineRow.enable_after_hours_rate),
-        hourly_after_hours_multiplier: hourly?.enable_after_hours_rate == null
-          ? Number(lineRow.after_hours_multiplier) || null
-          : Number(hourly.after_hours_multiplier) || null,
+        enable_after_hours_rate: afterHours.enabled,
+        hourly_after_hours_multiplier: afterHours.multiplier || null,
         minimum_billable_time:
           Number(hourly?.minimum_billable_time ?? 0) || 0,
         round_up_to_nearest:
@@ -1009,13 +1009,12 @@ async function buildScenarioServiceConfig(
         minimum_billable_time?: number | null;
         round_up_to_nearest?: number | null;
       } | null;
+      const afterHours = resolveAfterHoursTerms(hourly, poolContext.lineAfterHours);
       return {
         configuration_type: "Hourly",
         hourly_rate: toCents(hourly?.hourly_rate ?? null),
-        enable_after_hours_rate: Boolean(hourly?.enable_after_hours_rate ?? poolContext.lineAfterHours.enable_after_hours_rate),
-        hourly_after_hours_multiplier: hourly?.enable_after_hours_rate == null
-          ? Number(poolContext.lineAfterHours.after_hours_multiplier) || null
-          : hourly.after_hours_multiplier ?? null,
+        enable_after_hours_rate: afterHours.enabled,
+        hourly_after_hours_multiplier: afterHours.multiplier || null,
         minimum_billable_time: Number(hourly?.minimum_billable_time ?? 0) || 0,
         round_up_to_nearest: Number(hourly?.round_up_to_nearest ?? 0) || 0,
         user_type_rates: (configDetails.userTypeRates ?? []).map((rate) => ({

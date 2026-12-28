@@ -119,6 +119,7 @@ import {
   hasUnitPricedFixedMembers,
   buildChargeComputeTaxContext,
   buildTimeEntryWorkItemSnapshot,
+  resolveAfterHoursTerms,
   type ChargeComputeClient,
   type ChargeComputeTaxContext,
   type LoadedChargeTaxRate,
@@ -6307,6 +6308,7 @@ export class BillingEngine {
         userRateMap.set(rate.user_type, rate.rate);
       }
 
+      const afterHours = resolveAfterHoursTerms(hourlyDetails, plan);
       const combinedConfig = {
         config_id: configDetails.baseConfig.config_id,
         custom_rate: configDetails.baseConfig.custom_rate ?? null,
@@ -6318,10 +6320,8 @@ export class BillingEngine {
             : null,
         minimum_billable_time: hourlyDetails.minimum_billable_time ?? 0,
         round_up_to_nearest: hourlyDetails.round_up_to_nearest ?? 0,
-        enable_after_hours_rate: hourlyDetails.enable_after_hours_rate ?? plan.enable_after_hours_rate,
-        after_hours_multiplier: hourlyDetails.enable_after_hours_rate == null
-          ? plan.after_hours_multiplier
-          : hourlyDetails.after_hours_multiplier,
+        enable_after_hours_rate: afterHours.enabled,
+        after_hours_multiplier: afterHours.multiplier,
       } as const;
 
       serviceConfigMap.set(configDetails.serviceId, {
