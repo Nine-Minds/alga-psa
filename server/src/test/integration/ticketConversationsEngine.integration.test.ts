@@ -1,9 +1,11 @@
 /**
- * T002, T006, T008 and T009 against migrated PostgreSQL.
+ * T002, T006, T008, T009 and T011 against migrated PostgreSQL.
  */
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import knexFactory, { type Knex } from 'knex';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { NextRequest } from 'next/server';
+import { principalApiKeyPrefix } from '@alga-psa/types';
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../test-utils/dbConfig';
 import { insertBoundStripeCustomer } from '../../../test-utils/stripeCustomerFixtures';
 import { registerFeatureFlagChecker } from '@alga-psa/core';
@@ -58,7 +60,10 @@ vi.mock('@alga-psa/db', async (load) => ({
   ...await load<typeof import('@alga-psa/db')>(),
   getConnection: async () => harness.app,
 }));
-vi.mock('@alga-psa/auth', () => import('@alga-psa/auth/withAuth'));
+vi.mock('@alga-psa/auth', async (load) => ({
+  ...await load<typeof import('@alga-psa/auth')>(),
+  ...await import('@alga-psa/auth/withAuth'),
+}));
 vi.mock('../../../../packages/auth/src/lib/getCurrentUser', () => ({
   getCurrentUserWithRevocationCheck: async () => harness.session,
 }));
@@ -1308,5 +1313,201 @@ describe('T009: named publications leave the ticket stream, operations and email
     expect(after).toEqual(before);
     expect((after[9] as Array<{ comment_id: string }>).map((comment) => comment.comment_id).sort())
       .toEqual([native.root, native.reply].sort());
+  });
+});
+
+describe('T011: named conversations through v1 API-key routes', () => {
+  async function apiKey({ tenant, userId }: ConversationActor, purpose = 'general') {
+    const prefix = purpose === 'mobile_session' ? principalApiKeyPrefix('co_managed_seat') : '';
+    const key = prefix + randomBytes(32).toString('hex');
+    await insert('api_keys', {
+      tenant, user_id: userId, api_key: createHash('sha256').update(key).digest('hex'),
+      description: 'T011 ticket conversations', purpose, active: true,
+    });
+    return key;
+  }
+
+  async function routesFor(ticketId: string, key?: string, tenant?: string) {
+    const collection = await import('../../app/api/v1/tickets/[id]/conversations/route');
+    const detail = await import('../../app/api/v1/tickets/[id]/conversations/[conversationId]/route');
+    const messages = await import('../../app/api/v1/tickets/[id]/conversations/[conversationId]/messages/route');
+    const base = `http://localhost/api/v1/tickets/${ticketId}/conversations`;
+    const request = (url: string, method: string, body?: object | string) => new NextRequest(url, {
+      method,
+      headers: {
+        'content-type': 'application/json',
+        ...(key ? { 'x-api-key': key } : {}),
+        ...(tenant ? { 'x-tenant-id': tenant } : {}),
+      },
+      body: typeof body === 'string' ? body : JSON.stringify(body),
+    });
+    return {
+      list: () => collection.GET(request(base, 'GET'), { params: Promise.resolve({ id: ticketId }) }),
+      create: (body: object | string) =>
+        collection.POST(request(base, 'POST', body), { params: Promise.resolve({ id: ticketId }) }),
+      detail: (conversationId: string) =>
+        detail.GET(request(`${base}/${conversationId}`, 'GET'), { params: Promise.resolve({ id: ticketId, conversationId }) }),
+      post: (conversationId: string, body: object | string) =>
+        messages.POST(request(`${base}/${conversationId}/messages`, 'POST', body),
+          { params: Promise.resolve({ id: ticketId, conversationId }) }),
+    };
+  }
+
+  async function responseData(response: Response, status = 200) {
+    const body = await response.json();
+    expect(response.status, JSON.stringify(body)).toBe(status);
+    return body.data;
+  }
+
+  const notFound = { error: { code: 'NOT_FOUND', message: 'Resource not found' } };
+
+  async function expectClosed(routes: Awaited<ReturnType<typeof routesFor>>) {
+    const responses = [
+      await routes.list(), await routes.create('{'), await routes.detail('invalid'),
+      await routes.post('invalid', '{'),
+    ];
+    for (const response of responses) {
+      expect(response.status).toBe(404);
+      expect(await response.json()).toEqual(notFound);
+    }
+  }
+
+  it('creates, lists, reads, publishes and replies through real API-key authentication', async () => {
+    const { tenant, owner, tech, clientId } = await world();
+    const key = await apiKey(tech);
+    const routes = await routesFor(owner.ownerId, key);
+    expect(await responseData(await routes.list())).toEqual([]);
+
+    const creation = { name: '  Private discussion  ', creationOperationId: randomUUID() };
+    const conversation = await responseData(await routes.create(creation), 201);
+    expect(conversation).toMatchObject({
+      name: 'Private discussion', kind: 'internal', audience: 'organization_private',
+      ownerId: owner.ownerId, tenant, createdBy: tech.userId,
+    });
+    expect(await responseData(await routes.create(creation), 201)).toEqual(conversation);
+    expect((await routes.create({ ...creation, name: 'Different' })).status).toBe(409);
+    expect(await responseData(await routes.list())).toEqual([conversation]);
+
+    const { conversationId } = conversation;
+    const rootInput = messageInput('Private message');
+    const root = await responseData(await routes.post(conversationId, rootInput), 201);
+    expect(await responseData(await routes.post(conversationId, rootInput), 201)).toEqual(root);
+    expect((await routes.post(conversationId, { ...rootInput, content: 'Different' })).status).toBe(409);
+    const reply = await responseData(await routes.post(conversationId, {
+      ...messageInput('Private reply'), parentCommentId: root.commentId,
+    }), 201);
+    expect(reply.threadId).toBe(root.threadId);
+
+    const neighbor = await responseData(await routes.create({ ...creation, creationOperationId: randomUUID() }), 201);
+    expect((await routes.post(neighbor.conversationId, { ...messageInput(), parentCommentId: root.commentId })).status).toBe(404);
+    const otherTicket = await createTicket(tenant, clientId);
+    const otherRoutes = await routesFor(otherTicket.ownerId, key, tenant);
+    expect((await otherRoutes.detail(conversationId)).status).toBe(404);
+    expect((await otherRoutes.post(conversationId, messageInput())).status).toBe(404);
+
+    await seedConversationThread(owner, null, null, 'Native message');
+    expect(await responseData(await routes.detail(conversationId))).toEqual({
+      conversation,
+      messages: [
+        expect.objectContaining({ comment_id: root.commentId, parent_comment_id: null, note: rootInput.content, user_id: tech.userId }),
+        expect.objectContaining({ comment_id: reply.commentId, parent_comment_id: root.commentId, note: 'Private reply', user_id: tech.userId }),
+      ],
+    });
+    expect(await responseData(await routes.detail(neighbor.conversationId))).toMatchObject({ messages: [] });
+    expect((await routes.create({ ...creation, tenant: randomUUID() })).status).toBe(400);
+  });
+
+  it('returns neutral 404 before validation when closed and preserves serving when admission ends', async () => {
+    const { tenant, owner, tech } = await world();
+    const key = await apiKey(tech);
+    const routes = await routesFor(owner.ownerId, key);
+    setFlag(false);
+    await expectClosed(routes);
+    await expectClosed(await routesFor('invalid', key));
+    expect((await (await routesFor(owner.ownerId)).list()).status).toBe(401);
+    expect((await (await routesFor(owner.ownerId, randomUUID())).list()).status).toBe(401);
+
+    setFlag(true);
+    const creation = { name: 'Persistent', creationOperationId: randomUUID() };
+    const conversation = await responseData(await routes.create(creation), 201);
+    const { conversationId } = conversation;
+
+    setFlag(false);
+    expect(await responseData(await routes.list())).toEqual([conversation]);
+    expect((await routes.create(creation)).status).toBe(404);
+    const publication = await responseData(await routes.post(conversationId, messageInput()), 201);
+    expect(await responseData(await routes.detail(conversationId))).toMatchObject({
+      messages: [{ comment_id: publication.commentId }],
+    });
+
+    // Forced off wins even if admission and participation would both be true.
+    setFlag(true);
+    process.env.FORCE_CAPABILITIES = 'ticket-conversations:off';
+    await expectClosed(routes);
+    expect((await routes.detail(conversationId)).status).toBe(404);
+    expect((await routes.post(conversationId, messageInput())).status).toBe(404);
+    expect(await rows(tenant)).toHaveLength(1);
+    delete process.env.FORCE_CAPABILITIES;
+    expect(await responseData(await routes.detail(conversationId))).toMatchObject({
+      messages: [{ comment_id: publication.commentId }],
+    });
+  });
+
+  it('limits creation and direct publication to internal kinds while reading stored unavailable kinds', async () => {
+    const { owner, tech } = await world();
+    const routes = await routesFor(owner.ownerId, await apiKey(tech));
+    const creation = { name: 'Vendor', creationOperationId: randomUUID() };
+    for (const kind of ['email', 'unknown']) {
+      expect((await routes.create({ ...creation, kind })).status).toBe(400);
+    }
+    expect(await rows(owner.tenant)).toHaveLength(0);
+    const conversationId = await storeRow(owner, { kind: 'email' });
+    expect(await responseData(await routes.detail(conversationId))).toMatchObject({
+      conversation: { kind: 'email', kindRegistered: false, canPost: false }, messages: [],
+    });
+    expect((await routes.post(conversationId, messageInput())).status).toBe(400);
+  });
+
+  it('enforces ticket scope, read and update permissions, and live-seat audience eligibility', async () => {
+    const tenant = await createTenant();
+    const clientId = await createClient(tenant);
+    const boardId = await createBoard(tenant);
+    const owner = await createTicket(tenant, clientId, boardId);
+    const tech = await createUser(tenant);
+    const routes = await routesFor(owner.ownerId, await apiKey(tech));
+    const createShared = { name: 'Shared', audience: 'shared_it', creationOperationId: randomUUID() };
+    expect((await routes.create(createShared)).status).toBe(403);
+
+    const seat = await makeSeat(tenant, clientId, boardId);
+    const otherSeat = await makeSeat(tenant, await createClient(tenant), boardId);
+    const shared = await responseData(await routes.create(createShared), 201);
+    const secret = await responseData(await routes.create({ name: 'Private', creationOperationId: randomUUID() }), 201);
+    await responseData(await routes.post(secret.conversationId, messageInput('Private content')), 201);
+
+    const seatRoutes = await routesFor(owner.ownerId, await apiKey(seat, 'mobile_session'));
+    expect(await responseData(await seatRoutes.list())).toMatchObject([{ conversationId: shared.conversationId }]);
+    expect((await seatRoutes.detail(secret.conversationId)).status).toBe(404);
+    expect((await seatRoutes.post(secret.conversationId, messageInput())).status).toBe(404);
+    await responseData(await seatRoutes.post(shared.conversationId, messageInput('Seat message')), 201);
+
+    const readOnly = await routesFor(owner.ownerId, await apiKey(await createUser(tenant, ['read'])));
+    expect(await responseData(await readOnly.detail(secret.conversationId))).toMatchObject({
+      conversation: { canPost: false }, messages: [{ note: 'Private content' }],
+    });
+    expect((await readOnly.post(secret.conversationId, messageInput())).status).toBe(403);
+    expect((await readOnly.create({ name: 'Denied', creationOperationId: randomUUID() })).status).toBe(403);
+
+    for (const deniedKey of [
+      await apiKey(await createUser(tenant, [])),
+      await apiKey(otherSeat, 'mobile_session'),
+      await apiKey((await world()).tech),
+    ]) {
+      const deniedRoutes = await routesFor(owner.ownerId, deniedKey);
+      expect(await responseData(await deniedRoutes.list())).toEqual([]);
+      const detail = await deniedRoutes.detail(secret.conversationId);
+      expect(detail.status).toBe(404);
+      expect(await detail.json()).toEqual(notFound);
+      expect((await deniedRoutes.post(secret.conversationId, messageInput())).status).toBe(404);
+    }
   });
 });

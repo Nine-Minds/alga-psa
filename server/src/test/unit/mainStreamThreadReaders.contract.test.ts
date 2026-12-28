@@ -182,8 +182,8 @@ const CONVERSATION_AWARE_READERS: Allowance[] = [
     reason: 'Validates a published parent against the authorized named conversation, ticket and thread audience.',
   },
   {
-    file: 'packages/tickets/src/actions/ticketConversationActions.ts',
-    scope: 'getTicketConversation',
+    file: 'packages/tickets/src/lib/conversations/ticketConversations.ts',
+    scope: 'readTicketConversation',
     reads: 3,
     guards: 0,
     reason: 'Loads messages and their parents only after conversation access is resolved, under the authorized ticket and thread.',

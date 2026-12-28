@@ -192,7 +192,7 @@
     "id": "F022",
     "area": "Internal",
     "description": "Conversations can be listed, read, created and posted to through the REST API",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 10"
     ]
