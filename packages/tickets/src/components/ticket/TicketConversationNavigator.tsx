@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useSearchParams } from 'next/navigation';
-import type { Conversation } from '@alga-psa/conversations';
+import type { Conversation, ConversationAttention } from '@alga-psa/conversations';
+import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { useCapability } from '@alga-psa/ui/hooks/useCapability';
@@ -111,6 +112,7 @@ export function TicketConversationNavigator({ id, ticketId, readOnly, isInDrawer
           ticketId={ticketId}
           namedConversations={namedConversations}
           canStart={admitted && !readOnly}
+          readOnly={readOnly}
           isInDrawer={Boolean(isInDrawer)}
           target={target}
           onSelect={onSelect}
@@ -129,13 +131,15 @@ export function TicketConversationNavigator({ id, ticketId, readOnly, isInDrawer
   );
 }
 
+type AttentionChange = Pick<ConversationAttention, 'follow'> | Pick<ConversationAttention, 'status'>;
 type SelectDestination = (conversationId: string | null, commentId?: string | null) => void;
 
-function ConversationSurface({ id, ticketId, namedConversations, canStart, isInDrawer, target, onSelect }: {
+function ConversationSurface({ id, ticketId, namedConversations, canStart, readOnly, isInDrawer, target, onSelect }: {
   id: string;
   ticketId: string;
   namedConversations: TicketNamedConversationMethods;
   canStart: boolean;
+  readOnly?: boolean;
   isInDrawer: boolean;
   target: TicketConversationLocation;
   onSelect: SelectDestination;
@@ -156,6 +160,43 @@ function ConversationSurface({ id, ticketId, namedConversations, canStart, isInD
   const currentTarget = useRef(target);
   currentTarget.current = target;
   const creationTarget = useRef(target);
+  const [attention, setAttention] = useState<ConversationAttention[]>([]);
+  const [attentionVersion, setAttentionVersion] = useState(0);
+  const pending = useRef(new Set<string>());
+  const [pendingIds, setPendingIds] = useState<ReadonlySet<string>>(new Set());
+
+  const refreshAttention = useCallback(() => setAttentionVersion((version) => version + 1), []);
+  useLayoutEffect(() => {
+    if (rows.length === 0) {
+      setAttention([]);
+      return;
+    }
+    let active = true;
+    namedConversations.getTicketConversationAttention(ticketId).then((result) => {
+      if (active) setAttention(result);
+    }).catch(() => {
+      // Keep the last confirmed state. The next successful read or write refreshes it.
+    });
+    return () => { active = false; };
+  }, [namedConversations, ticketId, rows, attentionVersion]);
+
+  const changeAttention = async (conversationId: string, change: AttentionChange) => {
+    if (pending.current.has(conversationId)) return;
+    pending.current.add(conversationId);
+    setPendingIds(new Set(pending.current));
+    try {
+      const result = 'follow' in change
+        ? await namedConversations.setTicketConversationFollowing(ticketId, conversationId, change.follow === 'on')
+        : await namedConversations.setTicketConversationStatus(ticketId, conversationId, change.status);
+      if (!result.ok) throw new Error(result.code);
+      setAttention((previous) => previous.map((state) =>
+        state.conversationId === conversationId ? { ...state, ...change } : state));
+      refreshAttention();
+    } finally {
+      pending.current.delete(conversationId);
+      setPendingIds(new Set(pending.current));
+    }
+  };
 
   useLayoutEffect(() => {
     alive.current = true;
@@ -192,6 +233,7 @@ function ConversationSurface({ id, ticketId, namedConversations, canStart, isInD
   }, [namedConversations, ticketId, canStart]);
 
   const canCreate = canStart && audiences.length > 0;
+  const attentionById = new Map(attention.map((state) => [state.conversationId, state]));
   const current = rows.find(({ conversationId }) => conversationId === selected);
 
   const handleUnavailable = useCallback(() => {
@@ -208,7 +250,7 @@ function ConversationSurface({ id, ticketId, namedConversations, canStart, isInD
       {(rows.length > 0 || canCreate || listStatus !== 'ready' || (canStart && audienceError)) && (
         <div className="mb-block space-y-head">
           {rows.length > 0 && (
-            <ConversationChoices id={id} rows={rows} selected={selected} onSelect={(value) => {
+            <ConversationChoices id={id} rows={rows} attention={attentionById} selected={selected} onSelect={(value) => {
               if (value !== selected) onSelect(value);
             }} />
           )}
@@ -233,9 +275,7 @@ function ConversationSurface({ id, ticketId, namedConversations, canStart, isInD
         </div>
       )}
       {selected !== null && !unavailable && listStatus === 'error' && (
-        <Button id={`${id}-return`} type="button" variant="outline" onClick={() => onSelect(null)}>
-          {t('navigator.backToTicket')}
-        </Button>
+        <BackNav id={`${id}-return`} backTo="ticket" onBack={() => onSelect(null)} />
       )}
       {unavailable && <DestinationStatus id={id} status="ready" onReturn={() => onSelect(null)} />}
       {selected !== null && !unavailable && listStatus === 'ready' && (
@@ -250,6 +290,11 @@ function ConversationSurface({ id, ticketId, namedConversations, canStart, isInD
             namedConversations={namedConversations}
             onSelect={onSelect}
             onUnavailable={handleUnavailable}
+            attention={attentionById.get(selected)}
+            readOnly={readOnly}
+            pending={pendingIds.has(selected)}
+            onChange={changeAttention}
+            onAcknowledged={refreshAttention}
           />
         ) : <DestinationStatus id={id} status="ready" onReturn={() => onSelect(null)} />
       )}
@@ -275,9 +320,10 @@ function ConversationSurface({ id, ticketId, namedConversations, canStart, isInD
   );
 }
 
-function ConversationChoices({ id, rows, selected, onSelect }: {
+function ConversationChoices({ id, rows, attention, selected, onSelect }: {
   id: string;
   rows: Conversation[];
+  attention: ReadonlyMap<string, ConversationAttention>;
   selected: string | null;
   onSelect: (conversationId: string | null) => void;
 }) {
@@ -297,10 +343,16 @@ function ConversationChoices({ id, rows, selected, onSelect }: {
 
   const choices = [
     { value: TICKET, label: t('navigator.ticket') },
-    ...rows.map((row) => ({
-      value: row.conversationId,
-      label: t('navigator.choice', { name: row.name, kind: kindLabel(t, row.kind), audience: audienceLabel(t, row.audience) }),
-    })),
+    ...rows.map((row) => {
+      const state = attention.get(row.conversationId);
+      const label = [
+        t('navigator.choice', { name: row.name, kind: kindLabel(t, row.kind), audience: audienceLabel(t, row.audience) }),
+        state && state.unreadCount > 0 ? t('navigator.unread', { count: state.unreadCount }) : null,
+        state?.hasDraft ? t('navigator.draft') : null,
+        (state?.status ?? row.status) === 'done' ? t('navigator.done') : null,
+      ].filter(Boolean).join(' · ');
+      return { value: row.conversationId, label };
+    }),
     { value: ALL_ACTIVITY, label: t('navigator.allActivity') },
   ];
   const select = (value: string) => onSelect(value === TICKET ? null : value);
@@ -375,18 +427,59 @@ function DestinationStatus({ id, status, onRetry, onReturn }: {
   }
   return (
     <div className="flex flex-wrap items-center gap-toolbar">
+      <BackNav id={`${id}-return`} backTo="ticket" onBack={onReturn} />
       <p role="alert" className="text-sm text-destructive">
         {t(status === 'error' ? 'navigator.messagesFailed' : 'navigator.readFailed')}
       </p>
       {status === 'error' && (
         <Button id={`${id}-retry-messages`} type="button" variant="outline" onClick={onRetry}>{t('navigator.retry')}</Button>
       )}
-      <Button id={`${id}-return`} type="button" variant="outline" onClick={onReturn}>{t('navigator.backToTicket')}</Button>
     </div>
   );
 }
 
-function ConversationDestination({ id, ticketId, conversationId, commentId, isInDrawer, namedConversations, onSelect, onUnavailable }: {
+function AttentionControls({ id, conversation, attention, pending, onChange }: {
+  id: string;
+  conversation: Conversation;
+  attention: ConversationAttention;
+  pending: boolean;
+  onChange: (conversationId: string, change: AttentionChange) => Promise<void>;
+}) {
+  const { t } = useTranslation('features/tickets');
+  const [changeFailed, setChangeFailed] = useState(false);
+  const following = attention.follow === 'on';
+  const done = attention.status === 'done';
+  const change = async (next: AttentionChange) => {
+    setChangeFailed(false);
+    try {
+      await onChange(conversation.conversationId, next);
+    } catch {
+      setChangeFailed(true);
+    }
+  };
+  return (
+    <>
+      <div className="flex flex-wrap gap-toolbar">
+        <Button id={`${id}-follow`} type="button" variant="outline" disabled={pending}
+          onClick={() => void change({ follow: following ? 'off' : 'on' })}>
+          {t(following ? 'navigator.unfollow' : 'navigator.follow')}
+        </Button>
+        {conversation.canPost && (
+          <Button id={`${id}-status`} type="button" variant="outline" disabled={pending}
+            onClick={() => void change({ status: done ? 'open' : 'done' })}>
+            {t(done ? 'navigator.reopen' : 'navigator.markDone')}
+          </Button>
+        )}
+      </div>
+      {changeFailed && <p role="alert" className="text-sm text-destructive">{t('navigator.attentionFailed')}</p>}
+    </>
+  );
+}
+
+function ConversationDestination({
+  id, ticketId, conversationId, commentId, isInDrawer, namedConversations, onSelect, onUnavailable,
+  attention, readOnly, pending, onChange, onAcknowledged,
+}: {
   id: string;
   ticketId: string;
   conversationId: string;
@@ -395,6 +488,11 @@ function ConversationDestination({ id, ticketId, conversationId, commentId, isIn
   namedConversations: TicketNamedConversationMethods;
   onSelect: SelectDestination;
   onUnavailable: () => void;
+  attention?: ConversationAttention;
+  readOnly?: boolean;
+  pending: boolean;
+  onChange: (conversationId: string, change: AttentionChange) => Promise<void>;
+  onAcknowledged: () => void;
 }) {
   const { t } = useTranslation('features/tickets');
   const { formatDate } = useFormatters();
@@ -431,6 +529,17 @@ function ConversationDestination({ id, ticketId, conversationId, commentId, isIn
     target.scrollIntoView?.({ block: 'center' });
     target.focus({ preventScroll: true });
   }, [detail, commentId]);
+  const acknowledge = namedConversations.acknowledgeTicketConversationMessages;
+  const acknowledged = useRef<typeof detail>(null);
+  useEffect(() => {
+    // All activity is read-only, so only opening a named conversation acknowledges what it displays.
+    // This effect runs after the message list commits, with the IDs from that exact render.
+    if (!detail?.conversation || missing || !detail.entries.length || acknowledged.current === detail) return;
+    acknowledged.current = detail;
+    acknowledge(ticketId, conversationId, detail.entries.map((message) => message.commentId))
+      .then((outcome) => { if (outcome.ok) onAcknowledged(); })
+      .catch(() => { /* Leave unread state intact if acknowledgement fails. */ });
+  }, [acknowledge, conversationId, detail, missing, onAcknowledged, ticketId]);
 
   if (!detail || missing) {
     return <DestinationStatus id={id} status={result.status} onRetry={result.retry} onReturn={() => onSelect(null)} />;
@@ -447,6 +556,9 @@ function ConversationDestination({ id, ticketId, conversationId, commentId, isIn
           <p className="text-sm text-muted-foreground">
             {t('navigator.metadata', { kind: kindLabel(t, conversation.kind), audience: audienceLabel(t, conversation.audience) })}
           </p>
+        )}
+        {conversation && attention && !readOnly && (
+          <AttentionControls id={id} conversation={conversation} attention={attention} pending={pending} onChange={onChange} />
         )}
       </header>
       {entries.length === 0 ? (

@@ -11,6 +11,7 @@ import { randomUUID } from 'node:crypto';
 import { registerAfterCommit, tenantDb, withTransaction } from '@alga-psa/db';
 import { invalidateCapability } from '@alga-psa/core/capability';
 import { isConversationUuid, resolveConversationAccess, type ConversationAccess } from './access';
+import { followAsAuthor } from './attention';
 import { ConversationError } from './errors';
 import { isTicketConversationsOpen, requireTicketConversations } from './gate';
 import { getConversationKind, requireConversationKind } from './kinds';
@@ -61,6 +62,18 @@ export async function listConversations(db: Db, actor: ConversationActor, owner:
   return rows.map((row: any) => toConversation(row, access, available.get(row.kind) === true));
 }
 
+/** Advisory count for closing the owner. Stored email conversations remain readable after downgrade. */
+export async function countOpenEmailConversations(db: Db, actor: ConversationActor, owner: ConversationOwnerRef): Promise<number> {
+  if (!isConversationUuid(owner?.tenant) || !await isTicketConversationsOpen(owner.tenant, 'serve')) return 0;
+  const access = await resolveConversationAccess(owner, actor, { db });
+  if (access.status !== 'allowed') return 0;
+  const row = await readableRows(db, owner, access)
+    .where({ kind: 'email', status: 'open' })
+    .count('* as count')
+    .first();
+  return Number(row?.count ?? 0);
+}
+
 export async function getConversation(db: Db, actor: ConversationActor, owner: ConversationOwnerRef,
   conversationId: string): Promise<Conversation | null> {
   if (!isConversationUuid(owner?.tenant) || !await isTicketConversationsOpen(owner.tenant, 'serve')) return null;
@@ -84,6 +97,19 @@ async function requireAccess(db: Db, actor: ConversationActor, owner: Conversati
  */
 export async function assertConversationPostable(db: Db, actor: ConversationActor, owner: ConversationOwnerRef,
   conversationId: string): Promise<{ conversation: Conversation; kind: ConversationKindDefinition }> {
+  const { conversation, canWrite } = await requireReadableConversation(db, actor, owner, conversationId);
+  if (!canWrite) throw new ConversationError('CONVERSATION_FORBIDDEN');
+  const kind = requireConversationKind(conversation.kind);
+  if (!conversation.kindRegistered) throw new ConversationError('CONVERSATION_KIND_UNAVAILABLE');
+  return { conversation, kind };
+}
+
+/**
+ * The `serve` gate, the access provider and the audience filter for one stored conversation. An
+ * unreadable one is reported exactly as a missing one.
+ */
+export async function requireReadableConversation(db: Db, actor: ConversationActor, owner: ConversationOwnerRef,
+  conversationId: string): Promise<{ conversation: Conversation; canWrite: boolean }> {
   if (!isConversationUuid(owner?.tenant)) throw new ConversationError('CONVERSATION_NOT_FOUND');
   await requireTicketConversations(owner.tenant, 'serve');
   const access = await requireAccess(db, actor, owner);
@@ -91,12 +117,10 @@ export async function assertConversationPostable(db: Db, actor: ConversationActo
     ? await readableRows(db, owner, access).where('conversation_id', conversationId).first()
     : undefined;
   if (!row) throw new ConversationError('CONVERSATION_NOT_FOUND');
-  if (!access.canWrite) throw new ConversationError('CONVERSATION_FORBIDDEN');
-  const kind = requireConversationKind(row.kind);
-  if (kind.isAvailable && !await kind.isAvailable(owner.tenant)) {
-    throw new ConversationError('CONVERSATION_KIND_UNAVAILABLE');
-  }
-  return { conversation: toConversation(row, access, true), kind };
+  return {
+    conversation: toConversation(row, access, await isKindAvailable(row.kind, owner.tenant)),
+    canWrite: access.canWrite,
+  };
 }
 
 /**
@@ -148,6 +172,10 @@ export async function createConversation(db: Db, actor: ConversationActor, owner
       .returning('*');
     if (inserted) {
       await creation?.persist(inserted.conversation_id);
+      await followAsAuthor(trx, {
+        tenant: inserted.tenant, conversationId: inserted.conversation_id, userId: inserted.created_by,
+        ownerType: inserted.owner_type, ownerId: inserted.owner_id,
+      }, now);
       return { conversation: toConversation(inserted, access, true), inserted: true };
     }
 

@@ -1,7 +1,6 @@
 {
   "page": {
     "title": "Wissensdatenbank",
-    "subtitle": "Erstellen und verwalten Sie Wissensdatenbankartikel",
     "actions": {
       "import": "Importieren",
       "newArticle": "Neuer Artikel"
@@ -49,7 +48,6 @@
     }
   },
   "list": {
-    "title": "Artikel der Wissensdatenbank",
     "countSummary": "{{count}} Artikel(s)",
     "itemLabel": "Artikel",
     "empty": "Keine Artikel gefunden",

@@ -359,10 +359,17 @@ the first tenant; until then the capability stays closed.
   the tenant can start new conversations or is still served because it has stored conversations.
 - **Ticket screen (Entry, embedded drawers and Grid):** uses the server's capability decision. The
   navigator lists only readable conversations alongside Ticket and the read-only All activity view.
-  All activity orders authorized messages and replies chronologically and labels their sources.
-  Reply opens the source at the original message. Standalone conversation and message links
-  support reload, Back and Forward. Drawers keep selection in memory. Unavailable conversation
-  and message links show the same message and offer a return to Ticket.
+  Named conversations show the viewer's unread count and personal draft marker, plus the shared Done
+  state. Opening a named conversation acknowledges the messages shown there. Readers can follow or
+  unfollow, and technicians with conversation write access can mark it Done or reopen it. Selecting
+  Ticket opens the existing stream and composer without an unread count.
+  All activity orders authorized messages and replies chronologically and labels their sources. It
+  leaves unread state unchanged. Reply opens the source at the original message. Standalone
+  conversation and message links support reload, Back and Forward. Drawers keep selection in memory.
+  Unavailable conversation and message links show the same message and offer a return to the ticket.
+  Served tenants get an advisory warning during ticket closure when the technician can read
+  open email conversations on that ticket. The warning lookup runs only during closure and never
+  delays or blocks the ticket write.
 - **Ticket REST API:** API-key callers can list, create and read named conversations under
   `/api/v1/tickets/{id}/conversations` and post internal messages or replies under
   `/api/v1/tickets/{id}/conversations/{conversationId}/messages`. The key must belong to an internal
@@ -380,16 +387,15 @@ the first tenant; until then the capability stays closed.
   in the workflow designer and event catalog. Before the first conversation is created, an admitted
   tenant can list conversations via REST and gets an empty list.
 - Turning the flag off stops creation and hides creation controls. A tenant with stored
-  conversations remains served: technicians can still read conversations within their permitted
-  audiences on the ticket screen, including through All activity and direct links. REST callers
-  can still list, read and post. The workflow event remains in the catalog and event history.
-  With the flag off and no stored conversations, all four REST operations return HTTP 404 and
-  the workflow event stays hidden.
+  conversations remains served: the navigator, All activity, direct links, attention controls and
+  close warning stay available within the technician's permissions. REST callers can still list, read
+  and post, and their workflow event remains in the catalog and event history. With the flag off and
+  no stored conversations, all four REST operations return HTTP 404 and the workflow event stays hidden.
 - `FORCE_CAPABILITIES=ticket-conversations:off` closes admission and continued service regardless of
-  the flag or stored conversations. It hides the navigator, stops named-list and activity requests,
-  and disables conversation link resolution. It hides the workflow event and its schema from the
-  catalog and event history, pauses conversation event delivery without losing pending intents,
-  and makes all four REST operations return HTTP 404. Stored data is retained.
+  the flag or stored conversations: it hides the conversation controls and close warning, stops
+  navigator, activity, attention and warning reads, disables conversation link resolution, and hides
+  the workflow event and its schema from the catalog and event history. Delivery pauses with pending
+  intents retained. All four REST operations return HTTP 404. Stored data is retained.
 - Pro parts (email conversations, held-reply release, AI) are also closed by edition and tier:
   `isTicketConversationsProAvailable(tenantId)` from `@alga-psa/licensing` is `false` on Community
   and below Pro. It does not read the flag, and the flag does not open it.

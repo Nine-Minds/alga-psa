@@ -7,8 +7,6 @@
         "description": "Koppel u persoonlike Google- of Microsoft-kalender om u toegewysde skedule-inskrywings te sinchroniseer. Wanneer u ’n gebeurtenis in Alga skep, verskyn dit op u eksterne kalender as dit aan u toegewys is."
       },
       "buttons": {
-        "googleCalendar": "Google Calendar",
-        "outlookCalendar": "Outlook Calendar",
         "addGoogleCalendar": "Voeg Google Calendar by",
         "addOutlookCalendar": "Voeg Outlook Calendar by"
       },
@@ -107,6 +105,9 @@
       },
       "errors": {
         "notAuthorized": "OAuth-magtiging vir hierdie kalenderverskaffer is nog nie voltooi nie. Maak die verskaffer se instellings oop, klik op “Koppel” en sinchroniseer dan weer."
+      },
+      "connection": {
+        "description": "Hoe hierdie kalender gekoppel is, in watter rigting dit sinchroniseer en wanneer dit laas gesinchroniseer het."
       }
     },
     "sync": {

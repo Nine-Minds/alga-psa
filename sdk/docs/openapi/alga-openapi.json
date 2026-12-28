@@ -31068,21 +31068,732 @@
       "WorkV1CreateTimeSheetBody": {
         "type": "object",
         "properties": {
-          "user_id": {
-            "type": "string",
-            "format": "uuid"
-          },
           "period_id": {
             "type": "string",
             "format": "uuid"
           },
-          "status": {
-            "type": "string"
+          "user_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "period_id"
+        ]
+      },
+      "WorkV1UpdateTimeSheetBody": {
+        "type": "object",
+        "properties": {
+          "approval_status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "SUBMITTED",
+              "APPROVED",
+              "CHANGES_REQUESTED"
+            ]
           },
-          "notes": {
+          "change_reason": {
+            "type": "string",
+            "minLength": 1
+          },
+          "detailed_feedback": {
             "type": "string"
           }
         }
+      },
+      "WorkV1TimeSheetResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "period_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "user_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "approval_status": {
+                "type": "string",
+                "enum": [
+                  "DRAFT",
+                  "SUBMITTED",
+                  "APPROVED",
+                  "CHANGES_REQUESTED"
+                ]
+              },
+              "submitted_at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              },
+              "approved_at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              },
+              "approved_by": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uuid"
+              },
+              "approved_via_principal_id": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uuid"
+              },
+              "tenant": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "user_name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "approver_name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "period_start": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              },
+              "period_end": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              },
+              "total_hours": {
+                "type": "number"
+              },
+              "billable_hours": {
+                "type": "number"
+              },
+              "entry_count": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "id",
+              "period_id",
+              "user_id",
+              "approval_status",
+              "submitted_at",
+              "approved_at",
+              "approved_by",
+              "tenant"
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "WorkV1TimeSheetWithDetailsResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "period_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "user_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "approval_status": {
+                "type": "string",
+                "enum": [
+                  "DRAFT",
+                  "SUBMITTED",
+                  "APPROVED",
+                  "CHANGES_REQUESTED"
+                ]
+              },
+              "submitted_at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              },
+              "approved_at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              },
+              "approved_by": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uuid"
+              },
+              "approved_via_principal_id": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uuid"
+              },
+              "tenant": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "user_name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "approver_name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "period_start": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              },
+              "period_end": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              },
+              "total_hours": {
+                "type": "number"
+              },
+              "billable_hours": {
+                "type": "number"
+              },
+              "entry_count": {
+                "type": "number"
+              },
+              "user": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "user_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "first_name": {
+                    "type": "string"
+                  },
+                  "last_name": {
+                    "type": "string"
+                  },
+                  "email": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "user_id",
+                  "first_name",
+                  "last_name",
+                  "email"
+                ]
+              },
+              "approved_by_user": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "user_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "first_name": {
+                    "type": "string"
+                  },
+                  "last_name": {
+                    "type": "string"
+                  },
+                  "email": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "user_id",
+                  "first_name",
+                  "last_name",
+                  "email"
+                ]
+              },
+              "time_period": {
+                "type": "object",
+                "properties": {
+                  "period_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "start_date": {
+                    "type": "string",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                  },
+                  "end_date": {
+                    "type": "string",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                    "description": "Exclusive end of the period: the first day after the period. A period covering Aug 16–22 has end_date 2026-08-23."
+                  },
+                  "is_current": {
+                    "type": "boolean"
+                  },
+                  "is_closed": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "period_id",
+                  "start_date",
+                  "end_date",
+                  "is_current",
+                  "is_closed"
+                ]
+              },
+              "time_entries": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "tenant": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "entry_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "user_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "start_time": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    },
+                    "end_time": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "notes": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "work_item_id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uuid"
+                    },
+                    "billable_duration": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "work_item_type": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "ticket",
+                        "project_task",
+                        "non_billable_category",
+                        "ad_hoc",
+                        "interaction",
+                        "co_managed",
+                        null
+                      ]
+                    },
+                    "approval_status": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "DRAFT",
+                        "SUBMITTED",
+                        "APPROVED",
+                        "REJECTED",
+                        "CHANGES_REQUESTED",
+                        null
+                      ]
+                    },
+                    "time_sheet_id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uuid"
+                    },
+                    "created_at": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    },
+                    "updated_at": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    },
+                    "service_id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uuid"
+                    },
+                    "tax_region": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "invoiced": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "tax_rate_id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uuid"
+                    },
+                    "contract_line_id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uuid"
+                    },
+                    "work_date": {
+                      "type": "string",
+                      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                    },
+                    "work_timezone": {
+                      "type": "string"
+                    },
+                    "created_by": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uuid"
+                    },
+                    "updated_by": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uuid"
+                    },
+                    "contract_line_source": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "explicit",
+                        "auto_unique_service",
+                        "auto_bucket_overlay",
+                        "unresolved",
+                        "reconciled_at_generation",
+                        "auto_billing_profile",
+                        null
+                      ]
+                    },
+                    "contract_line_unresolved_reason": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "ambiguous",
+                        "no_match",
+                        "error",
+                        null
+                      ]
+                    },
+                    "catalog_pricing_acknowledged_at": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    },
+                    "catalog_pricing_acknowledged_by": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uuid"
+                    },
+                    "billing_mode": {
+                      "type": "string",
+                      "enum": [
+                        "commercial",
+                        "operational"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "tenant",
+                    "entry_id",
+                    "user_id",
+                    "start_time",
+                    "end_time",
+                    "notes",
+                    "work_item_id",
+                    "billable_duration",
+                    "work_item_type",
+                    "approval_status",
+                    "time_sheet_id",
+                    "created_at",
+                    "updated_at",
+                    "service_id",
+                    "tax_region",
+                    "invoiced",
+                    "tax_rate_id",
+                    "contract_line_id",
+                    "work_date",
+                    "work_timezone",
+                    "created_by",
+                    "updated_by",
+                    "contract_line_source",
+                    "contract_line_unresolved_reason",
+                    "catalog_pricing_acknowledged_at",
+                    "catalog_pricing_acknowledged_by",
+                    "billing_mode"
+                  ]
+                }
+              },
+              "comments": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "comment_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "time_sheet_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "comment": {
+                      "type": "string"
+                    },
+                    "user_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "user_name": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "is_approver": {
+                      "type": "boolean"
+                    },
+                    "created_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "tenant": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "required": [
+                    "comment_id",
+                    "time_sheet_id",
+                    "comment",
+                    "user_id",
+                    "is_approver",
+                    "created_at",
+                    "tenant"
+                  ]
+                }
+              },
+              "notes": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "note_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "time_sheet_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "submission",
+                        "approval",
+                        "request_changes",
+                        "reverse_approval",
+                        "legacy"
+                      ]
+                    },
+                    "note": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "detail": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "created_by": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uuid"
+                    },
+                    "created_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "tenant": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "user_name": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "note_id",
+                    "time_sheet_id",
+                    "kind",
+                    "note",
+                    "detail",
+                    "created_by",
+                    "created_at",
+                    "tenant"
+                  ]
+                }
+              },
+              "summary": {
+                "type": "object",
+                "properties": {
+                  "total_hours": {
+                    "type": "number"
+                  },
+                  "billable_hours": {
+                    "type": "number"
+                  },
+                  "non_billable_hours": {
+                    "type": "number"
+                  },
+                  "entries_by_type": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "number"
+                    }
+                  },
+                  "entries_by_day": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "number"
+                    }
+                  },
+                  "approval_ready": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "total_hours",
+                  "billable_hours",
+                  "non_billable_hours",
+                  "entries_by_type",
+                  "entries_by_day",
+                  "approval_ready"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "period_id",
+              "user_id",
+              "approval_status",
+              "submitted_at",
+              "approved_at",
+              "approved_by",
+              "tenant"
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
       },
       "WorkV1ApiError": {
         "type": "object",
@@ -40618,6 +41329,375 @@
           "lineId"
         ]
       },
+      "InventoryPurchaseOrderCreateV1": {
+        "type": "object",
+        "properties": {
+          "vendor_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "currency_code": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
+          },
+          "order_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "expected_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ship_to_location_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "quantity_ordered": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 2147483647
+                },
+                "unit_cost": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0
+                },
+                "cost_currency": {
+                  "type": "string",
+                  "pattern": "^[A-Z]{3}$"
+                },
+                "service_id": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "required": [
+                "quantity_ordered",
+                "service_id"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "vendor_id"
+        ],
+        "additionalProperties": false
+      },
+      "InventoryPurchaseOrderLineAddV1": {
+        "type": "object",
+        "properties": {
+          "quantity_ordered": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 2147483647
+          },
+          "unit_cost": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "cost_currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
+          },
+          "service_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "quantity_ordered",
+          "service_id"
+        ],
+        "additionalProperties": false
+      },
+      "InventoryPurchaseOrderLineUpdateV1": {
+        "type": "object",
+        "properties": {
+          "quantity_ordered": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 2147483647
+          },
+          "unit_cost": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "cost_currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
+          }
+        },
+        "additionalProperties": false
+      },
+      "InventoryPurchaseOrderResponseV1": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "tenant": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "po_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "po_number": {
+                "type": "string"
+              },
+              "vendor_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "vendor_name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "draft",
+                  "open",
+                  "partially_received",
+                  "received",
+                  "cancelled"
+                ]
+              },
+              "order_date": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              },
+              "expected_date": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              },
+              "ship_to_location_id": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uuid"
+              },
+              "is_drop_ship": {
+                "type": "boolean"
+              },
+              "drop_ship_client_id": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uuid"
+              },
+              "drop_ship_address": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "additionalProperties": {}
+              },
+              "currency_code": {
+                "type": "string"
+              },
+              "notes": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "created_by": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uuid"
+              },
+              "created_at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              },
+              "updated_at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              },
+              "lines": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "tenant": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "po_line_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "po_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "service_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "service_name": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "sku": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "is_serialized": {
+                      "type": "boolean"
+                    },
+                    "quantity_ordered": {
+                      "type": "integer"
+                    },
+                    "quantity_received": {
+                      "type": "integer"
+                    },
+                    "unit_cost": {
+                      "type": "integer"
+                    },
+                    "cost_currency": {
+                      "type": "string"
+                    },
+                    "vendor_sku": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "source_so_line_id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uuid"
+                    },
+                    "created_at": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    },
+                    "updated_at": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "tenant",
+                    "po_line_id",
+                    "po_id",
+                    "service_id",
+                    "service_name",
+                    "sku",
+                    "is_serialized",
+                    "quantity_ordered",
+                    "quantity_received",
+                    "unit_cost",
+                    "cost_currency",
+                    "vendor_sku",
+                    "source_so_line_id",
+                    "created_at",
+                    "updated_at"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "tenant",
+              "po_id",
+              "po_number",
+              "vendor_id",
+              "vendor_name",
+              "status",
+              "order_date",
+              "expected_date",
+              "ship_to_location_id",
+              "is_drop_ship",
+              "drop_ship_client_id",
+              "drop_ship_address",
+              "currency_code",
+              "notes",
+              "created_by",
+              "created_at",
+              "updated_at",
+              "lines"
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
       "InventoryTransferParamsV1": {
         "type": "object",
         "properties": {
@@ -40680,6 +41760,222 @@
             ]
           }
         }
+      },
+      "InventoryVendorBillParamsV1": {
+        "type": "object",
+        "properties": {
+          "billId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "billId"
+        ]
+      },
+      "InventoryVendorBillListQueryV1": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "default": 1
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 25
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "open",
+              "paid",
+              "void"
+            ]
+          },
+          "vendor_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "po_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "InventoryVendorBillCreateV1": {
+        "type": "object",
+        "properties": {
+          "bill_number": {
+            "type": "string",
+            "minLength": 1
+          },
+          "bill_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "due_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "currency_code": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 3,
+            "pattern": "^[A-Z]{3}$"
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "vendor_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "po_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "service_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "description": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "quantity": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 2147483647
+                },
+                "unit_cost": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "quantity",
+                "unit_cost"
+              ]
+            }
+          }
+        },
+        "required": [
+          "bill_number",
+          "vendor_id"
+        ]
+      },
+      "InventoryVendorBillFromPoV1": {
+        "type": "object",
+        "properties": {
+          "bill_number": {
+            "type": "string",
+            "minLength": 1
+          },
+          "bill_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "due_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "currency_code": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 3,
+            "pattern": "^[A-Z]{3}$"
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "bill_number"
+        ]
+      },
+      "InventoryVendorBillStatusV1": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "open",
+              "paid",
+              "void"
+            ]
+          }
+        },
+        "required": [
+          "status"
+        ]
       },
       "InventoryLooseBodyV1": {
         "type": "object",
@@ -120530,7 +121826,7 @@
       },
       "post": {
         "summary": "Create time sheet",
-        "description": "Creates a time sheet. A time sheet is unique per tenant, effective owner (`user_id`, defaulting to the caller) and `period_id`, in every approval status. The first request returns 201 with a DRAFT sheet; a request for a user and period that already has a sheet returns 409 CONFLICT (\"A time sheet already exists for this user and period\") and changes nothing. To recover, GET /api/v1/time-sheets filtered by `user_id` and `period_id`.",
+        "description": "Creates a time sheet. A time sheet is unique per tenant, effective owner (`user_id`, defaulting to the caller) and `period_id`, in every approval status. The first request returns 201 with a DRAFT sheet. A request for a user and period that already has a sheet returns 409 CONFLICT (\"A time sheet already exists for this user and period\"). To recover, GET /api/v1/time-sheets filtered by `user_id` and `period_id`. Scalar `notes` is unsupported. The API ignores it when supplied and never stores or returns it. Use the comments endpoint for free-form comments and `approval_notes` on the approval endpoint. The `notes` array in the detailed response contains lifecycle history.",
         "tags": [
           "Work Management v1"
         ],
@@ -120559,22 +121855,12 @@
           }
         },
         "responses": {
-          "200": {
-            "description": "Operation succeeded.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/WorkV1ApiSuccess"
-                }
-              }
-            }
-          },
           "201": {
-            "description": "Create-like operation succeeded.",
+            "description": "The created draft time sheet with details.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/WorkV1ApiSuccess"
+                  "$ref": "#/components/schemas/WorkV1TimeSheetWithDetailsResponse"
                 }
               }
             }
@@ -121245,7 +122531,7 @@
       },
       "put": {
         "summary": "Update time sheet",
-        "description": "Updates time sheet UUID.",
+        "description": "Requests a time sheet approval status transition. Requesting CHANGES_REQUESTED requires `change_reason` and accepts `detailed_feedback`. An empty update returns the current sheet if the caller can update it. Scalar `notes` is unsupported. The API ignores it when supplied and never stores or returns it. Use the comments endpoint for free-form comments and `approval_notes` on the approval endpoint.",
         "tags": [
           "Work Management v1"
         ],
@@ -121281,18 +122567,18 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/WorkV1GenericBody"
+                "$ref": "#/components/schemas/WorkV1UpdateTimeSheetBody"
               }
             }
           }
         },
         "responses": {
           "200": {
-            "description": "Operation succeeded.",
+            "description": "The time sheet after the update.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/WorkV1ApiSuccess"
+                  "$ref": "#/components/schemas/WorkV1TimeSheetResponse"
                 }
               }
             }
@@ -145432,6 +146718,109 @@
             }
           }
         }
+      },
+      "post": {
+        "summary": "Create a draft purchase order",
+        "description": "Creates a draft with optional lines. If currency_code is omitted, use the first priced vendor offer among the supplied lines, then the tenant default. Costs are in integer minor units.",
+        "tags": [
+          "Inventory v1"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-scoped": true,
+          "x-auth-mechanism": "x-api-key validated in ApiBaseController.authenticate()",
+          "x-rbac-resource": "purchase_order",
+          "x-rbac-action": "create"
+        },
+        "x-alga-products": [
+          "psa"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InventoryPurchaseOrderCreateV1"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Operation succeeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryPurchaseOrderResponseV1"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request parsing failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryApiErrorV1"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API key missing or invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryApiErrorV1"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Product access, RBAC, or location scope denied.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryApiErrorV1"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Inventory resource not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryApiErrorV1"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Inventory state or uniqueness conflict.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryApiErrorV1"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected controller or service failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryApiErrorV1"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/inventory/purchase-orders/{poId}": {
@@ -145472,6 +146861,665 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/InventoryLooseSuccessV1"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request parsing failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryApiErrorV1"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API key missing or invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryApiErrorV1"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Product access, RBAC, or location scope denied.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryApiErrorV1"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Inventory resource not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryApiErrorV1"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Inventory state or uniqueness conflict.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryApiErrorV1"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected controller or service failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryApiErrorV1"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Delete a draft purchase order",
+        "tags": [
+          "Inventory v1"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-scoped": true,
+          "x-auth-mechanism": "x-api-key validated in ApiBaseController.authenticate()",
+          "x-rbac-resource": "purchase_order",
+          "x-rbac-action": "delete"
+        },
+        "x-alga-products": [
+          "psa"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "poId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Purchase order deleted."
+          },
+          "400": {
+            "description": "Validation or request parsing failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryApiErrorV1"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API key missing or invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryApiErrorV1"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Product access, RBAC, or location scope denied.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryApiErrorV1"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Inventory resource not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryApiErrorV1"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Inventory state or uniqueness conflict.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryApiErrorV1"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected controller or service failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryApiErrorV1"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/inventory/purchase-orders/{poId}/lines": {
+      "post": {
+        "summary": "Add a purchase-order line",
+        "tags": [
+          "Inventory v1"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-scoped": true,
+          "x-auth-mechanism": "x-api-key validated in ApiBaseController.authenticate()",
+          "x-rbac-resource": "purchase_order",
+          "x-rbac-action": "update"
+        },
+        "x-alga-products": [
+          "psa"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "poId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InventoryPurchaseOrderLineAddV1"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Operation succeeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryPurchaseOrderResponseV1"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request parsing failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryApiErrorV1"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API key missing or invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryApiErrorV1"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Product access, RBAC, or location scope denied.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryApiErrorV1"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Inventory resource not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryApiErrorV1"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Inventory state or uniqueness conflict.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryApiErrorV1"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected controller or service failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryApiErrorV1"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/inventory/purchase-orders/{poId}/lines/{lineId}": {
+      "put": {
+        "summary": "Update a purchase-order line",
+        "description": "Supply at least one of quantity_ordered, unit_cost, or cost_currency.",
+        "tags": [
+          "Inventory v1"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-scoped": true,
+          "x-auth-mechanism": "x-api-key validated in ApiBaseController.authenticate()",
+          "x-rbac-resource": "purchase_order",
+          "x-rbac-action": "update"
+        },
+        "x-alga-products": [
+          "psa"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "poId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "lineId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InventoryPurchaseOrderLineUpdateV1"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Operation succeeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryPurchaseOrderResponseV1"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request parsing failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryApiErrorV1"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API key missing or invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryApiErrorV1"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Product access, RBAC, or location scope denied.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryApiErrorV1"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Inventory resource not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryApiErrorV1"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Inventory state or uniqueness conflict.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryApiErrorV1"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected controller or service failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryApiErrorV1"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Remove an unreceived purchase-order line",
+        "tags": [
+          "Inventory v1"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-scoped": true,
+          "x-auth-mechanism": "x-api-key validated in ApiBaseController.authenticate()",
+          "x-rbac-resource": "purchase_order",
+          "x-rbac-action": "update"
+        },
+        "x-alga-products": [
+          "psa"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "poId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "lineId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operation succeeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryPurchaseOrderResponseV1"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request parsing failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryApiErrorV1"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API key missing or invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryApiErrorV1"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Product access, RBAC, or location scope denied.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryApiErrorV1"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Inventory resource not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryApiErrorV1"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Inventory state or uniqueness conflict.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryApiErrorV1"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected controller or service failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryApiErrorV1"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/inventory/purchase-orders/{poId}/submit": {
+      "post": {
+        "summary": "Submit a draft purchase order with lines",
+        "tags": [
+          "Inventory v1"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-scoped": true,
+          "x-auth-mechanism": "x-api-key validated in ApiBaseController.authenticate()",
+          "x-rbac-resource": "purchase_order",
+          "x-rbac-action": "update"
+        },
+        "x-alga-products": [
+          "psa"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "poId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operation succeeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryPurchaseOrderResponseV1"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request parsing failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryApiErrorV1"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API key missing or invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryApiErrorV1"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Product access, RBAC, or location scope denied.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryApiErrorV1"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Inventory resource not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryApiErrorV1"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Inventory state or uniqueness conflict.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryApiErrorV1"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected controller or service failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryApiErrorV1"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/inventory/purchase-orders/{poId}/cancel": {
+      "post": {
+        "summary": "Cancel a purchase order before receipt",
+        "description": "Returns an already cancelled order unchanged.",
+        "tags": [
+          "Inventory v1"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-scoped": true,
+          "x-auth-mechanism": "x-api-key validated in ApiBaseController.authenticate()",
+          "x-rbac-resource": "purchase_order",
+          "x-rbac-action": "update"
+        },
+        "x-alga-products": [
+          "psa"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "poId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operation succeeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryPurchaseOrderResponseV1"
                 }
               }
             }
@@ -145589,6 +147637,686 @@
             }
           }
         },
+        "responses": {
+          "200": {
+            "description": "Operation succeeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryLooseSuccessV1"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request parsing failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryApiErrorV1"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API key missing or invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryApiErrorV1"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Product access, RBAC, or location scope denied.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryApiErrorV1"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Inventory resource not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryApiErrorV1"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Inventory state or uniqueness conflict.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryApiErrorV1"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected controller or service failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryApiErrorV1"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/inventory/vendor-bills": {
+      "get": {
+        "summary": "List vendor bills",
+        "tags": [
+          "Inventory v1"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-scoped": true,
+          "x-auth-mechanism": "x-api-key validated in ApiBaseController.authenticate()",
+          "x-rbac-resource": "vendor_bill",
+          "x-rbac-action": "read"
+        },
+        "x-alga-products": [
+          "psa"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            },
+            "required": false,
+            "name": "page",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            },
+            "required": false,
+            "name": "limit",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "draft",
+                "open",
+                "paid",
+                "void"
+              ]
+            },
+            "required": false,
+            "name": "status",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": false,
+            "name": "vendor_id",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": false,
+            "name": "po_id",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operation succeeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryLooseSuccessV1"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request parsing failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryApiErrorV1"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API key missing or invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryApiErrorV1"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Product access, RBAC, or location scope denied.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryApiErrorV1"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Inventory resource not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryApiErrorV1"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Inventory state or uniqueness conflict.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryApiErrorV1"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected controller or service failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryApiErrorV1"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Create a draft vendor bill",
+        "tags": [
+          "Inventory v1"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-scoped": true,
+          "x-auth-mechanism": "x-api-key validated in ApiBaseController.authenticate()",
+          "x-rbac-resource": "vendor_bill",
+          "x-rbac-action": "create"
+        },
+        "x-alga-products": [
+          "psa"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InventoryVendorBillCreateV1"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Operation succeeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryLooseSuccessV1"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request parsing failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryApiErrorV1"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API key missing or invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryApiErrorV1"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Product access, RBAC, or location scope denied.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryApiErrorV1"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Inventory resource not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryApiErrorV1"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Inventory state or uniqueness conflict.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryApiErrorV1"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected controller or service failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryApiErrorV1"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/inventory/vendor-bills/{billId}": {
+      "get": {
+        "summary": "Get a vendor bill with its lines",
+        "tags": [
+          "Inventory v1"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-scoped": true,
+          "x-auth-mechanism": "x-api-key validated in ApiBaseController.authenticate()",
+          "x-rbac-resource": "vendor_bill",
+          "x-rbac-action": "read"
+        },
+        "x-alga-products": [
+          "psa"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "billId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operation succeeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryLooseSuccessV1"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request parsing failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryApiErrorV1"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API key missing or invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryApiErrorV1"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Product access, RBAC, or location scope denied.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryApiErrorV1"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Inventory resource not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryApiErrorV1"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Inventory state or uniqueness conflict.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryApiErrorV1"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected controller or service failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryApiErrorV1"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/inventory/purchase-orders/{poId}/vendor-bills": {
+      "post": {
+        "summary": "Create a draft vendor bill from received PO quantities",
+        "tags": [
+          "Inventory v1"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-scoped": true,
+          "x-auth-mechanism": "x-api-key validated in ApiBaseController.authenticate()",
+          "x-rbac-resource": "vendor_bill",
+          "x-rbac-action": "create"
+        },
+        "x-alga-products": [
+          "psa"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "poId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InventoryVendorBillFromPoV1"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Operation succeeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryLooseSuccessV1"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request parsing failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryApiErrorV1"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API key missing or invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryApiErrorV1"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Product access, RBAC, or location scope denied.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryApiErrorV1"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Inventory resource not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryApiErrorV1"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Inventory state or uniqueness conflict.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryApiErrorV1"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected controller or service failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryApiErrorV1"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/inventory/vendor-bills/{billId}/status": {
+      "post": {
+        "summary": "Change a vendor bill status",
+        "tags": [
+          "Inventory v1"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-scoped": true,
+          "x-auth-mechanism": "x-api-key validated in ApiBaseController.authenticate()",
+          "x-rbac-resource": "vendor_bill",
+          "x-rbac-action": "update"
+        },
+        "x-alga-products": [
+          "psa"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "billId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InventoryVendorBillStatusV1"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Operation succeeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryLooseSuccessV1"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request parsing failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryApiErrorV1"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API key missing or invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryApiErrorV1"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Product access, RBAC, or location scope denied.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryApiErrorV1"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Inventory resource not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryApiErrorV1"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Inventory state or uniqueness conflict.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryApiErrorV1"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected controller or service failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryApiErrorV1"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/inventory/vendor-bills/aging": {
+      "get": {
+        "summary": "List aging for draft and open vendor bills",
+        "tags": [
+          "Inventory v1"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-scoped": true,
+          "x-auth-mechanism": "x-api-key validated in ApiBaseController.authenticate()",
+          "x-rbac-resource": "vendor_bill",
+          "x-rbac-action": "read"
+        },
+        "x-alga-products": [
+          "psa"
+        ],
         "responses": {
           "200": {
             "description": "Operation succeeded.",

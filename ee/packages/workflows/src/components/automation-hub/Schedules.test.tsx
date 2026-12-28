@@ -152,6 +152,9 @@ vi.mock('@radix-ui/react-dropdown-menu', () => {
   const passthrough = ({ children }: { children: React.ReactNode }) => <div>{children}</div>;
   return {
     Root: passthrough,
+    Group: passthrough,
+    Sub: passthrough,
+    RadioGroup: passthrough,
     Trigger: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
     Portal: passthrough,
     Content: passthrough,

@@ -1410,6 +1410,9 @@
     "account": {
       "userNotLinkedToContact": "Twój użytkownik portalu nie jest powiązany z żadnym kontaktem. Skontaktuj się z pomocą techniczną, jeśli problem się powtarza.",
       "userNotLinkedToClient": "Twój użytkownik portalu nie jest powiązany z żadnym kontem klienta. Skontaktuj się z pomocą techniczną, jeśli problem się powtarza.",
+      "billingProfileAccessDenied": "Nie masz dostępu do tego profilu rozliczeniowego.",
+      "autopayProfileLoadFailed": "Nie udało się wczytać ustawień płatności automatycznych dla profilu rozliczeniowego. Spróbuj ponownie.",
+      "savedPaymentMethodsLoadFailed": "Nie udało się wczytać zapisanych metod płatności. Spróbuj ponownie.",
       "contactNotLinkedToClient": "Twój kontakt nie jest powiązany z żadnym kontem klienta. Skontaktuj się z pomocą techniczną, jeśli problem się powtarza.",
       "clientNotFound": "Nie znaleziono konta klienta. Mogło zostać usunięte lub nie masz już do niego dostępu.",
       "serviceNotFound": "Nie znaleziono usługi lub nie jest już aktywna. Odśwież stronę i spróbuj ponownie.",
@@ -1541,7 +1544,6 @@
       "description": "Co wykazał przegląd lokalizacji, czego nie znaleziono i czego tam nie oczekiwano.",
       "detailTitle": "Audyt lokalizacji",
       "detailSubtitle": "{{location}} — {{date}}",
-      "intro": "Każdy audyt wymienia urządzenia znalezione w lokalizacji oraz te, których nie znaleziono.",
       "empty": "Dostawca nie udostępnił jeszcze żadnego audytu lokalizacji.",
       "emptyRestricted": "Audyt lokalizacji obejmuje wszystkie urządzenia w danej lokalizacji, dlatego jest widoczny tylko dla osób, które mają dostęp do wszystkich urządzeń. Twój dostęp jest ograniczony do części z nich.",
       "truncated": "Wyświetlono {{count}} urządzeń, najpierw brakujące i nieoczekiwane; liczby powyżej obejmują cały audyt.",

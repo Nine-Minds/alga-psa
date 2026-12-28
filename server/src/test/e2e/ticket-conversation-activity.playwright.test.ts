@@ -174,7 +174,7 @@ for (const layout of ['entry', 'grid'] as const) {
       for (const deniedId of [conversationId, randomUUID()]) {
         await page.goto(`${baseUrl}/msp/tickets/${plainTicketId}?conversation=${deniedId}#comment-${commentId}`);
         await expect(page.getByRole('alert').filter({ hasText: neutral })).toHaveText(neutral);
-        await expect(page.getByRole('button', { name: 'Back to Ticket', exact: true })).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Back to ticket', exact: true })).toBeVisible();
         await expect(page.locator(destination)).toHaveCount(0);
         await expect(page.getByRole('navigation', { name: 'Conversations' })).toHaveCount(0);
         await expect(page.getByRole('combobox', { name: 'Conversations' })).toHaveCount(0);

@@ -164,7 +164,8 @@
         "noPermission": {
           "title": "No access to accounting integrations",
           "description": "You do not have permission to view or configure accounting integrations. Ask an administrator for access."
-        }
+        },
+        "title": "Accounting integrations"
       },
       "modules": {
         "tabs": {
@@ -761,7 +762,8 @@
             "info": "For information",
             "warning": "Warning"
           },
-          "title": "Needs attention"
+          "title": "Needs attention",
+          "description": "What stops or weakens the sync right now, most urgent first, each with the step that fixes it."
         },
         "clients": {
           "columns": {
@@ -803,7 +805,9 @@
           "syncFinished": "Sync finished for {{client}}.",
           "syncing": "Syncing…",
           "syncTrackingFailed": "The sync started, but this page could not follow it to completion. Refresh to see its latest result.",
-          "syncWorkerUnavailable": "The sync is queued, but nothing is processing the background queue right now. It will run once the worker is back; if it stays stuck, restart the temporal-worker service."
+          "syncWorkerUnavailable": "The sync is queued, but nothing is processing the background queue right now. It will run once the worker is back; if it stays stuck, restart the temporal-worker service.",
+          "title": "Mapped clients",
+          "description": "The clients that sync with Microsoft Entra and how their last sync went. Sync a client now, preview the changes or unlink it."
         },
         "connection": {
           "changeAction": "Change connection",
@@ -815,7 +819,9 @@
           "rotate": "Rotate credential",
           "validate": "Test connection",
           "validated": "The connection is working.",
-          "validating": "Testing…"
+          "validating": "Testing…",
+          "detailsDescription": "How AlgaPSA reaches Microsoft, and which tenant it is connected to.",
+          "permissionsDescription": "What this connection may read in Microsoft, and what it can never change."
         },
         "errors": {
           "loadFailed": "This screen could not be loaded, so what it shows may be incomplete.",
@@ -852,7 +858,9 @@
             "all": "All runs",
             "manual": "Manual",
             "scheduled": "Scheduled"
-          }
+          },
+          "title": "Sync history",
+          "description": "Every sync run and what it changed. Filter the list and export it as CSV."
         },
         "lastRun": {
           "columns": {
@@ -893,7 +901,8 @@
             "unknown": "Last run {{time}}."
           },
           "title": "Last sync",
-          "unavailable": "The run history could not be read."
+          "unavailable": "The run history could not be read.",
+          "description": "What the most recent sync did for each client: contacts created, linked, changed and made inactive."
         },
         "lead": "{{clients}} clients mapped · connected via {{method}}",
         "overwrites": {
@@ -901,7 +910,8 @@
           "inactivateOff": "Disabled Microsoft accounts are left alone.",
           "inactivateOn": "Disabled Microsoft accounts are marked inactive.",
           "none": "Nothing is overwritten.",
-          "title": "Overwrites allowed"
+          "title": "Overwrites allowed",
+          "description": "The contact fields a sync may replace with the values from Microsoft. Change them on the Field rules tab."
         },
         "schedule": {
           "cadence": {
@@ -930,7 +940,8 @@
           "saveFailed": "Could not save the schedule.",
           "saved": "Schedule saved.",
           "savedPending": "Setting saved. The schedule itself will update when the worker next reconciles.",
-          "title": "Automatic sync"
+          "title": "Automatic sync",
+          "overviewDescription": "Whether all mapped clients sync on a schedule, and how often. Change it on the Sync & schedule tab."
         },
         "sideRail": {
           "runs": "Runs {{cadence}}",
@@ -963,7 +974,7 @@
         "empty": "Confirm a tenant-to-client mapping first; there is nothing to pilot yet.",
         "errors": {
           "loadMappings": "Could not load the mapped clients.",
-          "preflightFailed": "The preview could not be completed.",
+          "preflightFailed": "The preview could not be completed. Run diagnostics to check your Entra connection.",
           "syncFailed": "The sync could not be started."
         },
         "gateNote": "Sync one client first. The rest unlock once its run finishes.",
@@ -1252,7 +1263,8 @@
             "coManagedSeat": "Co-managed seat reconciliation",
             "pendingLinkPromotion": "Pending contact link promotion"
           }
-        }
+        },
+        "description": "Microsoft users the sync could not match to one contact with certainty. Link each to an existing contact, create a new one or dismiss it."
       },
       "settings": {
         "actions": {
@@ -1445,7 +1457,8 @@
           "empty": "No tenants are currently marked as skipped.",
           "noPrimaryDomain": "No primary domain",
           "remap": "Remap",
-          "title": "Skipped tenants"
+          "title": "Skipped tenants",
+          "description": "Microsoft tenants you chose not to map to a client. They stay out of every sync until you remap them."
         },
         "status": {
           "connectionHealth": "Connection health",
@@ -1909,7 +1922,8 @@
             "sameClient": "Choose a different target client.",
             "alreadyMappedSibling": "This client is already mapped to this directory."
           }
-        }
+        },
+        "clientRowDescription": "Choose which of this directory's users and groups belong to this client and how their portal access is managed."
       }
     },
     "google": {
@@ -2635,7 +2649,6 @@
           "capabilitiesHelp": "Only checked services can use this Microsoft app."
         },
         "empty": {
-          "createButton": "Create Microsoft app",
           "descriptionCe": "Create a Microsoft app registration for Outlook email.",
           "descriptionEe": "Create a Microsoft app registration, then choose which services can use it.",
           "title": "No Microsoft apps yet"
@@ -2691,7 +2704,7 @@
           "setDefault": "Set default",
           "storedSecret": "Stored secret",
           "teamsAppIdUri": "Teams application ID URI",
-          "tenantIdLabel": "Microsoft tenant ID:",
+          "tenantIdLabel": "Microsoft tenant ID",
           "updating": "Updating…",
           "enabledCapabilities": "Services this app can handle",
           "noEnabledCapabilities": "No services turned on"
@@ -3808,7 +3821,7 @@
           "devices": "Devices",
           "devicesDescription": "Sync Datto devices into Alga assets for sites with auto-sync turned on.",
           "alerts": "Alerts",
-          "alertsDescription": "Alerts are polled on the schedule configured under Alert automation below. Use Sync alerts to pull open alerts now.",
+          "alertsDescription": "Alerts are polled on the schedule configured under Alert polling below. Use Sync alerts to pull open alerts now.",
           "webhooks": "Webhook (optional fast path)",
           "webhooksDescription": "Polling is the guaranteed path. To get alerts in seconds, add a webhook response action to your Datto monitor policies using the URL, custom header, and body template below.",
           "assetActions": "Asset actions",
@@ -5404,7 +5417,7 @@
       }
     },
     "stripe": {
-      "title": "Stripe Payments",
+      "title": "Stripe payments",
       "description": "Accept credit card payments for your invoices",
       "connected": {
         "title": "Stripe connected",
@@ -5473,7 +5486,8 @@
         "configure": "Configure",
         "selectedAction": "Selected",
         "currentIntegration": "Telephony provider",
-        "changeIntegration": "Choose another"
+        "changeIntegration": "Choose another",
+        "title": "Telephony providers"
       },
       "providers": {
         "teamsPhone": {
@@ -5501,7 +5515,7 @@
           "missingScopes": "Grant the required Zoom Phone scopes.",
           "requestFailed": "The request failed. Try again.",
           "permission": "You need permission to manage system settings.",
-          "heading": "Zoom Phone · Server-to-Server OAuth"
+          "connectionDescription": "The Server-to-Server OAuth app that connects AlgaPSA to your Zoom account, and whether matched calls and voicemails create tickets."
         },
         "threecx": {
           "label": "3CX",
@@ -5533,7 +5547,8 @@
             "lastChecked": "Last checked",
             "notConnectedHint": "Connect the PBX API above to use this feature.",
             "usersBlocked": "The 3CX API app's role cannot read users. Grant it the needed rights in 3CX Admin Console > Integrations > API > (app) > Role.",
-            "contactsBlocked": "The 3CX API app's role cannot manage contacts. Grant it the needed rights in 3CX Admin Console > Integrations > API > (app) > Role."
+            "contactsBlocked": "The 3CX API app's role cannot manage contacts. Grant it the needed rights in 3CX Admin Console > Integrations > API > (app) > Role.",
+            "description": "Connects AlgaPSA to the 3CX Call Control and Configuration APIs. Screen pop, click-to-call, call history import and phonebook sync need this connection."
           },
           "extensions": {
             "title": "Extensions",
@@ -5545,7 +5560,8 @@
             "pbxUser": "PBX user",
             "algaUser": "AlgaPSA user",
             "unmapped": "Not mapped",
-            "auto": "matched by email"
+            "auto": "matched by email",
+            "description": "Match each 3CX extension to an AlgaPSA user, so that a call on that extension is shown to and recorded for that user. Extensions are matched by email where they can be."
           },
           "cdr": {
             "title": "Call history import",
@@ -5583,7 +5599,8 @@
             "email": "Email",
             "number": "Phone number",
             "cancel": "Cancel",
-            "save": "Create contact"
+            "save": "Create contact",
+            "description": "Contacts added from the 3CX client that have no client or no email yet. Choose a client, complete the contact or dismiss it."
           }
         },
         "yeastar": {
@@ -5606,7 +5623,8 @@
             "lastChecked": "Last checked",
             "notConnectedHint": "Connect the PBX API above to use this feature.",
             "unreachable": "AlgaPSA could not reach the PBX address. Calls still journal from the webhook, but recordings, the extension map and click-to-call need the PBX reachable from our servers.",
-            "refused": "The PBX refused these credentials. Check the Client ID and Client Secret of the API application."
+            "refused": "The PBX refused these credentials. Check the Client ID and Client Secret of the API application.",
+            "description": "Connects AlgaPSA to your Yeastar PBX. Recordings, the extension list and click-to-call need this connection."
           },
           "webhook": {
             "title": "Webhook Event Push",
@@ -5618,7 +5636,8 @@
             "notVerified": "Not verified yet",
             "verifiedAt": "Verified",
             "awaiting": "Waiting for the first signed event from the PBX.",
-            "callStatusMonitor": "Ring-time cards need \"Call Status Monitor\" enabled on the PBX trunks. Without it, calls still journal when they end, but nobody sees the incoming-call card."
+            "callStatusMonitor": "Ring-time cards need \"Call Status Monitor\" enabled on the PBX trunks. Without it, calls still journal when they end, but nobody sees the incoming-call card.",
+            "description": "Lets the PBX tell AlgaPSA when a call rings and when it ends, so that calls are recorded and the caller is shown to the technician."
           },
           "extensions": {
             "title": "Extensions",
@@ -5630,7 +5649,8 @@
             "pbxUser": "PBX user",
             "algaUser": "AlgaPSA user",
             "unmapped": "Not mapped",
-            "auto": "matched by email"
+            "auto": "matched by email",
+            "description": "Match each Yeastar extension to an AlgaPSA user, so that a call on that extension is shown to and recorded for that user."
           }
         }
       },
@@ -6113,6 +6133,10 @@
           "remote_refused": "Salesbuildr did not accept the AlgaPSA value.",
           "close_gate": "AlgaPSA could not mark the opportunity as won.",
           "changed_again": "The opportunity changed after it was shown or decided. Check the values and choose again."
+        },
+        "itemDescriptions": {
+          "progress": "Where the opportunity stands on each side.",
+          "value": "What the opportunity is worth on each side."
         }
       },
       "closeRefusals": {
@@ -6123,6 +6147,11 @@
         "title": "Salesbuildr opportunity",
         "nextAction": "Review the opportunity from Salesbuildr"
       }
+    },
+    "setup": {
+      "configure": "Configure",
+      "overview": "Overview",
+      "connection": "Connection"
     }
   },
   "errors": {

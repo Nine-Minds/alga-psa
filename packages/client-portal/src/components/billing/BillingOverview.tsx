@@ -39,6 +39,7 @@ import type { InvoiceViewModel } from '@alga-psa/types';
 import dynamic from 'next/dynamic';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
+import { ListPage, ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
 import { usePortalDateFormatter } from './usePortalDateFormatter';
 import type { BucketUsageHistoryService } from './usageExportCsv';
 
@@ -179,7 +180,7 @@ export default function BillingOverview() {
   // Segment count drives the D6 invisibility rule on the portal (F072/F077): a
   // client with one billing profile sees exactly the portal it saw before.
   const [segmentCount, setSegmentCount] = useState(0);
-  const [autopayEnabled, setAutopayEnabled] = useState(false);
+  const [stripePaymentMethodsVisible, setStripePaymentMethodsVisible] = useState(false);
   const [autopaySettingsLoaded, setAutopaySettingsLoaded] = useState(false);
   const [algaPayAvailable, setAlgaPayAvailable] = useState(false);
   const [algaPayLoaded, setAlgaPayLoaded] = useState(false);
@@ -223,7 +224,7 @@ export default function BillingOverview() {
     };
   }, [algaPayEnabled]);
 
-  const paymentMethodsTabEnabled = autopayEnabled || (algaPayEnabled && algaPayAvailable);
+  const paymentMethodsTabEnabled = stripePaymentMethodsVisible || (algaPayEnabled && algaPayAvailable);
   const paymentMethodsTabLoaded = autopaySettingsLoaded && (!algaPayEnabled || algaPayLoaded);
 
   // Follow the URL when it changes (back/forward, deep links). A click sets the
@@ -338,17 +339,20 @@ export default function BillingOverview() {
           if (isMounted) {
             setSegmentCount(Array.isArray(segments) ? segments.length : 0);
           }
-          const firstProfile = Array.isArray(segments) ? segments[0] : undefined;
-          if (firstProfile) {
-            const autopayProfile = await getClientPortalAutopayProfile(firstProfile.billingProfileId);
-            if (isMounted) setAutopayEnabled(!isBillingActionError(autopayProfile) && autopayProfile?.enabled === true);
-          } else if (isMounted) {
-            setAutopayEnabled(false);
+          const profiles = Array.isArray(segments) ? segments : [];
+          const overviews = await Promise.allSettled(
+            profiles.map(profile => getClientPortalAutopayProfile(profile.billingProfileId)),
+          );
+          // Keep the tab reachable when a read fails so it can show the payment error.
+          if (isMounted) {
+            setStripePaymentMethodsVisible(overviews.some(result =>
+              result.status === 'rejected' || isBillingActionError(result.value) || result.value?.enabled === true,
+            ));
           }
         } catch {
           if (isMounted) {
             setSegmentCount(0);
-            setAutopayEnabled(false);
+            setStripePaymentMethodsVisible(false);
           }
         } finally {
           if (isMounted) setAutopaySettingsLoaded(true);
@@ -727,15 +731,18 @@ export default function BillingOverview() {
     : currentTab;
 
   return (
-    <div id="client-billing-overview" className="space-y-6">
+    <ListPage edge="shell" id="client-billing-overview">
+      <ListPageHeading
+        title={tPortal('nav.billing', { defaultValue: 'Billing' })}
+      />
       {billingError && (
-        <div className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+        <div className="mb-block rounded-md border border-destructive/30 bg-destructive/10 p-tile text-sm text-destructive">
           {billingError}
         </div>
       )}
 
       {externalCredit?.hasExternalCredit && (
-        <Alert id="client-billing-external-credit-notice">
+        <Alert id="client-billing-external-credit-notice" className="mb-block">
           <AlertDescription>
             {t(
               'externalCreditNotice',
@@ -758,6 +765,6 @@ export default function BillingOverview() {
         formatCurrency={formatCurrency}
         formatDate={formatDate}
       />
-    </div>
+    </ListPage>
   );
 }

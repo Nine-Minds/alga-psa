@@ -126,7 +126,7 @@ describe('ThreecxIntegrationSettings', () => {
 
   it('T103: when the provider is available the panel renders', async () => {
     render(<ThreecxIntegrationSettings />);
-    expect(await screen.findByText('3CX')).toBeTruthy();
+    expect(await screen.findByText('Overview')).toBeTruthy();
   });
 
   it('T104/T069: while availability loads and when the tier is below Pro, the panel is hidden', async () => {
@@ -150,7 +150,7 @@ describe('ThreecxIntegrationSettings', () => {
 
   it('T106: shows the endpoint base URL with the tenant slug and a copy button', async () => {
     const { container } = render(<ThreecxIntegrationSettings />);
-    await screen.findByText('3CX');
+    await screen.findByText('Overview');
     await waitFor(() =>
       expect(container.querySelector('#threecx-endpoint-url')?.textContent).toContain('abcdef012345'),
     );
@@ -159,7 +159,7 @@ describe('ThreecxIntegrationSettings', () => {
 
   it('T107: shows the key masked to its last four with a Rotate button', async () => {
     const { container } = render(<ThreecxIntegrationSettings />);
-    await screen.findByText('3CX');
+    await screen.findByText('Overview');
     await waitFor(() =>
       expect(container.querySelector('#threecx-api-key-masked')?.textContent).toContain('wxyz'),
     );
@@ -176,7 +176,7 @@ describe('ThreecxIntegrationSettings', () => {
 
   it('T109: Auto-create tickets calls setTelephonyAutoCreateTickets with provider 3cx', async () => {
     const { container } = render(<ThreecxIntegrationSettings />);
-    await screen.findByText('3CX');
+    await screen.findByText('Overview');
     const toggle = await waitFor(() => {
       const node = container.querySelector('#threecx-auto-ticket-toggle');
       if (!node) throw new Error('toggle not ready');
@@ -219,7 +219,7 @@ describe('ThreecxIntegrationSettings', () => {
   it('T113: without canManage the controls are disabled and the permission message shows', async () => {
     mocks.getCardState.mockResolvedValue(cardState({ canManage: false }));
     const { container } = render(<ThreecxIntegrationSettings />);
-    await screen.findByText('3CX');
+    await screen.findByText('Overview');
     await waitFor(() => expect(container.querySelector('#threecx-permission-message')).toBeTruthy());
     expect((screen.getByRole('button', { name: 'Disable' }) as HTMLButtonElement).disabled).toBe(true);
     expect((screen.getByRole('button', { name: 'Rotate' }) as HTMLButtonElement).disabled).toBe(true);
@@ -237,7 +237,7 @@ describe('ThreecxIntegrationSettings', () => {
       .mockResolvedValueOnce(connectedState)
       .mockReturnValueOnce(reload);
     const { container } = render(<ThreecxIntegrationSettings />);
-    await screen.findByText('3CX');
+    await screen.findByText('Overview');
     await waitFor(() => expect(container.querySelector('#threecx-pbx-section')).toBeTruthy());
     expect(container.querySelector('#threecx-pbx-client-secret')).toBeNull();
     expect(container.querySelector('#threecx-pbx-client-secret-masked')).toBeTruthy();
@@ -263,7 +263,7 @@ describe('ThreecxIntegrationSettings', () => {
 
   it('T220: capability chips read not granted and the dependent sections show the hint when the PBX is not connected', async () => {
     const { container } = render(<ThreecxIntegrationSettings />);
-    await screen.findByText('3CX');
+    await screen.findByText('Overview');
     await waitFor(() => expect(container.querySelector('#threecx-pbx-section')).toBeTruthy());
     expect(container.querySelector('#threecx-pbx-capability-xapi')?.textContent).toContain('not granted');
     expect(container.querySelectorAll('#threecx-pbx-not-connected-hint').length).toBe(3);
@@ -279,7 +279,7 @@ describe('ThreecxIntegrationSettings', () => {
       ],
     }));
     const { container } = render(<ThreecxIntegrationSettings />);
-    await screen.findByText('3CX');
+    await screen.findByText('Overview');
     await waitFor(() => expect(container.querySelector('#threecx-extensions-table')).toBeTruthy());
     expect(container.querySelector('#threecx-extension-row-101')?.className).toContain('badge-warning');
     expect(container.querySelector('#threecx-extension-row-102')?.className).not.toContain('badge-warning');
@@ -290,7 +290,7 @@ describe('ThreecxIntegrationSettings', () => {
   it('T222/T223: call-history and phonebook controls call their actions', async () => {
     mocks.getCardState.mockResolvedValue(cardState({ pbx: connectedPbx() }));
     const { container } = render(<ThreecxIntegrationSettings />);
-    await screen.findByText('3CX');
+    await screen.findByText('Overview');
     await waitFor(() => expect(container.querySelector('#threecx-cdr-toggle')).toBeTruthy());
     fireEvent.click(container.querySelector('#threecx-cdr-toggle')!);
     await waitFor(() => expect(mocks.ok).toHaveBeenCalledWith({ enabled: true, lookbackDays: 30 }));
@@ -314,7 +314,7 @@ describe('ThreecxIntegrationSettings', () => {
       ],
     });
     const { container } = render(<ThreecxIntegrationSettings />);
-    await screen.findByText('3CX');
+    await screen.findByText('Overview');
     await waitFor(() => expect(container.querySelector('#threecx-contact-queue-row-c1')).toBeTruthy());
     expect(container.querySelector('#threecx-contact-queue-row-p1')).toBeTruthy();
     fireEvent.click(await idleButton('Apply'));
@@ -342,7 +342,7 @@ describe('ThreecxIntegrationSettings', () => {
     };
     mocks.listQueue.mockResolvedValueOnce(queue);
     const { container } = render(<ThreecxIntegrationSettings />);
-    await screen.findByText('3CX');
+    await screen.findByText('Overview');
     await waitFor(() => expect(container.querySelector('#threecx-contact-queue-row-c1')).toBeTruthy());
 
     let releaseReload!: () => void;
@@ -365,7 +365,7 @@ describe('ThreecxIntegrationSettings', () => {
   it('T225: the template-stale hint shows when the uploaded version is older than the current one', async () => {
     mocks.getCardState.mockResolvedValue(cardState({ templateVersion: 1, currentTemplateVersion: 2 }));
     const { container } = render(<ThreecxIntegrationSettings />);
-    await screen.findByText('3CX');
+    await screen.findByText('Overview');
     await waitFor(() => expect(container.querySelector('#threecx-template-stale')).toBeTruthy());
   });
 
@@ -373,7 +373,7 @@ describe('ThreecxIntegrationSettings', () => {
     mocks.getCardState.mockResolvedValue(cardState({ pbx: connectedPbx() }));
     mocks.ok.mockResolvedValueOnce({ success: false, error: 'PBX GET /Users failed (403): Forbidden' });
     const { container } = render(<ThreecxIntegrationSettings />);
-    await screen.findByText('3CX');
+    await screen.findByText('Overview');
     fireEvent.click(await idleButton('Sync from PBX'));
     await waitFor(() => expect(container.querySelector('#threecx-extensions-error')).toBeTruthy());
     // The action's reload ran and succeeded; the error must survive it.
@@ -392,7 +392,7 @@ describe('ThreecxIntegrationSettings', () => {
   it('shows a getThreecxCardState failure as a state error, not as an action error', async () => {
     mocks.getCardState.mockResolvedValueOnce(cardState());
     const { container } = render(<ThreecxIntegrationSettings />);
-    await screen.findByText('3CX');
+    await screen.findByText('Overview');
     mocks.getCardState.mockResolvedValue(cardState({ success: false, error: 'state load failed' }));
     fireEvent.click(screen.getByRole('button', { name: 'Rotate' }));
     await waitFor(() => expect(container.querySelector('#threecx-state-error')?.textContent).toContain('state load failed'));
@@ -401,7 +401,7 @@ describe('ThreecxIntegrationSettings', () => {
   it('says 3CX returned no enabled users after a sync, and keeps the never-synced text distinct', async () => {
     mocks.getCardState.mockResolvedValue(cardState({ pbx: connectedPbx(), extensionsSyncedAt: '2026-09-15T10:00:00Z' }));
     const synced = render(<ThreecxIntegrationSettings />);
-    await screen.findByText('3CX');
+    await screen.findByText('Overview');
     await waitFor(() => expect(synced.container.querySelector('#threecx-extensions-empty-synced')).toBeTruthy());
     expect(synced.container.querySelector('#threecx-extensions-empty-synced')?.textContent).toContain('3CX returned no enabled users');
     expect(synced.container.querySelector('#threecx-extensions-empty')).toBeNull();
@@ -428,7 +428,7 @@ describe('ThreecxIntegrationSettings', () => {
       },
     }));
     const { container } = render(<ThreecxIntegrationSettings />);
-    await screen.findByText('3CX');
+    await screen.findByText('Overview');
     const sync = await screen.findByRole('button', { name: /Sync from PBX/ });
     expect((sync as HTMLButtonElement).disabled).toBe(true);
     expect(container.querySelector('#threecx-extensions-sync-disabled-reason')?.textContent).toBe(usersReason);
@@ -441,7 +441,7 @@ describe('ThreecxIntegrationSettings', () => {
   it('treats state saved before role probing (no users/contacts) as enabled', async () => {
     mocks.getCardState.mockResolvedValue(cardState({ pbx: connectedPbx() }));
     const { container } = render(<ThreecxIntegrationSettings />);
-    await screen.findByText('3CX');
+    await screen.findByText('Overview');
     expect((await idleButton('Sync from PBX')).disabled).toBe(false);
     expect((await idleButton('Push now')).disabled).toBe(false);
     expect(container.querySelector('#threecx-extensions-sync-disabled-reason')).toBeNull();

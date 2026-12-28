@@ -65,14 +65,19 @@ describe('tenant table manifest golden order', () => {
     }));
   });
 
-  it('has 705 unique ordered names, including tenant exports, contact group memberships, report schedules, assignment-scoped recurring-unit revisions, multi-segment recurring-unit adjustments, catalog price books, call ticket claims, pending Zoom Phone media, comment attachment drafts, comment time entry links, board notification rule escalations, knowledge base article client restrictions, asset checkout settings, the AlgaPay persistence tables, the close-delivery ledger, saved source connections, conversation file tables, tenant payment terms, task description upload sessions, template task images, Entra contact link transitions, Entra legacy co-managed seat reviews, Entra transition pending effects, the Salesbuildr connection and its inbound records, invoice copy recipients and named ticket conversations', () => {
+  it('has 708 unique ordered names, including tenant exports, contact group memberships, report schedules, assignment-scoped recurring-unit revisions, multi-segment recurring-unit adjustments, catalog price books, call ticket claims, pending Zoom Phone media, comment attachment drafts, comment time entry links, board notification rule escalations, knowledge base article client restrictions, asset checkout settings, the AlgaPay persistence tables, the close-delivery ledger, saved source connections, conversation file tables, tenant payment terms, task description upload sessions, template task images, Entra contact link transitions, Entra legacy co-managed seat reviews, Entra transition pending effects, the Salesbuildr connection and its inbound records, invoice copy recipients and named ticket conversations', () => {
     const order = tenantDeletionOrder();
-    expect(order).toHaveLength(705);
-    expect(new Set(order).size).toBe(705);
+    expect(order).toHaveLength(708);
+    expect(new Set(order).size).toBe(708);
     expect(order).toContain('conversation_drafts');
     expect(order.indexOf('conversation_drafts')).toBeLessThan(order.indexOf('conversations'));
+    expect(order).toContain('conversation_ai_runs');
     expect(order).toContain('conversation_message_publications');
     expect(order.indexOf('conversation_message_publications')).toBeLessThan(order.indexOf('conversations'));
+    for (const table of ['conversation_message_events', 'conversation_participants']) {
+      expect(order).toContain(table);
+      expect(order.indexOf(table)).toBeLessThan(order.indexOf('conversations'));
+    }
     for (const parent of ['contacts', 'client_portal_visibility_groups']) {
       expect(order.indexOf('client_portal_visibility_group_contacts')).toBeLessThan(order.indexOf(parent));
     }

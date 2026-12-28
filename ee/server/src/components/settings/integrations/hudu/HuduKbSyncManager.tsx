@@ -13,13 +13,18 @@
  */
 
 import React, { useCallback, useEffect, useState, useTransition } from 'react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
-import { BookOpen, ExternalLink, RefreshCw, Save } from 'lucide-react';
+import {
+  SettingsField,
+  SettingsRow,
+  SettingsSection,
+  SettingsSwitchField,
+} from '@alga-psa/ui/components/SettingsSection';
+import { ExternalLink, RefreshCw, Save } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   clearHuduKbMapping,
@@ -240,19 +245,18 @@ export default function HuduKbSyncManager() {
 
   if (isLoading) {
     return (
-      <Card id="hudu-kb-sync-manager">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <BookOpen className="h-5 w-5" />
-            {t('integrations.hudu.kbSync.title', { defaultValue: 'Knowledge base sync' })}
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="flex items-center justify-center py-8 text-muted-foreground">
-            {t('integrations.hudu.kbSync.loading', { defaultValue: 'Loading knowledge base settings...' })}
-          </div>
-        </CardContent>
-      </Card>
+      <SettingsSection
+        id="hudu-kb-sync-manager"
+        title={t('integrations.hudu.kbSync.title', { defaultValue: 'Knowledge base sync' })}
+        description={t('integrations.hudu.kbSync.description', {
+          defaultValue:
+            'Sync Hudu articles with AlgaPSA knowledge base articles. Hudu-hosted images stay as links, and blocks Hudu cannot represent are flattened to text when pushing.',
+        })}
+      >
+        <div className="text-sm text-muted-foreground">
+          {t('integrations.hudu.kbSync.loading', { defaultValue: 'Loading knowledge base settings...' })}
+        </div>
+      </SettingsSection>
     );
   }
 
@@ -296,298 +300,282 @@ export default function HuduKbSyncManager() {
   ];
 
   return (
-    <Card id="hudu-kb-sync-manager">
-      <CardHeader>
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <CardTitle className="flex items-center gap-2">
-              <BookOpen className="h-5 w-5" />
-              {t('integrations.hudu.kbSync.title', { defaultValue: 'Knowledge base sync' })}
-            </CardTitle>
-            <CardDescription>
-              {t('integrations.hudu.kbSync.description', {
-                defaultValue:
-                  'Sync Hudu articles with AlgaPSA knowledge base articles. Hudu-hosted images stay as links, and blocks Hudu cannot represent are flattened to text when pushing.',
-              })}
-            </CardDescription>
-          </div>
-          <Switch
-            id="hudu-kb-sync-enabled"
-            checked={settings.enabled}
-            onCheckedChange={(enabled) => setSettings((prev) => ({ ...prev, enabled }))}
-            disabled={busy}
-          />
-        </div>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        {successMessage && (
-          <Alert id="hudu-kb-sync-success" variant="success">
-            <AlertDescription>{successMessage}</AlertDescription>
-          </Alert>
-        )}
-        {error && (
-          <Alert id="hudu-kb-sync-error" variant="destructive">
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
-        )}
-        {runIssues.length > 0 && (
-          <Alert id="hudu-kb-sync-issues" variant="warning">
-            <AlertDescription>
-              <p className="font-medium">
-                {t('integrations.hudu.kbSync.issuesTitle', {
-                  defaultValue: 'Some articles could not be synced:',
-                })}
-              </p>
-              <ul className="mt-1 list-disc space-y-1 pl-5">
-                {runIssues.map((issue, index) => (
-                  <li key={issue} id={`hudu-kb-sync-issue-${index}`} className="text-xs">
-                    {issue}
-                  </li>
-                ))}
-              </ul>
-            </AlertDescription>
-          </Alert>
-        )}
-
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-1">
-            <p className="text-sm font-medium">
-              {t('integrations.hudu.kbSync.directionLabel', { defaultValue: 'Direction' })}
-            </p>
-            <CustomSelect
-              id="hudu-kb-sync-direction"
-              options={directionOptions}
-              value={settings.direction}
-              onValueChange={(value) =>
-                setSettings((prev) => ({ ...prev, direction: value as HuduKbSyncSettings['direction'] }))
-              }
-              disabled={busy}
-              className="w-full"
-            />
-          </div>
-          <div className="space-y-1">
-            <p className="text-sm font-medium">
-              {t('integrations.hudu.kbSync.newStatusLabel', { defaultValue: 'New articles arrive as' })}
-            </p>
-            <CustomSelect
-              id="hudu-kb-sync-new-status"
-              options={newStatusOptions}
-              value={settings.new_article_status}
-              onValueChange={(value) =>
-                setSettings((prev) => ({
-                  ...prev,
-                  new_article_status: value as HuduKbSyncSettings['new_article_status'],
-                }))
-              }
-              disabled={busy}
-              className="w-full"
-            />
-          </div>
-          <div className="space-y-1">
-            <p className="text-sm font-medium">
-              {t('integrations.hudu.kbSync.newAudienceLabel', { defaultValue: 'New article audience' })}
-            </p>
-            <CustomSelect
-              id="hudu-kb-sync-new-audience"
-              options={newAudienceOptions}
-              value={settings.new_article_audience}
-              onValueChange={(value) =>
-                setSettings((prev) => ({
-                  ...prev,
-                  new_article_audience: value as HuduKbSyncSettings['new_article_audience'],
-                }))
-              }
-              disabled={busy}
-              className="w-full"
-            />
-          </div>
-        </div>
-
-        <Alert id="hudu-kb-sync-new-article-hint" variant="info">
+    <SettingsSection
+      id="hudu-kb-sync-manager"
+      title={t('integrations.hudu.kbSync.title', { defaultValue: 'Knowledge base sync' })}
+      description={t('integrations.hudu.kbSync.description', {
+        defaultValue:
+          'Sync Hudu articles with AlgaPSA knowledge base articles. Hudu-hosted images stay as links, and blocks Hudu cannot represent are flattened to text when pushing.',
+      })}
+      actions={(
+        <Switch
+          id="hudu-kb-sync-enabled"
+          checked={settings.enabled}
+          aria-label={t('integrations.hudu.kbSync.title', { defaultValue: 'Knowledge base sync' })}
+          onCheckedChange={(enabled) => setSettings((prev) => ({ ...prev, enabled }))}
+          disabled={busy}
+        />
+      )}
+    >
+      {successMessage && (
+        <Alert id="hudu-kb-sync-success" variant="success">
+          <AlertDescription>{successMessage}</AlertDescription>
+        </Alert>
+      )}
+      {error && (
+        <Alert id="hudu-kb-sync-error" variant="destructive">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      )}
+      {runIssues.length > 0 && (
+        <Alert id="hudu-kb-sync-issues" variant="warning">
           <AlertDescription>
-            {settings.new_article_status === 'published' && settings.new_article_audience === 'client'
-              ? t('integrations.hudu.kbSync.newArticlePublishedClientHint', {
-                  defaultValue:
-                    'Imported articles go live in the client portal straight away, for the one client whose Hudu company they came from — nobody reviews them first. Central-KB articles carry no client restriction, so every portal user would see those.',
-                })
-              : t('integrations.hudu.kbSync.newArticleHint', {
-                  defaultValue:
-                    "An imported article is restricted to the AlgaPSA client its Hudu company is mapped to, so switching it to the client audience later shows it to that client only. These settings apply to NEW imports; a later sync updates the title and body and never changes an article's status, audience, restriction, category or slug.",
-                })}
+            <p className="font-medium">
+              {t('integrations.hudu.kbSync.issuesTitle', {
+                defaultValue: 'Some articles could not be synced:',
+              })}
+            </p>
+            <ul className="mt-1 list-disc space-y-1 pl-5">
+              {runIssues.map((issue, index) => (
+                <li key={issue} id={`hudu-kb-sync-issue-${index}`} className="text-xs">
+                  {issue}
+                </li>
+              ))}
+            </ul>
           </AlertDescription>
         </Alert>
+      )}
 
-        {settings.direction === 'two_way' && (
-          <Alert id="hudu-kb-sync-conflict-hint" variant="info">
-            <AlertDescription>
-              {t('integrations.hudu.kbSync.conflictHint', {
+      <SettingsField
+        label={t('integrations.hudu.kbSync.directionLabel', { defaultValue: 'Direction' })}
+        htmlFor="hudu-kb-sync-direction"
+      >
+        <CustomSelect
+          id="hudu-kb-sync-direction"
+          options={directionOptions}
+          value={settings.direction}
+          onValueChange={(value) =>
+            setSettings((prev) => ({ ...prev, direction: value as HuduKbSyncSettings['direction'] }))
+          }
+          disabled={busy}
+        />
+      </SettingsField>
+      <SettingsField
+        label={t('integrations.hudu.kbSync.newStatusLabel', { defaultValue: 'New articles arrive as' })}
+        htmlFor="hudu-kb-sync-new-status"
+      >
+        <CustomSelect
+          id="hudu-kb-sync-new-status"
+          options={newStatusOptions}
+          value={settings.new_article_status}
+          onValueChange={(value) =>
+            setSettings((prev) => ({
+              ...prev,
+              new_article_status: value as HuduKbSyncSettings['new_article_status'],
+            }))
+          }
+          disabled={busy}
+        />
+      </SettingsField>
+      <SettingsField
+        label={t('integrations.hudu.kbSync.newAudienceLabel', { defaultValue: 'New article audience' })}
+        htmlFor="hudu-kb-sync-new-audience"
+      >
+        <CustomSelect
+          id="hudu-kb-sync-new-audience"
+          options={newAudienceOptions}
+          value={settings.new_article_audience}
+          onValueChange={(value) =>
+            setSettings((prev) => ({
+              ...prev,
+              new_article_audience: value as HuduKbSyncSettings['new_article_audience'],
+            }))
+          }
+          disabled={busy}
+        />
+      </SettingsField>
+
+      <Alert id="hudu-kb-sync-new-article-hint" variant="info">
+        <AlertDescription>
+          {settings.new_article_status === 'published' && settings.new_article_audience === 'client'
+            ? t('integrations.hudu.kbSync.newArticlePublishedClientHint', {
                 defaultValue:
-                  'When both sides change the same article, nothing is written. The link is flagged below and waits for you to choose which side to keep.',
+                  'Imported articles go live in the client portal straight away, for the one client whose Hudu company they came from — nobody reviews them first. Central-KB articles carry no client restriction, so every portal user would see those.',
+              })
+            : t('integrations.hudu.kbSync.newArticleHint', {
+                defaultValue:
+                  "An imported article is restricted to the AlgaPSA client its Hudu company is mapped to, so switching it to the client audience later shows it to that client only. These settings apply to NEW imports; a later sync updates the title and body and never changes an article's status, audience, restriction, category or slug.",
               })}
-            </AlertDescription>
-          </Alert>
-        )}
+        </AlertDescription>
+      </Alert>
 
-        {toggleRows.map((row) => (
-          <div key={row.id} className="flex items-center justify-between gap-4 rounded-md border p-3">
-            <div>
-              <p className="text-sm font-medium">{row.label}</p>
-              <p className="text-xs text-muted-foreground">{row.hint}</p>
-            </div>
-            <Switch
-              id={row.id}
-              checked={settings[row.key] === true}
-              onCheckedChange={(checked) => setSettings((prev) => ({ ...prev, [row.key]: checked }))}
-              disabled={busy}
-            />
-          </div>
-        ))}
+      {settings.direction === 'two_way' && (
+        <Alert id="hudu-kb-sync-conflict-hint" variant="info">
+          <AlertDescription>
+            {t('integrations.hudu.kbSync.conflictHint', {
+              defaultValue:
+                'When both sides change the same article, nothing is written. The link is flagged below and waits for you to choose which side to keep.',
+            })}
+          </AlertDescription>
+        </Alert>
+      )}
 
-        <div className="flex flex-wrap items-center justify-end gap-2 border-t pt-4">
-          <Button id="hudu-kb-sync-run-btn" size="sm" variant="outline" onClick={handleRun} disabled={busy}>
-            <RefreshCw className={`mr-2 h-4 w-4 ${isRunning ? 'animate-spin' : ''}`} />
-            {isRunning
-              ? t('integrations.hudu.kbSync.buttons.running', { defaultValue: 'Syncing...' })
-              : t('integrations.hudu.kbSync.buttons.run', { defaultValue: 'Sync knowledge base now' })}
-          </Button>
-          <Button id="hudu-kb-sync-save-btn" size="sm" onClick={handleSave} disabled={busy}>
-            <Save className="mr-2 h-4 w-4" />
-            {isSaving
-              ? t('common:actions.saving')
-              : t('integrations.hudu.kbSync.buttons.save', { defaultValue: 'Save knowledge base sync' })}
-          </Button>
-        </div>
+      {toggleRows.map((row) => (
+        <SettingsSwitchField
+          key={row.id}
+          id={row.id}
+          checked={settings[row.key] === true}
+          onCheckedChange={(checked) => setSettings((prev) => ({ ...prev, [row.key]: checked }))}
+          label={row.label}
+          help={row.hint}
+          disabled={busy}
+        />
+      ))}
 
-        {mappings.length > 0 && (
-          <div className="rounded-lg border">
-            <table id="hudu-kb-mappings-table" className="w-full text-sm">
-              <thead>
-                <tr className="border-b bg-muted/50 text-left">
-                  <th className="px-4 py-2 font-medium">
-                    {t('integrations.hudu.kbSync.table.document', { defaultValue: 'Article' })}
-                  </th>
-                  <th className="px-4 py-2 font-medium">
-                    {t('integrations.hudu.kbSync.table.article', { defaultValue: 'Hudu article' })}
-                  </th>
-                  <th className="px-4 py-2 font-medium">
-                    {t('integrations.hudu.kbSync.table.status', { defaultValue: 'Status' })}
-                  </th>
-                  <th className="px-4 py-2" />
-                </tr>
-              </thead>
-              <tbody className="divide-y">
-                {mappings.map((mapping) => (
-                  <tr key={mapping.mapping_id} id={`hudu-kb-mapping-${mapping.mapping_id}`}>
-                    <td className="px-4 py-2 font-medium">
-                      {mapping.document_name ?? mapping.document_id}
-                    </td>
-                    <td className="px-4 py-2">
-                      {mapping.url ? (
-                        <a
-                          id={`hudu-kb-mapping-link-${mapping.mapping_id}`}
-                          href={mapping.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 text-[rgb(var(--color-primary-600))] hover:underline"
-                        >
-                          {mapping.hudu_article_name ?? mapping.hudu_article_id}
-                          <ExternalLink className="h-3.5 w-3.5 shrink-0" />
-                        </a>
-                      ) : (
-                        <span>{mapping.hudu_article_name ?? mapping.hudu_article_id}</span>
+      <SettingsRow>
+        <Button id="hudu-kb-sync-run-btn" size="sm" variant="outline" onClick={handleRun} disabled={busy}>
+          <RefreshCw className={`mr-2 h-4 w-4 ${isRunning ? 'animate-spin' : ''}`} />
+          {isRunning
+            ? t('integrations.hudu.kbSync.buttons.running', { defaultValue: 'Syncing...' })
+            : t('integrations.hudu.kbSync.buttons.run', { defaultValue: 'Sync knowledge base now' })}
+        </Button>
+        <Button id="hudu-kb-sync-save-btn" size="sm" onClick={handleSave} disabled={busy}>
+          <Save className="mr-2 h-4 w-4" />
+          {isSaving
+            ? t('common:actions.saving')
+            : t('integrations.hudu.kbSync.buttons.save', { defaultValue: 'Save knowledge base sync' })}
+        </Button>
+      </SettingsRow>
+
+      {mappings.length > 0 && (
+        <div className="overflow-x-auto rounded-lg border">
+          <table id="hudu-kb-mappings-table" className="w-full text-sm">
+            <thead>
+              <tr className="border-b bg-muted/50 text-left">
+                <th className="px-4 py-2 font-medium">
+                  {t('integrations.hudu.kbSync.table.document', { defaultValue: 'Article' })}
+                </th>
+                <th className="px-4 py-2 font-medium">
+                  {t('integrations.hudu.kbSync.table.article', { defaultValue: 'Hudu article' })}
+                </th>
+                <th className="px-4 py-2 font-medium">
+                  {t('integrations.hudu.kbSync.table.status', { defaultValue: 'Status' })}
+                </th>
+                <th className="px-4 py-2" />
+              </tr>
+            </thead>
+            <tbody className="divide-y">
+              {mappings.map((mapping) => (
+                <tr key={mapping.mapping_id} id={`hudu-kb-mapping-${mapping.mapping_id}`}>
+                  <td className="px-4 py-2 font-medium">
+                    {mapping.document_name ?? mapping.document_id}
+                  </td>
+                  <td className="px-4 py-2">
+                    {mapping.url ? (
+                      <a
+                        id={`hudu-kb-mapping-link-${mapping.mapping_id}`}
+                        href={mapping.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-[rgb(var(--color-primary-600))] hover:underline"
+                      >
+                        {mapping.hudu_article_name ?? mapping.hudu_article_id}
+                        <ExternalLink className="h-3.5 w-3.5 shrink-0" />
+                      </a>
+                    ) : (
+                      <span>{mapping.hudu_article_name ?? mapping.hudu_article_id}</span>
+                    )}
+                  </td>
+                  <td className="px-4 py-2">
+                    <div className="flex flex-wrap gap-1">
+                      {mapping.conflict && (
+                        <Badge id={`hudu-kb-conflict-${mapping.mapping_id}`} variant="warning">
+                          {t('integrations.hudu.kbSync.conflictBadge', { defaultValue: 'Conflict' })}
+                        </Badge>
                       )}
-                    </td>
-                    <td className="px-4 py-2">
-                      <div className="flex flex-wrap gap-1">
-                        {mapping.conflict && (
-                          <Badge id={`hudu-kb-conflict-${mapping.mapping_id}`} variant="warning">
-                            {t('integrations.hudu.kbSync.conflictBadge', { defaultValue: 'Conflict' })}
-                          </Badge>
-                        )}
-                        {mapping.stale && (
-                          <Badge id={`hudu-kb-stale-${mapping.mapping_id}`} variant="secondary">
-                            {t('integrations.hudu.kbSync.staleBadge', { defaultValue: 'Stale' })}
-                          </Badge>
-                        )}
-                        {!mapping.conflict && !mapping.stale && (
-                          <Badge id={`hudu-kb-synced-${mapping.mapping_id}`} variant="success">
-                            {t('integrations.hudu.kbSync.syncedBadge', { defaultValue: 'Synced' })}
-                          </Badge>
-                        )}
-                      </div>
-                    </td>
-                    <td className="px-4 py-2 text-right">
-                      <div className="flex justify-end gap-2">
-                        {mapping.conflict && (
-                          <>
-                            <Button
-                              id={`hudu-kb-keep-alga-${mapping.mapping_id}`}
-                              size="sm"
-                              onClick={() => handleResolve(mapping.mapping_id, 'alga')}
-                              disabled={busy}
-                            >
-                              {t('integrations.hudu.kbSync.buttons.keepAlga', {
-                                defaultValue: 'Keep AlgaPSA',
-                              })}
-                            </Button>
-                            <Button
-                              id={`hudu-kb-keep-hudu-${mapping.mapping_id}`}
-                              size="sm"
-                              onClick={() => handleResolve(mapping.mapping_id, 'hudu')}
-                              disabled={busy}
-                            >
-                              {t('integrations.hudu.kbSync.buttons.keepHudu', {
-                                defaultValue: 'Keep Hudu',
-                              })}
-                            </Button>
-                          </>
-                        )}
-                        <Button
-                          id={`hudu-kb-clear-${mapping.mapping_id}`}
-                          size="sm"
-                          variant="outline"
-                          onClick={() => handleClear(mapping.mapping_id)}
-                          disabled={busy}
-                        >
-                          {t('integrations.hudu.kbSync.buttons.clear', { defaultValue: 'Unlink' })}
-                        </Button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            <div className="flex items-center justify-between gap-2 border-t px-4 py-2">
-              <p className="text-xs text-muted-foreground">
-                {t('integrations.hudu.kbSync.mappingCount', {
-                  defaultValue: 'Showing {{shown}} of {{total}} links',
-                  shown: mappings.length,
-                  total: mappingTotal,
-                })}
-              </p>
-              {mappingTotal > mappings.length &&
-                (mappings.length < MAPPING_LIMIT_CAP ? (
-                  <Button
-                    id="hudu-kb-mappings-more-btn"
-                    size="sm"
-                    variant="outline"
-                    onClick={() => setMappingLimit((limit) => limit + MAPPING_PAGE_SIZE)}
-                    disabled={busy}
-                  >
-                    {t('integrations.hudu.kbSync.buttons.showMore', { defaultValue: 'Show more' })}
-                  </Button>
-                ) : (
-                  <p id="hudu-kb-mappings-cap-note" className="text-xs text-muted-foreground">
-                    {t('integrations.hudu.kbSync.mappingCapNote', {
-                      defaultValue: '{{hidden}} more links are not shown here.',
-                      hidden: mappingTotal - mappings.length,
-                    })}
-                  </p>
-                ))}
-            </div>
+                      {mapping.stale && (
+                        <Badge id={`hudu-kb-stale-${mapping.mapping_id}`} variant="secondary">
+                          {t('integrations.hudu.kbSync.staleBadge', { defaultValue: 'Stale' })}
+                        </Badge>
+                      )}
+                      {!mapping.conflict && !mapping.stale && (
+                        <Badge id={`hudu-kb-synced-${mapping.mapping_id}`} variant="success">
+                          {t('integrations.hudu.kbSync.syncedBadge', { defaultValue: 'Synced' })}
+                        </Badge>
+                      )}
+                    </div>
+                  </td>
+                  <td className="px-4 py-2 text-right">
+                    <div className="flex justify-end gap-2">
+                      {mapping.conflict && (
+                        <>
+                          <Button
+                            id={`hudu-kb-keep-alga-${mapping.mapping_id}`}
+                            size="sm"
+                            onClick={() => handleResolve(mapping.mapping_id, 'alga')}
+                            disabled={busy}
+                          >
+                            {t('integrations.hudu.kbSync.buttons.keepAlga', {
+                              defaultValue: 'Keep AlgaPSA',
+                            })}
+                          </Button>
+                          <Button
+                            id={`hudu-kb-keep-hudu-${mapping.mapping_id}`}
+                            size="sm"
+                            onClick={() => handleResolve(mapping.mapping_id, 'hudu')}
+                            disabled={busy}
+                          >
+                            {t('integrations.hudu.kbSync.buttons.keepHudu', {
+                              defaultValue: 'Keep Hudu',
+                            })}
+                          </Button>
+                        </>
+                      )}
+                      <Button
+                        id={`hudu-kb-clear-${mapping.mapping_id}`}
+                        size="sm"
+                        variant="outline"
+                        onClick={() => handleClear(mapping.mapping_id)}
+                        disabled={busy}
+                      >
+                        {t('integrations.hudu.kbSync.buttons.clear', { defaultValue: 'Unlink' })}
+                      </Button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <div className="flex items-center justify-between gap-2 border-t px-4 py-2">
+            <p className="text-xs text-muted-foreground">
+              {t('integrations.hudu.kbSync.mappingCount', {
+                defaultValue: 'Showing {{shown}} of {{total}} links',
+                shown: mappings.length,
+                total: mappingTotal,
+              })}
+            </p>
+            {mappingTotal > mappings.length &&
+              (mappings.length < MAPPING_LIMIT_CAP ? (
+                <Button
+                  id="hudu-kb-mappings-more-btn"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setMappingLimit((limit) => limit + MAPPING_PAGE_SIZE)}
+                  disabled={busy}
+                >
+                  {t('integrations.hudu.kbSync.buttons.showMore', { defaultValue: 'Show more' })}
+                </Button>
+              ) : (
+                <p id="hudu-kb-mappings-cap-note" className="text-xs text-muted-foreground">
+                  {t('integrations.hudu.kbSync.mappingCapNote', {
+                    defaultValue: '{{hidden}} more links are not shown here.',
+                    hidden: mappingTotal - mappings.length,
+                  })}
+                </p>
+              ))}
           </div>
-        )}
-      </CardContent>
-    </Card>
+        </div>
+      )}
+    </SettingsSection>
   );
 }

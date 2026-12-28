@@ -1406,6 +1406,9 @@
     "account": {
       "userNotLinkedToContact": "Din portalanvändare är inte kopplad till en kontakt. Kontakta supporten om problemet kvarstår.",
       "userNotLinkedToClient": "Din portalanvändare är inte kopplad till ett kundkonto. Kontakta supporten om problemet kvarstår.",
+      "billingProfileAccessDenied": "Du har inte åtkomst till den faktureringsprofilen.",
+      "autopayProfileLoadFailed": "Det gick inte att läsa in inställningarna för automatisk betalning för en faktureringsprofil. Försök igen.",
+      "savedPaymentMethodsLoadFailed": "Det gick inte att läsa in sparade betalningsmetoder. Försök igen.",
       "contactNotLinkedToClient": "Din kontakt är inte kopplad till ett kundkonto. Kontakta supporten om problemet kvarstår.",
       "clientNotFound": "Kundkontot hittades inte. Det kan ha raderats eller så har du inte längre åtkomst.",
       "serviceNotFound": "Tjänsten hittades inte eller är inte längre aktiv. Ladda om sidan och försök igen.",
@@ -1537,7 +1540,6 @@
       "description": "Vad en rundvandring på din plats hittade, vad den inte hittade och vad som inte hörde dit.",
       "detailTitle": "Inventering på plats",
       "detailSubtitle": "{{location}} — {{date}}",
-      "intro": "Varje inventering listar enheterna som hittades på en plats, och de som inte hittades.",
       "empty": "Din IT-leverantör har inte delat någon inventering på plats med dig än.",
       "emptyRestricted": "En inventering på plats omfattar alla enheter på en plats och visas därför bara för personer som kan se alla dina enheter. Din åtkomst är begränsad till en del av dem.",
       "truncated": "Visar {{count}} enheter, saknade och oväntade först; antalen ovan omfattar hela inventeringen.",

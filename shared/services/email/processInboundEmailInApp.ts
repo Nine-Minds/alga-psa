@@ -53,6 +53,7 @@ import { normalizeRfc822MessageId, rfcMessageIdLookupForms } from './inboundEmai
 import { captureTicketTransitionSnapshot, publishTicketTransitionsAfterCommit } from '../../lib/tickets/ticketLifecycleEvents';
 import { withTenantAdminTransaction } from './tenantAdminTransaction';
 import { QUARANTINE_REASONS, surfaceInboundQuarantine, type QuarantineReason } from './inboundQuarantine';
+import { admitTicketConversationInbound, isTicketConversationReplyToken } from './ticketConversationInboundAdmission';
 
 export { QUARANTINE_REASONS };
 export type { QuarantineReason };
@@ -222,13 +223,13 @@ export interface ProcessInboundEmailInAppDiagnostics extends Record<string, unkn
    */
   notificationLoop?: NotificationLoopDetectionResult;
   outcome?: {
-    kind: 'skipped' | 'deduped' | 'replied' | 'created' | 'quarantined';
+    kind: 'skipped' | 'deduped' | 'replied' | 'created' | 'quarantined' | 'conversation_accepted';
     matchedBy?: 'reply_token' | 'thread_headers';
     ticketId?: string;
     ticketNumber?: string;
     commentId?: string;
     dedupeKey?: string;
-    reason?: 'missing_defaults' | 'invalid_email_data' | 'self_notification' | 'notification_loop' | 'rule_skip';
+    reason?: QuarantineReason | 'missing_defaults' | 'invalid_email_data' | 'self_notification' | 'notification_loop' | 'rule_skip';
     rule?: { ruleId: string; ruleName: string };
   };
 }
@@ -262,9 +263,10 @@ type ProcessInboundEmailInAppBaseResult =
   | {
       outcome: 'quarantined';
       reason: QuarantineReason;
-      ticketId: string;
-      matchedBy: 'thread_headers' | 'reply_token';
-    };
+      ticketId: string | null;
+      matchedBy: 'thread_headers' | 'reply_token' | null;
+    }
+  | { outcome: 'conversation_accepted' };
 
 export type ProcessInboundEmailInAppResult = ProcessInboundEmailInAppBaseResult & {
   diagnostics?: ProcessInboundEmailInAppDiagnostics;
@@ -338,6 +340,7 @@ function buildDiagnostics(params: {
   conversationToken?: string;
 }): ProcessInboundEmailInAppDiagnostics {
   const fingerprint = getReplyTokenFingerprint(params.conversationToken);
+  if (isTicketConversationReplyToken(params.conversationToken)) fingerprint.replyTokenSuffix = null;
 
   return {
     parser: {
@@ -420,11 +423,14 @@ function withDiagnostics<T extends ProcessInboundEmailInAppBaseResult>(
                 ticketNumber: result.ticketNumber,
                 commentId: result.commentId,
               }
-            : {
-                kind: result.outcome,
-                ticketId: result.ticketId,
-                matchedBy: result.matchedBy,
-              };
+            : result.outcome === 'quarantined'
+              ? {
+                  kind: result.outcome,
+                  ticketId: result.ticketId ?? undefined,
+                  matchedBy: result.matchedBy ?? undefined,
+                  reason: result.reason,
+                }
+              : { kind: result.outcome };
 
   return {
     ...result,
@@ -806,14 +812,28 @@ async function findExistingEmailTicket(params: {
   providerId: string;
   messageId: string;
   sourceSha256?: string;
-}): Promise<{ ticketId: string; ticketNumber?: string } | null> {
+  includeMailbox?: boolean;
+}): Promise<{
+  ticketId: string;
+  ticketNumber?: string;
+  mailbox?: { address: string | null; conversationReplyAcceptedAt: Date | null };
+} | null> {
   return withTenantAdminTransaction(params.tenantId, async (_trx: any, db: any) => {
     const forms = rfcMessageIdLookupForms(params.messageId);
     if (forms.length === 0) {
       return null;
     }
-    const row = await db.table('tickets as t')
-      .select('t.ticket_id as ticketId', 't.ticket_number as ticketNumber')
+    const query = db.table('tickets as t')
+      .select('t.ticket_id as ticketId', 't.ticket_number as ticketNumber');
+    if (params.includeMailbox) {
+      db.tenantJoin(query, 'email_providers as ep', 't.tenant', 'ep.tenant', {
+        type: 'left',
+        rootTenantColumn: 't.tenant',
+        on: (join: import('knex').Knex.JoinClause) => join.andOnVal('ep.id', '=', params.providerId),
+      });
+      query.select('ep.mailbox', 'ep.conversation_reply_accepted_at');
+    }
+    const row = await query
       .andWhere(function (this: any) {
         for (const form of forms) {
           this.orWhereRaw("t.email_metadata->>'messageId' = ? AND (t.email_metadata->>'sourceSha256' = ? OR t.email_metadata->>'sourceSha256' IS NULL)", [form, params.sourceSha256 || null]);
@@ -826,7 +846,15 @@ async function findExistingEmailTicket(params: {
         );
       })
       .first();
-    return row?.ticketId ? { ticketId: row.ticketId, ticketNumber: row.ticketNumber } : null;
+    if (!row?.ticketId) return null;
+    return {
+      ticketId: row.ticketId,
+      ticketNumber: row.ticketNumber,
+      mailbox: params.includeMailbox ? {
+        address: normalizeEmailAddress(row.mailbox ?? undefined),
+        conversationReplyAcceptedAt: row.conversation_reply_accepted_at ?? null,
+      } : undefined,
+    };
   });
 }
 
@@ -1212,13 +1240,115 @@ async function processInboundEmail(
 
   const skipInlineArtifacts = Boolean(durableExecution);
 
-  // Fast-path: if we've already created a ticket for this email, never create a second one.
+  const {
+    parseEmailReplyBody,
+    findTicketByReplyToken,
+    findTicketByEmailThread,
+    resolveInboundTicketDefaults,
+    resolveEffectiveInboundTicketDefaults,
+    findContactByEmail,
+    findInboundEmailDomainMapping,
+    createContactForInboundSender,
+    findValidClientPrimaryContactId,
+    findInboundEmailProviderMailbox,
+    upsertTicketWatchListRecipients,
+    createTicketFromEmail,
+    createCommentFromEmail,
+  } = await import('../../workflow/actions/emailWorkflowActions');
+
+  let parsedEmail: any | null = null;
+  let parseError: string | null = null;
+  try {
+    parsedEmail = await parseEmailReplyBody({
+      text: emailData.body?.text,
+      html: emailData.body?.html,
+    });
+  } catch (error) {
+    parseError = error instanceof Error ? error.message : String(error);
+  }
+  const replyToken = extractConversationToken(parsedEmail);
+  // Read the receiving mailbox alongside a dedupe hit so that returning an
+  // existing ticket costs one read. Admission still decides before the return.
   const existingTicket = await findExistingEmailTicket({
     tenantId,
     providerId,
     messageId: emailData.id,
     sourceSha256: emailData.sourceSha256,
+    includeMailbox: true,
   });
+  const mailbox = existingTicket?.mailbox ?? await findInboundEmailProviderMailbox(providerId, tenantId).catch(() => {
+    throw new InboundRetryLaterError('could not read inbound mailbox admission state');
+  });
+  const providerMailboxEmail = mailbox.address;
+  const diagnostics = options.collectDiagnostics
+    ? buildDiagnostics({ emailData, senderEmail, parsedEmail, parseError, conversationToken: replyToken })
+    : undefined;
+
+  /**
+   * THE choke point for every quarantined return. Builds the result, marks the
+   * diagnostics, keeps the `security_event` log, and surfaces the quarantine
+   * (durable row + best-effort admin notification). Surfacing never throws and
+   * never changes the outcome. No site may build a quarantined result
+   * without going through here.
+   */
+  const quarantined = async (params: {
+    reason: QuarantineReason;
+    ticketId?: string | null;
+    matchedBy?: 'thread_headers' | 'reply_token' | null;
+    /** Overrides the generic security log line for sites that already had a specific one. */
+    securityEvent?: { name: string; details: Record<string, unknown> };
+  }): Promise<ProcessInboundEmailInAppResult> => {
+    if (diagnostics) diagnostics.threading.failureReason = 'quarantined';
+    console.warn(`security_event: ${params.securityEvent?.name ?? 'inbound_quarantined'}`, params.securityEvent?.details ?? {
+      tenantId,
+      providerId,
+      ticketId: params.ticketId ?? null,
+      emailId: emailData.id,
+      reason: params.reason,
+      matchedBy: params.matchedBy ?? null,
+    });
+    await surfaceInboundQuarantine({
+      tenant: tenantId,
+      providerId,
+      messageId: emailData.id,
+      sender: senderEmail ?? emailData.from?.email ?? null,
+      subject: emailData.subject ?? null,
+      receivedAt: emailData.receivedAt ?? null,
+      reason: params.reason,
+      matchedBy: params.matchedBy ?? null,
+      ticketId: params.ticketId ?? null,
+    });
+    return withDiagnostics({
+      outcome: 'quarantined',
+      reason: params.reason,
+      ticketId: params.ticketId ?? null,
+      matchedBy: params.matchedBy ?? null,
+    }, diagnostics);
+  };
+
+  const admission = await admitTicketConversationInbound({ ...input, replyToken, mailbox, options }).catch(() => {
+    throw new InboundRetryLaterError('could not decide conversation inbound admission');
+  });
+  if (admission.outcome !== 'not_ours') {
+    if (diagnostics) {
+      diagnostics.threading.tokenLookupAttempted = false;
+      if (parseError) diagnostics.parser.parseError = 'reply_parser_failed';
+    }
+    return admission.outcome === 'quarantined'
+      ? quarantined({ reason: admission.reason })
+      : withDiagnostics(admission, diagnostics);
+  }
+
+  if (parseError) {
+    console.warn('processInboundEmailInApp: parseEmailReplyBody failed (continuing)', {
+      tenantId, providerId, emailId: emailData.id, error: parseError,
+    });
+  }
+
+  // The reserved token namespace never reaches native storage or lookup.
+  const conversationToken = isTicketConversationReplyToken(replyToken) ? undefined : replyToken;
+
+  // Fast-path: if we've already created a ticket for this email, never create a second one.
   if (existingTicket) {
     const diagnostics = options.collectDiagnostics
       ? buildDiagnostics({
@@ -1237,38 +1367,6 @@ async function processInboundEmail(
     }, diagnostics);
   }
 
-  const {
-    parseEmailReplyBody,
-    findTicketByReplyToken,
-    findTicketByEmailThread,
-    resolveInboundTicketDefaults,
-    resolveEffectiveInboundTicketDefaults,
-    findContactByEmail,
-    findInboundEmailDomainMapping,
-    createContactForInboundSender,
-    findValidClientPrimaryContactId,
-    findEmailProviderMailboxAddress,
-    upsertTicketWatchListRecipients,
-    createTicketFromEmail,
-    createCommentFromEmail,
-  } = await import('../../workflow/actions/emailWorkflowActions');
-
-  let parsedEmail: any | null = null;
-  let parseError: string | null = null;
-  try {
-    parsedEmail = await parseEmailReplyBody({
-      text: emailData.body?.text,
-      html: emailData.body?.html,
-    });
-  } catch (error) {
-    parseError = error instanceof Error ? error.message : String(error);
-    console.warn('processInboundEmailInApp: parseEmailReplyBody failed (continuing)', {
-      tenantId,
-      providerId,
-      emailId: emailData.id,
-      error: parseError,
-    });
-  }
   const resolveSenderContact = async (context: {
     ticketId?: string;
     defaultClientId?: string | null;
@@ -1307,18 +1405,6 @@ async function processInboundEmail(
     return null;
   };
 
-  let providerMailboxEmail: string | null = null;
-  try {
-    providerMailboxEmail = await findEmailProviderMailboxAddress(providerId, tenantId);
-  } catch (error) {
-    console.warn('processInboundEmailInApp: failed to resolve provider mailbox address (continuing)', {
-      tenantId,
-      providerId,
-      emailId: emailData.id,
-      error: error instanceof Error ? error.message : String(error),
-    });
-  }
-
   let inboundWatchListRecipients: TicketWatchListRecipientInput[] = [];
   try {
     inboundWatchListRecipients = buildInboundWatchListRecipients({
@@ -1335,17 +1421,6 @@ async function processInboundEmail(
       error: error instanceof Error ? error.message : String(error),
     });
   }
-
-  const conversationToken = extractConversationToken(parsedEmail);
-  const diagnostics = options.collectDiagnostics
-    ? buildDiagnostics({
-        emailData,
-        senderEmail,
-        parsedEmail,
-        parseError,
-        conversationToken,
-      })
-    : undefined;
 
   // Notification-loop guard (another connected mailbox, or a group, alias or
   // forwarding rule that delivers into this one): runs before the narrower
@@ -1608,48 +1683,6 @@ async function processInboundEmail(
         error: error instanceof Error ? error.message : String(error),
       });
     }
-  };
-
-  /**
-   * THE choke point for every quarantined return. Builds the result, marks the
-   * diagnostics, keeps the `security_event` log, and surfaces the quarantine
-   * (durable row + best-effort admin notification). Surfacing never throws and
-   * never changes the outcome. No site may build a quarantined result
-   * without going through here.
-   */
-  const quarantined = async (params: {
-    reason: QuarantineReason;
-    ticketId: string;
-    matchedBy: 'thread_headers' | 'reply_token';
-    /** Overrides the generic security log line for sites that already had a specific one. */
-    securityEvent?: { name: string; details: Record<string, unknown> };
-  }): Promise<ProcessInboundEmailInAppResult> => {
-    if (diagnostics) diagnostics.threading.failureReason = 'quarantined';
-    console.warn(`security_event: ${params.securityEvent?.name ?? 'inbound_quarantined'}`, params.securityEvent?.details ?? {
-      tenantId,
-      providerId,
-      ticketId: params.ticketId,
-      emailId: emailData.id,
-      reason: params.reason,
-      matchedBy: params.matchedBy,
-    });
-    await surfaceInboundQuarantine({
-      tenant: tenantId,
-      providerId,
-      messageId: emailData.id,
-      sender: senderEmail ?? emailData.from?.email ?? null,
-      subject: emailData.subject ?? null,
-      receivedAt: emailData.receivedAt ?? null,
-      reason: params.reason,
-      matchedBy: params.matchedBy,
-      ticketId: params.ticketId,
-    });
-    return withDiagnostics({
-      outcome: 'quarantined',
-      reason: params.reason,
-      ticketId: params.ticketId,
-      matchedBy: params.matchedBy,
-    }, diagnostics);
   };
 
   let rerouteToNewTicket = false;

@@ -127,6 +127,8 @@ describe('InvoicesTab Pay Now controls with AlgaPay enabled', () => {
     mocks.getContexts.mockReturnValueOnce(new Promise((_, reject) => { rejectLookup = reject; }));
     render(<InvoicesTab formatCurrency={String} formatDate={String} />);
     await waitFor(() => expect(document.querySelector('#view-invoice-INV-001-menu-item')).toBeInTheDocument());
+    // Rows render before the lookup effect runs; reject only once it has a consumer.
+    await waitFor(() => expect(mocks.getContexts).toHaveBeenCalledTimes(1));
     expect(screen.queryByText('Pay now')).not.toBeInTheDocument();
     await act(async () => rejectLookup(new Error('Lookup unavailable')));
     expect(screen.queryByText('Pay now')).not.toBeInTheDocument();
@@ -164,13 +166,20 @@ describe('InvoicesTab Pay Now controls with AlgaPay enabled', () => {
     let resolveOlder!: (value: unknown) => void;
     mocks.getContexts.mockReturnValueOnce(new Promise((resolve) => { resolveOlder = resolve; }));
     await renderInvoice('credit_card');
+    await waitFor(() => expect(mocks.getContexts).toHaveBeenCalledTimes(1));
+    expect(screen.queryByText('Pay now')).not.toBeInTheDocument();
+
     const ready = { delegated: true, canPay: true, autopay: null };
     mocks.getContexts.mockResolvedValueOnce({ 'invoice-1': ready });
-    fireEvent.focus(window);
-    await waitFor(() => expect(screen.getAllByText('Pay now')).toHaveLength(2));
+    await act(async () => { fireEvent.focus(window); });
+    expect(mocks.getContexts).toHaveBeenCalledTimes(2);
+    expect(screen.getAllByText('Pay now')).toHaveLength(2);
 
     mocks.getContexts.mockResolvedValueOnce({ 'invoice-1': { ...ready, canPay: false } });
-    fireEvent.focus(window);
+    await act(async () => { fireEvent.focus(window); });
+    expect(mocks.getContexts).toHaveBeenCalledTimes(3);
+    expect(screen.queryByText('Pay now')).not.toBeInTheDocument();
+
     await act(async () => resolveOlder({ 'invoice-1': ready }));
     expect(screen.queryByText('Pay now')).not.toBeInTheDocument();
   });

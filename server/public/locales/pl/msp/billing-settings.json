@@ -668,7 +668,6 @@
     "loading": "Ładowanie ustawień płatności..."
   },
   "serviceCategories": {
-    "title": "Kategorie usług",
     "description": "Opcjonalne grupy produktów. Kategorie odpowiadają za kolumnę i filtr Kategoria na karcie Produkty i różnią się od Typów usług, które są wymagane i używane w raportach i ewidencji czasu pracy.",
     "dialog": {
       "addTitle": "Dodaj kategorię usługi",
@@ -733,8 +732,6 @@
     }
   },
   "serviceTypes": {
-    "title": "Niestandardowe typy usług",
-    "description": "Zarządzaj niestandardowymi typami usług w swojej organizacji.",
     "loading": "Ładowanie typów usług...",
     "dialog": {
       "addTitle": "Dodaj niestandardowy typ usługi",
@@ -948,7 +945,6 @@
     }
   },
   "products": {
-    "title": "Produkty",
     "loading": "Ładowanie produktów",
     "thisProduct": "ten produkt",
     "actions": {

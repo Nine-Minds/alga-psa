@@ -29,6 +29,10 @@ import type { CommentAudience, ITicket, TicketTimeEntriesSummary, WorkItemType }
 import type { BackToKey } from '@alga-psa/ui/components/BackNav';
 import type {
   canReadTicketConversationAnchor,
+  getTicketConversationAttention,
+  acknowledgeTicketConversationMessages,
+  setTicketConversationFollowing,
+  setTicketConversationStatus,
   createTicketConversation,
   getTicketConversationActivity,
   getTicketConversation,
@@ -732,6 +736,11 @@ export interface TicketResponsibilityMethods {
 export interface TicketNamedConversationMethods {
   canReadTicketConversationAnchor: typeof canReadTicketConversationAnchor;
   getTicketConversationActivity: typeof getTicketConversationActivity;
+  getTicketConversationAttention: typeof getTicketConversationAttention;
+  acknowledgeTicketConversationMessages: typeof acknowledgeTicketConversationMessages;
+  setTicketConversationFollowing: typeof setTicketConversationFollowing;
+  setTicketConversationStatus: typeof setTicketConversationStatus;
+  countOpenTicketEmailConversations: (ticketId: string, signal: AbortSignal) => Promise<number>;
   listTicketConversations: typeof listTicketConversations;
   getTicketConversation: typeof getTicketConversation;
   getTicketConversationCreationAudiences: typeof getTicketConversationCreationAudiences;

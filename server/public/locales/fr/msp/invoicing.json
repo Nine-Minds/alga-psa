@@ -682,7 +682,6 @@
     }
   },
   "recurringServicePeriods": {
-    "title": "Périodes de service récurrentes",
     "description": "Examinez les fenêtres de couverture des factures récurrentes pour une ligne de contrat client, déterminez pourquoi le travail est dû ou non et inspectez l'historique de facturation lié aux lignes de détail des factures.",
     "fields": {
       "scheduleSelect": "Choisissez un horaire",
@@ -828,8 +827,6 @@
     }
   },
   "billingCycles": {
-    "title": "Cycles de facturation",
-    "tooltip": "Configurez les calendriers de facturation des clients et prévisualisez les fenêtres de facturation qu'ils créent pour les services récurrents de cadence client.",
     "description": "Les échéanciers de facturation client définissent des fenêtres de facturation pour les lignes récurrentes facturées selon l'échéancier de facturation client. Les lignes d’anniversaire de contrat peuvent suivre leur propre cadence et ne sont pas présentées ici.",
     "searchPlaceholder": "Rechercher des clients...",
     "dateRange": "Plage de dates du cycle de facturation",
@@ -1150,7 +1147,6 @@
     }
   },
   "templates": {
-    "title": "Mises en page de facture",
     "columns": {
       "templateName": "Nom du modèle",
       "type": "Taper",
@@ -1474,7 +1470,6 @@
     }
   },
   "hub": {
-    "title": "Facturation",
     "tabs": {
       "generate": "Générer",
       "drafts": "Brouillons",
@@ -3690,7 +3685,6 @@
   "documentTemplates": {
     "defaultTypeLabel": "Document",
     "title": "Mises en page pour {{type}}",
-    "description": "Concevez les mises en page utilisées pour produire les PDF et aperçus de type « {{type}} ».",
     "availableLayouts": "Mises en page disponibles",
     "actions": {
       "newLayout": "Nouvelle mise en page",

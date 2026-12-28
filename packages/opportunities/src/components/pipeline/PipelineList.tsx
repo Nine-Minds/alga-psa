@@ -190,7 +190,7 @@ export function PipelineList({
         // banner keeps the narrowed state visible on screen.
         <div
           id="opportunities-pipeline-stage-filter"
-          className="mb-2 flex items-center gap-2 text-sm text-[rgb(var(--color-text-500))]"
+          className="mb-head flex items-center gap-toolbar text-sm text-[rgb(var(--color-text-500))]"
         >
           <span>{t('opportunities.list.stage', 'Stage')}:</span>
           <Badge variant="default-muted" size="sm" className="uppercase tracking-wider">

@@ -4,7 +4,7 @@
 
 import React from 'react';
 import { FeatureFlagBootstrapProvider } from '@alga-psa/ui/capability/bootstrapContext';
-import { listTicketConversations, getTicketConversation } from '../../../actions/ticketConversationActions';
+import { listTicketConversations, getTicketConversation, getTicketConversationAttention } from '../../../actions/ticketConversationActions';
 import { afterEach, describe, it, expect, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { TicketBentoLayout, type TicketBentoLayoutProps } from './TicketBentoLayout';
@@ -176,6 +176,7 @@ vi.mock('../../../actions/ticketConversationActions', () => ({
   getTicketConversation: vi.fn(),
   getTicketConversationCreationAudiences: vi.fn(),
   listTicketConversations: vi.fn(),
+  getTicketConversationAttention: vi.fn(),
 }));
 
 const SECTIONS: Array<[TicketCapabilityKey, string]> = [
@@ -323,7 +324,7 @@ describe('contact:create seed from the page bootstrap', () => {
   });
 });
 
-it('Grid records conversation navigation and keeps the native composer mounted', async () => {
+it('Grid shows attention, records navigation and keeps the native composer mounted', async () => {
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ width: 700 } as DOMRect);
   const ticketId = baseProps().ticket.ticket_id ?? 'ticket-1';
   const row = {
@@ -335,6 +336,9 @@ it('Grid records conversation navigation and keeps the native composer mounted',
   } as const;
   vi.mocked(listTicketConversations).mockResolvedValue([row]);
   vi.mocked(getTicketConversation).mockResolvedValue({ conversation: row, messages: [] });
+  vi.mocked(getTicketConversationAttention).mockResolvedValue([{
+    conversationId: row.conversationId, unreadCount: 2, hasDraft: true, status: 'done', follow: 'on', readPosition: 0,
+  }]);
   const url = window.location.href;
   const historyLength = window.history.length;
   render(
@@ -346,9 +350,11 @@ it('Grid records conversation navigation and keeps the native composer mounted',
   );
   const composer = screen.getByRole('textbox', { name: 'Grid draft' });
   fireEvent.change(composer, { target: { value: 'Unsent native draft' } });
-  fireEvent.click(await screen.findByRole('button', { name: 'navigator.choice' }));
+  fireEvent.click(await screen.findByRole('button', { name: /navigator.choice.*navigator.unread.*navigator.draft.*navigator.done/ }));
   expect(await screen.findByRole('heading', { name: 'Escalation' })).toBeVisible();
   expect(new URL(window.location.href).searchParams.get('conversation')).toBe(row.conversationId);
+  expect(await screen.findByRole('button', { name: 'navigator.unfollow' })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'navigator.reopen' })).toBeVisible();
   expect(composer).not.toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'navigator.ticket' }));
   expect(screen.getByRole('textbox', { name: 'Grid draft' })).toBe(composer);

@@ -2116,6 +2116,7 @@
     "emptyWarning": "Seleziona almeno un segmento oppure disattiva la restrizione per mostrarli tutti."
   },
   "clientBillingProfileSettings": {
+    "cardLoadError": "Impossibile caricare la carta salvata.",
     "saved": "Impostazioni del profilo di fatturazione salvate",
     "inherited": "Ereditato: {{value}}",
     "notSet": "Non impostato",
@@ -2420,6 +2421,9 @@
     "loadError": "Impossibile caricare il servizio predefinito per le registrazioni di tempo"
   },
   "clientAutopay": {
+    "readDenied": "Non hai l’autorizzazione per visualizzare le impostazioni dei pagamenti automatici.",
+    "loadError": "Impossibile caricare le impostazioni dei pagamenti automatici. Riprova.",
+    "updateError": "Impossibile aggiornare le impostazioni dei pagamenti automatici. Riprova.",
     "setupLinkTitle": "Link di configurazione della carta",
     "setupLinkFallback": "Copia questo link per condividerlo con il tuo cliente.",
     "unknownUser": "Utente sconosciuto",

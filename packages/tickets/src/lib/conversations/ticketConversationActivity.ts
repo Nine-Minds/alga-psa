@@ -27,8 +27,9 @@ export async function readTicketConversationActivity(
   if (isMainLink && !isConversationUuid(mainCommentId)) return null;
   if (!await isTicketConversationsOpen(owner.tenant, 'serve') &&
       !(isMainLink && await isTicketConversationsOpen(owner.tenant, 'start'))) return null;
-  const access = isMainLink ? null : await resolveConversationAccess(owner, actor, { db });
-  if (access && access.status !== 'allowed') return null;
+  const decision = isMainLink ? null : await resolveConversationAccess(owner, actor, { db });
+  const access = decision?.status === 'allowed' ? decision : null;
+  if (!isMainLink && !access) return null;
   const nativeAccess = isMainLink ? await getNativeTicketReadAccess(db, owner, actor) : null;
   const reader = access ? access.reader : await nativeAccess?.readAudience();
   if (!reader) return null;

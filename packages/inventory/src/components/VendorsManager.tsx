@@ -8,7 +8,7 @@ import { Input } from '@alga-psa/ui/components/Input';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
-import { PageHeader } from '@alga-psa/ui/components/PageHeader';
+import { ListPage, ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { usePageCreateShortcut, useDialogSubmitShortcut } from '@alga-psa/ui/keyboard-shortcuts';
 import { toast } from 'react-hot-toast';
@@ -198,8 +198,8 @@ export function VendorsManager({
   ];
 
   return (
-    <div className="p-6 space-y-4" id="vendors-page">
-      <PageHeader
+    <ListPage edge="shell" id="vendors-page">
+      <ListPageHeading
         title={t('vendors.title', 'Vendors')}
         actions={
           <Button id="vendors-add-button" onClick={openCreate}>
@@ -288,6 +288,6 @@ export function VendorsManager({
         }
         confirmLabel={t('common.deactivate', 'Deactivate')}
       />
-    </div>
+    </ListPage>
   );
 }

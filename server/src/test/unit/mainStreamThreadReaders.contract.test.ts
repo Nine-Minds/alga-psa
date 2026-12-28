@@ -24,7 +24,7 @@ import { mainStreamCommentCondition as stubCommentCondition } from '../../../../
 const REPO = path.resolve(__dirname, '../../../..');
 const ROOTS = ['packages', 'shared', 'server', 'ee', 'services'];
 /** Skipped wherever they are: installed, built or test-only by convention. */
-const SKIP_DIRECTORY = /^(node_modules|dist|__tests__|\.next.*)$/;
+const SKIP_DIRECTORY = /^(node_modules|dist|__tests__|\.next.*|\.ee-combined-migrations-.*)$/;
 /**
  * Skipped by path only. A name such as `migrations` or `test` also names production code (the
  * migration jobs, the `/test` API routes), so nothing is skipped by those names.
@@ -170,8 +170,8 @@ function violations(found: Scope[], allowances: Allowance[]): string[] {
 }
 
 /**
- * Readers that show named conversations on purpose, having applied the conversation's own access
- * rule.
+ * Readers that intentionally include named conversations and enforce conversation-specific
+ * boundaries before exposing content.
  */
 const CONVERSATION_AWARE_READERS: Allowance[] = [
   {
@@ -180,6 +180,34 @@ const CONVERSATION_AWARE_READERS: Allowance[] = [
     reads: 3,
     guards: 2,
     reason: 'Resolves ticket access before reading. Tenant and ticket joins pin the thread and root; named rows require an authorized conversation audience and matching thread audience, and every message uses the shared comment visibility predicate.',
+  },
+  {
+    file: 'packages/conversations/src/attention.ts',
+    scope: 'recordConversationMessageAttention',
+    reads: 2,
+    guards: 0,
+    reason: 'Writer side: checks that a message just written is published and in the named conversation. Returns no content.',
+  },
+  {
+    file: 'packages/conversations/src/viewerAttention.ts',
+    scope: 'unreadCounts',
+    reads: 1,
+    guards: 0,
+    reason: 'Counts messages only for conversations the viewer was already resolved to read. Returns no content.',
+  },
+  {
+    file: 'ee/server/src/lib/conversationAi/context.ts',
+    scope: 'loadConversationAiContext',
+    reads: 5,
+    guards: 0,
+    reason: 'Enumerates published membership by tenant, ticket, and selected conversation. Text is admitted through asker and destination audience checks, and whole-conversation synthesis requires every member to pass.',
+  },
+  {
+    file: 'ee/server/src/lib/conversationAi/context.ts',
+    scope: 'lockWholeConversationSnapshot',
+    reads: 2,
+    guards: 0,
+    reason: 'Locks only thread and comment IDs scoped to the tenant, ticket, and selected source during completion revalidation. The locks fence membership changes without exposing message content.',
   },
   {
     file: 'packages/conversations/src/drafts.ts',

@@ -4,7 +4,7 @@ const scheduleCreateMock = vi.fn();
 const scheduleUpdateMock = vi.fn();
 const scheduleDeleteMock = vi.fn();
 const seedBackfillMock = vi.fn(async () => ({ scheduled: true }));
-const connectMock = vi.fn(async () => ({}));
+const connectMock = vi.fn(async () => ({ close: vi.fn() }));
 
 const state = {
   ninjaRows: [] as Array<{ tenantId: string; integrationId: string; settings: unknown }>,
@@ -15,6 +15,7 @@ vi.mock('@temporalio/client', () => ({
     connect: connectMock,
   },
   Client: vi.fn(function () { return ({
+    withAbortSignal: (_signal: AbortSignal, fn: () => unknown) => fn(),
     schedule: {
       create: scheduleCreateMock,
       getHandle: vi.fn(() => ({

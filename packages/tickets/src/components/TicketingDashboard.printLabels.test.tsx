@@ -225,6 +225,8 @@ vi.mock('@alga-psa/ui/components/PrintButton', () => {
   return { PrintButton: () => null, usePrintAction: (options: any) => { h.reviewPrint.prepare = options.onBeforePrint; return action; } };
 });
 vi.mock('@alga-psa/ui/components/ListToolbar', () => ({
+  ListPage: ({ children }: any) => <div>{children}</div>,
+  ListPageActions: () => null,
   ListToolbarSurface: ({ children }: any) => <div>{children}</div>,
   ListToolbarRow: ({ children }: any) => <div>{children}</div>,
   ListToolbarEnd: ({ children }: any) => <div>{children}</div>,

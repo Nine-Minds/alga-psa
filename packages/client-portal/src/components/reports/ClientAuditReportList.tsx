@@ -134,12 +134,7 @@ export function ClientAuditReportList({ id = 'client-audit-report-list' }: { id?
   }
 
   return (
-    <div id={id} className="space-y-3">
-      <p className="text-sm text-[rgb(var(--color-text-500))]">
-        {t('reports.audits.intro', {
-          defaultValue: 'Each audit lists the devices found at a site, and the ones that were not.',
-        })}
-      </p>
+    <div id={id}>
       <DataTable
         id={`${id}-table`}
         data={audits}

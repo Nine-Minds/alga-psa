@@ -22,8 +22,12 @@ export {
   TICKET_CONVERSATIONS_CAPABILITY, ticketConversationParticipants, registerTicketConversationsParticipation,
 } from './participation';
 export { assertMentionsReadable, publishConversationMessage } from './messages';
+export { recordConversationMessageAttention, type ConversationMessageAttention } from './attention';
+export {
+  listConversationAttention, acknowledgeConversationMessages, setConversationFollowing, setConversationStatus,
+} from './viewerAttention';
 export {
   consumePreparedConversationDraft, discardConversationDraft, getConversationDraft, publishConversationDraft,
-  registerConversationDraftExtensionField, saveConversationDraft,
+  registerConversationDraftExtensionField, saveConversationDraft, savePreparedConversationDraft,
 } from './drafts';
 export { reconcileConversationMessageEvents } from './messageWorkflowDelivery';

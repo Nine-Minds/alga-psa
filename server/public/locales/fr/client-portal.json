@@ -1406,6 +1406,9 @@
     "account": {
       "userNotLinkedToContact": "Votre utilisateur du portail n’est lié à aucun contact. Contactez le support si le problème persiste.",
       "userNotLinkedToClient": "Votre utilisateur du portail n’est lié à aucun compte client. Contactez le support si le problème persiste.",
+      "billingProfileAccessDenied": "Vous n’avez pas accès à ce profil de facturation.",
+      "autopayProfileLoadFailed": "Impossible de charger les paramètres de paiement automatique pour un profil de facturation. Réessayez.",
+      "savedPaymentMethodsLoadFailed": "Impossible de charger les modes de paiement enregistrés. Réessayez.",
       "contactNotLinkedToClient": "Votre contact n’est lié à aucun compte client. Contactez le support si le problème persiste.",
       "clientNotFound": "Compte client introuvable. Il a peut-être été supprimé ou vous n’y avez plus accès.",
       "serviceNotFound": "Service introuvable ou plus actif. Veuillez actualiser la page et réessayer.",
@@ -1537,7 +1540,6 @@
       "description": "Ce qu’une visite de votre site a trouvé, ce qu’elle n’a pas trouvé et ce qui n’y était pas attendu.",
       "detailTitle": "Audit sur site",
       "detailSubtitle": "{{location}} — {{date}}",
-      "intro": "Chaque audit liste les appareils trouvés sur un site et ceux qui ne l’ont pas été.",
       "empty": "Votre prestataire n’a encore partagé aucun audit sur site avec vous.",
       "emptyRestricted": "Un audit sur site porte sur tous les appareils d’un site ; il n’est donc affiché qu’aux personnes qui peuvent voir l’ensemble de vos appareils. Votre accès est limité à certains d’entre eux.",
       "truncated": "Affichage de {{count}} appareils, les manquants et les inattendus en premier ; les totaux ci-dessus portent sur l’ensemble de l’audit.",

@@ -625,8 +625,8 @@ export function ActivitiesTableFilters({
   // -------- Render ---------------------------------------------------------
 
   return (
-    <div className="border-b border-border pb-3 mb-4">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+    <div className="border-b border-border pb-head mb-head">
+      <div className="flex flex-wrap items-center gap-x-toolbar gap-y-head">
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
           <Label className="text-sm font-semibold whitespace-nowrap">{t('filters.labels.types', { defaultValue: 'Types:' })}</Label>
           {ACTIVITY_TYPE_OPTIONS.map((option) => (

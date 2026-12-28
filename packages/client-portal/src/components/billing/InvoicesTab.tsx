@@ -528,11 +528,11 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
   }
 
   return (
-    <div id="invoices-content" className="py-4">
+    <div id="invoices-content">
       {error && (
-        <div className="text-red-500 mb-4">{error}</div>
+        <div className="text-red-500 mb-block">{error}</div>
       )}
-      <div id="invoices-table-container" className="mb-8">
+      <div id="invoices-table-container">
         <DataTable
           id="client-portal-invoices"
           data={invoices}
@@ -548,15 +548,15 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
           onRowClick={handleInvoiceClick}
         />
         {invoices.length === 0 && (
-          <div className="text-center py-10">
+          <div className="p-card text-center">
             <p className="text-gray-500">{t('messages.noInvoices', 'No invoices found')}</p>
           </div>
         )}
       </div>
 
       {selectedInvoice && (
-        <div className="mt-8">
-          <div className="flex items-center justify-between mb-4">
+        <div className="pt-block">
+          <div className="flex items-center justify-between mb-block">
             <h3 className="text-xl font-semibold">
               {t('invoice.details', 'Invoice details')} - {selectedInvoice.invoice_number}
             </h3>
@@ -574,12 +574,12 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
             {/* Invoice Preview using same renderer as MSP portal */}
             <ClientInvoicePreview
               invoiceId={selectedInvoice.invoice_id}
-              className="p-4"
+              className="p-card"
             />
 
             {/* Show credit information if credits were applied */}
             {selectedInvoice.credit_applied > 0 && (
-              <div className="mx-4 mb-4 p-4 bg-primary/10 rounded-md">
+              <div className="mx-card-x mb-block p-card bg-primary/10 rounded-md">
                 <p className="text-primary">
                   {t('invoice.creditAppliedAmount', {
                     amount: formatCurrency(selectedInvoice.credit_applied, selectedInvoice.currencyCode),
@@ -590,11 +590,11 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
             )}
 
             {selectedInvoiceServicePeriodSummary ? (
-              <div className="mx-4 mb-4 rounded-md bg-slate-50 p-4">
+              <div className="mx-card-x mb-block rounded-md bg-slate-50 p-card">
                 <p className="text-sm font-medium text-slate-900">
                   {t('invoice.servicePeriod', 'Service period')}: {selectedInvoiceServicePeriodSummary}
                 </p>
-                <p className="mt-1 text-sm text-slate-600">
+                <p className="mt-label text-sm text-slate-600">
                   {t(
                     'invoice.paymentSummaryServicePeriods',
                     'Payment settles the invoice balance for these recurring service periods. Open the invoice details below for the full line-by-line breakdown.'
@@ -604,9 +604,9 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
             ) : null}
 
             {selectedInvoiceAutopay?.active && (
-              <div className="mx-4 mb-4">
+              <div className="mx-card-x mb-block">
                 <Alert id={`algapay-invoice-notice-${selectedInvoice.invoice_number}`}>
-                  <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
+                  <AlertDescription className="flex flex-wrap items-center justify-between gap-block">
                     <span>
                       {selectedInvoiceAutopay.exceedsCap && !selectedInvoiceAutopay.capApproved
                         ? tPortal('invoice.algapayAboveCapDetail', {
@@ -643,7 +643,7 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
             )}
 
             {/* Action buttons */}
-            <div className="p-4 border-t bg-gray-50 flex justify-end space-x-3">
+            <div className="p-card border-t bg-gray-50 flex justify-end space-x-block">
               <Button
                 id={`send-email-invoice-${selectedInvoice.invoice_number}`}
                 variant="outline"

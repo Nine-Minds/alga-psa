@@ -142,6 +142,7 @@
     "printOptions": "Drukopsies",
     "resetPrintOptions": "Stel drukopsies terug",
     "share": "Deel",
+    "moreActions": "Meer aksies",
     "done": "Klaar",
     "continue": "Gaan voort",
     "printSelected": "Druk seleksie ({{count}})",
@@ -1791,7 +1792,6 @@
       "returnLink": "Keer terug na AlgaPSA"
     },
     "descriptions": {
-      "emailLogs": "Gaan uitgaande e-posaktiwiteit na en los probleme met die aflewering van kennisgewings op.",
       "accountManagement": "Bestuur u plan, lisensies, byvoegings en betaalbesonderhede."
     }
   },
@@ -2613,6 +2613,7 @@
   },
   "backTo": {
     "previous": "Terug",
+    "ticket": "Terug na kaartjie",
     "tickets": "Terug na ondersteuningskaartjies",
     "cannedResponses": "Terug na standaardantwoorde",
     "ticketTemplates": "Terug na sjablone vir ondersteuningskaartjies",
@@ -2675,7 +2676,10 @@
     "workflow": "Terug na werkvloei",
     "workflowEvents": "Terug na gebeurtenisse",
     "deadLetter": "Terug na mislukte uitvoerings",
-    "tasks": "Terug na take"
+    "tasks": "Terug na take",
+    "accountingIntegrations": "Terug na boekhoudingsintegrasies",
+    "telephonyProviders": "Terug na telefonieverskaffers",
+    "integrationProviders": "Terug na Google en Microsoft"
   },
   "treeSelect": {
     "includeCategory": "Sluit kategorie in",

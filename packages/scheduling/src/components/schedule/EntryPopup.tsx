@@ -767,14 +767,14 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
 
     setIsProcessing(true);
     try {
-      const startDate = new Date(event.scheduled_start);
-      const endDate = new Date(event.scheduled_end);
+      // Explicit approval date and time are both interpreted as UTC.
+      const startIso = new Date(event.scheduled_start).toISOString();
 
       const result = await approveRequest({
         appointment_request_id: event.work_item_id,
         assigned_user_id: assignedTechnicianId,
-        final_date: startDate.toISOString().split('T')[0],
-        final_time: startDate.toTimeString().slice(0, 5),
+        final_date: startIso.slice(0, 10),
+        final_time: startIso.slice(11, 16),
         generate_teams_meeting: Boolean(teamsMeetingCapability?.available && generateTeamsMeeting),
       });
 

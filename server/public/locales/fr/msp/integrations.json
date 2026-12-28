@@ -164,7 +164,8 @@
         "currentIntegration": "Intégration comptable",
         "selectedAction": "Sélectionnée",
         "reconnectRequired": "Reconnexion requise",
-        "settingsTitle": "Paramètres de {{title}}"
+        "settingsTitle": "Paramètres de {{title}}",
+        "title": "Intégrations comptables"
       },
       "modules": {
         "tabs": {
@@ -761,7 +762,8 @@
             "info": "Pour information",
             "warning": "Avertissement"
           },
-          "title": "Nécessite votre attention"
+          "title": "Nécessite votre attention",
+          "description": "Ce qui bloque ou limite la synchronisation en ce moment, le plus urgent d'abord, avec pour chaque point l'étape qui le résout."
         },
         "clients": {
           "columns": {
@@ -803,7 +805,9 @@
           "syncFinished": "Synchronisation terminée pour {{client}}.",
           "syncing": "Synchronisation…",
           "syncTrackingFailed": "La synchronisation a démarré, mais cette page n'a pas pu la suivre jusqu'à la fin. Actualisez la page pour voir le dernier résultat.",
-          "syncWorkerUnavailable": "La synchronisation est en file d'attente, mais rien ne traite la file d'arrière-plan pour le moment. Elle s'exécutera dès que le worker sera de retour ; si elle reste bloquée, redémarrez le service temporal-worker."
+          "syncWorkerUnavailable": "La synchronisation est en file d'attente, mais rien ne traite la file d'arrière-plan pour le moment. Elle s'exécutera dès que le worker sera de retour ; si elle reste bloquée, redémarrez le service temporal-worker.",
+          "title": "Clients associés",
+          "description": "Les clients synchronisés avec Microsoft Entra et le résultat de leur dernière synchronisation. Synchronisez un client maintenant, prévisualisez les modifications ou dissociez-le."
         },
         "connection": {
           "changeAction": "Modifier la connexion",
@@ -815,7 +819,9 @@
           "rotate": "Renouveler l'identifiant",
           "validate": "Tester la connexion",
           "validated": "La connexion fonctionne.",
-          "validating": "Test en cours…"
+          "validating": "Test en cours…",
+          "detailsDescription": "Comment AlgaPSA accède à Microsoft et à quel tenant il est connecté.",
+          "permissionsDescription": "Ce que cette connexion peut lire dans Microsoft et ce qu'elle ne peut jamais modifier."
         },
         "errors": {
           "loadFailed": "Cet écran n'a pas pu être chargé ; ce qu'il affiche peut être incomplet.",
@@ -852,7 +858,9 @@
             "all": "Toutes les exécutions",
             "manual": "Manuelles",
             "scheduled": "Planifiées"
-          }
+          },
+          "title": "Historique de synchronisation",
+          "description": "Chaque exécution de synchronisation et ce qu'elle a modifié. Filtrez la liste et exportez-la au format CSV."
         },
         "lastRun": {
           "columns": {
@@ -893,7 +901,8 @@
             "unknown": "Dernière exécution {{time}}."
           },
           "title": "Dernière synchronisation",
-          "unavailable": "L'historique des exécutions n'a pas pu être lu."
+          "unavailable": "L'historique des exécutions n'a pas pu être lu.",
+          "description": "Ce que la dernière synchronisation a fait pour chaque client : contacts créés, liés, modifiés et rendus inactifs."
         },
         "lead": "{{clients}} clients associés · connecté via {{method}}",
         "overwrites": {
@@ -901,7 +910,8 @@
           "inactivateOff": "Les comptes Microsoft désactivés sont laissés tels quels.",
           "inactivateOn": "Les comptes Microsoft désactivés sont marqués comme inactifs.",
           "none": "Rien n'est écrasé.",
-          "title": "Écrasements autorisés"
+          "title": "Écrasements autorisés",
+          "description": "Les champs de contact qu'une synchronisation peut remplacer par les valeurs de Microsoft. Modifiez-les dans l'onglet Règles de champ."
         },
         "schedule": {
           "cadence": {
@@ -930,7 +940,8 @@
           "saveFailed": "Impossible d'enregistrer la planification.",
           "saved": "Planification enregistrée.",
           "savedPending": "Réglage enregistré. La planification sera mise à jour lors de la prochaine réconciliation du worker.",
-          "title": "Synchronisation automatique"
+          "title": "Synchronisation automatique",
+          "overviewDescription": "Indique si tous les clients associés sont synchronisés selon une planification, et à quelle fréquence. Modifiez-le dans l'onglet Synchronisation et planification."
         },
         "sideRail": {
           "runs": "S'exécute {{cadence}}",
@@ -963,7 +974,7 @@
         "empty": "Confirmez d'abord une association locataire-client ; il n'y a rien à piloter pour l'instant.",
         "errors": {
           "loadMappings": "Impossible de charger les clients associés.",
-          "preflightFailed": "La prévisualisation n'a pas pu être effectuée.",
+          "preflightFailed": "La prévisualisation n'a pas pu être effectuée. Exécutez le diagnostic pour vérifier votre connexion à Entra.",
           "syncFailed": "La synchronisation n'a pas pu démarrer."
         },
         "gateNote": "Synchronisez d'abord un client. Les autres se débloquent une fois son exécution terminée.",
@@ -1252,7 +1263,8 @@
             "coManagedSeat": "Réconciliation du poste cogéré",
             "pendingLinkPromotion": "Promotion en attente du lien contact"
           }
-        }
+        },
+        "description": "Utilisateurs Microsoft que la synchronisation n'a pas pu associer avec certitude à un seul contact. Liez chacun à un contact existant, créez-en un nouveau ou ignorez-le."
       },
       "settings": {
         "actions": {
@@ -1445,7 +1457,8 @@
           "empty": "Aucun tenant n'est actuellement marqué comme ignoré.",
           "noPrimaryDomain": "Aucun domaine principal",
           "remap": "Remapper",
-          "title": "Tenants ignorés"
+          "title": "Tenants ignorés",
+          "description": "Tenants Microsoft que vous avez choisi de ne pas associer à un client. Ils restent exclus de toute synchronisation jusqu'à ce que vous les associiez à nouveau."
         },
         "status": {
           "connectionHealth": "Santé de la connexion",
@@ -1909,7 +1922,8 @@
             "sameClient": "Choisissez un client cible différent.",
             "alreadyMappedSibling": "Ce client est déjà mappé sur cet annuaire."
           }
-        }
+        },
+        "clientRowDescription": "Choisissez les utilisateurs et groupes de cet annuaire qui appartiennent à ce client et la façon dont leur accès au portail est géré."
       }
     },
     "google": {
@@ -2630,7 +2644,6 @@
           "capabilitiesHelp": "Only enabled capabilities can bind to this Microsoft app."
         },
         "empty": {
-          "createButton": "Créer un profil Microsoft",
           "descriptionCe": "Créez une inscription d’application Microsoft pour la messagerie Outlook.",
           "descriptionEe": "Créez d'abord un profil nommé, puis liez-le explicitement à MSP SSO, e-mail Outlook, synchronisation du calendrier et Teams.",
           "title": "Pas encore de profils Microsoft"
@@ -2686,7 +2699,7 @@
           "setDefault": "Définir par défaut",
           "storedSecret": "Secret enregistré",
           "teamsAppIdUri": "Application ID URI Teams",
-          "tenantIdLabel": "Tenant ID Microsoft :",
+          "tenantIdLabel": "Tenant ID Microsoft",
           "updating": "Mise à jour…",
           "enabledCapabilities": "Enabled capabilities",
           "noEnabledCapabilities": "No enabled capabilities"
@@ -3785,7 +3798,7 @@
           "devices": "Appareils",
           "devicesDescription": "Synchronisez les appareils Datto en actifs Alga pour les sites dont la synchronisation automatique est activée.",
           "alerts": "Alertes",
-          "alertsDescription": "Les alertes sont interrogées selon le calendrier configuré dans Automatisation des alertes ci-dessous. Utilisez « Synchroniser les alertes » pour récupérer dès maintenant les alertes ouvertes.",
+          "alertsDescription": "Les alertes sont interrogées selon le calendrier configuré dans « Interrogation des alertes » ci-dessous. Utilisez « Synchroniser les alertes » pour récupérer dès maintenant les alertes ouvertes.",
           "webhooks": "Webhook (voie rapide facultative)",
           "webhooksDescription": "L’interrogation périodique est la voie garantie. Pour recevoir les alertes en quelques secondes, ajoutez une action de réponse webhook à vos politiques de surveillance Datto en utilisant l’URL, l’en-tête personnalisé et le modèle de corps ci-dessous.",
           "assetActions": "Actions sur les actifs",
@@ -5473,7 +5486,8 @@
         "configure": "Configurer l'intégration",
         "selectedAction": "Sélectionnée",
         "currentIntegration": "Intégration de téléphonie",
-        "changeIntegration": "Choisir une autre"
+        "changeIntegration": "Choisir une autre",
+        "title": "Fournisseurs de téléphonie"
       },
       "providers": {
         "teamsPhone": {
@@ -5501,7 +5515,7 @@
           "missingScopes": "Accordez les étendues Zoom Phone requises.",
           "requestFailed": "Échec de la requête. Réessayez.",
           "permission": "Vous avez besoin de l'autorisation de gérer les paramètres système.",
-          "heading": "Zoom Phone · OAuth de serveur à serveur"
+          "connectionDescription": "L'application OAuth de serveur à serveur qui relie AlgaPSA à votre compte Zoom, et si les appels et messages vocaux associés créent des tickets."
         },
         "threecx": {
           "label": "3CX",
@@ -5533,7 +5547,8 @@
             "lastChecked": "Dernière vérification",
             "notConnectedHint": "Connectez l'API du PBX ci-dessus pour utiliser cette fonction.",
             "usersBlocked": "Le rôle de l'application API 3CX ne peut pas lire les utilisateurs. Accordez-lui les droits nécessaires dans 3CX Admin Console > Integrations > API > (app) > Role.",
-            "contactsBlocked": "Le rôle de l'application API 3CX ne peut pas gérer les contacts. Accordez-lui les droits nécessaires dans 3CX Admin Console > Integrations > API > (app) > Role."
+            "contactsBlocked": "Le rôle de l'application API 3CX ne peut pas gérer les contacts. Accordez-lui les droits nécessaires dans 3CX Admin Console > Integrations > API > (app) > Role.",
+            "description": "Relie AlgaPSA aux API Call Control et Configuration de 3CX. La fenêtre d'appel entrant, l'appel en un clic, l'import de l'historique des appels et la synchronisation de l'annuaire nécessitent cette connexion."
           },
           "extensions": {
             "title": "Extensions",
@@ -5545,7 +5560,8 @@
             "pbxUser": "Utilisateur PBX",
             "algaUser": "Utilisateur AlgaPSA",
             "unmapped": "Non associé",
-            "auto": "associé par e-mail"
+            "auto": "associé par e-mail",
+            "description": "Associez chaque extension 3CX à un utilisateur AlgaPSA pour que les appels sur cette extension soient affichés à cet utilisateur et enregistrés pour lui. Les extensions sont associées par e-mail lorsque c'est possible."
           },
           "cdr": {
             "title": "Import de l'historique des appels",
@@ -5583,7 +5599,8 @@
             "email": "E-mail",
             "number": "Numéro de téléphone",
             "cancel": "Annuler",
-            "save": "Créer le contact"
+            "save": "Créer le contact",
+            "description": "Contacts ajoutés depuis le client 3CX qui n'ont pas encore de client ou d'adresse e-mail. Choisissez un client, complétez le contact ou ignorez-le."
           }
         },
         "yeastar": {
@@ -5606,7 +5623,8 @@
             "lastChecked": "Dernière vérification",
             "notConnectedHint": "Connectez l'API du PBX ci-dessus pour utiliser cette fonction.",
             "unreachable": "AlgaPSA n’a pas pu joindre l’adresse du PBX. Les appels continuent d’être journalisés via le webhook, mais les enregistrements, l’association des extensions et l’appel en un clic exigent que nos serveurs joignent le PBX.",
-            "refused": "Le PBX a refusé ces identifiants. Vérifiez le Client ID et le Client Secret de l’application API."
+            "refused": "Le PBX a refusé ces identifiants. Vérifiez le Client ID et le Client Secret de l’application API.",
+            "description": "Relie AlgaPSA à votre PBX Yeastar. Les enregistrements, la liste des extensions et l'appel en un clic nécessitent cette connexion."
           },
           "webhook": {
             "title": "Envoi d’événements par webhook",
@@ -5618,7 +5636,8 @@
             "notVerified": "Pas encore vérifié",
             "verifiedAt": "Vérifié",
             "awaiting": "En attente du premier événement signé du PBX.",
-            "callStatusMonitor": "Les fiches en temps réel nécessitent la supervision de l’état des appels sur les trunks du PBX. Sans elle, les appels sont toujours journalisés à leur fin, mais personne ne voit la fiche d’appel entrant."
+            "callStatusMonitor": "Les fiches en temps réel nécessitent la supervision de l’état des appels sur les trunks du PBX. Sans elle, les appels sont toujours journalisés à leur fin, mais personne ne voit la fiche d’appel entrant.",
+            "description": "Permet au PBX de signaler à AlgaPSA quand un appel sonne et quand il se termine, pour que les appels soient enregistrés et que l'appelant s'affiche chez le technicien."
           },
           "extensions": {
             "title": "Extensions",
@@ -5630,7 +5649,8 @@
             "pbxUser": "Utilisateur PBX",
             "algaUser": "Utilisateur AlgaPSA",
             "unmapped": "Non associé",
-            "auto": "associé par e-mail"
+            "auto": "associé par e-mail",
+            "description": "Associez chaque extension Yeastar à un utilisateur AlgaPSA pour que les appels sur cette extension soient affichés à cet utilisateur et enregistrés pour lui."
           }
         }
       },
@@ -6113,6 +6133,10 @@
           "remote_refused": "Salesbuildr n’a pas accepté la valeur d’AlgaPSA.",
           "close_gate": "AlgaPSA n’a pas pu marquer l’opportunité comme gagnée.",
           "changed_again": "L’opportunité a changé depuis son affichage ou votre décision. Vérifiez les valeurs et choisissez de nouveau."
+        },
+        "itemDescriptions": {
+          "progress": "Où en est l'opportunité de chaque côté.",
+          "value": "Ce que vaut l'opportunité de chaque côté."
         }
       },
       "closeRefusals": {
@@ -6123,6 +6147,11 @@
         "title": "Opportunité Salesbuildr",
         "nextAction": "Vérifier l’opportunité issue de Salesbuildr"
       }
+    },
+    "setup": {
+      "configure": "Configurer",
+      "overview": "Aperçu",
+      "connection": "Connexion"
     }
   },
   "errors": {

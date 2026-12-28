@@ -55,6 +55,24 @@ function identityKeys(path: string): string[] {
   return [...keys];
 }
 
+/** The documents of marketplace pricing. Its services write them under the names of the columns, or build them apart. */
+const MARKETPLACE_SERVICES = /ee\/server\/src\/lib\/integrations\/marketplace\/(?!profitabilityReadService|renewalWindowContracts|workflowOccurrenceContracts)/; // those answer a screen or start a workflow
+const MARKETPLACE_DOCUMENT = /^(decision_?payload|impact_?summary|details|provenance|last_?good_?evidence)$/i, MARKETPLACE_BUILDER = /^build\w*(Payload|Details|Provenance|Summary)/;
+function marketplaceKeys(path: string): string[] {
+  const source = ts.createSourceFile(path, readFileSync(resolve(root, path), 'utf8'), ts.ScriptTarget.Latest, true), keys = new Set<string>();
+  const collect = (node: ts.Node): void => {
+    if ((ts.isPropertyAssignment(node) || ts.isShorthandPropertyAssignment(node)) && IDENTITY.test(node.name.getText())) keys.add(node.name.getText());
+    ts.forEachChild(node, collect);
+  };
+  const visit = (node: ts.Node): void => {
+    if ((ts.isPropertyAssignment(node) || ts.isVariableDeclaration(node)) && node.initializer && MARKETPLACE_DOCUMENT.test(node.name.getText())) collect(node.initializer);
+    if (ts.isFunctionDeclaration(node) && MARKETPLACE_BUILDER.test(node.name?.getText() ?? '')) collect(node);
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return [...keys];
+}
+
 const tracked = execFileSync('git', ['ls-files', ':(glob)packages/*/src/**', 'shared', 'server/src', 'ee/server/src', 'ee/packages'], { cwd: root, encoding: 'utf8', maxBuffer: 64_000_000 })
   .split('\n').filter(path => /\.tsx?$/.test(path) && !/\.d\.ts$|\.test\.|\/tests?\/|__tests__|packages\/jobs\/src\/lib\/migrations/.test(path));
 const writers = tracked.filter(path => { try { return WRITES.test(readFileSync(resolve(root, path), 'utf8')); } catch { return false; } });
@@ -67,6 +85,12 @@ describe('identities inside billing documents', () => {
       ['tax_rate_id', 'message_id', 'time_entry_ids', 'supersededByQuoteId', 'releasedInvoiceId', 'decision_id', 'claim_id', 'source_invoice_id', 'source_item_id', 'asset_id', 'custody_id', 'vendor_id', 'revisionId', 'catalogPriceId', 'externalInvoiceId']));
     const missing = [...found].flatMap(([path, keys]) => keys.filter(key => !jsonReferenceKeys.has(key)).map(key => `${path}: ${key}`));
     expect(missing).toEqual([]);
+  });
+
+  it('knows every key marketplace pricing writes one under', () => {
+    const found = new Map(tracked.filter(path => MARKETPLACE_SERVICES.test(path)).map(path => [path, marketplaceKeys(path)] as const));
+    expect([...new Set([...found.values()].flat())]).toEqual(expect.arrayContaining(['costEntryId', 'supplierOfferId', 'policyVersionId', 'bindingId', 'invoiceId', 'observationIds']));
+    expect([...found].flatMap(([path, keys]) => keys.filter(key => !jsonReferenceKeys.has(key)).map(key => `${path}: ${key}`))).toEqual([]);
   });
 
   it('keeps an identifier another system issued, and clears what stays behind', () => {

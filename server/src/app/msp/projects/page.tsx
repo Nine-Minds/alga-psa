@@ -7,7 +7,6 @@ import type { Metadata } from 'next';
 import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
 import type { ProjectListFilters } from '@alga-psa/projects/components/Projects';
 import { enforceServerProductRoute } from '@/lib/serverProductRouteGuard';
-import CoManagedProjectTaskQueueLink from '@/components/co-managed/CoManagedProjectTaskQueueLink';
 import { getSmartSearchAvailability } from '@enterprise/lib/actions/smartSearchActions';
 import { getCurrentProductPrincipal } from '@/lib/productAccess';
 import { CO_MANAGED_SEAT_SURFACE } from '@shared/services/productSurfaceKinds';
@@ -130,8 +129,6 @@ export default async function ProjectsPage({ searchParams }: ProjectsPageProps) 
   }
 
   return (
-    <>
-    <CoManagedProjectTaskQueueLink />
     <Projects
       initialProjects={projectsData}
       initialFilters={initialFilters}
@@ -140,7 +137,6 @@ export default async function ProjectsPage({ searchParams }: ProjectsPageProps) 
       canCreateProjects={principal.surfaceKind !== CO_MANAGED_SEAT_SURFACE}
       smartSearchAvailable={smartSearchAvailable}
     />
-    </>
   );
 }
 
