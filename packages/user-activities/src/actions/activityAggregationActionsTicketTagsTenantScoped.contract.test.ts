@@ -20,7 +20,7 @@ describe('activity aggregation ticket tag tenant-scoped query contract', () => {
     const section = sectionBetween('// Tag filter: ticket must have at least one of the requested tags', '// Text search filter');
 
     expect(section).toContain(".table(\"tag_mappings");
-    expect(section).toContain('.whereRaw("tag_mappings.tagged_id = tickets.ticket_id::text")');
+    expect(section).toContain('.whereRaw("tag_mappings.tagged_id = tickets.ticket_id")');
 
     expect(section).not.toContain('.from("tag_mappings")');
     expect(section).not.toContain('.andWhere("tag_mappings.tenant", tenant)');
