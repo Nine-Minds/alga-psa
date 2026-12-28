@@ -276,6 +276,73 @@ describe('UniFi Site Manager over HTTP', () => {
     expect(await credentials().where({ credential_id: alternate }).first()).toMatchObject({ status: 'active' });
   });
 
+  it('returns 403 when the active key is denied and an unrelated key already requires reconnect', async () => {
+    await addKey('independent');
+    const parked = await addKey('north');
+    await scopeSync();
+    await mapDiscoveredSites([SCOPES.independent]);
+    expect(await triggerSync()).toMatchObject({ status: 200, body: { data: { devicesProcessed: 2 } } });
+
+    // Use earlier successful timestamps so an accidental write of PostgreSQL's
+    // transaction-stable now() is visible even within this fixture transaction.
+    const lastSuccess = new Date('2000-01-01T00:00:00Z');
+    await trx('rmm_integrations').where({ tenant: args.tenant, integration_id: args.integrationId }).update({
+      last_sync_at: lastSuccess,
+      last_full_sync_at: lastSuccess,
+      last_incremental_sync_at: lastSuccess,
+    });
+    const credentials = () => trx('unifi_credentials').where({ tenant: args.tenant, integration_id: args.integrationId });
+    const readCredentialStates = () => credentials().select('label', 'status').orderBy('label');
+    const readDeviceMappings = () => trx('tenant_external_entity_mappings')
+      .where({ tenant: args.tenant, integration_type: 'unifi', alga_entity_type: 'asset' })
+      .select('external_entity_id', 'alga_entity_id', 'sync_status', 'metadata')
+      .orderBy('external_entity_id');
+    const before = await snapshot('before mixed-state console denial');
+    const mappingsBefore = await readDeviceMappings();
+    const credentialStatesBefore = await readCredentialStates();
+    recordEvidence('before mixed-state console denial mappings and credentials', { mappingsBefore, credentialStatesBefore });
+    expect(before.inventory.map((row) => row.rmm_device_id)).toEqual(['sm-ec-ap', 'sm-ec-gw']);
+    expect(mappingsBefore.map((row) => row.alga_entity_id)).toEqual(before.inventory.map((row) => row.asset_id));
+    expect(credentialStatesBefore).toEqual([
+      { label: 'independent', status: 'active' },
+      { label: 'north', status: 'active' },
+    ]);
+
+    await credentials().where({ credential_id: parked }).update({ status: 'reconnect_required' });
+    await simulate('deny', { hostId: HOSTS.independent, denied: true });
+    const requestsBefore = (await simulate('log')).length;
+    fixture.publishEvent.mockClear();
+
+    const response = await triggerSync('incremental');
+    const requests = (await simulate('log')).slice(requestsBefore);
+    const after = await snapshot('after mixed-state console denial');
+    const mappingsAfter = await readDeviceMappings();
+    const credentialStatesAfter = await readCredentialStates();
+    recordEvidence('mixed-state console denial HTTP exchanges', requests);
+    recordEvidence('after mixed-state console denial mappings and credentials', { mappingsAfter, credentialStatesAfter });
+
+    expect(requests).toEqual([
+      expect.objectContaining({
+        key: 'independent',
+        path: expect.stringMatching(`/consoles/${HOSTS.independent}/.*/sites/site-ec-001/devices\\?`),
+        status: 403,
+      }),
+    ]);
+    expect(credentialStatesAfter).toEqual([
+      { label: 'independent', status: 'active' },
+      { label: 'north', status: 'reconnect_required' },
+    ]);
+    expect(after.inventory).toEqual(before.inventory);
+    expect(mappingsAfter).toEqual(mappingsBefore);
+    expect(response).toEqual({
+      status: 403,
+      body: { error: { code: 'UNKNOWN_ERROR', message: expect.stringContaining('UniFi denied device discovery for every mapped site') } },
+    });
+    expect(after.timestamps).toEqual(before.timestamps);
+    expect(await integration()).toMatchObject({ sync_status: 'error' });
+    expect(fixture.publishEvent.mock.calls.map(([event]) => event.event_type)).toEqual(['RMM_SYNC_STARTED', 'RMM_SYNC_FAILED']);
+  });
+
   afterEach(async () => {
     vi.unstubAllEnvs();
     await fixture.trx?.rollback();

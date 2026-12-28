@@ -285,7 +285,8 @@ export class UniFiFleetClient implements UniFiClientSurface {
    */
   private async runOnConsole<T>(
     console: Pick<UniFiConsole, 'hostId' | 'name'>,
-    operation: (child: UniFiChildClient, childHostId: string) => Promise<T>
+    operation: (child: UniFiChildClient, childHostId: string) => Promise<T>,
+    options: { preferConsoleDenial?: boolean } = {}
   ): Promise<T> {
     const state = await this.getState();
     const { hostId } = console;
@@ -373,7 +374,10 @@ export class UniFiFleetClient implements UniFiClientSurface {
         401
       );
     }
-    if (parkedKeys.length > 0 || authFailed.length > 0) {
+    // Device scans count observed denials across mapped sites. Discovery still
+    // reports parked keys as reconnect failures.
+    const deniedByActiveKeys = options.preferConsoleDenial && sawForbidden && authFailed.length === 0;
+    if (!deniedByActiveKeys && (parkedKeys.length > 0 || authFailed.length > 0)) {
       const labels = [...new Set([...parkedKeys, ...authFailed].map((credential) => credential.label))];
       throw new UniFiApiError(
         `Console "${consoleName}" could not be checked because ${labels.length === 1 ? 'key' : 'keys'} ${labels
@@ -531,7 +535,8 @@ export class UniFiFleetClient implements UniFiClientSurface {
     const state = await this.getState();
     return this.runOnConsole(
       this.consoleFor(state, site),
-      (child, childHostId) => child.listDevices({ hostId: childHostId, siteId: site.siteId })
+      (child, childHostId) => child.listDevices({ hostId: childHostId, siteId: site.siteId }),
+      { preferConsoleDenial: true }
     );
   }
 
