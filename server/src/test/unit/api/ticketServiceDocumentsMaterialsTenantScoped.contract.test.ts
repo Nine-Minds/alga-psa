@@ -49,7 +49,9 @@ describe('ticket service documents and materials tenant-scoped query contract', 
 
     // addTicketMaterial delegates to the canonical materials service (F048);
     // tenant scoping is asserted on that root below.
-    expect(addMaterialSection).toContain('await addMaterial(');
+    expect(addMaterialSection).toContain('addMaterial(');
+    // The caller's record authorization runs in the transaction that inserts the material.
+    expect(addMaterialSection).toMatch(/withTransaction\(knex, async \(trx\) => \{\s*await authorize\(trx\);\s*return add\(trx\);/);
     expect(addMaterialSection).toContain('context.tenant');
     expect(addMaterialSection).not.toContain('.where({ ticket_id: ticketId, tenant: context.tenant })');
     expect(addMaterialSection).not.toMatch(/\.where\(\{\s*tenant:\s*context\.tenant,\s*service_id:\s*data\.service_id/s);

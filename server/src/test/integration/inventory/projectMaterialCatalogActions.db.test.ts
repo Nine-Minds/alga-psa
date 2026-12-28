@@ -24,6 +24,7 @@ vi.mock('@alga-psa/db', async () => ({
 }));
 vi.mock('@alga-psa/auth', () => ({
   withAuth: (fn: any) => (...args: unknown[]) => fn(testState.user, { tenant: testState.tenant }, ...args),
+  withAuthCheck: (fn: any) => (...args: unknown[]) => fn(testState.user, ...args),
   hasPermission: vi.fn(async (_user: unknown, resource: string, action: string) =>
     testState.permissions.has(`${resource}:${action}`)),
 }));
@@ -46,16 +47,17 @@ vi.mock('@alga-psa/event-bus/publishers', () => ({
   }),
 }));
 
-import * as tickets from '../../../tickets/src/actions/materialCatalogActions';
-import * as billing from '../../../billing/src/actions/materialActions';
-import { getServices as getBillingServices, searchServiceCatalogForPicker as billingPicker } from '../../../billing/src/actions/serviceActions';
-import { getServices as getIntegrationServices } from '../../../integrations/src/actions/serviceCatalogActions';
-import { getServices as getSchedulingServices } from '../../../scheduling/src/actions/serviceCatalogActions';
-import { getServices as getProjectServices } from './serviceCatalogActions';
-import { authorizeProjectRecordAccess } from '../lib/projectReadAuthorization';
-import { BillingEngine } from '../../../billing/src/lib/billing/billingEngine';
-import Quote from '../../../billing/src/models/quote';
-import QuoteItem from '../../../billing/src/models/quoteItem';
+import * as tickets from '@alga-psa/tickets/actions/materialCatalogActions';
+import * as billing from '@alga-psa/billing/actions/materialActions';
+import { getServices as getBillingServices, searchServiceCatalogForPicker as billingPicker } from '@alga-psa/billing/actions/serviceActions';
+import { getServices as getIntegrationServices } from '@alga-psa/integrations/actions/serviceCatalogActions';
+import { getServices as getSchedulingServices } from '@alga-psa/scheduling/actions/serviceCatalogActions';
+import { getServicesAsync as getClientServices } from '@alga-psa/clients/lib/billingHelpers';
+import { getServices as getProjectServices } from '@alga-psa/projects/actions/serviceCatalogActions';
+import { authorizeProjectRecordAccess } from '@alga-psa/projects/lib/projectReadAuthorization';
+import { BillingEngine } from '@alga-psa/billing/lib/billing/billingEngine';
+import Quote from '@alga-psa/billing/models/quote';
+import QuoteItem from '@alga-psa/billing/models/quoteItem';
 import { isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { withTransaction } from '@alga-psa/db';
 import { addMaterial as addInventoryMaterial } from '@alga-psa/inventory/lib';
@@ -68,11 +70,11 @@ import {
   searchServiceCatalogForPicker,
   getServicePrices,
   listAvailableStockUnitsForMaterial,
-} from './materialCatalogActions';
+} from '@alga-psa/projects/actions/materialCatalogActions';
 import {
   createInventoryTestTenant,
   getInventoryTestDatabaseConnection,
-} from '../../../inventory/src/test-utils/inventoryTestDatabase';
+} from '../../../../../packages/inventory/src/test-utils/inventoryTestDatabase';
 
 const databaseConnection = getInventoryTestDatabaseConnection();
 if (typeof databaseConnection.password === 'string' && databaseConnection.password.startsWith('/')) {
@@ -584,6 +586,19 @@ describe('authorized catalog projections', () => {
       await expect(getServices(1, 1)).rejects.toThrow('Permission denied');
       testState.user.user_type = 'internal';
     }
+  });
+
+  it('F011 client default-service chooser returns cost keys only with service:update', async () => {
+    const list = async () => (await getClientServices(1, 999, { item_kind: 'any' })).services;
+    testState.permissions = new Set(['service:read']);
+    const restricted = await list();
+    expect(restricted.length).toBeGreaterThan(0);
+    for (const service of restricted) {
+      expect(service).not.toHaveProperty('cost');
+      expect(service).not.toHaveProperty('cost_currency');
+    }
+    testState.permissions.add('service:update');
+    for (const service of await list()) expect(service).toHaveProperty('cost_currency');
   });
 
   it('T013 material list cost keys are conditional on service:update', async () => {

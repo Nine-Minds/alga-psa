@@ -197,13 +197,18 @@ describeDb('seat technicians and portal users: commercial lookups and client bil
     });
   }
 
-  it('an internal user holding the permission gets the same data as before', async () => {
+  it('an internal user holding the permission gets the catalog, with rates only where a rate is used', async () => {
     as('admin');
     const points = entryPoints();
     for (const name of ['integrations getServices', 'projects getServices', 'scheduling getServices', 'clients getServicesAsync']) {
       const result = await points[name]();
       expect(result.services.map((s: any) => s.service_id), name).toEqual([serviceId]);
-      expect(Number(result.services[0].default_rate), name).toBe(12000);
+      if (name === 'clients getServicesAsync') {
+        expect(Number(result.services[0].default_rate), name).toBe(12000);
+      } else {
+        // These lists feed service choosers: no rate, no cost.
+        for (const key of ['default_rate', 'cost', 'cost_currency']) expect(result.services[0], `${name}: ${key}`).not.toHaveProperty(key);
+      }
     }
     const billing = await points['billing getServices']();
     expect(billing.services.map((s: any) => s.service_id)).toEqual([serviceId]);

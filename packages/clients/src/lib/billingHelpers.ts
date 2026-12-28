@@ -7,6 +7,7 @@ import type { ResolvedTemplateAmounts } from '@alga-psa/shared/billingClients/te
 import { withAuth, withAuthCheck } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
+import { canReadCatalogCost } from '@alga-psa/authorization/catalogQuery';
 import { assertCommercialReadPermission } from '@alga-psa/auth/lib/commercialAccess';
 import {
   getPrepaidBalanceAlertSettingsDb,
@@ -375,7 +376,12 @@ export const getServicesAsync = withAuth(async (
   const { knex } = await createTenantKnex();
 
   return withTransaction(knex, async (trx: Knex.Transaction) => {
-    return getServices(trx, tenant, page, pageSize, options);
+    const result = await getServices(trx, tenant, page, pageSize, options);
+    if (await canReadCatalogCost(trx, tenant, user)) return result;
+    return {
+      ...result,
+      services: result.services.map(({ cost: _cost, cost_currency: _costCurrency, ...service }) => service),
+    };
   });
 });
 

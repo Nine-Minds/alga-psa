@@ -132,8 +132,8 @@ export const searchServiceCatalogForPicker = withAuth(async (
 ): Promise<{ items: CatalogPickerItem[]; totalCount: number }> => {
   const { knex: db } = await createTenantKnex();
   return withTransaction(db, async (trx: Knex.Transaction) => {
-    if (!await canReadMaterialCatalog(trx, tenant, user)) return { items: [], totalCount: 0 };
     await assertResourceOperationOpen(trx, { tenant, user, resourceType: 'project', operation: 'service_catalog' }, 'projects');
+    if (!await canReadMaterialCatalog(trx, tenant, user)) return { items: [], totalCount: 0 };
     return queryCatalogPickerItems(trx, tenant, user, options);
   });
 });
@@ -145,8 +145,8 @@ export const getServicePrices = withAuth(async (
 ): Promise<IServicePrice[]> => {
   const { knex: db } = await createTenantKnex();
   return withTransaction(db, async (trx: Knex.Transaction) => {
-    if (!await canReadMaterialCatalog(trx, tenant, user)) return [];
     await assertResourceOperationOpen(trx, { tenant, user, resourceType: 'project', operation: 'service_catalog' }, 'projects');
+    if (!await canReadMaterialCatalog(trx, tenant, user)) return [];
     return queryServicePrices(trx, tenant, serviceId);
   });
 });
@@ -259,8 +259,8 @@ export const listAvailableStockUnitsForMaterial = withAuth(async (
 ): Promise<MaterialStockUnitChoice[]> => {
   const { knex: db } = await createTenantKnex();
   return withTransaction(db, async (trx: Knex.Transaction) => {
-    if (!await canReadMaterialCatalog(trx, tenant, user)) return [];
     await assertResourceOperationOpen(trx, { tenant, user, resourceType: 'project', operation: 'service_catalog' }, 'projects');
+    if (!await canReadMaterialCatalog(trx, tenant, user)) return [];
     return queryAvailableStockUnits(trx, tenant, serviceId);
   });
 });

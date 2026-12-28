@@ -200,3 +200,10 @@ The dedicated server typecheck supplies type evidence for the touched REST code.
 The isolated EE Webpack `build:ee` attempt ran in a transient systemd service with a 22 GiB memory limit, 512 MiB swap limit and 24-minute runtime limit. It reached that time limit during optimized production compilation. The service stopped with result `timeout` and the launcher exited 1. The CE build and in-process EE bundle tests passed. EE production build completion remains unverified.
 
 `git diff --check` passed. The server was stopped at the final check. The historical review guide and replay fixtures were preserved.
+
+## After merging main (2026-12-28)
+
+- `packages/clients/src/lib/billingHelpers.ts#getServicesAsync` was another catalog reader that returned `cost` and `cost_currency` to callers without `service:update`. It now omits both keys. Regression case: `F011 client default-service chooser returns cost keys only with service:update`.
+- The project material picker, price and stock-unit readers check main's seat closure before the caller's permissions, as main did.
+- `materialCatalogActions.db.test.ts` moved from `packages/projects/src/actions` to `server/src/test/integration/inventory/projectMaterialCatalogActions.db.test.ts`. Its billing imports created an Nx cycle (`billing -> opportunities -> projects`).
+- Not changed: `getProjectBillingOverview` requires only `billing:read` and returns a project's total material cost without a record check. Main behaves the same, and it is listed as a known gap in `readCoveragePinned.ts`.
