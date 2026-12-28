@@ -389,6 +389,21 @@ describe('asset group mutation authorization', () => {
     }));
     const asset = await createAsset('Delegation fixture member');
     await assignAssetToTeam(asset);
+    const existingMember = await createAsset('Delegated workspace member');
+    await assignAssetToTeam(existingMember);
+    const workspace = await holder.knex.transaction(async (trx) => {
+      const created = await createGroup(trx, holder.tenant, {
+        clientId, name: 'Delegated member removal fixture', kind: 'shared_workspace',
+      });
+      await addAssetsToGroupRows(trx, holder.tenant, created.group_id, [existingMember]);
+      return created;
+    });
+    const workspaceId = workspace.group_id;
+    const workspaceMembership = () => database().table('asset_group_members')
+      .where({ group_id: workspaceId, asset_id: existingMember }).first();
+    const removeMember = (id: string) => controller.removeMember(
+      request('DELETE', `/${id}/members?asset_id=${existingMember}`), { id },
+    );
     const bundleAssets = [await createAsset('Delegated bundle device'), await createAsset('Delegated bundle accessory')];
     for (const assetId of bundleAssets) await assignAssetToTeam(assetId);
     const bundle = await holder.knex.transaction(async (trx) => {
@@ -416,10 +431,14 @@ describe('asset group mutation authorization', () => {
         : []);
     };
     await expectOwner(oldOwnerId);
-    // The effective user's published client and team rules independently allow the bundle.
-    expect(await isAssetGroupOperationAllowed(holder.knex, holder.tenant,
-      { user_id: holder.userId, user_type: 'internal' },
+    // The effective user's published client and team rules independently allow both mutations.
+    const effectiveUser = { user_id: holder.userId, user_type: 'internal' } as const;
+    expect(await isAssetGroupOperationAllowed(holder.knex, holder.tenant, effectiveUser,
       { action: 'update', groupId: bundleId })).toBe(true);
+    expect(await workspaceMembership()).toBeDefined();
+    expect(await isAssetGroupOperationAllowed(holder.knex, holder.tenant, effectiveUser, {
+      action: 'update', groupId: workspaceId, assetIds: [existingMember], requireExistingMembers: true,
+    })).toBe(true);
     const id = group.group_id;
     apiAccess.principalUserId = randomUUID();
     const principalId = apiAccess.principalUserId;
@@ -443,7 +462,6 @@ describe('asset group mutation authorization', () => {
         () => controller.update(request('PUT', `/${id}`, { name: 'Denied group' }), { id }),
         () => controller.delete(request('DELETE', `/${id}`), { id }),
         () => controller.addMembers(request('POST', `/${id}/members`, { asset_ids: [asset] }), { id }),
-        () => controller.removeMember(request('DELETE', `/${id}/members?asset_id=${asset}`), { id }),
         () => controller.addContact(request('POST', `/${id}/contacts`, { role: 'user', contact_name_id: oldOwnerId }), { id }),
         () => controller.removeContact(request('DELETE', `/${id}/contacts?contact_name_id=${oldOwnerId}`), { id }),
       ]) {
@@ -452,6 +470,21 @@ describe('asset group mutation authorization', () => {
         expect(await response.text()).toBe(missingBody);
       }
       expect(await snapshotGroupState()).toEqual(before);
+
+      const missingMemberRemoval = await removeMember(randomUUID());
+      expect(missingMemberRemoval.status).toBe(404);
+      const missingMemberRemovalBody = await missingMemberRemoval.text();
+      expect(JSON.parse(missingMemberRemovalBody)).toEqual({
+        success: false, error: { message: 'Asset group not found', code: 'NOT_FOUND' },
+      });
+      const beforeMemberRemoval = await snapshotGroupState();
+      const deniedMemberRemoval = await removeMember(workspaceId);
+      const afterMemberRemoval = await snapshotGroupState();
+      expect(deniedMemberRemoval.status).toBe(404);
+      expect(await deniedMemberRemoval.text()).toBe(missingMemberRemovalBody);
+      expect(afterMemberRemoval).toEqual(beforeMemberRemoval);
+      expect(await workspaceMembership()).toBeDefined();
+
       for (const [operation, mutate] of [['replace owner', replaceOwner], ['remove owner', removeOwner]] as const) {
         const beforeAbsent = await snapshotGroupState();
         const absent = await mutate(randomUUID());
@@ -470,6 +503,8 @@ describe('asset group mutation authorization', () => {
       }
 
       await clearPolicy();
+      expect((await removeMember(workspaceId)).status).toBe(200);
+      expect(await workspaceMembership()).toBeUndefined();
       expect((await replaceOwner(bundleId)).status).toBe(200);
       await expectOwner(newOwnerId);
       await holder.knex.transaction((trx) => setGroupOwner(trx, holder.tenant, bundleId, oldOwnerId));

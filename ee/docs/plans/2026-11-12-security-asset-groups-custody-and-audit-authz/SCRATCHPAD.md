@@ -529,3 +529,71 @@ were stopped, and the server was stopped through the workspace wrapper.
 Board recovery restarted it twice during this run, and it was stopped again
 each time. All tests used in-process handlers. Live T021 for this revision
 belongs to Prepare Human Review.
+
+## T007 delegated removal of an existing workspace member
+
+T007 seeds a shared workspace with a same-team member and uses the published
+client and team policies to check that the effective user can update the whole
+workspace, including the removal target. Both delegated actors have the
+required coarse permissions. The delegating principal's published
+`selected_clients` policy excludes the workspace client. The API-key policy
+runs later, and the denied addition still targets a separate, ungrouped asset
+in the empty-workspace scenario.
+
+The in-process member DELETE returns the same serialized 404 response as a
+DELETE for a nonexistent group, with the generic `NOT_FOUND` envelope.
+Fresh `snapshotGroupState()` results match across the denial. They cover
+groups, members, group contacts, contacts, assignments, assets, locations and
+history. PostgreSQL confirms the membership still exists. Lifting only the
+principal's policy allows the identical delegated DELETE to return 200 and
+remove the membership. The existing delegated owner and API-key checks
+still run. This repair changes test coverage only.
+
+The focused PostgreSQL T007 test passed. The complete group and asset API
+authorization suites passed 13 and 17 tests against 1,524 applied migrations
+in each database, using the Vitest commands above with fresh disposable
+database names. A temporary copy that lifted only the principal policy before
+the denied DELETE failed at the expected-404 assertion with HTTP 200.
+
+A second temporary run forced an assertion failure while the principal policy
+was still assigned. PostgreSQL found zero temporary policy assignments after
+the successful and failing runs. The API suite left zero tenant, asset,
+membership, key and history rows in its disposable database. The temporary
+test file and all repair databases were removed. A final catalog query found
+zero repair databases.
+
+Scoped ESLint reported zero errors and 36 baseline warnings across the two
+authorization integration files. The server no-emit check and the supplemental
+no-emit check that includes both integration files passed. The authorization
+and assets package builds passed.
+
+The initial setup runs needed an inventory-fixture-safe database name and a
+Next.js output directory inside the workspace. Verification used database
+names with a `test` segment and the following build command.
+
+```sh
+NEXT_DIST_DIR=.next-asset-group-t007-removal NEXT_BUILD_CPUS=2 \
+  NODE_OPTIONS=--max-old-space-size=14336 NEXT_TELEMETRY_DISABLED=1 npm run build:ee
+```
+
+The offline Enterprise build exited 0. Webpack compiled in 20.9 minutes,
+generated 78 of 78 static pages and completed build tracing. Next.js emitted
+its middleware deprecation warning and skipped its built-in type validation.
+Both separate no-emit checks passed.
+
+The app was stopped at intake and source reconciliation was suspended.
+Independent recovery started the server three times during verification. It was
+stopped through `alga-workspace-stack` each time. The repair evidence uses
+in-process controllers and offline builds.
+
+Prepare Human Review owns the guide and live T021 replay. Republish the guide
+with this workspace login command in place of plaintext sign-in credentials.
+
+```sh
+node ~/.alga-xo/scripts/ensure-test-login.mjs ~/alga-psa
+```
+
+Inspect the rendered guide and every downloadable evidence file for
+credentials, confirm the walkthrough can be repeated, and run live T021
+against the published repair revision. Include fixture cleanup evidence
+after success and an induced failure.
