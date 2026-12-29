@@ -1572,6 +1572,7 @@
       "msp": "MSP"
     },
     "attemptStatus": {
+      "returned": "Bankdebitering returnerad",
       "scheduled": "Schemalagt",
       "processing": "Behandlas",
       "succeeded": "Lyckades",
@@ -1581,7 +1582,10 @@
     },
     "cardStatus": {
       "active": "Aktivt"
-    }
+    },
+    "noticeReview": "Kontrollera e-postleveransen i leverantörens logg innan du skickar igen",
+    "bankAccount": "Amerikanskt bankkonto",
+    "changeBankAccount": "Använd det här bankkontot för automatiska betalningar"
   },
   "actions": {
     "cancel": "Avbryt",

@@ -2464,6 +2464,7 @@
       "msp": "MSP"
     },
     "attemptStatus": {
+      "returned": "Prélèvement bancaire retourné",
       "scheduled": "Planifiée",
       "processing": "En cours",
       "succeeded": "Réussie",
@@ -2473,7 +2474,10 @@
     },
     "cardStatus": {
       "active": "Active"
-    }
+    },
+    "noticeReview": "Vérifiez la remise du courriel dans le journal du fournisseur avant de le renvoyer",
+    "bankAccount": "Compte bancaire américain",
+    "changeBankAccount": "Utiliser ce compte bancaire pour le paiement automatique"
   },
   "mergeClients": {
     "title": "Fusionner un client dans celui-ci",
