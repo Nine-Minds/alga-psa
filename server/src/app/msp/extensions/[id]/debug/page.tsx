@@ -57,13 +57,11 @@ function formatTimestamp(ts?: string): string {
 }
 
 function buildStreamUrl(extensionId: string, opts: {
-  tenantId?: string | null;
   installId?: string | null;
   requestId?: string | null;
 }) {
   const url = new URL('/api/ext-debug/stream', window.location.origin);
   url.searchParams.set('extensionId', extensionId);
-  if (opts.tenantId) url.searchParams.set('tenantId', opts.tenantId);
   if (opts.installId) url.searchParams.set('installId', opts.installId);
   if (opts.requestId) url.searchParams.set('requestId', opts.requestId);
   return url.toString();
@@ -98,11 +96,9 @@ export default function ExtensionDebugPage({
   const searchParams = useSearchParams();
   const router = useRouter();
 
-  // tenantId is intentionally NOT user-editable in this multi-tenant view.
-  // The backend derives the effective tenant from the authenticated session.
+  // The backend derives the tenant from the authenticated session; it is not selectable here.
   const [installId, setInstallId] = useState<string>(searchParams?.get('installId') ?? '');
   const [requestId, setRequestId] = useState<string>(searchParams?.get('requestId') ?? '');
-  const [tenantId, setTenantId] = useState<string>(searchParams?.get('tenantId') ?? '');
   const [connecting, setConnecting] = useState(false);
   const [connected, setConnected] = useState(false);
   const [autoScroll, setAutoScroll] = useState(true);
@@ -127,10 +123,6 @@ export default function ExtensionDebugPage({
     () => requestId.trim() || undefined,
     [requestId],
   );
-  const effectiveTenantId = useMemo(
-    () => tenantId.trim() || undefined,
-    [tenantId],
-  );
 
   // Keep URL query params in sync for shareable links
   useEffect(() => {
@@ -141,9 +133,8 @@ export default function ExtensionDebugPage({
     };
     setOrDelete('installId', effectiveInstallId);
     setOrDelete('requestId', effectiveRequestId);
-    setOrDelete('tenantId', effectiveTenantId);
     router.replace(url.pathname + url.search, { scroll: false });
-  }, [effectiveInstallId, effectiveRequestId, effectiveTenantId, router]);
+  }, [effectiveInstallId, effectiveRequestId, router]);
 
   // Auto-scroll
   useEffect(() => {
@@ -208,7 +199,6 @@ export default function ExtensionDebugPage({
         const url = buildStreamUrl(extensionId, {
           installId: effectiveInstallId || null,
           requestId: effectiveRequestId || null,
-          tenantId: effectiveTenantId || null,
         });
 
         console.log('[ext-debug] polling', url, 'lastId:', lastPollIdRef.current);
@@ -244,7 +234,7 @@ export default function ExtensionDebugPage({
 
     // Poll every 2 seconds
     pollIntervalRef.current = setInterval(poll, 2000);
-  }, [extensionId, effectiveInstallId, effectiveRequestId, effectiveTenantId, addEvents]);
+  }, [extensionId, effectiveInstallId, effectiveRequestId, addEvents]);
 
   const stopPolling = useCallback(() => {
     if (pollIntervalRef.current) {
@@ -280,10 +270,8 @@ export default function ExtensionDebugPage({
     // SSE mode
     try {
       const url = buildStreamUrl(extensionId, {
-        // Tenant is enforced server-side from the authenticated session.
         installId: effectiveInstallId || null,
         requestId: effectiveRequestId || null,
-        tenantId: effectiveTenantId || null,
       });
 
       const es = new EventSource(url);
@@ -362,7 +350,7 @@ export default function ExtensionDebugPage({
           {t('debug.title', { defaultValue: 'Extension debug console' })}
         </h1>
         <p className="text-sm text-slate-600">
-          {t('debug.description', { defaultValue: 'Live stdout/stderr and structured logs streamed from the runner for this extension. Use filters below to scope by tenant, install, or a specific request flow.' })}
+          {t('debug.description', { defaultValue: 'Live stdout/stderr and structured logs streamed from the runner for this extension. Use filters below to scope by install or a specific request flow.' })}
         </p>
       </div>
 
@@ -387,18 +375,6 @@ export default function ExtensionDebugPage({
             value={installId}
             onChange={(e) => setInstallId(e.target.value)}
             placeholder={t('debug.scopeToOneInstall')}
-          />
-        </div>
-
-        <div className="flex flex-col">
-          <label className="text-xs font-medium text-slate-600">
-            {t('debug.tenantIdLabel', { defaultValue: 'Tenant ID (optional, admin override)' })}
-          </label>
-          <input
-            className="px-2 py-1 text-xs rounded border border-slate-200"
-            value={tenantId}
-            onChange={(e) => setTenantId(e.target.value)}
-            placeholder={t('debug.overrideTenantContext')}
           />
         </div>
 
