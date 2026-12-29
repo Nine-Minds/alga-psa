@@ -68,6 +68,9 @@ describe('operations dashboard', () => {
     expect(screen.queryByText('actions.delete')).toBeNull();
     fireEvent.click(screen.getByText('newView'));
     await screen.findByText('instructions');
+    fireEvent.keyDown(screen.getByRole('button', { name: 'add' }), { key: 'Enter' });
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'widget.open' }));
+    expect(screen.getByLabelText('move widget.open')).toBeTruthy();
     fireEvent.click(screen.getByText('actions.cancel'));
     expect(actions.saveDashboardView).not.toHaveBeenCalled();
     expect(actions.deleteDashboardView).not.toHaveBeenCalled();
