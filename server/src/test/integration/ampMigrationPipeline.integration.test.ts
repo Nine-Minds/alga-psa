@@ -1,5 +1,6 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
+import ExcelJS from 'exceljs';
 import { v4 as uuidv4 } from 'uuid';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
@@ -694,7 +695,7 @@ describe('AMP migration pipeline integration', () => {
     });
   }, 180_000);
 
-  it('stages unfamiliar contacts headers and reuses the tenant profile only after successful preparation', async () => {
+  it('stages manually mapped CSV and repeated XLSX headers and reuses the newest usable tenant profile', async () => {
     const fixture = await createFixture();
     const other = await createFixture();
     const { tenantId, ownerUserId } = fixture;
@@ -705,11 +706,11 @@ describe('AMP migration pipeline integration', () => {
     const initialize = vi.spyOn(await import('../../lib/jobs/initializeJobRunner'), 'initializeJobRunner').mockResolvedValue(testRunner);
     const runner = vi.spyOn(await import('../../lib/jobs/JobRunnerFactory'), 'getJobRunner').mockResolvedValue(testRunner);
     const contents = 'Spalte A,Spalte B\nAlex Sample,alex@example.com\n';
-    const request = (body: string, mapping?: Record<string, string>) => new Request('http://test/api/migrations/spreadsheet', {
+    const request = (body: string | Uint8Array<ArrayBuffer>, mapping?: Record<string, string>) => new Request('http://test/api/migrations/spreadsheet', {
       method: 'POST',
       headers: {
         'x-amp-entity-type': 'contacts',
-        'x-amp-file-name': 'manual-contacts.csv',
+        'x-amp-file-name': typeof body === 'string' ? 'manual-contacts.csv' : 'manual-contacts.xlsx',
         'x-amp-file-size': String(Buffer.byteLength(body)),
         ...(mapping ? { 'x-amp-column-mapping': encodeURIComponent(JSON.stringify(mapping)) } : {}),
       },
@@ -721,7 +722,7 @@ describe('AMP migration pipeline integration', () => {
     const jobIds: string[] = [];
     try {
       expect(await (await inspect(request(contents))).json()).toMatchObject({ proposalSource: 'inferred', proposedMapping: {} });
-      const confirm = async (body: string, mapping: Record<string, string>) => {
+      const confirm = async (body: Parameters<typeof request>[0], mapping: Record<string, string>) => {
         const response = await upload(request(body, mapping));
         const created = await response.json();
         expect(response.status, JSON.stringify(created)).toBe(201);
@@ -772,6 +773,37 @@ describe('AMP migration pipeline integration', () => {
 
       sessionUser.value = { tenant: other.tenantId, user_id: other.ownerUserId };
       expect(await (await inspect(request(contents))).json()).toMatchObject({ proposalSource: 'inferred', proposedMapping: {} });
+
+      sessionUser.value = { tenant: tenantId, user_id: ownerUserId };
+      const workbook = new ExcelJS.Workbook();
+      workbook.addWorksheet('Contacts').addRows([
+        ['Name', 'Name', 'Email'],
+        ['Alex', 'Sample', 'alex@example.invalid'],
+      ]);
+      const xlsx = new Uint8Array(Buffer.from(await workbook.xlsx.writeBuffer()));
+      const inspected = await (await inspect(request(xlsx))).json();
+      expect(inspected).toMatchObject({
+        headers: ['Name', 'Name_1', 'Email'],
+        sampleRows: [{ Name: 'Alex', Name_1: 'Sample', Email: 'alex@example.invalid' }],
+      });
+      const workbookMapping = { Name: 'first_name', Name_1: 'last_name', Email: 'email' };
+      const workbookJob = await confirm(xlsx, workbookMapping);
+      expect(await prepare(workbookJob)).toEqual({ state: 'needs_configuration' });
+      expect(await tenantTable(tenantId, 'migration_staged_records').where({
+        migration_job_id: workbookJob, entity_type: 'contacts',
+      }).select('payload')).toEqual([expect.objectContaining({
+        payload: expect.objectContaining({ first_name: 'Alex', last_name: 'Sample', email: 'alex@example.invalid' }),
+      })]);
+
+      // Both newer profiles match the signature but are unusable after filtering.
+      const profileKey = { tenant: tenantId, created_by: ownerUserId, entity_type: 'contacts', source_signature: inspected.sourceSignature };
+      await tenantTable(tenantId, 'migration_mapping_profiles').insert([
+        { ...profileKey, name: 'stale', mapping: JSON.stringify({ Removed: 'phone' }), updated_at: '2099-01-01T00:00:00Z' },
+        { ...profileKey, name: 'malformed', mapping: JSON.stringify('not JSON'), updated_at: '2099-01-02T00:00:00Z' },
+      ]);
+      expect(await (await inspect(request(xlsx))).json()).toMatchObject({
+        proposalSource: 'saved', proposedMapping: workbookMapping, sourceSignature: inspected.sourceSignature,
+      });
     } finally {
       initialize.mockRestore();
       runner.mockRestore();

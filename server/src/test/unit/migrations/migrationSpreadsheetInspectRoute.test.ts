@@ -11,7 +11,7 @@ const mocks = vi.hoisted(() => ({
   permission: vi.fn(async () => true),
   user: vi.fn(async (): Promise<unknown> => ({ tenant: 'tenant-1', user_id: 'user-1' })),
   database: vi.fn(async () => ({ knex: {} })),
-  profile: vi.fn(),
+  profiles: vi.fn((): Array<{ mapping: unknown }> => []),
   store: vi.fn(async () => ({ file_id: 'file' })),
   job: vi.fn(),
 }));
@@ -21,7 +21,7 @@ vi.mock('@alga-psa/db', () => ({
   runWithTenant: async (_tenant: string, fn: () => unknown) => fn(),
   createTenantKnex: mocks.database,
   tenantDb: () => {
-    const query = { where: () => query, orderBy: () => query, first: mocks.profile };
+    const query = { where: () => query, orderBy: () => query, select: mocks.profiles };
     return { table: () => query };
   },
 }));
@@ -76,6 +76,25 @@ describe('spreadsheet inspection endpoint', () => {
     expect(await leftovers()).toEqual(before);
     expect(mocks.store).not.toHaveBeenCalled();
     expect(mocks.job).not.toHaveBeenCalled();
+  });
+
+  it('uses the newest surviving profile and falls back to inference when none survive', async () => {
+    const body = 'Name,Website\nAcme,example.invalid\n';
+    const unusable = [{ mapping: 'not JSON' }, { mapping: { Removed: 'name', Website: 'obsolete' } }];
+    mocks.profiles.mockReturnValueOnce([
+      ...unusable,
+      { mapping: { name: 'name', Removed: 'phone' } },
+      { mapping: { Name: 'name', Website: 'website' } },
+    ]);
+    expect(await (await inspect(body)).json()).toMatchObject({
+      proposalSource: 'saved',
+      proposedMapping: { Name: 'name' },
+    });
+    mocks.profiles.mockReturnValueOnce(unusable);
+    expect(await (await inspect(body)).json()).toMatchObject({
+      proposalSource: 'inferred',
+      proposedMapping: { Name: 'name', Website: 'website' },
+    });
   });
 
   it('answers with an empty proposal when it knows no column', async () => {

@@ -126,6 +126,21 @@ describe('inspectEntitySpreadsheet', () => {
     });
   });
 
+  it('assigns colliding workbook headers the same unique names as CSV', async () => {
+    const workbook = new ExcelJS.Workbook();
+    const headers = ['Name', 'Name_1', 'Name', 'Email'];
+    const values = ['Alex', 'Middle', 'Sample', 'alex@example.invalid'];
+    workbook.addWorksheet('Contacts').addRows([headers, values]);
+    const xlsx = join(workDir, 'repeated.xlsx');
+    await workbook.xlsx.writeFile(xlsx);
+    const csv = await write('repeated.csv', [headers.join(','), values.join(',')].join('\n') + '\n');
+    const inspection = await inspectEntitySpreadsheet(xlsx, 'contacts');
+    const csvInspection = await inspectEntitySpreadsheet(csv, 'contacts');
+    expect(inspection.headers).toEqual(['Name', 'Name_1', 'Name_2', 'Email']);
+    expect(inspection.sampleRows).toEqual([{ Name: 'Alex', Name_1: 'Middle', Name_2: 'Sample', Email: 'alex@example.invalid' }]);
+    expect(inspection.sourceSignature).toBe(csvInspection.sourceSignature);
+  });
+
   it('refuses a file without rows', async () => {
     await expect(inspectEntitySpreadsheet(await write('leer.csv', 'Firma;Ort\n'), 'organizations'))
       .rejects.toMatchObject({ code: 'csv_empty' });

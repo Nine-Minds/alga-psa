@@ -203,9 +203,11 @@ An accepted upload returns HTTP 201 with the job ID. The Jobs worker
 converts and stages it asynchronously, using the confirmed mapping on every
 retry. Successful staging of an explicit mapping upserts one automatic
 profile per tenant, entity type, and header signature in the same
-transaction. Inspection proposes the newest matching tenant profile,
-filters stale entries, and falls back to inference if none remain. Header
-order affects the signature. Case and surrounding whitespace are ignored.
+transaction. Inspection checks matching tenant profiles newest first, filters stale
+entries, and proposes the first mapping with entries left. If no matching
+profile has usable entries, inspection uses inference. Repeated column
+headings receive unique names in column order, such as `Name` and `Name_1`.
+Header order affects the signature. Case and surrounding whitespace are ignored.
 
 For Seattle DEV verification, the EE Temporal worker consumes preparation
 on `alga-jobs`. The worker (UID 1000) needs write access to the shared

@@ -12,11 +12,10 @@ export async function POST(request: Request) {
     const { mapping, ...inspection } = await inspectEntitySpreadsheet(path, entityType);
     const { knex } = await createTenantKnex(tenant);
     const { targets, anyOf } = spreadsheetMappingTargets(entityType);
-    const profile = await tenantDb(knex, tenant).table('migration_mapping_profiles')
+    const profiles = await tenantDb(knex, tenant).table('migration_mapping_profiles')
       .where({ entity_type: entityType, source_signature: inspection.sourceSignature })
       .orderBy('updated_at', 'desc').orderBy('migration_mapping_profile_id')
-      .first('mapping');
-    const saved = profileMapping(profile?.mapping);
+      .select('mapping');
     const allowed = new Set(targets.map(({ value }) => value));
     const byNormalizedHeader = new Map<string, string[]>();
     for (const header of inspection.headers) {
@@ -24,13 +23,21 @@ export async function POST(request: Request) {
       byNormalizedHeader.set(key, [...(byNormalizedHeader.get(key) ?? []), header]);
     }
     const currentHeaders = new Set(inspection.headers);
-    const savedEntries: Array<[string, string]> = [];
-    if (saved && typeof saved === 'object' && !Array.isArray(saved)) {
+    let savedMapping: Record<string, string> | undefined;
+    for (const profile of profiles) {
+      const saved = profileMapping(profile.mapping);
+      if (!saved || typeof saved !== 'object' || Array.isArray(saved)) continue;
+
+      const savedEntries: Array<[string, string]> = [];
       for (const [header, target] of Object.entries(saved)) {
         if (typeof target !== 'string' || !allowed.has(target)) continue;
         const normalized = byNormalizedHeader.get(normalizeSpreadsheetHeader(header));
         const current = currentHeaders.has(header) ? header : normalized?.length === 1 ? normalized[0] : undefined;
         if (current !== undefined) savedEntries.push([current, target]);
+      }
+      if (savedEntries.length > 0) {
+        savedMapping = Object.fromEntries(savedEntries);
+        break;
       }
     }
 
@@ -45,8 +52,8 @@ export async function POST(request: Request) {
       ...inspection,
       targets,
       anyOf,
-      proposedMapping: savedEntries.length ? Object.fromEntries(savedEntries) : inferredMapping,
-      proposalSource: savedEntries.length ? 'saved' : 'inferred',
+      proposedMapping: savedMapping ?? inferredMapping,
+      proposalSource: savedMapping ? 'saved' : 'inferred',
       inferredMapping,
       ...(defaultCurrency ? { defaultCurrency } : {}),
     });

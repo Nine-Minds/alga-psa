@@ -223,7 +223,7 @@ export async function streamSpreadsheet(
   const { encoding, assumed, delimiter, newline, unsupported } = await csvFormatProbe(path, chosen, spreadsheet);
   const source: CsvSource = { path, encoding, delimiter, newline, spreadsheet };
   const header = await headerRecord(csvCells(source));
-  const headersByColumn = csvHeaders(header?.cells ?? []);
+  const headersByColumn = uniqueSpreadsheetHeaders(header?.cells ?? []);
   const headers = headersByColumn.filter(Boolean);
   if (!headers.length) {
     if (spreadsheet) throw new SpreadsheetParseError({ code: 'NO_HEADER', params: {} });
@@ -266,7 +266,7 @@ async function headerRecord(records: Iterable<CsvRecord> | AsyncIterable<CsvReco
   return first;
 }
 
-function csvHeaders(headerRow: string[]): string[] {
+function uniqueSpreadsheetHeaders(headerRow: string[]): string[] {
   const seenHeaders = new Set<string>();
   return headerRow.map(raw => {
     const normalized = String(raw ?? '').replace(/^\uFEFF/, '');
@@ -383,7 +383,7 @@ async function parseCsv(path: string): Promise<ParsedSheet> {
   const header = await headerRecord(records);
   if (!header) throw new SpreadsheetParseError({ code: 'NO_HEADER', params: {} });
 
-  const headersByColumn = csvHeaders(header.cells);
+  const headersByColumn = uniqueSpreadsheetHeaders(header.cells);
   const rows = records.slice(records.indexOf(header) + 1).map(({ cells, row }) => {
     if (cells.length !== headersByColumn.length) throw new SpreadsheetParseError({
       code: 'ROW_WIDTH', params: { row, expected: headersByColumn.length, actual: cells.length },
@@ -447,30 +447,27 @@ export async function parseXlsxSheets(path: string): Promise<ParsedWorksheet[]> 
 /** Null when the first row has no headers. */
 function worksheetToSheet(worksheet: ExcelJS.Worksheet): ParsedSheet | null {
   const headerRow = worksheet.getRow(1);
-  const headersByColumn = new Map<number, string>();
+  const rawHeaders: string[] = [];
   for (let column = 1; column <= headerRow.cellCount; column += 1) {
-    const header = cellString(headerRow.getCell(column)).trim();
-    if (header.length > 0) {
-      headersByColumn.set(column, header);
-    }
+    rawHeaders.push(cellString(headerRow.getCell(column)).trim());
   }
-  if (headersByColumn.size === 0) {
-    return null;
-  }
+  const headersByColumn = uniqueSpreadsheetHeaders(rawHeaders);
+  const headers = headersByColumn.filter(Boolean);
+  if (headers.length === 0) return null;
 
   const rows: Array<Record<string, string>> = [];
   worksheet.eachRow((row, rowNumber) => {
     if (rowNumber === 1) {
       return;
     }
-    const record: Record<string, string> = Object.create(null) as Record<string, string>;
-    for (const [column, header] of headersByColumn) {
-      record[header] = cellString(row.getCell(column));
-    }
+    const record: Record<string, string> = Object.create(null);
+    headersByColumn.forEach((header, index) => {
+      if (header) record[header] = cellString(row.getCell(index + 1));
+    });
     rows.push(withFileRow(record, rowNumber));
   });
 
-  return { headers: [...headersByColumn.values()], rows };
+  return { headers, rows };
 }
 
 function cellString(cell: ExcelJS.Cell): string {

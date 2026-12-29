@@ -448,7 +448,7 @@ export async function inspectEntitySpreadsheet(path: string, entityType: AmpEnti
   }
   if (!rowCount) await requireRows(sheet, path);
   return {
-    headers: [...new Set(sheet.headers)],
+    headers: sheet.headers,
     sampleRows,
     rowCount,
     encoding: sheet.format?.encoding ?? null,
