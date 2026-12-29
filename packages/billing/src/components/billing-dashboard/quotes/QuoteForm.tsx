@@ -27,7 +27,7 @@ import {
   DropdownMenuTrigger,
 } from '@alga-psa/ui/components/DropdownMenu';
 import { ChevronDown, ChevronRight, MoreVertical } from 'lucide-react';
-import type { IClient, IContact, IQuote, IQuoteDocumentTemplate, IQuoteListItem, QuoteConversionPreview, QuoteConversionPreviewDiscount, QuoteConversionPreviewItem, QuoteStatus } from '@alga-psa/types';
+import type { IClient, IContact, IQuote, IQuoteDocumentTemplate, IQuoteListItem, QuoteStatus } from '@alga-psa/types';
 import { isActionMessageError, isActionPermissionError, getErrorMessage } from '@alga-psa/ui/lib/errorHandling';
 import { getDefaultBillingSettings } from '@alga-psa/billing/actions/billingSettingsActions';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@alga-psa/ui/components/Dialog';
@@ -35,6 +35,7 @@ import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { getClientByIdForBilling } from '../../../actions/billingClientsActions';
 import { useBillingClient } from '../../../hooks/useBillingClient';
 import { getActiveClientLocationsForBilling, type BillingLocationSummary } from '../../../actions/billingClientLocationActions';
+import type { ProjectedConversionPreview } from './projectedConversionPreview';
 import { QuoteDecisionLine } from './QuoteDecisionLine';
 import { QuoteExternalSourceLine } from './QuoteExternalSourceLine';
 import { getSalesOrderForQuote, type SalesOrderQuoteLink } from '@alga-psa/inventory/actions/salesOrderLinkActions';
@@ -189,22 +190,6 @@ const formatRelativeMinutes = (
   });
   return formatDate(when, { dateStyle: 'medium', timeStyle: 'short' });
 };
-
-/** The keys of T a read projection may null or leave out. */
-type Hideable<T, K extends keyof T> = Omit<T, K> & { [P in K]?: T[P] | null };
-
-type ProjectedPreviewItem = Hideable<QuoteConversionPreviewItem, 'total_price'>;
-
-/** The conversion preview as served: a money value the user cannot read may be null or absent. */
-type ProjectedConversionPreview =
-  Hideable<Omit<QuoteConversionPreview, 'contract_items' | 'invoice_items' | 'sales_order_items' | 'excluded_items' | 'contract_discounts'>, 'contract_monthly_total'>
-  & {
-    contract_items: ProjectedPreviewItem[];
-    invoice_items: ProjectedPreviewItem[];
-    sales_order_items: ProjectedPreviewItem[];
-    excluded_items: ProjectedPreviewItem[];
-    contract_discounts: Array<Hideable<QuoteConversionPreviewDiscount, 'amount' | 'percentage' | 'discount_type'>>;
-  };
 
 const isReturnedActionError = (value: unknown) =>
   isActionMessageError(value) || isActionPermissionError(value);

@@ -14,7 +14,7 @@ import { useRecordCrumb } from '@alga-psa/ui/components/RecordCrumb';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@alga-psa/ui/components/Dialog';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
-import type { IContact, IQuote, QuoteConversionPreview } from '@alga-psa/types';
+import type { IContact, IQuote } from '@alga-psa/types';
 import { isActionMessageError, isActionPermissionError, getErrorMessage } from '@alga-psa/ui/lib/errorHandling';
 import { useBillingClient } from '../../../hooks/useBillingClient';
 import { getActiveClientLocationsForBilling, type BillingLocationSummary } from '../../../actions/billingClientLocationActions';
@@ -26,6 +26,7 @@ import { listSelectableSenders } from '@alga-psa/email/senderActions';
 import type { IQuoteDocumentTemplate } from '@alga-psa/types';
 import { QuoteDecisionLine, signedDecisionForActivity } from './QuoteDecisionLine';
 import { QuoteExternalSourceLine } from './QuoteExternalSourceLine';
+import type { ProjectedConversionPreview } from './projectedConversionPreview';
 import { approveQuote, cancelQuote, convertQuoteToContract, convertQuoteToInvoice, convertQuoteToSalesOrder, createQuoteRevision, deleteQuote, downloadQuotePdf, duplicateQuote, getQuote, getQuoteApprovalSettings, getQuoteConversionPreview, listQuoteVersions, markQuoteAccepted, renderQuotePreview, requestQuoteApprovalChanges, resendQuote, saveQuoteAsTemplate, sendQuote, sendQuoteReminder, submitQuoteForApproval, updateQuote } from '../../../actions/quoteActions';
 import { warnAboutImagesLeftOut } from './quoteImagesLeftOut';
 import { getQuoteDocumentTemplates } from '../../../actions/quoteDocumentTemplates';
@@ -113,7 +114,7 @@ function renderAvailabilityChip(
 function renderQuoteDetailRow(
   quote: IQuote,
   item: NonNullable<IQuote['quote_items']>[number],
-  formatCurrencyFn: (amount: number, currencyCode: string) => string,
+  formatAmountFn: (amount: number | null | undefined, currencyCode: string) => string,
   t: (key: string, options?: Record<string, unknown>) => string,
   formatBillingFrequency: (frequency: string) => string,
   availability?: ProductAvailability | null,
@@ -147,10 +148,10 @@ function renderQuoteDetailRow(
       <td className="px-3 py-3 align-top text-muted-foreground">{quoteBillingMethodLabel(item.billing_method, t) ?? '—'}</td>
       <td className="px-3 py-3 align-top text-muted-foreground">{item.quantity}</td>
       <td className="px-3 py-3 align-top text-muted-foreground">
-        {formatCurrencyFn(item.unit_price, quote.currency_code || 'USD')}
+        {formatAmountFn(item.unit_price, quote.currency_code || 'USD')}
       </td>
       <td className="px-3 py-3 align-top font-medium text-foreground">
-        {formatCurrencyFn(item.total_price, quote.currency_code || 'USD')}
+        {formatAmountFn(item.total_price, quote.currency_code || 'USD')}
       </td>
     </tr>
   );
@@ -176,6 +177,10 @@ const QuoteDetail: React.FC<QuoteDetailProps> = ({ quoteId, onBack, backTo = 'qu
   const { t } = useTranslation('msp/quotes');
   const { formatCurrency, formatDate, formatCalendarDate } = useFormatters();
   const formatBillingFrequency = useFormatBillingFrequency();
+  // A missing amount is one the user cannot read; only a real number is money.
+  const hiddenAmountLabel = t('quoteForm.sidebar.hidden', { defaultValue: 'Hidden' });
+  const formatAmount = (amount: number | null | undefined, currencyCode: string): string =>
+    amount == null ? hiddenAmountLabel : formatCurrency(amount, currencyCode);
   const router = useRouter();
   const [quote, setQuote] = useState<IQuote | null>(null);
   useRecordCrumb(quote && (quote.is_template ? quote.title : formatQuoteNumber(quote, quote.title)), {
@@ -188,7 +193,7 @@ const QuoteDetail: React.FC<QuoteDetailProps> = ({ quoteId, onBack, backTo = 'qu
   const [isWorking, setIsWorking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [conversionPreview, setConversionPreview] = useState<QuoteConversionPreview | null>(null);
+  const [conversionPreview, setConversionPreview] = useState<ProjectedConversionPreview | null>(null);
   const [isConversionDialogOpen, setIsConversionDialogOpen] = useState(false);
   const [isPreviewLoading, setIsPreviewLoading] = useState(false);
   const [approvalRequired, setApprovalRequired] = useState(false);
@@ -1032,7 +1037,7 @@ const QuoteDetail: React.FC<QuoteDetailProps> = ({ quoteId, onBack, backTo = 'qu
   // Quote summary amounts are persisted in minor units; the major-unit
   // formatter would inflate them 100x if passed directly, so convert once here.
   const formatSummaryAmount = (minorUnits: number | null | undefined): string =>
-    formatCurrency((Number(minorUnits) || 0) / 100, quote.currency_code || 'USD');
+    formatAmount(minorUnits == null ? minorUnits : (Number(minorUnits) || 0) / 100, quote.currency_code || 'USD');
 
   return (
     <Card>
@@ -1260,9 +1265,11 @@ const QuoteDetail: React.FC<QuoteDetailProps> = ({ quoteId, onBack, backTo = 'qu
             showLocationGroupedItems ? (
               <div className="space-y-4">
                 {locationGroups.map((group) => {
-                  const subtotal = group.items
-                    .filter((item) => !item.is_discount && isQuoteItemIncluded(item))
-                    .reduce((sum, item) => sum + (Number(item.total_price) || 0), 0);
+                  const countedItems = group.items.filter((item) => !item.is_discount && isQuoteItemIncluded(item));
+                  // A sum that leaves out a hidden line would understate the location.
+                  const subtotal = countedItems.some((item) => item.total_price == null)
+                    ? null
+                    : countedItems.reduce((sum, item) => sum + (Number(item.total_price) || 0), 0);
                   return (
                     <div key={group.key} className="overflow-hidden rounded-md border border-border">
                       <div className="flex flex-col gap-2 border-b border-border bg-muted/40 px-4 py-3 md:flex-row md:items-start md:justify-between">
@@ -1282,7 +1289,7 @@ const QuoteDetail: React.FC<QuoteDetailProps> = ({ quoteId, onBack, backTo = 'qu
                           <div className="text-xs uppercase tracking-wide text-muted-foreground">
                             {t('quoteDetail.locations.subtotal', { defaultValue: 'Location subtotal' })}
                           </div>
-                          <div className="mt-1 font-semibold">{formatCurrency(subtotal, quote.currency_code || 'USD')}</div>
+                          <div className="mt-1 font-semibold">{formatAmount(subtotal, quote.currency_code || 'USD')}</div>
                         </div>
                       </div>
                       <div className="overflow-x-auto">
@@ -1297,7 +1304,7 @@ const QuoteDetail: React.FC<QuoteDetailProps> = ({ quoteId, onBack, backTo = 'qu
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-border bg-background">
-                            {group.items.map((item) => renderQuoteDetailRow(quote, item, formatCurrency, t, formatBillingFrequency, item.service_id ? productAvailability.get(item.service_id) : null))}
+                            {group.items.map((item) => renderQuoteDetailRow(quote, item, formatAmount, t, formatBillingFrequency, item.service_id ? productAvailability.get(item.service_id) : null))}
                           </tbody>
                         </table>
                       </div>
@@ -1318,7 +1325,7 @@ const QuoteDetail: React.FC<QuoteDetailProps> = ({ quoteId, onBack, backTo = 'qu
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border bg-background">
-                    {quoteItems.map((item) => renderQuoteDetailRow(quote, item, formatCurrency, t, formatBillingFrequency, item.service_id ? productAvailability.get(item.service_id) : null))}
+                    {quoteItems.map((item) => renderQuoteDetailRow(quote, item, formatAmount, t, formatBillingFrequency, item.service_id ? productAvailability.get(item.service_id) : null))}
                   </tbody>
                 </table>
               </div>
@@ -1499,7 +1506,7 @@ const QuoteDetail: React.FC<QuoteDetailProps> = ({ quoteId, onBack, backTo = 'qu
                         <div key={item.quote_item_id} className="rounded-md border border-border p-3">
                           <div className="font-medium text-foreground">{item.description}</div>
                           <div className="text-sm text-muted-foreground">
-                            {quoteBillingMethodLabel(item.billing_method, t) ?? t('quoteConversion.summary.fixed', { defaultValue: 'fixed' })} • {t('quoteLineItems.columns.quantity', { defaultValue: 'Qty' })} {item.quantity} • {formatCurrency(item.total_price, quote.currency_code || 'USD')}
+                            {quoteBillingMethodLabel(item.billing_method, t) ?? t('quoteConversion.summary.fixed', { defaultValue: 'fixed' })} • {t('quoteLineItems.columns.quantity', { defaultValue: 'Qty' })} {item.quantity} • {formatAmount(item.total_price, quote.currency_code || 'USD')}
                           </div>
                           {conversionPreview.existing_sales_order ? (
                             <div className="text-sm text-muted-foreground">
@@ -1526,7 +1533,7 @@ const QuoteDetail: React.FC<QuoteDetailProps> = ({ quoteId, onBack, backTo = 'qu
                       <div key={item.quote_item_id} className="rounded-md border border-border p-3">
                         <div className="font-medium text-foreground">{item.description}</div>
                         <div className="text-sm text-muted-foreground">
-                          {quoteBillingMethodLabel(item.billing_method, t) ?? t('quoteConversion.summary.fixed', { defaultValue: 'fixed' })} • {t('quoteLineItems.columns.quantity', { defaultValue: 'Qty' })} {item.quantity} • {formatCurrency(item.total_price, quote.currency_code || 'USD')}
+                          {quoteBillingMethodLabel(item.billing_method, t) ?? t('quoteConversion.summary.fixed', { defaultValue: 'fixed' })} • {t('quoteLineItems.columns.quantity', { defaultValue: 'Qty' })} {item.quantity} • {formatAmount(item.total_price, quote.currency_code || 'USD')}
                         </div>
                       </div>
                     ))}
@@ -1541,9 +1548,9 @@ const QuoteDetail: React.FC<QuoteDetailProps> = ({ quoteId, onBack, backTo = 'qu
                       <div key={`${discount.quote_item_id}:${discount.line_quote_item_id}`} className="rounded-md border border-border p-3">
                         <div className="font-medium text-foreground">{discount.description}</div>
                         <div className="text-sm text-muted-foreground">
-                          {discount.line_description} {'\u2022'} {discount.discount_type === 'percentage' && discount.percentage !== null
+                          {discount.line_description} {'\u2022'} {discount.discount_type === 'percentage' && discount.percentage != null
                             ? `${discount.percentage}%`
-                            : `-${formatCurrency(discount.amount, quote.currency_code || 'USD')}`}
+                            : `${discount.amount == null ? '' : '-'}${formatAmount(discount.amount, quote.currency_code || 'USD')}`}
                         </div>
                       </div>
                     ))}
@@ -1551,7 +1558,7 @@ const QuoteDetail: React.FC<QuoteDetailProps> = ({ quoteId, onBack, backTo = 'qu
                 )}
                 {conversionPreview.contract_items.length > 0 && (
                   <div className="text-sm font-medium text-foreground" data-testid="quote-conversion-contract-monthly-total">
-                    {t('quoteConversion.summary.monthlyTotal', { defaultValue: 'Monthly total after discounts' })}: {formatCurrency(conversionPreview.contract_monthly_total, quote.currency_code || 'USD')}
+                    {t('quoteConversion.summary.monthlyTotal', { defaultValue: 'Monthly total after discounts' })}: {formatAmount(conversionPreview.contract_monthly_total, quote.currency_code || 'USD')}
                   </div>
                 )}
               </section>
@@ -1566,7 +1573,7 @@ const QuoteDetail: React.FC<QuoteDetailProps> = ({ quoteId, onBack, backTo = 'qu
                         <div className="text-sm text-muted-foreground">
                           {item.is_discount
                             ? t('quoteConversion.summary.discount', { defaultValue: 'Discount' })
-                            : (quoteBillingMethodLabel(item.billing_method, t) ?? t('quoteConversion.summary.fixed', { defaultValue: 'fixed' }))} • {t('quoteLineItems.columns.quantity', { defaultValue: 'Qty' })} {item.quantity} • {formatCurrency(item.total_price, quote.currency_code || 'USD')}
+                            : (quoteBillingMethodLabel(item.billing_method, t) ?? t('quoteConversion.summary.fixed', { defaultValue: 'fixed' }))} • {t('quoteLineItems.columns.quantity', { defaultValue: 'Qty' })} {item.quantity} • {formatAmount(item.total_price, quote.currency_code || 'USD')}
                         </div>
                       </div>
                     ))}
