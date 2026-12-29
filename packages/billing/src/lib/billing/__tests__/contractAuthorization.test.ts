@@ -45,4 +45,12 @@ describe('MSP billing permission', () => {
       .resolves.toBeUndefined();
     expect(hasPermission).not.toHaveBeenCalled();
   });
+
+  it('checks the grant under the bypass unless the caller opts in', async () => {
+    vi.stubEnv('E2E_AUTH_BYPASS', 'true');
+    vi.mocked(hasPermission).mockResolvedValue(false);
+    await expect(mspBillingPermissionError(principal('internal'), tenant, 'billing', 'delete', 'Cannot delete pricing'))
+      .resolves.toMatchObject({ permissionError: 'Cannot delete pricing' });
+    expect(hasPermission).toHaveBeenCalledWith(expect.anything(), 'billing', 'delete', undefined);
+  });
 });

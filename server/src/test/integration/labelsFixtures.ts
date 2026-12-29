@@ -161,7 +161,7 @@ export async function seedLabelWorld(db: Knex, storageBasePath: string): Promise
   await db('roles').insert({ tenant, role_id, role_name: 'Label Tech', msp: true, client: false });
   const bareRole = randomUUID();
   await db('roles').insert({ tenant, role_id: bareRole, role_name: 'Bare', msp: true, client: false });
-  for (const [resource, action] of [['ticket', 'read'], ['asset', 'read'], ['billing', 'update']]) {
+  for (const [resource, action] of [['ticket', 'read'], ['asset', 'read'], ['billing', 'update'], ['billing_settings', 'update']]) {
     const permission_id = randomUUID();
     await db('permissions').insert({ tenant, permission_id, resource, action, msp: true, client: false });
     await db('role_permissions').insert({ tenant, role_id, permission_id });

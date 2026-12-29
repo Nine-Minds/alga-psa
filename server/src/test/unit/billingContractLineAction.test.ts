@@ -5,6 +5,18 @@ import { IContractLine } from '@alga-psa/types';
 
 vi.mock('@alga-psa/billing/models/contractLine');
 
+// The actions require a signed-in MSP user of the tenant.
+vi.mock('@alga-psa/auth', () => ({
+  withAuth:
+    (handler: (...args: any[]) => any) =>
+    (...args: any[]) =>
+      handler(
+        { user_id: 'test-user-id', user_type: 'internal', tenant: 'test-tenant' },
+        { tenant: 'test-tenant' },
+        ...args,
+      ),
+}));
+
 // The actions resolve their connection and transactions through @alga-psa/db.
 vi.mock('@alga-psa/db', () => {
   const trx = Object.assign(vi.fn().mockReturnThis(), { raw: vi.fn() });

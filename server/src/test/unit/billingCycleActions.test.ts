@@ -127,7 +127,7 @@ describe('Billing Cycle Actions', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    mockGetCurrentUser.mockResolvedValue({ user_id: 'test-user-id', tenant: 'test-tenant', roles: [] });
+    mockGetCurrentUser.mockResolvedValue({ user_id: 'test-user-id', user_type: 'internal', tenant: 'test-tenant', roles: [] });
     mockCreateTenantKnex = vi.mocked(createTenantKnex);
   });
 

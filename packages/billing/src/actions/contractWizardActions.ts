@@ -712,8 +712,8 @@ export const createContractTemplateFromWizard = withAuth(async (
 ): Promise<ContractWizardResult | ContractWizardActionError> => {
   const isDraft = options?.isDraft ?? false;
 
-  const canCreateBilling = await hasMspBillingPermission(user, tenant, 'billing', 'create');
-  const canUpdateBilling = await hasMspBillingPermission(user, tenant, 'billing', 'update');
+  const canCreateBilling = await hasMspBillingPermission(user, tenant, 'billing', 'create', undefined, { allowE2EBypass: true });
+  const canUpdateBilling = await hasMspBillingPermission(user, tenant, 'billing', 'update', undefined, { allowE2EBypass: true });
   if (!canCreateBilling || !canUpdateBilling) {
     return permissionError('Permission denied: Cannot create billing templates', 'msp/contracts:errors.wizard.permissions.createTemplates');
   }
@@ -3311,8 +3311,8 @@ export const getDraftContractForResume = withAuth(async (
 ): Promise<DraftContractWizardData | ContractWizardActionError> => {
   const isBypass = process.env.E2E_AUTH_BYPASS === 'true';
 
-  const canCreateBilling = await hasMspBillingPermission(user, tenant, 'billing', 'create');
-  const canUpdateBilling = await hasMspBillingPermission(user, tenant, 'billing', 'update');
+  const canCreateBilling = await hasMspBillingPermission(user, tenant, 'billing', 'create', undefined, { allowE2EBypass: true });
+  const canUpdateBilling = await hasMspBillingPermission(user, tenant, 'billing', 'update', undefined, { allowE2EBypass: true });
   if (!canCreateBilling || !canUpdateBilling) {
     return permissionError('Permission denied: Cannot resume billing contracts', 'msp/contracts:errors.wizard.permissions.resumeContracts');
   }

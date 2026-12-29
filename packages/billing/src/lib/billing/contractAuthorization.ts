@@ -32,9 +32,12 @@ export async function hasMspBillingPermission(
   resource: BillingResource,
   action: BillingPermissionAction,
   trx?: Knex,
+  // Only for checks that honoured E2E_AUTH_BYPASS before they used this helper.
+  options?: { allowE2EBypass: boolean },
 ): Promise<boolean> {
   if (!isTenantMspPrincipal(user, tenant)) return false;
-  return process.env.E2E_AUTH_BYPASS === 'true' || await hasPermission(user, resource, action, trx);
+  if (options?.allowE2EBypass && process.env.E2E_AUTH_BYPASS === 'true') return true;
+  return hasPermission(user, resource, action, trx);
 }
 
 export async function assertMspBillingPermission(
@@ -50,14 +53,16 @@ export async function assertMspBillingPermission(
   }
 }
 
-export function assertMspContractBillingPermission(
+export async function assertMspContractBillingPermission(
   user: IUser,
   tenant: string,
   action: BillingPermissionAction,
   context: string,
   trx?: Knex.Transaction,
 ): Promise<void> {
-  return assertMspBillingPermission(user, tenant, 'billing', action, context, trx);
+  if (!await hasMspBillingPermission(user, tenant, 'billing', action, trx, { allowE2EBypass: true })) {
+    throw new ContractScopeError(`Permission denied: Cannot ${context}`);
+  }
 }
 
 export async function mspBillingPermissionError(

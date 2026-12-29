@@ -69,7 +69,7 @@ export const getContractLines = withAuth(async (
         }
 
         return await withTransaction(knex, async (trx: Knex.Transaction) => {
-            if (!await hasMspBillingPermission(user, tenant, 'billing', 'read', trx)) {
+            if (!await hasMspBillingPermission(user, tenant, 'billing', 'read', trx, { allowE2EBypass: true })) {
                 throw new Error('Permission denied: Cannot read contract lines');
             }
 
@@ -102,7 +102,7 @@ export const getContractLineById = withAuth(async (
         }
 
         return await withTransaction(knex, async (trx: Knex.Transaction) => {
-            if (!await hasMspBillingPermission(user, tenant, 'billing', 'read', trx)) {
+            if (!await hasMspBillingPermission(user, tenant, 'billing', 'read', trx, { allowE2EBypass: true })) {
                 throw new Error('Permission denied: Cannot read contract lines');
             }
 
@@ -507,7 +507,7 @@ export const getContractLineFixedConfig = withAuth(async (
         }
 
         return await withTransaction(knex, async (trx: Knex.Transaction) => {
-            if (!await hasMspBillingPermission(user, tenant, 'billing', 'read', trx)) {
+            if (!await hasMspBillingPermission(user, tenant, 'billing', 'read', trx, { allowE2EBypass: true })) {
                 throw new Error('Permission denied: Cannot read contract line configurations');
             }
 

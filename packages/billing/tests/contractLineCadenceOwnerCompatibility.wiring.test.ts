@@ -9,6 +9,10 @@ describe('contract line cadence_owner compatibility wiring', () => {
       resolve(__dirname, '../src/actions/contractLineMappingActions.ts'),
       'utf8',
     );
+    const snapshotSource = readFileSync(
+      resolve(__dirname, '../src/lib/billing/contractLineMappingSnapshot.ts'),
+      'utf8',
+    );
     const modelSource = readFileSync(
       resolve(__dirname, '../src/models/contractLineMapping.ts'),
       'utf8',
@@ -19,7 +23,7 @@ describe('contract line cadence_owner compatibility wiring', () => {
     );
 
     expect(actionsSource).toContain('return normalizeLiveRecurringStorage(line);');
-    expect(actionsSource).toContain('cadence_owner: contractRecurringStorage.cadence_owner,');
+    expect(snapshotSource).toContain('cadence_owner: contractRecurringStorage.cadence_owner,');
     expect(modelSource).toContain('return normalizeLiveRecurringStorage(line);');
     expect(modelSource).toContain("cadence_owner: recurringAuthoringPolicy.cadenceOwner,");
     // Both client-line update paths resolve the cadence columns from the request

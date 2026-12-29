@@ -45,7 +45,7 @@ vi.mock('@alga-psa/auth', async () => {
   const actual = await vi.importActual<any>('@alga-psa/auth');
   return {
     ...actual,
-    withAuth: (fn: any) => (...args: any[]) => fn({ user_id: userId, user_type: 'internal' }, { tenant }, ...args),
+    withAuth: (fn: any) => (...args: any[]) => fn({ user_id: userId, user_type: 'internal', tenant }, { tenant }, ...args),
     getSession: vi.fn(async () => ({ user: { id: userId } })),
   };
 });
@@ -53,7 +53,7 @@ vi.mock('@alga-psa/auth/withAuth', async () => {
   const actual = await vi.importActual<any>('@alga-psa/auth/withAuth');
   return {
     ...actual,
-    withAuth: (fn: any) => (...args: any[]) => fn({ user_id: userId, user_type: 'internal' }, { tenant }, ...args),
+    withAuth: (fn: any) => (...args: any[]) => fn({ user_id: userId, user_type: 'internal', tenant }, { tenant }, ...args),
   };
 });
 vi.mock('@alga-psa/auth/rbac', async () => {

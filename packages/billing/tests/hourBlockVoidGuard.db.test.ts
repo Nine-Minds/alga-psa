@@ -39,7 +39,7 @@ let userId: string;
 // test DB. Everything else (tenantDb, withTransaction) keeps its real
 // implementation.
 vi.mock('@alga-psa/auth', () => ({
-  withAuth: (fn: any) => (...args: any[]) => fn({ user_id: userId }, { tenant }, ...args),
+  withAuth: (fn: any) => (...args: any[]) => fn({ user_id: userId, user_type: 'internal', tenant }, { tenant }, ...args),
   getSession: vi.fn(async () => ({ user: { id: userId } })),
 }));
 vi.mock('@alga-psa/auth/rbac', () => ({

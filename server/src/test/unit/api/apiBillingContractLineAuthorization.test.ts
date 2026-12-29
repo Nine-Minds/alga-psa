@@ -65,7 +65,7 @@ const primaryOperations = {
     client_id: id, contract_name: 'Test contract', billing_frequency: 'monthly', start_date: '2026-11-12',
   }],
   createContractAssignment: ['create', 'POST', 'createContractAssignment', 201, { start_date: '2026-11-12' }],
-  createFromTemplate: ['create', 'POST', 'createFromTemplate', 201, { template_id: id, contract_line_name: 'Template copy' }],
+  createFromTemplate: ['create', 'POST', 'createFromTemplate', 201, { template_id: id, contract_id: id, contract_line_name: 'Template copy' }],
   createTemplate: ['create', 'POST', 'createTemplate', 201, {
     template_name: 'Test template', contract_line_type: 'Fixed', billing_frequency: 'monthly',
   }],
