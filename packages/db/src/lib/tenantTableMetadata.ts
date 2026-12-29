@@ -800,6 +800,7 @@ export const tenantTableMetadata: Record<string, TenantTableScope> = {
   contract_recurring_unit_adjustment_segments: { scope: 'tenant' },
   user_client_portfolios: { scope: 'tenant' },
   user_cost_rates: { scope: 'tenant' },
+  dashboard_views: { scope: 'tenant' },
   user_preferences: { scope: 'tenant' },
   user_internal_notification_preferences: { scope: 'tenant' },
   user_notification_preferences: { scope: 'tenant' },

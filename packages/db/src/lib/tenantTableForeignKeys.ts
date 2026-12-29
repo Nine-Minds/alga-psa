@@ -1258,6 +1258,7 @@ export const TENANT_TABLE_FOREIGN_KEYS: readonly TenantTableForeignKey[] = [
   { child: 'user_internal_notification_preferences', parent: 'users', column: 'user_id', deleteRule: 'CASCADE', name: 'user_internal_notification_preferences_tenant_user_id_foreign' },
   { child: 'user_invitations', parent: 'tenants', column: '', deleteRule: 'NO ACTION', name: 'user_invitations_tenant_foreign' },
   { child: 'user_notification_preferences', parent: 'users', column: 'user_id', deleteRule: 'CASCADE', name: 'user_notification_preferences_tenant_user_id_foreign' },
+  { child: 'dashboard_views', parent: 'users', column: 'owner_id', deleteRule: 'CASCADE', name: 'dashboard_views_owner_fk' },
   { child: 'user_preferences', parent: 'tenants', column: '', deleteRule: 'NO ACTION', name: 'user_preferences_tenant_foreign' },
   { child: 'user_preferences', parent: 'users', column: 'user_id', deleteRule: 'NO ACTION', name: 'user_preferences_user_id_foreign' },
   { child: 'user_roles', parent: 'roles', column: 'role_id', deleteRule: 'NO ACTION', name: 'user_roles_tenant_role_id_foreign' },
