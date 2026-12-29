@@ -4,6 +4,7 @@ import { NextRequest } from 'next/server';
 import type { Knex } from 'knex';
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { createTestDbConnection } from '../../../../test-utils/dbConfig';
+import rejectedHeaderMigration from '../../../../migrations/20261229200000_scrub_rejected_inbound_delivery_headers.cjs';
 import rejectedPathMigration from '../../../../migrations/20261229190000_scrub_rejected_inbound_delivery_paths.cjs';
 import scrubMigration from '../../../../migrations/20261227190100_scrub_inbound_delivery_credentials.cjs';
 
@@ -257,6 +258,136 @@ it('protects rejected and historical query credentials after a parameter rename'
   expect(await rows(tenantA).where({ delivery_id: historicalId }).first()).toEqual(repaired);
   expect(await rotateExposedInboundWebhookSecret(id)).toEqual({ secret: null });
   expect(fixture.dispatch).toHaveBeenCalledTimes(1);
+});
+
+it('rejects the former HMAC header after a rename and protects delivery history', async () => {
+  const settings = {
+    slug: 'renamed-hmac',
+    name: 'Rename fixture',
+    auth_type: 'hmac_sha256',
+    handler_type: 'direct_action',
+    handler_config: { type: 'direct_action', action: 'createTicket' },
+    idempotency_source: { type: 'header', value: 'x-idempotency-key' },
+  };
+  fixture.role = 'create';
+  const created = await upsertInboundWebhook({
+    ...settings, auth_config: { type: 'hmac_sha256', signature_header: 'x-former-hmac' },
+  });
+  if (!('webhook' in created) || !created.secret) throw new Error('Fixture webhook creation failed');
+  const id = created.webhook.inboundWebhookId;
+  const webhook = () => fixture.trx!('inbound_webhooks').where({ tenant: tenantA, inbound_webhook_id: id });
+
+  const beforeRename = JSON.stringify([...fixture.values]);
+  const original = await webhook().first('auth_config');
+  fixture.role = 'update';
+  expect(await upsertInboundWebhook({
+    ...settings, inbound_webhook_id: id, auth_config: { type: 'hmac_sha256', signature_header: 'x-current-hmac' },
+  })).toMatchObject({ secret: null });
+  expect(JSON.stringify([...fixture.values]) === beforeRename).toBe(true);
+  expect(await webhook().first('auth_config')).toMatchObject({
+    auth_config: { signature_header: 'x-current-hmac', secret_vault_path: original.auth_config.secret_vault_path },
+  });
+  await webhook().update({ sample_capture_expires_at: new Date(Date.now() + 60_000) });
+
+  const signature = createHmac('sha256', created.secret).update(body).digest('hex');
+  const withoutSignature = (value: unknown) => !JSON.stringify(value).includes(signature);
+  const pathname = '/api/inbound/fixture/renamed-hmac';
+  const beforeRejection = await webhook().first();
+  const response = await send(settings.slug, '?diagnostic=discard', {
+    'x-former-hmac': 'sha256=' + signature,
+    'x-request-id': signature,
+    'user-agent': signature,
+    'content-type': 'application/json',
+  });
+  expect(response.status).toBe(401);
+  expect(fixture.dispatch).not.toHaveBeenCalled();
+  expect(await webhook().first()).toEqual(beforeRejection);
+  const [rejected] = await rows(tenantA);
+  expect(withoutSignature(rejected)).toBe(true);
+  expect(rejected).toMatchObject({
+    auth_status: 'rejected_signature', dispatch_status: 'failed', handler_outcome: null,
+    request_path: pathname, request_body: null, user_agent: null,
+    request_headers: { 'content-type': 'application/json' },
+  });
+
+  const historical = [null, JSON.stringify(['x-alga-signature', 'x-current-hmac'])].map(policy => ({
+    tenant: tenantA, delivery_id: randomUUID(), inbound_webhook_id: id,
+    request_method: 'POST', request_path: pathname,
+    request_headers: { 'X-Former-Hmac': 'sha256=' + signature, 'x-request-id': signature, 'content-type': 'application/json' },
+    idempotency_key: signature, user_agent: signature,
+    request_credentials_scrubbed: true, request_signature_headers: policy,
+    auth_status: 'rejected_signature', dispatch_status: 'failed',
+  }));
+  await fixture.trx!('inbound_webhook_deliveries').insert(historical);
+
+  fixture.role = 'read';
+  const request = new Request('https://example.test/api/v1/inbound-webhooks/fixture/deliveries');
+  const restList = await listDeliveriesRoute(request, { params: Promise.resolve({ id }) });
+  expect(restList.status).toBe(200);
+  const { data: restRows } = await restList.json();
+  const actionList = await listInboundDeliveries();
+  expect(actionList).toMatchObject({ data: expect.arrayContaining(
+    [rejected, ...historical].map(row => expect.objectContaining({ deliveryId: row.delivery_id })),
+  ) });
+  expect(restRows).toHaveLength(3);
+  expect(withoutSignature([actionList, restRows])).toBe(true);
+  for (const { delivery_id: deliveryId } of [rejected, ...historical]) {
+    const detail = await getInboundDelivery(deliveryId);
+    const restDetail = await getDeliveryRoute(request, { params: Promise.resolve({ id, deliveryId }) });
+    expect(restDetail.status).toBe(200);
+    const result = await restDetail.json();
+    expect(withoutSignature([detail, result])).toBe(true);
+    expect(result).toEqual({ data: detail });
+    expect(detail).toMatchObject({
+      deliveryId, authStatus: 'rejected_signature', userAgent: null,
+      requestHeaders: { 'content-type': 'application/json' },
+    });
+  }
+
+  const correlation = randomBytes(32).toString('hex');
+  const idempotencyKey = randomBytes(32).toString('hex');
+  const valid = await send(settings.slug, '?keep=one&keep=two', {
+    'x-current-hmac': signature, 'x-correlation-id': correlation, 'x-idempotency-key': idempotencyKey,
+  });
+  expect(valid.status).toBe(200);
+  expect(fixture.dispatch).toHaveBeenCalledTimes(1);
+  expect(await webhook().first('sample_payload')).toEqual({ sample_payload: JSON.parse(body) });
+  const { delivery_id: verifiedId } = await valid.json();
+  const verified = await rows(tenantA).where({ delivery_id: verifiedId }).first();
+  expect(withoutSignature(verified)).toBe(true);
+  expect(verified).toMatchObject({
+    auth_status: 'verified', request_path: pathname + '?keep=one&keep=two', idempotency_key: idempotencyKey,
+    request_headers: { 'x-correlation-id': correlation, 'x-idempotency-key': idempotencyKey },
+  });
+  expect(await getInboundDelivery(verifiedId)).toMatchObject({
+    requestPath: pathname + '?keep=one&keep=two', idempotencyKey,
+    requestHeaders: { 'x-correlation-id': correlation, 'x-idempotency-key': idempotencyKey },
+  });
+
+  await fixture.trx!('inbound_webhooks').insert({
+    tenant: tenantB, inbound_webhook_id: id, slug: settings.slug, name: settings.name,
+    auth_type: 'hmac_sha256', auth_config: { signature_header: 'x-current-hmac' }, handler_type: 'direct_action',
+  });
+  await fixture.trx!('inbound_webhook_deliveries').insert({ ...historical[1], tenant: tenantB });
+  const otherBefore = await rows(tenantB);
+  const configBeforeScrub = await webhook().first('auth_config');
+  await rejectedHeaderMigration.scrubTenant(fixture.trx!, tenantA);
+
+  const tenantRows = () => rows(tenantA).orderBy('delivery_id');
+  const scrubbed = await tenantRows();
+  expect(withoutSignature(scrubbed)).toBe(true);
+  for (const row of historical) {
+    expect(scrubbed.find(item => item.delivery_id === row.delivery_id)).toMatchObject({
+      request_headers: { 'content-type': 'application/json', 'x-request-id': expect.stringMatching(/^legacy-sha256:/) },
+      idempotency_key: expect.stringMatching(/^legacy-sha256:/),
+      user_agent: null,
+    });
+  }
+  expect(scrubbed.find(row => row.delivery_id === verifiedId)).toEqual(verified);
+  expect(await rows(tenantB)).toEqual(otherBefore);
+  expect(await webhook().first('auth_config')).toEqual(configBeforeScrub);
+  await rejectedHeaderMigration.scrubTenant(fixture.trx!, tenantA);
+  expect(await tenantRows()).toEqual(scrubbed);
 });
 
 it('T007/T009 scrubs legacy results for read permission and replays the original body', async () => {

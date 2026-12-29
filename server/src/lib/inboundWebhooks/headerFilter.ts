@@ -98,7 +98,10 @@ export function scrubDeliveryResponse<T extends {
   capturedSignatureHeaders?: readonly string[] | null,
 ) {
   const headers = deliverySignatureHeaders(webhook, capturedSignatureHeaders);
-  const unresolved = capturedSignatureHeaders == null && (pathProvenance !== 'ingress' || !webhook?.auth_config);
+  // Capture policy records the configured names, but a rejected request can use a former name.
+  const rejected = delivery.authStatus !== undefined && delivery.authStatus !== 'verified';
+  const unresolved = rejected ||
+    (capturedSignatureHeaders == null && (pathProvenance !== 'ingress' || !webhook?.auth_config));
   const scrubbed = scrubHeaderFields(
     headerEntries(delivery.requestHeaders), delivery.idempotencyKey, delivery.userAgent, headers, unresolved,
   );
