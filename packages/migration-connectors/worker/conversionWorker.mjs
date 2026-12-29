@@ -124,7 +124,7 @@ async function runSpreadsheet(task) {
   if (conversion.valid && !AMP_ENTITY_TABLES.some(entity => (conversion.rowCounts[entity] ?? 0) > 0)) {
     return notes([...reasons.values()]);
   }
-  return notes(conversion.diagnostics, conversion.diagnosticCount);
+  return { ...notes(conversion.diagnostics, conversion.diagnosticCount), sourceSignature: conversion.sourceSignature };
 }
 
 async function run() {
@@ -168,12 +168,13 @@ async function run() {
 
     let conversionDiagnostics = [];
     let conversionDiagnosticCount = 0;
+    let sourceSignature;
     let packagePath = task.packagePath;
     if (task.kind === 'connector') {
       ({ conversionDiagnostics, conversionDiagnosticCount } = await runConnector(task));
       packagePath = task.outputPath;
     } else if (task.kind === 'spreadsheet') {
-      ({ conversionDiagnostics, conversionDiagnosticCount } = await runSpreadsheet(task));
+      ({ conversionDiagnostics, conversionDiagnosticCount, sourceSignature } = await runSpreadsheet(task));
       packagePath = task.outputPath;
     } else if (task.kind === 'seal') {
       // Hashing, compressing attachments and packing hold the loop as long as a
@@ -195,7 +196,7 @@ async function run() {
     sampleMemory();
     parentPort?.postMessage({
       ok: true,
-      result: { processMemory: { peakSampledHeapBytes: peakHeapBytes, heapLimitMb }, validation: reportValidation(validation), conversionDiagnostics, conversionDiagnosticCount },
+      result: { processMemory: { peakSampledHeapBytes: peakHeapBytes, heapLimitMb }, validation: reportValidation(validation), conversionDiagnostics, conversionDiagnosticCount, sourceSignature },
     });
   } catch (error) {
     parentPort?.postMessage({

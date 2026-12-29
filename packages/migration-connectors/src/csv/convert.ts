@@ -24,6 +24,7 @@ import {
   streamPriceBookInputs,
   type MarketplaceSpreadsheetExtraction,
 } from './priceBook';
+import { spreadsheetSourceSignature } from './signature';
 import { toRfc3339Seconds } from './values';
 
 /** One source file in a conversion config. */
@@ -57,6 +58,7 @@ export interface CsvConvertConfig {
 
 export interface CsvConversionResult {
   outputPath: string;
+  sourceSignature?: string;
   manifest: AmpManifest;
   rowCounts: Record<string, number>;
   diagnostics: CsvConversionDiagnostic[];
@@ -154,7 +156,7 @@ export async function convertSpreadsheets(
     });
   }
 
-  return runConversion({
+  const result = await runConversion({
     outputPath: resolve(baseDir, config.outputPath),
     namespace: config.namespace,
     sourceSystem: config.sourceSystem,
@@ -164,6 +166,7 @@ export async function convertSpreadsheets(
     extraDiagnostics: notes,
     onDiagnostic,
   });
+  return inputs.length === 1 ? { ...result, sourceSignature: spreadsheetSourceSignature(inputs[0].headers) } : result;
 }
 
 type SheetFormat = Pick<StreamingSheet, 'format' | 'encodingAssumed'>;
@@ -422,6 +425,10 @@ async function readSampleRows(sheet: StreamingSheet, limit: number): Promise<Arr
 export interface EntitySpreadsheetInspection {
   headers: string[];
   sampleRows: Array<Record<string, string>>;
+  rowCount: number;
+  encoding: CsvFormat['encoding'] | null;
+  encodingAssumed: boolean;
+  sourceSignature: string;
   /** The proposed mapping (header -> AMP column). Empty when no column was recognized. */
   mapping: Record<string, string>;
   /** How a CSV file was read; absent for a workbook. */
@@ -431,11 +438,22 @@ export interface EntitySpreadsheetInspection {
 /** Reads a file the way its conversion will, so that headers and format are the ones the mapping meets there. */
 export async function inspectEntitySpreadsheet(path: string, entityType: AmpEntityType): Promise<EntitySpreadsheetInspection> {
   const sheet = await streamSpreadsheet(path, {}, 'spreadsheet');
-  await requireRows(sheet, path);
+  const sampleRows: Array<Record<string, string>> = [];
+  let rowCount = 0;
+  for await (const row of sheet.rows) {
+    rowCount++;
+    if (sampleRows.length < MAX_SAMPLE_ROWS) {
+      sampleRows.push(Object.fromEntries(sheet.headers.map((header) => [header, String(row[header] ?? '').slice(0, MAX_SAMPLE_VALUE)])));
+    }
+  }
+  if (!rowCount) await requireRows(sheet, path);
   return {
-    // A workbook may repeat a header; its rows have one value for it.
     headers: [...new Set(sheet.headers)],
-    sampleRows: await readSampleRows(sheet, MAX_SAMPLE_ROWS),
+    sampleRows,
+    rowCount,
+    encoding: sheet.format?.encoding ?? null,
+    encodingAssumed: sheet.encodingAssumed ?? false,
+    sourceSignature: spreadsheetSourceSignature(sheet.headers),
     mapping: inferSpreadsheetMappingFromHeaders(sheet.headers, entityType),
     ...(sheet.format ? { format: sheet.format } : {}),
   };

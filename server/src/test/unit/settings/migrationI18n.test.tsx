@@ -678,7 +678,7 @@ it.each(['en', ...locales])('names every field a spreadsheet column can go to in
   if (language === 'en') expect(fields).toMatchObject(SPREADSHEET_FIELD_LABELS);
   const t = translator();
   for (const entityType of MIGRATION_SPREADSHEET_ENTITY_TYPES) {
-    const names = spreadsheetMappingTargets(entityType).map((target) => {
+    const names = spreadsheetMappingTargets(entityType).targets.map((target) => {
       const label = spreadsheetFieldLabel(entityType, target.value, t as never);
       // Only a link may go by the name of its column.
       if (!target.link) expect(label).not.toContain('_');

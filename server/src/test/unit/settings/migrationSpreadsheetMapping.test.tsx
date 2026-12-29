@@ -5,7 +5,8 @@ import { resolve } from 'node:path';
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MAX_SPREADSHEET_INSPECT_BYTES } from '@/lib/migrations/spreadsheetInspection';
+import { spreadsheetMappingTargets } from '@alga-psa/migration-connectors/spreadsheetMapping';
+import type { SpreadsheetEntityType } from '@/lib/migrations/spreadsheetInspection';
 
 const uploads = vi.hoisted(() => ({ upload: vi.fn() }));
 
@@ -43,13 +44,29 @@ import MigrationJobsHome from '@/components/settings/migrations/MigrationJobsHom
 const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const select = (id: string, value: string) => fireEvent.change(el(id), { target: { value } });
 const requests = (path: string) => vi.mocked(fetch).mock.calls.filter(([url]) => url === path);
-const jobBody = () => JSON.parse(String(requests('/api/migrations/jobs')[0][1]?.body));
+const confirmedMapping = () => {
+  const headers = requests('/api/migrations/spreadsheet')[0][1]?.headers as Record<string, string>;
+  return JSON.parse(decodeURIComponent(headers['x-amp-column-mapping']));
+};
 
 /** Answers the inspect request with `columns`, or refuses it, and accepts the job. */
-function server(columns: unknown, ok = true) {
-  vi.stubGlobal('fetch', vi.fn(async (url: string) => url.endsWith('/inspect')
-    ? { ok, json: async () => columns }
-    : { ok: true, json: async () => ({ migrationJobId: 'job-1', state: 'uploaded' }) }));
+function server(columns: { mapping?: Record<string, string>; [key: string]: unknown }, ok = true, failure?: unknown) {
+  vi.stubGlobal('fetch', vi.fn(async (url: string, request?: RequestInit) => {
+    if (url.endsWith('/inspect')) {
+      const headers = request?.headers as Record<string, string>;
+      const catalogue = spreadsheetMappingTargets(headers['x-amp-entity-type'] as SpreadsheetEntityType);
+      return { ok, json: async () => ({
+        ...catalogue, proposedMapping: columns.mapping, inferredMapping: columns.mapping,
+        proposalSource: 'inferred', encodingAssumed: false, ...columns,
+      }) };
+    }
+    if (failure) {
+      const result = failure;
+      failure = undefined;
+      return { ok: false, json: async () => result };
+    }
+    return { ok: true, json: async () => ({ migrationJobId: 'job-1', state: 'uploaded' }) };
+  }));
 }
 
 async function choose(entityType: string, name = 'liste.csv', size?: number) {
@@ -59,7 +76,7 @@ async function choose(entityType: string, name = 'liste.csv', size?: number) {
   const file = new File(['a;b\n1;2\n'], name);
   if (size !== undefined) Object.defineProperty(file, 'size', { value: size });
   fireEvent.change(el('amp-package-file-input'), { target: { files: [file] } });
-  select('amp-spreadsheet-entity', entityType);
+  if (el('amp-spreadsheet-entity')) select('amp-spreadsheet-entity', entityType);
   return onSelectJob;
 }
 async function openStep(entityType: string) {
@@ -86,26 +103,25 @@ describe('matching the columns of a spreadsheet', () => {
   it('lets the user map a file with no known column, and starts only when the required fields have one', async () => {
     server(CONTACTS);
     const onSelectJob = await openStep('contacts');
-    const [, request] = requests('/api/migrations/jobs/inspect')[0];
-    expect(request?.headers).toEqual({ 'x-amp-file-name': 'liste.csv', 'x-amp-entity-type': 'contacts' });
+    const [, request] = requests('/api/migrations/spreadsheet/inspect')[0];
+    expect(request?.headers).toEqual({ 'x-amp-file-name': 'liste.csv', 'x-amp-entity-type': 'contacts', 'x-amp-file-size': '8' });
     expect(screen.getByText('Jörg Müller')).toBeInTheDocument();
     expect(el('amp-spreadsheet-format').textContent).toMatch(/Windows/);
     expect(el('amp-spreadsheet-mapping-required').textContent)
-      .toContain('Still missing: Email; one of these: Full name, First name, Last name.');
+      .toContain('Missing: Email');
     expect(el('amp-upload-submit-button')).toBeDisabled();
 
     select('amp-spreadsheet-mapping-select-0', 'full_name');
-    expect(el('amp-spreadsheet-mapping-required').textContent).toContain('Still missing: Email.');
+    expect(el('amp-spreadsheet-mapping-required').textContent).toContain('Missing: Email');
     select('amp-spreadsheet-mapping-select-1', 'email');
     expect(el('amp-spreadsheet-mapping-required')).toBeNull();
     fireEvent.click(el('amp-upload-submit-button'));
 
     await waitFor(() => expect(onSelectJob).toHaveBeenCalledWith('job-1'));
     // The column without a field is not in the mapping; the converter keeps it as an extra field.
-    expect(jobBody()).toEqual({
-      fileIds: ['file-1'], sourceType: 'generic', entityType: 'contacts',
-      columnMapping: { 'Spalte 1': 'full_name', 'Spalte 2': 'email' },
-    });
+    expect(confirmedMapping()).toEqual({ 'Spalte 1': 'full_name', 'Spalte 2': 'email' });
+    expect(requests('/api/migrations/spreadsheet')[0][1]?.body).toBe(request?.body);
+    expect(uploads.upload).not.toHaveBeenCalled();
   });
 
   it('keeps the choices on the way back and forth, and reads again for another record type', async () => {
@@ -116,13 +132,13 @@ describe('matching the columns of a spreadsheet', () => {
     expect(el('amp-spreadsheet-mapping')).toBeNull();
     fireEvent.click(el('amp-upload-next-button'));
     expect(el<HTMLSelectElement>('amp-spreadsheet-mapping-select-1').value).toBe('email');
-    expect(requests('/api/migrations/jobs/inspect')).toHaveLength(1);
+    expect(requests('/api/migrations/spreadsheet/inspect')).toHaveLength(1);
 
     fireEvent.click(el('amp-spreadsheet-mapping-back'));
     select('amp-spreadsheet-entity', 'organizations');
     fireEvent.click(el('amp-upload-next-button'));
-    await waitFor(() => expect(requests('/api/migrations/jobs/inspect')).toHaveLength(2));
-    await waitFor(() => expect(el<HTMLSelectElement>('amp-spreadsheet-mapping-select-1')?.value).toBe('__ignore__'));
+    await waitFor(() => expect(requests('/api/migrations/spreadsheet/inspect')).toHaveLength(2));
+    await waitFor(() => expect(el<HTMLSelectElement>('amp-spreadsheet-mapping-select-1')?.value).toBe('__unassigned__'));
     expect(uploads.upload).not.toHaveBeenCalled();
   });
 
@@ -138,8 +154,8 @@ describe('matching the columns of a spreadsheet', () => {
 
     expect(el('amp-upload-submit-button')).toBeEnabled();
     fireEvent.click(el('amp-upload-submit-button'));
-    await waitFor(() => expect(requests('/api/migrations/jobs')).toHaveLength(1));
-    expect(jobBody().columnMapping).toEqual({ ['__proto__']: 'full_name', 'Spalte 2': 'email' });
+    await waitFor(() => expect(requests('/api/migrations/spreadsheet')).toHaveLength(1));
+    expect(confirmedMapping()).toEqual({ ['__proto__']: 'full_name', 'Spalte 2': 'email' });
   });
 
   it('shows how amounts will be read, following the currency column', async () => {
@@ -161,7 +177,7 @@ describe('matching the columns of a spreadsheet', () => {
     select('amp-spreadsheet-mapping-select-1', 'price_minor');
     select('amp-spreadsheet-mapping-select-2', 'price_currency');
     expect(el('amp-spreadsheet-mapping-amounts').textContent).toContain('12,50 → $12.50');
-    select('amp-spreadsheet-mapping-select-1', '__ignore__');
+    select('amp-spreadsheet-mapping-select-1', '__unassigned__');
     expect(el('amp-spreadsheet-mapping-amounts')).toBeNull();
   });
 
@@ -189,19 +205,21 @@ describe('matching the columns of a spreadsheet', () => {
     for (const field of ['is_internal', 'is_active', 'is_preferred']) expect(fields[field]).toContain('(yes/no)');
   });
 
-  it('says that two columns share a field and that a link cannot be found', async () => {
+  it('blocks duplicate targets, excludes assigned options, and clears a duplicate', async () => {
     server({ headers: ['A', 'B', 'C'], sampleRows: [], mapping: { A: 'name', B: 'name' } });
-    await openStep('locations');
-    expect(el('amp-spreadsheet-mapping-shared').textContent).toContain('same field: Name.');
-    expect(el('amp-spreadsheet-mapping-links').textContent).toContain('Client (source ID)');
+    await openStep('organizations');
     expect(el('amp-upload-submit-button')).toBeDisabled();
+    expect(el('amp-spreadsheet-mapping-select-2').querySelector('option[value="name"]')).toBeNull();
+    select('amp-spreadsheet-mapping-select-1', '__unassigned__');
+    expect(el('amp-spreadsheet-mapping-select-1')).toHaveDisplayValue('Do not import');
+    expect(el('amp-upload-submit-button')).toBeEnabled();
   });
 
   it('does not start with a field the server would refuse', async () => {
     server({ headers: ['package_record_id', 'Name'], sampleRows: [], mapping: { package_record_id: 'package_record_id', Name: 'name' } });
     await openStep('organizations');
     expect(el('amp-upload-submit-button')).toBeDisabled();
-    select('amp-spreadsheet-mapping-select-0', '__ignore__');
+    select('amp-spreadsheet-mapping-select-0', '__unassigned__');
     expect(el('amp-upload-submit-button')).toBeEnabled();
   });
 
@@ -214,20 +232,59 @@ describe('matching the columns of a spreadsheet', () => {
     expect(el('amp-upload-next-button')).toBeEnabled();
   });
 
-  it('starts a file too large for the step at once, and says that names decide', async () => {
+  it('inspects large spreadsheets and keeps canonical AMP uploads single-step', async () => {
     server(CONTACTS);
-    const nextStepHint = /In the next step you check which field each column goes to/;
-    await choose('contacts');
-    expect(screen.getByText(nextStepHint)).toBeInTheDocument();
+    await choose('contacts', 'liste.csv', 80 * 1024 * 1024);
+    expect(el('amp-upload-next-button')).toBeEnabled();
+    fireEvent.click(el('amp-upload-next-button'));
+    await waitFor(() => expect(el('amp-spreadsheet-mapping')).not.toBeNull());
     cleanup();
 
-    const onSelectJob = await choose('contacts', 'liste.csv', MAX_SPREADSHEET_INSPECT_BYTES + 1);
-    expect(el('amp-spreadsheet-too-large-to-map').textContent).toContain('over 64 MB');
-    expect(screen.queryByText(nextStepHint)).toBeNull();
+    const onSelectJob = await choose('contacts', 'package.amp');
     expect(el('amp-upload-next-button')).toBeNull();
+    expect(el('amp-upload-submit-button')).toHaveTextContent('Upload');
     fireEvent.click(el('amp-upload-submit-button'));
     await waitFor(() => expect(onSelectJob).toHaveBeenCalledWith('job-1'));
-    expect(requests('/api/migrations/jobs/inspect')).toHaveLength(0);
-    expect(jobBody()).not.toHaveProperty('columnMapping');
+    expect(requests('/api/migrations/jobs')).toHaveLength(1);
+    expect(uploads.upload).toHaveBeenCalledOnce();
+  });
+
+  it('reports the request limit before sending an oversized spreadsheet', async () => {
+    server(CONTACTS);
+    await choose('contacts', 'large.csv', 101 * 1024 * 1024);
+    fireEvent.click(el('amp-upload-next-button'));
+    expect(screen.getAllByText(/100 MB/)).not.toHaveLength(0);
+    expect(requests('/api/migrations/spreadsheet/inspect')).toHaveLength(0);
+    expect(uploads.upload).not.toHaveBeenCalled();
+  });
+
+  it('shows a saved proposal and resets to inference with the conditional encoding notice', async () => {
+    server({
+      ...CONTACTS, proposalSource: 'saved', encoding: 'windows-1252', encodingAssumed: true,
+      proposedMapping: { 'Spalte 1': 'full_name', 'Spalte 2': 'email' },
+    });
+    await openStep('contacts');
+    expect(screen.getByText('A saved mapping was applied.')).toBeInTheDocument();
+    expect(el('amp-spreadsheet-encoding-assumed')).toBeTruthy();
+    expect(el('amp-upload-submit-button')).toBeEnabled();
+    fireEvent.click(el('amp-spreadsheet-reset-mapping'));
+    expect(el('amp-spreadsheet-mapping-select-0')).toHaveDisplayValue('Do not import');
+    expect(el('amp-upload-submit-button')).toBeDisabled();
+  });
+
+  it('keeps selections after a server validation error and preserves the file on Back', async () => {
+    server({ ...CONTACTS, mapping: { 'Spalte 1': 'full_name', 'Spalte 2': 'email' } }, true, {
+      error: 'AMP_SPREADSHEET_MAPPING_INVALID',
+      problems: [{ code: 'unknown_header', header: 'Spalte 1' }],
+    });
+    await openStep('contacts');
+    expect(el('amp-spreadsheet-encoding-assumed')).toBeNull();
+    expect(el('amp-upload-submit-button')).toHaveTextContent('Import');
+    fireEvent.click(el('amp-upload-submit-button'));
+    await waitFor(() => expect(el('amp-spreadsheet-mapping-problems')).toHaveTextContent('Spalte 1'));
+    expect(el('amp-spreadsheet-mapping-select-0')).toHaveDisplayValue('Full name');
+    fireEvent.click(el('amp-spreadsheet-mapping-back'));
+    expect(el<HTMLInputElement>('amp-package-file-input').files?.[0]?.name).toBe('liste.csv');
+    expect(el('amp-spreadsheet-entity')).toHaveValue('contacts');
   });
 });

@@ -1,5 +1,6 @@
 'use client';
 
+import { MappingGrid } from './MappingGrid';
 import { MigrationExclusions } from './MigrationRecordTypePicker';
 
 import { translateMigrationMessage } from './migrationMessages';
@@ -644,77 +645,6 @@ const MigrationConfigurePanel = ({ details, onSaved }: MigrationConfigurePanelPr
         </Button>
       </div>
     </div>
-  );
-};
-
-const MappingGrid = ({
-  title,
-  description,
-  idPrefix,
-  sourceNames,
-  targetOptions,
-  mapping,
-  onChange,
-  emptyMessage,
-  disabled = false,
-  allowClear = false,
-  preserveClears = false,
-  detail,
-}: {
-  title: string;
-  description: string;
-  idPrefix: string;
-  sourceNames: string[];
-  targetOptions: Array<{ value: string; label: string }>;
-  mapping: Record<string, string>;
-  onChange: (next: Record<string, string>) => void;
-  emptyMessage: string;
-  disabled?: boolean;
-  allowClear?: boolean;
-  preserveClears?: boolean;
-  detail?: (sourceName: string) => string;
-}): React.JSX.Element => {
-  const { t } = useTranslation('msp/settings');
-  return (
-  <div className="space-y-2">
-    <div>
-      <h5 className="text-sm font-medium text-foreground">{title}</h5>
-      <p className="text-xs text-muted-foreground">{description}</p>
-    </div>
-    {sourceNames.length === 0 ? (
-      <p className="text-sm text-muted-foreground">{emptyMessage}</p>
-    ) : (
-      <div className="grid gap-2">
-        {sourceNames.map((sourceName, index) => (
-          <div
-            key={sourceName}
-            className="grid items-center gap-2 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]"
-          >
-            <span className="truncate text-sm text-foreground" title={sourceName}>
-              {sourceName}
-              {detail && <span className="block text-xs text-muted-foreground">{detail(sourceName)}</span>}
-            </span>
-            <CustomSelect
-              id={`${idPrefix}-${index}-select`}
-              disabled={disabled}
-              options={targetOptions}
-              value={Object.prototype.hasOwnProperty.call(mapping, sourceName) ? mapping[sourceName] : ''}
-              placeholder={t('importExport.migration.configure.mappingPlaceholder', { defaultValue: 'Select a mapping' })}
-              allowClear={allowClear}
-              onValueChange={(value) => {
-                const next = value
-                  ? { ...mapping, [sourceName]: value }
-                  : preserveClears
-                    ? { ...mapping, [sourceName]: '' }
-                    : Object.fromEntries(Object.entries(mapping).filter(([source]) => source !== sourceName));
-                onChange(next);
-              }}
-            />
-          </div>
-        ))}
-      </div>
-    )}
-  </div>
   );
 };
 

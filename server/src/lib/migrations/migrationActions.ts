@@ -1,5 +1,6 @@
 'use server';
 
+import { upsertMigrationMappingProfile } from '@alga-psa/jobs/lib/migrations/migrationMappingProfiles';
 import { createTenantKnex, tenantDb, withTransaction, type TenantDb } from '@alga-psa/db';
 import { getCurrentUser } from '@alga-psa/user-composition/actions';
 import { hasPermission } from '@alga-psa/auth';
@@ -1072,22 +1073,7 @@ export async function saveMigrationMappingProfile(profile: {
     throw new Error('A mapping profile needs a name.');
   }
   const { knex } = await createTenantKnex(tenant);
-  const db = tenantDb(knex, tenant);
-
-  await db
-    .table('migration_mapping_profiles')
-    .insert({
-      tenant,
-      entity_type: profile.entityType,
-      source_signature: profile.sourceSignature,
-      name: profile.name.trim(),
-      mapping: JSON.stringify(profile.mapping),
-      created_by: userId,
-    })
-    .onConflict(['tenant', 'entity_type', 'source_signature', 'name'])
-    // Citus rejects STABLE functions (knex.fn.now() → CURRENT_TIMESTAMP) inside
-    // ON CONFLICT DO UPDATE SET on distributed tables — must pass a literal.
-    .merge({ mapping: JSON.stringify(profile.mapping), updated_at: new Date().toISOString() });
+  await upsertMigrationMappingProfile(knex, tenant, userId, { ...profile, name: profile.name.trim() });
 }
 
 function toSummary(

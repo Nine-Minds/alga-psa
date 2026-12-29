@@ -54,7 +54,7 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
 vi.mock('@alga-psa/ui/components/Dialog', () => ({
   // The title is rendered, because which flow the dialog says it is opening is
   // part of what is under test.
-  Dialog: ({ isOpen, title, children }: any) => (isOpen ? <div><h2>{title}</h2>{children}</div> : null),
+  Dialog: ({ isOpen, title, children, footer }: any) => (isOpen ? <div><h2>{title}</h2>{children}{footer}</div> : null),
   DialogContent: ({ children }: any) => <div>{children}</div>,
   DialogFooter: ({ children }: any) => <div>{children}</div>,
 }));
@@ -831,7 +831,7 @@ describe('spreadsheet upload errors', () => {
     const { uploadFileInSession } = await import('@alga-psa/documents/lib/uploadSessionClient');
     expect(uploadFileInSession).not.toHaveBeenCalled();
     expect(mocks.fetch).toHaveBeenCalledTimes(1);
-    expect(mocks.fetch).toHaveBeenCalledWith('/api/migrations/jobs/inspect', expect.objectContaining({ method: 'POST' }));
+    expect(mocks.fetch).toHaveBeenCalledWith('/api/migrations/spreadsheet/inspect', expect.objectContaining({ method: 'POST' }));
   });
 
 });

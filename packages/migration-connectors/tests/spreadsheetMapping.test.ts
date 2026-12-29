@@ -1,3 +1,4 @@
+import { spreadsheetSourceSignature } from '../src/csv/signature';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -37,30 +38,45 @@ async function convert(entityType: AmpEntityType, path: string, mapping: Record<
 
 describe('fields of a spreadsheet', () => {
   it('lists the fields of each record type and leaves out what the converter fills itself', () => {
-    const values = (entityType: AmpEntityType) => spreadsheetMappingTargets(entityType).map((target) => target.value);
-    expect(values('contacts')).toEqual(expect.arrayContaining(['full_name', 'client_name', 'first_name', 'email']));
-    expect(values('organizations')).not.toContain('full_name');
-    for (const entityType of ['assets', 'organizations', 'contacts', 'products'] as const) {
-      expect(values(entityType)).not.toContain('package_record_id');
-      expect(values(entityType)).not.toContain('extension_json');
+    const required = {
+      organizations: ['name'], locations: ['name', 'organization_package_record_id'],
+      contacts: ['email'], tickets: ['title'], ticket_comments: ['body', 'ticket_package_record_id'],
+      assets: ['name'], products: ['name'], vendor_products: ['vendor_name'],
+    } as const;
+    for (const entityType of Object.keys(required) as Array<keyof typeof required>) {
+      const { targets, anyOf } = spreadsheetMappingTargets(entityType);
+      expect(targets.map(({ value }) => value)).not.toEqual(expect.arrayContaining(['package_record_id']));
+      expect(targets.map(({ value }) => value)).not.toContain('external_identifier_namespace');
+      expect(targets.map(({ value }) => value)).not.toContain('extension_json');
+      expect(targets.filter((target) => target.required).map((target) => target.value).sort()).toEqual([...required[entityType]].sort());
+      if (entityType === 'contacts') {
+        expect(targets.map(({ value }) => value)).toEqual(expect.arrayContaining(['full_name', 'client_name']));
+        expect(anyOf).toEqual([['first_name', 'last_name', 'full_name']]);
+      }
     }
-    const money = (entityType: AmpEntityType) => spreadsheetMappingTargets(entityType).filter((target) => target.money).map((target) => target.value);
+    const money = (entityType: AmpEntityType) => spreadsheetMappingTargets(entityType).targets.filter((target) => target.money).map((target) => target.value);
     expect(money('products').sort()).toEqual(['cost_minor', 'price_minor']);
     expect(money('vendor_products')).toEqual(['unit_cost_minor']);
-    expect(spreadsheetMappingTargets('locations').filter((target) => target.link).map((target) => target.value))
-      .toEqual(['organization_package_record_id']);
   });
 
-  it('names what is not a field and which required fields have no column', () => {
-    expect(validateSpreadsheetMapping('contacts', { A: 'email', B: 'full_name' }))
-      .toEqual({ invalidTargets: [], missingRequired: { allOf: [], anyOf: [] } });
-    expect(validateSpreadsheetMapping('contacts', { A: 'phone', B: 'serial_number', C: 'package_record_id' })).toEqual({
-      invalidTargets: ['serial_number', 'package_record_id'],
-      missingRequired: { allOf: ['email'], anyOf: ['full_name', 'first_name', 'last_name'] },
-    });
-    expect(validateSpreadsheetMapping('organizations', {}).missingRequired).toEqual({ allOf: ['name'], anyOf: [] });
-    expect(validateSpreadsheetMapping('vendor_products', { A: 'vendor_name', B: 'product_sku' }).missingRequired)
-      .toEqual({ allOf: [], anyOf: [] });
+  it('reports all four invalid mapping categories and accepts full name', () => {
+    expect(validateSpreadsheetMapping('contacts', ['A', 'B'], { A: 'email', B: 'full_name' })).toEqual([]);
+    expect(validateSpreadsheetMapping('contacts', ['A', 'B', 'C'], {
+      A: 'phone', B: 'phone', C: 'serial_number', D: 'email',
+    })).toEqual(expect.arrayContaining([
+      { code: 'unknown_header', header: 'D' },
+      { code: 'unknown_target', header: 'C', target: 'serial_number' },
+      { code: 'duplicate_target', header: 'B', target: 'phone' },
+      { code: 'missing_required', targets: ['email'] },
+      { code: 'missing_required', targets: ['first_name', 'last_name', 'full_name'] },
+    ]));
+  });
+
+  it('normalizes only case and surrounding space while preserving order', () => {
+    const signature = spreadsheetSourceSignature(['Name', 'Email']);
+    expect(signature).toBe(spreadsheetSourceSignature(['  name', 'EMAIL ']));
+    expect(signature).not.toBe(spreadsheetSourceSignature(['Email', 'Name']));
+    expect(signature).not.toBe(spreadsheetSourceSignature(['Name', 'Email', 'Phone']));
   });
 });
 
@@ -89,7 +105,7 @@ describe('German column names', () => {
 describe('inspectEntitySpreadsheet', () => {
   it('returns columns, samples, format and a proposal for a German CSV', async () => {
     const path = await write('kunden.csv', windows('Firma;Webseite;Branche\nMüller GmbH;mueller.example;Handel\n'));
-    expect(await inspectEntitySpreadsheet(path, 'organizations')).toEqual({
+    expect(await inspectEntitySpreadsheet(path, 'organizations')).toMatchObject({
       headers: ['Firma', 'Webseite', 'Branche'],
       sampleRows: [{ Firma: 'Müller GmbH', Webseite: 'mueller.example', Branche: 'Handel' }],
       mapping: { Firma: 'name', Webseite: 'website' },
@@ -103,7 +119,7 @@ describe('inspectEntitySpreadsheet', () => {
     sheet.addRows([['Spalte 1', 'Spalte 2'], ['Adler AG', 'adler.example']]);
     const path = join(workDir, 'unbekannt.xlsx');
     await workbook.xlsx.writeFile(path);
-    expect(await inspectEntitySpreadsheet(path, 'organizations')).toEqual({
+    expect(await inspectEntitySpreadsheet(path, 'organizations')).toMatchObject({
       headers: ['Spalte 1', 'Spalte 2'],
       sampleRows: [{ 'Spalte 1': 'Adler AG', 'Spalte 2': 'adler.example' }],
       mapping: {},
@@ -155,12 +171,27 @@ it('converts a file with no known column by the mapping the user made, and keeps
   expect(extraFields).toEqual([expect.objectContaining({ field_name: 'Größe', value_json: '"klein"' })]);
 });
 
+it('uses the validator and engine for the same literal source header and target catalogue', async () => {
+  const path = await write('literal-header.csv', '__proto__,Adresse\nAlex Sample,alex@example.invalid\n');
+  const headers = ['__proto__', 'Adresse'];
+  const mapping = { ['__proto__']: 'full_name', Adresse: 'email' };
+  expect(validateSpreadsheetMapping('contacts', headers, mapping)).toEqual([]);
+  expect((await convert('contacts', path, mapping)).rows).toEqual([
+    expect.objectContaining({ first_name: 'Alex', last_name: 'Sample', email: 'alex@example.invalid' }),
+  ]);
+  const invalid = { ...mapping, Adresse: 'obsolete' };
+  expect(validateSpreadsheetMapping('contacts', headers, invalid)).toContainEqual({
+    code: 'unknown_target', header: 'Adresse', target: 'obsolete',
+  });
+  await expect(convert('contacts', path, invalid)).rejects.toThrow('mapping target "obsolete"');
+});
+
 it('keeps a column named after a field the converter fills itself as an extra field', async () => {
   const path = await write('ids.csv', 'package_record_id,Extension JSON,External Identifier Namespace,Name\nr-1,{},old-psa,Acme\n');
   for (const entityType of ['organizations', 'contacts', 'products'] as const) {
     const { mapping } = await inspectEntitySpreadsheet(path, entityType);
     expect(Object.keys(mapping)).toEqual(['Name']);
-    expect(validateSpreadsheetMapping(entityType, mapping).invalidTargets).toEqual([]);
+    expect(validateSpreadsheetMapping(entityType, Object.keys(mapping), mapping).filter(({ code }) => code === 'unknown_target')).toEqual([]);
   }
   const { rows, extraFields } = await convert('organizations', path, (await inspectEntitySpreadsheet(path, 'organizations')).mapping);
   expect(rows).toEqual([expect.objectContaining({ name: 'Acme' })]);

@@ -39,6 +39,7 @@ import { RecordsImportFileError } from '@alga-psa/shared/lib/recordsImport/file'
 import { validateSystemArtifact } from '@alga-psa/storage/config/storage';
 import { resolveConfiguredTenantCurrency } from '@alga-psa/inventory/lib/tenantCurrency';
 import { AMP_ENTITY_TABLES } from '@alga-psa/migration-spec';
+import { AUTOMATIC_SPREADSHEET_PROFILE, upsertMigrationMappingProfile } from '../migrations/migrationMappingProfiles';
 import { MigrationStager } from '../migrations/MigrationStager';
 import { getJobRunner } from '../jobRunnerAccessor';
 import {
@@ -275,13 +276,21 @@ async function runPreparation(tenantId: string, userId: string, migrationJobId: 
       logger.info('[migration_prepare] staging natively', {
         tenant: tenantId, migrationJobId, handler: 'handleMigrationPrepareJob',
       });
+      const { sourceSignature } = prepared;
+      const entityType = job.entity_type;
+      const mapping = job.column_mapping as Record<string, string> | null;
+      const rememberMapping = job.source_type === 'generic' && entityType && mapping && sourceSignature
+        ? (trx: Knex.Transaction) => upsertMigrationMappingProfile(trx, tenantId, job.owner_user_id ?? userId, {
+          entityType, sourceSignature, name: AUTOMATIC_SPREADSHEET_PROFILE, mapping,
+        })
+        : undefined;
       const staged = await new MigrationStager(knex, tenantId).stage(migrationJobId, prepared.packagePath, {
         valid: prepared.validation.valid,
         diagnostics: prepared.validation.diagnostics,
         diagnosticCount: prepared.validation.diagnosticCount,
         rowCounts: prepared.validation.rowCounts,
         ...(prepared.validation.manifest ? { manifest: prepared.validation.manifest } : {}),
-      });
+      }, rememberMapping);
       logger.info('[migration_prepare] staged', {
         tenant: tenantId, migrationJobId, rejected: staged.rejected, counts: staged.stagedCounts,
       });
@@ -360,6 +369,7 @@ async function startTenantImport(knex: Knex, tenant: string, migrationJobId: str
 
 /** What the conversion thread reported about one source. */
 interface ConvertedSource {
+  sourceSignature?: string;
   validation: ConversionValidation;
   /** What the converter noticed about the source; empty for an uploaded package. */
   conversionNotes: ConversionNote[];
@@ -592,6 +602,7 @@ async function convert(task: ConversionTask): Promise<ConvertedSource> {
   const conversionNotes = result.conversionDiagnostics ?? [];
   return {
     validation: result.validation,
+    sourceSignature: result.sourceSignature,
     conversionNotes,
     conversionNoteCount: result.conversionDiagnosticCount ?? conversionNotes.length,
   };

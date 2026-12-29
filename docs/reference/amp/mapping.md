@@ -38,18 +38,26 @@ else that changes tenant-wide taxonomy.
 
 ## CSV/XLSX column mapping
 
-Under **Settings → Imports & Exports**, choose a spreadsheet and its record type.
-For files up to 64 MiB, select **Next** to see sample values and the fields
-inferred from the headers. Review the proposed matches before uploading. For
-contacts, match an email column and at least one name column. You can use a
-single full-name column.
+Under **Settings → Imports & Exports**, choose one CSV or XLSX file and its
+record type. Select **Next** to see up to three sample values for each
+column. If the file exceeds the displayed limit, split it into smaller files
+with the same headers. Check the proposed fields and correct them before selecting
+**Import**. A target can be assigned to one column. The required fields
+above the grid show what remains to be mapped. For example, contacts need
+an email and at least one of First name, Last name, or Full name.
 
-Unmapped columns are kept as extra fields. If several columns map to one
-field, the converter keeps one value per row. Check the proposed matches for
-each new upload. A job retry reuses the mapping confirmed for that job.
+The next upload with the same record type and ordered headers uses the
+mapping from successful staging. Header matching ignores case and
+surrounding whitespace. Select **Reset to automatic** to use recognized
+column names for this upload. Failed jobs leave the saved mapping as it
+was. AMP packages already contain their field assignments and use a single
+upload step.
 
-Larger spreadsheets use automatic header matching. Canonical AMP packages
-already contain mapped records and go directly to upload.
+**Do not import** leaves the column out of standard AMP fields. Nonempty
+unmapped cells on retained rows ordinarily travel as AMP custom field
+values, subject to package size limits. Connector-designated metadata
+travels in the record's extension data. In Configure, you can match
+unmapped asset columns to custom fields of the target asset type.
 
 ## Placement rules
 

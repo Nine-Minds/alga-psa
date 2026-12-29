@@ -34,7 +34,6 @@ import {
   validateMspManagerFiles,
   type FeedUpload,
 } from '@alga-psa/jobs/lib/migrations/mspManagerUpload';
-import { validateSpreadsheetMapping } from '@alga-psa/migration-connectors/spreadsheetMapping';
 import { isSpreadsheetEntityType, type SpreadsheetEntityType } from './spreadsheetInspection';
 import { isMigrationSourceType, type MigrationSourceType } from './types';
 
@@ -46,8 +45,6 @@ export interface CreateMigrationJobInput {
   sourceAccountKey: unknown;
   /** Required for `generic`: what the spreadsheet's rows are. */
   entityType: unknown;
-  /** Only for `generic`: source column -> field, as the user confirmed it. Without one the column names decide. */
-  columnMapping?: unknown;
   /** A new connection to save and pull from (FR20). Never with `fileIds`. */
   connection?: unknown;
   /** A connection already saved for this tenant. Never with `fileIds`. */
@@ -153,26 +150,6 @@ function validateFileSet(sourceType: MigrationSourceType, files: SourceFile[], e
   if (!isSpreadsheetEntityType(entityType)) throw new MspManagerUploadError('AMP_SPREADSHEET_INVALID');
 }
 
-/** Far above the columns any record type has fields for, and the length of any real column name. */
-const MAX_MAPPED_COLUMNS = 500;
-const MAX_COLUMN_NAME_LENGTH = 2000;
-
-/** The confirmed mapping, checked against the fields of the record type; null when the request has none. */
-function requireColumnMapping(sourceType: MigrationSourceType, input: CreateMigrationJobInput): Record<string, string> | null {
-  const mapping = input.columnMapping;
-  if (mapping === undefined) return null;
-  const invalid = () => new MspManagerUploadError('AMP_SPREADSHEET_MAPPING_INVALID');
-  if (sourceType !== 'generic' || !mapping || typeof mapping !== 'object' || Array.isArray(mapping)) throw invalid();
-  const entries = Object.entries(mapping);
-  if (entries.length > MAX_MAPPED_COLUMNS
-    || !entries.every(([header, target]) => header && header.length <= MAX_COLUMN_NAME_LENGTH && typeof target === 'string')) {
-    throw invalid();
-  }
-  const { invalidTargets, missingRequired } = validateSpreadsheetMapping(input.entityType as SpreadsheetEntityType, mapping as Record<string, string>);
-  if (invalidTargets.length > 0 || missingRequired.allOf.length > 0 || missingRequired.anyOf.length > 0) throw invalid();
-  return mapping as Record<string, string>;
-}
-
 export async function createMigrationJob(
   knex: Knex,
   tenant: string,
@@ -187,7 +164,6 @@ export async function createMigrationJob(
   // answer the same question — where the records come from — and a request
   // carrying both has no defensible interpretation.
   if (input.connection !== undefined || input.connectionId !== undefined) {
-    if (input.columnMapping !== undefined) throw new MspManagerUploadError('AMP_SPREADSHEET_MAPPING_INVALID');
     if (input.fileIds !== undefined && input.fileIds !== null) {
       throw new MspManagerUploadError('AMP_PULL_CONNECTION_WITH_FILES');
     }
@@ -202,7 +178,31 @@ export async function createMigrationJob(
   const excludeRecordTypes = rawTypes === undefined ? []
     : requestedPullOptions(sourceType, { excludeRecordTypes: rawTypes }).excludeRecordTypes;
   validateFileSet(sourceType, files, input.entityType, excludeRecordTypes);
-  const columnMapping = requireColumnMapping(sourceType, input);
+  return insertUploadedJob(knex, tenant, userId, sourceType, input.entityType, accountFor(sourceType, input.sourceAccountKey),
+    excludeRecordTypes, async () => ({ files }));
+}
+
+interface ValidatedSpreadsheetSource {
+  name: string;
+  size: number;
+  entityType: SpreadsheetEntityType;
+  mapping?: Record<string, string>;
+  store: () => Promise<string>;
+  discard: (fileId: string) => Promise<void>;
+}
+
+/** The streamed route validates the actual file before handing it off to Jobs. */
+export async function createSpreadsheetMigrationJob(
+  knex: Knex, tenant: string, userId: string, source: ValidatedSpreadsheetSource,
+): Promise<CreatedMigrationJob> {
+  if (await isHeldForTenantImport(knex, tenant)) throw new TenantImportActiveError();
+  return insertUploadedJob(knex, tenant, userId, 'generic', source.entityType, null, [], async () => ({
+    files: [{ fileId: await source.store(), name: source.name, size: source.size }],
+    discard: source.discard,
+  }), source.mapping);
+}
+
+function accountFor(sourceType: MigrationSourceType, account: unknown): string | null {
 
   const sourceExport =
     sourceType === 'mspmanager-odata' ||
@@ -213,10 +213,24 @@ export async function createMigrationJob(
   // refused while the operator is still looking at the dialog. Throws
   // AMP_MSP_ACCOUNT_INVALID.
   const accountKey = sourceExport
-    ? (typeof input.sourceAccountKey === 'string' && input.sourceAccountKey.trim().length > 0
-        ? input.sourceAccountKey.trim()
+    ? (typeof account === 'string' && account.trim().length > 0
+        ? account.trim()
         : 'default')
     : null;
+  return accountKey;
+}
+
+async function insertUploadedJob(
+  knex: Knex,
+  tenant: string,
+  userId: string,
+  sourceType: MigrationSourceType,
+  entityType: unknown,
+  accountKey: string | null,
+  excludeRecordTypes: string[],
+  getFiles: () => Promise<{ files: SourceFile[]; discard?: ValidatedSpreadsheetSource['discard'] }>,
+  columnMapping?: Record<string, string>,
+): Promise<CreatedMigrationJob> {
   if (accountKey !== null) mspManagerImportNamespace(tenant, accountKey);
 
   // The runner must be the edition-aware one that also registers the handler:
@@ -225,6 +239,7 @@ export async function createMigrationJob(
   await initializeJobRunner();
   const runner = await getJobRunner();
 
+  const { files, discard } = await getFiles();
   const [inserted] = await unlessHeld(knex, tenant, async (trx) => tenantDb(trx, tenant).table('migration_jobs').insert({
     tenant,
     owner_user_id: userId,
@@ -236,10 +251,15 @@ export async function createMigrationJob(
     source_type: sourceType,
     source_account_key: accountKey,
     ...(excludeRecordTypes.length ? { pull_options: JSON.stringify({ excludeRecordTypes }) } : {}),
-    entity_type: sourceType === 'generic' ? (input.entityType as string) : null,
+    entity_type: sourceType === 'generic' ? (entityType as string) : null,
     ...(columnMapping ? { column_mapping: JSON.stringify(columnMapping) } : {}),
     state: 'uploaded',
-  }).returning('migration_job_id'));
+  }).returning('migration_job_id')).catch(async (error: unknown) => {
+    if (discard) await discard(files[0].fileId).catch((cleanupError: unknown) => {
+      logger.error('[migrations] could not discard unclaimed spreadsheet', { tenant, cleanupError });
+    });
+    throw error;
+  });
   const migrationJobId = inserted.migration_job_id ?? inserted;
 
   // Preparation is the background job's work (FR8). A scheduling failure is

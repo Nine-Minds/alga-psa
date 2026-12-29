@@ -159,6 +159,7 @@ async function cleanupTenant(tenantId: string): Promise<void> {
   // rest of the migration_* rows cascade off migration_jobs.
   await tenantTable(tenantId, 'migration_identity_mappings').del();
   await tenantTable(tenantId, 'migration_jobs').del();
+  await tenantTable(tenantId, 'migration_mapping_profiles').del();
   await tenantTable(tenantId, 'asset_type_registry').del();
   await tenantTable(tenantId, 'vendor_products').del();
   await tenantTable(tenantId, 'product_inventory_settings').del();
@@ -693,48 +694,94 @@ describe('AMP migration pipeline integration', () => {
     });
   }, 180_000);
 
-  it('stages a contacts CSV with unfamiliar headers using the confirmed column mapping', async () => {
+  it('stages unfamiliar contacts headers and reuses the tenant profile only after successful preparation', async () => {
     const fixture = await createFixture();
+    const other = await createFixture();
     const { tenantId, ownerUserId } = fixture;
-    const sourceName = 'manual-contacts.csv';
-    const inputPath = path.join(packageDir, sourceName);
+    const { POST: inspect } = await import('../../app/api/migrations/spreadsheet/inspect/route');
+    const { POST: upload } = await import('../../app/api/migrations/spreadsheet/route');
+    const scheduleJob = vi.fn();
+    const testRunner = { scheduleJob } as unknown as Awaited<ReturnType<typeof import('../../lib/jobs/JobRunnerFactory').getJobRunner>>;
+    const initialize = vi.spyOn(await import('../../lib/jobs/initializeJobRunner'), 'initializeJobRunner').mockResolvedValue(testRunner);
+    const runner = vi.spyOn(await import('../../lib/jobs/JobRunnerFactory'), 'getJobRunner').mockResolvedValue(testRunner);
     const contents = 'Spalte A,Spalte B\nAlex Sample,alex@example.com\n';
-    await fs.promises.writeFile(inputPath, contents);
-    expect(await inferSpreadsheetMapping(inputPath, 'contacts')).toEqual({});
-
-    await runWithTenant(tenantId, async () => {
-      const migrationJobId = await createJob(fixture);
-      const job = () => tenantTable(tenantId, 'migration_jobs').where({ migration_job_id: migrationJobId });
-      const stored = await StorageService.uploadStream(tenantId, fs.createReadStream(inputPath), sourceName, {
-        size: Buffer.byteLength(contents),
-        mime_type: 'text/csv',
-        uploaded_by_id: ownerUserId,
-        origin: 'system-artifact',
-      });
-      try {
-        await job().update({
-          state: 'uploaded',
-          source_type: 'generic',
-          entity_type: 'contacts',
-          source_file_name: sourceName,
-          source_file_ids: JSON.stringify([stored.file_id]),
-          column_mapping: JSON.stringify({ 'Spalte A': 'full_name', 'Spalte B': 'email' }),
-        });
-        await handleMigrationPrepareJob(uuidv4(), { tenantId, userId: ownerUserId, migrationJobId });
-        expect(await job().first('state')).toEqual({ state: 'needs_configuration' });
-        const staged = await tenantTable(tenantId, 'migration_staged_records')
-          .where({ migration_job_id: migrationJobId, entity_type: 'contacts' })
-          .select('payload');
-        expect(staged).toEqual([expect.objectContaining({
-          payload: expect.objectContaining({ first_name: 'Alex', last_name: 'Sample', email: 'alex@example.com' }),
-        })]);
-      } finally {
-        const prepared = await job().first('source_file_id');
-        await job().update({ source_file_id: null });
-        if (prepared?.source_file_id) await StorageService.deleteFile(prepared.source_file_id, ownerUserId);
-        await StorageService.deleteFile(stored.file_id, ownerUserId);
-      }
+    const request = (body: string, mapping?: Record<string, string>) => new Request('http://test/api/migrations/spreadsheet', {
+      method: 'POST',
+      headers: {
+        'x-amp-entity-type': 'contacts',
+        'x-amp-file-name': 'manual-contacts.csv',
+        'x-amp-file-size': String(Buffer.byteLength(body)),
+        ...(mapping ? { 'x-amp-column-mapping': encodeURIComponent(JSON.stringify(mapping)) } : {}),
+      },
+      body,
     });
+    permissionGrants.allowed.add('import_export:manage');
+    sessionUser.value = { tenant: tenantId, user_id: ownerUserId };
+    const profile = () => tenantTable(tenantId, 'migration_mapping_profiles').where({ entity_type: 'contacts' });
+    const jobIds: string[] = [];
+    try {
+      expect(await (await inspect(request(contents))).json()).toMatchObject({ proposalSource: 'inferred', proposedMapping: {} });
+      const confirm = async (body: string, mapping: Record<string, string>) => {
+        const response = await upload(request(body, mapping));
+        const created = await response.json();
+        expect(response.status, JSON.stringify(created)).toBe(201);
+        jobIds.push(created.migrationJobId);
+        expect(scheduleJob).toHaveBeenLastCalledWith('migration_prepare', expect.objectContaining({
+          migrationJobId: created.migrationJobId, tenantId,
+        }));
+        return created.migrationJobId as string;
+      };
+      const prepare = async (migrationJobId: string) => {
+        await handleMigrationPrepareJob(uuidv4(), { tenantId, userId: ownerUserId, migrationJobId });
+        return tenantTable(tenantId, 'migration_jobs').where({ migration_job_id: migrationJobId }).first('state');
+      };
+      const mapping = { 'Spalte A': 'full_name', 'Spalte B': 'email' };
+      const first = await confirm(contents, mapping);
+      expect(await profile()).toEqual([]);
+      expect(await prepare(first)).toEqual({ state: 'needs_configuration' });
+      const staged = await tenantTable(tenantId, 'migration_staged_records').where({
+        migration_job_id: first, entity_type: 'contacts',
+      }).select('payload');
+      expect(staged).toEqual([expect.objectContaining({
+        payload: expect.objectContaining({ first_name: 'Alex', last_name: 'Sample', email: 'alex@example.com' }),
+      })]);
+      const [saved] = await profile();
+      expect(saved).toMatchObject({ tenant: tenantId, name: 'automatic', mapping });
+      expect(await (await inspect(request(contents))).json()).toMatchObject({
+        proposalSource: 'saved', proposedMapping: mapping, sourceSignature: saved.source_signature,
+      });
+      const recased = contents.replace('Spalte A,Spalte B', 'spalte a,SPALTE B');
+      expect(await (await inspect(request(recased))).json()).toMatchObject({
+        proposalSource: 'saved', proposedMapping: { 'spalte a': 'full_name', 'SPALTE B': 'email' },
+      });
+
+      await profile().update({ mapping: JSON.stringify({ ...mapping, missing: 'phone', 'Spalte A': 'obsolete_target' }) });
+      expect(await (await inspect(request(contents))).json()).toMatchObject({
+        proposalSource: 'saved', proposedMapping: { 'Spalte B': 'email' },
+      });
+
+      const updated = { 'Spalte A': 'first_name', 'Spalte B': 'email' };
+      const second = await confirm(contents, updated);
+      expect(await prepare(second)).toEqual({ state: 'needs_configuration' });
+      expect(await profile()).toEqual([expect.objectContaining({
+        migration_mapping_profile_id: saved.migration_mapping_profile_id, mapping: updated,
+      })]);
+      const failed = await confirm('Spalte A,Spalte B\nAlex Sample,\n', mapping);
+      expect(await prepare(failed)).toEqual({ state: 'failed' });
+      expect((await profile())[0].mapping).toEqual(updated);
+
+      sessionUser.value = { tenant: other.tenantId, user_id: other.ownerUserId };
+      expect(await (await inspect(request(contents))).json()).toMatchObject({ proposalSource: 'inferred', proposedMapping: {} });
+    } finally {
+      initialize.mockRestore();
+      runner.mockRestore();
+      await runWithTenant(tenantId, async () => {
+        const jobs = await tenantTable(tenantId, 'migration_jobs').whereIn('migration_job_id', jobIds).select('source_file_id', 'source_file_ids');
+        await tenantTable(tenantId, 'migration_jobs').whereIn('migration_job_id', jobIds).update({ source_file_id: null });
+        const files = new Set(jobs.flatMap((job) => [job.source_file_id, ...job.source_file_ids]).filter(Boolean));
+        for (const file of files) await StorageService.deleteSystemArtifact(tenantId, file, ownerUserId);
+      });
+    }
   }, HOOK_TIMEOUT);
 
   it('T018 stores and stages a converted package beyond the former size and row caps', async () => {

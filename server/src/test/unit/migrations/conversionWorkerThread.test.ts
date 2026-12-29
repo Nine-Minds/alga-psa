@@ -28,7 +28,7 @@ import {
   runConversionTask,
 } from '@alga-psa/jobs/lib/migrations/conversionWorker';
 import { inferSpreadsheetMappingFromHeaders } from '@alga-psa/migration-connectors/csv';
-import { MAX_SPREADSHEET_INSPECT_BYTES } from '@/lib/migrations/spreadsheetInspection';
+const LARGE_CSV_BYTES = 64 * 1024 * 1024;
 import { AmpSqliteReader } from '@alga-psa/migration-sdk';
 import type { AmpEntityType } from '@alga-psa/migration-spec';
 import { generateConnectWiseExport } from '../../../../../packages/migration-connectors/scripts/benchmarkConversion';
@@ -108,16 +108,16 @@ describe('migration conversion in a worker thread', () => {
     });
   }, 60_000);
 
-  it('classifies a late ragged row when the file exceeds the inspection limit', async () => {
+  it('classifies a late ragged row in a large spreadsheet', async () => {
     const inputPath = join(directory, 'over-inspection-limit.csv');
     const padding = Buffer.from(' '.repeat(1022) + '\r\n');
-    const rows = MAX_SPREADSHEET_INSPECT_BYTES / padding.length;
+    const rows = LARGE_CSV_BYTES / padding.length;
     await writeFile(inputPath, (async function* () {
       yield 'Name;Email\r\nAda;ada@example.com\r\n';
       for (let row = 0; row < rows; row++) yield padding;
       yield 'Missing email\r\n';
     })());
-    expect((await stat(inputPath)).size).toBeGreaterThan(MAX_SPREADSHEET_INSPECT_BYTES);
+    expect((await stat(inputPath)).size).toBeGreaterThan(LARGE_CSV_BYTES);
     await expect(runConversionTask({
       kind: 'spreadsheet', inputPath, outputPath: join(directory, 'over-inspection-limit.amp'),
       workDir: directory, namespace: 'bounded', entityType: 'contacts', sourceSystem: 'csv-upload',
@@ -238,7 +238,7 @@ describe('migration conversion in a worker thread', () => {
     }
 
     expect(result.validation?.valid).toBe(true);
-    const rows = Object.values(result.validation?.rowCounts ?? {}).reduce((sum, count) => sum + (count ?? 0), 0);
+    const rows = Object.values<number | undefined>(result.validation?.rowCounts ?? {}).reduce<number>((sum, count) => sum + (count ?? 0), 0);
     expect(rows).toBeGreaterThan(PROFILE.tickets + PROFILE.notes);
     expect((await stat(outputPath)).size).toBeGreaterThan(0);
     // The converter's own notes come back from the thread with the count behind

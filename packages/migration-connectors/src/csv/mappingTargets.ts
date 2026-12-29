@@ -54,7 +54,7 @@ const REQUIRED_TEXT_COLUMNS: Partial<Record<AmpEntityType, readonly string[]>> =
 };
 
 /** When declared, at least one of these columns must be non-empty. */
-export const REQUIRED_ANY_OF_COLUMNS: Partial<Record<AmpEntityType, readonly string[]>> = {
+const REQUIRED_ANY_OF_COLUMNS: Partial<Record<AmpEntityType, readonly string[]>> = {
   contacts: ['first_name', 'last_name'],
   // A price-list row must say which product it prices: either a product
   // record from the same package or a SKU matched against the tenant catalog.
@@ -63,7 +63,7 @@ export const REQUIRED_ANY_OF_COLUMNS: Partial<Record<AmpEntityType, readonly str
   // planner can report their original source row alongside actionable rows.
 };
 
-export function requiredColumns(entityType: AmpEntityType): string[] {
+function requiredColumns(entityType: AmpEntityType): string[] {
   // Catalog price rows may reach the price-book planner without an item key;
   // it reports the source-row error there instead of dropping it in conversion.
   if (entityType === 'catalog_prices') return [...(REQUIRED_TEXT_COLUMNS[entityType] ?? [])];
@@ -75,6 +75,7 @@ export function requiredColumns(entityType: AmpEntityType): string[] {
 
 export interface SpreadsheetMappingTarget {
   value: string;
+  required: boolean;
   /** Cells hold decimal amounts, which the converter turns into minor units. */
   money?: true;
   /** Names a record of another type. One spreadsheet holds one type, so such a link never finds its record. */
@@ -82,47 +83,60 @@ export interface SpreadsheetMappingTarget {
 }
 
 /** Every field a column of a spreadsheet of this record type may go to. */
-export function spreadsheetMappingTargets(entityType: AmpEntityType): SpreadsheetMappingTarget[] {
+export function spreadsheetMappingTargets(entityType: AmpEntityType): SpreadsheetMappingCatalogue {
+  const required = requiredColumns(entityType);
   const links = new Set(AMP_ENTITY_REFERENCES[entityType]
     .filter((reference) => reference.targetTable !== entityType)
     .map((reference) => reference.column));
-  return [
+  const targets: SpreadsheetMappingTarget[] = [
     ...(entityType === 'contacts' ? [FULL_NAME_COLUMN, CLIENT_NAME_COLUMN] : []),
     ...AMP_TABLE_COLUMNS[entityType].filter((column) => !DERIVED_COLUMNS.includes(column)),
   ].map((value) => ({
     value,
-    ...(value in MONEY_COLUMN_CURRENCY ? { money: true as const } : {}),
+    required: required.includes(value),
+    ...(Object.hasOwn(MONEY_COLUMN_CURRENCY, value) ? { money: true as const } : {}),
     ...(links.has(value) ? { link: true as const } : {}),
   }));
+  const rowAnyOf = REQUIRED_ANY_OF_COLUMNS[entityType];
+  const anyOf = rowAnyOf ? [[...rowAnyOf, ...(entityType === 'contacts' ? [FULL_NAME_COLUMN] : [])]] : [];
+  return { targets, required, anyOf };
 }
 
-export interface MissingMappingTargets {
-  /** Each of these needs a column. */
-  allOf: string[];
-  /** One of these needs a column; empty when one has it. */
-  anyOf: string[];
+export interface SpreadsheetMappingCatalogue {
+  targets: SpreadsheetMappingTarget[];
+  required: string[];
+  anyOf: string[][];
 }
 
-export interface SpreadsheetMappingCheck {
-  invalidTargets: string[];
-  missingRequired: MissingMappingTargets;
-}
+export type SpreadsheetMappingProblem =
+  | { code: 'unknown_header'; header: string }
+  | { code: 'unknown_target'; header: string; target: string }
+  | { code: 'duplicate_target'; header: string; target: string }
+  | { code: 'missing_required'; targets: string[] }
+  | { code: 'malformed_mapping' | 'mapping_too_large' };
 
-/** Two columns may share a target: the converter then keeps the later one of a row. */
 export function validateSpreadsheetMapping(
-  entityType: AmpEntityType, mapping: Readonly<Record<string, string>>,
-): SpreadsheetMappingCheck {
-  const allowed = new Set(spreadsheetMappingTargets(entityType).map((target) => target.value));
-  const mapped = new Set(Object.values(mapping));
-  // A full name is split into the first and the last name.
-  const anyOf = [...(entityType === 'contacts' ? [FULL_NAME_COLUMN] : []), ...(REQUIRED_ANY_OF_COLUMNS[entityType] ?? [])];
-  return {
-    invalidTargets: [...mapped].filter((target) => !allowed.has(target)),
-    missingRequired: {
-      allOf: requiredColumns(entityType).filter((column) => !mapped.has(column)),
-      anyOf: anyOf.some((column) => mapped.has(column)) ? [] : anyOf,
-    },
-  };
+  entityType: AmpEntityType, headers: readonly string[], mapping: Readonly<Record<string, string>>,
+): SpreadsheetMappingProblem[] {
+  const { targets, anyOf } = spreadsheetMappingTargets(entityType);
+  const allowed = new Set(targets.map(({ value }) => value));
+  const source = new Set(headers);
+  const mapped = new Set<string>();
+  const problems: SpreadsheetMappingProblem[] = [];
+  for (const [header, target] of Object.entries(mapping)) {
+    if (!source.has(header)) problems.push({ code: 'unknown_header', header });
+    if (!allowed.has(target)) problems.push({ code: 'unknown_target', header, target });
+    if (!source.has(header) || !allowed.has(target)) continue;
+    if (mapped.has(target)) problems.push({ code: 'duplicate_target', header, target });
+    mapped.add(target);
+  }
+  for (const { value, required } of targets) {
+    if (required && !mapped.has(value)) problems.push({ code: 'missing_required', targets: [value] });
+  }
+  for (const group of anyOf) {
+    if (!group.some((value) => mapped.has(value))) problems.push({ code: 'missing_required', targets: group });
+  }
+  return problems;
 }
 
 export type MoneyCellReading =
@@ -140,7 +154,7 @@ export function readMoneyCell(
   /** Null for a currency nobody knows; undefined when the row names none. */
   const currencyIn = (column: string | undefined): string | null | undefined => {
     const codes = Object.keys(row)
-      .filter((name) => column !== undefined && mapping[name] === column && row[name].trim())
+      .filter((name) => column !== undefined && Object.hasOwn(mapping, name) && mapping[name] === column && row[name].trim())
       .map((name) => normalizeCurrencyCode(row[name]));
     return codes.includes(undefined) ? null : codes.at(-1);
   };
