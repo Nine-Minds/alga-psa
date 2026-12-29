@@ -3,6 +3,7 @@
  * The bytes are embedded by the server: no document id or file id has to reach a client, and the
  * product document stays internal. A picture that cannot be read is logged and left out.
  */
+import { randomUUID } from 'node:crypto';
 import type { Knex } from 'knex';
 import type { IQuoteItem, QuoteViewModel, TemplateAst } from '@alga-psa/types';
 import logger from '@alga-psa/core/logger';
@@ -36,7 +37,7 @@ export async function resolveQuoteLineImageFiles(
   }));
 }
 
-/** Data URIs for `files` (any key to file id). Each file is read once, however many lines share it. */
+/** Images keyed by line. Template renders carry opaque references to the resolver cache. */
 export async function embedQuoteImages(
   conn: Knex | Knex.Transaction,
   tenant: string,
@@ -48,11 +49,14 @@ export async function embedQuoteImages(
   if (fileIds.length === 0) return {};
 
   if (assets) {
-    const pairs: Array<[string, string]> = [];
-    for (const [key, fileId] of files) {
+    const sources = new Map<string, string | null>();
+    for (const fileId of fileIds) {
       // Quote-line access permits only the derived copy. A template document
       // URL still needs independent document authorization.
-      const image = await assets.stage(`quote-line:${fileId}`, async (_source, limits) => {
+      // The view model can be bound as text as well as an image source.
+      // Keep bytes in the resolver and expose only a render-local reference.
+      const source = `https://quote-line.invalid/${randomUUID()}`;
+      const available = await assets.stage(source, async (_source, limits) => {
         const file = await tenantDb(conn, tenant).table('external_files')
           .where({ file_id: fileId, is_deleted: false }).first();
         limits.signal.throwIfAborted();
@@ -66,9 +70,12 @@ export async function embedQuoteImages(
         const jpeg = file.metadata?.context === 'document_preview' ? bytes : await toJpegCopy(bytes, size);
         return { bytes: jpeg, contentType: 'image/jpeg' };
       });
-      if (image.dataUri) pairs.push([key, image.dataUri]);
+      sources.set(fileId, available ? source : null);
     }
-    return Object.fromEntries(pairs);
+    return Object.fromEntries([...files].flatMap(([key, fileId]) => {
+      const source = sources.get(fileId);
+      return source ? [[key, source]] : [];
+    }));
   }
 
   const rows: Array<{ file_id: string; storage_path: string; file_size: string | number; metadata: { context?: string } | null }> = await tenantDb(conn, tenant)

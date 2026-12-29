@@ -166,8 +166,8 @@ function logOmittedImage(src: string, reason: string): void {
 
 export interface RenderAssetResolver {
   (source: string): Promise<ResolvedAsset>;
-  /** Prefetch an authorized representation without charging an intermediate inclusion. */
-  stage(source: string, fetchAsset: RenderAssetFetch): Promise<ResolvedAsset>;
+  /** Prefetch behind an opaque source. Returns availability without exposing bytes. */
+  stage(source: string, fetchAsset: RenderAssetFetch): Promise<boolean>;
   /** Transfer an already charged inclusion into the HTML; account for any additional uses. */
   forHtml(source: string): Promise<ResolvedAsset>;
   run<T>(operation: (signal: AbortSignal) => Promise<T>): Promise<T>;
@@ -197,6 +197,7 @@ export async function withRenderAssetResolver<T>(
   const timer = setTimeout(timeOut, limits.totalTimeoutMs);
   const cache = new Map<string, ResolvedAsset>();
   const staged = new Set<string>();
+  const prefetched = new Map<string, ResolvedAsset>();
   const inclusions = new Map<string, number>();
   const refused: ResolvedAsset = { dataUri: null, reason: 'render asset budget exhausted', limitReached: true };
   let downloaded = 0;
@@ -226,10 +227,17 @@ export async function withRenderAssetResolver<T>(
       const maxEncodableBytes = Math.floor((encodedRemaining - MIN_IMAGE_URI_PREFIX_LENGTH) / 4) * 3;
       const maxBytes = Math.min(rawRemaining, MAX_RENDER_IMAGE_BYTES, trustedSource ? MAX_RENDER_IMAGE_BYTES : maxEncodableBytes);
       if (maxBytes > 0 && encodedRemaining >= MIN_IMAGE_URI_PREFIX_LENGTH + 4) {
-        const timeoutMs = Math.min(limits.perAssetTimeoutMs, Math.max(1, endsAt - performance.now()));
-        const acquisition = new AbortController();
-        const assetSignal = AbortSignal.any([signal, acquisition.signal]);
-        const assetTimer = setTimeout(() => acquisition.abort(), timeoutMs);
+        const remaining = endsAt - performance.now();
+        if (remaining <= 0) {
+          timeOut();
+          return refused;
+        }
+        // The render timer owns expiration when the remaining budget is
+        // shorter. Round up the transport timeout so it cannot win by truncation.
+        const timeoutMs = Math.min(limits.perAssetTimeoutMs, Math.ceil(remaining));
+        const acquisition = remaining > limits.perAssetTimeoutMs ? new AbortController() : undefined;
+        const assetSignal = acquisition ? AbortSignal.any([signal, acquisition.signal]) : signal;
+        const assetTimer = acquisition && setTimeout(() => acquisition.abort(), timeoutMs);
         try {
           let observed = 0;
           const result = await awaitWithAbort(assetSignal, () => fetchAsset(url, {
@@ -263,12 +271,13 @@ export async function withRenderAssetResolver<T>(
         } catch {
           asset = { dataUri: null, reason: 'image could not be fetched' };
         } finally {
-          clearTimeout(assetTimer);
+          if (assetTimer) clearTimeout(assetTimer);
         }
       } else {
         asset = refused;
       }
     }
+    checkDeadline();
     if (signal.aborted || closed) return refused;
     cache.set(url, asset);
     if (asset.dataUri) {
@@ -293,7 +302,8 @@ export async function withRenderAssetResolver<T>(
       inclusions.set(source, credits - 1);
       return { dataUri: source };
     }
-    const asset = staged.has(source) ? { dataUri: source } : await acquire(source, opts.fetchAsset ?? fetchPublicRenderImage);
+    const asset = prefetched.get(source) ?? (staged.has(source)
+      ? { dataUri: source } : await acquire(source, opts.fetchAsset ?? fetchPublicRenderImage));
     if (!asset.dataUri) return asset;
     if (encoded + asset.dataUri.length > limits.maxExpandedOutputBytes) {
       outputExhausted = true;
@@ -305,7 +315,11 @@ export async function withRenderAssetResolver<T>(
   }
 
   const resolve: RenderAssetResolver = (src) => enqueue(() => include(src.trim(), false));
-  resolve.stage = (source, fetchAsset) => enqueue(() => acquire(source, fetchAsset, true));
+  resolve.stage = (source, fetchAsset) => enqueue(async () => {
+    const asset = await acquire(source, fetchAsset, true);
+    if (asset.dataUri) prefetched.set(source, asset);
+    return asset;
+  }).then((asset) => Boolean(asset.dataUri));
   resolve.forHtml = (src) => enqueue(() => include(src.trim(), true));
   resolve.run = (operation) => {
     checkDeadline();

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { JSDOM } from 'jsdom';
 import type { HTTPRequest, Page } from 'puppeteer';
 import logger from '../logger';
-import { configureIsolatedPage, prepareHtmlForIsolatedRendering } from './isolatedRendering';
+import { configureIsolatedPage, prepareHtmlForIsolatedRendering, type RenderAssetFetch } from './isolatedRendering';
 
 describe('shared isolated rendering policy', () => {
   it('inlines validated images while removing active content and preserving document text', async () => {
@@ -24,6 +24,31 @@ describe('shared isolated rendering policy', () => {
     expect(document.querySelector('p')?.textContent).toBe('Invoice total: 42');
     expect(document.querySelector('style')?.textContent).toContain('color: red');
     expect(document.querySelector('style')?.textContent).not.toContain('@import');
+  });
+
+  it('continues after a per-asset timeout that is shorter than the shared deadline', async () => {
+    vi.useFakeTimers();
+    try {
+      const onAssetTimeout = vi.fn();
+      const bytes = Buffer.from('89504e470d0a1a0a', 'hex');
+      const fetchAsset = vi.fn<RenderAssetFetch>()
+        .mockImplementationOnce(() => new Promise(() => {}))
+        .mockResolvedValueOnce({ bytes, contentType: 'image/png' });
+      const pending = prepareHtmlForIsolatedRendering(
+        '<img src="https://assets.example/slow" alt="Slow"><img src="https://assets.example/fast">',
+        { fetchAsset, onAssetTimeout, limits: { totalTimeoutMs: 70, perAssetTimeoutMs: 20 } },
+      );
+      await vi.advanceTimersByTimeAsync(0);
+      expect(fetchAsset).toHaveBeenCalledOnce();
+      await vi.advanceTimersByTimeAsync(20);
+      const { document } = new JSDOM(await pending).window;
+      expect(document.querySelector('[role="img"]')?.getAttribute('aria-label')).toBe('Slow');
+      expect(document.querySelector('img')?.getAttribute('src')).toBe(`data:image/png;base64,${bytes.toString('base64')}`);
+      expect(fetchAsset).toHaveBeenCalledTimes(2);
+      expect(onAssetTimeout).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('blocks remote images without calling the asset fetcher', async () => {

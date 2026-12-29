@@ -1,4 +1,6 @@
 import http from 'node:http';
+import { Readable } from 'node:stream';
+import { readBoundedRenderAsset, type RenderAssetFetch } from '@alga-psa/core/rendering/isolatedRendering';
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { fetchPublicBytes, type LookupFn } from '@alga-psa/core/net/safeFetch';
@@ -223,6 +225,48 @@ describe('renderHtmlToPng network policy', () => {
     expect(result.equals(failurePng)).toBe(true);
     expect(abort).toHaveBeenCalledOnce();
     expect(fetchAsset).toHaveBeenCalledOnce();
+  });
+
+  it('lets the shared deadline own the timeout when a storage read starts between timer ticks', async () => {
+    let release!: (stream: Readable) => void;
+    const open = vi.fn(() => new Promise<Readable>((resolve) => { release = resolve; }));
+    const fetchAsset = vi.fn<RenderAssetFetch>(async (_source, limits) => {
+      const bytes = await readBoundedRenderAsset(open, limits);
+      return bytes && { bytes, contentType: 'image/png' };
+    });
+    const onAssetTimeout = vi.fn();
+    const read = vi.fn();
+    const lateStream = new Readable({ read });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const now = vi.spyOn(performance, 'now').mockReturnValue(0.5).mockReturnValueOnce(0);
+    try {
+      const pending = renderHtmlToPng({
+        kind: 'rich-html',
+        html: '<img src="https://assets.example/first"><img src="https://assets.example/second">',
+      }, { fetchAsset, limits: { totalTimeoutMs: 70 }, onAssetTimeout });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(open).toHaveBeenCalledOnce();
+      await vi.advanceTimersByTimeAsync(69);
+      expect(fetchAsset).toHaveBeenCalledOnce();
+      expect(onAssetTimeout).not.toHaveBeenCalled();
+
+      now.mockReturnValue(70);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(onAssetTimeout).toHaveBeenCalledOnce();
+      expect(fetchAsset.mock.calls[0][1].signal.aborted).toBe(true);
+      vi.useRealTimers();
+      expect((await pending).equals(failurePng)).toBe(true);
+
+      release(lateStream);
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      expect(lateStream.destroyed).toBe(true);
+      expect(read).not.toHaveBeenCalled();
+      expect(fetchAsset).toHaveBeenCalledOnce();
+    } finally {
+      now.mockRestore();
+      vi.useRealTimers();
+      lateStream.destroy();
+    }
   });
 
   it('returns the PNG fallback while DNS is still pending and prevents late network activity', async () => {

@@ -644,13 +644,25 @@ describe.skipIf(!url)('generated document DB provenance', () => {
         deduplication: { maxAssets: 2, maxTotalBytes: jpeg.length + png.length, maxExpandedOutputBytes: 2 * lineLength + logoLength },
       }[constraint];
       const source = `/api/documents/view/${templateFile.file_id}`;
+      const lineImage = { type: 'path', path: 'line_items.0.image_url' } as const;
+      const nonImageBindings = constraint === 'deduplication'
+        ? Array.from({ length: 8 }, (_, index) => ({
+          id: `non-image-${index}`, type: index % 2 ? 'richText' as const : 'text' as const, content: lineImage,
+        })) : [];
       const ast = template(
-        { id: 'first-line', type: 'image', src: { type: 'path', path: 'line_items.0.image_url' } },
+        ...nonImageBindings,
+        { id: 'first-line', type: 'image', src: lineImage, alt: lineImage },
         { id: 'second-line', type: 'image', src: { type: 'path', path: 'line_items.1.image_url' } },
         { id: 'logo', type: 'image', src: { type: 'literal', value: source } },
       );
       const render = vi.spyOn(templateRenderer, 'renderTemplateAstHtmlDocument').mockImplementation(async (...args) => {
         const html = await renderTemplateAstHtmlDocument(...args);
+        if (constraint === 'deduplication') {
+          const payload = jpeg.toString('base64');
+          expect(html.split(payload)).toHaveLength(3);
+          expect(html).not.toMatch(/alt="data:image/);
+          expect(html).not.toMatch(/>data:image/);
+        }
         return html.replace('</body>', `<img src="data:image/png;base64,${extra.toString('base64')}" alt="Extra"></body>`);
       });
       const originalRead = storage.getReadStream.bind(storage);
