@@ -368,3 +368,9 @@ Draft line of 10000 minor units. Client A and its site are US-NY (10%), client B
 - `quoteLifecycleIntegrityMigration` is skipped unless `QUOTE_MIGRATION_TEST_URL` is set.
 - Salesbuildr integration suites need a merged CE+EE directory in `TEST_MIGRATIONS_DIR`. On this VM they also need `inventory`, `reporting`, `tenancy`, `jobs/handlers` and the emulators resolved from source, through a temporary Vitest config, because the prebuilt `dist` folders do not resolve. `unit/integrations/salesbuildr/actions.test.ts` fails the same way on origin/main with those folders.
 - CI `Validate Translations` on `8a69f9d613` found two earlier branch defects: `quoteDetail.banners.convertedTitle` had no locale entry, and three Afrikaans hidden-price errors used `jou` instead of `u`. Both are fixed; `npm run test:i18n` passes.
+
+### CI follow-up on the pushed merge
+
+- Fixed: two client-portal/migration ESLint errors, two intentional OpenAPI removals declared in `artifact-drift-allow.json`, `createQuoteActionAuthorizer` registered in the read-coverage contract (17 quote actions), and the quote migration test now runs without `QUOTE_MIGRATION_TEST_URL`.
+- **Open, needs a product decision:** `ampWorkspaceBillingDetail.db.test.ts` fails because main's workspace transfer does not carry `quote_decisions.snapshot_id/version/content/hash`. Today a tenant holding a signed quote snapshot is refused a transfer (`FINANCIAL_HISTORY_UNSUPPORTED`, "additional_fields"). Carrying the columns needs new transfer fields and ID remapping under `snapshot_hash`; leaving them behind drops the signed content.
+- Not from this branch: `clients` `Contacts.serverPaging` timed out once; `Server unit shard 4` hung in checkout and ran no tests.
