@@ -3,6 +3,7 @@
 // introducing feature-to-feature dependencies.
 export {
   customExternalSystemToDefinition,
+  externalLinkSite,
   externalRealmFromUrl,
   findBuiltInExternalSystem,
   isBuiltInExternalSystemKey,

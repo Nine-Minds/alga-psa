@@ -12,7 +12,7 @@ import {
   type ITenantExternalSystem,
 } from '@alga-psa/types';
 import {
-  externalRealmFromUrl,
+  externalLinkSite,
   renderExternalLinkUrl,
   resolveExternalSystem,
   safeExternalUrl,
@@ -227,7 +227,7 @@ export function validateLinkTarget(
   }
 
   // The site is part of the record's identity, so a URL that names it fills a blank realm.
-  const realm = input.realm?.trim() || externalRealmFromUrl(definition, { external_id: externalId, url });
+  const realm = externalLinkSite(definition, { external_id: externalId, realm: input.realm, url });
   assertLinkDestination(definition, { external_id: externalId, realm, url });
   return { definition, system: definition.key, external_id: externalId, realm, url };
 }
@@ -323,6 +323,7 @@ export interface LinkConflictCandidate {
   external_id: string;
   external_parent_id: string | null;
   realm: string | null;
+  url: string | null;
   relationship: ExternalLinkRelationship;
 }
 
@@ -334,7 +335,8 @@ export interface LinkConflictCandidate {
  *    one origin per entity.
  *  - `reference` is a citation: many entities may cite one record, but an entity cites it once
  *    (`external_entity_links_reference_unique`).
- * A record is its system, site (`realm`, compared exactly as typed), parent and external id.
+ * A record is its system, site, parent and external id. The site is compared exactly as typed; for a
+ * link stored without one it is the site its URL names, which the indexes cannot see.
  * `excludeLinkId` lets an update re-run the check for the row being changed.
  */
 export async function assertNoLinkConflict(
@@ -343,25 +345,26 @@ export async function assertNoLinkConflict(
   candidate: LinkConflictCandidate,
   excludeLinkId?: string,
 ): Promise<void> {
-  const sameRecord = () => {
+  const isLinked = async (scope: (query: Knex.QueryBuilder) => Knex.QueryBuilder): Promise<boolean> => {
     const q = tenantTable(conn, tenant, 'external_entity_links')
       .where({
         entity_type: candidate.entity_type,
         system: candidate.system,
         external_id: candidate.external_id,
       })
-      .whereRaw("COALESCE(external_parent_id, '') = ?", [candidate.external_parent_id ?? ''])
-      .whereRaw("COALESCE(realm, '') = ?", [candidate.realm ?? ''])
-      .select('link_id');
+      .whereRaw("COALESCE(external_parent_id, '') = ?", [candidate.external_parent_id ?? '']);
     if (excludeLinkId) q.whereNot({ link_id: excludeLinkId });
-    return q;
+    const rows: Pick<IExternalEntityLink, 'external_id' | 'realm' | 'url'>[] =
+      await scope(q).select('external_id', 'realm', 'url');
+    if (rows.length === 0) return false;
+    if (rows.some((row) => (row.realm ?? '') === (candidate.realm ?? ''))) return true;
+    const definition = resolveExternalSystem(await loadTenantExternalSystems(conn, tenant), candidate.system);
+    const site = externalLinkSite(definition, candidate);
+    return rows.some((row) => externalLinkSite(definition, row) === site);
   };
 
   if (!(EXTERNAL_LINK_IDENTITY_RELATIONSHIPS as readonly string[]).includes(candidate.relationship)) {
-    const duplicate = await sameRecord()
-      .where({ entity_id: candidate.entity_id, relationship: 'reference' })
-      .first();
-    if (duplicate) {
+    if (await isLinked((q) => q.where({ entity_id: candidate.entity_id, relationship: 'reference' }))) {
       throw new ExternalLinkValidationError(
         'duplicate_external_link',
         'That external record is already linked',
@@ -370,8 +373,7 @@ export async function assertNoLinkConflict(
     return;
   }
 
-  const duplicate = await sameRecord().whereIn('relationship', [...EXTERNAL_LINK_IDENTITY_RELATIONSHIPS]).first();
-  if (duplicate) {
+  if (await isLinked((q) => q.whereIn('relationship', [...EXTERNAL_LINK_IDENTITY_RELATIONSHIPS]))) {
     throw new ExternalLinkValidationError(
       'duplicate_external_link',
       'That external record is already linked',

@@ -114,6 +114,17 @@ export function externalRealmFromUrl(
   return null;
 }
 
+/**
+ * The site that identifies a link: its own realm, or the one its URL names when it was stored without.
+ * Compare links by this and not by `realm`, because older URL-only links have none.
+ */
+export function externalLinkSite(
+  definition: ExternalSystemDefinition | null,
+  link: Pick<IExternalEntityLink, 'external_id' | 'realm' | 'url'>,
+): string | null {
+  return link.realm?.trim() || externalRealmFromUrl(definition, link);
+}
+
 /** Lowercase and alphanumeric, so URL parsing leaves them as they are even in the host. */
 const REALM_TOKEN = 'x0realm0x';
 const EXTERNAL_ID_TOKEN = 'x0externalid0x';

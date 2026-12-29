@@ -42,8 +42,10 @@ describe('external link uniqueness rule (migration ↔ code)', () => {
     const source = fs.readFileSync(path.resolve(__dirname, '../externalLinkPersistence.ts'), 'utf8');
     for (const field of ['realm', 'external_parent_id']) {
       expect(SPECS[name].key).toContain(`COALESCE(${field}, '')`);
-      expect(source).toContain(`"COALESCE(${field}, '') = ?", [candidate.${field} ?? '']`);
     }
+    expect(source).toContain(`"COALESCE(external_parent_id, '') = ?", [candidate.external_parent_id ?? '']`);
+    // The site is compared in code, where a link stored without one also counts as on the site its URL names.
+    expect(source).toContain("(row.realm ?? '') === (candidate.realm ?? '')");
   });
 
   it('no later migration redefines these indexes without updating this contract', () => {

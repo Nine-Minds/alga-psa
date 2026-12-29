@@ -3,6 +3,7 @@ import type { IUser } from '@alga-psa/types';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import {
+  externalLinkSite,
   externalRecordReference,
   renderExternalLinkUrl,
   resolveExternalSystem,
@@ -35,14 +36,14 @@ export async function loadPortalTicketExternalLinks(
     // Only explicitly supported text identities may omit a destination.
     // Do not turn unsafe or incomplete legacy links into visible records.
     if (!definition || (!url && !(definition.allowTextIdentity && !row.url))) return [];
-    return [{ row, definition, url }];
+    return [{ row, definition, url, site: externalLinkSite(definition, row) }];
   });
-  return visible.map(({ row, definition, url }) => {
+  return visible.map(({ row, definition, url, site }) => {
     // The site is internal by default. Name it only when another shared link has the same
     // system and id on a different site, because the customer could not tell them apart.
-    const sameIdElsewhere = visible.some(({ row: other }) => other.system === row.system
-      && other.external_id === row.external_id && (other.realm || '') !== (row.realm || ''));
-    const reference = sameIdElsewhere ? externalRecordReference(row) : row.external_id;
+    const sameIdElsewhere = visible.some(({ row: other, site: otherSite }) => other.system === row.system
+      && other.external_id === row.external_id && otherSite !== site);
+    const reference = sameIdElsewhere ? externalRecordReference({ external_id: row.external_id, realm: site }) : row.external_id;
     return { label: `${definition.label} · ${reference}`, url,
       ...(definition.labelKey ? { labelKey: definition.labelKey, externalId: reference } : {}),
     };

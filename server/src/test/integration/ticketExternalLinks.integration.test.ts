@@ -492,6 +492,30 @@ describe('ticket external system links', () => {
       { type: 'user', userId: fixture.userId }))).rejects.toMatchObject({ code: 'duplicate_external_link' });
   });
 
+  it('T324: a link stored earlier by URL only is still the same record as a new one', async () => {
+    const externalId = `legacy-${uuidv4()}`;
+    const [old, other] = [await insertTicket(db, fixture), await insertTicket(db, fixture)];
+    const url = `https://github.com/acme/one/issues/${externalId}`;
+    const store = (ticket_id: string, relationship: string) => scopedDbFor(fixture.tenantId).table('external_entity_links').insert({
+      tenant: fixture.tenantId, ticket_id, entity_id: ticket_id, entity_type: 'ticket', system: 'github',
+      external_id: externalId, realm: null, url, relationship,
+    });
+    const add = (ticket_id: string, relationship: 'mirror' | 'reference') =>
+      addExternalLink({ ticket_id, system: 'github', external_id: externalId, url, relationship });
+    const find = async (realm?: string) =>
+      expectActionSuccess(await findTicketByExternalLink({ system: 'github', external_id: externalId, realm }));
+
+    await store(old, 'mirror');
+    await store(old, 'reference');
+    expect(await add(other, 'mirror')).toMatchObject({ code: 'duplicate_external_link' });
+    expect(await add(old, 'reference')).toMatchObject({ code: 'duplicate_external_link' });
+
+    // A second ticket may cite it; both are on one site, so the oldest answers.
+    expect(expectActionSuccess(await add(other, 'reference')).realm).toBe('acme/one');
+    expect(await find()).toMatchObject({ ticket_id: old });
+    expect(await find('acme/one')).toMatchObject({ ticket_id: old });
+  });
+
   it('T321: lookup takes the site, and reports an ambiguity instead of guessing without it', async () => {
     const externalId = `lookup-${uuidv4()}`;
     const [first, second, third] = [await insertTicket(db, fixture), await insertTicket(db, fixture), await insertTicket(db, fixture)];

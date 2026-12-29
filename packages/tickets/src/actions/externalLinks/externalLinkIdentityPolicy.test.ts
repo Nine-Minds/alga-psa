@@ -27,7 +27,9 @@ beforeEach(async () => {
   fixture = itilSqliteKnex(); state.db = fixture.db; state.redactedFields = []; state.deniedTickets = [];
   fixture.sqlite.exec(`CREATE TABLE external_entity_links (tenant text, link_id text, ticket_id text, entity_id text,
     entity_type text, system text, external_id text, external_parent_id text, realm text, url text, relationship text,
-    created_at text, updated_at text, portal_visible boolean);
+    created_at text, updated_at text, portal_visible boolean, title text, actor text, external_status text,
+    external_updated_at text, metadata text, created_by text);
+    CREATE TABLE tickets (tenant text, ticket_id text);
     CREATE TABLE tenant_external_systems (tenant text, key text, label text, url_template text);`);
   await state.db('external_entity_links').insert({ tenant: 'tenant-a', link_id: 'link', ticket_id: 'ticket', entity_id: 'ticket',
     entity_type: 'ticket', system: 'psa_import', external_id: 'OLD-SECRET-42', realm: 'legacy', relationship: 'origin', portal_visible: true });
@@ -102,5 +104,46 @@ describe('lookup by site', () => {
       link('one', 'ticket-one', 'one.atlassian.net', '2026-01-01'), link('two', 'ticket-one', 'two.atlassian.net', '2026-01-02'),
     ]);
     expect(await find()).toMatchObject({ ticket_id: 'ticket-one', link: { link_id: 'one' } });
+  });
+});
+
+// Before a site was read from the URL, a link entered by URL only was stored with a null realm.
+describe('a link stored earlier by URL only', () => {
+  const url = (repo: string) => `https://github.com/acme/${repo}/issues/42`;
+  const link = (id: string, ticket: string, repo: string, relationship: string, realm: string | null = null) => ({
+    tenant: 'tenant-a', link_id: id, ticket_id: ticket, entity_id: ticket, entity_type: 'ticket', system: 'github',
+    external_id: '42', realm, url: url(repo), relationship, portal_visible: false, created_at: `2026-01-0${id.length}`,
+  });
+  const seed = (...rows: ReturnType<typeof link>[]) => state.db('external_entity_links').insert(rows);
+  const add = (ticket_id: string, relationship: 'mirror' | 'reference', target: { url?: string; realm?: string }) =>
+    addExternalLink({ ticket_id, system: 'github', external_id: '42', relationship, ...target });
+  const find = (realm?: string) => findTicketByExternalLink({ system: 'github', external_id: '42', realm });
+  const duplicate = { code: 'duplicate_external_link' };
+  beforeEach(() => state.db('tickets').insert(['old', 'new'].map((ticket_id) => ({ tenant: 'tenant-a', ticket_id }))));
+
+  it.each(['mirror', 'reference'] as const)('still refuses the same record as a %s, by URL or by site', async relationship => {
+    await seed(link('a', 'old', 'one', relationship));
+    const ticket = relationship === 'mirror' ? 'new' : 'old';
+    expect(await add(ticket, relationship, { url: url('one') })).toMatchObject(duplicate);
+    expect(await add(ticket, relationship, { realm: 'acme/one' })).toMatchObject(duplicate);
+    expect(await add(ticket, relationship, { url: url('two') })).toMatchObject({ realm: 'acme/two' });
+  });
+
+  it('answers a lookup with the oldest ticket on that site, and is found by the site', async () => {
+    await seed(link('a', 'old', 'one', 'reference'), link('bb', 'new', 'one', 'reference', 'acme/one'));
+    expect(await find()).toMatchObject({ ticket_id: 'old' });
+    expect(await find('acme/one')).toMatchObject({ ticket_id: 'old' });
+    expect(await find('')).toBeNull();
+    await seed(link('ccc', 'new', 'two', 'reference'));
+    expect(await find()).toMatchObject({ ambiguous: true, candidates: [{ ticket_id: 'old' }, { ticket_id: 'new' }] });
+    expect(await find('acme/two')).toMatchObject({ ticket_id: 'new' });
+  });
+
+  it('is compared by its site when its relationship or its URL changes', async () => {
+    await seed(link('a', 'old', 'one', 'reference'), link('bb', 'new', 'one', 'mirror', 'acme/one'), link('ccc', 'new', 'two', 'mirror', 'acme/two'));
+    expect(await updateExternalLink('a', { relationship: 'mirror' })).toMatchObject(duplicate);
+    expect(await updateExternalLink('a', { relationship: 'mirror', url: url('three') })).toMatchObject({ relationship: 'mirror', url: url('three') });
+    expect(await updateExternalLink('a', { url: url('two') })).toMatchObject(duplicate);
+    expect(await updateExternalLink('a', { url: `${url('three')}?tab=x`, title: 'Same record' })).toMatchObject({ title: 'Same record' });
   });
 });

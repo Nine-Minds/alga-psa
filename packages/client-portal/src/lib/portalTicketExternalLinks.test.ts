@@ -49,6 +49,11 @@ it('names the site only for shared links that differ by nothing else', async () 
       { system: 'psa_import', external_id: '42', realm: 'halopsa', url: null },
       { system: 'generic', external_id: 'case', realm: 'internal-a', url: 'https://example.com/1' },
       { system: 'generic', external_id: 'case', realm: 'internal-a', url: 'https://example.com/2' },
+      // Stored without a site: the URL names it, so the first two are one record and the third is not.
+      { system: 'github', external_id: '9', realm: null, url: 'https://github.com/acme/one/issues/9' },
+      { system: 'github', external_id: '9', realm: 'acme/one', url: null },
+      { system: 'github', external_id: '8', realm: null, url: 'https://github.com/acme/one/issues/8' },
+      { system: 'github', external_id: '8', realm: 'acme/two', url: null },
       // Not shown to the customer (unsafe URL), so it must not make its twin name a site.
       { system: 'generic', external_id: 'solo', realm: 'internal-a', url: 'https://example.com/3' },
       { system: 'generic', external_id: 'solo', realm: 'internal-b', url: 'javascript:alert(1)' },
@@ -58,7 +63,8 @@ it('names the site only for shared links that differ by nothing else', async () 
     expect(links.map((link) => link.label)).toEqual([
       'GitHub · acme/one/42', 'GitHub · acme/two/42', 'GitHub · 7',
       'Previous PSA · mspmanager/42', 'Previous PSA · halopsa/42',
-      'External Reference · case', 'External Reference · case', 'External Reference · solo',
+      'External Reference · case', 'External Reference · case',
+      'GitHub · 9', 'GitHub · 9', 'GitHub · acme/one/8', 'GitHub · acme/two/8', 'External Reference · solo',
     ]);
     expect(links.map((link) => link.externalId).filter(Boolean)).toEqual(['mspmanager/42', 'halopsa/42']);
   } finally { await db.destroy(); }
