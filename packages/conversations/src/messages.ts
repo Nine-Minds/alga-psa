@@ -46,15 +46,20 @@ async function resolveReplyThread(trx: Knex.Transaction, destination: Conversati
   return parent.thread_id;
 }
 
-export async function assertMentionsReadable(trx: Knex.Transaction, conversation: Conversation, content: string): Promise<void> {
+/** Whether `userId` may read this conversation: who may be mentioned in it. */
+export async function canReadConversation(
+  db: Knex | Knex.Transaction, conversation: Conversation, userId: string,
+): Promise<boolean> {
   const { tenant, ownerType, ownerId, audience } = conversation;
-  const owner = { tenant, ownerType, ownerId };
+  const access = await resolveConversationAccess({ tenant, ownerType, ownerId }, { tenant, userId }, { db });
+  return access.status === 'allowed' && access.audiences.includes(audience);
+}
+
+export async function assertMentionsReadable(trx: Knex.Transaction, conversation: Conversation, content: string): Promise<void> {
   const mentions = extractMentionUserIds(content, { includeNestedContent: true });
   for (const userId of new Set(mentions.map((id) => id.toLowerCase()))) {
     // Broadcast mentions have no individual reader whose access can be checked.
-    if (!isConversationUuid(userId)) throw new ConversationError('CONVERSATION_MENTION_NOT_ALLOWED');
-    const access = await resolveConversationAccess(owner, { tenant, userId }, { db: trx });
-    if (access.status !== 'allowed' || !access.audiences.includes(audience)) {
+    if (!isConversationUuid(userId) || !await canReadConversation(trx, conversation, userId)) {
       throw new ConversationError('CONVERSATION_MENTION_NOT_ALLOWED');
     }
   }

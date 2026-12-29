@@ -14,12 +14,16 @@ import { createConversationFileStorage } from '@alga-psa/conversations/files/sto
 import { hasLiveTicketSeatArrangement } from '../lib/conversations/seatEligibility';
 import {
   createInternalTicketConversation, readTicketConversation, ticketConversationOwner,
-  type CreateTicketConversationInput, type TicketConversationDetail,
+  type CreateTicketConversationInput,
 } from '../lib/conversations/ticketConversations';
+import { viewTicketConversation, type TicketConversationViewDetail } from '../lib/conversations/conversationView';
 
 export type {
   CreateTicketConversationInput, TicketConversationDetail, TicketConversationMessage,
 } from '../lib/conversations/ticketConversations';
+export type {
+  TicketConversationFile, TicketConversationViewDetail, TicketConversationViewMessage,
+} from '../lib/conversations/conversationView';
 
 export type CreateTicketConversationResult =
   | { ok: true; conversation: Conversation }
@@ -96,9 +100,11 @@ export const listTicketConversations = withAuth(async (user, { tenant }, ticketI
 
 export const getTicketConversation = withAuth(async (
   user, { tenant }, ticketId: string, conversationId: string,
-): Promise<TicketConversationDetail | null> => {
+): Promise<TicketConversationViewDetail | null> => {
   const db = await getConnection(tenant);
-  return readTicketConversation(db, { tenant, userId: user.user_id }, ticketConversationOwner(tenant, ticketId), conversationId);
+  const actor = { tenant, userId: user.user_id };
+  const detail = await readTicketConversation(db, actor, ticketConversationOwner(tenant, ticketId), conversationId);
+  return detail && viewTicketConversation(db, actor, detail);
 });
 
 export type TicketConversationAttentionResult = { ok: true } | { ok: false; code: ConversationErrorCode };

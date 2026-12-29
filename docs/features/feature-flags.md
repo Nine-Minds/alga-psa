@@ -365,6 +365,13 @@ the first tenant; until then the capability stays closed.
   count. Served tenants get an advisory warning during ticket closure when the technician can read
   open email conversations on that ticket. The warning lookup runs only during closure and never
   delays or blocks the ticket write.
+- **Named conversation composer:** selecting an `internal` named conversation shows its messages
+  under a heading that names it, its audience and its kind. Technicians who may post there can post,
+  reply, mention people who can read it, attach and download files, and edit, delete and react to
+  messages. Unsent text and files are saved as a personal draft that survives switching
+  conversations and reload. Without permission to post, or on a read-only screen, there is no
+  composer. Files are downloaded from `/api/conversation-files/{fileId}`, which needs an internal
+  session (no API keys) and returns the same HTTP 404 for a denied and a missing file.
 - **Ticket REST API:** API-key callers can list, create and read named conversations under
   `/api/v1/tickets/{id}/conversations` and post internal messages or replies under
   `/api/v1/tickets/{id}/conversations/{conversationId}/messages`. The key must belong to an internal
@@ -373,7 +380,8 @@ the first tenant; until then the capability stays closed.
 
 **Behavior:**
 - When disabled (default): creation is closed. Tenants without named conversations see the native
-  ticket screen and the browser does not request the named list. The capability probe and all four
+  ticket screen with no named composer, and the browser does not request the named list, drafts or
+  files. The capability probe and all four
   REST operations return HTTP 404 for a tenant with no stored conversations.
 - When enabled: `ticket-conversations` is admitted for the tenant (`admitted: true`, and
   `served: true` once it has a conversation). New conversation appears on tickets where the server
@@ -381,13 +389,15 @@ the first tenant; until then the capability stays closed.
   in the workflow designer and event catalog. Before the first conversation is created, an admitted
   tenant can list conversations via REST and gets an empty list.
 - Turning the flag off stops creation and hides creation controls. A tenant with stored
-  conversations remains served: the navigator, attention controls and close warning stay available
-  within the technician's permissions. REST callers can still list, read and post, and their workflow
+  conversations remains served: the navigator, named conversation composer and drafts, file
+  downloads, attention controls and close warning stay available within the technician's
+  permissions. REST callers can still list, read and post, and their workflow
   event remains in the catalog and event history. With the flag off and no stored conversations,
   all four REST operations return HTTP 404 and the workflow event stays hidden.
 - `FORCE_CAPABILITIES=ticket-conversations:off` closes admission and continued service regardless of
   the flag or stored conversations: it hides the conversation controls and close warning, stops
-  navigator, attention and warning reads, and hides the workflow event and its schema from the
+  navigator, attention and warning reads, removes the named conversation composer and returns
+  HTTP 404 for conversation file downloads, and hides the workflow event and its schema from the
   catalog and event history. Delivery pauses with pending intents retained. All four REST operations
   return HTTP 404. Stored data is retained.
 - Pro parts (email conversations, held-reply release, AI) are also closed by edition and tier:

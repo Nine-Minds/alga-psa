@@ -1,15 +1,17 @@
 'use client';
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { Conversation, ConversationAttention } from '@alga-psa/conversations';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { useCapability } from '@alga-psa/ui/hooks/useCapability';
-import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import type { TicketConversationDetail } from '../../actions/ticketConversationActions';
+import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import type { TicketConversationViewDetail } from '../../actions/ticketConversationActions';
 import type { TicketNamedConversationMethods } from '../../lib/ticketDataSource';
-import { extractTicketRichTextPlainText } from '../../lib/ticketRichText';
+import type { ConversationComposerHandle } from './conversation/composerTypes';
+import { conversationComposer } from './conversation/conversationComposers';
+import { NamedConversationMessages } from './conversation/NamedConversationMessages';
 import { NewTicketConversationDialog } from './NewTicketConversationDialog';
 import { useTicketDataSource } from './TicketDataSourceContext';
 
@@ -208,9 +210,8 @@ function ConversationSurface({ id, ticketId, namedConversations, canStart, readO
           readOnly={readOnly}
           pending={pendingIds.has(current.conversationId)}
           onChange={changeAttention}
-          acknowledge={namedConversations.acknowledgeTicketConversationMessages}
-          onAcknowledged={refreshAttention}
-          getConversation={namedConversations.getTicketConversation}
+          namedConversations={namedConversations}
+          onAttentionChanged={refreshAttention}
           onUnavailable={removeUnavailable}
         />
       )}
@@ -306,7 +307,7 @@ function ConversationChoices({ id, rows, attention, selected, onSelect }: {
 }
 
 function NamedConversation({
-  id, ticketId, row, attention, readOnly, pending, onChange, getConversation, acknowledge, onAcknowledged, onUnavailable,
+  id, ticketId, row, attention, readOnly, pending, onChange, namedConversations, onAttentionChanged, onUnavailable,
 }: {
   id: string;
   ticketId: string;
@@ -315,37 +316,54 @@ function NamedConversation({
   readOnly?: boolean;
   pending: boolean;
   onChange: (id: string, change: Pick<ConversationAttention, 'follow'> | Pick<ConversationAttention, 'status'>) => Promise<void>;
-  acknowledge: TicketNamedConversationMethods['acknowledgeTicketConversationMessages'];
-  onAcknowledged: () => void;
-  getConversation: TicketNamedConversationMethods['getTicketConversation'];
+  namedConversations: TicketNamedConversationMethods;
+  onAttentionChanged: () => void;
   onUnavailable: (conversationId: string) => void;
 }) {
   const { t } = useTranslation('features/tickets');
-  const { formatDate } = useFormatters();
-  const [detail, setDetail] = useState<TicketConversationDetail | null | undefined>();
+  const { getTicketConversation: getConversation, acknowledgeTicketConversationMessages: acknowledge } = namedConversations;
+  const [detail, setDetail] = useState<TicketConversationViewDetail | null | undefined>();
+  const composer = useRef<ConversationComposerHandle>(null);
+  const reads = useRef(0);
   const [changeFailed, setChangeFailed] = useState(false);
   useLayoutEffect(() => {
     setDetail(undefined);
-    let active = true;
+    const read = ++reads.current;
     getConversation(ticketId, row.conversationId).then((result) => {
-      if (!active) return;
+      if (read !== reads.current) return;
       if (result) setDetail(result);
       else onUnavailable(row.conversationId);
     }).catch(() => {
-      if (active) setDetail(null);
+      if (read === reads.current) setDetail(null);
     });
-    return () => { active = false; };
+    return () => { reads.current += 1; };
   }, [getConversation, ticketId, row.conversationId, onUnavailable]);
 
-  const displayed = useRef<TicketConversationDetail | null>(null);
+  // Re-reads keep what is on screen, so the composer and any open editor stay mounted.
+  const refetch = useCallback(() => {
+    const read = ++reads.current;
+    getConversation(ticketId, row.conversationId).then((result) => {
+      if (read !== reads.current) return;
+      if (result) setDetail(result);
+      else onUnavailable(row.conversationId);
+    }).catch(() => {
+      // The messages already shown stay; the next change reads again.
+    });
+  }, [getConversation, ticketId, row.conversationId, onUnavailable]);
+  const searchMentions = useCallback(
+    (query: string) => namedConversations.searchTicketConversationMentions(ticketId, row.conversationId, query),
+    [namedConversations, ticketId, row.conversationId],
+  );
+
+  const displayed = useRef<TicketConversationViewDetail | null>(null);
   useEffect(() => {
     // This effect runs after the message list commits, with the IDs from that exact render.
     if (!detail?.messages.length || displayed.current === detail) return;
     displayed.current = detail;
     acknowledge(ticketId, row.conversationId, detail.messages.map((message) => message.comment_id))
-      .then((result) => { if (result.ok) onAcknowledged(); })
+      .then((result) => { if (result.ok) onAttentionChanged(); })
       .catch(() => { /* Leave unread state intact if acknowledgement fails. */ });
-  }, [acknowledge, detail, onAcknowledged, row.conversationId, ticketId]);
+  }, [acknowledge, detail, onAttentionChanged, row.conversationId, ticketId]);
 
   const change = async (next: Pick<ConversationAttention, 'follow'> | Pick<ConversationAttention, 'status'>) => {
     setChangeFailed(false);
@@ -361,6 +379,8 @@ function NamedConversation({
   const conversation = detail?.conversation ?? row;
   const following = attention?.follow === 'on';
   const done = (attention?.status ?? conversation.status) === 'done';
+  const writable = Boolean(detail && conversation.canPost && !readOnly);
+  const Composer = writable ? conversationComposer(detail?.composer) : null;
 
   return (
     <section className="min-w-0 space-y-block rounded-lg border border-border p-tile">
@@ -390,18 +410,30 @@ function NamedConversation({
       ) : detail.messages.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t('navigator.noMessages')}</p>
       ) : (
-        <ol className="divide-y divide-border">
-          {detail.messages.map((message) => (
-            <li key={message.comment_id} className="space-y-line py-list-row">
-              <time className="text-xs text-muted-foreground" dateTime={message.created_at}>
-                {formatDate(message.created_at, { dateStyle: 'medium', timeStyle: 'short' })}
-              </time>
-              <p className="whitespace-pre-wrap break-words text-sm">
-                {extractTicketRichTextPlainText(message.note ?? message.markdown_content)}
-              </p>
-            </li>
-          ))}
-        </ol>
+        <NamedConversationMessages
+          id={id}
+          messages={detail.messages}
+          userNames={detail.userNames}
+          writable={writable}
+          onReply={Composer ? (commentId) => composer.current?.replyTo(commentId) : undefined}
+          searchMentions={searchMentions}
+          onChanged={refetch}
+        />
+      )}
+      {Composer && detail && (
+        <Suspense fallback={null}>
+          <Composer
+            ref={composer}
+            id={`${id}-composer`}
+            ticketId={ticketId}
+            conversationId={row.conversationId}
+            api={namedConversations}
+            messages={detail.messages}
+            maxFileBytes={detail.maxFileBytes ?? 0}
+            onDraftChanged={onAttentionChanged}
+            onMessagesChanged={refetch}
+          />
+        </Suspense>
       )}
     </section>
   );

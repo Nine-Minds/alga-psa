@@ -37,6 +37,12 @@ import type {
   getTicketConversationCreationAudiences,
   listTicketConversations,
 } from '../actions/ticketConversationActions';
+import type {
+  discardTicketConversationDraft, getTicketConversationDraft, publishTicketConversationDraft, saveTicketConversationDraft,
+} from '../actions/ticketConversationDraftActions';
+import type {
+  describeTicketConversationFiles, searchTicketConversationMentions, uploadTicketConversationFile,
+} from '../actions/ticketConversationComposerActions';
 
 // Types only: `typeof` on a type-only import erases at runtime, so this
 // module never loads an action. The native implementation owns the runtime
@@ -741,6 +747,13 @@ export interface TicketNamedConversationMethods {
   getTicketConversation: typeof getTicketConversation;
   getTicketConversationCreationAudiences: typeof getTicketConversationCreationAudiences;
   createTicketConversation: typeof createTicketConversation;
+  getTicketConversationDraft: typeof getTicketConversationDraft;
+  saveTicketConversationDraft: typeof saveTicketConversationDraft;
+  discardTicketConversationDraft: typeof discardTicketConversationDraft;
+  publishTicketConversationDraft: typeof publishTicketConversationDraft;
+  uploadTicketConversationFile: typeof uploadTicketConversationFile;
+  describeTicketConversationFiles: typeof describeTicketConversationFiles;
+  searchTicketConversationMentions: typeof searchTicketConversationMentions;
 }
 
 export interface TicketDataSource {
