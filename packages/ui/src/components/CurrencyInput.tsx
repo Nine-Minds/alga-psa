@@ -87,6 +87,7 @@ export function CurrencyInput({
   return (
     <Input
       {...props}
+      data-number-field=""
       type="text"
       inputMode="decimal"
       className={className}

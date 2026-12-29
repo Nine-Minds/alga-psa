@@ -122,6 +122,7 @@ export function NumericInput({
   const input = (
     <Input
       {...props}
+      data-number-field=""
       containerClassName={props.containerClassName ?? (unit ? 'min-w-0 flex-1' : undefined)}
       type="text"
       inputMode={maxDecimals === 0 ? 'numeric' : 'decimal'}
