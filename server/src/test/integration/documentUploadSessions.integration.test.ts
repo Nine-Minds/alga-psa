@@ -11,7 +11,7 @@
  */
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { randomUUID } from 'node:crypto';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Knex } from 'knex';
@@ -247,6 +247,60 @@ describe.each<Provider>(['s3', 'local'])('resumable document uploads (%s storage
       expect(file).toMatchObject({ mime_type: 'image/png' });
       const provider = await StorageProviderFactory.createProvider();
       expect(await provider.download(file.storage_path)).toEqual(png);
+    });
+
+    describe('types with more than one name', () => {
+      const cases = [
+        { kind: 'RTF', name: 'notes.rtf', declared: 'text/rtf', stored: 'application/rtf', bytes: Buffer.from('{\\rtf1\\ansi Hello.\\par}\n') },
+        {
+          kind: 'M4A', name: 'silence.m4a', declared: 'audio/mp4', stored: 'audio/x-m4a',
+          bytes: readFileSync(new URL('../../../../packages/storage/tests/fixtures/silence.m4a', import.meta.url)),
+        },
+      ].flatMap((entry) => [
+        { ...entry, allowlist: '*/*' },
+        { ...entry, allowlist: `${entry.declared},${entry.stored}` },
+      ]);
+
+      async function allowOnly(allowlist: string) {
+        vi.stubEnv(`STORAGE_${providerType.toUpperCase()}_ALLOWED_MIME_TYPES`, allowlist);
+        await configureProvider(providerType, localDir);
+        expect((await getUploadPolicy()).allowedMimeTypes).toEqual(allowlist.split(','));
+      }
+
+      async function expectStored(documentId: string, bytes: Buffer, stored: string, objectType: string) {
+        const document = await storedDocument(documentId);
+        expect(document).toMatchObject({ mime_type: stored });
+        const file = await tenantDb(db, fx.tenant).table('external_files').where({ file_id: document.file_id }).first();
+        expect(file).toMatchObject({ mime_type: stored });
+        if (providerType === 's3') {
+          const head = await s3!.send(new HeadObjectCommand({ Bucket: process.env.STORAGE_S3_BUCKET!, Key: file.storage_path }));
+          expect(head.ContentType).toBe(objectType);
+        }
+        const provider = await StorageProviderFactory.createProvider();
+        expect((await provider.download(file.storage_path)).equals(bytes)).toBe(true);
+      }
+
+      it.each(cases)('stores a $kind document declared $declared under $allowlist', async ({ bytes, name, declared, stored, allowlist }) => {
+        await allowOnly(allowlist);
+        const result = await upload(Buffer.from(bytes), name, declared);
+        expect(result).toMatchObject({ success: true });
+        if (!('success' in result) || !result.success) throw new Error('Expected document creation');
+        await expectStored(result.document.document_id, bytes, stored, stored);
+      });
+
+      it.each(cases)('completes a resumable $kind declared $declared under $allowlist', async ({ bytes, name, declared, stored, allowlist }) => {
+        await allowOnly(allowlist);
+        const { json } = await create(bytes.length, { fileName: name, mimeType: declared });
+        const response = await put(json.sessionId, 0, bytes.length, bytes.length, {
+          body: new ReadableStream({ start(controller) { controller.enqueue(new Uint8Array(bytes)); controller.close(); } }),
+        } as ReturnType<typeof generatedBody>);
+        expect(response.status).toBe(200);
+        const completed = await complete(json.sessionId);
+        expect(completed.status).toBe(200);
+        const { document } = await completed.json();
+        // S3 fixes the object's Content-Type when the session opens, before any byte arrives.
+        await expectStored(document.document_id, bytes, stored, declared);
+      });
     });
 
     describe('SVG roots and image types', () => {

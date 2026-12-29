@@ -467,3 +467,91 @@ Baseline `94a3d38db6`. Found while preparing Human Review, by stopping Redis und
 | `packages/core/src/lib/rateLimit` | 27 passed. |
 | Real node-redis client against a stopped and restarted Redis container | Both policies answered within 4 ms while Redis was down, and consumption resumed after the restart. |
 | Core typecheck and server `tsc` | Passed. |
+
+## Content type decides, not the label (2026-12-29)
+
+Baseline `1261a9ff6b`. The rule refused any detected type that differed from the label and then exempted pairs. Each review round found another legitimate file (RTF as `text/rtf`, M4A as `audio/mp4`). It now accepts by default and refuses only the spoofs. This section replaces the two older "remaining differences" lists for classification.
+
+### Rule (`resolveUploadMime`)
+
+Detected non-textual type (container families and the UTF-16LE text read as `audio/mpeg` are handled as before):
+
+1. The detected type must be allowlisted.
+2. A type in the executable set is refused if the label claims another format. A claim is a label file-type can detect, any `image/*`, any textual type or `application/json`. The same type, `application/octet-stream` and labels outside that definition are accepted.
+3. Under `text/plain` and `text/csv` the bytes must pass the plain-text check. Under `application/json` they must be UTF-8 text.
+4. Otherwise the upload is stored as the detected type.
+
+Executable set, by file-type's names: `application/x-msdownload`, `application/x-elf`, `application/x-mach-binary`, `application/java-vm`, `application/wasm`, `application/x-shockwave-flash`, `application/x.ms.shortcut`. Archives and documents are left out.
+
+Nothing detected: unchanged, except that an `image/*` label file-type has no signature for is now accepted when the bytes are not text. `origin/main` accepts EMF and WMF (`image/x-emf`, `image/x-wmf`); the branch refused them. This was not a review finding.
+
+The QuickTime and raster-image exemptions are gone. The entity-image branch passes no bytes to the rule, so a text label on a raster logo stays refused there.
+
+### Alias audit
+
+No label needed special handling: under `*/*`, the old `origin/main` rule and the new rule returned the same result for every pair below.
+
+Real files (ffmpeg, ImageMagick, Ghostscript, system tools and fonts):
+
+| Detected | Labels |
+| --- | --- |
+| `application/rtf` | `text/rtf`, `application/rtf`, `application/msword`, `text/richtext`, `text/plain` |
+| `audio/x-m4a` | `audio/mp4`, `audio/x-m4a`, `audio/m4a`, `audio/aac`, `audio/mp4a-latm`, `video/mp4` |
+| `video/mp4` (audio-only) | `audio/mp4`, `video/mp4`, `audio/x-m4a` |
+| `audio/wav` | `audio/wav`, `audio/x-wav`, `audio/wave`, `audio/vnd.wave` |
+| `audio/mpeg`, `audio/flac`, `audio/aiff` | `audio/mpeg`, `audio/mp3`, `audio/x-mp3`, `audio/mpeg3`, `audio/flac`, `audio/x-flac`, `audio/aiff`, `audio/x-aiff` |
+| `audio/ogg`, `audio/ogg; codecs=opus` | `audio/ogg`, `application/ogg`, `audio/x-ogg`, `audio/vorbis`, `audio/opus` |
+| `video/x-ms-asf`, `audio/x-ms-asf` | `audio/x-ms-wma`, `audio/x-ms-asf`, `video/x-ms-wmv`, `video/x-ms-asf` |
+| `video/vnd.avi`, `video/matroska`, `video/webm` | `video/avi`, `video/x-msvideo`, `video/msvideo`, `video/vnd.avi`, `video/x-matroska`, `video/matroska`, `video/webm`, `audio/webm` |
+| `video/x-flv`, `video/mp2t`, `video/quicktime` | `video/x-flv`, `video/flv`, `video/mp2t`, `video/mpeg`, `video/quicktime`, `video/mp4` |
+| `application/gzip`, bzip2, xz, zstd | `application/gzip`, `application/x-gzip`, `application/x-compressed-tar`, `application/x-bzip2`, `application/x-bzip`, `application/x-xz`, `application/xz`, `application/zstd`, `application/x-zstd` |
+| tar, ar, cpio, zip, SQLite | `application/x-tar`, `application/tar`, `application/x-gtar`, `application/x-archive`, `application/x-unix-archive`, `application/x-cpio`, `application/cpio`, `application/zip`, `application/x-zip`, `application/x-zip-compressed`, `application/x-compressed`, `application/x-sqlite3`, `application/vnd.sqlite3` |
+| `font/ttf`, `font/otf` | `font/ttf`, `font/otf`, `font/sfnt`, `application/x-font-ttf`, `application/x-font-truetype`, `application/font-sfnt`, `application/x-font-opentype`, `application/vnd.ms-opentype` |
+| `application/pdf`, PostScript, EPS | `application/pdf`, `application/x-pdf`, `application/postscript`, `application/ps`, `application/illustrator`, `application/vnd.adobe.illustrator`, `application/eps`, `image/x-eps`, `application/x-eps` |
+| raster images | `image/x-png`, `image/apng`, `image/svg+xml` (PNG), `image/jpg`, `image/pjpeg`, `image/x-citrix-jpeg`, `image/x-bmp`, `image/x-ms-bmp`, `image/x-tiff`, `image/tiff-fx`, `image/vnd.microsoft.icon`, `image/ico`, `image/x-photoshop`, `application/x-photoshop` |
+
+Signature bytes only, not complete files:
+
+| Format | Labels |
+| --- | --- |
+| RAR, 7z, cab, pcap | `application/vnd.rar`, `application/x-rar`, `application/x-7z-compressed`, `application/x-7zip-compressed`, `application/x-cab-compressed`, `application/x-pcap` |
+| WOFF, WOFF2 | `font/woff`, `application/font-woff`, `application/x-font-woff`, `font/woff2`, `application/font-woff2` |
+| MIDI, AMR, HEIC, 3GP | `audio/midi`, `audio/x-midi`, `audio/mid`, `audio/amr`, `audio/3gpp`, `image/heic`, `image/heif`, `video/3gpp` |
+
+The allowlist is applied to the declared label before any byte is read, as on `origin/main`, and to the detected type after. An allowlist naming only `audio/mp4` therefore still refuses an M4A, which is detected as `audio/x-m4a`.
+
+### Remaining differences: `origin/main` accepts, this revision refuses
+
+Found by running both rules over every file-type type, the labels above and sample contents.
+
+1. A file detected as one of the executable set under a label claiming another format. This includes ordinary text that starts `MZ`, `FWS` or `CWS`.
+2. Detected non-text bytes under `text/plain` or `text/csv`, and detected bytes that are not UTF-8 text under `application/json` (including UTF-16 with a BOM).
+3. Undetected `text/plain` or `text/csv` with NUL or disallowed control characters in the checked prefix, including BOM-less UTF-16.
+4. `application/json` that is not UTF-8, is invalid JSON (checked whole for short files, by first token for long ones), is newline-delimited JSON, or has disallowed control characters. The same applies to bytes detected as XML, vCard, calendar or VTT under that label.
+5. `image/svg+xml` content with no SVG root: not an SVG, not UTF-8, over the entity caps, or no root within 5 MiB.
+6. Text content under an image label file-type has no signature for, including the text formats XPM, XBM and ASCII PNM.
+7. Undetected bytes under `image/jpg`, `image/pjpeg`, `image/vnd.microsoft.icon`, or a detectable type carrying parameters (`application/pdf; x=1`).
+8. Entity images only: `text/plain`, `text/csv` or `application/json` labels on raster bytes; raster bytes declared as SVG or named `.svg`; non-UTF-8 SVG.
+
+### Accepted, worth knowing
+
+- UTF-16LE HTML labelled as an image is read by file-type as `audio/mpeg`. An image allowlist refuses it. Under `*/*` it is stored as `audio/mpeg`, as on `origin/main`.
+- Under an unknown image label, "not text" is one NUL or control byte, so markup carrying one is accepted and stored under that image type.
+- An executable under a label file-type cannot detect and that is not image, text or JSON (`application/msword`, `audio/mp3`, `video/avi`) is stored as the executable type if that type is allowlisted. The branch already did this.
+- An ASCII-only PDF or RTF labelled `text/plain` is text, and is stored as PDF or RTF.
+- Existing limit, widened: a resumable S3 upload opens with the declared Content-Type and the file row records the detected type. Previously that differed for raster-to-raster, QuickTime and labels file-type does not know; it now differs for any accepted mismatch. The label must still pass the allowlist, and `getInternalReadUrl` is server-side only.
+
+### Results
+
+| Check | Result |
+| --- | --- |
+| New `streamIngest.test.ts` cases against the `1261a9ff6b` rule | 8 of 13 acceptance cases failed, RTF and M4A among them. |
+| New document-action and resumable cases against the `1261a9ff6b` rule | 16 failed (RTF and M4A, both paths, both providers, both allowlists). |
+| `npm -w @alga-psa/storage test` | 188 passed. |
+| `npm -w @alga-psa/documents test` | 290 passed. |
+| Five upload unit suites plus `artifactMimePin.test.ts`; `attachDocument.realIngest.test.ts` | 34 passed; 9 passed. |
+| `documentUploadSessions.integration.test.ts` and the memory suite, disposable PostgreSQL and MinIO | 155 passed. |
+| Storage and documents build and typecheck, server `tsc`, focused test-type project | Passed. |
+| ESLint on the three changed TypeScript files | 0 errors, warnings only. |
+
+Three assertions encoded the old rule and changed, all in `streamIngest.test.ts`: the "every other mismatch is still refused" loop, and the `text/html` and `image/svg+xml` rows of the `audio/mpeg` exception test. No browser or running-application check was made.

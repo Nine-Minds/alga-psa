@@ -4,6 +4,8 @@ import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { Readable, Writable } from 'node:stream';
+import { gzipSync } from 'node:zlib';
+import { readFileSync } from 'node:fs';
 import { fileTypeFromBuffer } from 'file-type';
 
 vi.mock('file-type', { spy: true });
@@ -130,12 +132,15 @@ describe('resolveUploadMime', () => {
     expect(resolveUploadMime('image/png', 'image/jpeg', allow)).toEqual({ mime: 'image/jpeg', source: 'detected' });
     expect(resolveUploadMime('image/jpg', 'image/webp', allow)).toEqual({ mime: 'image/webp', source: 'detected' });
     expect(() => resolveUploadMime('image/png', 'image/jpeg', ['image/png'])).toThrow(/not an allowed/);
-    // Every other mismatch is still refused.
+    // Other labels do not contradict the content either: it is stored as what it is.
     for (const [declared, detected] of [
-      ['image/svg+xml', 'image/png'], ['text/plain', 'image/png'], ['application/json', 'image/png'],
-      ['application/pdf', 'image/png'], ['image/png', 'application/pdf'], ['image/png', 'video/mp4'],
+      ['image/svg+xml', 'image/png'], ['application/pdf', 'image/png'], ['image/png', 'application/pdf'], ['image/png', 'video/mp4'],
     ]) {
-      expect(() => resolveUploadMime(declared, detected, ['*/*'])).toThrow(/does not match|not SVG/);
+      expect(resolveUploadMime(declared, detected, ['*/*'])).toEqual({ mime: detected, source: 'detected' });
+    }
+    // Binary content under a text label is refused.
+    for (const declared of ['text/plain', 'application/json']) {
+      expect(() => resolveUploadMime(declared, 'image/png', ['*/*'])).toThrow(/does not match/);
     }
   });
   it('rejects a detected type that is not allowlisted, whatever was declared', () => {
@@ -580,10 +585,12 @@ describe('resource consumption plan', () => {
         await expect(upload(body, 'fake.txt', mime)).rejects.toSatisfy(isUploadContentTypeError);
       }
     }
-    for (const mime of ['application/json', 'text/html', 'image/svg+xml']) {
-      await expect(upload(utf16('{}', 'le'), 'fake.bin', mime)).rejects.toSatisfy(isUploadContentTypeError);
-    }
+    await expect(upload(utf16('{}', 'le'), 'fake.bin', 'application/json')).rejects.toSatisfy(isUploadContentTypeError);
     await expectNothingStored();
+    // Other labels make no text claim this exception covers: stored as detected, never as declared.
+    for (const [i, mime] of ['text/html', 'image/svg+xml'].entries()) {
+      await expect(upload(utf16('{}', 'le'), `other${i}.bin`, mime)).resolves.toMatchObject({ mime_type: 'audio/mpeg' });
+    }
   });
 
   it('T004: applies the allowlist to the declared type of UTF-16LE text', async () => {
@@ -851,5 +858,117 @@ describe('T004: SVG roots', () => {
     await new Promise<void>((resolve, reject) => { sniff.on('end', resolve).on('error', reject).end(input); });
     expect(chunks.map((chunk) => chunk.length)).toEqual([SNIFF_HEAD_BYTES, input.length - SNIFF_HEAD_BYTES]);
     expect(chunks[1].buffer).toBe(input.buffer);
+  });
+});
+
+describe('T004: a permitted content type is stored whatever the label calls it', () => {
+  // 50 ms of silent AAC written by ffmpeg with `-f ipod`.
+  const M4A = readFileSync(new URL('./fixtures/silence.m4a', import.meta.url));
+  const RTF = Buffer.from('{\\rtf1\\ansi\\deff0 {\\fonttbl {\\f0 Arial;}}\\f0 Hello.\\par}\n');
+  const PDF = Buffer.from('%PDF-1.7\n%\xe2\xe3\xcf\xd3\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF\n', 'latin1');
+  const header = (start: string | number[], length = 64) =>
+    Buffer.concat([Buffer.from(start as never), Buffer.alloc(length)]);
+  const wav = () => {
+    const bytes = header('RIFF', 840);
+    bytes.writeUInt32LE(bytes.length - 8, 4);
+    bytes.write('WAVEfmt ', 8);
+    bytes.writeUInt32LE(16, 16);
+    bytes.writeUInt16LE(1, 20); // PCM
+    bytes.writeUInt16LE(1, 22); // mono
+    bytes.writeUInt32LE(8000, 24);
+    bytes.writeUInt32LE(16000, 28);
+    bytes.writeUInt16LE(2, 32);
+    bytes.writeUInt16LE(16, 34);
+    bytes.write('data', 36);
+    bytes.writeUInt32LE(bytes.length - 44, 40);
+    return bytes;
+  };
+  // EMF_HEADER and a placeable-less WMF header: file-type has no signature for either.
+  const EMF = header([1, 0, 0, 0, 108, 0, 0, 0], 100);
+  EMF.write(' EMF', 40);
+  const WMF = header([1, 0, 9, 0, 0, 3, 12, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0], 6);
+
+  const allowOnly = (allowedMimeTypes: string[]) => {
+    process.env.STORAGE_LOCAL_ALLOWED_MIME_TYPES = allowedMimeTypes.join(',');
+    clearCachedStorageConfig();
+    // As the factory does, so that staged completion applies the same allowlist.
+    provider = new LocalStorageProvider({ type: 'local', basePath: dir, maxFileSize: 20 * MiB, allowedMimeTypes, retentionDays: 30 });
+    vi.mocked(StorageProviderFactory.createProvider).mockResolvedValue(provider as any);
+  };
+
+  it.each([
+    ['RTF', 'text/rtf', 'application/rtf', RTF],
+    ['M4A', 'audio/mp4', 'audio/x-m4a', M4A],
+    ['WAV', 'audio/x-wav', 'audio/wav', wav()],
+    ['AVI', 'video/x-msvideo', 'video/vnd.avi', header('RIFF\0\0\0\0AVI LIST')],
+    ['gzip', 'application/x-gzip', 'application/gzip', gzipSync('hello')],
+    ['RAR', 'application/vnd.rar', 'application/x-rar-compressed', header('Rar!\x1a\x07\x01\0')],
+    ['TrueType', 'application/x-font-ttf', 'font/ttf', header([0, 1, 0, 0, 0])],
+    ['PDF-based .ai', 'application/postscript', 'application/pdf', PDF],
+    ['CSV starting with a BMP signature', 'text/csv', 'image/bmp', Buffer.from('BMI,weight\n22,70\n')],
+    ['PDF named as an image', 'image/png', 'application/pdf', PDF],
+    ['PNG named as SVG', 'image/svg+xml', 'image/png', PNG_1X1],
+    ['EMF', 'image/x-emf', 'image/x-emf', EMF],
+    ['WMF', 'image/x-wmf', 'image/x-wmf', WMF],
+  ])('stores %s declared as %s', async (_kind, declared, stored, body) => {
+    for (const [i, allowlist] of [['*/*'], [declared, stored]].entries()) {
+      allowOnly(allowlist);
+      const file = await upload(body, `alias${i}.bin`, declared);
+      expect(file.mime_type).toBe(stored);
+      expect(await provider.download(file.storage_path)).toEqual(body);
+    }
+  });
+
+  const refuse = async (body: Buffer, mime: string) => {
+    await expect(upload(body, 'spoof.bin', mime)).rejects.toSatisfy(isUploadContentTypeError);
+    await expectNothingStored();
+  };
+
+  it.each([
+    ['RTF', RTF, 'text/rtf'],
+    ['M4A', M4A, 'audio/mp4'],
+    ['a PDF', PDF, 'image/png'],
+  ])('refuses %s when the detected type is not allowlisted', async (_kind, body, declared) => {
+    allowOnly([declared, 'image/*']);
+    await refuse(body, declared);
+  });
+
+  it.each([
+    'image/png', 'image/x-emf', 'image/x-wmf',
+  ])('refuses HTML declared as %s', async (mime) => {
+    allowOnly(['*/*']);
+    const html = '<!doctype html><script>alert(1)</script>';
+    await refuse(Buffer.from(html), mime);
+    // file-type reads the UTF-16LE mark as audio/mpeg, which an image allowlist refuses.
+    allowOnly(['image/*']);
+    await refuse(Buffer.from(`\uFEFF${html}`, 'utf16le'), mime);
+  });
+
+  const executables: [string, Buffer, string][] = [
+    ['a Windows executable', EXE_HEAD, 'application/x-msdownload'],
+    ['an ELF executable', header([0x7f, 0x45, 0x4c, 0x46, 2, 1, 1]), 'application/x-elf'],
+    ['a Mach-O executable', header([0xcf, 0xfa, 0xed, 0xfe]), 'application/x-mach-binary'],
+    ['a Java class', header([0xca, 0xfe, 0xba, 0xbe, 0, 0, 0, 0x34]), 'application/java-vm'],
+    ['WebAssembly', header([0, 0x61, 0x73, 0x6d, 1]), 'application/wasm'],
+    ['Flash', header('FWS\x0a'), 'application/x-shockwave-flash'],
+    ['a Windows shortcut', header([0x4c, 0, 0, 0, 1, 0x14, 2, 0, 0, 0, 0, 0, 0xc0, 0, 0, 0, 0, 0, 0, 0x46]), 'application/x.ms.shortcut'],
+  ];
+
+  it.each(executables)('refuses %s under a label claiming another format', async (_kind, body, detected) => {
+    allowOnly(['*/*']);
+    for (const mime of ['image/png', 'application/pdf', 'text/plain', 'text/csv', 'application/json']) {
+      await refuse(body, mime);
+    }
+    // These labels claim no other format.
+    for (const [i, mime] of [detected, 'application/octet-stream', 'application/vnd.microsoft.portable-executable'].entries()) {
+      await expect(upload(body, `program${i}.bin`, mime)).resolves.toMatchObject({ mime_type: detected });
+    }
+  });
+
+  it.each([
+    ['PNG', PNG_1X1], ['binary PDF', Buffer.concat([PDF, Buffer.alloc(8)])], ['gzip', gzipSync('hello')], ['M4A', M4A],
+  ])('refuses %s bytes under a text label', async (_kind, body) => {
+    allowOnly(['*/*']);
+    for (const mime of ['text/plain', 'text/csv', 'application/json']) await refuse(body, mime);
   });
 });

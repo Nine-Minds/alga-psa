@@ -31,6 +31,20 @@ const CONTAINER_FAMILIES: Record<string, RegExp> = {
   'application/zip': /^application\/(vnd\.openxmlformats-officedocument\.[a-z0-9.+-]+|vnd\.oasis\.opendocument\.[a-z0-9.+-]+|epub\+zip|x-zip-compressed)$/,
 };
 
+/**
+ * Detected types that run code or redirect execution when opened, by file-type's names. A label
+ * claiming another format would disguise one. Archives and documents are deliberately not listed.
+ */
+const EXECUTABLE_TYPES = new Set([
+  'application/x-msdownload', // Windows PE
+  'application/x-elf',
+  'application/x-mach-binary',
+  'application/java-vm', // Java class file
+  'application/wasm',
+  'application/x-shockwave-flash',
+  'application/x.ms.shortcut', // Windows .lnk
+]);
+
 const GENERIC_MIME = 'application/octet-stream';
 const MIME_ALIASES: Record<string, string> = {
   'image/jpg': 'image/jpeg',
@@ -102,19 +116,24 @@ export interface ResolvedUploadMime {
 /**
  * The single rule deciding which MIME an upload is stored as, and whether it is accepted.
  *
- *  1. Bytes matched a type (and it is not a generic text/xml match): the detected type must be
- *     on the allowlist and is what we store. Exception: a container family (zip, CFB) whose
- *     declared type belongs to that family stores the declared type, which must be allowlisted.
- *     A conflicting binary or text claim is rejected unless the type is a compatible container,
- *     or both are raster images: a mislabeled image (a JPEG named .png) is stored as detected.
- *  2. Nothing matched: reject recognizable binary claims and unknown image types. Text claims
- *     with a supported detector use the bounded prefix. Other allowlisted formats without a
- *     reliable signature, such as message/rfc822, retain their declared type.
+ *  1. Bytes matched a binary type: it must be on the allowlist and is what we store, whatever the
+ *     label says, because one format goes by many names (text/rtf, audio/mp4 for M4A). Exception:
+ *     a container family (zip, CFB) whose declared type belongs to that family stores the declared
+ *     type, which must be allowlisted. Two spoofs are refused: an executable or active type under a
+ *     label claiming another format, and non-text bytes labelled text/plain, text/csv or
+ *     application/json.
+ *  2. Nothing matched, or only a textual type: reject recognizable binary claims. Image labels
+ *     file-type has no signature for (EMF, WMF) need bytes that are not text, so HTML and scripts
+ *     are refused. Text claims with a supported detector use the bounded prefix. Other allowlisted
+ *     formats without a reliable signature, such as message/rfc822, retain their declared type.
  *
  * Declared text/plain and text/csv need not be UTF-8: UTF-16 with a BOM must decode cleanly,
  * other bytes must contain no NUL or disallowed control character (so BOM-less UTF-16 is
  * rejected). application/json must be UTF-8. file-type reports the UTF-16LE BOM as audio/mpeg,
- * so for these two text types alone, cleanly decoding UTF-16LE skips rule 1.
+ * so for the two plain text types alone, cleanly decoding UTF-16LE skips rule 1.
+ *
+ * A caller that passes no `head` (the entity-image raster check) cannot show the content fits, so
+ * a text label on a detected type and an image label file-type does not know are both refused.
  *
  * An empty stream has no bytes to contradict the declaration: only the allowlist applies.
  *
@@ -150,13 +169,13 @@ export function resolveUploadMime(
     if (!allowed(detected) && !(detected === declared && allowed(declaredMime))) {
       throw reject(`File content (${detected}) is not an allowed file type`);
     }
-    // Browsers may label QuickTime-family uploads as MP4. file-type uses
-    // the container brand to distinguish them.
-    const quickTimeContainer = declared === 'video/mp4' && detected === 'video/quicktime';
-    const mislabeledImage = isRasterImageMime(declared) && isRasterImageMime(detected);
-    if (declared !== GENERIC_MIME && declared !== detected && !quickTimeContainer && !mislabeledImage &&
-        (isDetectableDeclaredType(declared) || declared.startsWith('image/') ||
-         isTextual(declared) || declared === 'application/json')) {
+    const claimsAnotherFormat = declared !== GENERIC_MIME && declared !== detected &&
+      (isDetectableDeclaredType(declared) || declared.startsWith('image/') ||
+       isTextual(declared) || declared === 'application/json');
+    const textClaim = plainText || declared === 'application/json';
+    const isClaimedText = head !== undefined &&
+      (plainText ? isPlainTextContent(head, prefix) : decodeUploadText(head, prefix) !== undefined);
+    if ((EXECUTABLE_TYPES.has(detected) && claimsAnotherFormat) || (textClaim && !isClaimedText)) {
       throw reject(`File content (${detected}) does not match the declared type ${declaredMime}`);
     }
     return { mime: detectedMime!, source: 'detected' };
@@ -174,7 +193,8 @@ export function resolveUploadMime(
       throw reject(`File content does not match the declared type ${declaredMime}`);
     }
   }
-  if (isDetectableDeclaredType(declared) || (declared.startsWith('image/') && declared !== 'image/svg+xml')) {
+  const unprovenImage = isRasterImageMime(declared) && (!head || isPlainTextContent(head, prefix));
+  if (isDetectableDeclaredType(declared) || unprovenImage) {
     throw reject(`File content does not match the declared type ${declaredMime}`);
   }
   if (!allowed(declared)) throw reject('File type not allowed');
