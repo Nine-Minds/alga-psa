@@ -983,6 +983,37 @@ describe("Contract simulator – migrated-schema integration", () => {
     expect(replay.actual_invoices?.[0].invoice_view_model).toHaveProperty(
       "recurringItems",
     );
+    expect(replay.actual_invoices?.[0].invoice_view_model).toMatchObject({
+      hasMultipleLocations: false,
+      groupsByLocation: [
+        {
+          location_id: fixture.locationId,
+          location: { id: fixture.locationId },
+          subtotal: 10_000,
+          tax: 1_000,
+          total: 11_000,
+        },
+      ],
+    });
+  });
+
+  it("groups a simulated invoice by the contract lines' stored locations", async () => {
+    const result = await simulateContractScenario(
+      context.db,
+      context.tenantId,
+      fixture.scenario,
+    );
+
+    const viewModel = result.periods.find(
+      (period) => period.lines.length > 1,
+    )!.invoice_view_model;
+    expect(
+      viewModel.groupsByLocation?.map((group) => group.location_id),
+    ).toEqual(expect.arrayContaining([fixture.locationId, null]));
+    expect(viewModel.groupsByLocation).toHaveLength(2);
+    expect(
+      viewModel.groupsByLocation?.find((group) => group.location_id)?.location,
+    ).toMatchObject({ id: fixture.locationId });
   });
 });
 
@@ -1417,6 +1448,8 @@ async function seedIssuedInvoice(
       item_id: uuidv4(),
       invoice_id: invoiceId,
       service_id: fixture.services.hourly,
+      // The hourly contract line has no location: replay must take the charge's.
+      location_id: fixture.locationId,
       description: "Engineering",
       quantity: 2,
       unit_price: 5_000,
