@@ -368,7 +368,9 @@ const StripeImportReview: React.FC = () => {
             <div className="text-xs">
               {reasonLabel(row.plan.reason)}
               {row.plan.conflictsWith?.length
-                ? ` ${t('payment.import.alsoOn', { defaultValue: 'Also on: {{names}}', names: names(row.plan.conflictsWith).join(', ') })}` : ''}
+                ? ` ${row.plan.reason === 'shared-client-email-invalid'
+                  ? t('payment.import.fixOn', { defaultValue: 'Fix it on: {{names}}', names: names(row.plan.conflictsWith).join(', ') })
+                  : t('payment.import.alsoOn', { defaultValue: 'Also on: {{names}}', names: names(row.plan.conflictsWith).join(', ') })}` : ''}
             </div>
           )}
           {row.status === 'needs-choice' && !row.plan.reason && matchNote(row) && <div className="text-xs">{matchNote(row)}</div>}

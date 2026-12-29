@@ -51,7 +51,11 @@
 - A name or email matching two clients is ambiguous even if one of them has no free profile. Before, the other one was proposed.
 - Already linked customers default to "Leave as linked". "Update from Stripe" imports newly saved methods and offers auto-pay. A file line naming the linked profile selects it.
 - An existing client name is compared case-insensitively (the database constraint is case-sensitive), for creating and for sharing one new client between rows.
-- On a shared new client, the first row that can import takes the default profile and supplies the billing email.
+- On a shared new client, the default profile and billing email go to the first row that neither the set rules nor its Stripe customer rules out (not found, deleted, currency, linked elsewhere, metadata naming another owner). Rows still being read do not count. If none qualifies, the first row keeps the role.
+- An invalid billing email does not move the role, so the email field stays where it is being typed. The first row stays primary and the rows sharing its client are blocked (`shared-client-email-invalid`, pointing at it) until the address is fixed.
+- The browser judges every row and sends only those that can import, so a row that cannot import must never change another row's verdict. A unit test checks that both sets give equal fingerprints.
+- Fingerprinted data is sorted by code unit, never `localeCompare`: browser and server locales can differ (Lithuanian orders `y` beside `i`).
+- Ownership (profile active, neither profile nor customer linked elsewhere) is rechecked for every applied row, before the Stripe stamp and again in the row's transaction with the profile locked. A customer linked in the meantime also stops record creation. Such a row is reported as `changed`.
 - Choosing an inactive client is blocked, except for updating a link it already has.
 - A blank billing email is allowed; an invalid one blocks the row.
 - Filter membership is fixed when the filter is picked, and row order when the list loads, so a row never moves while it is edited.
@@ -64,6 +68,7 @@
 - Next queues server actions per tab, so a client search waits for the current batch of 10 customer reads.
 - A client with no billing profile row offers only "New billing profile".
 - Execute is still one server action, so a very large import is one long request.
+- The ownership recheck locks the profile row. `client_payment_customers` has a foreign key to it, so another insert for that profile waits for the row's transaction. Nothing is locked for the customer, and no unique index covers it: the same `cus_` could still be linked to a different profile between the read and the commit. Neither race was tested.
 
 ### Still open
 

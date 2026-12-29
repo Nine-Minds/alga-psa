@@ -507,6 +507,80 @@ describe('Stripe import review list (server actions, DB integration)', () => {
     });
   });
 
+  it.each([
+    ['names another client in its metadata', { metadata: { client_id: 'someone-else' } }],
+    ['is deleted in Stripe', { deleted: true }],
+  ])('imports the second row of a shared new client when the first %s', async (_name, blocked) => {
+    const customers = [{ ...stripeCustomer('cus_a', 'Hooli'), ...blocked }, stripeCustomer('cus_b', 'Hooli Site')];
+    await world(customers, async ({ trx, tenant }) => {
+      const { plan, submit } = await screen({ cus_a: fresh('Hooli', 'a@hooli.test'), cus_b: fresh('Hooli', 'b@hooli.test', 'Site B') });
+      expect(plan.map((r) => r.action)).toEqual(['blocked', 'adopt']);
+
+      const [result] = await submitRows(submit.slice(1));
+      expect(result).toMatchObject({ status: 'imported', createdClient: { name: 'Hooli' }, profileName: 'Hooli' });
+      expect(await trx('clients').where({ tenant, client_name: 'Hooli' }).first()).toMatchObject({ billing_email: 'b@hooli.test' });
+      expect(await count(trx, tenant)).toEqual({ clients: 2, profiles: 2, mappings: 1, methods: 0 });
+    });
+  });
+
+  /** Runs `claim` once, while the named customer is being stamped. */
+  function duringStamp(gateway: StripeImportGateway, customerId: string, claim: () => Promise<unknown>) {
+    const stamp = gateway.updateCustomerMetadata;
+    gateway.updateCustomerMetadata = async (id, ...rest) => {
+      if (id === customerId) await claim();
+      return stamp(id, ...rest);
+    };
+  }
+  /** What an invoice payment link does: links a profile to a customer of its own. */
+  const paymentLink = (trx: Knex.Transaction, tenant: string, clientId: string, billingProfileId: string, customerId: string) =>
+    trx('client_payment_customers').insert({ tenant, client_id: clientId, billing_profile_id: billingProfileId,
+      provider_type: 'stripe', external_customer_id: customerId, email: 'link@acme.test' });
+
+  it.each([
+    ['before its stamp', 'cus_first', [] as string[]],
+    ['during its own stamp', 'cus_late', ['customer:cus_late']],
+  ])('leaves a link made %s alone, reports that card row as changed and imports the rest', async (_when, trigger, lateStamps) => {
+    const customers = [
+      stripeCustomer('cus_first', 'First'), stripeCustomer('cus_late', 'Acme', null, [card('pm_late1111', 1)]), stripeCustomer('cus_after', 'After'),
+    ];
+    await world(customers, async ({ trx, tenant, clientId, profileId, events, gateway }) => {
+      const { submit } = await screen({ cus_first: fresh('First', ''), cus_late: to(clientId, profileId), cus_after: fresh('After', '') });
+      duringStamp(gateway, trigger, () => paymentLink(trx, tenant, clientId, profileId, 'cus_payment_link'));
+
+      const results = await submitRows(submit);
+      expect(results.map((r) => [r.status, r.reason])).toEqual([
+        ['imported', undefined], ['changed', 'profile-mapped-to-other-customer'], ['imported', undefined],
+      ]);
+      expect(await trx('client_payment_customers').where({ tenant, billing_profile_id: profileId }))
+        .toMatchObject([{ external_customer_id: 'cus_payment_link', email: 'link@acme.test' }]);
+      expect(await trx('payment_methods').where({ tenant })).toEqual([]);
+      // The card's own metadata is stamped after the customer, so only a customer stamp can have happened.
+      expect(events.filter((e) => e === 'customer:cus_late' || e === 'pm:pm_late1111'))
+        .toEqual(lateStamps.length ? ['customer:cus_late', 'pm:pm_late1111'] : []);
+    });
+  });
+
+  it('creates nothing for a customer linked while earlier rows were applied', async () => {
+    await world([stripeCustomer('cus_first', 'First'), stripeCustomer('cus_late', 'Late')], async ({ trx, tenant, clientId, profileId, gateway }) => {
+      const { submit } = await screen({ cus_first: fresh('First', ''), cus_late: fresh('Late', '') });
+      duringStamp(gateway, 'cus_first', () => paymentLink(trx, tenant, clientId, profileId, 'cus_late'));
+
+      const results = await submitRows(submit);
+      expect(results.map((r) => [r.status, r.reason])).toEqual([['imported', undefined], ['changed', 'customer-claimed-by-other']]);
+      expect(await trx('clients').where({ tenant, client_name: 'Late' })).toEqual([]);
+    });
+  });
+
+  it('still updates an existing link whose client is archived', async () => {
+    await world([stripeCustomer('cus_old', 'Acme', null, [card('pm_old11111', 1)])], async ({ trx, tenant, clientId, profileId }) => {
+      await paymentLink(trx, tenant, clientId, profileId, 'cus_old');
+      await trx('clients').where({ tenant, client_id: clientId }).update({ is_inactive: true });
+
+      const [result] = await submitRows((await screen({ cus_old: to(clientId, profileId) })).submit);
+      expect(result).toMatchObject({ status: 'imported', methodsImported: 1 });
+    });
+  });
+
   it('refuses to create without the permission for it, and to import at all without billing:update', async () => {
     const customers = [stripeCustomer('cus_c', 'Wayne'), stripeCustomer('cus_p', 'Site')];
     await world(customers, async ({ trx, tenant, clientId, events }) => {

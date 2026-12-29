@@ -1599,6 +1599,7 @@
         "profile-name-required": "Inserisci il nome del profilo di fatturazione",
         "profile-name-taken": "Questo cliente ha già un profilo di fatturazione con quel nome",
         "invalid-billing-email": "L’e-mail di fatturazione non è un indirizzo valido",
+        "shared-client-email-invalid": "L’e-mail di fatturazione del cliente condiviso non è valido",
         "permission-create-client": "Non hai l’autorizzazione per creare clienti",
         "permission-create-profile": "Non hai l’autorizzazione per creare profili di fatturazione"
       },
@@ -1626,6 +1627,7 @@
       "truncated": "Sono elencati solo i primi {{count}} clienti Stripe. Per importare gli altri, aggiungili con un file.",
       "fromFile": "Dal tuo file: {{line}}",
       "alsoOn": "Presente anche su: {{names}}",
+      "fixOn": "Correggila in: {{names}}",
       "createdClient": "Creato il cliente {{name}}",
       "createdProfile": "Creato il profilo di fatturazione {{name}}",
       "disabled": {

@@ -124,6 +124,9 @@ class ImportAbort extends Error {
   constructor(readonly reason: string) { super(reason); }
 }
 
+/** Ownership moved after the row was judged; reported like any other change since the review. */
+class ImportStale extends ImportAbort {}
+
 /** Throws unless every expected key/value is present in what Stripe says it stored. */
 function assertStamped(what: string, id: string, expected: Record<string, string>, returned: Record<string, string> | null | undefined): void {
   const missing = Object.entries(expected).filter(([key, value]) => returned?.[key] !== value).map(([key]) => key);
@@ -314,7 +317,8 @@ export class StripeCustomerImportService {
         }
       } catch (error) {
         logger.error('[StripeCustomerImport] Row failed', { tenantId: this.tenantId, rowId: reviewed.rowId, error });
-        result.status = 'failed';
+        result.status = error instanceof ImportStale ? 'changed' : 'failed';
+        if (error instanceof ImportStale && reviewed.attested) result.enrollment = 'not-eligible';
         if (error instanceof ImportAbort) result.reason = error.reason;
         else result.error = errorText(error);
       }
@@ -341,6 +345,10 @@ export class StripeCustomerImportService {
       let clientId = shared?.clientId ?? row.clientId;
       let clientName = shared?.name ?? row.clientName ?? '';
       let createdAt: string | undefined;
+      // Nothing is made for a customer that has been linked since the rows were judged.
+      const linked = await this.table('client_payment_customers', trx)
+        .where({ external_customer_id: row.customerId, provider_type: 'stripe' }).first('billing_profile_id');
+      if (linked) throw new ImportStale('customer-claimed-by-other');
       if (needsClient) {
         const { name, billingEmail } = row.newClient!;
         const taken = await this.table('clients', trx).whereRaw('lower(client_name) = ?', [name.toLowerCase()]).first('client_id');
@@ -388,12 +396,32 @@ export class StripeCustomerImportService {
     return made;
   }
 
+  /**
+   * Throws unless the row's profile is still there to take this customer. Rows are applied one at a
+   * time after state was loaded, so an invoice payment link can claim either side in between.
+   * Inside a transaction the profile row is locked.
+   */
+  private async assertStillOwned(row: RowPlan, trx?: Knex.Transaction) {
+    const profiles = this.table('client_billing_profiles', trx).where({ client_id: row.clientId, billing_profile_id: row.billingProfileId });
+    const profile = await (trx ? profiles.forUpdate() : profiles).first();
+    if (!profile) throw new ImportStale('profile-not-found');
+    if (!profile.is_active) throw new ImportStale('profile-inactive');
+    const mapping = await this.table('client_payment_customers', trx)
+      .where({ billing_profile_id: row.billingProfileId, provider_type: 'stripe' }).first('external_customer_id');
+    if (mapping && mapping.external_customer_id !== row.customerId) throw new ImportStale('profile-mapped-to-other-customer');
+    const elsewhere = await this.table('client_payment_customers', trx).where({ external_customer_id: row.customerId, provider_type: 'stripe' })
+      .whereNot('billing_profile_id', row.billingProfileId).first('billing_profile_id');
+    if (elsewhere) throw new ImportStale('customer-claimed-by-other');
+    return profile;
+  }
+
   private async applyRow(row: RowPlan, attemptId: string, clearPending = false): Promise<number> {
     const stamp = importMetadata(this.tenantId, row.clientId, row.billingProfileId);
 
     // Adoption order is mandatory (1): stamp the Stripe customer BEFORE any local mapping exists.
     // getOrCreateCustomer only reuses a cus_ whose metadata matches exactly; otherwise it overwrites
     // the mapping and orphans the customer.
+    await this.assertStillOwned(row);
     if (row.needsCustomerStamp) {
       const stored = await this.gateway.updateCustomerMetadata(row.customerId, stamp, customerStampIdempotencyKey(this.tenantId, row, attemptId, stamp));
       // A replayed or no-op update must never be reported as imported: verify the stamp really landed.
@@ -409,18 +437,13 @@ export class StripeCustomerImportService {
     let imported = 0;
     const ts = new Date().toISOString();
     await this.knex.transaction(async (trx) => {
-      const profile = await this.table('client_billing_profiles', trx).where({ client_id: row.clientId, billing_profile_id: row.billingProfileId }).forUpdate().first();
+      const profile = await this.assertStillOwned(row, trx);
       if (methods.some(method => method.bank) || row.methods.some(method => method.bank && method.setAsDefault)) {
         const client = await this.table('clients', trx).where({ client_id: row.clientId }).first('default_currency_code');
-        const actualCurrency = profile?.currency_code ?? client?.default_currency_code ?? process.env.DEFAULT_CURRENCY;
-        if (!profile?.is_active || String(actualCurrency ?? '').toLowerCase() !== row.currency?.toLowerCase()) {
+        const actualCurrency = profile.currency_code ?? client?.default_currency_code ?? process.env.DEFAULT_CURRENCY;
+        if (String(actualCurrency ?? '').toLowerCase() !== row.currency?.toLowerCase()) {
           throw new Error('The billing profile changed. Review the import again.');
         }
-        const mapping = await this.table('client_payment_customers', trx)
-          .where({ billing_profile_id: row.billingProfileId, provider_type: 'stripe' }).first('external_customer_id');
-        const otherMapping = await this.table('client_payment_customers', trx).where({ external_customer_id: row.customerId, provider_type: 'stripe' })
-          .whereNot('billing_profile_id', row.billingProfileId).first('billing_profile_id');
-        if (otherMapping || (mapping && mapping.external_customer_id !== row.customerId)) throw new Error('Stripe customer ownership changed. Review the import again.');
       }
       if (row.needsMapping) {
         await this.table('client_payment_customers', trx).insert({

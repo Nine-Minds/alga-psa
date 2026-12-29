@@ -142,6 +142,7 @@ export type RowReason =
   | 'profile-name-required'
   | 'profile-name-taken'
   | 'invalid-billing-email'
+  | 'shared-client-email-invalid'
   | 'permission-create-client'
   | 'permission-create-profile';
 
@@ -241,6 +242,8 @@ function isExpired(card: { expMonth: number; expYear: number }, now: Date): bool
 
 const normalized = (value: string) => value.trim().toLowerCase();
 const profileKey = (clientId: string, profileId: string) => `${clientId}:${profileId}`;
+/** Code-unit order: the browser and the server may run in different locales and must sort alike. */
+const byCodeUnit = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
 function indexAlga(alga: AlgaState) {
   const profiles = new Map(alga.profiles.map((profile) => [profileKey(profile.clientId, profile.billingProfileId), profile]));
@@ -324,12 +327,36 @@ function destinationOf(row: ImportInputRow, alga: AlgaState, index: AlgaIndex): 
 
 interface SetIssue { reason: RowReason; conflictsWith: string[] }
 
+/** What Stripe says that rules a row out at its destination, whatever the other rows do. */
+function customerBlock(
+  customerId: string,
+  destination: Destination,
+  customer: StripeCustomerSnapshot | undefined,
+  alga: AlgaState,
+): RowReason | undefined {
+  if (!CUSTOMER_ID.test(customerId)) return 'invalid-customer-id';
+  if (!customer) return 'customer-not-found';
+  if (customer.deleted) return 'customer-deleted';
+  if (!destination.currency) return 'currency-not-configured';
+  if (!alga.supportedCurrencies.includes(destination.currency.toUpperCase())) return 'currency-unsupported';
+  const { clientId, billingProfileId } = destination;
+  if (alga.mappings.some((mapping) => mapping.customerId === customerId &&
+    (mapping.clientId !== clientId || mapping.billingProfileId !== billingProfileId))) return 'customer-claimed-by-other';
+  if (metadataClaimedByOther(customer.metadata, alga.tenantId, clientId, billingProfileId)) return 'customer-metadata-owned-by-other';
+  return undefined;
+}
+
 /**
  * Rules that depend on the chosen rows together. Also decides which row of each
- * shared new client takes its default billing profile (the first that can import)
- * and rewrites the others' destinations to additional, named profiles.
+ * shared new client takes its default billing profile (the first whose Stripe
+ * customer and set rules allow it to import) and rewrites the others' destinations to additional, named profiles.
  */
-function applySetRules(rows: ImportInputRow[], destinations: Map<string, Destination>, alga: AlgaState) {
+function applySetRules(
+  rows: ImportInputRow[],
+  destinations: Map<string, Destination>,
+  customers: Map<string, StripeCustomerSnapshot>,
+  alga: AlgaState,
+) {
   const issues = new Map<string, SetIssue>();
   const shared = new Map<string, string[]>();
   const chosen = rows.filter((row) => row.target.kind !== 'skip' && row.target.kind !== 'unset');
@@ -359,10 +386,11 @@ function applySetRules(rows: ImportInputRow[], destinations: Map<string, Destina
   }).forEach((members) => flag(members, 'duplicate-profile-in-input'));
 
   for (const members of groups(chosen, (row) => (row.target.kind === 'new-client' && row.target.name.trim() ? normalized(row.target.name) : null))) {
-    const usable = (row: ImportInputRow) => {
-      const destination = destinations.get(row.rowId)!;
-      return !row.pending && !destination.blocked && !issues.has(row.rowId);
-    };
+    // The screen sends only rows that can import, so a row that cannot must not shape the others.
+    const stripeBlock = (row: ImportInputRow) =>
+      customerBlock(row.customerId, destinations.get(row.rowId)!, customers.get(row.customerId), alga);
+    const usable = (row: ImportInputRow) =>
+      !row.pending && !destinations.get(row.rowId)!.blocked && !issues.has(row.rowId) && !stripeBlock(row);
     const primary = members.find(usable) ?? members[0];
     const first = destinations.get(primary.rowId)!;
     for (const row of members) {
@@ -372,16 +400,24 @@ function applySetRules(rows: ImportInputRow[], destinations: Map<string, Destina
       const name = row.target.profileName.trim();
       const next: Destination = { ...destination, clientName: first.clientName, profileName: name || null, newProfileName: name,
         newClient: { ...first.newClient!, primary: false } };
-      // The shared client's own email applies, so this row's unused one cannot block it.
-      if (next.blocked === 'invalid-billing-email') delete next.blocked;
+      // Say why this row can never import before asking for its profile name.
+      next.blocked ??= stripeBlock(row);
       if (!next.blocked && !alga.permissions.createProfile) next.blocked = 'permission-create-profile';
       if (!next.blocked && !name) next.incomplete = 'profile-name-required';
       if (!next.blocked && name && normalized(name) === normalized(first.newClient!.name)) next.blocked = 'profile-name-taken';
       destinations.set(row.rowId, next);
     }
-    // The primary is the one row whose email is used.
+    // The primary is the one row whose email is used. It stays primary while the address is being
+    // typed, and the rows sharing its client wait for it.
     const email = first.newClient!.billingEmail;
-    if (!first.blocked && email && !isValidEmail(email)) destinations.set(primary.rowId, { ...first, blocked: 'invalid-billing-email' });
+    if (!first.blocked && !stripeBlock(primary) && email && !isValidEmail(email)) {
+      destinations.set(primary.rowId, { ...first, blocked: 'invalid-billing-email' });
+      for (const row of members) {
+        if (row !== primary && !issues.has(row.rowId)) {
+          issues.set(row.rowId, { reason: 'shared-client-email-invalid', conflictsWith: [primary.rowId] });
+        }
+      }
+    }
   }
 
   groups(chosen, (row) => {
@@ -420,23 +456,14 @@ function rowFacts(
   if (destination.blocked) return { ...plan, reason: destination.blocked };
   if (destination.incomplete) return { ...plan, action: 'needs-choice', reason: destination.incomplete };
   if (issue) return { ...plan, reason: issue.reason, conflictsWith: issue.conflictsWith };
-  if (!customer) return { ...plan, reason: 'customer-not-found' };
-  if (customer.deleted) return { ...plan, reason: 'customer-deleted' };
+  const stripeReason = customerBlock(row.customerId, destination, customer, alga);
+  if (stripeReason) return { ...plan, reason: stripeReason };
+  // customerBlock has ruled out a missing customer and a missing currency.
+  if (!customer || !destination.currency) return plan;
 
   const profile = { currency: destination.currency };
   const base = { currency: profile.currency, customerEmail: customer.email, customerName: customer.name };
   const at = { clientId: destination.clientId, billingProfileId: destination.billingProfileId };
-
-  if (!profile.currency) return { ...plan, reason: 'currency-not-configured' };
-  if (!alga.supportedCurrencies.includes(profile.currency.toUpperCase())) return { ...plan, reason: 'currency-unsupported' };
-
-  const claimedBy = alga.mappings.find((mapping) => mapping.customerId === row.customerId &&
-    (mapping.clientId !== at.clientId || mapping.billingProfileId !== at.billingProfileId));
-  if (claimedBy) return { ...plan, reason: 'customer-claimed-by-other' };
-
-  if (metadataClaimedByOther(customer.metadata, alga.tenantId, at.clientId, at.billingProfileId)) {
-    return { ...plan, reason: 'customer-metadata-owned-by-other' };
-  }
 
   const profileMapping = alga.mappings.find((mapping) => mapping.clientId === at.clientId && mapping.billingProfileId === at.billingProfileId);
   if (profileMapping && profileMapping.customerId !== row.customerId) return { ...plan, reason: 'profile-mapped-to-other-customer' };
@@ -449,7 +476,7 @@ function rowFacts(
   const existingDefault = profileMethods.find((method) => method.isDefault);
   const usd = supportsStripeAchCurrency(profile.currency);
   const methods: MethodPlan[] = [];
-  const sorted = [...customer.paymentMethods].sort((a, b) => b.created - a.created || a.id.localeCompare(b.id));
+  const sorted = [...customer.paymentMethods].sort((a, b) => b.created - a.created || byCodeUnit(a.id, b.id));
   for (const method of sorted) {
     const stamped = metadataMatches(method.metadata, alga.tenantId, at.clientId, at.billingProfileId);
     const bank = method.type === 'us_bank_account' ? method.bank : undefined;
@@ -539,7 +566,7 @@ export function classifyImport(input: {
   const index = indexAlga(alga);
   const customers = new Map(input.customers.map((customer) => [customer.id, customer]));
   const destinations = new Map(rows.map((row) => [row.rowId, destinationOf(row, alga, index)]));
-  const { issues, shared } = applySetRules(rows, destinations, alga);
+  const { issues, shared } = applySetRules(rows, destinations, customers, alga);
   return {
     rows: rows.map((row) => {
       const plan = rowFacts(row, destinations.get(row.rowId)!, issues.get(row.rowId), customers.get(row.customerId), alga, index);
@@ -559,7 +586,7 @@ function hash(text: string, seed: number): string {
 const canonical = (value: unknown): string => {
   if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`;
   if (value && typeof value === 'object') {
-    return `{${Object.entries(value).filter(([, v]) => v !== undefined).sort(([a], [b]) => a.localeCompare(b))
+    return `{${Object.entries(value).filter(([, v]) => v !== undefined).sort(([a], [b]) => byCodeUnit(a, b))
       .map(([k, v]) => `${JSON.stringify(k)}:${canonical(v)}`).join(',')}}`;
   }
   return JSON.stringify(value) ?? 'null';

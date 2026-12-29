@@ -1598,6 +1598,7 @@
         "profile-name-required": "Ange ett namn på faktureringsprofilen",
         "profile-name-taken": "Kunden har redan en faktureringsprofil med det namnet",
         "invalid-billing-email": "Fakturerings-e-posten är inte en giltig adress",
+        "shared-client-email-invalid": "Den delade kundens fakturerings-e-post är ogiltig",
         "permission-create-client": "Du har inte behörighet att skapa kunder",
         "permission-create-profile": "Du har inte behörighet att skapa faktureringsprofiler"
       },
@@ -1625,6 +1626,7 @@
       "truncated": "Endast de första {{count}} Stripe-kunderna visas. Lägg till övriga med en fil för att importera dem.",
       "fromFile": "Från din fil: {{line}}",
       "alsoOn": "Även på: {{names}}",
+      "fixOn": "Rätta den på: {{names}}",
       "createdClient": "Kunden {{name}} skapades",
       "createdProfile": "Faktureringsprofilen {{name}} skapades",
       "disabled": {

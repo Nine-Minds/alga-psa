@@ -1598,6 +1598,7 @@
         "profile-name-required": "Voer ’n naam vir die faktureringsprofiel in",
         "profile-name-taken": "Hierdie kliënt het reeds ’n faktureringsprofiel met daardie naam",
         "invalid-billing-email": "Die faktuur-e-pos is nie ’n geldige adres nie",
+        "shared-client-email-invalid": "Die faktuur-e-pos van die gedeelde kliënt is ongeldig",
         "permission-create-client": "U het nie toestemming om kliënte te skep nie",
         "permission-create-profile": "U het nie toestemming om faktureringsprofiele te skep nie"
       },
@@ -1625,6 +1626,7 @@
       "truncated": "Slegs die eerste {{count}} Stripe-kliënte word gelys. Voeg die ander met ’n lêer by om hulle in te voer.",
       "fromFile": "Uit u lêer: {{line}}",
       "alsoOn": "Ook by: {{names}}",
+      "fixOn": "Maak dit reg by: {{names}}",
       "createdClient": "Kliënt {{name}} geskep",
       "createdProfile": "Faktureringsprofiel {{name}} geskep",
       "disabled": {

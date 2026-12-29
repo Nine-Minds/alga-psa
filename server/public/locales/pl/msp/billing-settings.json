@@ -1602,6 +1602,7 @@
         "profile-name-required": "Wpisz nazwę profilu rozliczeniowego",
         "profile-name-taken": "Ten klient ma już profil rozliczeniowy o tej nazwie",
         "invalid-billing-email": "E-mail do rozliczeń nie jest prawidłowym adresem",
+        "shared-client-email-invalid": "E-mail do rozliczeń wspólnego klienta jest nieprawidłowy",
         "permission-create-client": "Nie masz uprawnień do tworzenia klientów",
         "permission-create-profile": "Nie masz uprawnień do tworzenia profili rozliczeniowych"
       },
@@ -1629,6 +1630,7 @@
       "truncated": "Wyświetlanych jest tylko pierwszych {{count}} klientów Stripe. Pozostałych dodaj za pomocą pliku.",
       "fromFile": "Z Twojego pliku: {{line}}",
       "alsoOn": "Także w: {{names}}",
+      "fixOn": "Popraw w: {{names}}",
       "createdClient": "Utworzono klienta {{name}}",
       "createdProfile": "Utworzono profil rozliczeniowy {{name}}",
       "disabled": {

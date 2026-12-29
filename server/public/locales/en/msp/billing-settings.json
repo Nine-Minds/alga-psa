@@ -1598,6 +1598,7 @@
         "profile-name-required": "Enter a billing profile name",
         "profile-name-taken": "This client already has a billing profile with that name",
         "invalid-billing-email": "The billing email is not a valid address",
+        "shared-client-email-invalid": "The billing email of the shared client is not valid",
         "permission-create-client": "You do not have permission to create clients",
         "permission-create-profile": "You do not have permission to create billing profiles"
       },
@@ -1625,6 +1626,7 @@
       "truncated": "Only the first {{count}} Stripe customers are listed. To import the others, add them with a file.",
       "fromFile": "From your file: {{line}}",
       "alsoOn": "Also on: {{names}}",
+      "fixOn": "Fix it on: {{names}}",
       "createdClient": "Created client {{name}}",
       "createdProfile": "Created billing profile {{name}}",
       "disabled": {

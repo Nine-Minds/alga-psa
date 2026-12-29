@@ -1598,6 +1598,7 @@
         "profile-name-required": "Geben Sie einen Namen für das Abrechnungsprofil ein",
         "profile-name-taken": "Dieser Kunde hat bereits ein Abrechnungsprofil mit diesem Namen",
         "invalid-billing-email": "Die Rechnungs-E-Mail ist keine gültige Adresse",
+        "shared-client-email-invalid": "Die Rechnungs-E-Mail des gemeinsamen Kunden ist ungültig",
         "permission-create-client": "Sie haben keine Berechtigung, Kunden anzulegen",
         "permission-create-profile": "Sie haben keine Berechtigung, Abrechnungsprofile anzulegen"
       },
@@ -1625,6 +1626,7 @@
       "truncated": "Es werden nur die ersten {{count}} Stripe-Kunden aufgelistet. Fügen Sie die übrigen über eine Datei hinzu.",
       "fromFile": "Aus Ihrer Datei: {{line}}",
       "alsoOn": "Auch bei: {{names}}",
+      "fixOn": "Korrigieren bei: {{names}}",
       "createdClient": "Kunde {{name}} angelegt",
       "createdProfile": "Abrechnungsprofil {{name}} angelegt",
       "disabled": {

@@ -29,6 +29,7 @@ async function importRow(gateway: StripeImportGateway, knex: any, store: { metad
   gateway.getCustomerImportSnapshot = async () => customer();
   const service = new StripeCustomerImportService('t1', knex, gateway);
   vi.spyOn(service, 'loadAlgaState').mockResolvedValue(ALGA);
+  vi.spyOn(service as any, 'assertStillOwned').mockResolvedValue({ is_active: true });
   const input = { rowId: 'r1', customerId: 'cus_1', target: { kind: 'profile' as const, clientId: 'c1', billingProfileId: 'p1' } };
   const seen = classifyImport({ rows: [input], customers: [redactCustomer(customer())], alga: redactAlgaState(ALGA) }).rows[0];
   return (await service.execute([{ ...input, digest: rowFingerprint(seen) }], { permissions: ALGA.permissions }))[0];

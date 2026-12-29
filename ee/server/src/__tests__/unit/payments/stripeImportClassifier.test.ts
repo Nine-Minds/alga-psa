@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   classifyImport, matchCustomers, rowFingerprint,
   type AlgaState, type ImportInputRow, type MatchCandidate, type RowTarget, type StripeCustomerSnapshot, type StripePaymentMethodSnapshot,
@@ -284,6 +284,84 @@ describe('set rules', () => {
     const none = alga({ permissions: { createClient: false, createProfile: false } });
     expect(run([chosen('a', 'cus_a', fresh('New Co'))], none)[0].reason).toBe('permission-create-client');
     expect(run([chosen('a', 'cus_a', { kind: 'new-profile', clientId: 'c1', profileName: 'West' })], none)[0].reason).toBe('permission-create-profile');
+  });
+});
+
+describe('rows sharing a new client, as screened and as sent', () => {
+  const fresh = (billingEmail: string, profileName = ''): RowTarget => ({ kind: 'new-client', name: 'Acme Two', billingEmail, profileName });
+  const state = alga();
+  const a = (billingEmail = 'a@new.test') => chosen('a', 'cus_a', fresh(billingEmail));
+  const b = chosen('b', 'cus_b', fresh('b@new.test', 'Site B'));
+  const stripe = (aExtra: Partial<StripeCustomerSnapshot> = {}) => [customer('cus_a', aExtra), customer('cus_b')];
+
+  /** The screen judges every row but sends only those that can import; each must keep its fingerprint. */
+  function screened(rows: ImportInputRow[], customers: StripeCustomerSnapshot[], alga_ = state) {
+    const all = classifyImport({ rows, customers, alga: alga_ }).rows;
+    const sendable = (i: number) => !rows[i].pending && (all[i].action === 'adopt' || all[i].action === 'already-imported');
+    const sent = classifyImport({ rows: rows.filter((_, i) => sendable(i)), customers, alga: alga_ }).rows;
+    expect(sent.map(rowFingerprint)).toEqual(all.filter((_, i) => sendable(i)).map(rowFingerprint));
+    return { all, sent: sent.map((r) => r.rowId) };
+  }
+
+  it('keeps a normal pair together', () => {
+    const { all, sent } = screened([a(), b], stripe());
+    expect(sent).toEqual(['a', 'b']);
+    expect(all.map((r) => r.newClient?.primary)).toEqual([true, false]);
+  });
+
+  it.each([
+    ['metadata naming another client', stripe({ metadata: { client_id: 'someone-else' } }), state, a(), 'customer-metadata-owned-by-other'],
+    ['a deleted customer', stripe({ deleted: true }), state, a(), 'customer-deleted'],
+    ['a customer Stripe does not have', [customer('cus_b')], state, a(), 'customer-not-found'],
+    ['a customer linked elsewhere', stripe(), alga({ mappings: [{ clientId: 'c1', billingProfileId: 'p1', customerId: 'cus_a' }] }), a(), 'customer-claimed-by-other'],
+    ['a deleted customer and a bad email', stripe({ deleted: true }), state, a('nope'), 'customer-deleted'],
+  ])('gives the next row the default profile when the first has %s', (_name, customers, alga_, first, reason) => {
+    const { all, sent } = screened([first, b], customers, alga_);
+    expect(sent).toEqual(['b']);
+    expect(all[0]).toMatchObject({ action: 'blocked', reason });
+    expect(all[1]).toMatchObject({ action: 'adopt', profileName: 'Acme Two', newClient: { primary: true, billingEmail: 'b@new.test' } });
+  });
+
+  it('keeps the first row primary while its email is invalid, and holds the rows sharing its client', () => {
+    const { all, sent } = screened([a('nope'), b], stripe());
+    expect(sent).toEqual([]);
+    expect(all[0]).toMatchObject({ action: 'blocked', reason: 'invalid-billing-email', newClient: { primary: true } });
+    expect(all[1]).toMatchObject({ action: 'blocked', reason: 'shared-client-email-invalid', conflictsWith: ['a'], newClient: { primary: false } });
+  });
+
+  it.each([
+    ['skipped', chosen('a', 'cus_a', { kind: 'skip' })],
+    ['still being read', { ...a(), pending: true }],
+  ])('gives the next row the default profile when the first is %s', (_name, first) => {
+    const { all, sent } = screened([first, b], stripe());
+    expect(sent).toEqual(['b']);
+    expect(all[1].newClient).toMatchObject({ primary: true, billingEmail: 'b@new.test' });
+  });
+});
+
+describe('locale independence', () => {
+  it('gives the same verdict and fingerprint where the locale collates differently', () => {
+    // Lithuanian sorts y next to i: before j, and expYear before expMonth.
+    const input = {
+      rows: [row('r', 'c1', 'p1', 'cus_1')],
+      customers: [customer('cus_1', { paymentMethods: [pm('pm_y'), pm('pm_j')] })],
+      alga: alga(),
+    };
+    const verdict = () => {
+      const plan = classifyImport(input).rows[0];
+      return [plan.enrollmentExternalPaymentMethodId, rowFingerprint(plan)];
+    };
+    const expected = verdict();
+    expect(expected[0]).toBe('pm_j');
+    const lithuanian = new Intl.Collator('lt');
+    const spy = vi.spyOn(String.prototype, 'localeCompare').mockImplementation(function (this: string, that: string) {
+      return lithuanian.compare(String(this), that);
+    });
+    try {
+      expect(verdict()).toEqual(expected);
+    } finally {
+      spy.mockRestore();
+    }
   });
 });
 

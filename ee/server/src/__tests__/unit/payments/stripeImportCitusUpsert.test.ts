@@ -39,7 +39,8 @@ describe('Stripe customer card imports on Citus', () => {
   it('commits the mapping and card together, then sets the default with UPDATE', async () => {
     const queries: CapturedKnexQuery[] = [];
     const db = recordingKnex(queries, ({ sql }) => ({
-      rows: /^\s*select\b/i.test(sql) ? [] : [{}],
+      // The profile is there and nothing else has claimed it or the customer.
+      rows: !/^\s*select\b/i.test(sql) ? [{}] : /from "client_billing_profiles"/i.test(sql) ? [{ is_active: true }] : [],
       command: /^\s*select\b/i.test(sql) ? 'SELECT' : sql.trim().split(/\s+/, 1)[0].toUpperCase(),
     }));
     dbs.push(db);
