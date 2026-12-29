@@ -587,6 +587,10 @@ a record with a `BackNav`, build links with `recordHref` and open the record wit
 `openRecord`; its back control then returns to the same list. A list inside a dialog or a
 drawer starts clean each time and leaves the address alone: `address: false`.
 
+A screen that switches between two lists, such as staff and client portal users, keeps the
+open one in the address too, with `useAddressView`. Otherwise a reload applies the filters to
+the wrong list.
+
 ```tsx
 const list = useListController({
   id: 'api-keys',

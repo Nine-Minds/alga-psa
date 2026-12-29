@@ -80,8 +80,18 @@ describe('user list filters', () => {
     await open(query, expected);
   });
 
-  it('opens the client portal view for a client and drops the client with the view', async () => {
-    await open('&client=client-1', ['Cara']);
+  it('opens the client portal view again after a reload', async () => {
+    await open('', ['Ada', 'Alan']);
+    fireEvent.click(screen.getByRole('button', { name: 'users.viewSwitcher.clientPortal' }));
+    await waitFor(() => expect(shown()).toEqual(['Cara']));
+    fireEvent.change(document.getElementById('users-search')!, { target: { value: 'cara' } });
+    await waitFor(() => expect(window.location.search).toBe('?tab=users&view=client&search=cara'));
+    cleanup();
+    await open('&view=client&search=cara', ['Cara']);
+  });
+
+  it('opens with the client of the address and drops it with the client portal view', async () => {
+    await open('&view=client&client=client-1', ['Cara']);
     expect(screen.getByRole('list').getAttribute('data-client')).toBe('client-1');
     fireEvent.click(screen.getByRole('button', { name: 'users.viewSwitcher.msp' }));
     await waitFor(() => expect(shown()).toEqual(['Ada', 'Alan']));

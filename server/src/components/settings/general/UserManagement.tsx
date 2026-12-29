@@ -77,13 +77,14 @@ import { Label } from '@alga-psa/ui/components/Label';
 import CustomSelect, { SelectOption } from '@alga-psa/ui/components/CustomSelect';
 import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
 import { clientFilter, selectFilter } from '@alga-psa/ui/components/ListFilters';
+import { useAddressView } from '@alga-psa/ui/hooks/useAddressView';
 import { useListController } from '@alga-psa/ui/hooks/useListController';
 import ViewSwitcher, { ViewSwitcherOption } from '@alga-psa/ui/components/ViewSwitcher';
 import { CustomTabs } from '@alga-psa/ui/components/CustomTabs';
 import { Eye, EyeOff } from 'lucide-react';
 import { getLicenseUsageAction, getUserSeatAvailabilityAction, type UserSeatAvailability } from '@/lib/actions/licensingActions';
 import { LicenseLimitMessage } from './LicenseLimitMessage';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import type { LicenseUsage } from '@alga-psa/licensing/server';
 import { translateFieldValidation, validateContactName, validateEmailAddress, validateEmailAddressField, validatePassword, getPasswordRequirements, isValidEmail } from '@alga-psa/validation';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
@@ -137,9 +138,7 @@ const UserManagement = (): React.JSX.Element => {
   const [showNewUserForm, setShowNewUserForm] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [pwdReq, setPwdReq] = useState({minLength:false,hasUpper:false,hasLower:false,hasNumber:false,hasSpecial:false});
-  const searchParams = useSearchParams();
-  // Only portal users are filtered by client, so an address with a client is one of their list.
-  const [portalType, setPortalType] = useState<'msp' | 'client'>(() => (searchParams?.get('client') ? 'client' : 'msp'));
+  const [portalType, setPortalType] = useAddressView('view', ['msp', 'client']);
   const [selectedContactId, setSelectedContactId] = useState<string | null>(null);
   const [isQuickAddContactOpen, setIsQuickAddContactOpen] = useState(false);
   const [newUser, setNewUser] = useState({ 

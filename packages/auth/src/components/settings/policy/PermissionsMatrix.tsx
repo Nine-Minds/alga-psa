@@ -7,6 +7,7 @@ import { SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSe
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { selectFilter } from '@alga-psa/ui/components/ListFilters';
 import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { useAddressView } from '@alga-psa/ui/hooks/useAddressView';
 import { useListController } from '@alga-psa/ui/hooks/useListController';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
@@ -83,7 +84,7 @@ export default function PermissionsMatrix() {
   const [permissions, setPermissions] = useState<IPermission[]>([]);
   const [roles, setRoles] = useState<IRole[]>([]);
   const [rolePermissions, setRolePermissions] = useState<string[]>([]);
-  const [viewMode, setViewMode] = useState<ViewMode>('msp');
+  const [viewMode, setViewMode] = useAddressView<ViewMode>('perms.view', ['msp', 'client']);
   const [expandedRows, setExpandedRows] = useState<Set<string>>(new Set());
   const [isUpdating, setIsUpdating] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -176,8 +177,14 @@ export default function PermissionsMatrix() {
     address: { prefix: 'perms.' },
   });
   const { resource: selectedResource, role } = list.query.values;
-  // The address may name a role that is gone, or one that is not loaded yet.
-  const selectedRole = roles.some(r => r.role_id === role) ? role : 'all';
+  // The address may name a role that is gone, not loaded yet or of the other view. The matrix must
+  // never edit a role that the role control does not name.
+  const selectedRole = filteredRoles.some(r => r.role_id === role) ? role : 'all';
+
+  const showView = (view: ViewMode) => {
+    setViewMode(view);
+    if (!roles.some(r => r.role_id === role && r[view])) list.setFilter('role', 'all');
+  };
 
   useEffect(() => {
     if (selectedRole && selectedRole !== 'all') {
@@ -788,7 +795,7 @@ export default function PermissionsMatrix() {
       actions={(
         <ViewSwitcher
           currentView={viewMode}
-          onChange={setViewMode}
+          onChange={showView}
           options={buildViewOptions(t)}
         />
       )}

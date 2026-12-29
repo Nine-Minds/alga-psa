@@ -1,7 +1,6 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'next/navigation';
 import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
@@ -15,6 +14,7 @@ import { Badge, type BadgeVariant } from '@alga-psa/ui/components/Badge';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { selectFilter } from '@alga-psa/ui/components/ListFilters';
 import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { useAddressView } from '@alga-psa/ui/hooks/useAddressView';
 import { useListController } from '@alga-psa/ui/hooks/useListController';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import Drawer from '@alga-psa/ui/components/Drawer';
@@ -2092,9 +2092,7 @@ function InboundWebhooksListView() {
 function OutboundWebhooksSetup() {
   const { t } = useTranslation('msp/profile');
   const { locale } = useFormatters();
-  const searchParams = useSearchParams();
-  const [ownerScope, setOwnerScope] = useState<'tenant' | 'mcp'>(() =>
-    isEnterprise && searchParams?.get('owner') === 'mcp' ? 'mcp' : 'tenant');
+  const [ownerScope, setOwnerScope] = useAddressView('owner', isEnterprise ? ['tenant', 'mcp'] : ['tenant']);
   const [owners, setOwners] = useState<McpSubscriptionOwnerOption[]>([]);
   const latestLoad = useRef(0);
   const [webhooks, setWebhooks] = useState<WebhookSettingsView[]>([]);
@@ -2241,7 +2239,7 @@ function OutboundWebhooksSetup() {
     setWebhooks([]);
     setStats(null);
     setLoading(true);
-  }, [ownerScope, setFilter]);
+  }, [ownerScope, setFilter, setOwnerScope]);
 
   const handleNewClick = useCallback(() => {
     resetForm();

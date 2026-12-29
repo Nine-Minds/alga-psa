@@ -185,6 +185,28 @@ describe('mapping manager', () => {
     await waitFor(() => expect(h.listSalesbuildrRecords).toHaveBeenLastCalledWith(expect.objectContaining({ entity: 'service', filter: 'all' })));
   });
 
+  it('keeps the rows when a load fails, and drops the message once a load works', async () => {
+    render(<SalesbuildrIntegrationSettings />);
+    fireEvent.click(await screen.findByText('next of 60'));
+    await waitFor(() => expect(h.listSalesbuildrRecords).toHaveBeenCalledTimes(2));
+
+    h.listSalesbuildrRecords.mockRejectedValueOnce(new Error('offline'));
+    fireEvent.change(byId('salesbuildr-client-filter-status'), { target: { value: 'review' } });
+    await waitFor(() => expect(byId('salesbuildr-records-error')).toBeTruthy());
+    expect(within(byId('salesbuildr-records-client')).getByText('Wonderland')).toBeTruthy();
+
+    h.listSalesbuildrRecords.mockResolvedValue(ok({ rows: [], total: 0 }));
+    fireEvent.change(byId('salesbuildr-client-filter-status'), { target: { value: 'pending' } });
+    await waitFor(() => expect(byId('salesbuildr-records-client')).toBeNull());
+    expect(byId('salesbuildr-records-error')).toBeNull();
+  });
+
+  it('opens the tab of the address with its filter', async () => {
+    window.history.replaceState(null, '', '/?salesbuildr.view=service&salesbuildr.service.status=review');
+    render(<SalesbuildrIntegrationSettings />);
+    await waitFor(() => expect(h.listSalesbuildrRecords).toHaveBeenLastCalledWith({ entity: 'service', filter: 'review', search: '', page: 1, pageSize: 25 }));
+  });
+
   it('offers every candidate and confirms the one chosen', async () => {
     h.listSalesbuildrRecords.mockResolvedValue(ok({ rows: [record({ status: 'proposed', externalId: null, candidates: [{ id: 'c1', name: 'First', detail: null }, { id: 'c2', name: 'Second', detail: null }] })], total: 1 }));
     render(<SalesbuildrIntegrationSettings />);

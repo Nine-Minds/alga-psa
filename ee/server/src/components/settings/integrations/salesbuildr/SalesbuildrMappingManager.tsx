@@ -13,7 +13,8 @@ import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
 import { selectFilter } from '@alga-psa/ui/components/ListFilters';
 import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
-import { useListController } from '@alga-psa/ui/hooks/useListController';
+import { useAddressView } from '@alga-psa/ui/hooks/useAddressView';
+import { useListController, type ListRows } from '@alga-psa/ui/hooks/useListController';
 import { SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
@@ -25,7 +26,7 @@ import {
 } from '../../../../lib/actions/integrations/salesbuildrActions';
 import { SalesbuildrOpportunityConflictDialog } from './SalesbuildrOpportunityConflictDialog';
 
-const ENTITIES: SalesbuildrEntity[] = ['client', 'contact', 'service', 'opportunity'];
+const ENTITIES = ['client', 'contact', 'service'] as const satisfies readonly SalesbuildrEntity[];
 const FILTERS: RecordFilter[] = ['all', 'review', 'pending', 'linked', 'attention', 'excluded'];
 const PAGE_SIZE = 25;
 
@@ -47,8 +48,9 @@ interface Props {
 
 export function SalesbuildrMappingManager({ counts, showOpportunities, ...props }: Props): React.JSX.Element {
   const { t } = useTranslation('msp/integrations');
-  const [entity, setEntity] = useState<SalesbuildrEntity>('client');
-  const tabs = ENTITIES.filter((id) => id !== 'opportunity' || showOpportunities).map((id) => ({
+  const entities: readonly ['client', ...SalesbuildrEntity[]] = showOpportunities ? [...ENTITIES, 'opportunity'] : ENTITIES;
+  const [entity, setEntity] = useAddressView<SalesbuildrEntity>('salesbuildr.view', entities);
+  const tabs = entities.map((id) => ({
     id,
     label: (
       <span className="flex items-center gap-2">
@@ -78,6 +80,9 @@ function RecordsTable({ entity, counts, refreshKey, describeError, formatTime, o
   const { t } = useTranslation('msp/integrations');
   const { t: tOpportunity } = useTranslation('msp/opportunities');
   const [error, setError] = useState<string | null>(null);
+  // Apart from `error`, which belongs to a decision: a list that loads again must not hide that one.
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const loaded = useRef<ListRows<SalesbuildrRecordRow>>({ rows: [], total: 0 });
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [relink, setRelink] = useState<SalesbuildrRecordRow | null>(null);
@@ -99,12 +104,19 @@ function RecordsTable({ entity, counts, refreshKey, describeError, formatTime, o
     fetch: async ({ search, values, page, pageSize }, { signal }) => {
       try {
         const result = await listSalesbuildrRecords({ entity, filter: values.status, search, page, pageSize });
-        if (result.success !== false) return result.data;
-        if (!signal.aborted) setError(describeError(result));
+        if (result.success !== false) {
+          if (!signal.aborted) {
+            loaded.current = result.data;
+            setLoadError(null);
+          }
+          return result.data;
+        }
+        if (!signal.aborted) setLoadError(describeError(result));
       } catch {
-        if (!signal.aborted) setError(t('integrations.salesbuildr.errors.internal'));
+        if (!signal.aborted) setLoadError(t('integrations.salesbuildr.errors.internal'));
       }
-      return { rows: [], total: 0 };
+      // A failed load leaves the rows on the screen.
+      return loaded.current;
     },
   });
 
@@ -278,7 +290,7 @@ function RecordsTable({ entity, counts, refreshKey, describeError, formatTime, o
 
   return (
     <div className="space-y-4 pt-4">
-      {error && <Alert variant="destructive" id="salesbuildr-records-error"><AlertDescription>{error}</AlertDescription></Alert>}
+      {(error ?? loadError) && <Alert variant="destructive" id="salesbuildr-records-error"><AlertDescription>{error ?? loadError}</AlertDescription></Alert>}
       {message && <Alert variant="success" id="salesbuildr-records-message"><AlertDescription>{message}</AlertDescription></Alert>}
       {counts && (
         <p id={`salesbuildr-counts-${entity}`} className="text-sm text-muted-foreground">
@@ -294,7 +306,7 @@ function RecordsTable({ entity, counts, refreshKey, describeError, formatTime, o
         )}
       />
       {entity === 'client' && <p className="text-xs text-muted-foreground">{t('integrations.salesbuildr.records.companyNumberNote')}</p>}
-      {!list.loading && !error && list.rows.length === 0 && (
+      {!list.loading && !loadError && list.rows.length === 0 && (
         <p className="py-6 text-center text-sm text-muted-foreground">{t('integrations.salesbuildr.records.empty')}</p>
       )}
       {list.rows.length > 0 && (

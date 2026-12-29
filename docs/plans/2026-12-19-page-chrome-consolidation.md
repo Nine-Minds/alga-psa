@@ -1138,7 +1138,11 @@ Differences from the usual pattern:
 - `MigrationResultsPanel`, `AiUsageSection` and the two Teams logs keep their plain tables, and
   `AiUsageSection` its "Load more".
 - `SalesbuildrMappingManager` has an address prefix per tab, so each tab keeps its own filters.
-- `EmailTemplates` still starts with the default language of the workspace, and Reset returns to it.
+- `EmailTemplates` still starts with the default language of the workspace. Reset shows every
+  language, as it did before.
+- `UserManagement`, `PermissionsMatrix`, `UserRoleAssignment`, `AdminWebhooksSetup` and
+  `SalesbuildrMappingManager` switch between lists. The open one is in the address as well
+  (`useAddressView`).
 - The columns are unchanged. `DataTable` has no way yet to declare which columns stay, which hide
   first and what kind each one is, so there was nothing to declare.
 - The delivery logs of inbound webhooks still show no page after the first ten rows, because the

@@ -8,6 +8,7 @@ import { SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSe
 import ViewSwitcher, { ViewSwitcherOption } from '@alga-psa/ui/components/ViewSwitcher';
 import { toggleFilter } from '@alga-psa/ui/components/ListFilters';
 import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { useAddressView } from '@alga-psa/ui/hooks/useAddressView';
 import { useListController } from '@alga-psa/ui/hooks/useListController';
 import { assignRoleToUser, removeRoleFromUser, getRoles } from '@alga-psa/users/lib/roleActions';
 import { getUserRoles, getUserRolesBatch } from '@alga-psa/auth/actions/policyActions';
@@ -48,7 +49,7 @@ export default function UserRoleAssignment() {
   const [selectedUser, setSelectedUser] = useState<string>('');
   const [selectedRole, setSelectedRole] = useState<string>('');
   const [userRoles, setUserRoles] = useState<{ [key: string]: IRole[] }>({});
-  const [viewMode, setViewMode] = useState<ViewMode>('msp');
+  const [viewMode, setViewMode] = useAddressView<ViewMode>('roles.view', ['msp', 'client']);
   const list = useListController({
     id: 'user-roles',
     filters: [toggleFilter({ key: 'showInactive', name: t('security.userRoles.showInactive') })],
