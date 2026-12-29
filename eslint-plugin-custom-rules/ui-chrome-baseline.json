@@ -1079,9 +1079,6 @@
   "packages/scheduling/src/components/time-management/time-entry/time-sheet/TimeSheetHeader.tsx": {
     "ui-raw-button": 2
   },
-  "packages/scheduling/src/components/time-management/time-entry/time-sheet/TimeSheetListView.tsx": {
-    "ui-create-button": 1
-  },
   "packages/scheduling/src/components/time-management/time-entry/time-sheet/TimeSheetTable.tsx": {
     "ui-raw-button": 5
   },

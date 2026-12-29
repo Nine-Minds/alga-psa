@@ -2556,7 +2556,7 @@
         "actions": {
           "disconnectProviders": "Desconectar provedores da Microsoft",
           "entraLink": "Microsoft Entrada",
-          "newProfile": "Novo perfil",
+          "newProfile": "Novo registro de aplicativo",
           "openTeamsSetup": "Configuração de equipes abertas",
           "refresh": "Atualizar",
           "resetProviders": "Redefinir provedores Microsoft",

@@ -83,7 +83,7 @@
     },
     "actions": {
       "createAsset": {
-        "label": "Asset erstellen",
+        "label": "Neues Asset",
         "description": "Öffnen Sie „Schnell hinzufügen“, um ein neues Asset zu registrieren"
       },
       "refreshData": {

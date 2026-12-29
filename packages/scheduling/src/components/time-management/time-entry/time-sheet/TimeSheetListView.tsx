@@ -6,7 +6,7 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import TimeSheetListViewSkeleton from '@alga-psa/ui/components/skeletons/TimeSheetListViewSkeleton';
-import { Plus, ClipboardList, ArrowRight, ChevronDown, ChevronRight, Copy, ExternalLink } from 'lucide-react';
+import { ClipboardList, ArrowRight, ChevronDown, ChevronRight, Copy, ExternalLink } from 'lucide-react';
 import { ITimeEntryWithWorkItemString } from '@alga-psa/types';
 import { IExtendedWorkItem } from '@alga-psa/types';
 import { formatISO, parseISO, format } from 'date-fns';
@@ -471,7 +471,7 @@ export function TimeSheetListView({
                                                         </td>
                                                         <td className="py-2 px-3 text-right">
                                                             {isEditable && (
-                                                                <Button
+                                                                <CreateButton
                                                                     id={`add-entry-${group.dateKey}`}
                                                                     variant="ghost"
                                                                     size="sm"
@@ -479,11 +479,8 @@ export function TimeSheetListView({
                                                                         e.stopPropagation();
                                                                         onAddWorkItem(group.dateKey);
                                                                     }}
-                                                                    className="inline-flex items-center gap-1.5"
-                                                                >
-                                                                    <Plus className="h-4 w-4" />
-                                                                    {t('common.actions.addEntry', { defaultValue: 'Entry' })}
-                                                                </Button>
+                                                                    label={t('timeEntryList.actions.addEntry', { defaultValue: 'Add entry' })}
+                                                                />
                                                             )}
                                                         </td>
                                                     </tr>

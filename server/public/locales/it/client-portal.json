@@ -310,7 +310,7 @@
     },
     "quickActions": {
       "title": "Azioni rapide",
-      "createTicket": "Crea ticket",
+      "createTicket": "Nuovo ticket",
       "requestAppointment": "Richiedi appuntamento",
       "viewLatestInvoice": "Visualizza l'ultima fattura",
       "newServiceRequest": "Nuova richiesta di servizio",

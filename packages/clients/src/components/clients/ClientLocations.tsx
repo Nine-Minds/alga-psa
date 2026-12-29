@@ -921,7 +921,7 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
       <div className="space-y-4">
         <div className="flex items-center justify-between mb-4">
           <h3 className="text-lg font-medium">{t('clients.locations.listTitle', 'Locations')}</h3>
-          <CreateButton 
+          <CreateButton
             id="add-client-location-button"
             variant="default"
             data-automation-id="add-client-location-button"

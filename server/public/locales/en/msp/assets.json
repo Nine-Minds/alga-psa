@@ -83,7 +83,7 @@
     },
     "actions": {
       "createAsset": {
-        "label": "Create asset",
+        "label": "New asset",
         "description": "Open quick add to register a new asset"
       },
       "refreshData": {

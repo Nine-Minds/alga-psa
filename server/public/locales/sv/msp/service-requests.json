@@ -756,7 +756,7 @@
       "choiceLabel": "Val {{index}}",
       "newChoice": "Val {{index}}",
       "removeChoice": "Ta bort det här valet",
-      "addChoice": "Lägg till ett val",
+      "addChoice": "Lägg till val",
       "checkTheAnswer": "Kontrollera svaret",
       "checkHelp": {
         "default": "Lämna ett fält tomt för att hoppa över den kontrollen.",
@@ -796,7 +796,7 @@
         "at-most": "högst",
         "at-least": "minst"
       },
-      "addVisibilityRule": "Lägg till ett villkor",
+      "addVisibilityRule": "Lägg till villkor",
       "formSettings": {
         "title": "Hela formuläret",
         "description": "Hur formuläret ser ut och vad som händer efter att det skickats.",

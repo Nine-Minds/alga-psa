@@ -83,7 +83,7 @@
     },
     "actions": {
       "createAsset": {
-        "label": "Aanwinst maken",
+        "label": "Nieuwe asset",
         "description": "Open snel toevoegen om een ​​nieuw activum te registreren"
       },
       "refreshData": {

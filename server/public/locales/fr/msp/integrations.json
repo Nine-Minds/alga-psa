@@ -2555,7 +2555,7 @@
         },
         "actions": {
           "entraLink": "Microsoft Entra",
-          "newProfile": "Nouveau profil",
+          "newProfile": "Nouvelle inscription d'application",
           "openTeamsSetup": "Ouvrir la configuration Teams",
           "refresh": "Actualiser",
           "resetProviders": "Réinitialiser les fournisseurs Microsoft",

@@ -90,7 +90,7 @@ const TimeEntryList = memo(function TimeEntryList({
       ))}
       
       {isEditable && entries.length > 0 && (
-        <CreateButton 
+        <CreateButton
           id={`${id}-add-new-entry-btn`}
           onClick={onAddEntry}
           variant="outline"

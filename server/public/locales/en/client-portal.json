@@ -310,7 +310,7 @@
     },
     "quickActions": {
       "title": "Quick actions",
-      "createTicket": "Create ticket",
+      "createTicket": "New ticket",
       "requestAppointment": "Request appointment",
       "viewLatestInvoice": "View latest invoice",
       "newServiceRequest": "New service request",

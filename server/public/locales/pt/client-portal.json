@@ -295,7 +295,7 @@
     },
     "quickActions": {
       "title": "Ações rápidas",
-      "createTicket": "Criar ticket",
+      "createTicket": "Novo ticket",
       "requestAppointment": "Solicitar agendamento",
       "viewLatestInvoice": "Ver última fatura",
       "newServiceRequest": "Nova solicitação de serviço",

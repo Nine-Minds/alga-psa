@@ -83,7 +83,7 @@
     },
     "actions": {
       "createAsset": {
-        "label": "Skapa tillgång",
+        "label": "Ny tillgång",
         "description": "Öppna snabbregistreringen för att registrera en ny tillgång"
       },
       "refreshData": {

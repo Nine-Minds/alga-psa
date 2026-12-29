@@ -183,7 +183,7 @@ export const AssetDetailHeader: React.FC<AssetDetailHeaderProps> = ({
                   idPrefix="asset-print-label"
                 />
               )}
-              <CreateButton 
+              <CreateButton
                 id="create-ticket-header-btn"
                 variant="outline"
                 className="bg-white hover:bg-gray-50 text-gray-700 border-gray-300"

@@ -310,7 +310,7 @@
     },
     "quickActions": {
       "title": "Schnellaktionen",
-      "createTicket": "Ticket erstellen",
+      "createTicket": "Neues Ticket",
       "requestAppointment": "Termin anfragen",
       "viewLatestInvoice": "Neueste Rechnung anzeigen",
       "newServiceRequest": "Neue Service-Anfrage",

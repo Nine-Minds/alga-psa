@@ -83,7 +83,7 @@
     },
     "actions": {
       "createAsset": {
-        "label": "Utwórz zasób",
+        "label": "Nowy zasób",
         "description": "Otwórz szybkie dodawanie, aby zarejestrować nowy zasób"
       },
       "refreshData": {

@@ -83,7 +83,7 @@
     },
     "actions": {
       "createAsset": {
-        "label": "Skep bate",
+        "label": "Nuwe bate",
         "description": "Maak die kitsvorm oop om ’n nuwe bate te registreer"
       },
       "refreshData": {

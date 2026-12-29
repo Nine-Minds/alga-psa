@@ -572,7 +572,7 @@
     },
     "openView": "Abrir",
     "people": {
-      "addContact": "Añadir contacto",
+      "addContact": "Agregar contacto",
       "more": "+{{count}} más",
       "noContactInfo": "sin datos de contacto registrados",
       "none": "Aún no hay contactos.",

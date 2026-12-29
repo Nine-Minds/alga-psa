@@ -83,7 +83,7 @@
     },
     "actions": {
       "createAsset": {
-        "label": "Criar ativo",
+        "label": "Novo ativo",
         "description": "Abra a adição rápida para registrar um novo ativo"
       },
       "refreshData": {

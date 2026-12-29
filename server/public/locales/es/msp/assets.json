@@ -83,7 +83,7 @@
     },
     "actions": {
       "createAsset": {
-        "label": "Crear activo",
+        "label": "Nuevo activo",
         "description": "Abra el complemento rápido para registrar un nuevo activo"
       },
       "refreshData": {

@@ -267,7 +267,7 @@ const InteractionsFeed: React.FC<InteractionsFeedProps> = ({
             <h2 {...titleProps} className="text-2xl font-bold">
               {t('interactions.feed.title', { defaultValue: 'Interactions' })}
             </h2>
-            <CreateButton 
+            <CreateButton
               {...addButtonProps}
               onClick={openQuickAddInteraction} 
               size="default"

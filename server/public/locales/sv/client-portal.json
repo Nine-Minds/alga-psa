@@ -310,7 +310,7 @@
     },
     "quickActions": {
       "title": "Snabbåtgärder",
-      "createTicket": "Skapa ärende",
+      "createTicket": "Nytt ärende",
       "requestAppointment": "Begär bokning",
       "viewLatestInvoice": "Visa senaste fakturan",
       "newServiceRequest": "Ny tjänsteförfrågan",

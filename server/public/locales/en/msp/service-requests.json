@@ -756,7 +756,7 @@
       "choiceLabel": "Choice {{index}}",
       "newChoice": "Choice {{index}}",
       "removeChoice": "Remove this choice",
-      "addChoice": "Add a choice",
+      "addChoice": "Add choice",
       "checkTheAnswer": "Check the answer",
       "checkHelp": {
         "default": "Leave a box empty to skip that check.",
@@ -796,7 +796,7 @@
         "at-most": "at most",
         "at-least": "at least"
       },
-      "addVisibilityRule": "Add a condition",
+      "addVisibilityRule": "Add condition",
       "formSettings": {
         "title": "The whole form",
         "description": "How the form looks and what happens after it is sent.",

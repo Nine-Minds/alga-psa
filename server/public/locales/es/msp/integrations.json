@@ -2555,7 +2555,7 @@
         },
         "actions": {
           "entraLink": "Microsoft Entra",
-          "newProfile": "Nuevo perfil",
+          "newProfile": "Nuevo registro de aplicación",
           "openTeamsSetup": "Abrir configuración de Teams",
           "refresh": "Actualizar",
           "resetProviders": "Restablecer proveedores de Microsoft",
@@ -3316,7 +3316,7 @@
             "contains_ci": "contiene, sin distinguir mayúsculas y minúsculas",
             "not_contains_ci": "no contiene, sin distinguir mayúsculas y minúsculas"
           },
-          "addGroup": "Añadir grupo",
+          "addGroup": "Agregar grupo",
           "removeGroup": "Eliminar grupo"
         }
       },

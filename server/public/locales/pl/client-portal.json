@@ -310,7 +310,7 @@
     },
     "quickActions": {
       "title": "Szybkie akcje",
-      "createTicket": "Utwórz zgłoszenie",
+      "createTicket": "Nowe zgłoszenie",
       "requestAppointment": "Zarezerwuj wizytę",
       "viewLatestInvoice": "Zobacz ostatnią fakturę",
       "newServiceRequest": "Nowe zgłoszenie serwisowe",
