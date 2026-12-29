@@ -1828,7 +1828,7 @@
       "noticePeriodPlaceholder": "bijv. 30",
       "termLabel": "Verlengingstermijn (maanden)",
       "termPlaceholder": "bijv. 12",
-      "useTenantDefaultsDescription": "Pas verlengingsinstellingen op organisatieniveau toe tenzij expliciet overschreven.",
+      "useTenantDefaultsDescription": "Zolang dit aanstaat, gelden de standaardwaarden van de tenant. Als u de verlengingsmodus of opzegtermijn wijzigt, wordt dit voor dit contract uitgeschakeld.",
       "useTenantDefaultsLabel": "Standaardverlengingswaarden tenant gebruiken"
     },
     "summary": {

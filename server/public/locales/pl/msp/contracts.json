@@ -1828,7 +1828,7 @@
       "noticePeriodPlaceholder": "np. 30",
       "termLabel": "Okres odnowienia (miesiące)",
       "termPlaceholder": "np. 12",
-      "useTenantDefaultsDescription": "Zastosuj ustawienia odnowień z poziomu organizacji, chyba że zostaną jawnie nadpisane.",
+      "useTenantDefaultsDescription": "Gdy ta opcja jest włączona, obowiązują ustawienia domyślne tenanta. Zmiana trybu odnowienia lub okresu wypowiedzenia wyłącza ją dla tej umowy.",
       "useTenantDefaultsLabel": "Użyj domyślnych ustawień odnowień tenanta"
     },
     "summary": {

@@ -1828,7 +1828,7 @@
       "noticePeriodPlaceholder": "bv. 30",
       "termLabel": "Hernuwingstermyn (maande)",
       "termPlaceholder": "bv. 12",
-      "useTenantDefaultsDescription": "Gebruik die organisasie se hernuwingsinstellings tensy dit uitdruklik oorskryf word.",
+      "useTenantDefaultsDescription": "Die huurder se verstekinstellings geld solank dit aan is. Deur die hernuwingsmetode of kennisgewingstydperk te verander, word dit vir hierdie kontrak afgeskakel.",
       "useTenantDefaultsLabel": "Gebruik die huurder se verstekinstellings vir hernuwing"
     },
     "summary": {
