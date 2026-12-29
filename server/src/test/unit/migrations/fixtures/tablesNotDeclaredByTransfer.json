@@ -310,6 +310,7 @@
     "conversation_file_publications",
     "conversation_files",
     "conversation_message_events",
+    "conversation_notification_deliveries",
     "conversation_message_publications",
     "conversation_participants",
     "date_trigger_emissions",
