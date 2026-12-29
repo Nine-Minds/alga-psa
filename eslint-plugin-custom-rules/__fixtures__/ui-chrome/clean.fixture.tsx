@@ -26,6 +26,9 @@ export function Clean({ t, dateNavigator, row, id, setHours, setName, setOpen })
       </Button>
       <NumericInput id="hours" min={0} step={0.5} value={Number(row.total)} onChange={setHours} />
       <Input id="name" type="text" value={parseInt(id, 10)} onChange={(event) => setName(event.target.value)} />
+      <Input id="code" inputMode="numeric" type={row.hidden ? 'password' : 'text'} onChange={(event) => setName(event.target.value)} />
+      <input type="range" onChange={(event) => setHours(event.target.valueAsNumber / 100)} />
+      <PolarAngleAxis type="number" />
       <Input id="open" type="checkbox" onChange={(event) => setOpen(Number(event.target.checked))} />
       <ViewSwitcher size="sm" className="ml-auto w-fit self-end text-center" />
       <ViewSwitcher className={cn('sm:ml-auto', 'max-w-full')} options={[{ value: 'h-7', label: 'text-xs' }]} />

@@ -1,6 +1,6 @@
 import { Input } from '@alga-psa/ui/components/Input';
 
-export function NumberFields({ hours, setHours, setForm }) {
+export function NumberFields({ isCount, hours, setHours, setForm }) {
   const handleInputChange = (event) => {
     setForm({ [event.target.name]: parseInt(event.target.value, 10) });
   };
@@ -14,6 +14,11 @@ export function NumberFields({ hours, setHours, setForm }) {
       <Input value={hours} onChange={(e) => setHours(e.target.value ? Number(e.target.value.trim()) : undefined)} />
       <Input value={hours} onChange={(e) => setHours(parseInt((e.target as HTMLInputElement).value))} />
       <Input value={hours} onBlur={(e) => setHours(Number(e.target?.value))} />
+      <Input type={isCount ? 'number' : 'text'} value={hours} onChange={handleInputChange} />
+      <input type={isCount ? 'text' : ('number' as const)} value={hours} onChange={handleInputChange} />
+      <Input inputMode="decimal" value={hours} onChange={handleInputChange} />
+      <Input inputMode={isCount ? 'decimal' : undefined} value={hours} onChange={handleInputChange} />
+      <input inputMode={isCount && 'decimal'} value={hours} onChange={handleInputChange} />
     </>
   );
 }

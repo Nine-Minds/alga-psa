@@ -31,7 +31,6 @@ for (const { name, rule, fixture, count, occurrence, dir = '.' } of [
   { name: 'ui-list-spacing', rule: uiListSpacing, fixture: 'list-spacing', count: 10, occurrence: '<ListPage className="p-6" />' },
   { name: 'ui-page-heading', rule: uiPageHeading, fixture: 'page-heading', count: 2, occurrence: '<h1>Extra</h1>' },
   { name: 'ui-raw-button', rule: uiRawButton, fixture: 'raw-button', count: 2, occurrence: '<button>Extra</button>' },
-  { name: 'ui-raw-number-field', rule: uiRawNumberField, fixture: 'number-field', count: 11, occurrence: '<Input type="number" />' },
   { name: 'ui-settings-group', rule: uiSettingsGroup, fixture: 'settings-group', count: 10, occurrence: '<h2>Extra</h2>', dir: 'components/settings' },
   { name: 'ui-settings-group by SettingsSection', rule: uiSettingsGroup, fixture: 'uses-settings-section', count: 3, occurrence: '<h4>Extra</h4>', dir: 'elsewhere' },
   { name: 'ui-settings-group by SettingsPart', rule: uiSettingsGroup, fixture: 'uses-settings-part', count: 1, occurrence: '<h4>Extra</h4>', dir: 'elsewhere' },
@@ -81,6 +80,24 @@ for (const { name, rule, fixture, count, occurrence, dir = '.' } of [
     ],
   });
 }
+
+const fixtureCase = (name) => {
+  const filename = path.join(FIXTURES, `${name}.fixture.tsx`);
+  return { code: fs.readFileSync(filename, 'utf8'), filename };
+};
+
+ruleTester.run('ui-raw-number-field has no baseline', uiRawNumberField, {
+  valid: [{ name: 'shared controls and look-alikes', ...fixtureCase('clean') }],
+  invalid: [
+    {
+      name: 'reports every occurrence',
+      ...fixtureCase('number-field'),
+      errors: [
+        5, 9, 9, 10, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21,
+      ].map((line) => ({ messageId: 'found', line })),
+    },
+  ],
+});
 
 ruleTester.run('ui-list-spacing outside list pages', uiListSpacing, {
   valid: [
@@ -138,7 +155,8 @@ ruleTester.run('ui-settings-group scope, sub-headings and descriptions', uiSetti
 });
 
 it('the failure message links to the guideline section of the rule', () => {
-  const link = (rule) => rule.meta.messages.overCeiling.match(/design_guidelines\.md#[\w-]+/)[0];
+  const link = ({ meta: { messages } }) => (messages.overCeiling ?? messages.found).match(/design_guidelines\.md#[\w-]+/)[0];
   assert.equal(link(uiRawButton), 'design_guidelines.md#page-chrome');
+  assert.equal(link(uiRawNumberField), 'design_guidelines.md#number-fields');
   assert.equal(link(uiViewSwitcherClass), 'design_guidelines.md#view-switcher');
 });
