@@ -104,10 +104,16 @@ vi.mock('@alga-psa/auth/rbac', async (importOriginal) => ({
   }),
 }));
 
-vi.mock('@alga-psa/authorization/rbac', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@alga-psa/authorization/rbac')>()),
-  hasPermission: vi.fn(async (_user: unknown, resource: string, action: string) => permissionGrants.allowed.has(`${resource}:${action}`)),
-}));
+// The shared catalog query checks permissions here. Honour the per-test allow list on top of the real role grants
+// that the appliers rely on.
+vi.mock('@alga-psa/authorization/rbac', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@alga-psa/authorization/rbac')>();
+  return {
+    ...actual,
+    hasPermission: vi.fn(async (...args: Parameters<typeof actual.hasPermission>) =>
+      permissionGrants.allowed.has(`${args[1]}:${args[2]}`) || actual.hasPermission(...args)),
+  };
+});
 
 const ALL_ENTITY_TYPES = [
   'organizations',
