@@ -66,6 +66,7 @@ vi.mock('../actions/board-actions/boardActions', h.autoMock({
 vi.mock('../actions/clientLookupActions', h.autoMock({
   listTicketFilterLocations: lookups.listTicketFilterLocations,
   listTicketFilterContactGroups: lookups.listTicketFilterContactGroups,
+  getAllActiveContacts: async () => [],
 }));
 vi.mock('../actions/ticketDisplaySettings', h.autoMock({
   canManageTicketViewDefaults: lookups.canManageTicketViewDefaults,
@@ -129,7 +130,9 @@ vi.mock('@alga-psa/ui/hooks', async () => {
   return { useRangeSelection: actual.useRangeSelection, useCapability: () => ({ enabled: false, admitted: false, resolved: true }) };
 });
 vi.mock('@alga-psa/ui/components', h.autoMock());
-vi.mock('@alga-psa/ui/components/Button', h.autoMock());
+vi.mock('@alga-psa/ui/components/Button', h.autoMock({
+  Button: ({ id, onClick, children }: any) => <button id={id} onClick={onClick}>{children}</button>,
+}));
 vi.mock('@alga-psa/ui/components/Checkbox', h.autoMock());
 vi.mock('@alga-psa/ui/components/DropdownMenu', h.autoMock());
 vi.mock('@alga-psa/ui/components/DataTable', h.autoMock());
@@ -153,16 +156,15 @@ vi.mock('@alga-psa/ui/components/Alert', h.autoMock());
 vi.mock('@alga-psa/ui/components/Spinner', h.autoMock());
 vi.mock('@alga-psa/ui/components/MultiUserAndTeamPicker', h.autoMock());
 vi.mock('@alga-psa/ui/components/DatePicker', h.autoMock());
-vi.mock('@alga-psa/ui/components/ListToolbar', h.autoMock({
-  LIST_FILTER_DENSITY_PRESETS: Array.from({ length: 11 }, () => ({})),
-  useDebouncedValue: (value: unknown) => value,
-  ListPage: ({ children }: any) => <div>{children}</div>,
-  ListCard: ({ children }: any) => <div>{children}</div>,
-  ListToolbarSurface: ({ children }: any) => <div>{children}</div>,
-  ListToolbarRow: ({ children }: any) => <div>{children}</div>,
-  ListToolbarEnd: ({ children }: any) => <div>{children}</div>,
-  ListToolbarSearchInput: (props: any) => <input {...props} />,
-}));
+vi.mock('@alga-psa/ui/components/ListToolbar', async (importActual) => {
+  const actual = await importActual<any>();
+  return {
+    ...actual,
+    useDebouncedSearchField: (committed: string, onCommit: (value: string) => void) => actual.useDebouncedSearchField(committed, onCommit, 0),
+    ListPageHeading: () => null,
+    ListToolbarSearchInput: ({ containerClassName: _c, ...props }: any) => <input {...props} />,
+  };
+});
 vi.mock('@alga-psa/teams/actions', h.autoMock());
 vi.mock('@alga-psa/user-composition/actions', h.autoMock());
 vi.mock('../actions/ticketActions', h.autoMock());
@@ -323,5 +325,23 @@ describe('TicketingDashboard view picker search text', () => {
 
     fireEvent.change(input, { target: { value: '' } });
     expect(screen.getByTestId('picker-search').textContent).toBe('');
+  });
+
+  it('does not filter by the text of a smart search, and clears it with everything else in one update', () => {
+    const onFilterChange = vi.fn();
+    renderDashboard(true, { smartSearchAvailable: true, onFilterChange, filterValues: { priorityId: 'p1' } });
+    const input = screen.getByRole('textbox') as HTMLInputElement;
+    fireEvent.change(input, { target: { value: 'printer' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    onFilterChange.mockClear();
+
+    fireEvent.change(input, { target: { value: 'printer jam' } });
+    expect(onFilterChange).not.toHaveBeenCalled();
+    expect(input.value).toBe('printer jam');
+
+    fireEvent.click(document.getElementById('ticketing-dashboard-reset')!);
+    expect(input.value).toBe('');
+    expect(onFilterChange).toHaveBeenCalledTimes(1);
+    expect(onFilterChange.mock.calls[0][0]).toMatchObject({ searchQuery: '', priorityId: 'all', boardFilterState: 'active', bundleView: 'bundled' });
   });
 });
