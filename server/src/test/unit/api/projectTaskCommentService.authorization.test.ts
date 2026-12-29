@@ -18,6 +18,12 @@ const svc = vi.hoisted(() => ({
 }));
 const authorization = vi.hoisted(() => ({ createProjectActionDecider: vi.fn() }));
 
+const lockable = vi.hoisted(() => (name: string): Record<string, string>[] => [1, 2].map((n) => ({
+  projects: { project_id: `P${n}` },
+  project_phases: { phase_id: `H${n}`, project_id: `P${n}` },
+  project_tasks: { task_id: `T${n}`, phase_id: `H${n}` },
+} as Record<string, Record<string, string>>)[name] ?? {}));
+
 vi.mock('@alga-psa/db', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@alga-psa/db')>()),
   withTransaction: async (_db: unknown, fn: (trx: unknown) => unknown) => fn({}),
@@ -25,8 +31,13 @@ vi.mock('@alga-psa/db', async (importOriginal) => ({
     tenantJoin: () => undefined,
     table: (name: string) => {
       let ids: string[] = [];
+      let criteria: Record<string, string> = {};
       const q: any = {
         whereIn: (_c: string, v: string[]) => { ids = v; return q; },
+        // Writes lock the project, phase and task, and read the task's phase again.
+        where: (c: Record<string, string>) => { criteria = c; return q; },
+        forUpdate: () => q,
+        first: async () => lockable(name).find((row) => Object.entries(criteria).every(([key, value]) => row[key] === value)),
         select: async () => name === 'project_tasks'
           ? [{ task_id: 'T1', project_id: 'P1' }, { task_id: 'T2', project_id: 'P2' }].filter((r) => ids.includes(r.task_id))
           : [
