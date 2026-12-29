@@ -555,7 +555,7 @@ export default function ProjectDetail({
 
   // One criteria object drives the list, board, Gantt and every derived count
   // through the shared predicate in lib/taskFilters.
-  const { list: taskFilterList, criteria: taskFilterCriteria } = useProjectTaskFilters({
+  const { list: taskFilterList, criteria: taskFilterCriteria, hasActiveFilters: hasActiveTaskFilters } = useProjectTaskFilters({
     tags: allTaskTags,
     users,
     teams,
@@ -821,15 +821,6 @@ export default function ProjectDetail({
     [allProjectTasks, taskFilterCriteria, allProjectTaskTags, allProjectTaskResources]
   );
 
-  const hasActiveTaskFilters = Boolean(
-    searchQuery.trim() ||
-    selectedTaskTags.length > 0 ||
-    selectedAgentFilter.length > 0 ||
-    selectedTeamFilter.length > 0 ||
-    includeUnassignedAgents ||
-    selectedPriorityFilter !== 'all' ||
-    selectedTaskTypeFilter !== 'all'
-  );
   const ganttVisibleTaskIds = useMemo(
     () => new Set(allFilteredTasks.map(task => task.task_id)),
     [allFilteredTasks]

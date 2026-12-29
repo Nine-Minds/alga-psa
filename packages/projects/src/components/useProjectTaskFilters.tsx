@@ -17,11 +17,15 @@ const taskTypeIcons: Record<string, React.ComponentType<{ className?: string; st
   story: BookOpen
 };
 
+/** Say how the text and the assignee are matched. Alone they filter nothing. */
+const MATCH_SWITCHES = ['wholeWord', 'caseSensitive', 'primaryAssignee'];
+
 const hasOneAgent = (assignee: unknown) => splitAssignees((assignee ?? []) as string[]).userIds.length === 1;
 
 /**
  * The task filters of a project. The board, the list and the timeline share them, so a change of
  * view keeps them. `criteria` goes to the shared predicate in lib/taskFilters.
+ * `hasActiveFilters` tells the timeline whether tasks are filtered out at all.
  */
 export function useProjectTaskFilters({ tags, users, teams, priorities, taskTypes }: {
   tags: ITag[];
@@ -103,5 +107,7 @@ export function useProjectTaskFilters({ tags, users, teams, priorities, taskType
     };
   }, [search, values]);
 
-  return { list, criteria };
+  const hasActiveFilters = search.trim() !== '' || list.filters.some(({ filter, active }) => active && !MATCH_SWITCHES.includes(filter.key));
+
+  return { list, criteria, hasActiveFilters };
 }

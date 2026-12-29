@@ -95,4 +95,23 @@ describe('the task filters of a project', () => {
     render(<Host />);
     expect(result.criteria).toMatchObject({ searchQuery: 'vpn', agentIds: ['u2'], teamIds: ['team-1'], priorityId: 'p1', taskTypeKey: 'bug' });
   });
+
+  it('counts as filtered for the text and every filter, not for a switch that only says how to match', () => {
+    render(<Host />);
+    expect(result.hasActiveFilters).toBe(false);
+    act(() => result.list.setFilter('wholeWord', true));
+    act(() => result.list.setFilter('caseSensitive', true));
+    expect(result.hasActiveFilters).toBe(false);
+
+    for (const [key, value] of [['tags', ['urgent']], ['assignee', ['u1']], ['priority', 'p1'], ['type', 'bug']] as const) {
+      act(() => result.list.setFilter(key, value as never));
+      expect(result.hasActiveFilters, key).toBe(true);
+      act(() => result.list.reset());
+      expect(result.hasActiveFilters).toBe(false);
+    }
+    fireEvent.change(control('project-tasks-search'), { target: { value: ' ' } });
+    expect(result.hasActiveFilters).toBe(false);
+    fireEvent.change(control('project-tasks-search'), { target: { value: 'Fire' } });
+    expect(result.hasActiveFilters).toBe(true);
+  });
 });
