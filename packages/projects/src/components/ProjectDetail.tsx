@@ -1625,13 +1625,13 @@ export default function ProjectDetail({
         if (stale) return;
 
         // A seat technician's metrics carry no budget-derived hours (the keys are absent); there is nothing to show.
-        if (metrics && metrics.budgetedHours !== undefined) setProjectMetrics({
+        setProjectMetrics(metrics && metrics.budgetedHours !== undefined ? {
           taskCompletionPercentage: metrics.taskCompletionPercentage,
           hoursCompletionPercentage: metrics.hoursCompletionPercentage ?? 0,
           budgetedHours: metrics.budgetedHours,
           spentHours: metrics.spentHours ?? 0,
           remainingHours: metrics.remainingHours ?? 0
-        });
+        } : null);
 
         if (!isActionPermissionError(treeData)) {
           setProjectTreeData(treeData);
