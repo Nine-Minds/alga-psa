@@ -445,3 +445,25 @@ cd server
 ../node_modules/.bin/vitest run src/test/integration/documentUploadSessions.integration.test.ts \
   src/test/integration/documentUploadSessions.memory.integration.test.ts --maxWorkers=1
 ```
+
+## Rate limiter recovery after a Redis outage (2026-12-28)
+
+Baseline `94a3d38db6`. Found while preparing Human Review, by stopping Redis under the running app and calling the Microsoft email webhook.
+
+- The shared node-redis client queues commands while it reconnects, so every limited request waited instead of getting its failure policy.
+- After about three and a half minutes the client stops reconnecting and never reopens. `tryConsume` on `origin/main` then allowed everything. The fail-closed callers on this branch refused everything until the app restarted, even with Redis back.
+
+### Rule
+
+- `tryConsumeAtomic` applies the caller's failure policy at once when the client is not connected. The result carries `failure: 'unavailable'`.
+- When the client has closed, or the first connection at startup failed, the next request opens a new one through the original getter in the background. Only one attempt runs at a time.
+- A connection that is up but silent still waits. The limiter adds no command timeout.
+
+### Results
+
+| Check | Result |
+| --- | --- |
+| New limiter cases before the fix | 4 failed: both policies while reconnecting, replacement of a closed client, and Redis down at startup. |
+| `packages/core/src/lib/rateLimit` | 27 passed. |
+| Real node-redis client against a stopped and restarted Redis container | Both policies answered within 4 ms while Redis was down, and consumption resumed after the restart. |
+| Core typecheck and server `tsc` | Passed. |
