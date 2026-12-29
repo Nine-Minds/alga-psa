@@ -759,6 +759,74 @@ describe('T022 S22 synchronous email review and confirmation', () => {
     });
   });
 
+  it.each(['changed staged bytes', 'unchanged content'] as const)(
+    'handles a NULL outbound provider with %s', async (scenario) => {
+      const f = await sendFixture();
+      const attachment = await f.upload();
+      await f.save();
+      const review = await f.prepare();
+      const copyPath = conversationFilePath(f.tenant, publicationCopyId(f.tenant, attachment.fileId, review.operationId));
+      const originalBytes = await f.storage.download(copyPath);
+      const changed = scenario === 'changed staged bytes';
+      const settings = () => f.table('tenant_email_settings');
+      const operation = () => f.table(operations).where({ operation_id: review.operationId });
+      const snapshot = async () => ({
+        settings: await settings().first('email_provider'),
+        operation: await operation().first(),
+        draft: await f.getDraft(),
+        stagedBytes: Buffer.from(await f.storage.download(copyPath)).toString('hex'),
+        files: await f.table('conversation_file_publications').select('status'),
+        receipts: await f.table('conversation_message_publications'),
+        comments: await f.table('comments'),
+        attention: await f.table('conversation_message_events'),
+        workflowCalls: harness.publishWorkflow.mock.calls.length,
+      });
+      const confirmOriginal = () => f.confirm(review).catch((error) => ({ error: error.code ?? error.name }));
+
+      const before = await snapshot();
+      await settings().update({ email_provider: null });
+      if (changed) {
+        const bytes = Buffer.from(originalBytes);
+        bytes[0] ^= 1;
+        f.objects.set(copyPath, bytes);
+      }
+      const result = await confirmOriginal();
+      const unavailable = await snapshot();
+
+      await settings().update({ email_provider: review.envelope.transport });
+      f.objects.set(copyPath, originalBytes);
+      const restored = await confirmOriginal();
+      const recovered = await snapshot();
+      reviewEvidence(`null outbound provider (${scenario})`, { review, before, result, unavailable, restored, recovered });
+
+      expect.soft(result).toEqual(changed ? { status: 'new_review_required' } : { error: 'EMAIL_MAILBOX_CANNOT_SEND' });
+      expect.soft(unavailable).toMatchObject({
+        settings: { email_provider: null }, draft: before.draft, files: [{ status: 'prepared' }],
+        operation: { state: changed ? 'superseded' : 'reviewed', comment_id: null, thread_id: null },
+        receipts: [], comments: [], attention: [], workflowCalls: 0,
+      });
+      if (changed) {
+        expect(restored).toEqual({ status: 'new_review_required' });
+        expect(recovered).toEqual({ ...unavailable, settings: before.settings, stagedBytes: before.stagedBytes });
+        const fresh = await f.prepare();
+        expect(fresh.operationId).not.toBe(review.operationId);
+        expect(fresh.envelopeHash).toBe(review.envelopeHash);
+        const freshResult = await f.confirm(fresh);
+        const receipts = await f.table('conversation_message_publications');
+        expect(freshResult).toMatchObject({ status: 'confirmed' });
+        expect(receipts).toMatchObject([{ operation_id: fresh.operationId }]);
+        reviewEvidence('fresh review after null outbound provider', { fresh, freshResult, receipts });
+      } else {
+        expect(unavailable.operation).toEqual(before.operation);
+        expect(restored).toMatchObject({ status: 'confirmed' });
+        expect(recovered).toMatchObject({
+          operation: { operation_id: review.operationId, state: 'pending' },
+          receipts: [{ operation_id: review.operationId }],
+        });
+      }
+    },
+  );
+
   it.each(['bcc', 'replyTo'])('rejects hidden or unsupported recipient input (%s)', async (field) => {
     const f = await sendFixture();
     const bad = { [EMAIL_RECIPIENTS_DRAFT_FIELD]: { to: ['vendor@example.test'], cc: [], [field]: ['hidden@example.test'] } };

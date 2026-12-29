@@ -281,14 +281,19 @@ export async function confirmEmailConversationSend(
     const reviewed = current.reviewed_envelope;
     if (channel.mailboxId !== reviewed.mailboxId || channel.subject !== reviewed.subject) return supersede();
     const sender = await resolveMailboxSender(trx, actor.tenant, channel.mailboxId);
+    // A missing transport is a readiness failure. Use the reviewed transport
+    // for comparison while still checking the current sender and mailbox binding.
+    const transport = sender.transport ?? reviewed.transport;
+    const microsoftProviderId = transport === 'microsoft' ? sender.boundMicrosoftProviderId : null;
     if (sender.from.email !== reviewed.from.email || sender.from.name !== reviewed.from.name ||
-        sender.transport !== reviewed.transport || sender.microsoftProviderId !== reviewed.microsoftProviderId) return supersede();
+        transport !== reviewed.transport || microsoftProviderId !== reviewed.microsoftProviderId) return supersede();
 
     let draft: Awaited<ReturnType<typeof lockConversationDraftRevision>>;
     let publication: ConversationMessagePublication;
     try {
       draft = await lockConversationDraftRevision(trx, actor, owner, conversationId, current.draft_revision);
-      const envelope = await resolveEnvelope(trx, actor, conversationId, { ...channel, ...sender }, draft.payload, storage);
+      const identity = { ...channel, from: sender.from, transport, microsoftProviderId };
+      const envelope = await resolveEnvelope(trx, actor, conversationId, identity, draft.payload, storage);
       if (hashEmailConversationEnvelope(envelope) !== envelopeHash ||
           hashEmailConversationEnvelope(current.reviewed_envelope) !== envelopeHash) return supersede();
 

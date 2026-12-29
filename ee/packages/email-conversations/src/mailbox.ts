@@ -37,8 +37,8 @@ export async function resolveMailboxSender(trx: Knex.Transaction, tenant: string
     throw new EmailConversationError('EMAIL_MAILBOX_CANNOT_SEND');
   }
   return {
-    settings, from: sender.from, transport: settings.emailProvider.toLowerCase(),
-    microsoftProviderId: sender.microsoftProviderId ?? null,
+    settings, from: sender.from, transport: settings.emailProvider?.toLowerCase(),
+    boundMicrosoftProviderId: sender.sender?.microsoft_provider_id ?? null,
     verificationStatus: mailbox.verification_status,
   };
 }
@@ -47,7 +47,8 @@ export async function validateMailboxReadiness(
   trx: Knex.Transaction, tenant: string, sender: Awaited<ReturnType<typeof resolveMailboxSender>>,
   check: 'connection' | 'configuration',
 ) {
-  const { settings, from, transport: transportType, microsoftProviderId, verificationStatus } = sender;
+  const { settings, from, transport: transportType, boundMicrosoftProviderId, verificationStatus } = sender;
+  const microsoftProviderId = transportType === 'microsoft' ? boundMicrosoftProviderId : null;
   const parsedAddress = mailboxAddress.safeParse(from.email);
   const transport = settings.providerConfigs.find((config) => config.isEnabled);
   if (verificationStatus !== 'verified' || !parsedAddress.success || !transport || transport.providerType !== transportType ||
@@ -109,7 +110,7 @@ export async function validateMailboxReadiness(
   if (check === 'connection' && !await receivingConfig().forShare()) {
     throw new EmailConversationError('EMAIL_MAILBOX_CANNOT_RECEIVE');
   }
-  return { from, transport: transportType, microsoftProviderId };
+  return { from, transport: transport.providerType, microsoftProviderId };
 }
 
 export async function requireReplyCapableMailbox(trx: Knex.Transaction, tenant: string, mailboxId: string) {
