@@ -45,7 +45,7 @@ vi.mock('server/src/lib/services/apiKeyServiceForApi', () => ({
   },
 }));
 vi.mock('server/src/lib/api/middleware/apiMiddleware', async (original) => ({
-  ...await original<typeof import('server/src/lib/api/middleware/apiMiddleware')>(),
+  ...await original<Record<string, unknown>>(),
   buildAuthenticatedApiContext: async () => ({
     tenant: testState.tenant, user: testState.user, userId: testState.user.user_id, db: testState.trx,
   }),
@@ -76,14 +76,19 @@ import { reorderProjectStatuses } from './projectTaskStatusActions';
 import { createStatus, updateStatus, deleteStatus } from '../../../reference-data/src/actions/status-actions/statusActions';
 import { deleteReferenceDataItem } from '../../../reference-data/src/actions/referenceDataActions';
 import { preCheckDeletion } from '@alga-psa/auth/lib/preCheckDeletion';
-import { ProjectService } from 'server/src/lib/api/services/ProjectService';
-import { ApiProjectController } from 'server/src/lib/api/controllers/ApiProjectController';
 import {
   BuiltinAuthorizationKernelProvider, createAuthorizationKernel, registerBuiltinRuleResolver,
   unregisterBuiltinRuleResolver, type BuiltinRuleResolver,
 } from '@alga-psa/authorization/kernel';
 import { createBundleNarrowingProvider } from '@alga-psa/authorization/bundles/narrowingProvider';
 import { createInventoryTestTenant, getInventoryTestDatabaseConnection } from '../../../inventory/src/test-utils/inventoryTestDatabase';
+
+// The REST surface under test lives in the server, which depends on this package. These test-only imports are lazy and
+// ignored by Nx so they do not put a projects -> server cycle into the package graph.
+// nx-ignore-next-line
+const { ProjectService } = await import('server/src/lib/api/services/ProjectService');
+// nx-ignore-next-line
+const { ApiProjectController } = await import('server/src/lib/api/controllers/ApiProjectController');
 
 const databaseConnection = getInventoryTestDatabaseConnection();
 let knex: Knex;

@@ -579,6 +579,10 @@ On the final head:
 - The standalone CE Turbopack build was not run. It is known to fail with `EACCES` on `secrets/tenants`, so the full production build is unverified.
 - No app server, browser or live HTTP verification was done.
 
+### CI dependency cycle
+
+The first CI run after the merge failed `Check for new circular dependencies` and two `nx-tooling` cases on `billing -> opportunities -> projects -> server`. The only `projects -> server` edge was `projectMutationRedaction.db.test.ts`, which imports the REST service and controller. The branch already had those imports, and CI had not run while the PR conflicted. They are now lazy imports marked `nx-ignore-next-line`. `npm run test:nx` passed 19 cases and the cycle check reports only the three baselined cycles.
+
 ### Related gaps seen and left alone
 
 - `bulkAddTagsToTasks` resolves each task's project before taking the lock and does not recheck it afterwards.
