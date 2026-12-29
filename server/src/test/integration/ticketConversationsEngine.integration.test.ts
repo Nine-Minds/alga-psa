@@ -2879,6 +2879,68 @@ describe('files on named messages', () => {
     expect(paths.filter((path) => objects.has(path))).toEqual([]);
   });
 
+  it('removes a deleted message\'s files, and each upload once no other message was made from it', async () => {
+    const { tenant, ticketId, conversationId } = await conversationWorld();
+    const tech = await createUser(tenant, ['read', 'update', 'delete']);
+    signIn(tech);
+    const shared = await stageFile(tech, conversationId, 'reused');
+    const own = await stageFile(tech, conversationId, 'only-on-root');
+    const rootRequest = { ...messageInput(), fileIds: [shared, own] };
+    const root = published(await postTicketConversationMessage(ticketId, conversationId, rootRequest));
+    const replyRequest = { ...messageInput('Reply'), fileIds: [shared], parentCommentId: root.commentId };
+    const reply = published(await replyToTicketConversationMessage(ticketId, conversationId, replyRequest));
+    const rootCopies = await copiesOf(tenant, rootRequest.operationId);
+    const [replyCopy] = await copiesOf(tenant, replyRequest.operationId);
+    const paths = async (): Promise<string[]> => (await db('conversation_files').where({ tenant }).pluck('storage_path')).sort();
+    const stored = () => [...objects.keys()].filter((path) => path.startsWith(`conversations/${tenant}/`)).sort();
+    const ids = async () => (await db('conversation_files').where({ tenant }).pluck('file_id')).sort();
+    expect(stored()).toHaveLength(5);
+
+    const GET = createConversationFileDownloadHandler({
+      guard: () => null, resolveActor: async () => tech, getDb: async () => appDb, storage: () => memory,
+    });
+    const status = async (fileId: string) => (await GET(new Request('http://localhost/file'), { params: { fileId } })).status;
+
+    // The root has a reply, so its row stays as a tombstone. Its files do not.
+    expect(await deleteComment(root.commentId)).toBeUndefined();
+    expect(await db('comments').where({ tenant, comment_id: root.commentId }).first('note')).toEqual({ note: '[deleted]' });
+    expect(await ids()).toEqual([shared, replyCopy.file_id].sort());
+    expect(stored()).toEqual(await paths());
+    for (const fileId of [own, ...rootCopies.map((copy) => copy.file_id)]) expect(await status(fileId)).toBe(404);
+    expect(await status(replyCopy.file_id)).toBe(200);
+    const receipt = await db('conversation_file_publications').where({ tenant, operation_id: rootRequest.operationId }).first();
+    expect(receipt.manifest.map((entry: { fileName: string }) => entry.fileName)).toEqual(['Removed file', 'Removed file']);
+    // A retried post still answers with the first message, and brings nothing back.
+    expect(published(await postTicketConversationMessage(ticketId, conversationId, rootRequest))).toEqual(root);
+    expect(await ids()).toEqual([shared, replyCopy.file_id].sort());
+
+    expect(await deleteComment(reply.commentId)).toBeUndefined();
+    expect(await ids()).toEqual([]);
+    expect(stored()).toEqual([]);
+  });
+
+  it('keeps a message\'s files when its deletion rolls back', async () => {
+    const { tenant, ticketId, conversationId } = await conversationWorld();
+    const tech = await createUser(tenant, ['read', 'update', 'delete']);
+    signIn(tech);
+    const request = { ...messageInput(), fileIds: [await stageFile(tech, conversationId)] };
+    const message = published(await postTicketConversationMessage(ticketId, conversationId, request));
+    const before = await fileState(tenant);
+    const paths: string[] = await db('conversation_files').where({ tenant }).pluck('storage_path');
+
+    // Refuses the comment delete itself, after the file rows are already gone.
+    try {
+      await db.raw(`CREATE FUNCTION reject_s9_delete() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'reject_s9'; END $$`);
+      await db.raw('CREATE TRIGGER reject_s9_delete BEFORE DELETE ON comments FOR EACH ROW EXECUTE FUNCTION reject_s9_delete()');
+      await expect(deleteComment(message.commentId)).rejects.toThrow('reject_s9');
+    } finally {
+      await db.raw('DROP TRIGGER IF EXISTS reject_s9_delete ON comments');
+      await db.raw('DROP FUNCTION IF EXISTS reject_s9_delete()');
+    }
+    expect(await fileState(tenant)).toEqual(before);
+    expect(paths.every((path) => objects.has(path))).toBe(true);
+  });
+
   it('T010: serves a published file to the conversation audience only, and refuses like a missing file', async () => {
     const { tenant, clientId, tech } = await world();
     const boardId = await createBoard(tenant);
