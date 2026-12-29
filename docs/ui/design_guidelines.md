@@ -421,7 +421,8 @@ for every table, never on one screen.
   decides what fits. A double-click on the column edge forgets it and fits the column to the rows on
   screen.
 - **`width` and `minWidth`** win over the kind. A px or rem width is taken as it is, takes no spare room
-  and narrows only to a declared `minWidth`. A percent width is a share of the table.
+  and narrows only to a declared `minWidth`, so never give one to a badge, a date, an amount or a
+  phrase: another language needs more. A percent width is a share of the table.
 - **Row buttons with text** cannot end in "…", and `actions` stops at 180. Up to 180 the buttons are
   measured: set no width. When they need more, declare a `minWidth` that holds the widest row of
   buttons in the longest language, with 28 px of cell padding. That room is empty in the shorter

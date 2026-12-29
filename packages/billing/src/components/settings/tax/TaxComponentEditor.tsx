@@ -267,7 +267,7 @@ export function TaxComponentEditor({ taxRateId, isReadOnly = false }: TaxCompone
       title: t('common.columns.sequence', { defaultValue: 'Seq' }),
       dataIndex: 'sequence',
       keep: 4,
-      width: '60px',
+      kind: 'number',
     },
     {
       title: t('common.columns.name', { defaultValue: 'Name' }),
@@ -312,7 +312,6 @@ export function TaxComponentEditor({ taxRateId, isReadOnly = false }: TaxCompone
     {
       title: t('common.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'actions',
-      width: '80px',
       render: (_: any, component: ITaxComponent) => {
         if (isReadOnly) return null;
         return (

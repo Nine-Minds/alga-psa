@@ -363,7 +363,6 @@ const TeamDetails: React.FC<TeamDetailsProps> = ({ teamId, onUpdate }): React.JS
     {
       title: t('teams.details.table.role'),
       dataIndex: 'role',
-      width: '120px',
       render: (_value: unknown, member: ITeamMember) => {
         // Show Lead badge based on pending manager selection, not just server data
         const isLead = selectedManagerId

@@ -429,27 +429,20 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
       title: t('clientContracts.columns.startDate', { defaultValue: 'Start date' }),
       dataIndex: 'start_date',
       keep: 4,
-      width: '8.5rem',
-      headerClassName: 'min-w-[8.5rem]',
-      cellClassName: 'min-w-[8.5rem] max-w-none whitespace-nowrap',
+      kind: 'date',
       render: (value: unknown) => formatDateValue(value),
     },
     {
       title: t('clientContracts.columns.endDate', { defaultValue: 'End date' }),
       dataIndex: 'end_date',
       keep: 3,
-      width: '8.5rem',
-      headerClassName: 'min-w-[8.5rem]',
-      cellClassName: 'min-w-[8.5rem] max-w-none whitespace-nowrap',
+      kind: 'date',
       render: (value: unknown) => formatDateValue(value),
     },
     {
       title: t('clientContracts.columns.billingFrequency', { defaultValue: 'Billing frequency' }),
       dataIndex: 'billing_frequency',
       keep: 5,
-      width: '9rem',
-      headerClassName: 'min-w-[9rem]',
-      cellClassName: 'min-w-[9rem] max-w-none whitespace-nowrap',
       // The cadence the engine bills this contract on, which is what the
       // contract's own header shows: client-cadence lines follow the owning
       // client's billing cycle, contract-cadence lines their own frequency, and
@@ -483,9 +476,6 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
       // column made the Actions cell render this column's text instead of its menu.
       dataIndex: 'po_required',
       keep: 6,
-      width: '8rem',
-      headerClassName: 'min-w-[8rem]',
-      cellClassName: 'min-w-[8rem] max-w-none',
       render: (_: string, record: IContractWithClient & { po_required?: boolean }) => (
         record.po_required
           ? t('clientContracts.po.required', { defaultValue: 'Required' })
@@ -496,18 +486,18 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
       title: t('clientContracts.columns.status', { defaultValue: 'Status' }),
       dataIndex: 'assignment_status',
       keep: 2,
-      width: '7rem',
-      headerClassName: 'min-w-[7rem] text-center',
-      cellClassName: 'min-w-[7rem] max-w-none text-center',
+      kind: 'status',
+      headerClassName: 'text-center',
+      cellClassName: 'text-center',
       render: (value: string | null, record) => renderStatusBadge(value ?? record.status),
     },
     {
       title: t('clientContracts.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'contract_id',
       keep: 'always',
-      width: '4rem',
-      headerClassName: 'min-w-[4rem] text-center',
-      cellClassName: 'min-w-[4rem] max-w-none text-center',
+      kind: 'actions',
+      headerClassName: 'text-center',
+      cellClassName: 'text-center',
       render: (value, record) => {
         const isSystemManagedDefault = record.is_system_managed_default === true;
         return (

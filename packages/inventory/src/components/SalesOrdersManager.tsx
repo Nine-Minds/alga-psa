@@ -668,7 +668,8 @@ export function SalesOrdersManager({
       title: t('common.actions', 'Actions'),
       dataIndex: 'so_id',
       keep: 'always',
-      width: '300px',
+      // Row buttons cannot end in "…": wide enough for them in every language.
+      minWidth: '370px',
       render: (_: any, rec: ISalesOrder) => (
         <div className="flex gap-2">
           <Button

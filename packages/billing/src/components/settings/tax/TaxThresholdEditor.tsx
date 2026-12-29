@@ -335,7 +335,6 @@ export function TaxThresholdEditor({ taxRateId, currency, isReadOnly = false }: 
     {
       title: t('common.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'actions',
-      width: '80px',
       render: (_: any, threshold: ITaxRateThreshold) => {
         if (isReadOnly) return null;
         return (

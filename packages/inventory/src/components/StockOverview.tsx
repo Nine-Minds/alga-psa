@@ -438,9 +438,7 @@ export function StockOverview({
     {
       title: t('stock.columns.product', 'Product'),
       dataIndex: 'service_name',
-      // Product is the wide identifier column; pin it so the responsive table spends
-      // slack here (name + Serial badge) rather than hiding a column.
-      width: '240px',
+      kind: 'name',
       render: (v: any, rec: InventoryProduct) => {
         const roleLabel = assetRoleLabel(rec.asset_role);
         return (

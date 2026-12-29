@@ -407,7 +407,6 @@ const WorkflowEventList: React.FC<WorkflowEventListProps> = ({ isActive, canAdmi
         dataIndex: 'correlation_key',
         keep: 4,
         sortable: true,
-        width: '160px',
         render: (value: unknown, record: WorkflowEventRecord) => (
           <div className="font-mono text-xs truncate">{record.correlation_key ?? t('eventList.common.emptyValue', { defaultValue: '—' })}</div>
         )
@@ -417,7 +416,6 @@ const WorkflowEventList: React.FC<WorkflowEventListProps> = ({ isActive, canAdmi
         dataIndex: 'payload_schema_ref',
         keep: 5,
         sortable: false,
-        width: '220px',
         render: (value: unknown, record: WorkflowEventRecord) => (
             <div className="text-[11px] text-[rgb(var(--color-text-600))] max-w-[260px]">
               <div className="font-mono truncate">{record.payload_schema_ref ?? t('eventList.common.emptyValue', { defaultValue: '—' })}</div>
@@ -434,7 +432,7 @@ const WorkflowEventList: React.FC<WorkflowEventListProps> = ({ isActive, canAdmi
         dataIndex: 'status',
         keep: 1,
         sortable: true,
-        width: '120px',
+        kind: 'status',
         render: (value: unknown, record: WorkflowEventRecord) => (
           <Badge variant={EVENT_STATUS_VARIANTS[record.status]}>
             {formatWorkflowEventStatus(record.status)}
@@ -446,7 +444,6 @@ const WorkflowEventList: React.FC<WorkflowEventListProps> = ({ isActive, canAdmi
         dataIndex: 'matched_run_id',
         keep: 3,
         sortable: false,
-        width: '160px',
         render: (value: unknown, record: WorkflowEventRecord) => (
           <div className="font-mono text-xs truncate">{record.matched_run_id ?? t('eventList.common.emptyValue', { defaultValue: '—' })}</div>
         )
@@ -467,7 +464,7 @@ const WorkflowEventList: React.FC<WorkflowEventListProps> = ({ isActive, canAdmi
         dataIndex: 'created_at',
         keep: 2,
         sortable: true,
-        width: '180px',
+        kind: 'date',
         render: (value: unknown, record: WorkflowEventRecord) => (
           <div className="truncate">{formatDateTime(record.created_at)}</div>
         )

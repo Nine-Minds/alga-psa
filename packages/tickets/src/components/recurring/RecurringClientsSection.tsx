@@ -125,7 +125,6 @@ export function RecurringClientsSection({
       title: '',
       dataIndex: 'actions',
       sortable: false,
-      width: '56px',
       render: (_value, client) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>

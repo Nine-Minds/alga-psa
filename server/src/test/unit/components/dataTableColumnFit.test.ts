@@ -504,4 +504,30 @@ describe('hide order of the proof screens', () => {
     expect(visible(finalized, 500)).toEqual(['select_invoice', 'invoice_number', 'client', 'total_amount', 'actions']);
     expect(visible(finalized, 278)).toEqual(['select_invoice', 'invoice_number', 'actions']);
   });
+
+  // Same order, ids, kinds, marks and minimums as the "Ready" table of AutomaticInvoices.
+  const ready: ColumnDefinition<any>[] = [
+    { dataIndex: 'select', title: '' },
+    { dataIndex: 'title', title: 'Client / group', kind: 'name' },
+    { dataIndex: 'status', title: 'Status', kind: 'status', keep: 1, minWidth: '325px' },
+    { dataIndex: 'servicePeriod', title: 'Service period', kind: 'text', keep: 3 },
+    { dataIndex: 'amount', title: 'Amount', kind: 'text', keep: 2, minWidth: '150px' },
+  ];
+  // Browser measurements: the button needs 215 px (321 in Dutch), a period over New Year 209.
+  const readyFit = (width: number) => computeColumnFit(ready, width, getColumnLayout(ready, width), {
+    measured: { select: 41, title: 330, status: 215, servicePeriod: 209, amount: 157 },
+  });
+
+  it.each([1158, 1640])('automatic invoices: periods, amounts and the month-end button are whole at %ipx', (width) => {
+    const { widths } = readyFit(width);
+    expect(widths.servicePeriod).toBeGreaterThanOrEqual(209);
+    expect(widths.amount).toBeGreaterThanOrEqual(157);
+    expect(widths.status).toBe(325);
+  });
+
+  it('automatic invoices: the service period hides before an amount is cut', () => {
+    const { visibleColumnIds, widths } = readyFit(818);
+    expect(visibleColumnIds).toEqual(['select', 'title', 'status', 'amount']);
+    expect(widths.amount).toBeGreaterThanOrEqual(150);
+  });
 });

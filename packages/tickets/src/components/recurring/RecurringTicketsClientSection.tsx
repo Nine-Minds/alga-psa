@@ -163,7 +163,7 @@ export function RecurringTicketsClientSection({ clientId }: RecurringTicketsClie
         dataIndex: 'definition_client_id',
         keep: 'always',
         sortable: false,
-        width: '56px',
+        kind: 'actions',
         render: (_value, row) => (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>

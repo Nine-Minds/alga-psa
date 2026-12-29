@@ -409,7 +409,7 @@ export default function Schedules({
       title: t('schedules.table.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'id',
       keep: 'always',
-      width: '72px',
+      kind: 'actions',
       render: (_value, record) => (
         <div className="flex items-center justify-end" onClick={(event) => event.stopPropagation()}>
           <DropdownMenu.Root>

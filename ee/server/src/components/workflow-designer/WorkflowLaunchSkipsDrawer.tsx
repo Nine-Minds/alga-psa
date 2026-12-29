@@ -134,7 +134,7 @@ export default function WorkflowLaunchSkipsDrawer({ workflowId, isOpen, onClose 
       {
         title: t('designer.launchSkips.drawer.columns.received', { defaultValue: 'Received' }),
         dataIndex: 'createdAt',
-        width: '140px',
+        kind: 'date',
         render: (_value: unknown, record: WorkflowLaunchSkipListItem) => (
           <span title={formatDate(record.createdAt, { dateStyle: 'medium', timeStyle: 'short' })}>
             {formatRelativeTime(record.createdAt)}

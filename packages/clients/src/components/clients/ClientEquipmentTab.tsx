@@ -156,7 +156,7 @@ export const ClientEquipmentTab: React.FC<ClientEquipmentTabProps> = ({ clientId
       title: t('clientEquipmentTab.asset', { defaultValue: 'Asset' }),
       dataIndex: 'asset_id',
       keep: 'always',
-      width: '110px',
+      kind: 'actions',
       render: (v: string | null) =>
         v ? (
           <Link href={`/msp/assets/${v}`} className="text-primary-600 hover:underline">
