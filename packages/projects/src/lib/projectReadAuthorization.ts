@@ -18,13 +18,14 @@ import type { SubjectUserInput } from '@alga-psa/authorization/subject';
 import {
   createProjectActionDecider,
   projectUpdateAuthorizationCandidate,
+  resolveProjectCandidateRedactions,
   toProjectAuthorizationRecord,
   type ProjectAuthorizationAction,
   type ProjectAuthorizationFields,
   type ProjectReadDecision,
 } from '@alga-psa/authorization/projectReadAuthorization';
 import ProjectModel from '../models/project';
-import { projectAuthorizedRecord } from './projectReadProjection';
+import { assertProjectFieldsWritable, projectAuthorizedRecord } from './projectReadProjection';
 
 export {
   createProjectActionDecider,
@@ -219,4 +220,29 @@ export async function assertProjectCreateAllowed(
   candidate: ProjectAuthorizationFields,
 ): Promise<void> {
   await assertProjectCandidateAllowed(trx, tenant, { action: 'create', user, candidate });
+}
+
+/**
+ * Refuses creating a project with a field the caller's rules would hide from them on it. `submittedFields` names
+ * only what the caller chose: server-generated and defaulted values are not theirs. This does not decide who may
+ * create; call it after assertProjectCreateAllowed and before anything is written.
+ */
+export async function assertProjectCreateFieldsAllowed(
+  trx: Knex.Transaction,
+  tenant: string,
+  user: SubjectUserInput,
+  candidate: ProjectAuthorizationFields,
+  submittedFields: readonly string[],
+  apiKeyId?: string | null,
+): Promise<void> {
+  const redactedFields = await resolveProjectCandidateRedactions(trx, tenant, user, {
+    client_id: candidate.client_id,
+    assigned_to: candidate.assigned_to,
+  }, apiKeyId);
+  try {
+    assertProjectFieldsWritable(redactedFields, submittedFields);
+  } catch (error) {
+    if (!(error instanceof Error) || !error.message.startsWith('Permission denied')) throw error;
+    throw new Error('Permission denied: Cannot create a project with fields that are hidden from you');
+  }
 }

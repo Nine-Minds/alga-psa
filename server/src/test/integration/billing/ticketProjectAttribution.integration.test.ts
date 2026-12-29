@@ -9,12 +9,9 @@ import {
 } from '@alga-psa/shared/billingClients/ticketProjectAttribution';
 import { BillingEngine } from '@alga-psa/billing/services';
 import { reconcileWindowAttribution } from '@alga-psa/billing/lib/billing/contractLineAttributionWriter';
-import { ProjectService } from '@/lib/api/services/ProjectService';
+import { addTicketLinkInTransaction } from '@alga-psa/projects/actions/projectTaskActions';
 import ProjectTaskModel from '@alga-psa/projects/models/projectTask';
-import {
-  createProjectTicketLinkSchema,
-  type CreateProjectTicketLinkData,
-} from '@/lib/api/schemas/project';
+import { createProjectTicketLinkSchema } from '@/lib/api/schemas/project';
 import { createTestDbConnection } from '../../../../test-utils/dbConfig';
 
 const HOOK_TIMEOUT = 300_000;
@@ -25,7 +22,7 @@ const HOOK_TIMEOUT = 300_000;
  * backfilled to true, the resolver collapses a ticket's links into one row and
  * attributes nothing when they disagree, a link to another client's project is
  * never a candidate, the pre-generation attribution writer resolves the same
- * project, and the REST link path carries the flag and rejects duplicates.
+ * project, and the link path carries the flag and rejects duplicates.
  */
 describe('ticket time project attribution', () => {
   let db: Knex;
@@ -503,71 +500,48 @@ describe('ticket time project attribution', () => {
     });
   });
 
-  it('creates REST links with the flag defaulted to true, honours an explicit opt-out, and rejects duplicates', async () => {
-    const defaulted = await createTicket('rest-default', 'REST link without the flag');
-    const unparsed = await createTicket('rest-unparsed', 'REST link bypassing the schema');
-    const optedOut = await createTicket('rest-opt-out', 'REST link opting out');
+  it('creates links with the flag defaulted to true, honours an explicit opt-out, and rejects duplicates', async () => {
+    const defaulted = await createTicket('link-default', 'Link without the flag');
+    const parsed = await createTicket('link-parsed', 'Link from a parsed REST body');
+    const optedOut = await createTicket('link-opt-out', 'Link opting out');
 
-    const service = new ProjectService();
-    vi.spyOn(service as any, 'getKnex').mockResolvedValue({ knex: db, tenant });
-    const context = { tenant, userId };
+    // The link path is permission checked, so the fixture user needs the grants a linker holds.
+    const roleId = uuidv4();
+    await table('roles').insert({ tenant, role_id: roleId, role_name: 'Ticket linker', msp: true, client: false });
+    for (const action of ['read', 'update']) {
+      const permissionId = uuidv4();
+      await table('permissions').insert({ tenant, permission_id: permissionId, resource: 'project', action, msp: true, client: false });
+      await table('role_permissions').insert({ tenant, role_id: roleId, permission_id: permissionId });
+    }
+    await table('user_roles').insert({ tenant, user_id: userId, role_id: roleId });
+    const linker = { tenant, user_id: userId, user_type: 'internal' } as any;
+    const link = (ticketId: string, target: { phaseId?: string; taskId?: string; billUnderProject?: boolean } = {}) =>
+      db.transaction((trx) => addTicketLinkInTransaction(trx, tenant, linker, {
+        projectId: projectAId, phaseId: phaseAId, taskId: taskA1Id, ticketId, ...target,
+      }));
 
-    // A request body without the flag: the schema's default is what makes the
-    // link billable.
-    const defaultedBody = createProjectTicketLinkSchema.parse({
-      ticket_id: defaulted,
-      phase_id: phaseAId,
-      task_id: taskA1Id,
-    });
-    expect(defaultedBody.bill_under_project).toBe(true);
+    // A caller that says nothing about billing gets a billable link.
+    await expect(link(defaulted)).resolves.toMatchObject({ ticket_id: defaulted, bill_under_project: true });
 
-    const created = await service.createTicketLink(projectAId, defaultedBody, context as any);
-    expect(created).toMatchObject({ ticket_id: defaulted, bill_under_project: true });
+    // As does a REST request body without the flag: the schema's default.
+    const body = createProjectTicketLinkSchema.parse({ ticket_id: parsed, phase_id: phaseAId, task_id: taskA1Id });
+    expect(body.bill_under_project).toBe(true);
+    await expect(link(parsed, { billUnderProject: body.bill_under_project }))
+      .resolves.toMatchObject({ ticket_id: parsed, bill_under_project: true });
 
-    // And a caller that never went through the schema at all falls back to the
-    // same answer inside the service.
-    const fallback = await service.createTicketLink(
-      projectAId,
-      { ticket_id: unparsed, phase_id: phaseAId, task_id: taskA1Id } as CreateProjectTicketLinkData,
-      context as any,
-    );
-    expect(fallback).toMatchObject({ ticket_id: unparsed, bill_under_project: true });
-
-    const reference = await service.createTicketLink(
-      projectAId,
-      createProjectTicketLinkSchema.parse({
-        ticket_id: optedOut,
-        phase_id: phaseAId,
-        task_id: taskA1Id,
-        bill_under_project: false,
-      }),
-      context as any,
-    );
-    expect(reference).toMatchObject({ ticket_id: optedOut, bill_under_project: false });
+    await expect(link(optedOut, { billUnderProject: false }))
+      .resolves.toMatchObject({ ticket_id: optedOut, bill_under_project: false });
 
     // The table is unique only on (tenant, link_id), so the duplicate guard is
     // the only thing stopping one ticket collecting two identical links.
-    await expect(
-      service.createTicketLink(
-        projectAId,
-        { ticket_id: defaulted, phase_id: phaseAId, task_id: taskA1Id, bill_under_project: true },
-        context as any,
-      ),
-    ).rejects.toThrow(/already linked/i);
-
-    const links = await table('project_ticket_links').where({ ticket_id: defaulted });
-    expect(links).toHaveLength(1);
+    await expect(link(defaulted)).rejects.toThrow(/already linked/i);
+    expect(await table('project_ticket_links').where({ ticket_id: defaulted })).toHaveLength(1);
 
     // A phase or task from another project would bill under this project
     // while pointing at that one.
-    const misfiled = await createTicket('rest-misfiled', 'REST link with a foreign task');
-    await expect(
-      service.createTicketLink(
-        projectAId,
-        { ticket_id: misfiled, phase_id: phaseBId, task_id: taskBId, bill_under_project: true },
-        context as any,
-      ),
-    ).rejects.toThrow(/does not belong to this project/i);
+    const misfiled = await createTicket('link-misfiled', 'Link with a foreign task');
+    await expect(link(misfiled, { phaseId: phaseBId, taskId: taskBId })).rejects.toThrow(/phase not found for requested project/i);
+    await expect(link(misfiled, { taskId: taskBId })).rejects.toThrow(/task not found in requested project phase/i);
     expect(await table('project_ticket_links').where({ ticket_id: misfiled })).toHaveLength(0);
   });
 });

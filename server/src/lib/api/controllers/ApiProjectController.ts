@@ -1094,6 +1094,31 @@ export class ApiProjectController extends ApiBaseController {
     };
   }
 
+  /** Creation passes what was sent, so a schema default is never refused as a hidden field. */
+  create() {
+    return async (req: NextRequest): Promise<NextResponse> => {
+      try {
+        const apiRequest = await this.authenticate(req);
+        return await this.runWithApiKeyContext(apiRequest, async () => {
+          await this.checkPermission(apiRequest, 'create');
+          const body = await req.clone().json().catch(() => ({}));
+          const data = await this.validateData(apiRequest, createProjectSchema);
+          try {
+            const created = await this.projectService.createProject(data, apiRequest.context, sentFields(body, data));
+            return createSuccessResponse(created, 201, undefined, apiRequest);
+          } catch (error) {
+            if (error instanceof Error && error.message.includes('already exists')) {
+              throw new ConflictError(error.message);
+            }
+            throw error;
+          }
+        });
+      } catch (error) {
+        return handleApiError(error);
+      }
+    };
+  }
+
   /**
    * Link a ticket to a project task: POST /api/v1/tickets/{id}/project-links.
    * Runs the UI's own `addTicketLinkAction` under the API-key identity, so the

@@ -1,4 +1,5 @@
-import { isReadFieldHidden, isRecordFieldHidden, projectReadableRecord, PROJECT_CLIENT_IDENTITY_FIELDS } from '@alga-psa/authorization/recordProjection';
+import { createRecordProjectionPolicy, isReadFieldHidden, isRecordFieldHidden, projectReadableRecord, PROJECT_CLIENT_IDENTITY_FIELDS } from '@alga-psa/authorization/recordProjection';
+import { PROJECT_RECORD_SOURCE, PROJECT_TASK_RECORD_SOURCE } from '@alga-psa/authorization/recordProjectionDescriptors';
 import { isProjectChecklistReadable } from '@alga-psa/authorization/projectChecklistProjection';
 import type { IProject } from '@alga-psa/types';
 import type { ProjectAuthorizationFields } from '@alga-psa/authorization/projectReadAuthorization';
@@ -102,13 +103,43 @@ export function assertProjectChecklistWritable(redactedFields: readonly string[]
   }
 }
 
-/** Rejects writes to fields redacted on a project-owned child resource. */
+const PROJECT_TASK_RELATIONS = ['task_resources', 'project_task_dependencies', 'project_ticket_links', 'tag_mappings'] as const;
+export type ProjectTaskRelation = typeof PROJECT_TASK_RELATIONS[number];
+
+/** Whether any row of a relation under a task may be seen at all. Reads and writes both ask this. */
+export function isProjectTaskRelationReadable(
+  redactedFields: readonly string[] | null | undefined,
+  relation: ProjectTaskRelation,
+): boolean {
+  if (!redactedFields || redactedFields.length === 0) return true;
+  const fields = [...redactedFields];
+  // A hidden task identity hides everything under the task.
+  if (!createRecordProjectionPolicy(fields, PROJECT_RECORD_SOURCE).readable('task_id', PROJECT_TASK_RECORD_SOURCE)) {
+    return false;
+  }
+  const singular = canonicalProjectChildResource(relation);
+  const names = [relation, singular, `${relation}.*`, `${singular}.*`];
+  if (names.some((name) => isProjectFieldRedacted(fields, name))) return false;
+  // Tags are also a field of the task they label.
+  return relation !== 'tag_mappings' || !isProjectChildFieldRedacted(fields, 'project_tasks', 'tags');
+}
+
+/**
+ * Rejects writes to fields redacted on a project-owned child resource. A direct write to a task relation the caller
+ * cannot read is refused whole. `cascade` marks rows that only follow a task being moved or deleted, where the named
+ * fields alone decide.
+ */
 export function assertProjectChildFieldsWritable(
   redactedFields: readonly string[],
   resource: string,
   fields: readonly string[],
+  { cascade = false }: { cascade?: boolean } = {},
 ): void {
   if (resource === 'task_checklist_items') assertProjectChecklistWritable(redactedFields);
+  const relation = PROJECT_TASK_RELATIONS.find((name) => name === resource);
+  if (relation && !cascade && !isProjectTaskRelationReadable(redactedFields, relation)) {
+    throw new Error('Permission denied: Cannot update redacted project fields');
+  }
   const childResource = canonicalProjectChildResource(resource);
   const hidden = fields.filter((field) => {
     if (resource === 'project_phases' || resource === 'project_tasks' || resource === 'task_checklist_items' || resource === 'project_ticket_links') {

@@ -7,6 +7,7 @@ import { hasPermission } from '@alga-psa/auth/rbac';
 import { isRecordFieldHidden } from '@alga-psa/authorization/recordProjection';
 import { readProjectRecord } from '../lib/projectReadAuthorization';
 import { isChecklistCompletionReadable } from '../lib/projectChecklistProjection';
+import { projectTaskRelationByTask } from '../lib/projectTaskRelationProjection';
 import { findTagsByEntityIds } from '@alga-psa/tags/actions/tagActions';
 import { isTagActionError } from '@alga-psa/tags/actions/tagActionErrors';
 import { Knex } from 'knex';
@@ -193,7 +194,7 @@ function taskToRow(
     ? lookups.priorities[task.priority_id] || ''
     : '';
 
-  const tags = (taskTags[task.task_id] || []).map(t => t.tag_text).join(', ');
+  const tags = (taskTags[task.task_id] || []).map(t => t.tag_text).filter(Boolean).join(', ');
 
   const checklist = checklistCounts[task.task_id];
   const checklistProgress = checklist
@@ -465,7 +466,8 @@ export const exportProjectTasksToCSV = withAuth(async (
         }
       }
 
-      const rows = tasks.map(t => taskToRow(t, lookups, taskTags, checklistCounts));
+      const visibleTags = projectTaskRelationByTask(taskTags, decision.redactedFields, 'tag_mappings');
+      const rows = tasks.map(t => taskToRow(t, lookups, visibleTags, checklistCounts));
 
       // Use selected fields if provided, otherwise all fields
       const allFieldKeys = CSV_FIELDS as readonly string[];

@@ -265,6 +265,7 @@ describe('project authorization kernel contracts', () => {
     expect(projectTaskActionsSource).toContain('applyTicketLinkRestriction(link, allowedTicketIds)');
     expect(projectActionsSource).toContain('const allowedTicketIds = await filterAuthorizedTicketIds(');
     expect(projectActionsSource).toContain('ticketLinks.map(link => link.ticket_id)');
-    expect(projectActionsSource).toContain('ticketLinks: ticketLinks.map(link => applyTicketLinkRestriction(link, allowedTicketIds)),');
+    expect(projectActionsSource).toContain('ticketLinks.map(link => applyTicketLinkRestriction(link, allowedTicketIds)),');
+    expect(projectActionsSource).toContain('ticketLinks: projectTaskRelationRows(');
   });
 });

@@ -54,9 +54,11 @@ import TagMapping from '@alga-psa/tags/models/tagMapping';
 import { filterAuthorizedTicketIds } from './projectTaskActions';
 import { applyTicketLinkRestriction } from '../lib/taskTicketMapping';
 import { revalidatePath } from 'next/cache';
-import { assertProjectActionAllowed, assertProjectCreateAllowed, assertProjectReadAllowed, assertProjectCandidateAllowed, createProjectReadAuthorizer, decideProjectResponseProjection, readProjectRecord } from '../lib/projectReadAuthorization';
+import { assertProjectActionAllowed, assertProjectCreateAllowed, assertProjectCreateFieldsAllowed, assertProjectReadAllowed, assertProjectCandidateAllowed, createProjectReadAuthorizer, decideProjectResponseProjection, readProjectRecord } from '../lib/projectReadAuthorization';
+import { submittedProjectFields } from '../lib/projectCreateSubmittedFields';
 import { resolveProjectDeletionEffects, type ProjectDeletionRoot } from '../lib/projectDeletionFootprint';
 import { projectChecklistItemsByTask } from '../lib/projectChecklistProjection';
+import { projectTaskRelationRows } from '../lib/projectTaskRelationProjection';
 import { isProjectAccessDenial } from '../lib/projectAccessDenial';
 import { resolveExternalDependencyProjectIds, resolveProjectDeletionScope } from '../lib/projectDeletionScope';
 import { lockProjects, sortedIds } from '../lib/projectLocks';
@@ -444,7 +446,7 @@ async function assertProjectDeletionAllowed(
       assertProjectFieldsWritable(updateDecision.redactedFields ?? [], projectFields);
     }
     for (const { resource, fields = [] } of deletionFootprint) {
-      assertProjectChildFieldsWritable(updateDecision.redactedFields ?? [], resource, fields);
+      assertProjectChildFieldsWritable(updateDecision.redactedFields ?? [], resource, fields, { cascade: true });
     }
   }
   return [...affectedProjectIds];
@@ -1966,6 +1968,16 @@ export const createProject = withAuth(async (
                 assigned_to: validatedData.assigned_to,
             });
 
+            // status_name and is_closed are derived from the stored status, never taken from the caller.
+            const { tenant: _tenant, status_name: _statusName, is_closed: _isClosed, ...chosen } = validatedData;
+            await assertProjectCreateFieldsAllowed(
+                trx,
+                tenant,
+                user,
+                validatedData,
+                submittedProjectFields(chosen, { status: projectStatuses[0].status_id }),
+            );
+
             // Generate project number
             const projectNumber = await SharedNumberingService.getNextNumber(
                 'PROJECT',
@@ -2637,7 +2649,7 @@ export const getProjectDetails = withAuth(async (user, { tenant }, projectId: st
             const tasks = rawTasks.map(task => ({
                 ...task,
                 checklist_items: visibleChecklists[task.task_id] || [],
-                resources: taskResourcesMap[task.task_id] || []
+                resources: projectTaskRelationRows(taskResourcesMap[task.task_id] || [], projectRedactions, 'task_resources')
             }));
             const ticketLinks = Object.values(ticketLinksMap).flat();
             const allowedTicketIds = await filterAuthorizedTicketIds(
@@ -2648,7 +2660,11 @@ export const getProjectDetails = withAuth(async (user, { tenant }, projectId: st
                 ...detail,
                 phases: projectFamilyRows('phase', phases, projectRedactions),
                 tasks: projectFamilyRows('task', tasks, projectRedactions),
-                ticketLinks: ticketLinks.map(link => applyTicketLinkRestriction(link, allowedTicketIds)),
+                ticketLinks: projectTaskRelationRows(
+                    ticketLinks.map(link => applyTicketLinkRestriction(link, allowedTicketIds)),
+                    projectRedactions,
+                    'project_ticket_links',
+                ),
                 statuses,
                 users
             };

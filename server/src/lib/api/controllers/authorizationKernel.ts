@@ -137,6 +137,14 @@ async function decideApiResourceAction(input: ApiResourceActionInput) {
     : kernel.authorizeMutation(evaluation);
 }
 
+/**
+ * What the caller's rules for an action hide on a record, whether or not they admit the action. For a write that
+ * must honour those rules without requiring the action itself. It gates nothing.
+ */
+export async function apiResourceActionRedactions(input: ApiResourceActionInput): Promise<string[]> {
+  return [...((await decideApiResourceAction(input)).redactedFields ?? [])];
+}
+
 /** Authorize a resource action with the shared kernel for mutation admission. */
 export async function authorizeApiResource(input: ApiResourceActionInput): Promise<boolean> {
   const decision = await decideApiResourceAction(input);

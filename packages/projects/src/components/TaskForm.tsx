@@ -814,6 +814,12 @@ export default function TaskForm({
       }
 
       if (!movedTask) throw new Error('Task move failed. Please retry.');
+      // Moved where this user's rules hide the task: nothing further can be saved to it.
+      if (!movedTask.task_id) {
+        toast.success(taskFormT('movedSuccess', 'Task moved successfully'));
+        onClose();
+        return;
+      }
       if (movedTask) {
         // For cross-project moves, use the status mapping that moveTaskToPhase determined
         // Update our local state to match the new status
@@ -1131,6 +1137,11 @@ export default function TaskForm({
             return;
           }
 
+          if (movedTask && !movedTask.task_id) {
+            onClose();
+            return;
+          }
+
           if (movedTask) {
             taskToUpdate = movedTask;
             // For cross-project moves, use the status mapping that moveTaskToPhase determined
@@ -1210,6 +1221,11 @@ export default function TaskForm({
         }
 
         if (!resultTask) throw new Error('Task save failed. Please retry.');
+        // Created, but this user's rules hide its identity: there is nothing to attach the rest to.
+        if (!resultTask.task_id) {
+          onClose();
+          return;
+        }
         descriptionUploads.recordSavedTask(resultTask.task_id);
         if (resultTask) {
           committedTaskRef.current = resultTask;

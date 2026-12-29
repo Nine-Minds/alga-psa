@@ -7,6 +7,8 @@ import {
   type AuthorizationRecord,
 } from './kernel';
 import { resolveAuthorizationSubject } from './subject';
+import type { SubjectUserInput } from './subject/assemble';
+import { probeTenantAuthorizationScope } from './subject/tenantScope';
 import { resolveAppliedBuiltinResolvers } from './kernel/builtinRuleResolvers';
 import { createBundleNarrowingProvider } from './bundles/narrowingProvider';
 
@@ -41,10 +43,10 @@ export type ProjectAuthorizationAction = 'read' | 'update' | 'delete';
 async function createProjectAuthorizationContext(
   conn: Knex | Knex.Transaction,
   tenant: string,
-  user: IUser,
-  apiKeyId?: string | null
+  user: SubjectUserInput,
+  apiKeyId?: string | null,
+  requestCache = new RequestLocalAuthorizationCache(),
 ) {
-  const requestCache = new RequestLocalAuthorizationCache();
   // A failed lookup propagates: a subject that cannot be resolved gets no decision, hence no access.
   const subject = await resolveAuthorizationSubject(conn, { tenant, user, apiKeyId, requestCache });
   const authorizationKernel = createAuthorizationKernel({
@@ -53,7 +55,7 @@ async function createProjectAuthorizationContext(
     rbacEvaluator: async () => true,
   });
 
-  return (projectId: string, project: ProjectAuthorizationFields, action: ProjectAuthorizationAction) => ({
+  return (projectId: string | undefined, project: ProjectAuthorizationFields, action: ProjectAuthorizationAction) => ({
     authorizationKernel,
     evaluation: {
       subject,
@@ -135,6 +137,32 @@ export async function createProjectReadAuthorizer(
       : await authorizationKernel.authorizeMutation(evaluation);
     return decision.allowed;
   };
+}
+
+/**
+ * What the subject's read and update rules hide on a project that is not written yet. Redactions only: this gates
+ * nothing. A create decision drops read redactions, and an update decision drops the update rules' redactions when
+ * the read rules deny the candidate, so each action's rules are asked directly.
+ */
+export async function resolveProjectCandidateRedactions(
+  conn: Knex | Knex.Transaction,
+  tenant: string,
+  user: SubjectUserInput,
+  candidate: ProjectAuthorizationFields,
+  apiKeyId?: string | null,
+): Promise<string[]> {
+  const requestCache = new RequestLocalAuthorizationCache();
+  const tenantScope = await probeTenantAuthorizationScope(conn, tenant, requestCache);
+  // Only an explicit "no resolver has a subject here" takes the fast path, as for create authorization.
+  if (!tenantScope.publishedAssignments && tenantScope.resolverSubjects === false) return [];
+
+  const prepare = await createProjectAuthorizationContext(conn, tenant, user, apiKeyId, requestCache);
+  const redactedFields = new Set<string>();
+  for (const action of ['read', 'update'] as const) {
+    const { authorizationKernel, evaluation } = prepare(undefined, candidate, action);
+    (await authorizationKernel.resolveFieldRedactions(evaluation)).forEach((field) => redactedFields.add(field));
+  }
+  return [...redactedFields];
 }
 
 /** Builds the authorization-relevant candidate only when a scope-bearing field changes. */

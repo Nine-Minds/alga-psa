@@ -2606,13 +2606,22 @@ export default function ProjectDetail({
 
   const handleAddTask = useCallback(async (newTask: IProjectTask | null) => {
     if (!newTask) return;
+    // The task was saved, but this user's rules hide its identity: there is no row to add.
+    if (!newTask.task_id) {
+      setShowQuickAdd(false);
+      return;
+    }
 
     setIsAddingTask(true);
     try {
       // Use currentPhase as fallback for list view where selectedPhase might be null
       const activePhase = selectedPhase || currentPhase;
 
-      if (activePhase && newTask.wbs_code.startsWith(activePhase.wbs_code)) {
+      // A redacted response may omit the WBS code or the phase.
+      const inActivePhase = activePhase && (newTask.wbs_code
+        ? newTask.wbs_code.startsWith(activePhase.wbs_code)
+        : (newTask.phase_id ?? activePhase.phase_id) === activePhase.phase_id);
+      if (inActivePhase) {
         const [checklistResult, taskResourcesResult] = await Promise.all([
           projectSource.tasks.checklist(newTask.task_id),
           projectSource.tasks.resources(newTask.task_id)
@@ -2696,7 +2705,7 @@ export default function ProjectDetail({
   }, [selectedPhase, t]);
 
   const handleTaskUpdated = useCallback(async (updatedTask: IProjectTask | null) => {
-    if (updatedTask) {
+    if (updatedTask?.task_id) {
       try {
         // Fetch checklist items and task resources in parallel
         const [checklistResult, taskResourcesResult] = await Promise.all([
@@ -4687,11 +4696,14 @@ export default function ProjectDetail({
                 options
               ));
               
-              const checklistItems = unwrapActionResult(await projectSource.tasks.checklist(newTask.task_id));
-              const taskWithChecklist = { ...newTask, checklist_items: checklistItems };
-              setProjectTasks(prev => [...prev, taskWithChecklist]);
-              // Add to allProjectTasks for filtered counts
-              setAllProjectTasks(prev => [...prev, taskWithChecklist]);
+              // A copy whose identity this user may not see was still made; there is just no row to add.
+              if (newTask.task_id) {
+                const checklistItems = unwrapActionResult(await projectSource.tasks.checklist(newTask.task_id));
+                const taskWithChecklist = { ...newTask, checklist_items: checklistItems };
+                setProjectTasks(prev => [...prev, taskWithChecklist]);
+                // Add to allProjectTasks for filtered counts
+                setAllProjectTasks(prev => [...prev, taskWithChecklist]);
+              }
 
               toast.success(
                 t('projectDetail.taskDuplicatedSuccess', 'Task "{{taskName}}" duplicated successfully!', {

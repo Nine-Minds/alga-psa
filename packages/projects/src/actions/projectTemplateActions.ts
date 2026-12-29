@@ -12,7 +12,9 @@ import {
   PROJECT_TASK_CHECKLIST_ITEM_SOURCE,
   type RedactableRecordSource,
 } from '@alga-psa/authorization/recordProjectionDescriptors';
-import { assertProjectActionAllowed, assertProjectCreateAllowed } from '../lib/projectReadAuthorization';
+import { assertProjectActionAllowed, assertProjectCreateAllowed, assertProjectCreateFieldsAllowed } from '../lib/projectReadAuthorization';
+import ProjectModel from '../models/project';
+import { submittedProjectFields } from '../lib/projectCreateSubmittedFields';
 import { Knex } from 'knex';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
@@ -527,6 +529,15 @@ export const applyTemplate = withAuth(async (
         client_id: projectData.client_id,
         assigned_to: projectData.assigned_to,
       });
+      // Only what the caller chose: everything copied from the template is not a submitted field.
+      const [defaultStatus] = await ProjectModel.getStatusesByType(trx, tenant, 'project');
+      await assertProjectCreateFieldsAllowed(trx, tenant, user, projectData, submittedProjectFields({
+        project_name: projectData.project_name,
+        client_id: projectData.client_id,
+        assigned_to: projectData.assigned_to,
+        start_date: projectData.start_date,
+        status: projectData.status_id,
+      }, { status: defaultStatus?.status_id }));
       return applyProjectTemplate(trx, tenant, templateId, projectData, user);
     });
 

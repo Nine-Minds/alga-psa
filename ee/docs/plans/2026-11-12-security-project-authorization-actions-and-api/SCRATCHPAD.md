@@ -733,7 +733,7 @@ In the tables, "waiting X" and similar quoted names are cases in `projectMutatio
 | lib/projectTaskWriteAuthorization.ts | `assertTaskEditAllowed` (used by user activities) | fixed | "waiting edit guard" |
 | actions/inboundActions.ts | status update by external ID | fixed | "waiting inbound status" |
 | lib/taskComments/taskCommentAuthorization.ts | comment create, update, delete, react | fixed; these took no project lock | "waiting comment" |
-| server `ProjectService.ts` | `createTicketLink` | fixed; it has **no authorization** and no production caller | "waiting REST link ticket" |
+| server `ProjectService.ts` | `createTicketLink` | removed in the following round; it had no authorization and no production caller. This round had only fixed its lock recheck | `rg -n "createTicketLink"` finds only historical plans |
 | packages/inventory `staging.ts`, `stagingContainers.ts` | `assertTaskInProject`, `updateContainer` | fixed (project share lock) | "waiting staging box" |
 | actions/projectTaskActions.ts | edit, add, status, checklist writes, delete, team, move, duplicate, reorder, bulk tags | already correct | Existing contention cases and code |
 | actions/projectActions.ts, projectTaskStatusActions.ts, server `ProjectService.ts` | phase, structure, status-mapping and task writers | already correct | A phase never changes project; structure and REST writers resolve under the lock |
@@ -758,9 +758,34 @@ In the tables, "waiting X" and similar quoted names are cases in `projectMutatio
 
 #### Open gaps
 
-- Relations other than checklists are not fully redacted in task reads: resources and tags are returned raw, ticket links only get the ticket restriction, dependencies are partly projected, and move, duplicate and add-task responses return the raw task row.
-- `ProjectService.createTicketLink` has no authorization.
-- REST task, phase and project deletion cascade to checklist rows without the hidden-checklist check.
+Closed or superseded by the section below. The current list is at the end of this file.
+
+### Round: relation reads, REST checklist deletion, creation fields, `createTicketLink`
+
+#### What changed
+
+- **Task reads.** Resources, tags, dependencies and ticket links pass through `lib/projectTaskRelationProjection.ts` in `getTasksForPhase`, `getAllProjectTasksForListView`, `getProjectTaskData`, `getTaskWithDetails`, `getProjectDetails`, the three single-relation actions and CSV export. A hidden relation returns no rows; a hidden field is omitted with what it derives. `getLinkedTasksForTicketAction` drops rows for a hidden link relation.
+- **What hides a relation:** its name (singular, plural or `.*`), a hidden task identity, and for tags also `project_tasks.tags`. A dependency takes both projects' rules on its own fields; the far project's task rules only mask the endpoint, as before.
+- **Direct relation writes** (resources, links, dependencies, tags, and copies made by duplication) are refused when the relation is hidden. Rows that only follow a moved or deleted task keep the previous field-based check (`cascade`), so this does not newly block a move or a deletion.
+- **Write responses** of add (both return paths), move and duplicate are projected. The committed-save retry now takes the record decision; the description session lock already required update access, so that case is a control.
+- **REST deletion** of a task, phase or project refuses when stored checklist rows would go and a decision hides the checklist. Project deletion also reads the `update` rules, without requiring update access.
+- **Project creation** (app, template, REST) refuses a submitted hidden field. App forms send every key, so a value counts only if it differs from what the server would store without it (`lib/projectCreateSubmittedFields.ts`); REST counts the keys actually sent.
+- **`createTicketLink`** and `CreateProjectTicketLinkData` are removed. The integration cases moved to `addTicketLinkInTransaction`; each has an equivalent there.
+
+Behaviour change: a role with `client_id` or `project_name` hidden can no longer create projects, since both are required.
+
+#### Verification
+
+- Mutation suite 391 (272 before), three runs in a row. With the source changes stashed, 69 of the 119 new cases fail; the other 50 are controls (unrestricted, nothing hidden, no rows, cascade, task-field reads that were already projected, and the retry denial).
+- Five PostgreSQL suites 608; ticket attribution integration 6; projects 1,291; authorization 598; server unit and related files 1,201 passed, 4 skipped; test:nx 19.
+- Typecheck: projects, authorization, server. Build: projects, authorization. The standalone CE production build was not verified.
+
+#### Open gaps
+
 - Where the mappings-to-statuses foreign key is missing, a mapping inserted between the recheck and the delete is not held off by the status row lock.
-- Project creation does not check field redactions.
 - The app's forms are stricter than REST when a field is hidden.
+- Project creation responses, in the app (`createProject`) and REST, return the stored row without projection, so they appear to return hidden fields raw.
+- Duplicating a task can copy task fields hidden in the source project into a project where they are visible.
+- `ProjectDetail.tsx` calls the tags package's `findTagsByEntityIds` directly, which bypasses project redaction.
+- Dependency, ticket-link and bulk-resource write actions (`addTaskDependency`, `updateTaskDependency`, `addTicketLinkAction`, `addTaskResourcesAction`) return raw rows.
+- Winning an opportunity creates a project through `applyProjectTemplate` without the submitted-field check.
