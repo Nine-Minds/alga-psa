@@ -4863,7 +4863,11 @@
             "botProfileManifest": "Rigenera il pacchetto dell'app Teams in modo che il suo ID bot corrisponda al profilo Microsoft selezionato per Teams.",
             "userLinkage": "Collega il tuo account Microsoft nelle impostazioni del tuo profilo.",
             "conversationReference": "Apri il bot AlgaPSA in Teams e inviagli prima un messaggio qualsiasi, quindi riprova.",
-            "deliveryFailure": "Esamina l'errore di consegna di Teams più recente e riprova dopo aver corretto la causa."
+            "deliveryFailure": "Esamina l'errore di consegna di Teams più recente e riprova dopo aver corretto la causa.",
+            "transcriptAccess": "Nell'interfaccia di amministrazione di Teams, apri Meetings > Meeting settings > Transcript API access e attiva \"Microsoft Graph access\".",
+            "speakerAttribution": "Nell'interfaccia di amministrazione di Teams, apri Meetings > Meeting settings > Transcript API access, seleziona Configure e attiva \"Include speaker attribution\".",
+            "transcriptConsent": "Concedi il consenso amministratore per OnlineMeetingTranscript.Read.All in Microsoft Entra e verifica i criteri di accesso alle applicazioni di Teams per l'organizzatore della riunione.",
+            "recordingConsent": "Concedi il consenso amministratore per OnlineMeetingRecording.Read.All in Microsoft Entra e verifica i criteri di accesso alle applicazioni di Teams per l'organizzatore della riunione."
           },
           "channelReadiness": {
             "title": "Prontezza dei canali e scheda ticket di test",
@@ -4906,6 +4910,13 @@
               "eeUnavailable": "L’integrazione Microsoft Teams è disponibile solo in Enterprise Edition.",
               "skipped": "La scheda ticket di test Teams è stata ignorata."
             }
+          },
+          "recordingCapture": {
+            "transcriptAccessDisabled": "Microsoft rifiuta le trascrizioni delle riunioni perché \"Microsoft Graph access\" è disattivato nell'interfaccia di amministrazione di Teams. Le registrazioni vengono comunque salvate.",
+            "speakerAttributionDisabled": "Le trascrizioni delle riunioni vengono salvate senza i nomi dei partecipanti perché \"Include speaker attribution\" è disattivato nell'interfaccia di amministrazione di Teams.",
+            "transcriptPermissionDenied": "Microsoft nega ad AlgaPSA l'accesso alle trascrizioni delle riunioni.",
+            "recordingPermissionDenied": "Microsoft nega ad AlgaPSA l'accesso alle registrazioni delle riunioni.",
+            "affected": "Riunioni interessate negli ultimi 7 giorni: {{total}}."
           }
         },
         "meetings": {
