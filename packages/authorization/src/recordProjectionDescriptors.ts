@@ -469,17 +469,22 @@ export const QUOTE_LINE_RECORD_SOURCE: RedactableRecordSource = {
   },
 };
 
-/** Quote-conversion preview lines preserve the quote-item source and its calculated price dependencies. */
+/**
+ * Quote-conversion preview lines preserve the quote-item source and its calculated price dependencies.
+ * `policySource` carries redaction scopes only, so the preview sources repeat the sensitive field graph:
+ * without it a price here would not follow `unit_price` to margin and internal cost.
+ */
 export const QUOTE_CONVERSION_PREVIEW_ITEM_SOURCE: RedactableRecordSource = {
   policySource: QUOTE_LINE_RECORD_SOURCE,
   resource: ['quote_items'],
   identifier: ids('quote_item_id', 'quote_items.quote_item_id'),
   fields: {
+    ...quoteSensitiveFields,
     // Discount preview rows can rebuild unit_price from allocated quote discount amounts.
-    unit_price: quoteItemSources(
+    unit_price: [...quoteSensitiveFields.unit_price, ...quoteItemSources(
       'unit_price', 'quantity', 'is_optional', 'is_selected', 'is_recurring', 'is_discount',
       'discount_type', 'discount_percentage', 'applies_to_item_id', 'applies_to_service_id', 'service_id',
-    ),
+    )],
   },
   derived: {
     client_name: ids('quotes.client_name'),
@@ -499,7 +504,7 @@ export const QUOTE_CONVERSION_PREVIEW_DISCOUNT_SOURCE: RedactableRecordSource = 
   policySource: QUOTE_LINE_RECORD_SOURCE,
   resource: ['quote_items'],
   identifier: ids('quote_item_id', 'line_quote_item_id', 'quote_items.quote_item_id'),
-  fields: {},
+  fields: quoteSensitiveFields,
   derived: {
     description: quoteItemSources('description', 'service_name'),
     line_description: quoteItemSources('description', 'service_name'),

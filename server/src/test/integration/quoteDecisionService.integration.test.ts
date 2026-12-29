@@ -1325,6 +1325,76 @@ describe('decideQuote (alga-2026-0002820 1/6)', () => {
         expect(await storedState(tenantId, quoteId)).toEqual(before);
       });
 
+      it('hides the same prices in the conversion preview as in getQuote', async () => {
+        const { getQuote, getQuoteConversionPreview } = await import('@alga-psa/billing/actions/quoteActions');
+        const { QuoteItem } = await import('@alga-psa/billing/models');
+        const tenantId = await createTenantFixture();
+        const clientId = await addClient(tenantId);
+        const serviceTypeId = uuidv4();
+        await tt(tenantId, 'service_types').insert({ id: serviceTypeId, tenant: tenantId, name: 'Hardware', order_number: 1, is_active: true });
+        const addService = async (name: string, item_kind: string) => {
+          const serviceId = uuidv4();
+          await tt(tenantId, 'service_catalog').insert({
+            tenant: tenantId, service_id: serviceId, service_name: name, item_kind, billing_method: 'usage',
+            custom_service_type_id: serviceTypeId, default_rate: 100, unit_of_measure: 'each', is_active: true,
+          });
+          return serviceId;
+        };
+        const quoteId = uuidv4();
+        await tt(tenantId, 'quotes').insert({
+          tenant: tenantId, quote_id: quoteId, client_id: clientId, title: 'Preview', status: 'draft', currency_code: 'USD',
+        });
+        const add = (line: Record<string, unknown>) => QuoteItem.create(db, tenantId, {
+          quote_id: quoteId, quantity: 1, is_optional: false, is_selected: true, is_recurring: false, ...line,
+        } as any);
+        const recurring = { is_recurring: true, billing_frequency: 'monthly' };
+        const monthly = await add({ description: 'Support', unit_price: 41300, service_id: await addService('Support', 'service'), ...recurring });
+        const oneTime = await add({ description: 'Switch', unit_price: 73900, service_id: await addService('Switch', 'product') });
+        await add({
+          description: 'Monthly off', unit_price: 1130, is_discount: true, discount_type: 'fixed',
+          applies_to_item_id: monthly.quote_item_id, ...recurring,
+        });
+        await add({
+          description: 'Hardware off', unit_price: 0, is_discount: true, discount_type: 'percentage',
+          discount_percentage: 20, applies_to_item_id: oneTime.quote_item_id,
+        });
+        mockCurrentUser = await addUser(tenantId, { permissions: [['billing', 'read']] });
+
+        const prices = async () => {
+          const preview: any = await getQuoteConversionPreview(quoteId);
+          const quote: any = await getQuote(quoteId);
+          const lines = (list: any[]) => list.map((item) => [item.unit_price ?? null, item.total_price ?? null]);
+          return {
+            quote: lines(quote.quote_items),
+            contract: lines(preview.contract_items),
+            invoice: lines(preview.invoice_items),
+            salesOrder: lines(preview.sales_order_items),
+            discounts: preview.contract_discounts.map((entry: any) => entry.amount),
+            monthly: preview.contract_monthly_total,
+          };
+        };
+
+        expect(await prices()).toEqual({
+          quote: [[41300, 41300], [73900, 73900], [1130, 1130], [0, 14780]],
+          contract: [[41300, 41300]],
+          invoice: [[73900, 73900], [-14780, -14780]],
+          salesOrder: [[59120, 59120]],
+          discounts: [1130],
+          monthly: 40170,
+        });
+
+        restrict(tenantId, [clientId], FINANCE_REVIEWER);
+        const hidden = [null, null];
+        expect(await prices()).toEqual({
+          quote: [hidden, hidden, hidden, hidden],
+          contract: [hidden],
+          invoice: [hidden, hidden],
+          salesOrder: [hidden],
+          discounts: [null],
+          monthly: null,
+        });
+      });
+
       it('keeps hidden header fields, and still clears and sets visible ones', async () => {
         const tenantId = await createTenantFixture();
         const clientId = await addClient(tenantId);

@@ -172,7 +172,7 @@
   },
   {
     "id": "T019",
-    "description": "Hidden quote prices and costs: create-from-template (plain and opportunity) keeps the stored template values for a user who cannot read them or creates nothing; saveQuoteWithItems refuses a submitted hidden value; the editor shows Hidden with no control, hides dependent figures and omits the keys from both payloads; unrestricted behaviour is unchanged",
+    "description": "Hidden quote prices and costs: create-from-template (plain and opportunity) keeps the stored template values for a user who cannot read them or creates nothing; saveQuoteWithItems refuses a submitted hidden value; the conversion preview (action and REST) serves no price under any rule that hides it in getQuote; the editor shows Hidden with no control, hides dependent figures and omits the keys from both payloads; unrestricted behaviour is unchanged",
     "implemented": true,
     "featureIds": [
       "F003",
