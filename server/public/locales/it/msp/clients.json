@@ -904,6 +904,12 @@
     "reviewing": "Verifica dell’impatto…",
     "confirmSave": "Conferma e salva",
     "reviewChanges": "Esamina le modifiche",
+    "profileCycles": {
+      "default": "Il profilo di fatturazione predefinito viene fatturato con il proprio ciclo ({{cycle}}). Questo programma si applica ai profili di fatturazione senza un ciclo proprio.",
+      "separate": "Gli addebiti sulla fattura del profilo di fatturazione «{{name}}» seguono il ciclo di quel profilo ({{cycle}}).",
+      "others": "Gli altri addebiti ricorrenti vengono fatturati secondo questo programma.",
+      "contractAnniversary": "Gli addebiti con cadenza all'anniversario del contratto vengono fatturati alle proprie date."
+    },
     "impact": {
       "title": "Verifica prima di applicare",
       "periods": "{{count}} periodo/i di addebito imminenti su {{lines}} riga/righe di contratto verranno ricostruiti in base al nuovo programma.",

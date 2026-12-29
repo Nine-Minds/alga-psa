@@ -904,6 +904,12 @@
     "reviewing": "Vérification de l’impact…",
     "confirmSave": "Confirmer et enregistrer",
     "reviewChanges": "Examiner les changements",
+    "profileCycles": {
+      "default": "Le profil de facturation par défaut est facturé selon son propre cycle ({{cycle}}). Ce calendrier s’applique aux profils de facturation sans cycle propre.",
+      "separate": "Les charges de la facture du profil de facturation « {{name}} » suivent le cycle de ce profil ({{cycle}}).",
+      "others": "Les autres charges récurrentes sont facturées selon ce calendrier.",
+      "contractAnniversary": "Les charges à la date anniversaire du contrat sont facturées à leurs propres dates."
+    },
     "impact": {
       "title": "Vérifier avant d’appliquer",
       "periods": "{{count}} période(s) de facturation à venir sur {{lines}} ligne(s) de contrat seront reconstruites selon le nouveau calendrier.",

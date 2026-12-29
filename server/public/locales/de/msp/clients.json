@@ -904,6 +904,12 @@
     "reviewing": "Auswirkung wird geprüft …",
     "confirmSave": "Bestätigen und speichern",
     "reviewChanges": "Änderungen prüfen",
+    "profileCycles": {
+      "default": "Das Standard-Abrechnungsprofil wird in seinem eigenen Abrechnungszyklus abgerechnet ({{cycle}}). Dieser Abrechnungsplan gilt für Abrechnungsprofile ohne eigenen Zyklus.",
+      "separate": "Buchungen auf der Rechnung des Abrechnungsprofils „{{name}}“ folgen dem Zyklus dieses Profils ({{cycle}}).",
+      "others": "Andere wiederkehrende Buchungen werden nach diesem Abrechnungsplan fakturiert.",
+      "contractAnniversary": "Buchungen nach Vertragsjubiläum werden an ihren eigenen Terminen abgerechnet."
+    },
     "impact": {
       "title": "Vor dem Anwenden prüfen",
       "periods": "{{count}} bevorstehende(r) Abrechnungszeitraum/-räume über {{lines}} Vertragsposition(en) werden an den neuen Zeitplan angepasst.",

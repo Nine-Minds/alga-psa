@@ -962,6 +962,12 @@
     "reviewing": "Sprawdzanie skutków…",
     "confirmSave": "Potwierdź i zapisz",
     "reviewChanges": "Przejrzyj zmiany",
+    "profileCycles": {
+      "default": "Domyślny profil rozliczeniowy jest rozliczany we własnym cyklu ({{cycle}}). Ten harmonogram dotyczy profili rozliczeniowych bez własnego cyklu.",
+      "separate": "Opłaty na fakturze profilu rozliczeniowego „{{name}}” są zgodne z cyklem tego profilu ({{cycle}}).",
+      "others": "Pozostałe opłaty cykliczne są fakturowane według tego harmonogramu.",
+      "contractAnniversary": "Opłaty według rocznicy umowy są rozliczane we własnych terminach."
+    },
     "impact": {
       "title": "Sprawdź przed zastosowaniem",
       "periods": "{{count}} nadchodzących okresów rozliczeniowych w {{lines}} pozycjach umowy zostanie przebudowanych zgodnie z nowym harmonogramem.",

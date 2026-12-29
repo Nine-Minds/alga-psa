@@ -23,6 +23,7 @@ import {
   withProfileCadenceSync,
   type ProfileCadenceChangePreview,
 } from '@alga-psa/shared/billingClients/billingProfileCadenceSync';
+import { listProfileOwnCycles, type ProfileOwnCycle } from '@alga-psa/shared/billingClients/billingProfileCadence';
 import {
   resolveEffectiveBillingIdentity,
   type EffectiveBillingIdentity,
@@ -550,6 +551,26 @@ export const previewClientBillingProfileCadenceChange = withAuth(async (
     if (!impact || await hasMspPermission(user, 'billing', 'read')) return impact;
     return { ...impact, exampleLinePeriodCents: null };
   }));
+
+/** The client's billing profiles that bill on their own cycle, for the text beside the client's own schedule. */
+export const getClientBillingProfileCycles = withAuth(async (
+  user,
+  { tenant },
+  clientId: string,
+): Promise<ProfileOwnCycle[] | ClientBillingProfileActionError> => {
+  try {
+    await assertCanRead(user);
+    const { knex } = await createTenantKnex();
+    return await withTransaction(knex, async (trx: Knex.Transaction) => {
+      await assertClientInScope(trx, tenant, user, clientId);
+      return listProfileOwnCycles(trx, tenant, clientId);
+    });
+  } catch (error) {
+    const expected = billingProfileActionErrorFrom(error);
+    if (expected) return expected;
+    throw error;
+  }
+});
 
 /** The saved card a billing profile would be charged with, for display only. */
 export interface ClientBillingProfileCardOnFile {

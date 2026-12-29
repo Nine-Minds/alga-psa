@@ -912,6 +912,12 @@
       "confirmHint": "Kies “Bevestig en stoor” om die wysigings toe te pas.",
       "perPeriodRates": "Aantal kontrakreëls wat die kliënt se faktureringskedule volg: {{count}}. Die tarief bly dieselfde. Die volle bedrag vir elke reël word nou {{cycle}} gehef.",
       "perPeriodExample": "Vir ’n kontrakreël van {{amount}} word {{amount}} byvoorbeeld {{cycle}} gehef."
+    },
+    "profileCycles": {
+      "default": "Die verstekfaktureringsprofiel word volgens sy eie siklus gefaktureer ({{cycle}}). Hierdie skedule geld vir faktureringsprofiele sonder hul eie siklus.",
+      "separate": "Heffings op die faktuur van faktureringsprofiel “{{name}}” volg daardie profiel se siklus ({{cycle}}).",
+      "others": "Ander herhalende heffings word volgens hierdie skedule gefaktureer.",
+      "contractAnniversary": "Heffings wat die kontrak se begindatum volg, word op hul eie datums gefaktureer."
     }
   },
   "clientContractAssignment": {

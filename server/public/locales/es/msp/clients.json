@@ -904,6 +904,12 @@
     "reviewing": "Comprobando impacto…",
     "confirmSave": "Confirmar y guardar",
     "reviewChanges": "Revisar cambios",
+    "profileCycles": {
+      "default": "El perfil de facturación predeterminado se factura en su propio ciclo ({{cycle}}). Este calendario se aplica a los perfiles de facturación sin ciclo propio.",
+      "separate": "Los cargos de la factura del perfil de facturación «{{name}}» siguen el ciclo de ese perfil ({{cycle}}).",
+      "others": "Los demás cargos recurrentes se facturan según este calendario.",
+      "contractAnniversary": "Los cargos por aniversario del contrato se facturan en sus propias fechas."
+    },
     "impact": {
       "title": "Revisar antes de aplicar",
       "periods": "Se reconstruirán {{count}} período(s) de cargo próximos en {{lines}} línea(s) de contrato para ajustarse al nuevo calendario.",

@@ -904,6 +904,12 @@
     "reviewing": "Kontrollerar påverkan…",
     "confirmSave": "Bekräfta och spara",
     "reviewChanges": "Granska ändringar",
+    "profileCycles": {
+      "default": "Standardfaktureringsprofilen faktureras enligt sin egen cykel ({{cycle}}). Det här schemat gäller faktureringsprofiler utan egen cykel.",
+      "separate": "Debiteringar på fakturan för faktureringsprofilen ”{{name}}” följer den profilens cykel ({{cycle}}).",
+      "others": "Övriga återkommande debiteringar faktureras enligt det här schemat.",
+      "contractAnniversary": "Debiteringar enligt avtalets årsdag faktureras på sina egna datum."
+    },
     "impact": {
       "title": "Granska innan du tillämpar",
       "periods": "Kommande debiteringsperioder som återskapas enligt det nya schemat: {{count}} (antal berörda avtalsrader: {{lines}}).",

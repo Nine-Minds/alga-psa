@@ -55,6 +55,7 @@ import Quote from '@alga-psa/billing/models/quote';
 import QuoteItem from '@alga-psa/billing/models/quoteItem';
 import { convertQuoteToDraftContract } from '@alga-psa/billing/services/quoteConversionService';
 import { updateBillingProfile } from '@alga-psa/shared/billingClients/billingProfileMutations';
+import { getClientBillingProfileCycles } from '@alga-psa/clients/actions/clientBillingProfileActions';
 import { ContractLineService } from '@/lib/api/services/ContractLineService';
 
 const table = (name: string) => fixture.table(name) as Knex.QueryBuilder<any, any>;
@@ -102,6 +103,22 @@ const storedFrequency = async (lineId: string) =>
   (await table('contract_lines').where({ contract_line_id: lineId }).first('billing_frequency')).billing_frequency;
 
 describe('a monthly client with a quarterly default billing profile', () => {
+  it('lists the profiles that bill on their own cycle beside the client schedule', async () => {
+    const siteId = await profile('Site', 'annual');
+    await profile('Unknown text', 'net 30');
+    await profile('Inherits', null);
+    const shared = await profile('Not separate', 'weekly');
+    await table('client_billing_profiles').where({ billing_profile_id: shared }).update({ bills_separately: false });
+    const archived = await profile('Archived', 'weekly');
+    await table('client_billing_profiles').where({ billing_profile_id: archived }).update({ is_active: false });
+
+    expect(await getClientBillingProfileCycles(clientId)).toEqual([
+      expect.objectContaining({ isDefault: true, billingCycle: 'quarterly' }),
+      { billingProfileId: siteId, name: 'Site', isDefault: false, billingCycle: 'annually' },
+    ]);
+    expect(await getClientBillingProfileCycles(await fixture.client())).toEqual([]);
+  });
+
   it('names the quarterly cycle wherever a rate is entered or shown', async () => {
     const monthly = await profile('Monthly site', 'monthly');
     expect(await getClientBillingCycleAnchor(clientId)).toMatchObject({ billingCycle: 'monthly' });

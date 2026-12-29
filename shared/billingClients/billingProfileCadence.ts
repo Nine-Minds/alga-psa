@@ -75,6 +75,38 @@ export const PROFILE_CADENCE_COLUMNS = [
   'billing_profile_id', 'is_default', 'is_active', 'bills_separately', 'billing_cycle',
 ] as const;
 
+export interface ProfileOwnCycle {
+  billingProfileId: string;
+  name: string;
+  isDefault: boolean;
+  billingCycle: BillingCycleType;
+}
+
+/**
+ * The profiles of a client whose own cycle decides how charges on their invoice
+ * are billed, default first. Whether it differs from the client's cycle is left
+ * to the caller. A profile without an invoice of its own is left out.
+ */
+export async function listProfileOwnCycles(
+  conn: Knex | Knex.Transaction,
+  tenant: string,
+  clientId: string,
+): Promise<ProfileOwnCycle[]> {
+  const profiles = await tenantDb(conn, tenant).table(CLIENT_BILLING_PROFILES_TABLE)
+    .where({ client_id: clientId })
+    .orderBy('is_default', 'desc')
+    .orderBy('name', 'asc')
+    .select('name', ...PROFILE_CADENCE_COLUMNS) as Array<ProfileCadenceRow & { name: string }>;
+  const resolve = buildLineInvoiceProfileResolver(profiles, null);
+  return profiles.flatMap((profile) => {
+    const billingCycle = profileBillingCycle(profile.billing_cycle);
+    const landing = resolve({ lineProfileId: profile.billing_profile_id });
+    return billingCycle && landing.billingProfileId === profile.billing_profile_id
+      ? [{ billingProfileId: profile.billing_profile_id, name: profile.name, isDefault: profile.is_default, billingCycle }]
+      : [];
+  });
+}
+
 type LineCycleScope = {
   clientIds?: readonly string[];
   contractLineIds?: readonly string[];

@@ -904,6 +904,12 @@
     "reviewing": "Checking impact...",
     "confirmSave": "Confirm & save",
     "reviewChanges": "Review changes",
+    "profileCycles": {
+      "default": "The default billing profile bills on its own cycle ({{cycle}}). This schedule applies to billing profiles without their own cycle.",
+      "separate": "Charges on the invoice of billing profile \"{{name}}\" follow that profile's cycle ({{cycle}}).",
+      "others": "Other recurring charges invoice on this schedule.",
+      "contractAnniversary": "Contract-anniversary charges bill on their own dates."
+    },
     "impact": {
       "title": "Review before you apply",
       "periods": "{{count}} upcoming charge period(s) across {{lines}} contract line(s) will be rebuilt to match the new schedule.",

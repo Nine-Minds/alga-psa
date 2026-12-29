@@ -904,6 +904,12 @@
     "reviewing": "Impact controleren…",
     "confirmSave": "Bevestigen en opslaan",
     "reviewChanges": "Wijzigingen bekijken",
+    "profileCycles": {
+      "default": "Het standaard facturatieprofiel wordt volgens zijn eigen cyclus gefactureerd ({{cycle}}). Dit schema geldt voor facturatieprofielen zonder eigen cyclus.",
+      "separate": "Kosten op de factuur van facturatieprofiel “{{name}}” volgen de cyclus van dat profiel ({{cycle}}).",
+      "others": "Andere terugkerende kosten worden volgens dit schema gefactureerd.",
+      "contractAnniversary": "Kosten op de contractverjaardag worden op hun eigen datums gefactureerd."
+    },
     "impact": {
       "title": "Controleer voordat u toepast",
       "periods": "{{count}} aankomende factureringsperiode(n) over {{lines}} contractregel(s) worden opnieuw opgebouwd volgens het nieuwe schema.",

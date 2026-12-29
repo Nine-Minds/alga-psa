@@ -430,7 +430,10 @@ const ClientBillingProfiles: React.FC<ClientBillingProfilesProps> = ({ clientId,
           isOpen={isMergeOpen}
           onClose={() => setIsMergeOpen(false)}
           targetClientId={clientId}
-          onMerged={() => void reload()}
+          onMerged={() => {
+            onChanged?.();
+            void reload();
+          }}
         />
       </CardContent>
     </Card>
