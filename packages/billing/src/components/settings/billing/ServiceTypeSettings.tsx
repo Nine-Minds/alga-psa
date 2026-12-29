@@ -6,6 +6,7 @@ import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
@@ -499,20 +500,16 @@ const ServiceTypeSettings: React.FC = () => {
               <Label htmlFor="order-number">
                 {t('serviceTypes.fields.displayOrder.label', { defaultValue: 'Display order *' })}
               </Label>
-              <Input
+              <NumericInput
                 id="order-number"
-                type="number"
-                value={editingType?.order_number || ''}
-                onChange={(e) => {
-                  const value = e.target.value ? parseInt(e.target.value) : undefined;
-                  setEditingType({ ...editingType, order_number: value });
-                  clearErrorIfSubmitted();
-                }}
-                placeholder={t('serviceTypes.fields.displayOrder.placeholder', {
-                  defaultValue: 'e.g., 1, 2, 3...'
-                })}
                 required
                 className={hasAttemptedSubmit && !editingType?.order_number ? 'border-red-500' : ''}
+                maxDecimals={0}
+                value={editingType?.order_number || undefined}
+                onChange={(order) => {
+                  setEditingType({ ...editingType, order_number: order });
+                  clearErrorIfSubmitted();
+                }}
               />
               <p className="text-sm text-muted-foreground mt-1">
                 {t('serviceTypes.fields.displayOrder.help', {
@@ -757,15 +754,15 @@ const ServiceTypeSettings: React.FC = () => {
                           />
                           <span>{t('serviceTypes.conflicts.reorder', { defaultValue: 'Import with different order:' })}</span>
                           {resolution.action === 'reorder' && (
-                            <Input
-                              type="number"
-                              value={resolution.newOrder || ''}
-                              onChange={(e) => setConflictResolutions({
-                                ...conflictResolutions,
-                                [itemId]: { ...resolution, newOrder: parseInt(e.target.value) }
-                              })}
+                            <NumericInput
                               className="ml-2 w-24"
                               onClick={(e) => e.stopPropagation()}
+                              maxDecimals={0}
+                              value={resolution.newOrder || undefined}
+                              onChange={(order) => setConflictResolutions({
+                                ...conflictResolutions,
+                                [itemId]: { ...resolution, newOrder: order }
+                              })}
                             />
                           )}
                         </label>

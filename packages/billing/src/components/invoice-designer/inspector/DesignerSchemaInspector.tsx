@@ -1,5 +1,6 @@
 /* eslint-disable custom-rules/no-feature-to-feature-imports -- Invoice designer inspector uses shared expression-authoring utilities to enumerate template field bindings */
 import React, { useCallback, useMemo, useState } from 'react';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import ColorPicker from '@alga-psa/ui/components/ColorPicker';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -47,7 +48,6 @@ import {
 import {
   normalizeCssColor,
   normalizeCssLength,
-  normalizeNumber,
   normalizeString,
   normalizeStringLive,
 } from './normalizers';
@@ -478,21 +478,6 @@ const CssLengthStepperField: React.FC<CssLengthFieldProps> = ({
     () => parseCssLength(rawValue, { allowedUnits, defaultUnit }),
     [allowedUnits, defaultUnit, rawValue]
   );
-  const valueAsString = parsed.value === null ? '' : String(parsed.value);
-
-  const applyValue = (raw: string, commit: boolean) => {
-    const trimmed = raw.trim();
-    if (trimmed.length === 0) {
-      applyNormalized(path, undefined, commit);
-      return;
-    }
-    const numeric = Number(trimmed);
-    if (!Number.isFinite(numeric)) {
-      return;
-    }
-    applyNormalized(path, formatCssLength(numeric, parsed.unit), commit);
-  };
-
   const handleUnitChange = (nextUnit: CssLengthUnit) => {
     if (parsed.value === null) {
       return;
@@ -506,16 +491,16 @@ const CssLengthStepperField: React.FC<CssLengthFieldProps> = ({
         {label}
       </label>
       <div className="flex items-center gap-2">
-        <input
+        <NumericInput
           id={domId}
-          type="number"
-          className="h-10 w-full rounded-md border border-[rgb(var(--color-border-400))] bg-white px-3 py-2 text-[rgb(var(--color-text-900))] shadow-sm focus:border-transparent focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] dark:bg-[rgb(var(--color-card))]"
+          maxDecimals={4}
           step={getCssLengthStep(parsed.unit)}
-          value={valueAsString}
+          value={parsed.value}
           data-automation-id={`${domId}-value`}
-          onChange={(event) => applyValue(event.target.value, false)}
-          onBlur={(event) => applyValue(event.target.value, true)}
-          onWheel={(event) => (event.target as HTMLInputElement).blur()}
+          onChange={(value) => applyNormalized(path, formatCssLength(value, parsed.unit), false)}
+          onBlur={() => {
+            if (!parsed.isCustom) applyNormalized(path, formatCssLength(parsed.value, parsed.unit), true);
+          }}
         />
         <CustomSelect
           id={`${domId}-unit`}
@@ -555,35 +540,18 @@ const CssLengthBoxField: React.FC<CssLengthFieldProps> = ({
   // Sides are independent unless the author asks for one value on all sides;
   // the toggle's state is always visible (one input vs four).
   const [linked, setLinked] = useState(false);
-  // Drafts let a side be emptied while typing without disturbing the others.
-  const [drafts, setDrafts] = useState<Partial<Record<BoxSide | 'all', string>>>({});
 
   const sideValue = (side: BoxSide): number => parsed[side] ?? 0;
-  const displayValue = (key: BoxSide | 'all'): string => {
-    if (drafts[key] !== undefined) return drafts[key] as string;
-    const value = key === 'all' ? parsed.top : parsed[key];
-    return value === null ? '' : String(value);
-  };
 
   const write = (values: Record<BoxSide, number>, unit: CssLengthUnit, commit: boolean) => {
     applyNormalized(path, formatCssLengthBox(values, unit), commit);
   };
 
-  const handleChange = (key: BoxSide | 'all', raw: string, commit: boolean) => {
-    const trimmed = raw.trim();
-    const numeric = trimmed.length === 0 ? (commit ? 0 : null) : Number(trimmed);
-    if (commit) {
-      setDrafts((prev) => ({ ...prev, [key]: undefined }));
-    } else {
-      setDrafts((prev) => ({ ...prev, [key]: raw }));
-    }
-    if (numeric === null || !Number.isFinite(numeric)) {
-      return;
-    }
+  const writeSide = (key: BoxSide | 'all', value: number, commit: boolean) => {
     const current = { top: sideValue('top'), right: sideValue('right'), bottom: sideValue('bottom'), left: sideValue('left') };
     const next = key === 'all'
-      ? { top: numeric, right: numeric, bottom: numeric, left: numeric }
-      : { ...current, [key]: numeric };
+      ? { top: value, right: value, bottom: value, left: value }
+      : { ...current, [key]: value };
     write(next, parsed.unit, commit);
   };
 
@@ -614,16 +582,17 @@ const CssLengthBoxField: React.FC<CssLengthFieldProps> = ({
       <label className="block text-[10px] uppercase tracking-wide text-slate-500" htmlFor={`${domId}-${key}`}>
         {sideLabels[key]}
       </label>
-      <input
+      <NumericInput
         id={`${domId}-${key}`}
-        type="number"
-        className="h-9 w-full rounded-md border border-[rgb(var(--color-border-400))] bg-white px-2 py-1 text-[rgb(var(--color-text-900))] shadow-sm focus:border-transparent focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] dark:bg-[rgb(var(--color-card))]"
+        className="h-9"
+        maxDecimals={4}
         step={getCssLengthStep(parsed.unit)}
-        value={displayValue(key)}
+        value={key === 'all' ? parsed.top : parsed[key]}
         data-automation-id={`${domId}-${key}`}
-        onChange={(event) => handleChange(key, event.target.value, false)}
-        onBlur={(event) => handleChange(key, event.target.value, true)}
-        onWheel={(event) => (event.target as HTMLInputElement).blur()}
+        onChange={(value) => writeSide(key, value ?? 0, false)}
+        onBlur={() => {
+          if (!parsed.isCustom) writeSide(key, key === 'all' ? sideValue('top') : sideValue(key), true);
+        }}
       />
     </div>
   );
@@ -891,25 +860,19 @@ export const DesignerSchemaInspector: React.FC<Props> = ({ node, nodesById, tab 
 
     if (field.kind === 'number') {
       const value = resolveValue(field);
-      const valueAsString = typeof value === 'number' && Number.isFinite(value) ? String(value) : '';
+      const numericValue = typeof value === 'number' && Number.isFinite(value) ? value : undefined;
       return (
         <div key={field.id}>
           <label htmlFor={domId} className="text-xs text-slate-500 block mb-1">
             {renderFieldLabel(panel, field)}
           </label>
-          <Input
+          <NumericInput
             id={domId}
-            type="number"
+            maxDecimals={4}
             min={0}
-            value={valueAsString}
-            placeholder={examplePlaceholder(field.placeholder)}
-            onChange={(event) => {
-              applyNormalized(field.path, normalizeNumber(event.target.value), false);
-            }}
-            onBlur={(event) => {
-              applyNormalized(field.path, normalizeNumber(event.target.value), true);
-            }}
-            onWheel={(event) => (event.target as HTMLInputElement).blur()}
+            value={numericValue}
+            onChange={(number) => applyNormalized(field.path, number, false)}
+            onBlur={() => applyNormalized(field.path, numericValue, true)}
           />
         </div>
       );

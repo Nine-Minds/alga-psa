@@ -5,6 +5,7 @@ import { cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useOptionalI18n: () => undefined,
   useFormatters: () => ({
     formatCurrency: (value: number) => `$${Number(value ?? 0).toFixed(2)}`,
     formatDate: (value: string) => String(value),
@@ -244,7 +245,7 @@ describe('QuoteLineItemsEditor quote-currency price commit', () => {
 
   it.each([
     ['JPY', '0.4'],
-    ['CAD', '0x10'],
+    ['CAD', '0.005'],
   ])('keeps an unresolved item for invalid %s decimal input %j', (currency, value) => {
     const onChange = enterPrice(currency, value);
     expect(onChange).not.toHaveBeenCalled();
@@ -271,23 +272,21 @@ describe('QuoteLineItemsEditor fixed discount in the quote currency', () => {
     );
     fireEvent.click(document.getElementById('quote-line-toggle-discount') as HTMLButtonElement);
     fireEvent.change(document.getElementById('quote-discount-type') as HTMLSelectElement, { target: { value: 'fixed' } });
-    const amount = screen.container.querySelector('input[type="number"][min="0"]') as HTMLInputElement;
-    return { onChange, amount, commit: () => {
+    const amount = screen.container.querySelector('input[inputmode="decimal"]') as HTMLInputElement;
+    return { onChange, commit: () => {
       fireEvent.change(amount, { target: { value } });
       fireEvent.click(document.getElementById('quote-line-add-discount') as HTMLButtonElement);
     } };
   };
 
   it('commits a JPY 1700 fixed discount as 1700 yen with whole-yen input', () => {
-    const { onChange, amount, commit } = addFixedDiscount('JPY', '1700');
-    expect(amount.getAttribute('step')).toBe('1');
+    const { onChange, commit } = addFixedDiscount('JPY', '1700');
     commit();
     expect(onChange.mock.calls.at(-1)?.[0].at(-1)).toMatchObject({ is_discount: true, discount_type: 'fixed', unit_price: 1700 });
   });
 
   it.each(['CAD', 'USD'])('keeps cent precision for a %s fixed discount', (currency) => {
-    const { onChange, amount, commit } = addFixedDiscount(currency, '17.25');
-    expect(amount.getAttribute('step')).toBe('0.01');
+    const { onChange, commit } = addFixedDiscount(currency, '17.25');
     commit();
     expect(onChange.mock.calls.at(-1)?.[0].at(-1)).toMatchObject({ is_discount: true, discount_type: 'fixed', unit_price: 1725 });
   });

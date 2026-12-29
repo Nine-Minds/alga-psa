@@ -5,7 +5,8 @@ import { useTranslation } from 'react-i18next';
 import { Card } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
-import { Input } from '@alga-psa/ui/components/Input';
+import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { Label } from '@alga-psa/ui/components/Label';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Plus, Trash2 } from 'lucide-react';
@@ -220,14 +221,13 @@ export default function PhaseRateOverridesEditor({
               <Label htmlFor="billing-override-rate">
                 {t('billing.overrides.rate', 'Rate ({{currency}}/h)', { currency: resolvedCurrency })}
               </Label>
-              <Input
+              <CurrencyInput
                 id="billing-override-rate"
-                type="number"
-                min="0"
-                step="0.01"
-                value={rateText}
-                onChange={(e) => setRateText(e.target.value)}
                 placeholder={t('billing.overrides.ratePlaceholder', 'Leave blank to keep')}
+                currencyCode={resolvedCurrency}
+                min={0}
+                value={textToNumber(rateText)}
+                onChange={(rate) => setRateText(numberToText(rate))}
               />
             </div>
             <div>

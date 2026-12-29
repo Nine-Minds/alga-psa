@@ -10,6 +10,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Card, CardContent, CardHeader } from '@alga-psa/ui/components/Card';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
@@ -839,11 +840,11 @@ const UsageTracking: React.FC<UsageTrackingProps> = ({
               </div>
               <div>
                 <Label htmlFor="quantity-input">{t('usage.dialog.fields.quantity', { defaultValue: 'Quantity' })}</Label>
-                <Input
+                <NumericInput
                   id="quantity-input"
-                  type="number"
-                  value={newUsage.quantity}
-                  onChange={(e) => setNewUsage({ ...newUsage, quantity: Number(e.target.value) })}
+                  maxDecimals={6}
+                  value={Number(newUsage.quantity) || undefined}
+                  onChange={(quantity) => setNewUsage({ ...newUsage, quantity: quantity ?? 0 })}
                 />
               </div>
               <div>

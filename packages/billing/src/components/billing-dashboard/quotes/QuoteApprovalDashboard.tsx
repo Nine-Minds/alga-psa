@@ -1,11 +1,11 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Alert, AlertDescription, AlertTitle } from '@alga-psa/ui/components/Alert';
 import BackNav from '@alga-psa/ui/components/BackNav';
 import { Switch } from '@alga-psa/ui/components/Switch';
-import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import ClientNameCell from '@alga-psa/ui/components/ClientNameCell';
@@ -51,7 +51,8 @@ const QuoteApprovalDashboard: React.FC<QuoteApprovalDashboardProps> = ({ embedde
   const [emailLinkReviewEnabled, setEmailLinkReviewEnabled] = useState(true);
   // Saved lifetime (null = default) and the text currently in the input.
   const [savedLifetimeHours, setSavedLifetimeHours] = useState<number | null>(null);
-  const [lifetimeInput, setLifetimeInput] = useState('');
+  const [lifetimeHours, setLifetimeHours] = useState<number | null>(null);
+  const lifetimeHoursRef = useRef<number | null>(null);
 
   useEffect(() => {
     void loadQuotes(statusFilter);
@@ -94,13 +95,11 @@ const QuoteApprovalDashboard: React.FC<QuoteApprovalDashboardProps> = ({ embedde
       setIsSoleApprover(result.currentUserIsSoleApprover === true);
       setEmailLinkReviewEnabled(result.emailLinkReview?.enabled !== false);
       setSavedLifetimeHours(result.emailLinkReview?.linkLifetimeHours ?? null);
-      setLifetimeInput(result.emailLinkReview?.linkLifetimeHours?.toString() ?? '');
+      setLifetimeHours(result.emailLinkReview?.linkLifetimeHours ?? null);
     }
   };
 
-  const saveEmailLinkReview = async (enabled: boolean, lifetimeText: string) => {
-    const trimmed = lifetimeText.trim();
-    const hours = trimmed === '' ? null : Number(trimmed);
+  const saveEmailLinkReview = async (enabled: boolean, hours: number | null) => {
     try {
       setIsSavingSettings(true);
       const result = await updateQuoteEmailLinkReviewSettings({ enabled, linkLifetimeHours: hours });
@@ -109,11 +108,11 @@ const QuoteApprovalDashboard: React.FC<QuoteApprovalDashboardProps> = ({ embedde
       }
       setEmailLinkReviewEnabled(result.enabled);
       setSavedLifetimeHours(result.linkLifetimeHours);
-      setLifetimeInput(result.linkLifetimeHours?.toString() ?? '');
+      setLifetimeHours(result.linkLifetimeHours);
       setError(null);
     } catch (settingsError) {
       // Roll the inputs back to what is saved.
-      setLifetimeInput(savedLifetimeHours?.toString() ?? '');
+      setLifetimeHours(savedLifetimeHours);
       setError(settingsError instanceof Error ? settingsError.message : t('quoteApproval.errors.settings', {
         defaultValue: 'Failed to update quote approval settings',
       }));
@@ -227,7 +226,7 @@ const QuoteApprovalDashboard: React.FC<QuoteApprovalDashboardProps> = ({ embedde
           <Switch
             id="quote-email-link-review-switch"
             checked={emailLinkReviewEnabled}
-            onCheckedChange={(checked) => void saveEmailLinkReview(checked, lifetimeInput)}
+            onCheckedChange={(checked) => void saveEmailLinkReview(checked, lifetimeHours)}
             disabled={isSavingSettings}
           />
           <label htmlFor="quote-email-link-review-switch" className="text-sm font-medium text-foreground">
@@ -238,23 +237,26 @@ const QuoteApprovalDashboard: React.FC<QuoteApprovalDashboardProps> = ({ embedde
         </div>
         {emailLinkReviewEnabled && (
           <div className="max-w-[260px]">
-            <Input
+            <NumericInput
               id="quote-email-link-review-lifetime"
-              type="number"
-              min={24}
-              max={2160}
-              step={1}
               label={t('quoteApproval.emailLinkReview.lifetimeLabel', { defaultValue: 'Link lifetime (hours)' })}
               placeholder={t('quoteApproval.emailLinkReview.lifetimePlaceholder', {
                 defaultValue: 'Default: until the quote expires',
               })}
-              value={lifetimeInput}
               disabled={isSavingSettings}
-              onChange={(event) => setLifetimeInput(event.target.value)}
               onBlur={() => {
-                if (lifetimeInput.trim() !== (savedLifetimeHours?.toString() ?? '')) {
-                  void saveEmailLinkReview(emailLinkReviewEnabled, lifetimeInput);
+                // The ref already has the bounds the field applied as it was left.
+                if (lifetimeHoursRef.current !== savedLifetimeHours) {
+                  void saveEmailLinkReview(emailLinkReviewEnabled, lifetimeHoursRef.current);
                 }
+              }}
+              maxDecimals={0}
+              min={24}
+              max={2160}
+              value={lifetimeHours ?? undefined}
+              onChange={(hours) => {
+                lifetimeHoursRef.current = hours ?? null;
+                setLifetimeHours(hours ?? null);
               }}
             />
             <p className="mt-label text-xs text-muted-foreground">

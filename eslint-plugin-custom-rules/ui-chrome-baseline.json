@@ -360,9 +360,6 @@
   "packages/billing/src/components/billing-dashboard/ContractLineDialog.tsx": {
     "ui-raw-button": 1
   },
-  "packages/billing/src/components/billing-dashboard/CreditApplicationUI.tsx": {
-    "ui-raw-number-field": 2
-  },
   "packages/billing/src/components/billing-dashboard/InvoiceAnnotations.tsx": {
     "ui-raw-button": 1
   },
@@ -372,25 +369,12 @@
   "packages/billing/src/components/billing-dashboard/InvoicingHub.tsx": {
     "ui-list-spacing": 6
   },
-  "packages/billing/src/components/billing-dashboard/LineItem.tsx": {
-    "ui-raw-number-field": 8
-  },
-  "packages/billing/src/components/billing-dashboard/ManualInvoices.tsx": {
-    "ui-raw-number-field": 1
-  },
-  "packages/billing/src/components/billing-dashboard/PropertyEditor.tsx": {
-    "ui-raw-number-field": 1
-  },
   "packages/billing/src/components/billing-dashboard/RecurringServicePeriodsTab.tsx": {
     "ui-list-spacing": 15,
     "ui-raw-button": 3
   },
-  "packages/billing/src/components/billing-dashboard/UsagePeriodTotalQuickEntry.tsx": {
-    "ui-raw-number-field": 1
-  },
   "packages/billing/src/components/billing-dashboard/UsageTracking.tsx": {
-    "ui-list-spacing": 11,
-    "ui-raw-number-field": 2
+    "ui-list-spacing": 11
   },
   "packages/billing/src/components/billing-dashboard/accounting/AccountingExportsTab.tsx": {
     "ui-list-spacing": 27
@@ -435,9 +419,6 @@
   "packages/billing/src/components/billing-dashboard/contracts/wizard-steps/BucketPoolDraftEditor.tsx": {
     "ui-raw-button": 2
   },
-  "packages/billing/src/components/billing-dashboard/documents/DocumentTemplateEditor.tsx": {
-    "ui-raw-number-field": 2
-  },
   "packages/billing/src/components/billing-dashboard/documents/DocumentTemplatesPage.tsx": {
     "ui-list-spacing": 3
   },
@@ -447,12 +428,6 @@
   "packages/billing/src/components/billing-dashboard/payments/AlgaPayPaymentsTab.tsx": {
     "ui-list-spacing": 2
   },
-  "packages/billing/src/components/billing-dashboard/quotes/QuoteApprovalDashboard.tsx": {
-    "ui-raw-number-field": 1
-  },
-  "packages/billing/src/components/billing-dashboard/quotes/QuoteDocumentTemplateEditor.tsx": {
-    "ui-raw-number-field": 2
-  },
   "packages/billing/src/components/billing-dashboard/quotes/QuoteDocumentTemplatesPage.tsx": {
     "ui-list-spacing": 3
   },
@@ -460,8 +435,7 @@
     "ui-raw-button": 1
   },
   "packages/billing/src/components/billing-dashboard/quotes/QuoteLineItemsEditor.tsx": {
-    "ui-raw-button": 2,
-    "ui-raw-number-field": 1
+    "ui-raw-button": 2
   },
   "packages/billing/src/components/billing-dashboard/quotes/QuoteSendRecipientsField.tsx": {
     "ui-raw-button": 2
@@ -481,19 +455,11 @@
   "packages/billing/src/components/billing-dashboard/reports/SpendByBillingProfileReport.tsx": {
     "ui-raw-button": 1
   },
-  "packages/billing/src/components/hour-blocks/AdjustHourBlockDialog.tsx": {
-    "ui-raw-number-field": 1
-  },
-  "packages/billing/src/components/hour-blocks/GrantHourBlockDialog.tsx": {
-    "ui-raw-number-field": 2
-  },
   "packages/billing/src/components/invoice-designer/DesignerShell.tsx": {
-    "ui-raw-button": 11,
-    "ui-raw-number-field": 3
+    "ui-raw-button": 11
   },
   "packages/billing/src/components/invoice-designer/inspector/DesignerSchemaInspector.tsx": {
-    "ui-raw-button": 8,
-    "ui-raw-number-field": 3
+    "ui-raw-button": 8
   },
   "packages/billing/src/components/invoice-designer/inspector/NodeOverridesSummary.tsx": {
     "ui-raw-button": 1
@@ -516,27 +482,11 @@
   "packages/billing/src/components/invoice-designer/palette/OutlineView.tsx": {
     "ui-raw-button": 1
   },
-  "packages/billing/src/components/invoice-designer/toolbar/DesignerToolbar.tsx": {
-    "ui-raw-number-field": 3
-  },
-  "packages/billing/src/components/project-billing/BillingSetupWizard.tsx": {
-    "ui-raw-number-field": 2
-  },
-  "packages/billing/src/components/project-billing/CapPanel.tsx": {
-    "ui-raw-number-field": 1
-  },
   "packages/billing/src/components/project-billing/PhaseRateOverridesEditor.tsx": {
-    "ui-raw-button": 1,
-    "ui-raw-number-field": 1
-  },
-  "packages/billing/src/components/project-billing/ProjectBillingView.tsx": {
-    "ui-raw-number-field": 1
+    "ui-raw-button": 1
   },
   "packages/billing/src/components/project-billing/ProjectMaterialsCard.tsx": {
     "ui-raw-button": 1
-  },
-  "packages/billing/src/components/project-billing/ScheduleEntryDialog.tsx": {
-    "ui-raw-number-field": 2
   },
   "packages/billing/src/components/project-billing/ScheduleTable.tsx": {
     "ui-raw-button": 3
@@ -544,15 +494,6 @@
   "packages/billing/src/components/reports/ArAgingReport.tsx": {
     "ui-page-heading": 1,
     "ui-raw-button": 1
-  },
-  "packages/billing/src/components/settings/billing/CostRatesSettings.tsx": {
-    "ui-raw-number-field": 1
-  },
-  "packages/billing/src/components/settings/billing/CreditExpirationSettings.tsx": {
-    "ui-raw-number-field": 1
-  },
-  "packages/billing/src/components/settings/billing/PaymentTermEditor.tsx": {
-    "ui-raw-number-field": 1
   },
   "packages/billing/src/components/settings/billing/PriceChangeRolloutDialog.tsx": {
     "ui-raw-button": 1
@@ -563,23 +504,14 @@
   "packages/billing/src/components/settings/billing/QuickAddProduct.tsx": {
     "ui-raw-button": 1
   },
-  "packages/billing/src/components/settings/billing/QuickAddService.tsx": {
-    "ui-raw-number-field": 4
-  },
-  "packages/billing/src/components/settings/billing/QuoteSettings.tsx": {
-    "ui-raw-number-field": 1
-  },
   "packages/billing/src/components/settings/billing/ServiceCatalogManager.tsx": {
-    "ui-list-spacing": 23,
-    "ui-raw-number-field": 4
+    "ui-list-spacing": 23
   },
   "packages/billing/src/components/settings/billing/ServiceCategoriesSettings.tsx": {
-    "ui-list-spacing": 24,
-    "ui-raw-number-field": 2
+    "ui-list-spacing": 24
   },
   "packages/billing/src/components/settings/billing/ServiceTypeSettings.tsx": {
-    "ui-list-spacing": 24,
-    "ui-raw-number-field": 4
+    "ui-list-spacing": 24
   },
   "packages/billing/src/components/settings/tax/CatalogTaxRateBackfill.tsx": {
     "ui-settings-group": 3
@@ -588,14 +520,10 @@
     "ui-settings-group": 5
   },
   "packages/billing/src/components/settings/tax/TaxComponentEditor.tsx": {
-    "ui-raw-number-field": 4,
     "ui-settings-group": 2
   },
   "packages/billing/src/components/settings/tax/TaxHolidayManager.tsx": {
     "ui-settings-group": 1
-  },
-  "packages/billing/src/components/settings/tax/TaxRateDialog.tsx": {
-    "ui-raw-number-field": 2
   },
   "packages/billing/src/components/settings/tax/TaxRegionsAndRates.tsx": {
     "ui-settings-group": 2
@@ -604,7 +532,6 @@
     "ui-settings-group": 5
   },
   "packages/billing/src/components/settings/tax/TaxThresholdEditor.tsx": {
-    "ui-raw-number-field": 7,
     "ui-settings-group": 2
   },
   "packages/billing/src/components/tax/TaxSettingsForm.tsx": {

@@ -18,6 +18,7 @@ import { MoreVertical, PlusCircle, Info } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
@@ -483,19 +484,15 @@ export function TaxComponentEditor({ taxRateId, isReadOnly = false }: TaxCompone
                 name="rate"
                 control={form.control}
                 render={({ field }) => (
-                  <Input
+                  <NumericInput
                     id="tax-component-rate-field"
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    max="100"
-                    placeholder={t('tax.components.fields.rate.placeholder', {
-                      defaultValue: 'e.g., 10'
-                    })}
-                    value={field.value}
-                    onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
                     disabled={isSubmitting}
                     aria-invalid={form.formState.errors.rate ? "true" : "false"}
+                    maxDecimals={0}
+                    min={0}
+                    max={100}
+                    value={field.value}
+                    onChange={(rate) => field.onChange(rate ?? 0)}
                   />
                 )}
               />
@@ -514,17 +511,14 @@ export function TaxComponentEditor({ taxRateId, isReadOnly = false }: TaxCompone
                 name="sequence"
                 control={form.control}
                 render={({ field }) => (
-                  <Input
+                  <NumericInput
                     id="tax-component-sequence-field"
-                    type="number"
-                    min="1"
-                    placeholder={t('tax.components.fields.sequence.placeholder', {
-                      defaultValue: 'e.g., 1'
-                    })}
-                    value={field.value}
-                    onChange={(e) => field.onChange(parseInt(e.target.value) || 1)}
                     disabled={isSubmitting}
                     aria-invalid={form.formState.errors.sequence ? "true" : "false"}
+                    maxDecimals={0}
+                    min={1}
+                    value={field.value}
+                    onChange={(sequence) => field.onChange(sequence || 1)}
                   />
                 )}
               />
