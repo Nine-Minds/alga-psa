@@ -612,6 +612,12 @@ async function assertProjectMutationAllowed(
     }
 }
 
+/** The refusals a project authorization decision or tag target check raises. Anything else is a fault. */
+function isProjectAccessDenial(error: unknown): boolean {
+    return error instanceof Error
+        && (error.message === 'Project not found' || error.message.startsWith('Permission denied:'));
+}
+
 async function getTenantTask(
     trx: Knex.Transaction,
     tenant: string,
@@ -3375,7 +3381,7 @@ export const bulkAddTagsToTasks = withAuth(async (
     console.warn('[bulkAddTagsToTasks] Failed to load existing tags for dedupe:', error);
   }
 
-  const unauthorizedIds = new Set<string>();
+  const refusedTasks = new Map<string, string>();
   let appliedByEntity: Record<string, string[]> = {};
   try {
     const result = await withTransaction(knex, async (trx: Knex.Transaction) => {
@@ -3383,33 +3389,65 @@ export const bulkAddTagsToTasks = withAuth(async (
       // task IDs from projects the caller can't read. Authorize each task's
       // project (resolved once per distinct project, not per task) the same way
       // every other task mutation here does, and drop tasks that fail.
-      const taskProjectQuery = tenantScopedTable(trx, 'project_tasks as pt', tenant);
-      tenantDb(trx, tenant).tenantJoin(taskProjectQuery, 'project_phases as pp', 'pt.phase_id', 'pp.phase_id');
-      const taskProjectRows = await taskProjectQuery
-        .whereIn('pt.task_id', validIds)
-        .select<Array<{ task_id: string; project_id: string }>>('pt.task_id', 'pp.project_id');
-      const projectIdByTask = new Map(taskProjectRows.map((row) => [row.task_id, row.project_id]));
+      const readTaskOwners = async () => {
+        const query = tenantScopedTable(trx, 'project_tasks as pt', tenant);
+        tenantDb(trx, tenant).tenantJoin(query, 'project_phases as pp', 'pt.phase_id', 'pp.phase_id');
+        const rows = await query
+          .whereIn('pt.task_id', validIds)
+          .select<Array<{ task_id: string; phase_id: string; project_id: string }>>('pt.task_id', 'pt.phase_id', 'pp.project_id');
+        return new Map(rows.map((row) => [row.task_id, row]));
+      };
+      const initialOwners = await readTaskOwners();
 
       // Each check locks its project row, so take them in the order every other writer uses, not the order the
       // tasks were submitted in. One check per project keeps a denial from failing the other projects' tasks.
       const projectAllowed = new Map<string, boolean>();
-      for (const projectId of [...new Set(projectIdByTask.values())].map((id) => id.toLowerCase()).sort()) {
+      for (const projectId of [...new Set([...initialOwners.values()].map((owner) => owner.project_id.toLowerCase()))].sort()) {
         try {
           await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, [projectId], [
             { resource: 'project_tasks', fields: ['tags'] },
           ]);
           projectAllowed.set(projectId, true);
-        } catch {
+        } catch (error) {
+          if (!isProjectAccessDenial(error)) throw error;
           projectAllowed.set(projectId, false);
         }
       }
 
-      const authorizedIds: string[] = [];
+      // A task can move or be deleted while the project locks are awaited, so ownership is read again under them.
+      // A task that left its authorized project is refused even if this request also holds its new one.
+      const currentOwners = await readTaskOwners();
+      const owned: Array<{ taskId: string; phaseId: string; projectId: string }> = [];
       for (const taskId of validIds) {
-        const projectId = projectIdByTask.get(taskId);
-        if (projectId && projectAllowed.get(projectId.toLowerCase())) authorizedIds.push(taskId);
-        else unauthorizedIds.add(taskId);
+        const initial = initialOwners.get(taskId);
+        const current = currentOwners.get(taskId);
+        if (!initial || !current || current.project_id !== initial.project_id) {
+          refusedTasks.set(taskId, 'Task not found');
+        } else if (!projectAllowed.get(current.project_id.toLowerCase())) {
+          refusedTasks.set(taskId, 'Permission denied: Cannot update project tasks');
+        } else {
+          owned.push({ taskId, phaseId: current.phase_id, projectId: current.project_id });
+        }
       }
+
+      // Same order as lockTaskPhases and lockTaskInPhase, but a mismatch refuses that task, not the batch.
+      const lockedPhases = new Set<string>();
+      const phaseProjects = new Map(owned.map((owner) => [owner.phaseId, owner.projectId]));
+      for (const [phaseId, projectId] of [...phaseProjects].sort(([a], [b]) => a.localeCompare(b))) {
+        const phase = await tenantScopedTable(trx, 'project_phases', tenant)
+          .where({ phase_id: phaseId, project_id: projectId })
+          .forUpdate().first('phase_id');
+        if (phase) lockedPhases.add(phaseId);
+      }
+      const lockedTasks = new Set<string>();
+      for (const { taskId, phaseId } of [...owned].sort((a, b) => a.taskId.localeCompare(b.taskId))) {
+        const task = lockedPhases.has(phaseId) && await tenantScopedTable(trx, 'project_tasks', tenant)
+          .where({ task_id: taskId, phase_id: phaseId })
+          .forUpdate().first('task_id');
+        if (task) lockedTasks.add(taskId);
+        else refusedTasks.set(taskId, 'Task not found');
+      }
+      const authorizedIds = owned.map((owner) => owner.taskId).filter((taskId) => lockedTasks.has(taskId));
 
       if (authorizedIds.length === 0) {
         return { appliedByEntity: {} as Record<string, string[]> };
@@ -3425,6 +3463,8 @@ export const bulkAddTagsToTasks = withAuth(async (
     appliedByEntity = result.appliedByEntity;
   } catch (error: unknown) {
     console.error('Failed to add tags to project tasks:', error);
+    // The tag writer refuses a whole batch over one target it may not write. Faults reach the caller.
+    if (!isProjectAccessDenial(error)) throw error;
     const message = 'Failed to add tags to tasks. Please refresh and try again.';
     // The whole batch shares one transaction, so a throw fails every valid task;
     // keep the not-found entries already collected above.
@@ -3435,8 +3475,9 @@ export const bulkAddTagsToTasks = withAuth(async (
   }
 
   for (const taskId of validIds) {
-    if (unauthorizedIds.has(taskId)) {
-      failed.push({ taskId, message: 'Permission denied: Cannot update project tasks' });
+    const refusal = refusedTasks.get(taskId);
+    if (refusal) {
+      failed.push({ taskId, message: refusal });
       continue;
     }
     const existingLower = new Set((existingByTask.get(taskId) ?? []).map((t) => t.toLowerCase()));

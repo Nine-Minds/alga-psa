@@ -131,6 +131,8 @@ function setResponseMask(userId: string, closedFields: NonNullable<BuiltinRuleRe
 afterEach(async () => {
   unregisterBuiltinRuleResolver(responseMaskResolverId);
   vi.restoreAllMocks();
+  // A queued implementation a test never reached must not leak into the next.
+  vi.mocked(bulkApplyTagsToEntities).mockReset();
   if (testState.trx && !testState.trx.isCompleted()) await testState.trx.rollback();
   testState.trx = null;
   globalThis.__algaAuthorizationKernelSingleton = undefined;
@@ -1561,14 +1563,167 @@ describe('project authorization acceptance against persisted records', () => {
     expect(await childRows(table, f)).toEqual(before);
   });
 
+  const richText = JSON.stringify([{ type: 'paragraph', content: [{ type: 'text', text: 'Stored editor content', styles: {} }] }]);
+  const seedRichText = (f: Awaited<ReturnType<typeof apiFixture>>) =>
+    childRows('project_tasks', f).update({ description: 'Stored markdown', description_rich_text: richText });
+
+  it.each(['read', 'update'] as const)('T013 refuses a description edit that would clear editor content a %s rule hides', async action => {
+    const f = await apiFixture();
+    await seedRichText(f);
+    await assignProjectRule(f.userId, ['project_tasks.description_rich_text'], [f.foreignClientId], action);
+    const before = await childRows('project_tasks', f);
+
+    const response = await childWrite('task update', { task_name: 'Refused', description: 'Replacement' }, f);
+
+    expect(response.status, await response.text()).toBe(403);
+    expect(await childRows('project_tasks', f)).toEqual(before);
+  });
+
+  it.each(['read', 'update'] as const)('T013 saves edits that keep editor content a %s rule hides', async action => {
+    const f = await apiFixture();
+    await seedRichText(f);
+    await assignProjectRule(f.userId, ['project_tasks.description_rich_text'], [f.foreignClientId], action);
+
+    for (const body of [{ task_name: 'Visible edit' }, { description: 'Stored markdown' }]) {
+      const response = await childWrite('task update', body, f);
+      expect(response.status, await response.text()).toBe(200);
+    }
+
+    expect(await childRows('project_tasks', f).first()).toMatchObject({
+      task_name: 'Visible edit', description: 'Stored markdown', description_rich_text: richText,
+    });
+  });
+
+  it('T013 lets an unrestricted description edit replace stored editor content', async () => {
+    const f = await apiFixture();
+    await seedRichText(f);
+
+    const response = await childWrite('task update', { description: 'Replacement' }, f);
+
+    expect(response.status, await response.text()).toBe(200);
+    expect(await childRows('project_tasks', f).first())
+      .toMatchObject({ description: 'Replacement', description_rich_text: null });
+  });
+
   it('T013 does not count the cleared editor content as a field the REST caller sent', async () => {
     const f = await apiFixture();
+    await childRows('project_tasks', f).update({ description_rich_text: null });
     await assignProjectRule(f.userId, ['project_tasks.description_rich_text'], [f.foreignClientId]);
 
     const response = await childWrite('task update', { description: 'Visible markdown' }, f);
 
     expect(response.status, await response.text()).toBe(200);
     expect(await childRows('project_tasks', f).first()).toMatchObject({ description: 'Visible markdown' });
+  });
+
+  async function taggedTaskIds(conn: Knex | Knex.Transaction, taskIds: string[]) {
+    const rows = await conn('tag_mappings').where({ tenant }).whereIn('tagged_id', taskIds).select('tagged_id');
+    return rows.map(row => row.tagged_id as string).sort();
+  }
+
+  async function useRealTagWriter() {
+    testState.permissions.add('tag:create');
+    const actual = await vi.importActual<typeof import('@alga-psa/tags/actions/tagActions')>('@alga-psa/tags/actions/tagActions');
+    vi.mocked(bulkApplyTagsToEntities).mockImplementationOnce(actual.bulkApplyTagsToEntities as never);
+  }
+
+  it.each(['another project in scope', 'a project out of scope'])(
+    'bulk tagging rechecks ownership after waiting when a task moves to %s', async destination => {
+      const f = await fixture(` bulk recheck ${destination}`);
+      const staying = await createTask(f.phaseId, 'Staying task');
+      const deleted = await createTask(f.phaseId, 'Deleted task');
+      const rephased = await createTask(f.phaseId, 'Rephased task');
+      const laterPhaseId = await createPhase(f.projectId, 'Later phase', 2);
+      testState.user = { user_id: f.userId, user_type: 'internal', roles: [] };
+      await assignProjectRule(f.userId, [], destination === 'a project out of scope'
+        ? [f.clientId] : [f.clientId, f.foreignClientId]);
+      await useRealTagWriter();
+      await commitFixtureForContention();
+
+      const holder = await knex.transaction();
+      const writer = await knex.transaction();
+      let edit: ReturnType<typeof bulkAddTagsToTasks> | undefined;
+      try {
+        await holder.raw("SET LOCAL statement_timeout = '5s'");
+        await writer.raw("SET LOCAL statement_timeout = '5s'");
+        await holder('projects').where({ tenant, project_id: f.projectId }).forUpdate().first();
+        testState.trx = writer;
+        // Asking for a task of the destination too means that project is authorized and locked for this request.
+        const alsoAsked = destination === 'another project in scope' ? [f.foreignTaskId] : [];
+        const ids = [f.taskId, staying, deleted, rephased, ...alsoAsked];
+        const pending = await waitForProjectLock(holder, writer, () => (edit = bulkAddTagsToTasks(ids, ['Recheck'])));
+        await holder('project_tasks').where({ tenant, task_id: f.taskId }).update({ phase_id: f.foreignPhaseId });
+        await holder('project_tasks').where({ tenant, task_id: rephased }).update({ phase_id: laterPhaseId });
+        await holder('project_tasks').where({ tenant, task_id: deleted }).delete();
+        await holder.commit();
+
+        const outcome = await pending.result;
+        if ('error' in outcome) throw outcome.error;
+        expect(outcome.value).toEqual({
+          updatedIds: [staying, rephased, ...alsoAsked],
+          failed: [{ taskId: f.taskId, message: 'Task not found' }, { taskId: deleted, message: 'Task not found' }],
+        });
+        await writer.commit();
+        expect(await taggedTaskIds(knex, ids)).toEqual([staying, rephased, ...alsoAsked].sort());
+      } finally {
+        if (!holder.isCompleted()) await holder.rollback();
+        await edit?.catch(() => undefined);
+        if (!writer.isCompleted()) await writer.rollback();
+      }
+    }, 15000);
+
+  it.each(['project', 'tag writer'])('bulk tagging rejects with the original %s fault and writes nothing', async source => {
+    const f = await fixture(` bulk fault ${source}`);
+    testState.user = { user_id: f.userId, user_type: 'internal', roles: [] };
+    await useRealTagWriter();
+    const fault = new Error('Authorization rule lookup unavailable');
+    const ids = [f.taskId, f.foreignTaskId];
+    if (source === 'project') {
+      // The first project passes, so a swallowed fault for the second would still tag the first.
+      const failing = [f.projectId, f.foreignProjectId].sort()[1];
+      const failingClientId = failing === f.projectId ? f.clientId : f.foreignClientId;
+      registerBuiltinRuleResolver({
+        id: responseMaskResolverId,
+        appliesTo: ({ subject, resource }) => subject.userId === f.userId && resource.type === 'project',
+        resolveRules: ({ record }) => {
+          if (record?.clientId === failingClientId) throw fault;
+          return [];
+        },
+      });
+    } else {
+      vi.mocked(bulkApplyTagsToEntities).mockReset().mockImplementationOnce(async () => { throw fault; });
+    }
+
+    await expect(bulkAddTagsToTasks(ids, ['Faulted'])).rejects.toBe(fault);
+
+    expect(await taggedTaskIds(trx(), ids)).toEqual([]);
+  });
+
+  it('bulk tagging reports a refusal from the tag writer as a failure', async () => {
+    const f = await fixture(' bulk refusal');
+    testState.user = { user_id: f.userId, user_type: 'internal', roles: [] };
+    vi.mocked(bulkApplyTagsToEntities).mockImplementationOnce(async () => {
+      throw new Error("Permission denied: You don't have permission to update this project task");
+    });
+
+    await expect(bulkAddTagsToTasks([f.taskId], ['Refused'])).resolves.toEqual({
+      updatedIds: [],
+      failed: [{ taskId: f.taskId, message: 'Failed to add tags to tasks. Please refresh and try again.' }],
+    });
+  });
+
+  it('bulk tagging still tags the other projects when one is denied', async () => {
+    const f = await fixture(' bulk denial');
+    testState.user = { user_id: f.userId, user_type: 'internal', roles: [] };
+    await assignProjectRule(f.userId, [], [f.clientId]);
+    await useRealTagWriter();
+
+    await expect(bulkAddTagsToTasks([f.foreignTaskId, f.taskId], ['Partial'])).resolves.toEqual({
+      updatedIds: [f.taskId],
+      failed: [{ taskId: f.foreignTaskId, message: 'Permission denied: Cannot update project tasks' }],
+    });
+
+    expect(await taggedTaskIds(trx(), [f.taskId, f.foreignTaskId])).toEqual([f.taskId]);
   });
 
   it('bulk tagging locks projects in one order whatever order the tasks arrive in', async () => {

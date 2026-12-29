@@ -1041,8 +1041,13 @@ export class ProjectService extends BaseService<IProject> {
           const stored = await scopedTable(trx, context.tenant, 'project_tasks')
             .where({ task_id: taskId })
             .forUpdate()
-            .first('description');
+            .first('description', 'description_rich_text');
           if (stored && stored.description === patch.description) delete patch.description_rich_text;
+          // The caller need not have named the editor content for this write to overwrite it.
+          if (stored?.description_rich_text != null && patch.description_rich_text !== undefined
+            && patch.description_rich_text !== stored.description_rich_text) {
+            assertSubmittedFieldsWritable(gate ? [gate.readable, gate.writable] : [], 'project_tasks', ['description_rich_text']);
+          }
         }
 
         const { before, task } = await updateProjectTask(trx, context.tenant, { userId: context.userId }, {

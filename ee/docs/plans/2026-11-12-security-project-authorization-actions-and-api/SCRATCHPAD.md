@@ -585,10 +585,9 @@ The first CI run after the merge failed `Check for new circular dependencies` an
 
 ### Related gaps seen and left alone
 
-- `bulkAddTagsToTasks` resolves each task's project before taking the lock and does not recheck it afterwards.
-- Its authorization `catch` also turns a database error into a per-task denial.
 - REST and server-action project creation check the candidate client and assignee and do not check field redactions.
-- A mask on `project_tasks.description_rich_text` alone does not stop a REST `description` edit from clearing the stored editor content.
+
+The other three gaps first listed here (the bulk-tag ownership recheck, its authorization `catch`, and the REST description edit that cleared masked editor content) are fixed; see "Bulk-tag recheck and derived rich-text clears".
 
 ### Still outstanding
 
@@ -618,3 +617,13 @@ On the merge commit `d1a4f0406a`:
 - The unit files that failed in CI, plus the permission and read coverage contracts, passed 294.
 - Typecheck and build for authorization and projects, the server typecheck, `test:nx` (19) and the cycle check passed.
 - The full server unit and integration suites were left to CI.
+
+## Bulk-tag recheck and derived rich-text clears
+
+This round started at `5a2bc6c24a`.
+
+- `bulkAddTagsToTasks` reads each task's phase and project again once every project lock is held, then locks the allowed tasks' phases and tasks in sorted order. A task that was deleted or changed project fails as `Task not found`, including when the request also holds the destination project. A phase change inside the project is still tagged. The loop is inline because `lockTaskPhases` and `lockTaskInPhase` throw for the whole batch.
+- Only `Project not found` and `Permission denied:` errors become per-task results, or a batch failure when the tag writer refuses a target. Other errors, including rule-lookup faults, reach the caller and roll the batch back.
+- `updateTaskWithDecisions` returns 403 when a write would replace non-null stored `description_rich_text` that the admitting decisions hide. The field stays out of the controller's `submittedFields`, so an edit of a task with no stored editor content still saves.
+
+The six PostgreSQL suites passed 373 cases, the 362 above plus 11. The mutation suite has 142 and passed five further runs in a row. With the two source fixes removed, six new cases failed: both description refusals, both moved-task rechecks and both original-fault cases. The other new cases are controls for behaviour that already held. The projects package passed 1,287, the project REST server unit files 804, and the projects typecheck and build and the server typecheck passed. The standalone CE Turbopack build and live app checks were not run.

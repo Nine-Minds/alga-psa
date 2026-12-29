@@ -48,7 +48,7 @@ vi.mock('@alga-psa/db', () => ({
         },
         then(resolve: (rows: unknown[]) => unknown, reject: (error: unknown) => unknown) {
           const rows = table === 'project_tasks' && alias === 'pt'
-            ? [{ task_id: 'task1', project_id: 'p1' }]
+            ? [{ task_id: 'task1', phase_id: 'phase1', project_id: 'p1' }]
             : table === 'project_tasks'
               ? [{ task_id: 'task1' }]
               : [];
