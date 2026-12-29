@@ -541,6 +541,7 @@ export const getContractLineServicesWithConfigurations = withAuth(async (
       return results;
     }
 
+  await assertContractLineClientScope(trx, tenant, user, contractLineId);
   const pricingDate = effectiveDate
     ? await resolveUnitPricingViewDate({ trx, tenant, contractLineId, asOf: effectiveDate })
     : undefined;
