@@ -1166,6 +1166,25 @@ lost it, and declares its kind when it is not short text. Checkbox and menu colu
   the service period is the first to hide; before, all columns showed and the button was cut.
 - `EntraClientsTab` hides "Users" in Polish and Afrikaans with 1118 px when the directory is shared.
 
+A column that declares nothing counts as short text and narrows to 96 px before a column hides. In a
+full table that cut badges and dates, and in a right-aligned cell the first digits of an amount: sales
+orders at 1440 px showed ".00" for "$846.00 Ready". On 2026-12-29 the badge, date and amount columns of
+the lists with wide row buttons, and of other lists with many columns, got their kind. They keep their
+content and hide in their order; the text columns narrow as before.
+
+- These lists changed: the inventory managers, write-offs and ghost usage; drafts, quotes and quote
+  approvals; contracts, renewals, contract, profitability and spend reports; credits, hour blocks and
+  the invoicing history; a client's contracts and invoices; assets and checkouts; the client portal's
+  devices; the opportunity pipeline; campaigns, content and posts; time sheet approvals; co-managed
+  tickets; recurring tickets and ticket templates; workflow schedules, service principal keys and
+  Salesbuildr orders. The row of each table below says "some".
+- `Projects` declares the kind of every column and no width. At 1440 px it shows 8 columns; Created and
+  Contact are hidden. The name has 260 px, and numbers, statuses and dates are whole. A status that is
+  too long ends in "…".
+- Right-aligned groups in a cell that is too narrow lose their end, not their beginning, on every table.
+- Tag cells are measured with their chips and buttons: `TagManager` shows new tags and passed permissions
+  in the render that brings them, and `ClientsList` and `Projects` pass `cellsLoading` until both are there.
+
 Left as it is:
 
 - Columns that declare both a px width and a `minWidth` keep them. In `EntraTenantMappingTable`,
@@ -1173,9 +1192,11 @@ Left as it is:
   `InboundQuarantineQueue` some headers end in "…" in some languages; their cells were not measured.
 - The other tables declare no kinds yet, some only that of a few columns: "Kinds declared" below.
   List filters 3/5 and 4/5 declare them on the lists they migrate. Until then a status or date column
-  without a width counts as short text.
+  without a kind counts as short text.
+- A list sorted by a column that does not fit loses that sort and shows its rows in the order it got
+  them, as before this card. `Projects` is one: its default sort is Created.
 - Tables whose cells load after their rows and that do not pass `cellsLoading` are measured without
-  those cells. Drafts is one: it was not part of this card.
+  those cells. Drafts is one: its sync state comes later.
 - Measured widths are not stored between visits.
 
 #### Every table and its order
@@ -1188,10 +1209,10 @@ English word any more.
 
 | Table | Never leaves | Leaves first, then to the right | Row actions | Kinds declared |
 |---|---|---|---|---|
-| `AssetDashboardClient` | Checkbox, Name | Details, Import source, Group, Manufacturer, Model, Location, Tag, Patching, Coverage, Type, Assigned to, Due, Held by, Status, Agent, Client | id | no |
+| `AssetDashboardClient` | Checkbox, Name | Details, Import source, Group, Manufacturer, Model, Location, Tag, Patching, Coverage, Type, Assigned to, Due, Held by, Status, Agent, Client | id | some |
 | `AssetAuditDetail` | Asset | Marked at, Method, Type, Marked by, Serial / tag, Result | marked | no |
 | `AssetAuditsList` | Audit | Shared, Started by, Expected, Present, Completed, Started, Location, Unexpected, Missing, Status, Client | — | no |
-| `CheckoutLedger` | Item | Source, Note, Acceptance, Checked in, Checked out, Client, Due, Holder | — | no |
+| `CheckoutLedger` | Item | Source, Note, Acceptance, Checked in, Checked out, Client, Due, Holder | — | some |
 | `CustodyQueue` | Asset | Purpose, Location, Ticket, Days held, Follow up, Holder, Client, Next action | marked | no |
 | `LicenseDetail` | Holder | Note, Checked out, Expected check-in | marked | no |
 | `LicensesList` | License | Expires, Client, Seats | marked | no |
@@ -1199,7 +1220,7 @@ English word any more.
 | `AssetStatusesManager` | Drag handle, Status | Built-in, In use, Lifecycle | id | no |
 | `AssetTypesManager` | Name | Order, Fields, Identifier | id | no |
 | `RemoteAccessLinksManager` | Checkbox, Button label | URL template | id | no |
-| `SoftwareInventoryTab` | Name | Install date, Publisher, Version | marked | no |
+| `SoftwareInventoryTab` | Name | Install date, Publisher, Version | marked | some |
 
 **auth**
 
@@ -1215,7 +1236,7 @@ English word any more.
 |---|---|---|---|---|
 | `ErroredSyncOpsDialog` | Item | Export batch, When, Operation, Error | — | no |
 | `AutomaticInvoices` (ready) | Checkbox, Client / group | Service period, Amount, Status | — | yes |
-| `AutomaticInvoices` (history) | Client | Cadence source, Assignment scope, Invoice window, Service period, Invoice | marked | no |
+| `AutomaticInvoices` (history) | Client | Cadence source, Assignment scope, Invoice window, Service period, Invoice | marked | some |
 | `BillingCycles` | Client | Contract, Anchor, Current billing cycle | marked | no |
 | `ContractLines` (contractLine) | Contract line name | Is custom, Billing frequency, Contract line type | marked | no |
 | `ContractLines` (planService) | Service name | Unit of measure, Custom rate, Quantity | id | no |
@@ -1227,31 +1248,31 @@ English word any more.
 | `LateHourlyTimeNotices` | Client | Closed service period, Service, Technician, Work date, Status, Hours | — | no |
 | `UsageTracking` | Client | Contract line, Usage date, Quantity, Service | marked | no |
 | `ContractLinesOverview` | Contract line name | Billing frequency, Contract line type | marked | no |
-| `GenericContractLineServicesList` | Service name | Derived config type, Billing method, Service type, Unit of measure, Custom rate, Quantity | marked | no |
+| `GenericContractLineServicesList` | Service name | Derived config type, Billing method, Service type, Unit of measure, Custom rate, Quantity | marked | some |
 | `ClientContractsTab` (clientContract) | Client | Source template, PO, Billing frequency, Start date, End date, Status, Contract name | marked | some |
-| `ClientContractsTab` (upcomingRenewal) | Client | Type, Renewal draft, Renewal, Days until due, Status, Decision due, Contract | marked | no |
-| `ClientContractsTab` (lapsedAutoRenew) | Client | Renewal draft, Days since end, Term ended, Contract | marked | no |
+| `ClientContractsTab` (upcomingRenewal) | Client | Type, Renewal draft, Renewal, Days until due, Status, Decision due, Contract | marked | some |
+| `ClientContractsTab` (lapsedAutoRenew) | Client | Renewal draft, Days since end, Term ended, Contract | marked | some |
 | `ContractDetail` | Invoice #, Preview | Invoice date, Due date, Status, Amount | marked | row actions |
-| `Contracts` (template) | Contract name | Description, Status | marked | no |
-| `Contracts` (clientContract) | Client | Source template, Start date, End date, Status, Contract name | marked | no |
-| `Contracts` (Drafts) | Contract name | Created, Last modified, Client | marked | no |
+| `Contracts` (template) | Contract name | Description, Status | marked | some |
+| `Contracts` (clientContract) | Client | Source template, Start date, End date, Status, Contract name | marked | some |
+| `Contracts` (Drafts) | Contract name | Created, Last modified, Client | marked | some |
 | `PricingSchedules` | Effective date | Notes, End date, Applies to, Custom rate | marked | no |
 | `TemplatesTab` | Template name | Description, Status | marked | no |
 | `DocumentTemplatesPage` | Name | Source, Default, Class | marked | no |
-| `DraftsTab` | Checkbox, Invoice number | Quickbooks sync, Invoice date, Due date, Status, Amount, Client | marked | no |
+| `DraftsTab` | Checkbox, Invoice number | Quickbooks sync, Invoice date, Due date, Status, Amount, Client | marked | some |
 | `FinalizedTab` | Checkbox, Invoice number | Auto-pay, Quickbooks sync, Finalized date, Status, Amount, Client | marked | yes |
 | `ProjectBillingReviewTab` | Checkbox, Project | Trigger, Days waiting, Description, Client, Amount | marked | some |
-| `QuoteApprovalDashboard` | Quote # | Quote date, Valid until, Status, Title, Amount, Client | — | no |
+| `QuoteApprovalDashboard` | Quote # | Quote date, Valid until, Status, Title, Amount, Client | — | some |
 | `QuoteDocumentTemplatesPage` | Name | Source, Default | marked | no |
 | `QuoteTemplatesList` | Title | Created, Currency, Items | marked | no |
-| `quotes/QuotesTab` | Quote # | Date, Title, Status, Total, Client | marked | no |
-| `ContractReports` (revenue) | Contract | Status, Total billed (YTD), Monthly recurring, Client | — | no |
-| `ContractReports` (expiration) | Contract | Auto-renew, Monthly value, Days until expiration, End date, Client | — | no |
-| `ContractReports` (bucketUsage) | Client | Valid from, Status, Rate / hr, Remaining value, Expires, Overage, Utilization, Total hours, Used hours, Remaining, Contract, Service | — | no |
-| `ProfitabilityReport` | Client, agreement or ticket | Attribution, EHR, Hours, Material cost, Labor cost, Margin %, Revenue, Margin | — | no |
-| `SpendByBillingProfileReport` | Billing profile | Charges, Tax, Net, Fell back to default, Change, Total | — | no |
-| `CreditsTable` | Client | Description, Status, Expires, Balance | marked | no |
-| `HourBlocksSection` | Block | Source, Expiration, Value, Status, Remaining | marked | no |
+| `quotes/QuotesTab` | Quote # | Date, Title, Status, Total, Client | marked | some |
+| `ContractReports` (revenue) | Contract | Status, Total billed (YTD), Monthly recurring, Client | — | some |
+| `ContractReports` (expiration) | Contract | Auto-renew, Monthly value, Days until expiration, End date, Client | — | some |
+| `ContractReports` (bucketUsage) | Client | Valid from, Status, Rate / hr, Remaining value, Expires, Overage, Utilization, Total hours, Used hours, Remaining, Contract, Service | — | some |
+| `ProfitabilityReport` | Client, agreement or ticket | Attribution, EHR, Hours, Material cost, Labor cost, Margin %, Revenue, Margin | — | some |
+| `SpendByBillingProfileReport` | Billing profile | Charges, Tax, Net, Fell back to default, Change, Total | — | some |
+| `CreditsTable` | Client | Description, Status, Expires, Balance | marked | some |
+| `HourBlocksSection` | Block | Source, Expiration, Value, Status, Remaining | marked | some |
 | `ExternalTaxBatchImportDashboard` | Invoice | Created, System, Amount, Client | marked | no |
 | `CostRatesSettings` | User | Effective to, Effective from, Status, Hourly cost | marked | no |
 | `PriceChangeRolloutDialog` | Client | Delta, Line, Contract, Rate at date, New | — | no |
@@ -1270,7 +1291,7 @@ English word any more.
 | Table | Never leaves | Leaves first, then to the right | Row actions | Kinds declared |
 |---|---|---|---|---|
 | `AppointmentsPage` | Service | Technician, Status, Date & time | marked | no |
-| `ClientDevicesPage` | Name | Updated, Location, Type, Assigned to, Status | marked | no |
+| `ClientDevicesPage` | Name | Updated, Location, Type, Assigned to, Status | marked | some |
 | `ClientEquipmentPage` | Name | Quantity, Held by, Acceptance, Due back | — | no |
 | `HoursByServiceTab` | Service | Service type, Hours | — | no |
 | `InvoicesTab` | Invoice # | Invoice date, Status, Amount | marked | no |
@@ -1289,7 +1310,7 @@ English word any more.
 | Table | Never leaves | Leaves first, then to the right | Row actions | Kinds declared |
 |---|---|---|---|---|
 | `ClientChecklistsTab` | Name | Items, Status | — | no |
-| `ClientContractAssignment` | Contract name | Billing profile, Description, Contract lines, Start date, Renewal, End date, Status | marked | no |
+| `ClientContractAssignment` | Contract name | Billing profile, Description, Contract lines, Start date, Renewal, End date, Status | marked | some |
 | `ClientContractLineDashboard` (invoice) | Invoice number | Invoice date, Due date, Status, Balance due, Amount | — | some |
 | `ClientContractLineDashboard` (hours) | Service | Hours | — | no |
 | `ClientContractLineDashboard` (usage) | Service | Unit, Quantity | — | no |
@@ -1309,14 +1330,14 @@ English word any more.
 
 | Table | Never leaves | Leaves first, then to the right | Row actions | Kinds declared |
 |---|---|---|---|---|
-| `Schedules` | Schedule | Last error, Last fire, Trigger type, Workflow, Next fire / run at, Status | marked | row actions |
+| `Schedules` | Schedule | Last error, Last fire, Trigger type, Workflow, Next fire / run at, Status | marked | some |
 | `WorkflowList` | Checkbox, Name | Version, Last modified, Trigger, Status | id | some |
 | `ClientMarketplaceAllocationsPanel` (pool) | Product | Attribution source, Effective window, Shared pool, Status, Attributed quantity | — | no |
 | `ClientMarketplaceAllocationsPanel` (subscription) | Product | Term, Provider, Status, Subscription, Attributed quantity | — | no |
 | `MarketplacePriceBookPreviewPanel` | Product | Row, Source of authority, Suggested retail, Supplier offer, Wholesale cost, MSP sell price (catalogue) | — | some |
 | `MarketplacePricingPoliciesPanel` | Policy | Version, Cost authority, Repricing timing, Status, Rule | marked | no |
 | `ProductMarketplacePanel` | Offer / SKU | Source of authority, Vendor, Term, Effective wholesale cost | marked | no |
-| `ServicePrincipalKeysDialog` | Description | Last used, Expires, Status | marked | no |
+| `ServicePrincipalKeysDialog` | Description | Last used, Expires, Status | marked | some |
 | `ServicePrincipalsSettingsTab` | Name | Created by, Last used, Act-as, Type, Active keys, Roles, Status | marked | no |
 | `Extensions` | Extension | Domain, Author, Version | marked | some |
 | `Action1IntegrationSettings` | Action1 organization | Last sync, Match user to contact, Alga client | — | no |
@@ -1336,7 +1357,7 @@ English word any more.
 | `huntress/OrganizationMappingManager` | Huntress organization | Billing profile, Default contact, People, Status, Create tickets, Alga client | — | no |
 | `ninjaone/OrganizationMappingManager` | NinjaOne organization | Billing profile, Default contact, People, Status, Auto-sync, Alga company | — | no |
 | `SalesbuildrMappingManager` | AlgaPSA record | Status, Salesbuildr record | marked | no |
-| `SalesbuildrOrdersTable` | Order | Received, Status | marked | no |
+| `SalesbuildrOrdersTable` | Order | Received, Status | marked | some |
 | `PolicyManagement` | Bundle | Type, Updated, Assignments, Status | marked | no |
 | `SsoBulkAssignmentForm` | Checkbox, Email | Last login, Status, Name, Linked providers | — | no |
 | `WorkflowEventList` | Event | Payload, Schema, Correlation, Matched run, Created, Status | — | some |
@@ -1362,24 +1383,24 @@ English word any more.
 |---|---|---|---|---|
 | `ClientStockPoolsSection` | Product | Checked out, Location, On hand | marked | no |
 | `CycleCountsManager` | Location | Started, Progress, Status | marked | no |
-| `GhostUsageReport` | Ticket # | Category, Board, Assigned to, Closed by, Closed, AI verdict, Client, Title | marked | no |
+| `GhostUsageReport` | Ticket # | Category, Board, Assigned to, Closed by, Closed, AI verdict, Client, Title | marked | some |
 | `InventoryValueReport` | Product | Unit cost, Location, Quantity, Value | — | no |
-| `LoanersManager` | Serial | Contact, Loaned, Product, Due, Client | marked | no |
+| `LoanersManager` | Serial | Contact, Loaned, Product, Due, Client | marked | some |
 | `MarginReport` | Product | Qty sold, COGS, Margin %, Revenue, Margin | — | no |
-| `PurchaseOrdersManager` | PO number | Expected, Received, Amount, Status, Vendor | marked | no |
-| `RmaManager` (case) | RMA # | Ticket, Type, Credit at stake, Returned unit, Vendor, Return by, Client, Status | marked | no |
-| `RmaManager` (dead) | RMA # | Client, Returned unit, Days remaining, Due date, Credit at stake, Vendor | — | no |
-| `SalesOrdersManager` | SO number | Currency, Invoice mode, Invoiceable, Fulfillment, Amount, Status, Client | marked | no |
-| `StockLocationsManager` | Name | Assigned to, Type, Status, Stock | marked | no |
+| `PurchaseOrdersManager` | PO number | Expected, Received, Amount, Status, Vendor | marked | some |
+| `RmaManager` (case) | RMA # | Ticket, Type, Credit at stake, Returned unit, Vendor, Return by, Client, Status | marked | some |
+| `RmaManager` (dead) | RMA # | Client, Returned unit, Days remaining, Due date, Credit at stake, Vendor | — | some |
+| `SalesOrdersManager` | SO number | Currency, Invoice mode, Invoiceable, Fulfillment, Amount, Status, Client | marked | some |
+| `StockLocationsManager` | Name | Assigned to, Type, Status, Stock | marked | some |
 | `StockLocationsManager` (stock) | Product | SKU, On hand, Available | — | no |
 | `StockOverview` | Checkbox, Product | SKU, Status, Available | marked | some |
 | `StockOverview` (level) | Location | On hand, Available | — | no |
-| `StockUnitsManager` | Serial number | MAC address, Unit cost, Warranty expires, Client, Location, Status, Product | marked | no |
-| `TransfersManager` | From | Received, Dispatched, Status, To | marked | no |
-| `VendorBillsManager` | Bill # | PO, Due, Status, Total, Vendor | marked | no |
-| `VendorsManager` | Vendor | Payment terms, Status, Contact, Email | marked | no |
+| `StockUnitsManager` | Serial number | MAC address, Unit cost, Warranty expires, Client, Location, Status, Product | marked | some |
+| `TransfersManager` | From | Received, Dispatched, Status, To | marked | some |
+| `VendorBillsManager` | Bill # | PO, Due, Status, Total, Vendor | marked | some |
+| `VendorsManager` | Vendor | Payment terms, Status, Contact, Email | marked | some |
 | `WriteOffsReport` (user) | User | Events, Found / added, Written off, Net | — | no |
-| `WriteOffsReport` (row) | When | By, Reason, Location, Type, Value, Qty, Product | — | no |
+| `WriteOffsReport` (row) | When | By, Reason, Location, Type, Value, Qty, Product | — | some |
 
 **jobs**
 
@@ -1392,11 +1413,11 @@ English word any more.
 
 | Table | Never leaves | Leaves first, then to the right | Row actions | Kinds declared |
 |---|---|---|---|---|
-| `CampaignsList` | Name | End, Start, Status | marked | no |
+| `CampaignsList` | Name | End, Start, Status | marked | some |
 | `CaptureFormsList` | Name | Slug, Campaign, Capture URL, Status | marked | no |
 | `ChannelsList` | Name | Active, Handle / URL, Platform | marked | no |
-| `ContentLibrary` | Title | Updated, Variants, Campaign | marked | no |
-| `PostsQueue` | Content | Campaign, Channel, Scheduled, Status | marked | no |
+| `ContentLibrary` | Title | Updated, Variants, Campaign | marked | some |
+| `PostsQueue` | Content | Campaign, Channel, Scheduled, Status | marked | some |
 | `SequencesView` | Contact | Next send, Progress, State | marked | no |
 
 **msp-composition**
@@ -1420,7 +1441,7 @@ English word any more.
 
 | Table | Never leaves | Leaves first, then to the right | Row actions | Kinds declared |
 |---|---|---|---|---|
-| `PipelineList` | Deal | Owner, One-time, Confidence, Next action, Recurring, Stage | — | no |
+| `PipelineList` | Deal | Owner, One-time, Confidence, Next action, Recurring, Stage | — | some |
 | `QueueActionsTable` | Next action | Value, Due, Client | marked | no |
 | `OpportunityReportsView` | Stage | One-time, Recurring, Deals, Weighted forecast | — | no |
 
@@ -1429,7 +1450,7 @@ English word any more.
 | Table | Never leaves | Leaves first, then to the right | Row actions | Kinds declared |
 |---|---|---|---|---|
 | `PhaseTaskImportDialog` | Task | Row, Status, Phase, Issues, Valid | — | no |
-| `Projects` | Project name | Created, Contact, Tags, Number, Project manager, Deadline, Status, Client | id | no |
+| `Projects` | Project name | Created, Contact, Tags, Number, Project manager, Deadline, Status, Client | id | yes |
 | `ProjectTemplatesList` | Name | Last used, Times used, Description, Category | marked | no |
 | `ProjectStatusSettings` | Name | Order, Status | id | no |
 
@@ -1446,7 +1467,7 @@ English word any more.
 | `AvailabilitySettings` (configuredUsers) | User name | Status | id | no |
 | `AvailabilitySettings` (configuredServices) | Service name | Max per day, Without contract, Duration (min) | id | no |
 | `time-entry/TimePeriodList` | Start date | Last day | marked | no |
-| `ManagerApprovalDashboard` | Checkbox, Employee | Status, Period | id | no |
+| `ManagerApprovalDashboard` | Checkbox, Employee | Status, Period | id | some |
 | `time-entry/TimePeriodList` | Checkbox, Period | Last entry, Days logged, Hours entered, Status | id | no |
 
 **server**
@@ -1471,7 +1492,7 @@ English word any more.
 | `CoManagedRelationshipHistory` | Event | Revision, By, When | — | no |
 | `CoManagedSeatPanel` | Name | Email, Status | id | no |
 | `CoManagedSeatSharedProjects` | Project, Shared with technicians | — | marked | no |
-| `QualifiedTicketList` | Checkbox, Ticket | Updated, Workspace, Responsible organization, Priority, Status, Title | — | no |
+| `QualifiedTicketList` | Checkbox, Ticket | Updated, Workspace, Responsible organization, Priority, Status, Title | — | some |
 | `OpportunityForecastView` | Deal | Currency, Why it is counted, Floor | — | no |
 | `PriceBookImportDialog` (row) | Item | Row, Kind, Currency, Item action, Change, Current price, Outcome, New price | — | no |
 | `PriceBookImportDialog` (impact) | Client | Pricing basis, Service period, Line, Contract, Rate | — | no |
@@ -1515,11 +1536,11 @@ English word any more.
 | `CannedResponsesPage` | Name | Preview, Available to, Category, Status | id | no |
 | `RecurringClientsSection` | Client | Assets, Overrides, Location, Contact, Active, Next due | id | no |
 | `RecurringHistorySection` | Due | Reason, Ticket, Status, Client | — | no |
-| `RecurringTicketsClientSection` | Name | Overrides, Active, Status, Schedule, Next due | marked | row actions |
+| `RecurringTicketsClientSection` | Name | Overrides, Active, Status, Schedule, Next due | marked | some |
 | `RecurringTicketsPage` | Name | Clients, Status, Schedule, Next due | — | no |
 | `BoardsSettings` | Name | Automation, Statuses, SLA policy, Ticket load, Default agent | id | no |
 | `CategoriesSettings` | Name | Order, Board | marked | no |
-| `TicketTemplatesPage` | Name | Schedules, Checklist items, Board, Client, Ticket title, Status | id | no |
+| `TicketTemplatesPage` | Name | Schedules, Checklist items, Board, Client, Ticket title, Status | id | some |
 | `SeatEffortCard` | Date | Notes, Duration | — | no |
 | `TicketActivityTimeline` | Event, Details button | Source, Actor, When | marked | no |
 | `TicketEmailNotifications` | Time | Error, Subject, Status, Recipient | — | no |

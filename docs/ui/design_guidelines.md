@@ -395,7 +395,7 @@ const columns: ColumnDefinition<Invoice>[] = [
 | `control` | A picker or field edited in the row. Not measured: it starts at 200 | 140 | 320 | 1 |
 | `person` | A person or a company with a picture | 120 | 220 | – |
 | `identifier` | A number or code: ticket number, SKU, phone | 88 | 200 | – |
-| `status` | A status, a priority, a badge | 80 | 200 | – |
+| `status` | A status, a priority, a badge, also an amount with a badge | 80 | 200 | – |
 | `date` | A date or a time | 96 | 200 | – |
 | `number` | An amount or a count | 72 | 160 | – |
 | `tags` | Tags | 96 | 280 | – |
@@ -407,6 +407,7 @@ for every table, never on one screen.
 
 - **Without a kind** a column is `text`, except the ids `selection`, `checkbox` and `select`, `actions`
   and `action`, `tags`, and `title` (a `name`), and a last column of row actions known by its title.
+  Declare badges, dates and amounts: as `text` they narrow to 96 before a column hides.
   Other field names are not read: `client_id` is a name in one table and the row menu in another.
 - **Spare room** goes only to the kinds with a share, up to their widest. **The table ends there**: on a
   wide screen the card may be wider than its rows. Do not stretch a column to fill it.
@@ -416,7 +417,9 @@ for every table, never on one screen.
 - **Widths stand still.** They are measured once, when a list first shows its rows, and kept until the
   person leaves the page. Paging, sorting, filters and live updates change nothing, and a resized
   window only shares the room again. A changed set of columns or another language measures again.
-  When cells load after their rows (tags, a sync state), pass `cellsLoading` until they are there.
+  When cells load after their rows (tags, a sync state), pass `cellsLoading` until they are there, with
+  their buttons. The last of it must be in the render that ends `cellsLoading`: a cell that copies its
+  props into state in an effect is measured without them.
 - **A width a person dragged** always wins, is remembered per table `id`, and counts when the table
   decides what fits. A double-click on the column edge forgets it and fits the column to the rows on
   screen.
