@@ -53,7 +53,7 @@ export async function readMetrics(
     const open = base.clone().where('s.is_closed', false);
     if (wanted('open') || wanted('closed')) {
       const totals = base.clone();
-      const columns = [];
+      const columns: Knex.Raw[] = [];
       if (wanted('open')) {
         columns.push(knex.raw(`
           count(*) filter (where not s.is_closed) as open,
