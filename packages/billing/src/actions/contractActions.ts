@@ -1257,6 +1257,8 @@ export const getContractOverview = withAuth(async (user, { tenant }, contractId:
       : await resolveContractDisplayDate(knex, tenant, contractId);
 
     let contractLines: IContractLineOverview[] = [];
+    // The date each line's rate is read at; its amount is valued at the same one.
+    const priceDateByLine = new Map<string, string>();
 
     if (isTemplate) {
       // Get template lines with their services
@@ -1439,6 +1441,7 @@ export const getContractOverview = withAuth(async (user, { tenant }, contractId:
           contractLineId: line.contract_line_id,
           asOf: displayDate,
         });
+        priceDateByLine.set(line.contract_line_id, asOf);
         // Configuration IDs whose displayed quantity/rate reflect the effective
         // revision-aware values rather than frozen columns.
         const effectiveUnitConfigIds = new Set<string>();
@@ -1617,7 +1620,7 @@ export const getContractOverview = withAuth(async (user, { tenant }, contractId:
     // A cadence Prepaid Block lives on an Hourly line but bills a fixed fee every period, so a
     // contract with only such lines still has a fixed monthly value.
     const contractValues = !isTemplate && (hasFixedServices || hasHourlyServices)
-      ? await getContractMonthlyFixedValuesByContract(knex, tenant, [contractId], displayDate)
+      ? await getContractMonthlyFixedValuesByContract(knex, tenant, [contractId], displayDate, priceDateByLine)
       : null;
     if (contractValues && (hasFixedServices || contractValues.get(contractId)?.hasCadencePrepaidBlock)) {
       // Real contracts use the canonical shared valuation so the overview,
