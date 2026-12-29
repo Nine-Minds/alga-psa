@@ -35,6 +35,7 @@ const open = async (query: string, expected: string[]) => {
 };
 
 beforeEach(() => {
+  actions.records.mockReset();
   Element.prototype.scrollIntoView = () => {};
   Element.prototype.hasPointerCapture = () => false;
   Element.prototype.releasePointerCapture = () => {};
