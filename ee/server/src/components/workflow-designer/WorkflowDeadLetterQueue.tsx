@@ -3,7 +3,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Card } from '@alga-psa/ui/components/Card';
-import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@alga-psa/ui/components/Table';
 import { ListDetailLayout } from '@alga-psa/ui/components/ListDetailLayout';
@@ -110,13 +111,13 @@ const WorkflowDeadLetterQueue: React.FC<WorkflowDeadLetterQueueProps> = ({ isAct
         <Card className="p-4 space-y-3">
           <div className="flex flex-wrap items-end gap-3">
             <div className="flex-1 min-w-[220px]">
-              <Input
+              <NumericInput
                 id="workflow-dead-letter-min-retries"
                 label={t('deadLetter.filters.minimumRetriesLabel', { defaultValue: 'Minimum retries' })}
-                type="number"
-                value={minRetries}
-                onChange={(event) => setMinRetries(event.target.value)}
-                placeholder={t('deadLetter.filters.minimumRetriesPlaceholder', { defaultValue: '3' })}
+                maxDecimals={0}
+                min={0}
+                value={textToNumber(minRetries)}
+                onChange={(value) => setMinRetries(numberToText(value))}
               />
             </div>
             <Button id="workflow-dead-letter-refresh" variant="outline" onClick={() => fetchDeadLetter(0, false)}>

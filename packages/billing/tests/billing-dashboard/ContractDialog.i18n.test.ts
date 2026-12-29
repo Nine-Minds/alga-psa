@@ -109,7 +109,6 @@ describe('ContractDialog i18n wiring contract', () => {
       'contractDialog.po.numberLabel',
       'contractDialog.po.numberPlaceholder',
       'contractDialog.po.amountLabel',
-      'contractDialog.po.amountPlaceholder',
       'contractDialog.presets.heading',
       'contractDialog.presets.headingTooltip',
       'contractDialog.presets.loading',

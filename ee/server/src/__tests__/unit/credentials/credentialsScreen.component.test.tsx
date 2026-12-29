@@ -122,7 +122,7 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => {
     };
     return friendly[key] ?? key;
   };
-  return { useTranslation: () => ({ t }) };
+  return { useTranslation: () => ({ t }), useOptionalI18n: () => null };
 });
 
 vi.mock('@alga-psa/ui/components/Card', () => ({

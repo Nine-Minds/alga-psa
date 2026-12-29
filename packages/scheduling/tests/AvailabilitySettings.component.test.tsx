@@ -50,6 +50,7 @@ vi.mock('@alga-psa/ui/lib/errorHandling', () => ({
 }));
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useOptionalI18n: () => null,
   useTranslation: () => ({
     t: (_key: string, opts?: Record<string, unknown> & { defaultValue?: string }) => {
       const template = (opts?.defaultValue as string) ?? _key;

@@ -14,6 +14,11 @@ import { ContractLineServiceConfigurationService } from '../services/contractLin
 import * as planServiceConfigActions from './contractLineServiceConfigurationActions';
 import { resolveUnitPricingViewDate, resolveUpcomingUnitRate } from '../lib/billing/seatRevisions';
 import { resolveRecurringUnitKind } from '@alga-psa/shared/billingClients/recurringUnitPricing';
+import {
+  loadCatalogUnitRates,
+  type CatalogUnitRate,
+  type CatalogUnitRateMember,
+} from '../lib/billing/pricing/loadCatalogUnitRates';
 import { Knex } from 'knex';
 import {
   TEMPLATE_RATE_TIERS_UNSUPPORTED,
@@ -77,6 +82,11 @@ type ContractLineServiceWithConfiguration = {
    * one. Kept outside `typeConfig`, which seeds the editor's saved values.
    */
   upcoming_unit_rate?: { rateCents: number; effectiveDate: string };
+  /**
+   * Display-only catalog price for a seat-priced service that follows the
+   * catalog, set only when the caller passes `effectiveDate`. Not a stored rate.
+   */
+  catalog_unit_rate?: CatalogUnitRate;
 };
 
 type TemplateLineServiceWithConfiguration = {
@@ -604,6 +614,7 @@ export const getContractLineServicesWithConfigurations = withAuth(async (
 
   // Build result with merged bucket configs
   const result: ContractLineServiceWithConfiguration[] = [];
+  const catalogPricedMembers: CatalogUnitRateMember[] = [];
 
   const serviceLineCustomRates = new Map<string, number | null>();
   const membershipRows = await tenantScopedTable(trx, tenant, 'contract_line_services')
@@ -683,6 +694,21 @@ export const getContractLineServicesWithConfigurations = withAuth(async (
         })
       : null;
 
+    const fixedConfig = configDetails.typeConfig as IContractLineServiceFixedConfig | null;
+    if (
+      pricingDate
+      && configToUse.configuration_type === 'Fixed'
+      && service.item_kind !== 'product'
+      && fixedConfig?.pricing_basis === 'unit'
+      && fixedConfig.price_policy === 'catalog'
+    ) {
+      catalogPricedMembers.push({
+        service_id: serviceId,
+        config_id: configToUse.config_id,
+        default_rate: service.default_rate,
+      });
+    }
+
     result.push({
       service: costPolicy.project(service),
       configuration: {...configToUse, ...configDetails.baseConfig},
@@ -693,6 +719,16 @@ export const getContractLineServicesWithConfigurations = withAuth(async (
       service_line_custom_rate: serviceLineCustomRates.get(serviceId) ?? null,
       ...(upcomingUnitRate ? { upcoming_unit_rate: upcomingUnitRate } : {}),
       });
+    }
+
+    if (pricingDate) {
+      const catalogUnitRates = await loadCatalogUnitRates({
+        trx, tenant, contractLineId, asOf: pricingDate, members: catalogPricedMembers,
+      });
+      for (const member of result) {
+        const catalogUnitRate = catalogUnitRates.get(member.configuration.config_id);
+        if (catalogUnitRate) member.catalog_unit_rate = catalogUnitRate;
+      }
     }
 
     return result;

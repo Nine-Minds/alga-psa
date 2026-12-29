@@ -2,7 +2,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   configurationType: 'Fixed',
+  typeConfig: {} as Record<string, unknown>,
   resolveUpcomingUnitRate: vi.fn(),
+  loadCatalogUnitRates: vi.fn(),
 }));
 
 vi.mock('@alga-psa/db', () => ({
@@ -36,6 +38,7 @@ vi.mock('../src/lib/billing/seatRevisions', () => ({
   resolveUnitPricingViewDate: async ({ asOf }: { asOf: string }) => asOf,
   resolveUpcomingUnitRate: mocks.resolveUpcomingUnitRate,
 }));
+vi.mock('../src/lib/billing/pricing/loadCatalogUnitRates', () => ({ loadCatalogUnitRates: mocks.loadCatalogUnitRates }));
 vi.mock('../src/models/contractLineServiceHourlyConfig', () => ({ default: class {} }));
 vi.mock('../src/actions/contractLineServiceConfigurationActions', () => ({
   getConfigurationsForPlan: async () => [
@@ -43,7 +46,7 @@ vi.mock('../src/actions/contractLineServiceConfigurationActions', () => ({
   ],
   getConfigurationWithDetails: async () => ({
     baseConfig: {},
-    typeConfig: { pricing_basis: 'unit', base_rate: 5000 },
+    typeConfig: mocks.typeConfig,
   }),
 }));
 
@@ -59,6 +62,8 @@ const load = async (effectiveDate?: string) => {
 describe('getContractLineServicesWithConfigurations upcoming_unit_rate', () => {
   beforeEach(() => {
     mocks.configurationType = 'Fixed';
+    mocks.typeConfig = { pricing_basis: 'unit', base_rate: 5000 };
+    mocks.loadCatalogUnitRates.mockReset().mockResolvedValue(new Map());
     mocks.resolveUpcomingUnitRate.mockReset().mockResolvedValue(upcoming);
   });
 
@@ -70,6 +75,18 @@ describe('getContractLineServicesWithConfigurations upcoming_unit_rate', () => {
     expect(mocks.resolveUpcomingUnitRate).toHaveBeenCalledWith(expect.objectContaining({
       contractLineId: 'line-1', serviceId: 'svc-1', configId: 'config-1', kind: 'service', viewDate: '2026-12-15',
     }));
+  });
+
+  it('returns the current catalog price and the upcoming rate together', async () => {
+    const catalogRate = { rate_cents: 5000, currency_code: 'USD', as_of: '2026-12-15' };
+    mocks.typeConfig = { pricing_basis: 'unit', base_rate: null, price_policy: 'catalog' };
+    mocks.loadCatalogUnitRates.mockResolvedValue(new Map([['config-1', catalogRate]]));
+
+    const service = await load('2026-12-15');
+
+    expect(service.catalog_unit_rate).toEqual(catalogRate);
+    expect(service.upcoming_unit_rate).toEqual(upcoming);
+    expect(service.typeConfig).toEqual(mocks.typeConfig);
   });
 
   it('omits it for Usage lines', async () => {

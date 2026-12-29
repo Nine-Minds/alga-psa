@@ -140,11 +140,9 @@
       "loadingStatuses": "Ładowanie statusów...",
       "notRequired": "Niewymagane",
       "noticePeriodDays": "Okres wypowiedzenia (dni)",
-      "noticePeriodPlaceholder": "np. 30",
       "noticePrefix": "Wypowiedzenie:",
       "renewalHandling": "Obsługa odnowień",
       "renewalTermMonths": "Okres odnowienia (miesiące)",
-      "renewalTermPlaceholder": "np. 12",
       "renewalTicketBoard": "Tablica zgłoszeń odnowień",
       "renewalTicketStatus": "Status zgłoszenia odnowienia",
       "required": "Wymagane",
@@ -489,12 +487,10 @@
       "endDateHint": "Pozostaw puste dla umów ciągłych, które nie mają ustalonej daty zakończenia.",
       "endDateLabel": "Data zakończenia (opcjonalnie)",
       "noticePeriodLabel": "Okres wypowiedzenia (dni)",
-      "noticePeriodPlaceholder": "np. 30",
       "renewalModePlaceholder": "Wybierz tryb odnowienia",
       "renewalSettingsDescription": "Skonfiguruj zachowanie odnowień dla tego przypisania umowy klienta.",
       "renewalSettingsTitle": "Ustawienia odnowień",
       "renewalTermLabel": "Okres odnowienia (miesiące)",
-      "renewalTermPlaceholder": "np. 12",
       "selectClientFirst": "Najpierw wybierz klienta",
       "startDateLabel": "Data rozpoczęcia *",
       "useTenantDefaultsDescription": "Zastosuj ustawienia trybu odnowienia i okresu wypowiedzenia z poziomu organizacji.",
@@ -506,7 +502,6 @@
     },
     "po": {
       "amountLabel": "Kwota PO (opcjonalnie)",
-      "amountPlaceholder": "0.00",
       "numberLabel": "Numer PO *",
       "numberPlaceholder": "np. PO-2024-12345",
       "requirePurchaseOrder": "Wymagaj zamówienia zakupu",
@@ -792,6 +787,7 @@
     },
     "pricing": {
       "catalog": "katalog",
+      "noCatalogPrice": "Brak ceny katalogowej w {{currency}} na dzień {{date}}",
       "override": "nadpisana",
       "cost": "Koszt: {{cost}}",
       "costInCurrency": "Koszt w {{currency}}: {{cost}}",
@@ -832,9 +828,6 @@
       "arrears": "Z dołu (na końcu okresu rozliczeniowego)"
     },
     "title": "Edytuj linię kontraktową: {{name}}",
-    "validation": {
-      "validRateRequired": "Wprowadź prawidłową stawkę (musi być liczbą nieujemną)"
-    },
     "values": {
       "unnamedLine": "Nienazwana linia"
     }
@@ -974,7 +967,6 @@
     "hourlyServicesLabel": "Usługi godzinowe",
     "hourlyServicesTitle": "Usługi godzinowe",
     "itemLabel": "Element {{index}}",
-    "moneyPlaceholder": "0.00",
     "minimumBillableTimeLabel": "Minimalny czas podlegający rozliczeniu (minuty)",
     "noFixedItems": "Nie dodano jeszcze żadnych elementów opłaty stałej. Kliknij „Dodaj element” powyżej, aby rozpocząć.",
     "noHourlyServices": "Nie dodano jeszcze żadnych usług godzinowych. Kliknij „Dodaj usługę godzinową” powyżej, aby rozpocząć.",
@@ -1088,7 +1080,6 @@
       "fields": {
         "customRatePlaceholder": "0.00",
         "duration": "Czas trwania",
-        "durationPlaceholder": "np. 6",
         "effectiveDate": "Data wejścia w życie",
         "endDate": "Data zakończenia",
         "hasEndDate": "Ma datę zakończenia",
@@ -1620,8 +1611,6 @@
   },
   "bucketOverlay": {
     "includedLabel": "Wliczone {{units}}",
-    "includedPlaceholderHours": "np. 40",
-    "includedPlaceholderUnits": "np. 1000",
     "includedTooltip": "Liczba {{units}} wliczonych w każdy okres rozliczeniowy przed naliczeniem nadwyżek.",
     "overageRateLabel": "Stawka za nadwyżkę",
     "overageRateTooltip": "Opłata naliczana za każdą jednostkę {{unit}} ponad kwotę wliczoną.",
@@ -1827,9 +1816,7 @@
       },
       "modePlaceholder": "Wybierz tryb odnowienia",
       "noticePeriodLabel": "Okres wypowiedzenia (dni)",
-      "noticePeriodPlaceholder": "np. 30",
       "termLabel": "Okres odnowienia (miesiące)",
-      "termPlaceholder": "np. 12",
       "useTenantDefaultsDescription": "Gdy ta opcja jest włączona, obowiązują ustawienia domyślne tenanta. Zmiana trybu odnowienia lub okresu wypowiedzenia wyłącza ją dla tej umowy.",
       "useTenantDefaultsLabel": "Użyj domyślnych ustawień odnowień tenanta"
     },
@@ -1891,7 +1878,6 @@
     "baseRate": {
       "hint": "Łączna opłata cykliczna dla wszystkich usług o stałej cenie razem.",
       "label": "Cykliczna stawka bazowa",
-      "placeholder": "0.00",
       "hintWithUnits": "Łączna opłata cykliczna za usługi pakietu. Cykliczne stanowiska/jednostki są rozliczane osobno jako ilość × stawka jednostkowa i nie wchodzą w skład tej stawki."
     },
     "description": "Skonfiguruj usługi rozliczane stałą stawką w każdym cyklu rozliczeniowym. Nadal możesz rejestrować czas, ale rozliczenie opiera się na tej stałej kwocie.",
@@ -1976,7 +1962,6 @@
       "enterHourlyRate": "Wprowadź stawkę godzinową",
       "hourlyRate": "Stawka godzinowa",
       "hourlyRatePerHour": "{{rate}}/godz.",
-      "hourlyRatePlaceholder": "0.00",
       "hourlyServices": "Usługi godzinowe",
       "selectServicePlaceholder": "Wybierz usługę",
       "serviceItem": "Usługa {{index}}",
@@ -1987,13 +1972,11 @@
     },
     "minimumBillableTime": {
       "hint": "np. 15 minut — dowolny wpis czasu krótszy od tego zostanie zaokrąglony w górę",
-      "label": "Minimalny czas podlegający rozliczeniu (minuty)",
-      "placeholder": "15"
+      "label": "Minimalny czas podlegający rozliczeniu (minuty)"
     },
     "roundUpToNearest": {
       "hint": "np. 15 minut — wpisy czasu zostaną zaokrąglone w górę do najbliższego przedziału",
-      "label": "Zaokrąglij w górę do najbliższych (minuty)",
-      "placeholder": "15"
+      "label": "Zaokrąglij w górę do najbliższych (minuty)"
     },
     "summary": {
       "labels": {
@@ -2036,7 +2019,6 @@
     "labels": {
       "enterUnitRate": "Wprowadź stawkę jednostkową",
       "ratePerUnit": "Stawka za jednostkę",
-      "ratePerUnitPlaceholder": "0.00",
       "ratePerUnitValue": "{{rate}}/{{unit}}",
       "selectServicePlaceholder": "Wybierz usługę",
       "serviceItem": "Usługa {{index}}",
@@ -2422,8 +2404,7 @@
       "minimumBillableTime": "Minimalny czas podlegający rozliczeniu (minuty)",
       "minimumBillableTimeHelp": "Przykład: 15 minut. Dowolny wpis czasu poniżej tego progu jest zaokrąglany w górę.",
       "roundUpToNearest": "Zaokrąglij w górę do najbliższych (minuty)",
-      "roundUpToNearestHelp": "Przykład: 15 minut. Wpisy czasu są zaokrąglane w górę do najbliższego przedziału.",
-      "defaultIntervalPlaceholder": "15"
+      "roundUpToNearestHelp": "Przykład: 15 minut. Wpisy czasu są zaokrąglane w górę do najbliższego przedziału."
     },
     "fields": {
       "services": "Usługi",
@@ -2845,12 +2826,7 @@
       "overageRate": "Stawka za przekroczenie",
       "overtime": "nadgodziny",
       "placeholders": {
-        "fromServiceTerms": "z usług",
-        "minimum": "wartość minimalna",
-        "minimumMinutes": "minimalne minuty",
-        "overtimeRate": "godzinowa stawka za nadgodziny",
-        "roundMinutes": "zaokrąglenie w minutach",
-        "thresholdHours": "godziny progu"
+        "fromServiceTerms": "z usług"
       },
       "pricingSchedules": "Harmonogramy cenowe",
       "productUnitPrice": "Cena jednostkowa",

@@ -228,8 +228,8 @@ export default [
             }
         }
     },
-    // Page-chrome ratchet: per-file ceilings in eslint-plugin-custom-rules/ui-chrome-baseline.json
-    // may fall, never rise. See docs/ui/design_guidelines.md#page-chrome.
+    // Page chrome. For the ratchets, per-file ceilings in eslint-plugin-custom-rules/ui-chrome-baseline.json
+    // may fall, never rise; ui-raw-number-field has none. See docs/ui/design_guidelines.md#page-chrome.
     {
         files: UI_CHROME_FILES,
         ignores: [...TS_IGNORES, ...UI_CHROME_EXEMPT],

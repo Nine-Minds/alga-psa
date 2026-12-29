@@ -3,8 +3,9 @@
 import React, { useState, useEffect } from 'react';
 import { Card, CardHeader, CardContent, CardTitle, CardFooter } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
-import { Input } from '@alga-psa/ui/components/Input';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@alga-psa/ui/components/Table';
 import { Trash2 } from 'lucide-react';
 import { IService } from '@alga-psa/types';
@@ -332,39 +333,35 @@ export function ServiceRateTiers({ service, onUpdate }: ServiceRateTiersProps) {
               {tiers.map((tier) => (
                 <TableRow key={tier.id} className={tier.isNew ? "bg-blue-50" : ""}>
                   <TableCell>
-                    <Input
+                    <NumericInput
                       id={`min-quantity-${tier.id}`}
-                      type="number"
-                      value={tier.minQuantity}
-                      onChange={(e) => updateTierField(tier.id, 'minQuantity', parseInt(e.target.value) || 0)}
-                      min={1}
                       className="w-24"
+                      maxDecimals={0}
+                      min={1}
+                      value={tier.minQuantity || undefined}
+                      onChange={(quantity) => updateTierField(tier.id, 'minQuantity', quantity ?? 0)}
                     />
                   </TableCell>
                   <TableCell>
-                    <Input
+                    <NumericInput
                       id={`max-quantity-${tier.id}`}
-                      type="number"
-                      value={tier.maxQuantity === null ? '' : tier.maxQuantity}
-                      onChange={(e) => {
-                        const value = e.target.value === '' ? null : parseInt(e.target.value);
-                        updateTierField(tier.id, 'maxQuantity', value);
-                      }}
-                      min={tier.minQuantity + 1}
                       placeholder={t('rateTiers.table.unlimited', { defaultValue: 'Unlimited' })}
                       className="w-24"
+                      maxDecimals={0}
+                      min={tier.minQuantity + 1}
+                      value={tier.maxQuantity}
+                      onChange={(quantity) => updateTierField(tier.id, 'maxQuantity', quantity ?? null)}
                     />
                   </TableCell>
                   <TableCell>
                     <div>
-                      <Input
+                      <CurrencyInput
                         id={`rate-${tier.id}`}
-                        type="number"
-                        value={tier.rate}
-                        onChange={(e) => updateTierField(tier.id, 'rate', parseFloat(e.target.value) || 0)}
+                        className="w-32"
+                        currencyCode={currencyCode}
                         min={0}
-                        step={0.01}
-                        className="w-24"
+                        value={tier.rate}
+                        onChange={(rate) => updateTierField(tier.id, 'rate', rate ?? 0)}
                       />
                       <p className="mt-1 text-xs text-muted-foreground">
                         {t('rateTiers.formattedRate', {

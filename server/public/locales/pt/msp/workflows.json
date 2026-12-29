@@ -629,8 +629,7 @@
       "emptyValue": "-"
     },
     "filters": {
-      "minimumRetriesLabel": "Tentativas mínimas",
-      "minimumRetriesPlaceholder": "3"
+      "minimumRetriesLabel": "Tentativas mínimas"
     },
     "actions": {
       "refresh": "Atualizar",
@@ -1447,7 +1446,6 @@
       "selectValue": "Selecione um valor",
       "booleanTrue": "verdadeiro",
       "booleanFalse": "falso",
-      "numberPlaceholder": "Número",
       "textPlaceholder": "Valor",
       "removeValue": "Remover valor",
       "addValue": "Adicionar valor",

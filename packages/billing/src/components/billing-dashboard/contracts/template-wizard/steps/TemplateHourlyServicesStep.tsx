@@ -5,8 +5,8 @@ import { BucketOverlayInput, TemplateWizardData } from '../TemplateWizard';
 import { Label } from '@alga-psa/ui/components/Label';
 import { ServiceCatalogPicker, ServiceCatalogPickerItem } from '../../ServiceCatalogPicker';
 import { Button } from '@alga-psa/ui/components/Button';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
-import { Input } from '@alga-psa/ui/components/Input';
 import { ReflectionContainer } from '@alga-psa/ui/ui-reflection/ReflectionContainer';
 import { X, Activity } from 'lucide-react';
 import { TemplateServicePreviewSection } from '../TemplateServicePreviewSection';
@@ -171,19 +171,12 @@ export function TemplateHourlyServicesStep({
                     defaultValue: 'Minimum billable time (minutes)',
                   })}
                 </Label>
-                <Input
+                <NumericInput
                   id="template-min-time"
-                  type="number"
-                  min="0"
-                  value={data.minimum_billable_time ?? ''}
-                  onChange={(event) =>
-                    updateData({
-                      minimum_billable_time: wholeMinutes(event.target.value),
-                    })
-                  }
-                  placeholder={t('templateHourly.rounding.defaultIntervalPlaceholder', {
-                    defaultValue: '15',
-                  })}
+                  maxDecimals={0}
+                  min={0}
+                  value={data.minimum_billable_time || undefined}
+                  onChange={(minutes) => updateData({ minimum_billable_time: wholeMinutes(minutes) })}
                 />
                 <p className="text-xs text-[rgb(var(--color-text-400))]">
                   {t('templateHourly.rounding.minimumBillableTimeHelp', {
@@ -198,19 +191,12 @@ export function TemplateHourlyServicesStep({
                     defaultValue: 'Round up to nearest (minutes)',
                   })}
                 </Label>
-                <Input
+                <NumericInput
                   id="template-round-up"
-                  type="number"
-                  min="0"
-                  value={data.round_up_to_nearest ?? ''}
-                  onChange={(event) =>
-                    updateData({
-                      round_up_to_nearest: wholeMinutes(event.target.value),
-                    })
-                  }
-                  placeholder={t('templateHourly.rounding.defaultIntervalPlaceholder', {
-                    defaultValue: '15',
-                  })}
+                  maxDecimals={0}
+                  min={0}
+                  value={data.round_up_to_nearest || undefined}
+                  onChange={(minutes) => updateData({ round_up_to_nearest: wholeMinutes(minutes) })}
                 />
                 <p className="text-xs text-[rgb(var(--color-text-400))]">
                   {t('templateHourly.rounding.roundUpToNearestHelp', {

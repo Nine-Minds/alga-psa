@@ -3,7 +3,8 @@
 import React, { useState } from 'react';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { AlertCircle } from 'lucide-react';
@@ -190,13 +191,11 @@ const TemplateLineServiceForm: React.FC<TemplateLineServiceFormProps> = ({
             <Label htmlFor="template-service-quantity">
               {tCatalog('serviceConfig.fields.quantity.label', { defaultValue: 'Quantity' })}
             </Label>
-            <Input
+            <NumericInput
               id="template-service-quantity"
-              type="number"
               min={0}
-              step={1}
-              value={quantity}
-              onChange={(event) => setQuantity(event.target.value)}
+              value={textToNumber(quantity)}
+              onChange={(next) => setQuantity(numberToText(next))}
               disabled={isSubmitting}
             />
           </div>

@@ -1346,7 +1346,6 @@
       "enterCategoryName": "Kategoriename eingeben",
       "selectBoard": "Ein Board auswählen",
       "displayOrder": "Anzeigereihenfolge",
-      "enterDisplayOrder": "Anzeigereihenfolge eingeben",
       "displayOrderHelp": "Steuert die Reihenfolge, in der Kategorien in Dropdown-Menüs der Plattform angezeigt werden. Kleinere Zahlen erscheinen zuerst.",
       "boardChangeWarning": "Wenn Sie das Board dieser übergeordneten Kategorie ändern, werden auch alle Unterkategorien auf dasselbe Board umgestellt.",
       "importTitle": "Standardkategorien importieren",

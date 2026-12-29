@@ -7,6 +7,7 @@ import { ReflectionContainer } from '@alga-psa/ui/ui-reflection/ReflectionContai
 import { toast } from 'react-hot-toast';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Switch } from '@alga-psa/ui/components/Switch';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -537,13 +538,13 @@ export default function ExtensionSettings() {
 
       case 'number':
         return (
-          <Input
+          <NumericInput
             id={`setting-${key}`}
-            type="number"
-            value={value === null ? '' : value}
-            placeholder={placeholder || ''}
-            onChange={(e) => handleSettingChange(key, Number(e.target.value))}
+            placeholder={placeholder || undefined}
             {...automationIdProps}
+            maxDecimals={20}
+            value={value == null ? undefined : Number(value)}
+            onChange={(next) => handleSettingChange(key, next ?? setting.default ?? setting.defaultValue ?? null)}
           />
         );
 

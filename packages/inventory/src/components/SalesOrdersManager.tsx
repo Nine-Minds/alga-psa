@@ -6,6 +6,8 @@ import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { Input } from '@alga-psa/ui/components/Input';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { Label } from '@alga-psa/ui/components/Label';
@@ -896,14 +898,13 @@ export function SalesOrdersManager({
                       />
                     </div>
                     <div className="w-20">
-                      <Input
+                      <NumericInput
                         id={`sales-order-line-qty-${idx}`}
-                        type="number"
-                        min="1"
-                        step="1"
                         className="text-right tabular-nums"
-                        value={line.quantity_ordered}
-                        onChange={(e) => setLine(idx, { quantity_ordered: e.target.value })}
+                        maxDecimals={0}
+                        min={1}
+                        value={textToNumber(line.quantity_ordered)}
+                        onChange={(value) => setLine(idx, { quantity_ordered: numberToText(value) })}
                       />
                       {badQty && (
                         <p className="mt-1 text-xs text-[rgb(var(--color-accent-500))]">

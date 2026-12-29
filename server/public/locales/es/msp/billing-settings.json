@@ -449,16 +449,13 @@
       },
       "fields": {
         "minAmount": {
-          "label": "Cantidad mínima *",
-          "placeholder": "por ejemplo, 0"
+          "label": "Cantidad mínima *"
         },
         "maxAmount": {
-          "label": "Importe máximo (déjelo vacío si no hay límite)",
-          "placeholder": "por ejemplo, 10000 o vacío"
+          "label": "Importe máximo (déjelo vacío si no hay límite)"
         },
         "rate": {
-          "label": "Tasa (%) *",
-          "placeholder": "por ejemplo, 10"
+          "label": "Tasa (%) *"
         }
       },
       "actions": {
@@ -512,12 +509,10 @@
           "placeholder": "por ejemplo, impuesto federal, impuesto estatal"
         },
         "rate": {
-          "label": "Tasa (%) *",
-          "placeholder": "por ejemplo, 10"
+          "label": "Tasa (%) *"
         },
         "sequence": {
-          "label": "Secuencia *",
-          "placeholder": "por ejemplo, 1"
+          "label": "Secuencia *"
         },
         "compound": {
           "label": "Impuesto compuesto",
@@ -685,7 +680,6 @@
       },
       "displayOrder": {
         "label": "Orden de visualización",
-        "placeholder": "Introduzca el orden de visualización",
         "help": "Controla el orden en que aparecen las categorías de servicios en los menús desplegables de toda la plataforma. Los números más bajos aparecen primero."
       }
     },
@@ -753,7 +747,6 @@
       },
       "displayOrder": {
         "label": "Orden de visualización *",
-        "placeholder": "por ejemplo, 1, 2, 3...",
         "help": "Controla el orden en que aparecen los tipos de servicios en los menús desplegables de toda la plataforma. Los números más bajos aparecen primero.",
         "usedOrders": "Órdenes usadas: {{orders}}"
       }
@@ -836,8 +829,7 @@
         "primaryRateHelp": "La primera moneda es el tipo primario.",
         "multiCurrencyHelp": "Agregue precios en múltiples monedas. La primera moneda es el tipo primario.",
         "placeholders": {
-          "currency": "Divisa",
-          "rate": "0.00"
+          "currency": "Divisa"
         },
         "rateType": {
           "monthly": "Mensual",
@@ -861,12 +853,10 @@
         "placeholder": "SKU"
       },
       "inventoryCount": {
-        "label": "Recuento de inventario",
-        "placeholder": "Recuento de inventario"
+        "label": "Recuento de inventario"
       },
       "seatLimit": {
-        "label": "Límite de asientos",
-        "placeholder": "Límite de asientos"
+        "label": "Límite de asientos"
       },
       "licenseTerm": {
         "label": "Término de licencia",
@@ -1053,8 +1043,7 @@
         "label": "Precios *",
         "help": "Agregue precios en múltiples monedas. La primera moneda es el tipo primario.",
         "placeholders": {
-          "currency": "Divisa",
-          "rate": "0.00"
+          "currency": "Divisa"
         },
         "rateType": {
           "monthly": "Mensual",
@@ -1081,12 +1070,10 @@
         "placeholder": "SKU"
       },
       "inventoryCount": {
-        "label": "Recuento de inventario",
-        "placeholder": "Recuento de inventario"
+        "label": "Recuento de inventario"
       },
       "seatLimit": {
-        "label": "Límite de asientos",
-        "placeholder": "Límite de asientos"
+        "label": "Límite de asientos"
       },
       "licenseTerm": {
         "label": "Término de licencia",
@@ -1150,8 +1137,7 @@
         "label": "Fabricante"
       },
       "cost": {
-        "label": "Costo",
-        "placeholder": "0.00"
+        "label": "Costo"
       },
       "billingMethod": {
         "label": "Método de facturación"
@@ -1163,8 +1149,7 @@
           "rate": "Tasa"
         },
         "placeholders": {
-          "currency": "Divisa",
-          "rate": "0.00"
+          "currency": "Divisa"
         }
       },
       "taxRate": {
@@ -1494,8 +1479,7 @@
       },
       "initialValue": {
         "label": "Valor inicial",
-        "help": "Establezca el número inicial de la secuencia. Esto solo se puede configurar una vez.",
-        "placeholder": "Ingresar valor"
+        "help": "Establezca el número inicial de la secuencia. Esto solo se puede configurar una vez."
       },
       "lastUsedNumber": {
         "label": "Último número usado",

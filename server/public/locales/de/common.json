@@ -2003,8 +2003,7 @@
     "skip": "Diesen Eintrag überspringen",
     "rename": "Mit einem anderen Namen importieren",
     "newNamePlaceholder": "Neuen Namen eingeben",
-    "reorder": "Mit einer anderen Reihenfolge importieren",
-    "newOrderPlaceholder": "Neue Reihenfolge eingeben"
+    "reorder": "Mit einer anderen Reihenfolge importieren"
   },
   "tags": {
     "editTitle": "Tag bearbeiten",
