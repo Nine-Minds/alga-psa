@@ -323,3 +323,59 @@ The integration selection extends the prior command with `contractServicesPerSea
 Both billing package build stages passed. Billing source and tooling typechecks passed with a 10,000 MiB Node heap. The server typecheck passed with a 14,000 MiB heap.
 
 The isolated production build passed on retry with `npm run build:turbo -w server`, two build workers, two Rayon threads, an 8,000 MiB Node heap and a private copy of the previous Turbopack cache. The four-worker attempt exited 137 after the kernel ran out of memory and killed the build process. The retry compiled in 9.9 minutes, generated 78 static pages and exited 0. The build reported 19 Turbopack warnings and the middleware convention warning. The separate typecheck covered type validation. The build ID, route manifest and app paths manifest were present. Build-time tenant secret discovery was isolated in a private mount namespace, and the output was moved outside the checkout and supervisor store.
+
+## Merge of main and contract-line REST guard settlement
+
+Merged `origin/main` at `5e22fa1bbb` with an ordinary merge commit, `8f873a90ad`. Follow-up repairs are in `add4771bef`. All lane results below ran on `add4771bef` unless noted. This record is a later docs-only commit.
+
+Before the push, main had moved to `f89f535078`. A trial merge of `add4771bef` with it was clean, so it was not merged and the lanes were not rerun against it. That range changes `readCoveragePinned.ts` and `packages/authorization/src/recordProjection.ts`.
+
+### Conflict resolutions
+
+- `ApiContractLineController.ts`: kept the `guarded` wrapper as the only guard and dropped main's inline checks. Ported main's unassign UUID and query validation, `discard_unbilled_periods`, the 204 response, the reworked usage metrics and the preset-backed `createFromTemplate`.
+- `hourBlockActions.ts` and `hourBlockPurchaseInvoice.ts`: took main's import order.
+- `contractLineService.routes.integration.test.ts`: kept the seeded-grant context. Removed main's always-true `hasApiContextPermission` mock and the duplicate `getConnection` mock.
+- `controllerPermissionCatalog.contract.test.ts`: kept the branch version.
+- `coverageDefinitions.ts`: kept both gates, `mspBillingPermissionError` and `catalogCostPolicyForUser`.
+- `knownCommercialReads.ts`: kept the branch's four pin removals.
+
+### Permission decisions
+
+The plan's map wins over main for four operations:
+
+| Operation | Main | Now |
+| --- | --- | --- |
+| `addServiceToPlan` | `billing:update` | `billing:create` |
+| `bulkAddServicesToPlan` | `billing:update` | `billing:create` |
+| `removeServiceFromPlan` | `billing:update` | `billing:delete` |
+| `unassignPlanFromClient` | `billing:delete` | `billing:update` |
+
+`bulkRemove` and `upsertFixedPlanConfig` stay `billing:update`. Unassign can discard unbilled fees through `discard_unbilled_periods`, and under this map it needs only `billing:update`. Tests, OpenAPI route text, the API changelog and the generated artifacts match.
+
+### Repairs after the merge
+
+- The branch had widened the `E2E_AUTH_BYPASS` shortcut to template price-set actions and template amount saves. Main's `createContractFromTemplate` and `contractTemplateWizardCurrency` tests caught it. `hasMspBillingPermission` now checks the grant unless the caller passes `allowE2EBypass`. Callers that bypassed on main opt in.
+- Test fixtures gained tenant-matched internal actors and the grants the guards require. Assertions are unchanged. `apiBillingContractLineAuthorization` now sends the `contract_id` main requires. `labelsFixtures.ts` grants `billing_settings:update`, which the branch requires for document template defaults, including main's label templates.
+- Two source-contract tests now read the moved code in `contractLineMappingSnapshot.ts`.
+- Removed three `readCoveragePinned.ts` entries that main added for functions now guarded by `assertContractLineMutationById`.
+
+### Verification
+
+| Lane | Files | Passed | Failed | Skipped |
+| --- | ---: | ---: | ---: | ---: |
+| PostgreSQL integration, including the portal denial matrix and route suites | 16 | 580 | 0 | 0 |
+| Bucket usage overlay and wizard pool submission | 2 | 4 | 0 | 0 |
+| REST authorization, middleware and coverage contracts | 15 | 302 | 0 | 0 |
+| Opt-in PostgreSQL (`CONTRACT_LINE_SAVE_DB_TESTS=1`, `HOUR_BLOCK_DB_TESTS=1`) | | 521 | 0 | 10 |
+| Full billing package | 691 | 5377 | 0 | 0 |
+| Repaired server importer suites | 17 | 231 | 0 | 0 |
+
+The opt-in lane covers every billing `.db` file plus the prepaid replenishment, acceptance and renewal activation suites. Its 10 skips are in two files gated on other flags.
+
+The billing package build, billing typecheck (10,000 MiB) and server typecheck (14,000 MiB) passed on the working tree that became `add4771bef`. One unit test in `contractAuthorization.test.ts` was added after the billing typecheck.
+
+The isolated Turbopack production build passed with two build workers, two Rayon threads and an 8,000 MiB heap. The first attempt exited 137 from a kernel out-of-memory kill. The retry used a temporary 20 GiB swap file, removed afterwards.
+
+Not completed: `ampMigrationPipeline` timed out at 420 seconds on both the branch and plain `origin/main` and never finished on either. `catalogPriceResolution` and `contractQuantityUsageSemantics` hit the same limit on both; with longer limits they passed on the branch (226 of 226, on the merge commit).
+
+The app, containers and timers were not started, stopped or rebuilt by this work. The file watcher may have copied merged source into the running container, which does not have main's new dependencies or migrations.
