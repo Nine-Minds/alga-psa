@@ -2,7 +2,8 @@
 'use client';
 
 import React from 'react';
-import { Input } from '@alga-psa/ui/components/Input';
+import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { UnitOfMeasureInput } from '@alga-psa/ui/components/UnitOfMeasureInput';
@@ -10,7 +11,6 @@ import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import { Info } from 'lucide-react';
 import { ServiceTierEditor, TierConfig } from './ServiceTierEditor'; // Import the tier editor and its config type
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { useCurrencyFormat } from '@alga-psa/ui/lib';
 import { listTenantUnitsOfMeasure, registerTenantUnitOfMeasure } from '@alga-psa/billing/actions/unitOfMeasureActions';
 
 // Define the shape of the configuration for a single service
@@ -56,34 +56,6 @@ export function ServiceUsageConfigForm({
     currencyCode,
 }: ServiceUsageConfigFormProps) {
     const { t } = useTranslation('msp/contract-lines');
-    const { symbol } = useCurrencyFormat();
-    // Local state for formatted rate input
-    const [baseRateInput, setBaseRateInput] = React.useState<string>('');
-
-    // Sync local input state with config prop
-    React.useEffect(() => {
-        const rateInDollars = config?.base_rate !== null && config?.base_rate !== undefined
-            ? (config.base_rate / 100).toFixed(2)
-            : '';
-        setBaseRateInput(rateInDollars);
-    }, [config?.base_rate]);
-
-    const handleInputChange = (field: keyof ServiceUsageConfig) =>
-        (e: React.ChangeEvent<HTMLInputElement>) => {
-            const value = e.target.value;
-            onConfigChange(serviceId, field, value);
-        };
-
-    const handleNumberInputChange = (field: keyof ServiceUsageConfig) =>
-        (e: React.ChangeEvent<HTMLInputElement>) => {
-            const value = e.target.value === '' ? undefined : Number(e.target.value);
-             if (!isNaN(value as number) && (value as number) >= 0) {
-                 onConfigChange(serviceId, field, value);
-             } else if (e.target.value === '') {
-                  onConfigChange(serviceId, field, undefined); // Allow clearing
-             }
-        };
-
     const handleSwitchChange = (field: keyof ServiceUsageConfig) =>
         (checked: boolean) => {
             onConfigChange(serviceId, field, checked);
@@ -111,33 +83,14 @@ export function ServiceUsageConfigForm({
                             <Info className="h-4 w-4 text-muted-foreground ml-1 cursor-help" />
                         </Tooltip>
                     </Label>
-                    <Input
-                        leadingAdornment={symbol(currencyCode)}
+                    <CurrencyInput
                         id={`usage-contract-line-base-rate-${serviceId}`}
-                        type="text"
-                        inputMode="decimal"
-                        value={baseRateInput}
-                        onChange={(e) => {
-                            const value = e.target.value.replace(/[^0-9.]/g, '');
-                            const decimalCount = (value.match(/\./g) || []).length;
-                            if (decimalCount <= 1) {
-                                setBaseRateInput(value);
-                            }
-                        }}
-                        onBlur={() => {
-                            if (baseRateInput.trim() === '' || baseRateInput === '.') {
-                                setBaseRateInput('');
-                                onConfigChange(serviceId, 'base_rate', undefined);
-                            } else {
-                                const dollars = parseFloat(baseRateInput) || 0;
-                                const cents = Math.round(dollars * 100);
-                                onConfigChange(serviceId, 'base_rate', cents);
-                                setBaseRateInput((cents / 100).toFixed(2));
-                            }
-                        }}
-                        placeholder={t('common.moneyPlaceholder', { defaultValue: '0.00' })}
                         disabled={disabled || isTiered}
                         className={`${saveAttempted && validationErrors.base_rate ? 'border-red-500' : ''}`}
+                        currencyCode={currencyCode}
+                        min={0}
+                        value={config.base_rate == null ? undefined : config.base_rate / 100}
+                        onChange={(rate) => onConfigChange(serviceId, 'base_rate', rate === undefined ? undefined : Math.round(rate * 100))}
                     />
                     {saveAttempted && validationErrors.base_rate && <p className="text-sm text-red-500 mt-1">{validationErrors.base_rate}</p>}
                 </div>
@@ -173,15 +126,14 @@ export function ServiceUsageConfigForm({
                             <Info className="h-4 w-4 text-muted-foreground ml-1 cursor-help" />
                         </Tooltip>
                     </Label>
-                    <Input
+                    <NumericInput
                         id={`minimum-usage-${serviceId}`}
-                        type="number"
-                        value={config.minimum_usage?.toString() || ''}
-                        onChange={handleNumberInputChange('minimum_usage')}
-                        placeholder={t('forms.usageConfig.placeholders.minimumUsage', { defaultValue: '0' })}
                         disabled={disabled}
-                        min={0} step={1}
                         className={saveAttempted && validationErrors.minimum_usage ? 'border-red-500' : ''}
+                        maxDecimals={0}
+                        min={0}
+                        value={config.minimum_usage}
+                        onChange={(usage) => onConfigChange(serviceId, 'minimum_usage', usage)}
                     />
                     {saveAttempted && validationErrors.minimum_usage && <p className="text-sm text-red-500 mt-1">{validationErrors.minimum_usage}</p>}
                 </div>

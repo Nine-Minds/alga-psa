@@ -263,11 +263,11 @@ describe('FixedFeeServicesStep base rate suggestion', () => {
 
     const first = document.getElementById('fixed-line-0-base-rate') as HTMLInputElement;
     const second = document.getElementById('fixed-line-1-base-rate') as HTMLInputElement;
-    expect(first.value).toBe('1000.00');
-    expect(second.value).toBe('2500.00');
+    expect(first.value).toBe('1,000.00');
+    expect(second.value).toBe('2,500.00');
 
     fireEvent.change(second, { target: { value: '300.00' } });
     await waitFor(() => expect(second.value).toBe('300.00'));
-    expect(first.value).toBe('1000.00');
+    expect(first.value).toBe('1,000.00');
   });
 });

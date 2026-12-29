@@ -2,8 +2,8 @@
 
 import React, { useMemo } from 'react';
 import { Label } from '@alga-psa/ui/components/Label';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
-import { QuantityInput } from '../../QuantityInput';
 import { Button } from '@alga-psa/ui/components/Button';
 import { RadioGroup } from '@alga-psa/ui/components/RadioGroup';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -390,18 +390,16 @@ export function TemplateFixedFeeServicesStep({
                           defaultValue: 'Quantity (optional)',
                         })}
                   </Label>
-                  <QuantityInput
+                  <NumericInput
                     id={`template-fixed-quantity-${index}`}
                     min={isUnitFixedService(service) ? 0 : 1}
                     value={service.quantity ?? (isUnitFixedService(service) ? 0 : 1)}
-                    onCommit={(value) =>
-                      handleQuantityChange(
-                        index,
-                        isUnitFixedService(service)
-                          ? Math.max(0, Math.floor(value))
-                          : Math.max(1, value)
-                      )
-                    }
+                    maxDecimals={0}
+                    onChange={(quantity) => {
+                      // An emptied field changes nothing; the quantity comes back when it is left.
+                      if (quantity === undefined) return;
+                      handleQuantityChange(index, isUnitFixedService(service) ? quantity : Math.max(1, quantity));
+                    }}
                     className="w-24"
                   />
                   <p className="text-xs text-[rgb(var(--color-text-400))]">

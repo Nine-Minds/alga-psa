@@ -3,7 +3,7 @@
 import { ContractLineFrequencyResolution } from '../ContractLineFrequencyResolution';
 import React, { useMemo } from 'react';
 import { Label } from '@alga-psa/ui/components/Label';
-import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { ReflectionContainer } from '@alga-psa/ui/ui-reflection/ReflectionContainer';
@@ -177,15 +177,13 @@ export function ProductsStep({ data, updateData }: ProductsStepProps) {
                       <Label htmlFor={`product-quantity-${index}`} className="text-sm">
                         {t('wizardProducts.labels.quantity', { defaultValue: 'Quantity' })}
                       </Label>
-                      <Input
+                      <NumericInput
                         id={`product-quantity-${index}`}
-                        type="number"
-                        value={line.quantity}
-                        onChange={(event) =>
-                          handleQuantityChange(index, Math.max(1, Number(event.target.value) || 1))
-                        }
-                        min="1"
                         className="w-24"
+                        maxDecimals={0}
+                        min={1}
+                        value={line.quantity}
+                        onChange={(quantity) => handleQuantityChange(index, quantity || 1)}
                       />
                     </div>
 

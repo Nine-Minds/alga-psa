@@ -33,6 +33,7 @@ vi.mock('@alga-psa/billing/actions/serviceActions', () => ({
 }));
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useOptionalI18n: () => undefined,
   useTranslation: () => ({
     t: (key: string, options?: Record<string, unknown>) => {
       const template = typeof options?.defaultValue === 'string' ? options.defaultValue : key;

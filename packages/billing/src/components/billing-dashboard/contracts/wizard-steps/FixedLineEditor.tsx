@@ -3,20 +3,20 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { ContractWizardFixedLine } from '@alga-psa/types';
 import { Label } from '@alga-psa/ui/components/Label';
+import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { SwitchWithLabel } from '@alga-psa/ui/components/SwitchWithLabel';
 import { Plus, X, Package, HelpCircle, Coins } from 'lucide-react';
-import { getCurrencySymbol } from '@alga-psa/core';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useFormatBillingFrequency } from '@alga-psa/billing/hooks/useBillingEnumOptions';
 import { isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { getServiceCatalogRatesForCurrency } from '@alga-psa/billing/actions/serviceActions';
 import type { ContractWizardData } from '../ContractWizard';
-import { QuantityInput } from '../QuantityInput';
 import { ArrearsFirstInvoiceHint } from '../ArrearsFirstInvoiceHint';
 import type { FirstInvoiceClientSchedule } from '../../../../lib/firstInvoiceDate';
 import { ServiceCatalogPicker, ServiceCatalogPickerItem } from '../ServiceCatalogPicker';
@@ -82,9 +82,6 @@ export function FixedLineEditor({ line, index, contract, clientSchedule, updateL
   const formatBillingFrequency = useFormatBillingFrequency();
   const idPrefix = `fixed-line-${index}`;
 
-  const [baseRateInput, setBaseRateInput] = useState<string>(() =>
-    typeof line.base_rate === 'number' ? (line.base_rate / 100).toFixed(2) : '',
-  );
   // A populated base rate (manual edit, resumed draft, or existing line) is
   // authoritative; the service-derived total is only a suggestion while the
   // field remains auto-derived.
@@ -97,17 +94,6 @@ export function FixedLineEditor({ line, index, contract, clientSchedule, updateL
   // Services whose unit rate the operator deliberately emptied: the catalog
   // prefill must not refill them while the replacement is typed.
   const clearedRateServices = useRef<Set<string>>(new Set());
-
-  useEffect(() => {
-    if (typeof line.base_rate === 'number') {
-      setBaseRateInput((line.base_rate / 100).toFixed(2));
-    } else {
-      setBaseRateInput((previous) => (baseRateIsManual ? previous : ''));
-    }
-    // Keyed only on the committed rate: re-running when the manual flag flips
-    // would clobber an in-progress edit.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [line.base_rate]);
 
   const autoBaseRate = (services: FixedServiceDraft[]): Partial<ContractWizardFixedLine> => {
     if (baseRateIsManual) return {};
@@ -258,7 +244,6 @@ export function FixedLineEditor({ line, index, contract, clientSchedule, updateL
     });
   };
 
-  const currencySymbol = getCurrencySymbol(contract.currency_code);
   const formatCurrency = (cents: number | null | undefined) => money(cents ?? 0, contract.currency_code);
   const selectedServices = line.services.filter((service) => service.service_id);
   const hasBundleMember = hasBundleFixedService(line.services);
@@ -279,7 +264,7 @@ export function FixedLineEditor({ line, index, contract, clientSchedule, updateL
     && line.billing_frequency !== contract.billing_frequency;
   const showBaseRate =
     (line.services.length > 0 && hasBundleMember) ||
-    (line.services.length === 0 && (Boolean(line.base_rate) || baseRateInput !== ''));
+    (line.services.length === 0 && typeof line.base_rate === 'number');
   const servicelessWarning = isServicelessFixedLine(line);
 
   const recurringPreview = getRecurringAuthoringPreview(
@@ -375,39 +360,18 @@ export function FixedLineEditor({ line, index, contract, clientSchedule, updateL
               </span>
             ) : null}
           </Label>
-          <div className="relative">
-            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[rgb(var(--color-text-400))]">
-              {currencySymbol}
-            </span>
-            <Input
-              id={`${idPrefix}-base-rate`}
-              type="text"
-              inputMode="decimal"
-              value={baseRateInput}
-              onChange={(event) => {
-                const value = event.target.value.replace(/[^0-9.]/g, '');
-                const decimalCount = (value.match(/\./g) || []).length;
-                if (decimalCount <= 1) {
-                  // Any edit makes the field authoritative; later service or
-                  // quantity changes must not overwrite the author's value.
-                  setBaseRateIsManual(true);
-                  setBaseRateInput(value);
-                }
-              }}
-              onBlur={() => {
-                if (baseRateInput.trim() === '' || baseRateInput === '.') {
-                  setBaseRateInput('');
-                  updateLine({ base_rate: null });
-                } else {
-                  const cents = Math.round((parseFloat(baseRateInput) || 0) * 100);
-                  updateLine({ base_rate: cents });
-                  setBaseRateInput((cents / 100).toFixed(2));
-                }
-              }}
-              placeholder={t('wizardFixed.baseRate.placeholder', { defaultValue: '0.00' })}
-              className="pl-10"
-            />
-          </div>
+          <CurrencyInput
+            id={`${idPrefix}-base-rate`}
+            currencyCode={contract.currency_code}
+            min={0}
+            value={typeof line.base_rate === 'number' ? line.base_rate / 100 : undefined}
+            onChange={(rate) => {
+              // Any edit makes the field authoritative; later service or
+              // quantity changes must not overwrite the author's value.
+              setBaseRateIsManual(true);
+              updateLine({ base_rate: rate === undefined ? null : Math.round(rate * 100) });
+            }}
+          />
           <p className="text-xs text-[rgb(var(--color-text-400))]">
             {unitServices.length > 0
               ? t('wizardFixed.baseRate.hintWithUnits', {
@@ -489,12 +453,16 @@ export function FixedLineEditor({ line, index, contract, clientSchedule, updateL
                     ? t('wizardFixed.services.recurringQuantityLabel', { defaultValue: 'Recurring quantity' })
                     : t('wizardFixed.services.allocationQuantityLabel', { defaultValue: 'Allocation quantity' })}
                 </Label>
-                <QuantityInput
+                <NumericInput
                   id={`${idPrefix}-quantity-${serviceIndex}`}
-                  value={service.quantity}
-                  onCommit={(value) => handleQuantityChange(serviceIndex, value)}
                   min={isUnitFixedService(service) ? 0 : 1}
                   className="w-24"
+                  maxDecimals={0}
+                  value={service.quantity}
+                  onChange={(quantity) => {
+                    // An emptied field changes nothing; the quantity comes back when it is left.
+                    if (quantity !== undefined) handleQuantityChange(serviceIndex, quantity);
+                  }}
                 />
               </div>
 

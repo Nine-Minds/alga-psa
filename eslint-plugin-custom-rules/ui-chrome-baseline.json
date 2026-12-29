@@ -358,19 +358,9 @@
     "ui-raw-button": 1
   },
   "packages/billing/src/components/billing-dashboard/ContractLineDialog.tsx": {
-    "ui-raw-button": 1,
-    "ui-raw-number-field": 4
-  },
-  "packages/billing/src/components/billing-dashboard/ContractLines.tsx": {
-    "ui-raw-number-field": 4
+    "ui-raw-button": 1
   },
   "packages/billing/src/components/billing-dashboard/CreditApplicationUI.tsx": {
-    "ui-raw-number-field": 2
-  },
-  "packages/billing/src/components/billing-dashboard/EditContractLineServiceQuantityDialog.tsx": {
-    "ui-raw-number-field": 1
-  },
-  "packages/billing/src/components/billing-dashboard/FixedContractLinePresetServicesList.tsx": {
     "ui-raw-number-field": 2
   },
   "packages/billing/src/components/billing-dashboard/InvoiceAnnotations.tsx": {
@@ -408,119 +398,42 @@
   "packages/billing/src/components/billing-dashboard/contract-lines/ContractLinesOverview.tsx": {
     "ui-list-spacing": 2
   },
-  "packages/billing/src/components/billing-dashboard/contract-lines/EditContractLineServiceQuantityDialog.tsx": {
-    "ui-raw-number-field": 2
-  },
-  "packages/billing/src/components/billing-dashboard/contract-lines/HourlyContractLinePresetConfiguration.tsx": {
-    "ui-raw-number-field": 2
-  },
-  "packages/billing/src/components/billing-dashboard/contract-lines/HourlyContractLinePresetServicesList.tsx": {
-    "ui-raw-number-field": 1
-  },
-  "packages/billing/src/components/billing-dashboard/contract-lines/ServiceBucketConfigForm.tsx": {
-    "ui-raw-number-field": 3
-  },
-  "packages/billing/src/components/billing-dashboard/contract-lines/ServiceTierEditor.tsx": {
-    "ui-raw-number-field": 3
-  },
-  "packages/billing/src/components/billing-dashboard/contract-lines/ServiceUsageConfigForm.tsx": {
-    "ui-raw-number-field": 2
-  },
-  "packages/billing/src/components/billing-dashboard/contract-lines/UsageContractLinePresetServicesList.tsx": {
-    "ui-raw-number-field": 1
-  },
   "packages/billing/src/components/billing-dashboard/contracts/BillingTermsSection.tsx": {
     "ui-raw-button": 1
   },
-  "packages/billing/src/components/billing-dashboard/contracts/BucketOverlayFields.tsx": {
-    "ui-raw-number-field": 1
-  },
   "packages/billing/src/components/billing-dashboard/contracts/BucketPoolEditor.tsx": {
-    "ui-raw-button": 2,
-    "ui-raw-number-field": 8
+    "ui-raw-button": 2
   },
   "packages/billing/src/components/billing-dashboard/contracts/ClientContractsTab.tsx": {
     "ui-list-spacing": 5,
     "ui-raw-button": 1
   },
   "packages/billing/src/components/billing-dashboard/contracts/ContractDetail.tsx": {
-    "ui-raw-button": 1,
-    "ui-raw-number-field": 2
-  },
-  "packages/billing/src/components/billing-dashboard/contracts/ContractDialog.tsx": {
-    "ui-raw-number-field": 2
-  },
-  "packages/billing/src/components/billing-dashboard/contracts/ContractDiscounts.tsx": {
-    "ui-raw-number-field": 1
+    "ui-raw-button": 1
   },
   "packages/billing/src/components/billing-dashboard/contracts/ContractHeader.tsx": {
     "ui-page-heading": 1
   },
-  "packages/billing/src/components/billing-dashboard/contracts/ContractLinePresetPicker.tsx": {
-    "ui-raw-number-field": 2
-  },
-  "packages/billing/src/components/billing-dashboard/contracts/ContractLineRateDialog.tsx": {
-    "ui-raw-number-field": 2
-  },
   "packages/billing/src/components/billing-dashboard/contracts/ContractLines.tsx": {
-    "ui-raw-button": 1,
-    "ui-raw-number-field": 8
+    "ui-raw-button": 1
   },
   "packages/billing/src/components/billing-dashboard/contracts/ContractOverview.tsx": {
     "ui-raw-button": 7
   },
-  "packages/billing/src/components/billing-dashboard/contracts/ContractPlanRateDialog.tsx": {
-    "ui-raw-number-field": 2
-  },
   "packages/billing/src/components/billing-dashboard/contracts/CreateCustomContractLineDialog.tsx": {
-    "ui-raw-button": 1,
-    "ui-raw-number-field": 4
+    "ui-raw-button": 1
   },
   "packages/billing/src/components/billing-dashboard/contracts/PrepaidBlockConfigFields.tsx": {
-    "ui-raw-button": 1,
-    "ui-raw-number-field": 2
-  },
-  "packages/billing/src/components/billing-dashboard/contracts/PricingScheduleDialog.tsx": {
-    "ui-raw-number-field": 2
-  },
-  "packages/billing/src/components/billing-dashboard/contracts/QuantityInput.tsx": {
-    "ui-raw-number-field": 1
-  },
-  "packages/billing/src/components/billing-dashboard/contracts/RecurringUnitSchedulePanel.tsx": {
-    "ui-raw-number-field": 2
+    "ui-raw-button": 1
   },
   "packages/billing/src/components/billing-dashboard/contracts/ServiceCatalogPicker.tsx": {
     "ui-raw-button": 1
   },
-  "packages/billing/src/components/billing-dashboard/contracts/TemplateDefaultDiscountsPanel.tsx": {
-    "ui-raw-number-field": 1
-  },
   "packages/billing/src/components/billing-dashboard/contracts/TemplatesTab.tsx": {
     "ui-list-spacing": 2
   },
-  "packages/billing/src/components/billing-dashboard/contracts/template-wizard/TemplateServicePreviewSection.tsx": {
-    "ui-raw-number-field": 3
-  },
-  "packages/billing/src/components/billing-dashboard/contracts/template-wizard/steps/TemplateHourlyServicesStep.tsx": {
-    "ui-raw-number-field": 2
-  },
-  "packages/billing/src/components/billing-dashboard/contracts/template-wizard/steps/TemplateProductsStep.tsx": {
-    "ui-raw-number-field": 2
-  },
   "packages/billing/src/components/billing-dashboard/contracts/wizard-steps/BucketPoolDraftEditor.tsx": {
     "ui-raw-button": 2
-  },
-  "packages/billing/src/components/billing-dashboard/contracts/wizard-steps/ContractBasicsStep.tsx": {
-    "ui-raw-number-field": 4
-  },
-  "packages/billing/src/components/billing-dashboard/contracts/wizard-steps/HourlyServicesStep.tsx": {
-    "ui-raw-number-field": 2
-  },
-  "packages/billing/src/components/billing-dashboard/contracts/wizard-steps/ProductsStep.tsx": {
-    "ui-raw-number-field": 2
-  },
-  "packages/billing/src/components/billing-dashboard/contracts/wizard-steps/TemplateLinesStep.tsx": {
-    "ui-raw-number-field": 4
   },
   "packages/billing/src/components/billing-dashboard/documents/DocumentTemplateEditor.tsx": {
     "ui-raw-number-field": 2
@@ -567,21 +480,6 @@
   },
   "packages/billing/src/components/billing-dashboard/reports/SpendByBillingProfileReport.tsx": {
     "ui-raw-button": 1
-  },
-  "packages/billing/src/components/billing-dashboard/service-config/ServiceRateTiers.tsx": {
-    "ui-raw-number-field": 6
-  },
-  "packages/billing/src/components/billing-dashboard/service-configurations/BaseServiceConfigPanel.tsx": {
-    "ui-raw-number-field": 4
-  },
-  "packages/billing/src/components/billing-dashboard/service-configurations/BucketServiceConfigPanel.tsx": {
-    "ui-raw-number-field": 4
-  },
-  "packages/billing/src/components/billing-dashboard/service-configurations/HourlyServiceConfigPanel.tsx": {
-    "ui-raw-number-field": 4
-  },
-  "packages/billing/src/components/billing-dashboard/service-configurations/UsageServiceConfigPanel.tsx": {
-    "ui-raw-number-field": 8
   },
   "packages/billing/src/components/hour-blocks/AdjustHourBlockDialog.tsx": {
     "ui-raw-number-field": 1
