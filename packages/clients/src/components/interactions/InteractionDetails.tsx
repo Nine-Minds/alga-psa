@@ -3,6 +3,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { toast } from 'react-hot-toast';
 import type { IInteraction, ITicket, IWorkItem, WorkItemType } from '@alga-psa/types';
 import { FileText, Pen, Trash2, Download, ExternalLink, RefreshCw } from 'lucide-react';
 import { useAutomationIdAndRegister } from '@alga-psa/ui/ui-reflection/useAutomationIdAndRegister';
@@ -112,7 +113,12 @@ const InteractionDetails: React.FC<InteractionDetailsProps> = ({ interaction: in
   const [callMediaWithheld, setCallMediaWithheld] = useState(false);
   const onlineMeeting = interaction.online_meeting;
   const showOnlineMeetingRecordingControls = onlineMeetingArtifactsEnabled();
-  const onlineMeetingStatusKey = getOnlineMeetingStatusKey(onlineMeeting?.status);
+  // A saved recording is ready to open even while the transcript is still being retried.
+  const onlineMeetingStatus = onlineMeeting?.status === 'recording_pending'
+    && onlineMeeting.artifacts?.some((artifact) => artifact.artifact_type === 'recording')
+    ? 'recording_ready'
+    : onlineMeeting?.status;
+  const onlineMeetingStatusKey = getOnlineMeetingStatusKey(onlineMeetingStatus);
 
   // Call recordings/transcripts hang off the telephony ledger, not the interaction row.
   useEffect(() => {
@@ -340,6 +346,15 @@ const InteractionDetails: React.FC<InteractionDetailsProps> = ({ interaction: in
       };
       setInteraction(updatedInteraction);
       onInteractionUpdated?.(updatedInteraction);
+      if (onlineMeeting.error_code === 'transcript_access_disabled') {
+        toast.error(t('interactions.onlineMeeting.transcriptAccessDisabled', {
+          defaultValue: 'Transcripts are turned off in Microsoft Teams. Ask your Teams administrator to turn them on.',
+        }));
+      } else if (onlineMeeting.error_code === 'transcript_permission_denied') {
+        toast.error(t('interactions.onlineMeeting.transcriptPermissionDenied', {
+          defaultValue: 'Microsoft denied access to the transcript. Ask your Teams administrator to check the permissions.',
+        }));
+      }
     } catch (error) {
       handleError(error, t('interactions.onlineMeeting.refreshFailed', {
         defaultValue: 'Failed to refresh recordings. Please try again.',
@@ -425,7 +440,7 @@ const InteractionDetails: React.FC<InteractionDetailsProps> = ({ interaction: in
                   {showOnlineMeetingRecordingControls && (
                     <div className="text-sm text-[rgb(var(--color-text-600))]">
                       {t(`interactions.onlineMeeting.status.${onlineMeetingStatusKey}`, {
-                        defaultValue: getOnlineMeetingStatusFallback(onlineMeeting.status),
+                        defaultValue: getOnlineMeetingStatusFallback(onlineMeetingStatus),
                       })}
                     </div>
                   )}

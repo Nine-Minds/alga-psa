@@ -18,6 +18,8 @@
 import React from 'react';
 import { Trash2 } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { textToNumber } from '@alga-psa/ui/lib/numberText';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import CustomSelect, { type SelectOption } from '@alga-psa/ui/components/CustomSelect';
@@ -160,19 +162,15 @@ export function FormBuilderVisibilityRules({
                       onValueChange={(value) => updateRule(index, { value: value === 'true' })}
                     />
                   ) : NUMERIC_VISIBILITY_OPERATORS.has(rule.operator) ? (
-                    <Input
+                    <NumericInput
                       id={`${idBase}-value`}
-                      type="number"
                       label={t('formBuilder.inspector.visibilityValue')}
                       containerClassName="mb-0"
+                      maxDecimals={20}
                       // A score comparison stores a real number, so the
                       // evaluator never has to parse the author's typing.
-                      value={rule.value === undefined || rule.value === null ? '' : String(rule.value)}
-                      onChange={(event) =>
-                        updateRule(index, {
-                          value: event.target.value === '' ? undefined : Number(event.target.value),
-                        })
-                      }
+                      value={textToNumber(String(rule.value ?? ''))}
+                      onChange={(value) => updateRule(index, { value })}
                     />
                   ) : getFieldType(source?.type)?.supportsOptions && source?.options ? (
                     <CustomSelect

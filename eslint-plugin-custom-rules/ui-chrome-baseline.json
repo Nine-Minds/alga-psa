@@ -560,7 +560,7 @@
     "ui-raw-button": 1
   },
   "packages/billing/src/components/settings/billing/ServiceCatalogManager.tsx": {
-    "ui-list-spacing": 23
+    "ui-list-spacing": 22
   },
   "packages/billing/src/components/settings/billing/ServiceCategoriesSettings.tsx": {
     "ui-list-spacing": 22

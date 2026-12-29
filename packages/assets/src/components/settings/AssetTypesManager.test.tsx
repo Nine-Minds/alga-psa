@@ -43,6 +43,7 @@ const stableT = (key: string, options?: Record<string, unknown>) => {
 const stableTranslation = { t: stableT };
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useOptionalI18n: () => undefined,
   useTranslation: () => stableTranslation,
 }));
 

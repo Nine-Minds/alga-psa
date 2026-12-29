@@ -263,11 +263,26 @@ describe('FixedFeeServicesStep base rate suggestion', () => {
 
     const first = document.getElementById('fixed-line-0-base-rate') as HTMLInputElement;
     const second = document.getElementById('fixed-line-1-base-rate') as HTMLInputElement;
-    expect(first.value).toBe('1000.00');
-    expect(second.value).toBe('2500.00');
+    expect(first.value).toBe('1,000.00');
+    expect(second.value).toBe('2,500.00');
 
     fireEvent.change(second, { target: { value: '300.00' } });
     await waitFor(() => expect(second.value).toBe('300.00'));
-    expect(first.value).toBe('1000.00');
+    expect(first.value).toBe('1,000.00');
+  });
+
+  it('keeps the base rate of a line without services while it is emptied and typed again', async () => {
+    const initial = baseData();
+    initial.fixed_lines[0].base_rate = 12000;
+    render(<Harness initial={initial} />);
+
+    const field = baseRateInput();
+    while (field.value) fireEvent.change(field, { target: { value: field.value.slice(0, -1) } });
+    expect(baseRateInput()).toBe(field);
+    expect(field.value).toBe('');
+
+    fireEvent.change(field, { target: { value: '95' } });
+    fireEvent.blur(field);
+    await waitFor(() => expect(baseRateInput().value).toBe('95.00'));
   });
 });

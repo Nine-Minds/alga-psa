@@ -16,7 +16,8 @@ import toast from 'react-hot-toast';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { SettingsField, SettingsRow, SettingsSection, SettingsSections, SettingsSwitchField } from '@alga-psa/ui/components/SettingsSection';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Progress } from '@alga-psa/ui/components/Progress';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
@@ -617,13 +618,13 @@ export default function AiUsageSection({ packs: propPacks }: AiUsageSectionProps
                   label={t('aiUsage.autoTopup.threshold', { defaultValue: 'Threshold (credits)' })}
                   htmlFor="ai-usage-autotopup-threshold"
                 >
-                  <Input
+                  <NumericInput
                     id="ai-usage-autotopup-threshold"
-                    type="number"
-                    min={0}
-                    value={autoThreshold}
-                    onChange={(event) => setAutoThreshold(event.target.value)}
                     disabled={savingAuto}
+                    maxDecimals={0}
+                    min={0}
+                    value={textToNumber(autoThreshold)}
+                    onChange={(value) => setAutoThreshold(numberToText(value))}
                   />
                 </SettingsField>
                 <SettingsField

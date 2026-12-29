@@ -3,6 +3,7 @@
 import React, { useState, useCallback } from 'react';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Button } from '@alga-psa/ui/components/Button';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Badge } from '@alga-psa/ui/components/Badge';
@@ -36,7 +37,8 @@ import {
 
 interface LineInput {
   service_id: string;
-  quantity: number;
+  /** Undefined while the field is empty. */
+  quantity: number | undefined;
 }
 
 interface FormState {
@@ -289,7 +291,7 @@ export function TransfersManager({
     }
     const lines = form.lines
       .filter((l) => l.service_id.trim())
-      .map((l) => ({ service_id: l.service_id.trim(), quantity: Number(l.quantity) }));
+      .map((l) => ({ service_id: l.service_id.trim(), quantity: l.quantity ?? 0 }));
     if (lines.length === 0) {
       toast.error(t('transfers.lineRequired', 'At least one line with a service is required'));
       return;
@@ -517,11 +519,12 @@ export function TransfersManager({
                 </div>
                 <div className="w-28">
                   <label className="block text-xs text-gray-500 mb-1">{t('common.quantity', 'Quantity')}</label>
-                  <Input
+                  <NumericInput
                     id={`transfer-line-quantity-${idx}`}
-                    type="number"
-                    value={String(line.quantity)}
-                    onChange={(e) => setLine(idx, { quantity: Number(e.target.value) })}
+                    maxDecimals={0}
+                    min={1}
+                    value={line.quantity}
+                    onChange={(quantity) => setLine(idx, { quantity })}
                   />
                 </div>
                 <Button
@@ -630,14 +633,14 @@ export function TransfersManager({
                                 {row.load_qty > 0 && <div className="text-xs text-gray-500">{t('transfers.fifoPicked', 'FIFO picked')}</div>}
                               </div>
                             ) : (
-                              <Input
+                              <NumericInput
                                 id={`load-list-qty-${row.service_id}`}
-                                type="number"
+                                className="ml-auto w-24 text-right"
+                                maxDecimals={0}
                                 min={0}
                                 max={Math.max(0, row.source_available)}
-                                value={String(row.load_qty)}
-                                onChange={(e) => setLoadListQty(row.service_id, Number(e.target.value))}
-                                className="ml-auto w-24 text-right"
+                                value={row.load_qty}
+                                onChange={(value) => setLoadListQty(row.service_id, value ?? 0)}
                               />
                             )}
                           </td>

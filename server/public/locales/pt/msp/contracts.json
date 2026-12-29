@@ -140,11 +140,9 @@
       "loadingStatuses": "Carregando status...",
       "notRequired": "Não obrigatório",
       "noticePeriodDays": "Período de aviso (dias)",
-      "noticePeriodPlaceholder": "por exemplo, 30",
       "noticePrefix": "Perceber:",
       "renewalHandling": "Tratamento de renovação",
       "renewalTermMonths": "Prazo de renovação (meses)",
-      "renewalTermPlaceholder": "por exemplo, 12",
       "renewalTicketBoard": "Quadro de renovação de tickets",
       "renewalTicketStatus": "Status de renovação do ticket",
       "required": "Obrigatório",
@@ -489,12 +487,10 @@
       "endDateHint": "Deixe em branco para contratos em andamento que não tenham data de término fixa.",
       "endDateLabel": "Data de término (opcional)",
       "noticePeriodLabel": "Período de aviso (dias)",
-      "noticePeriodPlaceholder": "por exemplo, 30",
       "renewalModePlaceholder": "Selecione o modo de renovação",
       "renewalSettingsDescription": "Configure o comportamento de renovação para esta atribuição de contrato de cliente.",
       "renewalSettingsTitle": "Configurações de renovação",
       "renewalTermLabel": "Prazo de renovação (meses)",
-      "renewalTermPlaceholder": "por exemplo, 12",
       "selectClientFirst": "Selecione um cliente primeiro",
       "startDateLabel": "Data de início *",
       "useTenantDefaultsDescription": "Aplique o modo de renovação no nível da organização e as configurações do período de aviso prévio.",
@@ -506,7 +502,6 @@
     },
     "po": {
       "amountLabel": "Valor do pedido de compra (opcional)",
-      "amountPlaceholder": "0.00",
       "numberLabel": "Número do pedido de compra *",
       "numberPlaceholder": "por exemplo, PO-2024-12345",
       "requirePurchaseOrder": "Exigir pedido de compra",
@@ -791,6 +786,7 @@
     },
     "pricing": {
       "catalog": "catálogo",
+      "noCatalogPrice": "Nenhum preço de catálogo em {{currency}} em {{date}}",
       "override": "personalizado",
       "cost": "Custo: {{cost}}",
       "costInCurrency": "Custo em {{currency}}: {{cost}}",
@@ -831,9 +827,6 @@
       "arrears": "Em atraso (no final do período de faturamento)"
     },
     "title": "Editar linha de contrato: {{name}}",
-    "validation": {
-      "validRateRequired": "Insira uma taxa válida (deve ser um número não negativo)"
-    },
     "values": {
       "unnamedLine": "Linha sem nome"
     }
@@ -973,7 +966,6 @@
     "hourlyServicesLabel": "Serviços por hora",
     "hourlyServicesTitle": "Serviços por hora",
     "itemLabel": "Item {{index}}",
-    "moneyPlaceholder": "0.00",
     "minimumBillableTimeLabel": "Tempo mínimo faturável (minutos)",
     "noFixedItems": "Nenhum item de taxa fixa adicionado ainda. Clique em \"Adicionar item\" acima para começar.",
     "noHourlyServices": "Nenhum serviço por hora adicionado ainda. Clique em \"Adicionar serviço por hora\" acima para começar.",
@@ -1087,7 +1079,6 @@
       "fields": {
         "customRatePlaceholder": "0.00",
         "duration": "Duração",
-        "durationPlaceholder": "por exemplo, 6",
         "effectiveDate": "Data efetiva",
         "endDate": "Data de término",
         "hasEndDate": "Tem data de término",
@@ -1619,8 +1610,6 @@
   },
   "bucketOverlay": {
     "includedLabel": "Incluído {{units}}",
-    "includedPlaceholderHours": "por exemplo, 40",
-    "includedPlaceholderUnits": "por exemplo, 1000",
     "includedTooltip": "Valor de {{units}} incluído em cada período de faturamento antes da aplicação dos excedentes.",
     "overageRateLabel": "Taxa excedente",
     "overageRateTooltip": "Encargo aplicado para cada {{unit}} além do valor incluído.",
@@ -1826,9 +1815,7 @@
       },
       "modePlaceholder": "Selecione o modo de renovação",
       "noticePeriodLabel": "Período de aviso (dias)",
-      "noticePeriodPlaceholder": "por exemplo, 30",
       "termLabel": "Prazo de renovação (meses)",
-      "termPlaceholder": "por exemplo, 12",
       "useTenantDefaultsDescription": "Os padrões do locatário se aplicam enquanto esta opção estiver ativada. Alterar o modo de renovação ou o período de aviso a desativa para este contrato.",
       "useTenantDefaultsLabel": "Usar padrões de renovação de locatário"
     },
@@ -1886,7 +1873,6 @@
     "baseRate": {
       "hint": "Taxa recorrente total para todos os serviços fixos combinados.",
       "label": "Taxa básica recorrente",
-      "placeholder": "0.00",
       "hintWithUnits": "Taxa recorrente total dos serviços do pacote. Postos/unidades recorrentes são faturados separadamente como quantidade × tarifa unitária e não fazem parte desta taxa."
     },
     "description": "Configure serviços que são cobrados a uma taxa fixa em cada ciclo de cobrança. Você ainda pode controlar o tempo, mas o faturamento é baseado nesse valor fixo.",
@@ -1971,7 +1957,6 @@
       "enterHourlyRate": "Insira a taxa horária",
       "hourlyRate": "Taxa horária",
       "hourlyRatePerHour": "{{rate}}/hora",
-      "hourlyRatePlaceholder": "0.00",
       "hourlyServices": "Serviços por hora",
       "selectServicePlaceholder": "Selecione um serviço",
       "serviceItem": "Serviço {{index}}",
@@ -1982,13 +1967,11 @@
     },
     "minimumBillableTime": {
       "hint": "por exemplo, 15 minutos - qualquer tempo menor que esse será arredondado para cima",
-      "label": "Tempo mínimo faturável (minutos)",
-      "placeholder": "15"
+      "label": "Tempo mínimo faturável (minutos)"
     },
     "roundUpToNearest": {
       "hint": "por exemplo, 15 minutos - as entradas de tempo serão arredondadas para o intervalo mais próximo",
-      "label": "Arredondar para o mais próximo (minutos)",
-      "placeholder": "15"
+      "label": "Arredondar para o mais próximo (minutos)"
     },
     "summary": {
       "labels": {
@@ -2031,7 +2014,6 @@
     "labels": {
       "enterUnitRate": "Insira a taxa unitária",
       "ratePerUnit": "Taxa por unidade",
-      "ratePerUnitPlaceholder": "0.00",
       "ratePerUnitValue": "{{rate}}/{{unit}}",
       "selectServicePlaceholder": "Selecione um serviço",
       "serviceItem": "Serviço {{index}}",
@@ -2411,8 +2393,7 @@
       "minimumBillableTime": "Tempo mínimo faturável (minutos)",
       "minimumBillableTimeHelp": "Exemplo: 15 minutos. Qualquer entrada abaixo desse limite será arredondada para cima.",
       "roundUpToNearest": "Arredondar para o mais próximo (minutos)",
-      "roundUpToNearestHelp": "Exemplo: 15 minutos. As entradas de tempo são arredondadas para o intervalo mais próximo.",
-      "defaultIntervalPlaceholder": "15"
+      "roundUpToNearestHelp": "Exemplo: 15 minutos. As entradas de tempo são arredondadas para o intervalo mais próximo."
     },
     "fields": {
       "services": "Serviços",
@@ -2830,12 +2811,7 @@
       "overageRate": "Tarifa de excedente",
       "overtime": "horas extras",
       "placeholders": {
-        "fromServiceTerms": "dos serviços",
-        "minimum": "mínimo",
-        "minimumMinutes": "minutos mínimos",
-        "overtimeRate": "tarifa de hora extra por hora",
-        "roundMinutes": "arredondamento em minutos",
-        "thresholdHours": "horas do limite"
+        "fromServiceTerms": "dos serviços"
       },
       "pricingSchedules": "Cronogramas de preços",
       "productUnitPrice": "Preço unitário",

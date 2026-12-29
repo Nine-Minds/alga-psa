@@ -181,12 +181,12 @@ describe('ProjectMaterialsDrawer', () => {
     fireEvent.change(await screen.findByTestId('async-searchable-select'), { target: { value: 'service-1' } });
     await waitFor(() => {
       expect(screen.getByLabelText('Quantity')).toBeDisabled();
-      expect(screen.getByLabelText('Quantity')).toHaveValue(1);
+      expect(screen.getByLabelText('Quantity')).toHaveValue('1');
     });
     fireEvent.change(await screen.findByTestId('project-materials-drawer-unit-select'), { target: { value: 'unit-1' } });
     const submit = screen.getAllByRole('button', { name: 'Add material' });
     // Submitting before the price has loaded only triggers the currency validation.
-    await waitFor(() => expect(screen.getByLabelText('Sale price')).toHaveValue(10));
+    await waitFor(() => expect(screen.getByLabelText('Sale price')).toHaveValue('10.00'));
     fireEvent.click(submit[submit.length - 1]);
     await waitFor(() => expect(actions.addProjectMaterial).toHaveBeenCalledWith(
       expect.objectContaining({ quantity: 1, unit_id: 'unit-1' }),
@@ -423,10 +423,16 @@ describe('ProjectMaterialsDrawer', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Add material' }));
 
     const quantityInput = await screen.findByLabelText('Quantity');
-    expect(quantityInput).toHaveValue(1);
+    expect(quantityInput).toHaveValue('1');
+
+    fireEvent.change(quantityInput, { target: { value: '' } });
+    expect(quantityInput).toHaveValue('');
+    fireEvent.blur(quantityInput);
+    expect(quantityInput).toHaveValue('1');
 
     fireEvent.change(quantityInput, { target: { value: '0' } });
-    expect(quantityInput).toHaveValue(1);
+    fireEvent.blur(quantityInput);
+    expect(quantityInput).toHaveValue('1');
   });
 
   it('updates total when quantity or currency changes (T012)', async () => {
@@ -487,7 +493,7 @@ describe('ProjectMaterialsDrawer', () => {
     const descriptionInput = await screen.findByPlaceholderText('Additional notes...');
     fireEvent.change(descriptionInput, { target: { value: 'Install notes' } });
 
-    await waitFor(() => expect(screen.getByLabelText('Sale price')).toHaveValue(15));
+    await waitFor(() => expect(screen.getByLabelText('Sale price')).toHaveValue('15.00'));
     const submitButton = await screen.findByRole('button', { name: 'Add material' });
     submitButton.click();
 
@@ -528,7 +534,7 @@ describe('ProjectMaterialsDrawer', () => {
       await screen.findByRole('option', { name: /Widget/ });
       fireEvent.change(await screen.findByTestId('async-searchable-select'), { target: { value: 'service-1' } });
       fireEvent.change(await screen.findByLabelText('Quantity'), { target: { value: '5' } });
-      await waitFor(() => expect(screen.getByLabelText('Sale price')).toHaveValue(15));
+      await waitFor(() => expect(screen.getByLabelText('Sale price')).toHaveValue('15.00'));
       (await screen.findByRole('button', { name: 'Add material' })).click();
     }
 

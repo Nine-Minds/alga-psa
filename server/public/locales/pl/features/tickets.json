@@ -1458,7 +1458,6 @@
       "enterCategoryName": "Wpisz nazwę kategorii",
       "selectBoard": "Wybierz tablicę",
       "displayOrder": "Kolejność wyświetlania",
-      "enterDisplayOrder": "Wpisz kolejność wyświetlania",
       "displayOrderHelp": "Określa kolejność, w jakiej kategorie pojawiają się w menu rozwijanych w całej platformie. Niższe liczby pojawiają się jako pierwsze.",
       "boardChangeWarning": "Zmiana tablicy dla tej kategorii nadrzędnej zaktualizuje również wszystkie jej podkategorie do tej samej tablicy.",
       "importTitle": "Importuj standardowe kategorie",

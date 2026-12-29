@@ -7,7 +7,8 @@ import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { EmptyState } from '@alga-psa/ui/components/EmptyState';
-import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import {
   getErrorMessage,
   isActionMessageError,
@@ -526,16 +527,15 @@ export function ClientStockPoolsSection({ clientId }: ClientStockPoolsSectionPro
           )}
           extraFields={
             <div className="space-y-1">
-              <Input
+              <NumericInput
                 id="client-stock-pool-quantity"
                 label={t('common.quantity', 'Quantity')}
-                type="number"
+                required
+                maxDecimals={0}
                 min={1}
                 max={activeItem.available}
-                step={1}
-                required
-                value={quantityInput}
-                onChange={(event) => setQuantityInput(event.target.value)}
+                value={textToNumber(quantityInput)}
+                onChange={(value) => setQuantityInput(numberToText(value))}
               />
               {!isQuantityValid ? (
                 <p

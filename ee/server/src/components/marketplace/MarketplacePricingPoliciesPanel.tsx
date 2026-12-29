@@ -6,6 +6,8 @@ import type { TFunction } from 'i18next';
 import { Archive, RefreshCw } from 'lucide-react';
 import { SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { Button } from '@alga-psa/ui/components/Button';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
@@ -623,15 +625,14 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
                         defaultValue: 'Markup percentage (%) — non-negative',
                       })}
                 </Label>
-                <Input
+                <NumericInput
                   id="marketplace-policy-rate-percent"
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  max={draft.pricingMode === 'target_margin' ? '99.9999' : undefined}
-                  value={draft.ratePercent}
-                  onChange={(e) => setDraft({ ...draft, ratePercent: e.target.value })}
                   required
+                  maxDecimals={4}
+                  min={0}
+                  max={draft.pricingMode === 'target_margin' ? 99.9999 : undefined}
+                  value={textToNumber(draft.ratePercent)}
+                  onChange={(value) => setDraft({ ...draft, ratePercent: numberToText(value) })}
                 />
               </div>
             )}

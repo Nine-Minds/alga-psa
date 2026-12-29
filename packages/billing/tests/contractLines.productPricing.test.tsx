@@ -374,6 +374,74 @@ describe('Contract Lines recurring product pricing', () => {
     expect(screen.queryByText(/77\.77/)).toBeNull();
   });
 
+  describe('seat-priced service rate', () => {
+    const seatService = (
+      baseRate: number | null,
+      catalogUnitRate?: { rate_cents: number | null; currency_code: string; as_of: string },
+    ) => ({
+      ...productMember('svc-seat', 'Managed seat', 'config-seat', null, { baseRate }),
+      service: { service_id: 'svc-seat', service_name: 'Managed seat', billing_method: 'per_unit', item_kind: 'service' },
+      ...(catalogUnitRate ? { catalog_unit_rate: catalogUnitRate } : {}),
+    });
+    // The currency differs from the contract's to prove the returned one is used.
+    const catalogRate = (rate_cents: number | null) => ({ rate_cents, currency_code: 'EUR', as_of: '2027-01-15' });
+    const show = async (member: ReturnType<typeof seatService>) => {
+      actionMocks.getContractLineServicesWithConfigurations.mockResolvedValue([member]);
+      await expand();
+      await screen.findByText('Managed seat');
+    };
+
+    it('shows the catalog price with the catalog label', async () => {
+      await show(seatService(null, catalogRate(2500)));
+
+      const price = screen.getByTestId('catalog-unit-rate-config-seat');
+      expect(price.textContent).toBe('EUR 25.00');
+      expect(price.parentElement!.textContent).toBe('EUR 25.00 (catalog)');
+    });
+
+    it('shows a zero catalog price as zero', async () => {
+      await show(seatService(null, catalogRate(0)));
+
+      expect(screen.getByTestId('catalog-unit-rate-config-seat').textContent).toBe('EUR 0.00');
+      expect(screen.queryByTestId('catalog-unit-rate-missing-config-seat')).toBeNull();
+    });
+
+    it('says there is no catalog price instead of showing an amount', async () => {
+      await show(seatService(null, catalogRate(null)));
+
+      expect(screen.getByTestId('catalog-unit-rate-missing-config-seat').textContent)
+        .toBe('No EUR catalog price on 2027-01-15');
+      expect(screen.queryByTestId('catalog-unit-rate-config-seat')).toBeNull();
+      expect(screen.queryByText('N/A')).toBeNull();
+    });
+
+    it('shows a typed rate as before, without the catalog label', async () => {
+      await show(seatService(4200));
+
+      expect(screen.getByText('AUD 42.00')).not.toBeNull();
+      expect(screen.queryByText(/\(catalog\)/)).toBeNull();
+    });
+
+    it('edits with an empty rate and saves it untouched without the catalog price', async () => {
+      await show(seatService(null, catalogRate(2500)));
+
+      fireEvent.click(screen.getByRole('button', { name: /^edit$/i }));
+      const input = await waitFor(() => {
+        const element = document.getElementById('rate-config-seat') as HTMLInputElement | null;
+        expect(element).not.toBeNull();
+        return element!;
+      });
+      expect(input.value).toBe('');
+
+      fireEvent.click(screen.getByRole('button', { name: /save/i }));
+      await waitFor(() => expect(actionMocks.saveContractLineEdit).toHaveBeenCalled());
+      const [, draft] = actionMocks.saveContractLineEdit.mock.calls[0];
+      expect(draft.members).toHaveLength(1);
+      expect(draft.members[0].base_rate).toBeNull();
+      expect(JSON.stringify(draft)).not.toContain('2500');
+    });
+  });
+
   describe('edit mode recurring product rate handling', () => {
     const setupStatefulMembers = (initialMembers: Array<ReturnType<typeof productMember>>) => {
       let currentMembers = initialMembers.map((m) => ({
@@ -566,6 +634,29 @@ describe('Contract Lines recurring product pricing', () => {
       const price = await screen.findByTestId('recurring-product-price-config-override');
       expect(price.textContent).toBe('AUD 120.00');
       expect(price.parentElement!.textContent).toContain('(catalog)');
+    });
+
+    it('an emptied quantity stays empty while typing and leaves the saved quantity alone', async () => {
+      setupStatefulMembers([
+        productMember('svc-override', 'Overridden laptop', 'config-override', 4500, { baseRate: 4500 }),
+      ]);
+      await openEdit();
+      const quantity = await waitFor(() => {
+        const el = document.getElementById('quantity-config-override') as HTMLInputElement | null;
+        expect(el).not.toBeNull();
+        return el!;
+      });
+
+      fireEvent.change(quantity, { target: { value: '' } });
+      expect(quantity.value).toBe('');
+      fireEvent.change(quantity, { target: { value: '7' } });
+      fireEvent.change(quantity, { target: { value: '' } });
+      fireEvent.blur(quantity);
+      expect(quantity.value).toBe('');
+      fireEvent.click(screen.getByRole('button', { name: 'common:actions.save' }));
+
+      await waitFor(() => expect(actionMocks.saveContractLineEdit).toHaveBeenCalledTimes(1));
+      expect(actionMocks.saveContractLineEdit.mock.calls[0][1].members[0].quantity).toBeUndefined();
     });
 
     it('shows missing-price guidance in Edit mode when no currency catalog price exists and no override is set', async () => {

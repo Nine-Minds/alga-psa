@@ -85,13 +85,13 @@ const line: ScenarioLine = {
   services: [member("seat", "service"), member("laptop", "product")],
 };
 
-function renderPanel() {
+function renderPanel(rendered: ScenarioLine = line) {
   const onRateChange = vi.fn();
   const onLinesChange = vi.fn();
   render(
     <ScenarioPanel
-      lines={[line]}
-      pristineLines={[line]}
+      lines={[rendered]}
+      pristineLines={[rendered]}
       availableServices={[]}
       pricingSchedules={[]}
       discounts={[]}
@@ -157,5 +157,43 @@ describe("ScenarioPanel saved unit pricing", () => {
       quantity: 9,
       unit_pricing: { quantity_edited: true },
     });
+  });
+});
+
+describe("ScenarioPanel on a line with its own recurring price", () => {
+  const replaced = "Rate replaced by recurring line price";
+  const pricedLine = (...services: ScenarioLineService[]): ScenarioLine => ({
+    ...line,
+    custom_rate: 50_000,
+    services,
+  });
+  const flatMember = (serviceId: string, pricingBasis?: "bundle"): ScenarioLineService => ({
+    ...member(serviceId, "service"),
+    configuration: { configuration_type: "Fixed", base_rate: 100, pricing_basis: pricingBasis },
+    unit_pricing: undefined,
+  });
+
+  it("keeps a unit service's saved rate editable", () => {
+    const { onRateChange } = renderPanel(pricedLine(member("seat", "service")));
+    expect(screen.queryByText(replaced)).toBeNull();
+    expect(rateButton("seat").textContent).toBe("$75.00");
+
+    editRate("seat", "80");
+    expect(onRateChange).toHaveBeenCalledWith("line-1", "seat", "Fixed", 8000);
+  });
+
+  it("replaces only the bundle service's rate on a mixed line", () => {
+    renderPanel(pricedLine(member("seat", "service"), flatMember("support", "bundle")));
+    expect(rateButton("seat").textContent).toBe("$75.00");
+    expect(rateButton("support")).toBeNull();
+    const messages = screen.getAllByText(replaced);
+    expect(messages).toHaveLength(1);
+    expect(messages[0].parentElement).toBe(screen.getByText("support").parentElement);
+  });
+
+  it("replaces the rate of a Fixed service with no pricing basis", () => {
+    renderPanel(pricedLine(flatMember("support")));
+    expect(screen.getByText(replaced)).toBeTruthy();
+    expect(rateButton("support")).toBeNull();
   });
 });
