@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@alga-psa/authorization/recordMutationAuthorization', async (original) => ({
   ...(await original<typeof import('@alga-psa/authorization/recordMutationAuthorization')>()),
@@ -142,6 +142,11 @@ const storedContact = {
 };
 
 describe('updateContact work arrangement contract', () => {
+  // Loading the action module's import graph takes longer than one test's timeout on a busy runner.
+  beforeAll(async () => {
+    await import('./contactActions');
+  }, 60_000);
+
   beforeEach(() => {
     vi.clearAllMocks();
     assertMspPermissionMock.mockResolvedValue(undefined);
