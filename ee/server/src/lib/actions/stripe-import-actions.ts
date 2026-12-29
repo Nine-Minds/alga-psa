@@ -3,27 +3,35 @@
 /**
  * Server actions for importing existing Stripe customers and their saved payment methods (EE).
  *
- * preview -> (operator review + per-row attestation) -> execute. Execute re-classifies server-side and
- * refuses to run unless the result is identical to the plan the operator previewed.
+ * review (list + match) -> read customers in batches -> (choices and attestation, all local)
+ * -> execute. Execute rechecks each row server-side and applies only the rows that are still
+ * what the reviewer saw.
  */
 
 import { createTenantKnex } from '@/lib/db';
 import { withAuth, hasPermission } from '@alga-psa/auth';
 import { tenantDb } from '@alga-psa/db';
 import { setClientAutopay } from '@alga-psa/clients/actions';
+import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
+import { buildClientCreatedPayload } from '@alga-psa/workflow-streams';
 import {
   StripeCustomerImportService,
-  computePlanDigest,
   type ImportRowResult,
+  type ReviewedImportRow,
+  type StripeCustomerRead,
+  type StripeImportReview,
 } from '../payments/StripeCustomerImportService';
-import type { ImportPlan, MatchAmbiguity, MatchProposal } from '../payments/stripeImportClassifier';
-import { resolveImportRows, type RawImportRow } from '../payments/stripeImportRows';
+import type { AlgaState } from '../payments/stripeImportClassifier';
+import { redactAlgaState, redactCustomer } from '../payments/stripeImportRedaction';
 
 interface ActionResult<T> {
   success: boolean;
   data?: T;
   error?: string;
 }
+
+/** How many customers the screen may ask for at once; each costs about four Stripe requests. */
+const MAX_READ_BATCH = 25;
 
 async function assertCanImport(user: any, knex: any): Promise<void> {
   // Import writes tenant-wide billing data, so it needs the same permission as managing auto-pay.
@@ -32,58 +40,64 @@ async function assertCanImport(user: any, knex: any): Promise<void> {
   }
 }
 
-export const previewStripeImportAction = withAuth(async (
+/** Creating records needs what the client screens need for the same thing. */
+async function createPermissions(user: any, knex: any): Promise<AlgaState['permissions']> {
+  const msp = user?.user_type === 'internal';
+  const [createClient, createProfile] = await Promise.all([
+    msp && hasPermission(user, 'client', 'create', knex),
+    msp && hasPermission(user, 'client', 'update', knex),
+  ]);
+  return { createClient, createProfile };
+}
+
+const failure = (error: unknown, fallback: string) => ({ success: false, error: error instanceof Error ? error.message : fallback });
+
+export const getStripeImportReviewAction = withAuth(async (
   user,
   { tenant },
-  input: { rows: RawImportRow[] },
-): Promise<ActionResult<{ plan: ImportPlan; digest: string }>> => {
+): Promise<ActionResult<StripeImportReview>> => {
   try {
     const { knex } = await createTenantKnex();
     await assertCanImport(user, knex);
     const service = await StripeCustomerImportService.create(tenant);
-    const rows = resolveImportRows(input.rows, (await service.loadAlgaState()).profiles);
-    const plan = await service.preview(rows);
-    const digest = computePlanDigest(plan);
-    const displayPlan = { rows: plan.rows.map(row => ({ ...row, methods: row.methods.map(({ bank, ...method }) =>
-      bank ? { ...method, fingerprint: null } : method) })) };
-    return { success: true, data: { plan: displayPlan, digest } };
+    const review = await service.review(await createPermissions(user, knex));
+    return { success: true, data: { ...review, customers: review.customers.map(redactCustomer), alga: redactAlgaState(review.alga) } };
   } catch (error) {
-    return { success: false, error: error instanceof Error ? error.message : 'Failed to preview import' };
+    return failure(error, 'Failed to list Stripe customers');
   }
 });
 
-export const proposeStripeImportMatchesAction = withAuth(async (
+export const readStripeImportCustomersAction = withAuth(async (
   user,
   { tenant },
-): Promise<ActionResult<{ proposals: MatchProposal[]; ambiguous: MatchAmbiguity[]; truncated: boolean; labels: Record<string, { clientName: string; profileName: string }> }>> => {
+  input: { customerIds: string[] },
+): Promise<ActionResult<{ customers: StripeCustomerRead[] }>> => {
   try {
     const { knex } = await createTenantKnex();
     await assertCanImport(user, knex);
     const service = await StripeCustomerImportService.create(tenant);
-    return { success: true, data: await service.proposeMatches() };
+    const reads = await service.readCustomers(input.customerIds.slice(0, MAX_READ_BATCH));
+    return { success: true, data: { customers: reads.map((read) => ({ ...read, snapshot: read.snapshot && redactCustomer(read.snapshot) })) } };
   } catch (error) {
-    return { success: false, error: error instanceof Error ? error.message : 'Failed to match Stripe customers' };
+    return failure(error, 'Failed to read Stripe customers');
   }
 });
 
 export const executeStripeImportAction = withAuth(async (
   user,
   { tenant },
-  input: { rows: RawImportRow[]; planDigest: string; attestedRowIds: string[] },
-): Promise<ActionResult<{ results: ImportRowResult[] }>> => {
+  input: { rows: ReviewedImportRow[] },
+): Promise<ActionResult<{ results: ImportRowResult[]; alga: AlgaState }>> => {
   try {
     const { knex } = await createTenantKnex();
     await assertCanImport(user, knex);
     const service = await StripeCustomerImportService.create(tenant);
-    const rows = resolveImportRows(input.rows, (await service.loadAlgaState()).profiles);
-    const plan = await service.preview(rows);
-    if (computePlanDigest(plan) !== input.planDigest) {
-      return { success: false, error: 'The import plan changed since it was previewed. Preview again before importing.' };
-    }
+    const permissions = await createPermissions(user, knex);
     const config = await tenantDb(knex, tenant).table('payment_provider_configs').where({ provider_type: 'stripe', is_enabled: true }).first('settings');
     const consentTextVersion = String((config?.settings as any)?.autopayConsentTextVersion ?? '1');
-    const results = await service.execute(plan, {
-      attestedRowIds: input.attestedRowIds,
+    const results = await service.execute(input.rows, {
+      permissions,
+      actorUserId: user.user_id,
       // Enrollment goes through the existing setClientAutopay so its permission check, audit trail and workflow events fire.
       enroll: async (row, paymentMethodId) => {
         await setClientAutopay({
@@ -91,9 +105,17 @@ export const executeStripeImportAction = withAuth(async (
           enabled: true, consentTextVersion, clientAuthorized: true,
         });
       },
+      onClientCreated: async ({ clientId, clientName, createdAt }) => {
+        await publishWorkflowEvent({
+          eventType: 'CLIENT_CREATED',
+          payload: buildClientCreatedPayload({ clientId, clientName, createdByUserId: user.user_id, createdAt, status: 'active' }),
+          ctx: { tenantId: tenant, occurredAt: createdAt, actor: { actorType: 'USER' as const, actorUserId: user.user_id } },
+          idempotencyKey: `client_created:${clientId}`,
+        });
+      },
     });
-    return { success: true, data: { results } };
+    return { success: true, data: { results, alga: redactAlgaState(await service.loadAlgaState(permissions)) } };
   } catch (error) {
-    return { success: false, error: error instanceof Error ? error.message : 'Failed to import Stripe customers' };
+    return failure(error, 'Failed to import Stripe customers');
   }
 });
