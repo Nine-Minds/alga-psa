@@ -1078,6 +1078,7 @@ Visible changes on every other table:
   show in a narrow window.
 - A column called `title` keeps at least 220 px (140 before), except on a phone.
 - A row menu that the table knows only by its title is as wide as its button and header, not 160 px.
+  Row buttons too, up to 180 px; the columns that need more are in the table below.
 - A column with a px width is exactly that wide; a longer header ends in "…".
 - Plain text that is too long ends in "…". Before, it was cut without a sign.
 - The place of the sort arrow is always kept. In a right-aligned header the arrow stands before the word.
@@ -1088,10 +1089,60 @@ Visible changes on every other table:
   moving it no longer fixes the width.
 - After "Show all", columns have the width their content asks for.
 
+Row buttons cannot end in "…". Every row-actions column whose text buttons need more than 180 px, or
+more than the width it had, was measured in ten languages on 2026-12-29 and declares the room of the
+longest one. In px:
+
+| Table | Before | Now | English needs | Longest |
+|---|---|---|---|---|
+| `CreditsTable` | – | 380 | 247 | 379 de |
+| `BillingCycles` | – | 310 | 172 | 307 af |
+| `ClientContractsTab` (lapsed renewals) | – | 330 | 199 | 330 fr |
+| `StockOverview` | – | 310 | 207 | 306 fr |
+| `TransfersManager` | – | 420 | 293 | 415 fr |
+| `VendorsManager` | – | 340 | 276 | 339 de |
+| `GhostUsageReport` (candidates) | – | 250 | 188 | 250 af |
+| `GhostUsageReport` (worklist) | – | 470 | 282 | 469 af |
+| `LoanersManager` | 260 | 360 | 271 | 355 de |
+| `PurchaseOrdersManager` | 230 | 380 | 301 | 375 pt |
+| `RmaManager` (case) | 230 | 450 | 287 | 445 af |
+| `StockLocationsManager` | 260 | 460 | 289 | 452 es |
+| `StockUnitsManager` | 300 | 500 | 304 | 494 nl |
+| `VendorBillsManager` | 320 | 320, or 430 with accounting export | 182, or 277 | 313, or 428 pl |
+| `CampaignsList` | – | 190 | 120 | 186 de |
+| `ContentLibrary` | – | 200 | 128 | 195 nl |
+| `PostsQueue` | – | 520 | 351 | 519 sv |
+| `SoftwareInventoryTab` | – | 200 | 141 | 199 nl |
+| `AssetAuditDetail` | 18%, at least 180 | 260 | 209 | 253 it |
+| `ManagerApprovalDashboard` | 15% | 250 | 173 | 250 de |
+| `CoManagedSeatPanel` | at least 200 | 290 | 204 | 286 nl |
+| `UserRoleAssignment` (one role) | 20%, at least 180 | 250 | 221 | 246 nl |
+| `RoleManagement`, only with a managed role | 64 | 230 | 172 | 225 de |
+| `ServicePrincipalsSettingsTab` | at least 215 | 330 | 224 | 323 nl |
+| `ServicePrincipalKeysDialog` | – | 250 | 181 | 248 af |
+| `MarketplacePricingPoliciesPanel` | 205, at least 195 | 240, at least 210 | 209 | 237 fr |
+| `XcitiumIntegrationSettings` | at least 170 | 220 | 168 | 219 it |
+| `SalesbuildrMappingManager` | at least 210 | 430, and the group is `wide` | 347 | 427 pt |
+| `SalesbuildrOrdersTable` | – | 230 | 137 | 229 de |
+| `EntraClientsTab` (labels wrap) | 250, or 310 | 390, or 470 | 230, or 292 | 388, or 463 nl |
+
+- The room is empty in the shorter languages. With 1118 px for the table (a list page has 1158 in a
+  1440 px window) no table shows fewer columns than before this card, except
+  `ServicePrincipalsSettingsTab`, which hides "Created by". With 790 px `PostsQueue` shows 3 columns (5 before), and `TransfersManager`,
+  `EntraClientsTab` and `ServicePrincipalsSettingsTab` one fewer.
+- These lost a px width that cut their one button and are now measured: `ContractDetail` (Preview),
+  `EntraDiagnosticsDialog`, `WorkflowRunDetailsPanel` (steps), `TeamDetails`, `InboundQuarantineQueue`,
+  `RoleManagement` and the inbound webhook deliveries.
+- In `AssetAuditDetail` and `MarketplacePricingPoliciesPanel` a create button that has no room shows its
+  plus alone. Before, its text was cut.
+- Still cut: a vendor bill whose export failed shows two buttons, a badge and "Retry" (up to 595 px
+  in German, 367 in English, 430 given), and a user with several roles has one button per role.
+
 Left as it is:
 
-- The other tables declare no kinds yet: "Kinds declared" below. List filters 3/5 and 4/5 declare them
-  on the lists they migrate. Until then a status or date column without a width counts as short text.
+- The other tables declare no kinds yet, three only that of their row actions: "Kinds declared" below.
+  List filters 3/5 and 4/5 declare them on the lists they migrate. Until then a status or date column
+  without a width counts as short text.
 - Tables whose cells load after their rows and that do not pass `cellsLoading` are measured without
   those cells. Drafts is one: it was not part of this card.
 - Measured widths are not stored between visits.
@@ -1149,7 +1200,7 @@ English word any more.
 | `ClientContractsTab` (clientContract) | Client | Source template, PO, Billing frequency, Start date, End date, Status, Contract name | marked | no |
 | `ClientContractsTab` (upcomingRenewal) | Client | Type, Renewal draft, Renewal, Days until due, Status, Decision due, Contract | marked | no |
 | `ClientContractsTab` (lapsedAutoRenew) | Client | Renewal draft, Days since end, Term ended, Contract | marked | no |
-| `ContractDetail` | Invoice #, Preview | Invoice date, Due date, Status, Amount | marked | no |
+| `ContractDetail` | Invoice #, Preview | Invoice date, Due date, Status, Amount | marked | row actions |
 | `Contracts` (template) | Contract name | Description, Status | marked | no |
 | `Contracts` (clientContract) | Client | Source template, Start date, End date, Status, Contract name | marked | no |
 | `Contracts` (Drafts) | Contract name | Created, Last modified, Client | marked | no |
@@ -1249,7 +1300,7 @@ English word any more.
 | `XcitiumIntegrationSettings` | Xcitium company | Last import, Match owner to contact, Alga client | marked | no |
 | `EntraClientsTab` | Client | Users, Last sync, Result | marked | no |
 | `EntraConsole` | Client | Made inactive, Changed, Created, Linked, Result | — | no |
-| `EntraDiagnosticsDialog` | Client, Details | Tenant, Remedy, Status | marked | no |
+| `EntraDiagnosticsDialog` | Client, Details | Tenant, Remedy, Status | marked | row actions |
 | `EntraHistoryTab` | When | Succeeded, Clients, Trigger, Scope, Failed, Result | — | no |
 | `huntress/OrganizationMappingManager` | Huntress organization | Billing profile, Default contact, People, Status, Create tickets, Alga client | — | no |
 | `ninjaone/OrganizationMappingManager` | NinjaOne organization | Billing profile, Default contact, People, Status, Auto-sync, Alga company | — | no |
@@ -1261,7 +1312,7 @@ English word any more.
 | `WorkflowLaunchSkipsDrawer` | Received | Message, Reason, Event | — | no |
 | `WorkflowRunDetailsPanel` (log) | Timestamp | Correlation, Event, Step, Level, Message | — | no |
 | `WorkflowRunDetailsPanel` (audit) | Timestamp | Details, User, Operation | — | no |
-| `WorkflowRunDetailsPanel` (stepTimeline) | Step path | Next retry, Attempt, Started, Type, Duration, Error, Status | marked | no |
+| `WorkflowRunDetailsPanel` (stepTimeline) | Step path | Next retry, Attempt, Started, Type, Duration, Error, Status | marked | row actions |
 | `SmartSearchResults` | Match, plus those of the list searched | As the list searched | marked | no |
 
 **integrations**

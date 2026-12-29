@@ -422,6 +422,10 @@ for every table, never on one screen.
   screen.
 - **`width` and `minWidth`** win over the kind. A px or rem width is taken as it is, takes no spare room
   and narrows only to a declared `minWidth`. A percent width is a share of the table.
+- **Row buttons with text** cannot end in "…", and `actions` stops at 180. Up to 180 the buttons are
+  measured: set no width. When they need more, declare a `minWidth` that holds the widest row of
+  buttons in the longest language, with 28 px of cell padding. That room is empty in the shorter
+  languages.
 - **A cell with a container query** has no width of its own while it is measured, and shows its narrow
   form. Name the container (`@container/status`), so that no outer one answers.
 
