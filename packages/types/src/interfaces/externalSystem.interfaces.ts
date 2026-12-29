@@ -160,6 +160,7 @@ export interface ITenantExternalSystem {
 export interface PortalTicketExternalLink {
   label: string;
   labelKey?: string;
+  /** The record as shown after a translated label; carries the site when two shared links differ only by it. */
   externalId?: string;
   url: string | null;
 }

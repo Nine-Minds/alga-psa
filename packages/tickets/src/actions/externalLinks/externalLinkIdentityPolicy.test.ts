@@ -56,7 +56,7 @@ it('stores stable system identity and translation key on portal-visibility activ
   expect(await updateExternalLink('link', { portal_visible: true })).toHaveProperty('link_id', 'link');
   expect(state.activity).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
     eventType: 'TICKET_EXTERNAL_LINK_UPDATED',
-    details: { system: 'psa_import', system_label: 'Previous PSA', system_label_key: 'externalLinks.previousPsa', external_id: 'OLD-SECRET-42' },
+    details: { system: 'psa_import', system_label: 'Previous PSA', system_label_key: 'externalLinks.previousPsa', external_id: 'OLD-SECRET-42', realm: 'legacy' },
   }));
 });
 

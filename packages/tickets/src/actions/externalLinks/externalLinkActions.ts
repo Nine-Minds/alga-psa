@@ -254,6 +254,7 @@ export const addExternalLink = withAuth(
             system_label: resolveExternalSystem(systems, row.system)?.label ?? row.system,
             system_label_key: resolveExternalSystem(systems, row.system)?.labelKey,
             external_id: row.external_id,
+            realm: row.realm ?? null,
             relationship: row.relationship,
             entity_type: row.entity_type,
             portal_visible: row.portal_visible === true,
@@ -367,6 +368,7 @@ export const updateExternalLink = withAuth(
               system_label: resolveExternalSystem(systems, row.system)?.label ?? 'External record',
               system_label_key: resolveExternalSystem(systems, row.system)?.labelKey,
               external_id: row.external_id,
+              realm: row.realm ?? null,
             },
           });
         }
@@ -421,6 +423,7 @@ export const removeExternalLink = withAuth(
             system_label: resolveExternalSystem(systems, existing.system)?.label ?? existing.system,
             system_label_key: resolveExternalSystem(systems, existing.system)?.labelKey,
             external_id: existing.external_id,
+            realm: existing.realm ?? null,
             relationship: existing.relationship,
             entity_type: existing.entity_type,
           },

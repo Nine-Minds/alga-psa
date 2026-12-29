@@ -452,6 +452,7 @@ export async function publishExternalLinkEvent(
         system: row.system,
         externalId: row.external_id,
         externalParentId: row.external_parent_id ?? null,
+        realm: row.realm ?? null,
         relationship: row.relationship,
       },
     });
@@ -499,6 +500,7 @@ export async function persistExternalLinksForCreate(
         system_label: resolveExternalSystem(tenantSystems, row.system)?.label ?? row.system,
         system_label_key: resolveExternalSystem(tenantSystems, row.system)?.labelKey,
         external_id: row.external_id,
+        realm: row.realm ?? null,
         relationship: row.relationship,
         entity_type: row.entity_type,
         portal_visible: row.portal_visible === true,

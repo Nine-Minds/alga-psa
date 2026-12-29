@@ -92,6 +92,11 @@ export function renderExternalLinkUrl(
   return safeExternalUrl(href);
 }
 
+/** An external record as shown to people: the site is part of its identity, so it is shown when known. */
+export function externalRecordReference(link: Pick<IExternalEntityLink, 'external_id' | 'realm'>): string {
+  return link.realm ? `${link.realm}/${link.external_id}` : link.external_id;
+}
+
 function encodeRealmForUrl(realm: string): string {
   return realm.split('/').map((segment) => encodeURIComponent(segment)).join('/');
 }

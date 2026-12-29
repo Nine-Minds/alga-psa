@@ -569,6 +569,33 @@ describe('ticket external system links', () => {
     expect(audits.every((row: any) => row.source === 'external_link')).toBe(true);
   });
 
+  it('T322: history and events name the site, so links that differ only by it stay distinguishable', async () => {
+    const ticketId = await insertTicket(db, fixture);
+    const externalId = `history-${uuidv4()}`;
+    const link = (realm?: string) => ({ system: 'github', external_id: externalId, ...(realm ? { realm } : { url: 'https://example.com/42' }) });
+    publishEventMock.mockClear();
+
+    const one = expectActionSuccess(await addExternalLink({ ticket_id: ticketId, ...link('acme/one') }));
+    await db.transaction((trx) => persistExternalLinksForCreate(trx, fixture.tenantId, ticketId,
+      [link('acme/two')], { type: 'user', userId: fixture.userId }));
+    const bare = expectActionSuccess(await addExternalLink({ ticket_id: ticketId, ...link() }));
+    expectActionSuccess(await updateExternalLink(one.link_id, { portal_visible: true }));
+    expectActionSuccess(await removeExternalLink(one.link_id));
+
+    const audits = await scopedDbFor(fixture.tenantId).table('ticket_audit_logs').where({ ticket_id: ticketId });
+    expect(audits.map((row: any) => `${row.event_type.replace('TICKET_EXTERNAL_LINK_', '')} ${row.details.realm}`).sort()).toEqual([
+      'ADDED acme/one', 'ADDED acme/two', 'ADDED null', 'REMOVED acme/one', 'UPDATED acme/one',
+    ]);
+
+    const events = publishEventMock.mock.calls.map((call: any[]) => call[0]);
+    expect(events.map((event) => [event.eventType, event.payload.linkId, event.payload.realm])).toEqual([
+      ['TICKET_EXTERNAL_LINK_ADDED', one.link_id, 'acme/one'],
+      ['TICKET_EXTERNAL_LINK_ADDED', bare.link_id, null],
+      ['TICKET_EXTERNAL_LINK_UPDATED', one.link_id, 'acme/one'],
+      ['TICKET_EXTERNAL_LINK_REMOVED', one.link_id, 'acme/one'],
+    ]);
+  });
+
   async function expectRollback(
     ticketId: string,
     links: Array<{ system: string; external_id: string; relationship?: 'origin' | 'mirror' | 'reference' }>,
