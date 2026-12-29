@@ -1,7 +1,7 @@
 import type { Knex } from 'knex';
 import {
   algapayTables, tenantDb, type AlgapayCommandOutboxRow, type AlgapayDisputeRow, type AlgapayReconciliationDiscrepancyRow,
-  type AlgapayTransactionIdentityRow,
+  type AlgapayAdjustmentMode, type AlgapayTransactionIdentityRow,
 } from '@alga-psa/db';
 import { isSupportedCurrency } from '@alga-psa/core/formatters';
 import { AlgaPayConfigurationError } from '@alga-psa/shared/lib/algapay';
@@ -833,7 +833,7 @@ async function requireNoForeignOpening(
 type SettlementSelector = AdjustmentQuoteSourceIds | { transactionReference: string };
 
 async function loadQuoteStates(
-  trx: Knex.Transaction, tenant: string, invoiceId: string, selector?: SettlementSelector,
+  trx: Knex.Transaction, tenant: string, invoiceId: string, selector?: SettlementSelector, checkRecordedAllocationLimits = true,
 ) {
   const db = tenantDb(trx, tenant);
   const pay = algapayTables(trx, tenant);
@@ -1111,9 +1111,13 @@ async function loadQuoteStates(
     'Classify the unmatched external refund before quoting a new adjustment.');
   }
   const commitments = [...ledger.commitments, ...legacy.commitments];
-  for (const original of sources) {
-    requireEvidence(sumMinor(commitments.filter(row => row.source === original).map(row => row.amount)) <= original.allocated,
-      'Reconcile compensation that exceeds its original invoice allocation.');
+  // Retry checks the original entitlement against all other obligations below.
+  // The caller has locked the failed leg and established that it has no effect.
+  if (checkRecordedAllocationLimits) {
+    for (const original of sources) {
+      requireEvidence(sumMinor(commitments.filter(row => row.source === original).map(row => row.amount)) <= original.allocated,
+        'Reconcile compensation that exceeds its original invoice allocation.');
+    }
   }
   const creditApplied = minor(invoice.credit_applied ?? 0, 'applied invoice credits');
   requireEvidence(creditApplied >= ledger.consumedCredit, 'Reconcile the invoice balance with its consumed corrections.');
@@ -1137,6 +1141,40 @@ async function loadQuoteStates(
       method: method === 'card' || method === 'ach_debit' ? method : null,
     };
   });
+}
+
+/** Recheck a locked failed leg without releasing any of its persisted reservations. */
+export async function inspectAlgaPayRetryCapacity(
+  trx: Knex.Transaction, tenant: string, ids: AdjustmentQuoteSourceIds,
+  legId: string, amount: number, mode: AlgapayAdjustmentMode,
+) {
+  const [{ state }] = await loadQuoteStates(trx, tenant, ids.invoiceId, ids, false);
+  const reservation = state.commitments.find(row => row.kind === 'reservation' && row.id === legId);
+  requireEvidence(reservation?.amount === amount && reservation.source.allocationId === ids.allocationId
+    && reservation.source.connectionId === ids.connectionId && reservation.source.paymentId === ids.paymentId,
+  'Reconcile the failed entitlement with the original settlement.');
+
+  // The unchanged component allocation is already included in priorCorrections.
+  // Validate it together with every other allocation, including the sibling.
+  const limits = getInvoiceAdjustmentLineLimits(state.lines, state.priorCorrections, state.source.currency);
+  if (limits.kind !== 'limits') return null;
+  const commitments = state.commitments.filter(row => row !== reservation);
+  const totals = new Map<SettlementSource, number>();
+  for (const { source, amount: committed } of commitments) {
+    const allocated = sumMinor([totals.get(source) ?? 0, committed]);
+    totals.set(source, allocated);
+    if (allocated > source.allocated) return null;
+  }
+  try {
+    const capacity = calculateSettlementCapacity({
+      ...state,
+      commitments,
+    }, mode);
+    return amount <= capacity.maximumGross ? state.source : null;
+  } catch (error) {
+    if (error instanceof AdjustmentQuoteError && error.code === 'unresolved_evidence') return null;
+    throw error;
+  }
 }
 
 /** Read capacity after locking the settlement. Legacy refunds leave the original sale lines intact. */
