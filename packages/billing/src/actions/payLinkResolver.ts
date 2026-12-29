@@ -22,6 +22,7 @@ import {
 } from './invoiceEmailLinkContext';
 import { PaymentLinkError } from './paymentLinkError';
 import { getPaymentService } from './paymentActions';
+import { hasProcessingBankDebit } from '../services/directCollectionState';
 import { resolveInvoiceCollectionOwner } from '../services/invoiceCollectionOwner';
 import {
   isAlgaPayFlagEnabled,
@@ -133,6 +134,10 @@ export async function resolvePayLink(
       verifyDelegatedCheckout: true,
       allowDirectCheckoutRecovery: true,
     });
+    if (reason === 'algapay-collection-conflict' &&
+        await hasProcessingBankDebit(await getConnection(), tenantId, invoiceId)) {
+      return fallback('payment_pending');
+    }
     if (reason === 'algapay-collection-conflict' || reason === 'provider-error') {
       return fallback('unavailable');
     }
