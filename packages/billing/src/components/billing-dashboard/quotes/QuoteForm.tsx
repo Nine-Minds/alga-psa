@@ -27,7 +27,7 @@ import {
   DropdownMenuTrigger,
 } from '@alga-psa/ui/components/DropdownMenu';
 import { ChevronDown, ChevronRight, MoreVertical } from 'lucide-react';
-import type { IClient, IContact, IQuote, IQuoteDocumentTemplate, IQuoteListItem, QuoteConversionPreview, QuoteStatus } from '@alga-psa/types';
+import type { IClient, IContact, IQuote, IQuoteDocumentTemplate, IQuoteListItem, QuoteConversionPreview, QuoteConversionPreviewDiscount, QuoteConversionPreviewItem, QuoteStatus } from '@alga-psa/types';
 import { isActionMessageError, isActionPermissionError, getErrorMessage } from '@alga-psa/ui/lib/errorHandling';
 import { getDefaultBillingSettings } from '@alga-psa/billing/actions/billingSettingsActions';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@alga-psa/ui/components/Dialog';
@@ -190,6 +190,22 @@ const formatRelativeMinutes = (
   return formatDate(when, { dateStyle: 'medium', timeStyle: 'short' });
 };
 
+/** The keys of T a read projection may null or leave out. */
+type Hideable<T, K extends keyof T> = Omit<T, K> & { [P in K]?: T[P] | null };
+
+type ProjectedPreviewItem = Hideable<QuoteConversionPreviewItem, 'total_price'>;
+
+/** The conversion preview as served: a money value the user cannot read may be null or absent. */
+type ProjectedConversionPreview =
+  Hideable<Omit<QuoteConversionPreview, 'contract_items' | 'invoice_items' | 'sales_order_items' | 'excluded_items' | 'contract_discounts'>, 'contract_monthly_total'>
+  & {
+    contract_items: ProjectedPreviewItem[];
+    invoice_items: ProjectedPreviewItem[];
+    sales_order_items: ProjectedPreviewItem[];
+    excluded_items: ProjectedPreviewItem[];
+    contract_discounts: Array<Hideable<QuoteConversionPreviewDiscount, 'amount' | 'percentage' | 'discount_type'>>;
+  };
+
 const isReturnedActionError = (value: unknown) =>
   isActionMessageError(value) || isActionPermissionError(value);
 
@@ -309,7 +325,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
   const [sendMessage, setSendMessage] = useState('');
   const [approvalDialogMode, setApprovalDialogMode] = useState<'approve' | 'changes' | null>(null);
   const [approvalComment, setApprovalComment] = useState('');
-  const [conversionPreview, setConversionPreview] = useState<QuoteConversionPreview | null>(null);
+  const [conversionPreview, setConversionPreview] = useState<ProjectedConversionPreview | null>(null);
   const [isConversionDialogOpen, setIsConversionDialogOpen] = useState(false);
   const [isPreviewLoading, setIsPreviewLoading] = useState(false);
   const [convertedSo, setConvertedSo] = useState<SalesOrderQuoteLink | null>(null);
@@ -1319,11 +1335,11 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
 
   const hiddenAmountLabel = t('quoteForm.sidebar.hidden', { defaultValue: 'Hidden' });
 
-  // null is a figure that depends on a price the user cannot read.
-  const formatCurrency = (minorUnits: number | null) =>
-    minorUnits === null
+  // A missing amount is one the user cannot read; only a real number is money.
+  const formatCurrency = (minorUnits: number | null | undefined) =>
+    minorUnits == null
       ? hiddenAmountLabel
-      : formatLocalizedCurrency((minorUnits || 0) / 100, form.currency_code || 'USD');
+      : formatLocalizedCurrency(minorUnits / 100, form.currency_code || 'USD');
 
   const isReadOnly = isEditMode && !isTemplate && quoteStatus !== 'draft';
 
@@ -2653,9 +2669,9 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
                       <div key={`${discount.quote_item_id}:${discount.line_quote_item_id}`} className="rounded-md border border-border p-3">
                         <div className="font-medium text-foreground">{discount.description}</div>
                         <div className="text-sm text-muted-foreground">
-                          {discount.line_description} {'\u2022'} {discount.discount_type === 'percentage' && discount.percentage !== null
+                          {discount.line_description} {'\u2022'} {discount.discount_type === 'percentage' && discount.percentage != null
                             ? `${discount.percentage}%`
-                            : `${discount.amount === null ? '' : '-'}${formatCurrency(discount.amount)}`}
+                            : `${discount.amount == null ? '' : '-'}${formatCurrency(discount.amount)}`}
                         </div>
                       </div>
                     ))}

@@ -371,6 +371,40 @@ describe('QuoteForm template instantiation', () => {
     expect(screen.queryByText('Convert to…')).toBeNull();
   });
 
+  // Absent and null both mean the user cannot read the amount; 0 is an amount.
+  it.each([
+    ['absent', {}, {}, {}],
+    ['null', { total_price: null }, { amount: null, percentage: null, discount_type: null }, { contract_monthly_total: null }],
+    ['a visible 0', { total_price: 0 }, { amount: 0, percentage: null, discount_type: 'fixed' }, { contract_monthly_total: 0 }],
+  ])('shows conversion preview amounts that are %s', async (kind, lineMoney, discountMoney, totalMoney) => {
+    const line = (quote_item_id: string) => ({ quote_item_id, description: quote_item_id, quantity: 1, ...lineMoney });
+    actions.getQuote.mockResolvedValue({ ...editQuote, status: 'accepted', quote_items: [template.quote_items[1]] });
+    actions.getQuoteConversionPreview.mockResolvedValue({
+      sales_order_items: [line('order-line')], contract_items: [line('contract-line')], invoice_items: [line('invoice-line')],
+      excluded_items: [], existing_sales_order: null,
+      contract_discounts: [{
+        quote_item_id: 'discount', line_quote_item_id: 'contract-line', description: 'Carried', line_description: 'contract-line',
+        ...discountMoney,
+      }],
+      ...totalMoney,
+    });
+    renderForm({ quoteId: 'quote-1' });
+    fireEvent.click((await screen.findAllByText('Convert to…'))[0]);
+
+    const discounts = await screen.findByTestId('quote-conversion-contract-discounts');
+    const amount = kind === 'a visible 0' ? '$0.00' : 'Hidden';
+    for (const id of ['order-line', 'contract-line', 'invoice-line']) {
+      const card = screen.getAllByText(id, { selector: 'div.font-medium' })[0].parentElement!;
+      expect(card.textContent).toContain(`Qty 1 · ${amount}`);
+    }
+    expect(discounts.textContent).toContain(kind === 'a visible 0' ? '• -$0.00' : '• Hidden');
+    expect(discounts.textContent).not.toContain('undefined');
+    expect(screen.getByTestId('quote-conversion-contract-monthly-total').textContent)
+      .toBe(`Monthly total after discounts: ${amount}`);
+    const dialogText = discounts.closest('section')!.parentElement!.textContent;
+    if (kind !== 'a visible 0') expect(dialogText).not.toContain('$0.00');
+  });
+
   it('shows conversion errors while retaining the conversion dialog for retry', async () => {
     actions.getQuote.mockResolvedValue({ ...editQuote, status: 'accepted', quote_items: [template.quote_items[1]] });
     actions.getQuoteConversionPreview.mockResolvedValue({
