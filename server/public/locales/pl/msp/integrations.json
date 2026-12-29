@@ -1516,7 +1516,7 @@
       },
       "setup": {
         "appRegistration": {
-          "addButton": "Dodaj rejestrację aplikacji",
+          "addButton": "Nowa rejestracja aplikacji",
           "bindFailed": "Nie udało się zapisać wybranej aplikacji Microsoft dla usługi Entra.",
           "emptyBody": "Połączenie bezpośrednie korzysta z rejestracji aplikacji Microsoft Twojej organizacji. Zarejestruj aplikację wielodostępną w organizacji partnerskiej, dodaj identyfikator URI przekierowania Entra i udziel zgody administratora dla ManagedTenants.Read.All oraz Directory.Read.All.",
           "label": "Rejestracja aplikacji Microsoft",
@@ -2563,7 +2563,7 @@
         },
         "actions": {
           "entraLink": "Microsoft Entra",
-          "newProfile": "Nowy profil",
+          "newProfile": "Nowa rejestracja aplikacji",
           "openTeamsSetup": "Otwórz konfigurację Teams",
           "refresh": "Odśwież",
           "resetProviders": "Zresetuj dostawców Microsoft",
@@ -4110,7 +4110,7 @@
           "labelPlaceholder": "Na przykład: fabric Acme",
           "keyField": "Klucz API",
           "addKey": "Dodaj klucz",
-          "addAnother": "Dodaj kolejny klucz",
+          "addAnother": "Dodaj klucz",
           "cancel": "Anuluj",
           "replaceKey": "Zamień klucz",
           "replaceTitle": "Zamień klucz: {{label}}",
@@ -4580,7 +4580,7 @@
       },
       "msp": {
         "actions": {
-          "add": "Dodaj",
+          "add": "Dodaj domenę",
           "refresh": "Odśwież",
           "request": "Zgłoś",
           "resetChallenge": "Zresetuj wyzwanie",

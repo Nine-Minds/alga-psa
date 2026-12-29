@@ -34,7 +34,7 @@
     "description": "Hoofdpagina voor contactbeheer met zoeken, filters, lijstweergave en bulkacties",
     "heading": "Contacten",
     "sharedMailbox": "Gedeelde mailbox",
-    "addContact": "+ Contact toevoegen",
+    "addContact": "Nieuwe contactpersoon",
     "actions": "Acties",
     "searchPlaceholder": "Zoek contacten, notities en interacties",
     "clientFilter": {
@@ -667,7 +667,7 @@
     "actions": {
       "openMenu": "Menu openen",
       "quickView": "Snelle weergave",
-      "addNewContact": "Nieuwe contactpersoon toevoegen",
+      "addNewContact": "Contactpersoon toevoegen",
       "selectAll": "Alle contactpersonen selecteren",
       "selectContact": "{{name}} selecteren",
       "inviteSelected": "Uitnodigen voor portaal ({{selected}})",
@@ -886,8 +886,7 @@
     },
     "tickets": {
       "title": "Tickets",
-      "create": "Ticket aanmaken",
-      "createFirst": "Ticket aanmaken",
+      "create": "Ticket toevoegen",
       "empty": "Nog geen tickets",
       "fallbackTitle": "Ticket {{number}}"
     },
@@ -902,7 +901,6 @@
     "documents": {
       "title": "Documenten",
       "add": "Document toevoegen",
-      "addFirst": "Document toevoegen",
       "empty": "Nog geen documenten",
       "fallbackTitle": "Document",
       "dialogTitle": "Contactdocumenten"

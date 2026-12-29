@@ -1,9 +1,10 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { MoreVertical, Plus } from 'lucide-react';
+import { MoreVertical } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { Label } from '@alga-psa/ui/components/Label';
@@ -492,10 +493,7 @@ const AssetTypesManager: React.FC = () => {
         initialSorting={[{ id: 'display_order', desc: false }]}
       />
       <SettingsRow>
-        <Button id="assets-types-add-button" onClick={openCreateDialog}>
-          <Plus className="h-4 w-4 mr-2" />
-          {t('settings.assetTypes.actions.addType', { defaultValue: 'Add asset type' })}
-        </Button>
+        <CreateButton id="assets-types-add-button" onClick={openCreateDialog} label={t('settings.assetTypes.actions.addType', { defaultValue: 'New asset type' })} />
       </SettingsRow>
 
       <Dialog

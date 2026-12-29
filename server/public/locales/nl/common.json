@@ -592,7 +592,7 @@
     "delete": "Verwijderen",
     "deletePermanently": "Permanent verwijderen",
     "previewUnavailable": "Voorbeeld niet beschikbaar",
-    "newDocument": "Nieuw document",
+    "newDocument": "Document toevoegen",
     "uploadFile": "Bestand uploaden",
     "deleteTitle": "Document permanent verwijderen",
     "deleteMessage": "Weet u zeker dat u \"{{name}}\" permanent uit het systeem wilt verwijderen?\\n\\nHiermee wordt het bestand volledig verwijderd en is het nergens meer beschikbaar. Deze actie kan niet ongedaan worden gemaakt.",
@@ -1573,13 +1573,12 @@
     "showingOfTotal": "{{shown}} van {{total}} weergegeven — typ om te verfijnen",
     "selected": "Geselecteerd",
     "selectedOption": "{{label}} geselecteerd",
-    "useCustomValue": "Gebruik \"{{value}}\"",
-    "addNew": "Nieuw toevoegen"
+    "useCustomValue": "Gebruik \"{{value}}\""
   },
   "pickers": {
-    "addNewClient": "Nieuwe klant toevoegen",
+    "addNewClient": "Nieuwe klant",
     "clientsSelectedCount": "{{count}} klanten",
-    "addNewContact": "Nieuwe contactpersoon toevoegen",
+    "addNewContact": "Nieuwe contactpersoon",
     "loadingUsers": "Gebruikers laden...",
     "errorLoadingUsers": "Fout bij laden van gebruikers",
     "searchUsers": "Gebruikers zoeken...",
@@ -1631,7 +1630,7 @@
   "serviceTypeSelect": {
     "placeholder": "Servicetype selecteren...",
     "newNamePlaceholder": "Naam van het nieuwe servicetype...",
-    "addNew": "Nieuw servicetype toevoegen",
+    "addNew": "Nieuw servicetype",
     "deleteTitle": "Servicetype verwijderen",
     "deleteConfirm": "Weet u zeker dat u dit servicetype wilt verwijderen? Dit kan niet ongedaan worden gemaakt.",
     "errors": {
@@ -2073,6 +2072,7 @@
     },
     "actions": {
       "removeTag": "Label {{tag}} verwijderen",
+      "addTag": "Label toevoegen",
       "saving": "..."
     },
     "errors": {

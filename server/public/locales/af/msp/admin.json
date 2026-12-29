@@ -321,7 +321,7 @@
       "description": "Stel verstekwaardes op vir ondersteuningskaartjies wat uit e-pos geskep word."
     },
     "actions": {
-      "addDefaults": "Voeg verstekinstellings by"
+      "addDefaults": "Nuwe verstekinstellings"
     },
     "form": {
       "editTitle": "Wysig verstekinstellings vir ondersteuningskaartjies",

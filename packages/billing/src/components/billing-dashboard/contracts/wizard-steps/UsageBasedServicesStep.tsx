@@ -10,9 +10,10 @@ import { Input } from '@alga-psa/ui/components/Input';
 import { UnitOfMeasureInput } from '@alga-psa/ui/components/UnitOfMeasureInput';
 import { listTenantUnitsOfMeasure, registerTenantUnitOfMeasure } from '@alga-psa/billing/actions/unitOfMeasureActions';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { ContractWizardData } from '../ContractWizard';
 import { ServiceCatalogPicker, ServiceCatalogPickerItem } from '../ServiceCatalogPicker';
-import { Plus, X, Activity, Coins } from 'lucide-react';
+import { X, Activity, Coins } from 'lucide-react';
 import { getCurrencySymbol } from '@alga-psa/core';
 import { BillingFrequencyOverrideSelect } from '../BillingFrequencyOverrideSelect';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
@@ -318,16 +319,14 @@ export function UsageBasedServicesStep({ data, updateData }: UsageBasedServicesS
           </div>
         ))}
 
-        <Button
+        <CreateButton
           id="add-usage-service-button"
           type="button"
           variant="outline"
           onClick={handleAddService}
           className="w-full"
-        >
-          <Plus className="h-4 w-4 mr-2" />
-          {t('wizardUsage.actions.addUsageBasedService', { defaultValue: 'Add usage-based service' })}
-        </Button>
+          label={t('wizardUsage.actions.addUsageBasedService', { defaultValue: 'Add usage-based service' })}
+        />
       </div>
 
       {(data.usage_services?.length ?? 0) === 0 && (

@@ -3,6 +3,7 @@
 import React, { useState, useCallback, useEffect } from 'react';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Badge, type BadgeVariant } from '@alga-psa/ui/components/Badge';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -398,9 +399,7 @@ export function VendorBillsManager({
         title={t('vendorBills.title', 'Vendor bills')}
         subtitle={t('vendorBills.subtitle', 'Light AP: track what vendors invoiced against what you received. No GL — mark paid manually.')}
         actions={
-          <Button id="vendor-bills-add-button" onClick={openCreate}>
-            {t('vendorBills.addBill', 'Add bill')}
-          </Button>
+          <CreateButton id="vendor-bills-add-button" onClick={openCreate} label={t('vendorBills.addBill', 'New bill')} />
         }
       />
 

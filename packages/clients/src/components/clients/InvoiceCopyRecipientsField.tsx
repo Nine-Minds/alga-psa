@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Mail, Plus, Users, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { isValidEmail } from '@alga-psa/core';
 import {
   INVOICE_COPY_RECIPIENT_LIMIT,
@@ -13,6 +13,7 @@ import type { InvoiceCopyRecipientRow } from '@alga-psa/shared/billingClients/in
 import type { IContact } from '@alga-psa/types';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { ContactPicker } from '@alga-psa/ui/components/ContactPicker';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Input } from '@alga-psa/ui/components/Input';
@@ -378,19 +379,16 @@ export function InvoiceCopyRecipientsField({
         </p>
       ) : (
         <div className="flex flex-wrap gap-2">
-          <Button id={`${id}-add-contact`} size="sm" variant="outline" onClick={() => open('contact')}>
-            <Plus className="mr-1 h-4 w-4" />
-            {t('invoiceCopyRecipients.addContact', { defaultValue: 'Add contact' })}
-          </Button>
-          <Button id={`${id}-add-address`} size="sm" variant="outline" onClick={() => open('address')}>
-            <Mail className="mr-1 h-4 w-4" />
-            {t('invoiceCopyRecipients.addAddress', { defaultValue: 'Add address' })}
-          </Button>
+          <CreateButton
+            id={`${id}-add-contact`}
+            size="sm"
+            variant="outline"
+            onClick={() => open('contact')}
+            label={t('invoiceCopyRecipients.addContact', { defaultValue: 'Add contact' })}
+          />
+          <CreateButton id={`${id}-add-address`} size="sm" variant="outline" onClick={() => open('address')} label={t('invoiceCopyRecipients.addAddress', { defaultValue: 'Add address' })} />
           {groups.length > 0 && (
-            <Button id={`${id}-add-group`} size="sm" variant="outline" onClick={() => open('group')}>
-              <Users className="mr-1 h-4 w-4" />
-              {t('invoiceCopyRecipients.addGroup', { defaultValue: 'Add group' })}
-            </Button>
+            <CreateButton id={`${id}-add-group`} size="sm" variant="outline" onClick={() => open('group')} label={t('invoiceCopyRecipients.addGroup', { defaultValue: 'Add group' })} />
           )}
         </div>
       )}

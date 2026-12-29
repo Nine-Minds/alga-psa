@@ -981,7 +981,7 @@
   },
   "inboundRules": {
     "actions": {
-      "addRule": "Lägg till regel",
+      "addRule": "Ny regel",
       "aiClassify": "Klassificera med AI",
       "aiClassifyUpsell": "Kräver tillägget AI Assistant",
       "extractAssign": "Tilldela kund utifrån extraherad text",

@@ -577,6 +577,7 @@ export function RmaManager({
             id="rma"
             secondary={[{
               id: 'rma-new-warranty-claim-button',
+              create: true,
               label: t('rma.warranty.claim.title', 'New warranty claim'),
               onSelect: () => { setClaimAssetId(null); setClaimOpen(true); },
             }]}

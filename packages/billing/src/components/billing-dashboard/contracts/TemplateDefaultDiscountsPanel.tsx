@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { v4 as uuidv4 } from 'uuid';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -145,7 +146,9 @@ export default function TemplateDefaultDiscountsPanel({
         {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
         <div className="flex gap-2">
           {editingIndex !== null && <Button id="cancel-template-default-discount-edit-button" type="button" variant="outline" disabled={saving} onClick={resetForm}>{t('contractDiscounts.actions.cancel', { defaultValue: 'Cancel' })}</Button>}
-          <Button id="add-template-default-discount-button" type="button" disabled={saving} onClick={() => void add()}>{editingIndex === null ? t('templateDetail.discounts.add', { defaultValue: 'Add default discount' }) : t('common:actions.saveChanges')}</Button>
+          {editingIndex === null
+            ? <CreateButton id="add-template-default-discount-button" type="button" disabled={saving} onClick={() => void add()} label={t('templateDetail.discounts.add', { defaultValue: 'Add default discount' })} />
+            : <Button id="add-template-default-discount-button" type="button" disabled={saving} onClick={() => void add()}>{t('common:actions.saveChanges')}</Button>}
         </div>
       </CardContent>
     </Card>

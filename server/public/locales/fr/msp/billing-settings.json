@@ -342,7 +342,7 @@
         "editTitle": "Modifier la région fiscale"
       },
       "actions": {
-        "add": "Ajouter une région fiscale",
+        "add": "Nouvelle région fiscale",
         "edit": "Modifier",
         "activate": "Activer",
         "deactivate": "Désactiver"
@@ -690,7 +690,7 @@
       }
     },
     "actions": {
-      "add": "Ajouter une catégorie de service",
+      "add": "Nouvelle catégorie de service",
       "importFromStandard": "Importer à partir de catégories standard",
       "create": "Créer",
       "update": "Mise à jour"
@@ -759,7 +759,7 @@
       }
     },
     "actions": {
-      "add": "Ajouter un type personnalisé",
+      "add": "Nouveau type de service",
       "importFromStandard": "Importer à partir de types de services standard",
       "close": "Fermer"
     },
@@ -876,7 +876,7 @@
     "actions": {
       "edit": "Modifier",
       "delete": "Supprimer",
-      "addCurrency": "+ Ajouter une devise",
+      "addCurrency": "Ajouter une devise",
       "remove": "Retirer",
       "cancel": "Annuler"
     },
@@ -946,7 +946,7 @@
     "loading": "Chargement des produits",
     "thisProduct": "ce produit",
     "actions": {
-      "add": "Ajouter un produit",
+      "add": "Nouveau produit",
       "search": "Recherche",
       "edit": "Modifier",
       "restore": "Restaurer",
@@ -1026,8 +1026,8 @@
       "title": "Ajouter un nouveau service"
     },
     "actions": {
-      "trigger": "Ajouter un service",
-      "addCurrency": "+ Ajouter une devise",
+      "trigger": "Nouveau service",
+      "addCurrency": "Ajouter une devise",
       "remove": "Retirer",
       "cancel": "Annuler",
       "save": "Enregistrer le service"
@@ -1117,7 +1117,7 @@
       "editTitle": "Modifier le produit"
     },
     "actions": {
-      "addCurrency": "+ Ajouter une devise",
+      "addCurrency": "Ajouter une devise",
       "remove": "Retirer",
       "cancel": "Annuler",
       "create": "Créer"
@@ -1828,7 +1828,7 @@
     },
     "actions": {
       "setDefault": "Définir la valeur par défaut",
-      "addRate": "Ajouter un taux",
+      "addRate": "Nouveau taux de coût",
       "addUserRate": "Ajouter un taux utilisateur",
       "edit": "Modifier",
       "delete": "Supprimer",

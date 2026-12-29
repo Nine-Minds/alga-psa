@@ -103,7 +103,7 @@
     },
     "notAvailable": "Saknas",
     "detailsTitle": "Enhetsdetaljer",
-    "createTicket": "Skapa ärende",
+    "createTicket": "Lägg till ärende",
     "createTicketForDevice": "Skapa ett ärende för den här enheten",
     "rowActionsLabel": "Radåtgärder",
     "loadFailed": "Det gick inte att läsa in enheterna"
@@ -311,7 +311,7 @@
     },
     "quickActions": {
       "title": "Snabbåtgärder",
-      "createTicket": "Skapa ärende",
+      "createTicket": "Nytt ärende",
       "requestAppointment": "Begär bokning",
       "viewLatestInvoice": "Visa senaste fakturan",
       "newServiceRequest": "Ny tjänsteförfrågan",
@@ -970,6 +970,7 @@
       "title": "Användarhantering",
       "searchUsers": "Sök användare",
       "addNewUser": "Lägg till ny användare",
+      "newUser": "Ny användare",
       "addUser": "Lägg till användare",
       "editUser": "Redigera användare",
       "removeUser": "Ta bort användare",

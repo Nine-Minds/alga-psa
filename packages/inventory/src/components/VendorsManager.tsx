@@ -3,6 +3,7 @@
 import React, { useState, useCallback } from 'react';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
@@ -204,9 +205,7 @@ export function VendorsManager({
       <ListPageHeading
         title={t('vendors.title', 'Vendors')}
         actions={
-          <Button id="vendors-add-button" onClick={openCreate}>
-            {t('vendors.addVendor', 'Add vendor')}
-          </Button>
+          <CreateButton id="vendors-add-button" onClick={openCreate} label={t('vendors.newVendor', 'New vendor')} />
         }
       />
 

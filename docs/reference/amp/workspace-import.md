@@ -68,7 +68,7 @@ them in the background, so a refusal that used to be an upload response is now a
 | --- | --- |
 | Create a job from a file not ending in `.amp` for source type `amp` | `400 {"error":"AMP_NOT_SQLITE"}`. The code name is historical; it means "not an `.amp` file". No job is created. |
 | Upload an AMP 1 bare SQLite file renamed `.amp` | The job fails with `failure_code` `unsupported_format`: the prepare job recognises the SQLite header and refuses before validation. The detail view says the older AMP 1.x format is no longer supported and to export again as AMP 2. No AMP 1 conversion exists. |
-| Upload a ZIP whose manifest declares an AMP 1.x version | The job ends `rejected` with an `AMP_UNSUPPORTED_VERSION` finding persisted on it; AMP `2.0.x` through `2.13.x` are accepted. |
+| Upload a ZIP whose manifest declares an AMP 1.x version | The job ends `rejected` with an `AMP_UNSUPPORTED_VERSION` finding persisted on it; AMP `2.0.x` through `2.14.x` are accepted. |
 | Create an upload session or a job without `import_export:manage` | `403` (`FORBIDDEN` from the upload API, `IMPORT_EXPORT_PERMISSION_DENIED` from the job endpoint) |
 | A file type that is not a migration source (`.csv`, `.xlsx`, `.json`, `.amp`) | `415 {"error":{"code":"UPLOAD_TYPE_NOT_ALLOWED"}}` when the session is created, before any byte is sent. |
 | `GET /api/migrations/export` (tenant export) | `200` `application/vnd.alga.amp+zip`, an AMP 2.13 ZIP named `alga-export-<package-id>.amp`, with `x-amp-package-id` and `x-amp-row-counts` headers. It is streamed from private temporary disk and deleted when the download ends. |
@@ -228,7 +228,7 @@ artifacts always agree:
 | Format | Artifact | Contents |
 | --- | --- | --- |
 | `amp` | `alga-export-<package-id>.amp` | A conforming AMP 2 package, validated with the SDK validator before the job completes. |
-| `csv` | `alga-export-<package-id>-csv.zip` | One `<entity>.csv` per non-empty entity (UTF-8 with BOM, RFC 4180, ISO-8601 timestamps, a `<reference>_name` column beside each reference), one per non-empty auxiliary table (`custom_field_values.csv`, `package_diagnostics.csv`), `manifest.json`, `exclusions.csv`, `README.txt`, and with files included `attachments.csv` plus the bytes under `files/`. `invoices.csv` then names the PDF of each finalized invoice in `pdf_path`, says in `pdf_origin` whether it is `stored`, `rendered_for_export` or `none`, and dates a rendered one in `pdf_rendered_at`. |
+| `csv` | `alga-export-<package-id>-csv.zip` | One `<entity>.csv` per non-empty entity (UTF-8 with BOM, RFC 4180, ISO-8601 timestamps, a `<reference>_name` column beside each reference), one per non-empty auxiliary table (`custom_field_values.csv`, `package_diagnostics.csv`), `manifest.json`, `exclusions.csv`, `README.txt`, and with files included `attachments.csv` plus the bytes under `files/`. `invoices.csv` then names the PDF of each finalized invoice in `pdf_path`, says in `pdf_origin` whether it is `stored`, `rendered_for_export` or `none`, and dates a rendered one in `pdf_rendered_at`. `protected_files.csv` lists the files of named ticket conversations, with their bytes under `protected-files/`. |
 
 Stored artifacts are product output, not tenant content: their file-store rows carry an
 `alga_artifact` marker, the `files` entity of a later export withholds them and declares how many
@@ -332,6 +332,15 @@ every path that serves file bytes — document view, preview and thumbnail, shar
 thumbnails, mail attachments and inline images — refuses a marked file, as does creating a
 document from one or copying one into a document. File-store ids of export artifacts are never
 sent to the browser; the download route takes the export and the format.
+
+**Files of named ticket conversations.** An export with files carries the published files of named
+ticket conversations as `protected_files` (AMP 2.14); staged, prepared, discarded and purged files are
+not included. Deleting a message deletes its files, so they are not included either. The conversations and their messages are not carried, and an import holds these files
+back: it stages none of their bytes and creates no file, document, association or message for them.
+The review, the import report and the export's "what an import would restore" list them
+(`PROTECTED_FILES_HELD_BACK`). The files remain readable in the package and its CSV bundle. A
+records-only export declares that they exist. The co-managed download neither carries nor mentions
+them. A destination older than AMP 2.14 refuses a package that holds them.
 
 **Field limits.** A ticket description, comment or other authored body travels up to the 4 MiB
 content limit; any other text field up to 64 KiB. A value past its limit is shortened, recorded
@@ -782,7 +791,7 @@ Review the first report before running the second command. If its `notCarried`
 list is not empty, add `--accept-not-carried` once the source tenant agrees to it. Exit 2 means
 blocked. Check the version pair, limits, package counts, staged counts
 (including direct attachment files and associations), exclusions and domain
-diagnostics. Only the Alga tenant-owner profile of AMP 2.7 to 2.13 from
+diagnostics. Only the Alga tenant-owner profile of AMP 2.7 to 2.14 from
 `alga-export` 1.0.0 with files and complete financial tables is eligible.
 A package older than 2.13 is checked against the tables and columns of its own version.
 Package claims grant no authority. Versions 2.0–2.3 remain readable for

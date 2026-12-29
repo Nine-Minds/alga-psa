@@ -176,13 +176,12 @@
     "showingOfTotal": "Visar {{shown}} av {{total}} – skriv för att begränsa urvalet",
     "selected": "Vald",
     "selectedOption": "{{label}} har valts",
-    "useCustomValue": "Använd ”{{value}}”",
-    "addNew": "Lägg till ny"
+    "useCustomValue": "Använd ”{{value}}”"
   },
   "pickers": {
-    "addNewClient": "Lägg till ny kund",
+    "addNewClient": "Ny kund",
     "clientsSelectedCount": "{{count}} kunder",
-    "addNewContact": "Lägg till ny kontakt",
+    "addNewContact": "Ny kontakt",
     "loadingUsers": "Läser in användare…",
     "errorLoadingUsers": "Det gick inte att läsa in användare",
     "searchUsers": "Sök användare…",
@@ -234,7 +233,7 @@
   "serviceTypeSelect": {
     "placeholder": "Välj tjänstetyp…",
     "newNamePlaceholder": "Namn på ny tjänstetyp…",
-    "addNew": "Lägg till ny tjänstetyp",
+    "addNew": "Ny tjänstetyp",
     "deleteTitle": "Radera tjänstetyp",
     "deleteConfirm": "Vill du radera den här tjänstetypen? Åtgärden går inte att ångra.",
     "errors": {
@@ -2073,6 +2072,7 @@
     },
     "actions": {
       "removeTag": "Ta bort taggen {{tag}}",
+      "addTag": "Lägg till tagg",
       "saving": "..."
     },
     "errors": {

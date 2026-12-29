@@ -294,7 +294,7 @@ describe("contract simulator ScenarioPanel", () => {
     );
 
     fireEvent.click(screen.getByText("tiered pricing"));
-    fireEvent.click(screen.getByText("+ add tier"));
+    fireEvent.click(screen.getByRole("button", { name: "Add tier" }));
     expect(screen.getByLabelText("Tier minimum")).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Tier rate"), {
       target: { value: "4.25" },
@@ -321,7 +321,7 @@ describe("contract simulator ScenarioPanel", () => {
     ).toHaveTextContent("$12.34");
 
     fireEvent.click(screen.getByText("Advanced contract changes"));
-    expect(screen.getByText("+ add schedule")).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Add schedule" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Reset" })).toBeEnabled();
 
     fireEvent.click(screen.getByRole("button", { name: "Reset" }));
@@ -493,7 +493,7 @@ describe('simulator schedule line selection', () => {
     const picker = screen.getByLabelText('Applies to');
     expect(within(picker).getAllByRole('option').map((option) => option.textContent)).toEqual(['Select a fixed-fee line', 'fallback']);
     expect(picker).toHaveValue('fallback');
-    fireEvent.click(screen.getByText('+ add schedule'));
+    fireEvent.click(screen.getByRole('button', { name: 'Add schedule' }));
     expect(scheduleState()[0].contract_line_key).toBe('fallback');
   });
 
@@ -506,9 +506,9 @@ describe('simulator schedule line selection', () => {
       { effective_date: '2026-06-01', end_date: null, custom_rate: 90000 },
     ]} />);
     expect(screen.getByRole('status')).toHaveTextContent('fallback fee of $900.00 per active fixed-fee line per billing period (3 lines)');
-    expect(screen.getByText('+ add schedule')).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Add schedule' })).toBeDisabled();
     fireEvent.change(screen.getAllByLabelText('Applies to')[0], { target: { value: 'fallback' } });
-    fireEvent.click(screen.getByText('+ add schedule'));
+    fireEvent.click(screen.getByRole('button', { name: 'Add schedule' }));
     expect(scheduleState()[1].contract_line_key).toBe('fallback');
     expect(scheduleState()[0].contract_line_key).toBeUndefined();
     fireEvent.change(screen.getAllByLabelText('Applies to')[1], { target: { value: 'fallback' } });
@@ -573,7 +573,7 @@ describe('simulator schedule line selection', () => {
     expect(within(picker).queryByRole('option', { name: 'product' })).toBeNull();
     expect(within(picker).queryByRole('option', { name: 'units' })).toBeNull();
     expect(within(picker).queryByRole('option', { name: 'Whole contract' })).toBeNull();
-    fireEvent.click(screen.getByText('+ add schedule'));
+    fireEvent.click(screen.getByRole('button', { name: 'Add schedule' }));
     expect(scheduleState()[0].contract_line_key).toBe('bundle');
   });
 
@@ -582,9 +582,9 @@ describe('simulator schedule line selection', () => {
       { effective_date: '2026-06-01', end_date: null, custom_rate: 90000, contract_line_key: 'line-a' },
     ]} />);
     expect(screen.getAllByLabelText('Applies to')[1]).toHaveValue('line-a');
-    expect(screen.getByText('+ add schedule')).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Add schedule' })).toBeDisabled();
     fireEvent.change(screen.getAllByLabelText('Applies to')[0], { target: { value: 'line-b' } });
-    fireEvent.click(screen.getByText('+ add schedule'));
+    fireEvent.click(screen.getByRole('button', { name: 'Add schedule' }));
     expect(scheduleState().map((row: ScenarioPricingSchedule) => row.contract_line_key)).toEqual(['line-a', 'line-b']);
     fireEvent.change(screen.getAllByLabelText('Applies to')[1], { target: { value: 'line-b' } });
     expect(scheduleState()[0].contract_line_key).toBe('line-b');
@@ -616,7 +616,7 @@ describe('simulator schedule line selection', () => {
 
   it('disables authoring when no bundle fee exists', () => {
     render(<Harness initialLines={[fixedLine('product', 'product'), { ...fixedLine('empty'), services: [] }]} />);
-    expect(screen.getByText('+ add schedule')).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Add schedule' })).toBeDisabled();
     expect(screen.getByText('This contract has no fixed-fee line, so a pricing schedule has nothing to reprice.')).toBeInTheDocument();
   });
 });

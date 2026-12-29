@@ -176,13 +176,12 @@
     "showingOfTotal": "⟦Şħȯẇīƞɠ {{shown}} ȯƒ {{total}} — ŧẏƥḗ ŧȯ ƞȧřřȯẇ⟧",
     "selected": "⟦Şḗŀḗƈŧḗḓ⟧",
     "selectedOption": "⟦Şḗŀḗƈŧḗḓ {{label}}⟧",
-    "useCustomValue": "⟦Ŭşḗ \"{{value}}\"⟧",
-    "addNew": "⟦Ȧḓḓ ƞḗẇ⟧"
+    "useCustomValue": "⟦Ŭşḗ \"{{value}}\"⟧"
   },
   "pickers": {
-    "addNewClient": "⟦Ȧḓḓ ƞḗẇ ƈŀīḗƞŧ⟧",
+    "addNewClient": "⟦Ƞḗẇ ƈŀīḗƞŧ⟧",
     "clientsSelectedCount": "⟦{{count}} ƈŀīḗƞŧş⟧",
-    "addNewContact": "⟦Ȧḓḓ ƞḗẇ ƈȯƞŧȧƈŧ⟧",
+    "addNewContact": "⟦Ƞḗẇ ƈȯƞŧȧƈŧ⟧",
     "loadingUsers": "⟦Ŀȯȧḓīƞɠ ŭşḗřş...⟧",
     "errorLoadingUsers": "⟦Ḗřřȯř ŀȯȧḓīƞɠ ŭşḗřş⟧",
     "searchUsers": "⟦Şḗȧřƈħ ŭşḗřş...⟧",
@@ -234,7 +233,7 @@
   "serviceTypeSelect": {
     "placeholder": "⟦Şḗŀḗƈŧ şḗřṽīƈḗ ŧẏƥḗ...⟧",
     "newNamePlaceholder": "⟦Ƞḗẇ şḗřṽīƈḗ ŧẏƥḗ ƞȧḿḗ...⟧",
-    "addNew": "⟦Ȧḓḓ ƞḗẇ şḗřṽīƈḗ ŧẏƥḗ⟧",
+    "addNew": "⟦Ƞḗẇ şḗřṽīƈḗ ŧẏƥḗ⟧",
     "deleteTitle": "⟦Ḓḗŀḗŧḗ şḗřṽīƈḗ ŧẏƥḗ⟧",
     "deleteConfirm": "⟦Ȧřḗ ẏȯŭ şŭřḗ ẏȯŭ ẇȧƞŧ ŧȯ ḓḗŀḗŧḗ ŧħīş şḗřṽīƈḗ ŧẏƥḗ? Ŧħīş ƈȧƞƞȯŧ ƀḗ ŭƞḓȯƞḗ.⟧",
     "errors": {
@@ -2073,6 +2072,7 @@
     },
     "actions": {
       "removeTag": "⟦Řḗḿȯṽḗ ŧȧɠ {{tag}}⟧",
+      "addTag": "⟦Ȧḓḓ ŧȧɠ⟧",
       "saving": "⟦...⟧"
     },
     "errors": {

@@ -6,9 +6,10 @@ import React, { useState, useEffect } from 'react';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { ContractWizardData } from '../ContractWizard';
 import { ServiceCatalogPicker, ServiceCatalogPickerItem } from '../ServiceCatalogPicker';
-import { Plus, X, Clock, Coins } from 'lucide-react';
+import { X, Clock, Coins } from 'lucide-react';
 import { getCurrencySymbol } from '@alga-psa/core';
 import { BillingFrequencyOverrideSelect } from '../BillingFrequencyOverrideSelect';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
@@ -348,16 +349,14 @@ export function HourlyServicesStep({ data, updateData }: HourlyServicesStepProps
           </div>
         ))}
 
-        <Button
+        <CreateButton
           id="add-hourly-service-button"
           type="button"
           variant="outline"
           onClick={handleAddService}
           className="w-full"
-        >
-          <Plus className="h-4 w-4 mr-2" />
-          {t('wizardHourly.actions.addHourlyService', { defaultValue: 'Add hourly service' })}
-        </Button>
+          label={t('wizardHourly.actions.addHourlyService', { defaultValue: 'Add hourly service' })}
+        />
       </div>
 
       {data.hourly_services.length === 0 && (

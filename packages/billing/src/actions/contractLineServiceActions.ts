@@ -228,6 +228,41 @@ export const getContractLineService = withAuth(async (
 });
 
 /**
+ * Currencies in which a template service has saved prices: the rows a
+ * pricing-basis change deletes (same filter as deleteTemplateServicePrices).
+ */
+export const getTemplateServicePriceCurrencies = withAuth(async (
+  user,
+  { tenant },
+  contractLineId: string,
+  serviceId: string
+): Promise<string[] | ContractLineServiceActionError> => {
+  try {
+    if (!await hasPermission(user, 'billing', 'read')) {
+      return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
+    }
+    const { knex: db } = await createTenantKnex();
+    if (!tenant) {
+      throw new Error('tenant context not found');
+    }
+    return await withTransaction(db, async (trx: Knex.Transaction) => {
+      const rows = await tenantScopedTable(trx, tenant, 'contract_template_prices')
+        .where({ template_line_id: contractLineId, service_id: serviceId })
+        .distinct('currency_code')
+        .orderBy('currency_code');
+      return rows.map((row: { currency_code: string }) => row.currency_code);
+    });
+  } catch (error) {
+    console.error(`Error fetching template price currencies for service ${serviceId} on line ${contractLineId}:`, error);
+    const expected = contractLineServiceActionErrorFrom(error);
+    if (expected) {
+      return expected;
+    }
+    throw error;
+  }
+});
+
+/**
  * Add a service to a plan with configuration
  */
 export const addServiceToContractLine = withAuth(async (

@@ -8,6 +8,7 @@ import { TagManager } from '@alga-psa/tags/components';
 import { getUserAvatarUrlsBatchAction } from '@alga-psa/user-composition/actions';
 import { translateFieldValidation, validateAnnualRevenueField, validateClientNameField, validateCompanySizeField, validateIndustryField, validateWebsiteUrlField, type FieldValidation } from '@alga-psa/validation';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { ContactPicker } from '@alga-psa/ui/components/ContactPicker';
 import CustomSelect, { SelectOption } from '@alga-psa/ui/components/CustomSelect';
@@ -712,13 +713,12 @@ export function ClientDetailsTabContent({
           isSaving={isSaving}
           onSave={onSave}
         />
-        <Button
+        <CreateButton
           id="add-ticket-btn"
           onClick={onAddTicket}
           variant="default"
-        >
-          {t('clientDetails.addTicket', { defaultValue: 'Add ticket' })}
-        </Button>
+          label={t('clientDetails.addTicket', { defaultValue: 'Add ticket' })}
+        />
       </DrawerFooter>
     </div>
   );

@@ -321,7 +321,7 @@
       "description": "Configureer standaardwaarden voor tickets die via e-mailverwerking worden aangemaakt"
     },
     "actions": {
-      "addDefaults": "Standaardwaarden toevoegen"
+      "addDefaults": "Nieuwe standaardwaarden"
     },
     "form": {
       "editTitle": "Standaardwaarden voor ticket bewerken",

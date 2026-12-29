@@ -854,7 +854,7 @@ client-credentials grant: `POST /api/3.0/oauth2/token` with `client_id` and
 missing, unknown, revoked or expired token answers `401`.
 
 It is the only emulator that boots with a dataset: four organizations — one
-left unmapped on purpose, for the **Add new client** path — and 25 endpoints
+left unmapped on purpose, for the **New client** path — and 25 endpoints
 across Windows, Windows Server, macOS and Linux, some `Disconnected` with a
 five-day-old `last_seen`, some `reboot_required`, some with critical missing
 updates and vulnerabilities, each with installed software. A tester can connect

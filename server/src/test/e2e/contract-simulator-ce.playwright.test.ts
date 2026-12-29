@@ -81,7 +81,7 @@ test("CE contract and wizard simulator entries render the upgrade placeholder", 
       `${getBaseUrl()}/msp/billing?tab=contracts&tenantId=${tenantId}`,
       { waitUntil: "domcontentloaded" },
     );
-    const createContractButton = page.getByRole("button", { name: "Create contract" });
+    const createContractButton = page.getByRole("button", { name: "New contract" });
     await expect(createContractButton).toBeVisible({ timeout: 60_000 });
     await createContractButton.click();
     await expect(page.getByRole("heading", { name: "Contract basics" })).toBeVisible();

@@ -16,8 +16,9 @@
  * definition page.
  */
 import React from 'react';
-import { Plus, Trash2 } from 'lucide-react';
+import { Trash2 } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import CustomSelect, { type SelectOption } from '@alga-psa/ui/components/CustomSelect';
 import { useFormBuilderTranslation } from './i18n';
@@ -214,7 +215,7 @@ export function FormBuilderVisibilityRules({
           </div>
         );
       })}
-      <Button
+      <CreateButton
         id="service-request-form-builder-visibility-add"
         variant="outline"
         size="sm"
@@ -231,10 +232,8 @@ export function FormBuilderVisibilityRules({
             },
           ]);
         }}
-      >
-        <Plus className="h-4 w-4" />
-        {t('formBuilder.inspector.addVisibilityRule')}
-      </Button>
+        label={t('formBuilder.inspector.addVisibilityRule')}
+      />
     </div>
   );
 }

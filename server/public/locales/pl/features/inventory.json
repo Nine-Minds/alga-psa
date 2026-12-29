@@ -925,7 +925,8 @@
     "actions": {
       "addComponent": "Dodaj komponent",
       "createKit": "Utwórz zestaw",
-      "createSalesOrder": "Utwórz zamówienie sprzedaży",
+      "newKit": "Nowy zestaw",
+      "createSalesOrder": "Nowe zamówienie sprzedaży",
       "productSettings": "Otwórz ustawienia produktu",
       "updateQuantity": "Zaktualizuj ilość",
       "viewSalesOrders": "Wyświetl zamówienia sprzedaży"
@@ -1122,6 +1123,7 @@
   },
   "locations": {
     "addLocation": "Dodaj lokalizację",
+    "newLocation": "Nowa lokalizacja",
     "addressLabel": "Adres (opcjonalnie)",
     "assignedPlaceholder": "Czyja to lokalizacja?",
     "cityPlaceholder": "Miasto",
@@ -1271,6 +1273,7 @@
       "submit": "Prześlij"
     },
     "addPurchaseOrder": "Dodaj zamówienie zakupu",
+    "newPurchaseOrder": "Nowe zamówienie zakupu",
     "allVendors": "Wszyscy dostawcy",
     "amountOnOrder": "{{amount}} zamówione",
     "mixedCurrencyOnOrder": "{{count}} zamówień zakupu w toku w wielu walutach",
@@ -1560,7 +1563,7 @@
       "confirmShipment": "Potwierdź wysyłkę",
       "confirming": "Potwierdzanie…",
       "createBackorderPo": "Utwórz szkic PO dla zamówienia zaległego",
-      "createDropShipPo": "Utwórz PO drop-ship",
+      "createDropShipPo": "Dodaj PO drop-ship",
       "createPo": "Utwórz PO",
       "creating": "Tworzenie…",
       "document": "Dokument",
@@ -1578,6 +1581,7 @@
       "printLabel": "Drukuj etykietę"
     },
     "addSalesOrder": "Dodaj zamówienie sprzedaży",
+    "newSalesOrder": "Nowe zamówienie sprzedaży",
     "allocationMode": {
       "hard": "Twarda",
       "soft": "Miękka"
@@ -2047,7 +2051,7 @@
       "open": "Otwórz",
       "void": "Unieważnij"
     },
-    "addBill": "Dodaj rachunek",
+    "addBill": "Nowy rachunek",
     "allStatuses": "Wszystkie statusy",
     "billCreated": "Rachunek utworzony (szkic).",
     "billLoadError": "Nie udało się wczytać rachunku.",
@@ -2145,6 +2149,7 @@
   },
   "vendors": {
     "addVendor": "Dodaj dostawcę",
+    "newVendor": "Nowy dostawca",
     "columns": {
       "contact": "Kontakt",
       "email": "E-mail",

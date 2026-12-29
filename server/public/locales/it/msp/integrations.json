@@ -1510,7 +1510,7 @@
       },
       "setup": {
         "appRegistration": {
-          "addButton": "Aggiungi registrazione app",
+          "addButton": "Nuova registrazione app",
           "bindFailed": "Impossibile salvare l'app Microsoft scelta per Entra.",
           "emptyBody": "La connessione diretta usa la registrazione app Microsoft della tua organizzazione. Registra un'app multi-tenant nel tenant partner, aggiungi l'URI di reindirizzamento di Entra e concedi il consenso amministratore per ManagedTenants.Read.All e Directory.Read.All.",
           "label": "Registrazione app Microsoft",
@@ -2555,7 +2555,7 @@
         },
         "actions": {
           "entraLink": "Microsoft Entra",
-          "newProfile": "Nuovo profilo",
+          "newProfile": "Nuova registrazione app",
           "openTeamsSetup": "Apri configurazione Teams",
           "refresh": "Aggiorna",
           "resetProviders": "Reimposta provider Microsoft",
@@ -4098,7 +4098,7 @@
           "labelPlaceholder": "Ad esempio: fabric Acme",
           "keyField": "Chiave API",
           "addKey": "Aggiungi chiave",
-          "addAnother": "Aggiungi un’altra chiave",
+          "addAnother": "Aggiungi chiave",
           "cancel": "Annulla",
           "replaceKey": "Sostituisci chiave",
           "replaceTitle": "Sostituisci chiave: {{label}}",
@@ -4554,7 +4554,7 @@
       },
       "msp": {
         "actions": {
-          "add": "Aggiungi",
+          "add": "Aggiungi dominio",
           "refresh": "Aggiorna",
           "request": "Richiedi",
           "resetChallenge": "Reimposta challenge",

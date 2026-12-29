@@ -16,6 +16,7 @@ import { groupContactTags, matchesContactListText } from '../../lib/contactListQ
 import { useContactsListPage } from '../../hooks/useContactsListPage';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { ShareActionsMenu } from '@alga-psa/ui/components/ShareActionsMenu';
 import { usePrintAction } from '@alga-psa/ui/components/PrintButton';
@@ -1010,12 +1011,11 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
                 ]}
               />
             } primary={
-              <Button
+              <CreateButton
                 id="new-contact-dialog-button"
                 onClick={openQuickAddContact}
-              >
-                {t('contactsPage.addContact', { defaultValue: '+ Add contact' })}
-              </Button>
+                label={t('contactsPage.addContact', { defaultValue: 'New contact' })}
+              />
             } />
           }
         />

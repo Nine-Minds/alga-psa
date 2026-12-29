@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { toast } from 'react-hot-toast';
 import { Alert, AlertDescription, AlertTitle } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { Tabs, TabsList, TabsTrigger } from '@alga-psa/ui/components/Tabs';
@@ -372,9 +373,12 @@ const DocumentTemplatesPage: React.FC<DocumentTemplatesPageProps> = ({ documentT
       <ListPageHeading
         title={t('documentTemplates.title', { defaultValue: '{{type}} layouts', type: typeLabel })}
         actions={
-          <Button id="document-templates-new" onClick={openNewTemplate} disabled={!registryEntry}>
-            {t('documentTemplates.actions.newLayout', { defaultValue: 'New layout' })}
-          </Button>
+          <CreateButton
+            id="document-templates-new"
+            onClick={openNewTemplate}
+            disabled={!registryEntry}
+            label={t('documentTemplates.actions.newLayout', { defaultValue: 'New layout' })}
+          />
         }
       />
 

@@ -225,7 +225,7 @@ Header = icon + title + optional right-edge action slot (`ml-auto`), `mb-tile-he
 
 **Header action slot.** Exactly one compact control: a count chip, a
 `h-6 w-6 p-0` ghost icon button (`＋`), or a "View all" text link. Full-size
-buttons ("New Document", "Upload File") never live in a tile header — put the
+buttons ("Add document", "Upload file") never live in a tile header — put the
 rich management UI in a `Dialog` opened from the slot (see
 `DocumentsTile.tsx`).
 
@@ -277,7 +277,7 @@ are in `@alga-psa/ui/components/ListToolbar`.
         id="campaigns"
         controls={<ViewSwitcher … />}
         secondary={[{ id: 'import-campaigns', label: t('campaigns.import'), icon: Upload, onSelect: openImport }]}
-        primary={<Button id="add-campaign">{t('campaigns.add')}</Button>}
+        primary={<CreateButton id="new-campaign" label={t('campaigns.new')} onClick={openDialog} />}
       />
     }
   />
@@ -298,7 +298,8 @@ are in `@alga-psa/ui/components/ListToolbar`.
 - **Actions**, in order: view switch and share menu (`controls`), secondary buttons, primary button
   last. Where the row is under 768 px wide, the secondary buttons go into a "More actions" menu
   beside the primary button. `controls` and the primary button never fold. A menu item can't own a
-  dialog, so the page holds the dialog's open state.
+  dialog, so the page holds the dialog's open state. A second create action takes `create: true`
+  and stays out of the menu, see [Create buttons](#create-buttons).
 - **Live line.** A count, a total or a rule in force ("Credits expire after 90 days") is the
   `summary`. It stands beside the heading and costs no height.
 - **Sentence under the heading.** Keep it (`subtitle`) only when it says something the page doesn't
@@ -534,6 +535,50 @@ takes the labels from `common:actions.*`.
 - **A row `FormActions` cannot hold** (icons, a "\*" for unsaved changes, more than one
   primary action) keeps its own buttons and uses `common:actions.*` for the labels.
 
+<a id="create-buttons"></a>
+**Create buttons.** A button that starts something new says "New <thing>" or "Add <thing>"
+and carries a plus in front. The first line that fits gives the word:
+
+1. You are inside a record (its page, tab, drawer, editor or wizard) and the new thing belongs
+   to it: **Add**. "Add line" on an invoice, "Add ticket" on a client.
+2. The thing exists elsewhere and is brought in: a domain, a mailbox provider, a calendar, a
+   connection, a key: **Add**. "Add domain".
+3. Otherwise it is a record with its own page or its own row in the list on screen, settings
+   lists included: **New**. "New ticket", "New priority".
+
+- "Create" is not used on a button that opens a form. It stays where the click acts at once
+  ("Create type from layout") and on the button that confirms a form (see "Save actions").
+- No "new" after "Add", no article, no typed "+": "Add contact", not "Add new contact", "Add a
+  contact" or "+ Add contact".
+- An empty state uses the same translation key as the page's button.
+- Other verbs keep their own text and icon: Import, Upload, Invite, Generate, Assign.
+
+Use `CreateButton` from `@alga-psa/ui/components/CreateButton`.
+
+```tsx
+<CreateButton id="new-ticket" label={t('tickets.new')} onClick={openDialog} />
+```
+
+| Prop | Meaning |
+|---|---|
+| `label` | The full translated text. Never put it together from "New" and a name. |
+| `href` | Where it leads, for a create form with a page of its own. |
+| `collapse` | `auto` (default) shows the plus alone where the row has no room. `always` shows the plus alone, for tile headers and board columns. |
+| `busy` | A spinner in place of the plus while the form is on its way. The button is disabled. |
+| `variant`, `size`, `disabled`, `className` | As on `Button`. `variant="link"` is the small text link of a tile or a panel. |
+
+**Narrow rows.** Where the row has no room for the text, only the plus is left. The text becomes
+the accessible name and the tooltip. Create buttons of one row collapse together. The room of
+the row decides, not the width of the window. `PageHeader`, `ListToolbarRow`, `PageHeaderActions`
+and `SettingsSection` mark their row with `data-action-row`; in any other flex row the button
+finds its row by itself. A button whose text would stick out of the card or panel around it
+collapses too. Add the attribute where a row must collapse and does not.
+
+A create action never goes into "More actions" while it can stand as an icon. In
+`ListPageActions`, give a second one as `{ id, label, create: true, onSelect }`: it is drawn
+with the plus, beside the primary button. An `ActionTrigger` that starts something new gets
+`create` too, instead of an icon.
+
 **Breadcrumbs.** The last crumb is the page you are on, as bold text. On a record
 page it is the record: Home > Tickets > All tickets > **#TIC001047**. Every crumb
 before it is a link, with two exceptions that stay plain text:
@@ -584,9 +629,9 @@ only the last crumb is left. The full text of a cut crumb shows on hover.
 
 ### How the rules are enforced
 
-Five ratchets run in the required check "Run ext-v2 guard and ESLint". Each holds
-today's count as a ceiling that may fall but never rise. The same check runs the
-ratchets' own tests.
+Six lint ratchets and the label check run in the required check "Run ext-v2 guard and
+ESLint". Each holds today's count as a ceiling that may fall but never rise. The same
+check runs the ratchets' own tests.
 
 | Check | Counts | Use instead | Baseline |
 |---|---|---|---|
@@ -596,7 +641,9 @@ ratchets' own tests.
 | `custom-rules/ui-settings-group` | On settings, profile and account screens, and in any file that uses `SettingsSection` or another part of the settings layout ("Settings pages" above): `CardHeader`, `CardTitle`, `CardDescription`, `<h2>` to `<h6>`, and a `SettingsSection` without a `description`. `<h4>` to `<h6>` inside a dialog, drawer or alert are not judged here; they belong to the dialogs and forms rules | `SettingsSection` with a `description`, and `SettingsPart` for a sub-heading | same file |
 | `custom-rules/ui-view-switcher-class` | A `<ViewSwitcher>` whose `className` sets a colour, border, height or text size | The shared look; see [View switcher](#view-switcher) | same file, no entries |
 | `custom-rules/ui-list-spacing` | In a file that renders `<ListPage>`: margin, padding and gap classes with a number, and control heights with a number (`h-7` to `h-12`) | The named steps, see [List pages](#list-pages) | same file |
+| `custom-rules/ui-create-button` | A button holding a plain plus icon (`Plus`, `PlusCircle`, …) or text that starts with "+ ". Icons like `UserPlus` don't count | `CreateButton`, see [Create buttons](#create-buttons) | same file |
 | `tools/i18n/check-chrome-labels.cjs` | English values outside `common.json` that read "Save", "Save changes", "Saving…" or "Cancel", start with the word "Back", or contain "←" (any letter case) | `common:actions.*` | per namespace, `tools/i18n/chrome-labels-baseline.json` |
+| Same script, `common.json` included | English values that start with "+ ", "Add new", "Create new" or "Create a" | "New <thing>" or "Add <thing>" | same file |
 | `tools/i18n/sentence-case.cjs --check` | Title case in supported languages except German, and code fallbacks that differ from their English labels | See [Capitalisation](#capitalisation) | zero findings in every namespace |
 | `tools/i18n/find-untranslated-ui.cjs --fail-on-high` | English page text or a label written in a component instead of a translation key; runs in "Validate translations" | A key in `server/public/locales/en`, or an `i18n-literal` comment with the reason | none |
 
@@ -675,7 +722,7 @@ node tools/i18n/sentence-case.cjs --check
 - Sentence case everywhere: "Customer feedback", "Team and watchers",
   "Time logged". See [Capitalisation](#capitalisation).
 - Empty states are short human sentences with a next step: "Nothing scheduled"
-  + "Schedule a visit"; "No documents yet" + "Add a document"; "Nothing yet.
+  + "Schedule a visit"; "No documents yet" + "Add document"; "Nothing yet.
   The ticket was opened {date}."
 - Prefer product terms over cleverness: "Documents" not "Files",
   "Waiting on us" / "Waiting on client" for response state.

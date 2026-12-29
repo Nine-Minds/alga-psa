@@ -1,9 +1,10 @@
 'use client';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, Plus, Trash2 } from 'lucide-react';
+import { AlertTriangle, Trash2 } from 'lucide-react';
 
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import ViewSwitcher from '@alga-psa/ui/components/ViewSwitcher';
@@ -360,7 +361,7 @@ const FieldEditor: React.FC<{
               />
             ))}
           </div>
-          <Button
+          <CreateButton
             id={`${stepId}-ai-add-child-${field.id}`}
             type="button"
             variant="secondary"
@@ -368,10 +369,8 @@ const FieldEditor: React.FC<{
             className="mt-3"
             disabled={disabled}
             onClick={() => onAddChild(field.id)}
-          >
-            <Plus className="mr-1 h-3.5 w-3.5" />
-            {t('aiSchemaSection.addNested', { defaultValue: 'Add nested field' })}
-          </Button>
+            label={t('aiSchemaSection.addNested', { defaultValue: 'Add nested field' })}
+          />
         </div>
       )}
     </div>
@@ -555,7 +554,7 @@ export const WorkflowAiSchemaSection: React.FC<WorkflowAiSchemaSectionProps> = (
             ))}
           </div>
 
-          <Button
+          <CreateButton
             id={`${stepId}-ai-add-field`}
             type="button"
             variant="secondary"
@@ -565,10 +564,8 @@ export const WorkflowAiSchemaSection: React.FC<WorkflowAiSchemaSectionProps> = (
               ...simpleFields,
               createWorkflowAiSimpleField({ id: makeFieldId() }),
             ])}
-          >
-            <Plus className="mr-1 h-3.5 w-3.5" />
-            {t('aiSchemaSection.addField', { defaultValue: 'Add field' })}
-          </Button>
+            label={t('aiSchemaSection.addField', { defaultValue: 'Add field' })}
+          />
         </div>
       ) : (
         <div className="space-y-3">

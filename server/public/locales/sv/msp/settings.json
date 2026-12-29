@@ -224,8 +224,8 @@
       "structureDescription": "Visa och hantera organisationens rapporteringshierarki."
     },
     "actions": {
-      "createNewUser": "Skapa ny användare",
-      "createNewClientUser": "Skapa ny kundanvändare",
+      "createNewUser": "Ny användare",
+      "createNewClientUser": "Ny kundanvändare",
       "copyPortalLink": "Kopiera portalens inloggningslänk",
       "copying": "Kopierar…",
       "createUser": "Skapa användare",
@@ -489,7 +489,7 @@
     "emptyState": "Välj ett team för att hantera medlemmar",
     "list": {
       "title": "Team",
-      "addNewTeam": "Lägg till nytt team",
+      "addNewTeam": "Nytt team",
       "createTeam": "Skapa team",
       "cancel": "Avbryt",
       "delete": "Radera",
@@ -672,7 +672,7 @@
         "hiddenFromPortal": "Dold i portalen"
       },
       "actions": {
-        "addBoard": "Lägg till tavla",
+        "addBoard": "Ny tavla",
         "importStandard": "Importera från standardtavlor",
         "edit": "Redigera",
         "delete": "Radera",
@@ -1164,7 +1164,7 @@
         "projectTask": "Projektuppgift"
       },
       "actions": {
-        "addPriority": "Lägg till prioritet",
+        "addPriority": "Ny prioritet",
         "importStandard": "Importera från standardprioriteter",
         "openMenu": "Öppna meny",
         "edit": "Redigera",
@@ -1235,7 +1235,7 @@
         "inactive": "Inaktiv"
       },
       "actions": {
-        "addTemplate": "Lägg till mall",
+        "addTemplate": "Ny mall",
         "edit": "Redigera",
         "delete": "Radera",
         "cancel": "Avbryt",
@@ -1460,7 +1460,7 @@
         "actions": "Åtgärder"
       },
       "actions": {
-        "addType": "Lägg till interaktionstyp",
+        "addType": "Ny interaktionstyp",
         "importStandard": "Importera från standardinteraktionstyper",
         "edit": "Redigera",
         "delete": "Radera",
@@ -1518,7 +1518,7 @@
         "openHelp": "Interaktioner med denna status förblir öppna"
       },
       "actions": {
-        "addStatus": "Lägg till status",
+        "addStatus": "Ny status",
         "importStandard": "Importera från standard",
         "edit": "Redigera",
         "delete": "Radera"
@@ -2433,7 +2433,7 @@
       "title": "Inställningar för tidsperioder",
       "description": "Konfigurera tidsperioder för fakturering",
       "loading": "Läser in inställningar för tidsperioder…",
-      "addNew": "Lägg till ny tidsperiodsinställning",
+      "addNew": "Ny tidsperiodsinställning",
       "help": {
         "title": "Så fungerar tidsperiodsinställningar",
         "intro": "Du kan definiera flera aktiva inställningar för att skapa komplexa faktureringscykler. Slutdag är den sista dagen som ingår i perioden.",
@@ -2522,7 +2522,7 @@
       "title": "Tidsperioder",
       "description": "Visa och hantera perioder för tidregistrering",
       "loading": "Läser in tidsperioder…",
-      "create": "Skapa ny tidsperiod",
+      "create": "Ny tidsperiod",
       "openMenu": "Öppna meny",
       "columns": {
         "startDate": "Startdatum",
@@ -2573,7 +2573,7 @@
       "title": "Hemligheter",
       "description": "Hantera hemligheter för arbetsflöden. Hemligheterna krypteras och kan refereras med { $secret: \"SECRET_NAME\" }",
       "search": "Sök hemligheter…",
-      "createSecret": "Skapa hemlighet",
+      "createSecret": "Ny hemlighet",
       "table": {
         "name": "Namn",
         "description": "Beskrivning",
@@ -2814,6 +2814,7 @@
         "CONVERSATION_FILE_PRIVATE": "En konversationsbilaga som är privat för den förvaltande MSP:n utelämnades.",
         "CONVERSATION_FILE_UNLINKED": "En konversationsbilaga vars meddelande inte finns i den här exporten utelämnades.",
         "CONVERSATION_FILE_UNREADABLE": "En konversationsbilaga kunde inte läsas eller överskred en storleksgräns.",
+        "PROTECTED_FILES_HELD_BACK": "{{count}} fil(er) från namngivna ärendekonversationer: paketet innehåller dem, och en import håller tillbaka dem eftersom konversationerna inte följer med.",
         "DOMAIN_NOT_PROVISIONED": "{{entity}}: den här installationen har inte den posttypen.",
         "FINANCIAL_HISTORY_UNSUPPORTED": "{{entity}}: formatet omfattar inte dessa faktureringsposter. De finns kvar i den exporterade arbetsytan.",
         "FIELDS_NOT_PROVISIONED": "{{entity}}: den här installationen lagrar inte vissa uppgifter för den här posttypen, så de har utelämnats.",
@@ -2888,6 +2889,7 @@
         "ticket_followers": "Bevakare, länkar och buntar för ärenden",
         "comment_time": "Länkar mellan ärendekommentarer och tidposter",
         "ticket_conversations": "Namngivna ärendekonversationer",
+        "ticket_conversation_files": "Filer i namngivna ärendekonversationer",
         "board_rules": "Regler för stängning, avisering och eskalering av ärenden",
         "canned_responses": "Standardsvar",
         "surveys": "Enkäter och svar",
@@ -3847,6 +3849,7 @@
         "package_diagnostics": "Paketanteckningar",
         "attachments": "Bilagor",
         "exclusions": "Undantag",
+        "protected_files": "Filer från namngivna konversationer",
         "billing_profiles": "Faktureringsprofiler",
         "invoice_payments": "Fakturabetalningar",
         "financial_transactions": "Finansiella transaktioner",
@@ -4033,6 +4036,7 @@
         "ASSET_CUSTOM_FIELD_REQUIRED_MISSING": "Tillgångsposter som saknar obligatoriska anpassade fält: {{count}}. Fyll i fälten när tillgångarna redigeras.",
         "CATALOG_PRICES_DEFERRED": "Hämta priserna och importera dem via prislistorna för att granska startdatumet. Den här migreringen hoppar över prisändringar.",
         "ATTACHMENT_FILES_EXCLUDED": "Ärendebilagor är inte tillgängliga. Hämta undantagslistan för filnamn, storlekar och ärenden.",
+        "PROTECTED_FILES_HELD_BACK": "Filer från namngivna ärendekonversationer hålls tillbaka. Konversationerna ingår inte i paketet, så filerna importeras inte.",
         "AMP_23_REQUIRED": "Den här tabellen kräver AMP 2.3.0 eller senare.",
         "AMP_27_REQUIRED": "Den här tabellen kräver AMP 2.7.0 eller senare.",
         "AMP_28_REQUIRED": "Den här tabellen kräver AMP 2.8.0 eller senare.",
@@ -4041,6 +4045,7 @@
         "AMP_211_REQUIRED": "Den här tabellen kräver AMP 2.11.0 eller senare.",
         "AMP_212_REQUIRED": "Den här tabellen kräver AMP 2.12.0 eller senare.",
         "AMP_213_REQUIRED": "Den här tabellen kräver AMP 2.13.0 eller senare.",
+        "AMP_214_REQUIRED": "Den här tabellen kräver AMP 2.14.0 eller senare.",
         "CONTRACT_DATE_INVALID": "Använd giltiga avtalsdatum i formatet YYYY-MM-DD.",
         "CONTRACT_DATE_ORDER": "Avtalet löper ut innan det börjar gälla.",
         "TIME_ENTRY_DURATION_INVALID": "Tidpostens längd måste vara ett helt antal minuter mellan 0 och 2147483647.",
@@ -4629,7 +4634,7 @@
       "required": "En roll måste ha åtkomst till minst en portal"
     },
     "actions": {
-      "addRole": "Lägg till roll",
+      "addRole": "Ny roll",
       "createRole": "Skapa roll"
     },
     "createDialog": {
@@ -5609,7 +5614,7 @@
         "openMenu": "Öppna meny",
         "setDefault": "Ange som standard"
       },
-      "addPolicy": "Lägg till policy",
+      "addPolicy": "Ny policy",
       "columns": {
         "actions": "Åtgärder",
         "description": "Beskrivning",
@@ -5637,7 +5642,7 @@
         "usageTickets_many": "{{count}} ärenden"
       },
       "description": "Hantera policyer för servicenivåavtal som definierar mål för svars- och lösningstider",
-      "empty": "Inga SLA-policyer hittades. Klicka på ”Lägg till policy” för att skapa din första policy.",
+      "empty": "Inga SLA-policyer hittades. Klicka på ”Ny policy” för att skapa din första policy.",
       "errors": {
         "deleteFailed": "Det gick inte att radera policyn. Försök igen.",
         "loadFailed": "Det gick inte att läsa in SLA-policyer. Försök igen.",
@@ -5711,8 +5716,7 @@
         "update": "Uppdatera",
         "adding": "Lägger till…",
         "createDefault": "Skapa standardschema",
-        "createCustom": "Skapa anpassat schema",
-        "addSchedule": "Lägg till schema",
+        "addSchedule": "Nytt schema",
         "addHoliday": "Lägg till helgdag"
       },
       "fields": {
@@ -5790,7 +5794,7 @@
         "searchPlaceholder": "Sök tillgångstyper…"
       },
       "actions": {
-        "addType": "Lägg till tillgångstyp",
+        "addType": "Ny tillgångstyp",
         "edit": "Redigera",
         "delete": "Radera",
         "cancel": "Avbryt",
@@ -5950,7 +5954,7 @@
         "hide": "Dölj manuell inmatning"
       },
       "actions": {
-        "add": "Lägg till agent",
+        "add": "Ny agent",
         "change": "Ändra",
         "connectWith": "Anslut med {{provider}}",
         "openMenu": "Öppna agentåtgärder",
