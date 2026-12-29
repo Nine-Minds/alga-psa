@@ -326,6 +326,7 @@
     "extension_api_endpoint": "reference",
     "extension_audit_logs": "distributed",
     "extension_bundle": "local",
+    "extension_bundle_staging": "distributed",
     "extension_event_subscription": "local",
     "extension_execution_log": "local",
     "extension_execution_log_old": "local",

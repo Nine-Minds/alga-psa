@@ -1155,6 +1155,7 @@ export const TENANT_TABLE_MANIFEST: readonly TenantTableEntry[] = [
   { table: 'tenant_extension_install_secrets', deletion: 'ordered' },
   { table: 'tenant_extension_install_config', deletion: 'ordered' },
   { table: 'tenant_extension_install', deletion: 'ordered' },
+  { table: 'extension_bundle_staging', deletion: 'ordered', citus: 'distributed' },
   { table: 'extensions', deletion: 'ordered' },
   { table: 'tenant_addons', deletion: 'ordered' },
   { table: 'tenant_payment_terms', deletion: 'ordered', export: { rank: 15.9 }, citus: 'distributed' },
