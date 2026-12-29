@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Alert, AlertDescription, AlertTitle } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import {
   DropdownMenu,
@@ -15,6 +15,8 @@ import {
 import type { ColumnDefinition, IQuoteDocumentTemplate } from '@alga-psa/types';
 import { isActionPermissionError, getErrorMessage } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { ListPage } from '@alga-psa/ui/components/ListToolbar';
+import { PageHeaderActions } from '@alga-psa/ui/components/PageHeaderActions';
 import { FileTextIcon, Settings, MoreVertical, CheckCircle2 } from 'lucide-react';
 import {
   getQuoteDocumentTemplates,
@@ -178,6 +180,7 @@ const QuoteDocumentTemplatesPage: React.FC = () => {
     {
       title: t('common.columns.source', { defaultValue: 'Source' }),
       dataIndex: 'templateSource',
+      keep: 2,
       render: (value: string | null | undefined, record: IQuoteDocumentTemplate) => record.isStandard
         ? t('common.badges.standard', { defaultValue: 'Standard' })
         : (value || t('templatesPage.labels.custom', { defaultValue: 'Custom' })),
@@ -185,6 +188,7 @@ const QuoteDocumentTemplatesPage: React.FC = () => {
     {
       title: t('common.columns.default', { defaultValue: 'Default' }),
       dataIndex: 'isTenantDefault',
+      keep: 1,
       headerClassName: 'text-center align-middle',
       cellClassName: 'text-center align-middle max-w-none',
       render: (_: boolean | null | undefined, record: IQuoteDocumentTemplate) =>
@@ -197,6 +201,7 @@ const QuoteDocumentTemplatesPage: React.FC = () => {
     {
       title: t('common.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'template_id',
+      keep: 'always',
       width: '10%',
       render: (_: string | null | undefined, record: IQuoteDocumentTemplate) => (
         <DropdownMenu>
@@ -224,7 +229,7 @@ const QuoteDocumentTemplatesPage: React.FC = () => {
               }}
             >
               {record.isStandard
-                ? t('common.actions.editAsCopy', { defaultValue: 'Edit as Copy' })
+                ? t('common.actions.editAsCopy', { defaultValue: 'Edit as copy' })
                 : t('common.actions.edit', { defaultValue: 'Edit' })}
             </DropdownMenuItem>
             <DropdownMenuItem
@@ -244,7 +249,7 @@ const QuoteDocumentTemplatesPage: React.FC = () => {
                 void handleSetDefaultTemplate(record);
               }}
             >
-              {t('common.actions.setAsDefault', { defaultValue: 'Set as Default' })}
+              {t('common.actions.setAsDefault', { defaultValue: 'Set as default' })}
             </DropdownMenuItem>
             <DropdownMenuItem
               id="delete-quote-template-menu-item"
@@ -279,49 +284,36 @@ const QuoteDocumentTemplatesPage: React.FC = () => {
   }
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-xl font-semibold text-foreground">
-            {t('templatesPage.title', { defaultValue: 'Quote Layouts' })}
-          </h2>
-          <p className="text-sm text-muted-foreground">
-            {t('templatesPage.description', { defaultValue: 'Design the layouts used to render quote PDFs and previews.' })}
-          </p>
-        </div>
-        <Button id="quote-document-templates-new" onClick={() => handleNavigateToEditor('new')}>
-          {t('common.actions.newLayout', { defaultValue: 'New Layout' })}
-        </Button>
-      </div>
+    <ListPage edge="shell">
+      <PageHeaderActions>
+        <CreateButton
+          id="quote-document-templates-new"
+          onClick={() => handleNavigateToEditor('new')}
+          label={t('common.actions.newLayout', { defaultValue: 'New layout' })}
+        />
+      </PageHeaderActions>
 
       {error ? (
-        <Alert variant="destructive">
-          <AlertTitle>{t('templatesPage.title', { defaultValue: 'Quote Layouts' })}</AlertTitle>
+        <Alert variant="destructive" className="mb-block">
+          <AlertTitle>{t('templatesPage.title', { defaultValue: 'Quote layouts' })}</AlertTitle>
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       ) : null}
 
-      <Card>
-        <CardHeader>
-          <CardTitle>{t('templatesPage.cards.availableLayouts', { defaultValue: 'Available Layouts' })}</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <DataTable id="quotebilling-document-templates-table"
-            data={templates}
-            columns={columns}
-            pagination
-            onRowClick={(record) => {
-              if (record.isStandard) {
-                handleNavigateToEditor('new', record.standard_quote_document_template_code || 'standard-quote-default');
-              } else {
-                handleNavigateToEditor(record.template_id);
-              }
-            }}
-            rowClassName={() => 'cursor-pointer'}
-          />
-        </CardContent>
-      </Card>
-    </div>
+      <DataTable id="quotebilling-document-templates-table"
+        data={templates}
+        columns={columns}
+        pagination
+        onRowClick={(record) => {
+          if (record.isStandard) {
+            handleNavigateToEditor('new', record.standard_quote_document_template_code || 'standard-quote-default');
+          } else {
+            handleNavigateToEditor(record.template_id);
+          }
+        }}
+        rowClassName={() => 'cursor-pointer'}
+      />
+    </ListPage>
   );
 };
 

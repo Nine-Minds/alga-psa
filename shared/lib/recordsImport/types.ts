@@ -6,20 +6,20 @@
  * How to add a record type: docs/architecture/records-imports.md.
  */
 
-export type RecordsImportExisting = 'skip' | 'update';
+import type { RecordsImportFailureCode, RecordsImportRowOutcome } from '@alga-psa/types';
 
-/** `migration_jobs.records_import`: set when the job is created, by the server, and never changed. */
-export interface RecordsImportProfile {
-  recordType: string;
-  /** What happens to a row whose record already exists. */
-  existing: RecordsImportExisting;
-  /** Choices for the whole file, in the shape the record type defines. Absent when it has none. */
-  options?: Record<string, unknown>;
-}
+export { isRecordsImportActive } from '@alga-psa/types';
+export type {
+  RecordsImportExisting,
+  RecordsImportFailureCode,
+  RecordsImportProfile,
+  RecordsImportRowOutcome,
+  RecordsImportState,
+  RecordsImportStatus,
+} from '@alga-psa/types';
 
-export type RecordsImportState = 'preparing' | 'queued' | 'running' | 'completed' | 'failed' | 'cancelled';
-
-export type RecordsImportRowOutcome = 'created' | 'updated' | 'skipped' | 'failed';
+/** Stored with the uploaded file. Only a file uploaded for this purpose can be imported, and deleted afterwards. */
+export const RECORDS_IMPORT_FILE_METADATA = { recordsImport: true } as const;
 
 export const RECORDS_IMPORT_MAX_ROWS = 100_000;
 export const RECORDS_IMPORT_MAX_ROW_BYTES = 64 * 1024;
@@ -28,11 +28,9 @@ export const RECORDS_IMPORT_MAX_PAGE_SIZE = 500;
 export const RECORDS_IMPORT_ROW_RETENTION_DAYS = 7;
 export const RECORDS_IMPORT_RETENTION_DAYS = 90;
 
-/** Why a whole import stopped. A problem with one row is that row's outcome, never one of these. */
 export const RECORDS_IMPORT_FAILURE_CODES = [
   'requester_unavailable', 'permission_denied', 'interrupted', 'unsupported', 'file_unreadable', 'too_many_rows', 'row_too_large',
-] as const;
-export type RecordsImportFailureCode = (typeof RECORDS_IMPORT_FAILURE_CODES)[number];
+] as const satisfies readonly RecordsImportFailureCode[];
 
 /**
  * A message as stored by the worker, which has no reader and so no language. `text` is the English wording;
@@ -49,32 +47,6 @@ export interface RecordsImportRowResult {
   message: RecordsImportMessage;
   warnings?: RecordsImportMessage[];
   recordId?: string | null;
-}
-
-/** What a screen shows about an import. */
-export interface RecordsImportStatus extends RecordsImportProfile {
-  migrationJobId: string;
-  state: RecordsImportState;
-  fileName: string;
-  /** Null until the file has been read. */
-  total: number | null;
-  processed: number;
-  created: number;
-  updated: number;
-  skipped: number;
-  failed: number;
-  /** Rows an ended import never reached. They are listed with the problems. */
-  notProcessed: number;
-  cancelRequested: boolean;
-  dismissed: boolean;
-  resultsAvailable: boolean;
-  failureCode: RecordsImportFailureCode | null;
-  createdAt: string;
-  finishedAt: string | null;
-}
-
-export function isRecordsImportActive(state: RecordsImportState): boolean {
-  return state === 'preparing' || state === 'queued' || state === 'running';
 }
 
 /** The refusal thrown by a row importer: it fails this row and nothing else. */

@@ -29,7 +29,7 @@ import {
   isActionMessageError,
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
-import { useBillingClient } from '../../../hooks/useBillingClient';
+import { billsOnProfileCycle, lineBillingCycleOf, useBillingClient } from '../../../hooks/useBillingClient';
 import { ContractLinePresetPicker } from './ContractLinePresetPicker';
 import { useContractLinePresetSelection } from './useContractLinePresetSelection';
 import {
@@ -113,11 +113,11 @@ export function ContractDialog({
 
   // The selected client (currency source), looked up by id; the picker searches the server.
   const { client: selectedClient, isLoading: isLoadingSelectedClient, prime: primeSelectedClient } =
-    useBillingClient(clientId || null);
+    useBillingClient(clientId || null, billingProfileId);
   // What the engine will bill these lines on. A subject without `billing:read`
   // gets the client row with its billing columns stripped, so this can be null
   // even for a client that has a cycle (see the PR body's known gaps).
-  const clientBillingCycle = selectedClient?.billing_cycle ?? null;
+  const clientBillingCycle = lineBillingCycleOf(selectedClient);
 
   // Contract line preset selection, rate editing and overrides (shared with
   // AddContractLinesDialog).
@@ -363,8 +363,8 @@ export function ContractDialog({
         isOpen={open || !!editingContract}
         onClose={handleClose}
         title={editingContract
-          ? t('contractDialog.title.edit', { defaultValue: 'Edit Contract' })
-          : t('contractDialog.title.create', { defaultValue: 'Create Contract' })}
+          ? t('contractDialog.title.edit', { defaultValue: 'Edit contract' })
+          : t('contractDialog.title.create', { defaultValue: 'Create contract' })}
         className="max-w-3xl max-h-[90vh]"
         disableFocusTrap
         footer={(
@@ -385,7 +385,7 @@ export function ContractDialog({
               disabled={isSaveBlocked}
               className={isSaveBlocked ? 'opacity-50' : ''}
             >
-              {t('contractDialog.actions.saveAsDraft', { defaultValue: 'Save as Draft' })}
+              {t('contractDialog.actions.saveAsDraft', { defaultValue: 'Save as draft' })}
             </Button>
             <Button
               id="save-contract-btn"
@@ -395,8 +395,8 @@ export function ContractDialog({
               className={isSaveBlocked ? 'opacity-50' : ''}
             >
               {editingContract
-                ? t('contractDialog.actions.updateContract', { defaultValue: 'Update Contract' })
-                : t('contractDialog.actions.createContract', { defaultValue: 'Create Contract' })}
+                ? t('contractDialog.actions.updateContract', { defaultValue: 'Update contract' })
+                : t('contractDialog.actions.createContract', { defaultValue: 'Create contract' })}
             </Button>
           </div>
         )}
@@ -461,7 +461,7 @@ export function ContractDialog({
               loadProfiles={loadBillingProfiles}
               value={billingProfileId}
               onChange={setBillingProfileId}
-              label={t('contractDialog.form.billingProfileLabel', { defaultValue: 'Billing Profile' })}
+              label={t('contractDialog.form.billingProfileLabel', { defaultValue: 'Billing profile' })}
               unassignedLabel={t('contractDialog.form.billingProfileNone', {
                 defaultValue: "Use the client's default profile",
               })}
@@ -474,7 +474,7 @@ export function ContractDialog({
             {/* Contract Name */}
             <div>
               <Label htmlFor="contract-name">
-                {t('contractDialog.form.contractNameLabel', { defaultValue: 'Contract Name *' })}
+                {t('contractDialog.form.contractNameLabel', { defaultValue: 'Contract name *' })}
               </Label>
               <Input
                 id="contract-name"
@@ -485,7 +485,7 @@ export function ContractDialog({
                   clearErrorIfSubmitted();
                 }}
                 placeholder={t('contractDialog.form.contractNamePlaceholder', {
-                  defaultValue: 'e.g., Standard MSP Services',
+                  defaultValue: 'e.g., Standard MSP services',
                 })}
                 required
                 className={hasAttemptedSubmit && !contractName.trim() ? 'border-red-500' : ''}
@@ -502,6 +502,7 @@ export function ContractDialog({
               <div>
                 <ClientCadenceFrequencyNotice
                   clientBillingCycle={clientBillingCycle ?? null}
+                  fromBillingProfile={billsOnProfileCycle(selectedClient)}
                   // Quick add has no cadence control of its own, so the pointer
                   // names the screen that does rather than a control that is not here.
                   pointerTarget="contract-wizard"
@@ -527,7 +528,7 @@ export function ContractDialog({
               </Label>
               {clientId ? (
                 <>
-                  <div className="flex items-center h-10 px-3 bg-muted border rounded-md text-sm">
+                  <div className="flex items-center h-control px-3 bg-muted border rounded-md text-sm">
                     {(() => {
                       const currencyCode = resolvedContractCurrency;
                       const currencyOption = CURRENCY_OPTIONS.find(c => c.value === currencyCode);
@@ -541,7 +542,7 @@ export function ContractDialog({
                   </p>
                 </>
               ) : (
-                <div className="flex items-center h-10 px-3 bg-muted border border-border rounded-md text-sm text-muted-foreground">
+                <div className="flex items-center h-control px-3 bg-muted border border-border rounded-md text-sm text-muted-foreground">
                   {t('contractDialog.form.selectClientFirst', { defaultValue: 'Select a client first' })}
                 </div>
               )}
@@ -550,7 +551,7 @@ export function ContractDialog({
             {/* Start Date */}
             <div>
               <Label htmlFor="start_date">
-                {t('contractDialog.form.startDateLabel', { defaultValue: 'Start Date *' })}
+                {t('contractDialog.form.startDateLabel', { defaultValue: 'Start date *' })}
               </Label>
               <DatePicker
                 value={startDate ?? undefined}
@@ -566,7 +567,7 @@ export function ContractDialog({
             <div>
               <div className="flex items-center gap-2">
                 <Label htmlFor="end_date">
-                  {t('contractDialog.form.endDateLabel', { defaultValue: 'End Date (Optional)' })}
+                  {t('contractDialog.form.endDateLabel', { defaultValue: 'End date (optional)' })}
                 </Label>
                 <Tooltip content={t('contractDialog.form.endDateHint', {
                   defaultValue: 'Leave blank for ongoing contracts that don\'t have a fixed end date.',
@@ -584,7 +585,7 @@ export function ContractDialog({
             <div className="border rounded-md p-4 space-y-3 bg-[rgb(var(--color-border-50))]">
               <div>
                 <h4 className="text-sm font-semibold">
-                  {t('contractDialog.form.renewalSettingsTitle', { defaultValue: 'Renewal Settings' })}
+                  {t('contractDialog.form.renewalSettingsTitle', { defaultValue: 'Renewal settings' })}
                 </h4>
                 <p className="text-xs text-muted-foreground">
                   {t('contractDialog.form.renewalSettingsDescription', {
@@ -597,7 +598,7 @@ export function ContractDialog({
                 <div className="space-y-1">
                   <Label htmlFor="quick-add-use-tenant-renewal-defaults" className="text-xs font-medium">
                     {t('contractDialog.form.useTenantDefaultsLabel', {
-                      defaultValue: 'Use Tenant Renewal Defaults',
+                      defaultValue: 'Use tenant renewal defaults',
                     })}
                   </Label>
                   <p className="text-xs text-muted-foreground">
@@ -616,7 +617,7 @@ export function ContractDialog({
               {!useTenantRenewalDefaults && (
                 <div className="space-y-2">
                   <Label htmlFor="quick-add-renewal-mode">
-                    {t('renewal.labels.mode', { defaultValue: 'Renewal Mode' })}
+                    {t('renewal.labels.mode', { defaultValue: 'Renewal mode' })}
                   </Label>
                   <CustomSelect
                     id="quick-add-renewal-mode"
@@ -634,7 +635,7 @@ export function ContractDialog({
               {!useTenantRenewalDefaults && renewalMode !== 'none' && (
                 <div className="space-y-2">
                   <Label htmlFor="quick-add-notice-period-days">
-                    {t('contractDialog.form.noticePeriodLabel', { defaultValue: 'Notice Period (Days)' })}
+                    {t('contractDialog.form.noticePeriodLabel', { defaultValue: 'Notice period (days)' })}
                   </Label>
                   <Input
                     id="quick-add-notice-period-days"
@@ -653,7 +654,7 @@ export function ContractDialog({
               {!useTenantRenewalDefaults && renewalMode === 'auto' && (
                 <div className="space-y-2">
                   <Label htmlFor="quick-add-renewal-term-months">
-                    {t('contractDialog.form.renewalTermLabel', { defaultValue: 'Renewal Term (Months)' })}
+                    {t('contractDialog.form.renewalTermLabel', { defaultValue: 'Renewal term (months)' })}
                   </Label>
                   <Input
                     id="quick-add-renewal-term-months"
@@ -673,7 +674,7 @@ export function ContractDialog({
             {/* Description */}
             <div>
               <Label htmlFor="contract_description">
-                {t('contractDialog.form.descriptionLabel', { defaultValue: 'Description (Optional)' })}
+                {t('contractDialog.form.descriptionLabel', { defaultValue: 'Description (optional)' })}
               </Label>
               <TextArea
                 id="contract-description"
@@ -690,7 +691,7 @@ export function ContractDialog({
             <div className="border-t pt-4 space-y-3">
               <div className="flex items-center gap-2">
                 <Label>
-                  {t('contractDialog.presets.heading', { defaultValue: 'Contract Line Presets (Optional)' })}
+                  {t('contractDialog.presets.heading', { defaultValue: 'Contract line presets (optional)' })}
                 </Label>
                 <Tooltip content={t('contractDialog.presets.headingTooltip', {
                   defaultValue: 'Select contract line presets to copy into this contract. You can add more later.',
@@ -759,7 +760,7 @@ export function ContractDialog({
                   <div className="flex items-center gap-2">
                     <Label htmlFor="po_required" className="text-sm font-medium">
                       {t('contractDialog.po.requirePurchaseOrder', {
-                        defaultValue: 'Require Purchase Order',
+                        defaultValue: 'Require purchase order',
                       })}
                     </Label>
                     <Tooltip content={t('contractDialog.po.requirePurchaseOrderTooltip', {
@@ -781,7 +782,7 @@ export function ContractDialog({
                 <div className="space-y-3 pl-4 border-l-2 border-blue-200">
                   <div>
                     <Label htmlFor="po_number">
-                      {t('contractDialog.po.numberLabel', { defaultValue: 'PO Number *' })}
+                      {t('contractDialog.po.numberLabel', { defaultValue: 'PO number *' })}
                     </Label>
                     <Input
                       id="po_number"
@@ -800,7 +801,7 @@ export function ContractDialog({
 
                   <div>
                     <Label htmlFor="po_amount">
-                      {t('contractDialog.po.amountLabel', { defaultValue: 'PO Amount (Optional)' })}
+                      {t('contractDialog.po.amountLabel', { defaultValue: 'PO amount (optional)' })}
                     </Label>
                     <Input
                       leadingAdornment={symbol(resolvedContractCurrency)}

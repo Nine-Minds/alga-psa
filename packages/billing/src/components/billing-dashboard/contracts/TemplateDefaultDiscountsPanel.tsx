@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { v4 as uuidv4 } from 'uuid';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -138,14 +139,16 @@ export default function TemplateDefaultDiscountsPanel({
           <Input id="template-default-discount-value" label={t('templateDetail.discounts.value', { defaultValue: 'Value' })} type="number" min="0.01" step="0.01" value={value} onChange={(event) => setValue(event.target.value)} />
           <Input id="template-default-discount-start-date" label={t('templateDetail.discounts.startDate', { defaultValue: 'Starts on' })} type="date" value={startDate} onChange={(event) => setStartDate(event.target.value)} />
           <Input id="template-default-discount-end-date" label={t('templateDetail.discounts.endDate', { defaultValue: 'Ends on (optional)' })} type="date" value={endDate} onChange={(event) => setEndDate(event.target.value)} />
-          <CustomSelect id="template-default-discount-scope" value={scope} onValueChange={(selected) => setScope(selected as 'contract' | 'line' | 'service')} options={[{ value: 'contract', label: t('contractDiscounts.scopes.contract', { defaultValue: 'Contract-wide' }) }, { value: 'line', label: t('contractDiscounts.scopes.line', { defaultValue: 'Contract line' }) }, { value: 'service', label: t('contractDiscounts.scopes.service', { defaultValue: 'Service' }) }]} />
+          <CustomSelect id="template-default-discount-scope" value={scope} onValueChange={(selected) => setScope(selected as 'contract' | 'line' | 'service')} options={[{ value: 'contract', label: t('contractDiscounts.scopes.contract', { defaultValue: 'This contract' }) }, { value: 'line', label: t('contractDiscounts.scopes.line', { defaultValue: 'A contract line' }) }, { value: 'service', label: t('contractDiscounts.scopes.service', { defaultValue: 'A service' }) }]} />
           {scope === 'line' && <CustomSelect id="template-default-discount-line" value={lineId} onValueChange={setLineId} options={lines.filter((line) => line.contract_line_id).map((line) => ({ value: line.contract_line_id!, label: line.contract_line_name ?? line.contract_line_id! }))} placeholder={t('templateDetail.discounts.chooseLine', { defaultValue: 'Choose a template line' })} />}
           {scope === 'service' && <CustomSelect id="template-default-discount-service" value={serviceId} onValueChange={setServiceId} options={services.map((service) => ({ value: service.service_id, label: service.service_name ?? service.service_id }))} placeholder={t('templateDetail.discounts.chooseService', { defaultValue: 'Choose a service' })} />}
         </div>
         {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
         <div className="flex gap-2">
-          <Button id="add-template-default-discount-button" type="button" disabled={saving} onClick={() => void add()}>{editingIndex === null ? t('templateDetail.discounts.add', { defaultValue: 'Add default discount' }) : t('contractDiscounts.actions.save', { defaultValue: 'Save changes' })}</Button>
           {editingIndex !== null && <Button id="cancel-template-default-discount-edit-button" type="button" variant="outline" disabled={saving} onClick={resetForm}>{t('contractDiscounts.actions.cancel', { defaultValue: 'Cancel' })}</Button>}
+          {editingIndex === null
+            ? <CreateButton id="add-template-default-discount-button" type="button" disabled={saving} onClick={() => void add()} label={t('templateDetail.discounts.add', { defaultValue: 'Add default discount' })} />
+            : <Button id="add-template-default-discount-button" type="button" disabled={saving} onClick={() => void add()}>{t('common:actions.saveChanges')}</Button>}
         </div>
       </CardContent>
     </Card>

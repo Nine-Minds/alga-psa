@@ -72,7 +72,7 @@ function Harness({ initial = baseData() }: { initial?: any }) {
 }
 
 const addServiceRow = () =>
-  fireEvent.click(screen.getByRole('button', { name: 'Add Hourly Service' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Add hourly service' }));
 const rateInput = (index: number) =>
   document.getElementById(`hourly-rate-${index}`) as HTMLInputElement;
 

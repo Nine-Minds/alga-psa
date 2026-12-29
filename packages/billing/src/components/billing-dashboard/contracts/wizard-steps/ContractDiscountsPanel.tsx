@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { v4 as uuidv4 } from 'uuid';
 import type { ContractDraftDiscount } from '@alga-psa/types';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -213,11 +214,6 @@ export function ContractDiscountsPanel({
       )}
 
       <div className="flex gap-2">
-        <Button id="add-wizard-discount-button" type="button" onClick={save}>
-          {editingKey
-            ? t('contractDiscounts.actions.save', { defaultValue: 'Save' })
-            : t('contractDiscounts.actions.add', { defaultValue: 'Add Discount' })}
-        </Button>
         {editingKey && (
           <Button
             id="cancel-wizard-discount-edit-button"
@@ -227,6 +223,18 @@ export function ContractDiscountsPanel({
           >
             {t('contractDiscounts.actions.cancel', { defaultValue: 'Cancel' })}
           </Button>
+        )}
+        {editingKey ? (
+          <Button id="add-wizard-discount-button" type="button" onClick={save}>
+            {t('common:actions.saveChanges')}
+          </Button>
+        ) : (
+          <CreateButton
+            id="add-wizard-discount-button"
+            type="button"
+            onClick={save}
+            label={t('contractDiscounts.actions.add', { defaultValue: 'Add discount' })}
+          />
         )}
       </div>
     </section>

@@ -250,7 +250,7 @@ function rowMeta(item: AttentionItem, t: ReturnType<typeof useTranslation>['t'])
       });
     case 'price_creep_bill':
       return t('dashboard.attention.meta.priceCreepBill', '{{bill}} · flagged vs matching PO', {
-        bill: param(item, 'bill_number') || t('dashboard.attention.refFallback', 'bill'),
+        bill: param(item, 'bill_number') || t('features/inventory:dashboard.attention.refFallback', 'RMA'),
       });
     case 'bills_overdue':
       return t('dashboard.attention.meta.billsOverdue', 'oldest overdue {{days}}d', { days: item.age_days ?? 0 });

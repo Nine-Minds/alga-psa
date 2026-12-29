@@ -10,6 +10,13 @@ import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Dialog, DialogContent, DialogHeader } from '@alga-psa/ui/components/Dialog';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import {
+  ListCard,
+  ListCardBody,
+  ListPage,
+  ListPageHeading,
+  ListToolbarSurface,
+} from '@alga-psa/ui/components/ListToolbar';
 import { LOCALE_CONFIG } from '@alga-psa/core/i18n/config';
 import {
   getEmailLogMetrics,
@@ -21,6 +28,7 @@ import {
 import type { ColumnDefinition } from '@alga-psa/types';
 
 type EmailLogsClientProps = {
+  title: React.ReactNode;
   initialMetrics?: EmailLogMetrics;
   initialLogs?: {
     data: EmailSendingLogListRecord[];
@@ -78,7 +86,7 @@ function formatSentAt(value: unknown, locale: string): string {
   }).format(date);
 }
 
-export default function EmailLogsClient({ initialMetrics, initialLogs }: EmailLogsClientProps) {
+export default function EmailLogsClient({ title, initialMetrics, initialLogs }: EmailLogsClientProps) {
   const { t, i18n } = useTranslation('msp/admin');
   // Active UI locale from the i18n provider; falls back to the i18next default.
   const uiLocale = i18n.language || LOCALE_CONFIG.defaultLocale;
@@ -187,11 +195,13 @@ export default function EmailLogsClient({ initialMetrics, initialLogs }: EmailLo
       {
         title: t('emailLogs.table.ticket'),
         dataIndex: 'ticket_number',
+        keep: 4,
         render: (value) => String(value || '—'),
       },
       {
         title: t('emailLogs.table.recipient'),
         dataIndex: 'to_addresses',
+        keep: 1,
         render: (value) => {
           const list = parseEmailList(value);
           return list[0] || '—';
@@ -200,11 +210,13 @@ export default function EmailLogsClient({ initialMetrics, initialLogs }: EmailLo
       {
         title: t('emailLogs.table.subject'),
         dataIndex: 'subject',
+        keep: 3,
         render: (value) => String(value || '—'),
       },
       {
         title: t('emailLogs.table.status'),
         dataIndex: 'status',
+        keep: 2,
         render: (value) => {
           const v = String(value || '').toLowerCase();
           const isFailed = v === 'failed';
@@ -224,29 +236,47 @@ export default function EmailLogsClient({ initialMetrics, initialLogs }: EmailLo
   const failedRatePct = Math.round((metrics.failedRate ?? 0) * 100);
 
   return (
-    <div className="space-y-6">
+    <ListPage>
+      <ListPageHeading
+        title={title}
+        summary={isLoading ? t('emailLogs.loading') : t('emailLogs.results', { count: total })}
+        actions={
+          <Button
+            id="email-logs-refresh"
+            variant="outline"
+            onClick={() => {
+              setRefreshKey((key) => key + 1);
+              void fetchMetrics();
+            }}
+            disabled={isLoading}
+          >
+            {t('emailLogs.refresh')}
+          </Button>
+        }
+      />
+
       {/* Metrics */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <Card className="p-4">
+      <div className="mb-block grid grid-cols-1 md:grid-cols-3 gap-block">
+        <Card className="p-tile">
           <div className="text-sm text-[rgb(var(--color-text-500))]">{t('emailLogs.metrics.totalSent')}</div>
           <div className="text-2xl font-semibold text-[rgb(var(--color-text-900))]">{metrics.total}</div>
         </Card>
-        <Card className="p-4">
+        <Card className="p-tile">
           <div className="text-sm text-[rgb(var(--color-text-500))]">{t('emailLogs.metrics.failedRate')}</div>
           <div className="text-2xl font-semibold text-[rgb(var(--color-text-900))]">{failedRatePct}%</div>
         </Card>
-        <Card className="p-4">
+        <Card className="p-tile">
           <div className="text-sm text-[rgb(var(--color-text-500))]">{t('emailLogs.metrics.today')}</div>
           <div className="text-2xl font-semibold text-[rgb(var(--color-text-900))]">{metrics.today}</div>
         </Card>
       </div>
 
       {/* Filters + Table */}
-      <Card className="p-6">
-        <div className="mb-4 flex flex-col gap-3">
-          <div className="grid grid-cols-1 md:grid-cols-5 gap-3">
+      <ListCard>
+        <ListToolbarSurface>
+          <div className="grid grid-cols-1 md:grid-cols-5 gap-x-toolbar gap-y-head">
             <div>
-              <Label className="block mb-1" htmlFor="email-logs-filter-start-date">{t('emailLogs.filters.startDate')}</Label>
+              <Label className="block mb-label" htmlFor="email-logs-filter-start-date">{t('emailLogs.filters.startDate')}</Label>
               <DatePicker
                 id="email-logs-filter-start-date"
                 label={t('emailLogs.filters.startDate')}
@@ -261,7 +291,7 @@ export default function EmailLogsClient({ initialMetrics, initialLogs }: EmailLo
               />
             </div>
             <div>
-              <Label className="block mb-1" htmlFor="email-logs-filter-end-date">{t('emailLogs.filters.endDate')}</Label>
+              <Label className="block mb-label" htmlFor="email-logs-filter-end-date">{t('emailLogs.filters.endDate')}</Label>
               <DatePicker
                 id="email-logs-filter-end-date"
                 label={t('emailLogs.filters.endDate')}
@@ -278,13 +308,13 @@ export default function EmailLogsClient({ initialMetrics, initialLogs }: EmailLo
             <div>
               <label
                 htmlFor="email-logs-filter-status"
-                className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1"
+                className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label"
               >
                 {t('emailLogs.filters.status')}
               </label>
               <select
                 id="email-logs-filter-status"
-                className="w-full h-10 rounded-md border border-[rgb(var(--color-border-400))] bg-white px-3 text-sm"
+                className="w-full h-control rounded-md border border-[rgb(var(--color-border-400))] bg-white px-3 text-sm"
                 value={status}
                 onChange={(e) => {
                   setStatus(e.target.value);
@@ -313,48 +343,33 @@ export default function EmailLogsClient({ initialMetrics, initialLogs }: EmailLo
               onChange={(e) => setTicketNumber(e.target.value)}
             />
           </div>
+        </ListToolbarSurface>
 
-          <div className="flex items-center justify-between">
-            <div className="text-sm text-[rgb(var(--color-text-500))]">
-              {isLoading ? t('emailLogs.loading') : t('emailLogs.results', { count: total })}
-            </div>
-            <Button
-              id="email-logs-refresh"
-              variant="outline"
-              onClick={() => {
-                setRefreshKey((key) => key + 1);
-                void fetchMetrics();
-              }}
-              disabled={isLoading}
-            >
-              {t('emailLogs.refresh')}
-            </Button>
-          </div>
-        </div>
-
-        <DataTable
-          id="email-logs-table"
-          data={logs}
-          columns={columns}
-          currentPage={page}
-          pageSize={pageSize}
-          totalItems={total}
-          onPageChange={(nextPage) => setPage(nextPage)}
-          onItemsPerPageChange={(nextSize) => {
-            setPageSize(nextSize);
-            setPage(1);
-          }}
-          manualSorting
-          sortBy={sortBy}
-          sortDirection={sortDirection}
-          onSortChange={(nextSortBy, nextDirection) => {
-            setSortBy(nextSortBy as any);
-            setSortDirection(nextDirection);
-            setPage(1);
-          }}
-          onRowClick={(record) => setSelected(record)}
-        />
-      </Card>
+        <ListCardBody>
+          <DataTable
+            id="email-logs-table"
+            data={logs}
+            columns={columns}
+            currentPage={page}
+            pageSize={pageSize}
+            totalItems={total}
+            onPageChange={(nextPage) => setPage(nextPage)}
+            onItemsPerPageChange={(nextSize) => {
+              setPageSize(nextSize);
+              setPage(1);
+            }}
+            manualSorting
+            sortBy={sortBy}
+            sortDirection={sortDirection}
+            onSortChange={(nextSortBy, nextDirection) => {
+              setSortBy(nextSortBy as any);
+              setSortDirection(nextDirection);
+              setPage(1);
+            }}
+            onRowClick={(record) => setSelected(record)}
+          />
+        </ListCardBody>
+      </ListCard>
 
       <Dialog
         id="email-log-detail"
@@ -425,6 +440,6 @@ export default function EmailLogsClient({ initialMetrics, initialLogs }: EmailLo
           )}
         </DialogContent>
       </Dialog>
-    </div>
+    </ListPage>
   );
 }

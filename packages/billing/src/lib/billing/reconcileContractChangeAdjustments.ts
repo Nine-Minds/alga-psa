@@ -307,6 +307,19 @@ export async function resolveContractChangeAdjustmentTargets(params: {
   }
   for (const row of assignmentRows) draftAssignments.get(row.invoice_id)?.add(row.client_contract_id);
 
+  // Previews run without releaseOrphanedContractAdjustments, so a settlement
+  // whose draft was deleted must resolve as pending here, as generation does.
+  const deletedInvoiceIds = new Set(adjustments
+    .filter((row) => row.status === 'settled' && row.settled_invoice_id)
+    .map((row) => row.settled_invoice_id as string));
+  if (deletedInvoiceIds.size > 0) {
+    const existingInvoices = (await table(conn, tenant, 'invoices')
+      .where({ tenant })
+      .whereIn('invoice_id', [...deletedInvoiceIds])
+      .select('invoice_id')) as Array<{ invoice_id: string }>;
+    for (const row of existingInvoices) deletedInvoiceIds.delete(row.invoice_id);
+  }
+
   const targetInvoiceIdByAdjustment = new Map<string, string | null>();
   const targetWindowStartByAdjustment = new Map<string, string>();
   const included: ContractChangeLedgerRow[] = [];
@@ -324,7 +337,8 @@ export async function resolveContractChangeAdjustmentTargets(params: {
       draft.end > dateOnly(adjustment.adjustment_period_start) &&
       (!adjustment.client_contract_id || draftAssignments.get(draft.invoice_id!)?.has(adjustment.client_contract_id)) &&
       includedLines.get(draft.invoice_id!)?.has(adjustment.contract_line_id);
-    if (adjustment.status === 'settled' && adjustment.settled_invoice_id) {
+    if (adjustment.status === 'settled' && adjustment.settled_invoice_id &&
+        !deletedInvoiceIds.has(adjustment.settled_invoice_id)) {
       const settledDraft = drafts.find((draft) => draft.invoice_id === adjustment.settled_invoice_id);
       if (settledDraft) {
         targetInvoiceIdByAdjustment.set(adjustment.adjustment_id, settledDraft.invoice_id);
@@ -335,7 +349,7 @@ export async function resolveContractChangeAdjustmentTargets(params: {
           included.push(adjustment);
         }
       } else {
-        // Settled on a finalized or now-missing invoice: not this window.
+        // Settled on a finalized or otherwise locked invoice: not this window.
         targetInvoiceIdByAdjustment.set(adjustment.adjustment_id, null);
         targetWindowStartByAdjustment.set(adjustment.adjustment_id, '');
       }

@@ -4,8 +4,6 @@
   },
   "moduleFrame": {
     "title": "Kundnöjdhetsenkäter",
-    "description": "Bevaka svarskvaliteten, analysera trender i kundnöjdheten och följ upp återkopplingen.",
-    "badge": "Insikter om kundnöjdhet",
     "nav": {
       "dashboard": "Översikt",
       "responses": "Svar",
@@ -92,7 +90,6 @@
       },
       "actions": {
         "create": "Skapa mall",
-        "save": "Spara ändringar",
         "delete": "Radera mall"
       },
       "delete": {
@@ -176,7 +173,6 @@
       },
       "actions": {
         "create": "Skapa utlösare",
-        "save": "Spara ändringar",
         "delete": "Radera utlösare"
       },
       "noTemplates": "Skapa en enkätmall innan du lägger till utlösare.",
@@ -271,7 +267,6 @@
       }
     },
     "page": {
-      "filterTitle": "Filtrera svar",
       "loading": "Uppdaterar svar…",
       "error": "Det gick inte att läsa in enkätsvaren. Försök igen.",
       "pageSizeOptions": {

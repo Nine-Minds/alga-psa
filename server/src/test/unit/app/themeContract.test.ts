@@ -661,7 +661,7 @@ const LITERAL_BASELINE = new Map<string, number>([
   ['packages/clients/src/components/clients/command-center/PulseCards.tsx', 2],
   ['packages/notifications/src/components/NotificationDetailView.tsx', 1],
   ['packages/notifications/src/components/NotificationItem.tsx', 1],
-  ['packages/projects/src/components/ProjectDetail.tsx', 2],
+  ['packages/projects/src/components/ProjectDetail.tsx', 1],
   ['packages/projects/src/components/TaskCard.tsx', 2],
   ['packages/projects/src/components/TaskListView.tsx', 4],
   ['packages/projects/src/components/project-templates/TemplateEditor.tsx', 1],

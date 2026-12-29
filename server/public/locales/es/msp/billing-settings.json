@@ -72,7 +72,7 @@
           "help": "Cuando esté habilitado, los créditos caducarán después del período especificado."
         },
         "expirationDays": {
-          "label": "Periodo de Vencimiento (Días)",
+          "label": "Periodo de vencimiento (días)",
           "help": "Número de días después de los cuales caducan los créditos"
         },
         "notificationDays": {
@@ -80,9 +80,6 @@
           "placeholder": "por ejemplo, 30, 7, 1",
           "help": "Días antes del vencimiento para enviar notificaciones (separados por comas)"
         }
-      },
-      "actions": {
-        "save": "Guardar"
       },
       "toast": {
         "updated": "Se actualizó la configuración de vencimiento de crédito."
@@ -157,10 +154,6 @@
       "states": {
         "unnamedBoard": "Tablero sin nombre"
       },
-      "actions": {
-        "save": "Guardar",
-        "saving": "Guardando..."
-      },
       "toast": {
         "updated": "Se han actualizado las configuraciones de automatización de renovación."
       },
@@ -193,9 +186,6 @@
           "help": "Las nuevas cotizaciones son válidas durante este número de días."
         }
       },
-      "actions": {
-        "save": "Guardar"
-      },
       "toast": {
         "updated": "Se actualizaron los ajustes de cotizaciones."
       },
@@ -213,9 +203,6 @@
           "label": "Condiciones de pago",
           "help": "Se aplica solo a las facturas nuevas. Las facturas existentes y los clientes con condiciones propias las conservan."
         }
-      },
-      "actions": {
-        "save": "Guardar"
       },
       "toast": {
         "updated": "Se han actualizado las condiciones de pago predeterminadas."
@@ -253,8 +240,7 @@
       },
       "help": "Si no se establece, los nuevos elementos no serán imponibles y los clientes usarán la tasa activa más antigua si existe.",
       "actions": {
-        "save": "Guardar valor predeterminado",
-        "saving": "Guardando..."
+        "save": "Guardar valor predeterminado"
       },
       "toast": {
         "saved": "Tasa predeterminada guardada."
@@ -307,7 +293,7 @@
           "description": "Los impuestos se calculan automáticamente en función de las tasas impositivas configuradas en AlgaPSA."
         },
         "external": {
-          "label": "Externo (Paquete de Contabilidad)",
+          "label": "Externo (paquete de contabilidad)",
           "description": "Las facturas se exportan sin impuestos. El impuesto lo calcula su sistema contable y lo importa nuevamente."
         }
       },
@@ -324,8 +310,7 @@
       "loading": "Cargando configuración...",
       "actions": {
         "cancel": "Cancelar",
-        "save": "Guardar configuración",
-        "saving": "Guardando..."
+        "save": "Guardar configuración"
       },
       "toast": {
         "saved": "La configuración de la fuente de impuestos se guardó correctamente."
@@ -357,13 +342,10 @@
         "editTitle": "Editar región fiscal"
       },
       "actions": {
-        "add": "Agregar región fiscal",
+        "add": "Nueva región fiscal",
         "edit": "Editar",
         "activate": "Activar",
-        "deactivate": "Desactivar",
-        "cancel": "Cancelar",
-        "save": "Guardar cambios",
-        "saving": "Guardando..."
+        "deactivate": "Desactivar"
       },
       "toast": {
         "created": "Región fiscal creada correctamente.",
@@ -421,7 +403,7 @@
           "inactive": "Inactiva"
         },
         "actions": {
-          "add": "Añadir tasa",
+          "add": "Agregar tasa",
           "edit": "Editar",
           "advanced": "Configuración avanzada",
           "delete": "Eliminar"
@@ -430,6 +412,12 @@
           "validateDeletion": "No se pudo validar la eliminación. Inténtelo de nuevo.",
           "delete": "No se pudo eliminar la tasa de impuesto."
         }
+      },
+      "validation": {
+        "codeRequired": "El código de región es obligatorio",
+        "codeMax": "El código de región admite un máximo de 10 caracteres",
+        "nameRequired": "El nombre de la región es obligatorio",
+        "nameMax": "El nombre de la región admite un máximo de 100 caracteres"
       }
     },
     "thresholds": {
@@ -451,7 +439,7 @@
         "title": "Vista previa de cálculo",
         "amount": "Cantidad:",
         "taxable": "{{amount}} sujeto a impuestos = {{tax}}",
-        "totalTax": "Impuesto Total:",
+        "totalTax": "Impuesto total:",
         "effective": "Efectivo: {{rate}}%"
       },
       "dialog": {
@@ -478,8 +466,6 @@
         "edit": "Editar",
         "delete": "Borrar",
         "cancel": "Cancelar",
-        "save": "Guardar",
-        "saving": "Guardando...",
         "deleting": "Eliminando..."
       },
       "delete": {
@@ -496,6 +482,12 @@
         "create": "No se pudo crear el tramo impositivo.",
         "update": "No se pudo actualizar el tramo impositivo.",
         "delete": "No se pudo eliminar el tramo impositivo."
+      },
+      "validation": {
+        "rateMin": "La tasa debe ser 0 o mayor",
+        "rateMax": "La tasa no puede superar el 100 %",
+        "minAmountMin": "El importe mínimo debe ser 0 o mayor",
+        "maxAboveMin": "El importe máximo debe ser mayor que el importe mínimo"
       }
     },
     "components": {
@@ -506,7 +498,7 @@
       "preview": {
         "title": "Vista previa del cálculo ({{amount}} base)",
         "compoundSuffix": ", compuesto",
-        "totalTax": "Impuesto Total:",
+        "totalTax": "Impuesto total:",
         "effective": "Efectivo: {{rate}}%"
       },
       "dialog": {
@@ -548,8 +540,6 @@
         "edit": "Editar",
         "delete": "Borrar",
         "cancel": "Cancelar",
-        "save": "Guardar",
-        "saving": "Guardando...",
         "deleting": "Eliminando..."
       },
       "delete": {
@@ -565,6 +555,13 @@
         "create": "No se pudo crear el componente de impuestos.",
         "update": "No se pudo actualizar el componente de impuestos.",
         "delete": "No se pudo eliminar el componente de impuestos."
+      },
+      "validation": {
+        "rateMin": "La tasa debe ser 0 o mayor",
+        "rateMax": "La tasa no puede superar el 100 %",
+        "nameRequired": "El nombre es obligatorio",
+        "nameMax": "El nombre admite un máximo de 100 caracteres",
+        "sequenceMin": "La secuencia debe ser al menos 1"
       }
     },
     "holidays": {
@@ -600,8 +597,6 @@
         "edit": "Editar",
         "delete": "Borrar",
         "cancel": "Cancelar",
-        "save": "Guardar",
-        "saving": "Guardando...",
         "deleting": "Eliminando..."
       },
       "delete": {
@@ -618,6 +613,12 @@
         "create": "No se pudo crear la exención fiscal.",
         "update": "No se pudo actualizar la moratoria fiscal.",
         "delete": "No se pudo eliminar la moratoria fiscal."
+      },
+      "validation": {
+        "startDateRequired": "La fecha de inicio es obligatoria",
+        "endDateRequired": "La fecha de finalización es obligatoria",
+        "descriptionMax": "La descripción admite un máximo de 255 caracteres",
+        "endAfterStart": "La fecha de finalización debe ser posterior a la fecha de inicio"
       }
     },
     "delegation": {
@@ -667,7 +668,6 @@
     "loading": "Cargando configuración de pago..."
   },
   "serviceCategories": {
-    "title": "Categorías de servicio",
     "description": "Agrupaciones opcionales para sus productos. Las categorías controlan la columna y el filtro Categoría en la pestaña Productos, y son distintas de los Tipos de servicio, que son obligatorios y se usan en informes y registro de tiempo.",
     "dialog": {
       "addTitle": "Agregar categoría de servicio",
@@ -690,7 +690,7 @@
       }
     },
     "actions": {
-      "add": "Agregar categoría de servicio",
+      "add": "Nueva categoría de servicio",
       "importFromStandard": "Importar desde categorías estándar",
       "create": "Crear",
       "update": "Actualizar"
@@ -732,8 +732,6 @@
     }
   },
   "serviceTypes": {
-    "title": "Tipos de servicios personalizados",
-    "description": "Administre los tipos de servicios personalizados de su organización.",
     "loading": "Cargando tipos de servicios...",
     "dialog": {
       "addTitle": "Agregar tipo de servicio personalizado",
@@ -761,9 +759,8 @@
       }
     },
     "actions": {
-      "add": "Agregar tipo personalizado",
+      "add": "Nuevo tipo de servicio",
       "importFromStandard": "Importar desde tipos de servicios estándar",
-      "save": "Guardar",
       "close": "Cerca"
     },
     "validation": {
@@ -856,7 +853,7 @@
       },
       "taxRate": {
         "label": "Tasa impositiva (opcional)",
-        "placeholder": "Seleccione Tasa impositiva (o déjela en blanco para No sujeto a impuestos)",
+        "placeholder": "Seleccione tasa impositiva (o déjela en blanco para no sujeto a impuestos)",
         "loading": "Cargando tarifas..."
       },
       "sku": {
@@ -879,10 +876,9 @@
     "actions": {
       "edit": "Editar",
       "delete": "Borrar",
-      "addCurrency": "+ Agregar moneda",
+      "addCurrency": "Agregar moneda",
       "remove": "Eliminar",
-      "cancel": "Cancelar",
-      "saveChanges": "Guardar cambios"
+      "cancel": "Cancelar"
     },
     "bulk": {
       "selectedCount": "{{count}} seleccionados",
@@ -947,11 +943,10 @@
     }
   },
   "products": {
-    "title": "Productos",
     "loading": "Cargando productos",
     "thisProduct": "este producto",
     "actions": {
-      "add": "Agregar producto",
+      "add": "Nuevo producto",
       "search": "Buscar",
       "edit": "Editar",
       "restore": "Restaurar",
@@ -1031,8 +1026,8 @@
       "title": "Agregar nuevo servicio"
     },
     "actions": {
-      "trigger": "Agregar servicio",
-      "addCurrency": "+ Agregar moneda",
+      "trigger": "Nuevo servicio",
+      "addCurrency": "Agregar moneda",
       "remove": "Eliminar",
       "cancel": "Cancelar",
       "save": "Guardar servicio"
@@ -1122,11 +1117,10 @@
       "editTitle": "Editar producto"
     },
     "actions": {
-      "addCurrency": "+ Agregar moneda",
+      "addCurrency": "Agregar moneda",
       "remove": "Eliminar",
       "cancel": "Cancelar",
-      "create": "Crear",
-      "save": "Guardar"
+      "create": "Crear"
     },
     "fields": {
       "productName": {
@@ -1250,6 +1244,18 @@
     "errors": {
       "create": "No se pudo crear el producto",
       "update": "No se pudo actualizar el producto"
+    },
+    "inventory": {
+      "settingsFailed": "No se pudo actualizar la configuración de inventario",
+      "trackingEnabled": "Control de inventario activado",
+      "trackingFailed": "No se pudo actualizar el control de inventario",
+      "serializationFailed": "No se pudo actualizar la serialización",
+      "kitFailed": "No se pudo actualizar el indicador de kit",
+      "createdWithError": "Producto creado, pero: {{error}}"
+    },
+    "vendorOffers": {
+      "title": "Ofertas de proveedores",
+      "preferred": "Preferido"
     }
   },
   "clientTaxSettings": {
@@ -1298,8 +1304,7 @@
       },
       "actions": {
         "cancel": "Cancelar",
-        "save": "Guardar estado de exención de impuestos",
-        "saving": "Guardando..."
+        "save": "Guardar estado de exención de impuestos"
       }
     },
     "advanced": {
@@ -1319,12 +1324,12 @@
         "placeholder": "Seleccione la fuente del impuesto...",
         "options": {
           "default": "Usar valor predeterminado de inquilino",
-          "internal": "AlgaPSA Calcula Impuestos",
+          "internal": "AlgaPSA calcula impuestos",
           "external": "Paquete de contabilidad calcula impuestos"
         },
         "effective": {
           "label": "Fuente tributaria efectiva actual:",
-          "pendingExternal": "Pendiente Externa",
+          "pendingExternal": "Pendiente externa",
           "overridden": "(anulado)"
         },
         "notAvailable": {
@@ -1352,7 +1357,6 @@
       "importWithResolutions": "Importar con resoluciones",
       "remove": "Eliminar",
       "reset": "Reiniciar",
-      "save": "Guardar",
       "update": "Actualizar"
     },
     "columns": {
@@ -1442,7 +1446,9 @@
       "missingFieldNamed": "Falta un campo obligatorio de la tasa de impuesto: {{field}}.",
       "capInvalid": "El límite debe ser un entero no negativo representable con precisión en unidades mínimas.",
       "capCurrencyRequired": "Seleccione una moneda antes de establecer o cambiar un límite de impuesto.",
-      "currencyInvalid": "Seleccione una moneda admitida para la tasa."
+      "currencyInvalid": "Seleccione una moneda admitida para la tasa.",
+      "defaultMutationBlocked": "Esta tasa de impuesto es la predeterminada del inquilino y estos cambios la invalidarían. Elija primero otra predeterminada y luego edite esta tasa.",
+      "defaultDeleteBlocked": "Esta tasa de impuesto es la predeterminada del inquilino. Elija otra predeterminada en la configuración de facturación antes de eliminarla."
     },
     "tax": {
       "defaultRequiresActiveRate": "Configure al menos una tasa de impuesto activa antes de crear los ajustes fiscales predeterminados.",
@@ -1455,11 +1461,13 @@
       "duplicate": "Ya existe un registro fiscal con esos datos.",
       "notAllowed": "Uno de los valores fiscales no está permitido. Revise el formulario e inténtelo de nuevo.",
       "missingField": "Falta un campo obligatorio de impuestos.",
-      "missingFieldNamed": "Falta un campo obligatorio de impuestos: {{field}}."
+      "missingFieldNamed": "Falta un campo obligatorio de impuestos: {{field}}.",
+      "backfillPreviewRequired": "Se requiere la tasa de impuesto predeterminada de la vista previa. Vuelva a cargar la vista previa e inténtelo de nuevo."
     },
     "taxRegion": {
       "duplicateCode": "Ya existe una región fiscal con el código «{{code}}».",
-      "notFoundCode": "No se encontró la región fiscal con el código «{{code}}»."
+      "notFoundCode": "No se encontró la región fiscal con el código «{{code}}».",
+      "defaultRegionBlocked": "Esta región contiene la tasa de impuesto predeterminada del inquilino. Elija otra predeterminada antes de desactivar la región."
     }
   },
   "toast": {
@@ -1498,10 +1506,6 @@
         "help": "Este es el número que se asignará al próximo registro."
       }
     },
-    "actions": {
-      "save": "Guardar cambios",
-      "cancel": "Cancelar"
-    },
     "dialog": {
       "title": "Actualizar configuración de numeración",
       "message": "Cambiar estos ajustes afectará la forma en que se generan los nuevos números. Este cambio no afectará a los registros existentes. ¿Está seguro de continuar?",
@@ -1525,67 +1529,53 @@
   "payment": {
     "import": {
       "title": "Importar clientes de Stripe existentes",
-      "description": "Traiga clientes de Stripe y tarjetas guardadas desde otro sistema. La importación nunca inscribe a un cliente en el pago automático; usted lo confirma por fila.",
+      "methodDescription": "Traiga clientes de Stripe y métodos de pago guardados desde otro sistema. Confirme la inscripción en el pago automático de cada cliente que haya autorizado pagos recurrentes.",
       "open": "Iniciar importación",
-      "preview": "Vista previa",
       "execute": "Importar",
       "reset": "Empezar de nuevo",
       "default": "predeterminada",
       "done": "Importación finalizada",
-      "attest": "El cliente ha autorizado cargos recurrentes a esta tarjeta",
+      "methodAttest": "El cliente ha autorizado pagos recurrentes con este método de pago",
       "alreadyEnrolled": "Ya inscrito",
       "scaRisk": "Riesgo de SCA: no hay prueba de que se guardó para uso fuera de sesión",
-      "cardsImported": "{{count}} tarjeta(s) importada(s)",
+      "methodsImported_one": "{{count}} método de pago importado",
+      "methodsImported_many": "{{count}} métodos de pago importados",
+      "methodsImported_other": "{{count}} métodos de pago importados",
+      "bankAccount": "Cuenta bancaria de EE. UU.",
+      "bankUsdOnly": "Se requiere facturación en USD para la selección predeterminada y el pago automático.",
       "csv": {
-        "label": "Filas (cliente, perfil de facturación, ID de cliente de Stripe)",
-        "upload": "Subir CSV"
-      },
-      "assisted": {
-        "run": "Coincidir por correo electrónico y luego por nombre",
-        "summary": "{{matched}} propuestos, {{ambiguous}} ambiguos (no propuestos){{truncated}}",
-        "truncated": "; lista truncada",
-        "ambiguousTitle": "Coincidencias ambiguas (no propuestas)",
-        "addRow": "Añadir como fila",
-        "matchedBy": "Coincidencia por {{by}}",
-        "by": {
-          "email": "correo electrónico",
-          "name": "nombre"
-        },
-        "ambiguousReasons": {
-          "multiple-profiles": "Coincide con varios perfiles de facturación",
-          "multiple-customers": "Coincide con varios clientes de Stripe"
-        }
+        "label": "O complete las elecciones desde un archivo (cliente, perfil de facturación, ID de cliente de Stripe)",
+        "upload": "Subir CSV",
+        "fill": "Completar desde el archivo"
       },
       "errors": {
-        "preview": "Error en la vista previa",
         "noRows": "Agregue al menos una fila",
-        "match": "Error en la coincidencia",
-        "execute": "Error en la importación"
+        "execute": "Error en la importación",
+        "list": "No se pudieron listar los clientes de Stripe",
+        "read": "No se pudo leer este cliente desde Stripe"
       },
       "table": {
         "customer": "Cliente de Stripe",
-        "plan": "Plan",
-        "cards": "Tarjetas",
-        "enroll": "Inscribir en pago automático",
-        "clientProfile": "Cliente / perfil de facturación",
-        "include": "Incluir"
+        "methods": "Métodos de pago guardados",
+        "enroll": "Pago automático",
+        "importTo": "Importar a",
+        "status": "Estado"
       },
-      "actions": {
-        "adopt": "Adoptar",
-        "already-imported": "Ya importado",
-        "conflict": "Conflicto",
-        "skip": "Omitir"
+      "methodActions": {
+        "import": "se importará",
+        "already-imported": "ya importado",
+        "conflict": "no se importará",
+        "skip": "no se importará"
       },
-      "cardActions": {
-        "import": "Importar",
-        "already-imported": "Ya importada",
-        "conflict": "Conflicto",
-        "skip": "Omitir"
-      },
-      "cardReasons": {
-        "unsupported-method": "método no compatible",
-        "expired-card": "tarjeta vencida",
-        "card-claimed-elsewhere": "la tarjeta pertenece a otro cliente"
+      "methodReasons": {
+        "unsupported-method": "método no admitido",
+        "expired-card": "tarjeta caducada",
+        "method-claimed-elsewhere": "pertenece a otro cliente o perfil de facturación",
+        "bank-not-attached": "la cuenta bancaria no está asociada a este cliente de Stripe",
+        "bank-verification-pending": "verificación pendiente. Pida al cliente que complete la verificación de Stripe",
+        "bank-verification-unproven": "no se pudo confirmar la verificación. Pida al cliente que verifique una cuenta bancaria",
+        "bank-mandate-unusable": "no hay una autorización de débito recurrente utilizable. Pida al cliente que autorice una cuenta bancaria",
+        "bank-authorization-update-required": "la autorización debe actualizarse. Pida al cliente que vuelva a autorizar una cuenta bancaria"
       },
       "reasons": {
         "invalid-customer-id": "No es un ID de cliente de Stripe válido",
@@ -1599,26 +1589,95 @@
         "duplicate-profile-in-input": "El mismo perfil de facturación aparece con más de un cliente de Stripe",
         "customer-claimed-by-other": "El cliente de Stripe ya está asignado a otro cliente o perfil de facturación",
         "customer-metadata-owned-by-other": "Los metadatos del cliente de Stripe indican otro inquilino, cliente o perfil de facturación",
-        "profile-mapped-to-other-customer": "Este perfil de facturación ya usa un cliente de Stripe diferente"
+        "profile-mapped-to-other-customer": "Este perfil de facturación ya usa un cliente de Stripe diferente",
+        "client-not-found": "Cliente no encontrado",
+        "client-inactive": "El cliente está inactivo. Reactívelo o elija otro",
+        "duplicate-profile-name-in-input": "El mismo nombre de perfil nuevo se usa en otra fila",
+        "client-name-required": "Introduzca un nombre de cliente",
+        "client-name-taken": "Ya existe un cliente con este nombre. Vincúlelo o cambie el nombre",
+        "client-name-inactive": "Un cliente inactivo tiene este nombre. Reactívelo o cambie el nombre",
+        "profile-name-required": "Introduzca un nombre de perfil de facturación",
+        "profile-name-taken": "Este cliente ya tiene un perfil de facturación con ese nombre",
+        "invalid-billing-email": "El correo de facturación no es una dirección válida",
+        "shared-client-email-invalid": "El correo de facturación del cliente compartido no es válido",
+        "permission-create-client": "No tiene permiso para crear clientes",
+        "permission-create-profile": "No tiene permiso para crear perfiles de facturación"
       },
       "warnings": {
-        "no-cards": "El cliente no tiene métodos de pago",
+        "no-payment-methods": "El cliente no tiene métodos de pago",
         "customer-currency-mismatch": "La moneda del cliente de Stripe difiere de la moneda de facturación",
-        "no-importable-card": "No se puede importar ninguna tarjeta"
+        "no-importable-method": "Ningún método de pago se puede importar"
       },
       "resultStatus": {
         "imported": "Importado",
         "unchanged": "Nada que hacer",
-        "skipped": "Omitido",
-        "conflict": "Conflicto",
-        "failed": "Fallido"
+        "skipped": "No importada",
+        "failed": "Fallido",
+        "changed": "No importada: cambió desde su revisión"
       },
       "enrollment": {
         "enrolled": "inscrito en pago automático",
         "not-eligible": "no apto para la inscripción",
         "already-enrolled": "ya inscrito",
         "failed": "error en la inscripción"
-      }
+      },
+      "listing": "Listando clientes de Stripe…",
+      "retry": "Reintentar",
+      "progress": "Leyendo {{done}} de {{total}} clientes",
+      "truncated": "Solo se muestran los primeros {{count}} clientes de Stripe. Para importar los demás, añádalos con un archivo.",
+      "fromFile": "De su archivo: {{line}}",
+      "alsoOn": "También en: {{names}}",
+      "fixOn": "Corríjalo en: {{names}}",
+      "createdClient": "Cliente {{name}} creado",
+      "createdProfile": "Perfil de facturación {{name}} creado",
+      "disabled": {
+        "importing": "Importando…",
+        "reading": "Aún se están leyendo los métodos de pago desde Stripe.",
+        "nothing": "No hay nada que importar.",
+        "needsChoice_one": "Ninguna fila está lista. {{count}} fila aún necesita una elección.",
+        "needsChoice_other": "Ninguna fila está lista. {{count}} filas aún necesitan una elección."
+      },
+      "choice": {
+        "placeholder": "Elegir…",
+        "link": "Vincular a un cliente",
+        "create": "Crear un cliente",
+        "skip": "No importar",
+        "keep": "Dejar vinculado como está",
+        "update": "Actualizar desde Stripe",
+        "defaultProfile": "(predeterminado)",
+        "profileTaken": "usa otro cliente de Stripe",
+        "profileChosen": "elegido para {{name}}",
+        "suggested": "Sugerencias:",
+        "chooseProfile": "Elegir un perfil de facturación",
+        "newProfile": "Nuevo perfil de facturación…",
+        "profileName": "Nombre del perfil de facturación",
+        "clientName": "Nombre del cliente",
+        "billingEmail": "Correo de facturación",
+        "sharedEmail": "Correo de facturación del cliente compartido: {{email}}",
+        "sharedWith": "Un cliente nuevo, compartido con {{names}}",
+        "linkExisting": "Vincular a {{name}}"
+      },
+      "status": {
+        "needsChoice": "Requiere elección",
+        "ready": "Lista",
+        "blocked": "No se puede importar",
+        "linked": "Ya vinculado",
+        "notImporting": "No se importará",
+        "reading": "Leyendo desde Stripe…",
+        "readFailed": "No se puede importar",
+        "all": "Todas"
+      },
+      "candidates": {
+        "multiple-clients": "Coincide con varios clientes",
+        "multiple-profiles": "Coincide con varios perfiles de facturación",
+        "multiple-customers": "Varios clientes de Stripe coinciden con este perfil de facturación",
+        "profile-taken": "El perfil de facturación coincidente ya usa otro cliente de Stripe",
+        "client-inactive": "El cliente coincidente está inactivo",
+        "no-profile": "El cliente coincidente aún no tiene perfil de facturación",
+        "none": "Ningún cliente coincide"
+      },
+      "readyCount_one": "Se importará {{count}} fila",
+      "readyCount_other": "Se importarán {{count}} filas"
     },
     "messages": {
       "loadConfigFailed": "Error al cargar la configuración de pago",
@@ -1667,8 +1726,7 @@
         "description": "Cuánto tiempo funciona el enlace de pago de los correos de factura (de 1 hora a 30 días). Cada clic abre un pago seguro nuevo mientras la factura siga sin pagar."
       },
       "actions": {
-        "save": "Guardar configuración",
-        "saving": "Guardando..."
+        "save": "Guardar configuración"
       },
       "autopay": {
         "label": "Permitir el pago automático",
@@ -1770,13 +1828,11 @@
     },
     "actions": {
       "setDefault": "Establecer predeterminada",
-      "addRate": "Añadir tarifa",
+      "addRate": "Nueva tarifa de costo",
       "addUserRate": "Agregar tarifa de usuario",
       "edit": "Editar",
       "delete": "Eliminar",
       "cancel": "Cancelar",
-      "save": "Guardar",
-      "saving": "Guardando...",
       "continue": "Continuar"
     },
     "warning": {
@@ -1805,7 +1861,8 @@
       "ended": "Finalizada"
     },
     "sections": {
-      "userRates": "Tarifas por usuario"
+      "userRates": "Tarifas por usuario",
+      "userRatesDescription": "La tarifa propia de un usuario se usa en lugar de la predeterminada del tenant."
     }
   },
   "priceChangeRollout": {
@@ -1813,7 +1870,6 @@
     "previewFailed": "No se pudo cargar la vista previa del cambio de precio.",
     "skip": "Solo guardar el precio",
     "apply": "Aplicar a las líneas heredadas",
-    "applying": "Guardando…",
     "effectiveDate": "Fecha de vigencia",
     "effectiveDateHint": "Por defecto, el próximo límite del período de facturación.",
     "willChange": "Cambiará",
@@ -1947,7 +2003,11 @@
         "monthly": "Cambio de ingresos mensuales ({{currency}}): {{amount}}",
         "title": "Impacto en los contratos",
         "unreviewed": "Aún sin revisar",
-        "willChange": "Cambiará"
+        "willChange": "Cambiará",
+        "rateLine": "{{service}}: {{current}} → {{next}} / {{unit}}",
+        "userTypeRate": "{{userType}}: {{rate}} / hora (tarifa por tipo de usuario)",
+        "tierRate": "{{min}}–{{max}} unidades: {{rate}} / unidad (nivel configurado)",
+        "alreadyInvoiced": "Ya facturado: {{start}} – {{end}}"
       },
       "kind": {
         "product": "Producto",
@@ -2048,16 +2108,26 @@
         "columns": {
           "product": "Producto",
           "offer": "Oferta del proveedor",
-          "wholesale": "Coste mayorista (Oferta)",
+          "wholesale": "Coste mayorista (oferta)",
           "msrp": "PVP sugerido (Solo referencia)",
-          "sell": "Precio de venta MSP (Catálogo)",
+          "sell": "Precio de venta MSP (catálogo)",
           "authority": "Fuente de autoridad"
         },
         "competingBadge": "En conflicto: {{sources}}",
         "chooseAuthority": "Seleccionar fuente predominante",
         "authorityConflictMessage": "Una o más filas comparten identidad de oferta de proveedor con una observación de coste existente de API o extracto. Elija qué fuente prevalece antes de aplicar; todas las observaciones en conflicto se conservan para conciliación.",
         "defaultAuthorityLabel": "Aplicar política de fuente de autoridad a las filas en conflicto",
-        "rowsTitle": "Vista previa de coste mayorista y referencia de ofertas del proveedor ({{count}} filas)"
+        "rowsTitle_one": "Vista previa de coste mayorista y referencia de ofertas del proveedor ({{count}} fila)",
+        "rowsTitle_other": "Vista previa de coste mayorista y referencia de ofertas del proveedor ({{count}} filas)",
+        "authorityOptions": {
+          "providerApi": "Predomina la API del proveedor",
+          "csvImport": "Predomina la importación CSV",
+          "statement": "Predomina el extracto",
+          "manual": "Predomina el valor manual",
+          "providerApiRetainCsv": "Predomina la API del proveedor (conservar CSV para la conciliación)",
+          "csvImportRetainApi": "Predomina la importación CSV (conservar API para la conciliación)",
+          "manualCost": "Predomina el coste manual"
+        }
       }
     },
     "reactivate": {
@@ -2148,6 +2218,12 @@
     }
   },
   "marketplace": {
+    "costSources": {
+      "provider_api": "API del proveedor",
+      "csv_import": "Importación CSV",
+      "statement": "Extracto",
+      "manual": "Manual"
+    },
     "errors": {
       "notEnabled": "El núcleo del mercado no está habilitado para esta cuenta.",
       "permissionDenied": "Permiso denegado para la configuración del mercado."
@@ -2196,7 +2272,11 @@
         "nextBoundary": "Siguiente límite del período de servicio"
       },
       "authority": {
-        "inheritOffer": "Según la oferta"
+        "inheritOffer": "Según la oferta",
+        "providerApi": "API del proveedor",
+        "csvImport": "Importación CSV / XLSX",
+        "statement": "Extracto de facturación",
+        "manual": "Coste manual"
       },
       "dialog": {
         "versionTitle": "Nueva versión para {{name}}",
@@ -2227,6 +2307,10 @@
       "archive": {
         "title": "Archivar política de precios",
         "message": "¿Archivar \"{{name}}\"? Se conservarán las decisiones históricas de precios existentes."
+      },
+      "status": {
+        "active": "Activa",
+        "archived": "Archivada"
       }
     },
     "product": {
@@ -2247,6 +2331,7 @@
       },
       "errors": {
         "invalidCost": "Introduzca un coste unitario no negativo.",
+        "loadFailed": "No se pudo cargar la configuración del marketplace del producto.",
         "noteRequired": "Proporcione una nota de atribución que explique el coste mayorista manual.",
         "publishBlocked": "Publicación en catálogo bloqueada por un conflicto de revisión."
       },
@@ -2307,7 +2392,32 @@
         "effectiveDate": "Vigente desde",
         "note": "Nota de atribución (obligatoria)",
         "notePlaceholder": "p. ej., Cotización por correo del distribuidor ref. #4412"
+      },
+      "costStatus": {
+        "missing": "Ausente",
+        "authority_conflict": "Conflicto de autoridad",
+        "currency_conflict": "Conflicto de moneda"
+      },
+      "previewStatus": {
+        "ready": "Listo",
+        "already_applied": "Ya aplicado",
+        "noop_no_policy": "Sin cambios (sin política)",
+        "blocked": "Bloqueado"
       }
+    },
+    "reviewIssueCodes": {
+      "missing_cost": "Coste ausente",
+      "unit_mismatch": "Unidad no coincidente",
+      "currency_mismatch": "Moneda no coincidente",
+      "invalid_margin": "Margen no válido",
+      "ambiguous_authority": "Autoridad ambigua",
+      "competing_price_book": "Lista de precios en conflicto",
+      "pending_manual_revision": "Revisión manual pendiente",
+      "concurrent_policy_edit": "Edición simultánea de la política",
+      "billed_period_protected": "Período facturado protegido",
+      "shared_template_conflict": "Conflicto con plantilla compartida",
+      "unauthorized_auto_apply": "Actualización automática de precios no autorizada",
+      "ineligible_target": "Destino no elegible"
     }
   }
 }

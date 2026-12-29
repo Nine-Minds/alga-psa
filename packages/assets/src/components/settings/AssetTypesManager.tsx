@@ -1,9 +1,10 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { MoreVertical, Plus } from 'lucide-react';
+import { MoreVertical } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { Label } from '@alga-psa/ui/components/Label';
@@ -11,6 +12,7 @@ import { Badge } from '@alga-psa/ui/components/Badge';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
+import { SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -306,14 +308,15 @@ const AssetTypesManager: React.FC = () => {
     {
       title: t('settings.assetTypes.table.name', { defaultValue: 'Name' }),
       dataIndex: 'name',
+      minWidth: '240px',
       render: (value: string, record: AssetTypeRegistryEntry) => {
         const IconComponent = record.icon ? getIconComponent(record.icon) : null;
         return (
           <div className="flex items-center gap-2">
-            {IconComponent && <IconComponent className="h-4 w-4 text-gray-600" />}
-            <span className="text-gray-700">{value}</span>
+            {IconComponent && <IconComponent className="h-4 w-4 shrink-0 text-gray-600" />}
+            <span className="min-w-0 truncate text-gray-700">{value}</span>
             {record.is_builtin && (
-              <Badge variant="primary">
+              <Badge variant="primary" className="shrink-0">
                 {t('settings.assetTypes.table.builtin', { defaultValue: 'Built-in' })}
               </Badge>
             )}
@@ -324,6 +327,8 @@ const AssetTypesManager: React.FC = () => {
     {
       title: t('settings.assetTypes.table.slug', { defaultValue: 'Identifier' }),
       dataIndex: 'slug',
+      keep: 1,
+      minWidth: '170px',
       render: (value: string) => <span className="text-gray-600 font-mono text-sm">{value}</span>,
     },
     {
@@ -332,7 +337,9 @@ const AssetTypesManager: React.FC = () => {
       // sort indicator tracks the displayed count instead of the raw array reference.
       title: t('settings.assetTypes.table.fieldCount', { defaultValue: 'Fields' }),
       dataIndex: ['fields_schema', 'length'],
+      keep: 2,
       width: '10%',
+      minWidth: '100px',
       render: (_value: number, record: AssetTypeRegistryEntry) => (
         <span className="text-gray-600">{record.fields_schema?.length ?? 0}</span>
       ),
@@ -340,7 +347,9 @@ const AssetTypesManager: React.FC = () => {
     {
       title: t('settings.assetTypes.table.order', { defaultValue: 'Order' }),
       dataIndex: 'display_order',
+      keep: 3,
       width: '10%',
+      minWidth: '110px',
       render: (value: number) => <span className="text-gray-600">{value || 0}</span>,
     },
     {
@@ -417,14 +426,12 @@ const AssetTypesManager: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="bg-white p-6 rounded-lg shadow-sm">
-        <div className="flex items-center justify-center py-8">
-          <LoadingIndicator
-            layout="stacked"
-            text={t('settings.assetTypes.loading', { defaultValue: 'Loading asset types...' })}
-            spinnerProps={{ size: 'md' }}
-          />
-        </div>
+      <div className="flex items-center justify-center py-8">
+        <LoadingIndicator
+          layout="stacked"
+          text={t('settings.assetTypes.loading', { defaultValue: 'Loading asset types...' })}
+          spinnerProps={{ size: 'md' }}
+        />
       </div>
     );
   }
@@ -441,52 +448,38 @@ const AssetTypesManager: React.FC = () => {
       </Button>
       <Button id="assets-types-save-button" onClick={handleSave} disabled={isSaving}>
         {editingType
-          ? t('settings.assetTypes.actions.save', { defaultValue: 'Save' })
+          ? t('common:actions.saveChanges')
           : t('settings.assetTypes.actions.create', { defaultValue: 'Create' })}
       </Button>
     </div>
   );
 
   return (
-    <div className="bg-white p-6 rounded-lg shadow-sm">
-      <div className="flex items-center justify-between mb-1">
-        <h3 className="text-lg font-semibold text-gray-800">
-          {t('settings.assetTypes.title', { defaultValue: 'Asset Types' })}
-        </h3>
-        <Button
-          id="assets-types-add-button"
-          onClick={openCreateDialog}
-          className="bg-primary-500 text-white hover:bg-primary-600"
-        >
-          <Plus className="h-4 w-4 mr-2" />
-          {t('settings.assetTypes.actions.addType', { defaultValue: 'Add Asset Type' })}
-        </Button>
-      </div>
-      <p className="text-sm text-muted-foreground mb-4">
-        {t('settings.assetTypes.description', {
-          defaultValue:
-            'Manage the asset types available in your asset module. Custom types carry a field schema that drives their create/edit forms.',
-        })}
-      </p>
+    <SettingsSection
+      title={t('settings.assetTypes.title', { defaultValue: 'Asset types' })}
+      description={t('settings.assetTypes.description', {
+        defaultValue:
+          'Custom types use a field schema for their forms; built-in types also support additional fields.',
+      })}
+    >
       {listError && (
-        <Alert variant="destructive" className="mb-4" id="assets-types-list-error">
+        <Alert variant="destructive" id="assets-types-list-error">
           <AlertDescription>{listError}</AlertDescription>
         </Alert>
       )}
-      <div className="mb-3 flex items-center gap-3">
-        <div className="relative p-0.5">
-          <SearchInput
-            id="assets-types-search"
-            value={searchQuery}
-            onChange={(e) => handleSearchChange(e.target.value)}
-            onClear={() => handleSearchChange('')}
-            placeholder={t('settings.assetTypes.table.searchPlaceholder', {
-              defaultValue: 'Search asset types…',
-            })}
-            className="border-2 border-gray-200 focus:border-[rgb(var(--color-primary-500))] rounded-md py-2 w-64 outline-none bg-white h-9 text-sm"
-          />
-        </div>
-      </div>
+      <SettingsRow>
+        <SearchInput
+          id="assets-types-search"
+          value={searchQuery}
+          onChange={(e) => handleSearchChange(e.target.value)}
+          onClear={() => handleSearchChange('')}
+          placeholder={t('settings.assetTypes.table.searchPlaceholder', {
+            defaultValue: 'Search asset types…',
+          })}
+          containerClassName="p-0"
+          className="w-short-control"
+        />
+      </SettingsRow>
       <DataTable
         id="assets-types-table"
         data={filteredTypes}
@@ -499,6 +492,9 @@ const AssetTypesManager: React.FC = () => {
         onRowClick={(record) => openEditDialog(record)}
         initialSorting={[{ id: 'display_order', desc: false }]}
       />
+      <SettingsRow>
+        <CreateButton id="assets-types-add-button" onClick={openCreateDialog} label={t('settings.assetTypes.actions.addType', { defaultValue: 'New asset type' })} />
+      </SettingsRow>
 
       <Dialog
         isOpen={isDialogOpen}
@@ -507,8 +503,8 @@ const AssetTypesManager: React.FC = () => {
         className="max-w-2xl"
         title={
           editingType
-            ? t('settings.assetTypes.dialog.editTitle', { defaultValue: 'Edit Asset Type' })
-            : t('settings.assetTypes.dialog.createTitle', { defaultValue: 'Add Asset Type' })
+            ? t('settings.assetTypes.dialog.editTitle', { defaultValue: 'Edit asset type' })
+            : t('settings.assetTypes.dialog.createTitle', { defaultValue: 'Add asset type' })
         }
         footer={dialogFooter}
       >
@@ -537,7 +533,7 @@ const AssetTypesManager: React.FC = () => {
           {!editingType?.is_builtin && (
             <div className="space-y-2">
               <Label htmlFor="assets-types-display-order-input" className="text-sm font-medium">
-                {t('settings.assetTypes.dialog.displayOrderLabel', { defaultValue: 'Display Order' })}
+                {t('settings.assetTypes.dialog.displayOrderLabel', { defaultValue: 'Display order' })}
               </Label>
               <Input
                 id="assets-types-display-order-input"
@@ -585,7 +581,7 @@ const AssetTypesManager: React.FC = () => {
         isOpen={!!deleteTarget}
         onClose={resetDelete}
         id="assets-types-delete-dialog"
-        title={t('settings.assetTypes.deleteDialog.title', { defaultValue: 'Delete Asset Type' })}
+        title={t('settings.assetTypes.deleteDialog.title', { defaultValue: 'Delete asset type' })}
         footer={
           <div className="flex justify-end space-x-2">
             <Button
@@ -621,7 +617,7 @@ const AssetTypesManager: React.FC = () => {
           </p>
         </div>
       </Dialog>
-    </div>
+    </SettingsSection>
   );
 };
 

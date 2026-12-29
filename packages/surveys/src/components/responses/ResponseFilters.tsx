@@ -9,6 +9,7 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { DateRangePicker, type DateRange } from '@alga-psa/ui/components/DateRangePicker';
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { ListToolbarRow } from '@alga-psa/ui/components/ListToolbar';
 
 export type ResponseFilterState = {
   templateId?: string;
@@ -30,7 +31,7 @@ export default function ResponseFilters({ options, initialFilters, onApply, onRe
   const { t: tCommon } = useTranslation('common');
   const createEmptyRange = useCallback((): DateRange => ({ from: undefined, to: undefined }), []);
 
-  const FIELD_CLASS = 'flex flex-col gap-1 min-w-[200px] shrink-0';
+  const FIELD_CLASS = 'flex flex-col gap-label min-w-[200px] shrink-0';
 
   const [templateId, setTemplateId] = useState<string>(initialFilters?.templateId ?? '__ALL__');
   const [technicianId, setTechnicianId] = useState<string>(initialFilters?.technicianId ?? '__ALL__');
@@ -89,7 +90,7 @@ export default function ResponseFilters({ options, initialFilters, onApply, onRe
   };
 
   return (
-    <div className="flex flex-wrap items-end gap-4">
+    <ListToolbarRow className="items-end">
       <div className={`${FIELD_CLASS} max-w-xs`}>
         <span className="text-sm font-medium text-gray-700">
           {t('responses.filters.labels.template', { defaultValue: 'Template' })}
@@ -132,11 +133,11 @@ export default function ResponseFilters({ options, initialFilters, onApply, onRe
       </div>
       {!hideDateRange ? <div className={`${FIELD_CLASS} min-w-[250px]`}>
         <span className="text-sm font-medium text-gray-700">
-          {t('responses.filters.labels.dateRange', { defaultValue: 'Date Range' })}
+          {t('responses.filters.labels.dateRange', { defaultValue: 'Date range' })}
         </span>
         <DateRangePicker id="survey-response-date-range" value={dateRange} onChange={setDateRange} />
       </div> : null}
-      <div className="flex items-center gap-2 flex-shrink-0 ml-auto">
+      <div className="flex items-center gap-toolbar flex-shrink-0 ml-auto">
         <Button id="survey-response-reset-filters" variant="outline" onClick={handleReset}>
           {tCommon('actions.reset', { defaultValue: 'Reset' })}
         </Button>
@@ -145,6 +146,6 @@ export default function ResponseFilters({ options, initialFilters, onApply, onRe
           {t('responses.filters.actions.apply', { defaultValue: 'Apply' })}
         </Button>
       </div>
-    </div>
+    </ListToolbarRow>
   );
 }

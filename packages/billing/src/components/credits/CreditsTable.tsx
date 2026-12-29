@@ -13,6 +13,12 @@ import { formatCurrencyFromMinorUnits, formatDateOnly } from '@alga-psa/core';
 import type { ColumnDefinition, ICreditTracking } from '@alga-psa/types';
 import { listCredits, type CreditStatusFilter } from './actions';
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
+import {
+  ListCard,
+  ListCardBody,
+  ListToolbarRow,
+  ListToolbarSurface,
+} from '@alga-psa/ui/components/ListToolbar';
 import CreditDetailDialog from './CreditDetailDialog';
 import EditCreditExpirationDialog from './EditCreditExpirationDialog';
 import ExpireCreditDialog from './ExpireCreditDialog';
@@ -78,11 +84,13 @@ function createColumns(
     {
       title: t('columns.description', { defaultValue: 'Description' }),
       dataIndex: 'transaction_description',
+      keep: 4,
       render: (value: string | undefined) => value || t('status.na', { defaultValue: 'N/A' }),
     },
     {
       title: t('columns.balance', { defaultValue: 'Balance' }),
       dataIndex: 'remaining_amount',
+      keep: 1,
       headerClassName: 'text-right',
       cellClassName: 'text-right tabular-nums',
       render: (value: number, record) => {
@@ -102,6 +110,7 @@ function createColumns(
     {
       title: t('columns.expires', { defaultValue: 'Expires' }),
       dataIndex: 'expiration_date',
+      keep: 2,
       render: (value: string | undefined) => {
         if (!value) {
           return <span className="text-muted-foreground">{t('status.never', { defaultValue: 'Never' })}</span>;
@@ -113,11 +122,13 @@ function createColumns(
     {
       title: t('columns.status', { defaultValue: 'Status' }),
       dataIndex: 'is_expired',
+      keep: 3,
       render: (_value: boolean, record) => getStatusLabel(t, record),
     },
     {
       title: t('columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'credit_id',
+      keep: 'always',
       cellClassName: 'whitespace-nowrap',
       render: (value: string, record) => {
         const isExpired = record.is_expired;
@@ -230,87 +241,91 @@ export default function CreditsTable() {
   const hasActiveFilters = Boolean(selectedClient || selectedStatus);
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-end gap-4">
-        {/* Server-searched: the filter never loads the tenant's client list. */}
-        <div className="flex items-center gap-2">
-          <ClientPicker
-            id="credits-client-filter"
-            selectedClientId={selectedClient || null}
-            onSelect={(clientId) => {
-              setSelectedClient(clientId ?? '');
-              setPage(1);
-            }}
-            filterState={clientFilterState}
-            onFilterStateChange={setClientFilterState}
-            clientTypeFilter={clientTypeFilter}
-            onClientTypeFilterChange={setClientTypeFilter}
-            placeholder={t('filters.allClients', { defaultValue: 'All Clients' })}
-            className="w-64"
-          />
-          {selectedClient && (
-            <Button
-              id="credits-client-filter-clear"
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                setSelectedClient('');
+    <>
+      <ListCard>
+        <ListToolbarSurface>
+          <ListToolbarRow>
+            {/* Server-searched: the filter never loads the tenant's client list. */}
+            <div className="flex items-center gap-toolbar">
+              <ClientPicker
+                id="credits-client-filter"
+                selectedClientId={selectedClient || null}
+                onSelect={(clientId) => {
+                  setSelectedClient(clientId ?? '');
+                  setPage(1);
+                }}
+                filterState={clientFilterState}
+                onFilterStateChange={setClientFilterState}
+                clientTypeFilter={clientTypeFilter}
+                onClientTypeFilterChange={setClientTypeFilter}
+                placeholder={t('filters.allClients', { defaultValue: 'All clients' })}
+                className="w-64"
+              />
+              {selectedClient && (
+                <Button
+                  id="credits-client-filter-clear"
+                  variant="outline"
+                    onClick={() => {
+                    setSelectedClient('');
+                    setPage(1);
+                  }}
+                >
+                  {t('filters.allClients', { defaultValue: 'All clients' })}
+                </Button>
+              )}
+            </div>
+            <CustomSelect
+              id="credits-status-filter"
+              options={[
+                { value: 'active', label: t('status.active', { defaultValue: 'Active' }) },
+                { value: 'expiring_soon', label: t('status.expiringSoonShort', { defaultValue: 'Expiring soon' }) },
+                { value: 'depleted', label: t('status.depleted', { defaultValue: 'Depleted' }) },
+                { value: 'expired', label: t('status.expired', { defaultValue: 'Expired' }) },
+              ]}
+              value={selectedStatus || null}
+              onValueChange={(value) => {
+                setSelectedStatus(value as CreditStatusFilter | '');
                 setPage(1);
               }}
-            >
-              {t('filters.allClients', { defaultValue: 'All Clients' })}
-            </Button>
+              placeholder={t('filters.allStatuses', { defaultValue: 'All statuses' })}
+              allowClear
+              className="w-48"
+            />
+          </ListToolbarRow>
+        </ListToolbarSurface>
+        <ListCardBody>
+          {loadError && (
+            <Alert variant="destructive">
+              <AlertDescription>{loadError}</AlertDescription>
+            </Alert>
           )}
-        </div>
-        <CustomSelect
-          id="credits-status-filter"
-          options={[
-            { value: 'active', label: t('status.active', { defaultValue: 'Active' }) },
-            { value: 'expiring_soon', label: t('status.expiringSoonShort', { defaultValue: 'Expiring Soon' }) },
-            { value: 'depleted', label: t('status.depleted', { defaultValue: 'Depleted' }) },
-            { value: 'expired', label: t('status.expired', { defaultValue: 'Expired' }) },
-          ]}
-          value={selectedStatus || null}
-          onValueChange={(value) => {
-            setSelectedStatus(value as CreditStatusFilter | '');
-            setPage(1);
-          }}
-          placeholder={t('filters.allStatuses', { defaultValue: 'All Statuses' })}
-          allowClear
-          className="w-48"
-        />
-      </div>
 
-      {loadError && (
-        <Alert variant="destructive">
-          <AlertDescription>{loadError}</AlertDescription>
-        </Alert>
-      )}
-
-      {isLoading ? (
-        <Skeleton className="h-64 w-full" />
-      ) : !loadError && credits.length === 0 ? (
-        <div className="p-8 text-center">
-          <p className="text-muted-foreground">
-            {hasActiveFilters
-              ? t('management.noMatchingCredits', { defaultValue: 'No credits match these filters' })
-              : t('management.noCreditsFound', { defaultValue: 'No credits found' })}
-          </p>
-        </div>
-      ) : (
-        <DataTable
-          id="credits-table"
-          columns={columns}
-          data={credits}
-          pagination={true}
-          currentPage={page}
-          onPageChange={setPage}
-          pageSize={pageSize}
-          onItemsPerPageChange={(nextPageSize) => { setPageSize(nextPageSize); setPage(1); }}
-          totalItems={totalItems}
-          onRowClick={(record: CreditRow) => setViewCredit(record)}
-        />
-      )}
+          {isLoading ? (
+            <Skeleton className="h-64 w-full" />
+          ) : !loadError && credits.length === 0 ? (
+            <div className="p-card text-center">
+              <p className="text-muted-foreground">
+                {hasActiveFilters
+                  ? t('management.noMatchingCredits', { defaultValue: 'No credits match these filters' })
+                  : t('management.noCreditsFound', { defaultValue: 'No credits found' })}
+              </p>
+            </div>
+          ) : (
+            <DataTable
+              id="credits-table"
+              columns={columns}
+              data={credits}
+              pagination={true}
+              currentPage={page}
+              onPageChange={setPage}
+              pageSize={pageSize}
+              onItemsPerPageChange={(nextPageSize) => { setPageSize(nextPageSize); setPage(1); }}
+              totalItems={totalItems}
+              onRowClick={(record: CreditRow) => setViewCredit(record)}
+            />
+          )}
+        </ListCardBody>
+      </ListCard>
 
       <CreditDetailDialog
         creditId={viewCredit?.credit_id ?? null}
@@ -329,6 +344,6 @@ export default function CreditsTable() {
         credit={transferCreditRow}
         onClose={() => setTransferCreditRow(null)}
       />
-    </div>
+    </>
   );
 }

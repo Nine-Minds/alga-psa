@@ -26,9 +26,10 @@ import {
     ContractLineTimingNotAllowedError,
     isAdvanceTimingAllowedForLineType,
 } from '@shared/billingClients/contractLineTimingRule';
-import { getOwnerClientBillingCycleForContract } from '@shared/billingClients/clientCadenceLineFrequency';
+import { getContractLineBillingCycle } from '@shared/billingClients/clientCadenceLineFrequency';
 import { assertContractClientScope, assertContractLineClientScope } from '../lib/billing/contractLineClientScope';
 import { syncRecurringServicePeriodsForContractLine } from './recurringServicePeriodSync';
+import { retirePeriodsOfInactiveLine } from '@alga-psa/shared/billingClients/contractLineBillingRetirement';
 import { normalizeContractLineDate } from '../lib/billing/contractLineWindow';
 import {
     assertContractLineIsAuthorable,
@@ -185,7 +186,7 @@ export const createContractLine = withAuth(async (
                 // A client-cadence line bills once per CLIENT period whatever its
                 // frequency says, so the policy normalizes it (or refuses an
                 // explicitly divergent one) against the owning client's cycle.
-                clientBillingCycle: await getOwnerClientBillingCycleForContract(
+                clientBillingCycle: await getContractLineBillingCycle(
                     trx,
                     tenant,
                     safePlanData.contract_id,
@@ -316,6 +317,7 @@ export const upsertContractLineTerms = withAuth(async (
             if (billingTiming === 'advance' && !isAdvanceTimingAllowedForLineType(contractLine.contract_line_type)) {
                 throw new ContractLineTimingNotAllowedError();
             }
+            await retirePeriodsOfInactiveLine(trx, tenant, contractLine);
 
             await tenantDb(trx, tenant).table('contract_lines')
                 .where({ contract_line_id: contractLineId })

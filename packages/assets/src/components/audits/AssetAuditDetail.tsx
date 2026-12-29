@@ -2,7 +2,7 @@
 
 import React, { useCallback, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ClipboardCheck, Download } from 'lucide-react';
+import { Download } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import type {
   AssetAuditItemRecord,
@@ -23,10 +23,12 @@ import {
 } from '@alga-psa/ui/components/bento';
 import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { AsyncSearchableSelect } from '@alga-psa/ui/components/AsyncSearchableSelect';
 import { CustomTabs } from '@alga-psa/ui/components/CustomTabs';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -41,8 +43,7 @@ import {
 import { listAssets } from '../../actions/assetActions';
 import { unwrapAssetActionResult } from '../../actions/assetActionErrors';
 import { getAssetTypes } from '../../actions/assetTypeRegistryActions';
-import { fallbackAssetTypeLabel, resolveAssetTypeLabel } from '../../lib/assetTypeDisplay';
-import { isBuiltinAssetTypeSlug } from '../../lib/assetTypeAttributes';
+import { assetTypeLabel } from '../shared/useAssetTypeOptions';
 import { useAssetStatusLabel } from '../../lib/assetStatus';
 import { useAssetStatusRegistry } from '../shared/useAssetStatusOptions';
 import { useAssetCrossFeature } from '../../context/AssetCrossFeatureContext';
@@ -209,19 +210,8 @@ export function AssetAuditDetail({ auditId, id = 'asset-audit' }: AssetAuditDeta
     [mutate, t],
   );
 
-  /**
-   * Built-ins keep their i18n labels, a custom slug resolves through the tenant
-   * registry — the same ladder the asset list and the client Assets tab use, so
-   * the raw slug never reaches the table.
-   */
-  const assetTypeLabel = useCallback(
-    (slug: string | null | undefined) => {
-      if (!slug) return '—';
-      if (isBuiltinAssetTypeSlug(slug)) {
-        return t(`assetDashboardClient.types.${slug}`, { defaultValue: fallbackAssetTypeLabel(slug) });
-      }
-      return resolveAssetTypeLabel(assetTypes, slug);
-    },
+  const typeLabel = useCallback(
+    (slug: string | null | undefined) => (slug ? assetTypeLabel(t, slug, assetTypes) : '—'),
     [assetTypes, t],
   );
 
@@ -241,7 +231,7 @@ export function AssetAuditDetail({ auditId, id = 'asset-audit' }: AssetAuditDeta
     ];
     const rows = visibleItems.map((item) => [
       item.asset_name,
-      assetTypeLabel(item.asset_type),
+      typeLabel(item.asset_type),
       [item.serial_number, item.asset_tag].filter(Boolean).join(' / '),
       auditResultLabel(t, item.result),
       item.method ? auditMethodLabel(t, item.method) : '',
@@ -263,7 +253,7 @@ export function AssetAuditDetail({ auditId, id = 'asset-audit' }: AssetAuditDeta
     link.remove();
     window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
     toast.success(t('assetAudits.detail.exportStarted', { defaultValue: 'CSV export started.' }));
-  }, [visibleItems, assetTypeLabel, t, i18n?.language, auditId]);
+  }, [visibleItems, typeLabel, t, i18n?.language, auditId]);
 
   const loadAssetOptions = useCallback(
     async ({ search: term, page, limit }: { search: string; page: number; limit: number }) => {
@@ -308,12 +298,14 @@ export function AssetAuditDetail({ auditId, id = 'asset-audit' }: AssetAuditDeta
       {
         title: t('assetAudits.items.columns.type', { defaultValue: 'Type' }),
         dataIndex: 'asset_type',
+        keep: 4,
         minWidth: '110px',
-        render: (value: unknown) => assetTypeLabel(value as string | null),
+        render: (value: unknown) => typeLabel(value as string | null),
       },
       {
         title: t('assetAudits.items.columns.serial', { defaultValue: 'Serial / tag' }),
         dataIndex: 'serial_number',
+        keep: 2,
         minWidth: '120px',
         render: (_value: unknown, row: AssetAuditItemRecord) => (
           <span className="font-mono text-xs">
@@ -324,6 +316,7 @@ export function AssetAuditDetail({ auditId, id = 'asset-audit' }: AssetAuditDeta
       {
         title: t('assetAudits.items.columns.result', { defaultValue: 'Result' }),
         dataIndex: 'result',
+        keep: 1,
         minWidth: '104px',
         render: (value: unknown) => (
           <BentoChip tone={auditResultTone(value as AssetAuditItemResult)}>
@@ -334,24 +327,28 @@ export function AssetAuditDetail({ auditId, id = 'asset-audit' }: AssetAuditDeta
       {
         title: t('assetAudits.items.columns.method', { defaultValue: 'Method' }),
         dataIndex: 'method',
+        keep: 5,
         minWidth: '96px',
         render: (value: unknown) => auditMethodLabel(t, value as string | null),
       },
       {
         title: t('assetAudits.items.columns.markedBy', { defaultValue: 'Marked by' }),
         dataIndex: 'marked_by_name',
+        keep: 3,
         minWidth: '120px',
         render: (value: unknown) => (value as string) || '—',
       },
       {
         title: t('assetAudits.items.columns.markedAt', { defaultValue: 'Marked at' }),
         dataIndex: 'marked_at',
+        keep: 6,
         minWidth: '130px',
         render: (value: unknown) => formatAuditDateTime(value as string | null, i18n?.language),
       },
       {
         title: t('assetAudits.items.columns.actions', { defaultValue: 'Actions' }),
         dataIndex: 'asset_id',
+        keep: 'always',
         sortable: false,
         width: '18%',
         minWidth: '180px',
@@ -386,7 +383,7 @@ export function AssetAuditDetail({ auditId, id = 'asset-audit' }: AssetAuditDeta
               </Button>
             ) : null}
             {row.result === 'missing' ? (
-              <Button
+              <CreateButton
                 id={`${id}-create-ticket-button-${row.asset_id}`}
                 variant="ghost"
                 size="sm"
@@ -394,15 +391,14 @@ export function AssetAuditDetail({ auditId, id = 'asset-audit' }: AssetAuditDeta
                   event.stopPropagation();
                   setTicketFor(row);
                 }}
-              >
-                {t('assetAudits.items.createTicket', { defaultValue: 'Create ticket' })}
-              </Button>
+                label={t('assetAudits.items.createTicket', { defaultValue: 'Add ticket' })}
+              />
             ) : null}
           </div>
         ),
       },
     ],
-    [t, i18n?.language, assetTypeLabel, mayAct, busyAssetId, runAction, auditId, id, router],
+    [t, i18n?.language, typeLabel, mayAct, busyAssetId, runAction, auditId, id, router],
   );
 
   if (error) {
@@ -431,72 +427,75 @@ export function AssetAuditDetail({ auditId, id = 'asset-audit' }: AssetAuditDeta
 
   return (
     <div id={id} className="space-y-4 p-6">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        {/* Back goes where the run was opened from: the audits list. The client
-            is one click away in the header, in its own drawer, so leaving this
-            page is never the price of looking the client up. */}
-        <BackNav id={`${id}-back-button`} href="/msp/assets/audits" backTo="siteAudits" />
-        <div className="flex flex-wrap items-center gap-2">
-          <Button id={`${id}-export-button`} variant="outline" size="sm" onClick={exportCsv}>
-            <Download className="mr-1 h-4 w-4" />
-            {t('assetAudits.detail.exportCsv', { defaultValue: 'Export CSV' })}
-          </Button>
-          {maySharePortal ? (
-            <Button
-              id={`${id}-portal-share-button`}
-              variant="outline"
-              size="sm"
-              disabled={sharing}
-              onClick={async () => {
-                setSharing(true);
-                try {
-                  await runAction(null, () => setAssetAuditPortalShared(auditId, !sharedToPortal));
-                } finally {
-                  setSharing(false);
-                }
-              }}
-            >
-              {sharedToPortal
-                ? t('assetAudits.portalShare.unshare', { defaultValue: 'Stop sharing with client' })
-                : t('assetAudits.portalShare.share', { defaultValue: 'Share with client portal' })}
-            </Button>
-          ) : null}
-          {mayAct ? (
-            <>
-              <Button id={`${id}-add-unexpected-button`} variant="outline" size="sm" onClick={() => setAddOpen(true)}>
-                {t('assetAudits.detail.addUnexpected', { defaultValue: 'Add unexpected asset' })}
-              </Button>
-              <Button
-                id={`${id}-cancel-button`}
-                variant="ghost"
-                size="sm"
-                onClick={() => setConfirmCancel(true)}
-              >
-                {t('assetAudits.detail.cancelAudit', { defaultValue: 'Cancel audit' })}
-              </Button>
-              <Button id={`${id}-complete-button`} size="sm" onClick={() => setConfirmComplete(true)}>
-                {t('assetAudits.detail.complete', { defaultValue: 'Complete audit' })}
-              </Button>
-            </>
-          ) : null}
-        </div>
-      </div>
-
-      <BentoTile
-        id={`${id}-header`}
+      <PageHeader
+        // Back goes where the run was opened from: the audits list. The client
+        // is one click away in the tile below, in its own drawer, so leaving this
+        // page is never the price of looking the client up.
+        back={<BackNav id={`${id}-back-button`} href="/msp/assets/audits" backTo="siteAudits" />}
         title={audit.client_name || t('assetAudits.detail.untitledClient', { defaultValue: 'Client' })}
-        icon={<ClipboardCheck className="h-4 w-4" />}
-        action={
-          <div className="flex flex-wrap items-center gap-1.5">
+        badges={
+          <>
             <BentoChip tone={auditStatusTone(audit.status)}>{auditStatusLabel(t, audit.status)}</BentoChip>
             {sharedToPortal ? (
               <BentoChip id={`${id}-portal-shared-chip`} tone="success">
                 {t('assetAudits.portalShare.shared', { defaultValue: 'Shared to portal' })}
               </BentoChip>
             ) : null}
-          </div>
+          </>
         }
-      >
+        actions={
+          <>
+            <Button id={`${id}-export-button`} variant="outline" size="sm" onClick={exportCsv}>
+              <Download className="mr-1 h-4 w-4" />
+              {t('assetAudits.detail.exportCsv', { defaultValue: 'Export CSV' })}
+            </Button>
+            {maySharePortal ? (
+              <Button
+                id={`${id}-portal-share-button`}
+                variant="outline"
+                size="sm"
+                disabled={sharing}
+                onClick={async () => {
+                  setSharing(true);
+                  try {
+                    await runAction(null, () => setAssetAuditPortalShared(auditId, !sharedToPortal));
+                  } finally {
+                    setSharing(false);
+                  }
+                }}
+              >
+                {sharedToPortal
+                  ? t('assetAudits.portalShare.unshare', { defaultValue: 'Stop sharing with client' })
+                  : t('assetAudits.portalShare.share', { defaultValue: 'Share with client portal' })}
+              </Button>
+            ) : null}
+            {mayAct ? (
+              <>
+                <CreateButton
+                  id={`${id}-add-unexpected-button`}
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setAddOpen(true)}
+                  label={t('assetAudits.detail.addUnexpected', { defaultValue: 'Add unexpected asset' })}
+                />
+                <Button
+                  id={`${id}-cancel-button`}
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setConfirmCancel(true)}
+                >
+                  {t('assetAudits.detail.cancelAudit', { defaultValue: 'Cancel audit' })}
+                </Button>
+                <Button id={`${id}-complete-button`} size="sm" onClick={() => setConfirmComplete(true)}>
+                  {t('assetAudits.detail.complete', { defaultValue: 'Complete audit' })}
+                </Button>
+              </>
+            ) : null}
+          </>
+        }
+      />
+
+      <BentoTile id={`${id}-header`}>
         <div className="mb-4 flex flex-wrap gap-6">
           <BentoStat
             id={`${id}-stat-expected`}

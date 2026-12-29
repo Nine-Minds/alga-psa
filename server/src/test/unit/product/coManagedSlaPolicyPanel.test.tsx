@@ -36,7 +36,7 @@ it('saves the changed mapping for the chosen relationship and reloads', async ()
   // Only display names are offered; no raw id is rendered as option text.
   expect(screen.queryByText('msp-p1')).toBeNull();
   fireEvent.change(select, { target: { value: 'msp-p2' } });
-  fireEvent.click(screen.getByRole('button', { name: 'coManaged.policy.save' }));
+  fireEvent.click(screen.getByRole('button', { name: 'actions.saveChanges' }));
   await waitFor(() => expect(mocks.load).toHaveBeenCalledTimes(2));
   expect(mocks.save).toHaveBeenCalledWith('rel-1', [{ customerPriorityId: 'customer-high', mspPriorityId: 'msp-p2' }]);
 });
@@ -44,7 +44,7 @@ it('saves the changed mapping for the chosen relationship and reloads', async ()
 it('leaves an unmapped priority out of the saved set', async () => {
   render(<CoManagedSlaPolicyPanel />);
   fireEvent.change(await screen.findByLabelText('coManaged.sla.mappingFor: Urgent'), { target: { value: 'none' } });
-  fireEvent.click(screen.getByRole('button', { name: 'coManaged.policy.save' }));
+  fireEvent.click(screen.getByRole('button', { name: 'actions.saveChanges' }));
   await waitFor(() => expect(mocks.save).toHaveBeenCalledWith('rel-1', []));
 });
 
@@ -52,7 +52,7 @@ it('shows a read-only configuration without allowing mutation', async () => {
   mocks.load.mockResolvedValue({ ok: true, screen: { ...screenData().screen, canWrite: false } });
   render(<CoManagedSlaPolicyPanel />);
   expect(await screen.findByLabelText('coManaged.sla.mappingFor: Urgent')).toBeDisabled();
-  expect(screen.getByRole('button', { name: 'coManaged.policy.save' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'actions.saveChanges' })).toBeDisabled();
   expect(mocks.save).not.toHaveBeenCalled();
 });
 
@@ -60,7 +60,7 @@ it('shows a save failure and does not claim success', async () => {
   mocks.save.mockResolvedValue({ ok: false, errorCode: 'POLICY_CHANGED' });
   render(<CoManagedSlaPolicyPanel />);
   await screen.findByLabelText('coManaged.sla.mappingFor: Urgent');
-  fireEvent.click(screen.getByRole('button', { name: 'coManaged.policy.save' }));
+  fireEvent.click(screen.getByRole('button', { name: 'actions.saveChanges' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('coManaged.policy.saveError');
   expect(screen.queryByRole('status')).toBeNull();
 });

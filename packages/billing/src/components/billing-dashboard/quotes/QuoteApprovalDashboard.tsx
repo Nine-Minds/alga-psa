@@ -2,7 +2,6 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Card } from '@alga-psa/ui/components/Card';
 import { Alert, AlertDescription, AlertTitle } from '@alga-psa/ui/components/Alert';
 import BackNav from '@alga-psa/ui/components/BackNav';
 import { Switch } from '@alga-psa/ui/components/Switch';
@@ -11,6 +10,14 @@ import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import ClientNameCell from '@alga-psa/ui/components/ClientNameCell';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
+import {
+  ListCard,
+  ListCardBody,
+  ListPage,
+  ListPageHeading,
+  ListToolbarRow,
+  ListToolbarSurface,
+} from '@alga-psa/ui/components/ListToolbar';
 import type { ColumnDefinition, IQuoteListItem, QuoteStatus } from '@alga-psa/types';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
@@ -144,31 +151,37 @@ const QuoteApprovalDashboard: React.FC<QuoteApprovalDashboardProps> = ({ embedde
     {
       title: t('common.columns.client', { defaultValue: 'Client' }),
       dataIndex: 'client_name' as const,
+      keep: 1,
       render: (value, record) => <ClientNameCell clientName={value as string | null | undefined} clientId={record.client_id} logoUrl={record.logoUrl ?? null} />,
     },
     {
       title: t('common.columns.title', { defaultValue: 'Title' }),
       dataIndex: 'title' as const,
+      keep: 3,
       render: (value: string | null | undefined) => value || '—',
     },
     {
       title: t('common.columns.amount', { defaultValue: 'Amount' }),
       dataIndex: 'total_amount',
+      keep: 2,
       render: (value: number, record) => formatCurrency(Number(value ?? 0) / 100, record.currency_code || 'USD'),
     },
     {
       title: t('common.columns.status', { defaultValue: 'Status' }),
       dataIndex: 'status',
+      keep: 4,
       render: (value: string | null | undefined) => <QuoteStatusBadge status={(value || 'draft') as QuoteStatus} />,
     },
     {
-      title: t('common.columns.quoteDate', { defaultValue: 'Quote Date' }),
+      title: t('common.columns.quoteDate', { defaultValue: 'Quote date' }),
       dataIndex: 'quote_date',
+      keep: 6,
       render: (value: string | null | undefined) => value ? formatCalendarDate(value) : '—',
     },
     {
-      title: t('common.columns.validUntil', { defaultValue: 'Valid Until' }),
+      title: t('common.columns.validUntil', { defaultValue: 'Valid until' }),
       dataIndex: 'valid_until',
+      keep: 5,
       render: (value: string | null | undefined) => value ? formatCalendarDate(value) : '—',
     },
   ]), [formatCurrency, formatCalendarDate, t]);
@@ -192,166 +205,156 @@ const QuoteApprovalDashboard: React.FC<QuoteApprovalDashboardProps> = ({ embedde
     }
   };
 
-  const content = (
-    <div className="space-y-4">
-      {!embedded && (
-        <BackNav id="quote-approvals-back-billing" href="/msp/billing?tab=quotes" backTo="quotes" />
-      )}
-      <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
-        <div>
-          {!embedded && (
-            <h1 className="text-2xl font-semibold text-foreground">
-              {t('quoteApproval.title', { defaultValue: 'Quote Approvals' })}
-            </h1>
-          )}
-          <p className="text-sm text-muted-foreground">
-            {t('quoteApproval.description', {
-              defaultValue: 'Review quotes waiting for manager approval before they can be sent to clients.',
-            })}
-          </p>
+  const approvalControls = (
+    <ListToolbarRow className="items-end gap-x-block">
+      <div className="space-y-label">
+        <div className="text-sm font-medium text-foreground">
+          {t('quoteApproval.settings.label', { defaultValue: 'Approval required before sending' })}
         </div>
-        <div className="flex flex-wrap items-end gap-4">
-          <div className="space-y-1">
-            <div className="text-sm font-medium text-foreground">
-              {t('quoteApproval.settings.label', { defaultValue: 'Approval required before sending' })}
-            </div>
-            <div className="flex items-center gap-3">
-              <Switch
-                checked={approvalRequired}
-                onCheckedChange={handleApprovalRequiredChange}
-                disabled={isSavingSettings}
-              />
-              <span className="text-sm text-muted-foreground">
-                {approvalRequired
-                  ? t('quoteApproval.settings.enabled', {
-                    defaultValue: 'Draft quotes must be approved before sending.',
-                  })
-                  : t('quoteApproval.settings.disabled', {
-                    defaultValue: 'Draft quotes can be sent without approval.',
-                  })}
-              </span>
-            </div>
-          </div>
-          <div className="space-y-1">
-            <div className="flex items-center gap-3">
-              <Switch
-                id="quote-email-link-review-switch"
-                checked={emailLinkReviewEnabled}
-                onCheckedChange={(checked) => void saveEmailLinkReview(checked, lifetimeInput)}
-                disabled={isSavingSettings}
-              />
-              <label htmlFor="quote-email-link-review-switch" className="text-sm font-medium text-foreground">
-                {t('quoteApproval.emailLinkReview.label', {
-                  defaultValue: 'Let clients review and approve quotes from the email link without signing in',
-                })}
-              </label>
-            </div>
-            {emailLinkReviewEnabled && (
-              <div className="max-w-[260px]">
-                <Input
-                  id="quote-email-link-review-lifetime"
-                  type="number"
-                  min={24}
-                  max={2160}
-                  step={1}
-                  label={t('quoteApproval.emailLinkReview.lifetimeLabel', { defaultValue: 'Link lifetime (hours)' })}
-                  placeholder={t('quoteApproval.emailLinkReview.lifetimePlaceholder', {
-                    defaultValue: 'Default: until the quote expires',
-                  })}
-                  value={lifetimeInput}
-                  disabled={isSavingSettings}
-                  onChange={(event) => setLifetimeInput(event.target.value)}
-                  onBlur={() => {
-                    if (lifetimeInput.trim() !== (savedLifetimeHours?.toString() ?? '')) {
-                      void saveEmailLinkReview(emailLinkReviewEnabled, lifetimeInput);
-                    }
-                  }}
-                />
-                <p className="mt-1 text-xs text-muted-foreground">
-                  {t('quoteApproval.emailLinkReview.lifetimeHelp', {
-                    defaultValue: 'Between 24 and 2160 hours. Leave empty to use the quote expiry date (30 days when it has none).',
-                  })}
-                </p>
-              </div>
-            )}
-          </div>
-          <div className="flex flex-col gap-1 text-sm font-medium text-foreground">
-            <label htmlFor="quote-approvals-status-filter">
-              {t('quoteApproval.filters.status', { defaultValue: 'Status' })}
-            </label>
-            <div className="min-w-[180px]">
-              <CustomSelect
-                id="quote-approvals-status-filter"
-                value={statusFilter}
-                onValueChange={(value) => setStatusFilter(value as 'pending_approval' | 'approved')}
-                options={[
-                  {
-                    value: 'pending_approval',
-                    label: t('quoteApproval.filters.pendingApproval', { defaultValue: 'Pending Approval' }),
-                  },
-                  {
-                    value: 'approved',
-                    label: t('quoteApproval.filters.approved', { defaultValue: 'Approved' }),
-                  },
-                ]}
-              />
-            </div>
-          </div>
+        <div className="flex items-center gap-toolbar">
+          <Switch
+            checked={approvalRequired}
+            onCheckedChange={handleApprovalRequiredChange}
+            disabled={isSavingSettings}
+          />
+          <span className="text-sm text-muted-foreground">
+            {approvalRequired
+              ? t('quoteApproval.settings.enabled', {
+                defaultValue: 'Draft quotes must be approved before sending.',
+              })
+              : t('quoteApproval.settings.disabled', {
+                defaultValue: 'Draft quotes can be sent without approval.',
+              })}
+          </span>
         </div>
       </div>
-
-      {approvalRequired && isSoleApprover && (
-        <QuoteSoleApproverNotice id="quote-approvals-sole-approver-notice" context="settings" />
-      )}
-
-      {error ? (
-        <Alert variant="destructive">
-          <AlertTitle>{t('quoteApproval.title', { defaultValue: 'Quote Approvals' })}</AlertTitle>
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      ) : isLoading ? (
-        <LoadingIndicator
-          className="py-12 text-muted-foreground"
-          layout="stacked"
-          spinnerProps={{ size: 'md' }}
-          text={t('quoteApproval.loading', { defaultValue: 'Loading approval queue...' })}
-          textClassName="text-muted-foreground"
-        />
-      ) : quotes.length === 0 ? (
-        <Alert>
-          <AlertTitle>{t('quoteApproval.empty.title', { defaultValue: 'No quotes found' })}</AlertTitle>
-          <AlertDescription>
-            {statusFilter === 'pending_approval'
-              ? t('quoteApproval.empty.pendingApproval', {
-                defaultValue: 'There are no quotes in the pending approval queue right now.',
-              })
-              : t('quoteApproval.empty.approved', {
-                defaultValue: 'There are no quotes in the approved queue right now.',
+      <div className="space-y-label">
+        <div className="flex items-center gap-toolbar">
+          <Switch
+            id="quote-email-link-review-switch"
+            checked={emailLinkReviewEnabled}
+            onCheckedChange={(checked) => void saveEmailLinkReview(checked, lifetimeInput)}
+            disabled={isSavingSettings}
+          />
+          <label htmlFor="quote-email-link-review-switch" className="text-sm font-medium text-foreground">
+            {t('quoteApproval.emailLinkReview.label', {
+              defaultValue: 'Let clients review and approve quotes from the email link without signing in',
+            })}
+          </label>
+        </div>
+        {emailLinkReviewEnabled && (
+          <div className="max-w-[260px]">
+            <Input
+              id="quote-email-link-review-lifetime"
+              type="number"
+              min={24}
+              max={2160}
+              step={1}
+              label={t('quoteApproval.emailLinkReview.lifetimeLabel', { defaultValue: 'Link lifetime (hours)' })}
+              placeholder={t('quoteApproval.emailLinkReview.lifetimePlaceholder', {
+                defaultValue: 'Default: until the quote expires',
               })}
-          </AlertDescription>
-        </Alert>
-      ) : (
-        <DataTable id="quote-approvals-table"
-          data={quotes}
-          columns={columns}
-          pagination
-          onRowClick={handleRowClickNavigation}
-          rowClassName={() => 'cursor-pointer'}
-        />
-      )}
-    </div>
+              value={lifetimeInput}
+              disabled={isSavingSettings}
+              onChange={(event) => setLifetimeInput(event.target.value)}
+              onBlur={() => {
+                if (lifetimeInput.trim() !== (savedLifetimeHours?.toString() ?? '')) {
+                  void saveEmailLinkReview(emailLinkReviewEnabled, lifetimeInput);
+                }
+              }}
+            />
+            <p className="mt-label text-xs text-muted-foreground">
+              {t('quoteApproval.emailLinkReview.lifetimeHelp', {
+                defaultValue: 'Between 24 and 2160 hours. Leave empty to use the quote expiry date (30 days when it has none).',
+              })}
+            </p>
+          </div>
+        )}
+      </div>
+      <div className="flex flex-col gap-label text-sm font-medium text-foreground">
+        <label htmlFor="quote-approvals-status-filter">
+          {t('quoteApproval.filters.status', { defaultValue: 'Status' })}
+        </label>
+        <div className="min-w-[180px]">
+          <CustomSelect
+            id="quote-approvals-status-filter"
+            value={statusFilter}
+            onValueChange={(value) => setStatusFilter(value as 'pending_approval' | 'approved')}
+            options={[
+              {
+                value: 'pending_approval',
+                label: t('quoteApproval.filters.pendingApproval', { defaultValue: 'Pending approval' }),
+              },
+              {
+                value: 'approved',
+                label: t('quoteApproval.filters.approved', { defaultValue: 'Approved' }),
+              },
+            ]}
+          />
+        </div>
+      </div>
+    </ListToolbarRow>
+  );
+
+  const list = (
+    <ListCard>
+      <ListToolbarSurface>{approvalControls}</ListToolbarSurface>
+      <ListCardBody>
+        {approvalRequired && isSoleApprover && (
+          <QuoteSoleApproverNotice id="quote-approvals-sole-approver-notice" context="settings" />
+        )}
+
+        {error ? (
+          <Alert variant="destructive">
+            <AlertTitle>{t('quoteApproval.title', { defaultValue: 'Quote approvals' })}</AlertTitle>
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        ) : isLoading ? (
+          <LoadingIndicator
+            className="p-card text-muted-foreground"
+            layout="stacked"
+            spinnerProps={{ size: 'md' }}
+            text={t('quoteApproval.loading', { defaultValue: 'Loading approval queue...' })}
+            textClassName="text-muted-foreground"
+          />
+        ) : quotes.length === 0 ? (
+          <Alert>
+            <AlertTitle>{t('quoteApproval.empty.title', { defaultValue: 'No quotes found' })}</AlertTitle>
+            <AlertDescription>
+              {statusFilter === 'pending_approval'
+                ? t('quoteApproval.empty.pendingApproval', {
+                  defaultValue: 'There are no quotes in the pending approval queue right now.',
+                })
+                : t('quoteApproval.empty.approved', {
+                  defaultValue: 'There are no quotes in the approved queue right now.',
+                })}
+            </AlertDescription>
+          </Alert>
+        ) : (
+          <DataTable id="quote-approvals-table"
+            data={quotes}
+            columns={columns}
+            pagination
+            onRowClick={handleRowClickNavigation}
+            rowClassName={() => 'cursor-pointer'}
+          />
+        )}
+      </ListCardBody>
+    </ListCard>
   );
 
   if (embedded) {
-    return content;
+    return list;
   }
 
   return (
-    <Card>
-      <div className="p-4">
-        {content}
-      </div>
-    </Card>
+    <ListPage>
+      <ListPageHeading
+        back={<BackNav id="quote-approvals-back-billing" href="/msp/billing?tab=quotes" backTo="quotes" />}
+        title={t('quoteApproval.title', { defaultValue: 'Quote approvals' })}
+      />
+      {list}
+    </ListPage>
   );
 };
 

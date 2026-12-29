@@ -34,7 +34,7 @@ export const SlaTrendChart: React.FC<SlaTrendChartProps> = ({ data, loading }) =
     return (
       <Card>
         <CardHeader>
-          <CardTitle>{t('sla.dashboard.trendChart.title', { defaultValue: 'Compliance Trend' })}</CardTitle>
+          <CardTitle>{t('sla.dashboard.trendChart.title', { defaultValue: 'Compliance trend' })}</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="animate-pulse h-64 skeleton-fill rounded"></div>
@@ -47,7 +47,7 @@ export const SlaTrendChart: React.FC<SlaTrendChartProps> = ({ data, loading }) =
     return (
       <Card>
         <CardHeader>
-          <CardTitle>{t('sla.dashboard.trendChart.title', { defaultValue: 'Compliance Trend' })}</CardTitle>
+          <CardTitle>{t('sla.dashboard.trendChart.title', { defaultValue: 'Compliance trend' })}</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="h-64 flex items-center justify-center text-gray-500">
@@ -69,7 +69,7 @@ export const SlaTrendChart: React.FC<SlaTrendChartProps> = ({ data, loading }) =
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{t('sla.dashboard.trendChart.title', { defaultValue: 'Compliance Trend' })}</CardTitle>
+        <CardTitle>{t('sla.dashboard.trendChart.title', { defaultValue: 'Compliance trend' })}</CardTitle>
       </CardHeader>
       <CardContent>
         <div className="h-64">

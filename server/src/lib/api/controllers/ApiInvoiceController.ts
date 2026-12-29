@@ -22,6 +22,7 @@ import {
   taxCalculationRequestSchema,
   createRecurringTemplateSchema,
   updateRecurringTemplateSchema,
+  billablePeriodsQuerySchema,
   invoicePreviewRequestSchema,
   generateInvoiceSchema
 } from '../schemas/invoiceSchemas';
@@ -29,9 +30,7 @@ import {
   ApiKeyServiceForApi 
 } from '../../services/apiKeyServiceForApi';
 import { findUserByIdForApi } from '@alga-psa/users/actions';
-import { 
-  runWithTenant 
-} from '../../db';
+import { runWithApiContext } from '../middleware/apiWriteOrigin';
 import { 
   getConnection 
 } from '../../db/db';
@@ -85,7 +84,7 @@ export class ApiInvoiceController extends ApiBaseController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           // Check permissions
           await this.checkPermission(apiRequest, 'read');
 
@@ -147,7 +146,7 @@ export class ApiInvoiceController extends ApiBaseController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           // Check permissions
           await this.checkPermission(apiRequest, 'read');
 
@@ -241,7 +240,7 @@ export class ApiInvoiceController extends ApiBaseController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           // Check permissions
           await this.checkPermission(apiRequest, 'create');
 
@@ -252,6 +251,31 @@ export class ApiInvoiceController extends ApiBaseController {
           const invoice = await this.invoiceService.generateManualInvoice(data, apiRequest.context);
           
           return createSuccessResponse(invoice, 201);
+        });
+      } catch (error) {
+        return handleApiError(error);
+      }
+    };
+  }
+
+  /**
+   * One client's uninvoiced periods with the selectors that preview and generate them
+   */
+  listBillablePeriods() {
+    return async (req: NextRequest): Promise<NextResponse> => {
+      try {
+        const apiRequest = await this.authenticate(req);
+
+        return await this.runWithApiKeyContext(apiRequest, async () => {
+          const knex = await getConnection(apiRequest.context.tenant);
+          if (!await hasApiContextPermission(apiRequest.context, 'billing', 'read', knex)) {
+            throw new ForbiddenError('Permission denied: Cannot read billing');
+          }
+
+          const query = billablePeriodsQuerySchema.parse(Object.fromEntries(new URL(apiRequest.url).searchParams));
+          const { data, total, blockedPeriods } = await this.invoiceService.listBillablePeriods(query, apiRequest.context);
+
+          return createPaginatedResponse(data, total, query.page, query.limit, { blocked_periods: blockedPeriods });
         });
       } catch (error) {
         return handleApiError(error);
@@ -297,7 +321,7 @@ export class ApiInvoiceController extends ApiBaseController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           // Check permissions
           await this.checkPermission(apiRequest, 'finalize');
 
@@ -327,7 +351,7 @@ export class ApiInvoiceController extends ApiBaseController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           // Check permissions
           await this.checkPermission(apiRequest, 'send');
 
@@ -357,7 +381,7 @@ export class ApiInvoiceController extends ApiBaseController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           // Check permissions
           await this.checkPermission(apiRequest, 'approve');
 
@@ -386,7 +410,7 @@ export class ApiInvoiceController extends ApiBaseController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           // Check permissions
           await this.checkPermission(apiRequest, 'reject');
 
@@ -416,7 +440,7 @@ export class ApiInvoiceController extends ApiBaseController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           // Check permissions
           await this.checkPermission(apiRequest, 'payment');
 
@@ -446,7 +470,7 @@ export class ApiInvoiceController extends ApiBaseController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           // Check permissions
           await this.checkPermission(apiRequest, 'credit');
 
@@ -476,7 +500,7 @@ export class ApiInvoiceController extends ApiBaseController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           // A PDF is a representation of the invoice. Requiring read keeps
           // machine API access aligned with invoice detail access.
           await this.checkPermission(apiRequest, 'read');
@@ -509,7 +533,7 @@ export class ApiInvoiceController extends ApiBaseController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           // A PDF is a representation of the invoice. Requiring read keeps
           // machine API access aligned with invoice detail access.
           await this.checkPermission(apiRequest, 'read');
@@ -542,7 +566,7 @@ export class ApiInvoiceController extends ApiBaseController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           // Check permissions - tax operations require billing permissions
           await this.checkPermission(apiRequest, 'billing');
 
@@ -570,7 +594,7 @@ export class ApiInvoiceController extends ApiBaseController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           // Check permissions
           await this.checkPermission(apiRequest, 'bulk_update');
 
@@ -598,7 +622,7 @@ export class ApiInvoiceController extends ApiBaseController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           // Check permissions
           await this.checkPermission(apiRequest, 'bulk_send');
 
@@ -626,7 +650,7 @@ export class ApiInvoiceController extends ApiBaseController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           // Check permissions
           await this.checkPermission(apiRequest, 'bulk_delete');
 
@@ -654,7 +678,7 @@ export class ApiInvoiceController extends ApiBaseController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           // Check permissions
           await this.checkPermission(apiRequest, 'bulk_credit');
 
@@ -697,7 +721,7 @@ export class ApiInvoiceController extends ApiBaseController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           // Check permissions
           await this.checkPermission(apiRequest, 'read');
 
@@ -732,7 +756,7 @@ export class ApiInvoiceController extends ApiBaseController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           // Check permissions
           await this.checkPermission(apiRequest, 'analytics');
 
@@ -761,7 +785,7 @@ export class ApiInvoiceController extends ApiBaseController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           // Check permissions
           await this.checkPermission(apiRequest, 'read');
 
@@ -798,7 +822,7 @@ export class ApiInvoiceController extends ApiBaseController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           // Check permissions
           await this.checkPermission(apiRequest, 'recurring');
 
@@ -821,7 +845,7 @@ export class ApiInvoiceController extends ApiBaseController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           // Check permissions
           await this.checkPermission(apiRequest, 'recurring');
 
@@ -849,7 +873,7 @@ export class ApiInvoiceController extends ApiBaseController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           // Check permissions
           await this.checkPermission(apiRequest, 'recurring');
 
@@ -878,7 +902,7 @@ export class ApiInvoiceController extends ApiBaseController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           // Check permissions
           await this.checkPermission(apiRequest, 'recurring');
 
@@ -903,7 +927,7 @@ export class ApiInvoiceController extends ApiBaseController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           // Check permissions
           await this.checkPermission(apiRequest, 'read');
 
@@ -928,7 +952,7 @@ export class ApiInvoiceController extends ApiBaseController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           // Check permissions
           await this.checkPermission(apiRequest, 'read');
 
@@ -951,7 +975,7 @@ export class ApiInvoiceController extends ApiBaseController {
       try {
         const apiRequest = await this.authenticate(req);
 
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           await this.checkPermission(apiRequest, 'read');
 
           const id = await this.extractIdFromPath(apiRequest);

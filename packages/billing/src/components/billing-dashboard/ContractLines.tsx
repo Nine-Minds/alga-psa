@@ -3,8 +3,9 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Card } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { DeleteEntityDialog } from '@alga-psa/ui';
-import { MoreVertical, Plus } from 'lucide-react';
+import { MoreVertical } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import {
   DropdownMenu,
@@ -273,22 +274,25 @@ const ContractLines: React.FC<ContractLinesProps> = ({ initialServices }) => {
 
   const contractLineColumns: ColumnDefinition<IContractLine>[] = [
     {
-      title: t('list.columns.contractLineName', { defaultValue: 'Contract Line Name' }),
+      title: t('list.columns.contractLineName', { defaultValue: 'Contract line name' }),
       dataIndex: 'contract_line_name',
     },
     {
-      title: t('list.columns.billingFrequency', { defaultValue: 'Billing Frequency' }),
+      title: t('list.columns.billingFrequency', { defaultValue: 'Billing frequency' }),
       dataIndex: 'billing_frequency',
+      keep: 2,
       render: (value) => formatBillingFrequency(value),
     },
     {
-      title: t('list.columns.contractLineType', { defaultValue: 'Contract Line Type' }),
+      title: t('list.columns.contractLineType', { defaultValue: 'Contract line type' }),
       dataIndex: 'contract_line_type',
+      keep: 1,
       render: (value) => formatContractLineType(value),
     },
     {
-      title: t('list.columns.isCustom', { defaultValue: 'Is Custom' }),
+      title: t('list.columns.isCustom', { defaultValue: 'Is custom' }),
       dataIndex: 'is_custom',
+      keep: 3,
       render: (value) => value
         ? t('common.labels.yes', { defaultValue: 'Yes' })
         : t('common.labels.no', { defaultValue: 'No' }),
@@ -296,6 +300,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ initialServices }) => {
     {
       title: t('list.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'contract_line_id',
+      keep: 'always',
       render: (value, record) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -339,7 +344,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ initialServices }) => {
 
   const planServiceColumns: ColumnDefinition<IContractLineService>[] = [
     {
-      title: t('list.planServices.columns.serviceName', { defaultValue: 'Service Name' }),
+      title: t('list.planServices.columns.serviceName', { defaultValue: 'Service name' }),
       dataIndex: 'service_id',
       render: (value, record) => {
         const service = initialServices.find(s => s.service_id === value);
@@ -353,6 +358,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ initialServices }) => {
     {
       title: t('list.planServices.columns.quantity', { defaultValue: 'Quantity' }),
       dataIndex: 'quantity',
+      keep: 1,
       render: (value, record) => (
           <Input
             type="number"
@@ -365,9 +371,10 @@ const ContractLines: React.FC<ContractLinesProps> = ({ initialServices }) => {
       ),
     },
     {
-      title: t('list.planServices.columns.unitOfMeasure', { defaultValue: 'Unit of Measure' }),
+      title: t('list.planServices.columns.unitOfMeasure', { defaultValue: 'Unit of measure' }),
       id: 'unit_of_measure',
       dataIndex: 'service_id',
+      keep: 3,
       sortable: false,
       render: (value) => {
         const service = initialServices.find(s => s.service_id === value);
@@ -385,8 +392,9 @@ const ContractLines: React.FC<ContractLinesProps> = ({ initialServices }) => {
       },
     },
     {
-      title: t('list.planServices.columns.customRate', { defaultValue: 'Custom Rate' }),
+      title: t('list.planServices.columns.customRate', { defaultValue: 'Custom rate' }),
       dataIndex: 'custom_rate',
+      keep: 2,
       render: (value, record) => (
         <Input
           type="number"
@@ -448,7 +456,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ initialServices }) => {
         <Card>
           <div className="p-4">
             <h3 className="text-lg font-semibold mb-4">
-              {t('list.heading', { defaultValue: 'Contract Lines' })}
+              {t('list.heading', { defaultValue: 'Contract lines' })}
             </h3>
             <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <ContractLineDialog
@@ -478,10 +486,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ initialServices }) => {
                 onClose={() => setEditingPlan(null)}
                 allServiceTypes={allServiceTypes} // Pass service types down
                 triggerButton={
-                  <Button id='add-contract-line-button'>
-                    <Plus className="h-4 w-4 mr-2" />
-                    {t('list.actions.addContractLine', { defaultValue: 'Add Contract Line' })}
-                  </Button>
+                  <CreateButton id='add-contract-line-button' label={t('list.actions.addContractLine', { defaultValue: 'New contract line' })} />
                 }
               />
             </div>
@@ -497,7 +502,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ initialServices }) => {
         <Card>
           <div className="p-4">
             <h3 className="text-lg font-semibold mb-4">
-              {t('list.planServices.heading', { defaultValue: 'Plan Services' })}
+              {t('list.planServices.heading', { defaultValue: 'Plan services' })}
             </h3>
             {selectedPlan ? (
               <>
@@ -529,7 +534,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ initialServices }) => {
                       defaultValue: 'Select service...',
                     })}
                   />
-                  <Button
+                  <CreateButton
                     id='add-button'
                     onClick={() => {
                       if (selectedServiceToAdd && selectedServiceToAdd !== 'unassigned') {
@@ -537,9 +542,8 @@ const ContractLines: React.FC<ContractLinesProps> = ({ initialServices }) => {
                       }
                     }}
                     disabled={!selectedServiceToAdd || selectedServiceToAdd === 'unassigned' || availableServices.length === 0}
-                  >
-                    {t('list.planServices.actions.addService', { defaultValue: 'Add Service' })}
-                  </Button>
+                    label={t('list.planServices.actions.addService', { defaultValue: 'Add service' })}
+                  />
                 </div>
               </>
             ) : (

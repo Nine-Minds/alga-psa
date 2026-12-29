@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
@@ -124,14 +124,13 @@ export function ServicePrincipalDialog({
           : t('servicePrincipals.dialog.createTitle', { defaultValue: 'New service principal' })
       }
       footer={
-        <div className="flex justify-end gap-2">
-          <Button id="service-principal-cancel" variant="outline" onClick={onClose} disabled={saving}>
-            {t('servicePrincipals.dialog.cancel', { defaultValue: 'Cancel' })}
-          </Button>
-          <Button id="service-principal-save" onClick={handleSave} disabled={saving}>
-            {t('servicePrincipals.dialog.save', { defaultValue: 'Save' })}
-          </Button>
-        </div>
+        <FormActions
+          id="service-principal"
+          mode={principal ? 'edit' : 'create'}
+          isSaving={saving}
+          onCancel={onClose}
+          onSave={handleSave}
+        />
       }
     >
       <DialogContent>

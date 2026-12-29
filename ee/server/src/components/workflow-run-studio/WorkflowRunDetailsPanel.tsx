@@ -675,6 +675,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
     {
       title: t('runDetails.logs.columns.level', { defaultValue: 'Level' }),
       dataIndex: 'level',
+      keep: 2,
       width: '120px',
       render: (_value: unknown, log: WorkflowRunLogRecord) => (
         <Badge className={STATUS_STYLES[log.level] ?? 'bg-gray-100 text-gray-600'}>
@@ -685,6 +686,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
     {
       title: t('runDetails.logs.columns.message', { defaultValue: 'Message' }),
       dataIndex: 'message',
+      keep: 1,
       sortable: false,
       render: (_value: unknown, log: WorkflowRunLogRecord) => (
         <div className="min-w-[18rem] max-w-[28rem]">
@@ -700,6 +702,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
     {
       title: t('runDetails.logs.columns.step', { defaultValue: 'Step' }),
       dataIndex: 'step_path',
+      keep: 3,
       width: '180px',
       render: (_value: unknown, log: WorkflowRunLogRecord) => (
         <div className="max-w-[12rem] break-all text-xs text-gray-500">{log.step_path ?? emptyValueLabel}</div>
@@ -708,6 +711,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
     {
       title: t('runDetails.logs.columns.event', { defaultValue: 'Event' }),
       dataIndex: 'event_name',
+      keep: 4,
       width: '180px',
       render: (_value: unknown, log: WorkflowRunLogRecord) => (
         <div className="max-w-[12rem] break-all text-xs text-gray-500">{log.event_name ?? emptyValueLabel}</div>
@@ -716,6 +720,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
     {
       title: t('runDetails.logs.columns.correlation', { defaultValue: 'Correlation' }),
       dataIndex: 'correlation_key',
+      keep: 5,
       width: '180px',
       render: (_value: unknown, log: WorkflowRunLogRecord) => (
         <div className="max-w-[12rem] break-all text-xs text-gray-500">{log.correlation_key ?? emptyValueLabel}</div>
@@ -735,6 +740,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
     {
       title: t('runDetails.audit.columns.operation', { defaultValue: 'Operation' }),
       dataIndex: 'operation',
+      keep: 1,
       width: '140px',
       render: (_value: unknown, record: WorkflowAuditLogRecord) => (
         <div className="whitespace-nowrap text-xs text-gray-700">{record.operation}</div>
@@ -743,6 +749,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
     {
       title: t('runDetails.audit.columns.user', { defaultValue: 'User' }),
       dataIndex: 'user_id',
+      keep: 2,
       width: '220px',
       render: (_value: unknown, record: WorkflowAuditLogRecord) => {
         if (!record.user_id) {
@@ -770,6 +777,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
     {
       title: t('runDetails.audit.columns.details', { defaultValue: 'Details' }),
       dataIndex: 'details',
+      keep: 3,
       sortable: false,
       render: (_value: unknown, record: WorkflowAuditLogRecord) => (
         record.details ? (
@@ -799,7 +807,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
 
   const stepTimelineColumns: ColumnDefinition<WorkflowRunStepRecord>[] = useMemo(() => [
     {
-      title: t('runDetails.stepTimeline.columns.stepPath', { defaultValue: 'Step Path' }),
+      title: t('runDetails.stepTimeline.columns.stepPath', { defaultValue: 'Step path' }),
       dataIndex: 'step_path',
       width: '260px',
       render: (_value: unknown, step: WorkflowRunStepRecord) => (
@@ -809,6 +817,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
     {
       title: t('runDetails.stepTimeline.columns.type', { defaultValue: 'Type' }),
       dataIndex: 'definition_step_id',
+      keep: 4,
       width: '130px',
       render: (_value: unknown, step: WorkflowRunStepRecord) => (
         <div className="text-xs text-gray-500">
@@ -819,6 +828,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
     {
       title: t('runDetails.stepTimeline.columns.status', { defaultValue: 'Status' }),
       dataIndex: 'status',
+      keep: 1,
       width: '150px',
       render: (_value: unknown, step: WorkflowRunStepRecord) => (
         <Badge className={STATUS_STYLES[step.status] ?? 'bg-gray-100 text-gray-600'}>
@@ -829,18 +839,21 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
     {
       title: t('runDetails.stepTimeline.columns.attempt', { defaultValue: 'Attempt' }),
       dataIndex: 'attempt',
+      keep: 6,
       width: '100px',
       render: (_value: unknown, step: WorkflowRunStepRecord) => step.attempt,
     },
     {
       title: t('runDetails.stepTimeline.columns.duration', { defaultValue: 'Duration' }),
       dataIndex: 'duration_ms',
+      keep: 3,
       width: '120px',
       render: (_value: unknown, step: WorkflowRunStepRecord) => formatDurationMs(step.duration_ms),
     },
     {
-      title: t('runDetails.stepTimeline.columns.nextRetry', { defaultValue: 'Next Retry' }),
+      title: t('runDetails.stepTimeline.columns.nextRetry', { defaultValue: 'Next retry' }),
       dataIndex: ['step_id', 'next_retry'],
+      keep: 7,
       width: '160px',
       render: (_value: unknown, step: WorkflowRunStepRecord) => (
         <div className="text-xs text-gray-500">
@@ -851,6 +864,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
     {
       title: t('runDetails.stepTimeline.columns.started', { defaultValue: 'Started' }),
       dataIndex: 'started_at',
+      keep: 5,
       width: '180px',
       render: (_value: unknown, step: WorkflowRunStepRecord) => (
         <div className="whitespace-nowrap">{formatDateTime(step.started_at)}</div>
@@ -859,6 +873,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
     {
       title: t('runDetails.stepTimeline.columns.error', { defaultValue: 'Error' }),
       dataIndex: 'error_json',
+      keep: 2,
       sortable: false,
       render: (_value: unknown, step: WorkflowRunStepRecord) => {
         const displayError = stepDisplayErrorsByPath.get(step.step_path);
@@ -872,6 +887,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
     {
       title: t('runDetails.stepTimeline.columns.action', { defaultValue: 'Action' }),
       dataIndex: ['step_id', 'action'],
+      keep: 'always',
       width: '110px',
       sortable: false,
       render: (_value: unknown, step: WorkflowRunStepRecord) => (
@@ -1246,7 +1262,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
         <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
           <div>
             <div className="text-sm font-semibold text-gray-800">
-              {t('runDetails.stepTimeline.title', { defaultValue: 'Step Timeline' })}
+              {t('runDetails.stepTimeline.title', { defaultValue: 'Step timeline' })}
             </div>
             <div className="text-xs text-gray-500">
               {t('runDetails.stepTimeline.description', {
@@ -1324,7 +1340,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
         <Card className="p-4 space-y-4">
           <div>
             <div className="text-sm font-semibold text-gray-800">
-              {t('runDetails.stepDetails.title', { defaultValue: 'Step Details' })}
+              {t('runDetails.stepDetails.title', { defaultValue: 'Step details' })}
             </div>
             <div className="text-xs text-gray-500">{selectedStep.step_path}</div>
           </div>
@@ -1367,21 +1383,21 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
             </div>
             <div>
               <div className="text-xs text-gray-500">
-                {t('runDetails.stepDetails.nodeTypeLabel', { defaultValue: 'Node Type' })}
+                {t('runDetails.stepDetails.nodeTypeLabel', { defaultValue: 'Node type' })}
               </div>
               <div className="text-gray-800">{stepTypeById.get(selectedStep.definition_step_id) ?? emptyValueLabel}</div>
             </div>
             <div>
               <div className="text-xs text-gray-500">
                 {t('runDetails.stepDetails.definitionStepIdLabel', {
-                  defaultValue: 'Definition Step ID',
+                  defaultValue: 'Definition step ID',
                 })}
               </div>
               <div className="font-mono text-xs text-gray-700">{selectedStep.definition_step_id}</div>
             </div>
             <div>
               <div className="text-xs text-gray-500">
-                {t('runDetails.stepDetails.nextRetryLabel', { defaultValue: 'Next Retry' })}
+                {t('runDetails.stepDetails.nextRetryLabel', { defaultValue: 'Next retry' })}
               </div>
               <div className="text-gray-800">
                 {formatDateTime(retryWaitsByStep.get(selectedStep.step_path)?.timeout_at ?? null)}
@@ -1421,7 +1437,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
           {stepWaits.length > 0 && (
             <div>
               <div className="text-sm font-medium text-gray-700">
-                {t('runDetails.waitHistory.title', { defaultValue: 'Wait History' })}
+                {t('runDetails.waitHistory.title', { defaultValue: 'Wait history' })}
               </div>
               <div className="mt-2 space-y-2">
                 {stepWaits.map((wait) => (
@@ -1475,7 +1491,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
 
           <div>
             <div className="text-sm font-medium text-gray-700">
-              {t('runDetails.envelope.title', { defaultValue: 'Envelope Data' })}
+              {t('runDetails.envelope.title', { defaultValue: 'Envelope data' })}
             </div>
             <div className="text-xs text-gray-500">
               {t('runDetails.envelope.description', {
@@ -1528,7 +1544,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
 
           <div>
             <div className="text-sm font-medium text-gray-700">
-              {t('runDetails.invocations.title', { defaultValue: 'Action Invocations' })}
+              {t('runDetails.invocations.title', { defaultValue: 'Action invocations' })}
             </div>
             {hasRedactions && (
               <div className="text-xs text-amber-600 mt-1">
@@ -1619,7 +1635,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
 
           <div className="min-w-0 max-w-full">
             <div className="text-sm font-medium text-gray-700">
-              {t('runDetails.logs.title', { defaultValue: 'Run Logs' })}
+              {t('runDetails.logs.title', { defaultValue: 'Run logs' })}
             </div>
             <div className="text-xs text-gray-500">
               {t('runDetails.logs.description', {
@@ -1707,7 +1723,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
           {canAdmin && (
             <div>
               <div className="text-sm font-medium text-gray-700">
-                {t('runDetails.audit.title', { defaultValue: 'Audit Trail' })}
+                {t('runDetails.audit.title', { defaultValue: 'Audit trail' })}
               </div>
               <div className="text-xs text-gray-500">
                 {t('runDetails.audit.description', {
@@ -1720,7 +1736,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
                   variant="outline"
                   onClick={handleAuditExport}
                 >
-                  {t('runDetails.actions.exportAuditCsv', { defaultValue: 'Export Audit CSV' })}
+                  {t('runDetails.actions.exportAuditCsv', { defaultValue: 'Export audit CSV' })}
                 </Button>
               </div>
               <div className="mt-3">
@@ -1764,7 +1780,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
         <Card className="p-4 space-y-4">
           <div>
             <div className="text-sm font-medium text-gray-700">
-              {t('runDetails.audit.title', { defaultValue: 'Audit Trail' })}
+              {t('runDetails.audit.title', { defaultValue: 'Audit trail' })}
             </div>
             <div className="text-xs text-gray-500">
               {t('runDetails.audit.description', {
@@ -1777,7 +1793,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
                 variant="outline"
                 onClick={handleAuditExport}
               >
-                {t('runDetails.actions.exportAuditCsv', { defaultValue: 'Export Audit CSV' })}
+                {t('runDetails.actions.exportAuditCsv', { defaultValue: 'Export audit CSV' })}
               </Button>
             </div>
             <div className="mt-3">
@@ -1819,7 +1835,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
       <ConfirmationDialog
         id="workflow-run-cancel-confirm"
         isOpen={confirmAction === 'cancel'}
-        title={t('runDetails.dialogs.cancelTitle', { defaultValue: 'Cancel Workflow Run' })}
+        title={t('runDetails.dialogs.cancelTitle', { defaultValue: 'Cancel workflow run' })}
         message={(
           <div className="space-y-3">
             <p>
@@ -1845,7 +1861,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
       <ConfirmationDialog
         id="workflow-run-replay-confirm"
         isOpen={confirmAction === 'replay'}
-        title={t('runDetails.dialogs.replayTitle', { defaultValue: 'Replay Workflow Run' })}
+        title={t('runDetails.dialogs.replayTitle', { defaultValue: 'Replay workflow run' })}
         message={(
           <div className="space-y-3">
             <p>

@@ -7,9 +7,11 @@ import { Panel, PanelGroup, PanelResizeHandle } from 'react-resizable-panels';
 import { Alert, AlertDescription, AlertTitle } from '@alga-psa/ui/components/Alert';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
 import { CustomTabs } from '@alga-psa/ui/components/CustomTabs';
+import { useTabCrumb } from '@alga-psa/ui/components/RecordCrumb';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import ClientNameCell from '@alga-psa/ui/components/ClientNameCell';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { DEFAULT_SENDER_SELECTION } from '@alga-psa/email/senderSelection';
 import { listSelectableSenders } from '@alga-psa/email/senderActions';
@@ -22,6 +24,8 @@ import {
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
+import { ListPage } from '@alga-psa/ui/components/ListToolbar';
+import { PageHeaderActions } from '@alga-psa/ui/components/PageHeaderActions';
 import { MoreVertical, Edit, Send, Copy, Download, Trash2, RefreshCw, Bell, FileText, XCircle, FilePenLine } from 'lucide-react';
 import { REVISABLE_QUOTE_STATUSES, type ColumnDefinition, type IQuoteDocumentTemplate, type IQuoteListItem, type QuoteStatus } from '@alga-psa/types';
 import { listQuotes, downloadQuotePdf, deleteQuote, duplicateQuote, sendQuote, resendQuote, sendQuoteReminder, createQuoteRevision } from '../../../actions/quoteActions';
@@ -111,30 +115,36 @@ const QuoteSubTabContent: React.FC<QuoteSubTabContentProps> = ({
     {
       title: t('common.columns.client', { defaultValue: 'Client' }),
       dataIndex: 'client_name',
+      keep: 1,
       render: (value, record) => <ClientNameCell clientName={value as string | null | undefined} clientId={record.client_id} logoUrl={record.logoUrl ?? null} />,
     },
     {
       title: t('common.columns.title', { defaultValue: 'Title' }),
       dataIndex: 'title',
+      keep: 4,
     },
     {
       title: t('common.columns.total', { defaultValue: 'Total' }),
       dataIndex: 'total_amount',
+      keep: 2,
       render: (value: number, record: IQuoteListItem) => formatCurrency(Number(value ?? 0) / 100, record.currency_code || 'USD'),
     },
     {
       title: t('common.columns.status', { defaultValue: 'Status' }),
       dataIndex: 'status',
+      keep: 3,
       render: (value: string | null | undefined) => <QuoteStatusBadge status={(value || 'draft') as QuoteStatus} />,
     },
     {
       title: t('common.columns.date', { defaultValue: 'Date' }),
       dataIndex: 'quote_date',
+      keep: 5,
       render: (value: string | null | undefined) => value ? formatCalendarDate(value) : '—',
     },
     {
       title: t('common.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'quote_id',
+      keep: 'always',
       width: '5%',
       render: (_: unknown, record: IQuoteListItem) => {
         const status = record.status as QuoteStatus;
@@ -168,7 +178,7 @@ const QuoteSubTabContent: React.FC<QuoteSubTabContentProps> = ({
                     id={`send-quote-${record.quote_id}-menu-item`}
                   >
                     <Send className="h-4 w-4" />
-                    {t('common.actions.sendToClient', { defaultValue: 'Send to Client' })}
+                    {t('common.actions.sendToClient', { defaultValue: 'Send to client' })}
                   </DropdownMenuItem>
                 )}
                 {status === 'sent' && (
@@ -188,7 +198,7 @@ const QuoteSubTabContent: React.FC<QuoteSubTabContentProps> = ({
                     id={`remind-quote-${record.quote_id}-menu-item`}
                   >
                     <Bell className="h-4 w-4" />
-                    {t('common.actions.sendReminder', { defaultValue: 'Send Reminder' })}
+                    {t('common.actions.sendReminder', { defaultValue: 'Send reminder' })}
                   </DropdownMenuItem>
                 )}
                 <DropdownMenuItem
@@ -237,7 +247,7 @@ const QuoteSubTabContent: React.FC<QuoteSubTabContentProps> = ({
 
   if (filteredByStatus.length === 0) {
     return (
-      <div className="rounded-md border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
+      <div className="rounded-md border border-dashed border-border p-card text-center text-sm text-muted-foreground">
         {t('quotesTab.empty.byCategory', { defaultValue: 'No quotes in this category.' })}
       </div>
     );
@@ -246,9 +256,9 @@ const QuoteSubTabContent: React.FC<QuoteSubTabContentProps> = ({
   return (
     <PanelGroup direction="horizontal" className="min-h-[600px]">
       <Panel defaultSize={60} minSize={30} onResize={() => setTableKey((prev) => prev + 1)}>
-        <div className="space-y-3 pr-1">
+        <div className="space-y-head pe-label">
           {clientOptions.length > 1 && (
-            <div className="flex flex-col gap-1 text-sm font-medium text-foreground">
+            <div className="flex flex-col gap-label text-sm font-medium text-foreground">
               <label htmlFor={`quotes-client-filter-${subtab}`}>{t('quotesTab.filters.client', { defaultValue: 'Client' })}</label>
               <div className="w-fit min-w-[220px]">
                 <CustomSelect
@@ -282,7 +292,7 @@ const QuoteSubTabContent: React.FC<QuoteSubTabContentProps> = ({
       </PanelResizeHandle>
 
       <Panel defaultSize={40} minSize={25}>
-        <div className="pl-2">
+        <div className="ps-label">
           <QuotePreviewPanel
             key={`preview-${selectedQuoteId}`}
             quoteId={selectedQuoteId}
@@ -328,6 +338,15 @@ const QuotesTab: React.FC = () => {
   const isQuoteFormOpen = selectedQuoteId === 'new'
     || Boolean(selectedQuoteId && (selectedMode === 'edit' || selectedMode === 'detail'));
 
+  // Plain text for the top bar: the tabs themselves carry counts.
+  const tabCrumbs: Record<QuoteSubTab, string> = {
+    active: t('quotesTab.tabCrumbs.active', { defaultValue: 'Active' }),
+    sent: t('quotesTab.tabCrumbs.sent', { defaultValue: 'Sent' }),
+    closed: t('quotesTab.tabCrumbs.closed', { defaultValue: 'Closed' }),
+    approval: t('quotesTab.tabs.approval', { defaultValue: 'Approval queue' }),
+  };
+  useTabCrumb(isQuoteFormOpen ? null : tabCrumbs[activeSubTab]);
+
   useEffect(() => {
     if (!isQuoteFormOpen) {
       void loadData();
@@ -340,7 +359,9 @@ const QuotesTab: React.FC = () => {
       setQuoteSenders(result.senders);
       setQuoteEffectiveSenderAddress(result.effectiveSenderAddress);
       setQuoteSenderId(DEFAULT_SENDER_SELECTION);
-    }).catch((reason) => setError(reason instanceof Error ? reason.message : 'Could not load sender addresses.'));
+    }).catch((reason) => setError(reason instanceof Error ? reason.message : t('quoteForm.errors.loadSenders', {
+      defaultValue: 'Could not load sender addresses.',
+    })));
   }, [sendDialogState.isOpen]);
 
   const loadData = async (options?: { background?: boolean }) => {
@@ -525,7 +546,7 @@ const QuotesTab: React.FC = () => {
       setError(
         err instanceof Error
           ? err.message
-          : t('quoteDetail.errors.revise', { defaultValue: 'Failed to create quote revision.' }),
+          : t('quoteDetail.errors.revise', { defaultValue: 'Failed to create quote revision' }),
       );
     }
   };
@@ -614,9 +635,9 @@ const QuotesTab: React.FC = () => {
   if (isLoading) {
     return (
       <Card>
-        <div className="p-4">
+        <div className="p-card">
           <LoadingIndicator
-            className="py-12 text-muted-foreground"
+            className="text-muted-foreground"
             layout="stacked"
             spinnerProps={{ size: 'md' }}
             text={t('quotesTab.loading', { defaultValue: 'Loading quotes...' })}
@@ -628,18 +649,17 @@ const QuotesTab: React.FC = () => {
   }
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <h2 className="text-2xl font-bold">{t('quotesTab.title', { defaultValue: 'Quotes' })}</h2>
-        <div className="flex flex-wrap gap-2">
-          <Button id="quotes-new-quote" onClick={() => router.push('/msp/billing?tab=quotes&quoteId=new')}>
-            {t('common.actions.newQuote', { defaultValue: 'New Quote' })}
-          </Button>
-        </div>
-      </div>
+    <ListPage edge="shell">
+      <PageHeaderActions>
+        <CreateButton
+          id="quotes-new-quote"
+          onClick={() => router.push('/msp/billing?tab=quotes&quoteId=new')}
+          label={t('common.actions.newQuote', { defaultValue: 'New quote' })}
+        />
+      </PageHeaderActions>
 
       {error && (
-        <Alert variant="destructive" className="mb-4">
+        <Alert variant="destructive" className="mb-block">
           <AlertTitle>{t('quotesTab.title', { defaultValue: 'Quotes' })}</AlertTitle>
           <AlertDescription>{error}</AlertDescription>
         </Alert>
@@ -718,7 +738,7 @@ const QuotesTab: React.FC = () => {
             },
             {
               id: 'approval',
-              label: t('quotesTab.tabs.approval', { defaultValue: 'Approval Queue' }),
+              label: tabCrumbs.approval,
               content: <QuoteApprovalDashboard embedded />,
             },
           ]}
@@ -731,9 +751,9 @@ const QuotesTab: React.FC = () => {
         isOpen={deleteDialogState.isOpen}
         onClose={() => setDeleteDialogState({ isOpen: false, quoteId: null })}
         onConfirm={handleDeleteQuote}
-        title={t('quotesTab.dialogs.delete.title', { defaultValue: 'Delete Quote' })}
+        title={t('quotesTab.dialogs.delete.title', { defaultValue: 'Delete quote' })}
         message={t('quotesTab.dialogs.delete.description', {
-          defaultValue: 'Are you sure you want to delete this quote? This action cannot be undone.',
+          defaultValue: 'This action cannot be undone.',
         })}
         confirmLabel={t('common.actions.delete', { defaultValue: 'Delete' })}
         cancelLabel={t('common.actions.cancel', { defaultValue: 'Cancel' })}
@@ -752,7 +772,7 @@ const QuotesTab: React.FC = () => {
         onClose={() => setSendDialogState({ isOpen: false, quoteId: null, clientId: null })}
         onConfirm={(payload) => void handleConfirmSendQuote(payload)}
       />
-    </div>
+    </ListPage>
   );
 };
 

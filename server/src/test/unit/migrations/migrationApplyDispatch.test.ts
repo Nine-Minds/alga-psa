@@ -29,6 +29,9 @@ let jobRow: MockJobRow;
 let fakeNowMs: number;
 let nowSequence: number;
 let unresolvedConflict: Record<string, unknown> | undefined;
+/** What the tenant is held for, by read. */
+let heldFor: Array<string | null>;
+let tenantReads: number;
 
 function nextDbTimestamp(): string {
   nowSequence += 1;
@@ -66,6 +69,9 @@ function makeQueryBuilder(tableName: string) {
     whereIn() {
       return builder;
     },
+    forShare() {
+      return builder;
+    },
     async distinct() {
       return jobRow.stagedType ? [{ entity_type: jobRow.stagedType }] : [];
     },
@@ -87,6 +93,10 @@ function makeQueryBuilder(tableName: string) {
       return builder;
     },
     async first() {
+      if (tableName === 'tenants') {
+        const target = { suspended_reason: heldFor[Math.min(tenantReads++, heldFor.length - 1)] };
+        return whereRecord.suspended_reason && whereRecord.suspended_reason !== target.suspended_reason ? undefined : target;
+      }
       if (tableName === 'migration_staged_records') {
         return whereRecord.planned_outcome === 'conflict' ? unresolvedConflict : null;
       }
@@ -135,6 +145,8 @@ describe('executeMigrationJob dispatch', () => {
     mocks.updateCalls.length = 0;
     mocks.failNextLinkUpdate = false;
     unresolvedConflict = undefined;
+    heldFor = [null];
+    tenantReads = 0;
     fakeNowMs = Date.parse('2026-12-07T12:00:00.000Z');
     nowSequence = 0;
     jobRow = {
@@ -149,13 +161,13 @@ describe('executeMigrationJob dispatch', () => {
     };
     mocks.getCurrentUser.mockResolvedValue({ tenant: 'tenant-1', user_id: 'user-1' });
     mocks.hasPermission.mockResolvedValue(true);
-    mocks.createTenantKnex.mockResolvedValue({
-      knex: {
-        fn: { now: () => 'database-now' },
-        // The reservation reads its timestamp token before it writes it.
-        raw: (sql: string) => ({ __raw: sql, rows: sql.includes('as token') ? [{ token: nextDbTimestamp() }] : [] }),
-      },
-    });
+    const knex = {
+      fn: { now: () => 'database-now' },
+      // The reservation reads its timestamp token before it writes it.
+      raw: (sql: string) => ({ __raw: sql, rows: sql.includes('as token') ? [{ token: nextDbTimestamp() }] : [] }),
+      transaction: (work: (trx: unknown) => Promise<unknown>) => work(knex),
+    };
+    mocks.createTenantKnex.mockResolvedValue({ knex });
     mocks.tenantDb.mockReturnValue({ table: (name: string) => makeQueryBuilder(name) });
     mocks.initializeJobRunner.mockResolvedValue(undefined);
     mocks.getJobRunner.mockResolvedValue({ scheduleJob: mocks.scheduleJob });
@@ -180,6 +192,19 @@ describe('executeMigrationJob dispatch', () => {
 
     expect(mocks.scheduleJob).not.toHaveBeenCalled();
     expect(jobRow.state).toBe('ready');
+  });
+
+  it.each([
+    ['before the run', ['amp_tenant_import']],
+    ['between the check and the queue', [null, 'amp_tenant_import']],
+  ])('refuses while a full import holds the tenant from %s', async (_, reasons) => {
+    heldFor = reasons;
+
+    await expect(executeMigrationJob('migration-1')).resolves.toEqual({ error: 'TENANT_IMPORT_ACTIVE' });
+
+    expect(mocks.scheduleJob).not.toHaveBeenCalled();
+    expect(mocks.updateCalls).toEqual([]);
+    expect(jobRow).toMatchObject({ state: 'ready', job_id: null, queued_at: null });
   });
 
   it('schedules the migration payload and records/returns the runner job ID', async () => {

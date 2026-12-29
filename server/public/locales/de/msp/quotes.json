@@ -19,7 +19,6 @@
       "requestChanges": "Änderungen anfordern",
       "resend": "Erneut senden",
       "revise": "Überarbeiten",
-      "save": "Speichern",
       "saveQuote": "Angebot speichern",
       "saveTemplate": "Vorlage speichern",
       "send": "Schicken",
@@ -71,7 +70,6 @@
     "states": {
       "generating": "Generieren...",
       "loading": "Laden...",
-      "saving": "Speichern...",
       "sending": "Senden..."
     }
   },
@@ -85,6 +83,11 @@
       "approval": "Genehmigungswarteschlange",
       "closed": "Geschlossen ({{count}})",
       "sent": "Gesendet ({{count}})"
+    },
+    "tabCrumbs": {
+      "active": "Aktiv",
+      "sent": "Gesendet",
+      "closed": "Geschlossen"
     },
     "filters": {
       "allClients": "Alle Kunden",
@@ -140,7 +143,6 @@
       "convertToInvoice": "In Rechnung umwandeln",
       "createNewRevision": "Neue Revision erstellen",
       "sendQuote": "Angebot senden",
-      "saving": "Wird gespeichert…",
       "saveTemplate": "Vorlage speichern",
       "saveQuote": "Angebot speichern",
       "requestApproval": "Genehmigung anfordern",
@@ -246,7 +248,8 @@
       "save": "Angebot konnte nicht gespeichert werden",
       "saveFailed": "Das Speichern des Angebots ist fehlgeschlagen",
       "workflowAction": "{{action}} fehlgeschlagen",
-      "removeItem": "Angebotsposition konnte nicht entfernt werden"
+      "removeItem": "Angebotsposition konnte nicht entfernt werden",
+      "loadSenders": "Absenderadressen konnten nicht geladen werden."
     },
     "loading": "Angebotsformular wird geladen...",
     "notices": {
@@ -267,7 +270,8 @@
     "validation": {
       "clientRequired": "Kunde ist erforderlich",
       "titleRequired": "Der Titel ist erforderlich, es sei denn, es wird aus einer Vorlage erstellt",
-      "priceRequired": "Geben Sie vor dem Speichern einen expliziten Preis für {{item}} in der Angebotswährung ein. Geben Sie 0 ein, wenn null beabsichtigt ist."
+      "priceRequired": "Geben Sie vor dem Speichern einen expliziten Preis für {{item}} in der Angebotswährung ein. Geben Sie 0 ein, wenn null beabsichtigt ist.",
+      "unnamedItem": "diese Position"
     },
     "header": {
       "editTemplate": "Angebotsvorlage bearbeiten",
@@ -278,10 +282,8 @@
       "quoteTotalLabel": "Angebotsgesamtbetrag"
     },
     "breadcrumb": {
-      "billing": "Abrechnung",
-      "quoteTemplates": "Angebotsvorlagen",
-      "quotes": "Angebote",
-      "newQuote": "Neues Angebot"
+      "newQuote": "Neues Angebot",
+      "newQuoteTemplate": "Neue Angebotsvorlage"
     },
     "subtitle": {
       "template": "Vorlage · {{description}}",
@@ -330,7 +332,7 @@
       "mixBoth": "wiederkehrend und einmalig",
       "mixRecurring": "wiederkehrend",
       "mixOneTime": "einmalig",
-      "addLocation": "+ Standort hinzufügen",
+      "addLocation": "Standort hinzufügen",
       "fromTemplate": "+ Aus Vorlage"
     },
     "locations": {
@@ -362,8 +364,12 @@
     },
     "footer": {
       "savedAgo": "Änderungen gespeichert · {{ago}}",
-      "saving": "Wird gespeichert…",
-      "unsaved": "Nicht gespeicherte Änderungen"
+      "unsaved": "Nicht gespeicherte Änderungen",
+      "justNow": "gerade eben",
+      "minutesAgo_one": "vor {{count}} Min.",
+      "minutesAgo_other": "vor {{count}} Min.",
+      "hoursAgo_one": "vor {{count}} Std.",
+      "hoursAgo_other": "vor {{count}} Std."
     },
     "sidebar": {
       "quoteTotal": "Angebotsgesamtbetrag",
@@ -514,6 +520,37 @@
         "description": "Angebot über E-Mail-Link angesehen",
         "descriptionWithRecipient": "Angebot von {{email}} über E-Mail-Link angesehen",
         "type": "Über E-Mail-Link angesehen"
+      },
+      "types": {
+        "created": "Erstellt",
+        "updated": "Aktualisiert",
+        "createdRevision": "Revision erstellt",
+        "createdFromQuote": "Aus einem Angebot erstellt",
+        "duplicated": "Dupliziert",
+        "statusChanged": "Status geändert",
+        "superseded": "Ersetzt",
+        "sent": "Gesendet",
+        "resent": "Erneut gesendet",
+        "reminderSent": "Erinnerung gesendet",
+        "approvalSubmitted": "Zur Genehmigung eingereicht",
+        "approved": "Genehmigt",
+        "changesRequested": "Änderungen angefordert",
+        "accepted": "Angenommen",
+        "rejected": "Abgelehnt",
+        "cancelled": "Storniert",
+        "expired": "Abgelaufen",
+        "converted": "Umgewandelt",
+        "convertedToContract": "In Vertrag umgewandelt",
+        "convertedToInvoice": "In Rechnung umgewandelt",
+        "convertedToSalesOrder": "In Kundenauftrag umgewandelt",
+        "convertedInvoiceDeleted": "Umgewandelte Rechnung gelöscht",
+        "addedAsMaterials": "Als Materialien hinzugefügt",
+        "signerConfirmationClaimed": "Bestätigung an Unterzeichner wird gesendet",
+        "signerConfirmationSent": "Bestätigung an Unterzeichner gesendet",
+        "signerConfirmationFailed": "Bestätigung an Unterzeichner fehlgeschlagen",
+        "imagesLeftOut": "Bilder ausgelassen",
+        "viewed": "Angesehen",
+        "contractDeleted": "Umgewandelter Vertrag gelöscht"
       }
     }
   },
@@ -527,7 +564,7 @@
       "remove": "Entfernen"
     },
     "billingMethods": {
-      "fixed": "Behoben",
+      "fixed": "Fest",
       "hourly": "Stündlich",
       "perUnit": "Pro Einheit",
       "usage": "Nutzungsbasiert"
@@ -554,7 +591,9 @@
       "service": "Service",
       "setPrice": "Preis festlegen",
       "taxable": "Steuerpflichtig",
-      "ungroupedItems": "Nicht gruppierte Elemente"
+      "ungroupedItems": "Nicht gruppierte Elemente",
+      "itemCount_one": "{{count}} Artikel",
+      "itemCount_other": "{{count}} Artikel"
     },
     "placeholders": {
       "phaseSection": "z.B. Entdeckung, Einführung, fortlaufend",
@@ -582,7 +621,7 @@
         "specificService": "auf einen bestimmten Service"
       },
       "types": {
-        "fixed": "Behoben",
+        "fixed": "Fest",
         "percentage": "Prozentsatz"
       }
     },
@@ -601,7 +640,7 @@
       "quoteWideHint": "Rabatte gelten für das gesamte Angebot und sind daher keinem Standort zugeordnet.",
       "removeGroup": "Standort entfernen",
       "subtotal": "Standort-Zwischensumme",
-      "addLocationButton": "+ Standort hinzufügen",
+      "addLocationButton": "Standort hinzufügen",
       "needMoreLocations": "Dieser Kunde hat nur einen aktiven Standort. Fügen Sie in den Kundeneinstellungen einen zweiten Standort hinzu, um Multi-Site-Angebote zu aktivieren.",
       "allLocationsInUse": "Jeder aktive Standort dieses Kunden hat auf diesem Angebot bereits eine Gruppe.",
       "emptyGroup": "Noch keine Positionen für diesen Standort."
@@ -680,7 +719,7 @@
       "billedViaSalesOrder": "Wird bei Erfüllung über Kundenauftrag {{soNumber}} abgerechnet",
       "converted": "Konvertiert",
       "discount": "Rabatt",
-      "fixed": "behoben",
+      "fixed": "fest",
       "monthlyTotal": "Monatssumme nach Rabatten",
       "notConverted": "Nicht konvertiert"
     },
@@ -716,7 +755,6 @@
   },
   "quoteApproval": {
     "title": "Angebotsfreigaben",
-    "description": "Überprüfen Sie Angebote, die auf die Genehmigung durch den Manager warten, bevor sie an Kunden gesendet werden können.",
     "settings": {
       "label": "Vor dem Versand ist eine Genehmigung erforderlich",
       "enabled": "Angebotsentwürfe müssen vor dem Absenden genehmigt werden.",
@@ -760,7 +798,7 @@
       "description": "Verwenden Sie „Als Vorlage speichern“ aus einem Angebot, um Ihre erste wiederverwendbare Vorlage zu erstellen."
     },
     "actions": {
-      "createQuoteFromTemplate": "Angebot aus Vorlage erstellen",
+      "createQuoteFromTemplate": "Neues Angebot aus Vorlage",
       "delete": "Löschen",
       "editTemplate": "Vorlage bearbeiten",
       "templateActions": "Vorlagenaktionen"
@@ -859,7 +897,16 @@
       "shape": "Form",
       "renderFailed": "Rendern fehlgeschlagen.",
       "shapeFailed": "Formung fehlgeschlagen.",
-      "shapingFailed": "Formung fehlgeschlagen."
+      "shapingFailed": "Formung fehlgeschlagen.",
+      "severities": {
+        "error": "Fehler"
+      },
+      "statuses": {
+        "idle": "Wartet",
+        "running": "Läuft",
+        "success": "Erfolgreich",
+        "error": "Fehler"
+      }
     },
     "tabs": {
       "code": "Code",
@@ -874,12 +921,8 @@
   },
   "templatesPage": {
     "title": "Angebotslayouts",
-    "description": "Entwerfen Sie die Layouts, die zum Rendern von Angebots-PDFs und Vorschauen verwendet werden.",
     "actions": {
       "openMenu": "Menü öffnen"
-    },
-    "cards": {
-      "availableLayouts": "Verfügbare Layouts"
     },
     "dialogs": {
       "deleteConfirm": "Sind Sie sicher, dass Sie „{{name}}“ löschen möchten?"

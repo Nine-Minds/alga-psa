@@ -41,6 +41,7 @@ const h = vi.hoisted(() => {
 /** The lookups under test, each a spy so "never called" is a real assertion. */
 const lookups = vi.hoisted(() => ({
   listTicketFilterLocations: vi.fn(async () => []),
+  listTicketFilterContactGroups: vi.fn(async () => []),
   getBoardListStats: vi.fn(async () => ({})),
   getBoardIdentities: vi.fn(async () => []),
   canManageTicketViewDefaults: vi.fn(async () => true),
@@ -64,6 +65,7 @@ vi.mock('../actions/board-actions/boardActions', h.autoMock({
 }));
 vi.mock('../actions/clientLookupActions', h.autoMock({
   listTicketFilterLocations: lookups.listTicketFilterLocations,
+  listTicketFilterContactGroups: lookups.listTicketFilterContactGroups,
 }));
 vi.mock('../actions/ticketDisplaySettings', h.autoMock({
   canManageTicketViewDefaults: lookups.canManageTicketViewDefaults,
@@ -154,6 +156,7 @@ vi.mock('@alga-psa/ui/components/DatePicker', h.autoMock());
 vi.mock('@alga-psa/ui/components/ListToolbar', h.autoMock({
   LIST_FILTER_DENSITY_PRESETS: Array.from({ length: 11 }, () => ({})),
   useDebouncedValue: (value: unknown) => value,
+  ListPage: ({ children }: any) => <div>{children}</div>,
   ListCard: ({ children }: any) => <div>{children}</div>,
   ListToolbarSurface: ({ children }: any) => <div>{children}</div>,
   ListToolbarRow: ({ children }: any) => <div>{children}</div>,
@@ -273,6 +276,7 @@ describe('TicketingDashboard startup lookups', () => {
     await new Promise((resolve) => setTimeout(resolve, 20));
 
     expect(lookups.listTicketFilterLocations).not.toHaveBeenCalled();
+    expect(lookups.listTicketFilterContactGroups).not.toHaveBeenCalled();
     expect(lookups.getBoardListStats).not.toHaveBeenCalled();
     expect(lookups.getBoardIdentities).not.toHaveBeenCalled();
     expect(lookups.canManageTicketViewDefaults).not.toHaveBeenCalled();
@@ -284,6 +288,7 @@ describe('TicketingDashboard startup lookups', () => {
     renderDashboard(false);
 
     await waitFor(() => expect(lookups.listTicketFilterLocations).toHaveBeenCalled());
+    await waitFor(() => expect(lookups.listTicketFilterContactGroups).toHaveBeenCalled());
     await waitFor(() => expect(lookups.getBoardListStats).toHaveBeenCalled());
     await waitFor(() => expect(lookups.getBoardIdentities).toHaveBeenCalled());
     await waitFor(() => expect(lookups.canManageTicketViewDefaults).toHaveBeenCalled());

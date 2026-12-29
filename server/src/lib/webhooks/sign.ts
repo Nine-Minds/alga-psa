@@ -73,7 +73,8 @@ export function createWebhookMessageId(): string {
   return `msg_${crypto.randomBytes(24).toString('base64url')}`;
 }
 
-function decodeStandardWebhookSecret(secret: string): Buffer {
+/** Key bytes of a `whsec_` secret; throws when it is not one. */
+export function decodeStandardWebhookSecret(secret: string): Buffer {
   const key = Buffer.from(STANDARD_WEBHOOK_SECRET.exec(secret)?.[1] ?? '', 'base64');
   if (key.length < 24 || key.length > 64) {
     throw new Error('Webhook secret must be whsec_ followed by base64 of 24 to 64 bytes');

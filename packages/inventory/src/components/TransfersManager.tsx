@@ -3,12 +3,14 @@
 import React, { useState, useCallback } from 'react';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { LabelPrintDialog } from '@alga-psa/ui/components/labels/LabelPrintDialog';
+import { ListPage, ListPageActions, ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { usePageCreateShortcut, useDialogSubmitShortcut } from '@alga-psa/ui/keyboard-shortcuts';
 import {
@@ -381,21 +383,23 @@ export function TransfersManager({
 
   const columns: ColumnDefinition<IStockTransfer>[] = [
     { title: t('transfers.columns.from', 'From'), dataIndex: 'from_location_id', render: (v: any) => locationName(v) },
-    { title: t('transfers.columns.to', 'To'), dataIndex: 'to_location_id', render: (v: any) => locationName(v) },
+    { title: t('transfers.columns.to', 'To'), dataIndex: 'to_location_id', keep: 1, render: (v: any) => locationName(v) },
     {
       title: t('common.status', 'Status'),
       dataIndex: 'status',
+      keep: 2,
       render: (v: any) => (
         <Badge variant={STATUS_VARIANT[v] ?? 'secondary'} size="sm">
           {statusLabel(v)}
         </Badge>
       ),
     },
-    { title: t('transfers.columns.dispatched', 'Dispatched'), dataIndex: 'dispatched_at', render: (v: any) => formatDate(v) },
-    { title: t('transfers.columns.received', 'Received'), dataIndex: 'received_at', render: (v: any) => formatDate(v) },
+    { title: t('transfers.columns.dispatched', 'Dispatched'), dataIndex: 'dispatched_at', keep: 3, render: (v: any) => formatDate(v) },
+    { title: t('transfers.columns.received', 'Received'), dataIndex: 'received_at', keep: 4, render: (v: any) => formatDate(v) },
     {
       title: t('common.actions', 'Actions'),
       dataIndex: 'transfer_id',
+      keep: 'always',
       render: (_: any, rec: IStockTransfer) => (
         <div className="flex gap-2">
           <Button
@@ -432,23 +436,26 @@ export function TransfersManager({
   ];
 
   return (
-    <div className="p-6 space-y-4" id="transfers-page">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold">{t('transfers.title', 'Transfers')}</h1>
-        <div className="flex gap-2">
-          <Button
-            id="transfers-load-list-button"
-            variant="outline"
-            onClick={openLoadList}
-            disabled={loadListOpening}
-          >
-            {t('transfers.loadList', 'Load list')}
-          </Button>
-          <Button id="transfers-add-button" onClick={openCreate}>
-            {t('transfers.dispatchTransfer', 'Dispatch Transfer')}
-          </Button>
-        </div>
-      </div>
+    <ListPage edge="shell" id="transfers-page">
+      <ListPageHeading
+        title={t('transfers.title', 'Transfers')}
+        actions={
+          <ListPageActions
+            id="transfers"
+            secondary={[{
+              id: 'transfers-load-list-button',
+              label: t('transfers.loadList', 'Load list'),
+              onSelect: openLoadList,
+              disabled: loadListOpening,
+            }]}
+            primary={
+              <Button id="transfers-add-button" onClick={openCreate}>
+                {t('transfers.dispatchTransfer', 'Dispatch transfer')}
+              </Button>
+            }
+          />
+        }
+      />
 
       <DataTable id="transfers-table" data={transfers} columns={columns} />
 
@@ -470,7 +477,7 @@ export function TransfersManager({
       <Dialog
         isOpen={dialogOpen}
         onClose={() => setDialogOpen(false)}
-        title={t('transfers.dispatchTransfer', 'Dispatch Transfer')}
+        title={t('transfers.dispatchTransfer', 'Dispatch transfer')}
         id="transfer-dialog"
       >
         <div className="space-y-4 p-1">
@@ -496,9 +503,7 @@ export function TransfersManager({
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <label className="block text-sm font-medium">{t('transfers.linesLabel', 'Lines *')}</label>
-              <Button id="transfer-add-line" variant="outline" size="sm" onClick={addLine}>
-                {t('transfers.addLine', 'Add Line')}
-              </Button>
+              <CreateButton id="transfer-add-line" variant="outline" size="sm" onClick={addLine} label={t('transfers.addLine', 'Add line')} />
             </div>
             {form.lines.map((line, idx) => (
               <div key={idx} className="flex items-end gap-2">
@@ -693,6 +698,6 @@ export function TransfersManager({
         confirmLabel={t('transfers.cancelTitle', 'Cancel transfer')}
         cancelLabel={t('transfers.keepTransfer', 'Keep transfer')}
       />
-    </div>
+    </ListPage>
   );
 }

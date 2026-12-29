@@ -35,6 +35,7 @@ import { CommentAudienceBadge } from './CommentAudienceControl';
 import type { ITicketExternalLinkView } from '../../actions/externalLinks/externalLinkActions';
 import { normalizeEmailAddress } from '@shared/lib/email/addressUtils';
 import { readCommentEmailRecipients } from '@shared/lib/tickets/commentEmailRecipientsCore';
+import { mailboxOwnerReplyRecipients } from '@shared/lib/tickets/mailboxOwnerReply';
 import { parseTicketRichTextContent } from '../../lib/ticketRichText';
 import { extractTicketRichTextPlainText } from '../../lib/ticketRichText';
 import { extractTicketRichTextHtml } from '../../lib/ticketRichTextHtml';
@@ -196,6 +197,9 @@ const CommentItem: React.FC<CommentItemProps> = ({
   onOpenTimeEntry,
 }) => {
   const isCompact = variant === 'compact';
+  // The hidden buttons share the name's line; at full height they pushed the text away from it.
+  const iconActionClass = isCompact ? 'h-5 w-7 p-0 [@media(pointer:coarse)]:h-control-xs' : undefined;
+  const textActionClass = isCompact ? 'h-5 px-2 [@media(pointer:coarse)]:h-control-xs' : undefined;
   // The client portal's read never carries these; hideInternalTab is the second lock.
   const timeEntries = hideInternalTab ? [] : conversation.time_entries ?? [];
   const { t } = useTranslation('features/tickets');
@@ -299,10 +303,15 @@ const CommentItem: React.FC<CommentItemProps> = ({
   // One-off Cc/Bcc for this single comment. Bcc is MSP-only: the client-portal
   // loaders and actions strip it before the comment ever reaches this render.
   const emailRecipientLines = useMemo(() => {
-    const recipients = readCommentEmailRecipients(conversation.metadata);
-    if (!recipients) return [] as Array<{ label: string; names: string }>;
-    const describe = (entry: { email: string; name?: string }) => entry.name || entry.email;
     const lines: Array<{ label: string; names: string }> = [];
+    // A reply the mailbox owner sent from their mail client. Stripped for client principals.
+    const sentTo = mailboxOwnerReplyRecipients(conversation.metadata);
+    if (sentTo.length > 0) {
+      lines.push({ label: t('conversation.sentTo', 'Sent to'), names: sentTo.join(', ') });
+    }
+    const recipients = readCommentEmailRecipients(conversation.metadata);
+    if (!recipients) return lines;
+    const describe = (entry: { email: string; name?: string }) => entry.name || entry.email;
     if (recipients.cc.length > 0) {
       lines.push({ label: t('conversation.cc', 'Cc'), names: recipients.cc.map(describe).join(', ') });
     }
@@ -403,11 +412,11 @@ const CommentItem: React.FC<CommentItemProps> = ({
     const timeZone = conversation.scheduled_publish_tz || getUserTimeZone();
     let date: Date;
     try {
-      if (!reschedulePublishAt) throw new Error('Choose a publication time');
+      if (!reschedulePublishAt) throw new Error(t('conversation.publishTimeRequired', 'Choose a publication time'));
       date = zonedWallTimeToUtc(dateToWallTimeString(reschedulePublishAt), timeZone);
-      if (date.getTime() <= Date.now()) throw new Error('Choose a future publication time');
+      if (date.getTime() <= Date.now()) throw new Error(t('conversation.publishTimeInPast', 'Choose a future publication time'));
     } catch (error) {
-      setRescheduleError(error instanceof Error ? error.message : 'Choose a valid publication time');
+      setRescheduleError(error instanceof Error ? error.message : t('conversation.publishTimeInvalid', 'Choose a valid publication time'));
       return;
     }
     setIsScheduleMutating(true);
@@ -450,7 +459,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
                 onCheckedChange={setIsInternalToggle}
               />
               <Label htmlFor={`${commentId}-edit-internal-toggle`}>
-                {isInternalToggle ? t('conversation.markedAsInternal', 'Marked as Internal') : t('conversation.markAsInternal', 'Mark as Internal')}
+                {isInternalToggle ? t('conversation.markedAsInternal', 'Marked as internal') : t('conversation.markAsInternal', 'Mark as internal')}
               </Label>
             </div>
           )}
@@ -462,7 +471,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
                 onCheckedChange={setIsResolutionToggle}
               />
               <Label htmlFor={`${commentId}-edit-resolution-toggle`}>
-                {isResolutionToggle ? t('conversation.markedAsResolution', 'Marked as Resolution') : t('conversation.markAsResolution', 'Mark as Resolution')}
+                {isResolutionToggle ? t('conversation.markedAsResolution', 'Marked as resolution') : t('conversation.markAsResolution', 'Mark as resolution')}
               </Label>
             </div>
           )}
@@ -479,18 +488,18 @@ const CommentItem: React.FC<CommentItemProps> = ({
 
         <div className="flex justify-end space-x-2 mt-1 min-w-0 max-w-full">
           <Button
-            id={`${commentId}-save-btn`}
-            onClick={handleSave}
-            disabled={false}
-          >
-            {t('conversation.save', 'Save')}
-          </Button>
-          <Button
             id={`${commentId}-cancel-btn`}
             variant="outline"
             onClick={onClose}
           >
             {t('conversation.cancel', 'Cancel')}
+          </Button>
+          <Button
+            id={`${commentId}-save-btn`}
+            onClick={handleSave}
+            disabled={false}
+          >
+            {t('common:actions.save')}
           </Button>
         </div>
       </div>
@@ -597,7 +606,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
       {...withDataAutomationId({ id: commentId })}
       className={`group/comment w-full max-w-full min-w-0 ${
         // Compact (timeline) entries are a left accent rule, not a boxed card.
-        isCompact ? 'border-l-2 rounded-r-md pl-3 pr-2 py-1.5 hover:bg-[rgb(var(--color-border-50))]' : 'rounded-lg border bg-white dark:bg-[rgb(var(--color-card))] p-2 mb-2 shadow-sm'
+        isCompact ? 'border-l-2 rounded-r-md pl-3 pr-2 py-[calc(var(--ui-space-comment)/2-3px)] hover:bg-[rgb(var(--color-border-50))]' : 'rounded-lg border bg-white dark:bg-[rgb(var(--color-card))] p-2 mb-2 shadow-sm'
       } ${
         accentBorderClassName ??
         'border-gray-200 dark:border-[rgb(var(--color-border-200))] hover:border-gray-300 dark:hover:border-[rgb(var(--color-border-300))]'
@@ -605,7 +614,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
         isSearchHighlighted ? 'search-highlight ring-2 ring-yellow-400 bg-yellow-50' : ''
       }`}
     >
-      <div className={`flex items-start min-w-0 max-w-full ${isCompact ? 'mb-0.5' : 'mb-1'}`}>
+      <div className={`flex items-start min-w-0 max-w-full ${isCompact ? '' : 'mb-1'}`}>
         <div className={isCompact ? 'mr-2' : 'mr-2'}>
           {/* Conditionally render SystemAvatar, UserAvatar or ContactAvatar */}
           {isSystemAuthor ? (
@@ -698,7 +707,9 @@ const CommentItem: React.FC<CommentItemProps> = ({
                   <span
                     {...withDataAutomationId({ id: `${commentId}-scheduled-badge` })}
                     className="rounded border border-[rgb(var(--badge-warning-border))] bg-[rgb(var(--badge-warning-bg))] px-2 py-0.5 text-xs font-medium text-[rgb(var(--badge-warning-text))]"
-                    title={`Publishes ${conversation.scheduled_publish_tz || 'UTC'}`}
+                    title={t('conversation.publishesTimeZone', 'Publishes {{timeZone}}', {
+                      timeZone: conversation.scheduled_publish_tz || 'UTC',
+                    })}
                   >
                     {t('conversation.scheduled', 'Scheduled')} · {t('conversation.publishes', 'Publishes')}{' '}
                     {formatDate(new Date(conversation.scheduled_publish_at), { dateStyle: 'medium', timeStyle: 'short' })}{' '}
@@ -724,8 +735,8 @@ const CommentItem: React.FC<CommentItemProps> = ({
                     size={isCompact ? 'icon' : 'sm'}
                     source={commentSource}
                     labels={{
-                      clientPortal: t('responseSource.clientPortal', 'Received via Client Portal'),
-                      inboundEmail: t('responseSource.inboundEmail', 'Received via Inbound Email'),
+                      clientPortal: t('responseSource.clientPortal', 'Received via client portal'),
+                      inboundEmail: t('responseSource.inboundEmail', 'Received via inbound email'),
                     }}
                   />
                 )}
@@ -838,7 +849,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
                     })}
                     {conversation.updated_at &&
                     new Date(conversation.updated_at).getTime() > new Date(conversation.created_at).getTime()
-                      ? ` (${t('conversation.edited', 'edited')})`
+                      ? ` (${t('conversation.edited', 'Edited')})`
                       : ''}
                   </span>
                 )}
@@ -861,7 +872,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
                         {formatDate(new Date(conversation.created_at), { dateStyle: 'medium', timeStyle: 'short' })}
                         {conversation.updated_at &&
                          new Date(conversation.updated_at).getTime() > new Date(conversation.created_at).getTime() &&
-                         ` (${t('conversation.edited', 'edited')})`}
+                         ` (${t('conversation.edited', 'Edited')})`}
                       </span>
                     )}
                   </p>
@@ -881,7 +892,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
               )}
             </div>
             {(canCopy || (onReply && !isDeleted) || canEdit || canDelete || (isCompact && onToggleReaction)) && (
-              <div className="c-actions space-x-2">
+              <div className={`c-actions ${isCompact ? 'flex space-x-0.5' : 'space-x-2'}`}>
                 {/* Compact: with no reactions yet, React lives in the hover toolbar. */}
                 {isCompact && onToggleReaction && conversation.comment_id && (reactions?.length ?? 0) === 0 ? (
                   <EmojiPickerPopover
@@ -892,6 +903,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
                       id={`${commentId}-add-reaction-button`}
                       variant="ghost"
                       size="sm"
+                      className={iconActionClass}
                       aria-label={tCommon('reactions.add', 'React')}
                     >
                       <SmilePlus className="w-4 h-4" />
@@ -904,6 +916,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
                       id={`copy-comment-${conversation.comment_id}-button`}
                       variant="ghost"
                       size="sm"
+                      className={iconActionClass}
                       onClick={() => void handleCopyComment()}
                       aria-label={copyCommentLabel}
                     >
@@ -920,6 +933,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
                     id={`reply-comment-${conversation.comment_id}-button`}
                     variant="ghost"
                     size="sm"
+                    className={iconActionClass}
                     onClick={() => onReply(conversation)}
                     aria-label={t('conversation.replyCommentAriaLabel', 'Reply to comment')}
                   >
@@ -930,10 +944,10 @@ const CommentItem: React.FC<CommentItemProps> = ({
                   <>
                     {conversation.publish_state === 'scheduled' && (
                       <>
-                        <Button id={`reschedule-comment-${conversation.comment_id}-button`} variant="ghost" size="sm" disabled={isScheduleMutating} onClick={() => { setScheduleError(null); setReschedulePublishAt(undefined); setRescheduleError(null); setIsRescheduleOpen(true); }} aria-label={t('conversation.rescheduleComment', 'Reschedule comment')}>
+                        <Button id={`reschedule-comment-${conversation.comment_id}-button`} variant="ghost" size="sm" className={textActionClass} disabled={isScheduleMutating} onClick={() => { setScheduleError(null); setReschedulePublishAt(undefined); setRescheduleError(null); setIsRescheduleOpen(true); }} aria-label={t('conversation.rescheduleComment', 'Reschedule comment')}>
                           {t('conversation.reschedule', 'Reschedule')}
                         </Button>
-                        <Button id={`cancel-scheduled-comment-${conversation.comment_id}-button`} variant="ghost" size="sm" disabled={isScheduleMutating} onClick={() => void handleCancelSchedule()} aria-label={t('conversation.cancelScheduledComment', 'Cancel scheduled comment')}>
+                        <Button id={`cancel-scheduled-comment-${conversation.comment_id}-button`} variant="ghost" size="sm" className={textActionClass} disabled={isScheduleMutating} onClick={() => void handleCancelSchedule()} aria-label={t('conversation.cancelScheduledComment', 'Cancel scheduled comment')}>
                           {t('conversation.cancel', 'Cancel')}
                         </Button>
                         {scheduleError && <p role="alert" className="text-sm text-[rgb(var(--color-accent-500))]">{scheduleError}</p>}
@@ -943,6 +957,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
                       id={`edit-comment-${conversation.comment_id}-button`}
                       variant="ghost"
                       size="sm"
+                      className={iconActionClass}
                       onClick={() => onEdit?.(conversation)}
                       aria-label={t('conversation.editCommentAriaLabel')}
                     >
@@ -952,6 +967,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
                       id={`delete-comment-${conversation.comment_id}-button`}
                       variant="ghost"
                       size="sm"
+                      className={iconActionClass}
                       onClick={() => onDelete?.(conversation)}
                       aria-label={t('conversation.deleteCommentAriaLabel')}
                     >
@@ -967,7 +983,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
                 {...withDataAutomationId({ id: `${commentId}-content` })}
                 className="mt-1 text-sm text-gray-500 opacity-70"
               >
-                [deleted]
+                {t('conversation.deletedPlaceholder', '[deleted]')}
               </div>
             ) : canEdit && isEditingThisComment ? (
               editorContent
@@ -977,8 +993,9 @@ const CommentItem: React.FC<CommentItemProps> = ({
                   className={`prose max-w-none w-full min-w-0 overflow-hidden break-words ${
                     isCompact
                       ? // Compact: shrink the editor's side-menu horizontal padding to the 4px
-                        // node-selection ring width (offset by -mx-1 so text keeps its x).
-                        'prose-sm mt-0.5 -mx-1 text-sm leading-snug [&_.bn-editor]:!px-1'
+                        // node-selection ring width (offset by -mx-1 so text keeps its x),
+                        // and count the 3px the editor puts above its first line.
+                        'prose-sm mt-[calc(var(--ui-space-comment-name)-3px)] -mx-1 text-sm leading-snug [&_.bn-editor]:!px-1'
                       : 'mt-1'
                   }`}
                   style={{ overflowWrap: 'anywhere' }}

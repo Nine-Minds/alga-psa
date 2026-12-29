@@ -44,6 +44,12 @@ vi.mock('../../../../../packages/clients/src/lib/billingHelpers.ts', () => ({
 // contract's currency before it mints the new line id. These tests assert the
 // line identity, not the money, so resolve to an empty base set rather than
 // teaching the fake trx below about the template amount tables.
+// This template line is monthly and so is the cycle it bills on, so the copy
+// needs no explicit answer.
+vi.mock('@alga-psa/shared/billingClients/clientCadenceLineFrequency', async (importOriginal) => ({
+  ...(await importOriginal<any>()),
+  getContractLineBillingCycle: async () => 'monthly',
+}));
 vi.mock('@alga-psa/shared/billingClients/templateAmounts', async (importOriginal) => ({
   ...(await importOriginal<any>()),
   resolveTemplateAmountsForContract: vi.fn(async () => ({
@@ -107,14 +113,6 @@ function createAddClientContractLineTrx(options?: { templateContractId?: string 
     first: vi.fn(async () => ({ owner_client_id: 'client-1' })),
   };
 
-  const ownerClientBuilder: any = {
-    join: vi.fn(() => ownerClientBuilder),
-    leftJoin: vi.fn(() => ownerClientBuilder),
-    where: vi.fn(() => ownerClientBuilder),
-    andWhere: vi.fn(() => ownerClientBuilder),
-    first: vi.fn(async () => ({ billing_cycle: 'monthly' })),
-  };
-
   const trx: any = vi.fn((table: string) => {
     if (table === 'client_contracts') {
       return clientContractsBuilder;
@@ -126,13 +124,6 @@ function createAddClientContractLineTrx(options?: { templateContractId?: string 
 
     if (table === 'contracts') {
       return contractsBuilder;
-    }
-
-    // The copy rule reads the owning client's billing cycle (contracts joined
-    // to clients): this template line is monthly and so is the client, so the
-    // copy needs no explicit answer.
-    if (table === 'contracts as ct') {
-      return ownerClientBuilder;
     }
 
     throw new Error(`Unexpected table ${table}`);

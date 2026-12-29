@@ -48,10 +48,10 @@ describe('Template + small components i18n wiring contract', () => {
     expect(source).toContain("const { t } = useTranslation('msp/billing');");
     expect(source).toContain("t('templateDesigner.propertyEditor.selectField', { defaultValue: 'Select a field' })");
     expect(source).toContain("t('templateDesigner.propertyEditor.content', { defaultValue: 'Content' })");
-    expect(source).toContain("t('templateDesigner.propertyEditor.dataField', { defaultValue: 'Data Field' })");
+    expect(source).toContain("t('templateDesigner.propertyEditor.dataField', { defaultValue: 'Data field' })");
     expect(source).toContain("t('templateDesigner.propertyEditor.width', { defaultValue: 'Width' })");
     expect(source).toContain("t('templateDesigner.propertyEditor.height', { defaultValue: 'Height' })");
-    expect(source).toContain("t('templateDesigner.propertyEditor.fontSize', { defaultValue: 'Font Size' })");
+    expect(source).toContain("t('templateDesigner.propertyEditor.fontSize', { defaultValue: 'Font size' })");
     expect(source).toContain("t('templateDesigner.propertyEditor.color', { defaultValue: 'Color' })");
 
     const pseudoKeys = [
@@ -75,14 +75,14 @@ describe('Template + small components i18n wiring contract', () => {
     );
 
     expect(source).toContain("const { t } = useTranslation('msp/billing');");
-    expect(source).toContain("t('templateDesigner.conditionalRules.title', { defaultValue: 'Conditional Display Rules' })");
-    expect(source).toContain("t('templateDesigner.conditionalRules.selectAction', { defaultValue: 'Select Action' })");
+    expect(source).toContain("t('templateDesigner.conditionalRules.title', { defaultValue: 'Conditional display rules' })");
+    expect(source).toContain("t('templateDesigner.conditionalRules.selectAction', { defaultValue: 'Select action' })");
     expect(source).toContain("t('templateDesigner.conditionalRules.show', { defaultValue: 'Show' })");
     expect(source).toContain("t('templateDesigner.conditionalRules.hide', { defaultValue: 'Hide' })");
     expect(source).toContain("t('templateDesigner.conditionalRules.format', { defaultValue: 'Format' })");
     expect(source).toContain("t('templateDesigner.conditionalRules.conditionPlaceholder', { defaultValue: 'Condition' })");
     expect(source).toContain("t('templateDesigner.conditionalRules.targetPlaceholder', { defaultValue: 'Target' })");
-    expect(source).toContain("t('templateDesigner.conditionalRules.addRule', { defaultValue: 'Add Rule' })");
+    expect(source).toContain("t('templateDesigner.conditionalRules.addRule', { defaultValue: 'Add rule' })");
 
     const pseudoKeys = [
       'templateDesigner.conditionalRules.title',

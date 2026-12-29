@@ -8,6 +8,15 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { Label } from '@alga-psa/ui/components/Label';
+import {
+  ListCard,
+  ListCardBody,
+  ListPage,
+  ListPageActions,
+  ListPageHeading,
+  ListToolbarRow,
+  ListToolbarSurface,
+} from '@alga-psa/ui/components/ListToolbar';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useCapability } from '@alga-psa/ui/hooks';
 import type { ColumnDefinition } from '@alga-psa/types';
@@ -71,16 +80,16 @@ export default function CoManagedOverview({ initialClientId, purchasePool, archi
           className="font-semibold text-[rgb(var(--color-primary-700))] hover:underline" href={hrefFor(row)}>
           {row.clientName ?? t('coManaged.overview.unnamed', { defaultValue: 'Client' })}</Link>
         : <span className="font-semibold">{row.clientName ?? t('coManaged.overview.unnamed', { defaultValue: 'Client' })}</span> },
-    { title: t('coManaged.overview.workspace', { defaultValue: 'Workspace' }), dataIndex: 'workspaceName', sortable: false,
+    { title: t('coManaged.overview.workspace', { defaultValue: 'Workspace' }), dataIndex: 'workspaceName', keep: 3, sortable: false,
       render: (value) => value ?? '—' },
-    { title: t('coManaged.overview.status', { defaultValue: 'Status' }), dataIndex: 'state', sortable: false,
+    { title: t('coManaged.overview.status', { defaultValue: 'Status' }), dataIndex: 'state', keep: 1, sortable: false,
       render: (_value, row) => <div>
         <span>{t(`coManaged.provisioning.states.${row.state}`, { defaultValue: row.state })}</span>
         {row.invitationExpired && <p className="text-muted-foreground">{t('coManaged.provisioning.invitationExpired')}</p>}
         {row.deliveryFailed && <p className="text-muted-foreground">{t('coManaged.provisioning.deliveryFailed')}</p>}
         {row.cleanupFailed && <p className="text-muted-foreground">{t('coManaged.provisioning.cleanupFailed')}</p>}
       </div> },
-    { title: t('coManaged.overview.seats', { defaultValue: 'Seats' }), dataIndex: 'seats', sortable: false,
+    { title: t('coManaged.overview.seats', { defaultValue: 'Seats' }), dataIndex: 'seats', keep: 2, sortable: false,
       render: (_value, row) => row.ended || row.state === 'cancelled'
         ? t('coManaged.client.seatsReleased', { defaultValue: 'Seats released' })
         : row.usedSeats != null
@@ -92,57 +101,64 @@ export default function CoManagedOverview({ initialClientId, purchasePool, archi
       </Button> : null },
   ];
 
-  return <div id="co-managed-overview" className="min-w-0 space-y-4">
-    <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
-      <div className="min-w-0 max-w-3xl flex-1">
-        <h1 className="text-3xl font-bold text-[rgb(var(--color-text-900))]">{t('coManaged.title')}</h1>
-        <p className="mt-1 text-sm text-[rgb(var(--color-text-500))]">{t('coManaged.description')}</p>
-      </div>
-      {(admitted || archiveHref) && <div className="flex shrink-0 flex-wrap items-center gap-2">
-        {admitted && <Button id="co-managed-overview-sla-priorities" variant="outline" size="sm" asChild>
-          <Link href="/msp/co-management/sla"><Gauge className="mr-2 h-4 w-4" />{t('coManaged.overview.slaPriorities', { defaultValue: 'SLA priority mappings' })}</Link>
-        </Button>}
-        {archiveHref && <Button id="co-managed-overview-archive" variant="ghost" size="sm" asChild>
-          <Link href={archiveHref}><Archive className="mr-2 h-4 w-4" />{t('coManaged.overview.archive', { defaultValue: 'Archive' })}</Link>
-        </Button>}
-      </div>}
-    </header>
-    {!admitted && <p id="co-managed-overview-readonly" role="status" className="text-sm text-[rgb(var(--color-text-600))]">
-      {t('coManaged.overview.readOnly', { defaultValue: 'Co-managed IT is read-only for this workspace. Existing relationships are shown; new setup is not available.' })}
-    </p>}
-    {purchasePool}
-    {!seatOpen && !purchasePool && capacity && <p id="co-managed-overview-capacity" role="status" className="text-sm text-[rgb(var(--color-text-600))]">
-      {t('coManaged.overview.capacity', { allocated: capacity.allocated, count: capacity.capacity,
-        defaultValue: '{{allocated}} of {{count}} co-managed seats allocated.' })}
-    </p>}
-    {admitted && initialClientId && <p>
-      <Link id="co-managed-overview-selected-client" className="text-primary underline"
-        href={`/msp/clients/${encodeURIComponent(initialClientId)}?tab=co-managed`}>
-        {t('coManaged.overview.openClient', { defaultValue: 'Set up co-managed IT for this client' })}
-      </Link>
-    </p>}
-    <section aria-labelledby="co-managed-overview-clients-heading" className="space-y-3 pt-2 pb-6">
-    <div className="flex flex-wrap items-end justify-between gap-3">
-      <h2 id="co-managed-overview-clients-heading" className="text-lg font-semibold text-[rgb(var(--color-text-900))]">
-        {t('coManaged.overview.clientsHeading', { defaultValue: 'Co-managed clients' })}</h2>
-      <div className="w-full max-w-sm">
-        <Label htmlFor="co-managed-overview-search" className="sr-only">{t('coManaged.overview.search', { defaultValue: 'Search clients' })}</Label>
-        <SearchInput id="co-managed-overview-search" className="w-full" maxLength={200} value={search}
-          placeholder={t('coManaged.overview.searchPlaceholder', { defaultValue: 'Search clients…' })}
-          onChange={(event) => { setSearch(event.target.value); setPage(1); }}
-          onClear={() => { setSearch(''); setPage(1); }} />
-      </div>
+  return <ListPage id="co-managed-overview">
+    <ListPageHeading
+      title={t('coManaged.title')}
+      subtitle={t('coManaged.description')}
+      actions={<ListPageActions
+        id="co-managed-overview"
+        secondary={[
+          ...(admitted ? [{ id: 'co-managed-overview-sla-priorities', icon: Gauge, href: '/msp/co-management/sla',
+            label: t('coManaged.overview.slaPriorities', { defaultValue: 'SLA priority mappings' }) }] : []),
+          ...(archiveHref ? [{ id: 'co-managed-overview-archive', icon: Archive, href: archiveHref,
+            label: t('coManaged.overview.archive', { defaultValue: 'Archive' }) }] : []),
+        ]}
+      />}
+    />
+    <div className="mb-block space-y-block empty:hidden">
+      {!admitted && <p id="co-managed-overview-readonly" role="status" className="text-sm text-[rgb(var(--color-text-600))]">
+        {t('coManaged.overview.readOnly', { defaultValue: 'Co-managed IT is read-only for this workspace. Existing relationships are shown; new setup is not available.' })}
+      </p>}
+      {purchasePool}
+      {!seatOpen && !purchasePool && capacity && <p id="co-managed-overview-capacity" role="status" className="text-sm text-[rgb(var(--color-text-600))]">
+        {t('coManaged.overview.capacity', { allocated: capacity.allocated, count: capacity.capacity,
+          defaultValue: '{{allocated}} of {{count}} co-managed seats allocated.' })}
+      </p>}
+      {admitted && initialClientId && <p>
+        <Link id="co-managed-overview-selected-client" className="text-primary underline"
+          href={`/msp/clients/${encodeURIComponent(initialClientId)}?tab=co-managed`}>
+          {t('coManaged.overview.openClient', { defaultValue: 'Set up co-managed IT for this client' })}
+        </Link>
+      </p>}
     </div>
-    {seatOpen && <CoManagedCombinedOverview search={search} admitted={admitted || seatCapability.admitted} showPool={!purchasePool}
-      onClearSearch={() => { setSearch(''); setPage(1); }} />}
-    {!seatOpen && <>
-    {error && <Alert variant="destructive"><AlertDescription id="co-managed-overview-error">
-      {t('coManaged.overview.loadError', { defaultValue: 'Could not load co-managed clients.' })}</AlertDescription></Alert>}
-    {!result && !error && <p role="status">{t('coManaged.loading')}</p>}
-    {result && result.rows.length === 0 && <CoManagedClientsEmpty search={search} onClearSearch={() => { setSearch(''); setPage(1); }} />}
-    {result && result.rows.length > 0 && <DataTable id="co-managed-client-overview" data={result.rows} columns={columns}
-      pagination currentPage={page} onPageChange={setPage} pageSize={PAGE_SIZE} totalItems={result.totalCount} />}
-    </>}
+    <section aria-labelledby="co-managed-overview-clients-heading">
+      <ListCard>
+        <ListToolbarSurface>
+          <ListToolbarRow className="justify-between">
+            <h2 id="co-managed-overview-clients-heading" className="text-lg font-semibold text-[rgb(var(--color-text-900))]">
+              {t('coManaged.overview.clientsHeading', { defaultValue: 'Co-managed clients' })}</h2>
+            <div className="w-full max-w-sm">
+              <Label htmlFor="co-managed-overview-search" className="sr-only">{t('coManaged.overview.search', { defaultValue: 'Search clients' })}</Label>
+              <SearchInput id="co-managed-overview-search" className="w-full" maxLength={200} value={search}
+                placeholder={t('coManaged.overview.searchPlaceholder', { defaultValue: 'Search clients…' })}
+                onChange={(event) => { setSearch(event.target.value); setPage(1); }}
+                onClear={() => { setSearch(''); setPage(1); }} />
+            </div>
+          </ListToolbarRow>
+        </ListToolbarSurface>
+        <ListCardBody>
+          {seatOpen && <CoManagedCombinedOverview search={search} admitted={admitted || seatCapability.admitted} showPool={!purchasePool}
+            onClearSearch={() => { setSearch(''); setPage(1); }} />}
+          {!seatOpen && <>
+          {error && <Alert variant="destructive"><AlertDescription id="co-managed-overview-error">
+            {t('coManaged.overview.loadError', { defaultValue: 'Could not load co-managed clients.' })}</AlertDescription></Alert>}
+          {!result && !error && <p role="status">{t('coManaged.loading')}</p>}
+          {result && result.rows.length === 0 && <CoManagedClientsEmpty search={search} onClearSearch={() => { setSearch(''); setPage(1); }} />}
+          {result && result.rows.length > 0 && <DataTable id="co-managed-client-overview" data={result.rows} columns={columns}
+            pagination currentPage={page} onPageChange={setPage} pageSize={PAGE_SIZE} totalItems={result.totalCount} />}
+          </>}
+        </ListCardBody>
+      </ListCard>
     </section>
-  </div>;
+  </ListPage>;
 }

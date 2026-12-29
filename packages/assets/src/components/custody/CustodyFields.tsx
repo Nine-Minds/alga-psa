@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { Plus, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import {
   CUSTODY_NEXT_ACTION_PARTIES,
   CUSTODY_PURPOSES,
@@ -11,6 +11,7 @@ import {
   type ICustodyLocationOption,
 } from '@alga-psa/types';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { Input } from '@alga-psa/ui/components/Input';
@@ -267,7 +268,7 @@ export function CustodyAccessoriesEditor({
               id={`${idPrefix}-accessory-${index}-remove`}
               type="button"
               variant="ghost"
-              className="h-8 w-8 p-0"
+              className="h-control w-control p-0"
               onClick={() => onChange(value.filter((_, i) => i !== index))}
             >
               <span className="sr-only">{t('custody.fields.removeAccessory', { defaultValue: 'Remove accessory' })}</span>
@@ -275,16 +276,14 @@ export function CustodyAccessoriesEditor({
             </Button>
           </div>
         ))}
-        <Button
+        <CreateButton
           id={`${idPrefix}-add-accessory`}
           type="button"
           variant="outline"
           size="sm"
           onClick={() => onChange([...value, { label: '', quantity: 1 }])}
-        >
-          <Plus className="mr-1 h-4 w-4" />
-          {t('custody.fields.addAccessory', { defaultValue: 'Add accessory' })}
-        </Button>
+          label={t('custody.fields.addAccessory', { defaultValue: 'Add accessory' })}
+        />
       </div>
     </div>
   );

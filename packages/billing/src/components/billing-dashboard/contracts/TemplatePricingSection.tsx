@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import CurrencyPicker from '@alga-psa/ui/components/CurrencyPicker';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
@@ -155,7 +156,7 @@ export function TemplatePricingSection({ templateId, reloadToken }: TemplatePric
                                 disabled={busy}
                                 onClick={() => void save(currency)}
                               >
-                                {t('common.actions.save', { defaultValue: 'Save' })}
+                                {t('common:actions.save')}
                               </Button>
                               <Button
                                 id={`template-pricing-remove-${currency}`}
@@ -215,9 +216,13 @@ export function TemplatePricingSection({ templateId, reloadToken }: TemplatePric
                 placeholder={t('templateDetail.pricing.addCurrency', { defaultValue: 'Add currency' })}
               />
             </div>
-            <Button id="template-pricing-add-btn" variant="outline" disabled={!newCurrency || busy} onClick={addCurrency}>
-              {t('templateDetail.pricing.addCurrency', { defaultValue: 'Add currency' })}
-            </Button>
+            <CreateButton
+              id="template-pricing-add-btn"
+              variant="outline"
+              disabled={!newCurrency || busy}
+              onClick={addCurrency}
+              label={t('templateDetail.pricing.addCurrency', { defaultValue: 'Add currency' })}
+            />
           </div>
         )}
       </CardContent>

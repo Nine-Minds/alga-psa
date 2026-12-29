@@ -216,7 +216,7 @@ export function useContractLinePresetSelection({
         return {
           ...service,
           service_name: serviceDetails?.service_name || t('addLines.services.unknownService', {
-            defaultValue: 'Unknown Service',
+            defaultValue: 'Unknown service',
           }),
           default_rate: serviceDetails?.default_rate ?? null,
         };

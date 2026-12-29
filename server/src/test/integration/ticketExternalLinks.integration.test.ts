@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
+import { setContactGroups } from '../../../test-utils/contactGroups';
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../test-utils/dbConfig';
 
 const dbRef = vi.hoisted(() => ({
@@ -297,7 +298,8 @@ describe('ticket external system links', () => {
         tenant, group_id: groupId, board_id: fixture.boardId,
       });
       await scopedDbFor(tenant).table('contacts').where({ contact_name_id: otherFixture.contactId })
-        .update({ client_id: fixture.clientId, portal_visibility_group_id: groupId });
+        .update({ client_id: fixture.clientId });
+      await setContactGroups(db, tenant, otherFixture.contactId, groupId);
       userRef.user = denied;
       expect(isReturnedActionError(await getClientTicketDetails(ticketId))).toBe(true);
       userRef.user = allowed;

@@ -72,6 +72,7 @@ const ContractLineCard: React.FC<{
   formatServiceCountLabel: (count: number) => string;
   formatContractLineType: (value: string) => string;
   billingTimingLabel: string;
+  inactiveLabel: string;
   editLabel?: string;
   onEditLine?: () => void;
   includedServicesLabel: string;
@@ -101,6 +102,7 @@ const ContractLineCard: React.FC<{
   formatServiceCountLabel,
   formatContractLineType,
   billingTimingLabel,
+  inactiveLabel,
   editLabel,
   onEditLine,
   includedServicesLabel,
@@ -115,6 +117,7 @@ const ContractLineCard: React.FC<{
   reportPeriodCountLabel,
   onStartLegacyTransition,
 }) => {
+  const { t } = useTranslation('msp/contracts');
   // The server resolves every Fixed line's amount with the shared valuation —
   // the rate the engine would bill this period, including an active pricing
   // schedule — so a line header can never disagree with the contract's monthly
@@ -127,11 +130,13 @@ const ContractLineCard: React.FC<{
   const headerAmountCents = hasProductMembers
     ? (line.recurring_amount ?? null)
     : (line.recurring_amount ?? line.base_rate);
-  // A client-cadence line bills once per CLIENT billing period; the engine never
-  // reads its stored frequency, so the row states the cycle it is billed on.
+  // A client-cadence line bills once per CLIENT billing period, or per period of
+  // its billing profile's own cycle; the engine never reads its stored
+  // frequency, so the row states the cycle it is billed on.
+  const clientCadenceCycle = line.profile_billing_cycle ?? clientBillingCycle;
   const billedFrequency =
-    (line.cadence_owner ?? 'client') === 'client' && clientBillingCycle
-      ? clientBillingCycle
+    (line.cadence_owner ?? 'client') === 'client' && clientCadenceCycle
+      ? clientCadenceCycle
       : line.billing_frequency;
   return (
     <div className="border border-[rgb(var(--color-border-200))] rounded-lg overflow-hidden">
@@ -150,6 +155,11 @@ const ContractLineCard: React.FC<{
               <Badge variant={getTypeBadgeVariant(line.contract_line_type)} className="text-xs">
                 {formatContractLineType(line.display_kind ?? line.contract_line_type)}
               </Badge>
+              {line.is_active === false && (
+                <Badge variant="default-muted" className="text-xs" data-testid={`overview-line-inactive-${line.contract_line_id}`}>
+                  {inactiveLabel}
+                </Badge>
+              )}
               <span>•</span>
               <span>{formatFrequencyLabel(billedFrequency)}</span>
               <span>•</span>
@@ -300,8 +310,12 @@ const ContractLineCard: React.FC<{
                       second, separate amount. */}
                   {service.custom_rate !== null && !billedPerUnit(service) && (
                     <span className="font-medium text-[rgb(var(--color-text-700))]">
-                      {formatCurrencyCents(service.custom_rate, currencyCode)}
-                      {line.contract_line_type === 'Hourly' && '/hr'}
+                      {line.contract_line_type === 'Hourly'
+                        ? t('contractOverview.lines.hourlyRate', {
+                            amount: formatCurrencyCents(service.custom_rate, currencyCode),
+                            defaultValue: '{{amount}}/hr',
+                          })
+                        : formatCurrencyCents(service.custom_rate, currencyCode)}
                       {line.contract_line_type === 'Usage' && service.unit_of_measure && `/${service.unit_of_measure}`}
                     </span>
                   )}
@@ -411,7 +425,7 @@ export const ContractOverview: React.FC<ContractOverviewProps> = ({
       ? t('contractOverview.lines.serviceCountOne', { count, defaultValue: '{{count}} service' })
       : t('contractOverview.lines.serviceCountOther', { count, defaultValue: '{{count}} services' })
   ), [t]);
-  const includedServicesLabel = t('contractOverview.lines.includedServices', { defaultValue: 'Included Services' });
+  const includedServicesLabel = t('contractOverview.lines.includedServices', { defaultValue: 'Included services' });
   const noServicesConfiguredLabel = t('contractOverview.lines.noServicesConfigured', { defaultValue: 'No services configured' });
   const billedOnRecordedUsageLabel = t('contractOverview.lines.billedOnRecordedUsage', { defaultValue: 'Billed on recorded usage' });
   const billedOnPeriodCountLabel = t('contractOverview.lines.billedOnPeriodCount', {
@@ -505,7 +519,7 @@ export const ContractOverview: React.FC<ContractOverviewProps> = ({
       <CardHeader className="pb-3">
         <CardTitle className="text-base font-semibold flex items-center gap-2">
           <Layers3 className="h-4 w-4 text-indigo-600" />
-          {t('contractOverview.title', { defaultValue: "What's Included" })}
+          {t('contractOverview.title', { defaultValue: "What's included" })}
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -515,7 +529,7 @@ export const ContractOverview: React.FC<ContractOverviewProps> = ({
           <div className="bg-success/10 border border-success/30 rounded-lg p-3">
             <div className="flex items-center gap-2 text-sm text-success mb-1">
               <Coins className="h-4 w-4" />
-              <span>{t('contractOverview.stats.estimatedMonthlyValue', { defaultValue: 'Est. Monthly Value' })}</span>
+              <span>{t('contractOverview.stats.estimatedMonthlyValue', { defaultValue: 'Est. monthly value' })}</span>
             </div>
             <div className="text-xl font-bold text-foreground">
               {overview.totalEstimatedMonthlyValue !== null ? (
@@ -537,10 +551,10 @@ export const ContractOverview: React.FC<ContractOverviewProps> = ({
           <div className="bg-muted border border-[rgb(var(--color-border-200))] rounded-lg p-3">
             <div className="flex items-center gap-2 text-sm text-muted-foreground mb-1">
               <Layers3 className="h-4 w-4" />
-              <span>{t('contractOverview.stats.contractLines', { defaultValue: 'Contract Lines' })}</span>
+              <span>{t('contractOverview.stats.contractLines', { defaultValue: 'Contract lines' })}</span>
             </div>
             <div className="text-xl font-bold text-[rgb(var(--color-text-900))]">
-              {overview.contractLines.length}
+              {overview.contractLines.filter((line) => line.is_active !== false).length}
             </div>
             {onNavigateToLines && (
               <button
@@ -566,7 +580,7 @@ export const ContractOverview: React.FC<ContractOverviewProps> = ({
           <div className="bg-muted border border-[rgb(var(--color-border-200))] rounded-lg p-3">
             <div className="flex items-center gap-2 text-sm text-muted-foreground mb-1">
               <Package className="h-4 w-4" />
-              <span>{t('contractOverview.stats.totalServices', { defaultValue: 'Total Services' })}</span>
+              <span>{t('contractOverview.stats.totalServices', { defaultValue: 'Total services' })}</span>
             </div>
             <div className="text-xl font-bold text-[rgb(var(--color-text-900))]">
               {overview.serviceCount}
@@ -594,7 +608,7 @@ export const ContractOverview: React.FC<ContractOverviewProps> = ({
         {overview.contractLines.length > 0 ? (
           <div className="space-y-2">
             <div className="text-sm font-medium text-[rgb(var(--color-text-700))] flex items-center justify-between">
-              <span>{t('contractOverview.stats.contractLines', { defaultValue: 'Contract Lines' })}</span>
+              <span>{t('contractOverview.stats.contractLines', { defaultValue: 'Contract lines' })}</span>
               {overview.contractLines.length > 3 && (
                 <button
                   type="button"
@@ -628,6 +642,7 @@ export const ContractOverview: React.FC<ContractOverviewProps> = ({
                   formatServiceCountLabel={formatServiceCountLabel}
                   formatContractLineType={formatContractLineType}
                   billingTimingLabel={getContractLineBillingTimingLabel(t, line.contract_line_type, line.billing_timing)}
+                  inactiveLabel={t('contractLines.inactive', { defaultValue: 'Inactive' })}
                   editLabel={t('common.actions.edit', { defaultValue: 'Edit' })}
                   onEditLine={onEditLine && !isReadOnly ? () => onEditLine(line.contract_line_id) : undefined}
                   includedServicesLabel={includedServicesLabel}
@@ -662,7 +677,7 @@ export const ContractOverview: React.FC<ContractOverviewProps> = ({
                 onClick={onNavigateToLines}
                 className="mt-3 text-sm text-blue-600 hover:text-blue-800 font-medium"
               >
-                {t('contractOverview.lines.addContractLines', { defaultValue: 'Add Contract Lines' })} →
+                {t('contractOverview.lines.addContractLines', { defaultValue: 'Add contract lines' })} →
               </button>
             )}
           </div>

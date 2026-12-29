@@ -4,8 +4,8 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import useSWR, { useSWRConfig } from 'swr';
 import { toast } from 'react-hot-toast';
-import { Plus } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
@@ -198,18 +198,21 @@ export const SoftwareInventoryTab: React.FC<SoftwareInventoryTabProps> = ({ asse
       {
         title: t('softwareInventoryTab.table.version', { defaultValue: 'Version' }),
         dataIndex: 'version',
+        keep: 1,
         sortable: false,
         render: (value: string | null) => <span className="text-gray-500">{value || unknownValue}</span>,
       },
       {
         title: t('softwareInventoryTab.table.publisher', { defaultValue: 'Publisher' }),
         dataIndex: 'publisher',
+        keep: 2,
         sortable: false,
         render: (value: string | null) => <span className="text-gray-500">{value || unknownValue}</span>,
       },
       {
-        title: t('softwareInventoryTab.table.installDate', { defaultValue: 'Install Date' }),
+        title: t('softwareInventoryTab.table.installDate', { defaultValue: 'Install date' }),
         dataIndex: 'install_date',
+        keep: 3,
         sortable: false,
         // A DATE column has no time of day: format the calendar day itself, so
         // it never shifts a day for a viewer west of UTC. The value reaches the
@@ -224,6 +227,7 @@ export const SoftwareInventoryTab: React.FC<SoftwareInventoryTabProps> = ({ asse
     return [...base, {
       title: t('softwareInventoryTab.table.actions', { defaultValue: 'Actions' }),
       dataIndex: 'software_id',
+      keep: 'always',
       sortable: false,
       render: (_value: string, record: Row) => (
         <div className="flex items-center gap-2">
@@ -254,18 +258,15 @@ export const SoftwareInventoryTab: React.FC<SoftwareInventoryTabProps> = ({ asse
   return (
     <Card>
       <CardHeader className="flex flex-row items-center justify-between space-y-0">
-        <CardTitle>{t('softwareInventoryTab.title', { defaultValue: 'Software Inventory' })}</CardTitle>
+        <CardTitle>{t('softwareInventoryTab.title', { defaultValue: 'Software inventory' })}</CardTitle>
         {canUpdate && (
-          <Button
+          <CreateButton
             id="asset-software-add"
             variant="outline"
             size="xs"
-            className="flex items-center gap-2"
             onClick={() => { setEditing(null); setDialogMode('add'); }}
-          >
-            <Plus size={14} />
-            {t('softwareInventoryTab.actions.add', { defaultValue: 'Add software' })}
-          </Button>
+            label={t('softwareInventoryTab.actions.add', { defaultValue: 'Add software' })}
+          />
         )}
       </CardHeader>
       <CardContent>
@@ -327,7 +328,7 @@ export const SoftwareInventoryTab: React.FC<SoftwareInventoryTabProps> = ({ asse
 
         <div className="mt-4 text-xs text-gray-400 text-right">
           {t('softwareInventoryTab.totalItems', {
-            defaultValue: 'Total Items: {{count}}',
+            defaultValue: 'Total items: {{count}}',
             count: total
           })}
         </div>

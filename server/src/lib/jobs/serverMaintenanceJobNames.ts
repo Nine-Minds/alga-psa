@@ -25,6 +25,8 @@ export const SERVER_MAINTENANCE_JOBS = {
   boardUnassignedEscalationSweep: 'board-unassigned-escalation-sweep',
   // Outbound AlgaPay sync engine (shared CE + EE; dark no-op when unconfigured or unconnected).
   algapaySync: 'algapay-sync',
+  // Deletes expired webhook subscriptions and those whose MCP owner is inactive or gone.
+  cleanupExpiredWebhookSubscriptions: 'cleanup-expired-webhook-subscriptions',
   // Marketplace subscription renewal-window scan (EE-only; inert no-op in CE and for tenants with no rules).
   marketplaceRenewalWindowScan: 'marketplace-renewal-window-scan',
   // Registered by registerCoManagedUploadCleanup (gated on the `co-managed` capability); inert when it is off.

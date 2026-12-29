@@ -19,7 +19,6 @@ const PUBLISHED_WRITERS: Record<string, string> = {
   'packages/clients/src/actions/clientActions.ts': 'trackContactUpdates',
   'packages/onboarding/src/actions/onboarding-actions/onboardingActions.ts': 'trackContactUpdates',
   'packages/portal-shared/src/actions/portalInvitationActions.ts': 'queueContactCreated',
-  'packages/tickets/src/actions/ticketImportActions.ts': 'queueContactCreated',
   'packages/marketing/src/lib/capture.ts': 'queueContactUpdated',
   'packages/client-portal/src/actions/client-portal-actions/clientUserActions.ts': 'trackContactUpdates',
   'server/src/lib/api/services/ContactService.ts': 'CONTACT_UPDATED',
@@ -43,7 +42,6 @@ const SILENT_WRITERS: Record<string, string> = {
   'ee/temporal-workflows/src/db/co-managed-provisioning-cleanup.ts': 'abandoned co-managed provisioning removes every row of the never-activated customer tenant, including its webhooks',
   'packages/clients/src/actions/contact-actions/contactNoteActions.ts': 'only sets notes_document_id (internal document link), not a contact attribute exposed by the webhook contract',
   'packages/documents/src/actions/documentActions.ts': 'clears notes_document_id when the notes document is deleted (internal link)',
-  'packages/client-portal/src/actions/client-portal-actions/visibilityGroupActions.ts': 'portal_visibility_group_id is portal access configuration, not a contact attribute',
   'packages/db/src/lib/clientPortalAdminFlag.ts': 'is_client_admin mirrors the client portal Admin role (portal access configuration, derived from user_roles); the role write it runs alongside is what publishes contact.updated',
   'packages/clients/src/actions/inboundTicketDestinationActions.ts': 'inbound_ticket_defaults_id is email-routing configuration, not a contact attribute',
   'packages/integrations/src/actions/email-actions/inboundTicketDefaultsActions.ts': 'detaches routing defaults from contacts when a defaults row is deleted (configuration cleanup)',
@@ -96,13 +94,14 @@ function insertersOfContacts(): string[] {
  * scope-projected duplicate check, insert, `contact.created`) and never inserts contacts itself.
  */
 const ACTOR_CREATE_PATHS: Record<string, { call: string; min: number }> = {
-  'packages/clients/src/actions/contact-actions/contactActions.tsx': { call: 'createContactAs(trx', min: 3 },
-  // Records import: the actor is the user who started it, loaded again by the worker for every batch.
+  'packages/clients/src/actions/contact-actions/contactActions.tsx': { call: 'createContactAs(trx', min: 2 },
+  // Background CSV import: the actor is the user who started it, loaded again by the worker for every batch.
   'packages/clients/src/lib/recordsImport/contactRowImporter.ts': { call: 'createContactAs(trx', min: 1 },
   'packages/clients/src/actions/queryActions.ts': { call: 'findOrCreateContactAs(trx', min: 1 },
   'packages/integrations/src/actions/clientLookupActions.ts': { call: 'findOrCreateContactAs(trx', min: 1 },
   'server/src/lib/api/services/ContactService.ts': { call: 'createContactAs(', min: 1 },
-  'packages/tickets/src/actions/ticketImportActions.ts': { call: 'createContactAs(', min: 1 },
+  // Background CSV import, like the contact importer above.
+  'packages/tickets/src/lib/recordsImport/ticketImportReferences.ts': { call: 'createContactAs(trx', min: 1 },
   'shared/workflow/runtime/actions/businessOperations/contacts.ts': { call: 'createContactAs(', min: 2 },
   // Operator completion of a pending 3CX contact: the admin's `withAuth` user (telephonyActions) is the actor.
   'ee/packages/threecx/src/lib/pendingContact.ts': { call: 'createContactAs(trx', min: 1 },
@@ -163,7 +162,8 @@ describe('contacts writer classification', () => {
 
   it('addContact, createClientContact and the CSV import create through the create command, which publishes contact.created after commit', () => {
     const src = read('packages/clients/src/actions/contact-actions/contactActions.tsx');
-    expect(src.match(/createContactAs\(trx/g)).toHaveLength(3);
+    expect(src.match(/createContactAs\(trx/g)).toHaveLength(2);
+    expect(read('packages/clients/src/lib/recordsImport/contactRowImporter.ts')).not.toMatch(/ContactModel\.createContact\(/);
     expect(src).not.toMatch(/ContactModel\.createContact\(/);
     expect(read('shared/models/contactCreateCommand.ts')).toContain('queueContactCreated(trx');
   });

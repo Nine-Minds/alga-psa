@@ -5,6 +5,7 @@ import { fromMinorUnits } from '@alga-psa/core';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useBillingFrequencyOptions, useFormatBillingFrequency } from '@alga-psa/billing/hooks/useBillingEnumOptions';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { Input } from '@alga-psa/ui/components/Input';
 import { UnitOfMeasureInput } from '@alga-psa/ui/components/UnitOfMeasureInput';
@@ -16,6 +17,7 @@ import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import type { CatalogPickerItem } from '../../../actions/serviceActions';
 import ServiceCatalogPicker from '../contracts/ServiceCatalogPicker';
 import { QuoteLineImage } from './QuoteLineImage';
+import { quoteBillingMethodLabel } from './quoteBillingMethodLabel';
 import LocationPicker from '../locations/LocationPicker';
 import LocationAddress from '../locations/LocationAddress';
 import {
@@ -272,7 +274,6 @@ function computeMarkupPercent(
 const UNGROUPED_PHASE_KEY = '__ungrouped__';
 
 const getPhaseKey = (phase?: string | null): string => phase?.trim() || UNGROUPED_PHASE_KEY;
-const getPhaseLabel = (phase?: string | null): string => phase?.trim() || 'Ungrouped Items';
 
 /**
  * Discounts are deliberately never sited, so a band holding nothing but
@@ -344,21 +345,6 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
     (): QuotePhaseSection[] => buildPhaseSections(items),
     [items]
   );
-
-  const formatBillingMethod = (billingMethod?: DraftQuoteItem['billing_method'] | null): string => {
-    switch (billingMethod) {
-      case 'fixed':
-        return t('quoteLineItems.billingMethods.fixed', { defaultValue: 'Fixed' });
-      case 'hourly':
-        return t('quoteLineItems.billingMethods.hourly', { defaultValue: 'Hourly' });
-      case 'usage':
-        return t('quoteLineItems.billingMethods.usage', { defaultValue: 'Usage Based' });
-      case 'per_unit':
-        return t('quoteLineItems.billingMethods.perUnit', { defaultValue: 'Per Unit' });
-      default:
-        return billingMethod ?? '—';
-    }
-  };
 
   const formatMoney = (minorUnits: number): string => (
     formatCurrency(fromMinorUnits(minorUnits || 0, undefined, currencyCode), currencyCode)
@@ -580,7 +566,7 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
             {!isDiscount && (
               <div className="space-y-1">
                 <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                  {t('quoteLineItems.labels.phaseSection', { defaultValue: 'Phase / Section' })}
+                  {t('quoteLineItems.labels.phaseSection', { defaultValue: 'Phase / section' })}
                 </div>
                 <PhaseSectionInput
                   id={`quote-line-phase-${item.local_id}`}
@@ -604,7 +590,7 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
             </span>
           ) : (
             <>
-              {formatBillingMethod(item.billing_method)}
+              {quoteBillingMethodLabel(item.billing_method, t) ?? '—'}
               {item.is_recurring && item.billing_frequency ? (
                 <div className="mt-2 text-xs text-muted-foreground">
                   {formatBillingFrequency(item.billing_frequency)}
@@ -787,12 +773,22 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
               onClick={() => toggleSection(sectionKey)}
             >
               <div>
-                <div className="text-sm font-semibold text-foreground">{section.label}</div>
+                <div className="text-sm font-semibold text-foreground">
+                  {section.label || t('quoteLineItems.labels.ungroupedItems', { defaultValue: 'Ungrouped items' })}
+                </div>
                 <div className="text-xs text-muted-foreground">
-                  {section.items.length} {section.items.length === 1 ? 'item' : 'items'}
+                  {t('quoteLineItems.labels.itemCount', {
+                    count: section.items.length,
+                    defaultValue_one: '{{count}} item',
+                    defaultValue_other: '{{count}} items',
+                  })}
                 </div>
               </div>
-              <span className="text-sm text-muted-foreground">{isCollapsed ? 'Expand' : 'Collapse'}</span>
+              <span className="text-sm text-muted-foreground">{isCollapsed ? t('quoteLineItems.actions.expand', {
+                defaultValue: 'Expand',
+              }) : t('quoteLineItems.actions.collapse', {
+                defaultValue: 'Collapse',
+              })}</span>
             </button>
 
             {!isCollapsed ? (
@@ -805,7 +801,7 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
                       <th className="px-3 py-2 font-medium">{t('quoteLineItems.columns.billing', { defaultValue: 'Billing' })}</th>
                       <th className="px-3 py-2 font-medium">{t('quoteLineItems.columns.flags', { defaultValue: 'Flags' })}</th>
                       <th className="px-3 py-2 font-medium">{t('quoteLineItems.columns.quantity', { defaultValue: 'Qty' })}</th>
-                      <th className="px-3 py-2 font-medium">{t('quoteLineItems.columns.unitPrice', { defaultValue: 'Unit Price' })}</th>
+                      <th className="px-3 py-2 font-medium">{t('quoteLineItems.columns.unitPrice', { defaultValue: 'Unit price' })}</th>
                       <th className="px-3 py-2 font-medium">{t('quoteLineItems.columns.total', { defaultValue: 'Total' })}</th>
                       <th className="px-3 py-2 font-medium">{t('quoteLineItems.columns.actions', { defaultValue: 'Actions' })}</th>
                     </tr>
@@ -938,32 +934,41 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
   return (
     <section className="space-y-4 rounded-lg border border-border bg-background/40 p-4">
       <div className="space-y-3">
-        <h3 className="text-base font-semibold">{t('quoteLineItems.title', { defaultValue: 'Line Items' })}</h3>
+        <h3 className="text-base font-semibold">{t('quoteLineItems.title', { defaultValue: 'Line items' })}</h3>
         {!showLocationGroups && renderServicePicker(defaultLocation?.location_id ?? null, 'root')}
         <div className="flex flex-wrap items-center gap-2">
-          <Button
-            id="quote-line-toggle-discount"
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => setIsDiscountOpen(!isDiscountOpen)}
-            disabled={disabled}
-          >
-            {isDiscountOpen
-              ? t('quoteLineItems.actions.hideDiscount', { defaultValue: 'Hide Discount' })
-              : t('quoteLineItems.actions.addDiscount', { defaultValue: 'Add Discount' })}
-          </Button>
-          {onAddLocationGroup ? (
+          {isDiscountOpen ? (
             <Button
+              id="quote-line-toggle-discount"
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setIsDiscountOpen(false)}
+              disabled={disabled}
+            >
+              {t('quoteLineItems.actions.hideDiscount', { defaultValue: 'Hide discount' })}
+            </Button>
+          ) : (
+            <CreateButton
+              id="quote-line-toggle-discount"
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setIsDiscountOpen(true)}
+              disabled={disabled}
+              label={t('quoteLineItems.actions.addDiscount', { defaultValue: 'Add discount' })}
+            />
+          )}
+          {onAddLocationGroup ? (
+            <CreateButton
               id="quote-line-add-location"
               type="button"
               variant="outline"
               size="sm"
               onClick={() => onAddLocationGroup()}
               disabled={disabled || locations.length < 2 || allLocationsInUse}
-            >
-              {t('quoteLineItems.locations.addLocationButton', { defaultValue: '+ Add location' })}
-            </Button>
+              label={t('quoteLineItems.locations.addLocationButton', { defaultValue: 'Add location' })}
+            />
           ) : null}
         </div>
         {onAddLocationGroup && locations.length < 2 ? (
@@ -1061,9 +1066,13 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
               })}
             </div>
           )}
-          <Button id="quote-line-add-discount" type="button" onClick={() => { handleAddDiscount(); setIsDiscountOpen(false); }} disabled={disabled}>
-            {t('quoteLineItems.actions.addDiscount', { defaultValue: 'Add Discount' })}
-          </Button>
+          <CreateButton
+            id="quote-line-add-discount"
+            type="button"
+            onClick={() => { handleAddDiscount(); setIsDiscountOpen(false); }}
+            disabled={disabled}
+            label={t('quoteLineItems.actions.addDiscount', { defaultValue: 'Add discount' })}
+          />
         </div>
       )}
 
@@ -1108,7 +1117,7 @@ function buildPhaseSections(items: DraftQuoteItem[]): QuotePhaseSection[] {
     if (!grouped.has(key)) {
       grouped.set(key, {
         key,
-        label: getPhaseLabel(item.phase),
+        label: item.phase?.trim() || '',
         items: [],
       });
     }

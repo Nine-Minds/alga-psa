@@ -3,7 +3,7 @@
 import { withAuth } from '@alga-psa/auth';
 import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import { createTenantKnex } from '@alga-psa/db';
-import type { IUserWithRoles } from '@alga-psa/types';
+import type { AutopayOverviewResult, IUserWithRoles } from '@alga-psa/types';
 import {
   getErrorMessage,
   isActionMessageError,
@@ -24,10 +24,12 @@ import {
 } from '../lib/billingHelpers';
 import {
   getClientAutopaySettings,
+  getClientBillingProfileCycles,
   getClientBillingProfiles,
   getTenantDefaultPaymentTerms,
 } from './clientBillingProfileActions';
 import { getClientTaxRates } from './clientTaxRateActions';
+import { getInvoiceCopyRecipients } from './invoiceCopyRecipientActions';
 
 /**
  * One part of the bundle: either the data, or an error marker. A failed or
@@ -44,8 +46,9 @@ type PartOf<F extends (...args: any[]) => Promise<any>> = BillingSetupBundlePart
 export interface ClientBillingSetupBundle {
   tenantDefaultPaymentTerms: PartOf<typeof getTenantDefaultPaymentTerms>;
   billingProfiles: PartOf<typeof getClientBillingProfiles>;
+  billingProfileCycles: PartOf<typeof getClientBillingProfileCycles>;
   /** Auto-pay overview keyed by billing_profile_id (entries that failed are absent). */
-  autopayByProfileId: Record<string, unknown>;
+  autopayByProfileId: Partial<Record<string, AutopayOverviewResult>>;
   clientTaxRates: PartOf<typeof getClientTaxRates>;
   taxRates: PartOf<typeof getTaxRatesAsync>;
   taxRegions: PartOf<typeof getActiveTaxRegionsAsync>;
@@ -58,6 +61,8 @@ export interface ClientBillingSetupBundle {
   prepaidAlertSettings: PartOf<typeof getPrepaidBalanceAlertSettingsAsync>;
   prepaidContractOverrides: PartOf<typeof getPrepaidReplenishmentContractOverridesAsync>;
   billingCycleAnchor: PartOf<typeof getClientBillingCycleAnchorAsync>;
+  /** The client's own list; each billing profile loads its own. */
+  invoiceCopyRecipients: PartOf<typeof getInvoiceCopyRecipients>;
 }
 
 async function settle<T>(load: () => Promise<T>): Promise<BillingSetupBundlePart<Unwrap<Promise<T>>>> {
@@ -91,6 +96,7 @@ export const getClientBillingSetupBundle = withAuth(async (
   const [
     tenantDefaultPaymentTerms,
     billingProfiles,
+    billingProfileCycles,
     clientTaxRates,
     taxRates,
     taxRegions,
@@ -103,9 +109,11 @@ export const getClientBillingSetupBundle = withAuth(async (
     prepaidAlertSettings,
     prepaidContractOverrides,
     billingCycleAnchor,
+    invoiceCopyRecipients,
   ] = await Promise.all([
     settle(() => getTenantDefaultPaymentTerms()),
     settle(() => getClientBillingProfiles(clientId, { includeInactive: true })),
+    settle(() => getClientBillingProfileCycles(clientId)),
     settle(() => getClientTaxRates(clientId)),
     settle(() => getTaxRatesAsync()),
     settle(() => getActiveTaxRegionsAsync()),
@@ -118,9 +126,10 @@ export const getClientBillingSetupBundle = withAuth(async (
     settle(() => getPrepaidBalanceAlertSettingsAsync(clientId)),
     settle(() => getPrepaidReplenishmentContractOverridesAsync(clientId)),
     settle(() => getClientBillingCycleAnchorAsync(clientId)),
+    settle(() => getInvoiceCopyRecipients({ clientId })),
   ]);
 
-  const autopayByProfileId: Record<string, unknown> = {};
+  const autopayByProfileId: Partial<Record<string, AutopayOverviewResult>> = {};
   if (billingProfiles.ok && Array.isArray(billingProfiles.data)) {
     const profiles = billingProfiles.data as Array<{ billing_profile_id: string; is_active?: boolean }>;
     await Promise.all(
@@ -136,6 +145,7 @@ export const getClientBillingSetupBundle = withAuth(async (
   return {
     tenantDefaultPaymentTerms,
     billingProfiles,
+    billingProfileCycles,
     autopayByProfileId,
     clientTaxRates,
     taxRates,
@@ -149,5 +159,6 @@ export const getClientBillingSetupBundle = withAuth(async (
     prepaidAlertSettings,
     prepaidContractOverrides,
     billingCycleAnchor,
+    invoiceCopyRecipients,
   };
 });

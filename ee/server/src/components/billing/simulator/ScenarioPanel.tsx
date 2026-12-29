@@ -4,7 +4,9 @@ import { isSupportedContractCadenceFrequency } from "@alga-psa/shared/billingCli
 
 import React, { useEffect, useState } from "react";
 import { ChevronRight } from "lucide-react";
+import { Badge } from "@alga-psa/ui/components/Badge";
 import { Button } from "@alga-psa/ui/components/Button";
+import { CreateButton } from "@alga-psa/ui/components/CreateButton";
 import { DatePicker } from "@alga-psa/ui/components/DatePicker";
 import { UnitOfMeasureInput } from "@alga-psa/ui/components/UnitOfMeasureInput";
 import { currencyFractionDigits, toCalendarDateString } from "@alga-psa/core";
@@ -32,6 +34,7 @@ import type {
   ScenarioPricingSchedule,
   ScenarioServiceConfig,
 } from "@alga-psa/types";
+import { resolveScenarioUnitPricing } from "../../../lib/billing/simulator/scenarioUnitPricing";
 
 interface ScenarioPanelProps {
   lines: ScenarioLine[];
@@ -42,7 +45,8 @@ interface ScenarioPanelProps {
   adjustments: ScenarioAdjustment[];
   currencyCode: string;
   /**
-   * The scenario's client billing cycle (`invoice_schedule.billing_cycle`).
+   * The scenario's client billing cycle (`invoice_schedule.billing_cycle`),
+   * unless a line carries its own `billing_schedule`.
    * A line that invoices on the client's schedule is simulated on this cycle,
    * exactly as the engine bills it, so the panel states the cycle instead of
    * offering a frequency the simulation will not use.
@@ -179,6 +183,12 @@ const InlineRateEditor: React.FC<InlineRateEditorProps> = ({
   );
 };
 
+/** The saved terms the editor shows; null when the baseline fields apply. */
+const shownUnitPricing = (service: ScenarioLineService, currencyCode: string) =>
+  service.unit_pricing
+    ? resolveScenarioUnitPricing(service, service.unit_pricing.display_date, currencyCode)
+    : null;
+
 const serviceRateEditor = (
   line: ScenarioLine,
   service: ScenarioLineService,
@@ -235,17 +245,22 @@ const serviceRateEditor = (
       />
     );
   }
+  const effective = shownUnitPricing(service, currencyCode);
+  const shown = effective
+    ? effective.rateCents
+    : (configuration.base_rate ?? service.custom_rate ?? service.default_rate);
   return (
     <InlineRateEditor
       id={`edit-rate-${line.key}-${service.service_id}`}
       label={label}
-      cents={
-        configuration.base_rate ?? service.custom_rate ?? service.default_rate
-      }
+      cents={shown}
       currencyCode={currencyCode}
-      onCommit={(cents) =>
-        onRateChange(line.key, service.service_id, "Fixed", cents)
-      }
+      onCommit={(cents) => {
+        // Leaving the field untouched must not count as a what-if edit, or
+        // it would flatten the saved schedule.
+        if (service.unit_pricing && cents === shown) return;
+        onRateChange(line.key, service.service_id, "Fixed", cents);
+      }}
     />
   );
 };
@@ -463,6 +478,8 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
         tax_rate_id: catalog.tax_rate_id,
         item_kind: catalog.item_kind,
         is_license: catalog.is_license,
+        unit_code: catalog.unit_code,
+        unit_of_measure: catalog.unit_of_measure,
         configuration: defaultConfiguration(configType),
       });
     });
@@ -482,16 +499,13 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
             count: lines.length,
           })}
         </span>
-        <Button
+        <CreateButton
           id="add-scenario-line-button"
           variant="outline"
           size="xs"
           onClick={addLine}
-        >
-          {t("contractSimulator.scenario.addLine", {
-            defaultValue: "Add line",
-          })}
-        </Button>
+          label={t("contractSimulator.scenario.addLine", { defaultValue: "Add line" })}
+        />
         <Button
           id="reset-scenario-button"
           variant="ghost"
@@ -512,6 +526,15 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
           const expanded = expandedLineKeys.has(line.key);
           const pristine = pristineLines.find(
             (candidate) => candidate.key === line.key,
+          );
+          const inactiveBadge = line.is_active === false && (
+            <Badge
+              variant="default-muted"
+              className="shrink-0 text-xs"
+              data-testid={`scenario-line-inactive-${line.key}`}
+            >
+              {t("contractLines.inactive", { defaultValue: "Inactive" })}
+            </Badge>
           );
           return (
             <div
@@ -542,8 +565,8 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                           "{{type}} · {{frequency}} · {{timing}} · {{services}}",
                         type: line.contract_line_type,
                         frequency: formatClientBillingCycleLabel(
-                          (line.cadence_owner ?? "client") === "client" && clientBillingCycle
-                            ? clientBillingCycle
+                          (line.cadence_owner ?? "client") === "client"
+                            ? line.billing_schedule?.billing_cycle ?? clientBillingCycle ?? line.billing_frequency
                             : line.billing_frequency,
                         ),
                         timing:
@@ -576,6 +599,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                       })}
                     </span>
                   </span>
+                  {inactiveBadge}
                   <span className="shrink-0 text-[11px] font-medium text-[rgb(var(--color-primary-600))]">
                     {t("contractSimulator.scenario.editDetails", {
                       defaultValue: "Edit rules",
@@ -615,6 +639,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                       }
                       className={`${fieldClass} min-w-0 flex-1 font-semibold`}
                     />
+                    {inactiveBadge}
                     {modified && (
                       <span
                         className="h-1.5 w-1.5 rounded-full bg-[rgb(var(--color-primary-500))]"
@@ -729,8 +754,8 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                           className="mt-1 block text-sm text-[rgb(var(--color-text-700))]"
                           data-testid={`scenario-line-client-cycle-${line.key}`}
                         >
-                          {clientBillingCycle
-                            ? formatClientBillingCycleLabel(clientBillingCycle)
+                          {line.billing_schedule?.billing_cycle ?? clientBillingCycle
+                            ? formatClientBillingCycleLabel((line.billing_schedule?.billing_cycle ?? clientBillingCycle)!)
                             : t("contractSimulator.scenario.cadence.client", {
                                 defaultValue: "Use client billing schedule",
                               })}
@@ -842,7 +867,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                         aria-label={t(
                           "contractSimulator.scenario.fields.cadenceOwner",
                           {
-                            defaultValue: "Cadence owner",
+                            defaultValue: "Billing schedule",
                           },
                         )}
                         className={fieldClass}
@@ -860,8 +885,9 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                             // cycle, like the contract line editor does, so the
                             // line never carries a frequency the simulation
                             // (and the engine) would ignore.
-                            if (owner === "client" && clientBillingCycle) {
-                              draft.billing_frequency = clientBillingCycle;
+                            const lineCycle = draft.billing_schedule?.billing_cycle ?? clientBillingCycle;
+                            if (owner === "client" && lineCycle) {
+                              draft.billing_frequency = lineCycle;
                             }
                           })
                         }
@@ -1016,7 +1042,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                         <input
                           aria-label={t(
                             "contractSimulator.scenario.fields.overtimeThreshold",
-                            { defaultValue: "Overtime threshold hours" },
+                            { defaultValue: "Overtime threshold (hours)" },
                           )}
                           type="number"
                           className={fieldClass}
@@ -1106,20 +1132,26 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                       config.configuration_type === "Fixed" &&
                       line.contract_line_type === "Fixed" &&
                       line.custom_rate !== null;
+                    const effective = shownUnitPricing(service, currencyCode);
+                    const shownProductRate = effective
+                      ? effective.rateCents
+                      : (service.custom_rate ?? service.default_rate);
                     const editor =
                       fixedServiceRateIsOverridden ? null : service.item_kind ===
                         "product" ? (
                         <InlineRateEditor
                           id={`edit-rate-${line.key}-${service.service_id}`}
                           label={rateLabel}
-                          cents={service.custom_rate ?? service.default_rate}
+                          cents={shownProductRate}
                           currencyCode={currencyCode}
-                          onCommit={(cents) =>
+                          onCommit={(cents) => {
+                            if (service.unit_pricing && cents === shownProductRate) return;
                             updateService((draft) => {
                               draft.custom_rate = cents;
                               draft.configuration_custom_rate = cents;
-                            })
-                          }
+                              if (draft.unit_pricing) draft.unit_pricing.rate_edited = true;
+                            });
+                          }}
                         />
                       ) : (
                         serviceRateEditor(
@@ -1182,7 +1214,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                             <select
                               aria-label={t(
                                 "contractSimulator.scenario.fields.configurationType",
-                                { defaultValue: "Configuration type" },
+                                { defaultValue: "Service billing method" },
                               )}
                               disabled={service.item_kind === "product"}
                               className={fieldClass}
@@ -1234,9 +1266,10 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                                 type="number"
                                 min="1"
                                 className={fieldClass}
-                                value={service.quantity}
+                                value={effective?.quantity ?? service.quantity}
                                 onChange={(event) =>
                                   updateService((draft) => {
+                                    if (draft.unit_pricing) draft.unit_pricing.quantity_edited = true;
                                     draft.quantity = Math.max(
                                       1,
                                       Number(event.target.value) || 1,
@@ -1288,7 +1321,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                               <input
                                 aria-label={t(
                                   "contractSimulator.scenario.fields.roundUpMinutes",
-                                  { defaultValue: "Round up minutes" },
+                                  { defaultValue: "Round up to minutes" },
                                 )}
                                 type="number"
                                 className={fieldClass}
@@ -1414,8 +1447,12 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                             {config.tiers.map((tier, tierIndex) => (
                               <div key={tierIndex}>
                                 <div className="mb-0.5 grid grid-cols-[1fr_1fr_1fr_auto] gap-1 text-[9px] text-[rgb(var(--color-text-400))]">
-                                  <span>Minimum</span>
-                                  <span>Maximum</span>
+                                  <span>{t("contractSimulator.scenario.columns.minimum", {
+                                    defaultValue: "Minimum",
+                                  })}</span>
+                                  <span>{t("contractSimulator.scenario.columns.maximum", {
+                                    defaultValue: "Maximum",
+                                  })}</span>
                                   <span>{t("contractSimulator.scenario.columns.rate", { defaultValue: "Rate" })}</span>
                                   <span className="w-3" />
                                 </div>
@@ -1513,9 +1550,10 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                                 </div>
                               </div>
                             ))}
-                            <button
-                              type="button"
-                              className="text-[10px] text-[rgb(var(--color-primary-600))]"
+                            <CreateButton
+                              id={`simulator-add-tier-${service.configuration_id}`}
+                              variant="link"
+                              className="text-[10px]"
                               onClick={() =>
                                 updateService((draft) => {
                                   if (
@@ -1529,11 +1567,10 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                                     });
                                 })
                               }
-                            >
-                              {t("contractSimulator.scenario.addTier", {
-                                defaultValue: "+ add tier",
+                              label={t("contractSimulator.scenario.addTier", {
+                                defaultValue: "Add tier",
                               })}
-                            </button>
+                            />
                           </div>
                         )}
                         {config.configuration_type === "Bucket" && (
@@ -1606,9 +1643,10 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                               candidate.configuration.configuration_type ===
                                 "Bucket",
                           ) && (
-                            <button
-                              type="button"
-                              className="mt-1 text-[10px] text-[rgb(var(--color-primary-600))]"
+                            <CreateButton
+                              id={`simulator-add-included-${service.configuration_id}`}
+                              variant="link"
+                              className="mt-1 text-[10px]"
                               onClick={() =>
                                 updateLine(line.key, (draft) => {
                                   draft.services.push({
@@ -1619,8 +1657,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                                   });
                                 })
                               }
-                            >
-                              {line.contract_line_type === "Usage"
+                              label={line.contract_line_type === "Usage"
                                 ? t(
                                     "contractSimulator.scenario.addIncludedUnits",
                                     { defaultValue: "Add included units" },
@@ -1629,7 +1666,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                                     "contractSimulator.scenario.addIncludedHours",
                                     { defaultValue: "Add included hours" },
                                   )}
-                            </button>
+                            />
                           )}
                       </div>
                     );
@@ -1650,7 +1687,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                   >
                     <option value="">
                       {t("contractSimulator.scenario.addCatalogServiceOption", {
-                        defaultValue: "+ Add catalog service…",
+                        defaultValue: "Add catalog service…",
                       })}
                     </option>
                     {availableServices.map((service) => (
@@ -1704,10 +1741,11 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                 <option value="" disabled>{t("pricingSchedules.dialog.fields.appliesToPlaceholder", { defaultValue: "Select a fixed-fee line" })}</option>
                 {eligibleScheduleLines.map((line) => <option key={line.key} value={line.key}>{line.contract_line_name}</option>)}
               </select>
-              <button
-                type="button"
+              <CreateButton
+                id="simulator-add-schedule"
+                variant="link"
                 disabled={!selectedScheduleLineKey}
-                className="text-[10px] text-[rgb(var(--color-primary-600))] disabled:opacity-50"
+                className="text-[10px]"
                 onClick={() => selectedScheduleLineKey &&
                   onPricingSchedulesChange([
                     ...pricingSchedules,
@@ -1719,11 +1757,10 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                     },
                   ])
                 }
-              >
-                {t("contractSimulator.scenario.addSchedule", {
-                  defaultValue: "+ add schedule",
+                label={t("contractSimulator.scenario.addSchedule", {
+                  defaultValue: "Add schedule",
                 })}
-              </button>
+              />
             </div>
             {eligibleScheduleLines.length === 0 && <p className="mt-2 text-xs">
               {t("pricingSchedules.dialog.empty.noEligibleLines", { defaultValue: "This contract has no fixed-fee line, so a pricing schedule has nothing to reprice." })}
@@ -1733,8 +1770,8 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
             </p>}
             {pricingSchedules.length > 0 && (
               <div className="mt-2 grid grid-cols-[1fr_1fr_1fr_auto] gap-1 text-[9px] text-[rgb(var(--color-text-400))]">
-                <span>{t("pricingSchedules.list.columns.effectiveDate", { defaultValue: "Effective Date" })}</span>
-                <span>{t("pricingSchedules.list.columns.endDate", { defaultValue: "End Date" })}</span>
+                <span>{t("pricingSchedules.list.columns.effectiveDate", { defaultValue: "Effective date" })}</span>
+                <span>{t("pricingSchedules.list.columns.endDate", { defaultValue: "End date" })}</span>
                 <span>{t("pricingSchedules.dialog.fields.lineFee", { defaultValue: "Fee per billing period" })}</span>
                 <span className="w-3" />
               </div>
@@ -1746,7 +1783,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
               >
                 <div className="col-span-4">
                   <select
-                    aria-label={t("pricingSchedules.list.columns.appliesTo", { defaultValue: "Applies To" })}
+                    aria-label={t("pricingSchedules.list.columns.appliesTo", { defaultValue: "Applies to" })}
                     className={fieldClass}
                     value={schedule.contract_line_key ?? ""}
                     onChange={(event) => onPricingSchedulesChange(pricingSchedules.map((candidate, candidateIndex) =>
@@ -1874,9 +1911,10 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
               {t("contractSimulator.scenario.discounts", {
                 defaultValue: "Discounts",
               })}
-              <button
-                type="button"
-                className="text-[10px] text-[rgb(var(--color-primary-600))]"
+              <CreateButton
+                id="simulator-add-discount"
+                variant="link"
+                className="text-[10px]"
                 onClick={() =>
                   onDiscountsChange([
                     ...discounts,
@@ -1896,11 +1934,10 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                     },
                   ])
                 }
-              >
-                {t("contractSimulator.scenario.addDiscount", {
-                  defaultValue: "+ add discount",
+                label={t("contractSimulator.scenario.addDiscount", {
+                  defaultValue: "Add discount",
                 })}
-              </button>
+              />
             </div>
             {discounts.length > 0 && (
               <div className="mt-2 grid grid-cols-[1.4fr_0.8fr_0.8fr_1fr_auto] gap-1 text-[9px] text-[rgb(var(--color-text-400))]">
@@ -2066,9 +2103,10 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
               {t("contractSimulator.scenario.adjustments", {
                 defaultValue: "Adjustments",
               })}
-              <button
-                type="button"
-                className="text-[10px] text-[rgb(var(--color-primary-600))]"
+              <CreateButton
+                id="simulator-add-adjustment"
+                variant="link"
+                className="text-[10px]"
                 onClick={() =>
                   onAdjustmentsChange([
                     ...adjustments,
@@ -2085,11 +2123,10 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                     },
                   ])
                 }
-              >
-                {t("contractSimulator.scenario.addAdjustment", {
-                  defaultValue: "+ add adjustment",
+                label={t("contractSimulator.scenario.addAdjustment", {
+                  defaultValue: "Add adjustment",
                 })}
-              </button>
+              />
             </div>
             {adjustments.length > 0 && (
               <div className="mt-2 grid grid-cols-[1.4fr_0.8fr_0.8fr_auto_auto] gap-1 text-[9px] text-[rgb(var(--color-text-400))]">

@@ -25,6 +25,7 @@ import { useTagPermissions } from '@alga-psa/tags/hooks';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import MultiUserAndTeamPicker from '@alga-psa/ui/components/MultiUserAndTeamPicker';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { CollapseToggleButton } from '@alga-psa/ui/components/CollapseToggleButton';
 import TaskQuickAdd from './TaskQuickAdd';
 import TaskEdit from './TaskEdit';
@@ -69,7 +70,7 @@ import ViewDensityControl from '@alga-psa/ui/components/ViewDensityControl';
 import DonutChart from './DonutChart';
 import { calculateProjectCompletion } from '@alga-psa/projects/lib/projectUtils';
 import { projectScreenOffers } from '../lib/projectSurface';
-import { HelpCircle, LayoutGrid, List, Search, Pin, X, XCircle, ClipboardList, Bug, Sparkles, TrendingUp, Flag, BookOpen, Columns3, Plus, EyeOff, Eye, Receipt, GanttChart } from 'lucide-react';
+import { HelpCircle, LayoutGrid, List, Search, Pin, X, XCircle, ClipboardList, Bug, Sparkles, TrendingUp, Flag, BookOpen, Columns3, EyeOff, Eye, Receipt, GanttChart } from 'lucide-react';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { Popover, PopoverTrigger, PopoverContent } from '@alga-psa/ui/components/Popover';
@@ -326,9 +327,8 @@ export default function ProjectDetail({
   const [showQuickAdd, setShowQuickAdd] = useState(false);
   const [showPhaseQuickAdd, setShowPhaseQuickAdd] = useState(false);
   const [showImportDialog, setShowImportDialog] = useState(false);
-  // A partial import persists some rows; the refresh is deferred until the user
-  // dismisses the dialog so the per-row error list stays readable.
-  const partialImportNeedsRefresh = useRef(false);
+  // The refresh waits until the user closes the dialog, so the results stay readable.
+  const importNeedsRefresh = useRef(false);
   const [currentPhase, setCurrentPhase] = useState<IProjectPhase | null>(null);
   const [selectedPhase, setSelectedPhase] = useState<IProjectPhase | null>(null);
 
@@ -830,7 +830,7 @@ export default function ProjectDetail({
         setStatusesByPhase(phaseStatuses);
         setProjectTaskDataLoaded(true);
       } catch (error) {
-        if (!stale) handleError(error, 'Failed to load project tasks');
+        if (!stale) handleError(error, t('projectDetail.tasksLoadFailed', 'Failed to load project tasks'));
       }
     };
     fetchAllTaskData();
@@ -1570,7 +1570,7 @@ export default function ProjectDetail({
         toast.success(t('projectDetail.taskReordered', 'Task reordered'));
       }
     } catch (error) {
-      handleError(error, 'Failed to move task');
+      handleError(error, t('projectDetail.taskMoveFailed', 'Failed to move task'));
     }
   }, [allProjectTasks, selectedTaskIds, selectedPhase, setTasksSelected, t]);
   
@@ -1626,13 +1626,13 @@ export default function ProjectDetail({
         if (stale) return;
 
         // A seat technician's metrics carry no budget-derived hours (the keys are absent); there is nothing to show.
-        if (metrics && metrics.budgetedHours !== undefined) setProjectMetrics({
+        setProjectMetrics(metrics && metrics.budgetedHours !== undefined ? {
           taskCompletionPercentage: metrics.taskCompletionPercentage,
           hoursCompletionPercentage: metrics.hoursCompletionPercentage ?? 0,
           budgetedHours: metrics.budgetedHours,
           spentHours: metrics.spentHours ?? 0,
           remainingHours: metrics.remainingHours ?? 0
-        });
+        } : null);
 
         if (!isActionPermissionError(treeData)) {
           setProjectTreeData(treeData);
@@ -1645,7 +1645,7 @@ export default function ProjectDetail({
           setTaskTypes(types);
         }
       } catch (error) {
-        if (!stale) handleError(error, 'Failed to load initial data');
+        if (!stale) handleError(error, t('projectDetail.initialDataLoadFailed', 'Failed to load initial data'));
       }
     };
 
@@ -1732,7 +1732,7 @@ export default function ProjectDetail({
         // Merge phase tags into kanban tags
         setTaskTags(prev => ({ ...prev, ...phaseTags }));
       } catch (error) {
-        if (!stale) handleError(error, 'Failed to load tasks for the selected phase');
+        if (!stale) handleError(error, t('projectDetail.phaseTasksLoadFailed', 'Failed to load tasks for the selected phase'));
       } finally {
         if (!stale) setIsLoadingTasks(false);
       }
@@ -1861,7 +1861,7 @@ export default function ProjectDetail({
           onUrlUpdate(taskPhase.phase_id, initialTaskId);
         }
       } catch (error) {
-        handleError(error, 'Failed to load task');
+        handleError(error, t('projectDetail.taskLoadFailed', 'Failed to load task'));
       }
     };
 
@@ -2107,7 +2107,7 @@ export default function ProjectDetail({
       // carry them along. Failed tasks stay selected for a retry.
       setTasksSelected([...statusUpdatedById.keys(), ...movedInIds], false);
     } catch (error) {
-      handleError(error, 'Failed to move tasks');
+      handleError(error, t('projectDetail.tasksMoveFailed', 'Failed to move tasks'));
     }
   };
 
@@ -2205,7 +2205,7 @@ export default function ProjectDetail({
         setProjectTasks(prevTasks =>
           prevTasks.map((t): IProjectTask => (t.task_id === draggedTaskId ? task : t))
         );
-        handleError(error, 'Failed to move task');
+        handleError(error, t('projectDetail.taskMoveFailed', 'Failed to move task'));
       }
     } else {
       // Reorder within the same status. Update local order immediately, then
@@ -2226,7 +2226,7 @@ export default function ProjectDetail({
         setProjectTasks(prevTasks =>
           prevTasks.map((t): IProjectTask => (t.task_id === draggedTaskId ? task : t))
         );
-        handleError(error, 'Failed to move task');
+        handleError(error, t('projectDetail.taskMoveFailed', 'Failed to move task'));
       }
     }
   };
@@ -2422,7 +2422,7 @@ export default function ProjectDetail({
       
       toast.success(t('projectDetail.phaseReorderedSuccess', 'Phase reordered successfully'));
     } catch (error) {
-      handleError(error, 'Failed to reorder phase');
+      handleError(error, t('projectDetail.phaseReorderFailed', 'Failed to reorder phase'));
     }
   };
 
@@ -2599,7 +2599,7 @@ export default function ProjectDetail({
         }),
       );
     } catch (error) {
-      handleError(error, 'Failed to move task');
+      handleError(error, t('projectDetail.taskMoveFailed', 'Failed to move task'));
     } finally {
       setMoveConfirmation(null);
     }
@@ -2654,7 +2654,7 @@ export default function ProjectDetail({
         toast.error(t('projectDetail.taskPhaseMismatch', 'Error adding new task: Phase mismatch'));
       }
     } catch (error) {
-      handleError(error, 'Error adding new task. Please try again.');
+      handleError(error, t('projectDetail.taskAddFailed', 'Error adding new task. Please try again.'));
     } finally {
       setIsAddingTask(false);
     }
@@ -2749,7 +2749,7 @@ export default function ProjectDetail({
             : t('projectDetail.taskAddedSuccess', 'New task added successfully!'),
         );
       } catch (error) {
-        handleError(error, 'Failed to update task');
+        handleError(error, t('projectDetail.taskUpdateFailed', 'Failed to update task'));
       }
     } else {
       // Task deleted - use ref for reliable access
@@ -2826,7 +2826,7 @@ export default function ProjectDetail({
         toast.success(t('projectDetail.taskAssigneeUpdatedSuccess', 'Task assignee updated successfully!'));
       }
     } catch (error) {
-      handleError(error, 'Failed to update task assignee. Please try again.');
+      handleError(error, t('projectDetail.taskAssigneeUpdateFailed', 'Failed to update task assignee. Please try again.'));
     }
   };
 
@@ -2853,7 +2853,7 @@ export default function ProjectDetail({
           setAllProjectTasks(prev => prev.map(t => (t.task_id === taskId ? withChecklist : t)));
         }
       } catch (error) {
-        handleError(error, 'Failed to update task. Please try again.');
+        handleError(error, t('projectDetail.taskUpdateFailedRetry', 'Failed to update task. Please try again.'));
       }
       return;
     }
@@ -2894,7 +2894,7 @@ export default function ProjectDetail({
         setAllProjectTasks(prev => prev.map(t => (t.task_id === taskId ? taskWithChecklist : t)));
       }
     } catch (error) {
-      handleError(error, 'Failed to update task. Please try again.');
+      handleError(error, t('projectDetail.taskUpdateFailedRetry', 'Failed to update task. Please try again.'));
     }
   };
 
@@ -2910,7 +2910,7 @@ export default function ProjectDetail({
       setAllTaskDependencies(prev => addDependencyToMap(prev, dependency));
       toast.success(t('gantt.dependencyAdded', 'Dependency added'));
     } catch (error) {
-      handleError(error, 'Failed to add dependency. Please try again.');
+      handleError(error, t('projectDetail.dependencyAddFailed', 'Failed to add dependency. Please try again.'));
     }
   };
 
@@ -2925,7 +2925,7 @@ export default function ProjectDetail({
       setAllTaskDependencies(prev => removeDependencyFromMap(prev, dependencyId));
       toast.success(t('gantt.dependencyRemoved', 'Dependency removed'));
     } catch (error) {
-      handleError(error, 'Failed to remove dependency. Please try again.');
+      handleError(error, t('projectDetail.dependencyRemoveFailed', 'Failed to remove dependency. Please try again.'));
     }
   };
 
@@ -3058,7 +3058,7 @@ export default function ProjectDetail({
       setEditingEndDate(undefined);
       toast.success(t('projectDetail.phaseUpdatedSuccess', 'Phase updated successfully!'));
     } catch (error) {
-      handleError(error, 'Failed to update phase. Please try again.');
+      handleError(error, t('projectDetail.phaseUpdateFailed', 'Failed to update phase. Please try again.'));
     }
   };
 
@@ -3089,7 +3089,7 @@ export default function ProjectDetail({
       }
       toast.success(t('projectDetail.phaseDeletedSuccess', 'Phase deleted successfully!'));
     } catch (error) {
-      handleError(error, 'Failed to delete phase. Please try again.');
+      handleError(error, t('projectDetail.phaseDeleteFailed', 'Failed to delete phase. Please try again.'));
     } finally {
       setDeletePhaseConfirmation(null);
     }
@@ -3133,7 +3133,7 @@ export default function ProjectDetail({
       setProjectTasks(updatedTasks);
       toast.success(t('projectDetail.tasksReorderedSuccess', 'Tasks reordered successfully'));
     } catch (error) {
-      handleError(error, 'Failed to reorder tasks');
+      handleError(error, t('projectDetail.tasksReorderFailed', 'Failed to reorder tasks'));
     }
   };
 
@@ -3175,7 +3175,7 @@ export default function ProjectDetail({
         });
         setIsDuplicateDialogOpen(true);
     } catch (error) {
-        handleError(error, "Failed to load task details for duplication.");
+        handleError(error, t('projectDetail.taskDuplicateLoadFailed', 'Failed to load task details for duplication.'));
     }
   };
 
@@ -3237,7 +3237,7 @@ export default function ProjectDetail({
         toast.error(t('projectDetail.moveTaskFailed', 'Failed to move task. Please try again.'));
       }
     } catch (error) {
-      handleError(error, 'Failed to move task');
+      handleError(error, t('projectDetail.taskMoveFailed', 'Failed to move task'));
     } finally {
       setIsMoveTaskDialogOpen(false);
       setTaskToMove(null);
@@ -3539,7 +3539,11 @@ export default function ProjectDetail({
         setTasksSelected(result.failed.map(f => f.taskId), true);
         if (result.updatedIds.length > 0) {
           toast.success(
-            t('projectDetail.bulkTagsSuccess', 'Tags added to {{count}} task(s)', { count: result.updatedIds.length }),
+            t('projectDetail.bulkTagsSuccess', {
+              count: result.updatedIds.length,
+              defaultValue_one: 'Tags added to {{count}} task',
+              defaultValue_other: 'Tags added to {{count}} tasks',
+            }),
           );
         }
         toast.error(
@@ -3548,7 +3552,11 @@ export default function ProjectDetail({
       } else {
         if (result.updatedIds.length > 0) {
           toast.success(
-            t('projectDetail.bulkTagsSuccess', 'Tags added to {{count}} task(s)', { count: result.updatedIds.length }),
+            t('projectDetail.bulkTagsSuccess', {
+              count: result.updatedIds.length,
+              defaultValue_one: 'Tags added to {{count}} task',
+              defaultValue_other: 'Tags added to {{count}} tasks',
+            }),
           );
         }
         // Keep selection so user can run more bulk actions on the same tasks.
@@ -3601,339 +3609,37 @@ export default function ProjectDetail({
       );
     }
 
-    // The timeline shares the list view's search and filters; its own scale and
-    // display controls live inside the chart toolbar.
-    if (viewMode === 'list' || viewMode === 'gantt') {
-      return (
-        <div className="mb-4 space-y-3 flex-shrink-0">
-          {/* Top row: Title + Density + Pin + View Switcher */}
-          <div className="flex justify-between items-center">
-            <h2 className="text-xl font-bold">
-              {viewMode === 'gantt' ? t('projectDetail.timeline', 'Timeline') : t('projectDetail.taskList', 'Task List')}
-            </h2>
-            <div className="flex items-center gap-4">
-              {viewMode === 'list' && <ViewDensityControl
-                idPrefix="project-task-list-density"
-                value={listDensityLevel ?? PROJECT_LIST_DENSITY_DEFAULT}
-                onChange={setListDensityLevel}
-                step={PROJECT_LIST_DENSITY_STEP}
-                defaultValue={PROJECT_LIST_DENSITY_DEFAULT}
-                compactLabel={t('projectDetail.spacing.compact', 'Compact')}
-                spaciousLabel={t('projectDetail.spacing.spacious', 'Spacious')}
-                decreaseTitle={t('projectDetail.spacing.decrease', 'Decrease list spacing')}
-                increaseTitle={t('projectDetail.spacing.increase', 'Increase list spacing')}
-                resetTitle={t('projectDetail.spacing.reset', 'Reset list spacing')}
-              />}
-              <Tooltip content={isHeaderPinned ? t('projectDetail.unpinHeader', 'Unpin header') : t('projectDetail.pinHeader', 'Pin header to top')}>
-                <Button
-                  id="pin-header-toggle-list"
-                  variant="ghost"
-                  size="sm"
-                  className={`p-1.5 h-auto w-auto transition-colors ${
-                    isHeaderPinned
-                      ? 'bg-primary-100 text-primary-600'
-                      : 'text-gray-400 hover:text-gray-600'
-                  }`}
-                  onClick={() => setIsHeaderPinned(!isHeaderPinned)}
-                  aria-label={isHeaderPinned ? t('projectDetail.unpinHeader', 'Unpin header') : t('projectDetail.pinHeader', 'Pin header to top')}
-                >
-                  <Pin className={`h-4 w-4 ${isHeaderPinned ? 'fill-current' : ''}`} />
-                </Button>
-              </Tooltip>
-              <ViewSwitcher
-                currentView={viewMode}
-                onChange={(v) => setViewMode(v as ProjectViewMode)}
-                options={viewSwitcherOptions}
-              />
-            </div>
-          </div>
-
-          {/* Bottom row: Search + Filters */}
-          <div className="flex items-center gap-3 flex-wrap">
-            {/* Search Input with Options */}
-            <div className="flex items-center gap-1">
-              <div className="relative">
-                <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-                <input
-                  id="task-search-list"
-                  type="text"
-                  placeholder={t('projectDetail.searchTasksPlaceholder', 'Search tasks...')}
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="pl-8 pr-8 py-1.5 text-sm border border-gray-300 dark:border-[rgb(var(--color-border-200))] rounded-md w-64 bg-background text-foreground focus:outline-none focus:ring-1 focus:ring-primary-500 focus:border-primary-500"
-                />
-                {searchQuery && (
-                  <Button
-                    id="clear-search"
-                    variant="ghost"
-                    size="sm"
-                    className="absolute right-1 top-1/2 -translate-y-1/2 p-1 h-auto w-auto text-gray-400 hover:text-gray-600"
-                    onClick={() => setSearchQuery('')}
-                    aria-label={t('projectDetail.clearSearch', 'Clear search')}
-                  >
-                    <X className="h-4 w-4" />
-                  </Button>
-                )}
-              </div>
-              <Button
-                id="search-whole-word-list"
-                variant={searchWholeWord ? 'soft' : 'outline'}
-                size="xs"
-                onClick={() => setSearchWholeWord(!searchWholeWord)}
-                title={t('projectDetail.wholeWord', 'Whole word')}
-              >
-                {t('projectDetail.wholeWordShort', 'Word')}
-              </Button>
-              <Button
-                id="search-case-sensitive-list"
-                variant={searchCaseSensitive ? 'soft' : 'outline'}
-                size="xs"
-                onClick={() => setSearchCaseSensitive(!searchCaseSensitive)}
-                title={t('projectDetail.caseSensitive', 'Case sensitive')}
-              >
-                Aa
-              </Button>
-            </div>
-
-            {/* Tag Filter */}
-            <TagFilter
-              tags={allTaskTags}
-              selectedTags={selectedTaskTags}
-              onToggleTag={(tag) => {
-                setSelectedTaskTags(prev =>
-                  prev.includes(tag)
-                    ? prev.filter(t => t !== tag)
-                    : [...prev, tag]
-                );
-              }}
-              onClearTags={() => setSelectedTaskTags([])}
-            />
-
-            {/* Agent Filter */}
-            <div className="flex items-center gap-2">
-              <div className="[&_button]:bg-background [&_button]:dark:bg-[rgb(var(--color-card))] [&_button>span]:!text-gray-700 [&_button>span]:dark:!text-gray-300">
-                <MultiUserAndTeamPicker
-                  id="task-agent-filter-list"
-                  values={selectedAgentFilter}
-                  onValuesChange={handleAgentFilterChange}
-                  users={users}
-                  teams={teams}
-                  teamValues={selectedTeamFilter}
-                  onTeamValuesChange={setSelectedTeamFilter}
-                  getUserAvatarUrlsBatch={getUserAvatarUrlsBatchAction}
-                  getTeamAvatarUrlsBatch={getTeamAvatarUrlsBatchAction}
-                  filterMode={true}
-                  includeUnassigned={includeUnassignedAgents}
-                  onUnassignedChange={setIncludeUnassignedAgents}
-                  compactDisplay={true}
-                  placeholder={t('projectDetail.allAgents', 'All Agents')}
-                />
-              </div>
-              {selectedAgentFilter.length === 1 && (
-                <Button
-                  id="primary-agent-only-list"
-                  variant={primaryAgentOnly ? 'soft' : 'outline'}
-                  size="xs"
-                  onClick={() => setPrimaryAgentOnly(!primaryAgentOnly)}
-                  title={t('projectDetail.primaryAssigneeOnly', 'Only show tasks where selected agent is the primary assignee')}
-                >
-                  {t('projectDetail.primaryShort', 'Primary')}
-                </Button>
-              )}
-            </div>
-
-            {/* Priority Filter */}
-            <CustomSelect
-              value={selectedPriorityFilter}
-              onValueChange={setSelectedPriorityFilter}
-              options={[
-                { value: 'all', label: t('taskTicketLinks.allPriorities', 'All Priorities') },
-                ...priorities.map(p => ({
-                  value: p.priority_id,
-                  label: p.priority_name,
-                  color: p.color
-                }))
-              ]}
-              className="w-40"
-              placeholder={t('projectDetail.priority', 'Priority')}
-            />
-
-            {/* Task Type Filter */}
-            <CustomSelect
-              value={selectedTaskTypeFilter}
-              onValueChange={setSelectedTaskTypeFilter}
-              options={[
-                { value: 'all', label: t('projectDetail.allTypes', 'All Types') },
-                ...taskTypes.map(taskType => {
-                  const Icon = taskTypeIcons[taskType.type_key] || ClipboardList;
-                  return {
-                    value: taskType.type_key,
-                    label: (
-                      <div className="flex items-center gap-2">
-                        <Icon
-                          className="w-4 h-4"
-                          style={{ color: taskType.color || '#6B7280' }}
-                        />
-                        <span>{taskTypeLabel(taskType)}</span>
-                      </div>
-                    )
-                  };
-                })
-              ]}
-              className="w-40"
-              placeholder={t('projectDetail.taskType', 'Task Type')}
-            />
-
-            {/* Reset filters button */}
-            <Button
-              id="clear-task-filters-list"
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                setSearchQuery('');
-                setSearchWholeWord(false);
-                setSearchCaseSensitive(false);
-                setSelectedTaskTags([]);
-                setSelectedAgentFilter([]);
-                setSelectedTeamFilter([]);
-                setIncludeUnassignedAgents(false);
-                setPrimaryAgentOnly(false);
-                setSelectedPriorityFilter('all');
-                setSelectedTaskTypeFilter('all');
-              }}
-              className={`shrink-0 flex items-center gap-1 ${(searchQuery || searchWholeWord || searchCaseSensitive || selectedTaskTags.length > 0 || selectedAgentFilter.length > 0 || selectedTeamFilter.length > 0 || includeUnassignedAgents || primaryAgentOnly || selectedPriorityFilter !== 'all' || selectedTaskTypeFilter !== 'all') ? 'text-gray-500 hover:text-gray-700' : 'invisible'}`}
-              disabled={!(searchQuery || searchWholeWord || searchCaseSensitive || selectedTaskTags.length > 0 || selectedAgentFilter.length > 0 || selectedTeamFilter.length > 0 || includeUnassignedAgents || primaryAgentOnly || selectedPriorityFilter !== 'all' || selectedTaskTypeFilter !== 'all')}
-            >
-              <XCircle className="h-4 w-4" />
-              {t('common:actions.reset', 'Reset')}
-            </Button>
-          </div>
-        </div>
-      );
-    }
-
-    // Kanban view header
+    // Kanban, list and timeline share the title, the switcher and the filters, so these
+    // stay in place when the view changes. The timeline has its scale and display controls
+    // inside the chart toolbar.
+    const idSuffix = viewMode === 'kanban' ? 'kanban' : 'list';
     return (
       <div className="mb-4 space-y-3 flex-shrink-0">
-        {/* Top row: Title + Zoom Control + View Switcher */}
-        <div className="flex justify-between items-center">
-          <div>
-            <h2 className="text-xl font-bold">
-              {selectedPhase
-                ? t('projectDetail.kanbanBoardWithPhase', 'Kanban Board: {{phaseName}}', { phaseName: selectedPhase.phase_name })
-                : t('projectDetail.kanbanBoard', 'Kanban Board')}
-            </h2>
-            {selectedPhase && (
-              <div className="mt-1">
-                <PhaseStatusScopeChip
-                  customStatusCount={phaseCustomStatusCounts
-                    ? phaseCustomStatusCounts[selectedPhase.phase_id] ?? 0
-                    : undefined}
-                  id={`kanban-phase-status-scope-${selectedPhase.phase_id}`}
-                />
-              </div>
-            )}
-            {selectedPhase?.description && (
-              <p className="text-sm text-gray-600 mt-0.5">{selectedPhase.description}</p>
-            )}
-          </div>
-          <div className="flex items-center gap-4">
-            <KanbanZoomControl
-              zoomLevel={kanbanZoomLevel}
-              onZoomChange={setKanbanZoomLevel}
-            />
-            <Popover>
-              <Tooltip content={t('projectDetail.showHideColumns', 'Show/hide columns')}>
-                <PopoverTrigger asChild>
-                  <Button
-                    id="kanban-column-visibility-toggle"
-                    variant="ghost"
-                    size="sm"
-                    className={`relative p-1.5 h-auto w-auto transition-colors ${
-                      hiddenVisibleStatusCount > 0
-                        ? 'bg-primary-100 text-primary-600'
-                        : 'text-gray-400 hover:text-gray-600'
-                    }`}
-                    aria-label={t('projectDetail.showHideColumns', 'Show/hide columns')}
-                  >
-                    <EyeOff className="h-4 w-4" />
-                    {hiddenVisibleStatusCount > 0 && (
-                      <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary-500 px-1 text-[10px] font-semibold leading-none text-white">
-                        {hiddenVisibleStatusCount}
-                      </span>
-                    )}
-                  </Button>
-                </PopoverTrigger>
-              </Tooltip>
-              <PopoverContent align="end" className="w-64 p-2">
-                <div className="flex items-center justify-between px-1 pb-1.5">
-                  <span className="text-sm font-semibold text-[rgb(var(--color-text-900))]">
-                    {t('projectDetail.columns', 'Columns')}
-                  </span>
-                  <Button
-                    id="kanban-show-all-columns"
-                    variant="ghost"
-                    size="xs"
-                    onClick={showAllKanbanStatuses}
-                    disabled={hiddenVisibleStatusCount === 0}
-                    className="text-xs"
-                  >
-                    {t('projectDetail.showAll', 'Show all')}
-                  </Button>
-                </div>
-                <div className="max-h-72 overflow-y-auto">
-                  {visibleKanbanStatuses.length === 0 ? (
-                    <p className="px-1 py-2 text-sm text-gray-500">
-                      {t('projectDetail.noColumns', 'No columns available')}
-                    </p>
-                  ) : (
-                    visibleKanbanStatuses.map((status) => {
-                      const isHidden = hiddenStatusIdentitySet.has(getKanbanStatusIdentity(status));
-                      return (
-                        <button
-                          key={status.project_status_mapping_id}
-                          type="button"
-                          onClick={() => toggleKanbanStatusHidden(status)}
-                          className="flex w-full items-center gap-2 rounded-sm px-1.5 py-1.5 text-left text-sm transition-colors hover:bg-muted"
-                        >
-                          {isHidden
-                            ? <EyeOff className="h-4 w-4 flex-shrink-0 text-gray-400" />
-                            : <Eye className="h-4 w-4 flex-shrink-0 text-primary-600" />}
-                          {status.color && (
-                            <span
-                              className="h-2.5 w-2.5 flex-shrink-0 rounded-full"
-                              style={{ backgroundColor: status.color }}
-                            />
-                          )}
-                          <span className={`min-w-0 flex-1 truncate ${isHidden ? 'text-gray-400' : 'text-[rgb(var(--color-text-900))]'}`}>
-                            {status.custom_name || status.name}
-                          </span>
-                        </button>
-                      );
-                    })
-                  )}
-                </div>
-              </PopoverContent>
-            </Popover>
-            <Tooltip content={showStickyStatusNames ? t('projectDetail.hideStickyStatusNames', 'Hide sticky status names') : t('projectDetail.showStickyStatusNames', 'Show sticky status names')}>
-              <Button
-                id="sticky-status-names-toggle-kanban"
-                variant="ghost"
-                size="sm"
-                className={`p-1.5 h-auto w-auto transition-colors ${
-                  showStickyStatusNames
-                    ? 'bg-primary-100 text-primary-600'
-                    : 'text-gray-400 hover:text-gray-600'
-                }`}
-                onClick={() => setShowStickyStatusNames(!showStickyStatusNames)}
-                aria-label={showStickyStatusNames ? t('projectDetail.hideStickyStatusNames', 'Hide sticky status names') : t('projectDetail.showStickyStatusNames', 'Show sticky status names')}
-              >
-                <Columns3 className="h-4 w-4" />
-              </Button>
-            </Tooltip>
+        {/* Top row: Zoom or Density + Pin + View Switcher. The switcher stacks first; when even the
+            stack does not fit, it goes on its own line. How wide that is depends on the language. */}
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          {viewMode === 'kanban' && <KanbanZoomControl
+            zoomLevel={kanbanZoomLevel}
+            onZoomChange={setKanbanZoomLevel}
+            className="flex-wrap"
+          />}
+          {viewMode === 'list' && <ViewDensityControl
+            idPrefix="project-task-list-density"
+            value={listDensityLevel ?? PROJECT_LIST_DENSITY_DEFAULT}
+            onChange={setListDensityLevel}
+            step={PROJECT_LIST_DENSITY_STEP}
+            defaultValue={PROJECT_LIST_DENSITY_DEFAULT}
+            compactLabel={t('projectDetail.spacing.compact', 'Compact')}
+            spaciousLabel={t('projectDetail.spacing.spacious', 'Spacious')}
+            decreaseTitle={t('projectDetail.spacing.decrease', 'Decrease list spacing')}
+            increaseTitle={t('projectDetail.spacing.increase', 'Increase list spacing')}
+            resetTitle={t('projectDetail.spacing.reset', 'Reset list spacing')}
+            className="flex-wrap"
+          />}
+          <div className="ml-auto">
             <Tooltip content={isHeaderPinned ? t('projectDetail.unpinHeader', 'Unpin header') : t('projectDetail.pinHeader', 'Pin header to top')}>
               <Button
-                id="pin-header-toggle-kanban"
+                id={`pin-header-toggle-${idSuffix}`}
                 variant="ghost"
                 size="sm"
                 className={`p-1.5 h-auto w-auto transition-colors ${
@@ -3947,6 +3653,9 @@ export default function ProjectDetail({
                 <Pin className={`h-4 w-4 ${isHeaderPinned ? 'fill-current' : ''}`} />
               </Button>
             </Tooltip>
+          </div>
+          {/* From nothing up to the width of one row, so the stack is tried before a new line. */}
+          <div className="min-w-min max-w-max flex-[99_1_0%]">
             <ViewSwitcher
               currentView={viewMode}
               onChange={(v) => setViewMode(v as ProjectViewMode)}
@@ -3955,189 +3664,304 @@ export default function ProjectDetail({
           </div>
         </div>
 
-        {/* Bottom row: Search + Filters + Completion */}
-        <div className="flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3 flex-wrap">
-            {/* Search Input with Options */}
-            <div className="flex items-center gap-1">
-              <div className="relative">
-                <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-                <input
-                  id="task-search-kanban"
-                  type="text"
-                  placeholder={t('projectDetail.searchTasksPlaceholder', 'Search tasks...')}
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="pl-8 pr-8 py-1.5 text-sm border border-gray-300 dark:border-[rgb(var(--color-border-200))] rounded-md w-64 bg-background text-foreground focus:outline-none focus:ring-1 focus:ring-primary-500 focus:border-primary-500"
-                />
-                {searchQuery && (
-                  <Button
-                    id="clear-search"
-                    variant="ghost"
-                    size="sm"
-                    className="absolute right-1 top-1/2 -translate-y-1/2 p-1 h-auto w-auto text-gray-400 hover:text-gray-600"
-                    onClick={() => setSearchQuery('')}
-                    aria-label={t('projectDetail.clearSearch', 'Clear search')}
-                  >
-                    <X className="h-4 w-4" />
-                  </Button>
-                )}
-              </div>
-              <Button
-                id="search-whole-word-kanban"
-                variant={searchWholeWord ? 'soft' : 'outline'}
-                size="xs"
-                onClick={() => setSearchWholeWord(!searchWholeWord)}
-                title={t('projectDetail.wholeWord', 'Whole word')}
-              >
-                {t('projectDetail.wholeWordShort', 'Word')}
-              </Button>
-              <Button
-                id="search-case-sensitive-kanban"
-                variant={searchCaseSensitive ? 'soft' : 'outline'}
-                size="xs"
-                onClick={() => setSearchCaseSensitive(!searchCaseSensitive)}
-                title={t('projectDetail.caseSensitive', 'Case sensitive')}
-              >
-                Aa
-              </Button>
-            </div>
-
-            {/* Tag Filter */}
-            <TagFilter
-              tags={allTaskTags}
-              selectedTags={selectedTaskTags}
-              onToggleTag={(tag) => {
-                setSelectedTaskTags(prev =>
-                  prev.includes(tag)
-                    ? prev.filter(t => t !== tag)
-                    : [...prev, tag]
-                );
-              }}
-              onClearTags={() => setSelectedTaskTags([])}
-            />
-
-            {/* Agent Filter */}
-            <div className="flex items-center gap-2">
-              <div className="[&_button]:bg-background [&_button]:dark:bg-[rgb(var(--color-card))] [&_button>span]:!text-gray-700 [&_button>span]:dark:!text-gray-300">
-                <MultiUserAndTeamPicker
-                  id="task-agent-filter-kanban"
-                  values={selectedAgentFilter}
-                  onValuesChange={handleAgentFilterChange}
-                  users={users}
-                  teams={teams}
-                  teamValues={selectedTeamFilter}
-                  onTeamValuesChange={setSelectedTeamFilter}
-                  getUserAvatarUrlsBatch={getUserAvatarUrlsBatchAction}
-                  getTeamAvatarUrlsBatch={getTeamAvatarUrlsBatchAction}
-                  filterMode={true}
-                  includeUnassigned={includeUnassignedAgents}
-                  onUnassignedChange={setIncludeUnassignedAgents}
-                  compactDisplay={true}
-                  placeholder={t('projectDetail.allAgents', 'All Agents')}
-                />
-              </div>
-              {selectedAgentFilter.length === 1 && (
+        {/* Search + Filters */}
+        <div className="flex items-center gap-3 flex-wrap">
+          {/* Search Input with Options */}
+          <div className="flex items-center gap-1">
+            <div className="relative">
+              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+              <input
+                id={`task-search-${idSuffix}`}
+                type="text"
+                placeholder={t('projectDetail.searchTasksPlaceholder', 'Search tasks...')}
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="pl-8 pr-8 h-control text-sm border border-gray-300 dark:border-[rgb(var(--color-border-200))] rounded-md w-64 bg-background text-foreground focus:outline-none focus:ring-1 focus:ring-primary-500 focus:border-primary-500"
+              />
+              {searchQuery && (
                 <Button
-                  id="primary-agent-only-kanban"
-                  variant={primaryAgentOnly ? 'soft' : 'outline'}
-                  size="xs"
-                  onClick={() => setPrimaryAgentOnly(!primaryAgentOnly)}
-                  title={t('projectDetail.primaryAssigneeOnly', 'Only show tasks where selected agent is the primary assignee')}
+                  id="clear-search"
+                  variant="ghost"
+                  size="sm"
+                  className="absolute right-1 top-1/2 -translate-y-1/2 p-1 h-auto w-auto text-gray-400 hover:text-gray-600"
+                  onClick={() => setSearchQuery('')}
+                  aria-label={t('projectDetail.clearSearch', 'Clear search')}
                 >
-                  {t('projectDetail.primaryShort', 'Primary')}
+                  <X className="h-4 w-4" />
                 </Button>
               )}
             </div>
-
-            {/* Priority Filter */}
-            <CustomSelect
-              value={selectedPriorityFilter}
-              onValueChange={setSelectedPriorityFilter}
-              options={[
-                { value: 'all', label: t('taskTicketLinks.allPriorities', 'All Priorities') },
-                ...priorities.map(p => ({
-                  value: p.priority_id,
-                  label: p.priority_name,
-                  color: p.color
-                }))
-              ]}
-              className="w-40"
-              placeholder={t('projectDetail.priority', 'Priority')}
-            />
-
-            {/* Task Type Filter */}
-            <CustomSelect
-              value={selectedTaskTypeFilter}
-              onValueChange={setSelectedTaskTypeFilter}
-              options={[
-                { value: 'all', label: t('projectDetail.allTypes', 'All Types') },
-                ...taskTypes.map(taskType => {
-                  const Icon = taskTypeIcons[taskType.type_key] || ClipboardList;
-                  return {
-                    value: taskType.type_key,
-                    label: (
-                      <div className="flex items-center gap-2">
-                        <Icon
-                          className="w-4 h-4"
-                          style={{ color: taskType.color || '#6B7280' }}
-                        />
-                        <span>{taskTypeLabel(taskType)}</span>
-                      </div>
-                    )
-                  };
-                })
-              ]}
-              className="w-40"
-              placeholder={t('projectDetail.taskType', 'Task Type')}
-            />
-
-            {/* Reset filters button */}
             <Button
-              id="clear-task-filters-kanban"
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                setSearchQuery('');
-                setSearchWholeWord(false);
-                setSearchCaseSensitive(false);
-                setSelectedTaskTags([]);
-                setSelectedAgentFilter([]);
-                setSelectedTeamFilter([]);
-                setIncludeUnassignedAgents(false);
-                setPrimaryAgentOnly(false);
-                setSelectedPriorityFilter('all');
-                setSelectedTaskTypeFilter('all');
-              }}
-              className={`shrink-0 flex items-center gap-1 ${(searchQuery || searchWholeWord || searchCaseSensitive || selectedTaskTags.length > 0 || selectedAgentFilter.length > 0 || selectedTeamFilter.length > 0 || includeUnassignedAgents || primaryAgentOnly || selectedPriorityFilter !== 'all' || selectedTaskTypeFilter !== 'all') ? 'text-gray-500 hover:text-gray-700' : 'invisible'}`}
-              disabled={!(searchQuery || searchWholeWord || searchCaseSensitive || selectedTaskTags.length > 0 || selectedAgentFilter.length > 0 || selectedTeamFilter.length > 0 || includeUnassignedAgents || primaryAgentOnly || selectedPriorityFilter !== 'all' || selectedTaskTypeFilter !== 'all')}
+              id={`search-whole-word-${idSuffix}`}
+              variant={searchWholeWord ? 'soft' : 'outline'}
+              size="xs"
+              onClick={() => setSearchWholeWord(!searchWholeWord)}
+              title={t('projectDetail.wholeWord', 'Whole word')}
             >
-              <XCircle className="h-4 w-4" />
-              {t('common:actions.reset', 'Reset')}
+              {t('projectDetail.wholeWordShort', 'Word')}
+            </Button>
+            <Button
+              id={`search-case-sensitive-${idSuffix}`}
+              variant={searchCaseSensitive ? 'soft' : 'outline'}
+              size="xs"
+              onClick={() => setSearchCaseSensitive(!searchCaseSensitive)}
+              title={t('projectDetail.caseSensitive', 'Case sensitive')}
+            >
+              {t('common:colorPicker.textSample', 'Aa')}
             </Button>
           </div>
 
-          {/* Completion Stats */}
-          {selectedPhase && (
-            <div className="flex items-center gap-2">
-              <DonutChart
-                percentage={completionPercentage}
-                tooltipContent={t(
-                  'projectDetail.selectedPhaseCompletionHelp',
-                  'Shows the percentage of completed tasks for the selected phase "{{phaseName}}" only',
-                  { phaseName: selectedPhase.phase_name },
-                )}
+          {/* Tag Filter */}
+          <TagFilter
+            tags={allTaskTags}
+            selectedTags={selectedTaskTags}
+            onToggleTag={(tag) => {
+              setSelectedTaskTags(prev =>
+                prev.includes(tag)
+                  ? prev.filter(t => t !== tag)
+                  : [...prev, tag]
+              );
+            }}
+            onClearTags={() => setSelectedTaskTags([])}
+          />
+
+          {/* Agent Filter */}
+          <div className="flex items-center gap-2">
+            <div className="[&_button]:bg-background [&_button]:dark:bg-[rgb(var(--color-card))] [&_button>span]:!text-gray-700 [&_button>span]:dark:!text-gray-300">
+              <MultiUserAndTeamPicker
+                id={`task-agent-filter-${idSuffix}`}
+                values={selectedAgentFilter}
+                onValuesChange={handleAgentFilterChange}
+                users={users}
+                teams={teams}
+                teamValues={selectedTeamFilter}
+                onTeamValuesChange={setSelectedTeamFilter}
+                getUserAvatarUrlsBatch={getUserAvatarUrlsBatchAction}
+                getTeamAvatarUrlsBatch={getTeamAvatarUrlsBatchAction}
+                filterMode={true}
+                includeUnassigned={includeUnassignedAgents}
+                onUnassignedChange={setIncludeUnassignedAgents}
+                compactDisplay={true}
+                placeholder={t('projectDetail.allAgents', 'All agents')}
               />
-              <span className="text-sm font-medium text-gray-600">
-                {t('projectDetail.completionSummary', '{{completed}} / {{total}} Done', {
-                  completed: completedTasksCount,
-                  total: filteredTasks.length,
-                })}
-              </span>
             </div>
-          )}
+            {selectedAgentFilter.length === 1 && (
+              <Button
+                id={`primary-agent-only-${idSuffix}`}
+                variant={primaryAgentOnly ? 'soft' : 'outline'}
+                size="xs"
+                onClick={() => setPrimaryAgentOnly(!primaryAgentOnly)}
+                title={t('projectDetail.primaryAssigneeOnly', 'Only show tasks where selected agent is the primary assignee')}
+              >
+                {t('projectDetail.primaryShort', 'Primary')}
+              </Button>
+            )}
+          </div>
+
+          {/* Priority Filter */}
+          <CustomSelect
+            value={selectedPriorityFilter}
+            onValueChange={setSelectedPriorityFilter}
+            options={[
+              { value: 'all', label: t('taskTicketLinks.allPriorities', 'All priorities') },
+              ...priorities.map(p => ({
+                value: p.priority_id,
+                label: p.priority_name,
+                color: p.color
+              }))
+            ]}
+            className="w-40"
+            placeholder={t('projectDetail.priority', 'Priority')}
+          />
+
+          {/* Task Type Filter */}
+          <CustomSelect
+            value={selectedTaskTypeFilter}
+            onValueChange={setSelectedTaskTypeFilter}
+            options={[
+              { value: 'all', label: t('projectDetail.allTypes', 'All types') },
+              ...taskTypes.map(taskType => {
+                const Icon = taskTypeIcons[taskType.type_key] || ClipboardList;
+                return {
+                  value: taskType.type_key,
+                  label: (
+                    <div className="flex items-center gap-2">
+                      <Icon
+                        className="w-4 h-4"
+                        style={{ color: taskType.color || '#6B7280' }}
+                      />
+                      <span>{taskTypeLabel(taskType)}</span>
+                    </div>
+                  )
+                };
+              })
+            ]}
+            className="w-40"
+            placeholder={t('projectDetail.taskType', 'Task type')}
+          />
+
+          {/* Reset filters button */}
+          <Button
+            id={`clear-task-filters-${idSuffix}`}
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              setSearchQuery('');
+              setSearchWholeWord(false);
+              setSearchCaseSensitive(false);
+              setSelectedTaskTags([]);
+              setSelectedAgentFilter([]);
+              setSelectedTeamFilter([]);
+              setIncludeUnassignedAgents(false);
+              setPrimaryAgentOnly(false);
+              setSelectedPriorityFilter('all');
+              setSelectedTaskTypeFilter('all');
+            }}
+            className={`shrink-0 flex items-center gap-1 ${(searchQuery || searchWholeWord || searchCaseSensitive || selectedTaskTags.length > 0 || selectedAgentFilter.length > 0 || selectedTeamFilter.length > 0 || includeUnassignedAgents || primaryAgentOnly || selectedPriorityFilter !== 'all' || selectedTaskTypeFilter !== 'all') ? 'text-gray-500 hover:text-gray-700' : 'invisible'}`}
+            disabled={!(searchQuery || searchWholeWord || searchCaseSensitive || selectedTaskTags.length > 0 || selectedAgentFilter.length > 0 || selectedTeamFilter.length > 0 || includeUnassignedAgents || primaryAgentOnly || selectedPriorityFilter !== 'all' || selectedTaskTypeFilter !== 'all')}
+          >
+            <XCircle className="h-4 w-4" />
+            {t('common:actions.reset', 'Reset')}
+          </Button>
         </div>
 
+        {/* Kanban only: the selected phase, above its board */}
+        {viewMode === 'kanban' && (
+          <div>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              {selectedPhase && (
+                <h3
+                  className="min-w-28 flex-[1_1_10rem] text-lg font-semibold line-clamp-2 break-words"
+                  title={selectedPhase.phase_name}
+                >
+                  {selectedPhase.phase_name}
+                </h3>
+              )}
+              <div className="ml-auto flex items-center gap-4">
+                {selectedPhase && (
+                  <div className="flex items-center gap-2">
+                    <DonutChart
+                      percentage={completionPercentage}
+                      tooltipContent={t(
+                        'projectDetail.selectedPhaseCompletionHelp',
+                        'Shows the percentage of completed tasks for the selected phase "{{phaseName}}" only',
+                        { phaseName: selectedPhase.phase_name },
+                      )}
+                    />
+                    <span className="text-sm font-medium text-gray-600">
+                      {t('projectDetail.completionSummary', '{{completed}} / {{total}} done', {
+                        completed: completedTasksCount,
+                        total: filteredTasks.length,
+                      })}
+                    </span>
+                  </div>
+                )}
+                <Popover>
+                  <Tooltip content={t('projectDetail.showHideColumns', 'Show/hide columns')}>
+                    <PopoverTrigger asChild>
+                      <Button
+                        id="kanban-column-visibility-toggle"
+                        variant="ghost"
+                        size="sm"
+                        className={`relative p-1.5 h-auto w-auto transition-colors ${
+                          hiddenVisibleStatusCount > 0
+                            ? 'bg-primary-100 text-primary-600'
+                            : 'text-gray-400 hover:text-gray-600'
+                        }`}
+                        aria-label={t('projectDetail.showHideColumns', 'Show/hide columns')}
+                      >
+                        <EyeOff className="h-4 w-4" />
+                        {hiddenVisibleStatusCount > 0 && (
+                          <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary-500 px-1 text-[10px] font-semibold leading-none text-white">
+                            {hiddenVisibleStatusCount}
+                          </span>
+                        )}
+                      </Button>
+                    </PopoverTrigger>
+                  </Tooltip>
+                  <PopoverContent align="end" className="w-64 p-2">
+                    <div className="flex items-center justify-between px-1 pb-1.5">
+                      <span className="text-sm font-semibold text-[rgb(var(--color-text-900))]">
+                        {t('projectDetail.columns', 'Columns')}
+                      </span>
+                      <Button
+                        id="kanban-show-all-columns"
+                        variant="ghost"
+                        size="xs"
+                        onClick={showAllKanbanStatuses}
+                        disabled={hiddenVisibleStatusCount === 0}
+                        className="text-xs"
+                      >
+                        {t('projectDetail.showAll', 'Show all')}
+                      </Button>
+                    </div>
+                    <div className="max-h-72 overflow-y-auto">
+                      {visibleKanbanStatuses.length === 0 ? (
+                        <p className="px-1 py-2 text-sm text-gray-500">
+                          {t('projectDetail.noColumns', 'No columns available')}
+                        </p>
+                      ) : (
+                        visibleKanbanStatuses.map((status) => {
+                          const isHidden = hiddenStatusIdentitySet.has(getKanbanStatusIdentity(status));
+                          return (
+                            <button
+                              key={status.project_status_mapping_id}
+                              type="button"
+                              onClick={() => toggleKanbanStatusHidden(status)}
+                              className="flex w-full items-center gap-2 rounded-sm px-1.5 py-1.5 text-left text-sm transition-colors hover:bg-muted"
+                            >
+                              {isHidden
+                                ? <EyeOff className="h-4 w-4 flex-shrink-0 text-gray-400" />
+                                : <Eye className="h-4 w-4 flex-shrink-0 text-primary-600" />}
+                              {status.color && (
+                                <span
+                                  className="h-2.5 w-2.5 flex-shrink-0 rounded-full"
+                                  style={{ backgroundColor: status.color }}
+                                />
+                              )}
+                              <span className={`min-w-0 flex-1 truncate ${isHidden ? 'text-gray-400' : 'text-[rgb(var(--color-text-900))]'}`}>
+                                {status.custom_name || status.name}
+                              </span>
+                            </button>
+                          );
+                        })
+                      )}
+                    </div>
+                  </PopoverContent>
+                </Popover>
+                <Tooltip content={showStickyStatusNames ? t('projectDetail.hideStickyStatusNames', 'Hide sticky status names') : t('projectDetail.showStickyStatusNames', 'Show sticky status names')}>
+                  <Button
+                    id="sticky-status-names-toggle-kanban"
+                    variant="ghost"
+                    size="sm"
+                    className={`p-1.5 h-auto w-auto transition-colors ${
+                      showStickyStatusNames
+                        ? 'bg-primary-100 text-primary-600'
+                        : 'text-gray-400 hover:text-gray-600'
+                    }`}
+                    onClick={() => setShowStickyStatusNames(!showStickyStatusNames)}
+                    aria-label={showStickyStatusNames ? t('projectDetail.hideStickyStatusNames', 'Hide sticky status names') : t('projectDetail.showStickyStatusNames', 'Show sticky status names')}
+                  >
+                    <Columns3 className="h-4 w-4" />
+                  </Button>
+                </Tooltip>
+              </div>
+            </div>
+            {selectedPhase && (
+              <>
+                <PhaseStatusScopeChip
+                  customStatusCount={phaseCustomStatusCounts
+                    ? phaseCustomStatusCounts[selectedPhase.phase_id] ?? 0
+                    : undefined}
+                  id={`kanban-phase-status-scope-${selectedPhase.phase_id}`}
+                />
+                {selectedPhase.description && (
+                  <p className="text-sm text-gray-600 mt-0.5">{selectedPhase.description}</p>
+                )}
+              </>
+            )}
+          </div>
+        )}
       </div>
     );
   };
@@ -4534,18 +4358,14 @@ export default function ProjectDetail({
                             {status.custom_name || status.name}
                           </span>
                           {!createHidden && (
-                          <Button
+                          <CreateButton
                             id={`sticky-add-task-button-${status.project_status_mapping_id}`}
-                            variant="default"
-                            size="sm"
+                            collapse="always"
                             onClick={() => handleAddCard(status)}
                             disabled={isAddingTask || !selectedPhase}
-                            tooltipText={t('common:actions.add', 'Add')}
-                            tooltip={true}
-                            className="!w-5 !h-5 !p-0 !min-w-0 flex-shrink-0"
-                          >
-                            <Plus className="w-3 h-3 text-white" />
-                          </Button>
+                            className="!w-5 !h-5 !min-h-0 flex-shrink-0 [&_svg]:h-3 [&_svg]:w-3"
+                            label={t('projectDetail.addTask', 'Add task')}
+                          />
                           )}
                           <span className={styles.kanbanStatusStripCount} style={countStyle}>
                             {statusTaskCounts[status.project_status_mapping_id] ?? 0}
@@ -4611,8 +4431,8 @@ export default function ProjectDetail({
           onConfirm={handleMoveConfirm}
           title={
             moveConfirmation.taskIds && moveConfirmation.taskIds.length > 1
-              ? t('projectDetail.moveTasksTitle', 'Move Tasks')
-              : t('dialogs.moveTask.title', 'Move Task')
+              ? t('projectDetail.moveTasksTitle', 'Move tasks')
+              : t('dialogs.moveTask.title', 'Move task')
           }
           message={
             moveConfirmation.taskIds && moveConfirmation.taskIds.length > 1
@@ -4644,7 +4464,7 @@ export default function ProjectDetail({
           isOpen={true}
           onClose={() => setDeletePhaseConfirmation(null)}
           onConfirm={handleDeletePhase}
-          title={t('projectDetail.deletePhaseTitle', 'Delete Phase')}
+          title={t('projectDetail.deletePhaseTitle', 'Delete phase')}
           message={t(
             'projectDetail.deletePhaseMessage',
             'Are you sure you want to delete phase "{{phaseName}}"? This will also delete all tasks and their checklists in this phase.',
@@ -4695,7 +4515,7 @@ export default function ProjectDetail({
               setTaskToDuplicate(null);
               setDuplicateTaskToggleDetails(null);
             } catch (error) {
-              handleError(error, "Failed to duplicate task.");
+              handleError(error, t('projectDetail.taskDuplicateFailed', 'Failed to duplicate task.'));
             }
           }}
         />
@@ -4772,7 +4592,7 @@ export default function ProjectDetail({
           isOpen={isBulkDeleteOpen}
           onClose={() => setIsBulkDeleteOpen(false)}
           onConfirm={handleBulkDeleteConfirm}
-          title={t('projectDetail.bulkDeleteTitle', 'Delete Tasks')}
+          title={t('projectDetail.bulkDeleteTitle', 'Delete tasks')}
           message={t(
             'projectDetail.bulkDeleteMessage',
             'Are you sure you want to delete {{count}} selected task(s)? This action cannot be undone.',
@@ -4811,11 +4631,11 @@ export default function ProjectDetail({
               );
               setTaskToDelete(null);
             } catch (error) {
-              handleError(error, "Failed to delete task.");
+              handleError(error, t('projectDetail.taskDeleteFailed', 'Failed to delete task.'));
               setTaskToDelete(null);
             }
           }}
-          title={t('projectDetail.deleteTaskTitle', 'Delete Task')}
+          title={t('projectDetail.deleteTaskTitle', 'Delete task')}
           message={t(
             'projectDetail.deleteTaskMessage',
             'Are you sure you want to delete task "{{taskName}}"? This action cannot be undone.',
@@ -4832,35 +4652,13 @@ export default function ProjectDetail({
         isOpen={showImportDialog}
         onClose={() => {
           setShowImportDialog(false);
-          if (partialImportNeedsRefresh.current) {
-            partialImportNeedsRefresh.current = false;
+          if (importNeedsRefresh.current) {
+            importNeedsRefresh.current = false;
             window.location.reload();
           }
         }}
         projectId={project.project_id}
-        onImportComplete={(result) => {
-          if (result.errors.length > 0) {
-            // Keep the dialog open on its own completion step: it lists the failed
-            // rows with their CSV row numbers. Reloading here would throw them away.
-            partialImportNeedsRefresh.current = result.phasesCreated > 0 || result.tasksCreated > 0;
-            toast.error(
-              t('projectDetail.importFailed', 'Import failed: {{error}}', {
-                error: result.errors[0],
-              }),
-            );
-            return;
-          }
-
-          setShowImportDialog(false);
-          toast.success(
-            t('projectDetail.importSuccess', 'Imported {{phases}} phases and {{tasks}} tasks', {
-              phases: result.phasesCreated,
-              tasks: result.tasksCreated,
-            }),
-          );
-          // Refresh the page to show imported data
-          window.location.reload();
-        }}
+        onImportFinished={() => { importNeedsRefresh.current = true; }}
       />
       )}
 

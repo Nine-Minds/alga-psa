@@ -10,6 +10,7 @@ import type { InvoiceZipJobData } from 'server/src/lib/jobs/handlers/invoiceZipH
 import { initializeJobRunner, stopJobRunner } from 'server/src/lib/jobs/initializeJobRunner';
 import { registerContractCadenceReplenishmentSchedule } from 'server/src/lib/jobs/scheduleContractCadenceReplenishment';
 import { getConnection } from 'server/src/lib/db/db';
+import { isHeldForTenantImport, TenantImportActiveError } from '@alga-psa/jobs/lib/migrations/tenantHold';
 import { initializeScheduler } from 'server/src/lib/jobs';
 import { validateEmailConfiguration, logEmailConfigWarnings } from './validation/emailConfigValidation';
 import { initializeNotificationAccumulator, shutdownNotificationAccumulator } from './eventBus/subscribers/ticketEmailSubscriber';
@@ -247,6 +248,9 @@ export async function initializeApp() {
           : typeof payload.userId === 'string'
             ? payload.userId
             : undefined;
+      // A held tenant's runner skips the job and reports success, so the caller would show it as done.
+      const tenantId = payload.tenantId;
+      if (typeof tenantId === 'string' && await isHeldForTenantImport(await getConnection(tenantId), tenantId)) throw new TenantImportActiveError();
       const result = await runner.scheduleJob(
         jobName,
         data as never,

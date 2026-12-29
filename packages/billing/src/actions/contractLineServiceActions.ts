@@ -1,5 +1,6 @@
 'use server';
 
+import { catalogCostPolicyForUser } from '@alga-psa/auth/lib/catalogCostPolicy';
 import { lockTenantBilling } from '../lib/billing/billingMutationLock';
 import { assertContractLineClientScope } from '../lib/billing/contractLineClientScope';
 
@@ -11,6 +12,7 @@ import { IService } from '@alga-psa/types';
 import { v4 as uuidv4 } from 'uuid';
 import { ContractLineServiceConfigurationService } from '../services/contractLineServiceConfigurationService';
 import * as planServiceConfigActions from './contractLineServiceConfigurationActions';
+import { resolveUnitPricingViewDate } from '../lib/billing/seatRevisions';
 import { Knex } from 'knex';
 import {
   TEMPLATE_RATE_TIERS_UNSUPPORTED,
@@ -218,6 +220,41 @@ export const getContractLineService = withAuth(async (
     });
   } catch (error) {
     console.error(`Error fetching service ${serviceId} for contract line ${contractLineId}:`, error);
+    const expected = contractLineServiceActionErrorFrom(error);
+    if (expected) {
+      return expected;
+    }
+    throw error;
+  }
+});
+
+/**
+ * Currencies in which a template service has saved prices: the rows a
+ * pricing-basis change deletes (same filter as deleteTemplateServicePrices).
+ */
+export const getTemplateServicePriceCurrencies = withAuth(async (
+  user,
+  { tenant },
+  contractLineId: string,
+  serviceId: string
+): Promise<string[] | ContractLineServiceActionError> => {
+  try {
+    if (!await hasPermission(user, 'billing', 'read')) {
+      return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
+    }
+    const { knex: db } = await createTenantKnex();
+    if (!tenant) {
+      throw new Error('tenant context not found');
+    }
+    return await withTransaction(db, async (trx: Knex.Transaction) => {
+      const rows = await tenantScopedTable(trx, tenant, 'contract_template_prices')
+        .where({ template_line_id: contractLineId, service_id: serviceId })
+        .distinct('currency_code')
+        .orderBy('currency_code');
+      return rows.map((row: { currency_code: string }) => row.currency_code);
+    });
+  } catch (error) {
+    console.error(`Error fetching template price currencies for service ${serviceId} on line ${contractLineId}:`, error);
     const expected = contractLineServiceActionErrorFrom(error);
     if (expected) {
       return expected;
@@ -466,11 +503,14 @@ export const getContractLineServicesWithConfigurations = withAuth(async (
   { tenant },
   contractLineId: string,
   mode: 'auto' | 'live' = 'auto',
+  /** Read effective-dated pricing as of this calendar date; defaults to today (UTC). */
+  effectiveDate?: string,
 ): Promise<ContractLineServiceWithConfiguration[] | ContractLineServiceActionError> => {
   try {
     if (!await hasPermission(user, 'billing', 'read')) {
       return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
     }
+    const costPolicy = await catalogCostPolicyForUser(user);
     const { knex: db } = await createTenantKnex();
     if (!tenant) {
       throw new Error('tenant context not found');
@@ -524,7 +564,7 @@ export const getContractLineServicesWithConfigurations = withAuth(async (
         }
 
         results.push({
-          service,
+          service: costPolicy.project(service),
           configuration: {
             ...config,
             contract_line_id: config.template_line_id,
@@ -535,6 +575,11 @@ export const getContractLineServicesWithConfigurations = withAuth(async (
 
       return results;
     }
+
+  await assertContractLineClientScope(trx, tenant, user, contractLineId);
+  const pricingDate = effectiveDate
+    ? await resolveUnitPricingViewDate({ trx, tenant, contractLineId, asOf: effectiveDate })
+    : undefined;
 
   // Get all configurations for the plan
   const configurations = await planServiceConfigActions.getConfigurationsForPlan(contractLineId);
@@ -590,7 +635,7 @@ export const getContractLineServicesWithConfigurations = withAuth(async (
       continue;
     }
 
-    const configDetails = await planServiceConfigActions.getConfigurationWithDetails(configToUse.config_id);
+    const configDetails = await planServiceConfigActions.getConfigurationWithDetails(configToUse.config_id, pricingDate);
     if (isReturnedActionError(configDetails)) {
       return configDetails;
     }
@@ -606,7 +651,7 @@ export const getContractLineServicesWithConfigurations = withAuth(async (
     // Fetch bucket config details if it exists
     let bucketConfigDetails: IContractLineServiceBucketConfig | null = null;
     if (bucketConfigRecord) {
-      const bucketDetails = await planServiceConfigActions.getConfigurationWithDetails(bucketConfigRecord.config_id);
+      const bucketDetails = await planServiceConfigActions.getConfigurationWithDetails(bucketConfigRecord.config_id, pricingDate);
       if (isReturnedActionError(bucketDetails)) {
         return bucketDetails;
       }
@@ -614,7 +659,7 @@ export const getContractLineServicesWithConfigurations = withAuth(async (
     }
 
     result.push({
-      service,
+      service: costPolicy.project(service),
       configuration: {...configToUse, ...configDetails.baseConfig},
       typeConfig: configDetails.typeConfig,
       rateTiers: configDetails.rateTiers,
@@ -645,6 +690,7 @@ export const getTemplateLineServicesWithConfigurations = withAuth(async (
     if (!await hasPermission(user, 'billing', 'read')) {
       return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
     }
+    const costPolicy = await catalogCostPolicyForUser(user);
     const { knex: db } = await createTenantKnex();
     return await withTransaction(db, async (trx: Knex.Transaction) => {
     const configurations = await tenantScopedTable(trx, tenant, 'contract_template_line_service_configuration')
@@ -742,7 +788,7 @@ export const getTemplateLineServicesWithConfigurations = withAuth(async (
       };
 
       results.push({
-        service,
+        service: costPolicy.project(service),
         configuration,
         typeConfig,
         bucketConfig: bucketConfigDetails, // Add the merged bucket config

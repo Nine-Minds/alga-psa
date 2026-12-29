@@ -29,7 +29,6 @@
       "edit": "Redagować",
       "delete": "Usuwać",
       "advancedSettings": "Ustawienia zaawansowane",
-      "addNew": "Dodaj nową stawkę podatku",
       "add": "Dodaj stawkę podatku",
       "update": "Zaktualizuj stawkę podatku",
       "cancel": "Anuluj"
@@ -264,7 +263,6 @@
     },
     "actions": {
       "cancel": "Anuluj",
-      "saving": "Zapisywanie...",
       "save": "Zapisz konfigurację"
     },
     "title": "Konfiguracja usługi",
@@ -393,7 +391,6 @@
       "unlimited": "Nieograniczony"
     },
     "actions": {
-      "saving": "Zapisywanie...",
       "addTier": "Dodaj poziom",
       "save": "Zapisz poziomy stawek"
     },
@@ -416,7 +413,7 @@
       "taxRate": {
         "label": "Stawka podatku",
         "placeholderLoading": "Ładowanie stawek...",
-        "placeholder": "Wybierz Stawkę podatku",
+        "placeholder": "Wybierz stawkę podatku",
         "help": "Wybierz opcję „Niepodlegające opodatkowaniu”, jeśli ta usługa nie powinna być opodatkowana."
       }
     },
@@ -428,7 +425,6 @@
       "save": "Nie udało się zapisać ustawień podatkowych"
     },
     "actions": {
-      "saving": "Zapisywanie...",
       "save": "Zapisz ustawienia podatkowe"
     },
     "title": "Ustawienia podatkowe",

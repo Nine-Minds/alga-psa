@@ -1,3 +1,4 @@
+import { mainStreamCommentCondition } from '@alga-psa/shared/lib/commentAudience';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { Temporal } from '@js-temporal/polyfill';
@@ -28,7 +29,8 @@ type StatusAgeParams = {
  */
 const LAST_ACTIVITY_SQL = `GREATEST(
   (SELECT MAX(c.created_at) FROM comments c WHERE c.tenant = t.tenant AND c.ticket_id = t.ticket_id
-     AND (c.metadata->>'source') IS DISTINCT FROM 'workflow'),
+     AND (c.metadata->>'source') IS DISTINCT FROM 'workflow'
+     AND ${mainStreamCommentCondition('c')}),
   (SELECT MAX(l.occurred_at) FROM ticket_audit_logs l
      WHERE l.tenant = t.tenant AND l.ticket_id = t.ticket_id
        AND l.actor_type NOT IN ('system', 'workflow') AND l.source IS DISTINCT FROM 'workflow'

@@ -118,7 +118,7 @@ export function ServiceConfigurationPanel({ serviceId, onUpdate }: ServiceConfig
           <CardTitle>
             {t('serviceDetail.title', {
               serviceName: service.service_name,
-              defaultValue: 'Service Configuration: {{serviceName}}',
+              defaultValue: 'Service configuration: {{serviceName}}',
             })}
           </CardTitle>
           <CardDescription>
@@ -132,7 +132,7 @@ export function ServiceConfigurationPanel({ serviceId, onUpdate }: ServiceConfig
             <div>
               <h3 className="text-lg font-medium mb-2">
                 {t('serviceDetail.sections.unitOfMeasure', {
-                  defaultValue: 'Unit of Measure',
+                  defaultValue: 'Unit of measure',
                 })}
               </h3>
               <UnitOfMeasureInput
@@ -153,7 +153,7 @@ export function ServiceConfigurationPanel({ serviceId, onUpdate }: ServiceConfig
             
             <div>
               <h3 className="text-lg font-medium mb-2">
-                {t('serviceDetail.sections.baseRate', { defaultValue: 'Base Rate' })}
+                {t('serviceDetail.sections.baseRate', { defaultValue: 'Base rate' })}
               </h3>
               <p className="text-sm text-muted-foreground mb-2">
                 {t('serviceDetail.baseRate.summary', {

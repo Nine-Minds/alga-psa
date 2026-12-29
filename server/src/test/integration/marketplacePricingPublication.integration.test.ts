@@ -11,7 +11,10 @@ import {
   markPriceBookApplied,
 } from '@alga-psa/billing/lib/catalog/priceBooks';
 import { writeServiceCatalogPricing } from '@alga-psa/billing/lib/catalog/serviceCatalogPricing';
-import { scheduleRecurringUnitRevisionInTransaction } from '@alga-psa/billing/lib/billing/seatRevisions';
+import {
+  resolveEffectiveRecurringUnitPricingInTransaction,
+  scheduleRecurringUnitRevisionInTransaction,
+} from '@alga-psa/billing/lib/billing/seatRevisions';
 import {
   applyCatalogPricingPublication,
   applyContractItemPricingPublication,
@@ -27,6 +30,7 @@ import {
   previewCatalogPricingPublication,
   previewContractItemPricingPublication,
   recordMarketplacePricingDecision,
+  recordPricingReviewIssue,
   recordSupplierOfferCost,
   resolvePricingReviewIssue,
   upsertSupplierOffer,
@@ -1185,6 +1189,139 @@ describeDb('Marketplace pricing publication & conflict review S7 (T007, real Pos
     });
     expect(billedBlocked.status).toBe('blocked');
     expect(billedBlocked.issues[0].issue_code).toBe('billed_period_protected');
+  });
+
+  it('publishes at the boundary of a period released by a deleted draft and resolves its earlier billed-period issue', async () => {
+    const tenant = await createTenant(db, 'S7 Released Period Tenant');
+    const { vendorId, productId } = await seedTenantBase(db, tenant, 'released');
+    const client = await seedClientContractForProduct(db, tenant, {
+      clientName: 'Client Released',
+      productId,
+      quantity: 12,
+      materializePeriods: [
+        { start: '2026-06-01', end: '2026-07-01', lifecycleState: 'billed' },
+        { start: '2026-07-01', end: '2026-08-01', lifecycleState: 'generated' },
+      ],
+    });
+    const offer = await upsertSupplierOffer(db, tenant, {
+      offerKey: 'released-offer',
+      offerName: 'Released Offer',
+      vendorId,
+      serviceId: productId,
+      mappingStatus: 'mapped',
+      costAuthorityPolicy: 'provider_api',
+    });
+    await recordSupplierOfferCost(db, tenant, {
+      supplierOfferId: offer.supplier_offer_id,
+      sourceKind: 'provider_api',
+      finality: 'final',
+      entryKind: 'unit_cost',
+      unitCost: '80.000000',
+      currencyCode: 'USD',
+      unit: 'seat_month',
+      effectiveStart: '2026-05-01T00:00:00.000Z',
+      effectiveDateBasis: 'source_effective',
+      observedAt: '2026-05-01T00:00:00.000Z',
+      sourceEvidenceRef: 'released:cost:80',
+      contentFingerprint: 'fp:released:80',
+    });
+    const { policy } = await createPricingPolicy(db, tenant, {
+      policyKey: 'released-policy',
+      policyName: 'Released Policy',
+      initialVersion: {
+        pricingMode: 'markup',
+        rateDecimal: '0.20',
+        currencyCode: 'USD',
+        unitOfMeasure: 'seat_month',
+        effectiveStart: '2026-01-01T00:00:00.000Z',
+      },
+    });
+    await assignContractItemPricingPolicy(db, tenant, {
+      clientContractId: client.clientContractId,
+      contractLineId: client.contractLineId,
+      serviceId: productId,
+      configId: client.configId,
+      pricingOverrideMode: 'policy',
+      policyId: policy.policy_id,
+      supplierOfferId: offer.supplier_offer_id,
+      effectiveStart: '2026-01-01T00:00:00.000Z',
+    });
+    const publishJune = () => applyContractItemPricingPublication(db, tenant, {
+      clientContractId: client.clientContractId,
+      contractLineId: client.contractLineId,
+      serviceId: productId,
+      configId: client.configId,
+      asOf: '2026-06-01T00:00:00.000Z',
+      schedule: { servicePeriodBoundaries: ['2026-06-01'] },
+      authorization: { mode: 'manual_authorized', authorized: true },
+    });
+
+    const blocked = await publishJune();
+    expect(blocked.status).toBe('blocked');
+    expect(blocked.issues[0]).toMatchObject({ issue_code: 'billed_period_protected', status: 'open' });
+    // An open issue for another date must survive the June publication.
+    const { issue: otherDateIssue } = await recordPricingReviewIssue(db, tenant, {
+      issueCode: 'billed_period_protected',
+      scopeKind: 'contract_item',
+      serviceId: productId,
+      clientContractId: client.clientContractId,
+      contractLineId: client.contractLineId,
+      configId: client.configId,
+      assignmentId: null,
+      policyId: null,
+      policyVersionId: null,
+      decisionId: null,
+      supplierOfferId: null,
+      costEntryId: null,
+      effectiveDate: '2026-05-01',
+      currencyCode: 'USD',
+      conflictingEntityType: null,
+      conflictingEntityId: null,
+      summary: 'May is billed.',
+      remediationGuidance: 'Choose a later boundary.',
+      details: {},
+    });
+
+    // What deleting the draft invoice writes to the period.
+    await tenantDb(db, tenant)
+      .table('recurring_service_periods')
+      .where({ obligation_id: client.contractLineId, service_period_start: '2026-06-01' })
+      .update({ lifecycle_state: 'locked' });
+    // Two more seats from 16 June, recorded at the price before publication.
+    const midPeriod = await db.transaction(async (trx) => {
+      const scope = { trx, tenant, contractLineId: client.contractLineId, serviceId: productId, configId: client.configId, kind: 'product' as const };
+      const current = await resolveEffectiveRecurringUnitPricingInTransaction({ ...scope, boundary: '2026-06-01' });
+      return scheduleRecurringUnitRevisionInTransaction({
+        ...scope, userId: null, quantity: 14, pricePolicy: current.pricePolicy,
+        unitRateCents: current.pricePolicy === 'override' ? current.unitRateCents : null,
+        effectivePeriodStart: '2026-07-01', allowMidPeriod: true, midPeriodEffectiveDate: '2026-06-16', expectedVersion: null,
+      });
+    });
+    expect(midPeriod).toMatchObject({ ok: true });
+    const trueUp = () => tenantDb(db, tenant).table('contract_recurring_unit_adjustments')
+      .where({ contract_line_id: client.contractLineId }).first();
+    expect(Number((await trueUp()).unit_rate_cents)).not.toBe(9600);
+
+    const published = await publishJune();
+    expect(published.status).toBe('applied');
+    // 2 seats x 9600 x 15/30 days: the true-up follows the published price.
+    const repriced = await trueUp();
+    expect([Number(repriced.unit_rate_cents), Number(repriced.amount_cents)]).toEqual([9600, 9600]);
+    expect(published.issues).toEqual([]);
+    expect(published.sellUnitRateMinorUnits).toBe(9600);
+
+    const [resolved] = await listPricingReviewIssues(db, tenant, {
+      issueCode: 'billed_period_protected',
+      contractLineId: client.contractLineId,
+      status: 'resolved',
+    });
+    expect(resolved.issue_id).toBe(blocked.issues[0].issue_id);
+    expect(resolved.resolved_at).not.toBeNull();
+    const stillOpen = await listPricingReviewIssues(db, tenant, {
+      contractLineId: client.contractLineId,
+      status: 'open',
+    });
+    expect(stillOpen.map((issue) => issue.issue_id)).toEqual([otherDateIssue.issue_id]);
   });
 
   it('produces actionable durable review issues for missing cost, currency mismatch, unit mismatch, 100% margin, and ambiguous authority with zero billing writes', async () => {

@@ -56,15 +56,16 @@ describe('projectCommentsForPrincipal', () => {
 });
 
 describe('redactCommentForClient', () => {
-  it('removes scheduling columns, Bcc and metadata.email without mutating the source', () => {
+  it('removes scheduling columns, Bcc, metadata.email and mailboxOwnerReply without mutating the source', () => {
     const source: any = {
       ...base,
-      metadata: { keep: 1, email: { messageId: 'm' }, email_recipients: { cc: [{ email: 'cc@x' }], bcc: [{ email: 'b@x' }] } },
+      metadata: { keep: 1, email: { messageId: 'm' }, mailboxOwnerReply: { alreadyDelivered: ['d@x'] }, email_recipients: { cc: [{ email: 'cc@x' }], bcc: [{ email: 'b@x' }] } },
     };
     for (const f of CLIENT_REDACTED_COMMENT_FIELDS) source[f] = 'x';
     const out: any = redactCommentForClient(source);
     for (const f of CLIENT_REDACTED_COMMENT_FIELDS) expect(out).not.toHaveProperty(f);
     expect(out.metadata.email).toBeUndefined();
+    expect(out.metadata.mailboxOwnerReply).toBeUndefined();
     expect(out.metadata.keep).toBe(1);
     expect(JSON.stringify(out.metadata)).not.toContain('b@x');
     expect(JSON.stringify(out.metadata)).toContain('cc@x');

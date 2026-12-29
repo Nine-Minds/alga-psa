@@ -316,7 +316,7 @@ describe('disabling a bucket on a contract line service', () => {
     renderContractLines();
 
     fireEvent.click(await screen.findByLabelText('Expand contract line'));
-    expect(await screen.findByText('Bucket Configuration')).not.toBeNull();
+    expect(await screen.findByText('Bucket configuration')).not.toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
 
@@ -332,7 +332,7 @@ describe('disabling a bucket on a contract line service', () => {
     fireEvent.click(switches[0]);
     await waitFor(() => expect((screen.getAllByLabelText('Enable bucket usage tracking')[0] as HTMLInputElement).checked).toBe(false));
 
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'common:actions.save' }));
 
     await waitFor(() => expect(actionMocks.saveContractLineEdit).toHaveBeenCalledTimes(1));
     // One deletion, for the service whose overlay was switched off; none for the
@@ -342,7 +342,7 @@ describe('disabling a bucket on a contract line service', () => {
     ]);
 
     // The reloaded line no longer renders the overlay summary.
-    await waitFor(() => expect(screen.queryByText('Bucket Configuration')).toBeNull());
+    await waitFor(() => expect(screen.queryByText('Bucket configuration')).toBeNull());
   });
 
   it('starts switched on for a pool-backed overlay and deletes it on save', async () => {
@@ -370,7 +370,7 @@ describe('disabling a bucket on a contract line service', () => {
     expect(switches[1].checked).toBe(false);
 
     fireEvent.click(switches[0]);
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'common:actions.save' }));
 
     await waitFor(() => expect(actionMocks.saveContractLineEdit).toHaveBeenCalledTimes(1));
     expect(actionMocks.saveContractLineEdit.mock.calls[0][1].bucket_overlays).toEqual([
@@ -402,7 +402,7 @@ describe('disabling a bucket on a contract line service', () => {
       expect(toggle.checked).toBe(false);
     }
 
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'common:actions.save' }));
 
     await waitFor(() => expect(actionMocks.saveContractLineEdit).toHaveBeenCalled());
     expect(actionMocks.saveContractLineEdit.mock.calls[0][1].bucket_overlays).toEqual([]);
@@ -417,7 +417,7 @@ describe('disabling a bucket on a contract line service', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
     await waitFor(() => expect(screen.getAllByLabelText('Enable bucket usage tracking')).toHaveLength(2));
 
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'common:actions.save' }));
 
     await waitFor(() => expect(actionMocks.saveContractLineEdit).toHaveBeenCalled());
     // The untouched overlay is re-sent as its current value, never deleted.

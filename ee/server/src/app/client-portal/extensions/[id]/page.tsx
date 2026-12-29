@@ -41,7 +41,7 @@ export default async function ExtensionPage({ params }: { params: PageParams | P
 
   if (!info) {
     return (
-      <div className="p-6 space-y-2">
+      <div className="flex items-center gap-3 p-6">
         <BackNav href="/client-portal/dashboard" backTo="dashboard" />
         <div className="text-gray-800 font-medium">{t('clientPortal.notFoundTitle')}</div>
       </div>
@@ -89,7 +89,11 @@ export default async function ExtensionPage({ params }: { params: PageParams | P
 
   return (
     <div className="flex-1 w-full flex flex-col min-h-0">
-      <ExtensionIframe domain={info.runner_domain} extensionId={id} />
+      <ExtensionIframe
+        domain={info.runner_domain}
+        domainRoot={process.env.EXT_DOMAIN_ROOT ?? ''}
+        extensionId={id}
+      />
     </div>
   );
 }

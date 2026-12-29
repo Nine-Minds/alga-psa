@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Input } from '@alga-psa/ui/components/Input';
 import { RadioGroup } from '@alga-psa/ui/components/RadioGroup';
@@ -107,19 +108,15 @@ export function ListViewSaveDialog({
           </Button>
         )}
       </div>
-      <div className="flex gap-2">
-        <Button id={`${id}-dialog-cancel-button`} type="button" variant="ghost" onClick={onClose} disabled={isSaving}>
-          {t('actions.cancel', 'Cancel')}
-        </Button>
-        <Button
-          id={`${id}-dialog-save-button`}
-          type="button"
-          disabled={isSaving}
-          onClick={() => (document.getElementById(formId) as HTMLFormElement | null)?.requestSubmit()}
-        >
-          {t('actions.save', 'Save')}
-        </Button>
-      </div>
+      <FormActions
+        id={`${id}-dialog`}
+        cancelId={`${id}-dialog-cancel-button`}
+        saveId={`${id}-dialog-save-button`}
+        mode={mode === 'create' ? 'create' : 'edit'}
+        isSaving={isSaving}
+        onCancel={onClose}
+        onSave={() => (document.getElementById(formId) as HTMLFormElement | null)?.requestSubmit()}
+      />
     </div>
   );
 

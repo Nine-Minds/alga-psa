@@ -38,6 +38,7 @@
     "edit": "Redigera",
     "expire": "Låt löpa ut",
     "addCredit": "Lägg till tillgodohavande",
+    "newCredit": "Nytt tillgodohavande",
     "cancel": "Avbryt",
     "viewAllCredits": "Visa alla tillgodohavanden",
     "running": "Körs…",
@@ -46,8 +47,6 @@
     "applying": "Använder…",
     "select": "Välj",
     "selected": "Valt",
-    "saveChanges": "Spara ändringar",
-    "saving": "Sparar…",
     "transfer": "Överför"
   },
   "settings": {

@@ -24,7 +24,7 @@ interface RecordedCall {
  * method returns the same builder; the terminal methods resolve so the function under test
  * runs end to end without a database.
  */
-function recordingTrx() {
+function recordingTrx(plucked: Record<string, unknown[]> = {}) {
   const calls: RecordedCall[] = [];
   const trx: any = (table: string) => {
     const call: RecordedCall = { table, where: [] };
@@ -38,9 +38,15 @@ function recordingTrx() {
         call.where.push(...args);
         return builder;
       },
+      whereNotNull: (...args: unknown[]) => {
+        call.where.push(...args);
+        return builder;
+      },
       orWhereIn: () => builder,
       orWhere: () => builder,
-      pluck: async () => [],
+      forUpdate: () => builder,
+      select: async () => [],
+      pluck: async () => plucked[table] ?? [],
       delete: async () => {
         call.deleted = true;
         return 0;
@@ -68,6 +74,42 @@ describe('deleteTicketChildRecords', () => {
     expect(submissions[0].where).toEqual([{ created_ticket_id: 'ticket-1' }]);
     expect(submissions[0].update).toMatchObject({ created_ticket_id: null });
     expect(typeof submissions[0].update?.updated_at).toBe('string');
+  });
+
+  it('removes named threads before the ticket-owned conversations they reference', async () => {
+    const { trx, calls } = recordingTrx();
+
+    await deleteTicketChildRecords(trx, 'ticket-1', 'tenant-1', { ticket_number: null });
+
+    const deleted = calls.filter((call) => call.deleted);
+    const threads = deleted.findIndex((call) => call.table === 'comment_threads');
+    const conversations = deleted.findIndex((call) => call.table === 'conversations');
+    expect(threads).toBeGreaterThan(-1);
+    expect(conversations).toBeGreaterThan(threads);
+    expect(deleted[threads].where).toEqual([{ ticket_id: 'ticket-1' }, 'conversation_id']);
+    expect(deleted[conversations].where).toEqual([{ owner_type: 'ticket', owner_id: 'ticket-1' }]);
+  });
+
+  it('removes conversation files, then their receipts, before the conversations', async () => {
+    const { trx, calls } = recordingTrx({ conversations: ['conversation-1'] });
+
+    await deleteTicketChildRecords(trx, 'ticket-1', 'tenant-1', { ticket_number: null });
+
+    const deleted = calls.filter((call) => call.deleted);
+    const order = ['conversation_files', 'conversation_file_publications', 'conversations']
+      .map((table) => deleted.findIndex((call) => call.table === table));
+    expect(order.every((position) => position > -1)).toBe(true);
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+    expect(deleted[order[0]].where).toEqual(['owner_type', 'conversation', 'owner_id', ['conversation-1']]);
+  });
+
+  it('touches no file table for a ticket without conversations', async () => {
+    const { trx, calls } = recordingTrx();
+
+    const removeStoredFiles = await deleteTicketChildRecords(trx, 'ticket-1', 'tenant-1', { ticket_number: null });
+    await removeStoredFiles({} as never);
+
+    expect(calls.filter((call) => call.table.startsWith('conversation_file'))).toEqual([]);
   });
 
   it('still removes the child rows that block the ticket delete', async () => {

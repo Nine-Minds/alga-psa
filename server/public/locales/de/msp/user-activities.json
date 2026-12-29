@@ -33,7 +33,9 @@
     },
     "actions": {
       "refresh": "Aktualisieren",
-      "print": "Drucken"
+      "print": "Drucken",
+      "loadingMore": "Wird geladen…",
+      "loadMoreSchedule": "Weitere Termine laden"
     },
     "viewSwitcher": {
       "flat": "Flach",
@@ -65,7 +67,7 @@
     },
     "adHoc": {
       "addPlaceholder": "Aktivität hinzufügen",
-      "addButton": "Hinzufügen",
+      "addButton": "Aktivität hinzufügen",
       "markDone": "Als erledigt markieren",
       "markNotDone": "Als nicht erledigt markieren",
       "convertToTicket": "In Ticket umwandeln",
@@ -112,10 +114,7 @@
     "documentTitleEdit": "Dokument bearbeiten",
     "documentTitleViewer": "Dokumentanzeige",
     "actions": {
-      "edit": "Bearbeiten",
-      "cancel": "Abbrechen",
-      "save": "Speichern",
-      "saving": "Wird gespeichert..."
+      "edit": "Bearbeiten"
     },
     "menu": {
       "openMenu": "Menü öffnen",
@@ -157,7 +156,8 @@
     "contact": "Kontakt",
     "linkedQuotes": "Verknüpfte Angebote",
     "openOpportunity": "Opportunity öffnen",
-    "opportunityNotFound": "Opportunity nicht gefunden."
+    "opportunityNotFound": "Opportunity nicht gefunden.",
+    "scheduleEntrySearchTruncated": "Die Terminergebnisse sind unvollständig. Öffnen Sie den Kalender, um diesen Eintrag zu finden."
   },
   "groupedView": {
     "addGroup": "Gruppe hinzufügen",

@@ -8,8 +8,9 @@ import { Label } from '@alga-psa/ui/components/Label';
 import { Card } from '@alga-psa/ui/components/Card';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { RadioGroup } from '@alga-psa/ui/components/RadioGroup';
-import { Trash2, Plus } from 'lucide-react';
+import { Trash2 } from 'lucide-react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { AlertCircle } from 'lucide-react';
 import { IContractLineServiceUsageConfig, IContractLineServiceRateTier } from '@alga-psa/types';
@@ -263,7 +264,7 @@ export function UsageServiceConfigPanel({
     <Card className={`p-4 ${className}`}>
       <div className="space-y-4">
         <h3 className="text-md font-medium">
-          {t('usageConfig.title', { defaultValue: 'Usage-Based Configuration' })}
+          {t('usageConfig.title', { defaultValue: 'Usage-based configuration' })}
         </h3>
         <p
           className="text-sm text-muted-foreground"
@@ -271,7 +272,7 @@ export function UsageServiceConfigPanel({
         >
           {t('usageConfig.recordDrivenNote', {
             defaultValue:
-              'Usage services bill from usage recorded in Usage Tracking for each service period. A period with no usage record produces no charge — record usage (or an explicit zero) each period to bill this service.',
+              'Usage services bill from usage recorded in Usage tracking for each service period. A period with no usage record produces no charge — record usage (or an explicit zero) each period to bill this service.',
           })}
         </p>
         <div className="grid gap-4">
@@ -325,7 +326,7 @@ export function UsageServiceConfigPanel({
 
           <div>
             <Label htmlFor={`${idPrefix}usage-unit-of-measure`}>
-              {t('usageConfig.fields.unitOfMeasure.label', { defaultValue: 'Unit of Measure' })}
+              {t('usageConfig.fields.unitOfMeasure.label', { defaultValue: 'Unit of measure' })}
             </Label>
             <UnitOfMeasureInput
               id={`${idPrefix}usage-unit-of-measure`}
@@ -395,7 +396,7 @@ export function UsageServiceConfigPanel({
             />
             <Label htmlFor={`${idPrefix}enable-tiered-pricing`} className="cursor-pointer">
               {t('usageConfig.fields.enableTieredPricing', {
-                defaultValue: 'Enable Tiered Pricing',
+                defaultValue: 'Enable tiered pricing',
               })}
             </Label>
           </div>
@@ -404,19 +405,17 @@ export function UsageServiceConfigPanel({
             <div className="pl-6 border-l-2 border-[rgb(var(--color-border-200))]">
               <div className="mb-2 flex justify-between items-center">
                 <h4 className="font-medium">
-                  {t('usageConfig.tiers.title', { defaultValue: 'Pricing Tiers' })}
+                  {t('usageConfig.tiers.title', { defaultValue: 'Pricing tiers' })}
                 </h4>
-                <Button
+                <CreateButton
                   id={`${idPrefix}add-tier-button`}
                   type="button"
                   size="sm"
                   variant="outline"
                   onClick={handleAddTier}
                   disabled={disabled || !onRateTiersChange}
-                  className="flex items-center gap-1"
-                >
-                  <Plus className="h-4 w-4" /> {t('usageConfig.tiers.addTier', { defaultValue: 'Add Tier' })}
-                </Button>
+                  label={t('usageConfig.tiers.addTier', { defaultValue: 'Add tier' })}
+                />
               </div>
               
               {validationErrors.tiers && (

@@ -2,9 +2,8 @@
 
 import { useCallback, useMemo, useState, useTransition } from 'react';
 
-import ResponsesList from '../dashboard/ResponsesList';
+import { ResponsesTable } from '../dashboard/ResponsesList';
 import ResponseFilters, { type ResponseFilterState } from './ResponseFilters';
-import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import Pagination from '@alga-psa/ui/components/Pagination';
@@ -17,6 +16,7 @@ import {
   isActionMessageError,
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
+import { ListCard, ListCardBody, ListPage, ListToolbarSurface } from '@alga-psa/ui/components/ListToolbar';
 
 type SurveyResponsesViewProps = {
   filterOptions: SurveyFilterOptions;
@@ -126,52 +126,49 @@ export default function SurveyResponsesView({ filterOptions, initialPage }: Surv
   );
 
   return (
-    <div className="space-y-6">
-      <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="text-base font-semibold">
-            {t('responses.page.filterTitle', { defaultValue: 'Filter Responses' })}
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
+    <ListPage edge="shell">
+      <ListCard>
+        <ListToolbarSurface>
           <ResponseFilters
             options={filterOptions}
             initialFilters={appliedFilters}
             onApply={handleApplyFilters}
             onReset={handleResetFilters}
           />
-        </CardContent>
-      </Card>
+        </ListToolbarSurface>
 
-      {errorMessage ? (
-        <Alert variant="destructive">
-          <AlertDescription>{errorMessage}</AlertDescription>
-        </Alert>
-      ) : null}
+        <ListCardBody>
+          {errorMessage ? (
+            <Alert variant="destructive">
+              <AlertDescription>{errorMessage}</AlertDescription>
+            </Alert>
+          ) : null}
 
-      <div className="relative">
-        {isPending && (
-          <div className="absolute inset-0 z-10 flex items-center justify-center rounded-lg bg-white/70">
-            <LoadingIndicator
-              layout="stacked"
-              text={t('responses.page.loading', { defaultValue: 'Refreshing responses...' })}
-            />
+          <div className="relative">
+            {isPending && (
+              <div className="absolute inset-0 z-10 flex items-center justify-center rounded-lg bg-white/70">
+                <LoadingIndicator
+                  layout="stacked"
+                  text={t('responses.page.loading', { defaultValue: 'Refreshing responses...' })}
+                />
+              </div>
+            )}
+            <ResponsesTable responses={data.items} />
           </div>
-        )}
-        <ResponsesList responses={data.items} />
-      </div>
 
-      <Pagination
-        id="survey-responses-pagination"
-        totalItems={data.totalCount}
-        itemsPerPage={data.pageSize}
-        currentPage={data.page}
-        onPageChange={handlePageChange}
-        variant="numbered"
-        onItemsPerPageChange={handleItemsPerPageChange}
-        itemsPerPageOptions={itemsPerPageOptions}
-        itemLabel={t('responses.page.itemLabel', { defaultValue: 'responses' })}
-      />
-    </div>
+          <Pagination
+            id="survey-responses-pagination"
+            totalItems={data.totalCount}
+            itemsPerPage={data.pageSize}
+            currentPage={data.page}
+            onPageChange={handlePageChange}
+            variant="numbered"
+            onItemsPerPageChange={handleItemsPerPageChange}
+            itemsPerPageOptions={itemsPerPageOptions}
+            itemLabel={t('responses.page.itemLabel', { defaultValue: 'responses' })}
+          />
+        </ListCardBody>
+      </ListCard>
+    </ListPage>
   );
 }

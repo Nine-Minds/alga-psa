@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 
 import { updateExtensionForCurrentTenantV2 } from '@ee/lib/actions/extRegistryV2Actions';
-import { ExtensionUpdateBlockedError } from '@ee/lib/actions/extRegistryV2Errors';
+import { bundleRefusalStatus, ExtensionUpdateBlockedError } from '@ee/lib/actions/extRegistryV2Errors';
 import { withApiKeyAuth } from '@/lib/api/middleware/apiAuthMiddleware';
 import {
   ApiRequest,
@@ -24,6 +24,10 @@ const updateHandler = withPermission('extension', 'write')(
   withValidation(updateRequestSchema)(async (_req: ApiRequest, body: UpdateRequestBody) => {
     try {
       const result = await updateExtensionForCurrentTenantV2({ registryId: body.registryId!, version: body.version!, disableMissingSchedules: body.disableMissingSchedules });
+      const refusalStatus = bundleRefusalStatus(result.code);
+      if (refusalStatus) {
+        return NextResponse.json({ success: false, code: result.code, message: result.message }, { status: refusalStatus });
+      }
       return createSuccessResponse(
         {
           registryId: body.registryId,

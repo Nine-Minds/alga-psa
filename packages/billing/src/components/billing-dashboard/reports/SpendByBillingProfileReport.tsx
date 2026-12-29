@@ -234,21 +234,25 @@ export function SpendByBillingProfileReport({ clientId, hostedRange, initialComp
     {
       title: t('spendByProfile.columns.charges', { defaultValue: 'Charges' }),
       dataIndex: 'chargeCount',
+      keep: 6,
       render: (value) => String(value),
     },
     {
       title: t('spendByProfile.columns.net', { defaultValue: 'Net' }),
       dataIndex: 'netAmount',
+      keep: 4,
       render: (value) => money(Number(value)),
     },
     {
       title: t('spendByProfile.columns.tax', { defaultValue: 'Tax' }),
       dataIndex: 'taxAmount',
+      keep: 5,
       render: (value) => money(Number(value)),
     },
     {
       title: t('spendByProfile.columns.total', { defaultValue: 'Total' }),
       dataIndex: 'total',
+      keep: 1,
       render: (value, row) => (
         <div>
           <div className="font-medium">{money(Number(value))}</div>
@@ -267,6 +271,7 @@ export function SpendByBillingProfileReport({ clientId, hostedRange, initialComp
         defaultValue: 'Fell back to default',
       }),
       dataIndex: 'clientDefaultFallbackAmount',
+      keep: 3,
       render: (value) =>
         Number(value) === 0 ? (
           <span className="text-gray-400">—</span>
@@ -284,6 +289,7 @@ export function SpendByBillingProfileReport({ clientId, hostedRange, initialComp
           {
             title: t('spendByProfile.columns.change', { defaultValue: 'Change' }),
             dataIndex: 'billingProfileId',
+            keep: 2,
             render: (_value: unknown, row: SpendByProfileRow) => {
               const prior = comparisonByProfileId.get(row.billingProfileId)?.total ?? 0;
               const delta = row.total - prior;

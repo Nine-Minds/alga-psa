@@ -18,6 +18,7 @@ import type {
 } from '@alga-psa/types';
 import { Card } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
@@ -50,6 +51,7 @@ import { buildAssetTypeOptions, useAssetTypeRegistry } from './shared/useAssetTy
 import { buildAssetStatusOptions, useAssetStatusRegistry } from './shared/useAssetStatusOptions';
 import { CustomTypeFieldsPanel } from './shared/CustomTypeFieldsPanel';
 import { AssetSpecSelect } from '@alga-psa/ui/components/BuiltinAssetSpecFields';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import {
   getClientBillingProfilesForAssets,
   getClientContactsForAssets,
@@ -159,7 +161,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
   useRegisterUIComponent({
     id: 'asset-edit-form',
     type: 'form',
-    label: t('assetForm.heading', { defaultValue: 'Edit Asset' }),
+    label: t('assetForm.heading', { defaultValue: 'Edit asset' }),
     disabled: saving
   });
   // The drawer's pinned footer owns the Save button, so it has to know when
@@ -860,7 +862,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
       <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-3">
         <div>
           <label className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
-            {t('assetForm.fields.osType', { defaultValue: 'OS Type' })}
+            {t('assetForm.fields.osType', { defaultValue: 'OS type' })}
           </label>
           <AssetSpecSelect
             id="asset-workstation-os-type"
@@ -872,7 +874,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
         </div>
         <div>
           <label className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
-            {t('assetForm.fields.osVersion', { defaultValue: 'OS Version' })}
+            {t('assetForm.fields.osVersion', { defaultValue: 'OS version' })}
           </label>
           <Input
             value={formData.workstation.os_version || ''}
@@ -882,7 +884,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
         </div>
         <div>
           <label className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
-            {t('assetForm.fields.cpuModel', { defaultValue: 'CPU Model' })}
+            {t('assetForm.fields.cpuModel', { defaultValue: 'CPU model' })}
           </label>
           <Input
             value={formData.workstation.cpu_model || ''}
@@ -892,7 +894,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
         </div>
         <div>
           <label className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
-            {t('assetForm.fields.cpuCores', { defaultValue: 'CPU Cores' })}
+            {t('assetForm.fields.cpuCores', { defaultValue: 'CPU cores' })}
           </label>
           <Input
             type="number"
@@ -916,7 +918,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
         </div>
         <div>
           <label className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
-            {t('assetForm.fields.storageType', { defaultValue: 'Storage Type' })}
+            {t('assetForm.fields.storageType', { defaultValue: 'Storage type' })}
           </label>
           <AssetSpecSelect
             id="asset-workstation-storage-type"
@@ -928,7 +930,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
         </div>
         <div>
           <label className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
-            {t('assetForm.fields.storageCapacityGb', { defaultValue: 'Storage Capacity (GB)' })}
+            {t('assetForm.fields.storageCapacityGb', { defaultValue: 'Storage capacity (GB)' })}
           </label>
           <Input
             type="number"
@@ -940,7 +942,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
         </div>
         <div>
           <label className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
-            {t('assetForm.fields.gpuModel', { defaultValue: 'GPU Model' })}
+            {t('assetForm.fields.gpuModel', { defaultValue: 'GPU model' })}
           </label>
           <Input
             value={formData.workstation.gpu_model || ''}
@@ -960,7 +962,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
       <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-3">
         <div>
           <label className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
-            {t('assetForm.fields.deviceType', { defaultValue: 'Device Type' })}
+            {t('assetForm.fields.deviceType', { defaultValue: 'Device type' })}
           </label>
           <AssetSpecSelect
             id="asset-network-device-type"
@@ -982,7 +984,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
         </div>
         <div>
           <label className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
-            {t('assetForm.fields.portCount', { defaultValue: 'Port Count' })}
+            {t('assetForm.fields.portCount', { defaultValue: 'Port count' })}
           </label>
           <Input
             type="number"
@@ -994,7 +996,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
         </div>
         <div>
           <label className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
-            {t('assetForm.fields.firmwareVersion', { defaultValue: 'Firmware Version' })}
+            {t('assetForm.fields.firmwareVersion', { defaultValue: 'Firmware version' })}
           </label>
           <Input
             value={formData.network_device.firmware_version || ''}
@@ -1004,7 +1006,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
         </div>
         <div>
           <label className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
-            {t('assetForm.fields.powerDrawWatts', { defaultValue: 'Power Draw (Watts)' })}
+            {t('assetForm.fields.powerDrawWatts', { defaultValue: 'Power draw (watts)' })}
           </label>
           <Input
             type="number"
@@ -1035,7 +1037,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
       <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-3">
         <div>
           <label className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
-            {t('assetForm.fields.osType', { defaultValue: 'OS Type' })}
+            {t('assetForm.fields.osType', { defaultValue: 'OS type' })}
           </label>
           <AssetSpecSelect
             id="asset-server-os-type"
@@ -1047,7 +1049,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
         </div>
         <div>
           <label className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
-            {t('assetForm.fields.osVersion', { defaultValue: 'OS Version' })}
+            {t('assetForm.fields.osVersion', { defaultValue: 'OS version' })}
           </label>
           <Input
             value={formData.server.os_version || ''}
@@ -1057,7 +1059,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
         </div>
         <div>
           <label className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
-            {t('assetForm.fields.cpuModel', { defaultValue: 'CPU Model' })}
+            {t('assetForm.fields.cpuModel', { defaultValue: 'CPU model' })}
           </label>
           <Input
             value={formData.server.cpu_model || ''}
@@ -1067,7 +1069,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
         </div>
         <div>
           <label className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
-            {t('assetForm.fields.cpuCores', { defaultValue: 'CPU Cores' })}
+            {t('assetForm.fields.cpuCores', { defaultValue: 'CPU cores' })}
           </label>
           <Input
             type="number"
@@ -1101,7 +1103,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
         </div>
         <div>
           <label className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
-            {t('assetForm.fields.raidConfig', { defaultValue: 'RAID Config' })}
+            {t('assetForm.fields.raidConfig', { defaultValue: 'RAID config' })}
           </label>
           <Input
             value={formData.server.raid_config || ''}
@@ -1112,7 +1114,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
         <div className="flex items-center">
           <Checkbox
             id="is-virtual"
-            label={t('assetForm.fields.virtualMachine', { defaultValue: 'Virtual Machine' })}
+            label={t('assetForm.fields.virtualMachine', { defaultValue: 'Virtual machine' })}
             checked={formData.server.is_virtual || false}
             onChange={(e) => handleTypeSpecificChange('server', 'is_virtual', (e.target as HTMLInputElement).checked)}
           />
@@ -1141,7 +1143,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
       <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-3">
         <div>
           <label className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
-            {t('assetForm.fields.osType', { defaultValue: 'OS Type' })}
+            {t('assetForm.fields.osType', { defaultValue: 'OS type' })}
           </label>
           <AssetSpecSelect
             id="asset-mobile-os-type"
@@ -1153,7 +1155,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
         </div>
         <div>
           <label className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
-            {t('assetForm.fields.osVersion', { defaultValue: 'OS Version' })}
+            {t('assetForm.fields.osVersion', { defaultValue: 'OS version' })}
           </label>
           <Input
             value={formData.mobile_device.os_version || ''}
@@ -1183,7 +1185,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
         </div>
         <div>
           <label className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
-            {t('assetForm.fields.phoneNumber', { defaultValue: 'Phone Number' })}
+            {t('assetForm.fields.phoneNumber', { defaultValue: 'Phone number' })}
           </label>
           <Input
             value={formData.mobile_device.phone_number || ''}
@@ -1205,7 +1207,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
           <Checkbox
             id="is-supervised"
             label={t('assetForm.fields.supervisedDevice', {
-              defaultValue: 'Supervised Device'
+              defaultValue: 'Supervised device'
             })}
             checked={formData.mobile_device.is_supervised || false}
             onChange={(e) => handleTypeSpecificChange('mobile_device', 'is_supervised', (e.target as HTMLInputElement).checked)}
@@ -1233,7 +1235,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
         </div>
         <div>
           <label className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
-            {t('assetForm.fields.ipAddress', { defaultValue: 'IP Address' })}
+            {t('assetForm.fields.ipAddress', { defaultValue: 'IP address' })}
           </label>
           <Input
             value={formData.printer.ip_address || ''}
@@ -1244,7 +1246,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
         <div>
           <label className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
             {t('assetForm.fields.monthlyDutyCycle', {
-              defaultValue: 'Monthly Duty Cycle'
+              defaultValue: 'Monthly duty cycle'
             })}
           </label>
           <Input
@@ -1258,19 +1260,19 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
         <div className="flex items-center space-x-6">
           <Checkbox
             id="is-network-printer"
-            label={t('assetForm.fields.networkPrinter', { defaultValue: 'Network Printer' })}
+            label={t('assetForm.fields.networkPrinter', { defaultValue: 'Network printer' })}
             checked={formData.printer.is_network_printer || false}
             onChange={(e) => handleTypeSpecificChange('printer', 'is_network_printer', (e.target as HTMLInputElement).checked)}
           />
           <Checkbox
             id="supports-color"
-            label={t('assetForm.fields.colorSupport', { defaultValue: 'Color Support' })}
+            label={t('assetForm.fields.colorSupport', { defaultValue: 'Color support' })}
             checked={formData.printer.supports_color || false}
             onChange={(e) => handleTypeSpecificChange('printer', 'supports_color', (e.target as HTMLInputElement).checked)}
           />
           <Checkbox
             id="supports-duplex"
-            label={t('assetForm.fields.duplexSupport', { defaultValue: 'Duplex Support' })}
+            label={t('assetForm.fields.duplexSupport', { defaultValue: 'Duplex support' })}
             checked={formData.printer.supports_duplex || false}
             onChange={(e) => handleTypeSpecificChange('printer', 'supports_duplex', (e.target as HTMLInputElement).checked)}
           />
@@ -1567,11 +1569,9 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
 
   return (
     <div id="asset-form-container" className="space-y-4">
-      <div id="asset-form-header" className="flex justify-between items-center">
-        <h1 className="text-2xl font-bold text-[rgb(var(--color-text-900))]">
-          {createMode ? t('fullIntake.title', { defaultValue: 'Add asset' }) : t('assetForm.heading', { defaultValue: 'Edit Asset' })}
-        </h1>
-      </div>
+      {!createMode && (
+        <PageHeader id="asset-form-header" title={t('assetForm.heading', { defaultValue: 'Edit asset' })} />
+      )}
 
       <form
         id="asset-edit-form"
@@ -1585,7 +1585,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
             {getAssetTypeIcon()}
             <span className="text-xl font-medium text-[rgb(var(--color-text-900))]">
               {t('assetForm.sections.basicInformation', {
-                defaultValue: 'Basic Information'
+                defaultValue: 'Basic information'
               })}
             </span>
           </div>
@@ -1594,7 +1594,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
             <div>
               <span className="text-lg font-medium text-[rgb(var(--color-text-900))]">
                 {t('assetForm.sections.clientAndLocation', {
-                  defaultValue: 'Client & Location'
+                  defaultValue: 'Client & location'
                 })}
               </span>
               <div className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-3">
@@ -1661,7 +1661,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
 
                 <div>
                   <label htmlFor="asset-location-select" className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
-                    {t('assetForm.fields.primaryLocation', { defaultValue: 'Primary Location' })}
+                    {t('assetForm.fields.primaryLocation', { defaultValue: 'Primary location' })}
                   </label>
                   <CustomSelect
                     id="asset-location-select"
@@ -1788,7 +1788,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
 
             <div className="border-t border-[rgb(var(--color-border-200))] pt-6">
               <span className="text-lg font-medium text-[rgb(var(--color-text-900))]">
-                {t('assetForm.sections.assetBasics', { defaultValue: 'Asset Basics' })}
+                {t('assetForm.sections.assetBasics', { defaultValue: 'Asset basics' })}
               </span>
               <div className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-3">
                 <div className="md:col-span-2">
@@ -1806,7 +1806,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
                 </div>
                 <div>
                   <label htmlFor="asset_tag" className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
-                    {t('assetForm.fields.assetTag', { defaultValue: 'Asset Tag' })}
+                    {t('assetForm.fields.assetTag', { defaultValue: 'Asset tag' })}
                   </label>
                   {createMode && <div className="mb-2"><Checkbox id="asset-auto-number" label={t('assetForm.create.autoTag', { defaultValue: 'Assign next automatic tag' })} checked={automaticTag} onChange={(event) => setAutomaticTag(event.target.checked)} /></div>}
                   {createMode && automaticTag
@@ -1823,7 +1823,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
                 </div>
                 <div>
                   <label htmlFor="serial_number" className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
-                    {t('assetForm.fields.serialNumber', { defaultValue: 'Serial Number' })}
+                    {t('assetForm.fields.serialNumber', { defaultValue: 'Serial number' })}
                   </label>
                   <Input
                     id="serial_number"
@@ -1893,7 +1893,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
                 ) : null}
                 <div>
                   <label htmlFor="purchase_date" className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
-                    {t('assetForm.fields.purchaseDate', { defaultValue: 'Purchase Date' })}
+                    {t('assetForm.fields.purchaseDate', { defaultValue: 'Purchase date' })}
                   </label>
                   <DatePicker
                     id="purchase_date"
@@ -1912,7 +1912,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
                 <div>
                   <label htmlFor="warranty_end_date" className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
                     {t('assetForm.fields.warrantyEndDate', {
-                      defaultValue: 'Warranty End Date'
+                      defaultValue: 'Warranty end date'
                     })}
                   </label>
                   <DatePicker
@@ -1934,7 +1934,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
 
             <div className="border-t border-[rgb(var(--color-border-200))] pt-6">
               <span className="text-lg font-medium text-[rgb(var(--color-text-900))]">
-                {t('assetForm.sections.procurement', { defaultValue: 'Make & Purchase' })}
+                {t('assetForm.sections.procurement', { defaultValue: 'Make & purchase' })}
               </span>
               <div className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-3">
                 <div>
@@ -1974,14 +1974,13 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
                     disabled={saving}
                     className="mt-1"
                   />
-                  <Link
+                  <CreateButton
                     id="asset-form-create-vendor"
+                    variant="link"
                     href="/msp/inventory?tab=vendors"
-                    className="mt-2 inline-flex items-center gap-1 text-sm text-primary-600 hover:text-primary-500"
-                  >
-                    {t('assetForm.actions.createVendor', { defaultValue: 'Create vendor' })}
-                    <ExternalLink className="h-3.5 w-3.5" />
-                  </Link>
+                    className="mt-2"
+                    label={t('assetForm.actions.createVendor', { defaultValue: 'New vendor' })}
+                  />
                 </div>
                 <div>
                   <label htmlFor="asset-purchase-cost-input" className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
@@ -2043,7 +2042,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
               {selectedTypeEntry?.is_builtin
                 ? t('assetForm.additionalFields', { defaultValue: 'Additional fields' })
                 : t('assetForm.typeDetails.custom', {
-                    defaultValue: '{{typeName}} Details',
+                    defaultValue: '{{typeName}} details',
                     typeName: selectedTypeEntry?.name,
                   })}
             </span>
@@ -2069,19 +2068,19 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
           <Card id="type-specific-details" className="p-4 border border-[rgb(var(--color-border-200))]">
             <span className="text-xl font-medium block mb-3 text-[rgb(var(--color-text-900))]">
               {asset.workstation
-                ? t('assetForm.typeDetails.workstation', { defaultValue: 'Workstation Details' })
+                ? t('assetForm.typeDetails.workstation', { defaultValue: 'Workstation details' })
                 : asset.network_device
                   ? t('assetForm.typeDetails.networkDevice', {
-                    defaultValue: 'Network Device Details'
+                    defaultValue: 'Network device details'
                   })
                   : asset.server
-                    ? t('assetForm.typeDetails.server', { defaultValue: 'Server Details' })
+                    ? t('assetForm.typeDetails.server', { defaultValue: 'Server details' })
                     : asset.mobile_device
                       ? t('assetForm.typeDetails.mobileDevice', {
-                        defaultValue: 'Mobile Device Details'
+                        defaultValue: 'Mobile device details'
                       })
                       : t('assetForm.typeDetails.printer', {
-                        defaultValue: 'Printer Details'
+                        defaultValue: 'Printer details'
                       })}
             </span>
             {asset.workstation && renderWorkstationFields()}
@@ -2110,8 +2109,8 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
               disabled={saving}
             >
               {saving
-                ? t('common.actions.saving', { defaultValue: 'Saving...' })
-                : (createMode ? t('assetForm.create.submit', { defaultValue: 'Create asset' }) : t('assetForm.actions.saveChanges', { defaultValue: 'Save Changes' }))}
+                ? t('common:actions.saving')
+                : (createMode ? t('assetForm.create.submit', { defaultValue: 'Create asset' }) : t('common:actions.saveChanges'))}
             </Button>
           </div>
         )}

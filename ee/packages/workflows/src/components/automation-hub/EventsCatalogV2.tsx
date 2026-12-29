@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Card } from '@alga-psa/ui/components/Card';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { DateTimePicker } from '@alga-psa/ui/components/DateTimePicker';
@@ -17,6 +18,7 @@ import { TextArea } from '@alga-psa/ui/components/TextArea';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import SearchableSelect from '@alga-psa/ui/components/SearchableSelect';
+import ViewSwitcher from '@alga-psa/ui/components/ViewSwitcher';
 import { toast } from 'react-hot-toast';
 import { handleError } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -131,9 +133,9 @@ const EventCardSkeleton: React.FC<{ viewMode: ViewMode }> = ({ viewMode }) => {
             <Skeleton className="h-3 w-2/3" />
           </div>
           <div className="flex items-center gap-2">
-            <Skeleton className="h-8 w-24 rounded-md" />
-            <Skeleton className="h-8 w-24 rounded-md" />
-            <Skeleton className="h-8 w-10 rounded-md" />
+            <Skeleton className="h-control w-24 rounded-md" />
+            <Skeleton className="h-control w-24 rounded-md" />
+            <Skeleton className="h-control w-10 rounded-md" />
           </div>
         </div>
       </Card>
@@ -369,11 +371,11 @@ const resolveConcreteFieldSchema = (schema: JsonSchema, root: JsonSchema): JsonS
 
 const SIMULATION_PICKER_FALLBACKS: Record<string, { resource: string; fixedValueHint?: string }> = {
   ticketid: { resource: 'ticket', fixedValueHint: 'Search tickets by number or title' },
-  actorcontactid: { resource: 'contact', fixedValueHint: 'Select Contact' },
-  contactid: { resource: 'contact', fixedValueHint: 'Select Contact' },
-  createdbyuserid: { resource: 'user', fixedValueHint: 'Select User' },
-  actoruserid: { resource: 'user', fixedValueHint: 'Select User' },
-  clientid: { resource: 'client', fixedValueHint: 'Select Client' },
+  actorcontactid: { resource: 'contact', fixedValueHint: 'Select contact' },
+  contactid: { resource: 'contact', fixedValueHint: 'Select contact' },
+  createdbyuserid: { resource: 'user', fixedValueHint: 'Select user' },
+  actoruserid: { resource: 'user', fixedValueHint: 'Select user' },
+  clientid: { resource: 'client', fixedValueHint: 'Select client' },
 };
 
 const resolveSimulationPickerField = (
@@ -663,7 +665,7 @@ const SchemaForm: React.FC<{
               </Button>
             </div>
           ))}
-          <Button
+          <CreateButton
             id={`simulate-form-array-add-${fieldPath || 'root'}`}
             variant="outline"
             size="sm"
@@ -671,9 +673,8 @@ const SchemaForm: React.FC<{
               const next = [...items, buildDefaultValueFromSchema(resolved.items ?? {}, rootSchema)];
               onChange(setDeepValue(value, path, next) as Record<string, unknown>);
             }}
-          >
-            {t('automation.eventsCatalog.simulateDialog.form.addItem', { defaultValue: 'Add item' })}
-          </Button>
+            label={t('automation.eventsCatalog.simulateDialog.form.addItem', { defaultValue: 'Add item' })}
+          />
         </div>
       );
     }
@@ -1186,7 +1187,7 @@ export default function EventsCatalogV2({ pickerActions }: { pickerActions: Work
     <div className="space-y-5">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <div className="text-2xl font-semibold text-gray-900">{t('automation.eventsCatalog.header.title', { defaultValue: 'Workflow Event Catalog' })}</div>
+          <div className="text-2xl font-semibold text-gray-900">{t('automation.eventsCatalog.header.title', { defaultValue: 'Workflow event catalog' })}</div>
           <div className="text-sm text-gray-500">{t('automation.eventsCatalog.header.subtitle', { defaultValue: 'Explore, manage, and design workflows for system events and triggers.' })}</div>
         </div>
         <div className="flex items-center gap-2">
@@ -1198,7 +1199,7 @@ export default function EventsCatalogV2({ pickerActions }: { pickerActions: Work
             title={!permissions.canManage ? t('automation.eventsCatalog.header.managePermissionTitle', { defaultValue: 'Requires workflow:manage permission' }) : undefined}
           >
             <Plus className="h-4 w-4 mr-2" />
-            {t('automation.eventsCatalog.header.defineCustomEvent', { defaultValue: 'Define Custom Event' })}
+            {t('automation.eventsCatalog.header.defineCustomEvent', { defaultValue: 'Define custom event' })}
           </Button>
         </div>
       </div>
@@ -1221,10 +1222,10 @@ export default function EventsCatalogV2({ pickerActions }: { pickerActions: Work
             id="workflow-event-catalog-category"
             value={category}
             onChange={(v) => setCategory(v)}
-            placeholder={t('automation.eventsCatalog.filters.allCategories', { defaultValue: 'All Categories' })}
+            placeholder={t('automation.eventsCatalog.filters.allCategories', { defaultValue: 'All categories' })}
             dropdownMode="overlay"
             options={[
-              { value: '', label: t('automation.eventsCatalog.filters.allCategories', { defaultValue: 'All Categories' }) },
+              { value: '', label: t('automation.eventsCatalog.filters.allCategories', { defaultValue: 'All categories' }) },
               ...categories.map((c) => ({ value: c, label: c }))
             ]}
           />
@@ -1277,24 +1278,24 @@ export default function EventsCatalogV2({ pickerActions }: { pickerActions: Work
             <Button id="workflow-event-catalog-clear" variant="ghost" size="sm" onClick={clearFilters}>
               {t('automation.eventsCatalog.filters.clear', { defaultValue: 'Clear' })}
             </Button>
-            <Button
-              id="workflow-event-catalog-view-grid"
-              variant={viewMode === 'grid' ? 'default' : 'outline'}
-              size="sm"
-              onClick={() => setViewMode('grid')}
-              title={t('automation.eventsCatalog.filters.viewGrid', { defaultValue: 'Grid view' })}
-            >
-              <Grid3X3 className="h-4 w-4" />
-            </Button>
-            <Button
-              id="workflow-event-catalog-view-list"
-              variant={viewMode === 'list' ? 'default' : 'outline'}
-              size="sm"
-              onClick={() => setViewMode('list')}
-              title={t('automation.eventsCatalog.filters.viewList', { defaultValue: 'List view' })}
-            >
-              <List className="h-4 w-4" />
-            </Button>
+            <ViewSwitcher<ViewMode>
+              currentView={viewMode}
+              onChange={setViewMode}
+              options={[
+                {
+                  value: 'grid',
+                  label: t('automation.eventsCatalog.filters.viewGrid', { defaultValue: 'Grid view' }),
+                  icon: Grid3X3,
+                  id: 'workflow-event-catalog-view-grid',
+                },
+                {
+                  value: 'list',
+                  label: t('automation.eventsCatalog.filters.viewList', { defaultValue: 'List view' }),
+                  icon: List,
+                  id: 'workflow-event-catalog-view-list',
+                },
+              ]}
+            />
           </div>
         </div>
       </Card>
@@ -1984,12 +1985,23 @@ const SimulateDialog: React.FC<{
           </div>
 
           <div className="flex items-center gap-2">
-            <Button id="workflow-event-simulate-mode-form" variant={mode === 'form' ? 'default' : 'outline'} size="sm" onClick={() => setMode('form')} disabled={!schema}>
-              {t('automation.eventsCatalog.simulateDialog.modes.form', { defaultValue: 'Form' })}
-            </Button>
-            <Button id="workflow-event-simulate-mode-json" variant={mode === 'json' ? 'default' : 'outline'} size="sm" onClick={() => setMode('json')}>
-              {t('automation.eventsCatalog.simulateDialog.modes.json', { defaultValue: 'JSON' })}
-            </Button>
+            <ViewSwitcher<'form' | 'json'>
+              currentView={mode}
+              onChange={setMode}
+              options={[
+                {
+                  value: 'form',
+                  label: t('automation.eventsCatalog.simulateDialog.modes.form', { defaultValue: 'Form' }),
+                  id: 'workflow-event-simulate-mode-form',
+                  disabled: !schema,
+                },
+                {
+                  value: 'json',
+                  label: t('automation.eventsCatalog.simulateDialog.modes.json', { defaultValue: 'JSON' }),
+                  id: 'workflow-event-simulate-mode-json',
+                },
+              ]}
+            />
             {!schema && (
               <div className="text-xs text-warning">{t('automation.eventsCatalog.simulateDialog.modes.noSchema', { defaultValue: 'No schema available; form mode disabled.' })}</div>
             )}

@@ -460,7 +460,9 @@ const DraftsTab: React.FC<DraftsTabProps> = ({
         </div>
       ),
       dataIndex: 'invoice_id',
+      keep: 'always',
       width: '50px',
+      minWidth: '50px',
       render: (_, record) => (
         <div className="flex items-center" onClick={(e) => e.stopPropagation()}>
           <Checkbox
@@ -480,33 +482,39 @@ const DraftsTab: React.FC<DraftsTabProps> = ({
       ),
     },
     {
-      title: t('draftsTab.columns.invoiceNumber', { defaultValue: 'Invoice Number' }),
+      title: t('draftsTab.columns.invoiceNumber', { defaultValue: 'Invoice number' }),
       dataIndex: 'invoice_number',
+      keep: 'always',
     },
     {
       title: t('draftsTab.columns.client', { defaultValue: 'Client' }),
       dataIndex: ['client', 'name'],
+      keep: 1,
     },
     {
       title: t('draftsTab.columns.amount', { defaultValue: 'Amount' }),
       dataIndex: 'total_amount',
+      keep: 2,
       // Totals are minor units; the exponent is the currency's (USD 2, JPY 0), so this
       // column agrees with the rendered invoice instead of assuming a fixed divisor.
       render: (value, record) => formatCurrencyFromMinorUnits(Number(value), locale, record.currencyCode || 'USD'),
     },
     {
-      title: t('draftsTab.columns.invoiceDate', { defaultValue: 'Invoice Date' }),
+      title: t('draftsTab.columns.invoiceDate', { defaultValue: 'Invoice date' }),
       dataIndex: 'invoice_date',
+      keep: 5,
       render: (value) => formatDate(toPlainDate(value).toString()),
     },
     {
-      title: t('draftsTab.columns.dueDate', { defaultValue: 'Due Date' }),
+      title: t('draftsTab.columns.dueDate', { defaultValue: 'Due date' }),
       dataIndex: 'due_date',
+      keep: 4,
       render: (value) => value ? formatDate(toPlainDate(value).toString()) : '',
     },
     {
       title: t('draftsTab.columns.status', { defaultValue: 'Status' }),
       dataIndex: 'status',
+      keep: 3,
       render: () => (
         <Badge variant="warning">
           {t('draftsTab.status.draft', { defaultValue: 'Draft' })}
@@ -517,6 +525,7 @@ const DraftsTab: React.FC<DraftsTabProps> = ({
       title: <InvoiceSyncColumnHeader statuses={syncStatuses} tab="draftsTab" />,
       id: 'quickbooks_sync',
       dataIndex: 'invoice_id' as const,
+      keep: 6,
       sortable: false,
       render: (_: unknown, record: DbInvoiceViewModel) => {
         const syncStatus = syncStatuses[record.invoice_id];
@@ -528,6 +537,7 @@ const DraftsTab: React.FC<DraftsTabProps> = ({
       title: t('draftsTab.columns.actions', { defaultValue: 'Actions' }),
       id: 'actions',
       dataIndex: 'invoice_id',
+      keep: 'always',
       sortable: false,
       width: '5%',
       render: (_, record) => (
@@ -589,7 +599,7 @@ const DraftsTab: React.FC<DraftsTabProps> = ({
                 id={`reverse-draft-${record.invoice_id}-menu-item`}
               >
                 <RotateCcw className="h-4 w-4" />
-                {t('draftsTab.actions.reverseDraft', { defaultValue: 'Reverse Draft' })}
+                {t('draftsTab.actions.reverseDraft', { defaultValue: 'Reverse draft' })}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -625,13 +635,13 @@ const DraftsTab: React.FC<DraftsTabProps> = ({
         actions={[
           {
             id: 'finalize',
-            label: t('draftsTab.actions.finalizeSelected', { defaultValue: 'Finalize Selected' }),
+            label: t('draftsTab.actions.finalizeSelected', { defaultValue: 'Finalize selected' }),
             icon: <CheckCircle className="h-4 w-4" />,
             onClick: () => { void handleBulkFinalize(); },
           },
           {
             id: 'reverse',
-            label: t('draftsTab.actions.reverseSelected', { defaultValue: 'Reverse Selected' }),
+            label: t('draftsTab.actions.reverseSelected', { defaultValue: 'Reverse selected' }),
             icon: <RotateCcw className="h-4 w-4" />,
             onClick: () => { void handleBulkReverse(); },
             destructive: true,
@@ -669,7 +679,7 @@ const DraftsTab: React.FC<DraftsTabProps> = ({
           <div className="p-12 text-center">
             <FileText className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
             <h3 className="text-lg font-semibold text-[rgb(var(--color-text-900))] mb-2">
-              {t('draftsTab.empty.title', { defaultValue: 'No Draft Invoices' })}
+              {t('draftsTab.empty.title', { defaultValue: 'No draft invoices' })}
             </h3>
             <p className="text-muted-foreground mb-4">
               {t('draftsTab.empty.description', {
@@ -681,7 +691,7 @@ const DraftsTab: React.FC<DraftsTabProps> = ({
               onClick={() => router.push('/msp/billing?tab=invoicing&subtab=generate')}
               className="flex items-center gap-2"
             >
-              {t('draftsTab.actions.generateInvoices', { defaultValue: 'Generate Invoices' })}
+              {t('draftsTab.actions.generateInvoices', { defaultValue: 'Generate invoices' })}
               <ArrowRight className="h-4 w-4" />
             </Button>
           </div>
@@ -788,8 +798,8 @@ const DraftsTab: React.FC<DraftsTabProps> = ({
           count: reverseDialogState.invoiceIds.length,
           defaultValue:
             reverseDialogState.invoiceIds.length > 1
-              ? 'Reverse Draft Invoices'
-              : 'Reverse Draft Invoice',
+              ? 'Reverse draft invoices'
+              : 'Reverse draft invoice',
         })}
         message={t('draftsTab.reverseDialog.message', {
           count: reverseDialogState.invoiceIds.length,
@@ -798,7 +808,7 @@ const DraftsTab: React.FC<DraftsTabProps> = ({
               ? `Reversing ${reverseDialogState.invoiceIds.length} draft invoices will delete them and release any linked time entries or usage records. This action cannot be undone.`
               : 'Reversing this draft invoice will delete it and release any linked time entries or usage records. This action cannot be undone.',
         })}
-        confirmLabel={t('draftsTab.reverseDialog.confirm', { defaultValue: 'Reverse Draft' })}
+        confirmLabel={t('draftsTab.reverseDialog.confirm', { defaultValue: 'Reverse draft' })}
         cancelLabel={t('draftsTab.reverseDialog.cancel', { defaultValue: 'Cancel' })}
         isConfirming={isReverseConfirming}
       />

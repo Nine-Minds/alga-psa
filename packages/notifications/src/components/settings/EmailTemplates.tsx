@@ -5,11 +5,13 @@ import { useState, useEffect, useCallback, useLayoutEffect, useMemo, useRef } fr
 import { createPortal } from "react-dom";
 import { useSession } from "next-auth/react";
 import { Button } from "@alga-psa/ui/components/Button";
+import { FormActions } from "@alga-psa/ui/components/FormActions";
 import { Dialog, DialogContent } from "@alga-psa/ui/components/Dialog";
 import { Input } from "@alga-psa/ui/components/Input";
 import { Label } from "@alga-psa/ui/components/Label";
 import { TextArea } from "@alga-psa/ui/components/TextArea";
 import { DataTable } from "@alga-psa/ui/components/DataTable";
+import { SettingsRow, SettingsSection } from "@alga-psa/ui/components/SettingsSection";
 import { ColumnDefinition } from "@alga-psa/types";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@alga-psa/ui/components/Tabs";
 import { ChevronDown, ChevronRight, CornerDownRight, MoreVertical, Filter, Check, XCircle, Send, BookOpen } from "lucide-react";
@@ -100,6 +102,19 @@ interface TemplateRow {
 type EmailTemplateRow = CategoryRow | TemplateRow;
 
 export function EmailTemplates() {
+  const { t } = useTranslation('msp/settings');
+
+  return (
+    <SettingsSection
+      title={t('notifications.sections.emailTemplates.title', 'Email templates')}
+      description={t('notifications.sections.emailTemplates.description', 'Manage email notification templates')}
+    >
+      <EmailTemplatesContent />
+    </SettingsSection>
+  );
+}
+
+function EmailTemplatesContent() {
   const { t } = useTranslation('msp/settings');
   const { data: session } = useSession();
   const [templates, setTemplates] = useState<{
@@ -352,10 +367,12 @@ export function EmailTemplates() {
 
   const flatList = buildFlatList();
 
+  // The minimum widths keep every column on screen in the right half of a settings section.
   const columns: ColumnDefinition<EmailTemplateRow>[] = [
     {
       title: t('notifications.emailTemplatesUi.columns.name', 'Name'),
       dataIndex: 'name',
+      minWidth: '200px',
       render: (value: string, record: EmailTemplateRow) => {
         if (record.type === 'category') {
           const isExpanded = expandedCategories.has(record.name);
@@ -403,7 +420,9 @@ export function EmailTemplates() {
     {
       title: t('notifications.emailTemplatesUi.fields.language', 'Language'),
       dataIndex: 'language',
+      keep: 2,
       width: '100px',
+      minWidth: '90px',
       render: (value: string, record: EmailTemplateRow) => {
         if (record.type === 'category') return null;
         return <span className="text-sm">{(record as TemplateRow).language}</span>;
@@ -412,6 +431,8 @@ export function EmailTemplates() {
     {
       title: t('notifications.emailTemplatesUi.fields.subject', 'Subject'),
       dataIndex: 'subject',
+      keep: 1,
+      minWidth: '160px',
       render: (value: string, record: EmailTemplateRow) => {
         if (record.type === 'category') return null;
         return <span className="text-sm text-gray-600 break-words">{(record as TemplateRow).subject}</span>;
@@ -420,7 +441,8 @@ export function EmailTemplates() {
     {
       title: t('notifications.emailTemplatesUi.columns.actions', 'Actions'),
       dataIndex: 'id',
-      width: '15%',
+      keep: 'always',
+      minWidth: '190px',
       render: (value: string, record: EmailTemplateRow) => {
         if (record.type === 'category') {
           return (
@@ -447,7 +469,7 @@ export function EmailTemplates() {
         const tplRecord = record as TemplateRow;
         if (tplRecord.isCustom) {
           return (
-            <div className="flex space-x-2" onClick={(e) => e.stopPropagation()}>
+            <div className="flex flex-wrap gap-toolbar" onClick={(e) => e.stopPropagation()}>
               <Button
                 id={`edit-template-${tplRecord.systemTemplate.id}`}
                 size="sm"
@@ -461,13 +483,13 @@ export function EmailTemplates() {
                 size="sm"
                 onClick={() => handleUseStandard(tplRecord.systemTemplate.name)}
               >
-                {t('notifications.emailTemplatesUi.actions.useStandard', 'Use Standard')}
+                {t('notifications.emailTemplatesUi.actions.useStandard', 'Use standard')}
               </Button>
             </div>
           );
         } else {
           return (
-            <div className="flex space-x-2" onClick={(e) => e.stopPropagation()}>
+            <div className="flex flex-wrap gap-toolbar" onClick={(e) => e.stopPropagation()}>
               <Button
                 id={`view-template-${tplRecord.systemTemplate.id}`}
                 variant="outline"
@@ -493,26 +515,25 @@ export function EmailTemplates() {
   ];
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-start justify-between">
-        <p className="text-sm text-gray-600">
-          {t('notifications.emailTemplatesUi.description', 'Each event type has a standard template that can be customized. You can either use the standard template or create a custom version.')}
-        </p>
+    <>
+      <p className="text-sm text-muted-foreground">
+        {t('notifications.emailTemplatesUi.description', 'Each event type has a standard template that can be customized. You can either use the standard template or create a custom version.')}
+      </p>
 
-        <div className="ml-4 flex shrink-0 items-center gap-2">
-          <Button
-            id="open-email-template-variable-reference"
-            variant="outline"
-            size="sm"
-            className="flex items-center gap-2 whitespace-nowrap"
-            onClick={() => setIsVariableReferenceOpen(true)}
-          >
-            <BookOpen className="h-4 w-4" />
-            {t('notifications.emailTemplatesUi.actions.variableReference', 'Variable reference')}
-          </Button>
+      <SettingsRow>
+        <Button
+          id="open-email-template-variable-reference"
+          variant="outline"
+          size="sm"
+          className="flex items-center gap-2 whitespace-nowrap"
+          onClick={() => setIsVariableReferenceOpen(true)}
+        >
+          <BookOpen className="h-4 w-4" />
+          {t('notifications.emailTemplatesUi.actions.variableReference', 'Variable reference')}
+        </Button>
 
-          {/* Language Filter */}
-          <DropdownMenu>
+        {/* Language Filter */}
+        <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button
               id="language-filter-btn"
@@ -563,9 +584,8 @@ export function EmailTemplates() {
               </>
             )}
           </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
-      </div>
+        </DropdownMenu>
+      </SettingsRow>
 
       <DataTable
         id="email-templates-table"
@@ -605,7 +625,7 @@ export function EmailTemplates() {
         isOpen={isVariableReferenceOpen}
         onClose={() => setIsVariableReferenceOpen(false)}
       />
-    </div>
+    </>
   );
 }
 
@@ -663,7 +683,7 @@ function ViewTemplateDialog({
         className="mr-auto flex items-center gap-2"
       >
         <Send className="h-4 w-4" />
-        {sendingTest ? t('notifications.emailTemplatesUi.actions.sending', 'Sending...') : t('notifications.emailTemplatesUi.actions.sendTest', 'Send Test Email')}
+        {sendingTest ? t('notifications.emailTemplatesUi.actions.sending', 'Sending...') : t('notifications.emailTemplatesUi.actions.sendTest', 'Send test email')}
       </Button>
       <Button id="close-view-dialog-btn" type="button" onClick={onClose}>
         {t('notifications.emailTemplatesUi.actions.close', 'Close')}
@@ -678,7 +698,7 @@ function ViewTemplateDialog({
       className="max-w-6xl"
       // The `title` prop, not a child DialogTitle: only the prop fills the drag
       // handle, which otherwise shows an empty grab bar above the heading.
-      title={t('notifications.emailTemplatesUi.view.title', { defaultValue: 'Standard Template: {{name}}', name: formatTemplateName(template.name, t) })}
+      title={t('notifications.emailTemplatesUi.view.title', { defaultValue: 'Standard template: {{name}}', name: formatTemplateName(template.name, t) })}
       footer={footer}
     >
       <DialogContent className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]">
@@ -696,7 +716,7 @@ function ViewTemplateDialog({
         </div>
 
         <div>
-          <Label>{t('notifications.emailTemplatesUi.fields.htmlContent', 'HTML Content')}</Label>
+          <Label>{t('notifications.emailTemplatesUi.fields.htmlContent', 'HTML content')}</Label>
           <Tabs value={htmlTab} onValueChange={setHtmlTab}>
             <TabsList>
               <TabsTrigger value="source">{t('notifications.emailTemplatesUi.tabs.source', 'Source')}</TabsTrigger>
@@ -722,7 +742,7 @@ function ViewTemplateDialog({
 
         {htmlTab !== 'preview' && (
           <div>
-            <Label>{t('notifications.emailTemplatesUi.fields.textContent', 'Text Content')}</Label>
+            <Label>{t('notifications.emailTemplatesUi.fields.textContent', 'Text content')}</Label>
             <div className="p-2 bg-gray-50 rounded border whitespace-pre-wrap font-mono text-sm max-h-48 overflow-y-auto">
               {template.text_content}
             </div>
@@ -996,7 +1016,15 @@ function EditTemplateDialog({
   };
 
   const footer = (
-    <div className="flex justify-end space-x-2">
+    <FormActions
+      id="email-template"
+      cancelId="cancel-edit-dialog-btn"
+      saveId="save-template-btn"
+      mode="edit"
+      isSaving={isSaving}
+      onCancel={onClose}
+      onSave={() => (document.getElementById('edit-template-form') as HTMLFormElement | null)?.requestSubmit()}
+    >
       <Button
         id="send-test-email-edit-btn"
         type="button"
@@ -1006,20 +1034,9 @@ function EditTemplateDialog({
         className="mr-auto flex items-center gap-2"
       >
         <Send className="h-4 w-4" />
-        {sendingTest ? t('notifications.emailTemplatesUi.actions.sending', 'Sending...') : t('notifications.emailTemplatesUi.actions.sendTest', 'Send Test Email')}
+        {sendingTest ? t('notifications.emailTemplatesUi.actions.sending', 'Sending...') : t('notifications.emailTemplatesUi.actions.sendTest', 'Send test email')}
       </Button>
-      <Button id="cancel-edit-dialog-btn" type="button" onClick={onClose} variant="outline">
-        {t('notifications.emailTemplatesUi.actions.cancel', 'Cancel')}
-      </Button>
-      <Button
-        id="save-template-btn"
-        type="button"
-        disabled={isSaving}
-        onClick={() => (document.getElementById('edit-template-form') as HTMLFormElement | null)?.requestSubmit()}
-      >
-        {isSaving ? t('notifications.emailTemplatesUi.actions.saving', 'Saving...') : t('notifications.emailTemplatesUi.actions.save', 'Save')}
-      </Button>
-    </div>
+    </FormActions>
   );
 
   return (
@@ -1029,7 +1046,7 @@ function EditTemplateDialog({
       className="max-w-[92rem]"
       // The `title` prop, not a child DialogTitle: only the prop fills the drag
       // handle, which otherwise shows an empty grab bar above the heading.
-      title={t('notifications.emailTemplatesUi.edit.title', { defaultValue: 'Edit Custom Template: {{name}}', name: formatTemplateName(template?.name ?? '', t) })}
+      title={t('notifications.emailTemplatesUi.edit.title', { defaultValue: 'Edit custom template: {{name}}', name: formatTemplateName(template?.name ?? '', t) })}
       footer={footer}
     >
       <form id="edit-template-form" onSubmit={handleSubmit}>
@@ -1067,7 +1084,7 @@ function EditTemplateDialog({
 
           <div>
             <div className="flex items-center justify-between">
-              <Label htmlFor="html-content">{t('notifications.emailTemplatesUi.fields.htmlContent', 'HTML Content')}</Label>
+              <Label htmlFor="html-content">{t('notifications.emailTemplatesUi.fields.htmlContent', 'HTML content')}</Label>
               {brandingPalette && (
                 <Button
                   id="apply-palette-to-template"
@@ -1112,7 +1129,7 @@ function EditTemplateDialog({
           </div>
 
           <div>
-            <Label htmlFor="text-content">{t('notifications.emailTemplatesUi.fields.textContent', 'Text Content')}</Label>
+            <Label htmlFor="text-content">{t('notifications.emailTemplatesUi.fields.textContent', 'Text content')}</Label>
             <TextArea
               id="text-content"
               ref={textRef}

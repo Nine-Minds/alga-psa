@@ -9,6 +9,7 @@ import type { ColumnDefinition, TicketTemplateListItem } from '@alga-psa/types';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
@@ -20,6 +21,7 @@ import {
 } from '@alga-psa/ui/components/DropdownMenu';
 import DataTableSkeleton from '@alga-psa/ui/components/skeletons/DataTableSkeleton';
 import { SwitchWithLabel } from '@alga-psa/ui/components/SwitchWithLabel';
+import { ListPage, ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { checkCurrentUserPermissions } from '@alga-psa/auth/actions';
 import {
@@ -98,21 +100,24 @@ export function TicketTemplatesPage({ isAlgaDeskMode = false }: { isAlgaDeskMode
   const columns = useMemo<ColumnDefinition<TicketTemplateListItem>[]>(() => {
     const cols: ColumnDefinition<TicketTemplateListItem>[] = [
       { title: t('templates.list.columns.name', 'Name'), dataIndex: 'name' },
-      { title: t('templates.list.columns.title', 'Ticket title'), dataIndex: 'title' },
+      { title: t('templates.list.columns.title', 'Ticket title'), dataIndex: 'title', keep: 2 },
       {
         title: t('templates.list.columns.client', 'Client'),
         dataIndex: 'client_name',
+        keep: 3,
         render: (value: string | null) => value || t('templates.list.allClients', 'All clients'),
       },
       {
         title: t('templates.list.columns.board', 'Board'),
         dataIndex: 'board_name',
+        keep: 4,
         render: (value: string | null) => value || '—',
       },
-      { title: t('templates.list.columns.checklist', 'Checklist items'), dataIndex: 'checklist_count' },
+      { title: t('templates.list.columns.checklist', 'Checklist items'), dataIndex: 'checklist_count', keep: 5 },
       {
         title: t('templates.list.columns.status', 'Status'),
         dataIndex: 'is_active',
+        keep: 1,
         render: (value: boolean, record: TicketTemplateListItem) => (
           <div className="flex flex-wrap gap-1">
             <Badge variant={value ? 'success' : 'default-muted'}>
@@ -125,7 +130,7 @@ export function TicketTemplatesPage({ isAlgaDeskMode = false }: { isAlgaDeskMode
           </div>
         ),
       },
-      { title: t('templates.list.columns.schedules', 'Schedules'), dataIndex: 'schedule_count' },
+      { title: t('templates.list.columns.schedules', 'Schedules'), dataIndex: 'schedule_count', keep: 6 },
     ];
     if (canCreateTicket || permissions.update || permissions.delete) {
       cols.push({
@@ -218,79 +223,79 @@ export function TicketTemplatesPage({ isAlgaDeskMode = false }: { isAlgaDeskMode
   }, [t, canCreateTicket, isAlgaDeskMode, permissions.update, permissions.delete, router, toggleActive]);
 
   return (
-    <div id="ticket-templates-page" className="space-y-4 p-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold">{t('templates.list.title', 'Ticket templates')}</h1>
-        <div className="flex items-center gap-4">
-          <div className="flex items-center gap-2">
-            <div className="w-64">
-              <ClientPicker
-                id="ticket-templates-client-filter"
-                searchClients={searchClientsForPicker}
-                selectedClientId={clientFilter}
-                onSelect={setClientFilter}
-                filterState={clientFilterState}
-                onFilterStateChange={setClientFilterState}
-                clientTypeFilter={clientTypeFilter}
-                onClientTypeFilterChange={setClientTypeFilter}
-                placeholder={t('templates.list.clientFilter', 'All clients')}
-              />
-            </div>
-            {/* The picker has no empty entry, so clearing the filter needs its own control. */}
-            {clientFilter && (
-              <Button id="ticket-templates-client-filter-clear" type="button" variant="outline" size="sm"
-                onClick={() => setClientFilter(null)}>
-                {t('templates.list.allClients', 'All clients')}
-              </Button>
-            )}
-          </div>
-          <SwitchWithLabel
-            id="ticket-templates-show-inactive"
-            label={t('templates.list.showInactive', 'Show inactive')}
-            checked={includeInactive}
-            onCheckedChange={setIncludeInactive}
-          />
-          {permissions.create && (
-            <Button id="ticket-templates-new" type="button" onClick={openNew}>
-              {t('templates.list.new', 'New template')}
-            </Button>
-          )}
-        </div>
-      </div>
-
-      {error && <Alert id="ticket-templates-error" variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
-
-      {loading ? (
-        <DataTableSkeleton
-          id="ticket-templates-loading"
-          label={t('templates.loading', 'Loading…')}
-          columnWidths={SKELETON_CELLS}
-        />
-      ) : (
-        <>
-          <DataTable
-            id="ticket-templates-table"
-            data={items}
-            columns={columns}
-            pagination
-            onRowClick={permissions.update || permissions.read
-              ? (row) => router.push(`/msp/tickets/templates/${row.template_id}`)
-              : undefined}
-          />
-          {!error && items.length === 0 && (
-            <div className="flex flex-col items-center gap-3 px-4 py-10 text-center">
-              <p id="ticket-templates-empty" className="max-w-md text-sm text-[rgb(var(--color-text-500))]">
-                {t('templates.list.empty', 'No ticket templates yet. Open a ticket and choose "Create template from ticket", or create one from scratch.')}
-              </p>
-              {permissions.create && (
-                <Button id="ticket-templates-empty-new" type="button" onClick={openNew}>
-                  {t('templates.list.new', 'New template')}
+    <ListPage id="ticket-templates-page">
+      <ListPageHeading
+        title={t('templates.list.title', 'Ticket templates')}
+        actions={
+          <>
+            <div className="flex items-center gap-toolbar">
+              <div className="w-64">
+                <ClientPicker
+                  id="ticket-templates-client-filter"
+                  searchClients={searchClientsForPicker}
+                  selectedClientId={clientFilter}
+                  onSelect={setClientFilter}
+                  filterState={clientFilterState}
+                  onFilterStateChange={setClientFilterState}
+                  clientTypeFilter={clientTypeFilter}
+                  onClientTypeFilterChange={setClientTypeFilter}
+                  placeholder={t('templates.list.clientFilter', 'All clients')}
+                />
+              </div>
+              {/* The picker has no empty entry, so clearing the filter needs its own control. */}
+              {clientFilter && (
+                <Button id="ticket-templates-client-filter-clear" type="button" variant="outline" size="sm"
+                  onClick={() => setClientFilter(null)}>
+                  {t('templates.list.allClients', 'All clients')}
                 </Button>
               )}
             </div>
-          )}
-        </>
-      )}
+            <SwitchWithLabel
+              id="ticket-templates-show-inactive"
+              label={t('templates.list.showInactive', 'Show inactive')}
+              checked={includeInactive}
+              onCheckedChange={setIncludeInactive}
+            />
+            {permissions.create && (
+              <CreateButton id="ticket-templates-new" type="button" onClick={openNew} label={t('templates.list.new', 'New template')} />
+            )}
+          </>
+        }
+      />
+
+      <div className="space-y-head">
+        {error && <Alert id="ticket-templates-error" variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
+
+        {loading ? (
+          <DataTableSkeleton
+            id="ticket-templates-loading"
+            label={t('templates.loading', 'Loading…')}
+            columnWidths={SKELETON_CELLS}
+          />
+        ) : (
+          <>
+            <DataTable
+              id="ticket-templates-table"
+              data={items}
+              columns={columns}
+              pagination
+              onRowClick={permissions.update || permissions.read
+                ? (row) => router.push(`/msp/tickets/templates/${row.template_id}`)
+                : undefined}
+            />
+            {!error && items.length === 0 && (
+              <div className="flex flex-col items-center gap-block p-card text-center">
+                <p id="ticket-templates-empty" className="max-w-md text-sm text-[rgb(var(--color-text-500))]">
+                  {t('templates.list.empty', 'No ticket templates yet. Open a ticket and choose "New template from ticket", or create one from scratch.')}
+                </p>
+                {permissions.create && (
+                  <CreateButton id="ticket-templates-empty-new" type="button" onClick={openNew} label={t('templates.list.new', 'New template')} />
+                )}
+              </div>
+            )}
+          </>
+        )}
+      </div>
 
       <ConfirmationDialog
         id="ticket-templates-delete-dialog"
@@ -304,7 +309,7 @@ export function TicketTemplatesPage({ isAlgaDeskMode = false }: { isAlgaDeskMode
         confirmLabel={t('templates.actions.delete', 'Delete')}
         cancelLabel={t('templates.actions.cancel', 'Cancel')}
       />
-    </div>
+    </ListPage>
   );
 }
 

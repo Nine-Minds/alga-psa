@@ -8,7 +8,8 @@ import type { IDocument, IFolderNode } from '@alga-psa/types';
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   useTranslation: () => ({
-    t: (_key: string, fallback?: string) => fallback ?? _key,
+    t: (_key: string, fallback?: string | { defaultValue?: string }) =>
+      (typeof fallback === 'object' ? fallback.defaultValue : fallback) ?? _key,
   }),
 }));
 
@@ -379,7 +380,7 @@ describe('ClientDocumentsPage', () => {
     await waitFor(() => expect(getClientDocumentContent).toHaveBeenCalledTimes(2));
     act(() => secondContent.resolve({ document: { document_id: 'doc-2' }, content: { kind: 'file' } }));
     await waitFor(() => expect(fetch).toHaveBeenCalledWith('/api/client-portal/documents/doc-2/file?disposition=inline', { credentials: 'include' }));
-    expect(screen.getByRole('status', { name: 'Loading preview' })).toBeInTheDocument();
+    expect(screen.getByRole('status', { name: 'Loading preview…' })).toBeInTheDocument();
     expect(screen.queryByAltText('Network Diagram.png')).not.toBeInTheDocument();
     act(() => secondBytes.resolve(new Response(new Blob(['image bytes']))));
     await waitFor(() => expect(screen.getByAltText('Network Diagram.png')).toHaveAttribute('src', createUrl.mock.results[0]?.value));
@@ -494,7 +495,7 @@ describe('ClientDocumentsPage', () => {
     render(<ClientDocumentsPage />);
 
     await waitFor(() => {
-      expect(screen.getByText('All Documents')).toBeInTheDocument();
+      expect(screen.getByText('All documents')).toBeInTheDocument();
     });
   });
 

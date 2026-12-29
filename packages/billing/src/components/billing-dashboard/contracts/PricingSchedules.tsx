@@ -3,7 +3,8 @@
 import React, { useState, useEffect } from 'react';
 import { Card } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Plus, MoreVertical, Calendar, Coins } from 'lucide-react';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
+import { MoreVertical, Calendar, Coins } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -187,25 +188,28 @@ const PricingSchedules: React.FC<PricingSchedulesProps> = ({ contractId, currenc
 
   const scheduleColumns: ColumnDefinition<IContractPricingSchedule>[] = [
     {
-      title: t('pricingSchedules.list.columns.effectiveDate', { defaultValue: 'Effective Date' }),
+      title: t('pricingSchedules.list.columns.effectiveDate', { defaultValue: 'Effective date' }),
       dataIndex: 'effective_date',
       render: (value) => toPlainDate(value as string).toLocaleString(locale)
     },
     {
-      title: t('pricingSchedules.list.columns.endDate', { defaultValue: 'End Date' }),
+      title: t('pricingSchedules.list.columns.endDate', { defaultValue: 'End date' }),
       dataIndex: 'end_date',
+      keep: 3,
       render: (value) => value
         ? toPlainDate(value as string).toLocaleString(locale)
         : t('pricingSchedules.list.values.ongoing', { defaultValue: 'Ongoing' })
     },
     {
-      title: t('pricingSchedules.list.columns.appliesTo', { defaultValue: 'Applies To' }),
+      title: t('pricingSchedules.list.columns.appliesTo', { defaultValue: 'Applies to' }),
       dataIndex: 'contract_line_id',
+      keep: 2,
       render: (_value, record) => renderTimelineScope(record)
     },
     {
-      title: t('pricingSchedules.list.columns.customRate', { defaultValue: 'Custom Rate' }),
+      title: t('pricingSchedules.list.columns.customRate', { defaultValue: 'Custom rate' }),
       dataIndex: 'custom_rate',
+      keep: 1,
       render: (value) => value !== undefined && value !== null
         ? formatCustomRate(value as number)
         : (
@@ -217,11 +221,13 @@ const PricingSchedules: React.FC<PricingSchedulesProps> = ({ contractId, currenc
     {
       title: t('pricingSchedules.list.columns.notes', { defaultValue: 'Notes' }),
       dataIndex: 'notes',
+      keep: 4,
       render: (value) => value || <span className="text-muted-foreground">{t('common.notAvailable', { defaultValue: '-' })}</span>
     },
     {
       title: t('pricingSchedules.list.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'schedule_id',
+      keep: 'always',
       render: (value, record) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -250,7 +256,7 @@ const PricingSchedules: React.FC<PricingSchedulesProps> = ({ contractId, currenc
               onClick={(e) => { e.stopPropagation(); handleDelete(value as string); }}
               disabled={isReadOnly}
             >
-              {t('pricingSchedules.list.actions.deleteSchedule', { defaultValue: 'Delete Schedule' })}
+              {t('pricingSchedules.list.actions.deleteSchedule', { defaultValue: 'Delete schedule' })}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -264,7 +270,7 @@ const PricingSchedules: React.FC<PricingSchedulesProps> = ({ contractId, currenc
         <div className="p-4">
           <div className="flex justify-between items-center mb-4">
             <h3 className="text-lg font-medium">
-              {t('pricingSchedules.list.title', { defaultValue: 'Pricing Schedules' })}
+              {t('pricingSchedules.list.title', { defaultValue: 'Pricing schedules' })}
             </h3>
             {isReadOnly ? (
               <p className="text-sm text-muted-foreground">
@@ -273,16 +279,14 @@ const PricingSchedules: React.FC<PricingSchedulesProps> = ({ contractId, currenc
                 })}
               </p>
             ) : null}
-            <Button
+            <CreateButton
               id="add-pricing-schedule-button"
               onClick={handleAddNew}
               // The dialog's scope picker can only offer the contract's
               // fixed-fee lines once they are loaded.
               disabled={isReadOnly || isLoading}
-            >
-              <Plus className="h-4 w-4 mr-2" />
-              {t('pricingSchedules.list.actions.addSchedule', { defaultValue: 'Add Schedule' })}
-            </Button>
+              label={t('pricingSchedules.list.actions.addSchedule', { defaultValue: 'Add schedule' })}
+            />
           </div>
 
           {error && (
@@ -319,7 +323,7 @@ const PricingSchedules: React.FC<PricingSchedulesProps> = ({ contractId, currenc
                   <div className="mb-6 p-4 bg-muted rounded-lg">
                     <h4 className="text-sm font-medium mb-3 flex items-center">
                       <Calendar className="h-4 w-4 mr-2" />
-                      {t('pricingSchedules.list.timeline.title', { defaultValue: 'Pricing Timeline' })}
+                      {t('pricingSchedules.list.timeline.title', { defaultValue: 'Pricing timeline' })}
                     </h4>
                     <div className="relative">
                       {/* Timeline line */}

@@ -13,12 +13,6 @@
     }
   },
   "errors": {
-    "taskImport": {
-      "unexpected": "Die taak kon nie geskep word nie. Probeer weer.",
-      "rowFailed": "Taak \"{{taskName}}\" kon nie geskep word nie (ry {{row}}): {{error}}",
-      "taskFailed": "Taak \"{{taskName}}\" kon nie geskep word nie: {{error}}",
-      "imageUnavailable": "’n Afbeelding in die beskrywing is nie meer beskikbaar nie"
-    },
     "permissions": {
       "descriptionImages": "Toegang geweier: U mag nie hierdie afbeeldings in die taakbeskrywing gebruik nie.",
       "createProject": "U het nie toestemming om ’n projek te skep nie.",

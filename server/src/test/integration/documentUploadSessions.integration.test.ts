@@ -515,6 +515,41 @@ describe.each<Provider>(['s3', 'local'])('resumable document uploads (%s storage
     expect((await abort(document.json.sessionId)).status).toBe(204);
   });
 
+  const createRecordsImport = async (body: object = {}) => {
+    const response = await createUploadHandler(request('POST', '/api/documents/uploads', {
+      json: { fileName: 'clients.csv', mimeType: 'text/plain', size: 64, purpose: 'records-import', recordType: 'clients', ...body },
+    }));
+    return { response, json: await response.clone().json() };
+  };
+
+  it('completes a records import into a file that only its import may read', async () => {
+    const { response, json } = await createRecordsImport();
+    expect(response.status).toBe(201);
+    expect(await row(json.sessionId)).toMatchObject({ purpose: 'records-import', entity_type: null, mime_type: 'text/csv' });
+    expect((await put(json.sessionId, 0, 64, 64)).status).toBe(200);
+    const body = await (await complete(json.sessionId)).json();
+    expect(body).toMatchObject({ purpose: 'records-import', file: { file_name: 'clients.csv', mime_type: 'text/csv' } });
+    expect(body.document).toBeUndefined();
+    expect(await row(json.sessionId)).toMatchObject({ status: 'completed', file_id: body.file.file_id });
+    const file = await tenantDb(db, fx.tenant).table('external_files').where({ file_id: body.file.file_id }).first();
+    expect(file.metadata).toMatchObject({ recordsImport: true });
+    expect(await tenantDb(db, fx.tenant).table('documents').where({ file_id: body.file.file_id })).toHaveLength(0);
+    expect((await (await complete(json.sessionId)).json()).file.file_id).toBe(body.file.file_id);
+  }, HOOK_TIMEOUT);
+
+  it('refuses a records import without the right to create those records, for an unknown type and for other files', async () => {
+    expect((await createRecordsImport({ fileName: 'clients.xlsx' })).response.status).toBe(415);
+    expect((await createRecordsImport({ entityType: 'client', entityId: fx.ticket })).response.status).toBe(400);
+    expect((await createRecordsImport({ recordType: 'nothing' })).response.status).toBe(403);
+    expect((await createRecordsImport({ recordType: undefined })).response.status).toBe(403);
+    auth.denied.add('client:create');
+    expect((await createRecordsImport()).response.status).toBe(403);
+    // Not the permission of the Migrations screen.
+    auth.denied.clear();
+    auth.denied.add('import_export:manage');
+    expect((await createRecordsImport()).response.status).toBe(201);
+  });
+
   it('records a document upload with the document purpose and still produces a document', async () => {
     const { json } = await create(10);
     expect(await row(json.sessionId)).toMatchObject({ purpose: 'document' });

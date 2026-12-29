@@ -253,9 +253,6 @@ export async function GET(request: NextRequest) {
 
     // Get OAuth client credentials
     const secretProvider = await getSecretProviderInstance();
-    const nextauthUrl = process.env.NEXTAUTH_URL || (await secretProvider.getAppSecret('NEXTAUTH_URL')) || '';
-    const isHostedFlow = nextauthUrl.startsWith('https://algapsa.com');
-    
     let clientId: string | null = null;
     let clientSecret: string | null = null;
     let tenantId: string | null = null;
@@ -277,7 +274,6 @@ export async function GET(request: NextRequest) {
       tenant: stateData.tenant,
       provider: 'microsoft',
       secretProvider,
-      hosted: isHostedFlow,
       requestedRedirectUri: stateData.redirectUri
     });
 

@@ -30,6 +30,10 @@ const WEBHOOK_TICKET_EVENT_TYPES = [
   'TICKET_ASSIGNED',
   'TICKET_COMMENT_ADDED',
   'TICKET_RESPONSE_STATE_CHANGED',
+  'TICKET_PRIORITY_CHANGED',
+  'TICKET_UNASSIGNED',
+  'TICKET_REOPENED',
+  'TICKET_SLA_STAGE_BREACHED',
 ] as const satisfies readonly TicketWebhookInternalEvent[];
 
 let isRegistered = false;

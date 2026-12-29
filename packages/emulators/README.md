@@ -24,7 +24,7 @@ This starts every emulator on its default port and the console at
 | `qbo` | `@alga-psa/emulator-qbo` | 4020 | Intuit OAuth + QBO v3 company API (query, CDC, void/delete, SyncTokens, credits) |
 | `webhook-sink` | `@alga-psa/emulator-webhook-sink` | 4030 | Any webhook receiver; records requests, echoes Graph validation tokens |
 | `smtp-sink` | `@alga-psa/emulator-smtp-sink` | 4040 | SMTP capture (MailHog stand-in) |
-| `stripe` | `@alga-psa/emulator-stripe` | 4050 | Stripe /v1 API (customers, Checkout sessions) + simulated hosted Checkout with signed webhooks |
+| `stripe` | `@alga-psa/emulator-stripe` | 4050 | Stripe /v1 API (customers, Checkout sessions, SetupIntents and payment methods, charges, refunds, disputes, application fees, balance transactions, Connect accounts, AccountLinks, capabilities, webhook endpoints) + simulated hosted Checkout, setup authentication & Connect onboarding with signed webhooks |
 | `xero` | `@alga-psa/emulator-xero` | 4060 | Xero identity OAuth + connections list + api.xro/2.0 accounting API (invoices, contacts, settings) |
 | `levelio` | `@alga-psa/emulator-levelio` | 4080 | Level v2 REST API (groups, devices, alerts, updates) with API-key auth and cursor pagination; sends Level's native webhooks (signed envelopes, retries, re-run) and monitor-automation HTTP Request actions rendered with Level's system variables |
 | `huntress` | `@alga-psa/emulator-huntress` | 4090 | Huntress v1 API (account, organizations, agents, incident reports, escalations + escalation resolution) with HTTP Basic auth, `page_token` pagination and the documented `sort_field`/`sort_direction` ordering |
@@ -32,14 +32,16 @@ This starts every emulator on its default port and the console at
 | `threecx` | `@alga-psa/emulator-threecx` | 4070 | 3CX both ways: the CRM engine client that dials the AlgaPSA 3CX routes (lookup, search, report-call, contacts, report-chat) with the bearer key, and the PBX that AlgaPSA dials back — `/connect/token`, XAPI (users, contacts, call history, recordings), call control with its WebSocket event feed |
 | `yeastar` | `@alga-psa/emulator-yeastar` | 4120 | Yeastar P-Series both ways: the Open API AlgaPSA dials (`get_token`/`refresh_token` with the 8-token cap, `extension/list`, `recording/download`, `call/dial`) and Webhook Event Push back to AlgaPSA — signed test, Call Status Changed (30011) and Call End Details (30012) |
 | `algapay` | `@alga-psa/emulator-algapay` | 4130 | AlgaPay v1 sandbox API (`/v1`): outbound onboarding & writer-generation fencing, customers, payment requests (`If-Match`, `Idempotency-Key`, 24h collection authority), deliveries, automatic confirmations, ordered events, frozen paginated snapshots, payments, payouts, refunds, and fault injection (`lost-response`, `operation-fault`, `event-anomaly`) |
+| `salesbuildr` | `@alga-psa/emulator-salesbuildr` | 4150 | Salesbuildr public API (`/public-api`): companies, contacts, products (single and batch), inventory, categories, opportunities, approved quotes and sync state with `api-key` auth, rate-limit headers, a switchable 429 and lost responses. Sends webhooks with configured headers and retries. Comes up with a small account from a previous PSA |
+| `avalara` | `@alga-psa/emulator-avalara` | 4160 | Avalara AvaTax REST v2 (`/api/v2`): ping, companies, tax codes, entity use codes, address validation, and transactions with commit, uncommit, void, adjust and refund. HTTP Basic account ID and license key, locked (filed) documents, `$include`, faults and lost responses. **Rates are made up** |
 
 The control API and console share port 9500. Override ports with
 `ALGASIM_CONTROL_PORT` and `ALGASIM_PORT_<ID>` (e.g. `ALGASIM_PORT_SMTP_SINK`).
 
-`algapay` is opt-in: nothing in AlgaPSA calls it yet, so the suite serves it
-only when `ALGASIM_OPT_IN=algapay` is set. `packages/emulators/compose.yml`
-sets it; the e2e stack does not, and the e2e workflow pins the catalog without
-it. A slice that moves an emulator into the default set must update that pin.
+`algapay` and `avalara` are opt-in: nothing in the running product calls them yet,
+so the suite serves them only when `ALGASIM_OPT_IN=algapay,avalara` (either or both)
+is set. `packages/emulators/compose.yml` sets it; the e2e stack does not, and the e2e workflow pins the catalog without
+them. A slice that moves an emulator into the default set must update that pin.
 
 To run a subset, or your own set of emulator modules:
 
@@ -58,6 +60,19 @@ docker compose -f packages/emulators/compose.yml up
 
 The image contains only the built packages and their public npm
 dependencies; it never needs the monorepo at runtime.
+
+## Use from another repository
+
+The Stripe emulator and its host are published to npm, so another repository can
+start them in-process without this checkout or Docker.
+
+- [`@alga-psa/emulator-stripe`](stripe/README.md): the guide to installing,
+  configuring and using the Stripe emulator.
+- [`@alga-psa/emulator-host`](host/README.md): the host and the `algasim`
+  command.
+
+Maintainers release both with [RELEASING.md](RELEASING.md). The other emulators
+are not published.
 
 ## Point Alga at the emulators
 
@@ -81,6 +96,8 @@ Emulators implement the vendor protocol subsets listed in this guide and the
 | Action1 | `ACTION1_API_BASE_URL=http://localhost:4110`, then connect with client id `algasim-action1-client` and secret `algasim-action1-secret` on any region. The variable is server-environment only; with it unset Alga reaches nothing but the five fixed https action1.com origins (see [Action1](#action1)) |
 | Huntress | `HUNTRESS_API_BASE_URL=http://localhost:4090`, then connect with API key `algasim-huntress-key` and secret `algasim-huntress-secret`. No env var is needed either way: the connect card's **Base URL** field is stored as `rmm_integrations.instance_url` and wins over the env default (see [Huntress](#huntress)) |
 | AlgaPay | Sandbox `AlgaPayClient` pointed at `http://localhost:4130/v1` (with `environment: 'sandbox'`); see `packages/emulators/algapay/README.md` for onboarding/seeders, actions, and `lost-response`/`operation-fault`/`event-anomaly` controls |
+| Salesbuildr | `SALESBUILDR_API_BASE_URL=http://localhost:4150` on the web app **and** the Temporal worker, then connect with any `https://<name>.salesbuildr.com` address and the key `algasim-salesbuildr-key` (see [salesbuildr/README.md](salesbuildr/README.md)) |
+| Avalara AvaTax | `AVATAX_API_BASE_URL=http://localhost:4160`, account `2000000001`, license key `algasim-avalara-key`. Only the client in `ee/packages/avalara` reads it so far (see [avalara/README.md](avalara/README.md)) |
 
 `TEAMS_EMULATOR_MODE` is the single gate for every Teams override, and it is
 deny-by-default: unless it is explicitly `true` (or `1`), the Teams surface
@@ -818,7 +835,7 @@ client-credentials grant: `POST /api/3.0/oauth2/token` with `client_id` and
 missing, unknown, revoked or expired token answers `401`.
 
 It is the only emulator that boots with a dataset: four organizations — one
-left unmapped on purpose, for the **Add new client** path — and 25 endpoints
+left unmapped on purpose, for the **New client** path — and 25 endpoints
 across Windows, Windows Server, macOS and Linux, some `Disconnected` with a
 five-day-old `last_seen`, some `reboot_required`, some with critical missing
 updates and vulnerabilities, each with installed software. A tester can connect
@@ -972,6 +989,11 @@ from the new history. Reset does not cancel application jobs or outstanding
 vendor operations; stop or drain those before reusing a provider for another
 scenario. Request history is not restored from persisted provider snapshots.
 
+Saved payment methods and corrections (refunds, disputes, late ACH returns,
+application-fee refunds) are driven by seeders and actions; the
+[Stripe README](stripe/README.md#controls-for-saved-methods-and-corrections)
+lists them with the webhooks each one sends.
+
 To exercise duplicate Stripe callback handling, use
 `algasim action stripe redeliver-event -p '{"eventId":"evt_..."}'` with an ID
 from the `events` state view. It sends the stored event again without creating
@@ -1103,6 +1125,20 @@ still receives a correctly signed event. This follows
 Reference: [Stripe webhook signature verification](https://docs.stripe.com/webhooks/signature),
 reviewed 2026-09-08. This is callback authentication parity, not live sandbox
 verification or validation of every Stripe event payload/API field.
+
+### Stripe Connect accounts and onboarding
+
+The Stripe emulator models Connect accounts (`/v1/accounts`, `/v1/account`,
+`/v1/accounts/:id`, `/v1/accounts/:id/reject`, `/v1/accounts/:id/login_links`,
+`/v1/accounts/:id/capabilities`), AccountLinks (`/v1/account_links` with
+5-minute expiry, single-use URL consumption, `refresh_url` redirect on expiry or
+reuse, and `account_update` restrictions when `controller.requirement_collection`
+is `stripe`), and hosted Connect onboarding (`/connect/setup/c/:account/:token`)
+with `account.updated` (including `event.account` and `data.previous_attributes`)
+and `capability.updated` webhook delivery. Connect webhook endpoints respect
+`connect: true` vs `connect: false` scoping. Control-plane helpers include
+`seed/account`, `actions/update-account`, `actions/complete-account-link`,
+`state/accounts`, and `state/account-links`.
 
 ### QBO token error contracts
 

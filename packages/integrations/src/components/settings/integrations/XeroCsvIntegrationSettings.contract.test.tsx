@@ -9,7 +9,8 @@ import '@testing-library/jest-dom';
 const getXeroCsvSettingsMock = vi.hoisted(() => vi.fn());
 const updateXeroCsvSettingsMock = vi.hoisted(() => vi.fn());
 
-vi.mock('@alga-psa/integrations/actions', () => ({
+// The component imports this module directly, so mocking the actions barrel would leave the real server action running.
+vi.mock('../../../actions/integrations/xeroCsvActions', () => ({
   getXeroCsvSettings: (...args: unknown[]) => getXeroCsvSettingsMock(...args),
   updateXeroCsvSettings: (...args: unknown[]) => updateXeroCsvSettingsMock(...args)
 }));
@@ -77,10 +78,13 @@ describe('XeroCsvIntegrationSettings contracts', () => {
     const { default: XeroCsvIntegrationSettings } = await import('./XeroCsvIntegrationSettings');
 
     render(<XeroCsvIntegrationSettings />);
+    expect(await screen.findByTestId('xero-csv-mapping-manager')).toBeInTheDocument();
+    expect(getXeroCsvSettingsMock).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText('Failed to load settings')).not.toBeInTheDocument();
 
-    expect(await screen.findByText('Xero CSV Integration')).toBeInTheDocument();
-    expect((await screen.findAllByText(/Billing → Accounting Exports/)).length).toBeGreaterThan(0);
-    expect(screen.getByRole('link', { name: 'Open Accounting Exports' })).toHaveAttribute(
+    expect(await screen.findByRole('heading', { name: 'Overview' })).toBeInTheDocument();
+    expect((await screen.findAllByText(/Billing → Accounting exports/)).length).toBeGreaterThan(0);
+    expect(screen.getByRole('link', { name: 'Open Accounting exports' })).toHaveAttribute(
       'href',
       '/msp/billing?tab=accounting-exports'
     );
@@ -96,8 +100,10 @@ describe('XeroCsvIntegrationSettings contracts', () => {
     const { default: XeroCsvIntegrationSettings } = await import('./XeroCsvIntegrationSettings');
 
     render(<XeroCsvIntegrationSettings />);
+    // Headings can render while settings load; the mapping panel appears only once they have.
+    expect(await screen.findByTestId('xero-csv-mapping-manager')).toBeInTheDocument();
 
-    expect(await screen.findByText('Xero CSV Integration')).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Open Accounting Exports' })).not.toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Overview' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Open Accounting exports' })).not.toBeInTheDocument();
   });
 });

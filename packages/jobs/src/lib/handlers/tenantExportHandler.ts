@@ -5,12 +5,13 @@ import { pipeline } from 'node:stream/promises';
 import type { Job } from 'pg-boss';
 import type { Knex } from 'knex';
 import { getConnection, runWithTenant } from '@alga-psa/db';
-import { AMP_FORMAT_VERSION } from '@alga-psa/migration-spec';
+import { packageFormatVersion } from '@alga-psa/migration-spec';
 import { StorageService } from '@alga-psa/storage/StorageService';
 import { withFileUploadTransaction } from '@alga-psa/storage/fileUploadTransaction';
 import { getUploadPolicy } from '@alga-psa/storage/config/storage';
 import { tenantExportArtifactMetadata } from '@alga-psa/storage/productArtifacts';
-import { AmpExportService } from '../migrations/AmpExportService';
+import { AmpExportService, snapshotRowCounts } from '../migrations/AmpExportService';
+import { INVOICE_PDF_COUNTS, UNFINISHED_CLOCKS, UNREADABLE_FILE_DETAIL, exclusionCode, hasUnfinishedClock } from '../migrations/transferBlockers';
 import { isMigrationConnectionInterruption } from '../migrations/apply/interruption';
 import { writeCsvBundle } from '../migrations/csvBundle';
 import { WorkspaceExportTooLargeError, estimateExportMemory, reserveExportMemory } from '../migrations/exportMemory';
@@ -68,34 +69,6 @@ const ARTIFACT_MEDIA_TYPES: Record<TenantExportFormat, string> = {
 };
 
 /**
- * Exclusions declared outside the record extractor, by the stable
- * `package_record_id` their producer gives them. Everything else arrives as a
- * structured note through `signals.onExclusion`.
- */
-const EXCLUSION_CODES_BY_ID: Record<string, string> = {
-  'credential-vault-excluded': 'CREDENTIALS',
-  'commercial-catalog-excluded': 'PRODUCT_CATALOG',
-  'provider-state-excluded': 'PROVIDER_STATE',
-  'msp-private-stores-excluded': 'MSP_PRIVATE_STORES',
-  'cross-tenant-stores-excluded': 'CROSS_TENANT_STORES',
-  'files-not-requested': 'FILES_NOT_REQUESTED',
-};
-
-const EXCLUSION_CODES_BY_PREFIX: Array<[string, string]> = [
-  ['unreadable-file:', 'FILE_UNREADABLE'],
-  ['private-conversation-file:', 'CONVERSATION_FILE_PRIVATE'],
-  ['unlinked-conversation-file:', 'CONVERSATION_FILE_UNLINKED'],
-  ['unreadable-conversation-file:', 'CONVERSATION_FILE_UNREADABLE'],
-];
-
-function exclusionCode(packageRecordId: string): string | undefined {
-  return (
-    EXCLUSION_CODES_BY_ID[packageRecordId] ??
-    EXCLUSION_CODES_BY_PREFIX.find(([prefix]) => packageRecordId.startsWith(prefix))?.[1]
-  );
-}
-
-/**
  * The package's exclusion rows as the exports screen shows them: one entry per
  * distinct statement, with the code and values that let it be translated, and
  * the number of rows that said the same thing.
@@ -109,11 +82,12 @@ export function summarizeExclusions(
     const packageRecordId = String(row.package_record_id);
     const note = notes.get(packageRecordId);
     const code = note?.code ?? exclusionCode(packageRecordId);
-    const detail = String(row.detail ?? '');
+    const detail = code === 'FILE_UNREADABLE' ? UNREADABLE_FILE_DETAIL : String(row.detail ?? '');
     const key = [row.reason, code ?? '', note?.entity ?? '', note?.fields ?? '', note?.count ?? '', detail].join('|');
     const existing = grouped.get(key);
     if (existing) {
       existing.occurrences = (existing.occurrences ?? 1) + 1;
+      if (note?.names) (existing.names ??= []).push(...note.names);
       continue;
     }
     grouped.set(key, {
@@ -123,6 +97,7 @@ export function summarizeExclusions(
       ...(note?.entity ? { entity: note.entity } : {}),
       ...(note?.count != null ? { count: note.count } : {}),
       ...(note?.fields ? { fields: note.fields } : {}),
+      ...(note?.names ? { names: [...note.names] } : {}),
     });
   }
   return [...grouped.values()];
@@ -342,7 +317,9 @@ async function writeTenantExport(run: TenantExportRun): Promise<TenantExportOutc
       if (update.entitiesTotal != null) progress.entitiesTotal = update.entitiesTotal;
       if (update.rows != null) progress.rows = update.rows;
       if (update.files != null) progress.files = update.files;
-      if (Date.now() - lastWrite < PROGRESS_INTERVAL_MS) return;
+      const renderingStarts = update.pdfs && !progress.pdfs;
+      if (update.pdfs) progress.pdfs = update.pdfs;
+      if (!renderingStarts && Date.now() - lastWrite < PROGRESS_INTERVAL_MS) return;
       lastWrite = Date.now();
       await repository.saveProgress(record.exportJobId, { ...progress });
     },
@@ -350,11 +327,17 @@ async function writeTenantExport(run: TenantExportRun): Promise<TenantExportOutc
     abortSignal: signal,
   };
 
-  return service.withTenantOwnerSnapshot({ includeFiles: record.includeFiles, signals }, async snapshot => {
+  const { maxFileSize } = await getUploadPolicy();
+  const invoicePdfs = { userId, exportJobId: record.exportJobId, attempt: record.attempt, maxArtifactBytes: maxFileSize };
+
+  return service.withTenantOwnerSnapshot({ includeFiles: record.includeFiles, signals, invoicePdfs }, async snapshot => {
     await signals.assertNotCancelled();
-    const rowCounts = Object.fromEntries(
-      Object.entries(snapshot.rows).map(([table, tableRows]) => [table, tableRows?.length ?? 0])
-    );
+    const rowCounts = snapshotRowCounts(snapshot);
+    const unfinished = snapshot.rows.tickets?.filter(ticket => hasUnfinishedClock({ ...ticket })).length;
+    if (unfinished) rowCounts[UNFINISHED_CLOCKS] = unfinished;
+    for (const { origin } of snapshot.invoicePdfs?.values() ?? []) {
+      rowCounts[INVOICE_PDF_COUNTS[origin]] = (rowCounts[INVOICE_PDF_COUNTS[origin]] ?? 0) + 1;
+    }
     const exclusions = summarizeExclusions(snapshot.rows.exclusions ?? [], notes);
     let packageId: string | null = null;
     // storeTenantExportArtifact commits the job inventory and releases durable
@@ -386,11 +369,13 @@ async function writeTenantExport(run: TenantExportRun): Promise<TenantExportOutc
       const bundle = await writeCsvBundle({
         rows: snapshot.rows,
         attachments: snapshot.attachments,
+        streamed: snapshot.streamed,
         includeFiles: record.includeFiles,
+        invoicePdfs: snapshot.invoicePdfs,
         signal,
         manifest: {
           packageId,
-          formatVersion: AMP_FORMAT_VERSION,
+          formatVersion: packageFormatVersion(snapshot.rows),
           producerName: 'alga-export',
           producerVersion: '1.0.0',
           exportStartedAt: snapshot.window.startedAt,

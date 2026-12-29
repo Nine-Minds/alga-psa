@@ -206,9 +206,9 @@ export function LicenseFormDialog({
       </Button>
       <Button id={`${id}-submit`} type="button" disabled={saving} onClick={() => void handleSubmit()}>
         {saving
-          ? t('licenses.form.saving', { defaultValue: 'Saving...' })
+          ? t('common:actions.saving')
           : isEdit
-            ? t('licenses.form.save', { defaultValue: 'Save changes' })
+            ? t('common:actions.saveChanges')
             : t('licenses.form.create', { defaultValue: 'Create license' })}
       </Button>
     </div>

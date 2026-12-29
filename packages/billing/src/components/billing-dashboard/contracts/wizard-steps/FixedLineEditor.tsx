@@ -5,10 +5,11 @@ import type { ContractWizardFixedLine } from '@alga-psa/types';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { SwitchWithLabel } from '@alga-psa/ui/components/SwitchWithLabel';
-import { Plus, X, Package, HelpCircle, Coins } from 'lucide-react';
+import { X, Package, HelpCircle, Coins } from 'lucide-react';
 import { getCurrencySymbol } from '@alga-psa/core';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -368,7 +369,7 @@ export function FixedLineEditor({ line, index, contract, clientSchedule, updateL
         <div className="space-y-2">
           <Label htmlFor={`${idPrefix}-base-rate`} className="flex items-center gap-2">
             <Coins className="h-4 w-4" />
-            {t('wizardFixed.baseRate.label', { defaultValue: 'Recurring Base Rate' })} *
+            {t('wizardFixed.baseRate.label', { defaultValue: 'Recurring base rate' })} *
             {followsClientSchedule ? (
               <span className="font-normal text-xs text-[rgb(var(--color-text-400))]">
                 {clientPeriodRateLabel}
@@ -425,7 +426,7 @@ export function FixedLineEditor({ line, index, contract, clientSchedule, updateL
         <div className="space-y-2">
           <div className="flex items-center gap-2">
             <SwitchWithLabel
-              label={t('wizardFixed.proration.label', { defaultValue: 'Adjust for Partial Periods' })}
+              label={t('wizardFixed.proration.label', { defaultValue: 'Adjust for partial periods' })}
               checked={line.enable_proration}
               onCheckedChange={(checked) => updateLine({ enable_proration: checked })}
             />
@@ -532,16 +533,14 @@ export function FixedLineEditor({ line, index, contract, clientSchedule, updateL
           </div>
         ))}
 
-        <Button
+        <CreateButton
           id={`${idPrefix}-add-service-button`}
           type="button"
           variant="outline"
           onClick={handleAddService}
           className="w-full"
-        >
-          <Plus className="h-4 w-4 mr-2" />
-          {t('wizardFixed.services.addService', { defaultValue: 'Add Service' })}
-        </Button>
+          label={t('wizardFixed.services.addService', { defaultValue: 'Add service' })}
+        />
       </div>
 
       {(line.services.length > 0 || servicelessWarning) && !followsClientSchedule && (
@@ -549,14 +548,14 @@ export function FixedLineEditor({ line, index, contract, clientSchedule, updateL
           contractBillingFrequency={contract.billing_frequency}
           value={hasAlternateBillingFrequency ? line.billing_frequency : undefined}
           onChange={(value) => updateLine({ billing_frequency: value })}
-          label={t('wizardFixed.alternateFrequencyLabel', { defaultValue: 'Alternate Billing Frequency (Optional)' })}
+          label={t('wizardFixed.alternateFrequencyLabel', { defaultValue: 'Alternate billing frequency (optional)' })}
         />
       )}
 
       {(line.services.length > 0 || servicelessWarning) && (
         <div className="space-y-2">
           <Label htmlFor={`${idPrefix}-billing-timing`} className="text-sm">
-            {t('wizardFixed.billingTimingLabel', { defaultValue: 'Billing Timing' })}
+            {t('wizardFixed.billingTimingLabel', { defaultValue: 'Billing timing' })}
           </Label>
           <BillingTimingField
             id={`${idPrefix}-billing-timing`}
@@ -585,7 +584,7 @@ export function FixedLineEditor({ line, index, contract, clientSchedule, updateL
         <Alert variant="info" className="mt-2">
           <AlertDescription>
             <h4 className="text-sm font-semibold mb-2">
-              {t('wizardFixed.preview.title', { defaultValue: 'Recurring Preview Before Save' })}
+              {t('wizardFixed.preview.title', { defaultValue: 'Recurring preview before save' })}
             </h4>
             <div className="text-sm space-y-1">
               <p>
@@ -594,7 +593,7 @@ export function FixedLineEditor({ line, index, contract, clientSchedule, updateL
               </p>
               {hasBundleMember && line.base_rate ? (
                 <p>
-                  <strong>{t('wizardFixed.preview.labels.recurringRate', { defaultValue: 'Recurring Rate:' })}</strong>{' '}
+                  <strong>{t('wizardFixed.preview.labels.recurringRate', { defaultValue: 'Recurring rate:' })}</strong>{' '}
                   {formatCurrency(line.base_rate)}
                 </p>
               ) : null}
@@ -625,12 +624,12 @@ export function FixedLineEditor({ line, index, contract, clientSchedule, updateL
                 </p>
               )}
               <p>
-                <strong>{t('wizardFixed.preview.labels.cadenceOwner', { defaultValue: 'Cadence Owner:' })}</strong>{' '}
+                <strong>{t('wizardFixed.preview.labels.cadenceOwner', { defaultValue: 'Cadence owner:' })}</strong>{' '}
                 {recurringPreview.cadenceOwnerLabel}
               </p>
               <p>{recurringPreview.cadenceOwnerSummary}</p>
               <p>
-                <strong>{t('wizardFixed.preview.labels.billingTiming', { defaultValue: 'Billing Timing:' })}</strong>{' '}
+                <strong>{t('wizardFixed.preview.labels.billingTiming', { defaultValue: 'Billing timing:' })}</strong>{' '}
                 {recurringPreview.billingTimingLabel}
               </p>
               <p>{recurringPreview.billingTimingSummary}</p>
@@ -639,7 +638,7 @@ export function FixedLineEditor({ line, index, contract, clientSchedule, updateL
                 <p>
                   <strong>
                     {t('wizardFixed.preview.labels.alternateFrequency', {
-                      defaultValue: 'Alternate Billing Frequency:',
+                      defaultValue: 'Alternate billing frequency:',
                     })}
                   </strong>{' '}
                   {formatBillingFrequency(line.billing_frequency)}

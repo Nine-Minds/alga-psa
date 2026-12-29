@@ -77,11 +77,13 @@ export default function ClientMarketplaceAllocationsPanel({
       {
         title: t('marketplaceAllocations.columns.pool', { defaultValue: 'Shared pool' }),
         dataIndex: 'poolLabel' as const,
+        keep: 3,
         render: (_: unknown, row) => row.poolLabel,
       },
       {
         title: t('marketplaceAllocations.columns.quantity', { defaultValue: 'Attributed quantity' }),
         dataIndex: 'allocatedQuantity',
+        keep: 1,
         render: (_: unknown, row) => (
           <span className="font-medium tabular-nums">
             {formatQuantityDecimal(row.allocatedQuantity)} {row.unit}
@@ -91,12 +93,14 @@ export default function ClientMarketplaceAllocationsPanel({
       {
         title: t('marketplaceAllocations.columns.window', { defaultValue: 'Effective window' }),
         dataIndex: 'effectiveStart',
+        keep: 4,
         render: (_: unknown, row) =>
           `${formatIsoDateShort(row.effectiveStart)} – ${row.effectiveEnd ? formatIsoDateShort(row.effectiveEnd) : t('marketplaceAllocations.ongoing', { defaultValue: 'Ongoing' })}`,
       },
       {
         title: t('marketplaceAllocations.columns.source', { defaultValue: 'Attribution source' }),
         dataIndex: 'sourceLabel',
+        keep: 5,
         render: (_: unknown, row) => (
           <div className="flex flex-wrap items-center gap-1.5">
             <span>{row.sourceLabel || '—'}</span>
@@ -107,6 +111,7 @@ export default function ClientMarketplaceAllocationsPanel({
       {
         title: t('marketplaceAllocations.columns.status', { defaultValue: 'Status' }),
         dataIndex: 'hasHeldConflictsForClient',
+        keep: 2,
         render: (_: unknown, row) =>
           row.hasHeldConflictsForClient ? (
             <Badge variant="warning">
@@ -137,22 +142,26 @@ export default function ClientMarketplaceAllocationsPanel({
       {
         title: t('marketplaceAllocations.columns.subscription', { defaultValue: 'Subscription' }),
         dataIndex: 'subscriptionLabel' as const,
+        keep: 2,
         render: (_: unknown, row) => row.subscriptionLabel,
       },
       {
         title: t('marketplaceAllocations.columns.provider', { defaultValue: 'Provider' }),
         dataIndex: 'providerLabel' as const,
+        keep: 4,
         render: (_: unknown, row) => row.providerLabel,
       },
       {
         title: t('marketplaceAllocations.columns.term', { defaultValue: 'Term' }),
         dataIndex: 'commitmentTerm',
+        keep: 5,
         render: (_: unknown, row) =>
           [row.commitmentTerm, row.billingTerm].filter(Boolean).join(' / ') || '—',
       },
       {
-        title: t('marketplaceAllocations.columns.quantity', { defaultValue: 'Quantity' }),
+        title: t('marketplaceAllocations.columns.quantity', { defaultValue: 'Attributed quantity' }),
         dataIndex: 'quantity',
+        keep: 1,
         render: (_: unknown, row) =>
           row.quantity !== null
             ? `${formatQuantityDecimal(row.quantity)}${row.unit ? ` ${row.unit}` : ''}`
@@ -161,6 +170,7 @@ export default function ClientMarketplaceAllocationsPanel({
       {
         title: t('marketplaceAllocations.columns.status', { defaultValue: 'Status' }),
         dataIndex: 'status',
+        keep: 3,
         render: (val: string) => <Badge variant="info">{val}</Badge>,
       },
     ],
@@ -173,7 +183,7 @@ export default function ClientMarketplaceAllocationsPanel({
         <div>
           <CardTitle>
             {t('marketplaceAllocations.title', {
-              defaultValue: 'Subscriptions & Shared-Pool Allocations',
+              defaultValue: 'Subscriptions & shared-pool allocations',
             })}
           </CardTitle>
           <CardDescription>
@@ -231,7 +241,7 @@ export default function ClientMarketplaceAllocationsPanel({
             <div className="space-y-2">
               <h4 className="text-sm font-semibold text-[rgb(var(--color-text-900))]">
                 {t('marketplaceAllocations.sharedPoolsHeading', {
-                  defaultValue: 'Shared-Pool Allocations',
+                  defaultValue: 'Shared-pool allocations',
                 })}
               </h4>
               {data.poolAllocations.length === 0 ? (
@@ -253,7 +263,7 @@ export default function ClientMarketplaceAllocationsPanel({
             <div className="space-y-2 border-t border-[rgb(var(--color-border-200))] pt-4">
               <h4 className="text-sm font-semibold text-[rgb(var(--color-text-900))]">
                 {t('marketplaceAllocations.subscriptionsHeading', {
-                  defaultValue: 'Attributed Subscriptions',
+                  defaultValue: 'Attributed subscriptions',
                 })}
               </h4>
               {data.attributedSubscriptions.length === 0 ? (

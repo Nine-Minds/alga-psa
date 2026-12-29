@@ -10,6 +10,7 @@ import { ColumnDefinition } from '@alga-psa/types';
 import { IProject, IClient, DeletionValidationResult } from '@alga-psa/types';
 import { ITag } from '@alga-psa/types';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import ProjectQuickAdd from './ProjectQuickAdd';
 import { deleteProject, loadProjectListItemsByIds, searchProjectListIds } from '../actions/projectActions';
@@ -20,9 +21,10 @@ import { TagManager } from '@alga-psa/tags/components';
 import { useTagPermissions } from '@alga-psa/tags/hooks';
 import { DeleteEntityDialog } from '@alga-psa/ui';
 import { toast } from 'react-hot-toast';
-import { MoreVertical, Pen, Trash2, XCircle, ExternalLink, FileText, Sparkles } from 'lucide-react';
+import { MoreVertical, Pen, Trash2, XCircle, ExternalLink, ListChecks, Sparkles } from 'lucide-react';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from '@alga-psa/ui/components/DropdownMenu';
 import { useDrawer, useClientDrawer } from "@alga-psa/ui";
+import { useCapability } from '@alga-psa/ui/hooks/useCapability';
 import ProjectDetailsEdit from './ProjectDetailsEdit';
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
@@ -38,6 +40,16 @@ import { IContact } from '@alga-psa/types';
 import { IUser } from '@shared/interfaces/user.interfaces';
 import { getAllUsersBasic, getUserAvatarUrlsBatchAction } from '@alga-psa/user-composition/actions';
 import Drawer from '@alga-psa/ui/components/Drawer';
+import {
+  ListCard,
+  ListCardBody,
+  ListPage,
+  ListPageActions,
+  ListPageHeading,
+  ListToolbarEnd,
+  ListToolbarRow,
+  ListToolbarSurface,
+} from '@alga-psa/ui/components/ListToolbar';
 import { ApplyTemplateDialog } from './project-templates/ApplyTemplateDialog';
 import { useClientIntegration } from '../context/ClientIntegrationContext';
 import { useTranslation } from 'react-i18next';
@@ -194,6 +206,8 @@ export const DEFAULT_PROJECT_FILTERS: ProjectListFilters = {
 
 export default function Projects({ initialProjects, initialFilters, initialProjectTags, initialAllUniqueTags, canCreateProjects = true, smartSearchAvailable = false }: ProjectsProps) {
   const { t } = useTranslation(['features/projects', 'common']);
+  const { t: tCoManaged } = useTranslation('msp/licensing');
+  const { enabled: sharedTasksServed } = useCapability('co-managed');
   // toLocaleDateString() with no locale follows the browser, not the app.
   const { formatDate } = useFormatters();
   const projectListT = useCallback((key: string, fallback: string, options?: Record<string, unknown>) =>
@@ -880,6 +894,7 @@ export default function Projects({ initialProjects, initialFilters, initialProje
     {
       title: projectListT('columns.number', 'Number'),
       dataIndex: 'project_number',
+      keep: 5,
       width: '8%',
       render: (text: string, record: IProject) => {
         return record.project_id
@@ -888,14 +903,16 @@ export default function Projects({ initialProjects, initialFilters, initialProje
       },
     },
     {
-      title: projectListT('columns.projectName', 'Project Name'),
+      title: projectListT('columns.projectName', 'Project name'),
       dataIndex: 'project_name',
+      keep: 'always',
       width: '15%',
       render: (_text: string, record: IProject) => <ProjectListProjectName project={record} fallback={projectListT('projectNameRedacted', 'Project name hidden')} />,
     },
     {
       title: projectListT('columns.client', 'Client'),
       dataIndex: 'client_id',
+      keep: 1,
       width: '12%',
       render: (value, record) => {
         if (!value || !record.client_name) return <ClientNameCell clientName={null} />;
@@ -918,12 +935,14 @@ export default function Projects({ initialProjects, initialFilters, initialProje
     {
       title: projectListT('columns.contact', 'Contact'),
       dataIndex: 'contact_name',
+      keep: 7,
       width: '10%',
-      render: (name: string | null) => name || projectListT('noContact', 'No Contact'),
+      render: (name: string | null) => name || projectListT('noContact', 'No contact'),
     },
     {
       title: projectListT('columns.status', 'Status'),
       dataIndex: 'status_name',
+      keep: 2,
       width: '8%',
       render: (_: string | null, record: IProject) => (
         <div className="inline-flex items-center px-2.5 py-0.5 text-sm text-gray-800">
@@ -934,18 +953,21 @@ export default function Projects({ initialProjects, initialFilters, initialProje
     {
       title: projectListT('columns.deadline', 'Deadline'),
       dataIndex: 'end_date',
+      keep: 3,
       width: '8%',
       render: (value: unknown) => formatDisplayDate(value),
     },
     {
       title: projectListT('columns.created', 'Created'),
       dataIndex: 'created_at',
+      keep: 8,
       width: '8%',
       render: (value: unknown) => formatDisplayDate(value),
     },
     {
-      title: projectListT('columns.projectManager', 'Project Manager'),
+      title: projectListT('columns.projectManager', 'Project manager'),
       dataIndex: 'assigned_to',
+      keep: 4,
       width: '12%',
       render: (userId: string | null, record: IProject) => {
         if (!userId) return projectListT('unassigned', 'Unassigned');
@@ -956,6 +978,7 @@ export default function Projects({ initialProjects, initialFilters, initialProje
     {
       title: projectListT('columns.tags', 'Tags'),
       dataIndex: 'tags',
+      keep: 6,
       width: '14%',
       render: (value: string, record: IProject) => {
         if (!record.project_id) return null;
@@ -1092,33 +1115,44 @@ export default function Projects({ initialProjects, initialFilters, initialProje
   }, [projects, projectListT]);
 
   return (
-    <div>
-      <div className="flex justify-between items-center mb-6">
-        <h1 className="text-2xl font-bold">{t('title', 'Projects')}</h1>
-        {canCreateProjects && <div className="flex items-center gap-3">
-          <Button
-            id='create-from-template-button'
-            onClick={() => setShowApplyTemplate(true)}
-            variant="outline"
-          >
-            <FileText className="h-4 w-4 mr-2" />
-            {projectListT('createFromTemplate', 'Create from Template')}
-          </Button>
-          <Button id='add-project-button' onClick={openProjectQuickAdd}>
-            {projectListT('addProject', 'Add Project')}
-          </Button>
-        </div>}
-      </div>
+    <ListPage>
+      <ListPageHeading
+        title={t('title', 'Projects')}
+        actions={(canCreateProjects || sharedTasksServed) && (
+          <ListPageActions
+            id="projects-page"
+            secondary={[
+              ...(sharedTasksServed ? [{
+                id: 'co-managed-shared-tasks-link',
+                icon: ListChecks,
+                label: tCoManaged('coManaged.sharedTasks.link', { defaultValue: 'Shared tasks' }),
+                href: '/msp/co-management/tasks',
+              }] : []),
+              ...(canCreateProjects ? [{
+                id: 'create-from-template-button',
+                create: true as const,
+                label: projectListT('createFromTemplate', 'New from template'),
+                onSelect: () => setShowApplyTemplate(true),
+              }] : []),
+            ]}
+            primary={canCreateProjects && (
+              <CreateButton id='add-project-button' onClick={openProjectQuickAdd} label={projectListT('addProject', 'New project')} />
+            )}
+          />
+        )}
+      />
 
+      <ListCard>
       {/* Filter section */}
-      <div className="mb-6 flex flex-wrap items-center gap-2">
+      <ListToolbarSurface>
+      <ListToolbarRow>
           {/* Search bar */}
-          <div className="relative p-0.5 shrink-0">
+          <div className="shrink-0">
             <SearchInput
               placeholder={smartSearchAvailable
                 ? projectListT('searchSmart', 'Search projects, tasks, and comments… Enter for smart search')
                 : projectListT('searchPlaceholder', 'Search projects, tasks, and comments')}
-              className="py-2 w-64 h-9 text-sm"
+              className="w-64 text-sm"
               value={activeFilters.searchQuery || ''}
               onChange={(e) => handleFilterChange({ searchQuery: e.target.value || undefined })}
               onClear={() => handleFilterChange({ searchQuery: undefined })}
@@ -1290,12 +1324,13 @@ export default function Projects({ initialProjects, initialFilters, initialProje
             <XCircle className="h-4 w-4" />
             {t('resetFilters', 'Reset')}
           </Button>
-          <div className="ml-auto shrink-0">
+          <ListToolbarEnd>
             <ListViewPicker id="projects-view-picker" controller={listViews} />
-          </div>
-      </div>
+          </ListToolbarEnd>
+      </ListToolbarRow>
+      </ListToolbarSurface>
 
-      <div className="bg-white shadow rounded-lg p-4">
+      <ListCardBody>
         <ShortcutActiveRegion id="projects-shortcut-region" className="outline-none">
           {smartSearch.active ? (
             <SmartSearchResults<ProjectSmartSearchScope, IProject, ProjectSmartSearchRowMetadata>
@@ -1332,7 +1367,8 @@ export default function Projects({ initialProjects, initialFilters, initialProje
             />
           )}
         </ShortcutActiveRegion>
-      </div>
+      </ListCardBody>
+      </ListCard>
 
       {canCreateProjects && showQuickAdd && (
         <ProjectQuickAdd
@@ -1378,6 +1414,6 @@ export default function Projects({ initialProjects, initialFilters, initialProje
             quickView: true,
           })}
       </Drawer>
-    </div>
+    </ListPage>
   );
 }

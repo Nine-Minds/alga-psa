@@ -35,7 +35,6 @@
       "advancedSettings": "Avancerade inställningar",
       "edit": "Redigera",
       "delete": "Radera",
-      "addNew": "Lägg till ny skattesats",
       "add": "Lägg till skattesats",
       "update": "Uppdatera skattesats",
       "cancel": "Avbryt"
@@ -283,8 +282,7 @@
     },
     "actions": {
       "cancel": "Avbryt",
-      "save": "Spara konfiguration",
-      "saving": "Sparar…"
+      "save": "Spara konfiguration"
     }
   },
   "fixedConfig": {
@@ -466,8 +464,7 @@
     },
     "actions": {
       "addTier": "Lägg till nivå",
-      "save": "Spara taxenivåer",
-      "saving": "Sparar…"
+      "save": "Spara taxenivåer"
     }
   },
   "serviceTaxSettings": {
@@ -489,8 +486,7 @@
       "save": "Det gick inte att spara skatteinställningarna"
     },
     "actions": {
-      "save": "Spara skatteinställningar",
-      "saving": "Sparar…"
+      "save": "Spara skatteinställningar"
     }
   },
   "serviceDetail": {

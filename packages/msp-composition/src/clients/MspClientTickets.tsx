@@ -5,6 +5,7 @@ import { ITicketListItem, ITicketCategory, ITicketListFilters } from '@alga-psa/
 import { IBoard, IUser } from '@alga-psa/types';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { getCurrentUser } from '@alga-psa/user-composition/actions/userQueryActions';
 import { BoardPicker } from '@alga-psa/ui/components/settings/general/BoardPicker';
@@ -85,6 +86,7 @@ const MspClientTickets: React.FC<ClientTicketsProps> = ({
   initialUsers = []
 }) => {
   const { t } = useTranslation('msp/clients');
+  const { t: translateTicket } = useTranslation('features/tickets');
   const { locale, dateFormat } = useFormatters();
   const router = useRouter();
   const [tickets, setTickets] = useState<ITicketListItem[]>([]);
@@ -289,8 +291,8 @@ const MspClientTickets: React.FC<ClientTicketsProps> = ({
   // list keeps the triage set (number/title/status/priority/SLA/assignee/due)
   // and drops board/category/created/created-by, which stay available on the
   // main tickets screen. Explicit widths keep the whole set admitted at
-  // drawer width (computeColumnFit prioritizes width-bearing columns) and
-  // stop Title's 320px natural width from crowding out assignee and due date.
+  // drawer width and stop Title's 320px natural width from crowding out
+  // assignee and due date.
   const clientDisplaySettings = useMemo(() => displaySettings ? ({
     ...displaySettings,
     list: {
@@ -306,9 +308,6 @@ const MspClientTickets: React.FC<ClientTicketsProps> = ({
     },
   }) : undefined, [displaySettings]);
 
-  // SLA deliberately carries no width: width-bearing columns are admitted
-  // first, so when space runs out SLA yields before assignee and due date —
-  // the two facts a dispatcher can't triage without.
   const CLIENT_LIST_COLUMN_WIDTHS: Record<string, string> = {
     ticket_number: '100px',
     title: '220px',
@@ -328,19 +327,14 @@ const MspClientTickets: React.FC<ClientTicketsProps> = ({
       ticketTagsRef,
       onTagsChange: handleTagsChange,
       showClient: false, // Don't show client column since we're already on client page
+      t: translateTicket,
       locale,
       dateFormat,
     }).map((column) => {
       const columnId = Array.isArray(column.dataIndex) ? column.dataIndex.join('_') : column.dataIndex;
-      // Every shared ticket column declares a percent width, which makes them
-      // all equal priority — so SLA's width is stripped (not just left alone)
-      // to actually demote it below assignee/due date.
-      if (columnId === 'sla_policy_id') {
-        return { ...column, width: undefined };
-      }
       const width = CLIENT_LIST_COLUMN_WIDTHS[columnId];
       return width ? { ...column, width } : column;
-    }), [initialCategories, initialCategoryAliases, initialBoards, clientDisplaySettings, handleTicketClick, handleTagsChange, locale, dateFormat]);
+    }), [initialCategories, initialCategoryAliases, initialBoards, clientDisplaySettings, handleTicketClick, handleTagsChange, translateTicket, locale, dateFormat]);
 
   // Filter tickets by selected tags
   const filteredTickets = useMemo(() => {
@@ -426,13 +420,12 @@ const MspClientTickets: React.FC<ClientTicketsProps> = ({
       <div className="sticky top-0 z-40 bg-white rounded-t-lg p-6 border-b border-gray-100">
         <div className="flex justify-between items-center mb-4">
           <h3 className="text-lg font-semibold text-gray-900">{t('clientTabs.tickets.title', { defaultValue: 'Tickets' })}</h3>
-          <Button
+          <CreateButton
             id="add-client-ticket-btn"
             onClick={() => router.push(buildCreateTicketHref({ client: { id: clientId, name: clientName } }))}
             className="bg-[rgb(var(--color-primary-500))] text-white hover:bg-[rgb(var(--color-primary-600))] transition-colors"
-          >
-            {t('clientTabs.tickets.addTicket', { defaultValue: 'Add Ticket' })}
-          </Button>
+            label={t('clientTabs.tickets.addTicket', { defaultValue: 'Add ticket' })}
+          />
         </div>
 
         {/* Filters */}
@@ -447,7 +440,7 @@ const MspClientTickets: React.FC<ClientTicketsProps> = ({
               selectedBoardId={selectedBoard}
               filterState={boardFilterState}
               onFilterStateChange={setBoardFilterState}
-              placeholder="Select board"
+              placeholder={t('common:pickers.selectBoard', 'Select board')}
             />
           )}
 
@@ -567,7 +560,7 @@ const MspClientTickets: React.FC<ClientTicketsProps> = ({
               disabled={isLoading}
               variant="outline"
             >
-              {isLoading ? t('clientTabs.tickets.loadMore.loading', { defaultValue: 'Loading...' }) : t('clientTabs.tickets.loadMore.label', { defaultValue: 'Load More Tickets' })}
+              {isLoading ? t('clientTabs.tickets.loadMore.loading', { defaultValue: 'Loading...' }) : t('clientTabs.tickets.loadMore.label', { defaultValue: 'Load more tickets' })}
             </Button>
           </div>
         )}

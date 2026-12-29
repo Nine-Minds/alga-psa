@@ -95,9 +95,6 @@
           "help": "Dagar före utgångsdatum då aviseringar ska skickas (kommaseparerade)"
         }
       },
-      "actions": {
-        "save": "Spara"
-      },
       "toast": {
         "updated": "Inställningarna för tillgodohavandens giltighetstid har uppdaterats."
       },
@@ -171,10 +168,6 @@
       "states": {
         "unnamedBoard": "Tavla utan namn"
       },
-      "actions": {
-        "save": "Spara",
-        "saving": "Sparar…"
-      },
       "toast": {
         "updated": "Inställningarna för automatisering av förnyelser har uppdaterats."
       },
@@ -193,9 +186,6 @@
           "help": "Nya offerter är giltiga i så många dagar."
         }
       },
-      "actions": {
-        "save": "Spara"
-      },
       "toast": {
         "updated": "Offertinställningarna har uppdaterats."
       },
@@ -213,9 +203,6 @@
           "label": "Betalningsvillkor",
           "help": "Gäller endast nya fakturor. Befintliga fakturor och kunder med egna villkor behåller sina."
         }
-      },
-      "actions": {
-        "save": "Spara"
       },
       "toast": {
         "updated": "Standardbetalningsvillkoren har uppdaterats."
@@ -253,8 +240,7 @@
       },
       "help": "När ingen standard är angiven förblir nya katalogposter skattefria och nya kunder får den äldsta aktiva skattesatsen om det finns någon.",
       "actions": {
-        "save": "Spara standard",
-        "saving": "Sparar…"
+        "save": "Spara standard"
       },
       "toast": {
         "saved": "Standardskattesatsen har sparats."
@@ -324,8 +310,7 @@
       "loading": "Läser in inställningar…",
       "actions": {
         "cancel": "Avbryt",
-        "save": "Spara inställningar",
-        "saving": "Sparar…"
+        "save": "Spara inställningar"
       },
       "toast": {
         "saved": "Inställningarna för skatteberäkningskälla har sparats."
@@ -357,13 +342,10 @@
         "editTitle": "Redigera skatteregion"
       },
       "actions": {
-        "add": "Lägg till skatteregion",
+        "add": "Ny skatteregion",
         "edit": "Redigera",
         "activate": "Aktivera",
-        "deactivate": "Inaktivera",
-        "cancel": "Avbryt",
-        "save": "Spara ändringar",
-        "saving": "Sparar…"
+        "deactivate": "Inaktivera"
       },
       "toast": {
         "created": "Skatteregionen har skapats.",
@@ -430,6 +412,12 @@
           "validateDeletion": "Det gick inte att validera raderingen. Försök igen.",
           "delete": "Det gick inte att radera skattesatsen."
         }
+      },
+      "validation": {
+        "codeRequired": "Regionkod krävs",
+        "codeMax": "Regionkoden får innehålla högst 10 tecken",
+        "nameRequired": "Regionnamn krävs",
+        "nameMax": "Regionnamnet får innehålla högst 100 tecken"
       }
     },
     "thresholds": {
@@ -478,8 +466,6 @@
         "edit": "Redigera",
         "delete": "Radera",
         "cancel": "Avbryt",
-        "save": "Spara",
-        "saving": "Sparar…",
         "deleting": "Raderar…"
       },
       "delete": {
@@ -496,6 +482,12 @@
         "create": "Det gick inte att skapa skatteintervallet.",
         "update": "Det gick inte att uppdatera skatteintervallet.",
         "delete": "Det gick inte att radera skatteintervallet."
+      },
+      "validation": {
+        "rateMin": "Skattesatsen måste vara 0 eller högre",
+        "rateMax": "Skattesatsen får inte överstiga 100 %",
+        "minAmountMin": "Minimibeloppet måste vara 0 eller högre",
+        "maxAboveMin": "Maxbeloppet måste vara högre än minimibeloppet"
       }
     },
     "components": {
@@ -548,8 +540,6 @@
         "edit": "Redigera",
         "delete": "Radera",
         "cancel": "Avbryt",
-        "save": "Spara",
-        "saving": "Sparar…",
         "deleting": "Raderar…"
       },
       "delete": {
@@ -565,6 +555,13 @@
         "create": "Det gick inte att skapa skattekomponenten.",
         "update": "Det gick inte att uppdatera skattekomponenten.",
         "delete": "Det gick inte att radera skattekomponenten."
+      },
+      "validation": {
+        "rateMin": "Skattesatsen måste vara 0 eller högre",
+        "rateMax": "Skattesatsen får inte överstiga 100 %",
+        "nameRequired": "Namn krävs",
+        "nameMax": "Namnet får innehålla högst 100 tecken",
+        "sequenceMin": "Ordningsnumret måste vara minst 1"
       }
     },
     "holidays": {
@@ -600,8 +597,6 @@
         "edit": "Redigera",
         "delete": "Radera",
         "cancel": "Avbryt",
-        "save": "Spara",
-        "saving": "Sparar…",
         "deleting": "Raderar…"
       },
       "delete": {
@@ -618,6 +613,12 @@
         "create": "Det gick inte att skapa skattebefrielseperioden.",
         "update": "Det gick inte att uppdatera skattebefrielseperioden.",
         "delete": "Det gick inte att radera skattebefrielseperioden."
+      },
+      "validation": {
+        "startDateRequired": "Startdatum krävs",
+        "endDateRequired": "Slutdatum krävs",
+        "descriptionMax": "Beskrivningen får innehålla högst 255 tecken",
+        "endAfterStart": "Slutdatumet måste infalla efter startdatumet"
       }
     },
     "delegation": {
@@ -667,7 +668,6 @@
     "loading": "Läser in betalningsinställningar…"
   },
   "serviceCategories": {
-    "title": "Tjänstekategorier",
     "description": "Valfria grupper för dina produkter. Kategorier används i kolumnen och filtret Kategori på fliken Produkter. De är separata från tjänstetyper, som är obligatoriska och används i rapportering och tidregistrering.",
     "dialog": {
       "addTitle": "Lägg till tjänstekategori",
@@ -690,7 +690,7 @@
       }
     },
     "actions": {
-      "add": "Lägg till tjänstekategori",
+      "add": "Ny tjänstekategori",
       "importFromStandard": "Importera från standardkategorier",
       "create": "Skapa",
       "update": "Uppdatera"
@@ -732,8 +732,6 @@
     }
   },
   "serviceTypes": {
-    "title": "Anpassade tjänstetyper",
-    "description": "Hantera din organisations anpassade tjänstetyper.",
     "loading": "Läser in tjänstetyper…",
     "dialog": {
       "addTitle": "Lägg till anpassad tjänstetyp",
@@ -761,9 +759,8 @@
       }
     },
     "actions": {
-      "add": "Lägg till anpassad typ",
+      "add": "Ny tjänstetyp",
       "importFromStandard": "Importera från standardtjänstetyper",
-      "save": "Spara",
       "close": "Stäng"
     },
     "validation": {
@@ -879,10 +876,9 @@
     "actions": {
       "edit": "Redigera",
       "delete": "Radera",
-      "addCurrency": "+ Lägg till valuta",
+      "addCurrency": "Lägg till valuta",
       "remove": "Ta bort",
-      "cancel": "Avbryt",
-      "saveChanges": "Spara ändringar"
+      "cancel": "Avbryt"
     },
     "bulk": {
       "selectedCount": "Markerade: {{count}}",
@@ -947,11 +943,10 @@
     }
   },
   "products": {
-    "title": "Produkter",
     "loading": "Läser in produkter",
     "thisProduct": "den här produkten",
     "actions": {
-      "add": "Lägg till produkt",
+      "add": "Ny produkt",
       "search": "Sök",
       "edit": "Redigera",
       "restore": "Återställ",
@@ -1031,8 +1026,8 @@
       "title": "Lägg till ny tjänst"
     },
     "actions": {
-      "trigger": "Lägg till tjänst",
-      "addCurrency": "+ Lägg till valuta",
+      "trigger": "Ny tjänst",
+      "addCurrency": "Lägg till valuta",
       "remove": "Ta bort",
       "cancel": "Avbryt",
       "save": "Spara tjänst"
@@ -1122,11 +1117,10 @@
       "editTitle": "Redigera produkt"
     },
     "actions": {
-      "addCurrency": "+ Lägg till valuta",
+      "addCurrency": "Lägg till valuta",
       "remove": "Ta bort",
       "cancel": "Avbryt",
-      "create": "Skapa",
-      "save": "Spara"
+      "create": "Skapa"
     },
     "fields": {
       "productName": {
@@ -1250,6 +1244,18 @@
     "errors": {
       "create": "Det gick inte att skapa produkten",
       "update": "Det gick inte att uppdatera produkten"
+    },
+    "inventory": {
+      "settingsFailed": "Det gick inte att uppdatera lagerinställningarna",
+      "trackingEnabled": "Lagerspårning aktiverad",
+      "trackingFailed": "Det gick inte att uppdatera lagerspårningen",
+      "serializationFailed": "Det gick inte att uppdatera serienummerspårningen",
+      "kitFailed": "Det gick inte att uppdatera paketmarkeringen",
+      "createdWithError": "Produkten skapades, men: {{error}}"
+    },
+    "vendorOffers": {
+      "title": "Leverantörserbjudanden",
+      "preferred": "Föredragen"
     }
   },
   "clientTaxSettings": {
@@ -1298,8 +1304,7 @@
       },
       "actions": {
         "cancel": "Avbryt",
-        "save": "Spara skattebefrielsestatus",
-        "saving": "Sparar…"
+        "save": "Spara skattebefrielsestatus"
       }
     },
     "advanced": {
@@ -1352,7 +1357,6 @@
       "importWithResolutions": "Importera med valda lösningar",
       "remove": "Ta bort",
       "reset": "Återställ",
-      "save": "Spara",
       "update": "Uppdatera"
     },
     "columns": {
@@ -1442,7 +1446,9 @@
       "missingFieldNamed": "Ett obligatoriskt fält för skattesatsen saknas: {{field}}.",
       "capInvalid": "Skattetaket måste vara ett icke-negativt heltal inom det säkra heltalsintervallet, angivet i valutans minsta enhet.",
       "capCurrencyRequired": "Välj en valuta för skattesatsen innan du anger eller ändrar ett skattetak.",
-      "currencyInvalid": "Välj en valuta som stöds för skattesatsen."
+      "currencyInvalid": "Välj en valuta som stöds för skattesatsen.",
+      "defaultMutationBlocked": "Den här skattesatsen är organisationens standard och skulle bli ogiltig av ändringarna. Välj först en annan standard och redigera sedan skattesatsen.",
+      "defaultDeleteBlocked": "Den här skattesatsen är organisationens standard. Välj en annan standard i faktureringsinställningarna innan du raderar den."
     },
     "tax": {
       "defaultRequiresActiveRate": "Konfigurera minst en aktiv skattesats innan du skapar standardskatteinställningar.",
@@ -1455,11 +1461,13 @@
       "duplicate": "Det finns redan en skattepost med de uppgifterna.",
       "notAllowed": "Ett av skattevärdena är inte tillåtet. Granska formuläret och försök igen.",
       "missingField": "Ett obligatoriskt skattefält saknas.",
-      "missingFieldNamed": "Ett obligatoriskt skattefält saknas: {{field}}."
+      "missingFieldNamed": "Ett obligatoriskt skattefält saknas: {{field}}.",
+      "backfillPreviewRequired": "Standardskattesatsen från förhandsgranskningen krävs. Ladda om förhandsgranskningen och försök igen."
     },
     "taxRegion": {
       "duplicateCode": "Det finns redan en skatteregion med koden ”{{code}}”.",
-      "notFoundCode": "Skatteregionen med koden ”{{code}}” hittades inte."
+      "notFoundCode": "Skatteregionen med koden ”{{code}}” hittades inte.",
+      "defaultRegionBlocked": "Den här regionen innehåller organisationens standardskattesats. Välj en annan standard innan du inaktiverar regionen."
     }
   },
   "toast": {
@@ -1498,10 +1506,6 @@
         "help": "Det här numret tilldelas nästa post."
       }
     },
-    "actions": {
-      "save": "Spara ändringar",
-      "cancel": "Avbryt"
-    },
     "dialog": {
       "title": "Uppdatera numreringsinställningar",
       "message": "Om du ändrar dessa inställningar påverkas hur nya nummer genereras. Befintliga poster påverkas inte. Vill du fortsätta?",
@@ -1525,67 +1529,52 @@
   "payment": {
     "import": {
       "title": "Importera befintliga Stripe-kunder",
-      "description": "Flytta över Stripe-kunder och sparade kort från ett annat system. Importen anmäler aldrig en kund till autobetalning; det bekräftar du per rad.",
+      "methodDescription": "Hämta Stripe-kunder och sparade betalningsmetoder från ett annat system. Bekräfta anmälan till autobetalning för varje kund som har godkänt återkommande betalningar.",
       "open": "Starta import",
-      "preview": "Förhandsgranska",
       "execute": "Importera",
       "reset": "Börja om",
       "default": "standard",
       "done": "Importen är klar",
-      "attest": "Kunden har godkänt återkommande debiteringar på det här kortet",
+      "methodAttest": "Kunden har godkänt återkommande betalningar med den här betalningsmetoden",
       "alreadyEnrolled": "Redan anmäld",
       "scaRisk": "SCA-risk: inget bevis för att kortet sparats för användning utan kundmedverkan",
-      "cardsImported": "{{count}} kort importerade",
+      "methodsImported_one": "{{count}} betalningsmetod importerad",
+      "methodsImported_other": "{{count}} betalningsmetoder importerade",
+      "bankAccount": "Amerikanskt bankkonto",
+      "bankUsdOnly": "Fakturering i USD krävs för standardval och autobetalning.",
       "csv": {
-        "label": "Rader (kund, faktureringsprofil, Stripe-kund-ID)",
-        "upload": "Ladda upp CSV"
-      },
-      "assisted": {
-        "run": "Matcha på e-post, sedan på namn",
-        "summary": "{{matched}} föreslagna, {{ambiguous}} tvetydiga (inte föreslagna){{truncated}}",
-        "truncated": "; listan har kortats",
-        "ambiguousTitle": "Tvetydiga matchningar (inte föreslagna)",
-        "addRow": "Lägg till som rad",
-        "matchedBy": "Matchad på {{by}}",
-        "by": {
-          "email": "e-post",
-          "name": "namn"
-        },
-        "ambiguousReasons": {
-          "multiple-profiles": "Matchar flera faktureringsprofiler",
-          "multiple-customers": "Matchar flera Stripe-kunder"
-        }
+        "label": "Eller fyll i valen från en fil (kund, faktureringsprofil, Stripe-kund-ID)",
+        "upload": "Ladda upp CSV",
+        "fill": "Fyll i från fil"
       },
       "errors": {
-        "preview": "Förhandsgranskningen misslyckades",
         "noRows": "Lägg till minst en rad",
-        "match": "Matchningen misslyckades",
-        "execute": "Importen misslyckades"
+        "execute": "Importen misslyckades",
+        "list": "Stripe-kunderna kunde inte hämtas",
+        "read": "Kunden kunde inte läsas från Stripe"
       },
       "table": {
         "customer": "Stripe-kund",
-        "plan": "Abonnemang",
-        "cards": "Kort",
-        "enroll": "Anmäl till autobetalning",
-        "clientProfile": "Kund / faktureringsprofil",
-        "include": "Inkludera"
+        "methods": "Sparade betalningsmetoder",
+        "enroll": "Autobetalning",
+        "importTo": "Importera till",
+        "status": "Status"
       },
-      "actions": {
-        "adopt": "Ta över",
-        "already-imported": "Redan importerad",
-        "conflict": "Konflikt",
-        "skip": "Hoppa över"
+      "methodActions": {
+        "import": "importeras",
+        "already-imported": "redan importerad",
+        "conflict": "importeras inte",
+        "skip": "importeras inte"
       },
-      "cardActions": {
-        "import": "Importera",
-        "already-imported": "Redan importerat",
-        "conflict": "Konflikt",
-        "skip": "Hoppa över"
-      },
-      "cardReasons": {
-        "unsupported-method": "metoden stöds inte",
-        "expired-card": "kortet har gått ut",
-        "card-claimed-elsewhere": "kortet tillhör en annan kund"
+      "methodReasons": {
+        "unsupported-method": "metod som inte stöds",
+        "expired-card": "utgånget kort",
+        "method-claimed-elsewhere": "tillhör en annan kund eller faktureringsprofil",
+        "bank-not-attached": "bankkontot är inte kopplat till den här Stripe-kunden",
+        "bank-verification-pending": "verifiering väntar. Be kunden slutföra Stripe-verifieringen",
+        "bank-verification-unproven": "verifieringen kunde inte bekräftas. Be kunden verifiera ett bankkonto",
+        "bank-mandate-unusable": "inget användbart medgivande för återkommande debitering. Be kunden godkänna ett bankkonto",
+        "bank-authorization-update-required": "medgivandet behöver uppdateras. Be kunden godkänna ett bankkonto igen"
       },
       "reasons": {
         "invalid-customer-id": "Inte ett giltigt Stripe-kund-ID",
@@ -1599,26 +1588,95 @@
         "duplicate-profile-in-input": "Samma faktureringsprofil förekommer med flera Stripe-kunder",
         "customer-claimed-by-other": "Stripe-kunden är redan kopplad till en annan kund eller faktureringsprofil",
         "customer-metadata-owned-by-other": "Stripe-kundens metadata anger en annan tenant, kund eller faktureringsprofil",
-        "profile-mapped-to-other-customer": "Den här faktureringsprofilen använder redan en annan Stripe-kund"
+        "profile-mapped-to-other-customer": "Den här faktureringsprofilen använder redan en annan Stripe-kund",
+        "client-not-found": "Kunden hittades inte",
+        "client-inactive": "Kunden är inaktiv. Återaktivera den eller välj en annan",
+        "duplicate-profile-name-in-input": "Samma nya profilnamn används på en annan rad",
+        "client-name-required": "Ange ett kundnamn",
+        "client-name-taken": "Det finns redan en kund med det här namnet. Koppla till den eller byt namn",
+        "client-name-inactive": "En inaktiv kund har det här namnet. Återaktivera den eller byt namn",
+        "profile-name-required": "Ange ett namn på faktureringsprofilen",
+        "profile-name-taken": "Kunden har redan en faktureringsprofil med det namnet",
+        "invalid-billing-email": "Fakturerings-e-posten är inte en giltig adress",
+        "shared-client-email-invalid": "Den delade kundens fakturerings-e-post är ogiltig",
+        "permission-create-client": "Du har inte behörighet att skapa kunder",
+        "permission-create-profile": "Du har inte behörighet att skapa faktureringsprofiler"
       },
       "warnings": {
-        "no-cards": "Kunden har inga betalningsmetoder",
+        "no-payment-methods": "Kunden har inga betalningsmetoder",
         "customer-currency-mismatch": "Stripe-kundens valuta skiljer sig från faktureringsvalutan",
-        "no-importable-card": "Inget kort kan importeras"
+        "no-importable-method": "Inga betalningsmetoder kan importeras"
       },
       "resultStatus": {
         "imported": "Importerad",
         "unchanged": "Inget att göra",
-        "skipped": "Hoppades över",
-        "conflict": "Konflikt",
-        "failed": "Misslyckades"
+        "skipped": "Inte importerad",
+        "failed": "Misslyckades",
+        "changed": "Inte importerad: ändrad sedan du granskade den"
       },
       "enrollment": {
         "enrolled": "anmäld till autobetalning",
         "not-eligible": "inte berättigad till anmälan",
         "already-enrolled": "redan anmäld",
         "failed": "anmälan misslyckades"
-      }
+      },
+      "listing": "Hämtar Stripe-kunder…",
+      "retry": "Försök igen",
+      "progress": "Läser {{done}} av {{total}} kunder",
+      "truncated": "Endast de första {{count}} Stripe-kunderna visas. Lägg till övriga med en fil för att importera dem.",
+      "fromFile": "Från din fil: {{line}}",
+      "alsoOn": "Även på: {{names}}",
+      "fixOn": "Rätta den på: {{names}}",
+      "createdClient": "Kunden {{name}} skapades",
+      "createdProfile": "Faktureringsprofilen {{name}} skapades",
+      "disabled": {
+        "importing": "Importerar…",
+        "reading": "Betalningsmetoderna läses fortfarande in från Stripe.",
+        "nothing": "Det finns inget att importera.",
+        "needsChoice_one": "Ingen rad är klar. {{count}} rad behöver fortfarande ett val.",
+        "needsChoice_other": "Ingen rad är klar. {{count}} rader behöver fortfarande ett val."
+      },
+      "choice": {
+        "placeholder": "Välj…",
+        "link": "Koppla till en kund",
+        "create": "Skapa en kund",
+        "skip": "Importera inte",
+        "keep": "Behåll kopplingen",
+        "update": "Uppdatera från Stripe",
+        "defaultProfile": "(standard)",
+        "profileTaken": "använder en annan Stripe-kund",
+        "profileChosen": "valt för {{name}}",
+        "suggested": "Förslag:",
+        "chooseProfile": "Välj en faktureringsprofil",
+        "newProfile": "Ny faktureringsprofil…",
+        "profileName": "Faktureringsprofilens namn",
+        "clientName": "Kundnamn",
+        "billingEmail": "Fakturerings-e-post",
+        "sharedEmail": "Den delade kundens fakturerings-e-post: {{email}}",
+        "sharedWith": "En ny kund, delas med {{names}}",
+        "linkExisting": "Koppla till {{name}}"
+      },
+      "status": {
+        "needsChoice": "Kräver ett val",
+        "ready": "Klar",
+        "blocked": "Kan inte importeras",
+        "linked": "Redan kopplad",
+        "notImporting": "Importeras inte",
+        "reading": "Läser från Stripe…",
+        "readFailed": "Kan inte importeras",
+        "all": "Alla"
+      },
+      "candidates": {
+        "multiple-clients": "Matchar flera kunder",
+        "multiple-profiles": "Matchar flera faktureringsprofiler",
+        "multiple-customers": "Flera Stripe-kunder matchar den här faktureringsprofilen",
+        "profile-taken": "Den matchande faktureringsprofilen använder redan en annan Stripe-kund",
+        "client-inactive": "Den matchande kunden är inaktiv",
+        "no-profile": "Den matchande kunden har ingen faktureringsprofil än",
+        "none": "Ingen matchande kund"
+      },
+      "readyCount_one": "{{count}} rad importeras",
+      "readyCount_other": "{{count}} rader importeras"
     },
     "messages": {
       "loadConfigFailed": "Det gick inte att läsa in betalningskonfigurationen",
@@ -1667,8 +1725,7 @@
         "description": "Hur länge betalningslänken i fakturamejl fungerar (1 timme till 30 dagar). Varje klick öppnar en ny säker betalning så länge fakturan är obetald."
       },
       "actions": {
-        "save": "Spara inställningar",
-        "saving": "Sparar…"
+        "save": "Spara inställningar"
       },
       "autopay": {
         "label": "Tillåt automatisk betalning",
@@ -1770,13 +1827,11 @@
     },
     "actions": {
       "setDefault": "Ange standardtimkostnad",
-      "addRate": "Lägg till timkostnad",
+      "addRate": "Ny timkostnad",
       "addUserRate": "Lägg till timkostnad för användare",
       "edit": "Redigera",
       "delete": "Radera",
       "cancel": "Avbryt",
-      "save": "Spara",
-      "saving": "Sparar…",
       "continue": "Fortsätt"
     },
     "warning": {
@@ -1805,7 +1860,8 @@
       "ended": "Avslutad"
     },
     "sections": {
-      "userRates": "Användarnas timkostnader"
+      "userRates": "Användarnas timkostnader",
+      "userRatesDescription": "En användares egen timkostnad används i stället för organisationens standardtimkostnad."
     }
   },
   "priceChangeRollout": {
@@ -1813,7 +1869,6 @@
     "previewFailed": "Det gick inte att läsa in förhandsgranskningen av prisändringen.",
     "skip": "Spara endast priset",
     "apply": "Tillämpa på rader med ärvd taxa",
-    "applying": "Sparar…",
     "effectiveDate": "Giltighetsdatum",
     "effectiveDateHint": "Nästa faktureringsperiods startdatum används som standard.",
     "willChange": "Kommer att ändras",
@@ -1947,7 +2002,11 @@
         "monthly": "Förändring av månadsintäkt ({{currency}}): {{amount}}",
         "title": "Påverkan på avtal",
         "unreviewed": "Inte granskade ännu",
-        "willChange": "Kommer att ändras"
+        "willChange": "Kommer att ändras",
+        "rateLine": "{{service}}: {{current}} → {{next}} / {{unit}}",
+        "userTypeRate": "{{userType}}: {{rate}} / timme (pris per användartyp)",
+        "tierRate": "{{min}}–{{max}} enheter: {{rate}} / enhet (konfigurerad prisnivå)",
+        "alreadyInvoiced": "Redan fakturerat: {{start}} – {{end}}"
       },
       "kind": {
         "product": "Produkt",
@@ -2048,16 +2107,26 @@
         "columns": {
           "product": "Produkt",
           "offer": "Leverantörserbjudande",
-          "wholesale": "Inköpskostnad (Erbjudande)",
-          "msrp": "Rekommenderat pris (Endast ref.)",
-          "sell": "MSP-försäljningspris (Katalog)",
+          "wholesale": "Inköpskostnad (erbjudande)",
+          "msrp": "Rekommenderat pris (endast ref.)",
+          "sell": "MSP-försäljningspris (katalog)",
           "authority": "Styrande källa"
         },
         "competingBadge": "Konkurrerande: {{sources}}",
         "chooseAuthority": "Välj styrande källa",
         "authorityConflictMessage": "En eller flera rader delar leverantörserbjudandets identitet med en befintlig API- eller kontoutdragskostnad. Välj vilken källa som styr innan du verkställer; alla konkurrerande observationer bevaras för avstämning.",
         "defaultAuthorityLabel": "Tillämpa policy för styrande källa på konfliktrader",
-        "rowsTitle": "Förhandsgranskning av inköpskostnad och referens för leverantörserbjudanden ({{count}} rader)"
+        "rowsTitle_one": "Förhandsgranskning av inköpskostnad och referens för leverantörserbjudanden ({{count}} rad)",
+        "rowsTitle_other": "Förhandsgranskning av inköpskostnad och referens för leverantörserbjudanden ({{count}} rader)",
+        "authorityOptions": {
+          "providerApi": "Leverantörens API styr",
+          "csvImport": "CSV-import styr",
+          "statement": "Kontoutdrag styr",
+          "manual": "Manuellt värde styr",
+          "providerApiRetainCsv": "Leverantörens API styr (behåll CSV för avstämning)",
+          "csvImportRetainApi": "CSV-import styr (behåll API för avstämning)",
+          "manualCost": "Manuell kostnad styr"
+        }
       }
     },
     "reactivate": {
@@ -2148,6 +2217,12 @@
     }
   },
   "marketplace": {
+    "costSources": {
+      "provider_api": "Leverantörens API",
+      "csv_import": "CSV-import",
+      "statement": "Kontoutdrag",
+      "manual": "Manuell"
+    },
     "errors": {
       "notEnabled": "Marknadsplatskärnan är inte aktiverad för det här kontot.",
       "permissionDenied": "Åtkomst nekad för konfiguration av marknadsplats."
@@ -2196,7 +2271,11 @@
         "nextBoundary": "Nästa tjänsteperiodsgräns"
       },
       "authority": {
-        "inheritOffer": "Från erbjudande"
+        "inheritOffer": "Från erbjudande",
+        "providerApi": "Leverantörens API",
+        "csvImport": "CSV-/XLSX-import",
+        "statement": "Faktureringsutdrag",
+        "manual": "Manuell kostnad"
       },
       "dialog": {
         "versionTitle": "Ny version för {{name}}",
@@ -2227,6 +2306,10 @@
       "archive": {
         "title": "Arkivera prispolicy",
         "message": "Arkivera \"{{name}}\"? Befintliga historiska prisbeslut behålls."
+      },
+      "status": {
+        "active": "Aktiv",
+        "archived": "Arkiverad"
       }
     },
     "product": {
@@ -2247,6 +2330,7 @@
       },
       "errors": {
         "invalidCost": "Ange en icke-negativ enhetskostnad.",
+        "loadFailed": "Det gick inte att läsa in produktens marknadsplatskonfiguration.",
         "noteRequired": "Ange en förklarande kommentar för den manuella inköpskostnaden.",
         "publishBlocked": "Katalogpublicering blockerad av en granskningskonflikt."
       },
@@ -2307,7 +2391,32 @@
         "effectiveDate": "Gäller från",
         "note": "Förklaringsanteckning (krävs)",
         "notePlaceholder": "t.ex. Offert via e-post från distributör ref. #4412"
+      },
+      "costStatus": {
+        "missing": "Saknas",
+        "authority_conflict": "Auktoritetskonflikt",
+        "currency_conflict": "Valutakonflikt"
+      },
+      "previewStatus": {
+        "ready": "Klart",
+        "already_applied": "Redan tillämpat",
+        "noop_no_policy": "Ingen ändring (ingen policy)",
+        "blocked": "Blockerat"
       }
+    },
+    "reviewIssueCodes": {
+      "missing_cost": "Kostnad saknas",
+      "unit_mismatch": "Enheten stämmer inte",
+      "currency_mismatch": "Valutan stämmer inte",
+      "invalid_margin": "Ogiltig marginal",
+      "ambiguous_authority": "Tvetydig auktoritet",
+      "competing_price_book": "Konkurrerande prislista",
+      "pending_manual_revision": "Väntande manuell ändring",
+      "concurrent_policy_edit": "Samtidig policyredigering",
+      "billed_period_protected": "Fakturerad period är skyddad",
+      "shared_template_conflict": "Konflikt med delad mall",
+      "unauthorized_auto_apply": "Obehörig automatisk omprissättning",
+      "ineligible_target": "Målet är inte berättigat"
     }
   }
 }

@@ -64,10 +64,12 @@ export default function ClientChecklistsTab({ clientId }: ClientChecklistsTabPro
     {
       title: t('clientDetails.checklists.items', { defaultValue: 'Items' }),
       dataIndex: 'item_count',
+      keep: 2,
     },
     {
       title: t('clientDetails.checklists.status', { defaultValue: 'Status' }),
       dataIndex: 'is_active',
+      keep: 1,
       render: (value: boolean) => value
         ? t('clientDetails.checklists.active', { defaultValue: 'Active' })
         : t('clientDetails.checklists.inactive', { defaultValue: 'Inactive' }),
@@ -78,7 +80,7 @@ export default function ClientChecklistsTab({ clientId }: ClientChecklistsTabPro
     <div className="bg-white p-6 rounded-lg shadow-sm space-y-3">
       <p className="text-sm text-gray-600">
         {t('clientDetails.checklists.description', {
-          defaultValue: 'Checklist templates that are only offered on this client\'s tickets. Edit them in Settings > Ticketing > Checklist Templates.',
+          defaultValue: 'Checklist templates that are only offered on this client\'s tickets. Edit them in Settings > Ticketing > Checklist templates.',
         })}
       </p>
       {templates.length === 0 ? (

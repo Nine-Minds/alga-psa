@@ -2,11 +2,11 @@
 
 import { formatCurrencyFromMinorUnits } from '@alga-psa/core/formatters';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Button } from '@alga-psa/ui/components/Button';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { PrintButton } from '@alga-psa/ui/components/PrintButton';
 import { PrintableDetailHeader } from '@alga-psa/ui/components/PrintableDetailHeader';
 import { PrintableTable, type PrintableTableColumn } from '@alga-psa/ui/components/PrintableTable';
+import { ListPage, ListPageActions, ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
 import type { ColumnDefinition } from '@alga-psa/types';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
@@ -136,18 +136,21 @@ export function InventoryValueReport({ hostedRange }: HostedReportProps = {}) {
       {
         title: csvLabels.location,
         dataIndex: 'location_name',
+        keep: 3,
         id: 'location',
         render: (_value: any, record: InventoryValueDetailRow) => locationLabel(record),
       },
       {
         title: csvLabels.quantity,
         dataIndex: 'quantity',
+        keep: 2,
         id: 'quantity',
         render: (value: any) => <span className="tabular-nums">{Number(value ?? 0)}</span>,
       },
       {
         title: csvLabels.unitCost,
         dataIndex: 'unit_cost',
+        keep: 4,
         id: 'unitCost',
         render: (_value: any, record: InventoryValueDetailRow) => (
           <span className="tabular-nums">
@@ -158,6 +161,7 @@ export function InventoryValueReport({ hostedRange }: HostedReportProps = {}) {
       {
         title: csvLabels.value,
         dataIndex: 'value_cents',
+        keep: 1,
         id: 'value',
         render: (_value: any, record: InventoryValueDetailRow) => (
           <span className="tabular-nums">{money(record.value_cents, record.currency_code)}</span>
@@ -196,38 +200,40 @@ export function InventoryValueReport({ hostedRange }: HostedReportProps = {}) {
 
   if (noAccess) {
     return (
-      <div className={hosted ? '' : 'p-6'} id="inventory-value-report-page">
+      <div id="inventory-value-report-page">
         <InventoryReportNoAccess id="inventory-value-no-access" message={noAccess} />
       </div>
     );
   }
 
   return (
-    <div className={hosted ? 'space-y-5' : 'space-y-5 p-6'} id="inventory-value-report-page">
+    <ListPage edge="shell" id="inventory-value-report-page">
       {hosted ? null : (
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-semibold">{t('inventoryValue.title', 'Inventory Value')}</h1>
-            <p className="text-sm text-[rgb(var(--color-text-500))]">
-              {t('inventoryValue.subtitle', 'Stock on hand valued at cost, by product and location.')}
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            <Button
-              id="inventory-value-csv"
-              variant="outline"
-              onClick={handleCsvDownload}
-              disabled={!report || loading}
-            >
-              <Download className="mr-2 h-4 w-4" />
-              {t('inventoryValue.actions.csv', 'Download CSV')}
-            </Button>
-            <PrintButton id="inventory-value-print" variant="outline" disabled={!report || loading} />
-            <Button id="inventory-value-refresh" variant="outline" onClick={run} disabled={loading}>
-              {loading ? t('common.refreshing', 'Refreshing…') : t('common.refresh', 'Refresh')}
-            </Button>
-          </div>
-        </div>
+        <ListPageHeading
+          title={t('inventoryValue.title', 'Inventory value')}
+          subtitle={t('inventoryValue.subtitle', 'Stock on hand valued at cost, by product and location.')}
+          actions={
+            <ListPageActions
+              id="inventory-value"
+              secondary={[
+                {
+                  id: 'inventory-value-csv',
+                  label: t('inventoryValue.actions.csv', 'Download CSV'),
+                  icon: Download,
+                  onSelect: handleCsvDownload,
+                  disabled: !report || loading,
+                },
+                {
+                  id: 'inventory-value-refresh',
+                  label: loading ? t('common.refreshing', 'Refreshing…') : t('common.refresh', 'Refresh'),
+                  onSelect: run,
+                  disabled: loading,
+                },
+              ]}
+              primary={<PrintButton id="inventory-value-print" variant="outline" disabled={!report || loading} />}
+            />
+          }
+        />
       )}
 
       {report ? (
@@ -237,9 +243,9 @@ export function InventoryValueReport({ hostedRange }: HostedReportProps = {}) {
           <p className="text-sm text-[rgb(var(--color-text-500))]" id="inventory-value-empty">{emptyMessage}</p>
         ) : (
           <>
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-3" id="inventory-value-totals">
+            <div className="mb-block grid grid-cols-1 gap-block md:grid-cols-3" id="inventory-value-totals">
               {report.totals.map((total) => (
-                <div className="rounded border border-[rgb(var(--color-border-200))] p-3" key={total.currency_code}>
+                <div className="rounded border border-[rgb(var(--color-border-200))] p-tile" key={total.currency_code}>
                   <div className="text-xs text-[rgb(var(--color-text-500))]">
                     {t('inventoryValue.totalForCurrency', 'Stock value ({{currency}})', {
                       currency: total.currency_code,
@@ -266,7 +272,7 @@ export function InventoryValueReport({ hostedRange }: HostedReportProps = {}) {
 
       {report && <div className="app-print-root app-print-only" id="inventory-value-print-root">
         <PrintableDetailHeader
-          title={t('inventoryValue.title', 'Inventory Value')}
+          title={t('inventoryValue.title', 'Inventory value')}
           subtitle={t('inventoryValue.subtitle', 'Stock on hand valued at cost, by product and location.')}
           fields={(report?.totals ?? []).map((total) => ({
             label: t('inventoryValue.totalForCurrency', 'Stock value ({{currency}})', {
@@ -282,7 +288,7 @@ export function InventoryValueReport({ hostedRange }: HostedReportProps = {}) {
           emptyMessage={emptyMessage}
         />
       </div>}
-    </div>
+    </ListPage>
   );
 }
 

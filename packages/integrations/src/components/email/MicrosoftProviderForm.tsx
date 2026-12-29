@@ -167,13 +167,16 @@ export function MicrosoftProviderForm({
   );
 
   // Load the eligible Microsoft applications once and default the selection.
+  // `t` is read through a ref: a language switch must not reload and reset the choice.
+  const tRef = useRef(t);
+  tRef.current = t;
   const loadIssuerOptions = React.useCallback(async () => {
     setIssuerOptionsLoading(true);
     setIssuerOptionsError(null);
     try {
       const result = await getMicrosoftEmailIssuerOptions();
       if (!result.success || !result.issuers) {
-        setIssuerOptionsError(result.error || 'Failed to load Microsoft app options');
+        setIssuerOptionsError(result.error || tRef.current('forms.microsoft.issuer.loadFailed', { defaultValue: 'Failed to load Microsoft app options' }));
         return;
       }
       const options = result.issuers;
@@ -206,7 +209,7 @@ export function MicrosoftProviderForm({
       }
       setSelectedIssuer(defaultChoice);
     } catch (e) {
-      setIssuerOptionsError('Failed to load Microsoft app options');
+      setIssuerOptionsError(tRef.current('forms.microsoft.issuer.loadFailed', { defaultValue: 'Failed to load Microsoft app options' }));
     } finally {
       setIssuerOptionsLoading(false);
     }
@@ -491,8 +494,8 @@ export function MicrosoftProviderForm({
           <AlertDescription>
             <p className="font-medium mb-2">{t('forms.common.validation.requiredFieldsTitle', { defaultValue: 'Please fill in the required fields:' })}</p>
             <ul className="list-disc list-inside space-y-1">
-              {form.formState.errors.providerName && <li>{t('forms.microsoft.requiredFields.providerName', { defaultValue: 'Configuration Name' })}</li>}
-              {form.formState.errors.mailbox && <li>{t('forms.microsoft.requiredFields.emailAddress', { defaultValue: 'Email Address' })}</li>}
+              {form.formState.errors.providerName && <li>{t('forms.microsoft.requiredFields.providerName', { defaultValue: 'Configuration name' })}</li>}
+              {form.formState.errors.mailbox && <li>{t('forms.microsoft.requiredFields.emailAddress', { defaultValue: 'Email address' })}</li>}
             </ul>
           </AlertDescription>
         </Alert>
@@ -507,19 +510,19 @@ export function MicrosoftProviderForm({
       {/* Basic Configuration */}
       <Card>
         <CardHeader>
-          <CardTitle>{t('forms.microsoft.basic.title', { defaultValue: 'Basic Configuration' })}</CardTitle>
+          <CardTitle>{t('forms.microsoft.basic.title', { defaultValue: 'Basic configuration' })}</CardTitle>
           <CardDescription>
-            {t('forms.microsoft.basic.description', { defaultValue: 'Connect a Microsoft 365 mailbox for inbound tickets and optional outbound sending' })}
+            {t('forms.microsoft.basic.description', { defaultValue: 'Basic settings for your Microsoft 365 email provider' })}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <div className="space-y-2">
-              <Label htmlFor="providerName">{t('forms.microsoft.basic.providerNameLabel', { defaultValue: 'Configuration Name *' })}</Label>
+              <Label htmlFor="providerName">{t('forms.microsoft.basic.providerNameLabel', { defaultValue: 'Configuration name *' })}</Label>
               <Input
                 id="providerName"
                 {...form.register('providerName')}
-                placeholder={t('forms.microsoft.basic.providerNamePlaceholder', { defaultValue: 'e.g., Support Mailbox (internal)' })}
+                placeholder={t('forms.microsoft.basic.providerNamePlaceholder', { defaultValue: 'e.g., Support mailbox (internal)' })}
                 className={hasAttemptedSubmit && form.formState.errors.providerName ? 'border-destructive' : ''}
               />
               <p className="text-xs text-muted-foreground">
@@ -531,7 +534,7 @@ export function MicrosoftProviderForm({
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="mailbox">{t('forms.microsoft.basic.emailLabel', { defaultValue: 'Email Address *' })}</Label>
+              <Label htmlFor="mailbox">{t('forms.microsoft.basic.emailLabel', { defaultValue: 'Email address *' })}</Label>
               <Input
                 id="mailbox"
                 type="email"
@@ -546,7 +549,7 @@ export function MicrosoftProviderForm({
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="senderDisplayName">{t('forms.microsoft.basic.senderDisplayNameLabel', { defaultValue: 'Sender Display Name' })}</Label>
+            <Label htmlFor="senderDisplayName">{t('forms.microsoft.basic.senderDisplayNameLabel', { defaultValue: 'Sender display name' })}</Label>
             <Input
               id="senderDisplayName"
               {...form.register('senderDisplayName')}
@@ -571,7 +574,7 @@ export function MicrosoftProviderForm({
     {/* Ticket Defaults selection */}
     <Card>
       <CardHeader>
-        <CardTitle>{t('forms.common.ticketDefaults.title', { defaultValue: 'Ticket Defaults' })}</CardTitle>
+        <CardTitle>{t('forms.common.ticketDefaults.title', { defaultValue: 'Ticket defaults' })}</CardTitle>
         <CardDescription>
           {t('forms.common.ticketDefaults.description', { defaultValue: 'Select defaults to apply to email-created tickets' })}
           <Button
@@ -588,7 +591,7 @@ export function MicrosoftProviderForm({
       <CardContent>
         <CustomSelect
           id="microsoft-inbound-defaults-select"
-          label={t('forms.common.ticketDefaults.label', { defaultValue: 'Inbound Ticket Defaults' })}
+          label={t('forms.common.ticketDefaults.label', { defaultValue: 'Inbound ticket defaults' })}
           value={form.watch('inboundTicketDefaultsId') || ''}
           onValueChange={(v) => form.setValue('inboundTicketDefaultsId', v || undefined)}
           options={defaultsOptions}
@@ -802,7 +805,7 @@ export function MicrosoftProviderForm({
               disabled={issuerOptionsLoading || !selectedIssuer || oauthStatus === 'authorizing'}
             >
               {oauthStatus === 'authorizing' && t('forms.microsoft.oauth.signingIn', { defaultValue: 'Signing in…' })}
-              {oauthStatus === 'success' && <><CheckCircle className="mr-2 h-4 w-4" />{t('forms.common.oauth.authorized', { defaultValue: 'Connected' })}</>}
+              {oauthStatus === 'success' && <><CheckCircle className="mr-2 h-4 w-4" />{t('forms.common.oauth.authorized', { defaultValue: 'Authorized' })}</>}
               {(oauthStatus === 'idle' || oauthStatus === 'error') && t('forms.microsoft.oauth.signIn', { defaultValue: 'Sign in with Microsoft' })}
             </Button>
           </div>
@@ -812,7 +815,7 @@ export function MicrosoftProviderForm({
       {/* Advanced Settings */}
       <Card>
         <CardHeader>
-          <CardTitle>{t('forms.microsoft.advanced.title', { defaultValue: 'Advanced Settings' })}</CardTitle>
+          <CardTitle>{t('forms.microsoft.advanced.title', { defaultValue: 'Advanced settings' })}</CardTitle>
           <CardDescription>
             {t('forms.microsoft.advanced.description', { defaultValue: 'Configure advanced email processing options' })}
           </CardDescription>
@@ -820,7 +823,7 @@ export function MicrosoftProviderForm({
         <CardContent className="space-y-4">
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <div className="space-y-2">
-              <Label htmlFor="folderFilters">{t('forms.microsoft.advanced.folderFiltersLabel', { defaultValue: 'Folder Filters' })}</Label>
+              <Label htmlFor="folderFilters">{t('forms.microsoft.advanced.folderFiltersLabel', { defaultValue: 'Folder filters' })}</Label>
               <Input
                 id="folderFilters"
                 {...form.register('folderFilters')}
@@ -832,7 +835,7 @@ export function MicrosoftProviderForm({
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="maxEmailsPerSync">{t('forms.microsoft.advanced.maxEmailsPerSync', { defaultValue: 'Max Emails Per Sync' })}</Label>
+              <Label htmlFor="maxEmailsPerSync">{t('forms.microsoft.advanced.maxEmailsPerSync', { defaultValue: 'Max emails per sync' })}</Label>
               <Input
                 id="maxEmailsPerSync"
                 type="number"
@@ -858,10 +861,10 @@ export function MicrosoftProviderForm({
           className={Object.keys(form.formState.errors).length > 0 && !loading ? 'opacity-50' : ''}
         >
           {loading
-            ? t('forms.common.actions.saving', { defaultValue: 'Saving...' })
+            ? t('common:actions.saving')
             : isEditing
-            ? t('forms.common.actions.updateProvider', { defaultValue: 'Update Provider' })
-            : t('forms.common.actions.addProvider', { defaultValue: 'Add Provider' })}
+            ? t('forms.common.actions.updateProvider', { defaultValue: 'Update provider' })
+            : t('forms.common.actions.addProvider', { defaultValue: 'Add provider' })}
         </Button>
       </DrawerFooter>
     </form>

@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { useSWRConfig } from 'swr';
 import { toast } from 'react-hot-toast';
 import { toCalendarDateString } from '@alga-psa/core';
-import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -100,21 +100,14 @@ export function EditExpectedCheckinDialog({
   };
 
   const footer = (
-    <div className="flex justify-end gap-2">
-      <Button id={`${id}-cancel`} type="button" variant="ghost" disabled={saving} onClick={handleClose}>
-        {t('common.actions.cancel', { defaultValue: 'Cancel' })}
-      </Button>
-      <Button
-        id={`${id}-submit`}
-        type="button"
-        disabled={saving}
-        onClick={() => (document.getElementById(formId) as HTMLFormElement | null)?.requestSubmit()}
-      >
-        {saving
-          ? t('assetCheckouts.editExpectedCheckin.submitting', { defaultValue: 'Saving...' })
-          : t('assetCheckouts.editExpectedCheckin.submit', { defaultValue: 'Save' })}
-      </Button>
-    </div>
+    <FormActions
+      id={id}
+      saveId={`${id}-submit`}
+      mode="edit"
+      isSaving={saving}
+      onCancel={handleClose}
+      onSave={() => (document.getElementById(formId) as HTMLFormElement | null)?.requestSubmit()}
+    />
   );
 
   return (

@@ -8,7 +8,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getServerTranslation(undefined, 'metadata');
 
   return {
-    title: t('msp.emailLogs.title', { defaultValue: 'Email Logs' }),
+    title: t('msp.emailLogs.title', { defaultValue: 'Email logs' }),
   };
 }
 
@@ -30,16 +30,7 @@ export default async function EmailLogsPage() {
 
   return (
     <SystemMonitoringWrapper>
-      <div className="space-y-6">
-        <div>
-          <h1 className="text-3xl font-bold text-[rgb(var(--color-text-900))]">{t('pages.titles.emailLogs')}</h1>
-          <p className="text-[rgb(var(--color-text-600))] mt-2">
-            Review outbound email activity and troubleshoot notification delivery.
-          </p>
-        </div>
-
-        <EmailLogsClient initialLogs={initialLogs} initialMetrics={initialMetrics} />
-      </div>
+      <EmailLogsClient title={t('pages.titles.emailLogs')} initialLogs={initialLogs} initialMetrics={initialMetrics} />
     </SystemMonitoringWrapper>
   );
 }

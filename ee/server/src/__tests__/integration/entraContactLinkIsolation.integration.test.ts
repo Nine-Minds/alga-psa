@@ -895,7 +895,7 @@ describe('Entra contact link client isolation & guards (S5 — T010, F022–F024
 
     // Now deactivate for clientA and confirm only clientA's row changes while otherTenant stays active.
     expect(await selectLinkedEntraIdentities(fx.tenantId, fx.clientA, [personRef])).toEqual([
-      { identity: personRef, linkedContactCount: 1 },
+      { identity: personRef, linkedContactCount: 1, contactNameIds: [personA.contact_name_id] },
     ]);
     expect(await countEntraIdentityLinkedContacts(fx.tenantId, fx.clientA, [personRef])).toBe(1);
     expect(await markDisabledEntraUsersInactive(fx.tenantId, fx.clientA, [personRef])).toBe(1);

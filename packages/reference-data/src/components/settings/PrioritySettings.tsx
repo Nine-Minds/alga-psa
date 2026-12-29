@@ -2,14 +2,15 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Plus, MoreVertical, Palette } from "lucide-react";
-import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
+import { MoreVertical, Palette } from "lucide-react";
 import ColorPicker from '@alga-psa/ui/components/ColorPicker';
 import { getAllPriorities, createPriority, deletePriority, updatePriority, validatePriorityDeletion, hasItilPriorityBoards } from '../../actions/priorityActions';
 import { isPriorityActionError } from '../../actions/priorityActionErrors';
 import { importReferenceData, getAvailableReferenceData, checkImportConflicts, type ImportConflict } from '../../actions/referenceDataActions';
 import type { IPriority, IStandardPriority, DeletionValidationResult } from '@alga-psa/types';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
+import { SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import type { ColumnDefinition } from '@alga-psa/types';
 import { toast } from 'react-hot-toast';
 import { getErrorMessage, handleError } from '@alga-psa/ui/lib/errorHandling';
@@ -219,10 +220,20 @@ const PrioritySettings = ({ onShowConflictDialog, initialPriorityType }: Priorit
     }
   };
 
+  const hasItilPriorities = priorities.some(p =>
+    'is_from_itil_standard' in p && p.is_from_itil_standard && p.item_type === selectedPriorityType
+  );
+  const priorityRule = !hasItilPriorities
+    ? t('ticketing.priorities.alert.nonItilNote')
+    : itilBoardExists
+      ? t('ticketing.priorities.alert.itilNote')
+      : t('ticketing.priorities.alert.itilRemovableNote', 'ITIL standard priorities cannot be edited, but can be deleted now that no board uses ITIL priorities.');
+
   const priorityColumns: ColumnDefinition<IPriority | IStandardPriority>[] = [
     {
       title: t('ticketing.priorities.table.name'),
       dataIndex: 'priority_name',
+      minWidth: '200px',
       render: (value, record) => (
         <div className="flex items-center gap-2">
           <div
@@ -242,6 +253,8 @@ const PrioritySettings = ({ onShowConflictDialog, initialPriorityType }: Priorit
     {
       title: t('ticketing.priorities.table.type'),
       dataIndex: 'item_type',
+      keep: 1,
+      minWidth: '120px',
       render: (value) => (
         <span className="capitalize">{value === 'project_task' ? t('ticketing.priorities.itemTypes.projectTask') : t('ticketing.priorities.itemTypes.ticket')}</span>
       ),
@@ -249,6 +262,8 @@ const PrioritySettings = ({ onShowConflictDialog, initialPriorityType }: Priorit
     {
       title: t('ticketing.priorities.table.color'),
       dataIndex: 'color',
+      keep: 2,
+      minWidth: '120px',
       render: (value) => (
         <div className="flex items-center gap-2">
           <div
@@ -262,32 +277,18 @@ const PrioritySettings = ({ onShowConflictDialog, initialPriorityType }: Priorit
     {
       title: t('ticketing.priorities.table.order'),
       dataIndex: 'order_number',
+      keep: 3,
+      minWidth: '110px',
       render: (value) => value,
     },
   ];
 
   return (
-    <div>
-      {/* Priorities Section */}
-      <div className="bg-white p-6 rounded-lg shadow-sm">
-        <div className="flex justify-between items-center mb-4">
-          <h3 className="text-lg font-semibold text-gray-800">
-            {selectedPriorityType === 'project_task' ? t('ticketing.priorities.title.projectTask') : t('ticketing.priorities.title.ticket')}
-          </h3>
-        </div>
-
-        {/* Info box about priorities */}
-        <Alert variant="info" className="mb-4">
-          <AlertDescription>
-            <strong>{t('ticketing.priorities.alert.header')}</strong> {t('ticketing.priorities.alert.description')}
-            {priorities.some(p => 'is_from_itil_standard' in p && p.is_from_itil_standard && p.item_type === selectedPriorityType) ?
-              ` ${itilBoardExists
-                ? t('ticketing.priorities.alert.itilNote')
-                : t('ticketing.priorities.alert.itilRemovableNote', 'ITIL standard priorities cannot be edited, but can be deleted now that no board uses ITIL priorities.')}` :
-              ` ${t('ticketing.priorities.alert.nonItilNote')}`}
-          </AlertDescription>
-        </Alert>
-
+    <>
+      <SettingsSection
+        title={selectedPriorityType === 'project_task' ? t('ticketing.priorities.title.projectTask') : t('ticketing.priorities.title.ticket')}
+        description={`${t('ticketing.priorities.alert.description')} ${priorityRule}`}
+      >
         <DataTable
           id="priorities-table"
           data={priorities
@@ -358,18 +359,16 @@ const PrioritySettings = ({ onShowConflictDialog, initialPriorityType }: Priorit
           onItemsPerPageChange={handlePageSizeChange}
         />
 
-        <div className="mt-4 flex gap-2">
-          <Button
+        <SettingsRow>
+          <CreateButton
             id='add-priority-button'
             onClick={() => {
               setEditingPriority(null);
               setPriorityColor('#6B7280');
               setShowPriorityDialog(true);
             }}
-            className="bg-primary-500 text-white hover:bg-primary-600"
-          >
-            <Plus className="h-4 w-4 mr-2" /> {t('ticketing.priorities.actions.addPriority')}
-          </Button>
+            label={t('ticketing.priorities.actions.addPriority')}
+          />
           <Button
             id='import-priorities-button'
             onClick={handleImportPriorities}
@@ -377,8 +376,8 @@ const PrioritySettings = ({ onShowConflictDialog, initialPriorityType }: Priorit
           >
             {t('ticketing.priorities.actions.importStandard')}
           </Button>
-        </div>
-      </div>
+        </SettingsRow>
+      </SettingsSection>
 
       {/* Priority Add/Edit Dialog */}
       <Dialog
@@ -672,7 +671,7 @@ const PrioritySettings = ({ onShowConflictDialog, initialPriorityType }: Priorit
         isValidating={isDeleteValidating}
         isDeleting={isDeleteProcessing}
       />
-    </div>
+    </>
   );
 };
 

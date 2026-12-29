@@ -62,11 +62,9 @@
     "endDate": "Enddatum",
     "endDatePlaceholder": "Enddatum",
     "cancelEditing": "Bearbeitung abbrechen",
-    "saveChanges": "Änderungen speichern",
     "editPhase": "Phase bearbeiten",
     "deletePhase": "Phase löschen",
     "cancel": "Abbrechen",
-    "save": "Speichern",
     "taskCount_other": "{{count}} Aufgaben",
     "startLabel": "Start",
     "dueLabel": "Fällig",
@@ -90,8 +88,8 @@
     "taskCount_many": "{{count}} Aufgaben"
   },
   "projectList": {
-    "addProject": "Projekt hinzufügen",
-    "createFromTemplate": "Aus Vorlage erstellen",
+    "addProject": "Neues Projekt",
+    "createFromTemplate": "Neu aus Vorlage",
     "openMenu": "Menü öffnen",
     "searchPlaceholder": "Projekte, Aufgaben und Kommentare suchen",
     "statusPlaceholder": "Status auswählen",
@@ -187,12 +185,10 @@
     "updateError": "Projekt konnte nicht aktualisiert werden",
     "unsavedTitle": "Ungespeicherte Änderungen",
     "unsavedMessage": "Sie haben ungespeicherte Änderungen. Möchten Sie wirklich abbrechen?",
-    "saveTitle": "Änderungen speichern",
     "saveMessage": "Möchten Sie Ihre Änderungen speichern und das Panel schließen?",
     "continueEditing": "Weiter bearbeiten",
     "discardChanges": "Änderungen verwerfen",
     "saveAndClose": "Speichern und schließen",
-    "saving": "Wird gespeichert...",
     "serviceLabel": "Standard-Service (für Zeiterfassung)",
     "noService": "Kein Service",
     "servicePlaceholder": "Standard-Service auswählen",
@@ -216,9 +212,6 @@
       "increase": "Abstand in der Liste vergrößern",
       "reset": "Abstand in der Liste zurücksetzen"
     },
-    "taskList": "Aufgabenliste",
-    "kanbanBoard": "Kanban-Board",
-    "kanbanBoardWithPhase": "Kanban-Board: {{phaseName}}",
     "selectPhaseToViewKanban": "Bitte wählen oder erstellen Sie eine Phase, um das Kanban-Board anzuzeigen.",
     "selectPhaseToAddCard": "Bitte wählen Sie eine Phase, bevor Sie eine Karte hinzufügen.",
     "selectPhaseToAddTask": "Bitte wählen Sie eine Phase, bevor Sie eine Aufgabe hinzufügen.",
@@ -261,8 +254,6 @@
     "moveTaskFailed": "Aufgabe konnte nicht verschoben werden. Bitte erneut versuchen.",
     "loading": "Wird geladen...",
     "loadingListView": "Listenansicht wird geladen...",
-    "importSuccess": "{{phases}} Phasen und {{tasks}} Aufgaben importiert",
-    "importFailed": "Import fehlgeschlagen: {{error}}",
     "completionSummary": "{{completed}} / {{total}} erledigt",
     "selectedPhaseCompletionHelp": "Zeigt nur den Prozentsatz der abgeschlossenen Aufgaben für die ausgewählte Phase „{{phaseName}}\"",
     "showStickyStatusNames": "Fixierte Statusnamen anzeigen",
@@ -316,10 +307,30 @@
     "bulkTagsPartial": "Tags konnten zu einigen Aufgaben nicht hinzugefügt werden",
     "bulkTagsFailure": "Tags konnten nicht zu den ausgewählten Aufgaben hinzugefügt werden",
     "taskTypeFallback": "Aufgabe",
-    "timeline": "Zeitplan",
     "loadingTimeline": "Zeitplan wird geladen...",
     "bulkTagsSuccess_few": "Tags zu {{count}} Aufgaben hinzugefügt",
-    "bulkTagsSuccess_many": "Tags zu {{count}} Aufgaben hinzugefügt"
+    "bulkTagsSuccess_many": "Tags zu {{count}} Aufgaben hinzugefügt",
+    "tasksLoadFailed": "Projektaufgaben konnten nicht geladen werden",
+    "checklistLabel": "Checkliste:",
+    "phasesLoadFailed": "Projektphasen konnten nicht geladen werden",
+    "taskMoveFailed": "Aufgabe konnte nicht verschoben werden",
+    "initialDataLoadFailed": "Die anfänglichen Daten konnten nicht geladen werden",
+    "phaseTasksLoadFailed": "Aufgaben der ausgewählten Phase konnten nicht geladen werden",
+    "taskLoadFailed": "Aufgabe konnte nicht geladen werden",
+    "tasksMoveFailed": "Aufgaben konnten nicht verschoben werden",
+    "phaseReorderFailed": "Phase konnte nicht neu angeordnet werden",
+    "taskAddFailed": "Neue Aufgabe konnte nicht hinzugefügt werden. Bitte versuchen Sie es erneut.",
+    "taskUpdateFailed": "Aufgabe konnte nicht aktualisiert werden",
+    "taskAssigneeUpdateFailed": "Die zugewiesene Person der Aufgabe konnte nicht aktualisiert werden. Bitte versuchen Sie es erneut.",
+    "taskUpdateFailedRetry": "Aufgabe konnte nicht aktualisiert werden. Bitte versuchen Sie es erneut.",
+    "dependencyAddFailed": "Abhängigkeit konnte nicht hinzugefügt werden. Bitte versuchen Sie es erneut.",
+    "dependencyRemoveFailed": "Abhängigkeit konnte nicht entfernt werden. Bitte versuchen Sie es erneut.",
+    "phaseUpdateFailed": "Phase konnte nicht aktualisiert werden. Bitte versuchen Sie es erneut.",
+    "phaseDeleteFailed": "Phase konnte nicht gelöscht werden. Bitte versuchen Sie es erneut.",
+    "tasksReorderFailed": "Aufgaben konnten nicht neu angeordnet werden",
+    "taskDuplicateLoadFailed": "Aufgabendetails für die Duplizierung konnten nicht geladen werden.",
+    "taskDuplicateFailed": "Aufgabe konnte nicht dupliziert werden.",
+    "taskDeleteFailed": "Aufgabe konnte nicht gelöscht werden."
   },
   "taskForm": {
     "addTitle": "Aufgabe hinzufügen",
@@ -403,6 +414,7 @@
     "checklistItemPlaceholder": "Checklistenpunkt",
     "reorderChecklistItem": "Zum Neuanordnen ziehen",
     "insertChecklistItem": "Element hier einfügen",
+    "addChecklistItem": "Checklistenpunkt hinzufügen",
     "editChecklistItem": "Checklistenpunkt bearbeiten",
     "removeChecklistItem": "Checklistenpunkt entfernen",
     "tagsTitle": "Tags",
@@ -426,10 +438,6 @@
     "deleteTicketsLabel": "Tickets löschen",
     "keepTicketsLabel": "Tickets behalten",
     "deleting": "Wird gelöscht…",
-    "save": "Speichern",
-    "update": "Aktualisieren",
-    "adding": "Wird hinzugefügt...",
-    "updating": "Wird aktualisiert...",
     "deletedSuccess": "Aufgabe erfolgreich gelöscht",
     "movedSuccess": "Aufgabe erfolgreich verschoben",
     "duplicatedSuccess": "Aufgabe \"{{taskName}}\" erfolgreich dupliziert!",
@@ -451,6 +459,7 @@
   },
   "taskDependencies": {
     "title": "Abhängigkeiten",
+    "add": "Abhängigkeit hinzufügen",
     "dependsOn": "Abhängig von:",
     "blocks": "Blockiert",
     "blockedBy": "Blockiert durch",
@@ -468,9 +477,8 @@
   },
   "taskDocuments": {
     "attachmentsTitle": "Anhänge",
-    "createNew": "Neues Dokument erstellen",
+    "createNew": "Dokument hinzufügen",
     "linkExisting": "Vorhandenes Dokument verknüpfen",
-    "newButton": "Neu",
     "uploadButton": "Hochladen",
     "linkButton": "Verknüpfen",
     "remove": "Entfernen",
@@ -505,8 +513,6 @@
     "editDocumentTitle": "Dokument bearbeiten",
     "viewDocumentTitle": "Dokument anzeigen",
     "pdfLabel": "PDF",
-    "save": "Speichern",
-    "saving": "Wird gespeichert...",
     "downloadFile": "Datei herunterladen",
     "selectFolderTitle": "Ordner für neues Dokument auswählen",
     "selectFolderDescription": "Wählen Sie aus, wo dieses neue Dokument gespeichert werden soll"
@@ -515,7 +521,7 @@
     "restrictedTooltip": "Eingeschränkte Details — Sie sind diesem Ticket nicht zugewiesen",
     "title": "Verknüpfte Tickets",
     "linkExistingTitle": "Vorhandenes Ticket verknüpfen",
-    "createTicket": "Ticket erstellen",
+    "createTicket": "Ticket hinzufügen",
     "linkTicket": "Ticket verknüpfen",
     "selectTicket": "Ticket auswählen",
     "selectTicketPlaceholder": "Ticket auswählen",
@@ -743,18 +749,10 @@
     "largeImportConfirm": "Großen Import bestätigen ({{tasks}} Aufgaben)",
     "largeImportHelp": "Sie importieren {{tasks}} Aufgaben. Die Verarbeitung kann einen Moment dauern.",
     "primaryAgent": "Hauptagent",
-    "processing": "Phasen und Aufgaben werden importiert...",
-    "importingButton": "Wird importiert…",
-    "completeTitle": "Import abgeschlossen",
-    "completeWithIssuesTitle": "Import mit Problemen abgeschlossen",
-    "createdSummary": "{{phases}} Phasen und {{tasks}} Aufgaben erstellt",
-    "successSummary": "{{phases}} Phasen und {{tasks}} Aufgaben erfolgreich erstellt",
-    "errorsLabel": "Fehler:",
     "emptyCsvError": "CSV-Datei ist leer oder enthält keine Datenzeilen",
     "readCsvError": "Fehler beim Lesen der CSV-Datei",
     "requiredFieldNotMapped": "Pflichtfeld „{{fieldLabel}}\" ist nicht zugeordnet",
     "processCsvError": "Fehler bei der Verarbeitung der CSV-Daten",
-    "importDataError": "Fehler beim Importieren der Daten",
     "table": {
       "status": "Status",
       "row": "Zeile",
@@ -796,7 +794,38 @@
     "statusFallbackTooltip": "Verwendung des Standard-Ersatzstatus für diese Phase.",
     "inPhaseBadge": "Phase {{phase}}",
     "taskCountLabel_few": "({{count}} Aufgaben)",
-    "taskCountLabel_many": "({{count}} Aufgaben)"
+    "taskCountLabel_many": "({{count}} Aufgaben)",
+    "rowTooLarge": "Diese Zeile ist zu lang für den Import. Kürzen Sie die Beschreibung.",
+    "tooManyNewPhases": "Diese Datei würde {{phases}} neue Phasen erstellen. Ein Import kann höchstens {{max}} erstellen. Prüfen Sie die Spaltenzuordnung oder teilen Sie die Datei auf.",
+    "tooManyNewStatuses": "Diese Datei würde {{statuses}} neue Status erstellen. Ein Import kann höchstens {{max}} erstellen. Ordnen Sie einige davon vorhandenen Status zu.",
+    "otherProjectRunning": "Dieser Import fügt einem anderen Projekt Aufgaben hinzu. Sobald er beendet ist, können Sie hier einen starten.",
+    "otherProjectEnded": "Dieser Import hat einem anderen Projekt Aufgaben hinzugefügt.",
+    "openOtherProject": "Dieses Projekt öffnen",
+    "assigneesNotified": "Zuständige werden benachrichtigt, sobald ihre Aufgaben erstellt werden",
+    "assigneesNotNotified": "Zuständige wurden nicht benachrichtigt",
+    "notifyAssignees": "Zuständige über ihre neuen Aufgaben benachrichtigen",
+    "notifyAssigneesOnHelp": "Personen, die für jede ihrer Aufgaben eine E-Mail und eine Benachrichtigung erhalten: {{people}}. Aufgaben: {{tasks}}.",
+    "notifyAssigneesOffHelp": "Es werden keine E-Mails oder Benachrichtigungen gesendet. Automatisierungen und Webhooks für Aufgabenzuweisungen werden nicht ausgeführt.",
+    "repeatedFile": {
+      "title": "Dies scheint die Datei zu sein, die Sie zuletzt importiert haben",
+      "help": "Sie hat denselben Namen und dieselbe Anzahl an Aufgaben. Mir ist bewusst, dass jede Aufgabe noch einmal erstellt wird."
+    },
+    "rows": {
+      "nameMissing": "Der Aufgabenname ist erforderlich",
+      "noStatuses": "Das Projekt hat keine Aufgabenstatus. Fügen Sie dem Projekt zuerst einen hinzu.",
+      "statusNotInPhase": "Der ausgewählte Status gehört nicht zur Phase {{phase}}.",
+      "agentsNotAdded": "Weitere Agenten, die der Aufgabe nicht hinzugefügt werden konnten: {{agents}}",
+      "imageNotPermitted": "Sie dürfen ein Bild in dieser Beschreibung nicht verwenden. Die Zeile wurde nicht importiert.",
+      "imageUnavailable": "Ein Bild in dieser Beschreibung ist nicht mehr verfügbar. Die Zeile wurde nicht importiert.",
+      "assigneeInvalid": "Diese Aufgabe kann der ausgewählten Person nicht zugewiesen werden. Wählen Sie einen aktiven internen Benutzer.",
+      "conflict": "Die Zeile steht im Konflikt mit einer vorhandenen Aufgabe, einer Phase oder einem Status. Importieren Sie sie erneut.",
+      "referenceMissing": "Eine Phase, ein Status, eine Priorität, eine Dienstleistung oder ein Benutzer aus dieser Zeile ist nicht mehr vorhanden. Importieren Sie die Datei erneut.",
+      "missingValueNamed": "Erforderlicher Wert fehlt: {{field}}.",
+      "invalidValue": "Einer der Werte in dieser Zeile ist ungültig.",
+      "created": "Aufgabe erstellt",
+      "nameNotConfirmed": "„{{name}}“ ist nicht vorhanden, und das Erstellen wurde nicht bestätigt"
+    },
+    "unnamedStatus": "Unbenannt"
   },
   "dialogs": {
     "moveTask": {
@@ -826,7 +855,7 @@
     },
     "createTaskFromTicket": {
       "title": "Aufgabe aus Ticket erstellen",
-      "button": "Aufgabe erstellen",
+      "button": "Aufgabe hinzufügen",
       "projectLabel": "Projekt",
       "projectPlaceholder": "Projekt auswählen",
       "phaseLabel": "Phase",
@@ -914,7 +943,6 @@
   },
   "settings": {
     "page": {
-      "title": "Projekteinstellungen",
       "tabs": {
         "projectNumbering": "Projektnummerierung",
         "projectStatuses": "Projektstatus",
@@ -956,7 +984,7 @@
       "move_down": "Nach unten",
       "remove": "Status entfernen",
       "add_existing": "Vorhandenes hinzufügen",
-      "create_new": "Neu erstellen",
+      "create_new": "Neuer Status",
       "task_statuses_label": "Aufgabenstatus",
       "phase_task_statuses_label": "Phasen-Aufgabenstatus",
       "customize": "Anpassen",
@@ -969,8 +997,7 @@
       "reorder_failed": "Status konnten nicht neu angeordnet werden",
       "arrange_hint": "Ordnen Sie die Status in der Reihenfolge an, in der Aufgaben durch sie fließen sollen.",
       "none_selected": "Keine Status ausgewählt",
-      "none_selected_hint": "Klicken Sie auf \"Status hinzufügen\", um Ihrem Projekt Status hinzuzufügen.",
-      "selector_none_selected_hint": "Klicken Sie auf \"Vorhandenen hinzufügen\", um verfügbare Status auszuwählen, oder auf \"Neu erstellen\", um einen hinzuzufügen.",
+      "selector_none_selected_hint": "Klicken Sie auf \"Vorhandenen hinzufügen\", um verfügbare Status auszuwählen, oder auf \"Neuer Status\", um einen hinzuzufügen.",
       "add_from_library_title": "Status aus Bibliothek hinzufügen",
       "add_phase_from_library_title": "Phasenstatus aus Bibliothek hinzufügen",
       "choose_status": "Status wählen",
@@ -1015,12 +1042,11 @@
       "this_status": "dieser Status",
       "last_closed_error": "Mindestens ein Status muss als geschlossen markiert bleiben",
       "last_closed_delete_error": "Der letzte geschlossene Status für diesen Typ kann nicht gelöscht werden.",
-      "addStatus": "Neuen Status hinzufügen",
       "add_from_library": "Status hinzufügen",
       "closed_badge": "(Geschlossen)",
       "drag_to_reorder": "Zum Umsortieren ziehen",
       "refresh_library": "Statusbibliothek aktualisieren",
-      "all_library_statuses_used": "Jeder Status aus der Bibliothek ist hier schon eine Spalte. Verwenden Sie „Neu erstellen“, um einen weiteren hinzuzufügen.",
+      "all_library_statuses_used": "Jeder Status aus der Bibliothek ist hier schon eine Spalte. Verwenden Sie „Neuer Status“, um einen weiteren hinzuzufügen.",
       "delete_no_move_target": "Es gibt keine andere Statusspalte, in die diese Aufgaben verschoben werden können. Fügen Sie zuerst eine weitere Spalte hinzu.",
       "delete_scope_help": "Dies entfernt die Spalte nur in diesem Bereich. Der Status bleibt in Ihrer Aufgaben-Statusbibliothek.",
       "fork_title": "Benutzerdefinierte Statusspalten für diese Phase verwenden?",
@@ -1037,7 +1063,17 @@
       "rename_impact_following": "Übernimmt diese Umbenennung sofort: {{columns}} Spalte(n) in {{projects}}.",
       "rename_impact_keeping": "Behält den Namen „{{name}}“: {{columns}} Spalte(n) in {{projects}}. Diese Spalten sind nicht mit diesem Status aus Ihrer Aufgaben-Statusbibliothek verknüpft, daher melden diese Projekte weiterhin den alten Namen, bis Sie die Spalte dort umbenennen.",
       "rename_impact_more": "und {{remaining}} weitere",
-      "rename_impact_none": "Dieser Status wird noch in keinem Projekt als Spalte verwendet."
+      "rename_impact_none": "Dieser Status wird noch in keinem Projekt als Spalte verwendet.",
+      "unnamed": "Unbenannter Status",
+      "icon_categories": {
+        "Status": "Status",
+        "Progress": "Fortschritt",
+        "Tasks": "Aufgaben",
+        "Time": "Zeit",
+        "Markers": "Markierungen",
+        "Alerts": "Warnungen",
+        "Actions": "Aktionen"
+      }
     }
   },
   "templates": {
@@ -1058,7 +1094,7 @@
       "add_title": "Statusspalte hinzufügen",
       "select_placeholder": "Status auswählen...",
       "all_in_use": "Alle verfügbaren Status werden verwendet",
-      "create_new": "Neu erstellen",
+      "create_new": "Neuer Status",
       "status_no_longer_exists": "Status existiert nicht mehr",
       "missing_status": "Fehlender Status",
       "ambiguous_status": "Mehrdeutiger historischer Status",
@@ -1069,7 +1105,12 @@
       "replace_failed": "Statusspalte konnte nicht ersetzt werden",
       "repair_status_columns": "Statusspalten reparieren",
       "unresolved_apply_guard": "Statusspalten müssen repariert werden ({{count}})",
-      "pending_row_hint": "Füllen Sie die leere Statusspalte aus, bevor Sie eine weitere hinzufügen."
+      "pending_row_hint": "Füllen Sie die leere Statusspalte aus, bevor Sie eine weitere hinzufügen.",
+      "add_failed": "Statusspalte konnte nicht hinzugefügt werden",
+      "remove_failed": "Statusspalte konnte nicht entfernt werden",
+      "reorder_failed": "Statusspalten konnten nicht neu angeordnet werden",
+      "copy_failed": "Vorlagenstandards konnten nicht kopiert werden",
+      "revert_failed": "Phasenstatus konnten nicht zurückgesetzt werden"
     },
     "list": {
       "title": "Projektvorlagen",
@@ -1092,8 +1133,8 @@
       "neverUsed": "Nie",
       "edit": "Bearbeiten",
       "applyTemplate": "Vorlage anwenden",
-      "addTemplate": "Vorlage hinzufügen",
-      "createFromProject": "Aus Projekt erstellen",
+      "addTemplate": "Neue Vorlage",
+      "createFromProject": "Neu aus Projekt",
       "allCategories": "Alle Kategorien"
     },
     "create": {
@@ -1157,7 +1198,6 @@
         "all": "Alle Zuweisungen kopieren"
       },
       "fixErrors": "Bitte korrigieren Sie die folgenden Fehler:",
-      "addStatus": "Neuen Status hinzufügen",
       "unresolved_guard": "Diese Vorlage enthält Statusspalten, die repariert werden müssen, bevor sie angewendet werden kann."
     },
     "detail": {
@@ -1206,7 +1246,6 @@
       "done": "Erledigt",
       "projectPhases": "Projektphasen",
       "noPhasesYet": "Noch keine Phasen.",
-      "addFirstPhase": "Erste Phase hinzufügen",
       "phaseName": "Phasenname",
       "phaseNamePlaceholder": "Phasenname",
       "phaseDescription": "Phasenbeschreibung",
@@ -1257,7 +1296,6 @@
       "editTitle": "Aufgabe bearbeiten",
       "addAction": "Aufgabe hinzufügen",
       "updateAction": "Aufgabe aktualisieren",
-      "saving": "Wird gespeichert…",
       "saveFailed": "Aufgabe konnte nicht gespeichert werden",
       "taskNameRequired": "Aufgabenname ist erforderlich",
       "taskNamePlaceholder": "Aufgabenname eingeben",
@@ -1297,7 +1335,8 @@
       "additionalAgentsLabel": "Zusätzliche Agenten",
       "additionalAgentsHelp": "Weitere Teammitglieder, die dieser Aufgabe zugewiesen werden",
       "assignedWhenApplied": "Dieser Benutzer wird zugewiesen, wenn die Vorlage angewendet wird",
-      "dependenciesLabel": "Abhängigkeiten"
+      "dependenciesLabel": "Abhängigkeiten",
+      "newDependency": "Neu"
     },
     "wizard": {
       "next": "Weiter",
@@ -1321,7 +1360,6 @@
         "title": "Projektphasen",
         "intro": "Teilen Sie Ihr Projekt in Phasen auf. Jede Phase kann eigene Aufgaben und einen eigenen Zeitplan haben.",
         "empty": "Noch keine Phasen hinzugefügt",
-        "addFirstPhase": "Erste Phase hinzufügen",
         "phaseName": "Phasenname *",
         "phaseNamePlaceholder": "z. B. Planung, Entwicklung, Test",
         "phaseNameRequired": "Phasenname ist erforderlich",
@@ -1375,7 +1413,6 @@
         "tipTitle": "Tipp",
         "tipDescription": "Fügen Sie Checklisten-Punkte hinzu, um komplexe Aufgaben in kleinere Schritte zu zerlegen. Dies hilft Teammitgliedern, den Fortschritt innerhalb jeder Aufgabe zu verfolgen.",
         "emptyDescription": "Bitte fügen Sie im vorherigen Schritt mindestens eine Phase hinzu, bevor Sie Aufgaben hinzufügen.",
-        "addFirstTask": "Erste Aufgabe hinzufügen",
         "serviceHint": "Füllt den Service beim Erstellen von Zeiteinträgen aus Aufgaben automatisch aus.",
         "done": "Erledigt",
         "addTaskToPhase": "Aufgabe zu {{phaseName}} hinzufügen"
@@ -1394,7 +1431,9 @@
         "estimatedHours": "Geschätzte Std.",
         "taskDetailsByPhase": "Aufgabendetails nach Phase",
         "readyToCreate": "Bereit zum Erstellen",
-        "readyDescription": "Nach dem Erstellen dieser Vorlage können Sie damit schnell neue Projekte mit dieser Struktur starten. Klicken Sie auf „{{action}}\", um abzuschließen."
+        "readyDescription": "Nach dem Erstellen dieser Vorlage können Sie damit schnell neue Projekte mit dieser Struktur starten. Klicken Sie auf „{{action}}\", um abzuschließen.",
+        "itemCount_one": "{{count}} Element",
+        "itemCount_other": "{{count}} Elemente"
       },
       "clientPortal": {
         "title": "Sichtbarkeit im Kundenportal",
@@ -1463,7 +1502,8 @@
     "onHold": "Ausgesetzt",
     "cancelled": "Abgebrochen",
     "active": "Aktiv",
-    "inactive": "Inaktiv"
+    "inactive": "Inaktiv",
+    "planning": "Planung"
   },
   "messages": {
     "noProjects": "Keine Projekte gefunden",
@@ -1510,7 +1550,6 @@
     "noService": "Kein Service",
     "servicePlaceholder": "Standard-Service auswählen",
     "serviceHelp": "Wird für Zeiteinträge auf Aufgaben dieser Phase verwendet, wenn die Aufgabe selbst keinen Service festlegt.",
-    "adding": "Wird hinzugefügt…",
     "addError": "Phase konnte nicht hinzugefügt werden. Bitte erneut versuchen.",
     "title": "Projektphasen",
     "import": "Importieren"
@@ -1539,7 +1578,13 @@
     "loading": "Laden...",
     "empty": "Noch keine Kommentare. Seien Sie der Erste!",
     "loadError": "Kommentare konnten nicht geladen werden.",
-    "retry": "Erneut versuchen"
+    "retry": "Erneut versuchen",
+    "audiences": {
+      "requester": "Anfragende Person und IT",
+      "shared_it": "Mit IT-Teams geteilt",
+      "organization_private": "Nur unsere Organisation"
+    },
+    "deletedPlaceholder": "[gelöscht]"
   },
   "clientPortal": {
     "clientsWillSee": "Kunden werden sehen:",
@@ -1607,7 +1652,8 @@
     "nameRequired": "Statusname ist erforderlich",
     "duplicateName": "Ein Status mit diesem Namen existiert bereits",
     "createdSuccess": "Status \"{{name}}\" erfolgreich erstellt",
-    "createFailed": "Status konnte nicht erstellt werden"
+    "createFailed": "Status konnte nicht erstellt werden",
+    "clickToChangeColor": "Klicken Sie, um die Farbe zu ändern"
   },
   "dependencies": {
     "dependsOn": "Abhängig von",
@@ -1672,8 +1718,7 @@
     "cancel": "Abbrechen",
     "delete": "Löschen",
     "done": "Fertig",
-    "edit": "Bearbeiten",
-    "save": "Speichern"
+    "edit": "Bearbeiten"
   },
   "loadError": "Projekte konnten nicht geladen werden",
   "billingView": "Abrechnung",
@@ -1830,7 +1875,6 @@
       "date": "Auslösedatum",
       "datePlaceholder": "Datum auswählen",
       "add": "Eintrag hinzufügen",
-      "saving": "Wird gespeichert...",
       "created": "Planeintrag hinzugefügt",
       "updated": "Planeintrag aktualisiert",
       "errorDescription": "Eine Beschreibung ist erforderlich",
@@ -1854,7 +1898,6 @@
       "thresholdsHint": "Kommagetrennte Prozentsätze der Obergrenze.",
       "noCap": "Keine Obergrenze",
       "saved": "Budgetobergrenze aktualisiert",
-      "saving": "Wird gespeichert...",
       "errorAmount": "Geben Sie eine Obergrenze größer als null ein"
     },
     "generateProjectInvoice": "Projektrechnung erstellen",
@@ -1877,7 +1920,6 @@
       "noRemap": "Keine Neuzuordnung",
       "saved": "Satzabweichung gespeichert",
       "deleted": "Satzabweichung entfernt",
-      "saving": "Wird gespeichert...",
       "errorPhase": "Wählen Sie eine Phase aus",
       "errorRate": "Geben Sie einen gültigen Satz ein",
       "errorRequirement": "Legen Sie einen Satz oder eine Ersatzleistung fest"
@@ -2011,7 +2053,6 @@
     "emptyAllClosed": "Alle Aufgaben sind abgeschlossen. Deaktivieren Sie „Abgeschlossene Aufgaben ausblenden“, um sie zu sehen.",
     "addPhase": "Phase hinzufügen",
     "addTask": "Aufgabe hinzufügen",
-    "addTaskToPhase": "Aufgabe zu dieser Phase hinzufügen",
     "expandAll": "Alle Phasen aufklappen",
     "collapseAll": "Alle Phasen zuklappen",
     "phaseProgress": "{{closed}} von {{total}} Aufgaben abgeschlossen",
@@ -2066,7 +2107,10 @@
     "notConfigured": "Die intelligente Suche ist auf diesem Server nicht konfiguriert",
     "failedCount": "{{count}} Projekte konnten nicht bewertet werden",
     "unscored": "Nicht bewertet",
-    "addOnRequired": "Die intelligente Suche erfordert das KI-Assistent-Add-on"
+    "addOnRequired": "Die intelligente Suche erfordert das KI-Assistent-Add-on",
+    "failed": "Intelligente Suche fehlgeschlagen",
+    "endedEarly": "Die Suche wurde beendet, bevor alles bewertet war",
+    "interrupted": "Die Verbindung wurde getrennt, bevor die Suche abgeschlossen war"
   },
   "dependencyGuard": {
     "blockedTitle": "Diese Aufgabe ist blockiert",
@@ -2117,7 +2161,7 @@
     "intro": "Reservieren und stellen Sie Ausrüstung vor der Installation bereit, verpacken Sie sie in beschriftete Boxen und installieren Sie sie anschließend. Der Bestand wird erst verwendet und abrechenbar, wenn ein Artikel installiert wird.",
     "reserveStock": "Bestand reservieren",
     "addClientItem": "Kundenartikel hinzufügen",
-    "newBox": "Neue Box",
+    "newBox": "Box hinzufügen",
     "printLabels": "Etiketten drucken",
     "summary": {
       "reserved": "{{count}} reserviert",
@@ -2274,5 +2318,12 @@
         "inventoryStock": "Sie benötigen Inventarzugriff, um Lagerbestände einzusehen."
       }
     }
-  }
+  },
+  "allOpenProjects": "Alle offenen Projekte",
+  "allClosedProjects": "Alle abgeschlossenen Projekte",
+  "taskList": {
+    "hiddenName": "Aufgabenname ausgeblendet",
+    "clickToEdit": "Klicken Sie zum Bearbeiten"
+  },
+  "taskCompletionHelp": "Zeigt den Prozentsatz der abgeschlossenen Aufgaben im gesamten Projekt"
 }

@@ -82,7 +82,7 @@ const ClientExternalCreditSettings: React.FC<ClientExternalCreditSettingsProps> 
     <div className="mt-6">
       <div>
         <div className="text-base mb-4 font-medium text-[rgb(var(--color-text-900))]">
-          {t('clientExternalCreditSettings.title', { defaultValue: 'External Credit on File' })}
+          {t('clientExternalCreditSettings.title', { defaultValue: 'External credit on file' })}
         </div>
         <div className="space-y-4">
           <div className="flex items-center space-x-2">
@@ -120,7 +120,7 @@ const ClientExternalCreditSettings: React.FC<ClientExternalCreditSettingsProps> 
                   className="max-w-md"
                 />
                 <Button onClick={saveNote} id="save-external-credit-note">
-                  {t('clientExternalCreditSettings.save', { defaultValue: 'Save' })}
+                  {t('common:actions.save')}
                 </Button>
               </div>
             </div>
