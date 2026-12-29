@@ -163,7 +163,7 @@ The script signs in through the credentials callback and verifies the issued por
 
 ## Repair round: merge of `main`, contact groups, requester audit, client ID case
 
-### Merge decisions (`main` at `fc4bfb24c5`)
+### Merge decisions (first merge, `main` at `fc4bfb24c5`)
 
 - `portal/visibility.server.ts` selects both sides' columns (`client_id`, `is_client_admin`, `is_inactive`).
 - `contactActions.tsx` keeps the shared-mailbox rules and `main`'s contact group membership. Single and bulk updates go through `updateContactAs` with `source` `ui` and `bulk_update`; CSV import passes `records_import` and REST `rest_api`, so the audit keeps actor and source.
@@ -210,11 +210,16 @@ MSP membership writes and `main`'s group actions use `authorizeRecordMutation`: 
 
 `shared/services/emailService.ts:388` also inserts a ticket, but the method has no callers and names columns that do not exist. Left unchanged.
 
-### Results (code at `fd4ebff891`; the only later commits are these notes)
+### Second merge of `main`
 
-- PostgreSQL and notification suites, run serially with `DB_PORT=5432`, `TEST_DB_PORT=5432` and a disposable `TEST_DB_NAME`: 378 passed in 23 files. These include client/contact scope, REST/MCP scope, import scope, move ownership, mutation lock, the T005 inventory, `main`'s contact group suites, client merge, recurring tickets and the requester drop cases. EE RMM and Huntress integration: 36 passed in 2 files.
-- Unit files referencing touched modules, server config: 6328 passed, 3 failed, 3 skipped (576 files). The three failures depend on test order (random seed): `ticketActions.moveToBoard`, `ticketResponsibilityActions` and `nativeTicketDataSource` fail the same way on `main`. Other runs also showed `threecx` smoke (fails on `main`) and `webhook-sink` smoke (passes alone).
+`main` moved to `d65fb55e96` (93 commits, mostly full tenant export and import, AlgaPay and settings UI) while the first round of tests ran. It merged without conflicts as `30f15772f2`.
+
+### Results (code at `30f15772f2`; later commits are these notes)
+
+- PostgreSQL suites, notification suites and `server/src/test/unit/migrations`, run serially with `DB_PORT=5432`, `TEST_DB_PORT=5432` and a disposable `TEST_DB_NAME`: 1675 passed, 5 skipped (192 files passed, 1 skipped). These include client/contact scope, REST/MCP scope, import scope, move ownership, mutation lock, the T005 inventory, `main`'s contact group suites, client merge, recurring tickets, the requester drop cases and `main`'s transfer table-coverage checks. EE RMM and Huntress integration: 36 passed.
+- Unit files referencing touched modules, server config: 6334 passed, 2 failed, 3 skipped (576 files). Both failures (`ticketActions.moveToBoard`, `nativeTicketDataSource`) depend on test order and fail the same way on `main`. Other runs also hit `ticketResponsibilityActions` (same cause), `threecx` smoke (fails on `main`) and `webhook-sink` smoke (passes alone).
 - EE unit: 514 passed, 16 failed. The same 16 fail on `main` (unresolved package subpaths and component imports).
-- Negative controls: the new requester tests (7) failed without the fix; the client ID case regressions failed when the contact create, billing contacts and merge engine changes were reverted one at a time; the from-asset check returned 500 without the error mapping.
+- `main`'s transfer suites against a disposable CE+EE database: the eight files in `vitest.amp-workspace.config.ts` gave 78 passed and 2 failed; `tenantImport`, `ampWorkspaceBillingDetail` and `ampWorkspaceDirection` gave 12 passed, 11 failed, 16 skipped. The same failures occur on `main` (no authenticated user in the test setup), and none involves `tickets_contact_same_client_fk`.
+- Negative controls (run before the second merge): the new requester tests (7) failed without the fix; the client ID case regressions failed when the contact create, billing contacts and merge engine changes were reverted one at a time; the from-asset check returned 500 without the error mapping.
 - A fresh CE+EE database migrated (1654 migrations) and `tickets_contact_same_client_fk` is deferred. `validate-tenant-management.ts` passed. `generate-tenant-manifest.ts --check` still reports drift for marketplace, co-managed, email OAuth and migration attachment keys that `main`'s snapshot lacks; this branch adds only its own line.
-- Typechecks passed for server, ee/server, shared and the touched packages. `validate-translations.cjs` and `find-missing-i18n-keys.cjs` passed. The enterprise production build (`build:enterprise`) succeeded. No application server was used and no live replay was run.
+- Typechecks passed for server and ee/server on the merged code, and for shared and the touched packages before the second merge. Translation validation passed. The enterprise production build (`build:enterprise`) succeeded on `30f15772f2`. No application server was used and no live replay was run.
