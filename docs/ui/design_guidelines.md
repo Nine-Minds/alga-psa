@@ -532,7 +532,8 @@ Use `CreateButton` from `@alga-psa/ui/components/CreateButton`.
 the accessible name and the tooltip. Create buttons of one row collapse together. The room of
 the row decides, not the width of the window. `PageHeader`, `ListToolbarRow`, `PageHeaderActions`
 and `SettingsSection` mark their row with `data-action-row`; in any other flex row the button
-finds its row by itself. Add the attribute where a row must collapse and does not.
+finds its row by itself. A button whose text would stick out of the card or panel around it
+collapses too. Add the attribute where a row must collapse and does not.
 
 A create action never goes into "More actions" while it can stand as an icon. In
 `ListPageActions`, give a second one as `{ id, label, create: true, onSelect }`: it is drawn

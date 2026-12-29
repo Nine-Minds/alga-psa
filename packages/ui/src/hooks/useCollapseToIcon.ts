@@ -62,6 +62,33 @@ function fits(button: Element, row: Element): boolean {
 }
 
 /**
+ * The element and the containers around it, up to where content may be wider than its container:
+ * a sideways scroller, or a layer that is out of the flow (a dialog, a popover).
+ */
+function containersFrom(element: Element | null): Element[] {
+  const containers: Element[] = [];
+  for (let current = element; current && current !== document.body; current = current.parentElement) {
+    const { overflowX, position } = getComputedStyle(current);
+    if (overflowX === 'auto' || overflowX === 'scroll') break;
+    containers.push(current);
+    if (position === 'absolute' || position === 'fixed') break;
+  }
+  return containers;
+}
+
+/**
+ * Whether the button stays inside the containers around it. A row that is as wide as its content
+ * grows with the button, so the row alone does not show that the text has no room.
+ */
+function isInside(button: Element): boolean {
+  const { left, right } = button.getBoundingClientRect();
+  return containersFrom(button.parentElement).every((container) => {
+    const box = container.getBoundingClientRect();
+    return box.width === 0 || (left >= box.left - 1 && right <= box.right + 1);
+  });
+}
+
+/**
  * One row and the create buttons in it. They collapse together. The state is written straight to
  * the buttons, so the row can be laid out both ways and settled before the browser paints.
  */
@@ -86,6 +113,7 @@ class ActionRow {
     this.observer.observe(element);
     // A row as wide as its content does not grow with the space around it.
     if (element.parentElement) this.observer.observe(element.parentElement);
+    for (const container of containersFrom(element.parentElement)) this.observer.observe(container);
     void document.fonts?.ready.then(() => this.schedule());
   }
 
@@ -110,19 +138,29 @@ class ActionRow {
     });
   }
 
-  private fits(collapsed: boolean): boolean {
-    for (const button of this.buttons.keys()) button.toggleAttribute(COLLAPSED, collapsed);
-    return [...this.buttons.keys()].every((button) => fits(button, this.element));
+  private layOut(collapsed: boolean): { fits: boolean; inside: boolean } {
+    const buttons = [...this.buttons.keys()];
+    for (const button of buttons) button.toggleAttribute(COLLAPSED, collapsed);
+    return {
+      fits: buttons.every((button) => fits(button, this.element)),
+      inside: buttons.every(isInside),
+    };
   }
 
   private measure() {
     // A hidden row (a closed tab) keeps its state; the observer reports when it shows.
     if (this.buttons.size === 0 || this.element.getBoundingClientRect().width === 0) return;
-    let collapsed = !this.fits(false);
-    // In a row nobody marked, the text goes only where that makes room.
-    if (collapsed && !this.fits(true) && !this.element.hasAttribute('data-action-row')) {
-      this.fits(false);
-      collapsed = false;
+    const text = this.layOut(false);
+    let collapsed = !text.fits || !text.inside;
+    if (collapsed) {
+      const icon = this.layOut(true);
+      // In a row nobody marked, the text goes only where that makes room: for the row, or for the
+      // button itself beside a neighbour that is too wide on its own.
+      const helps = (!text.fits && icon.fits) || (!text.inside && icon.inside);
+      if (!helps && !this.element.hasAttribute('data-action-row')) {
+        this.layOut(false);
+        collapsed = false;
+      }
     }
     for (const onChange of this.buttons.values()) onChange(collapsed);
   }

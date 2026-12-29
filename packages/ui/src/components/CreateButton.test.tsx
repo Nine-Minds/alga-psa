@@ -103,6 +103,57 @@ describe('CreateButton', () => {
     expect(collapsed()).toEqual([false, false, false]);
   });
 
+  describe('in a row nobody marked', () => {
+    // The card is as wide as `room`; what stands in it starts at its left edge.
+    const layOut = (widthOf: (element: Element) => number) => {
+      vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+        return new DOMRect(0, 0, widthOf(this), 36);
+      });
+      vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (this: HTMLElement) {
+        return widthOf(this);
+      });
+    };
+    const buttonWidth = (button: Element) => (button.hasAttribute('data-create-collapsed') ? 36 : 120);
+    const isCollapsed = () => screen.getByRole('button', { name: 'New board' }).hasAttribute('data-create-collapsed');
+
+    it('collapses where the row grows with the button past the card around it', async () => {
+      layOut((element) => (element.querySelector('h3') || element.tagName === 'H3' ? room : buttonWidth(screen.getByRole('button'))));
+      render(<div><h3>No boards yet</h3><div><CreateButton id="new-board" label="New board" /></div></div>);
+      await resize(110);
+      expect(isCollapsed()).toBe(true);
+      await resize(200);
+      expect(isCollapsed()).toBe(false);
+    });
+
+    it('collapses beside a neighbour that is too wide on its own', async () => {
+      layOut((element) => (element.id === 'new-board' ? buttonWidth(element) : element.id === 'import' ? 170 : room));
+      vi.spyOn(Element.prototype, 'scrollWidth', 'get').mockImplementation(function (this: Element) {
+        return this.id === 'row' ? Math.max(room, 170) : 0;
+      });
+      render(
+        <div id="row" style={{ display: 'flex', flexWrap: 'wrap' }}>
+          <CreateButton id="new-board" label="New board" />
+          <button id="import" type="button">Import standard boards</button>
+        </div>,
+      );
+      await resize(80);
+      expect(isCollapsed()).toBe(true);
+      await resize(140); // the neighbour still sticks out, but the text has room
+      expect(isCollapsed()).toBe(false);
+    });
+
+    it('keeps its text in a sideways scroller, however wide the content is', async () => {
+      layOut((element) => (element.id === 'scroller' ? room : element.id === 'new-board' ? buttonWidth(element) : 900));
+      render(
+        <div id="scroller" style={{ overflowX: 'auto' }}>
+          <div><CreateButton id="new-board" label="New board" /></div>
+        </div>,
+      );
+      await resize(80);
+      expect(isCollapsed()).toBe(false);
+    });
+  });
+
   it('is a link with an href', () => {
     render(<CreateButton id="new-template" label="New template" href="/msp/tickets/templates/new" />);
     const link = screen.getByRole('link', { name: 'New template' });
