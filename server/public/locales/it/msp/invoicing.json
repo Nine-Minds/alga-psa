@@ -827,7 +827,7 @@
     }
   },
   "billingCycles": {
-    "description": "Le pianificazioni di fatturazione cliente definiscono le finestre di fatturazione per le righe ricorrenti che fatturano in base alla pianificazione di fatturazione cliente. Le linee contratto-anniversario possono seguire la propria cadenza e non sono qui previste in anteprima.",
+    "description": "Le pianificazioni di fatturazione cliente definiscono le finestre di fatturazione per le righe ricorrenti che fatturano in base alla pianificazione di fatturazione cliente. Un profilo di fatturazione può avere un proprio ciclo; questo elenco mostra quello con cui viene fatturato il profilo predefinito del cliente. Le linee contratto-anniversario possono seguire la propria cadenza e non sono qui previste in anteprima.",
     "searchPlaceholder": "Cerca clienti...",
     "dateRange": "Intervallo di date del ciclo di fatturazione",
     "search": "Cerca",

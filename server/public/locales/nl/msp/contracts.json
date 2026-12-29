@@ -445,8 +445,7 @@
         "po_number": "Inkoopordernummer",
         "currency": "Valuta",
         "cadence": "Factureringsfrequentie",
-        "profile_billing_cycle": "Factureringscyclus van het profiel",
-        "profile_billing_cycle_unapplied": "Factureringscyclus van het profiel (nog niet toegepast)"
+        "profile_billing_cycle": "Factureringscyclus van het profiel"
       },
       "warnings": {
         "inactiveProfile": "{{name}} is inactief. Kosten blijven eraan toegewezen, maar worden gefactureerd op het standaardprofiel met de betalingsvoorwaarden daarvan.",
@@ -672,7 +671,7 @@
       "failedToResetRate": "Kan het regeltarief niet opnieuw instellen",
       "protectedStartDate": "De startdatum moet op of vóór {{boundary}} liggen om beschermde servicehistorie mee te nemen.",
       "protectedEndDate": "De einddatum moet op of na {{boundary}} liggen om beschermde servicehistorie mee te nemen.",
-      "protectedCadenceOwner": "Deze contractregel is al gefactureerd of vastgezet, dus het schema waarop deze factureert kan niet wijzigen. De facturatiefrequentie kan nog wel worden bevestigd als de facturatieperiode van de klant.",
+      "protectedCadenceOwner": "Deze contractregel is al gefactureerd of vastgezet, dus het schema waarop deze factureert kan niet wijzigen. De facturatiefrequentie kan nog wel worden bevestigd als de facturatiecyclus waarop de regel factureert.",
       "cannotEditWithInvoices": "Kan contractregel niet bewerken: dit contract heeft bijbehorende facturen. Contractregels kunnen niet worden bewerkt zodra facturen zijn gegenereerd.",
       "reloadLatest": "Laatste versie laden"
     },
@@ -2301,7 +2300,7 @@
       "internalNotes": "Deze notities blijven bij het sjabloon om context te bieden wanneer teamleden het gebruiken.",
       "billingFrequency": "Bepaalt de standaardcadans wanneer het sjabloon wordt toegepast. Deze kan per klant nog worden aangepast.",
       "currency": "Tarieven die in deze wizard worden ingevoerd, zijn in deze valuta. Prijzen in andere valuta kunt u daarna aan de sjabloon toevoegen. Bedragen worden nooit omgerekend.",
-      "billingFrequencyFollowsClient": "Regels die op het facturatieschema van de klant worden gefactureerd, volgen in plaats daarvan de facturatiecyclus van die klant; hun tarief wordt eenmaal per facturatieperiode van de klant in rekening gebracht.",
+      "billingFrequencyFollowsClient": "Regels die op het facturatieschema van de klant worden gefactureerd, volgen in plaats daarvan de facturatiecyclus van die klant, of die van hun facturatieprofiel als dat een eigen cyclus heeft; hun tarief wordt eenmaal per facturatieperiode in rekening gebracht.",
       "billingFrequencyContractCadence": "Geldt wanneer regels op de eigen cadans van het contract worden gefactureerd."
     }
   },
@@ -2545,7 +2544,7 @@
       "client": {
         "label": "Facturatieschema klant",
         "summary": "Serviceperioden en factuurvensters blijven afgestemd op het facturatieschema van de klant.",
-        "summaryWithCycle": "Serviceperioden en factuurvensters volgen het facturatieschema van de klant ({{cycle}}); het tarief wordt eenmaal per {{cycle}} periode in rekening gebracht."
+        "summaryWithCycle": "Serviceperioden en factuurvensters volgen de facturatiecyclus van de regel ({{cycle}}); het tarief wordt eenmaal per {{cycle}} periode in rekening gebracht."
       }
     },
     "billingTiming": {
@@ -2715,8 +2714,8 @@
     "runBar": {
       "blocked": "Simulatie niet mogelijk",
       "compareToggle": "Wijzigingen ten opzichte van het huidige contract tonen",
-      "horizonOption": "{{count}} factureringsperioden van de klant",
-      "lastRun": "Simulatie actueel · {{count}} factureringsperioden van de klant",
+      "horizonOption": "{{count}} factureringsperioden",
+      "lastRun": "Simulatie actueel · {{count}} factureringsperioden",
       "neverRun": "Nog niet gesimuleerd",
       "simulate": "Simuleren",
       "simulating": "Simuleren…",
@@ -3022,9 +3021,9 @@
       "advance": "Vooraf gefactureerd volgens het contractritme: de eerste factuur is beschikbaar vanaf {{date}}, de startdatum van het contract."
     },
     "client": {
-      "arrears": "Achteraf gefactureerd volgens het factureringsschema van de klant: de eerste factuur is beschikbaar op {{date}}, wanneer de factureringsperiode van de klant die de startdatum bevat eindigt.",
-      "arrearsPartial": "Achteraf gefactureerd volgens het factureringsschema van de klant: de eerste factuur is beschikbaar op {{date}}, wanneer de factureringsperiode van de klant die de startdatum bevat ({{cycleStart}} – {{cycleEnd}}) eindigt. Omdat de startdatum midden in die periode valt, dekt de eerste factuur alleen {{periodStart}} – {{periodEnd}}.",
-      "advance": "Vooraf gefactureerd volgens het factureringsschema van de klant: de eerste factuur is beschikbaar vanaf {{date}}, het begin van de factureringsperiode van de klant waarin de contractstartdatum valt."
+      "arrears": "Achteraf gefactureerd volgens het factureringsschema van de klant: de eerste factuur is beschikbaar op {{date}}, wanneer de factureringsperiode die de startdatum bevat eindigt.",
+      "arrearsPartial": "Achteraf gefactureerd volgens het factureringsschema van de klant: de eerste factuur is beschikbaar op {{date}}, wanneer de factureringsperiode die de startdatum bevat ({{cycleStart}} – {{cycleEnd}}) eindigt. Omdat de startdatum midden in die periode valt, dekt de eerste factuur alleen {{periodStart}} – {{periodEnd}}.",
+      "advance": "Vooraf gefactureerd volgens het factureringsschema van de klant: de eerste factuur is beschikbaar vanaf {{date}}, het begin van de factureringsperiode waarin de contractstartdatum valt."
     }
   },
   "wizardCreated": {
@@ -3268,21 +3267,21 @@
     "unknownCycle": "het facturatieschema van de klant",
     "cycleUnavailable": "Het facturatieschema van deze klant kon niet worden gelezen, waardoor regels die het volgen hier niet kunnen worden opgeslagen. Hiervoor zijn leesrechten voor de facturatie van deze klant nodig — vraag een beheerder hierom en probeer het daarna opnieuw.",
     "clientUnassigned": "Deze regel volgt het facturatieschema van de klant, maar er is nog geen klant aan dit contract toegewezen, dus er is geen schema om op te factureren. Wijs een klant toe of stel \"Cadanseigenaar\" in op \"Contractverjaardag\" om een factuurfrequentie voor deze regel te kiezen.",
-    "perClientPeriodWithCycle": "per facturatieperiode van de klant ({{cycle}})",
-    "perClientPeriod": "per facturatieperiode van de klant",
-    "billedPerClientPeriod": "Wordt eenmaal per facturatieperiode van de klant ({{cycle}}) gefactureerd.",
-    "confirmOnlyOption": "Bevestig het tarief per klantperiode om deze markering te verwijderen.",
+    "perClientPeriodWithCycle": "per facturatieperiode ({{cycle}})",
+    "perClientPeriod": "per facturatieperiode",
+    "billedPerClientPeriod": "Wordt eenmaal per facturatieperiode ({{cycle}}) gefactureerd.",
+    "confirmOnlyOption": "Bevestig het tarief per facturatieperiode om deze markering te verwijderen.",
     "contractCadenceLockedByHistory": "Deze regel is al gefactureerd en kan daarom niet overgaan naar het eigen schema van het contract — dat zou veranderen hoe toekomstige periodes worden gefactureerd.",
-    "confirmPerClientPeriod": "Bevestigen dat het tarief per facturatieperiode van de klant ({{cycle}}) geldt",
+    "confirmPerClientPeriod": "Bevestigen dat het tarief per facturatieperiode ({{cycle}}) geldt",
     "intent": {
-      "choiceRequired": "Deze regel wordt gefactureerd volgens het factuurschema van de klant ({{cycle}}), dus het tarief wordt eenmaal per {{cycle}} periode in rekening gebracht en een frequentie van {{frequency}} zou worden genegeerd. Prijs de regel per {{cycle}} periode of zet hem op het eigen schema van het contract om {{frequency}} te factureren.",
-      "unsupported": "Een frequentie van {{frequency}} kan hier niet worden gefactureerd: het factuurschema van de klant is {{cycle}} en het eigen schema van het contract ondersteunt alleen {{supported}}. Prijs de regel per {{cycle}} periode of wijzig het factuurschema van de klant."
+      "choiceRequired": "De facturatiecyclus van deze regel is {{cycle}}, dus het tarief wordt eenmaal per {{cycle}} periode in rekening gebracht en een frequentie van {{frequency}} zou worden genegeerd. Prijs de regel per {{cycle}} periode of zet hem op het eigen schema van het contract om {{frequency}} te factureren.",
+      "unsupported": "Een frequentie van {{frequency}} kan hier niet worden gefactureerd: de facturatiecyclus van deze regel is {{cycle}} en het eigen schema van het contract ondersteunt alleen {{supported}}. Prijs de regel per {{cycle}} periode of wijzig die facturatiecyclus."
     },
     "contractCadenceFrequencyHint": "De regel wordt met deze frequentie gefactureerd volgens het eigen schema van het contract.",
-    "draftFrequencyPrompt": "Dit concept is opgeslagen met {{frequency}} regels, maar {{client}} factureert {{cycle}}. Kies wat deze regels factureren voordat u afrondt.",
+    "draftFrequencyPrompt": "Dit concept is opgeslagen met {{frequency}} regels, maar voor {{client}} factureren deze regels nu {{cycle}}. Kies wat deze regels factureren voordat u afrondt.",
     "draftFollowClientSchedule": "Elke {{cycle}} periode factureren volgens het factuurschema van de klant",
     "draftKeepOwnFrequency": "{{frequency}} facturering volgens het eigen schema van het contract behouden",
-    "draftFrequencyUnanswered": "Kies wat de {{frequency}} regels factureren op het factuurschema van de klant ({{cycle}}).",
+    "draftFrequencyUnanswered": "Kies wat de {{frequency}} regels factureren op de facturatiecyclus ({{cycle}}).",
     "draftClientFallback": "deze klant",
     "followsClientScheduleUnknownCycle": "Regels volgen het facturatieschema van de klant.",
     "selectFrequencyPlaceholder": "Selecteer de factuurfrequentie",
@@ -3291,7 +3290,9 @@
     "contractCadenceNotSchedulable": "Het eigen schema van het contract kan {{frequency}} niet factureren; het ondersteunt alleen {{supported}}. Kies een ondersteunde frequentie voor deze regel.",
     "contractCadenceLinesBill": "Regels worden {{frequency}} gefactureerd volgens het eigen schema van het contract.",
     "contractCadenceLinesMixed": "Regels worden gefactureerd volgens hun eigen schema's, die per regel worden ingesteld.",
-    "pointerContractLineFrequency": "Om dit te wijzigen, opent u het tabblad Contractregels en stelt u de frequentie op de regel in."
+    "pointerContractLineFrequency": "Om dit te wijzigen, opent u het tabblad Contractregels en stelt u de frequentie op de regel in.",
+    "followsBillingProfile": "Regels volgen de facturatiecyclus van hun facturatieprofiel ({{cycle}}).",
+    "followsSeveralBillingProfiles": "Regels volgen de facturatiecycli van hun facturatieprofielen, die bij elke regel staan."
   },
   "divergentPresetFrequency": {
     "contractCadenceWithRate": "Factureer het pakket van {{rate}} {{frequency}} volgens het eigen contractschema",

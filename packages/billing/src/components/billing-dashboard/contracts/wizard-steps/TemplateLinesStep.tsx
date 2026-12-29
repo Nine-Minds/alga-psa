@@ -56,6 +56,8 @@ interface TemplateLinesStepProps {
   loadError: string | null;
   edits: ClientTemplateLineEditInput[];
   onChange: (edits: ClientTemplateLineEditInput[]) => void;
+  /** The view's billing cycle is the billing profile's own, not the client's. */
+  fromBillingProfile?: boolean;
 }
 
 /**
@@ -93,7 +95,7 @@ function useFormatTemplateLineTiming() {
       : t('wizardReview.billingTiming.arrears', { defaultValue: 'In arrears' });
 }
 
-export function TemplateLinesStep({ view, isLoading, loadError, edits, onChange }: TemplateLinesStepProps) {
+export function TemplateLinesStep({ view, isLoading, loadError, edits, onChange, fromBillingProfile }: TemplateLinesStepProps) {
   const { t } = useTranslation('msp/contracts');
 
   if (isLoading) {
@@ -118,17 +120,16 @@ export function TemplateLinesStep({ view, isLoading, loadError, edits, onChange 
     );
   }
 
-  return <TemplateLinesBody view={view} edits={edits} onChange={onChange} />;
+  return <TemplateLinesBody view={view} edits={edits} onChange={onChange} fromBillingProfile={fromBillingProfile} />;
 }
 
 function TemplateLinesBody({
   view,
   edits,
   onChange,
-}: {
+  fromBillingProfile = false,
+}: Pick<TemplateLinesStepProps, 'edits' | 'onChange' | 'fromBillingProfile'> & {
   view: ClientTemplateLinesView;
-  edits: ClientTemplateLineEditInput[];
-  onChange: (edits: ClientTemplateLineEditInput[]) => void;
 }) {
   const { t } = useTranslation('msp/contracts');
   const frequencyOptions = useBillingFrequencyOptions();
@@ -360,14 +361,20 @@ function TemplateLinesBody({
                     </p>
                   ) : cadenceIntent?.status === 'choice-required' ? (
                     <p className="text-sm text-[rgb(var(--color-text-600))]">
-                      {t('clientCadenceFrequency.followsClientSchedule', {
-                        defaultValue: "Lines follow the client's billing schedule ({{cycle}}).",
-                        cycle: formatCadenceName(cadenceIntent.clientCycle),
-                      })}
+                      {fromBillingProfile
+                        ? t('clientCadenceFrequency.followsBillingProfile', {
+                            defaultValue: "Lines follow their billing profile's billing cycle ({{cycle}}).",
+                            cycle: formatCadenceName(cadenceIntent.clientCycle),
+                          })
+                        : t('clientCadenceFrequency.followsClientSchedule', {
+                            defaultValue: "Lines follow the client's billing schedule ({{cycle}}).",
+                            cycle: formatCadenceName(cadenceIntent.clientCycle),
+                          })}
                     </p>
                   ) : (
                     <ClientCadenceFrequencyNotice
                       clientBillingCycle={view.client_billing_cycle}
+                      fromBillingProfile={fromBillingProfile}
                       pointerTarget="contract-lines-tab"
                       automationId={`tpl-line-client-cadence-${lineId}`}
                     />

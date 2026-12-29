@@ -17,7 +17,7 @@ import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { ContractWizardData } from '../ContractWizard';
 import { BillingTimingField } from '../BillingTimingField';
 import { getClientByIdForBilling } from '@alga-psa/billing/actions/billingClientsActions';
-import type { UseBillingClientResult } from '../../../../hooks/useBillingClient';
+import { billsOnProfileCycle, lineBillingCycleOf, type UseBillingClientResult } from '../../../../hooks/useBillingClient';
 import { CURRENCY_OPTIONS, currencyFractionDigits } from '@alga-psa/core';
 import { isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import {
@@ -176,7 +176,7 @@ export function ContractBasicsStep({
   // contract's frequency IS the client's cycle. The state is kept in step with
   // the client by ContractWizard so the lookup survives step navigation.
   const followsClientSchedule = (data.cadence_owner ?? 'client') === 'client';
-  const clientBillingCycle = summaryClient?.billing_cycle ?? null;
+  const clientBillingCycle = lineBillingCycleOf(summaryClient);
   // Dropping the authored frequencies leaves the submission with nothing to
   // request, so each line is written with the cycle the engine bills on.
   const clearedLineFrequencies: Partial<ContractWizardData> = clearDraftLineFrequencies(data);
@@ -376,6 +376,7 @@ export function ContractBasicsStep({
       {followsClientSchedule ? (
         <ClientCadenceFrequencyNotice
           clientBillingCycle={clientBillingCycle}
+          fromBillingProfile={billsOnProfileCycle(summaryClient)}
           automationId="contract-basics-client-cadence-frequency"
         />
       ) : (

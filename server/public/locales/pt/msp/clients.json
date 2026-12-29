@@ -904,6 +904,12 @@
     "reviewing": "Verificando impacto...",
     "confirmSave": "Confirme e salve",
     "reviewChanges": "Revise as alterações",
+    "profileCycles": {
+      "default": "O perfil de faturamento padrão é faturado no seu próprio ciclo ({{cycle}}). Este cronograma se aplica aos perfis de faturamento sem ciclo próprio.",
+      "separate": "Os encargos na fatura do perfil de faturamento «{{name}}» seguem o ciclo desse perfil ({{cycle}}).",
+      "others": "Os demais encargos recorrentes são faturados neste cronograma.",
+      "contractAnniversary": "Os encargos no aniversário do contrato são faturados nas suas próprias datas."
+    },
     "impact": {
       "title": "Revise antes de se inscrever",
       "periods": "Os próximos períodos de cobrança de {{count}} nas linhas de contrato {{lines}} serão reconstruídos para corresponder ao novo cronograma.",
@@ -2141,12 +2147,19 @@
       "bankAccount": "Conta bancária"
     },
     "cardExpiry": ", expira em {{month}}/{{year}}",
-    "legacyPaymentTerms": "«{{value}}» não é uma condição de pagamento reconhecida e nunca foi aplicada. Será removida ao guardar.",
+    "legacyPaymentTerms": "«{{value}}» não é uma condição de pagamento reconhecida e nunca foi aplicada. Será removida ao salvar.",
+    "billingCycleHint": "As linhas de contrato faturadas neste perfil cobram sua tarifa uma vez por ciclo. Aplica-se quando o perfil fatura separadamente ou é o padrão.",
+    "legacyBillingCycle": "«{{value}}» não é um ciclo de faturamento reconhecido e nunca foi aplicado. Será removido ao salvar.",
     "cardOnFile": "{{type}} com final {{last4}}{{expiry}}",
     "tenantDefaultValue": "Padrão do inquilino: {{value}}",
     "usingClientCopyList": "A lista do cliente está em uso. Adicione alguém aqui para usar uma lista separada para este perfil.",
     "noInvoiceCopies": "Não enviar cópias para este perfil",
-    "noInvoiceCopiesHint": "As faturas deste perfil vão apenas para o destinatário principal. Salvar esvazia a lista deste perfil."
+    "noInvoiceCopiesHint": "As faturas deste perfil vão apenas para o destinatário principal. Salvar esvazia a lista deste perfil.",
+    "cadenceImpact": {
+      "lines": "{{count}} linha(s) de contrato mudarão de ciclo de faturamento: antes {{previousCycle}}, agora {{cycle}}.",
+      "perPeriodRates": "{{count}} delas cobram uma tarifa por período. A tarifa não é proporcional: cada uma passará a cobrar o valor integral a cada período {{cycle}}.",
+      "shortFirstPeriod": "{{count}} linha(s) de contrato terão um primeiro período mais curto com a tarifa integral. O primeiro é {{start}} – {{end}}."
+    }
   },
   "invoiceCopyRecipients": {
     "label": "Enviar faturas também para",
@@ -2352,7 +2365,12 @@
       "selectionNotThisClient": "Um dos perfis de faturamento selecionados não pertence a este cliente.",
       "ignoredPaymentTerm": "O prazo de pagamento desconhecido «{{value}}» foi ignorado.",
       "invalidPaymentTerms": "Escolha um dos prazos de pagamento listados.",
-      "invalidPaymentMethod": "Escolha um dos métodos de pagamento listados."
+      "invalidPaymentMethod": "Escolha um dos métodos de pagamento listados.",
+      "invalidBillToLocation": "O local de cobrança não pertence a este cliente.",
+      "invalidBillingContact": "O contato de faturamento não pertence a este cliente.",
+      "invalidInvoiceTemplate": "Esse modelo de fatura não existe.",
+      "defaultCannotBeUnset": "Um cliente deve sempre ter um perfil de faturamento padrão. Defina outro perfil como padrão.",
+      "invalidBillingCycle": "Escolha um dos ciclos de faturamento listados."
     },
     "clientMerge": {
       "blocked": "Não é possível concluir esta mesclagem.",
@@ -2473,7 +2491,7 @@
     "seesTicketsColumn": "Vê os chamados do perfil",
     "noContacts": "Este cliente não tem contatos.",
     "noProfile": "Sem perfil",
-    "contractsDescription": "Transferir um contrato com as datas originais não altera nenhum período de faturamento. A virada encerra o contrato no cliente antigo e inicia uma cópia no cliente de destino a partir da data escolhida.",
+    "contractsDescription": "A virada encerra o contrato no cliente antigo e inicia uma cópia no cliente de destino a partir da data escolhida. Os períodos de faturamento não mudam, a menos que uma linha de contrato mude de ciclo de faturamento, o que é mostrado aqui.",
     "noContracts": "Este cliente não tem contratos.",
     "unnamedContract": "Contrato",
     "openEnded": "sem prazo final",

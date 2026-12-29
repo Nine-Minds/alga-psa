@@ -857,7 +857,7 @@
     }
   },
   "billingCycles": {
-    "description": "Harmonogramy rozliczeń klienta definiują okna fakturowania dla wierszy cyklicznych, które wystawiają faktury zgodnie z harmonogramem rozliczeń klienta. Linie z okazji rocznicy kontraktu mogą przebiegać według własnego rytmu i nie są tutaj wyświetlane.",
+    "description": "Harmonogramy rozliczeń klienta definiują okna fakturowania dla wierszy cyklicznych, które wystawiają faktury zgodnie z harmonogramem rozliczeń klienta. Profil rozliczeniowy może mieć własny cykl; ta lista pokazuje cykl, w którym rozliczany jest domyślny profil klienta. Linie z okazji rocznicy kontraktu mogą przebiegać według własnego rytmu i nie są tutaj wyświetlane.",
     "searchPlaceholder": "Wyszukaj klientów...",
     "dateRange": "Zakres dat cyklu rozliczeniowego",
     "search": "Szukaj",

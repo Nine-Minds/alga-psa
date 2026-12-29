@@ -16,7 +16,7 @@ import {
   resolveCopiedClientCadenceFrequency,
   type DivergentFrequencyResolution,
 } from '@alga-psa/shared/billingClients/clientCadenceFrequencyRule';
-import { getOwnerClientBillingCycleForContract } from '@alga-psa/shared/billingClients/clientCadenceLineFrequency';
+import { getContractLineBillingCycle } from '@alga-psa/shared/billingClients/clientCadenceLineFrequency';
 import { lockTenantBilling } from '@alga-psa/shared/billingClients/billingMutationLock';
 import {
   assertContractClientScope,
@@ -297,7 +297,7 @@ async function assertNotReactivated(
 }
 
 /**
- * The owning client's cycle, authorized first. A caller narrowed to a portfolio
+ * The billing cycle a line of the contract bills on, authorized first. A caller narrowed to a portfolio
  * must not learn a hidden client's schedule from the frequency refusal that
  * quotes it. Callers hold the billing lock, because the contract wizard can
  * change the owner between the two reads.
@@ -307,10 +307,11 @@ async function readOwnerCycleInScope(
   tenant: string,
   user: Parameters<typeof assertContractClientScope>[2],
   contractId: string | null | undefined,
+  contractLineId?: string,
 ): Promise<string | null> {
   if (!contractId) return null;
   await assertContractClientScope(trx, tenant, user, contractId);
-  return getOwnerClientBillingCycleForContract(trx, tenant, contractId);
+  return getContractLineBillingCycle(trx, tenant, contractId, { contractLineId });
 }
 
 /**
@@ -347,7 +348,7 @@ async function resolveStoredLineCadenceColumns(
     // The refusal names that cycle, so the owning/assigned clients are
     // authorized before the calendar is read.
     clientBillingCycle: touchesCadence
-      ? await readOwnerCycleInScope(trx, tenant, user, existingLine?.contract_id)
+      ? await readOwnerCycleInScope(trx, tenant, user, existingLine?.contract_id, contractLineId)
       : null,
   });
   return {

@@ -904,6 +904,12 @@
     "reviewing": "Auswirkung wird geprüft …",
     "confirmSave": "Bestätigen und speichern",
     "reviewChanges": "Änderungen prüfen",
+    "profileCycles": {
+      "default": "Das Standard-Abrechnungsprofil wird in seinem eigenen Abrechnungszyklus abgerechnet ({{cycle}}). Dieser Abrechnungsplan gilt für Abrechnungsprofile ohne eigenen Zyklus.",
+      "separate": "Buchungen auf der Rechnung des Abrechnungsprofils „{{name}}“ folgen dem Zyklus dieses Profils ({{cycle}}).",
+      "others": "Andere wiederkehrende Buchungen werden nach diesem Abrechnungsplan fakturiert.",
+      "contractAnniversary": "Buchungen nach Vertragsjubiläum werden an ihren eigenen Terminen abgerechnet."
+    },
     "impact": {
       "title": "Vor dem Anwenden prüfen",
       "periods": "{{count}} bevorstehende(r) Abrechnungszeitraum/-räume über {{lines}} Vertragsposition(en) werden an den neuen Zeitplan angepasst.",
@@ -2192,11 +2198,18 @@
     },
     "cardExpiry": ", gültig bis {{month}}/{{year}}",
     "legacyPaymentTerms": "„{{value}}“ ist keine anerkannte Zahlungsbedingung und wurde nie angewendet. Beim Speichern wird sie gelöscht.",
+    "billingCycleHint": "Vertragspositionen, die über dieses Profil abgerechnet werden, berechnen ihren Satz einmal pro Zyklus. Gilt, wenn das Profil separat abrechnet oder das Standardprofil ist.",
+    "legacyBillingCycle": "„{{value}}“ ist kein anerkannter Abrechnungszyklus und wurde nie angewendet. Beim Speichern wird er gelöscht.",
     "cardOnFile": "{{type}} mit Endziffern {{last4}}{{expiry}}",
     "tenantDefaultValue": "Mandantenstandard: {{value}}",
     "usingClientCopyList": "Es gilt die Liste des Kunden. Fügen Sie hier jemanden hinzu, um für dieses Profil eine eigene Liste zu verwenden.",
     "noInvoiceCopies": "Für dieses Profil keine Kopien senden",
-    "noInvoiceCopiesHint": "Rechnungen dieses Profils gehen nur an den Hauptempfänger. Beim Speichern wird die Liste dieses Profils geleert."
+    "noInvoiceCopiesHint": "Rechnungen dieses Profils gehen nur an den Hauptempfänger. Beim Speichern wird die Liste dieses Profils geleert.",
+    "cadenceImpact": {
+      "lines": "Abrechnungszyklus wechselt bei {{count}} Vertragsposition(en): bisher {{previousCycle}}, künftig {{cycle}}.",
+      "perPeriodRates": "Davon berechnen {{count}} einen Satz pro Zeitraum. Der Satz wird nicht umgerechnet: Jede berechnet künftig ihren vollen Betrag in jedem {{cycle}} Zeitraum.",
+      "shortFirstPeriod": "{{count}} Vertragsposition(en) erhalten einen kürzeren ersten Zeitraum zum vollen Satz. Der erste ist {{start}} – {{end}}."
+    }
   },
   "invoiceCopyRecipients": {
     "label": "Rechnungen auch senden an",
@@ -2402,7 +2415,12 @@
       "selectionNotThisClient": "Eines der ausgewählten Abrechnungsprofile gehört nicht zu diesem Kunden.",
       "ignoredPaymentTerm": "Die unbekannte Zahlungsbedingung „{{value}}“ wurde ignoriert.",
       "invalidPaymentTerms": "Wählen Sie eine der aufgeführten Zahlungsbedingungen.",
-      "invalidPaymentMethod": "Wählen Sie eine der aufgeführten Zahlungsmethoden."
+      "invalidPaymentMethod": "Wählen Sie eine der aufgeführten Zahlungsmethoden.",
+      "invalidBillToLocation": "Der Rechnungsstandort gehört nicht zu diesem Kunden.",
+      "invalidBillingContact": "Der Rechnungskontakt gehört nicht zu diesem Kunden.",
+      "invalidInvoiceTemplate": "Diese Rechnungsvorlage existiert nicht.",
+      "defaultCannotBeUnset": "Ein Kunde muss immer ein Standard-Abrechnungsprofil haben. Legen Sie stattdessen ein anderes Profil als Standard fest.",
+      "invalidBillingCycle": "Wählen Sie einen der aufgeführten Abrechnungszyklen."
     },
     "clientMerge": {
       "blocked": "Diese Zusammenführung kann nicht abgeschlossen werden.",
@@ -2473,7 +2491,7 @@
     "seesTicketsColumn": "Sieht Profil-Tickets",
     "noContacts": "Dieser Kunde hat keine Kontakte.",
     "noProfile": "Kein Profil",
-    "contractsDescription": "Wird ein Vertrag mit seinen ursprünglichen Daten übernommen, ändert sich kein Abrechnungszeitraum. Bei einem Stichtagswechsel endet der Vertrag beim bisherigen Kunden und eine Kopie beginnt beim Zielkunden ab dem gewählten Datum.",
+    "contractsDescription": "Bei einem Stichtagswechsel endet der Vertrag beim bisherigen Kunden und eine Kopie beginnt beim Zielkunden ab dem gewählten Datum. Die Abrechnungszeiträume bleiben unverändert, außer wenn eine Vertragsposition ihren Abrechnungszyklus wechselt. Das wird hier angezeigt.",
     "noContracts": "Dieser Kunde hat keine Verträge.",
     "unnamedContract": "Vertrag",
     "openEnded": "unbefristet",

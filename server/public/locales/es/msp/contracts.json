@@ -445,8 +445,7 @@
         "po_number": "Número de orden de compra",
         "currency": "Moneda",
         "cadence": "Frecuencia de facturación",
-        "profile_billing_cycle": "Ciclo de facturación del perfil",
-        "profile_billing_cycle_unapplied": "Ciclo de facturación del perfil (aún no aplicado)"
+        "profile_billing_cycle": "Ciclo de facturación del perfil"
       },
       "warnings": {
         "inactiveProfile": "{{name}} está inactivo. Los cargos siguen atribuidos a él, pero se facturan en el perfil predeterminado con sus condiciones de pago.",
@@ -672,7 +671,7 @@
       "failedToResetRate": "No se pudo restablecer el precio de la línea",
       "protectedStartDate": "La fecha de inicio debe ser el {{boundary}} o anterior para incluir el historial protegido.",
       "protectedEndDate": "La fecha de fin debe ser el {{boundary}} o posterior para incluir el historial protegido.",
-      "protectedCadenceOwner": "Esta línea de contrato ya se ha facturado o bloqueado, por lo que no se puede cambiar el calendario según el que se factura. Su frecuencia de facturación todavía se puede confirmar como el período de facturación del cliente.",
+      "protectedCadenceOwner": "Esta línea de contrato ya se ha facturado o bloqueado, por lo que no se puede cambiar el calendario según el que se factura. Su frecuencia de facturación todavía se puede confirmar como el ciclo de facturación con el que se factura.",
       "cannotEditWithInvoices": "No se puede editar la línea de contrato: este contrato tiene facturas asociadas. Las líneas de contrato no se pueden editar una vez que se han generado facturas.",
       "reloadLatest": "Cargar la última versión"
     },
@@ -2301,7 +2300,7 @@
       "internalNotes": "Estas notas permanecen con la plantilla para proporcionar contexto cuando los compañeros de equipo la utilicen.",
       "billingFrequency": "Establece la cadencia predeterminada cuando se aplica la plantilla. Aún se puede ajustar por cliente.",
       "currency": "Las tarifas introducidas en este asistente están en esta moneda. Después se pueden añadir a la plantilla precios en otras monedas. Los importes nunca se convierten.",
-      "billingFrequencyFollowsClient": "Las líneas que se facturan según el calendario de facturación del cliente siguen el ciclo de facturación de ese cliente; su tarifa se cobra una vez por período de facturación del cliente.",
+      "billingFrequencyFollowsClient": "Las líneas que se facturan según el calendario de facturación del cliente siguen el ciclo de facturación de ese cliente, o el de su perfil de facturación si tiene uno propio; su tarifa se cobra una vez por período de facturación.",
       "billingFrequencyContractCadence": "Se aplica cuando las líneas se facturan con la cadencia propia del contrato."
     }
   },
@@ -2545,7 +2544,7 @@
       "client": {
         "label": "Calendario de facturación del cliente",
         "summary": "Los períodos de servicio y las ventanas de facturación permanecen alineados con el calendario de facturación del cliente.",
-        "summaryWithCycle": "Los períodos de servicio y las ventanas de facturación siguen el calendario de facturación del cliente ({{cycle}}); la tarifa se cobra una vez por período {{cycle}}."
+        "summaryWithCycle": "Los períodos de servicio y las ventanas de facturación siguen el ciclo de facturación de la línea ({{cycle}}); la tarifa se cobra una vez por período {{cycle}}."
       }
     },
     "billingTiming": {
@@ -2715,8 +2714,8 @@
     "runBar": {
       "blocked": "No se puede simular",
       "compareToggle": "Mostrar cambios respecto al contrato actual",
-      "horizonOption": "{{count}} períodos de facturación del cliente",
-      "lastRun": "Simulación al día · {{count}} períodos de facturación del cliente",
+      "horizonOption": "{{count}} períodos de facturación",
+      "lastRun": "Simulación al día · {{count}} períodos de facturación",
       "neverRun": "Aún no simulado",
       "simulate": "Simular",
       "simulating": "Simulando…",
@@ -3022,9 +3021,9 @@
       "advance": "Facturada por anticipado según el ciclo del contrato: la primera factura está disponible desde el {{date}}, la fecha de inicio del contrato."
     },
     "client": {
-      "arrears": "Facturada a plazo vencido según el calendario de facturación del cliente: la primera factura estará disponible el {{date}}, cuando termine el período de facturación del cliente que contiene la fecha de inicio.",
-      "arrearsPartial": "Facturada a plazo vencido según el calendario de facturación del cliente: la primera factura estará disponible el {{date}}, cuando termine el período de facturación del cliente que contiene la fecha de inicio ({{cycleStart}} – {{cycleEnd}}). Como la fecha de inicio cae a mitad de ese período, la primera factura cubre solo {{periodStart}} – {{periodEnd}}.",
-      "advance": "Facturada por anticipado según el calendario de facturación del cliente: la primera factura está disponible desde el {{date}}, el inicio del período de facturación del cliente que incluye la fecha de inicio del contrato."
+      "arrears": "Facturada a plazo vencido según el calendario de facturación del cliente: la primera factura estará disponible el {{date}}, cuando termine el período de facturación que contiene la fecha de inicio.",
+      "arrearsPartial": "Facturada a plazo vencido según el calendario de facturación del cliente: la primera factura estará disponible el {{date}}, cuando termine el período de facturación que contiene la fecha de inicio ({{cycleStart}} – {{cycleEnd}}). Como la fecha de inicio cae a mitad de ese período, la primera factura cubre solo {{periodStart}} – {{periodEnd}}.",
+      "advance": "Facturada por anticipado según el calendario de facturación del cliente: la primera factura está disponible desde el {{date}}, el inicio del período de facturación que incluye la fecha de inicio del contrato."
     }
   },
   "wizardCreated": {
@@ -3268,21 +3267,21 @@
     "unknownCycle": "el calendario de facturación del cliente",
     "cycleUnavailable": "No se pudo leer el calendario de facturación de este cliente, por lo que las líneas que lo siguen no se pueden guardar aquí. Se necesita acceso de lectura de facturación para este cliente: solicítelo a un administrador e inténtelo de nuevo.",
     "clientUnassigned": "Esta línea sigue el calendario de facturación del cliente, pero todavía no hay ningún cliente asignado a este contrato, por lo que no hay calendario con el que facturar. Asigne un cliente o establezca «Propietario de la cadencia» en «Aniversario del contrato» para elegir una frecuencia de facturación para esta línea.",
-    "perClientPeriodWithCycle": "por período de facturación del cliente ({{cycle}})",
-    "perClientPeriod": "por período de facturación del cliente",
-    "billedPerClientPeriod": "Se factura una vez por período de facturación del cliente ({{cycle}}).",
-    "confirmOnlyOption": "Confirme la tarifa por período del cliente para quitar esta marca.",
+    "perClientPeriodWithCycle": "por período de facturación ({{cycle}})",
+    "perClientPeriod": "por período de facturación",
+    "billedPerClientPeriod": "Se factura una vez por período de facturación ({{cycle}}).",
+    "confirmOnlyOption": "Confirme la tarifa por período de facturación para quitar esta marca.",
     "contractCadenceLockedByHistory": "Esta línea ya se ha facturado, por lo que no puede pasar al calendario propio del contrato: eso cambiaría la facturación de sus períodos futuros.",
-    "confirmPerClientPeriod": "Confirmar que la tarifa es por período de facturación del cliente ({{cycle}})",
+    "confirmPerClientPeriod": "Confirmar que la tarifa es por período de facturación ({{cycle}})",
     "intent": {
-      "choiceRequired": "Esta línea se factura según el calendario de facturación del cliente ({{cycle}}), por lo que su tarifa se cobra una vez por periodo {{cycle}} y una frecuencia {{frequency}} se ignoraría. Fije el precio de la línea por periodo {{cycle}} o cámbiela al calendario propio del contrato para facturar {{frequency}}.",
-      "unsupported": "Una frecuencia {{frequency}} no se puede facturar aquí: el calendario de facturación del cliente es {{cycle}} y el calendario propio del contrato solo admite {{supported}}. Fije el precio de la línea por periodo {{cycle}} o cambie el calendario de facturación del cliente."
+      "choiceRequired": "El ciclo de facturación de esta línea es {{cycle}}, por lo que su tarifa se cobra una vez por periodo {{cycle}} y una frecuencia {{frequency}} se ignoraría. Fije el precio de la línea por periodo {{cycle}} o cámbiela al calendario propio del contrato para facturar {{frequency}}.",
+      "unsupported": "Una frecuencia {{frequency}} no se puede facturar aquí: el ciclo de facturación de esta línea es {{cycle}} y el calendario propio del contrato solo admite {{supported}}. Fije el precio de la línea por periodo {{cycle}} o cambie ese ciclo de facturación."
     },
     "contractCadenceFrequencyHint": "La línea se factura según el calendario propio del contrato con esta frecuencia.",
-    "draftFrequencyPrompt": "Este borrador se guardó con líneas {{frequency}}, pero {{client}} factura {{cycle}}. Elija qué facturan estas líneas antes de finalizar.",
+    "draftFrequencyPrompt": "Este borrador se guardó con líneas {{frequency}}, pero para {{client}} estas líneas ahora siguen el ciclo {{cycle}}. Elija qué facturan estas líneas antes de finalizar.",
     "draftFollowClientSchedule": "Facturar cada periodo {{cycle}} según el calendario de facturación del cliente",
     "draftKeepOwnFrequency": "Mantener la facturación {{frequency}} según el calendario propio del contrato",
-    "draftFrequencyUnanswered": "Elija qué facturan las líneas {{frequency}} en el calendario de facturación del cliente ({{cycle}}).",
+    "draftFrequencyUnanswered": "Elija qué facturan las líneas {{frequency}} en el ciclo de facturación ({{cycle}}).",
     "draftClientFallback": "este cliente",
     "followsClientScheduleUnknownCycle": "Las líneas siguen el plan de facturación del cliente.",
     "selectFrequencyPlaceholder": "Seleccione la frecuencia de facturación",
@@ -3291,7 +3290,9 @@
     "contractCadenceNotSchedulable": "El calendario propio del contrato no puede facturar {{frequency}}; solo admite {{supported}}. Elija una frecuencia admitida para esta línea.",
     "contractCadenceLinesBill": "Las líneas se facturan {{frequency}} según el calendario propio del contrato.",
     "contractCadenceLinesMixed": "Las líneas se facturan según sus propios calendarios, definidos en cada línea.",
-    "pointerContractLineFrequency": "Para cambiarlo, abra la pestaña Líneas del contrato y establezca la frecuencia en la línea."
+    "pointerContractLineFrequency": "Para cambiarlo, abra la pestaña Líneas del contrato y establezca la frecuencia en la línea.",
+    "followsBillingProfile": "Las líneas siguen el ciclo de facturación de su perfil de facturación ({{cycle}}).",
+    "followsSeveralBillingProfiles": "Las líneas siguen los ciclos de facturación de sus perfiles de facturación, que se muestran en cada línea."
   },
   "divergentPresetFrequency": {
     "contractCadenceWithRate": "Facturar el paquete de {{rate}} {{frequency}} según el calendario propio del contrato",

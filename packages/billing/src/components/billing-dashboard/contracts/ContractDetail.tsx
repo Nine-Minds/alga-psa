@@ -365,6 +365,10 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
   // its client-cadence lines actually bill on.
   const { schedule: contractClientSchedule } = useClientBillingSchedule(contractClientId);
   const contractClientBillingCycle = contractClientSchedule?.billingCycle ?? null;
+  // Client-cadence lines on their billing profile's own cycle, and whether any
+  // are left on the client's.
+  const profileCycleLineCount = summary?.billedProfileCycleLineCount ?? 0;
+  const hasLinesOnClientCycle = (summary?.billedClientCadenceLineCount ?? 0) > profileCycleLineCount;
   // With no billing line on the contract's own schedule, the engine derives
   // every line's service periods from the client's billing cycle and never reads
   // this frequency — so the header states the cycle instead of offering a
@@ -384,11 +388,14 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
       summary === null
         ? ({ status: 'unknown' } as const)
         : resolveEffectiveContractCadence({
-            contractCadenceFrequencies: summary.billedContractCadenceFrequencies ?? [],
-            hasClientCadenceLines: summary.billedClientCadenceLineCount > 0,
+            contractCadenceFrequencies: [
+              ...(summary.billedContractCadenceFrequencies ?? []),
+              ...(summary.billedProfileCycles ?? []),
+            ],
+            hasClientCadenceLines: hasLinesOnClientCycle,
             clientBillingCycle: contractClientBillingCycle,
           }),
-    [summary, contractClientBillingCycle],
+    [summary, hasLinesOnClientCycle, contractClientBillingCycle],
   );
   // Lines on the contract's own schedule carry their own frequency, which is
   // the one the engine bills; this header column is never read for them. So the
@@ -1854,7 +1861,10 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
                               frequency is set. */}
                           {contractClientId && !contractClientBillingCycle && <ClientCadenceCycleUnavailableNotice />}
                           <ClientCadenceFrequencyNotice
-                            clientBillingCycle={contractClientBillingCycle}
+                            clientBillingCycle={profileCycleLineCount > 0
+                              ? headerBilledCadence.status === 'single' ? headerBilledCadence.cadence : null
+                              : contractClientBillingCycle}
+                            fromBillingProfile={profileCycleLineCount > 0}
                             pointerTarget="contract-lines-tab"
                             automationId="contract-detail-client-cadence-frequency"
                           />

@@ -445,8 +445,7 @@
         "po_number": "Bestellnummer",
         "currency": "Währung",
         "cadence": "Abrechnungsrhythmus",
-        "profile_billing_cycle": "Abrechnungszyklus des Profils",
-        "profile_billing_cycle_unapplied": "Abrechnungszyklus des Profils (noch nicht angewendet)"
+        "profile_billing_cycle": "Abrechnungszyklus des Profils"
       },
       "warnings": {
         "inactiveProfile": "{{name}} ist inaktiv. Positionen bleiben diesem Profil zugeordnet, werden aber über das Standardprofil mit dessen Zahlungsbedingungen abgerechnet.",
@@ -672,7 +671,7 @@
       "failedToResetRate": "Zurücksetzen des Positionspreises fehlgeschlagen",
       "protectedStartDate": "Das Startdatum muss am oder vor dem {{boundary}} liegen, damit geschützte Leistungszeiträume enthalten bleiben.",
       "protectedEndDate": "Das Enddatum muss am oder nach dem {{boundary}} liegen, damit geschützte Leistungszeiträume enthalten bleiben.",
-      "protectedCadenceOwner": "Diese Vertragslinie wurde bereits abgerechnet oder gesperrt, daher kann der Zeitplan, nach dem sie abrechnet, nicht geändert werden. Ihre Abrechnungsfrequenz kann weiterhin als Kundenabrechnungszeitraum bestätigt werden.",
+      "protectedCadenceOwner": "Diese Vertragslinie wurde bereits abgerechnet oder gesperrt, daher kann der Zeitplan, nach dem sie abrechnet, nicht geändert werden. Ihre Abrechnungsfrequenz kann weiterhin als ihr Abrechnungszyklus bestätigt werden.",
       "cannotEditWithInvoices": "Vertragslinie kann nicht bearbeitet werden: Zu diesem Vertrag gibt es zugeordnete Rechnungen. Vertragslinien können nicht mehr bearbeitet werden, sobald Rechnungen erstellt wurden.",
       "reloadLatest": "Aktuelle Version laden"
     },
@@ -2301,7 +2300,7 @@
       "internalNotes": "Diese Notizen bleiben bei der Vorlage, um Kontext bereitzustellen, wenn Teammitglieder sie verwenden.",
       "billingFrequency": "Legt den Standardrhythmus fest, wenn die Vorlage angewendet wird. Er kann pro Kunde angepasst werden.",
       "currency": "Die in diesem Assistenten eingegebenen Tarife gelten in dieser Währung. Preise für weitere Währungen können anschließend in der Vorlage ergänzt werden. Beträge werden nie umgerechnet.",
-      "billingFrequencyFollowsClient": "Positionen, die nach dem Kundenabrechnungsplan fakturiert werden, folgen stattdessen dem Abrechnungszyklus dieses Kunden; ihr Tarif wird einmal pro Kundenabrechnungszeitraum berechnet.",
+      "billingFrequencyFollowsClient": "Positionen, die nach dem Kundenabrechnungsplan fakturiert werden, folgen stattdessen dem Abrechnungszyklus dieses Kunden oder dem ihres Abrechnungsprofils, wenn es einen eigenen hat; ihr Tarif wird einmal pro Abrechnungszeitraum berechnet.",
       "billingFrequencyContractCadence": "Gilt, wenn Positionen nach dem eigenen Rhythmus des Vertrags abgerechnet werden."
     }
   },
@@ -2545,7 +2544,7 @@
       "client": {
         "label": "Kundenabrechnungsplan",
         "summary": "Leistungszeiträume und Rechnungsfenster bleiben am Kundenabrechnungskalender ausgerichtet.",
-        "summaryWithCycle": "Leistungszeiträume und Rechnungsfenster folgen dem Kundenabrechnungsplan ({{cycle}}); der Tarif wird einmal pro {{cycle}} Zeitraum berechnet."
+        "summaryWithCycle": "Leistungszeiträume und Rechnungsfenster folgen dem Abrechnungszyklus der Position ({{cycle}}); der Tarif wird einmal pro {{cycle}} Zeitraum berechnet."
       }
     },
     "billingTiming": {
@@ -2715,8 +2714,8 @@
     "runBar": {
       "blocked": "Simulation nicht möglich",
       "compareToggle": "Änderungen gegenüber aktuellem Vertrag anzeigen",
-      "horizonOption": "{{count}} Kundenabrechnungszeiträume",
-      "lastRun": "Simulation aktuell · {{count}} Kundenabrechnungszeiträume",
+      "horizonOption": "{{count}} Abrechnungszeiträume",
+      "lastRun": "Simulation aktuell · {{count}} Abrechnungszeiträume",
       "neverRun": "Noch nicht simuliert",
       "simulate": "Simulieren",
       "simulating": "Simulation läuft…",
@@ -3022,9 +3021,9 @@
       "advance": "Im Voraus nach dem Vertragsrhythmus abgerechnet: Die erste Rechnung ist ab dem {{date}} verfügbar, dem Vertragsstart."
     },
     "client": {
-      "arrears": "Nachträglich nach dem Abrechnungsplan des Kunden abgerechnet: Die erste Rechnung ist am {{date}} verfügbar, wenn der Abrechnungszeitraum des Kunden, der das Startdatum enthält, endet.",
-      "arrearsPartial": "Nachträglich nach dem Abrechnungsplan des Kunden abgerechnet: Die erste Rechnung ist am {{date}} verfügbar, wenn der Abrechnungszeitraum des Kunden, der das Startdatum enthält ({{cycleStart}} – {{cycleEnd}}), endet. Da das Startdatum mitten in diesem Zeitraum liegt, deckt die erste Rechnung nur {{periodStart}} – {{periodEnd}} ab.",
-      "advance": "Im Voraus nach dem Abrechnungsplan des Kunden abgerechnet: Die erste Rechnung ist ab dem {{date}} verfügbar, dem Beginn des Abrechnungszeitraums des Kunden, der den Vertragsstart enthält."
+      "arrears": "Nachträglich nach dem Abrechnungsplan des Kunden abgerechnet: Die erste Rechnung ist am {{date}} verfügbar, wenn der Abrechnungszeitraum, der das Startdatum enthält, endet.",
+      "arrearsPartial": "Nachträglich nach dem Abrechnungsplan des Kunden abgerechnet: Die erste Rechnung ist am {{date}} verfügbar, wenn der Abrechnungszeitraum, der das Startdatum enthält ({{cycleStart}} – {{cycleEnd}}), endet. Da das Startdatum mitten in diesem Zeitraum liegt, deckt die erste Rechnung nur {{periodStart}} – {{periodEnd}} ab.",
+      "advance": "Im Voraus nach dem Abrechnungsplan des Kunden abgerechnet: Die erste Rechnung ist ab dem {{date}} verfügbar, dem Beginn des Abrechnungszeitraums, der den Vertragsstart enthält."
     }
   },
   "wizardCreated": {
@@ -3268,21 +3267,21 @@
     "unknownCycle": "dem Kundenabrechnungsplan",
     "cycleUnavailable": "Der Abrechnungsplan dieses Kunden konnte nicht gelesen werden, daher können Positionen, die ihm folgen, hier nicht gespeichert werden. Dafür ist eine Leseberechtigung für die Abrechnung dieses Kunden erforderlich – bitten Sie einen Administrator darum und versuchen Sie es dann erneut.",
     "clientUnassigned": "Diese Position folgt dem Kundenabrechnungsplan, diesem Vertrag ist jedoch noch kein Kunde zugewiesen, sodass es keinen Plan gibt, nach dem abgerechnet werden kann. Weisen Sie einen Kunden zu oder setzen Sie „Rhythmus-Eigentümer“ auf „Vertragsjubiläum“, um eine Abrechnungsfrequenz für diese Position zu wählen.",
-    "perClientPeriodWithCycle": "pro Kundenabrechnungszeitraum ({{cycle}})",
-    "perClientPeriod": "pro Kundenabrechnungszeitraum",
-    "billedPerClientPeriod": "Wird einmal pro Kundenabrechnungszeitraum ({{cycle}}) berechnet.",
-    "confirmOnlyOption": "Bestätigen Sie den Tarif pro Kundenzeitraum, um diese Markierung zu entfernen.",
+    "perClientPeriodWithCycle": "pro Abrechnungszeitraum ({{cycle}})",
+    "perClientPeriod": "pro Abrechnungszeitraum",
+    "billedPerClientPeriod": "Wird einmal pro Abrechnungszeitraum ({{cycle}}) berechnet.",
+    "confirmOnlyOption": "Bestätigen Sie den Tarif pro Abrechnungszeitraum, um diese Markierung zu entfernen.",
     "contractCadenceLockedByHistory": "Diese Linie wurde bereits abgerechnet und kann daher nicht auf den eigenen Zeitplan des Vertrags wechseln – das würde ändern, wie ihre künftigen Zeiträume abgerechnet werden.",
-    "confirmPerClientPeriod": "Bestätigen, dass der Tarif pro Kundenabrechnungszeitraum ({{cycle}}) gilt",
+    "confirmPerClientPeriod": "Bestätigen, dass der Tarif pro Abrechnungszeitraum ({{cycle}}) gilt",
     "intent": {
-      "choiceRequired": "Diese Position wird nach dem Kundenabrechnungsplan ({{cycle}}) fakturiert; ihr Tarif wird daher einmal pro {{cycle}} Zeitraum berechnet und eine Frequenz von {{frequency}} würde ignoriert. Kalkulieren Sie die Position pro {{cycle}} Zeitraum oder stellen Sie sie auf den eigenen Vertragsplan um, um {{frequency}} abzurechnen.",
-      "unsupported": "Eine Frequenz von {{frequency}} kann hier nicht abgerechnet werden: Der Kundenabrechnungsplan ist {{cycle}} und der eigene Vertragsplan unterstützt nur {{supported}}. Kalkulieren Sie die Position pro {{cycle}} Zeitraum oder ändern Sie den Kundenabrechnungsplan."
+      "choiceRequired": "Der Abrechnungszyklus dieser Position ist {{cycle}}; ihr Tarif wird daher einmal pro {{cycle}} Zeitraum berechnet und eine Frequenz von {{frequency}} würde ignoriert. Kalkulieren Sie die Position pro {{cycle}} Zeitraum oder stellen Sie sie auf den eigenen Vertragsplan um, um {{frequency}} abzurechnen.",
+      "unsupported": "Eine Frequenz von {{frequency}} kann hier nicht abgerechnet werden: Der Abrechnungszyklus dieser Position ist {{cycle}} und der eigene Vertragsplan unterstützt nur {{supported}}. Kalkulieren Sie die Position pro {{cycle}} Zeitraum oder ändern Sie diesen Abrechnungszyklus."
     },
     "contractCadenceFrequencyHint": "Die Position wird mit dieser Frequenz nach dem eigenen Vertragsplan abgerechnet.",
-    "draftFrequencyPrompt": "Dieser Entwurf wurde mit {{frequency}} Positionen gespeichert, {{client}} rechnet jedoch {{cycle}} ab. Wählen Sie vor dem Abschluss, was diese Positionen abrechnen.",
+    "draftFrequencyPrompt": "Dieser Entwurf wurde mit {{frequency}} Positionen gespeichert, für {{client}} werden diese Positionen jetzt jedoch {{cycle}} abgerechnet. Wählen Sie vor dem Abschluss, was diese Positionen abrechnen.",
     "draftFollowClientSchedule": "Pro {{cycle}} Zeitraum nach dem Kundenabrechnungsplan abrechnen",
     "draftKeepOwnFrequency": "{{frequency}} Abrechnung nach dem eigenen Vertragsplan beibehalten",
-    "draftFrequencyUnanswered": "Wählen Sie, was die {{frequency}} Positionen im Kundenabrechnungsplan ({{cycle}}) abrechnen.",
+    "draftFrequencyUnanswered": "Wählen Sie, was die {{frequency}} Positionen im Abrechnungszyklus ({{cycle}}) abrechnen.",
     "draftClientFallback": "dieser Kunde",
     "followsClientScheduleUnknownCycle": "Positionen folgen dem Kundenabrechnungsplan.",
     "selectFrequencyPlaceholder": "Abrechnungsfrequenz auswählen",
@@ -3291,7 +3290,9 @@
     "contractCadenceNotSchedulable": "Der eigene Plan des Vertrags kann {{frequency}} nicht abrechnen; er unterstützt nur {{supported}}. Wählen Sie für diese Position eine unterstützte Frequenz.",
     "contractCadenceLinesBill": "Positionen werden mit {{frequency}} nach dem eigenen Vertragsplan abgerechnet.",
     "contractCadenceLinesMixed": "Positionen werden nach ihren eigenen Plänen abgerechnet, die je Position festgelegt werden.",
-    "pointerContractLineFrequency": "Zum Ändern öffnen Sie den Reiter „Vertragslinien“ und legen die Frequenz an der Position fest."
+    "pointerContractLineFrequency": "Zum Ändern öffnen Sie den Reiter „Vertragslinien“ und legen die Frequenz an der Position fest.",
+    "followsBillingProfile": "Positionen folgen dem Abrechnungszyklus ihres Abrechnungsprofils ({{cycle}}).",
+    "followsSeveralBillingProfiles": "Positionen folgen den Abrechnungszyklen ihrer Abrechnungsprofile, die bei jeder Position angezeigt werden."
   },
   "divergentPresetFrequency": {
     "contractCadenceWithRate": "Paketpreis {{rate}} {{frequency}} nach dem eigenen Vertragsplan abrechnen",

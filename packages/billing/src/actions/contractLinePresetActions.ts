@@ -23,7 +23,7 @@ import {
     ClientCadenceFrequencyNotAllowedError,
 } from '@shared/billingClients/clientCadenceFrequencyRule';
 import { getUnsupportedRecurringAuthoringCombinationMessage } from '@shared/billingClients/recurringAuthoringValidation';
-import { getOwnerClientBillingCycleForContract } from '@shared/billingClients/clientCadenceLineFrequency';
+import { getContractLineBillingCycle } from '@shared/billingClients/clientCadenceLineFrequency';
 import { assertContractClientScope } from '../lib/billing/contractLineClientScope';
 import { lockTenantBilling } from '../lib/billing/billingMutationLock';
 import { DEFAULT_HOURLY_MINUTES } from '../constants/billing';
@@ -599,7 +599,7 @@ export const createCustomContractLine = withAuth(async (
             // on the contract's own schedule; under the client's schedule the
             // engine bills one client period at a time, so the policy stores the
             // client's cycle and refuses an explicitly divergent frequency.
-            const clientBillingCycle = await getOwnerClientBillingCycleForContract(trx, tenantId, contractId);
+            const clientBillingCycle = await getContractLineBillingCycle(trx, tenantId, contractId);
             const recurringAuthoringPolicy = resolveRecurringAuthoringPolicy({
                 lineType: input.contract_line_type ?? null,
                 cadenceOwner: input.cadence_owner,

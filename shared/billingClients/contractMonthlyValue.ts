@@ -4,6 +4,7 @@ import { loadContractValuationPeriods, valuationDateOnly, valuationDay, type Val
 import { buildInvoiceProfileScope, resolveRecurringLineLandingProfile } from './invoiceProfileScope';
 import { tenantDb } from '@alga-psa/db';
 import { effectiveBillingCadence } from './clientCadenceFrequencyRule';
+import { loadLineCycleOverrides } from './billingProfileCadence';
 import { toCalendarDateString } from '@alga-psa/core';
 import { fixedMemberContributionCents, fixedRateBasisOf } from './fixedMemberRate';
 import {
@@ -276,6 +277,9 @@ async function computeContractValuations(
       end_date?: string | Date | null;
       billing_profile_id?: string | null;
     }>;
+  const cycleOverrides = await loadLineCycleOverrides(conn, tenant, {
+    contractLineIds: lines.map((line) => line.contract_line_id),
+  });
 
   const fixedLineIds = lines
     .filter((line) => line.contract_line_type === 'Fixed')
@@ -700,11 +704,12 @@ async function computeContractValuations(
     return toCents(line.custom_rate) ?? 0;
   };
   // The cadence the engine bills the line on. Client cadence derives service
-  // periods from the client's billing cycle and never reads the line's own
+  // periods from the client's billing cycle, or the cycle of the billing profile
+  // the line is invoiced on, and never reads the line's own
   // frequency, so the stored frequency is not what gets charged. Shared with
   // every other reader that shows or simulates a frequency.
   const effectiveFrequency = (line: (typeof lines)[number]): string | null =>
-    effectiveBillingCadence(line, line.owner_client_billing_cycle);
+    effectiveBillingCadence(line, cycleOverrides.get(line.contract_line_id) ?? line.owner_client_billing_cycle);
 
   const valueByContract = new Map<string, ContractFixedMonthlyValue>();
   const monthlyValueCentsByAssignment = new Map<string, number>();

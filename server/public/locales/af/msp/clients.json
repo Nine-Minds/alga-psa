@@ -912,6 +912,12 @@
       "confirmHint": "Kies “Bevestig en stoor” om die wysigings toe te pas.",
       "perPeriodRates": "Aantal kontrakreëls wat die kliënt se faktureringskedule volg: {{count}}. Die tarief bly dieselfde. Die volle bedrag vir elke reël word nou {{cycle}} gehef.",
       "perPeriodExample": "Vir ’n kontrakreël van {{amount}} word {{amount}} byvoorbeeld {{cycle}} gehef."
+    },
+    "profileCycles": {
+      "default": "Die verstekfaktureringsprofiel word volgens sy eie siklus gefaktureer ({{cycle}}). Hierdie skedule geld vir faktureringsprofiele sonder hul eie siklus.",
+      "separate": "Heffings op die faktuur van faktureringsprofiel “{{name}}” volg daardie profiel se siklus ({{cycle}}).",
+      "others": "Ander herhalende heffings word volgens hierdie skedule gefaktureer.",
+      "contractAnniversary": "Heffings wat die kontrak se begindatum volg, word op hul eie datums gefaktureer."
     }
   },
   "clientContractAssignment": {
@@ -2192,11 +2198,18 @@
     },
     "cardExpiry": ", verval {{month}}/{{year}}",
     "legacyPaymentTerms": "“{{value}}” is nie ’n erkende betalingsvoorwaarde nie en is nooit toegepas nie. Die waarde word uitgevee wanneer u stoor.",
+    "billingCycleHint": "Kontraklyne wat op hierdie profiel gefaktureer word, hef hul tarief een keer per siklus. Dit geld wanneer die profiel afsonderlik faktureer of die verstek is.",
+    "legacyBillingCycle": "“{{value}}” is nie ’n erkende faktureringsiklus nie en is nooit toegepas nie. Die waarde word uitgevee wanneer u stoor.",
     "cardOnFile": "{{type}} wat op {{last4}} eindig{{expiry}}",
     "tenantDefaultValue": "Huurderverstek: {{value}}",
     "usingClientCopyList": "Die kliënt se lys word gebruik. Voeg iemand hier by om ’n aparte lys vir hierdie profiel te gebruik.",
     "noInvoiceCopies": "Moenie afskrifte vir hierdie profiel stuur nie",
-    "noInvoiceCopiesHint": "Fakture op hierdie profiel gaan slegs na die hoofontvanger. Wanneer u stoor, word hierdie profiel se lys leeggemaak."
+    "noInvoiceCopiesHint": "Fakture op hierdie profiel gaan slegs na die hoofontvanger. Wanneer u stoor, word hierdie profiel se lys leeggemaak.",
+    "cadenceImpact": {
+      "lines": "Aantal kontrakreëls waarvan die faktureringsiklus verander: {{count}}. Die siklus was {{previousCycle}} en word nou {{cycle}}.",
+      "perPeriodRates": "Aantal van hierdie reëls met ’n tarief per tydperk: {{count}}. Die tarief bly dieselfde. Die volle bedrag vir elke reël word nou {{cycle}} gehef.",
+      "shortFirstPeriod": "Aantal kontrakreëls met ’n korter eerste tydperk teen die volle tarief: {{count}}. Die eerste tydperk is {{start}} – {{end}}."
+    }
   },
   "invoiceCopyRecipients": {
     "label": "Stuur fakture ook aan",
@@ -2402,7 +2415,12 @@
       "selectionNotThisClient": "Een van die gekose faktureringsprofiele behoort nie aan hierdie kliënt nie.",
       "ignoredPaymentTerm": "Onbekende betalingsvoorwaarde “{{value}}” is geïgnoreer.",
       "invalidPaymentTerms": "Kies een van die gelyste betalingsvoorwaardes.",
-      "invalidPaymentMethod": "Kies een van die gelyste betaalmetodes."
+      "invalidPaymentMethod": "Kies een van die gelyste betaalmetodes.",
+      "invalidBillToLocation": "Die faktureringsligging behoort nie aan hierdie kliënt nie.",
+      "invalidBillingContact": "Die faktureringskontak behoort nie aan hierdie kliënt nie.",
+      "invalidInvoiceTemplate": "Daardie faktuursjabloon bestaan nie.",
+      "defaultCannotBeUnset": "’n Kliënt moet altyd ’n verstekfaktureringsprofiel hê. Stel eerder ’n ander profiel as die verstek.",
+      "invalidBillingCycle": "Kies een van die gelyste faktureringsiklusse."
     },
     "clientMerge": {
       "blocked": "Hierdie samevoeging kan nie voltooi word nie.",
@@ -2473,7 +2491,7 @@
     "seesTicketsColumn": "Kan die profiel se ondersteuningskaartjies sien",
     "noContacts": "Hierdie kliënt het geen kontakpersone nie.",
     "noProfile": "Geen profiel",
-    "contractsDescription": "As u ’n kontrak met sy oorspronklike datums skuif, bly alle faktureringstydperke onveranderd. By oorskakeling eindig die kontrak by die vorige kliënt en begin ’n kopie daarvan by die bestemmingskliënt op die datum wat u kies.",
+    "contractsDescription": "By oorskakeling eindig die kontrak by die vorige kliënt en begin ’n kopie daarvan by die bestemmingskliënt op die datum wat u kies. Die faktureringstydperke bly onveranderd, tensy ’n kontrakreël se faktureringsiklus verander. Dit word hier gewys.",
     "noContracts": "Hierdie kliënt het geen kontrakte nie.",
     "unnamedContract": "Kontrak",
     "openEnded": "sonder einddatum",
