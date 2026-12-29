@@ -3506,7 +3506,8 @@ export const bulkAddTagsToTasks = withAuth(async (
         try {
           await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, [projectId], [
             { resource: 'project_tasks', fields: ['tags'] },
-            { resource: 'tag_mappings', fields: ['tags'] },
+            // Hiding a tag's identity, text or record hides the relation; decided here so only this project fails.
+            { resource: 'tag_mappings', fields: ['tags', 'mapping_id', 'tag_id', 'tag_text', 'tagged_id'] },
           ]);
           projectAllowed.set(projectId, true);
         } catch (error) {

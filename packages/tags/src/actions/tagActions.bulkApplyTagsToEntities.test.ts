@@ -17,6 +17,7 @@ vi.mock('@alga-psa/auth', () => ({
 // Record scope and tag visibility are neutral for these callers: tagWriteScope has its own tests.
 vi.mock('../lib/tagWriteScope', () => ({
   assertTagTargetWritable: vi.fn(async () => false),
+  assertTagTargetsWritable: vi.fn(async () => false),
   assertTagDefinitionManagementAllowed: vi.fn(async () => undefined),
   isTagDefinitionManagementRestricted: vi.fn(async () => false),
   isTagDefinitionVisible: vi.fn(async () => true),

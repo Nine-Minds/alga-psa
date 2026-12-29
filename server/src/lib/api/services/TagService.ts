@@ -5,11 +5,20 @@
  */
 
 import { Knex } from 'knex';
-import { BaseService, ServiceContext, ListResult, tenantDb, withSavepoint, withTransaction } from '@alga-psa/db';
+import { BaseService, ServiceContext, ListOptions, ListResult, tenantDb, withSavepoint, withTransaction } from '@alga-psa/db';
 import { v4 as uuidv4 } from 'uuid';
 import { publishEvent, publishWorkflowEvent } from 'server/src/lib/eventBus/publishers';
 import { buildTagDefinitionCreatedPayload, buildTagDefinitionUpdatedPayload } from '@alga-psa/workflow-streams';
-import { ConflictError, NotFoundError, ValidationError } from '../middleware/apiMiddleware';
+import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../middleware/apiMiddleware';
+import { hasApiContextPermission } from '../middleware/apiContextPermission';
+import {
+  decideProjectTaskTagReads,
+  lockProjectTaskTagDefinition,
+  lockProjectTaskTagWrites,
+  visibleProjectTaskTagRows,
+  type ProjectTaskTagPrincipal,
+} from '@alga-psa/authorization/projectTaskTagAccess';
+import { projectTaskRelationRows } from '@alga-psa/authorization/projectTaskRelationVisibility';
 
 // Import tag models and interfaces
 import TagDefinition, { ITagDefinition } from '@alga-psa/tags/models/tagDefinition';
@@ -57,6 +66,14 @@ export interface BulkTagResult {
     error: string;
   }>;
 }
+
+/** A list request whose project task rows are limited to these tasks; other rows are untouched. */
+type TagListContext = ServiceContext & { visibleTaskIds?: string[] };
+
+const limitToVisibleTasks = (query: Knex.QueryBuilder, alias: string, visibleTaskIds: string[]) =>
+  query.where((builder: Knex.QueryBuilder) => builder
+    .whereNot(`${alias}.tagged_type`, 'project_task')
+    .orWhereRaw('lower(??::text) = ANY(?::text[])', [`${alias}.tagged_id`, visibleTaskIds]));
 
 const joinTagDefinitions = (
   query: Knex.QueryBuilder,
@@ -149,6 +166,103 @@ export class TagService extends BaseService {
   }
 
   // ========================================================================
+  // PROJECT TASK TAGS
+  // A task's tags follow its project's record decision and the tag relation's visibility.
+  // ========================================================================
+
+  /** Null for background service callers, who have no user or API key and own their authorization boundary. */
+  private taskTagPrincipal(conn: Knex | Knex.Transaction, context: ServiceContext): ProjectTaskTagPrincipal | null {
+    if (!context.user && !context.apiKeyId) return null;
+    return {
+      tenant: context.tenant,
+      user: context.user ?? { user_id: context.userId },
+      apiKeyId: context.apiKeyId,
+      hasPermission: (resource, action) => hasApiContextPermission(context, resource, action, conn),
+    };
+  }
+
+  /**
+   * Refuses unless the caller may change the tags of every one of these tasks, as the project API would: 404 for a
+   * task that is unreadable or does not exist, 403 otherwise. Holds the tasks' locks until the transaction ends.
+   */
+  private async assertTaskTagsWritable(
+    trx: Knex.Transaction, context: ServiceContext, taskIds: readonly string[],
+  ): Promise<void> {
+    const principal = this.taskTagPrincipal(trx, context);
+    if (!principal || taskIds.length === 0) return;
+    const access = [...(await lockProjectTaskTagWrites(trx, principal, taskIds)).values()].map((decision) => decision.access);
+    if (access.some((value) => value === 'missing' || value === 'unreadable')) throw new NotFoundError('Task not found');
+    if (access.some((value) => value !== 'writable')) throw new ForbiddenError('Permission denied: Cannot update project');
+  }
+
+  /** The stored mappings' own type and task decide, whatever entity the request claims. */
+  private async assertTagMappingsWritable(
+    trx: Knex.Transaction, context: ServiceContext, mappingIds: readonly string[], claimedTaskIds: readonly string[] = [],
+  ): Promise<void> {
+    const stored: Array<{ tagged_id: string }> = mappingIds.length === 0 ? [] : await tenantDb(trx, context.tenant)
+      .table('tag_mappings')
+      .whereIn('mapping_id', [...mappingIds])
+      .where('tagged_type', 'project_task')
+      .select('tagged_id');
+    await this.assertTaskTagsWritable(trx, context, [...claimedTaskIds, ...stored.map((mapping) => mapping.tagged_id)]);
+  }
+
+  /**
+   * One mapping as the caller may see it: throws 404 for a task the caller cannot read and 403 for hidden tags.
+   * Rows of other entity types pass through.
+   */
+  private async visibleTagMapping<T extends { tagged_id: string; tagged_type: string }>(
+    conn: Knex | Knex.Transaction, context: ServiceContext, mapping: T,
+  ): Promise<T> {
+    const principal = this.taskTagPrincipal(conn, context);
+    if (!principal || mapping.tagged_type !== 'project_task') return mapping;
+    const [decision] = (await decideProjectTaskTagReads(conn, principal, [mapping.tagged_id])).values();
+    if (decision.access === 'hidden') throw new ForbiddenError('Permission denied: Cannot read task tags');
+    if (decision.access !== 'readable') throw new NotFoundError('Tag not found');
+    return projectTaskRelationRows([mapping], decision.redactedFields, 'tag_mappings')[0];
+  }
+
+  /** The tasks whose tags the caller may see, among all tagged tasks; null when the caller is not restricted here. */
+  private async visibleTaggedTaskIds(conn: Knex | Knex.Transaction, context: ServiceContext): Promise<string[] | null> {
+    const principal = this.taskTagPrincipal(conn, context);
+    if (!principal) return null;
+    const tagged: Array<{ tagged_id: string }> = await tenantDb(conn, context.tenant).table('tag_mappings')
+      .where('tagged_type', 'project_task')
+      .distinct('tagged_id');
+    const decisions = await decideProjectTaskTagReads(conn, principal, tagged.map((row) => row.tagged_id));
+    return [...decisions].flatMap(([taskId, decision]) => decision.access === 'readable' ? [taskId] : []);
+  }
+
+  protected override buildBaseQuery(conn: Knex | Knex.Transaction, context: TagListContext): Knex.QueryBuilder {
+    const query = super.buildBaseQuery(conn, context);
+    return context.visibleTaskIds ? limitToVisibleTasks(query, this.tableName, context.visibleTaskIds) : query;
+  }
+
+  /** Totals and pages count only the rows the caller may see. */
+  override async list(options: ListOptions, context: ServiceContext) {
+    const { knex } = await this.getKnex();
+    const visibleTaskIds = await this.visibleTaggedTaskIds(knex, context);
+    const scoped: TagListContext = visibleTaskIds ? { ...context, visibleTaskIds } : context;
+    return super.list(options, scoped);
+  }
+
+  override async create(data: Partial<any>, context: ServiceContext): Promise<any> {
+    if (data.tagged_type === 'project_task') {
+      const { knex } = await this.getKnex();
+      await withTransaction(knex, (trx) => this.assertTaskTagsWritable(trx, context, [data.tagged_id as string]));
+    }
+    return super.create(data, context);
+  }
+
+  /** Changes a tag definition, so it keeps that permission rule; the mapping used to reach it must be visible. */
+  override async update(id: string, data: Partial<any>, context: ServiceContext): Promise<any> {
+    const { knex, tenant } = await this.getKnex();
+    const mapping = await TagMapping.getByMappingId(knex, tenant, id);
+    if (mapping) await this.visibleTagMapping(knex, context, mapping);
+    return super.update(id, data, context);
+  }
+
+  // ========================================================================
   // TAG CRUD OPERATIONS
   // ========================================================================
 
@@ -158,7 +272,8 @@ export class TagService extends BaseService {
   override async getById(id: string, context: ServiceContext): Promise<TagResponse | null> {
     const { knex, tenant } = await this.getKnex();
 
-    const mapping = await TagMapping.getByMappingId(knex, tenant, id);
+    const stored = await TagMapping.getByMappingId(knex, tenant, id);
+    const mapping = stored && await this.visibleTagMapping(knex, context, stored);
     return mapping ? {
       tag_id: mapping.mapping_id,
       tenant,
@@ -181,6 +296,7 @@ export class TagService extends BaseService {
         const { knex, tenant } = await this.getKnex();
 
         const { created, definitionToPublish } = await withTransaction(knex, async (trx) => {
+          if (data.tagged_type === 'project_task') await this.assertTaskTagsWritable(trx, context, [data.tagged_id]);
           // New definitions created without explicit colors get the same
           // deterministic palette the web UI assigns, so tags created via the
           // API render in color everywhere instead of falling back to grey.
@@ -271,6 +387,7 @@ export class TagService extends BaseService {
         throw new NotFoundError(`Tag mapping with id ${id} not found`);
       }
 
+      await this.visibleTagMapping(trx, context, mapping);
       const previousDefinition = await TagDefinition.get(trx, tenant, mapping.tag_id);
       
       // Update the definition (only certain fields can be updated)
@@ -330,7 +447,10 @@ export class TagService extends BaseService {
   async deleteTag(id: string, context: ServiceContext): Promise<void> {
     const { knex, tenant } = await this.getKnex();
     // id is actually mapping_id - just delete the mapping
-    await TagMapping.delete(knex, tenant, id);
+    await withTransaction(knex, async (trx) => {
+      await this.assertTagMappingsWritable(trx, context, [id]);
+      await TagMapping.delete(trx, tenant, id);
+    });
   }
 
   /**
@@ -342,7 +462,15 @@ export class TagService extends BaseService {
     context: ServiceContext
   ): Promise<TagResponse[]> {
     const { knex, tenant } = await this.getKnex();
-    const tagsWithDefinitions = await TagMapping.getByEntityForRest(knex, tenant, entityId, entityType);
+    let tagsWithDefinitions = await TagMapping.getByEntityForRest(knex, tenant, entityId, entityType);
+    const principal = entityType === 'project_task' ? this.taskTagPrincipal(knex, context) : null;
+    if (principal) {
+      const [decision] = (await decideProjectTaskTagReads(knex, principal, [entityId])).values();
+      if (decision.access === 'missing' || decision.access === 'unreadable') throw new NotFoundError('Task not found');
+      tagsWithDefinitions = decision.access === 'hidden'
+        ? []
+        : projectTaskRelationRows(tagsWithDefinitions, decision.redactedFields, 'tag_mappings');
+    }
     return tagsWithDefinitions.map(tag => ({
       tag_id: tag.mapping_id,
       tenant,
@@ -364,7 +492,9 @@ export class TagService extends BaseService {
     context: ServiceContext
   ): Promise<TagResponse[]> {
     const { knex, tenant } = await this.getKnex();
-    const tagsWithDefinitions = await TagMapping.getByEntitiesForRest(knex, tenant, entityIds, entityType);
+    const mappings = await TagMapping.getByEntitiesForRest(knex, tenant, entityIds, entityType);
+    const principal = entityType === 'project_task' ? this.taskTagPrincipal(knex, context) : null;
+    const tagsWithDefinitions = principal ? await visibleProjectTaskTagRows(knex, principal, mappings) : mappings;
     return tagsWithDefinitions.map(tag => ({
       tag_id: tag.mapping_id,
       tenant,
@@ -440,6 +570,7 @@ export class TagService extends BaseService {
     },
     context: ServiceContext
   ): Promise<TagResponse[]> {
+      if (entityType === 'project_task') await this.assertTaskTagsWritable(trx, context, [entityId]);
       const createdTags: TagResponse[] = [];
 
       for (const tagText of tagTexts) {
@@ -498,6 +629,36 @@ export class TagService extends BaseService {
   }
 
   /**
+   * Tags several entities with the same texts. With a project task among them the request is all or nothing;
+   * otherwise each entity is written on its own.
+   */
+  async bulkTagEntities(
+    entities: Array<{ entity_id: string; entity_type: TaggedEntityType }>,
+    tagTexts: string[],
+    context: ServiceContext
+  ): Promise<Array<{ entity_id: string; entity_type: TaggedEntityType; tags_created: number }>> {
+    const taskIds = entities.filter((entity) => entity.entity_type === 'project_task').map((entity) => entity.entity_id);
+    const tagEach = async (trx?: Knex.Transaction) => {
+      const results: Array<{ entity_id: string; entity_type: TaggedEntityType; tags_created: number }> = [];
+      for (const { entity_id, entity_type } of entities) {
+        const tags = trx
+          ? await this.tagEntityInTransaction(trx, context.tenant, entity_id, entity_type, tagTexts, {}, context)
+          : await this.tagEntity(entity_id, entity_type, tagTexts, {}, context);
+        results.push({ entity_id, entity_type, tags_created: tags.length });
+      }
+      return results;
+    };
+    if (taskIds.length === 0) return tagEach();
+
+    const { knex } = await this.getKnex();
+    return withTransaction(knex, async (trx) => {
+      // Every task at once, so their projects are locked in order.
+      await this.assertTaskTagsWritable(trx, context, taskIds);
+      return tagEach(trx);
+    });
+  }
+
+  /**
    * Remove tags from an entity
    */
   async untagEntity(
@@ -509,6 +670,7 @@ export class TagService extends BaseService {
     const { knex, tenant } = await this.getKnex();
 
     return withTransaction(knex, async (trx) => {
+      await this.assertTagMappingsWritable(trx, context, tagIds, entityType === 'project_task' ? [entityId] : []);
       for (const tagId of tagIds) {
         await TagMapping.delete(trx, tenant, tagId);
       }
@@ -535,6 +697,8 @@ export class TagService extends BaseService {
     const { knex, tenant } = await this.getKnex();
 
     return withTransaction(knex, async (trx) => withSavepoint(trx, async (replacementTrx) => {
+      // Before anything is removed.
+      if (entityType === 'project_task') await this.assertTaskTagsWritable(replacementTrx, context, [entityId]);
       // Get existing tags
       const existingTags = await TagMapping.getByEntityForRest(replacementTrx, tenant, entityId, entityType);
       // Remove existing tags
@@ -562,6 +726,7 @@ export class TagService extends BaseService {
     const { knex, tenant } = await this.getKnex();
 
     return withTransaction(knex, async (trx) => {
+      await this.assertTagMappingsWritable(trx, context, tagIds);
       let deleted = 0;
       for (const tagId of tagIds) {
         await TagMapping.delete(trx, tenant, tagId);
@@ -586,6 +751,7 @@ export class TagService extends BaseService {
     const { knex, tenant } = await this.getKnex();
 
     return withTransaction(knex, async (trx) => {
+      await this.assertTagMappingsWritable(trx, context, sourceTagIds);
       const sourceTags: any[] = [];
       for (const tagId of sourceTagIds) {
         const tag = await tenantDb(trx, tenant).table('tag_mappings as tm')
@@ -679,6 +845,7 @@ export class TagService extends BaseService {
     const { knex, tenant } = await this.getKnex();
 
     return withTransaction(knex, async (trx) => {
+      await this.assertTagMappingsWritable(trx, context, tagIds);
       let removed = 0;
       for (const tagId of tagIds) {
         await TagMapping.delete(trx, tenant, tagId);
@@ -786,6 +953,7 @@ export class TagService extends BaseService {
       if (!tag) {
         throw new NotFoundError(`Tag with id ${tagId} not found`);
       }
+      await this.visibleTagMapping(trx, context, tag);
 
       // Don't update if text is the same
       if (tag.tag_text === trimmedNewText) {
@@ -883,6 +1051,12 @@ export class TagService extends BaseService {
       let deletedTagId: string | null = null;
 
       if (definition) {
+        // This takes the tag off every task using it, so the caller must be able to write all of them.
+        const principal = taggedType === 'project_task' ? this.taskTagPrincipal(trx, context) : null;
+        if (principal && !await lockProjectTaskTagDefinition(trx, principal, definition.tag_id)) {
+          throw new ForbiddenError('Permission denied: Cannot delete this tag from every task that uses it');
+        }
+
         // Get count before deletion
         deletedCount = await TagMapping.getUsageCount(trx, tenant, definition.tag_id);
 
@@ -950,6 +1124,9 @@ export class TagService extends BaseService {
         query = query.where('tm.created_at', '<=', filters.created_before);
       }
 
+      const visibleTaskIds = await this.visibleTaggedTaskIds(trx, context);
+      if (visibleTaskIds) query = limitToVisibleTasks(query, 'tm', visibleTaskIds);
+
       // Get total count
       const countQuery = query.clone();
       const [{ count: total }] = await countQuery.count('* as count');
@@ -974,10 +1151,20 @@ export class TagService extends BaseService {
         'tm.tenant',
         'tm.created_by',
         'tm.created_at'
-      );
+      ) as Array<Record<string, any> & { tagged_id: string; tagged_type: string }>;
+
+      const principal = this.taskTagPrincipal(trx, context);
+      const taskRows = tags.filter(tag => tag.tagged_type === 'project_task');
+      const decisions = principal
+        ? await decideProjectTaskTagReads(trx, principal, taskRows.map(tag => tag.tagged_id))
+        : null;
+      const projected = tags.map(tag => {
+        const decision = tag.tagged_type === 'project_task' ? decisions?.get(tag.tagged_id.toLowerCase()) : undefined;
+        return decision ? projectTaskRelationRows([tag], decision.redactedFields, 'tag_mappings')[0] : tag;
+      });
 
       // Calculate relevance and sort
-      const tagsWithRelevance = tags.map(tag => ({
+      const tagsWithRelevance = projected.map(tag => ({
         ...tag,
         relevance_score: this.calculateRelevanceScore(tag, searchTerm)
       }));
@@ -985,7 +1172,7 @@ export class TagService extends BaseService {
       tagsWithRelevance.sort((a, b) => b.relevance_score - a.relevance_score);
 
       return {
-        data: tagsWithRelevance as TagResponse[],
+        data: tagsWithRelevance as unknown as TagResponse[],
         total: parseInt(total as string),
         limit: filters.limit || total,
         offset: filters.offset || 0

@@ -58,6 +58,14 @@
       "import": "./dist/projectChecklistProjection.js",
       "types": "./src/projectChecklistProjection.ts"
     },
+    "./projectTaskRelationVisibility": {
+      "import": "./dist/projectTaskRelationVisibility.js",
+      "types": "./src/projectTaskRelationVisibility.ts"
+    },
+    "./projectTaskTagAccess": {
+      "import": "./dist/projectTaskTagAccess.js",
+      "types": "./src/projectTaskTagAccess.ts"
+    },
     "./projectReadAuthorization": {
       "import": "./dist/projectReadAuthorization.js",
       "types": "./src/projectReadAuthorization.ts"

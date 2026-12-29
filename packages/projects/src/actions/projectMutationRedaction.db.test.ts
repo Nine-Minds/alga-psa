@@ -97,7 +97,7 @@ import { assertTaskEditAllowed } from '../lib/projectTaskWriteAuthorization';
 import { withTaskCommentAccess } from '../lib/taskComments/taskCommentAuthorization';
 import { assertResourceOperationOpen } from '@alga-psa/authorization/recordCreateAuthorization';
 import { resolveProjectDeletionEffects } from '../lib/projectDeletionFootprint';
-import { publishEvent } from '@alga-psa/event-bus/publishers';
+import { publishEvent, publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { writeEntityMapping } from '@alga-psa/shared/inboundWebhooks/externalEntityMappings';
 import { updateContainer } from '@alga-psa/inventory/lib';
 import { bulkApplyTagsToEntities, findTagsByEntityIds } from '@alga-psa/tags/actions/tagActions';
@@ -120,6 +120,10 @@ import { createInventoryTestTenant, getInventoryTestDatabaseConnection } from '.
 const { ProjectService } = await import('server/src/lib/api/services/ProjectService');
 // nx-ignore-next-line
 const { ApiProjectController } = await import('server/src/lib/api/controllers/ApiProjectController');
+// nx-ignore-next-line
+const { ApiTagController } = await import('server/src/lib/api/controllers/ApiTagController');
+// nx-ignore-next-line
+const { TagService } = await import('server/src/lib/api/services/TagService');
 // The dispatch drawer's read lives in scheduling, which this package must not depend on; test-only in the same way.
 // nx-ignore-next-line
 const { getSchedulingProjectTaskById } = await import('../../../scheduling/src/actions/projectTaskLookupActions');
@@ -3337,6 +3341,349 @@ describe('project authorization acceptance against persisted records', () => {
       expect(await f.added()).toBe(0);
       await expect(applyTemplate(templateId, input as never)).resolves.toEqual(expect.any(String));
       expect(await f.added()).toBe(1);
+    });
+  });
+
+  describe('project task tags follow project record authorization', () => {
+    type Tags = typeof import('@alga-psa/tags/actions/tagActions');
+    let tags: Tags;
+    let writeTagCell: typeof import('@alga-psa/tags/lib/tagWriteCore')['writeTagCell'];
+
+    beforeAll(async () => {
+      tags = await vi.importActual<Tags>('@alga-psa/tags/actions/tagActions');
+      ({ writeTagCell } = await import('@alga-psa/tags/lib/tagWriteCore'));
+    });
+
+    afterEach(() => {
+      vi.mocked(withTransaction).mockImplementation(async (db: any, callback: any) => db.transaction(callback));
+      if (testState.trx === knex) testState.trx = null;
+    });
+
+    type Restriction = 'hidden' | 'read-only' | 'unreadable';
+    const restrictions: Restriction[] = ['hidden', 'read-only', 'unreadable'];
+
+    async function createTag(taskId: string, userId: string, text: string, type = 'project_task') {
+      const definitionId = randomUUID();
+      const mappingId = randomUUID();
+      await trx()('tag_definitions').insert({ tenant, tag_id: definitionId, tag_text: text, tagged_type: type });
+      await trx()('tag_mappings').insert({
+        tenant, mapping_id: mappingId, tag_id: definitionId, tagged_id: taskId, tagged_type: type, created_by: userId,
+      });
+      return { definitionId, mappingId, text };
+    }
+
+    /** A tagged task in each project, plus a tagged ticket as the control. `restrict` limits the foreign one. */
+    async function tagFixture(label: string, restrict?: Restriction) {
+      const f = await apiFixture(` tags ${label}`);
+      testState.permissions = new Set([
+        'project:read', 'project:update', 'project_task:update', 'ticket:read', 'ticket:update',
+        'tag:read', 'tag:create', 'tag:update', 'tag:delete',
+      ]);
+      vi.mocked(hasApiPermission).mockImplementation(async (_user: unknown, resource: string, action: string) =>
+        testState.permissions.has(`${resource}:${action}`));
+      // The tag service takes its own connection rather than the context's.
+      vi.spyOn(TagService.prototype as any, 'getKnex').mockImplementation(async () => ({ knex: testState.trx, tenant }));
+      const ticketId = randomUUID();
+      await trx()('tickets').insert({ tenant, ticket_id: ticketId, ticket_number: `T-${ticketId.slice(0, 8)}`, client_id: f.foreignClientId, title: 'Tagged ticket' });
+      const suffix = ticketId.slice(0, 8);
+      const open = await createTag(f.taskId, f.userId, `open-${suffix}`);
+      const closed = await createTag(f.foreignTaskId, f.userId, `closed-${suffix}`);
+      const ticket = await createTag(ticketId, f.userId, `ticket-${suffix}`, 'ticket');
+      const both = [f.clientId, f.foreignClientId];
+      if (restrict === 'hidden') await assignProjectRule(f.userId, ['tag_mappings'], both, 'read');
+      if (restrict === 'read-only') await assignProjectRule(f.userId, [], [f.clientId]);
+      if (restrict === 'unreadable') await assignProjectRule(f.userId, [], [f.clientId], 'read');
+      vi.mocked(publishWorkflowEvent).mockClear();
+      return { ...f, ticketId, suffix, open, closed, ticket, tagController: new class extends ApiTagController {
+        protected async assertProductApiAccess() {}
+      }() };
+    }
+    type TagFixture = Awaited<ReturnType<typeof tagFixture>>;
+
+    /** Every stored tag row of the fixture, to show a refusal changed nothing. */
+    const stored = async (f: TagFixture, conn: Knex = trx()) => ({
+      mappings: await conn('tag_mappings').where({ tenant }).whereIn('tagged_id', [f.taskId, f.foreignTaskId, f.ticketId])
+        .orderBy('mapping_id').select('mapping_id', 'tag_id', 'tagged_id'),
+      definitions: await conn('tag_definitions').where({ tenant }).where('tag_text', 'like', `%${f.suffix}`)
+        .orderBy('tag_id').select('tag_id', 'tag_text', 'background_color'),
+    });
+    const texts = (rows: unknown) => (rows as Array<{ tag_text: string }>).map(row => row.tag_text).sort();
+    const denied = (value: unknown) => expect(JSON.stringify(value)).toContain('Permission denied');
+
+    describe.each(restrictions)('%s: app reads', restriction => {
+      const visible = restriction === 'read-only';
+      it('single and batched reads return only visible tags', async () => {
+        const f = await tagFixture(`read ${restriction}`, restriction);
+        expect(texts(await tags.findTagsByEntityId(f.foreignTaskId, 'project_task'))).toEqual(visible ? [f.closed.text] : []);
+        expect(texts(await tags.findTagsByEntityIds([f.taskId.toUpperCase(), f.taskId, f.foreignTaskId], 'project_task')))
+          .toEqual(restriction === 'hidden' ? [] : visible ? [f.closed.text, f.open.text].sort() : [f.open.text]);
+      });
+
+      it('reads by mapping disclose nothing hidden', async () => {
+        const f = await tagFixture(`mapping read ${restriction}`, restriction);
+        const byId = await tags.findTagById(f.closed.mappingId);
+        const usage = await tags.getTagMappingUsageCount(f.closed.mappingId);
+        if (visible) {
+          expect(byId).toMatchObject({ tag_text: f.closed.text });
+          expect(usage).toMatchObject({ usageCount: 1 });
+        } else {
+          expect(byId).toBeUndefined();
+          expect(JSON.stringify(usage)).not.toContain(f.closed.text);
+          expect(usage).not.toHaveProperty('usageCount');
+        }
+      });
+    });
+
+    const appWrites: Record<string, (f: TagFixture) => Promise<unknown>> = {
+      'add a new tag': f => tags.createTag({ tag_text: `new-${f.suffix}`, tagged_id: f.foreignTaskId, tagged_type: 'project_task' }),
+      'add an existing tag under an uppercase ID': f => tags.createTag({ tag_text: f.open.text, tagged_id: f.foreignTaskId.toUpperCase(), tagged_type: 'project_task' }),
+      'remove a tag': f => tags.deleteTag(f.closed.mappingId),
+      'add in the caller\'s transaction': f => tags.createTagsForEntityWithTransaction(trx(), tenant, f.foreignTaskId, 'project_task', [{ tag_text: `new-${f.suffix}`, isNew: true }]),
+      'add in bulk with a writable task': f => tags.bulkApplyTagsToEntities(trx(), tenant, 'project_task',
+        [f.taskId, f.foreignTaskId].map(entityId => ({ entityId, newTexts: [`new-${f.suffix}`], existingTexts: [] }))),
+      'replace from an import cell': f => writeTagCell(trx(), { tenant, user: testState.user as never, entityId: f.foreignTaskId, entityType: 'project_task' }, `new-${f.suffix}`, 'replace'),
+      'delete the definition from every task': f => tags.deleteAllTagsByText(f.closed.text, 'project_task'),
+    };
+
+    describe.each(restrictions)('%s: app writes', restriction => {
+      it.each(Object.keys(appWrites))('refuses to %s', async write => {
+        // A hidden relation hides the writable task too, so the bulk case is refused for both of its tasks there.
+        const f = await tagFixture(`${restriction} ${write}`, restriction);
+        const before = await stored(f);
+        const outcome = await appWrites[write](f).then(value => value, (error: Error) => error.message);
+        denied(outcome);
+        expect(await stored(f)).toEqual(before);
+        expect(publishWorkflowEvent).not.toHaveBeenCalled();
+        expect(publishEvent).not.toHaveBeenCalled();
+      });
+    });
+
+    it.each(['hidden', 'unreadable'] as const)('renaming and recoloring cannot go through a %s mapping', async restriction => {
+      const f = await tagFixture(`rename ${restriction}`, restriction);
+      const before = await stored(f);
+      for (const outcome of [
+        await tags.updateTag(f.closed.mappingId, { tag_text: `renamed-${f.suffix}` }),
+        await tags.updateTagText(f.closed.mappingId, `renamed-${f.suffix}`),
+        await tags.updateTagColor(f.closed.mappingId, '#000000', '#FFFFFF'),
+      ]) expect(JSON.stringify(outcome)).toContain('Tag not found');
+      expect(await stored(f)).toEqual(before);
+    });
+
+    it('renaming keeps its permission rule on a visible read-only mapping (control)', async () => {
+      const f = await tagFixture('rename read-only', 'read-only');
+      await expect(tags.updateTagText(f.closed.mappingId, `renamed-${f.suffix}`)).resolves.toMatchObject({ updated_count: 1 });
+    });
+
+    it.each(['permitted', 'unrestricted'] as const)('a %s caller reads, adds and removes', async caller => {
+      const f = await tagFixture(caller);
+      if (caller === 'permitted') await assignProjectRule(f.userId, [], [f.clientId, f.foreignClientId]);
+      expect(texts(await tags.findTagsByEntityId(f.foreignTaskId, 'project_task'))).toEqual([f.closed.text]);
+      const added = await tags.createTag({ tag_text: `new-${f.suffix}`, tagged_id: f.foreignTaskId, tagged_type: 'project_task' });
+      expect(added).toHaveProperty('tag_id');
+      await expect(tags.deleteTag(f.closed.mappingId)).resolves.toBeUndefined();
+      expect(texts(await tags.findTagsByEntityId(f.foreignTaskId, 'project_task'))).toEqual([`new-${f.suffix}`]);
+      await expect(tags.deleteAllTagsByText(f.open.text, 'project_task')).resolves.toEqual({ deleted_count: 1 });
+    });
+
+    it('bulk tagging tags the other projects when one hides tag text', async () => {
+      const f = await tagFixture('bulk hidden text');
+      setResponseMask(f.userId, ({ record }) => record?.clientId === f.foreignClientId ? ['tag_mappings.tag_text'] : []);
+      await useRealTagWriter();
+
+      await expect(bulkAddTagsToTasks([f.foreignTaskId, f.taskId], [`new-${f.suffix}`])).resolves.toEqual({
+        updatedIds: [f.taskId],
+        failed: [{ taskId: f.foreignTaskId, message: 'Permission denied: Cannot update project tasks' }],
+      });
+    });
+
+    it('still asks for project_task:update and the tag permissions', async () => {
+      const f = await tagFixture('coarse permissions');
+      for (const missing of ['project_task:update', 'project:update']) {
+        testState.permissions.delete(missing);
+        denied(await appWrites['add a new tag'](f));
+        testState.permissions.add(missing);
+      }
+      testState.permissions.delete('project:read');
+      expect(await tags.findTagsByEntityId(f.foreignTaskId, 'project_task')).toEqual([]);
+    });
+
+    it('propagates a rule lookup fault instead of answering empty', async () => {
+      const f = await tagFixture('fault');
+      setResponseMask(f.userId, () => { throw new Error('lookup unavailable'); });
+      await expect(tags.findTagsByEntityId(f.foreignTaskId, 'project_task')).rejects.toThrow('lookup unavailable');
+    });
+
+    it.each(restrictions)('leaves ticket tagging alone under a %s project rule (control)', async restriction => {
+      const f = await tagFixture(`ticket ${restriction}`, restriction);
+      expect(texts(await tags.findTagsByEntityId(f.ticketId, 'ticket'))).toEqual([f.ticket.text]);
+      expect(await tags.createTag({ tag_text: `new-${f.suffix}`, tagged_id: f.ticketId, tagged_type: 'ticket' })).toHaveProperty('tag_id');
+      await expect(tags.deleteTag(f.ticket.mappingId)).resolves.toBeUndefined();
+    });
+
+    const api = (f: TagFixture, path: string, method = 'GET', data?: Record<string, unknown>) =>
+      f.request(`/api/v1/tags${path}`, method, data);
+    const entityBody = (f: TagFixture, type = 'project_task') => ({ entity_id: f.foreignTaskId, entity_type: type });
+    const entityPath = (f: TagFixture) => `/entity/project_task/${f.foreignTaskId}`;
+
+    const restWrites: Record<string, (f: TagFixture) => Promise<Response>> = {
+      'POST entity': f => f.tagController.tagEntity()(api(f, entityPath(f), 'POST', { ...entityBody(f), tags: [`new-${f.suffix}`] })),
+      'POST a ticket URL with a task body': f => f.tagController.tagEntity()(api(f, `/entity/ticket/${f.ticketId}`, 'POST', { ...entityBody(f), tags: [`new-${f.suffix}`] })),
+      'PUT entity': f => f.tagController.replaceEntityTags()(api(f, entityPath(f), 'PUT', { ...entityBody(f), tags: [`new-${f.suffix}`] })),
+      'DELETE entity': f => f.tagController.untagEntity()(api(f, entityPath(f), 'DELETE', { ...entityBody(f), tag_ids: [f.closed.mappingId] })),
+      'DELETE entity claiming a ticket': f => f.tagController.untagEntity()(api(f, `/entity/ticket/${f.ticketId}`, 'DELETE', { entity_id: f.ticketId, entity_type: 'ticket', tag_ids: [f.ticket.mappingId, f.closed.mappingId] })),
+      'POST bulk': f => f.tagController.bulkCreateTags()(api(f, '/bulk', 'POST', { tagged_id: f.foreignTaskId, tagged_type: 'project_task', tag_texts: [`new-${f.suffix}`] })),
+      'POST bulk tag': f => f.tagController.bulkTagEntities()(api(f, '/bulk/tag', 'POST', {
+        entities: [{ entity_id: f.ticketId, entity_type: 'ticket' }, { entity_id: f.taskId, entity_type: 'project_task' }, entityBody(f)],
+        tags: [`new-${f.suffix}`],
+      })),
+      'DELETE bulk untag claiming tickets': f => f.tagController.bulkUntagEntities()(api(f, '/bulk/untag', 'DELETE', {
+        entities: [{ entity_id: f.ticketId, entity_type: 'ticket' }], tag_ids: [f.ticket.mappingId, f.closed.mappingId],
+      })),
+      'DELETE bulk': f => f.tagController.bulkDeleteTags()(api(f, '/bulk', 'DELETE', { ids: [f.ticket.mappingId, f.closed.mappingId] })),
+      'POST bulk merge': f => f.tagController.bulkMergeTags()(api(f, '/bulk/merge', 'POST', { source_tag_ids: [f.ticket.mappingId, f.closed.mappingId], target_tag_text: `new-${f.suffix}` })),
+      'DELETE by ID': f => f.tagController.delete()(api(f, `/${f.closed.mappingId}`, 'DELETE')),
+      'DELETE by text': f => f.tagController.deleteByText()(api(f, '/by-text', 'DELETE', { tag_text: f.closed.text, tagged_type: 'project_task' })),
+      'POST tags': f => f.tagController.create()(api(f, '', 'POST', { tag_text: `new-${f.suffix}`, tagged_id: f.foreignTaskId, tagged_type: 'project_task' })),
+    };
+
+    describe.each(restrictions)('%s: REST writes', restriction => {
+      it.each(Object.keys(restWrites))('%s is refused and writes nothing', async route => {
+        const f = await tagFixture(`rest ${restriction} ${route}`, restriction);
+        const before = await stored(f);
+        const response = await restWrites[route](f);
+        const expected = route === 'DELETE by text' ? 403 : restriction === 'unreadable' ? 404 : 403;
+        const body = await response.text();
+        expect(response.status, body).toBe(expected);
+        expect(body).not.toContain(f.closed.text.replace('closed-', 'open-'));
+        expect(await stored(f)).toEqual(before);
+      });
+    });
+
+    it.each(Object.keys(restWrites).filter(route => route !== 'POST tags'))('REST %s succeeds for a permitted caller', async route => {
+      const f = await tagFixture(`rest permitted ${route}`);
+      await assignProjectRule(f.userId, [], [f.clientId, f.foreignClientId]);
+      const before = await stored(f);
+      const response = await restWrites[route](f);
+      expect(response.status, await response.text()).toBeLessThan(300);
+      expect(await stored(f)).not.toEqual(before);
+    });
+
+    it.each(restrictions)('REST GET entity under a %s rule', async restriction => {
+      const f = await tagFixture(`rest get ${restriction}`, restriction);
+      const response = await f.tagController.getEntityTags()(api(f, entityPath(f)));
+      expect(response.status).toBe(restriction === 'unreadable' ? 404 : 200);
+      if (restriction !== 'unreadable') {
+        expect(texts((await response.json()).data.tags)).toEqual(restriction === 'hidden' ? [] : [f.closed.text]);
+      }
+    });
+
+    it('REST answers 404 for a task that does not exist', async () => {
+      const f = await tagFixture('rest missing');
+      const missing = randomUUID();
+      const get = await f.tagController.getEntityTags()(api(f, `/entity/project_task/${missing}`));
+      expect(get.status, await get.text()).toBe(404);
+      const post = await f.tagController.tagEntity()(api(f, `/entity/project_task/${missing}`, 'POST', {
+        entity_id: missing, entity_type: 'project_task', tags: [`new-${f.suffix}`],
+      }));
+      expect(post.status, await post.text()).toBe(404);
+      expect(await trx()('tag_mappings').where({ tenant, tagged_id: missing })).toEqual([]);
+    });
+
+    const byId: Record<string, (f: TagFixture) => Promise<Response>> = {
+      'GET by ID': f => f.tagController.read()(api(f, `/${f.closed.mappingId}`)),
+      'PUT by ID': f => f.tagController.update()(api(f, `/${f.closed.mappingId}`, 'PUT', { tag_text: `renamed-${f.suffix}` })),
+      'PUT text': f => f.tagController.updateText()(api(f, `/${f.closed.mappingId}/text`, 'PUT', { tag_text: `renamed-${f.suffix}` })),
+    };
+    describe.each(['hidden', 'unreadable'] as const)('%s: REST mapping routes', restriction => {
+      it.each(Object.keys(byId))('%s discloses and changes nothing', async route => {
+        const f = await tagFixture(`rest ${restriction} ${route}`, restriction);
+        const before = await stored(f);
+        const response = await byId[route](f);
+        const body = await response.text();
+        expect(response.status, body).toBe(restriction === 'hidden' ? 403 : 404);
+        expect(body).not.toContain(f.closed.text);
+        expect(await stored(f)).toEqual(before);
+      });
+    });
+
+    it.each(['GET by ID', 'PUT text'])('REST %s still serves a visible read-only mapping (control)', async route => {
+      const f = await tagFixture(`rest visible ${route}`, 'read-only');
+      const response = await byId[route](f);
+      expect(response.status, await response.text()).toBe(200);
+    });
+
+    describe.each(restrictions)('%s: REST list and search', restriction => {
+      const visibleTask = restriction === 'read-only';
+      it('lists and counts only visible rows', async () => {
+        const f = await tagFixture(`list ${restriction}`, restriction);
+        const all = await trx()('tag_mappings').where({ tenant }).whereNot({ tagged_type: 'project_task' });
+        const expectedTasks = restriction === 'hidden' ? [] : [f.open.mappingId, ...(visibleTask ? [f.closed.mappingId] : [])];
+        const response = await f.tagController.list()(api(f, '?limit=100'));
+        const body = await response.json();
+        expect(response.status, JSON.stringify(body)).toBe(200);
+        const ids = body.data.map((row: { mapping_id: string }) => row.mapping_id);
+        expect(ids).toContain(f.ticket.mappingId);
+        expect(ids.includes(f.closed.mappingId)).toBe(visibleTask);
+        expect(ids.includes(f.open.mappingId)).toBe(restriction !== 'hidden');
+        // Earlier cases commit rows of their own, so count against what this caller can see now.
+        const tasks = body.data.filter((row: { tagged_type: string }) => row.tagged_type === 'project_task');
+        expect(tasks.map((row: { mapping_id: string }) => row.mapping_id)).toEqual(expect.arrayContaining(expectedTasks));
+        expect(body.pagination.total).toBe(all.length + tasks.length);
+      });
+
+      it('searches and counts only visible rows', async () => {
+        const f = await tagFixture(`search ${restriction}`, restriction);
+        const response = await f.tagController.search()(api(f, `/search?search_term=${f.suffix}&limit=1`));
+        const body = await response.json();
+        expect(response.status, JSON.stringify(body)).toBe(200);
+        expect(body.pagination.total).toBe(restriction === 'hidden' ? 1 : visibleTask ? 3 : 2);
+      });
+    });
+
+    it.each(['app', 'REST'] as const)('a %s write waiting on the project lock is refused when the task moves out of scope', async surface => {
+      const f = await tagFixture(`lock ${surface}`);
+      await assignProjectRule(f.userId, [], [f.clientId]);
+      await commitFixtureForContention();
+      const holder = await knex.transaction();
+      const writer = await knex.transaction();
+      let edit: Promise<unknown> | undefined;
+      try {
+        await holder.raw("SET LOCAL statement_timeout = '5s'");
+        await writer.raw("SET LOCAL statement_timeout = '5s'");
+        await holder('projects').where({ tenant, project_id: f.projectId }).forUpdate().first();
+        testState.trx = writer;
+        const pending = await waitForProjectLock<unknown>(holder, writer, () => (edit = surface === 'app'
+          ? tags.createTag({ tag_text: `new-${f.suffix}`, tagged_id: f.taskId, tagged_type: 'project_task' })
+          : f.tagController.tagEntity()(api(f, `/entity/project_task/${f.taskId}`, 'POST', { entity_id: f.taskId, entity_type: 'project_task', tags: [`new-${f.suffix}`] }))));
+        await holder('project_tasks').where({ tenant, task_id: f.taskId }).update({ phase_id: f.foreignPhaseId });
+        await holder.commit();
+
+        const outcome = await pending.result;
+        if ('error' in outcome) throw outcome.error;
+        if (surface === 'app') denied(outcome.value);
+        else expect((outcome.value as Response).status).toBe(404);
+        await writer.commit();
+        expect(await knex('tag_mappings').where({ tenant, tagged_id: f.taskId })).toHaveLength(1);
+        expect(await knex('tag_definitions').where({ tenant, tag_text: `new-${f.suffix}` })).toEqual([]);
+      } finally {
+        if (!holder.isCompleted()) await holder.rollback();
+        await edit?.catch(() => undefined);
+        if (!writer.isCompleted()) await writer.rollback();
+      }
+    }, 15000);
+
+    it('publishes the update events of a permitted bulk add and none for a refused one', async () => {
+      const f = await tagFixture('events', 'read-only');
+      vi.mocked(withTransaction).mockImplementation(realDb.withTransaction);
+      await commitFixtureForContention();
+      testState.trx = knex;
+      const bulk = (taskId: string) => realDb.withTransaction(knex, transaction => tags.bulkApplyTagsToEntities(
+        transaction, tenant, 'project_task', [{ entityId: taskId, newTexts: [`new-${f.suffix}`], existingTexts: [] }]));
+      await expect(bulk(f.foreignTaskId)).rejects.toThrow('Permission denied');
+      expect(publishWorkflowEvent).not.toHaveBeenCalled();
+      await bulk(f.taskId);
+      await vi.waitFor(() => expect(publishWorkflowEvent).toHaveBeenCalledWith(
+        expect.objectContaining({ eventType: 'PROJECT_TASK_UPDATED' })));
     });
   });
 });

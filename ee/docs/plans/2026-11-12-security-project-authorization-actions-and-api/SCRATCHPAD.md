@@ -789,6 +789,68 @@ Behaviour change: a role with `client_id` or `project_name` hidden can no longer
 - The app's forms are stricter than REST when a field is hidden.
 - Project creation responses, in the app (`createProject`) and REST, return the stored row without projection, so they appear to return hidden fields raw.
 - Duplicating a task can copy task fields hidden in the source project into a project where they are visible. With additional assignees or ticket links, it can likewise copy relation rows hidden in the source project.
-- `ProjectDetail.tsx` calls the tags package's `findTagsByEntityIds` directly, which bypasses project redaction.
+- Closed by the task tag round below: the direct tag reads in `ProjectDetail.tsx` and `TaskForm.tsx` go through the tag actions, which now apply the project decision.
 - Dependency, ticket-link and bulk-resource write actions (`addTaskDependency`, `updateTaskDependency`, `addTicketLinkAction`, `addTaskResourcesAction`) return raw rows.
 - Winning an opportunity creates a project through `applyProjectTemplate` without the submitted-field check.
+
+### Round: project task tags follow project record authorization
+
+Started at `d95b9e708c`. Before this, the tag actions and `/api/v1/tags` checked only general permissions, so tags on a task ignored its project and hidden-field rules.
+
+#### What changed
+
+- The relation-visibility rule moved to `@alga-psa/authorization/projectTaskRelationVisibility`; `projects` re-exports it, so tags and projects ask one rule.
+- `@alga-psa/authorization/projectTaskTagAccess` decides task tags for the app and REST: one decision per distinct project for reads; for writes, locks in the order projects, phases, tasks, then ownership and decision under them.
+- Visible means `project:read`, the record read decision and no rule hiding the relation. Hiding a tag's `mapping_id`, `tag_id`, `tag_text` or `tagged_id` counts as hiding the relation, since no usable tag is left.
+- Writable also needs the record update decision and `project:update` (or `project_task:update` for a resolver-governed seat), as other task writes do.
+- `assertTagTargetWritable` applies this to every caller for `project_task`; its `true` result still means "governed writer" only.
+- The CSV row importer locks the project before creating a task that has tags, to keep the lock order.
+- Whole-definition deletion by text (`deleteAllTagsByText`, `DELETE /api/v1/tags/by-text`) is refused with 403, naming and counting nothing, unless every task using the tag is writable. This is a reading of the removal rule: **for review**. Mappings whose task no longer exists do not count.
+
+#### REST routes
+
+404 = task unreadable or missing. 403 = readable but not editable, or tags hidden.
+
+| Route | Outcome |
+| --- | --- |
+| `GET /tags/entity/{type}/{id}` | fixed: 404; hidden is 200 with an empty list |
+| `POST`, `PUT /tags/entity/{type}/{id}` | fixed: decides on the body's entity, which is what is written; 404 / 403 |
+| `DELETE /tags/entity/{type}/{id}` | fixed: decides on each stored mapping and the claimed task; 404 / 403 |
+| `GET /tags` | fixed: only visible rows are listed and counted |
+| `GET /tags/search` | fixed: same, and hidden tag fields are removed |
+| `POST /tags` | guarded (404 / 403). The route cannot write for anyone: it inserts `tag_text` into `tag_mappings` and answers 500 (not fixed) |
+| `GET /tags/{id}` | fixed: 404; hidden is 403 |
+| `PUT /tags/{id}` | guarded by mapping visibility. By reading, it updates columns `tag_mappings` does not have (not fixed) |
+| `DELETE /tags/{id}` | fixed: needs write access to the stored mapping's task |
+| `PUT /tags/{id}/text` | fixed: the mapping must be visible; the rename permission rule is unchanged |
+| `PUT /tags/{id}/colors` | unchanged: addresses the definition by `tag_text` and reaches no mapping |
+| `POST /tags/bulk` | fixed, as entity `POST` |
+| `DELETE /tags/bulk` | fixed: stored mappings; one refusal writes nothing |
+| `POST /tags/bulk/tag` | fixed: with a task in the request it is one transaction, all or nothing; without, unchanged |
+| `DELETE /tags/bulk/untag` | fixed: stored mappings, whatever entities are claimed |
+| `POST /tags/bulk/merge` | fixed: stored source mappings |
+| `DELETE /tags/by-text` | fixed: 403 |
+| `GET /tags/analytics`, `GET /tags/cloud` | not changed (out of scope): tag texts and counts include hidden tasks |
+
+#### Coverage contracts
+
+The four task tag functions are registered in `AUTHORIZATION_ENTRY_POINTS` (the analyzer does not enter `packages/authorization`). Ten pins became stale and were removed. Several of those functions are gated for project tasks only: `updateTag`, `updateTagColor`, `updateTagText` and REST bulk merge, search and rename still have no client-scope gate for other entity types. The analyzer counts a gate on one branch for all.
+
+#### Verification
+
+- Mutation suite 569 (459 before). With the tag writers, `bulkAddTagsToTasks` and REST sources reverted, 85 of the 110 new cases fail; the other 25 are permitted callers and controls.
+- Co-managed seat tags, seat bulk handoff and staging DB suites 35; twelve tag, records-import and tag-scope integration files 132.
+- Package suites: authorization 598, projects 1,291, tags 75, clients 1,242. `test:nx` 19.
+- Typecheck: authorization, tags, projects, server. Build: authorization, tags, projects.
+- No live app or browser check; no production build.
+
+#### Found while checking, not fixed
+
+- **Tags on projects (`tagged_type: 'project'`) have the same gap.** A probe with a read-only and with an unreadable project: `findTagsByEntityId` returned the tags, `createTag` and `deleteTag` succeeded, and REST entity `GET` answered 200 and `POST` 201.
+- `getAllTags` returns every mapping with its `tagged_id`, including those of tasks the caller cannot open (confirmed by the same probe). `findAllTagsByType` returns their tag texts.
+- Not inspected for behaviour, but none go through this check: tag analytics and cloud, My Activities tag filters, workflow-runtime tagging (`shared/services/tags/applyTagChanges.ts`) and the inbound webhook tag action.
+
+#### Open gaps
+
+The list in the previous round stands, less the `ProjectDetail.tsx` entry, plus the items above.
+
