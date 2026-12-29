@@ -71,6 +71,12 @@ Deleting the default group asks for confirmation, for staff and for a client adm
 settings, and says what stops. A merge keeps the surviving client's default and moves the other
 client's groups without theirs. A client copied by a workflow has no groups, so no default.
 
+## Where the group shows in the ticket list
+
+In the Contact column, under the contact, or alone when the ticket has no contact. There is no
+separate group column on screen. Print and export keep one, and a saved view sorted by group still
+sorts.
+
 ## Workflows
 
 - `tickets.create`: `use_client_default_contact_group`, off by default. An explicit group wins.
