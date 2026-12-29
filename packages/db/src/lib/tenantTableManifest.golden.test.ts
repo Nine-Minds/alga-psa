@@ -22,6 +22,16 @@ function parseActivityLiteral(): string[] {
 }
 
 describe('tenant table manifest golden order', () => {
+  it('matches declared tenant table distribution to the fresh Citus schema', () => {
+    const manifest = path.resolve(__dirname, '../../../../scripts/lib/citus-shape-manifest.json');
+    const { tables, differences } = JSON.parse(readFileSync(manifest, 'utf-8'));
+    for (const { table, citus } of TENANT_TABLE_MANIFEST) {
+      if (!citus || citus === 'unstated') continue;
+      const expected = differences[table] ? differences[table].fresh : tables[table];
+      expect(expected, table).toBe(citus);
+    }
+  });
+
   it('includes description upload sessions in tenant erasure', () => {
     expect(TENANT_TABLE_MANIFEST.find(entry => entry.table === 'project_task_description_upload_sessions')).toMatchObject({ deletion: 'ordered' });
     expect(tenantDeletionOrder()).toContain('project_task_description_upload_sessions');
