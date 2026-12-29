@@ -114,30 +114,36 @@ const QuoteSubTabContent: React.FC<QuoteSubTabContentProps> = ({
     {
       title: t('common.columns.client', { defaultValue: 'Client' }),
       dataIndex: 'client_name',
+      keep: 1,
       render: (value, record) => <ClientNameCell clientName={value as string | null | undefined} clientId={record.client_id} logoUrl={record.logoUrl ?? null} />,
     },
     {
       title: t('common.columns.title', { defaultValue: 'Title' }),
       dataIndex: 'title',
+      keep: 4,
     },
     {
       title: t('common.columns.total', { defaultValue: 'Total' }),
       dataIndex: 'total_amount',
+      keep: 2,
       render: (value: number, record: IQuoteListItem) => formatCurrency(Number(value ?? 0) / 100, record.currency_code || 'USD'),
     },
     {
       title: t('common.columns.status', { defaultValue: 'Status' }),
       dataIndex: 'status',
+      keep: 3,
       render: (value: string | null | undefined) => <QuoteStatusBadge status={(value || 'draft') as QuoteStatus} />,
     },
     {
       title: t('common.columns.date', { defaultValue: 'Date' }),
       dataIndex: 'quote_date',
+      keep: 5,
       render: (value: string | null | undefined) => value ? formatCalendarDate(value) : '—',
     },
     {
       title: t('common.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'quote_id',
+      keep: 'always',
       width: '5%',
       render: (_: unknown, record: IQuoteListItem) => {
         const status = record.status as QuoteStatus;

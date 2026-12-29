@@ -827,7 +827,7 @@
     }
   },
   "billingCycles": {
-    "description": "Kundenabrechnungspläne definieren Rechnungsfenster für wiederkehrende Zeilen, die nach dem Kundenabrechnungsplan fakturieren. Vertragsjubiläumszeilen können ihrem eigenen Rhythmus folgen und werden hier nicht in der Vorschau angezeigt.",
+    "description": "Kundenabrechnungspläne definieren Rechnungsfenster für wiederkehrende Zeilen, die nach dem Kundenabrechnungsplan fakturieren. Ein Abrechnungsprofil kann einen eigenen Zyklus haben; diese Liste zeigt den Zyklus, nach dem das Standardprofil des Kunden abgerechnet wird. Vertragsjubiläumszeilen können ihrem eigenen Rhythmus folgen und werden hier nicht in der Vorschau angezeigt.",
     "searchPlaceholder": "Kunden suchen...",
     "dateRange": "Datumsbereich des Abrechnungszyklus",
     "search": "Suchen",

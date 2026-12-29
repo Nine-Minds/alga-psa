@@ -65,7 +65,7 @@ describe('computeColumnFit', () => {
 
   it('hides columns instead of squeezing a many-column table below readable widths', () => {
     const { visibleColumnIds } = fit(ticketsColumns, 1600);
-    // The banner condition: some columns must be hidden so "show all" + scroll is offered.
+    // Some columns must be hidden so "show all" + scroll is offered.
     expect(visibleColumnIds.length).toBeLessThan(ticketsColumns.length);
     expect(visibleColumnIds.length).toBeGreaterThan(4);
   });
@@ -209,7 +209,7 @@ describe('computeColumnFit shrinkable columns (minWidth)', () => {
 
   it('leaves columns at their preferred size when everything fits', () => {
     const columns = [shrinkCol('a', '300px', '100px'), shrinkCol('b', '200px')];
-    expect(fit(columns, 800)).toEqual({ visibleColumnIds: ['a', 'b'], sizeOverrides: {} });
+    expect(fit(columns, 800)).toEqual({ visibleColumnIds: ['a', 'b'], sizeOverrides: {}, hiddenCount: 0 });
   });
 
   it('lowers the 96px floor, parses rem, and holds the 40px absolute floor', () => {
@@ -225,19 +225,13 @@ describe('computeColumnFit shrinkable columns (minWidth)', () => {
     expect(getColumnSizeConfig(shrinkCol('a', '100px', '150px'))).toMatchObject({ size: 150, minSize: 150 });
   });
 
-  it('produces the same output as before for column sets without minWidth', () => {
-    // Reference: the original greedy fit (no shrink step), reusing the exported size config.
-    const legacy = (columns: ColumnDefinition<any>[], width: number) => {
+  it('is a plain greedy fit in keep order for column sets without minWidth', () => {
+    // Reference: first column always, then by keep, then by position; no shrink step.
+    const reference = (columns: ColumnDefinition<any>[], width: number) => {
       const layout = getColumnLayout(columns, width);
-      const order = [...columns].sort((a, b) => {
-        const aId = a.dataIndex === 'id';
-        const bId = b.dataIndex === 'id';
-        if (aId && !bId) return -1;
-        if (!aId && bId) return 1;
-        if (a.width && !b.width) return -1;
-        if (!a.width && b.width) return 1;
-        return 0;
-      });
+      const rank = (c: ColumnDefinition<any>) => (typeof c.keep === 'number' ? c.keep : Infinity);
+      const [first, ...rest] = columns;
+      const order = [first, ...rest.sort((a, b) => (rank(a) === rank(b) ? 0 : rank(a) - rank(b)))];
       const visible = new Set<string>();
       const overrides: Record<string, number> = {};
       let used = 0;
@@ -255,17 +249,130 @@ describe('computeColumnFit shrinkable columns (minWidth)', () => {
         used += size;
         visible.add(id);
       }
-      return { visibleColumnIds: columns.map(c => c.dataIndex as string).filter(id => visible.has(id)), sizeOverrides: overrides };
+      return {
+        visibleColumnIds: columns.map(c => c.dataIndex as string).filter(id => visible.has(id)),
+        sizeOverrides: overrides,
+        hiddenCount: columns.length - visible.size,
+      };
     };
-    const sets = [
+    const sets: ColumnDefinition<any>[][] = [
       [col('id', '280px'), col('a', '96px'), col('b', '220px'), col('c', '160px'), col('d', '520px'), col('e', '96px')],
       [col('x', '40%', 'Name'), col('y', '30%', 'Email'), col('z'), col('w', '200px')],
-      [col('title', '30%'), col('select', '5%', ''), col('p'), col('q', '18rem')],
+      [col('a', '200px'), { ...col('b', '200px'), keep: 3 }, { ...col('c'), keep: 1 }, col('d', '96px'), { ...col('e'), keep: 2 }],
     ];
     for (const columns of sets) {
       for (const width of [300, 500, 824, 1000, 1372, 1600, 2000]) {
-        expect(fit(columns, width)).toEqual(legacy(columns, width));
+        expect(fit(columns, width)).toEqual(reference(columns, width));
       }
     }
+  });
+});
+
+describe('computeColumnFit keep', () => {
+  const keep = (column: ColumnDefinition<any>, value: ColumnDefinition<any>['keep']) => ({ ...column, keep: value });
+
+  it('never hides a marked column in the middle of a narrow table', () => {
+    const columns = [col('name', '200px'), col('a', '200px'), keep(col('ignore', '100px'), 'always'), col('b', '200px')];
+    const result = fit(columns, 320);
+    expect(result.visibleColumnIds).toEqual(['name', 'ignore']);
+    expect(result.hiddenCount).toBe(2);
+  });
+
+  it('shrinks never-hidden columns to their minimum, then lets the table scroll', () => {
+    const columns = [keep(col('a', '300px'), 'always'), keep(col('b', '200px'), 'always'), col('c', '96px')];
+    const narrow = fit(columns, 400);
+    expect(narrow.visibleColumnIds).toEqual(['a', 'b']);
+    expect(narrow.sizeOverrides.a + narrow.sizeOverrides.b).toBe(400);
+    expect(narrow.sizeOverrides.a).toBeGreaterThan(narrow.sizeOverrides.b);
+    expect(fit(columns, 150)).toEqual({ visibleColumnIds: ['a', 'b'], sizeOverrides: { a: 96, b: 96 }, hiddenCount: 1 });
+  });
+
+  it('does not cut the buttons of an actions column with a fixed width', () => {
+    const columns = [col('name', '300px'), keep(col('row_id', '260px', 'Actions', () => null), 'always')];
+    expect(fit(columns, 300).sizeOverrides).toEqual({ name: 96 });
+  });
+
+  it('hides by the declared order, whatever the position or width', () => {
+    const columns = [
+      col('name', '200px'),
+      keep(col('auto_pay', '150px'), 3),
+      keep(col('status'), 2),
+      col('unmarked', '100px'),
+      keep(col('amount'), 1),
+    ];
+    // Leaves first: unmarked, then 3, 2, 1.
+    expect(fit(columns, 710).visibleColumnIds).toEqual(['name', 'auto_pay', 'status', 'amount']);
+    expect(fit(columns, 560).visibleColumnIds).toEqual(['name', 'status', 'amount']);
+    expect(fit(columns, 400).visibleColumnIds).toEqual(['name', 'amount']);
+  });
+
+  it('a numbered first column gives up its default place', () => {
+    const columns = [keep(col('row', '100px'), 2), keep(col('name', '200px'), 'always'), keep(col('status', '100px'), 1)];
+    expect(fit(columns, 300).visibleColumnIds).toEqual(['name', 'status']);
+  });
+
+  it.each([
+    ['id', col('actions', undefined, 'Whatever', () => null), []],
+    ['English title', col('row_id', undefined, 'Actions', () => null), []],
+    ['title in the current language', col('row_id', undefined, 'Aktionen', () => null), ['Aktionen']],
+  ])('keeps selection, first data column and trailing actions by %s when nothing is marked', (_name, actions, actionTitles) => {
+    const columns = [col('selection', '4%', ''), col('name', '200px'), col('a', '200px'), col('b', '200px'), actions];
+    const { visibleColumnIds } = computeColumnFit(columns, 400, getColumnLayout(columns, 400), { actionTitles });
+    expect(visibleColumnIds).toEqual(['selection', 'name', actions.dataIndex]);
+  });
+
+  it('gives an unmarked column nothing for being called id or for declaring a width', () => {
+    const columns = [col('name', '200px'), col('a'), col('sized', '120px'), col('id', '120px')];
+    expect(fit(columns, 370).visibleColumnIds).toEqual(['name', 'a']);
+  });
+});
+
+describe('hide order of the proof screens', () => {
+  type Mark = [dataIndex: string, title: string, width: string | undefined, keep: ColumnDefinition<any>['keep'], minWidth?: string];
+  const build = (marks: Mark[]): ColumnDefinition<any>[] => marks.map(([dataIndex, title, width, keep, minWidth]) => (
+    { dataIndex, title, width, keep, minWidth }
+  ));
+  const visible = (columns: ColumnDefinition<any>[], width: number) => fit(columns, width).visibleColumnIds;
+
+  // Same order, ids, widths and marks as ClientsList.
+  const clients = build([
+    ['checkbox', '', '5%', 'always'],
+    ['client_name', 'Name', '22%', 'always'],
+    ['created_at', 'Created', '12%', 7],
+    ['client_type', 'Type', '8%', 5],
+    ['phone_no', 'Phone', '10%', 1],
+    ['address', 'Address', '15%', 4],
+    ['account_manager_full_name', 'Account manager', '8%', 2],
+    ['url', 'URL', '8%', 6],
+    ['tags', 'Tags', '17%', 3],
+    ['actions', 'Actions', '5%', 'always'],
+  ]);
+
+  it('clients list: phone and account manager outlast created, URL and type', () => {
+    expect(visible(clients, 966)).toEqual([
+      'checkbox', 'client_name', 'phone_no', 'address', 'account_manager_full_name', 'tags', 'actions',
+    ]);
+    expect(visible(clients, 278)).toEqual(['checkbox', 'client_name', 'actions']);
+  });
+
+  // Same order, widths and marks as FinalizedTab.
+  const finalized = build([
+    ['select_invoice', '', '50px', 'always', '50px'],
+    ['invoice_number', 'Invoice number', undefined, 'always'],
+    ['client', 'Client', undefined, 1],
+    ['total_amount', 'Amount', undefined, 2],
+    ['finalized_at', 'Finalized date', undefined, 4],
+    ['status', 'Status', undefined, 3],
+    ['auto_pay', 'Auto-pay', '150px', 6],
+    ['sync', 'Accounting sync', undefined, 5],
+    ['actions', 'Actions', '5%', 'always'],
+  ]);
+
+  it('finalized invoices: client, amount and status outlast auto-pay', () => {
+    expect(visible(finalized, 860)).toEqual([
+      'select_invoice', 'invoice_number', 'client', 'total_amount', 'status', 'actions',
+    ]);
+    expect(visible(finalized, 680)).toEqual(['select_invoice', 'invoice_number', 'client', 'total_amount', 'actions']);
+    expect(visible(finalized, 165)).toEqual(['select_invoice', 'invoice_number', 'actions']);
   });
 });

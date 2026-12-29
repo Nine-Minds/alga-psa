@@ -480,7 +480,13 @@ export async function resolveEventEmailLocale(
   return recipientLocale;
 }
 
-export async function sendEventEmail(params: SendEmailParams): Promise<void> {
+export async function sendEventEmail(
+  params: SendEmailParams,
+  options?: {
+    /** Used by a durable caller that reauthorizes each attempt and owns every retry. */
+    authorizeDelivery: () => Promise<boolean>;
+  },
+): Promise<void> {
   try {
     let sponsorRedactions: readonly string[] | null = null;
     if (params.coManagedRecipient) {
@@ -782,19 +788,34 @@ export async function sendEventEmail(params: SendEmailParams): Promise<void> {
         await recordCopyDeliveries(knex, claim!.ledger, claim!.tenant, params.delivery.copies, state);
       }
     };
+    if (options && !claim) throw new Error('Guarded email delivery requires a delivery ledger');
     if (claim && !await claimDelivery(knex, claim.ledger, claim.tenant, claim.key, params.delivery?.extra)) {
       const delivery = await readDelivery<{ state?: string }>(knex, claim.ledger, claim.tenant, claim.key);
       if (delivery?.state === 'sent') return;
       throw new EmailProviderError('Comment email has an unresolved provider outcome; reconcile before retrying.',
         'unknown', 'unknown', false, 'COMMENT_DELIVERY_RECONCILIATION_REQUIRED', { requiresReconciliation: true });
     }
+    if (options) {
+      let authorized: boolean;
+      try {
+        authorized = await options.authorizeDelivery();
+      } catch (error) {
+        // Authorization failed before transport started. The caller can safely retry.
+        await finishLedger('failed', { errorCode: 'DELIVERY_AUTHORIZATION_UNAVAILABLE' });
+        throw error;
+      }
+      if (!authorized) {
+        await finishLedger('sent'); // Terminal skip, as with an opted-out in-app notification.
+        return;
+      }
+    }
     const result = await service.sendEmail({
       mailClass: params.mailClass,
       boardId: params.boardId,
       senderId: params.senderId,
-      // Sponsor deliveries must return through EventEmailRetryQueue (or routing recovery)
-      // so persisted rendered messages cannot bypass current authorization on rate-limit retry.
-      revalidateCommentOnRetry: managedCommentDelivery || Boolean(params.coManagedRecipient) || Boolean(params.coManagedRouting),
+      // Authorization-bound deliveries return through their owning recovery path.
+      // The low-level rate-limit queue stores already rendered messages.
+      revalidateCommentOnRetry: Boolean(options) || managedCommentDelivery || Boolean(params.coManagedRecipient) || Boolean(params.coManagedRouting),
       to: params.to,
       ...(params.cc?.length ? { cc: params.cc } : {}),
       ...(params.bcc?.length ? { bcc: params.bcc } : {}),
@@ -816,7 +837,8 @@ export async function sendEventEmail(params: SendEmailParams): Promise<void> {
       if (!ledgered) throw error;
       const providerError = error as { message?: string; errorCode?: string; metadata?: Record<string, unknown>; isRetryable?: boolean };
       const notSent = providerError.metadata?.definitelyNotSent === true;
-      await finishLedger(notSent ? 'failed' : 'sending', {
+      const state = notSent ? (options && providerError.isRetryable === false ? 'sent' : 'failed') : 'sending';
+      await finishLedger(state, {
         error: providerError.message || 'Email service failed with an unknown outcome', errorCode: providerError.errorCode || 'OUTCOME_UNKNOWN',
       });
       throw new EmailProviderError(providerError.message || 'Email delivery requires reconciliation', 'unknown', 'unknown',
@@ -830,7 +852,10 @@ export async function sendEventEmail(params: SendEmailParams): Promise<void> {
         await finishLedger('sent');
       } else if (result.metadata?.definitelyNotSent === true ||
         Number(result.metadata?.status) === 429) {
-        await finishLedger('failed', { error: result.error, errorCode: String(result.metadata?.errorCode || 'NOT_SENT') });
+        // The ledger's terminal state also covers deliberate skips. Preserve the provider's
+        // rejection details while letting recovery retry only transient failures.
+        const state = options && result.metadata?.retryable === false ? 'sent' : 'failed';
+        await finishLedger(state, { error: result.error, errorCode: String(result.metadata?.errorCode || 'NOT_SENT') });
       } else {
         await finishLedger('sending', { error: result.error || 'Provider outcome is unknown', errorCode: String(result.metadata?.errorCode || 'OUTCOME_UNKNOWN') });
       }

@@ -40,6 +40,9 @@ export async function register() {
     try {
       await import('@alga-psa/conversations/server');
       await import('@alga-psa/tickets/lib/conversations/registerTicketConversationAccess');
+      const { registerConversationNotificationDispatcher } = await import('@alga-psa/conversations/server');
+      const { dispatchConversationNotification } = await import('./lib/notifications/conversationNotificationDelivery');
+      registerConversationNotificationDispatcher(dispatchConversationNotification);
     } catch (error) {
       console.error('Failed to register ticket conversations:', error);
     }

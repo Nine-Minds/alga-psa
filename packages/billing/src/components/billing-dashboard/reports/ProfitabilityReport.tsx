@@ -222,26 +222,31 @@ const ProfitabilityReport: React.FC<HostedReportProps> = ({ hostedRange }) => {
     {
       title: t('contractReports.profitability.table.revenue', { defaultValue: 'Revenue' }),
       dataIndex: 'revenue',
+      keep: 2,
       render: (value: number) => formatCents(value),
     },
     {
       title: t('contractReports.profitability.table.laborCost', { defaultValue: 'Labor cost' }),
       dataIndex: 'laborCost',
+      keep: 4,
       render: (value: number) => formatCents(value),
     },
     {
       title: t('contractReports.profitability.table.materialCost', { defaultValue: 'Material cost' }),
       dataIndex: 'materialCost',
+      keep: 5,
       render: (value: number) => formatCents(value),
     },
     {
       title: t('contractReports.profitability.table.margin', { defaultValue: 'Margin' }),
       dataIndex: 'margin',
+      keep: 1,
       render: (value: number) => formatCents(value),
     },
     {
       title: t('contractReports.profitability.table.marginPct', { defaultValue: 'Margin %' }),
       dataIndex: 'marginPct',
+      keep: 3,
       render: (value: number | null) => (
         <Badge variant={ratioBadgeVariant(value)}>{formatPercent(value)}</Badge>
       ),
@@ -249,11 +254,13 @@ const ProfitabilityReport: React.FC<HostedReportProps> = ({ hostedRange }) => {
     {
       title: t('contractReports.profitability.table.hours', { defaultValue: 'Hours' }),
       dataIndex: 'totalMinutes',
+      keep: 6,
       render: (value: number) => formatHours(value),
     },
     {
       title: t('contractReports.profitability.table.ehr', { defaultValue: 'EHR' }),
       dataIndex: 'effectiveHourlyRate',
+      keep: 7,
       render: (value: number | null) => formatRate(value),
     },
   ];
@@ -338,6 +345,7 @@ const ProfitabilityReport: React.FC<HostedReportProps> = ({ hostedRange }) => {
     {
       title: t('contractReports.profitability.table.attribution', { defaultValue: 'Attribution' }),
       dataIndex: 'attribution',
+      keep: 8,
       render: (value: TicketProfitabilityRow['attribution'], record: TicketProfitabilityRow) => (
         <div className="flex items-center gap-2">
           <Badge variant={value === 'exact' ? 'success' : value === 'allocated' ? 'warning' : 'secondary'}>

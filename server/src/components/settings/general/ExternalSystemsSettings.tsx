@@ -164,6 +164,7 @@ const ExternalSystemsSettings: React.FC = () => {
     {
       title: t('ticketing.externalSystems.table.key'),
       dataIndex: 'key',
+      keep: 2,
       width: '30%',
       minWidth: '150px',
       render: (value: string) => <span className="font-mono text-xs text-[rgb(var(--color-text-600))]">{value}</span>,
@@ -171,6 +172,7 @@ const ExternalSystemsSettings: React.FC = () => {
     {
       title: t('ticketing.externalSystems.table.urlTemplate'),
       dataIndex: 'url_template',
+      keep: 1,
       width: '27%',
       minWidth: '180px',
       render: (value: string | null) => value ?? '-',

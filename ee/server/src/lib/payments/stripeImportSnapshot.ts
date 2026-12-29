@@ -1,5 +1,5 @@
 import type Stripe from 'stripe';
-import type { StripeCustomerSnapshot } from './stripeImportClassifier';
+import type { StripeCustomerSnapshot, StripePaymentMethodSnapshot } from './stripeImportClassifier';
 
 /**
  * SCA-risk heuristic (documented in the import preview):
@@ -37,6 +37,7 @@ export function toCustomerSnapshot(
   customer: Stripe.Customer | Stripe.DeletedCustomer,
   paymentMethods: Stripe.PaymentMethod[],
   evidence: Set<string>,
+  bankAccounts: Map<string, StripePaymentMethodSnapshot['bank']> = new Map(),
 ): StripeCustomerSnapshot {
   if ('deleted' in customer && customer.deleted) {
     return { id: customer.id, deleted: true, email: null, name: null, currency: null, defaultPaymentMethodId: null, metadata: {}, paymentMethods: [] };
@@ -57,6 +58,7 @@ export function toCustomerSnapshot(
       card: pm.type === 'card' && pm.card
         ? { brand: pm.card.brand, last4: pm.card.last4, expMonth: pm.card.exp_month, expYear: pm.card.exp_year, fingerprint: pm.card.fingerprint ?? null }
         : undefined,
+      bank: bankAccounts.get(pm.id),
       allowRedisplay: (pm as { allow_redisplay?: string }).allow_redisplay ?? null,
       metadata: { ...(pm.metadata ?? {}) },
       offSessionEvidence: evidence.has(pm.id),

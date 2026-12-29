@@ -204,6 +204,11 @@ export interface ScenarioLine {
   billing_frequency: string;
   billing_timing: "arrears" | "advance";
   cadence_owner: CadenceOwner;
+  /**
+   * The schedule the line follows under client cadence when its billing profile
+   * bills on another cycle than the scenario's `invoice_schedule`; absent otherwise.
+   */
+  billing_schedule?: ScenarioBillingSchedule;
   /** Cents; line-level custom rate (Fixed lines). */
   custom_rate: number | null;
   enable_proration: boolean;
@@ -516,6 +521,8 @@ export interface ContractDraftPrepaidBlockLine {
 export interface ContractDraftSimulationInput {
   client_id: string;
   contract_name: string;
+  /** The billing profile chosen for the contract; its own billing cycle, if any, is the one simulated. */
+  billing_profile_id?: string | null;
   start_date: ISO8601String;
   end_date?: ISO8601String;
   billing_frequency: string;

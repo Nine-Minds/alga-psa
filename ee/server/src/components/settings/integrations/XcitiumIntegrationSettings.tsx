@@ -89,7 +89,7 @@ export default function XcitiumIntegrationSettings({ onConnectionChange }: { onC
     },
     {
       title: t('integrations.rmm.xcitium.clientColumn', { defaultValue: 'Alga client' }),
-      dataIndex: 'client_id', minWidth: '250px', sortable: false,
+      dataIndex: 'client_id', keep: 1, minWidth: '250px', sortable: false,
       render: (_value, mapping) => <ClientPicker id={`xcitium-client-${mapping.mapping_id}`} searchClients={searchClientsForPicker}
         selectedClientId={mapping.client_id} disabled={busy} fitContent triggerVariant="outline" triggerSize="sm" className="w-full"
         placeholder={t('integrations.rmm.xcitium.selectClient', { defaultValue: 'Select client' })}
@@ -101,7 +101,7 @@ export default function XcitiumIntegrationSettings({ onConnectionChange }: { onC
     },
     {
       title: t('integrations.rmm.xcitium.ownerColumn', { defaultValue: 'Match owner to contact' }),
-      dataIndex: 'contact_assignment_mode', minWidth: '120px', sortable: false,
+      dataIndex: 'contact_assignment_mode', keep: 2, minWidth: '120px', sortable: false,
       render: (_value, mapping) => <Switch id={`xcitium-owner-${mapping.mapping_id}`}
         checked={mapping.contact_assignment_mode === 'auto'} disabled={busy || !mapping.client_id}
         onCheckedChange={checked => void saveMapping(mapping, mapping.client_id, checked)}
@@ -109,12 +109,12 @@ export default function XcitiumIntegrationSettings({ onConnectionChange }: { onC
     },
     {
       title: t('integrations.rmm.xcitium.lastImport', { defaultValue: 'Last import' }),
-      dataIndex: 'last_synced_at', minWidth: '150px',
+      dataIndex: 'last_synced_at', keep: 3, minWidth: '150px',
       render: value => value ? new Date(String(value)).toLocaleString() : t('integrations.rmm.xcitium.never', { defaultValue: 'Never' }),
     },
     {
       title: t('integrations.rmm.xcitium.actionsColumn', { defaultValue: 'Actions' }),
-      dataIndex: 'mapping_id', minWidth: '170px', sortable: false,
+      dataIndex: 'mapping_id', keep: 'always', minWidth: '170px', sortable: false,
       render: (_value, mapping) => <Button id={`xcitium-sync-${mapping.mapping_id}`} type="button" variant="outline" size="sm"
         disabled={!canReadApi} onClick={() => {
           setError(null); setMessage(null); setImportMapping(mapping);

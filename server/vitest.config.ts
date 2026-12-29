@@ -418,6 +418,7 @@ export default defineConfig({
       { find: /^@alga-psa\/emulator-huntress$/, replacement: path.resolve(__dirname, '../packages/emulators/huntress/src/index.ts') },
       { find: /^@alga-psa\/emulator-action1$/, replacement: path.resolve(__dirname, '../packages/emulators/action1/src/index.ts') },
       { find: /^@alga-psa\/emulator-salesbuildr$/, replacement: path.resolve(__dirname, '../packages/emulators/salesbuildr/src/index.ts') },
+      { find: /^@alga-psa\/emulator-avalara$/, replacement: path.resolve(__dirname, '../packages/emulators/avalara/src/index.ts') },
       { find: /^@alga-psa\/emulator-yeastar$/, replacement: path.resolve(__dirname, '../packages/emulators/yeastar/src/index.ts') },
       { find: /^@alga-psa\/emulator-algapay$/, replacement: path.resolve(__dirname, '../packages/emulators/algapay/src/index.ts') },
 

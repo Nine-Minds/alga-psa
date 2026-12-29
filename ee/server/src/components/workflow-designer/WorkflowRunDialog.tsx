@@ -19,6 +19,7 @@ import { mapWorkflowServerError } from './workflowServerErrors';
 import { Alert, AlertDescription, AlertTitle } from '@alga-psa/ui/components/Alert';
 import toast from 'react-hot-toast';
 import SearchableSelect from '@alga-psa/ui/components/SearchableSelect';
+import ViewSwitcher from '@alga-psa/ui/components/ViewSwitcher';
 import {
   getWorkflowSchemaAction,
   getLatestWorkflowRunAction,
@@ -1929,10 +1930,6 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
     () => (activeSchema ? [] : SAMPLE_TEMPLATES.filter((template) => !eventTemplateIds.includes(template.id))),
     [activeSchema, eventTemplateIds]
   );
-  const segmentedButtonClass = (active: boolean) =>
-    active
-      ? 'border-[rgb(var(--color-primary-600))] bg-[rgb(var(--color-primary-500))] text-white hover:bg-[rgb(var(--color-primary-600))]'
-      : 'border-[rgb(var(--color-border-300))] bg-white text-[rgb(var(--color-text-700))] hover:bg-[rgb(var(--color-border-100))]';
   const utilityButtonClass =
     'border-[rgb(var(--color-border-300))] bg-white text-[rgb(var(--color-text-700))] hover:bg-[rgb(var(--color-border-100))]';
 
@@ -2323,26 +2320,22 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
             </div>
           )}
 
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              id="run-dialog-mode-json"
-              variant={mode === 'json' ? 'default' : 'outline'}
-              size="sm"
-              className={segmentedButtonClass(mode === 'json')}
-              onClick={() => setMode('json')}
-            >
-              {t('runDialog.actions.jsonEditor', { defaultValue: 'JSON editor' })}
-            </Button>
-            <Button
-              id="run-dialog-mode-form"
-              variant={mode === 'form' ? 'default' : 'outline'}
-              size="sm"
-              className={segmentedButtonClass(mode === 'form')}
-              onClick={() => setMode('form')}
-            >
-              {t('runDialog.actions.formBuilder', { defaultValue: 'Form builder' })}
-            </Button>
-          </div>
+          <ViewSwitcher<'json' | 'form'>
+            currentView={mode}
+            onChange={setMode}
+            options={[
+              {
+                value: 'json',
+                label: t('runDialog.actions.jsonEditor', { defaultValue: 'JSON editor' }),
+                id: 'run-dialog-mode-json',
+              },
+              {
+                value: 'form',
+                label: t('runDialog.actions.formBuilder', { defaultValue: 'Form builder' }),
+                id: 'run-dialog-mode-form',
+              },
+            ]}
+          />
 
           <CollapsibleSection title={t('runDialog.sections.payloadTools', { defaultValue: 'Payload tools' })} defaultCollapsed={true}>
             <div className="flex flex-wrap items-center gap-2">

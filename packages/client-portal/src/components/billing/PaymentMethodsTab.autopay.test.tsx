@@ -61,4 +61,29 @@ describe('PaymentMethodsTab auto-pay card selection', () => {
     fireEvent.click(enable);
     await waitFor(() => expect(actions.enrollClientPortalAutopay).toHaveBeenCalledWith('profile-1', 'card-b', 'v1'));
   });
+  it('requires fresh consent after switching from a card to a bank account', async () => {
+    actions.getPortalBillingProfiles.mockResolvedValue([{ billingProfileId: 'profile-1', name: 'Main' }]);
+    actions.getPaymentMethods.mockResolvedValue([]);
+    actions.getClientPortalAutopayProfile.mockResolvedValue({
+      enabled: true, consentText: '', consentTextVersion: 'v1', enrollment: null, methods: [],
+      chargeableMethods: [
+        { payment_method_id: 'card-a', brand: 'Visa', last4: '4242' },
+        { payment_method_id: 'bank-a', type: 'bank_account', bank_name: 'Test Bank', last4: '4321' },
+      ],
+    });
+    actions.enrollClientPortalAutopay.mockResolvedValue({ success: true });
+    render(<PaymentMethodsTab />);
+
+    const picker = await screen.findByRole('combobox');
+    fireEvent.click(screen.getByRole('checkbox'));
+    expect(screen.getByRole('button', { name: 'Enable auto-pay' })).toBeEnabled();
+    fireEvent.change(picker, { target: { value: 'bank-a' } });
+    expect(screen.getByRole('checkbox', { name: /recurring bank debits/ })).not.toBeChecked();
+    const enroll = screen.getByRole('button', { name: 'Enable auto-pay' });
+    expect(enroll).toBeDisabled();
+    fireEvent.click(screen.getByRole('checkbox'));
+    fireEvent.click(enroll);
+    await waitFor(() => expect(actions.enrollClientPortalAutopay).toHaveBeenCalledWith('profile-1', 'bank-a', 'v1'));
+  });
+
 });

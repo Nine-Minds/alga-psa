@@ -279,16 +279,19 @@ export function TaxHolidayManager({ taxRateId, taxRateName, isReadOnly = false }
     {
       title: t('common.columns.endDate', { defaultValue: 'End date' }),
       dataIndex: 'end_date',
+      keep: 1,
       render: (value: string) => formatDate(value),
     },
     {
       title: t('common.columns.description', { defaultValue: 'Description' }),
       dataIndex: 'description',
+      keep: 2,
       render: (value: string | undefined) => value || t('common.emptyValue', { defaultValue: '-' }),
     },
     {
       title: t('common.columns.status', { defaultValue: 'Status' }),
       dataIndex: 'status',
+      keep: 3,
       render: (_: any, holiday: ITaxHoliday) => getStatusBadge(getHolidayStatus(holiday)),
     },
     {

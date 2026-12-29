@@ -16,6 +16,7 @@ import {
   TICKET_COLUMNS,
   resolveTicketColumnOrder,
   resolveTicketColumnVisibility,
+  ticketColumnKeep,
   type TicketListColumnKey,
 } from './ticketColumnCatalog';
 import { formatTicketDateTime } from './ticketDateTimeFormat';
@@ -766,5 +767,5 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
     });
   }
 
-  return columns.map(c => c.col);
+  return columns.map(({ key, col }) => ({ ...col, keep: ticketColumnKeep(key, columnOrder) }));
 }

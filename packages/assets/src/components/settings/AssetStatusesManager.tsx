@@ -275,6 +275,7 @@ export default function AssetStatusesManager() {
     {
       title: '',
       dataIndex: 'display_order',
+      keep: 'always',
       id: 'drag_handle',
       sortable: false,
       width: '44px',
@@ -302,6 +303,7 @@ export default function AssetStatusesManager() {
     {
       title: t('assetStatusSettings.columns.label', { defaultValue: 'Status' }),
       dataIndex: 'label',
+      keep: 'always',
       minWidth: '160px',
       sortable: false,
       render: (value: string, row) => (
@@ -311,6 +313,7 @@ export default function AssetStatusesManager() {
     {
       title: t('assetStatusSettings.columns.kind', { defaultValue: 'Lifecycle' }),
       dataIndex: 'kind',
+      keep: 1,
       minWidth: '140px',
       sortable: false,
       render: (value: string) => t(`assetStatusKinds.${value}`, { defaultValue: value }),
@@ -318,6 +321,7 @@ export default function AssetStatusesManager() {
     {
       title: t('assetStatusSettings.columns.builtin', { defaultValue: 'Built-in' }),
       dataIndex: 'is_builtin',
+      keep: 3,
       minWidth: '110px',
       sortable: false,
       render: (value: boolean) => (value
@@ -327,6 +331,7 @@ export default function AssetStatusesManager() {
     {
       title: t('assetStatusSettings.columns.inUse', { defaultValue: 'In use' }),
       dataIndex: 'in_use_count',
+      keep: 2,
       minWidth: '110px',
       sortable: false,
       render: (value: number | undefined) => String(value ?? 0),

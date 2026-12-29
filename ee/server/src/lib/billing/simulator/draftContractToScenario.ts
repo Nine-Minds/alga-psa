@@ -433,6 +433,7 @@ export async function draftContractToScenario(
     knex,
     tenant,
     client.client_id,
+    { contractProfileId: draft.billing_profile_id },
   );
   const assumptions: ContractScenario["assumptions"] = {};
   for (const scenarioLine of lines) {

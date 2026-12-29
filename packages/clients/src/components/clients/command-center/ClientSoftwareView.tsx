@@ -141,6 +141,7 @@ export default function ClientSoftwareView({ id, clientId, getSummary, onOpenAss
     {
       title: t('clientSoftware.columns.versions', { defaultValue: 'Versions' }),
       dataIndex: 'versions',
+      keep: 3,
       id: 'versions',
       sortable: false,
       render: (versions: string[]) => (versions.length ? versions.join(', ') : emptyValue),
@@ -148,12 +149,14 @@ export default function ClientSoftwareView({ id, clientId, getSummary, onOpenAss
     {
       title: t('clientSoftware.columns.assets', { defaultValue: 'Assets' }),
       dataIndex: 'asset_count',
+      keep: 1,
       id: 'asset_count',
       render: (count: number) => <span className="tabular-nums">{count}</span>,
     },
     {
       title: t('clientSoftware.columns.lastSeen', { defaultValue: 'Last seen' }),
       dataIndex: 'last_seen',
+      keep: 2,
       id: 'last_seen',
       sortable: false,
       render: (value: string | null) => (value ? new Date(value).toLocaleDateString(undefined, { dateStyle: 'medium' }) : emptyValue),

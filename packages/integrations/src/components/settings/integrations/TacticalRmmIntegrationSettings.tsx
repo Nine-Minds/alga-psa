@@ -435,6 +435,7 @@ export function TacticalRmmIntegrationSettings({ onConnectionChange }: {
     {
       title: t('integrations.rmm.tactical.mappings.client', { defaultValue: 'Alga client' }),
       dataIndex: 'client_id',
+      keep: 1,
       minWidth: '240px',
       sortable: false,
       render: (_v, m) => (
@@ -458,6 +459,7 @@ export function TacticalRmmIntegrationSettings({ onConnectionChange }: {
     {
       title: t('integrations.rmm.tactical.mappings.defaultContact', { defaultValue: 'Default contact' }),
       dataIndex: 'default_contact_id',
+      keep: 4,
       minWidth: '240px',
       sortable: false,
       render: (_v, m) => (
@@ -479,6 +481,7 @@ export function TacticalRmmIntegrationSettings({ onConnectionChange }: {
       // FR-D8: what sync does with the device's signed-in user.
       title: t('integrations.rmm.peopleMode.label', { defaultValue: 'People' }),
       dataIndex: 'contact_assignment_mode',
+      keep: 3,
       minWidth: '150px',
       sortable: false,
       render: (_v, m) => (
@@ -494,6 +497,7 @@ export function TacticalRmmIntegrationSettings({ onConnectionChange }: {
       // F090: which profile this organization's alert tickets bill to.
       title: t('integrations.rmm.billingProfile.label', { defaultValue: 'Billing profile' }),
       dataIndex: 'billing_profile_id',
+      keep: 5,
       minWidth: '160px',
       sortable: false,
       render: (_v, m) => (
@@ -508,6 +512,7 @@ export function TacticalRmmIntegrationSettings({ onConnectionChange }: {
     {
       title: t('integrations.rmm.tactical.autoSync', { defaultValue: 'Auto-sync' }),
       dataIndex: 'auto_sync_assets',
+      keep: 2,
       minWidth: '90px',
       sortable: false,
       render: (_v, m) => (

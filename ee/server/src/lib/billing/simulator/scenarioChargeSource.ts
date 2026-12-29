@@ -407,6 +407,7 @@ export class ScenarioChargeSource implements ContractChargeSource {
       serviceName: soldAs.service_name,
       soldAsTaxRateId: soldAs.tax_rate_id,
       currencyCode,
+      locationId: lineFacts.locationId,
       taxDate: issue.issueDate,
       servicePeriodStart: issue.issueDate,
       servicePeriodEnd: billingPeriod.endDate,

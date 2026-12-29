@@ -42,6 +42,7 @@ import type {
   SimulatedPeriod,
   SimulatedPeriodMarker,
   SimulationDiagnostic,
+  WasmInvoiceLineItemLocation,
 } from "@alga-psa/types";
 import { RECURRING_RANGE_SEMANTICS } from "@alga-psa/types";
 import { toISODate, toPlainDate } from "@alga-psa/core";
@@ -81,7 +82,11 @@ import {
   loadSimulatorInvoiceParties,
   type SimulatorInvoiceParties,
 } from "./invoicePreviewContext";
-import { enrichWithGroupedItems } from "@alga-psa/billing/lib/adapters/invoiceAdapters";
+import {
+  applyInvoiceLocations,
+  enrichWithGroupedItems,
+} from "@alga-psa/billing/lib/adapters/invoiceAdapters";
+import { loadInvoiceLocations } from "@alga-psa/billing/lib/adapters/invoiceAdapters.server";
 import { roundInvoiceQuantity } from "@alga-psa/billing/lib/invoiceQuantity";
 import {
   type ContractBillingCalculationResult,
@@ -115,6 +120,8 @@ export interface SimulationCalculationInput {
   currencyCode: string;
   contractEndDate: ISO8601String | null;
   invoiceParties: SimulatorInvoiceParties;
+  /** The billed lines' client locations, for the invoice preview's grouping. */
+  locationsById: Map<string, WasmInvoiceLineItemLocation>;
   diagnostics: SimulationDiagnostic[];
   periods: SimulationCalculationPeriodInput[];
 }
@@ -193,6 +200,12 @@ export async function loadSimulationCalculationInput(
   // omit the status and are billed.
   const billedLines = scenario.lines.filter((line) => line.is_active !== false);
 
+  const locationsById = await loadInvoiceLocations(
+    knex,
+    tenant,
+    billedLines.map((line) => line.location_id),
+  );
+
   const taxPorts = await createReadOnlyTaxPorts(knex, tenant, {
     clientId: client.client_id,
     clientIsTaxExempt: Boolean(client.is_tax_exempt),
@@ -244,7 +257,7 @@ export async function loadSimulationCalculationInput(
 
     const lineCycle = line.cadence_owner === "contract"
       ? normalizeBillingCycle(line.billing_frequency)
-      : normalizeClientBillingCycle(scenario.invoice_schedule.billing_cycle);
+      : normalizeClientBillingCycle((line.billing_schedule ?? scenario.invoice_schedule).billing_cycle);
 
     const lineFacts = buildResolvedContractLineFacts(
       tenant,
@@ -397,6 +410,7 @@ export async function loadSimulationCalculationInput(
     currencyCode,
     contractEndDate,
     invoiceParties,
+    locationsById,
     diagnostics,
     periods: periodAccumulators,
   };
@@ -622,6 +636,7 @@ export function buildSimulatedPeriod(
   contractEndDate: ISO8601String | null,
   invoiceParties: SimulatorInvoiceParties,
   calculation: ContractBillingCalculationResult,
+  locationsById: ReadonlyMap<string, WasmInvoiceLineItemLocation> = new Map(),
 ): SimulatedPeriod {
   const { window, obligations } = accumulator;
   const obligationById = new Map(
@@ -777,7 +792,7 @@ export function buildSimulatedPeriod(
     tax,
     total: calculation.total,
     markers,
-    invoice_view_model: enrichWithGroupedItems({
+    invoice_view_model: applyInvoiceLocations(enrichWithGroupedItems({
       invoiceNumber: `SIM-${scenario.scenario_id}-${window.index + 1}`,
       issueDate: window.startDate,
       dueDate: endInclusive,
@@ -807,11 +822,14 @@ export function buildSimulatedPeriod(
               unit_label: lineUnits[index].label,
             }
           : {}),
+        // Lines and source charges share an order; appended discounts have no
+        // source charge and stay unassigned.
+        location_id: calculation.sourceCharges[index]?.location_id ?? null,
       })),
       subtotal,
       tax,
       total: calculation.total,
-    }),
+    }), locationsById),
   };
   return period;
 }

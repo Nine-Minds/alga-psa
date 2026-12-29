@@ -1977,6 +1977,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
         </div>
       ),
       dataIndex: 'selection',
+      keep: 'always',
       width: '4%',
       headerClassName: 'text-center px-4',
       cellClassName: 'relative text-center px-4',

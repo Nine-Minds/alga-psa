@@ -492,15 +492,15 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied, save
   const rowColumns: ColumnDefinition<PriceBookPreviewRow>[] = [
     // Explicit widths (with minWidth on the wide columns) so every column, Outcome included,
     // fits the dialog instead of the last ones hiding behind "Show all".
-    { title: t('priceBooks.import.preview.columns.row', { defaultValue: 'Row' }), dataIndex: 'sourceRow', width: '64px', minWidth: '56px' },
-    { title: t('priceBooks.import.preview.columns.item', { defaultValue: 'Item' }), dataIndex: 'itemName', width: '220px', minWidth: '140px', render: (value: string | null) => value ?? '—' },
-    { title: t('priceBooks.import.preview.columns.kind', { defaultValue: 'Kind' }), dataIndex: 'itemKind', width: '96px', minWidth: '72px', render: (value: string | null) => value ? t(`priceBooks.import.kind.${value}`, { defaultValue: value }) : '—' },
-    { title: t('priceBooks.import.preview.columns.itemAction', { defaultValue: 'Item action' }), dataIndex: 'itemAction', width: '120px', minWidth: '96px', render: (value: string | null) => value ? t(`priceBooks.import.itemAction.${value}`, { defaultValue: value }) : '—' },
-    { title: t('priceBooks.import.preview.columns.currency', { defaultValue: 'Currency' }), dataIndex: 'currency', width: '96px', minWidth: '72px', render: (value: string | null) => value ?? '—' },
-    { title: t('priceBooks.import.preview.columns.current', { defaultValue: 'Current price' }), dataIndex: 'currentRateMinor', id: 'current', width: '120px', minWidth: '96px', render: (_: number | null, row: PriceBookPreviewRow) => money(row.currentRateMinor, row.currency) },
-    { title: t('priceBooks.import.preview.columns.new', { defaultValue: 'New price' }), dataIndex: 'newRateMinor', id: 'new', width: '120px', minWidth: '96px', render: (_: number | null, row: PriceBookPreviewRow) => money(row.newRateMinor, row.currency) },
+    { title: t('priceBooks.import.preview.columns.row', { defaultValue: 'Row' }), dataIndex: 'sourceRow', keep: 8, width: '64px', minWidth: '56px' },
+    { title: t('priceBooks.import.preview.columns.item', { defaultValue: 'Item' }), dataIndex: 'itemName', keep: 'always', width: '220px', minWidth: '140px', render: (value: string | null) => value ?? '—' },
+    { title: t('priceBooks.import.preview.columns.kind', { defaultValue: 'Kind' }), dataIndex: 'itemKind', keep: 7, width: '96px', minWidth: '72px', render: (value: string | null) => value ? t(`priceBooks.import.kind.${value}`, { defaultValue: value }) : '—' },
+    { title: t('priceBooks.import.preview.columns.itemAction', { defaultValue: 'Item action' }), dataIndex: 'itemAction', keep: 5, width: '120px', minWidth: '96px', render: (value: string | null) => value ? t(`priceBooks.import.itemAction.${value}`, { defaultValue: value }) : '—' },
+    { title: t('priceBooks.import.preview.columns.currency', { defaultValue: 'Currency' }), dataIndex: 'currency', keep: 6, width: '96px', minWidth: '72px', render: (value: string | null) => value ?? '—' },
+    { title: t('priceBooks.import.preview.columns.current', { defaultValue: 'Current price' }), dataIndex: 'currentRateMinor', keep: 3, id: 'current', width: '120px', minWidth: '96px', render: (_: number | null, row: PriceBookPreviewRow) => money(row.currentRateMinor, row.currency) },
+    { title: t('priceBooks.import.preview.columns.new', { defaultValue: 'New price' }), dataIndex: 'newRateMinor', keep: 1, id: 'new', width: '120px', minWidth: '96px', render: (_: number | null, row: PriceBookPreviewRow) => money(row.newRateMinor, row.currency) },
     {
-      title: t('priceBooks.import.preview.columns.change', { defaultValue: 'Change' }), dataIndex: 'newRateMinor', id: 'change', sortable: false, width: '150px', minWidth: '110px',
+      title: t('priceBooks.import.preview.columns.change', { defaultValue: 'Change' }), dataIndex: 'newRateMinor', keep: 4, id: 'change', sortable: false, width: '150px', minWidth: '110px',
       render: (_: number | null, row: PriceBookPreviewRow) => {
         if (row.currentRateMinor === null || row.newRateMinor === null || !row.currency) return '—';
         const delta = row.newRateMinor - row.currentRateMinor;
@@ -509,7 +509,7 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied, save
       },
     },
     {
-      title: t('priceBooks.import.preview.columns.outcome', { defaultValue: 'Outcome' }), dataIndex: 'outcome', id: 'outcome', width: '220px', minWidth: '140px',
+      title: t('priceBooks.import.preview.columns.outcome', { defaultValue: 'Outcome' }), dataIndex: 'outcome', keep: 2, id: 'outcome', width: '220px', minWidth: '140px',
       render: (_: string, row: PriceBookPreviewRow) => (
         <div className="space-y-1">
           <Badge variant={OUTCOME_VARIANT[row.outcome]}>{t(`priceBooks.import.outcome.${row.outcome}`, { defaultValue: row.outcome })}</Badge>
@@ -541,11 +541,11 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied, save
 
   const impactColumns: ColumnDefinition<PriceBookImpactLine>[] = [
     { title: t('priceBooks.import.impact.columns.client', { defaultValue: 'Client' }), dataIndex: 'clientName', render: (value: string | null) => value ?? '—' },
-    { title: t('priceBooks.import.impact.columns.contract', { defaultValue: 'Contract' }), dataIndex: 'contractName', render: (value: string | null) => value ?? '—' },
-    { title: t('priceBooks.import.impact.columns.line', { defaultValue: 'Line' }), dataIndex: 'contractLineName', render: (value: string | null) => value ?? '—' },
-    { title: t('priceBooks.import.impact.columns.basis', { defaultValue: 'Pricing basis' }), dataIndex: 'pricingBasis', render: (value: string | undefined) => value ? t(`priceBooks.import.basis.${value}`, { defaultValue: value }) : '—' },
-    { title: t('priceBooks.import.impact.columns.period', { defaultValue: 'Service period' }), dataIndex: 'servicePeriodStart', render: (_: string, row: PriceBookImpactLine) => `${row.servicePeriodStart} – ${row.servicePeriodEnd}` },
-    { title: t('priceBooks.import.impact.columns.rate', { defaultValue: 'Rate' }), dataIndex: 'currentRateMinor', id: 'rate', sortable: false, render: (_: number | null, row: PriceBookImpactLine) => (
+    { title: t('priceBooks.import.impact.columns.contract', { defaultValue: 'Contract' }), dataIndex: 'contractName', keep: 2, render: (value: string | null) => value ?? '—' },
+    { title: t('priceBooks.import.impact.columns.line', { defaultValue: 'Line' }), dataIndex: 'contractLineName', keep: 3, render: (value: string | null) => value ?? '—' },
+    { title: t('priceBooks.import.impact.columns.basis', { defaultValue: 'Pricing basis' }), dataIndex: 'pricingBasis', keep: 5, render: (value: string | undefined) => value ? t(`priceBooks.import.basis.${value}`, { defaultValue: value }) : '—' },
+    { title: t('priceBooks.import.impact.columns.period', { defaultValue: 'Service period' }), dataIndex: 'servicePeriodStart', keep: 4, render: (_: string, row: PriceBookImpactLine) => `${row.servicePeriodStart} – ${row.servicePeriodEnd}` },
+    { title: t('priceBooks.import.impact.columns.rate', { defaultValue: 'Rate' }), dataIndex: 'currentRateMinor', keep: 1, id: 'rate', sortable: false, render: (_: number | null, row: PriceBookImpactLine) => (
       <div className="space-y-1">{row.rateImpacts?.length ? row.rateImpacts.map((impact) => <div key={`${impact.serviceName}:${impact.rateUnit}`}>
         <div>{t('priceBooks.import.impact.rateLine', {
           defaultValue: '{{service}}: {{current}} → {{next}} / {{unit}}',

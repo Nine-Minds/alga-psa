@@ -210,11 +210,13 @@ export default function RoleManagement() {
     {
       title: t('roleManagement.fields.description'),
       dataIndex: 'description',
+      keep: 2,
       minWidth: '180px',
     },
     {
       title: t('roleManagement.columns.portal'),
       dataIndex: 'role_id',
+      keep: 1,
       width: '150px',
       minWidth: '120px',
       render: (_, record) => {

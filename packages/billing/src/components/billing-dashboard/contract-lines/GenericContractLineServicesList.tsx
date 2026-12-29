@@ -306,10 +306,11 @@ const GenericPlanServicesList: React.FC<GenericPlanServicesListProps> = ({ contr
         );
       }
     },
-    { title: t('services.generic.columns.serviceType', { defaultValue: 'Service type' }), dataIndex: 'service_type_name' }, // Changed title and dataIndex
+    { title: t('services.generic.columns.serviceType', { defaultValue: 'Service type' }), dataIndex: 'service_type_name', keep: 4 }, // Changed title and dataIndex
     {
       title: t('services.generic.columns.billingMethod', { defaultValue: 'Billing method' }),
       dataIndex: 'billing_method',
+      keep: 5,
       render: (value) => {
         const option = BILLING_METHOD_OPTIONS.find(opt => opt.value === value);
         if (option) {
@@ -321,7 +322,8 @@ const GenericPlanServicesList: React.FC<GenericPlanServicesListProps> = ({ contr
     {
       title: t('services.generic.columns.derivedConfigType', { defaultValue: 'Derived config type' }), // Changed title slightly for clarity
       id: 'derived_config_type',
-      dataIndex: 'billing_method', // Use billing_method and unit_of_measure from record
+      dataIndex: 'billing_method',
+      keep: 6, // Use billing_method and unit_of_measure from record
       sortable: false,
       render: (_, record) => { // Use record instead of value
         let derivedType: 'Fixed' | 'Hourly' | 'Usage' | 'Bucket' | undefined; // Allow undefined
@@ -350,11 +352,12 @@ const GenericPlanServicesList: React.FC<GenericPlanServicesListProps> = ({ contr
         );
       },
     },
-    { title: t('services.generic.columns.quantity', { defaultValue: 'Quantity' }), dataIndex: 'quantity', render: (value) => value ?? 1 }, // Default to 1 if null/undefined
-    { title: t('services.generic.columns.unitOfMeasure', { defaultValue: 'Unit of measure' }), dataIndex: 'unit_of_measure' },
+    { title: t('services.generic.columns.quantity', { defaultValue: 'Quantity' }), dataIndex: 'quantity', keep: 1, render: (value) => value ?? 1 }, // Default to 1 if null/undefined
+    { title: t('services.generic.columns.unitOfMeasure', { defaultValue: 'Unit of measure' }), dataIndex: 'unit_of_measure', keep: 3 },
     {
       title: t('services.generic.columns.customRate', { defaultValue: 'Custom rate' }),
       dataIndex: 'custom_rate',
+      keep: 2,
       render: (value, record) => {
         // A row with no custom rate stores SQL NULL, not undefined, so the
         // catalog fallback has to be nullish — otherwise Standard rows read N/A.
@@ -393,6 +396,7 @@ const GenericPlanServicesList: React.FC<GenericPlanServicesListProps> = ({ contr
     {
       title: t('services.generic.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'service_id',
+      keep: 'always',
       render: (value, record) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>

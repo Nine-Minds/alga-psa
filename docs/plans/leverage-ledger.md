@@ -356,3 +356,14 @@ Inline markers are the per-site ledger; `grep -rn "LEVERAGE:"` is the count.
   edition was on the page and not in the menu.
 - **Axis-2 (how to land):** one list with the edition, tier and product of each tab, read by both.
 - **Status:** open. The registry now also holds each tab's page title and subtitle.
+
+---
+
+## datatable-fit-no-flex-columns — friction
+
+- **What:** `computeColumnFit` decided which columns stay from accidents: a column called `id`, a
+  declared width, the position. Screens set a width only to keep a column on screen.
+- **Where:** `packages/ui/src/components/dataTableColumnFit.ts` (marked).
+- **Status:** half resolved 2026-12-28. Which columns stay is declared with `keep`
+  ([rule](../ui/design_guidelines.md#tables-which-columns-stay)). Open: the fit has no flexible
+  column, so spare space is still shared by `minWidth` and the browser. That is the next table card.

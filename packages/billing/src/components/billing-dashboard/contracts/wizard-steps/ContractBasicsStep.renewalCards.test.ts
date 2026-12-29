@@ -53,7 +53,7 @@ describe('ContractBasicsStep renewal card rendering', () => {
 
   it('includes use-tenant-defaults toggle wiring for renewal settings', () => {
     expect(source).toContain('Use tenant renewal defaults');
-    expect(source).toContain('use_tenant_renewal_defaults: checked');
+    expect(source).toContain('onCheckedChange={setUseTenantRenewalDefaults}');
     expect(source).toContain('id="use-tenant-renewal-defaults-fixed"');
     expect(source).toContain('id="use-tenant-renewal-defaults-evergreen"');
   });

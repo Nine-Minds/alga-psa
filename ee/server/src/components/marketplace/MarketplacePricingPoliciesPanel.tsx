@@ -308,6 +308,7 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
       {
         title: t('marketplace.policies.columns.mode', { defaultValue: 'Rule' }),
         dataIndex: 'effectiveVersion',
+        keep: 1,
         id: 'policy-rule',
         width: '150px',
         minWidth: '130px',
@@ -338,6 +339,7 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
       {
         title: t('marketplace.policies.columns.timing', { defaultValue: 'Repricing timing' }),
         dataIndex: 'effectiveVersion',
+        keep: 3,
         id: 'policy-timing',
         width: '220px',
         minWidth: '160px',
@@ -352,6 +354,7 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
       {
         title: t('marketplace.policies.columns.authority', { defaultValue: 'Cost authority' }),
         dataIndex: 'effectiveVersion',
+        keep: 4,
         id: 'policy-authority',
         width: '180px',
         minWidth: '140px',
@@ -369,6 +372,7 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
       {
         title: t('marketplace.policies.columns.version', { defaultValue: 'Version' }),
         dataIndex: 'versions',
+        keep: 5,
         id: 'policy-version',
         width: '150px',
         minWidth: '130px',
@@ -380,6 +384,7 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
       {
         title: t('marketplace.policies.columns.status', { defaultValue: 'Status' }),
         dataIndex: 'policy',
+        keep: 2,
         id: 'policy-status',
         width: '180px',
         minWidth: '165px',
@@ -397,6 +402,7 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
       {
         title: t('marketplace.policies.columns.actions', { defaultValue: 'Actions' }),
         dataIndex: 'policy',
+        keep: 'always',
         id: 'policy-actions',
         width: '205px',
         minWidth: '195px',

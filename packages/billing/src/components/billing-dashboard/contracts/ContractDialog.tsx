@@ -29,7 +29,7 @@ import {
   isActionMessageError,
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
-import { useBillingClient } from '../../../hooks/useBillingClient';
+import { billsOnProfileCycle, lineBillingCycleOf, useBillingClient } from '../../../hooks/useBillingClient';
 import { ContractLinePresetPicker } from './ContractLinePresetPicker';
 import { useContractLinePresetSelection } from './useContractLinePresetSelection';
 import {
@@ -113,11 +113,11 @@ export function ContractDialog({
 
   // The selected client (currency source), looked up by id; the picker searches the server.
   const { client: selectedClient, isLoading: isLoadingSelectedClient, prime: primeSelectedClient } =
-    useBillingClient(clientId || null);
+    useBillingClient(clientId || null, billingProfileId);
   // What the engine will bill these lines on. A subject without `billing:read`
   // gets the client row with its billing columns stripped, so this can be null
   // even for a client that has a cycle (see the PR body's known gaps).
-  const clientBillingCycle = selectedClient?.billing_cycle ?? null;
+  const clientBillingCycle = lineBillingCycleOf(selectedClient);
 
   // Contract line preset selection, rate editing and overrides (shared with
   // AddContractLinesDialog).
@@ -502,6 +502,7 @@ export function ContractDialog({
               <div>
                 <ClientCadenceFrequencyNotice
                   clientBillingCycle={clientBillingCycle ?? null}
+                  fromBillingProfile={billsOnProfileCycle(selectedClient)}
                   // Quick add has no cadence control of its own, so the pointer
                   // names the screen that does rather than a control that is not here.
                   pointerTarget="contract-wizard"

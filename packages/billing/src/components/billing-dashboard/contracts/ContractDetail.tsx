@@ -366,6 +366,10 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
   // its client-cadence lines actually bill on.
   const { schedule: contractClientSchedule } = useClientBillingSchedule(contractClientId);
   const contractClientBillingCycle = contractClientSchedule?.billingCycle ?? null;
+  // Client-cadence lines on their billing profile's own cycle, and whether any
+  // are left on the client's.
+  const profileCycleLineCount = summary?.billedProfileCycleLineCount ?? 0;
+  const hasLinesOnClientCycle = (summary?.billedClientCadenceLineCount ?? 0) > profileCycleLineCount;
   // With no billing line on the contract's own schedule, the engine derives
   // every line's service periods from the client's billing cycle and never reads
   // this frequency — so the header states the cycle instead of offering a
@@ -385,11 +389,14 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
       summary === null
         ? ({ status: 'unknown' } as const)
         : resolveEffectiveContractCadence({
-            contractCadenceFrequencies: summary.billedContractCadenceFrequencies ?? [],
-            hasClientCadenceLines: summary.billedClientCadenceLineCount > 0,
+            contractCadenceFrequencies: [
+              ...(summary.billedContractCadenceFrequencies ?? []),
+              ...(summary.billedProfileCycles ?? []),
+            ],
+            hasClientCadenceLines: hasLinesOnClientCycle,
             clientBillingCycle: contractClientBillingCycle,
           }),
-    [summary, contractClientBillingCycle],
+    [summary, hasLinesOnClientCycle, contractClientBillingCycle],
   );
   // Lines on the contract's own schedule carry their own frequency, which is
   // the one the engine bills; this header column is never read for them. So the
@@ -1331,21 +1338,25 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
     {
       title: t('contractDetail.invoices.columns.status', { defaultValue: 'Status' }),
       dataIndex: 'status',
+      keep: 2,
       render: (value) => renderInvoiceStatusBadge(value),
     },
     {
       title: t('contractDetail.invoices.columns.invoiceDate', { defaultValue: 'Invoice date' }),
       dataIndex: 'invoice_date',
+      keep: 4,
       render: (value) => formatDate(value),
     },
     {
       title: t('contractDetail.invoices.columns.dueDate', { defaultValue: 'Due date' }),
       dataIndex: 'due_date',
+      keep: 3,
       render: (value) => formatDate(value),
     },
     {
       title: t('contractDetail.invoices.columns.amount', { defaultValue: 'Amount' }),
       dataIndex: 'total_amount',
+      keep: 1,
       render: (value, record) => formatMinorCurrency(
         Number(value),
         record.currencyCode || 'USD'
@@ -1354,6 +1365,7 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
     {
       title: t('contractDetail.invoices.columns.preview', { defaultValue: 'Preview' }),
       dataIndex: 'invoice_id',
+      keep: 'always',
       width: '120px',
       render: (_, record) => (
         <Button
@@ -1883,7 +1895,10 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
                               frequency is set. */}
                           {contractClientId && !contractClientBillingCycle && <ClientCadenceCycleUnavailableNotice />}
                           <ClientCadenceFrequencyNotice
-                            clientBillingCycle={contractClientBillingCycle}
+                            clientBillingCycle={profileCycleLineCount > 0
+                              ? headerBilledCadence.status === 'single' ? headerBilledCadence.cadence : null
+                              : contractClientBillingCycle}
+                            fromBillingProfile={profileCycleLineCount > 0}
                             pointerTarget="contract-lines-tab"
                             automationId="contract-detail-client-cadence-frequency"
                           />

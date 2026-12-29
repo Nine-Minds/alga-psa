@@ -104,7 +104,8 @@ function buildBucketUsageTransaction(config: {
   const members = config.members ?? [{ bucket_id: "bucket-1", contract_line_id: config.contractLineId, service_id: "service-1", burn_multiplier: 1 }];
   const listRowsFor = (tableName: string): unknown[] => {
     if (tableName === "client_billing_profiles") {
-      return config.profiles ?? [{ billing_profile_id: "default-profile", is_default: true, is_active: true }];
+      return (config.profiles ?? [{ billing_profile_id: "default-profile", is_default: true, is_active: true }])
+        .map((profile) => ({ client_id: "client-1", ...profile }));
     }
     if (tableName === "client_contracts as cc") {
       // The service reads active assignments as a list (no `.first()`); the
@@ -117,6 +118,9 @@ function buildBucketUsageTransaction(config: {
         billing_frequency: config.billingFrequency ?? "monthly",
         cadence_owner: config.cadenceOwner,
         client_billing_cycle: config.clientBillingCycle ?? config.billingFrequency ?? "monthly",
+        client_id: "client-1",
+        line_profile_id: config.lineProfileId,
+        contract_profile_id: config.contractProfileId,
       };
       if (config.conflictingClientContractId) {
         return [
@@ -173,6 +177,7 @@ function buildBucketUsageTransaction(config: {
       return builder;
     });
     builder.whereNotNull = vi.fn().mockImplementation(() => builder);
+    builder.whereIn = vi.fn().mockImplementation(() => builder);
     builder.whereNotIn = vi.fn().mockImplementation(() => builder);
     builder.join = vi.fn().mockImplementation(() => builder);
     builder.leftJoin = vi.fn().mockImplementation(() => builder);
@@ -209,6 +214,10 @@ function buildBucketUsageTransaction(config: {
           line_billing_profile_id: config.lineProfileId,
           contract_billing_profile_id: config.contractProfileId,
         };
+      }
+
+      if (tableName === "contract_lines as cl") {
+        return { line_profile_id: config.lineProfileId, contract_profile_id: config.contractProfileId };
       }
 
       if (tableName === "client_billing_settings") {
@@ -676,8 +685,8 @@ describe("bucketUsageService period selection", () => {
   });
 
   it.each([
-    { lineProfileId: "weekly-profile", contractProfileId: null },
-    { lineProfileId: null, contractProfileId: "weekly-profile" },
+    { lineProfileId: "inheriting-profile", contractProfileId: null },
+    { lineProfileId: null, contractProfileId: "inheriting-profile" },
   ])("keeps monthly allowances independent of materialization for line $lineProfileId / assignment $contractProfileId", async (assignment) => {
     for (const materialized of [false, true]) {
       for (const hasClientWindow of [false, true]) {
@@ -695,12 +704,12 @@ describe("bucketUsageService period selection", () => {
           recordedBucketUsage: recorded, bucket,
           profiles: [
             { billing_profile_id: "default-profile", is_default: true, is_active: true },
-            { billing_profile_id: "weekly-profile", is_active: true, bills_separately: true, billing_cycle: "weekly" },
+            { billing_profile_id: "inheriting-profile", is_active: true, bills_separately: true },
           ],
           clientCycleWindows: [
             ...(hasClientWindow ? [{ billing_profile_id: "default-profile", period_start_date: "2026-12-01", period_end_date: "2027-01-01" }] : []),
-            { billing_profile_id: "weekly-profile", period_start_date: "2026-12-07", period_end_date: "2026-12-14" },
-            { billing_profile_id: "weekly-profile", period_start_date: "2026-12-14", period_end_date: "2026-12-21" },
+            { billing_profile_id: "inheriting-profile", period_start_date: "2026-12-07", period_end_date: "2026-12-14" },
+            { billing_profile_id: "inheriting-profile", period_start_date: "2026-12-14", period_end_date: "2026-12-21" },
           ].map((window) => ({ ...window, tenant: "test-tenant", client_id: "client-1", is_active: true })),
         };
         for (const date of ["2026-12-08", "2026-12-15"]) {
@@ -728,11 +737,11 @@ describe("bucketUsageService period selection", () => {
   });
 
   it.each([
-    { lineProfileId: null, contractProfileId: "separate", expectedStart: "2026-12-01" },
-    { lineProfileId: "separate", contractProfileId: null, expectedStart: "2026-12-01" },
+    { lineProfileId: null, contractProfileId: "separate", expectedStart: "2026-12-07" },
+    { lineProfileId: "separate", contractProfileId: null, expectedStart: "2026-12-07" },
     { lineProfileId: "segment", contractProfileId: "separate", expectedStart: "2026-12-01" },
     { lineProfileId: "inactive", contractProfileId: "separate", expectedStart: "2026-12-01" },
-  ])("uses the canonical client calendar for line $lineProfileId and assignment $contractProfileId", async (assignment) => {
+  ])("uses the calendar of the profile that invoices line $lineProfileId and assignment $contractProfileId", async (assignment) => {
     const { trx } = buildBucketUsageTransaction({
       ...assignment, cadenceOwner: "client", clientContractLineId: "plan-1", contractLineId: "plan-1",
       billingFrequency: "monthly", currentRecurringPeriod: null, previousRecurringPeriod: null,
@@ -768,14 +777,14 @@ describe("bucketUsageService period selection", () => {
     expect(state.insertedRecord).toMatchObject({ period_start: "2026-12-02" });
   });
 
-  it.each([null, "separate"])("uses legacy client windows regardless of invoice profile (%s)", async (lineProfileId) => {
+  it.each([null, "separate"])("uses legacy client windows for an invoice profile without its own cycle (%s)", async (lineProfileId) => {
     const { trx } = buildBucketUsageTransaction({
       lineProfileId, cadenceOwner: "client", clientContractLineId: "plan-1", contractLineId: "plan-1",
       billingFrequency: "monthly", currentRecurringPeriod: null, previousRecurringPeriod: null,
       recordedBucketUsage: [], clientAnchor: { billing_cycle_anchor_day_of_week: 1 },
       profiles: [
         { billing_profile_id: "default-profile", is_default: true, is_active: true },
-        { billing_profile_id: "separate", is_active: true, bills_separately: true, billing_cycle: "weekly" },
+        { billing_profile_id: "separate", is_active: true, bills_separately: true },
       ],
       clientCycleWindows: [{
         billing_profile_id: null, period_start_date: "2026-12-02", period_end_date: "2027-01-02",

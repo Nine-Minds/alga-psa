@@ -60,22 +60,26 @@ export function ContentLibrary({
     {
       title: t('marketing.content.columns.campaign', 'Campaign'),
       dataIndex: 'campaign_id',
+      keep: 1,
       render: (value: string | null) => campaignName(value),
     },
     {
       title: t('marketing.content.columns.variants', 'Variants'),
       dataIndex: 'channel_variants',
+      keep: 2,
       sortable: false,
       render: (value: Record<string, string>) => Object.keys(value ?? {}).length,
     },
     {
       title: t('marketing.content.columns.updated', 'Updated'),
       dataIndex: 'updated_at',
+      keep: 3,
       render: (value: string) => formatDate(value),
     },
     {
       title: t('marketing.content.columns.actions', 'Actions'),
       dataIndex: 'content_id',
+      keep: 'always',
       sortable: false,
       render: (_value: string, record: IMarketingContent) => (
         <div className="flex items-center gap-1.5">

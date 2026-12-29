@@ -58,11 +58,19 @@ export async function listAutopayReconcileWork() {
       .whereRaw('ppc.tenant = tenants.tenant')
       .where({ 'ppc.provider_type': 'stripe', 'ppc.is_enabled': true })
       .whereRaw("ppc.settings->>'autopayEnabled' = 'true'");
+  }).orWhereExists(function (this: any) {
+    this.select(knex.raw('1')).from('invoice_autopay_attempts as ach')
+      .whereRaw('ach.tenant = tenants.tenant').where('ach.is_ach', true)
+      .whereRaw("(ach.status = 'processing' OR ach.ach_effects <> '{}'::jsonb)");
   }).select('tenant');
-  const results = await Promise.all(tenants.map(async ({ tenant }: { tenant: string }) =>
-    await isHeldForTenantImport(knex, tenant) ? []
-      : (await AutopayService.create(tenant)).listAutopayReconcileWork().then((items: any[]) => items.map((item) => ({ ...item, tenantId: tenant })))
-  ));
+  const results = await Promise.all(tenants.map(async ({ tenant }: { tenant: string }) => {
+    if (await isHeldForTenantImport(knex, tenant)) return [];
+    const service = await AutopayService.create(tenant);
+    // ACH recovery reads existing submissions even when the original workflow
+    // completed or auto-pay is disabled. This does not start another debit.
+    await service.reconcileStripeAchWork();
+    return (await service.listAutopayReconcileWork()).map((item) => ({ ...item, tenantId: tenant }));
+  }));
   const candidates = results.flat();
   const client = await getTemporalClient();
   const filtered = await Promise.all(candidates.map(async (item) => {

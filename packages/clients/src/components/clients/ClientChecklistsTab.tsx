@@ -64,10 +64,12 @@ export default function ClientChecklistsTab({ clientId }: ClientChecklistsTabPro
     {
       title: t('clientDetails.checklists.items', { defaultValue: 'Items' }),
       dataIndex: 'item_count',
+      keep: 2,
     },
     {
       title: t('clientDetails.checklists.status', { defaultValue: 'Status' }),
       dataIndex: 'is_active',
+      keep: 1,
       render: (value: boolean) => value
         ? t('clientDetails.checklists.active', { defaultValue: 'Active' })
         : t('clientDetails.checklists.inactive', { defaultValue: 'Inactive' }),

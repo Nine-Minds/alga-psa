@@ -290,6 +290,7 @@ function ExtensionsTable({
     {
       title: t('list.colVersion'),
       dataIndex: ['manifest','version'],
+      keep: 1,
       width: '40px',
       render: (value) => (
         <span className="text-sm text-foreground">{String(value ?? '—')}</span>
@@ -298,6 +299,7 @@ function ExtensionsTable({
     {
       title: t('list.colAuthor'),
       dataIndex: ['manifest','author'],
+      keep: 2,
       width: '40px',
       render: (value) => {
         const label = typeof value === 'string' ? value : (value?.name ?? '—');
@@ -307,6 +309,7 @@ function ExtensionsTable({
     {
       title: t('list.colDomain'),
       dataIndex: 'id',
+      keep: 3,
       render: (_v, extension) => (
         <div className="flex flex-col gap-label">
           <div className="text-sm text-foreground truncate">
@@ -331,6 +334,7 @@ function ExtensionsTable({
       title: t('list.colActions'),
       id: 'extension_actions',
       dataIndex: 'id',
+      keep: 'always',
       sortable: false,
       width: '380px',
       headerClassName: 'text-right sticky right-0 bg-card z-20',

@@ -148,14 +148,14 @@ export const getColumnSizeConfig = (
 
   // A percent width expresses a proportion, not a hard size: never let it squeeze a column
   // below the natural width it would get with no width at all. When the natural widths don't
-  // fit, columns hide behind the "show all" banner (with horizontal scroll) instead of every
+  // fit, columns hide behind the header's "show all" button (with horizontal scroll) instead of every
   // column becoming unreadably narrow.
   if (columnId === 'title') {
     const naturalSize = 320;
     const preferred = parsedWidth !== undefined
       ? (isPercentWidth ? Math.max(parsedWidth, naturalSize) : parsedWidth)
       : naturalSize;
-    const floor = declaredMin ?? 180;
+    const floor = declaredMin ?? 140;
     const size = clampSize(preferred, floor, 720);
     return { size, minSize: Math.min(floor, size), maxSize: 720 };
   }
@@ -170,16 +170,66 @@ export const getColumnSizeConfig = (
   return { size, minSize: Math.min(floor, size), maxSize: 520 };
 };
 
+const ACTIONS_COLUMN_IDS = new Set(['actions', 'action']);
+const ACTIONS_COLUMN_TITLES = ['Actions', 'Action'];
+
+const isSelectionColumn = (column: ColumnDefinition<any>): boolean => SELECTION_COLUMN_IDS.has(getColumnId(column));
+
+/**
+ * A last column that holds the row actions. Detected by id, with the title as a fallback;
+ * titles are localized, so callers pass the current language's word in `actionTitles`.
+ */
+export const isTrailingActionsColumn = (
+  index: number,
+  columns: ColumnDefinition<any>[],
+  actionTitles: string[] = []
+): boolean => {
+  if (index !== columns.length - 1) return false;
+  const column = columns[index];
+  return ACTIONS_COLUMN_IDS.has(getColumnId(column)) || (
+    column.render !== undefined &&
+    typeof column.title === 'string' &&
+    (ACTIONS_COLUMN_TITLES.includes(column.title) || actionTitles.includes(column.title))
+  );
+};
+
+/**
+ * Whether a column stays on screen at every width. `keep` decides; without it the defaults
+ * are the selection column, the trailing actions column and the first data column.
+ */
+export const isNeverHidden = (
+  index: number,
+  columns: ColumnDefinition<any>[],
+  actionTitles: string[] = []
+): boolean => {
+  const { keep } = columns[index];
+  if (keep !== undefined) return keep === 'always';
+  if (isSelectionColumn(columns[index]) || isTrailingActionsColumn(index, columns, actionTitles)) return true;
+  return index === columns.findIndex((column, i) => (
+    !isSelectionColumn(column) && !isTrailingActionsColumn(i, columns, actionTitles)
+  ));
+};
+
+const hasFixedWidth = (column: ColumnDefinition<any>): boolean => (
+  !!column.width && getPercentWidth(column.width) === undefined
+);
+
 export interface ColumnFitResult {
   /** Ids of the columns that fit the container, in the original column order. */
   visibleColumnIds: string[];
-  /** The last admitted column may be shrunk into the remaining space instead of hidden. */
+  /** Widths that differ from the preferred size because space is short. */
   sizeOverrides: Record<string, number>;
+  /** How many columns do not fit. */
+  hiddenCount: number;
 }
 
-// Decides which columns fit a container of the given width. Columns are accumulated in
-// priority order using their real sizes (not a uniform estimate) so the visible set never
-// exceeds the container width and the table doesn't scroll horizontally.
+// Decides which columns fit a container of the given width. Never-hidden columns come first,
+// then the others in their keep order: numbered columns from 1 up, then unnumbered ones from
+// left to right. They are accumulated using their real sizes (not a uniform estimate) so the
+// visible set never exceeds the container width and the table doesn't scroll horizontally.
+//
+// The one exception is a container too narrow for the never-hidden columns alone. They shrink
+// to their minimum sizes, and if that is still too wide the table scrolls rather than hide one.
 //
 // Columns that declare `minWidth` are shrinkable: admission counts them at their minimum size
 // (fixed columns at their preferred size), so they give up space before any column is hidden.
@@ -191,67 +241,58 @@ export interface ColumnFitResult {
 export const computeColumnFit = (
   columns: ColumnDefinition<any>[],
   containerWidth: number,
-  layout: ColumnLayoutContext
+  layout: ColumnLayoutContext,
+  { actionTitles }: { actionTitles?: string[] } = {}
 ): ColumnFitResult => {
-  const allColumnIds = columns.map(col => getColumnId(col));
-
-  // Check if the last column is an actions column with interactive elements. Detect by column
-  // id, with the title check kept as a fallback (titles are localized, ids are not).
-  const lastColumn = columns[columns.length - 1];
-  const lastColumnId = lastColumn ? getColumnId(lastColumn) : '';
-  const isActionsColumn = !!lastColumn && (
-    lastColumnId === 'actions' || lastColumnId === 'action' ||
-    ((lastColumn.title === 'Actions' || lastColumn.title === 'Action') && lastColumn.render !== undefined)
+  // LEVERAGE: friction datatable-fit-no-flex-columns — which columns stay is declared (`keep`),
+  // but the fit still has no notion of a flexible column; shrinking is opt-in per column via
+  // `minWidth` rather than the table sharing space.
+  const entries = columns.map((column, index) => {
+    const { size, minSize } = getColumnSizeConfig(column, layout);
+    const neverHidden = isNeverHidden(index, columns, actionTitles);
+    return {
+      id: getColumnId(column),
+      size,
+      // A fixed width on the row actions is the room their buttons need: a narrower cell would
+      // cut buttons off, so this column does not shrink unless it declares a minWidth.
+      minSize: neverHidden && index === columns.length - 1 && hasFixedWidth(column) && !column.minWidth
+        ? size
+        : minSize,
+      shrinkable: !!column.minWidth && minSize < size,
+      neverHidden,
+      rank: typeof column.keep === 'number' ? column.keep : Number.POSITIVE_INFINITY,
+    };
+  });
+  const countedSize = (entry: { size: number; minSize: number; shrinkable: boolean }) => (
+    entry.shrinkable ? entry.minSize : entry.size
   );
 
-  const prioritizedColumns = [...columns].sort((a, b) => {
-    // Always prioritize Actions column if it's the last column
-    if (isActionsColumn) {
-      if (a === lastColumn) return -1;
-      if (b === lastColumn) return 1;
-    }
-
-    // Keep ID column and any columns with explicit width as highest priority
-    const aIsId = Array.isArray(a.dataIndex) ? a.dataIndex.includes('id') : a.dataIndex === 'id';
-    const bIsId = Array.isArray(b.dataIndex) ? b.dataIndex.includes('id') : b.dataIndex === 'id';
-
-    if (aIsId && !bIsId) return -1;
-    if (!aIsId && bIsId) return 1;
-
-    // Then prioritize columns with explicit width
-    if (a.width && !b.width) return -1;
-    if (!a.width && b.width) return 1;
-
-    return 0;
-  });
-
-  // LEVERAGE: friction datatable-fit-no-flex-columns — the fit has no notion of a flexible
-  // column; shrinking is opt-in per column via `minWidth` rather than the table sharing space.
-  // Greedily include columns (highest priority first) until the next one would overflow.
-  // Shrinkable columns (declared minWidth, minSize < size) are counted at minSize.
-  const visible = new Set<string>();
   const sizeOverrides: Record<string, number> = {};
-  const admitted: { id: string; size: number; minSize: number; shrinkable: boolean }[] = [];
-  let usedWidth = 0;
-  for (const col of prioritizedColumns) {
-    const colId = getColumnId(col);
-    const { size, minSize } = getColumnSizeConfig(col, layout);
-    const shrinkable = !!col.minWidth && minSize < size;
-    const countedSize = shrinkable ? minSize : size;
-    if (visible.size > 0 && usedWidth + countedSize > containerWidth) {
-      // The column doesn't fit at its preferred size, but if it can shrink into the
-      // remaining space without going below its minimum, show it there instead of hiding it.
-      const remaining = containerWidth - usedWidth;
-      if (remaining >= minSize) {
-        sizeOverrides[colId] = remaining;
-        visible.add(colId);
-        admitted.push({ id: colId, size: remaining, minSize, shrinkable: false });
+  let admitted = entries.filter(entry => entry.neverHidden);
+  let usedWidth = admitted.reduce((sum, entry) => sum + countedSize(entry), 0);
+
+  if (admitted.length > 0 && usedWidth > containerWidth) {
+    admitted = admitted.map(entry => ({ ...entry, shrinkable: entry.minSize < entry.size }));
+  } else {
+    // Greedily include the others until the next one would overflow. Array sort is stable, so
+    // columns of equal rank keep their position order.
+    const others = entries
+      .filter(entry => !entry.neverHidden)
+      .sort((a, b) => (a.rank === b.rank ? 0 : a.rank - b.rank));
+    for (const entry of others) {
+      if (admitted.length > 0 && usedWidth + countedSize(entry) > containerWidth) {
+        // The column doesn't fit at its preferred size, but if it can shrink into the
+        // remaining space without going below its minimum, show it there instead of hiding it.
+        const remaining = containerWidth - usedWidth;
+        if (remaining >= entry.minSize) {
+          sizeOverrides[entry.id] = remaining;
+          admitted.push({ ...entry, size: remaining, shrinkable: false });
+        }
+        break;
       }
-      break;
+      usedWidth += countedSize(entry);
+      admitted.push(entry);
     }
-    usedWidth += countedSize;
-    visible.add(colId);
-    admitted.push({ id: colId, size, minSize, shrinkable });
   }
 
   // Spread the overflow of the preferred total across the shrinkable columns by slack.
@@ -279,8 +320,10 @@ export const computeColumnFit = (
     }
   }
 
+  const visible = new Set(admitted.map(entry => entry.id));
   return {
-    visibleColumnIds: allColumnIds.filter(colId => visible.has(colId)),
+    visibleColumnIds: entries.map(entry => entry.id).filter(id => visible.has(id)),
     sizeOverrides,
+    hiddenCount: columns.length - visible.size,
   };
 };

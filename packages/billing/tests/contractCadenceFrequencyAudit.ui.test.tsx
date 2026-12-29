@@ -22,7 +22,7 @@ import { ContractCadenceFrequencyAuditPanel } from '../src/components/billing-da
 const rows = Array.from({ length: 7 }, (_, index) => ({
   contractLineId: `line-${index}`, contractId: `contract-${index}`, clientName: 'Acme',
   contractName: `Contract ${index}`, contractLineName: 'Support',
-  authoredFrequency: 'quarterly', clientBillingCycle: 'monthly', currencyCode: 'GBP',
+  authoredFrequency: 'quarterly', billingCycle: 'monthly', currencyCode: 'GBP',
   periodCents: 90000, billedMonthlyCents: 90000, authoredMonthlyCents: 30000,
   isCurrentlyBilling: true,
 }));

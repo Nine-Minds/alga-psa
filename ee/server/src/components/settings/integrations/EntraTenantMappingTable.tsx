@@ -661,6 +661,7 @@ export function EntraTenantMappingTable({
     {
       title: t('integrations.entra.tenantMapping.columns.primaryDomain'),
       dataIndex: 'primaryDomain',
+      keep: 7,
       width: '150px',
       minWidth: '100px',
       headerClassName: tightHeader,
@@ -670,6 +671,7 @@ export function EntraTenantMappingTable({
     {
       title: t('integrations.entra.tenantMapping.columns.status'),
       dataIndex: 'state',
+      keep: 2,
       width: '120px',
       minWidth: '100px',
       headerClassName: tightHeader,
@@ -698,6 +700,7 @@ export function EntraTenantMappingTable({
     {
       title: t('integrations.entra.tenantMapping.columns.suggestedClient'),
       dataIndex: 'candidates',
+      keep: 3,
       width: '190px',
       minWidth: '105px',
       headerClassName: tightHeader,
@@ -722,6 +725,7 @@ export function EntraTenantMappingTable({
     {
       title: t('integrations.entra.tenantMapping.columns.selectClient'),
       dataIndex: 'selectedClientId',
+      keep: 1,
       width: '230px',
       minWidth: '198px',
       headerClassName: tightHeader,
@@ -771,6 +775,7 @@ export function EntraTenantMappingTable({
     {
       title: t('integrations.entra.tenantMapping.columns.portalAccessGroup'),
       dataIndex: 'selectedEntitlementGroupId',
+      keep: 4,
       width: '220px',
       minWidth: '121px',
       headerClassName: tightHeader,
@@ -825,6 +830,7 @@ export function EntraTenantMappingTable({
     {
       title: t('integrations.entra.tenantMapping.columns.provisioningModeOverride'),
       dataIndex: 'selectedProvisioningMode',
+      keep: 5,
       width: '200px',
       minWidth: '121px',
       headerClassName: tightHeader,
@@ -861,6 +867,7 @@ export function EntraTenantMappingTable({
     {
       title: t('integrations.entra.tenantMapping.columns.defaultRole'),
       dataIndex: 'selectedDefaultRoleName',
+      keep: 6,
       width: '160px',
       minWidth: '95px',
       headerClassName: tightHeader,
@@ -883,6 +890,7 @@ export function EntraTenantMappingTable({
       title: t('integrations.entra.tenantMapping.columns.actions'),
       dataIndex: 'managedTenantId',
       width: '176px',
+      keep: 'always',
       minWidth: '130px',
       headerClassName: wrappingHeader,
       sortable: false,
