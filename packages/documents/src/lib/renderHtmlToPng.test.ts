@@ -238,13 +238,26 @@ describe('renderHtmlToPng network policy', () => {
     const read = vi.fn();
     const lateStream = new Readable({ read });
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-    const now = vi.spyOn(performance, 'now').mockReturnValue(0.5).mockReturnValueOnce(0);
+    const now = vi.spyOn(performance, 'now').mockReturnValue(0);
     try {
-      const pending = renderHtmlToPng({
-        kind: 'rich-html',
-        html: '<img src="https://assets.example/first"><img src="https://assets.example/second">',
-      }, { fetchAsset, limits: { totalTimeoutMs: 70 }, onAssetTimeout });
-      await vi.advanceTimersByTimeAsync(0);
+      // Advance the monotonic clock fractionally after scheduling the render
+      // timer, regardless of clocks read by HTML preparation before that point.
+      const schedule = globalThis.setTimeout;
+      const timers = vi.spyOn(globalThis, 'setTimeout').mockImplementation((callback, delay, ...args) => {
+        const timer = schedule(callback, delay, ...args);
+        if (delay === 70) now.mockReturnValue(0.5);
+        return timer;
+      });
+      let pending: Promise<Buffer>;
+      try {
+        pending = renderHtmlToPng({
+          kind: 'rich-html',
+          html: '<img src="https://assets.example/first"><img src="https://assets.example/second">',
+        }, { fetchAsset, limits: { totalTimeoutMs: 70 }, onAssetTimeout });
+        await vi.advanceTimersByTimeAsync(0);
+      } finally {
+        timers.mockRestore();
+      }
       expect(open).toHaveBeenCalledOnce();
       await vi.advanceTimersByTimeAsync(69);
       expect(fetchAsset).toHaveBeenCalledOnce();
