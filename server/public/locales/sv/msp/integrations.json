@@ -5441,7 +5441,7 @@
           "optionDescription": "Du kan också ansluta utan en egen app. Xero begränsar hur många organisationer som kan länkas till den delade appen och kan därför neka anslutningen.",
           "connect": "Anslut med den delade appen",
           "connectedTitle": "Den delade AlgaPSA-appen används",
-          "connectedDescription": "Om du vill byta till din egen Xero-app kopplar du först från Xero. Därefter kan du ange dina autentiseringsuppgifter här."
+          "connectedDescription": "Om du vill byta till din egen Xero-app kopplar du först från Xero och anger sedan dina autentiseringsuppgifter här. Den nya anslutningen behåller inte dina nuvarande mappningar."
         }
       }
     },

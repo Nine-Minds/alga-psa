@@ -5418,7 +5418,7 @@
           "optionDescription": "Vous pouvez aussi vous connecter sans votre propre application. Xero limite le nombre d'organisations que l'application partagée peut associer et peut donc refuser la connexion.",
           "connect": "Se connecter avec l'application partagée",
           "connectedTitle": "Application AlgaPSA partagée utilisée",
-          "connectedDescription": "Pour passer à votre propre application Xero, déconnectez d'abord Xero. Vous pourrez ensuite saisir vos identifiants ici."
+          "connectedDescription": "Pour passer à votre propre application Xero, déconnectez d'abord Xero, puis saisissez vos identifiants ici. La nouvelle connexion ne conserve pas vos mappages actuels."
         }
       }
     },

@@ -5441,7 +5441,7 @@
           "optionDescription": "U kan ook sonder u eie toepassing koppel. Xero beperk hoeveel organisasies aan die gedeelde toepassing gekoppel kan word en kan dus die verbinding weier.",
           "connect": "Koppel met die gedeelde toepassing",
           "connectedTitle": "Die gedeelde AlgaPSA-toepassing word gebruik",
-          "connectedDescription": "Om na u eie Xero-toepassing oor te skakel, ontkoppel eers Xero. Daarna kan u u aanmeldbewyse hier invoer."
+          "connectedDescription": "Om na u eie Xero-toepassing oor te skakel, ontkoppel eers Xero en voer dan u aanmeldbewyse hier in. Die nuwe verbinding behou nie u huidige karterings nie."
         }
       }
     },

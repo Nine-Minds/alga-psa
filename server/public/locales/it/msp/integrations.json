@@ -5418,7 +5418,7 @@
           "optionDescription": "Puoi anche connetterti senza un'app tua. Xero limita il numero di organizzazioni che l'app condivisa può collegare, quindi potrebbe rifiutare la connessione.",
           "connect": "Connetti con l'app condivisa",
           "connectedTitle": "App AlgaPSA condivisa in uso",
-          "connectedDescription": "Per passare alla tua app Xero, disconnetti prima Xero. Potrai poi inserire qui le tue credenziali."
+          "connectedDescription": "Per passare alla tua app Xero, disconnetti prima Xero, quindi inserisci qui le tue credenziali. La nuova connessione non mantiene le mappature attuali."
         }
       }
     },

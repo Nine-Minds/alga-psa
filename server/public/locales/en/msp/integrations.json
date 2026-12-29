@@ -5441,7 +5441,7 @@
           "optionDescription": "You can also connect without your own app. Xero limits how many organisations the shared app can link, so Xero may refuse the connection.",
           "connect": "Connect with the shared app",
           "connectedTitle": "Using the shared AlgaPSA app",
-          "connectedDescription": "To switch to your own Xero app, disconnect Xero first. You can then enter your credentials here."
+          "connectedDescription": "To switch to your own Xero app, disconnect Xero first, then enter your credentials here. The new connection does not keep your current mappings."
         }
       }
     },

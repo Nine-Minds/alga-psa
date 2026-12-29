@@ -5418,7 +5418,7 @@
           "optionDescription": "U kunt ook verbinding maken zonder eigen app. Xero beperkt hoeveel organisaties aan de gedeelde app gekoppeld kunnen worden en kan de verbinding dus weigeren.",
           "connect": "Verbinden met de gedeelde app",
           "connectedTitle": "De gedeelde AlgaPSA-app wordt gebruikt",
-          "connectedDescription": "Als u wilt overstappen op uw eigen Xero-app, verbreekt u eerst de verbinding met Xero. Daarna kunt u hier uw inloggegevens invoeren."
+          "connectedDescription": "Als u wilt overstappen op uw eigen Xero-app, verbreekt u eerst de verbinding met Xero en voert u daarna hier uw inloggegevens in. De nieuwe verbinding behoudt uw huidige toewijzingen niet."
         }
       }
     },

@@ -5418,7 +5418,7 @@
           "optionDescription": "Sie können sich auch ohne eigene App verbinden. Xero begrenzt, wie viele Organisationen mit der gemeinsamen App verknüpft werden können. Daher kann Xero die Verbindung ablehnen.",
           "connect": "Mit der gemeinsamen App verbinden",
           "connectedTitle": "Gemeinsame AlgaPSA-App wird verwendet",
-          "connectedDescription": "Um zu Ihrer eigenen Xero-App zu wechseln, trennen Sie zuerst Xero. Danach können Sie Ihre Anmeldedaten hier eingeben."
+          "connectedDescription": "Um zu Ihrer eigenen Xero-App zu wechseln, trennen Sie zuerst Xero und geben Sie dann Ihre Anmeldedaten hier ein. Die neue Verbindung übernimmt Ihre aktuellen Zuordnungen nicht."
         }
       }
     },

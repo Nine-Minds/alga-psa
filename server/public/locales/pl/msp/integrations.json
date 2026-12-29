@@ -5444,7 +5444,7 @@
           "optionDescription": "Możesz też połączyć się bez własnej aplikacji. Xero ogranicza liczbę organizacji, które można połączyć ze wspólną aplikacją, więc może odrzucić połączenie.",
           "connect": "Połącz przez wspólną aplikację",
           "connectedTitle": "Używana jest wspólna aplikacja AlgaPSA",
-          "connectedDescription": "Aby przejść na własną aplikację Xero, najpierw odłącz Xero. Następnie możesz wprowadzić tutaj swoje poświadczenia."
+          "connectedDescription": "Aby przejść na własną aplikację Xero, najpierw odłącz Xero, a następnie wprowadź tutaj swoje poświadczenia. Nowe połączenie nie zachowuje obecnych mapowań."
         }
       }
     },

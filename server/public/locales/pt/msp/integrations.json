@@ -5441,7 +5441,7 @@
           "optionDescription": "Você também pode se conectar sem um aplicativo próprio. O Xero limita quantas organizações podem ser vinculadas ao aplicativo compartilhado e, por isso, pode recusar a conexão.",
           "connect": "Conectar com o aplicativo compartilhado",
           "connectedTitle": "Usando o aplicativo compartilhado do AlgaPSA",
-          "connectedDescription": "Para mudar para o seu próprio aplicativo Xero, desconecte o Xero primeiro. Depois, você poderá informar suas credenciais aqui."
+          "connectedDescription": "Para mudar para o seu próprio aplicativo Xero, desconecte o Xero primeiro e depois informe suas credenciais aqui. A nova conexão não mantém seus mapeamentos atuais."
         }
       }
     },

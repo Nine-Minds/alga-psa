@@ -441,7 +441,7 @@ export default function XeroIntegrationSettings({ syncHealthSlot, onStatusChange
               </AlertTitle>
               <AlertDescription>
                 {t('integrations.xero.settings.sharedApp.connectedDescription', {
-                  defaultValue: 'To switch to your own Xero app, disconnect Xero first. You can then enter your credentials here.'
+                  defaultValue: 'To switch to your own Xero app, disconnect Xero first, then enter your credentials here. The new connection does not keep your current mappings.'
                 })}
               </AlertDescription>
             </Alert>
