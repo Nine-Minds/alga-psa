@@ -173,17 +173,20 @@ their saved values. Set `since` to `null` to clear the date, or send an empty
 array to clear `excludeBoards` or `excludeRecordTypes`.
 
 For a generic spreadsheet (`sourceType: "generic"` with an `entityType`), the
-Settings dialog first calls `POST /api/migrations/jobs/inspect`. The request body
-is the file, with `x-amp-file-name` and `x-amp-entity-type` headers. The route
-writes nothing and returns `headers`, `sampleRows`, the proposed `mapping`, the
-detected CSV `format` and the tenant `defaultCurrency`. Send the confirmed mapping
-(source header → field; omitted headers are kept in `extension_json`) as
-`columnMapping` on `POST /api/migrations/jobs`. It is checked against the entity
-type's fields and required fields
-(`@alga-psa/migration-connectors/spreadsheetMapping`), refused with
-`AMP_SPREADSHEET_MAPPING_INVALID` when invalid or sent with a connection, and
-stored in `migration_jobs.column_mapping` so retries reuse it. Without it,
-header names decide. Both routes require `import_export:manage`.
+Settings dialog calls `POST /api/migrations/jobs/inspect` for files up to 64 MiB.
+Send the file as the request body with `x-amp-file-name` and
+`x-amp-entity-type` headers. Inspection writes no permanent file or job. It
+returns `headers`, up to five `sampleRows`, the inferred `mapping`, the detected
+CSV `format` when applicable, and the tenant `defaultCurrency` when configured.
+
+Upload the source through a chunked upload session, then send its file ID and
+the confirmed source header → field map as `columnMapping` on
+`POST /api/migrations/jobs`. The job endpoint checks the mapping shape, valid
+targets, and required fields. It returns `AMP_SPREADSHEET_MAPPING_INVALID` for
+invalid mappings or mappings sent with a connection. The background converter
+checks source headers against the stored file. Job retries reuse
+`migration_jobs.column_mapping`. Each new upload starts with automatic header
+matching. Both routes require `import_export:manage`.
 
 Downloading a source file that can contain rates requires `billing:read`, like
 the deferred prices CSV. This covers ConnectWise products and agreements, MSP

@@ -693,6 +693,50 @@ describe('AMP migration pipeline integration', () => {
     });
   }, 180_000);
 
+  it('stages a contacts CSV with unfamiliar headers using the confirmed column mapping', async () => {
+    const fixture = await createFixture();
+    const { tenantId, ownerUserId } = fixture;
+    const sourceName = 'manual-contacts.csv';
+    const inputPath = path.join(packageDir, sourceName);
+    const contents = 'Spalte A,Spalte B\nAlex Sample,alex@example.com\n';
+    await fs.promises.writeFile(inputPath, contents);
+    expect(await inferSpreadsheetMapping(inputPath, 'contacts')).toEqual({});
+
+    await runWithTenant(tenantId, async () => {
+      const migrationJobId = await createJob(fixture);
+      const job = () => tenantTable(tenantId, 'migration_jobs').where({ migration_job_id: migrationJobId });
+      const stored = await StorageService.uploadStream(tenantId, fs.createReadStream(inputPath), sourceName, {
+        size: Buffer.byteLength(contents),
+        mime_type: 'text/csv',
+        uploaded_by_id: ownerUserId,
+        origin: 'system-artifact',
+      });
+      try {
+        await job().update({
+          state: 'uploaded',
+          source_type: 'generic',
+          entity_type: 'contacts',
+          source_file_name: sourceName,
+          source_file_ids: JSON.stringify([stored.file_id]),
+          column_mapping: JSON.stringify({ 'Spalte A': 'full_name', 'Spalte B': 'email' }),
+        });
+        await handleMigrationPrepareJob(uuidv4(), { tenantId, userId: ownerUserId, migrationJobId });
+        expect(await job().first('state')).toEqual({ state: 'needs_configuration' });
+        const staged = await tenantTable(tenantId, 'migration_staged_records')
+          .where({ migration_job_id: migrationJobId, entity_type: 'contacts' })
+          .select('payload');
+        expect(staged).toEqual([expect.objectContaining({
+          payload: expect.objectContaining({ first_name: 'Alex', last_name: 'Sample', email: 'alex@example.com' }),
+        })]);
+      } finally {
+        const prepared = await job().first('source_file_id');
+        await job().update({ source_file_id: null });
+        if (prepared?.source_file_id) await StorageService.deleteFile(prepared.source_file_id, ownerUserId);
+        await StorageService.deleteFile(stored.file_id, ownerUserId);
+      }
+    });
+  }, HOOK_TIMEOUT);
+
   it('T018 stores and stages a converted package beyond the former size and row caps', async () => {
     const fixture = await createFixture();
     const source = path.join(packageDir, 'large-mc3.csv');

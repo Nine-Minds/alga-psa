@@ -126,6 +126,22 @@ describe('matching the columns of a spreadsheet', () => {
     expect(uploads.upload).not.toHaveBeenCalled();
   });
 
+  it('keeps a column with an object property name unmapped until the user chooses its field', async () => {
+    server({
+      headers: ['__proto__', 'Spalte 2'],
+      sampleRows: [{ ['__proto__']: 'Alex Sample', 'Spalte 2': 'alex@example.com' }],
+      mapping: {},
+    });
+    await openStep('contacts');
+    select('amp-spreadsheet-mapping-select-0', 'full_name');
+    select('amp-spreadsheet-mapping-select-1', 'email');
+
+    expect(el('amp-upload-submit-button')).toBeEnabled();
+    fireEvent.click(el('amp-upload-submit-button'));
+    await waitFor(() => expect(requests('/api/migrations/jobs')).toHaveLength(1));
+    expect(jobBody().columnMapping).toEqual({ ['__proto__']: 'full_name', 'Spalte 2': 'email' });
+  });
+
   it('shows how amounts will be read, following the currency column', async () => {
     server({
       headers: ['Ware', 'Preis', 'Whg'], defaultCurrency: 'EUR',
