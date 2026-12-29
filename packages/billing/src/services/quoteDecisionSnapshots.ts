@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import type { Knex } from 'knex';
 import type { IQuote, TemplateAst } from '@alga-psa/types';
 import { tenantDb } from '@alga-psa/db';
@@ -6,9 +6,12 @@ import { mapLoadedQuoteToViewModel, type QuoteRenderViewModel } from '../lib/ada
 import type { QuoteAcceptanceDetails } from '../lib/quoteAcceptance';
 import { resolveQuoteTemplateAst } from '../lib/quote-template-ast/templateSelection';
 import { attachQuoteLineImages } from './quoteLineImageService';
-import { canonicalJson, loadLivePublicQuoteContent, loadPublicQuoteImages, type PublicQuoteView } from './publicQuoteView';
+import {
+  hashQuoteDecisionSnapshot, isQuoteDecisionSnapshotIntact, QUOTE_DECISION_SNAPSHOT_VERSION,
+} from '../lib/quoteDecisionSnapshotIntegrity';
+import { loadLivePublicQuoteContent, loadPublicQuoteImages, type PublicQuoteView } from './publicQuoteView';
 
-interface QuoteDecisionSnapshot {
+export interface QuoteDecisionSnapshot {
   view: PublicQuoteView;
   images: Record<string, string>;
   agreement: { version: string | null; text: string | null; hash: string | null };
@@ -17,10 +20,6 @@ interface QuoteDecisionSnapshot {
     templateAst: TemplateAst;
     templateId: string | null;
   };
-}
-
-function hashSnapshot(content: QuoteDecisionSnapshot): string {
-  return createHash('sha256').update(canonicalJson(content)).digest('hex');
 }
 
 export async function captureQuoteDecisionSnapshot(
@@ -40,9 +39,9 @@ export async function captureQuoteDecisionSnapshot(
   const json = JSON.stringify(content);
   return {
     snapshot_id: randomUUID(),
-    snapshot_version: 1,
+    snapshot_version: QUOTE_DECISION_SNAPSHOT_VERSION,
     snapshot_content: json,
-    snapshot_hash: hashSnapshot(JSON.parse(json)),
+    snapshot_hash: hashQuoteDecisionSnapshot(JSON.parse(json)),
   };
 }
 
@@ -53,7 +52,7 @@ export async function loadQuoteDecisionSnapshot(
     .orderBy('decided_at', 'desc').orderBy('decision_id', 'desc')
     .first('snapshot_id', 'snapshot_version', 'snapshot_content', 'snapshot_hash', 'decision', 'comment');
   if (!row?.snapshot_id) return { kind: 'legacy' };
-  if (row.snapshot_version !== 1 || !row.snapshot_content || hashSnapshot(row.snapshot_content) !== row.snapshot_hash) {
+  if (!isQuoteDecisionSnapshotIntact(row.snapshot_version, row.snapshot_content, row.snapshot_hash)) {
     throw new Error('Quote decision snapshot is invalid');
   }
   return {

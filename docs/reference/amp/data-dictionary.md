@@ -533,7 +533,7 @@ These entities are restored by a full transfer like the other billing entities.
 | `invoice_charge_fixed_details` | `invoice_charge_fixed_details` | `detail_package_record_id`, `base_rate`, `prorated`, `fair_value_minor`, `proportion`, `allocated_minor`, `tax_minor`, `tax_rate`, `taxable`, `tax_region` |
 | `invoice_notes` | `invoice_annotations` | `invoice_package_record_id`, `author_package_record_id`, `body`, `internal` |
 | `quote_activities` | `quote_activities` | `quote_package_record_id`, `kind`, `description`, `actor_package_record_id`, `details` |
-| `quote_decisions` | `quote_decisions` | `quote_package_record_id`, `decision`, `method`, `actor_package_record_id`, `contact_package_record_id`, `signer_name`, `signer_email`, `signer_title`, `comment`, `selections`, `agreement_hash`, `agreement_version`, `content_fingerprint`, `ip_address`, `user_agent`, `decided_at` |
+| `quote_decisions` | `quote_decisions` | `quote_package_record_id`, `decision`, `method`, `actor_package_record_id`, `contact_package_record_id`, `signer_name`, `signer_email`, `signer_title`, `comment`, `selections`, `agreement_hash`, `agreement_version`, `content_fingerprint`, `ip_address`, `user_agent`, `decided_at`, `snapshot_id`, `snapshot_version`, `snapshot_content`, `snapshot_hash`, `snapshot_standard_layout_code` |
 | `hour_blocks` | `hour_blocks` | `organization_package_record_id`, `service_package_record_id`, `contract_line_package_record_id`, `client_contract_package_record_id`, `invoice_package_record_id`, `charge_package_record_id`, `period_package_record_id`, `source_kind`, `state`, `total_minutes`, `remaining_minutes`, `hourly_rate_minor`, `purchase_amount_minor`, `currency_code`, `purchased_at`, `valid_from`, `expires_on`, `first_allocated_at`, `voided_at`, `voided_by_package_record_id`, `void_reason`, `notes` |
 | `hour_block_allocations` | `hour_block_time_allocations` | `block_package_record_id`, `time_package_record_id`, `minutes` |
 | `hour_block_services` | `hour_block_service_scopes` | `block_package_record_id`, `service_package_record_id` |
@@ -960,6 +960,19 @@ evidence whose service, client, contract or quantity link is gone.
 `marketplace_pricing_review_issues.conflict_kind` says what was in the way. Of the `conflicting_*` references
 at most one is set. `conflict_reference` holds the value when it is a day or a plain word and not a record.
 Only closed issues and the evidence of finalized invoices are in a package.
+
+### Signed quote content (AMP 2.14)
+
+| `quote_decisions` field | Meaning |
+| --- | --- |
+| `snapshot_id` | Identity of the captured copy, carried as it is |
+| `snapshot_version` | Shape of the content; 1 |
+| `snapshot_content` | JSON of what the signer was shown: text, amounts, images, agreement and layout. Ids in it are those of the source |
+| `snapshot_hash` | SHA-256 of the canonical JSON of `snapshot_content`, as made at signing |
+| `snapshot_standard_layout_code` | Code of the built-in layout named by the content, when it is one. Not covered by the hash |
+
+The first four travel together or not at all. The [spec](spec.md#signed-quote-content-amp-214) says what the import
+rewrites; the hash of the restored content differs from `snapshot_hash`.
 
 ### Audit log (AMP 2.13)
 

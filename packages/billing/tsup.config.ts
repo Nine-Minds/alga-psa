@@ -9,6 +9,7 @@ export default defineConfig({
     'models/index': 'src/models/index.ts',
     'schemas/index': 'src/schemas/index.ts',
     'services/index': 'src/services/index.ts',
+    'lib/quoteDecisionSnapshotIntegrity': 'src/lib/quoteDecisionSnapshotIntegrity.ts',
     'lib/catalog/serviceCatalogPricing': 'src/lib/catalog/serviceCatalogPricing.ts',
     'lib/catalog/priceBookFlag': 'src/lib/catalog/priceBookFlag.ts',
     'lib/catalog/marketplaceFlag': 'src/lib/catalog/marketplaceFlag.ts',

@@ -41,6 +41,7 @@ export {
   AMP_211_COLUMNS,
   AMP_212_COLUMNS,
   AMP_213_COLUMNS,
+  AMP_214_COLUMNS,
   parseFormatVersion,
   tablesRequiringAmp23,
   tablesRequiringAmp27,
@@ -56,6 +57,7 @@ export {
   columnsRequiringAmp212,
   tablesRequiringAmp213,
   columnsRequiringAmp213,
+  columnsRequiringAmp214,
   isSupportedFormatVersion,
   unsupportedVersionReason,
 } from './compatibility';

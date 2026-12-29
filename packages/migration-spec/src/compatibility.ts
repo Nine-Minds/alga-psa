@@ -11,7 +11,7 @@ export const AMP_COMPATIBILITY = {
   /** Format major version this implementation understands. */
   supportedMajor: 2,
   /** Highest minor version this implementation understands within the major. */
-  supportedMinor: 13,
+  supportedMinor: 14,
 } as const;
 
 const currentMinor = `${AMP_COMPATIBILITY.supportedMajor}.${AMP_COMPATIBILITY.supportedMinor}` as const;
@@ -117,7 +117,11 @@ export const AMP_211_COLUMNS: Readonly<Record<string, readonly string[]>> = {
 export const AMP_212_COLUMNS: Readonly<Record<string, readonly string[]>> = {};
 /** Columns 2.13 added to tables of an earlier minor. */
 export const AMP_213_COLUMNS: Readonly<Record<string, readonly string[]>> = {};
-const ADDITIVE_COLUMNS = [EARLIER_ADDITIVE_COLUMNS, AMP_28_COLUMNS, AMP_29_COLUMNS, AMP_210_COLUMNS, AMP_211_COLUMNS, AMP_212_COLUMNS, AMP_213_COLUMNS];
+/** Columns 2.14 added to tables of an earlier minor. */
+export const AMP_214_COLUMNS: Readonly<Record<string, readonly string[]>> = {
+  quote_decisions: ['snapshot_id', 'snapshot_version', 'snapshot_content', 'snapshot_hash', 'snapshot_standard_layout_code'],
+};
+const ADDITIVE_COLUMNS = [EARLIER_ADDITIVE_COLUMNS, AMP_28_COLUMNS, AMP_29_COLUMNS, AMP_210_COLUMNS, AMP_211_COLUMNS, AMP_212_COLUMNS, AMP_213_COLUMNS, AMP_214_COLUMNS];
 
 /**
  * Columns added by a minor version after the one that introduced their table.
@@ -214,6 +218,11 @@ export function tablesRequiringAmp213(version: string): readonly AmpWorkspaceEnt
 export function columnsRequiringAmp213(version: string, table: string): readonly string[] {
   const parsed = parseFormatVersion(version);
   return parsed?.major === 2 && parsed.minor < 13 ? AMP_213_COLUMNS[table] ?? [] : [];
+}
+
+export function columnsRequiringAmp214(version: string, table: string): readonly string[] {
+  const parsed = parseFormatVersion(version);
+  return parsed?.major === 2 && parsed.minor < 14 ? AMP_214_COLUMNS[table] ?? [] : [];
 }
 
 /**

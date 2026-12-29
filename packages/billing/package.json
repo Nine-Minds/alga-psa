@@ -101,6 +101,10 @@
       "types": "./src/lib/billing/billingMutationLock.ts",
       "import": "./dist/lib/billing/billingMutationLock.mjs"
     },
+    "./lib/quoteDecisionSnapshotIntegrity": {
+      "types": "./src/lib/quoteDecisionSnapshotIntegrity.ts",
+      "import": "./dist/lib/quoteDecisionSnapshotIntegrity.mjs"
+    },
     "./services": {
       "types": "./src/services/index.ts",
       "import": "./dist/services/index.mjs"

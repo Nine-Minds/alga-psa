@@ -65,6 +65,8 @@ describe('a contract an export carries can be read back as a contract', () => {
       for (const field of Object.keys(workspaceFields(entity))) {
         // A chosen built-in layout shares the column of the tenant's own one.
         if (field === 'standard_layout_code' && LAYOUT_CHOICES[entity]) continue;
+        // Not a column: names a built-in layout inside the signed content.
+        if (field === 'snapshot_standard_layout_code') continue;
         // Not a column: the template line takes the identity of that contract line.
         if (field === 'shared_line_package_record_id') continue;
         // Not columns either: a rule keeps what it waits for in its metadata.

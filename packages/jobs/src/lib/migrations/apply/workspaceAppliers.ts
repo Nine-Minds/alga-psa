@@ -10,6 +10,7 @@ import { stageFileUpload } from '@alga-psa/storage/fileUploadTransaction';
 import { StorageProviderFactory } from '@alga-psa/storage/StorageProviderFactory';
 import { IMMUTABLE_ENTITIES, composedTexts, jsonReferenceDocuments, nativeJsonDocument, nativeText } from '../workspaceJsonReferences';
 import { LAYOUT_CHOICES, builtInLayoutId } from '../layoutChoices';
+import { packagedQuoteSnapshot } from '../quoteSnapshot';
 import '../unregisteredTables';
 import { recurringSchedule, tenantBillingDefaultReferences, workspaceBillingPolicy } from '../workspaceBillingSupport';
 import { pricingRows } from '../workspacePricing';
@@ -82,10 +83,12 @@ class WorkspaceApplier implements EntityApplier {
     const warnings: string[] = [];
     const native: Record<string, unknown> = { [mapping.key]: id, tenant: context.tenant };
     const documents = jsonReferenceDocuments(this.entityType);
+    // Refused here when it does not match its signed hash; written with the deferred references.
+    if (this.entityType === 'quote_decisions') packagedQuoteSnapshot(payload);
     for (const [column, nativeColumn] of Object.entries(mapping.columns)) {
       const field = workspaceFields(this.entityType)[column];
       const value = payload[column];
-      if (field.deferred) continue;
+      if (field.deferred || (this.entityType === 'quote_decisions' && column.startsWith('snapshot_'))) continue;
       if (value != null && documents.includes(column)) {
         // Names records that may not exist yet; written with the deferred references. A row nobody may change has them now.
         if (IMMUTABLE_ENTITIES.has(this.entityType)) native[nativeColumn] = JSON.stringify(await nativeJsonDocument(trx, context, column, value));
