@@ -716,7 +716,8 @@
       "prospectiveSeatHelp": "Stanowiska są rozliczane jako ilość × stawka jednostkowa. Zmiany obowiązują od tej granicy okresu usługi; wcześniejsze ilości i ceny pozostają bez zmian.",
       "recurringUnits": "Cykliczne stanowiska/jednostki",
       "semanticsEffectiveFrom": "Zmiany cen i sposobu pomiaru usługi obowiązują od",
-      "prospectiveSemanticsHelp": "Zmiany obowiązują od tej granicy okresu usługi; wcześniejsze ilości, sposób pomiaru i ceny pozostają bez zmian. Zmiana daty ponownie wczytuje obowiązujące ustawienia do przeglądu."
+      "prospectiveSemanticsHelp": "Zmiany obowiązują od tej granicy okresu usługi; wcześniejsze ilości, sposób pomiaru i ceny pozostają bez zmian. Zmiana daty ponownie wczytuje obowiązujące ustawienia do przeglądu.",
+      "upcomingRate": "{{rate}} od {{date}}"
     },
     "title": "Linie kontraktowe",
     "rateProvenance": {

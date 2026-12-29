@@ -716,7 +716,8 @@
       "prospectiveSeatHelp": "Gebruikersplekke word teen die hoeveelheid × eenheidstarief gefaktureer. Wysigings geld vanaf die begin van hierdie dienstydperk. Vorige hoeveelhede en pryse bly behoue.",
       "recurringUnits": "Herhalende gebruikersplekke/eenhede",
       "semanticsEffectiveFrom": "Wysigings aan dienspryse en meetmetodes geld vanaf",
-      "prospectiveSemanticsHelp": "Wysigings geld vanaf die begin van hierdie dienstydperk. Vorige hoeveelhede, meetmetodes en pryse bly behoue. As u die datum verander, word die toepaslike instellings vir hersiening herlaai."
+      "prospectiveSemanticsHelp": "Wysigings geld vanaf die begin van hierdie dienstydperk. Vorige hoeveelhede, meetmetodes en pryse bly behoue. As u die datum verander, word die toepaslike instellings vir hersiening herlaai.",
+      "upcomingRate": "{{rate}} geld vanaf {{date}}"
     },
     "title": "Kontrakreëls",
     "rateProvenance": {

@@ -242,6 +242,8 @@ interface ServiceConfiguration {
   bucketConfig?: any; // Add bucketConfig property for merged bucket data
   /** Legacy `contract_line_services.custom_rate`; second link of the engine's member-rate chain. */
   service_line_custom_rate?: number | null;
+  /** A saved unit rate not yet in effect (view mode note). */
+  upcoming_unit_rate?: { rateCents: number; effectiveDate: string };
 }
 
 interface PendingServiceAddition {
@@ -285,7 +287,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
     }
   };
 
-  const { formatCurrency } = useFormatters();
+  const { formatCurrency, formatDate } = useFormatters();
   const formatBillingFrequency = useFormatBillingFrequency();
   // Client cycles include spellings the line-frequency enum does not carry
   // (bi-weekly, semi-annually), so a cycle is never read through the line enum.
@@ -600,6 +602,31 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
     }
   };
 
+  const fetchServicesForLine = (contractLineId: string) => (
+    contract.is_template
+      ? getTemplateLineServicesWithConfigurations(contractLineId)
+      // Saved unit pricing is effective-dated: a contract that has not started
+      // yet is read as of its start, not as of today.
+      : getContractLineServicesWithConfigurations(contractLineId, 'live', laterOfTodayAnd(startDate))
+  );
+
+  /**
+   * Re-read a line's services without the loading state, which would unmount
+   * the panels inside the line. A failed read keeps what is on screen.
+   */
+  const refreshServicesForLine = async (contractLineId: string): Promise<void> => {
+    try {
+      const services = await fetchServicesForLine(contractLineId);
+      if (isReturnedActionError(services)) {
+        setError(getErrorMessage(services));
+        return;
+      }
+      setLineServices(prev => ({ ...prev, [contractLineId]: services }));
+    } catch (err) {
+      console.error(`Error refreshing services for contract line ${contractLineId}:`, err);
+    }
+  };
+
   const loadServicesForLine = async (contractLineId: string, forceReload: boolean = false): Promise<ServiceConfiguration[]> => {
     if (!forceReload && lineServices[contractLineId]) {
       return lineServices[contractLineId]; // Already loaded
@@ -612,12 +639,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
     setLoadingServices(prev => ({ ...prev, [contractLineId]: true }));
 
     try {
-      const isTemplate = contract.is_template;
-      const services = isTemplate
-        ? await getTemplateLineServicesWithConfigurations(contractLineId)
-        // Saved unit pricing is effective-dated: a contract that has not started
-        // yet is read as of its start, not as of today.
-        : await getContractLineServicesWithConfigurations(contractLineId, 'live', laterOfTodayAnd(startDate));
+      const services = await fetchServicesForLine(contractLineId);
       if (isReturnedActionError(services)) {
         setError(getErrorMessage(services));
         return [];
@@ -2541,11 +2563,25 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                                               ) : null}
                                             </>
                                           ) : (
-                                            <p className="mt-1 text-sm text-[rgb(var(--color-text-800))]">
-                                              {isRecurringProduct
-                                                ? renderRecurringProductRate(serviceConfig)
-                                                : formatRate(serviceConfig.typeConfig?.hourly_rate || serviceConfig.typeConfig?.base_rate)}
-                                            </p>
+                                            <>
+                                              <p className="mt-1 text-sm text-[rgb(var(--color-text-800))]">
+                                                {isRecurringProduct
+                                                  ? renderRecurringProductRate(serviceConfig)
+                                                  : formatRate(serviceConfig.typeConfig?.hourly_rate || serviceConfig.typeConfig?.base_rate)}
+                                              </p>
+                                              {serviceConfig.upcoming_unit_rate != null && (
+                                                <p
+                                                  className="mt-1 text-xs text-muted-foreground"
+                                                  data-testid={`upcoming-unit-rate-${serviceConfig.configuration.config_id}`}
+                                                >
+                                                  {t('contractLines.services.upcomingRate', {
+                                                    defaultValue: '{{rate}} starts {{date}}',
+                                                    rate: formatRate(serviceConfig.upcoming_unit_rate.rateCents),
+                                                    date: formatDate(serviceConfig.upcoming_unit_rate.effectiveDate),
+                                                  })}
+                                                </p>
+                                              )}
+                                            </>
                                           )}
                                         </div>
 
@@ -2687,6 +2723,9 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                                               configId={serviceConfig.configuration.config_id}
                                               currencyCode={contract.currency_code || 'USD'}
                                               disabled={isSavingLine}
+                                              onScheduled={() => {
+                                                void refreshServicesForLine(line.contract_line_id);
+                                              }}
                                             />
                                           </div>
                                         </details>

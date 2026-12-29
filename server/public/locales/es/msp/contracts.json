@@ -716,7 +716,8 @@
       "prospectiveSeatHelp": "Los puestos facturan cantidad × tarifa por unidad. Los cambios se aplican en este límite del período de servicio; las cantidades y los precios anteriores se conservan.",
       "recurringUnits": "Puestos/unidades recurrentes",
       "semanticsEffectiveFrom": "Cambios de precios y medición del servicio en vigor desde",
-      "prospectiveSemanticsHelp": "Los cambios se aplican en este límite del período de servicio; las cantidades, la medición y los precios anteriores se conservan. Al cambiar la fecha se vuelve a cargar la configuración aplicable para revisarla."
+      "prospectiveSemanticsHelp": "Los cambios se aplican en este límite del período de servicio; las cantidades, la medición y los precios anteriores se conservan. Al cambiar la fecha se vuelve a cargar la configuración aplicable para revisarla.",
+      "upcomingRate": "{{rate}} a partir del {{date}}"
     },
     "title": "Líneas de contrato",
     "rateProvenance": {

@@ -434,6 +434,10 @@ describe.runIf(enabled)('saveContractLineEdit: one transaction per edit', () => 
         provenance_kind: 'generated', source_rule_version: 'test',
       });
       expect(await viewRate(start)).toBe(100);
+      // The saved rate is reported beside the current one, with its start date.
+      const services = await getContractLineServicesWithConfigurations(seed.lineId, 'live', start) as any[];
+      expect(services.find((s) => s.configuration.config_id === seed.fixedConfigId).upcoming_unit_rate)
+        .toEqual({ rateCents: 7500, effectiveDate: `${year}-02-01` });
     });
   });
 });

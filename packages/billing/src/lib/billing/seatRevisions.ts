@@ -22,9 +22,11 @@ import {
   type EffectiveRecurringUnitPricing,
 } from '@alga-psa/shared/billingClients/recurringUnitPricing';
 import {
+  resolveMemberRate,
   selectEffectiveServicePrice,
   type ServicePriceRateRow,
 } from '@alga-psa/shared/billingClients/resolveFixedLineRate';
+import { loadFixedLineRateInputs } from './pricing/loadFixedLineRateInputs';
 import {
   computeRecurringUnitMidPeriodAdjustment,
   computeRecurringUnitMultiSegmentAdjustments,
@@ -287,6 +289,73 @@ export async function resolveUnitPricingViewDate(params: {
 
   const firstBoundary = await resolveNextUnbilledSeatBoundary({ trx, tenant, contractLineId });
   return firstBoundary && firstBoundary > asOf ? firstBoundary : asOf;
+}
+
+/**
+ * The next unit rate saved on a line that is not yet in effect at `viewDate`:
+ * the first later line-wide revision whose resolved rate differs from the rate
+ * in force at `viewDate`, priced by the invoice engine's member resolver.
+ * Catalog price movements under an unchanged catalog policy are not reported.
+ * Returns null when there is no such change, or when a rate the comparison
+ * needs cannot be resolved. Display only.
+ */
+export async function resolveUpcomingUnitRate(params: {
+  trx: Knex.Transaction;
+  tenant: string;
+  contractLineId: string;
+  serviceId: string;
+  configId: string;
+  kind: RecurringUnitKind;
+  viewDate: string;
+}): Promise<{ rateCents: number; effectiveDate: string } | null> {
+  const { trx, tenant, contractLineId, serviceId, configId, kind, viewDate } = params;
+  const laterRevisions: Array<{ effective_period_start: unknown }> = await tenantScopedTable(
+    trx, tenant, 'contract_line_unit_pricing_revisions',
+  )
+    .where({ contract_line_id: contractLineId, service_id: serviceId, config_id: configId })
+    .where('effective_period_start', '>', viewDate)
+    .orderBy('effective_period_start', 'asc')
+    .select('effective_period_start');
+  if (laterRevisions.length === 0) return null;
+
+  const bundle = (await loadFixedLineRateInputs(trx, tenant, [contractLineId])).get(contractLineId);
+  const member = bundle?.planServices.find(
+    (candidate) => candidate.service_id === serviceId && candidate.config_id === configId,
+  );
+  if (!bundle || !member) return null;
+
+  const rateAt = (date: string) => {
+    const input = {
+      period: { start: date, end: date },
+      currency: bundle.currency,
+      revisions: bundle.revisions,
+      catalogPrices: bundle.catalogPrices,
+      tenantDefaultCurrency: bundle.tenantDefaultCurrency,
+    };
+    const resolved = resolveMemberRate(input, member);
+    const isCatalog = resolved.pricePolicy === 'catalog'
+      || resolved.source === 'catalog'
+      || resolved.source === 'catalog_legacy';
+    // The engine bills a catalog-policy product revision from the currency
+    // price only, never the legacy `default_rate`.
+    const rateCents = kind === 'product' && resolved.pricePolicy === 'catalog'
+      ? resolveMemberRate(input, { ...member, default_rate: null }).rateCents
+      : resolved.rateCents;
+    return { rateCents, isCatalog };
+  };
+
+  const current = rateAt(viewDate);
+  if (current.rateCents === null) return null;
+  for (const revision of laterRevisions) {
+    const effectiveDate = toBoundaryDay(revision.effective_period_start);
+    const later = rateAt(effectiveDate);
+    if (current.isCatalog && later.isCatalog) continue;
+    if (later.rateCents === null) return null;
+    if (later.rateCents !== current.rateCents) {
+      return { rateCents: later.rateCents, effectiveDate };
+    }
+  }
+  return null;
 }
 
 async function hasMultipleActiveAssignments(

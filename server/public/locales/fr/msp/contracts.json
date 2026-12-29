@@ -716,7 +716,8 @@
       "prospectiveSeatHelp": "Les postes facturent quantité × tarif unitaire. Les modifications s'appliquent à cette limite de période de service ; les quantités et la tarification antérieures sont conservées.",
       "recurringUnits": "Postes/unités récurrents",
       "semanticsEffectiveFrom": "Modifications de tarification et de mesure du service applicables à partir du",
-      "prospectiveSemanticsHelp": "Les modifications s'appliquent à cette limite de période de service ; les quantités, la mesure et la tarification antérieures sont conservées. Changer la date recharge les paramètres applicables pour vérification."
+      "prospectiveSemanticsHelp": "Les modifications s'appliquent à cette limite de période de service ; les quantités, la mesure et la tarification antérieures sont conservées. Changer la date recharge les paramètres applicables pour vérification.",
+      "upcomingRate": "{{rate}} à partir du {{date}}"
     },
     "title": "Lignes de contrat",
     "rateProvenance": {

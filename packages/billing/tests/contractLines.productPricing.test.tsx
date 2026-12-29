@@ -210,6 +210,25 @@ vi.mock('../src/components/billing-dashboard/contracts/BucketPoolEditor', () => 
   BucketPoolEditor: () => null,
 }));
 
+// Stands in for the scheduling panel with just its `onScheduled` contract. The
+// message is local state, so it only survives while the panel stays mounted.
+vi.mock('../src/components/billing-dashboard/contracts/RecurringUnitSchedulePanel', async () => {
+  const { useState } = await import('react');
+  return {
+    RecurringUnitSchedulePanel: ({ configId, onScheduled }: { configId: string; onScheduled?: () => void }) => {
+      const [scheduled, setScheduled] = useState(false);
+      return (
+        <div>
+          <button type="button" onClick={() => { setScheduled(true); onScheduled?.(); }}>
+            {`Schedule ${configId}`}
+          </button>
+          {scheduled && <p>{`Scheduled ${configId}`}</p>}
+        </div>
+      );
+    },
+  };
+});
+
 import ContractLines from '../src/components/billing-dashboard/contracts/ContractLines';
 import { getNextContractServiceBoundary } from '@alga-psa/billing/actions/contractLineSemanticsActions';
 
@@ -773,5 +792,113 @@ describe('Contract Lines unit rate typing and saved unit pricing', () => {
     renderContractLines();
     fireEvent.click(await screen.findByLabelText('Expand contract line'));
     expect((await screen.findByTestId('recurring-product-price-config-p')).textContent).toBe('AUD 75.00');
+  });
+});
+
+describe('Contract Lines upcoming unit rate', () => {
+  const unitService = {
+    ...productMember('svc-seat', 'Managed seat', 'config-seat', null, { baseRate: 5000 }),
+    service: {
+      service_id: 'svc-seat',
+      service_name: 'Managed seat',
+      service_type_name: 'Managed',
+      billing_method: 'per_unit',
+      item_kind: 'service',
+      is_active: true,
+    },
+  };
+  const product = productMember('svc-override', 'Overridden laptop', 'config-override', 4500);
+  const upcoming = { rateCents: 7500, effectiveDate: '2027-01-01' };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    resetProductCatalogRatesCache();
+    actionMocks.getActiveClientLocationsForBilling.mockResolvedValue([]);
+    actionMocks.listBucketPoolsForLine.mockResolvedValue([]);
+    actionMocks.getServices.mockResolvedValue({ services: [], totalCount: 0 });
+    actionMocks.getDetailedContractLines.mockResolvedValue([{
+      tenant: 'tenant-1',
+      contract_id: 'contract-1',
+      contract_line_id: 'line-1',
+      display_order: 1,
+      created_at: new Date(),
+      contract_line_name: 'Seat line',
+      billing_frequency: 'monthly',
+      billing_timing: 'advance',
+      cadence_owner: 'client',
+      contract_line_type: 'Fixed',
+      default_rate: null,
+      location_id: null,
+    }]);
+    actionMocks.getServiceCatalogRatesForCurrency.mockResolvedValue({ 'svc-override': 12000 });
+    actionMocks.getServiceCatalogCostInfo.mockResolvedValue({ canViewCost: false, items: {} });
+  });
+
+  const expand = async () => {
+    renderContractLines();
+    fireEvent.click(await screen.findByLabelText('Expand contract line'));
+  };
+
+  it('keeps the current product rate and notes the upcoming one', async () => {
+    actionMocks.getContractLineServicesWithConfigurations.mockResolvedValue([
+      { ...product, upcoming_unit_rate: upcoming },
+    ]);
+    await expand();
+
+    expect((await screen.findByTestId('recurring-product-price-config-override')).textContent).toBe('AUD 45.00');
+    expect(screen.getByTestId('upcoming-unit-rate-config-override').textContent)
+      .toBe('AUD 75.00 starts 2027-01-01');
+  });
+
+  it('keeps the current unit-service rate and notes the upcoming one, including a rate of 0', async () => {
+    actionMocks.getContractLineServicesWithConfigurations.mockResolvedValue([
+      { ...unitService, upcoming_unit_rate: { rateCents: 0, effectiveDate: '2027-01-01' } },
+    ]);
+    await expand();
+
+    const note = await screen.findByTestId('upcoming-unit-rate-config-seat');
+    expect(note.textContent).toBe('AUD 0.00 starts 2027-01-01');
+    expect(note.previousElementSibling!.textContent).toBe('AUD 50.00');
+  });
+
+  it('shows no note when nothing is scheduled', async () => {
+    actionMocks.getContractLineServicesWithConfigurations.mockResolvedValue([unitService, product]);
+    await expand();
+
+    expect(await screen.findByText('AUD 50.00')).not.toBeNull();
+    expect(screen.queryByTestId(/^upcoming-unit-rate-/)).toBeNull();
+  });
+
+  it('adds the note after a schedule save without unmounting the panel', async () => {
+    actionMocks.getContractLineServicesWithConfigurations.mockResolvedValueOnce([unitService]);
+    let finishRefresh!: (services: unknown[]) => void;
+    actionMocks.getContractLineServicesWithConfigurations.mockImplementationOnce(
+      () => new Promise((resolve) => { finishRefresh = resolve; }),
+    );
+    await expand();
+
+    fireEvent.click(await screen.findByText('Schedule config-seat'));
+    // Mid-refresh: no loading state takes the panel or the rate away.
+    expect(screen.queryByText('Loading...')).toBeNull();
+    expect(screen.getByText('AUD 50.00')).not.toBeNull();
+
+    finishRefresh([{ ...unitService, upcoming_unit_rate: upcoming }]);
+    expect((await screen.findByTestId('upcoming-unit-rate-config-seat')).textContent)
+      .toBe('AUD 75.00 starts 2027-01-01');
+    expect(screen.getByText('AUD 50.00')).not.toBeNull();
+    expect(screen.getByText('Scheduled config-seat')).not.toBeNull();
+  });
+
+  it('keeps the services on screen when the refresh fails', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    actionMocks.getContractLineServicesWithConfigurations.mockResolvedValueOnce([unitService]);
+    actionMocks.getContractLineServicesWithConfigurations.mockRejectedValueOnce(new Error('offline'));
+    await expand();
+
+    fireEvent.click(await screen.findByText('Schedule config-seat'));
+    await waitFor(() => expect(actionMocks.getContractLineServicesWithConfigurations).toHaveBeenCalledTimes(2));
+
+    expect(screen.getByText('AUD 50.00')).not.toBeNull();
+    expect(screen.getByText('Scheduled config-seat')).not.toBeNull();
   });
 });
