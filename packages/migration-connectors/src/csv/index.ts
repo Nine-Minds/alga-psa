@@ -21,7 +21,7 @@ export type {
 export { ambiguousValueNote, buildEntityRows } from './engine';
 export type { CsvConversionDiagnostic, CsvValueTransform, EntityRowsInput, StreamingEntityRowsInput } from './engine';
 export { fileRowOf, withFileRow } from './fileRows';
-export { CLIENT_NAME_COLUMN, FULL_NAME_COLUMN, spreadsheetMappingTargets, validateSpreadsheetMapping } from './mappingTargets';
+export { CLIENT_NAME_COLUMN, FULL_NAME_COLUMN } from './mappingTargets';
 export { parseSpreadsheet, streamSpreadsheet, parseXlsxSheets, SpreadsheetReadError, SpreadsheetParseError } from './parse';
 export type { ParsedSheet, StreamingSheet, ParsedWorksheet } from './parse';
 export {
@@ -55,4 +55,3 @@ export {
   normalizeTimestamp,
   toRfc3339Seconds,
 } from './values';
-export { spreadsheetSourceSignature, normalizeSpreadsheetHeader } from './signature';

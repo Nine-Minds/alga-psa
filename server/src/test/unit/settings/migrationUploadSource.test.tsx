@@ -9,7 +9,6 @@
  * not a constant of its own, and a refusal from the job endpoint is still shown
  * in the operator's language.
  */
-import { spreadsheetMappingTargets } from '@alga-psa/migration-connectors/spreadsheetMapping';
 import React from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
@@ -64,14 +63,14 @@ function storingFiles(): void {
 }
 
 /** Answers the request that reads the columns, and passes every other one on. */
-const readingColumns = (jobs: any) => vi.fn(async (url: string, request: any) => url === '/api/migrations/spreadsheet/inspect'
-  ? { ok: true, json: async () => ({ headers: ['Name', 'Email'], sampleRows: [], ...spreadsheetMappingTargets('contacts'), inferredMapping: { Name: 'full_name', Email: 'email' }, proposedMapping: { Name: 'full_name', Email: 'email' } }) }
+const readingColumns = (jobs: any) => vi.fn(async (url: string, request: any) => url === '/api/migrations/jobs/inspect'
+  ? { ok: true, json: async () => ({ headers: ['Name', 'Email'], sampleRows: [], mapping: { Name: 'full_name', Email: 'email' } }) }
   : jobs(url, request));
 /** A spreadsheet goes through the step that matches its columns. */
 const uploadContacts = async () => {
   fireEvent.change(document.getElementById('amp-spreadsheet-entity')!, { target: { value: 'contacts' } });
   fireEvent.click(screen.getByRole('button', { name: 'Next' }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Import' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Upload', exact: true }));
 };
 
 beforeEach(() => {
@@ -92,7 +91,7 @@ it('uploads each source file through the session client, then creates the job an
   fireEvent.change(document.getElementById('amp-source-account')!, { target: { value: 'cw-primary' } });
   const files = connectWiseFiles();
   chooseFiles(files);
-  fireEvent.click(screen.getByRole('button', { name: 'Upload' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Upload', exact: true }));
 
   await waitFor(() => expect(onSelectJob).toHaveBeenCalledWith('job-cw'));
   // Every file went through the chunked session API as a migration source.
@@ -142,11 +141,11 @@ it('shows per-file and overall progress while it uploads', async () => {
   vi.stubGlobal('fetch', readingColumns(vi.fn().mockResolvedValue({ ok: true, json: async () => ({ migrationJobId: 'job', state: 'uploaded' }) })));
   render(<MigrationJobsHome onSelectJob={vi.fn()} />);
   fireEvent.click(await screen.findByRole('button', { name: 'Upload package' }));
-  chooseFiles([new File(['contents-of-some-length'], 'package.amp')]);
-  fireEvent.click(screen.getByRole('button', { name: 'Upload' }));
+  chooseFiles([new File(['contents-of-some-length'], 'contacts.csv', { type: 'text/csv' })]);
+  await uploadContacts();
 
   const progress = await screen.findByTestId('amp-upload-progress');
-  expect(progress).toHaveTextContent('package.amp');
+  expect(progress).toHaveTextContent('contacts.csv');
   expect(progress).toHaveTextContent('%');
   // Cancel is available for the whole upload, and aborts the session.
   fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
@@ -182,7 +181,7 @@ it('says that a CSV without any bytes is empty, and names it when there are seve
   const files = connectWiseFiles();
   files[2] = new File([], 'contacts.csv', { type: 'text/csv' });
   chooseFiles(files);
-  fireEvent.click(screen.getByRole('button', { name: 'Upload' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Upload', exact: true }));
   await waitFor(() => expect(screen.getByRole('alert').textContent).toBe(`contacts.csv: ${empty}`));
   expect(uploads.upload).not.toHaveBeenCalled();
 });
@@ -204,7 +203,7 @@ it('uploads a streamed export beyond the old conversion ceiling', async () => {
     return file;
   });
   chooseFiles(oversized);
-  fireEvent.click(screen.getByRole('button', { name: 'Upload' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Upload', exact: true }));
 
   await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
   expect(uploads.upload).toHaveBeenCalledTimes(6);
@@ -221,7 +220,7 @@ it('lets a prebuilt package past the conversion ceiling', async () => {
   // Nothing converts a package, so only the storage limit applies to it.
   Object.defineProperty(file, 'size', { value: (64 * 1024 * 1024) * 2 });
   chooseFiles([file]);
-  fireEvent.click(screen.getByRole('button', { name: 'Upload' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Upload', exact: true }));
 
   await waitFor(() => expect(onSelectJob).toHaveBeenCalledWith('job-amp'));
   expect(uploads.upload).toHaveBeenCalledTimes(1);
@@ -256,7 +255,7 @@ it('uploads the files of a HaloPSA pull under their source account', async () =>
 
   fireEvent.change(document.getElementById('amp-source-account')!, { target: { value: 'halo-main' } });
   chooseFiles(['Clients', 'Tickets'].map((name) => new File(['id'], `${name}.csv`, { type: 'text/csv' })));
-  fireEvent.click(screen.getByRole('button', { name: 'Upload' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Upload', exact: true }));
   await waitFor(() => expect(onSelectJob).toHaveBeenCalledWith('job-halo'));
   expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({
     fileIds: ['file-1', 'file-2'], sourceType: 'halopsa-rest', sourceAccountKey: 'halo-main',
@@ -274,7 +273,7 @@ it('shows a localized refusal from the job endpoint without opening a job', asyn
   fireEvent.click(await screen.findByRole('button', { name: 'Upload package' }));
   selectSource('connectwise-psa-csv');
   chooseFiles([new File(['header'], 'companies.csv', { type: 'text/csv' })]);
-  fireEvent.click(screen.getByRole('button', { name: 'Upload' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Upload', exact: true }));
 
   expect(await screen.findByText(/Missing feeds: ticket_notes.csv/)).toBeInTheDocument();
   expect(onSelectJob).not.toHaveBeenCalled();
@@ -286,8 +285,8 @@ it('explains an interrupted session in the operator language', async () => {
   vi.stubGlobal('fetch', readingColumns(vi.fn()));
   render(<MigrationJobsHome onSelectJob={vi.fn()} />);
   fireEvent.click(await screen.findByRole('button', { name: 'Upload package' }));
-  chooseFiles([new File(['PK'], 'package.amp')]);
-  fireEvent.click(screen.getByRole('button', { name: 'Upload' }));
+  chooseFiles([new File(['x'], 'contacts.csv', { type: 'text/csv' })]);
+  await uploadContacts();
 
   expect(await screen.findByText(/interrupted before it finished/)).toBeInTheDocument();
   expect(screen.queryByText(/connection reset/)).toBeNull();
@@ -305,7 +304,7 @@ it('creates an amp job for a prebuilt package, not a spreadsheet one', async () 
   render(<MigrationJobsHome onSelectJob={onSelectJob} />);
   fireEvent.click(await screen.findByRole('button', { name: 'Upload package' }));
   chooseFiles([new File(['PK'], 'Customer.amp')]);
-  fireEvent.click(screen.getByRole('button', { name: 'Upload' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Upload', exact: true }));
 
   await waitFor(() => expect(onSelectJob).toHaveBeenCalledWith('job-amp'));
   // No entity type and no source account: a package converts nothing.
@@ -326,12 +325,10 @@ it('keeps the entity selector for a generic spreadsheet and sends the chosen typ
   await uploadContacts();
 
   await waitFor(() => expect(fetch).toHaveBeenCalled());
-  const [url, request] = fetch.mock.calls[0];
-  expect(url).toBe('/api/migrations/spreadsheet');
-  expect(request.body).toBeInstanceOf(File);
-  expect(request.headers['x-amp-entity-type']).toBe('contacts');
-  expect(JSON.parse(decodeURIComponent(request.headers['x-amp-column-mapping'])))
-    .toEqual({ Name: 'full_name', Email: 'email' });
+  expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({
+    fileIds: ['file-1'], sourceType: 'generic', entityType: 'contacts',
+    columnMapping: { Name: 'full_name', Email: 'email' },
+  });
 });
 
 it('connects to Snipe-IT in api mode and submits baseUrl, apiToken, and sourceAccountKey to /api/migrations/jobs/snipeit', async () => {
@@ -380,7 +377,7 @@ it('uploads Snipe-IT JSON files through the session client in files mode and cre
     new File(['{"rows":[]}'], 'activity.json', { type: 'application/json' }),
   ];
   chooseFiles(files);
-  fireEvent.click(screen.getByRole('button', { name: 'Upload' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Upload', exact: true }));
 
   await waitFor(() => expect(onSelectJob).toHaveBeenCalledWith('job-snipeit-files'));
   expect(uploads.upload).toHaveBeenCalledTimes(2);

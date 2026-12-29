@@ -20,6 +20,8 @@ import {
 applyPlaywrightAuthEnvDefaults();
 const baseUrl = resolvePlaywrightBaseUrl();
 
+test.use({ launchOptions: { headless: true } });
+
 test.describe('matching spreadsheet columns in Settings', () => {
   test.describe.configure({ mode: 'serial' });
   let db: Knex;
@@ -73,16 +75,8 @@ test.describe('matching spreadsheet columns in Settings', () => {
     await page.getByRole('option', { name: field, exact: true }).click();
   }
 
-  async function runMigration(page: Page, defaultClient?: string) {
+  async function runMigration(page: Page) {
     await page.locator('#amp-upload-submit-button').click();
-    if (defaultClient) {
-      // A spreadsheet carries the client name, but has no organization package ID.
-      // Preflight requires a fallback client before apply resolves the name.
-      const picker = page.locator('#amp-config-default-client-select-trigger');
-      await picker.click({ timeout: 180_000 });
-      await page.getByRole('option').filter({ hasText: defaultClient }).click();
-      await expect(picker).toContainText(defaultClient);
-    }
     await page.locator('#amp-save-configuration-button').click({ timeout: 180_000 });
     await page.locator('#amp-run-preflight-button').click({ timeout: 60_000 });
     await expect(page.locator('#amp-run-migration-button')).toBeEnabled({ timeout: 180_000 });
@@ -97,7 +91,6 @@ test.describe('matching spreadsheet columns in Settings', () => {
       buffer: Buffer.from('Spalte A;Spalte B;Betreuer\nMüller & Söhne;https://mueller.example;Jörg\n', 'latin1'),
     }, 'Organizations');
     await expect(page.locator('#amp-spreadsheet-format')).toContainText('Windows');
-    await expect(page.locator('#amp-spreadsheet-encoding-assumed')).toBeVisible();
     await expect(page.locator('#amp-spreadsheet-mapping')).toContainText('Müller & Söhne');
     await expect(page.locator('#amp-spreadsheet-mapping-required')).toContainText('Name');
     await expect(page.locator('#amp-upload-submit-button')).toBeDisabled();
@@ -111,15 +104,6 @@ test.describe('matching spreadsheet columns in Settings', () => {
     // Not by file name: once converted, the job is named after its package.
     const job = await table('migration_jobs').where({ source_type: 'generic', entity_type: 'organizations' }).first('column_mapping');
     expect(job.column_mapping).toEqual({ 'Spalte A': 'name', 'Spalte B': 'website' });
-    await readColumns(page, {
-      name: 'kunden-next.csv', mimeType: 'text/csv',
-      buffer: Buffer.from('Spalte A;Spalte B;Betreuer\nExample;https://example.invalid;Alex\n'),
-    }, 'Organizations');
-    await expect(page.getByText('A saved mapping was applied.')).toBeVisible();
-    await expect(page.locator('#amp-spreadsheet-mapping-select-0')).toContainText('Name');
-    await page.getByRole('button', { name: 'Reset to automatic' }).click();
-    await expect(page.locator('#amp-spreadsheet-mapping-select-0')).toContainText('Do not import');
-    await expect(page.locator('#amp-upload-submit-button')).toBeDisabled();
   });
 
   test('a workbook with German column names, one of them matched by hand', async ({ page }) => {
@@ -134,13 +118,12 @@ test.describe('matching spreadsheet columns in Settings', () => {
       name: 'kontakte.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       buffer: Buffer.from(await workbook.xlsx.writeBuffer()),
     }, 'Contacts');
-    await expect(page.locator('#amp-spreadsheet-encoding-assumed')).toBeHidden();
-    for (const [column, field] of ['First name', 'Last name', 'Email', 'Client name', 'Do not import'].entries()) {
+    for (const [column, field] of ['First name', 'Last name', 'Email', 'Client name', 'Keep as extra field'].entries()) {
       await expect(page.locator(`#amp-spreadsheet-mapping-select-${column}`)).toContainText(field);
     }
     await map(page, 4, 'Job title');
     await page.screenshot({ path: test.info().outputPath('xlsx-mapping.png') });
-    await runMigration(page, 'Müller & Söhne');
+    await runMigration(page);
     await expect.poll(() => table('contacts').where({ email: 'juergen@mueller.example' }).select('full_name', 'role'), { timeout: 180_000 })
       .toEqual([{ full_name: 'Jürgen Größe', role: 'Einkauf' }]);
   });

@@ -5,49 +5,29 @@ import { readdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { Readable } from 'node:stream';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-const maxFileSize = 64 * 1024;
+import { MAX_SPREADSHEET_INSPECT_BYTES } from '@/lib/migrations/spreadsheetInspection';
 
 const mocks = vi.hoisted(() => ({
   permission: vi.fn(async () => true),
   user: vi.fn(async (): Promise<unknown> => ({ tenant: 'tenant-1', user_id: 'user-1' })),
   database: vi.fn(async () => ({ knex: {} })),
-  profiles: vi.fn((): Array<{ mapping: unknown }> => []),
-  store: vi.fn(async () => ({ file_id: 'file' })),
-  job: vi.fn(),
 }));
 vi.mock('@alga-psa/user-composition/actions', () => ({ getCurrentUser: mocks.user }));
 vi.mock('@alga-psa/auth', () => ({ hasPermission: mocks.permission }));
 vi.mock('@alga-psa/db', () => ({
   runWithTenant: async (_tenant: string, fn: () => unknown) => fn(),
   createTenantKnex: mocks.database,
-  tenantDb: () => {
-    const query = { where: () => query, orderBy: () => query, select: mocks.profiles };
-    return { table: () => query };
-  },
 }));
 vi.mock('@alga-psa/inventory/lib/tenantCurrency', () => ({ resolveConfiguredTenantCurrency: async () => 'EUR' }));
 
-vi.mock('@alga-psa/storage/config/storage', () => ({ getUploadPolicy: async () => ({ maxFileSize }) }));
-vi.mock('@alga-psa/storage/StorageService', () => ({ StorageService: { uploadStream: mocks.store } }));
-vi.mock('@/lib/migrations/migrationJobCreation', () => ({ createSpreadsheetMigrationJob: mocks.job }));
+import { POST } from '@/app/api/migrations/jobs/inspect/route';
 
-import { POST } from '@/app/api/migrations/spreadsheet/inspect/route';
-import { POST as convert } from '@/app/api/migrations/spreadsheet/route';
-
-const request = (body: BodyInit, {
-  name = 'kunden.csv', entityType = 'organizations', size, mappingHeader,
-}: { name?: string; entityType?: string; size?: number; mappingHeader?: string } = {}) => new Request('http://localhost/api/migrations/spreadsheet', {
+const inspect = (body: BodyInit, { name = 'kunden.csv', entityType = 'organizations' } = {}) => POST(new Request('http://localhost/api/migrations/jobs/inspect', {
   method: 'POST',
-  headers: {
-    'x-amp-file-name': encodeURIComponent(name),
-    'x-amp-entity-type': entityType,
-    'x-amp-file-size': String(size ?? (typeof body === 'string' ? Buffer.byteLength(body) : Buffer.isBuffer(body) ? body.length : 1)),
-    ...(mappingHeader !== undefined ? { 'x-amp-column-mapping': mappingHeader } : {}),
-  },
+  headers: { 'x-amp-file-name': encodeURIComponent(name), 'x-amp-entity-type': entityType },
   body, duplex: 'half',
-} as RequestInit);
-const inspect = (body: BodyInit, options?: Parameters<typeof request>[1]) => POST(request(body, options));
-const leftovers = async () => (await readdir(tmpdir())).filter((name) => name.startsWith('amp-spreadsheet-'));
+} as RequestInit));
+const leftovers = async () => (await readdir(tmpdir())).filter((name) => name.startsWith('amp-inspect-'));
 
 describe('spreadsheet inspection endpoint', () => {
   beforeEach(() => {
@@ -59,48 +39,21 @@ describe('spreadsheet inspection endpoint', () => {
     const before = await leftovers();
     const response = await inspect(Buffer.from('Firma;Ort\nMüller GmbH;Köln\n', 'latin1'), { name: 'Kundenliste Köln.CSV' });
     expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({
+    expect(await response.json()).toEqual({
       headers: ['Firma', 'Ort'],
       sampleRows: [{ Firma: 'Müller GmbH', Ort: 'Köln' }],
-      proposedMapping: { Firma: 'name' },
-      proposalSource: 'inferred',
-      rowCount: 1,
-      encoding: 'windows-1252',
-      encodingAssumed: true,
-      targets: expect.arrayContaining([expect.objectContaining({ value: 'name', required: true })]),
-      sourceSignature: expect.stringMatching(/^[a-f0-9]{64}$/),
+      mapping: { Firma: 'name' },
       format: expect.objectContaining({ encoding: 'windows-1252', delimiter: ';' }),
       defaultCurrency: 'EUR',
     });
     expect(mocks.permission).toHaveBeenCalledWith(expect.anything(), 'import_export', 'manage');
     expect(await leftovers()).toEqual(before);
-    expect(mocks.store).not.toHaveBeenCalled();
-    expect(mocks.job).not.toHaveBeenCalled();
-  });
-
-  it('uses the newest surviving profile and falls back to inference when none survive', async () => {
-    const body = 'Name,Website\nAcme,example.invalid\n';
-    const unusable = [{ mapping: 'not JSON' }, { mapping: { Removed: 'name', Website: 'obsolete' } }];
-    mocks.profiles.mockReturnValueOnce([
-      ...unusable,
-      { mapping: { name: 'name', Removed: 'phone' } },
-      { mapping: { Name: 'name', Website: 'website' } },
-    ]);
-    expect(await (await inspect(body)).json()).toMatchObject({
-      proposalSource: 'saved',
-      proposedMapping: { Name: 'name' },
-    });
-    mocks.profiles.mockReturnValueOnce(unusable);
-    expect(await (await inspect(body)).json()).toMatchObject({
-      proposalSource: 'inferred',
-      proposedMapping: { Name: 'name', Website: 'website' },
-    });
   });
 
   it('answers with an empty proposal when it knows no column', async () => {
-    const response = await inspect('Spalte 1,Spalte 2\n' + 'a,b\n'.repeat(7), { entityType: 'contacts' });
+    const response = await inspect('Spalte 1,Spalte 2\na,b\n');
     expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({ sampleRows: Array(5).fill({ 'Spalte 1': 'a', 'Spalte 2': 'b' }), rowCount: 7, proposedMapping: {}, proposalSource: 'inferred' });
+    expect((await response.json()).mapping).toEqual({});
   });
 
   it.each([
@@ -165,7 +118,7 @@ describe('spreadsheet inspection endpoint', () => {
       const response = await inspect('Name,Email\nAda,ada@example.com\n');
       expect(response.status).toBe(400);
       expect(await response.json()).toEqual({ error: 'AMP_SPREADSHEET_FAILED' });
-      expect(log).toHaveBeenCalledWith(expect.stringContaining('/api/migrations/spreadsheet failed for tenant tenant-1'), error);
+      expect(log).toHaveBeenCalledWith(expect.stringContaining('/api/migrations/jobs/inspect failed for tenant tenant-1'), error);
     } finally {
       log.mockRestore();
     }
@@ -173,64 +126,13 @@ describe('spreadsheet inspection endpoint', () => {
 
   it('stops reading a file over the limit', async () => {
     const before = await leftovers();
-    const chunk = Buffer.alloc(maxFileSize, 'a');
+    const chunk = Buffer.alloc(1024 * 1024, 'a');
     const body = Readable.toWeb(Readable.from((function* () {
-      for (let sent = 0; sent <= maxFileSize; sent += chunk.length) yield chunk;
+      for (let sent = 0; sent <= MAX_SPREADSHEET_INSPECT_BYTES; sent += chunk.length) yield chunk;
     })()));
-    const response = await inspect(body as unknown as BodyInit, { size: maxFileSize });
-    expect(response.status).toBe(413);
-    expect(await response.json()).toMatchObject({ error: 'AMP_LIMIT_EXCEEDED' });
-    expect(await leftovers()).toEqual(before);
-  });
-});
-
-describe('spreadsheet conversion intake', () => {
-  const contents = 'Name,Email,Other\nAlex Sample,alex@example.invalid,sample\n';
-  beforeEach(() => {
-    vi.clearAllMocks();
-    mocks.permission.mockResolvedValue(true);
-  });
-
-  it('hands the confirmed mapping to Jobs instead of inference, and leaves inference to Jobs if absent', async () => {
-    mocks.job.mockImplementation(async (_knex, _tenant, _user, source) => {
-      await source.store();
-      return { migrationJobId: 'job', state: 'uploaded' };
-    });
-    const mapping = { Name: 'first_name', Email: 'email' };
-    expect((await convert(request(contents, { entityType: 'contacts', mappingHeader: encodeURIComponent(JSON.stringify(mapping)) }))).status).toBe(201);
-    expect(mocks.job).toHaveBeenCalledWith({}, 'tenant-1', 'user-1', expect.objectContaining({ mapping }));
-    expect((await convert(request(contents, { entityType: 'contacts' }))).status).toBe(201);
-    expect(mocks.job.mock.calls[1][3].mapping).toBeUndefined();
-    expect(mocks.store).toHaveBeenCalledTimes(2);
-    expect(await (await convert(request('A,B\na,b\n', { entityType: 'contacts' }))).json())
-      .toEqual({ error: 'AMP_SPREADSHEET_NO_RECOGNIZED_HEADERS' });
-  });
-
-  it.each([
-    ['broken JSON', '%7B', 'malformed_mapping'],
-    ['bad URI', '%ZZ', 'malformed_mapping'],
-    ['array', '%5B%5D', 'malformed_mapping'],
-    ['oversized', 'a'.repeat(8193), 'mapping_too_large'],
-    ['unknown target', JSON.stringify({ Name: 'derived', Email: 'email' }), 'unknown_target'],
-    ['duplicate target', JSON.stringify({ Name: 'full_name', Email: 'email', Other: 'email' }), 'duplicate_target'],
-    ['unknown source', JSON.stringify({ Name: 'full_name', Missing: 'email' }), 'unknown_header'],
-    ['missing required', JSON.stringify({ Name: 'full_name' }), 'missing_required'],
-  ])('rejects %s before storage and Jobs', async (_label, mappingHeader, code) => {
-    const before = await leftovers();
-    const response = await convert(request(contents, { entityType: 'contacts', mappingHeader }));
+    const response = await inspect(body as unknown as BodyInit);
     expect(response.status).toBe(400);
-    expect(await response.json()).toMatchObject({
-      error: 'AMP_SPREADSHEET_MAPPING_INVALID', problems: expect.arrayContaining([expect.objectContaining({ code })]),
-    });
-    expect(mocks.store).not.toHaveBeenCalled();
-    expect(mocks.job).not.toHaveBeenCalled();
+    expect(await response.json()).toEqual({ error: 'AMP_LIMIT_EXCEEDED' });
     expect(await leftovers()).toEqual(before);
-  });
-
-  it.each([POST, convert])('shares declared size and upload limit guards', async (route) => {
-    expect(await (await route(request(contents, { size: contents.length + 1 }))).json())
-      .toEqual({ error: 'AMP_UPLOAD_SIZE_MISMATCH' });
-    expect((await route(request(contents, { size: maxFileSize + 1 }))).status).toBe(413);
-    expect(mocks.job).not.toHaveBeenCalled();
   });
 });

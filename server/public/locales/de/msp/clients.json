@@ -1575,6 +1575,7 @@
       "msp": "MSP"
     },
     "attemptStatus": {
+      "returned": "Banklastschrift zurückgegeben",
       "scheduled": "Geplant",
       "processing": "In Bearbeitung",
       "succeeded": "Erfolgreich",
@@ -1584,7 +1585,10 @@
     },
     "cardStatus": {
       "active": "Aktiv"
-    }
+    },
+    "noticeReview": "Prüfen Sie vor dem erneuten Versand die Zustellung im Protokoll Ihres Anbieters",
+    "bankAccount": "US-Bankkonto",
+    "changeBankAccount": "Dieses Bankkonto für automatische Zahlungen verwenden"
   },
   "actions": {
     "cancel": "Abbrechen",

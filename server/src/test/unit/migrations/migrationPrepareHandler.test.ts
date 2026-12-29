@@ -220,7 +220,7 @@ describe('migration_prepare', () => {
     expect(task.namespace).toContain('account:default');
 
     expect(hoisted.scheduled).toEqual([]);
-    expect(hoisted.stage).toHaveBeenCalledWith('job-1', task.outputPath, expect.objectContaining({ valid: true, rowCounts: VALID_VALIDATION.rowCounts }), undefined);
+    expect(hoisted.stage).toHaveBeenCalledWith('job-1', task.outputPath, expect.objectContaining({ valid: true, rowCounts: VALID_VALIDATION.rowCounts }));
     expect(String(hoisted.updates[1].update.package_sha256)).toHaveLength(64);
     expect(hoisted.updates[1].update.source_file_id).toBe('package-file-1');
     // FR14: nothing is left behind.
@@ -576,7 +576,7 @@ describe('migration_prepare', () => {
     const persisted = JSON.parse(String(report?.summary));
     expect(persisted.diagnosticCount).toBe(5);
     expect(persisted.diagnostics.map(({ code, severity, params, sourceRow }: import('@alga-psa/jobs/lib/migrations/conversionWorker').ConversionNote) =>
-      ({ code, severity, params, ...(sourceRow === undefined ? {} : { sourceRow }) }))).toEqual([
+      ({ code, severity, params, sourceRow }))).toEqual([
       { code: 'CSV_INVALID_TIMESTAMP', severity: 'warning', params: { column: 'Scheduled' } },
       { code: 'CSV_MISSING_REQUIRED', severity: 'warning', params: { columns: 'ticket_package_record_id' } },
       { code: 'CSV_MISSING_REQUIRED', severity: 'warning', params: { columns: 'body, ticket_package_record_id' } },
@@ -741,7 +741,6 @@ describe('migration_prepare', () => {
       'job-1',
       task.outputPath,
       expect.objectContaining({ valid: true, rowCounts: { assets: 4, checkouts: 2 } }),
-      undefined,
     );
   });
 });

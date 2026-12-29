@@ -196,7 +196,6 @@ export interface ConversionNote {
 }
 
 export interface ConversionSuccess {
-  sourceSignature?: string;
   validation?: ConversionValidation;
   conversionDiagnostics?: ConversionNote[];
   /** Notes before bounding, so a truncated list can say how many it left out. */

@@ -36,28 +36,13 @@ organization, contacts under a resolved organization, and tags. Never
 auto-created: boards, statuses, priorities, asset types, users, or anything
 else that changes tenant-wide taxonomy.
 
-## CSV/XLSX column mapping
+## CSV/XLSX mapping profiles
 
-Under **Settings → Imports & Exports**, choose one CSV or XLSX file and its
-record type. Select **Next** to see up to three sample values for each
-column. If the file exceeds the displayed limit, split it into smaller files
-with the same headers. Check the proposed fields and correct them before selecting
-**Import**. A target can be assigned to one column. The required fields
-above the grid show what remains to be mapped. For example, contacts need
-an email and at least one of First name, Last name, or Full name.
-
-The next upload with the same record type and ordered headers uses the
-mapping from successful staging. Header matching ignores case and
-surrounding whitespace. Select **Reset to automatic** to use recognized
-column names for this upload. Failed jobs leave the saved mapping as it
-was. AMP packages already contain their field assignments and use a single
-upload step.
-
-**Do not import** leaves the column out of standard AMP fields. Nonempty
-unmapped cells on retained rows ordinarily travel as AMP custom field
-values, subject to package size limits. Connector-designated metadata
-travels in the record's extension data. In Configure, you can match
-unmapped asset columns to custom fields of the target asset type.
+The CSV converter maps spreadsheet headers onto canonical columns using a
+mapping profile scoped to an entity type and a source signature (the ordered
+header set). Profiles are saved per tenant so a repeat import of the same
+shape needs no re-mapping. Canonical AMP packages get no mapping UI by
+design — mapping exists only where the source is not already canonical.
 
 ## Placement rules
 

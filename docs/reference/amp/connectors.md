@@ -172,48 +172,18 @@ send the field at the top level or inside `pullOptions`. Omitted options keep
 their saved values. Set `since` to `null` to clear the date, or send an empty
 array to clear `excludeBoards` or `excludeRecordTypes`.
 
-### Spreadsheet uploads
-
-Send one CSV or XLSX as the raw body to
-`POST /api/migrations/spreadsheet/inspect` and
-`POST /api/migrations/spreadsheet`. Both require `import_export:manage` and
-the headers `x-amp-file-name` (URI-encoded), `x-amp-file-size` (bytes), and
-`x-amp-entity-type`. Both check the smaller of the storage upload limit and the 100 MiB request-body
-limit. Both verify the declared size against the received bytes.
-
-Inspect returns `headers`, the first five `sampleRows` at most, `rowCount`,
-`encoding` (null for XLSX), `encodingAssumed`, `targets`, `anyOf`,
-`proposedMapping`, `proposalSource` (`saved` or `inferred`), and
-`sourceSignature`. It also returns `inferredMapping` for **Reset to
-automatic**, CSV `format` when applicable, and `defaultCurrency` when
-configured. An empty proposal lets the user map the columns manually.
-Inspection removes its temporary upload before responding and creates no
-job or persistent file. Parse errors retain their specific codes and parameters.
-
-To confirm, resend the file to the conversion route with
-`x-amp-column-mapping`. Its value is a URI-encoded JSON object keyed by the
-source header as shown in the response, limited to 8 KiB after URI encoding.
-The route returns `AMP_SPREADSHEET_MAPPING_INVALID` and a `problems` array
-for malformed or oversized mappings, unknown source headers or targets,
-duplicate targets, and missing requirements. These errors are returned
-before persistent storage or job creation. With no mapping header the
-converter infers the mapping and rejects a file with no recognized headers.
-
-An accepted upload returns HTTP 201 with the job ID. The Jobs worker
-converts and stages it asynchronously, using the confirmed mapping on every
-retry. Successful staging of an explicit mapping upserts one automatic
-profile per tenant, entity type, and header signature in the same
-transaction. Inspection checks matching tenant profiles newest first, filters stale
-entries, and proposes the first mapping with entries left. If no matching
-profile has usable entries, inspection uses inference. Repeated column
-headings receive unique names in column order, such as `Name` and `Name_1`.
-Header order affects the signature. Case and surrounding whitespace are ignored.
-
-For Seattle DEV verification, the EE Temporal worker consumes preparation
-on `alga-jobs`. The worker (UID 1000) needs write access to the shared
-`alga-card_files_data` volume mounted at `/data/files`. The workspace's
-existing default ACL grants that access for new directories. Older
-web-owned tenant directories may need individual ACLs.
+For a generic spreadsheet (`sourceType: "generic"` with an `entityType`), the
+Settings dialog first calls `POST /api/migrations/jobs/inspect`. The request body
+is the file, with `x-amp-file-name` and `x-amp-entity-type` headers. The route
+writes nothing and returns `headers`, `sampleRows`, the proposed `mapping`, the
+detected CSV `format` and the tenant `defaultCurrency`. Send the confirmed mapping
+(source header → field; omitted headers are kept in `extension_json`) as
+`columnMapping` on `POST /api/migrations/jobs`. It is checked against the entity
+type's fields and required fields
+(`@alga-psa/migration-connectors/spreadsheetMapping`), refused with
+`AMP_SPREADSHEET_MAPPING_INVALID` when invalid or sent with a connection, and
+stored in `migration_jobs.column_mapping` so retries reuse it. Without it,
+header names decide. Both routes require `import_export:manage`.
 
 Downloading a source file that can contain rates requires `billing:read`, like
 the deferred prices CSV. This covers ConnectWise products and agreements, MSP

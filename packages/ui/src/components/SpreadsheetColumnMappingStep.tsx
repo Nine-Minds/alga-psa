@@ -70,12 +70,9 @@ export function SpreadsheetColumnMappingStep({
   );
 
   const setTarget = (header: string, value: string) => {
-    if (value !== IGNORE) {
-      onMappingChange({ ...mapping, [header]: value });
-      return;
-    }
     const next = { ...mapping };
-    delete next[header];
+    if (value === IGNORE) delete next[header];
+    else next[header] = value;
     onMappingChange(next);
   };
 
@@ -92,7 +89,7 @@ export function SpreadsheetColumnMappingStep({
         <CustomSelect
           id={`${id}-select-${record.index}`}
           options={options}
-          value={Object.hasOwn(mapping, record.header) ? mapping[record.header] : IGNORE}
+          value={mapping[record.header] ?? IGNORE}
           onValueChange={(value) => setTarget(record.header, value)}
         />
       ),

@@ -292,7 +292,7 @@ export async function inferSpreadsheetMapping(path: string, entityType: AmpEntit
 
 export function inferSpreadsheetMappingFromHeaders(headers: readonly string[], entityType: AmpEntityType): Record<string, string> {
   // The same fields a mapping is checked against, so that a proposal is never refused for its fields.
-  const allowed = new Set(spreadsheetMappingTargets(entityType).targets.map((target) => target.value));
+  const allowed = new Set(spreadsheetMappingTargets(entityType).map((target) => target.value));
   const aliases = ENTITY_ALIASES[entityType] ?? {};
   const targets = mapGermanColumns(headers, GERMAN_COLUMNS[entityType] ?? {}, (header) => {
     const normalized = normalizeHeader(header);

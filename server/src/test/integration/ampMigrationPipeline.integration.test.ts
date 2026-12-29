@@ -1,6 +1,5 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
-import ExcelJS from 'exceljs';
 import { v4 as uuidv4 } from 'uuid';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
@@ -160,7 +159,6 @@ async function cleanupTenant(tenantId: string): Promise<void> {
   // rest of the migration_* rows cascade off migration_jobs.
   await tenantTable(tenantId, 'migration_identity_mappings').del();
   await tenantTable(tenantId, 'migration_jobs').del();
-  await tenantTable(tenantId, 'migration_mapping_profiles').del();
   await tenantTable(tenantId, 'asset_type_registry').del();
   await tenantTable(tenantId, 'vendor_products').del();
   await tenantTable(tenantId, 'product_inventory_settings').del();
@@ -694,127 +692,6 @@ describe('AMP migration pipeline integration', () => {
       }
     });
   }, 180_000);
-
-  it('stages manually mapped CSV and repeated XLSX headers and reuses the newest usable tenant profile', async () => {
-    const fixture = await createFixture();
-    const other = await createFixture();
-    const { tenantId, ownerUserId } = fixture;
-    const { POST: inspect } = await import('../../app/api/migrations/spreadsheet/inspect/route');
-    const { POST: upload } = await import('../../app/api/migrations/spreadsheet/route');
-    const scheduleJob = vi.fn();
-    const testRunner = { scheduleJob } as unknown as Awaited<ReturnType<typeof import('../../lib/jobs/JobRunnerFactory').getJobRunner>>;
-    const initialize = vi.spyOn(await import('../../lib/jobs/initializeJobRunner'), 'initializeJobRunner').mockResolvedValue(testRunner);
-    const runner = vi.spyOn(await import('../../lib/jobs/JobRunnerFactory'), 'getJobRunner').mockResolvedValue(testRunner);
-    const contents = 'Spalte A,Spalte B\nAlex Sample,alex@example.com\n';
-    const request = (body: string | Uint8Array<ArrayBuffer>, mapping?: Record<string, string>) => new Request('http://test/api/migrations/spreadsheet', {
-      method: 'POST',
-      headers: {
-        'x-amp-entity-type': 'contacts',
-        'x-amp-file-name': typeof body === 'string' ? 'manual-contacts.csv' : 'manual-contacts.xlsx',
-        'x-amp-file-size': String(Buffer.byteLength(body)),
-        ...(mapping ? { 'x-amp-column-mapping': encodeURIComponent(JSON.stringify(mapping)) } : {}),
-      },
-      body,
-    });
-    permissionGrants.allowed.add('import_export:manage');
-    sessionUser.value = { tenant: tenantId, user_id: ownerUserId };
-    const profile = () => tenantTable(tenantId, 'migration_mapping_profiles').where({ entity_type: 'contacts' });
-    const jobIds: string[] = [];
-    try {
-      expect(await (await inspect(request(contents))).json()).toMatchObject({ proposalSource: 'inferred', proposedMapping: {} });
-      const confirm = async (body: Parameters<typeof request>[0], mapping: Record<string, string>) => {
-        const response = await upload(request(body, mapping));
-        const created = await response.json();
-        expect(response.status, JSON.stringify(created)).toBe(201);
-        jobIds.push(created.migrationJobId);
-        expect(scheduleJob).toHaveBeenLastCalledWith('migration_prepare', expect.objectContaining({
-          migrationJobId: created.migrationJobId, tenantId,
-        }));
-        return created.migrationJobId as string;
-      };
-      const prepare = async (migrationJobId: string) => {
-        await handleMigrationPrepareJob(uuidv4(), { tenantId, userId: ownerUserId, migrationJobId });
-        return tenantTable(tenantId, 'migration_jobs').where({ migration_job_id: migrationJobId }).first('state');
-      };
-      const mapping = { 'Spalte A': 'full_name', 'Spalte B': 'email' };
-      const first = await confirm(contents, mapping);
-      expect(await profile()).toEqual([]);
-      expect(await prepare(first)).toEqual({ state: 'needs_configuration' });
-      const staged = await tenantTable(tenantId, 'migration_staged_records').where({
-        migration_job_id: first, entity_type: 'contacts',
-      }).select('payload');
-      expect(staged).toEqual([expect.objectContaining({
-        payload: expect.objectContaining({ first_name: 'Alex', last_name: 'Sample', email: 'alex@example.com' }),
-      })]);
-      const [saved] = await profile();
-      expect(saved).toMatchObject({ tenant: tenantId, name: 'automatic', mapping });
-      expect(await (await inspect(request(contents))).json()).toMatchObject({
-        proposalSource: 'saved', proposedMapping: mapping, sourceSignature: saved.source_signature,
-      });
-      const recased = contents.replace('Spalte A,Spalte B', 'spalte a,SPALTE B');
-      expect(await (await inspect(request(recased))).json()).toMatchObject({
-        proposalSource: 'saved', proposedMapping: { 'spalte a': 'full_name', 'SPALTE B': 'email' },
-      });
-
-      await profile().update({ mapping: JSON.stringify({ ...mapping, missing: 'phone', 'Spalte A': 'obsolete_target' }) });
-      expect(await (await inspect(request(contents))).json()).toMatchObject({
-        proposalSource: 'saved', proposedMapping: { 'Spalte B': 'email' },
-      });
-
-      const updated = { 'Spalte A': 'first_name', 'Spalte B': 'email' };
-      const second = await confirm(contents, updated);
-      expect(await prepare(second)).toEqual({ state: 'needs_configuration' });
-      expect(await profile()).toEqual([expect.objectContaining({
-        migration_mapping_profile_id: saved.migration_mapping_profile_id, mapping: updated,
-      })]);
-      const failed = await confirm('Spalte A,Spalte B\nAlex Sample,\n', mapping);
-      expect(await prepare(failed)).toEqual({ state: 'failed' });
-      expect((await profile())[0].mapping).toEqual(updated);
-
-      sessionUser.value = { tenant: other.tenantId, user_id: other.ownerUserId };
-      expect(await (await inspect(request(contents))).json()).toMatchObject({ proposalSource: 'inferred', proposedMapping: {} });
-
-      sessionUser.value = { tenant: tenantId, user_id: ownerUserId };
-      const workbook = new ExcelJS.Workbook();
-      workbook.addWorksheet('Contacts').addRows([
-        ['Name', 'Name', 'Email'],
-        ['Alex', 'Sample', 'alex@example.invalid'],
-      ]);
-      const xlsx = new Uint8Array(Buffer.from(await workbook.xlsx.writeBuffer()));
-      const inspected = await (await inspect(request(xlsx))).json();
-      expect(inspected).toMatchObject({
-        headers: ['Name', 'Name_1', 'Email'],
-        sampleRows: [{ Name: 'Alex', Name_1: 'Sample', Email: 'alex@example.invalid' }],
-      });
-      const workbookMapping = { Name: 'first_name', Name_1: 'last_name', Email: 'email' };
-      const workbookJob = await confirm(xlsx, workbookMapping);
-      expect(await prepare(workbookJob)).toEqual({ state: 'needs_configuration' });
-      expect(await tenantTable(tenantId, 'migration_staged_records').where({
-        migration_job_id: workbookJob, entity_type: 'contacts',
-      }).select('payload')).toEqual([expect.objectContaining({
-        payload: expect.objectContaining({ first_name: 'Alex', last_name: 'Sample', email: 'alex@example.invalid' }),
-      })]);
-
-      // Both newer profiles match the signature but are unusable after filtering.
-      const profileKey = { tenant: tenantId, created_by: ownerUserId, entity_type: 'contacts', source_signature: inspected.sourceSignature };
-      await tenantTable(tenantId, 'migration_mapping_profiles').insert([
-        { ...profileKey, name: 'stale', mapping: JSON.stringify({ Removed: 'phone' }), updated_at: '2099-01-01T00:00:00Z' },
-        { ...profileKey, name: 'malformed', mapping: JSON.stringify('not JSON'), updated_at: '2099-01-02T00:00:00Z' },
-      ]);
-      expect(await (await inspect(request(xlsx))).json()).toMatchObject({
-        proposalSource: 'saved', proposedMapping: workbookMapping, sourceSignature: inspected.sourceSignature,
-      });
-    } finally {
-      initialize.mockRestore();
-      runner.mockRestore();
-      await runWithTenant(tenantId, async () => {
-        const jobs = await tenantTable(tenantId, 'migration_jobs').whereIn('migration_job_id', jobIds).select('source_file_id', 'source_file_ids');
-        await tenantTable(tenantId, 'migration_jobs').whereIn('migration_job_id', jobIds).update({ source_file_id: null });
-        const files = new Set(jobs.flatMap((job) => [job.source_file_id, ...job.source_file_ids]).filter(Boolean));
-        for (const file of files) await StorageService.deleteSystemArtifact(tenantId, file, ownerUserId);
-      });
-    }
-  }, HOOK_TIMEOUT);
 
   it('T018 stores and stages a converted package beyond the former size and row caps', async () => {
     const fixture = await createFixture();

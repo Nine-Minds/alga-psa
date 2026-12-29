@@ -55,12 +55,7 @@ export class MigrationStager {
   }
 
   /** Preparation passes its thread's result for this same local file. */
-  async stage(
-    migrationJobId: string,
-    packagePath: string,
-    validated?: AmpValidationResult,
-    afterStage?: (trx: Knex.Transaction) => Promise<void>,
-  ): Promise<StagingResult> {
+  async stage(migrationJobId: string, packagePath: string, validated?: AmpValidationResult): Promise<StagingResult> {
     const validation = validated ?? validateAmpPackage(packagePath);
     const stagedCounts: Partial<Record<AmpEntityType, number>> = {};
 
@@ -292,7 +287,6 @@ export class MigrationStager {
           error: null,
           updated_at: trx.fn.now(),
         });
-        await afterStage?.(trx);
       });
     } finally {
       reader.close();

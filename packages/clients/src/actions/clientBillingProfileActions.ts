@@ -5,7 +5,7 @@ import { Knex } from 'knex';
 import { algapayTables, createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
 import {
-  ensureClientDefaultBillingProfile,
+  createClientBillingProfileRecord,
   listClientBillingProfiles,
 } from '@alga-psa/shared/billingClients/billingProfiles';
 import {
@@ -189,7 +189,7 @@ export const setClientAutopay = withAuth(async (user, { tenant }, input: { clien
   if (activeAlgaPay) {
     throw new Error('AlgaPay auto-pay is active on this billing profile. Revoke AlgaPay consent before enabling direct auto-pay.');
   }
-  if (!input.paymentMethodId) throw new Error('Select a chargeable card');
+  if (!input.paymentMethodId) throw new Error('Select a payment method eligible for auto-pay');
   if (input.clientAuthorized !== true) throw new Error('Confirm that the client has authorized recurring charges');
   const requestHeaders = await headers();
   await enrollBillingProfileAutopay(tenant, input.billingProfileId, input.paymentMethodId, {
@@ -213,28 +213,8 @@ export const createClientBillingProfile = withAuth(async (
   try {
     await assertCanUpdate(user);
     const { knex } = await createTenantKnex();
-    return await withTransaction(knex, async (trx: Knex.Transaction) => {
-      // The first profile a client holds must be the default, or the database
-      // guard rejects the commit.
-      await ensureClientDefaultBillingProfile(trx, tenant, input.clientId);
-
-      const [created] = await tenantDb(trx, tenant)
-        .table('client_billing_profiles')
-        .insert(
-          {
-            tenant,
-            client_id: input.clientId,
-            name,
-            is_default: false,
-            is_system_managed_default: false,
-            is_active: true,
-            created_by: user.user_id,
-            updated_by: user.user_id,
-          },
-          ['billing_profile_id', 'client_id', 'name', 'is_default', 'is_active', 'is_system_managed_default'],
-        );
-      return created as ClientBillingProfile;
-    });
+    return await withTransaction(knex, async (trx: Knex.Transaction) =>
+      createClientBillingProfileRecord(trx, tenant, { clientId: input.clientId, name, userId: user.user_id }));
   } catch (error) {
     const expected = billingProfileActionErrorFrom(error);
     if (expected) return expected;

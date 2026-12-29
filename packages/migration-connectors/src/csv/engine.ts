@@ -10,6 +10,7 @@ import {
   AMP_LIMITS,
   AMP_PRICE_ERROR_EXTENSION_KEY,
   AMP_PRICE_TEXT_EXTENSION_KEY,
+  AMP_TABLE_COLUMNS,
   normalizeContractBillingFrequency,
   type AmpEntityType,
   type AmpRecord,
@@ -22,7 +23,8 @@ import {
   DERIVED_COLUMNS,
   FULL_NAME_COLUMN,
   MONEY_COLUMN_CURRENCY,
-  spreadsheetMappingTargets,
+  REQUIRED_ANY_OF_COLUMNS,
+  requiredColumns,
 } from './mappingTargets';
 import {
   normalizeBooleanFlag,
@@ -104,6 +106,7 @@ export interface BuiltEntityRows {
   rowCounts: Record<string, number>;
 }
 
+const SPECIAL_MAPPING_TARGETS: ReadonlySet<string> = new Set([FULL_NAME_COLUMN, CLIENT_NAME_COLUMN]);
 /** Price book producers carry an unreadable price's text and reason into `extension_json` (catalog_prices only). */
 const PRICE_EXTENSION_TARGETS: ReadonlySet<string> = new Set([
   AMP_PRICE_TEXT_EXTENSION_KEY, AMP_PRICE_ERROR_EXTENSION_KEY, AMP_COST_TEXT_EXTENSION_KEY, AMP_COST_ERROR_EXTENSION_KEY,
@@ -226,7 +229,7 @@ export function buildEntityRows(
 
 function validateMapping(input: Omit<EntityRowsInput, 'rows'>): void {
   const { entityType, label, mapping } = input;
-  const allowedColumns = new Set(spreadsheetMappingTargets(entityType).targets.map(({ value }) => value));
+  const allowedColumns = AMP_TABLE_COLUMNS[entityType];
   for (const [header, target] of Object.entries(mapping)) {
     if (!input.headers.includes(header)) {
       throw new Error(
@@ -244,10 +247,18 @@ function validateMapping(input: Omit<EntityRowsInput, 'rows'>): void {
       }
       continue;
     }
-    if (!allowedColumns.has(target)) {
+    if (SPECIAL_MAPPING_TARGETS.has(target)) {
+      if (entityType !== 'contacts') {
+        throw new Error(
+          `${label}: mapping target "${target}" is only valid for contacts.`
+        );
+      }
+      continue;
+    }
+    if (!allowedColumns.includes(target)) {
       throw new Error(
         `${label}: mapping target "${target}" is not a column of AMP entity "${entityType}". ` +
-          `Allowed targets: ${[...allowedColumns].join(', ')}.`
+          `Allowed targets: ${allowedColumns.join(', ')}.`
       );
     }
   }
@@ -386,10 +397,6 @@ function createRowConsumer(
   skipped: { add(id: string): unknown },
 ) {
   validateMapping(input);
-  const { required, anyOf } = spreadsheetMappingTargets(input.entityType);
-  // Full name has already been expanded into first and last name on the record.
-  const nameOrReferenceGroup = anyOf[0]?.filter((target) => target !== FULL_NAME_COLUMN);
-
   const { entityType, label, mapping } = input;
   const isExtensionKey = (key: string): boolean => key === AMP_CONTACT_CLIENT_NAME_EXTENSION_KEY
     || key === AMP_BILLING_FREQUENCY_TEXT_EXTENSION_KEY
@@ -667,8 +674,8 @@ function createRowConsumer(
         derivedRowIds += 1;
       }
 
-      const missing = required.filter((column) => isEmptyValue(record[column]));
-      const anyOf = nameOrReferenceGroup;
+      const missing = requiredColumns(entityType).filter((column) => isEmptyValue(record[column]));
+      const anyOf = REQUIRED_ANY_OF_COLUMNS[entityType];
       const anyOfMissing = anyOf !== undefined && anyOf.every((column) => isEmptyValue(record[column]));
       if (missing.length > 0 || anyOfMissing) {
         const missingColumns = anyOfMissing && anyOf ? [...missing, ...anyOf] : missing;

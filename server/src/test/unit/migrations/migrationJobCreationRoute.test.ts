@@ -283,12 +283,29 @@ describe('migration job creation endpoint', () => {
       return POST(post({ fileIds: [FILE_IDS[0]], sourceType: 'generic', entityType: 'contacts', ...body }));
     };
 
-    it('requires confirmed mappings to use the route that reads the uploaded bytes', async () => {
+    it('stores it with the job, and stores none when the request has none', async () => {
       const columnMapping = { 'Spalte 1': 'full_name', 'Spalte 2': 'email' };
-      expect((await create({ columnMapping })).status).toBe(400);
-      expect(hoisted.inserted).toHaveLength(0);
+      expect((await create({ columnMapping })).status).toBe(201);
+      expect(JSON.parse(hoisted.inserted[0].column_mapping as string)).toEqual(columnMapping);
       expect((await create({})).status).toBe(201);
-      expect(hoisted.inserted[0]).not.toHaveProperty('column_mapping');
+      expect(hoisted.inserted[1]).not.toHaveProperty('column_mapping');
+    });
+
+    it.each([
+      ['a field of another record type', { A: 'full_name', B: 'email', C: 'serial_number' }],
+      ['a field the converter fills', { A: 'full_name', B: 'email', C: 'package_record_id' }],
+      ['a missing required field', { A: 'full_name' }],
+      ['none of the names', { B: 'email' }],
+      ['no columns at all', {}],
+      ['a target that is not text', { A: 'full_name', B: 'email', C: 1 }],
+      ['a list', ['full_name', 'email']],
+      ['null', null],
+    ])('refuses %s before it creates a job', async (_case, columnMapping) => {
+      const response = await create({ columnMapping });
+      expect(response.status).toBe(400);
+      expect(await response.json()).toEqual({ error: 'AMP_SPREADSHEET_MAPPING_INVALID' });
+      expect(hoisted.inserted).toHaveLength(0);
+      expect(hoisted.scheduleJob).not.toHaveBeenCalled();
     });
 
     it('refuses it on an import that has its own columns', async () => {
