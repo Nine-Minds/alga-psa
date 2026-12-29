@@ -342,6 +342,35 @@ describe('QuoteLineItemsEditor missing quote price', () => {
   });
 });
 
+describe('QuoteLineItemsEditor quantity', () => {
+  afterEach(cleanup);
+
+  const openQuantity = () => {
+    fireEvent.click(Array.from(rowFor('item-1').querySelectorAll('button')).find((button) => button.textContent === '1')!);
+    return rowFor('item-1').querySelector('input[inputmode="numeric"]') as HTMLInputElement;
+  };
+
+  it('stays empty while typing and is saved as 1 when left empty', () => {
+    const onChange = vi.fn();
+    render(<Harness onChange={onChange} />);
+    const input = openQuantity();
+    fireEvent.change(input, { target: { value: '' } });
+    expect(input.value).toBe('');
+    fireEvent.blur(input);
+    expect(onChange.mock.calls.at(-1)?.[0][0].quantity).toBe(1);
+  });
+
+  it('saves the whole number that was typed', () => {
+    const onChange = vi.fn();
+    render(<Harness onChange={onChange} />);
+    const input = openQuantity();
+    fireEvent.change(input, { target: { value: '' } });
+    fireEvent.change(input, { target: { value: '12' } });
+    fireEvent.blur(input);
+    expect(onChange.mock.calls.at(-1)?.[0][0].quantity).toBe(12);
+  });
+});
+
 describe('QuoteLineItemsEditor row dragging', () => {
   afterEach(() => {
     cleanup();

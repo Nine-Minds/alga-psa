@@ -115,6 +115,22 @@ it('keeps in-progress edits when an unrelated parent re-render passes an identic
   );
 });
 
+it('emptied quantity and rate stay empty while typing and are saved as 0', () => {
+  const { onChange } = renderLineItem({ ...baseItem, service_id: 'svc-1', quantity: 4, rate: 1250 });
+  const quantity = document.getElementById('quantity-input') as HTMLInputElement;
+  const rate = document.getElementById('rate-input') as HTMLInputElement;
+
+  fireEvent.change(quantity, { target: { value: '' } });
+  fireEvent.change(rate, { target: { value: '' } });
+  expect([quantity.value, rate.value]).toEqual(['', '']);
+  fireEvent.blur(quantity);
+  fireEvent.blur(rate);
+  expect([quantity.value, rate.value]).toEqual(['0', '0.00']);
+  fireEvent.click(document.getElementById('collapse-line-item-button')!);
+
+  expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ quantity: 0, rate: 0 }));
+});
+
 it('publishes the current expanded editor draft immediately without collapsing', () => {
   const onDraftChange = vi.fn();
   const onChange = vi.fn();

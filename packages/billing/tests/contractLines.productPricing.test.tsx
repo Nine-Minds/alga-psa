@@ -568,6 +568,29 @@ describe('Contract Lines recurring product pricing', () => {
       expect(price.parentElement!.textContent).toContain('(catalog)');
     });
 
+    it('an emptied quantity stays empty while typing and leaves the saved quantity alone', async () => {
+      setupStatefulMembers([
+        productMember('svc-override', 'Overridden laptop', 'config-override', 4500, { baseRate: 4500 }),
+      ]);
+      await openEdit();
+      const quantity = await waitFor(() => {
+        const el = document.getElementById('quantity-config-override') as HTMLInputElement | null;
+        expect(el).not.toBeNull();
+        return el!;
+      });
+
+      fireEvent.change(quantity, { target: { value: '' } });
+      expect(quantity.value).toBe('');
+      fireEvent.change(quantity, { target: { value: '7' } });
+      fireEvent.change(quantity, { target: { value: '' } });
+      fireEvent.blur(quantity);
+      expect(quantity.value).toBe('');
+      fireEvent.click(screen.getByRole('button', { name: 'common:actions.save' }));
+
+      await waitFor(() => expect(actionMocks.saveContractLineEdit).toHaveBeenCalledTimes(1));
+      expect(actionMocks.saveContractLineEdit.mock.calls[0][1].members[0].quantity).toBeUndefined();
+    });
+
     it('shows missing-price guidance in Edit mode when no currency catalog price exists and no override is set', async () => {
       setupStatefulMembers([
         productMember('svc-unpriced', 'Unpriced laptop', 'config-unpriced', null),

@@ -137,6 +137,19 @@ describe('ClientPrepaidBalanceAlertSettings', () => {
     expect(screen.getByText(/whole number from 1 to 100/i)).toBeDefined();
   });
 
+  it('leaves an emptied bucket percentage empty and asks for it', async () => {
+    render(<ClientPrepaidBalanceAlertSettings clientId="c1" />);
+    await userEvent.click(await screen.findByRole('switch', { name: /bucket usage alerts/i }));
+    const percent = screen.getByLabelText('Consumption threshold (%)');
+    await userEvent.type(percent, '80');
+    await userEvent.clear(percent);
+    await userEvent.tab();
+
+    expect(percent).toHaveValue('');
+    expect(screen.getByRole('button', { name: 'actions.saveChanges' })).toBeDisabled();
+    expect(updateSettingsMock).not.toHaveBeenCalled();
+  });
+
   it('submits bucket percentage and client opt-in together', async () => {
     render(<ClientPrepaidBalanceAlertSettings clientId="c1" />);
     await waitFor(() => expect(getSettingsMock).toHaveBeenCalled());

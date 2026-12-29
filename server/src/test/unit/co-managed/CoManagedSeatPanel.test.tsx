@@ -86,6 +86,16 @@ describe('seat arrangement panel', () => {
     expect(actions.resize).toHaveBeenCalledWith({ arrangementId: panel().arrangementId, seats: 5, expectedSeats: 3 });
   });
 
+  it('leaves an emptied seat count empty and sends nothing', () => {
+    mount();
+    const seats = screen.getByLabelText('Seats allocated');
+    fireEvent.change(seats, { target: { value: '' } });
+    fireEvent.blur(seats);
+    expect(seats).toHaveValue('');
+    expect(screen.getByRole('button', { name: 'Change seats' })).toBeDisabled();
+    expect(actions.resize).not.toHaveBeenCalled();
+  });
+
   it('names a refused resize', async () => {
     actions.resize.mockResolvedValue({ rejected: true, errorCode: 'CO_MANAGED_SEAT_LIMIT' });
     mount();
