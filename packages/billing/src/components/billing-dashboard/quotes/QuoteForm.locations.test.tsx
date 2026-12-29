@@ -20,6 +20,8 @@ const actionMocks = vi.hoisted(() => ({
   addQuoteItem: vi.fn(),
   updateQuote: vi.fn(),
   saveQuoteWithItems: vi.fn(),
+  createQuoteRevision: vi.fn(),
+  duplicateQuote: vi.fn(),
   getQuote: vi.fn(),
   getQuoteDocumentTemplates: vi.fn(),
   getQuoteApprovalSettings: vi.fn(),
@@ -47,9 +49,9 @@ vi.mock('../../../actions/quoteActions', () => ({
   convertQuoteToContract: vi.fn(),
   convertQuoteToInvoice: vi.fn(),
   convertQuoteToSalesOrder: vi.fn(),
-  createQuoteRevision: vi.fn(),
+  createQuoteRevision: (...args: unknown[]) => actionMocks.createQuoteRevision(...args),
   downloadQuotePdf: vi.fn(),
-  duplicateQuote: vi.fn(),
+  duplicateQuote: (...args: unknown[]) => actionMocks.duplicateQuote(...args),
   getQuoteConversionPreview: vi.fn(),
   markQuoteAccepted: vi.fn(),
   removeQuoteItem: vi.fn(),
@@ -772,6 +774,24 @@ describe('QuoteForm saving a stored draft', () => {
     ]);
     expect(actionMocks.updateQuote).not.toHaveBeenCalled();
     expect(actionMocks.addQuoteItem).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['Revise', 'rejected', 'quote-form-revise', 'createQuoteRevision'],
+    ['Duplicate', 'draft', 'quote-form-duplicate', 'duplicateQuote'],
+  ] as const)('%s opens the newly created quote', async (_label, status, buttonId, action) => {
+    actionMocks.getQuote.mockResolvedValue({ ...SAVED_DRAFT, status });
+    actionMocks[action].mockResolvedValue({ ...SAVED_DRAFT, quote_id: 'quote-2', status: 'draft' });
+    render(<QuoteForm quoteId="quote-1" onCancel={vi.fn()} onSaved={onSaved} />);
+    await waitFor(() => expect(document.getElementById(buttonId)).not.toBeNull());
+
+    await act(async () => {
+      (document.getElementById(buttonId) as HTMLButtonElement).click();
+    });
+
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+    expect(actionMocks[action]).toHaveBeenCalledWith('quote-1');
+    expect(onSaved.mock.calls).toEqual([['quote-2']]);
   });
 
   it('shows a returned error, keeps the edits and sends them again on retry', async () => {

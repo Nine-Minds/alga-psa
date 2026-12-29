@@ -1200,7 +1200,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
       setError(null);
       const result = await createQuoteRevision(quote.quote_id);
       if (isReturnedActionError(result)) throw new Error(getErrorMessage(result));
-      onSaved(isEditMode && quoteId ? quoteId : result.quote_id);
+      onSaved(result.quote_id);
     } catch (actionError) {
       setError(
         actionError instanceof Error
@@ -1221,7 +1221,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
       setError(null);
       const result = await duplicateQuote(quote.quote_id);
       if (isReturnedActionError(result)) throw new Error(getErrorMessage(result));
-      onSaved(isEditMode && quoteId ? quoteId : result.quote_id);
+      onSaved(result.quote_id);
     } catch (actionError) {
       setError(
         actionError instanceof Error
