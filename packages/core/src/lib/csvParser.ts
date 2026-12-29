@@ -46,6 +46,8 @@ export function detectDelimitedColumns<Delimiter extends string>(
 /** Counts complete records across chunks without storing their contents. */
 export class DelimitedColumnSample<Delimiter extends string> {
   private readonly records: number[][] = [];
+  /** Records of nothing but separators. They decide only when no record has content. */
+  private readonly separatorRecords: number[][] = [];
   private counts: number[];
   private hasContent = false;
   private insideQuotes = false;
@@ -109,12 +111,13 @@ export class DelimitedColumnSample<Delimiter extends string> {
   /** EOF completes a final record even without a line ending. */
   finish(): Delimiter | ',' {
     if (!this.complete) this.finishRecord();
-    const [header] = this.records;
+    const records = this.records.length > 0 ? this.records : this.separatorRecords;
+    const [header] = records;
     let best = { delimiter: ',' as Delimiter | ',', consistent: 0, columns: 0 };
     for (const [index, delimiter] of this.candidates.entries()) {
       const columns = header?.[index] ?? 0;
       if (columns === 0) continue;
-      const consistent = this.records.filter(record => record[index] === columns).length;
+      const consistent = records.filter(record => record[index] === columns).length;
       if (consistent > best.consistent || (this.preferWider && consistent === best.consistent && columns > best.columns)) {
         best = { delimiter, consistent, columns };
       }
@@ -123,7 +126,11 @@ export class DelimitedColumnSample<Delimiter extends string> {
   }
 
   private finishRecord(): void {
-    if (this.hasContent || this.counts.some(count => count > 0)) this.records.push(this.counts);
+    if (this.hasContent) {
+      this.records.push(this.counts);
+    } else if (this.separatorRecords.length < SAMPLED_RECORDS && this.counts.some(count => count > 0)) {
+      this.separatorRecords.push(this.counts);
+    }
     this.counts = this.candidates.map(() => 0);
     this.hasContent = false;
     this.atCellStart = true;

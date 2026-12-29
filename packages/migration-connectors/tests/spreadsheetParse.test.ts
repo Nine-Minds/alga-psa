@@ -4,7 +4,9 @@ import { join } from 'node:path';
 import ExcelJS from 'exceljs';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { AmpSqliteReader } from '@alga-psa/migration-sdk';
-import { convertSpreadsheets, inspectEntitySpreadsheet, parseSpreadsheet, SpreadsheetParseError, streamSpreadsheet } from '../src/csv';
+import {
+  convertSpreadsheets, fileRowOf, inspectEntitySpreadsheet, parseSpreadsheet, SpreadsheetParseError, streamSpreadsheet,
+} from '../src/csv';
 
 let dir: string;
 beforeAll(async () => { dir = await mkdtemp(join(tmpdir(), 'spreadsheet-parse-')); });
@@ -38,7 +40,6 @@ it.each([
   ['quotes.csv', 'a,b\n\n1,"open\n', 'MALFORMED_QUOTES', { row: 3 }],
   ['invalid-quotes.csv', 'a;b\n1;"closed"text\n', 'MALFORMED_QUOTES', { row: 2 }],
   ['empty.csv', '\uFEFF \r\n', 'NO_HEADER', {}],
-  ['blank-header.csv', ',,\na,b,c\n', 'NO_HEADER', {}],
   ['unsupported.csv', 'a\x1fb\n1\x1f2\n', 'UNDETECTABLE_DELIMITER', {}],
   ['corrupt.xlsx', 'not a workbook', 'UNREADABLE_WORKBOOK', {}],
 ] as const)('reports a sanitized parse error for %s', async (name, text, code, params) => {
@@ -188,4 +189,84 @@ it('samples a quoted record with an escaped quote split across chunks and an emb
   expect(rows).toEqual([{
     'Last, First': 'Doe, Jane', Notes: `${padding}"with quotes"\r\nand a newline`, Email: 'jane@example.com',
   }]);
+});
+
+const separatorConversion = (path: string, outputPath: string) => convertSpreadsheets({
+  outputPath, namespace: 'separators', sourceSystem: 'csv',
+  files: [{ path, entityType: 'organizations', mapping: { a: 'name' } }],
+}, dir);
+
+async function streamedRows(path: string, mode: 'feed' | 'spreadsheet') {
+  const sheet = await streamSpreadsheet(path, {}, mode);
+  const rows = [];
+  for await (const row of sheet.rows) rows.push(row);
+  return { headers: sheet.headers, delimiter: sheet.format?.delimiter, rows };
+}
+
+const ONE = { a: '1', b: '2', c: '3' };
+const TWO = { a: '4', b: '5', c: '6' };
+
+it.each([
+  ['blank-data-comma', 'a,b,c\n1,2,3\n,\n4,5,6\n', ',', [ONE, TWO], [2, 4]],
+  ['blank-data-semicolon', 'a;b;c\n1;2;3\n;\n4;5;6\n', ';', [ONE, TWO], [2, 4]],
+  ['blank-above-comma-header', ',,\na,b,c\n1,2,3\n', ',', [ONE], [3]],
+  ['blank-above-semicolon-header', ';;\na;b;c\n1;2;3\n', ';', [ONE], [3]],
+  ['comma-blank-above-semicolon-header', ',,\na;b;c\n1;2;3\n', ';', [ONE], [3]],
+  ['two-comma-blanks-above-semicolon-header', ',,\n,,\na;b;c\n1;2;3\n', ';', [ONE], [4]],
+] as const)('skips separator-only records and counts them in row numbers: %s', async (name, text, delimiter, rows, rowNumbers) => {
+  const path = join(dir, name + '.csv');
+  await writeFile(path, text);
+  const headers = ['a', 'b', 'c'];
+
+  const parsed = await parseSpreadsheet(path);
+  expect(parsed).toMatchObject({ headers, format: { delimiter } });
+  expect(parsed.rows).toEqual(rows);
+  expect(parsed.rows.map(fileRowOf)).toEqual(rowNumbers);
+
+  const inspected = await inspectEntitySpreadsheet(path, 'contacts');
+  expect(inspected).toMatchObject({ headers, format: { delimiter } });
+  expect(inspected.sampleRows).toEqual(rows);
+
+  const streamed = await streamedRows(path, 'spreadsheet');
+  expect(streamed).toEqual({ headers, delimiter, rows });
+  expect(streamed.rows.map(fileRowOf)).toEqual(rowNumbers);
+
+  const result = await separatorConversion(path, join(dir, name + '.amp'));
+  const reader = new AmpSqliteReader(result.outputPath);
+  try {
+    expect([...reader.rows('organizations')]).toMatchObject(rows.map(row => ({ name: row.a })));
+  } finally {
+    reader.close();
+  }
+});
+
+it('reads a semicolon header below a comma-only record in feed mode', async () => {
+  const path = join(dir, 'feed-mixed.csv');
+  await writeFile(path, ',,\na;b;c\n1;2;3\n');
+  const streamed = await streamedRows(path, 'feed');
+  expect(streamed).toEqual({ headers: ['a', 'b', 'c'], delimiter: ';', rows: [ONE] });
+  expect(streamed.rows.map(fileRowOf)).toEqual([3]);
+});
+
+it('counts skipped separator-only records in a row-width error', async () => {
+  const path = join(dir, 'blank-then-short.csv');
+  await writeFile(path, 'a,b,c\n1,2,3\n,\n4,5\n');
+  const failure = { code: 'ROW_WIDTH', params: { row: 4, expected: 3, actual: 2 } };
+  await expect(parseSpreadsheet(path)).rejects.toMatchObject(failure);
+  await expect(inspectEntitySpreadsheet(path, 'contacts')).rejects.toMatchObject(failure);
+  await expect(separatorConversion(path, join(dir, 'blank-then-short.amp'))).rejects.toMatchObject(failure);
+});
+
+it('keeps a lone separator cell that is the header or a value of a one-column file', async () => {
+  const path = join(dir, 'one-column-separators.csv');
+  await writeFile(path, ';;\nAcme\n;;\n');
+  const rows = [{ ';;': 'Acme' }, { ';;': ';;' }];
+  await expect(parseSpreadsheet(path)).resolves.toMatchObject({ headers: [';;'], rows });
+  await expect(streamedRows(path, 'spreadsheet')).resolves.toMatchObject({ headers: [';;'], rows });
+});
+
+it('keeps the feed error for a file made only of separators', async () => {
+  const path = join(dir, 'feed-separators.csv');
+  await writeFile(path, ';;\n;;\n');
+  await expect(streamSpreadsheet(path)).rejects.toMatchObject({ code: 'csv_no_header' });
 });

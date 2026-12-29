@@ -222,10 +222,8 @@ export async function streamSpreadsheet(
   const spreadsheet = mode === 'spreadsheet';
   const { encoding, assumed, delimiter, newline, unsupported } = await csvFormatProbe(path, chosen, spreadsheet);
   const source: CsvSource = { path, encoding, delimiter, newline, spreadsheet };
-  const first = csvCells(source);
-  const headerRow = ((await first.next()).value as CsvRecord | undefined)?.cells;
-  await first.return(undefined);
-  const headersByColumn = csvHeaders(headerRow ?? []);
+  const header = await headerRecord(csvCells(source));
+  const headersByColumn = csvHeaders(header?.cells ?? []);
   const headers = headersByColumn.filter(Boolean);
   if (!headers.length) {
     if (spreadsheet) throw new SpreadsheetParseError({ code: 'NO_HEADER', params: {} });
@@ -237,9 +235,8 @@ export async function streamSpreadsheet(
   }
   const format: CsvFormat = { encoding, delimiter, decimalMark: chosen.decimalMark ?? defaultDecimalMark(delimiter) };
   return { headers, format, ...(assumed ? { encodingAssumed: true } : {}), rows: { async *[Symbol.asyncIterator]() {
-    let isHeader = true;
     for await (const { cells, row } of csvCells(source)) {
-      if (isHeader) { isHeader = false; continue; }
+      if (row <= header!.row) continue;
       if (cells.length !== headersByColumn.length) {
         if (spreadsheet) throw new SpreadsheetParseError({
           code: 'ROW_WIDTH', params: { row, expected: headersByColumn.length, actual: cells.length },
@@ -250,9 +247,23 @@ export async function streamSpreadsheet(
           { row, found: cells.length, expected: headersByColumn.length },
         );
       }
-      if (cells.some((cell) => cell.trim())) yield csvRecord(cells, headersByColumn, row);
+      yield csvRecord(cells, headersByColumn, row);
     }
   } } };
+}
+
+/**
+ * The first record with content is the header. A lone cell of other separators above a record of several columns,
+ * such as `,,` above a semicolon header, is passed over too.
+ */
+async function headerRecord(records: Iterable<CsvRecord> | AsyncIterable<CsvRecord>): Promise<CsvRecord | undefined> {
+  let first: CsvRecord | undefined;
+  for await (const record of records) {
+    first ??= record;
+    if (record.cells.length === 1 && /^[\s,;|]+$/.test(record.cells[0])) continue;
+    return record.cells.length > 1 ? record : first;
+  }
+  return first;
 }
 
 function csvHeaders(headerRow: string[]): string[] {
@@ -333,7 +344,7 @@ async function* csvCells(csv: CsvSource): AsyncGenerator<CsvRecord> {
       }
       pending = result.data
         .map((cells, index) => ({ cells, row: parsedRows + index + 1 }))
-        .filter(({ cells }) => (csv.spreadsheet && cells.length > 1) || cells.some((cell) => cell.trim()));
+        .filter(({ cells }) => cells.some((cell) => cell.trim()));
       parsedRows += result.data.length;
       wake?.();
     },
@@ -368,16 +379,16 @@ async function parseCsv(path: string): Promise<ParsedSheet> {
 
   const records = parsed.data
     .map((cells, index) => ({ cells, row: index + 1 }))
-    .filter(({ cells }) => cells.length > 1 || cells[0]?.trim());
-  const [header, ...data] = records;
-  if (!header?.cells.some((cell) => cell.trim())) throw new SpreadsheetParseError({ code: 'NO_HEADER', params: {} });
+    .filter(({ cells }) => cells.some((cell) => cell.trim()));
+  const header = await headerRecord(records);
+  if (!header) throw new SpreadsheetParseError({ code: 'NO_HEADER', params: {} });
 
   const headersByColumn = csvHeaders(header.cells);
-  const rows = data.flatMap(({ cells, row }) => {
+  const rows = records.slice(records.indexOf(header) + 1).map(({ cells, row }) => {
     if (cells.length !== headersByColumn.length) throw new SpreadsheetParseError({
       code: 'ROW_WIDTH', params: { row, expected: headersByColumn.length, actual: cells.length },
     });
-    return cells.some((cell) => cell.trim()) ? [csvRecord(cells, headersByColumn, row)] : [];
+    return csvRecord(cells, headersByColumn, row);
   });
   if (header.cells.length === 1 && unsupportedSeparator(text)) {
     throw new SpreadsheetParseError({ code: 'UNDETECTABLE_DELIMITER', params: {} });

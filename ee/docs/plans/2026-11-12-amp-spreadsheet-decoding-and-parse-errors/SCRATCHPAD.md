@@ -282,3 +282,22 @@ CI on bb9a09171e reported three problems from this branch.
 
 The EE server typecheck, 245 connector tests, the upload-source tests and the
 pseudo-locale checks pass.
+
+### Separator-only records (2026-12-28)
+
+- Spreadsheet CSV parsing again skips records with no cell content, above the
+  header and between data rows. They still count in row numbers. Before this,
+  a blank data row failed with `ROW_WIDTH` and `,,` above the header with
+  `NO_HEADER`.
+- Records with content choose the delimiter and fill the 50-record sample.
+  Separator-only records decide only when no record has content. This replaces
+  the earlier note that both parser copies count separators in records with
+  empty cells.
+- A lone cell of other separators above a header of several columns (`,,` over
+  a semicolon file) is also skipped by the AMP parser. A one-column file keeps
+  such a cell as its header or value. The list importers still read `,,` above
+  a semicolon file as the header, as `main` does.
+- Checks: core build and typecheck, `csvFile` and `spreadsheetBytes` tests, the
+  full connector suite, the server parity, inspect route, worker thread, price
+  book identity and both list import dialog tests, connector and server
+  typechecks, parser copy comparison and `git diff --check`.

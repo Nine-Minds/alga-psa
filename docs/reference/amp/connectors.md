@@ -110,7 +110,9 @@ diagnostics. Save as UTF-8 if the imported characters look wrong.
 Use commas, semicolons, tabs or pipes to separate AMP columns. Single-column
 files are also accepted. Put the column names in the first row and keep the same
 number of columns in each data row. Quote values containing the separator and
-double any literal quotation mark inside a quoted value.
+double any literal quotation mark inside a quoted value. Records with only
+separators are skipped, above the header and between data rows, but still count
+in row numbers.
 
 | Parse code | Meaning |
 | --- | --- |
