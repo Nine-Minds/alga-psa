@@ -183,7 +183,7 @@ describe('TicketMaterialsCard stock reserved or held for sales orders (B1)', () 
     await chooseWidget();
     await waitFor(() => {
       expect(screen.getByLabelText('Quantity')).toBeDisabled();
-      expect(screen.getByLabelText('Quantity')).toHaveValue(1);
+      expect(screen.getByLabelText('Quantity')).toHaveValue('1');
     });
     fireEvent.change(await screen.findByTestId('ticket-materials-card-unit-select'), { target: { value: 'unit-1' } });
     await submitWhenEnabled();

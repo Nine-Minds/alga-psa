@@ -101,7 +101,7 @@ describe('DesignerShell print settings controls', () => {
   it('accepts valid millimeter margin input and updates the printable inset live', async () => {
     render(<DesignerShell />);
 
-    const marginInput = screen.getByRole('spinbutton') as HTMLInputElement;
+    const marginInput = document.getElementById('designer-margin-mm-input') as HTMLInputElement;
     fireEvent.change(marginInput, { target: { value: '18' } });
     fireEvent.blur(marginInput);
 
@@ -117,7 +117,7 @@ describe('DesignerShell print settings controls', () => {
   it('clamps invalid margin values instead of producing broken page geometry', async () => {
     render(<DesignerShell />);
 
-    const marginInput = screen.getByRole('spinbutton') as HTMLInputElement;
+    const marginInput = document.getElementById('designer-margin-mm-input') as HTMLInputElement;
     fireEvent.change(marginInput, { target: { value: '99' } });
     fireEvent.blur(marginInput);
 
@@ -135,7 +135,7 @@ describe('DesignerShell print settings controls', () => {
   it('treats a blank margin field as a transient draft and restores the current margin on blur', async () => {
     render(<DesignerShell />);
 
-    const marginInput = screen.getByRole('spinbutton') as HTMLInputElement;
+    const marginInput = document.getElementById('designer-margin-mm-input') as HTMLInputElement;
     const initialHistoryIndex = useInvoiceDesignerStore.getState().historyIndex;
     fireEvent.change(marginInput, { target: { value: '' } });
 

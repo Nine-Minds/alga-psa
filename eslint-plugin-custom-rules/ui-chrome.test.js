@@ -10,6 +10,7 @@ import uiCreateButton from './ui-create-button.js';
 import uiListSpacing from './ui-list-spacing.js';
 import uiPageHeading from './ui-page-heading.js';
 import uiRawButton from './ui-raw-button.js';
+import uiRawNumberField from './ui-raw-number-field.js';
 import uiSettingsGroup from './ui-settings-group.js';
 import uiViewSwitcherClass from './ui-view-switcher-class.js';
 
@@ -82,6 +83,24 @@ for (const { name, rule, fixture, count, occurrence, dir = '.' } of [
   });
 }
 
+const fixtureCase = (name) => {
+  const filename = path.join(FIXTURES, `${name}.fixture.tsx`);
+  return { code: fs.readFileSync(filename, 'utf8'), filename };
+};
+
+ruleTester.run('ui-raw-number-field has no baseline', uiRawNumberField, {
+  valid: [{ name: 'shared controls and look-alikes', ...fixtureCase('clean') }],
+  invalid: [
+    {
+      name: 'reports every occurrence',
+      ...fixtureCase('number-field'),
+      errors: [
+        5, 9, 9, 10, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21,
+      ].map((line) => ({ messageId: 'found', line })),
+    },
+  ],
+});
+
 ruleTester.run('ui-list-spacing outside list pages', uiListSpacing, {
   valid: [
     {
@@ -138,7 +157,8 @@ ruleTester.run('ui-settings-group scope, sub-headings and descriptions', uiSetti
 });
 
 it('the failure message links to the guideline section of the rule', () => {
-  const link = (rule) => rule.meta.messages.overCeiling.match(/design_guidelines\.md#[\w-]+/)[0];
+  const link = ({ meta: { messages } }) => (messages.overCeiling ?? messages.found).match(/design_guidelines\.md#[\w-]+/)[0];
   assert.equal(link(uiRawButton), 'design_guidelines.md#page-chrome');
+  assert.equal(link(uiRawNumberField), 'design_guidelines.md#number-fields');
   assert.equal(link(uiViewSwitcherClass), 'design_guidelines.md#view-switcher');
 });

@@ -428,7 +428,6 @@
       },
       "weeklyCapacity": {
         "label": "Capacidade semanal (horas)",
-        "placeholder": "ex.: 40",
         "help": "Usado apenas quando nenhum horário de trabalho é definido acima."
       },
       "lastLogin": "Último login",
@@ -581,7 +580,6 @@
         },
         "initialValue": {
           "label": "Valor inicial",
-          "placeholder": "Insira o valor",
           "help": "Defina o número inicial da sequência. Isso só pode ser definido uma vez."
         },
         "lastUsedNumber": {
@@ -698,7 +696,6 @@
         },
         "displayOrder": {
           "label": "Ordem de exibição",
-          "placeholder": "Insira a ordem de exibição",
           "help": "Controla os quadros de pedidos que aparecem na lista"
         },
         "inactive": "Marcar como inativo",
@@ -1559,8 +1556,7 @@
           "placeholder": "por exemplo, 'Chamada de onboarding do cliente', 'Demonstração de vendas', 'Revisão do projeto'"
         },
         "displayOrder": {
-          "label": "Ordem de exibição:",
-          "placeholder": "por exemplo, 1, 2, 3..."
+          "label": "Ordem de exibição:"
         },
         "icon": {
           "label": "Escolha um ícone:"
@@ -5547,7 +5543,6 @@
         "level1": "Nível 1 (%)",
         "level2": "Nível 2 (%)",
         "level3": "Nível 3 (%)",
-        "minutesPlaceholder": "Minutos",
         "minutesUnit": "minutos",
         "noTarget": "Sem meta",
         "notConfigured": "Não configurado",

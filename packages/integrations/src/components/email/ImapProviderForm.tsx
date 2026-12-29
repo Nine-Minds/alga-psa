@@ -6,10 +6,11 @@
 'use client';
 
 import React, { useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { Button } from '@alga-psa/ui/components/Button';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Switch } from '@alga-psa/ui/components/Switch';
@@ -331,10 +332,20 @@ export function ImapProviderForm({
           <div className="grid grid-cols-2 gap-4">
             <div>
               <Label htmlFor="port">{t('forms.imap.basic.port', { defaultValue: 'Port' })}</Label>
-              <Input
-                id="port"
-                type="number"
-                {...form.register('port', { valueAsNumber: true })}
+              <Controller
+                control={form.control}
+                name="port"
+                render={({ field }) => (
+                  <NumericInput
+                    id="port"
+                    maxDecimals={0}
+                    min={1}
+                    max={65535}
+                    {...field}
+                    // Not undefined: the form library reads that as "back to the default".
+                    onChange={(value) => field.onChange(value ?? null)}
+                  />
+                )}
               />
             </div>
             <div className="flex items-center justify-between pt-6">

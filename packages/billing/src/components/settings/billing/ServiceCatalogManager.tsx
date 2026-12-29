@@ -4,6 +4,9 @@ import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { Input } from '@alga-psa/ui/components/Input';
 import { UnitOfMeasureInput, type UnitSelection } from '@alga-psa/ui/components/UnitOfMeasureInput';
 import { listTenantUnitsOfMeasure, registerTenantUnitOfMeasure } from '@alga-psa/billing/actions/unitOfMeasureActions';
@@ -1496,49 +1499,39 @@ const ServiceCatalogManager: React.FC = () => {
                         })}
                       />
                     </div>
-                    <div className="relative flex-1">
-                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">
-                        {getCurrencySymbol(price.currency_code)}
-                      </span>
-                      <Input
-                        id={`edit-price-rate-${index}`}
-                        type="text"
-                        inputMode="decimal"
-                        value={index === 0 ? rateInput : minorUnitsToRateText(price.rate, price.currency_code)}
-                        onChange={(e) => {
-                          const value = e.target.value.replace(/[^0-9.]/g, '');
-                          const decimalCount = (value.match(/\./g) || []).length;
-                          if (decimalCount <= 1) {
-                            if (index === 0) {
-                              setRateInput(value);
-                            } else {
-                              // For non-primary prices, update directly
-                              const newPrices = [...editingPrices];
-                              newPrices[index] = {
-                                ...newPrices[index],
-                                rate: rateTextToMinorUnits(value, price.currency_code),
-                              };
-                              setEditingPrices(newPrices);
-                            }
+                    <CurrencyInput
+                      id={`edit-price-rate-${index}`}
+                      containerClassName="flex-1"
+                      currencyCode={price.currency_code}
+                      min={0}
+                      onBlur={() => {
+                        if (index === 0) {
+                          // Primary price - update both editingPrices and default_rate
+                          const minorUnits = rateTextToMinorUnits(rateInput, price.currency_code);
+                          const newPrices = [...editingPrices];
+                          newPrices[0] = { ...newPrices[0], rate: minorUnits };
+                          setEditingPrices(newPrices);
+                          if (editingService) {
+                            setEditingService({ ...editingService, default_rate: minorUnits });
                           }
-                        }}
-                        onBlur={() => {
-                          if (index === 0) {
-                            // Primary price - update both editingPrices and default_rate
-                            const minorUnits = rateTextToMinorUnits(rateInput, price.currency_code);
-                            const newPrices = [...editingPrices];
-                            newPrices[0] = { ...newPrices[0], rate: minorUnits };
-                            setEditingPrices(newPrices);
-                            if (editingService) {
-                              setEditingService({ ...editingService, default_rate: minorUnits });
-                            }
-                            setRateInput(minorUnitsToRateText(minorUnits, price.currency_code));
-                          }
-                        }}
-                        placeholder={t('serviceCatalog.fields.pricing.placeholders.rate', { defaultValue: '0.00' })}
-                        className="pl-10"
-                      />
-                    </div>
+                          setRateInput(minorUnitsToRateText(minorUnits, price.currency_code));
+                        }
+                      }}
+                      value={textToNumber(index === 0 ? rateInput : minorUnitsToRateText(price.rate, price.currency_code))}
+                      onChange={(rate) => {
+                        if (index === 0) {
+                          setRateInput(numberToText(rate));
+                          return;
+                        }
+                        // For non-primary prices, update directly
+                        const newPrices = [...editingPrices];
+                        newPrices[index] = {
+                          ...newPrices[index],
+                          rate: rateTextToMinorUnits(rate ?? 0, price.currency_code),
+                        };
+                        setEditingPrices(newPrices);
+                      }}
+                    />
                     {editingPrices.length > 1 && (
                       <Button
                         id={`remove-price-${index}`}
@@ -1658,19 +1651,13 @@ const ServiceCatalogManager: React.FC = () => {
                   <label htmlFor="inventory-count" className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
                     {t('serviceCatalog.fields.inventoryCount.label', { defaultValue: 'Inventory count' })}
                   </label>
-                  <Input
+                  <NumericInput
                     id="inventory-count"
-                    type="number"
-                    placeholder={t('serviceCatalog.fields.inventoryCount.placeholder', {
-                      defaultValue: 'Inventory count'
-                    })}
-                    value={editingService?.inventory_count ?? ''} // Use ?? for 0
-                    onChange={(e) => {
+                    maxDecimals={0}
+                    value={editingService?.inventory_count}
+                    onChange={(count) => {
                       if (editingService) {
-                        setEditingService({
-                          ...editingService,
-                          inventory_count: parseInt(e.target.value) || 0
-                        });
+                        setEditingService({ ...editingService, inventory_count: count ?? 0 });
                       }
                     }}
                   />
@@ -1684,19 +1671,13 @@ const ServiceCatalogManager: React.FC = () => {
                   <label htmlFor="seat-limit" className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
                     {t('serviceCatalog.fields.seatLimit.label', { defaultValue: 'Seat limit' })}
                   </label>
-                  <Input
+                  <NumericInput
                     id="seat-limit"
-                    type="number"
-                    placeholder={t('serviceCatalog.fields.seatLimit.placeholder', {
-                      defaultValue: 'Seat limit'
-                    })}
-                    value={editingService?.seat_limit ?? ''} // Use ?? for 0
-                    onChange={(e) => {
+                    maxDecimals={0}
+                    value={editingService?.seat_limit}
+                    onChange={(count) => {
                       if (editingService) {
-                        setEditingService({
-                          ...editingService,
-                          seat_limit: parseInt(e.target.value) || 0
-                        });
+                        setEditingService({ ...editingService, seat_limit: count ?? 0 });
                       }
                     }}
                   />

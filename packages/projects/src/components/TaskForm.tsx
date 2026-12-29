@@ -52,7 +52,7 @@ import MultiUserAndTeamPicker from '@alga-psa/ui/components/MultiUserAndTeamPick
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import DuplicateTaskDialog, { DuplicateOptions } from './DuplicateTaskDialog';
 import RemoveTeamDialog from './RemoveTeamDialog';
-import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { toast } from 'react-hot-toast';
 import {
   getErrorMessage,
@@ -283,10 +283,11 @@ export default function TaskForm({
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const { launchTimeEntry } = useSchedulingCallbacks();
   // Convert from minutes to hours for display
-  const [estimatedHours, setEstimatedHours] = useState<number>(
-    task?.estimated_hours !== undefined && task?.estimated_hours !== null
+  // No estimate is an empty field; it is stored as 0 minutes.
+  const [estimatedHours, setEstimatedHours] = useState<number | undefined>(
+    (task?.estimated_hours !== undefined && task?.estimated_hours !== null
       ? Number(task?.estimated_hours) / 60
-      : prefillData?.estimated_hours ?? 0
+      : prefillData?.estimated_hours) || undefined
   );
   const actualHours = Number(task?.actual_hours) / 60 || 0;
   const [startDate, setStartDate] = useState<Date | undefined>(
@@ -447,7 +448,7 @@ export default function TaskForm({
     setAssignedUser(prefillData.assigned_to);
     setStartDate(undefined);
     setDueDate(prefillData.due_date ?? undefined);
-    setEstimatedHours(prefillData.estimated_hours);
+    setEstimatedHours(prefillData.estimated_hours || undefined);
 
     if (prefillData.additional_agents?.length) {
       setTempTaskResources(prefillData.additional_agents.map(agent => {
@@ -829,7 +830,7 @@ export default function TaskForm({
           ...liveDescription(),
           assigned_to: assignedUser || null,
           assigned_team_id: assignedTeamId || null,
-          estimated_hours: Math.round(estimatedHours * 60), // Convert hours to minutes for storage
+          estimated_hours: Math.round((estimatedHours ?? 0) * 60), // Convert hours to minutes for storage
           start_date: startDate || null,
           due_date: dueDate || null,
           checklist_items: checklistToSave,
@@ -1060,7 +1061,7 @@ export default function TaskForm({
           phaseId: selectedPhaseId,
           assignedTo: finalAssignedTo,
           assignedTeamId,
-          estimatedHours,
+          estimatedHours: estimatedHours ?? 0,
           startDate,
           dueDate,
           priorityId: selectedPriorityId,
@@ -1148,7 +1149,7 @@ export default function TaskForm({
           ...liveDescription(),
           assigned_to: finalAssignedTo,
           assigned_team_id: assignedTeamId || null,
-          estimated_hours: Math.round(estimatedHours * 60), // Convert hours to minutes for storage
+          estimated_hours: Math.round((estimatedHours ?? 0) * 60), // Convert hours to minutes for storage
           start_date: startDate || null,
           due_date: dueDate || null,
           priority_id: selectedPriorityId,
@@ -1191,7 +1192,7 @@ export default function TaskForm({
           ...liveDescription(),
           assigned_to: finalAssignedTo,
           assigned_team_id: assignedTeamId || null,
-          estimated_hours: Math.round(estimatedHours * 60), // Convert hours to minutes for storage
+          estimated_hours: Math.round((estimatedHours ?? 0) * 60), // Convert hours to minutes for storage
           start_date: startDate || null,
           due_date: dueDate || null, // Use selected due date or null
           priority_id: selectedPriorityId,
@@ -1377,7 +1378,7 @@ export default function TaskForm({
       if (assignedUser !== null && assignedUser !== currentUserId) return true; // Only if explicitly selected
       if (assignedTeamId !== null) return true;
       if (checklistItems.length > 0) return true;
-      if (estimatedHours > 0) return true; // Only if actually entered a value
+      if ((estimatedHours ?? 0) > 0) return true; // Only if actually entered a value
       if (dueDate !== undefined) return true;
       if (tempTaskResources.length > 0) return true;
       if (pendingTicketLinks.length > 0) return true;
@@ -1414,7 +1415,7 @@ export default function TaskForm({
     if (selectedPhaseId !== task.phase_id) return true;
     if (selectedStatusId !== task.project_status_mapping_id) return true;
     // Use || 0 to handle null/undefined consistently with initial state
-    if (estimatedHours !== (Number(task.estimated_hours) / 60 || 0)) return true;
+    if ((estimatedHours ?? 0) !== (Number(task.estimated_hours) / 60 || 0)) return true;
     if (normalizeNullable(assignedUser) !== normalizeNullable(task.assigned_to)) return true;
     if (normalizeNullable(assignedTeamId) !== normalizeNullable(task.assigned_team_id)) return true;
     if (normalizeNullable(selectedPriorityId) !== normalizeNullable(task.priority_id)) return true;
@@ -2309,13 +2310,12 @@ export default function TaskForm({
               <label className="block text-sm font-medium text-gray-700 mb-1">
                 {taskFormT('estimatedHoursLabel', 'Estimated hours')}
               </label>
-              <Input
+              <NumericInput
                 id="task-estimated-hours-input"
-                type="number"
-                min="0"
-                step="0.5"
+                min={0}
+                step={0.5}
                 value={estimatedHours}
-                onChange={(e) => setEstimatedHours(Number(e.target.value))}
+                onChange={setEstimatedHours}
                 className="w-full"
                 disabled={frozen('estimated_hours')}
               />

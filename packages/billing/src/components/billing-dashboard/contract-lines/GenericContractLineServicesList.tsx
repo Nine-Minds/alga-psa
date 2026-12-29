@@ -2,6 +2,8 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react'; // Added useCallback
+import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { Plus, MoreVertical, Settings } from 'lucide-react';
@@ -666,24 +668,16 @@ const GenericPlanServicesList: React.FC<GenericPlanServicesListProps> = ({ contr
                           )}
                           {/* Manual rate: nothing resolves, or a per-unit template add resolves $0 */}
                           {(!hasResolvedRate || isZeroRateUnitAdd(service)) && isSelected && (
-                            <div className="flex items-center gap-1">
-                              <span className="text-xs text-muted-foreground">{currencySymbol}</span>
-                              <input
-                                id={`add-generic-service-rate-${service.service_id}`}
-                                type="text"
-                                inputMode="decimal"
-                                placeholder={t('services.generic.serviceToAdd.enterRatePlaceholder', {
-                                  defaultValue: 'Enter rate',
-                                })}
-                                value={rateInputValue(service)}
-                                onChange={(e) => {
-                                  const value = e.target.value.replace(/[^0-9.]/g, '');
-                                  setCustomRates({ ...customRates, [service.service_id!]: value });
-                                }}
-                                className="w-20 px-2 py-1 text-xs border rounded"
-                                onClick={(e) => e.stopPropagation()}
-                              />
-                            </div>
+                            <CurrencyInput
+                              id={`add-generic-service-rate-${service.service_id}`}
+                              onClick={(e) => e.stopPropagation()}
+                              currencyCode={contractCurrency}
+                              min={0}
+                              size="sm"
+                              containerClassName="w-28"
+                              value={textToNumber(rateInputValue(service))}
+                              onChange={(rate) => setCustomRates({ ...customRates, [service.service_id!]: numberToText(rate) })}
+                            />
                           )}
                         </div>
                       );

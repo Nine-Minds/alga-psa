@@ -9,7 +9,7 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
-import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
 import UserPicker from '@alga-psa/ui/components/UserPicker';
@@ -378,36 +378,21 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
             <label htmlFor="budgeted_hours" className="block text-sm font-medium text-gray-700 mb-1">
               {t('projectEdit.budgetedHoursLabel', 'Budgeted hours')}
             </label>
-            <Input
+            <NumericInput
               id="budgeted_hours"
               name="budgeted_hours"
-              type="number"
-              // Convert from minutes to hours for display
-              value={project.budgeted_hours ? (project.budgeted_hours / 60).toString() : ''}
-              onChange={(e) => {
-                const { name, value } = e.target;
-                // Only allow numbers and decimal point, prevent 'e'
-                if (value === '' || (/^\d*\.?\d*$/.test(value) && !value.includes('e'))) {
-                  const hoursValue = parseFloat(value);
-                  const minutesValue = value ? Math.round(hoursValue * 60) : null; // Store null if empty
-                  setProject(prev => ({
-                    ...prev,
-                    // Convert from hours to minutes for storage
-                    [name]: minutesValue,
-                  }));
-                  setHasChanges(true);
-                  clearErrorIfSubmitted();
-                }
+              min={0}
+              step={0.25}
+              // Stored in minutes; an empty field is stored as null
+              value={project.budgeted_hours ? project.budgeted_hours / 60 : undefined}
+              onChange={(hours) => {
+                setProject(prev => ({
+                  ...prev,
+                  budgeted_hours: hours === undefined ? null : Math.round(hours * 60),
+                }));
+                setHasChanges(true);
+                clearErrorIfSubmitted();
               }}
-              onKeyDown={(e) => {
-                // Prevent 'e' character from being entered
-                if (e.key === 'e' || e.key === 'E') {
-                  e.preventDefault();
-                }
-              }}
-              min="0"
-              step="0.25" // Allow quarter-hour increments
-              placeholder={t('projectEdit.budgetedHoursPlaceholder', 'Enter budgeted hours')}
             />
           </div>)}
 

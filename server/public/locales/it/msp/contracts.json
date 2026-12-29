@@ -140,11 +140,9 @@
       "loadingStatuses": "Caricamento stati...",
       "notRequired": "Non richiesto",
       "noticePeriodDays": "Periodo di preavviso (giorni)",
-      "noticePeriodPlaceholder": "es. 30",
       "noticePrefix": "Preavviso:",
       "renewalHandling": "Gestione del rinnovo",
       "renewalTermMonths": "Termine di rinnovo (mesi)",
-      "renewalTermPlaceholder": "es. 12",
       "renewalTicketBoard": "Bacheca ticket di rinnovo",
       "renewalTicketStatus": "Stato del ticket di rinnovo",
       "required": "Obbligatorio",
@@ -489,12 +487,10 @@
       "endDateHint": "Lascia vuoto per contratti in corso che non hanno una data di fine fissa.",
       "endDateLabel": "Data di fine (opzionale)",
       "noticePeriodLabel": "Periodo di preavviso (giorni)",
-      "noticePeriodPlaceholder": "es. 30",
       "renewalModePlaceholder": "Seleziona modalità di rinnovo",
       "renewalSettingsDescription": "Configura il comportamento di rinnovo per questa assegnazione di contratto cliente.",
       "renewalSettingsTitle": "Impostazioni di rinnovo",
       "renewalTermLabel": "Termine di rinnovo (mesi)",
-      "renewalTermPlaceholder": "es. 12",
       "selectClientFirst": "Seleziona prima un cliente",
       "startDateLabel": "Data di inizio *",
       "useTenantDefaultsDescription": "Applica le impostazioni di modalità di rinnovo e periodo di preavviso a livello organizzativo.",
@@ -506,7 +502,6 @@
     },
     "po": {
       "amountLabel": "Importo OdA (opzionale)",
-      "amountPlaceholder": "0.00",
       "numberLabel": "Numero OdA *",
       "numberPlaceholder": "es., PO-2024-12345",
       "requirePurchaseOrder": "Richiedi ordine d'acquisto",
@@ -791,6 +786,7 @@
     },
     "pricing": {
       "catalog": "listino",
+      "noCatalogPrice": "Nessun prezzo di catalogo in {{currency}} al {{date}}",
       "override": "personalizzato",
       "cost": "Costo: {{cost}}",
       "costInCurrency": "Costo in {{currency}}: {{cost}}",
@@ -831,9 +827,6 @@
       "arrears": "In posticipato (alla fine del periodo di fatturazione)"
     },
     "title": "Modifica linea contrattuale: {{name}}",
-    "validation": {
-      "validRateRequired": "Inserisci una tariffa valida (deve essere un numero non negativo)"
-    },
     "values": {
       "unnamedLine": "Linea senza nome"
     }
@@ -973,7 +966,6 @@
     "hourlyServicesLabel": "Servizi orari",
     "hourlyServicesTitle": "Servizi orari",
     "itemLabel": "Elemento {{index}}",
-    "moneyPlaceholder": "0.00",
     "minimumBillableTimeLabel": "Tempo minimo fatturabile (minuti)",
     "noFixedItems": "Nessun elemento a tariffa fissa ancora aggiunto. Fai clic su \"Aggiungi elemento\" sopra per iniziare.",
     "noHourlyServices": "Nessun servizio orario ancora aggiunto. Fai clic su \"Aggiungi servizio orario\" sopra per iniziare.",
@@ -1087,7 +1079,6 @@
       "fields": {
         "customRatePlaceholder": "0.00",
         "duration": "Durata",
-        "durationPlaceholder": "es. 6",
         "effectiveDate": "Data di decorrenza",
         "endDate": "Data di fine",
         "hasEndDate": "Ha data di fine",
@@ -1619,8 +1610,6 @@
   },
   "bucketOverlay": {
     "includedLabel": "{{units}} incluse",
-    "includedPlaceholderHours": "es. 40",
-    "includedPlaceholderUnits": "es. 1000",
     "includedTooltip": "Quantità di {{units}} incluse in ogni periodo di fatturazione prima che si applichino gli eccessi.",
     "overageRateLabel": "Tariffa per eccesso",
     "overageRateTooltip": "Addebito applicato per ogni {{unit}} oltre l'importo incluso.",
@@ -1826,9 +1815,7 @@
       },
       "modePlaceholder": "Seleziona modalità di rinnovo",
       "noticePeriodLabel": "Periodo di preavviso (giorni)",
-      "noticePeriodPlaceholder": "es. 30",
       "termLabel": "Termine di rinnovo (mesi)",
-      "termPlaceholder": "es. 12",
       "useTenantDefaultsDescription": "Le impostazioni predefinite del tenant si applicano finché questa opzione è attiva. La modifica della modalità di rinnovo o del periodo di preavviso la disattiva per questo contratto.",
       "useTenantDefaultsLabel": "Utilizza le impostazioni predefinite di rinnovo del tenant"
     },
@@ -1886,7 +1873,6 @@
     "baseRate": {
       "hint": "Tariffa ricorrente totale per tutti i servizi fissi combinati.",
       "label": "Tariffa base ricorrente",
-      "placeholder": "0.00",
       "hintWithUnits": "Canone ricorrente totale per i servizi del pacchetto. Le postazioni/unità ricorrenti sono fatturate separatamente come quantità × tariffa unitaria e non fanno parte di questa tariffa."
     },
     "description": "Configura i servizi che vengono fatturati a una tariffa fissa in ogni ciclo di fatturazione. Puoi comunque registrare il tempo, ma la fatturazione si basa su questo importo forfettario.",
@@ -1971,7 +1957,6 @@
       "enterHourlyRate": "Inserisci la tariffa oraria",
       "hourlyRate": "Tariffa oraria",
       "hourlyRatePerHour": "{{rate}}/ora",
-      "hourlyRatePlaceholder": "0.00",
       "hourlyServices": "Servizi orari",
       "selectServicePlaceholder": "Seleziona un servizio",
       "serviceItem": "Servizio {{index}}",
@@ -1982,13 +1967,11 @@
     },
     "minimumBillableTime": {
       "hint": "es., 15 minuti - qualsiasi registrazione di tempo inferiore verrà arrotondata per eccesso",
-      "label": "Tempo minimo fatturabile (minuti)",
-      "placeholder": "15"
+      "label": "Tempo minimo fatturabile (minuti)"
     },
     "roundUpToNearest": {
       "hint": "es., 15 minuti - le registrazioni di tempo verranno arrotondate per eccesso all'intervallo più vicino",
-      "label": "Arrotonda per eccesso al più vicino (minuti)",
-      "placeholder": "15"
+      "label": "Arrotonda per eccesso al più vicino (minuti)"
     },
     "summary": {
       "labels": {
@@ -2031,7 +2014,6 @@
     "labels": {
       "enterUnitRate": "Inserisci la tariffa unitaria",
       "ratePerUnit": "Tariffa per unità",
-      "ratePerUnitPlaceholder": "0.00",
       "ratePerUnitValue": "{{rate}}/{{unit}}",
       "selectServicePlaceholder": "Seleziona un servizio",
       "serviceItem": "Servizio {{index}}",
@@ -2411,8 +2393,7 @@
       "minimumBillableTime": "Tempo minimo fatturabile (minuti)",
       "minimumBillableTimeHelp": "Esempio: 15 minuti. Qualsiasi registrazione di tempo inferiore a questa soglia viene arrotondata per eccesso.",
       "roundUpToNearest": "Arrotonda per eccesso al più vicino (minuti)",
-      "roundUpToNearestHelp": "Esempio: 15 minuti. Le registrazioni di tempo vengono arrotondate per eccesso all'intervallo più vicino.",
-      "defaultIntervalPlaceholder": "15"
+      "roundUpToNearestHelp": "Esempio: 15 minuti. Le registrazioni di tempo vengono arrotondate per eccesso all'intervallo più vicino."
     },
     "fields": {
       "services": "Servizi",
@@ -2831,12 +2812,7 @@
       "overageRate": "Tariffa di superamento",
       "overtime": "straordinari",
       "placeholders": {
-        "fromServiceTerms": "dai servizi",
-        "minimum": "minimo",
-        "minimumMinutes": "minuti minimi",
-        "overtimeRate": "tariffa straordinari oraria",
-        "roundMinutes": "arrotondamento minuti",
-        "thresholdHours": "ore di soglia"
+        "fromServiceTerms": "dai servizi"
       },
       "pricingSchedules": "Piani dei prezzi",
       "productUnitPrice": "Prezzo unitario",

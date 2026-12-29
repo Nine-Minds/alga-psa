@@ -253,7 +253,6 @@
       }
     },
     "common": {
-      "moneyPlaceholder": "0,00",
       "quantity": "Ilość"
     },
     "errors": {
@@ -289,7 +288,6 @@
       "hourlyRateSummary": "{{rate}}/godz",
       "minimumBillableTimeHelp": "np. 15 minut – każdy wpis o czasie krótszym niż ten zostanie zaokrąglony w górę",
       "minimumBillableTimeLabel": "Minimalny czas rozliczeniowy (minuty)",
-      "minutesPlaceholder": "15",
       "recommendBucketLabel": "Zalecaj pakiet godzin",
       "roundUpToNearestHelp": "np. 15 minut — wpisy czasu będą zaokrąglane w górę do najbliższego przedziału",
       "roundUpToNearestLabel": "Zaokrąglij do najbliższego (minuty)",
@@ -342,10 +340,6 @@
         "allowRollover": "Pozwól, aby nieużywany {{units}} się przewrócił",
         "overageRatePerUnit": "Wskaźnik nadwyżki według {{unit}}",
         "totalInBucket": "Łącznie {{units}} w wiadrze"
-      },
-      "placeholders": {
-        "overageRate": "Wprowadź stawkę nadwyżki",
-        "totalHours": "Wprowadź łączną liczbę godzin"
       },
       "tooltips": {
         "allowRollover": "Jeśli zaznaczone, niewykorzystane {{units}} z jednego okresu można wykorzystać w następnym.",
@@ -444,7 +438,6 @@
         "unitOfMeasure": "Jednostka miary"
       },
       "placeholders": {
-        "minimumUsage": "0",
         "selectUnit": "Wybierz jednostkę"
       },
       "requiredFieldHint": "Wskazuje pole wymagane.",
@@ -595,7 +588,6 @@
         "heading": "Podstawy gotowych linii kontraktowych",
         "minimumBillableTimeHelp": "np. 15 minut – każdy wpis o czasie krótszym niż ten zostanie zaokrąglony w górę",
         "minimumBillableTimeLabel": "Minimalny czas rozliczeniowy (minuty)",
-        "minutesPlaceholder": "np. 15",
         "nameLabel": "Nazwa ustawienia linii kontraktu *",
         "namePlaceholder": "np. Wsparcie czasowe i materiałowe",
         "roundUpToNearestHelp": "np. 15 minut — wpisy czasu będą zaokrąglane w górę do najbliższego przedziału",
@@ -731,7 +723,6 @@
       },
       "loadingServices": "Ładowanie usług...",
       "serviceToAdd": {
-        "enterRatePlaceholder": "Wprowadź stawkę",
         "metadata": "Typ usługi: {{type}} | Metoda: {{method}}",
         "noCurrencyPrice": "Brak ceny {{currency}}",
         "rateDetail": "Stawka: {{symbol}}{{amount}}",

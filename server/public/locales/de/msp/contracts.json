@@ -140,11 +140,9 @@
       "loadingStatuses": "Status werden geladen...",
       "notRequired": "Nicht erforderlich",
       "noticePeriodDays": "Kündigungsfrist (Tage)",
-      "noticePeriodPlaceholder": "z. B. 30",
       "noticePrefix": "Kündigung:",
       "renewalHandling": "Verlängerungsverarbeitung",
       "renewalTermMonths": "Verlängerungszeitraum (Monate)",
-      "renewalTermPlaceholder": "z. B. 12",
       "renewalTicketBoard": "Verlängerungsticket-Board",
       "renewalTicketStatus": "Verlängerungsticket-Status",
       "required": "Erforderlich",
@@ -489,12 +487,10 @@
       "endDateHint": "Leer lassen für laufende Verträge ohne festes Enddatum.",
       "endDateLabel": "Enddatum (optional)",
       "noticePeriodLabel": "Kündigungsfrist (Tage)",
-      "noticePeriodPlaceholder": "z. B. 30",
       "renewalModePlaceholder": "Verlängerungsmodus auswählen",
       "renewalSettingsDescription": "Konfigurieren Sie das Verlängerungsverhalten für diese Kundenvertragszuweisung.",
       "renewalSettingsTitle": "Verlängerungseinstellungen",
       "renewalTermLabel": "Verlängerungszeitraum (Monate)",
-      "renewalTermPlaceholder": "z. B. 12",
       "selectClientFirst": "Wählen Sie zuerst einen Kunden aus",
       "startDateLabel": "Startdatum *",
       "useTenantDefaultsDescription": "Einstellungen für Verlängerungsmodus und Kündigungsfrist auf Organisationsebene anwenden.",
@@ -506,7 +502,6 @@
     },
     "po": {
       "amountLabel": "Bestellbetrag (optional)",
-      "amountPlaceholder": "0.00",
       "numberLabel": "Bestellnummer *",
       "numberPlaceholder": "z. B. PO-2024-12345",
       "requirePurchaseOrder": "Bestellung erforderlich",
@@ -791,6 +786,7 @@
     },
     "pricing": {
       "catalog": "Katalog",
+      "noCatalogPrice": "Kein Katalogpreis in {{currency}} am {{date}}",
       "override": "überschrieben",
       "cost": "Kosten: {{cost}}",
       "costInCurrency": "Kosten in {{currency}}: {{cost}}",
@@ -831,9 +827,6 @@
       "arrears": "Nachträglich (am Ende der Abrechnungsperiode)"
     },
     "title": "Vertragslinie bearbeiten: {{name}}",
-    "validation": {
-      "validRateRequired": "Bitte geben Sie einen gültigen Tarif ein (muss eine nicht-negative Zahl sein)"
-    },
     "values": {
       "unnamedLine": "Unbenannte Linie"
     }
@@ -973,7 +966,6 @@
     "hourlyServicesLabel": "Stunden-Services",
     "hourlyServicesTitle": "Stunden-Services",
     "itemLabel": "Element {{index}}",
-    "moneyPlaceholder": "0.00",
     "minimumBillableTimeLabel": "Minimale abrechenbare Zeit (Minuten)",
     "noFixedItems": "Noch keine Festgebühren-Elemente hinzugefügt. Klicken Sie oben auf \"Element hinzufügen\", um zu beginnen.",
     "noHourlyServices": "Noch keine Stunden-Services hinzugefügt. Klicken Sie oben auf \"Stundenservice hinzufügen\", um zu beginnen.",
@@ -1087,7 +1079,6 @@
       "fields": {
         "customRatePlaceholder": "0.00",
         "duration": "Dauer",
-        "durationPlaceholder": "z. B. 6",
         "effectiveDate": "Gültigkeitsdatum",
         "endDate": "Enddatum",
         "hasEndDate": "Hat Enddatum",
@@ -1619,8 +1610,6 @@
   },
   "bucketOverlay": {
     "includedLabel": "Enthaltene {{units}}",
-    "includedPlaceholderHours": "z. B. 40",
-    "includedPlaceholderUnits": "z. B. 1000",
     "includedTooltip": "Menge an {{units}}, die in jeder Abrechnungsperiode enthalten ist, bevor Überschreitungen anfallen.",
     "overageRateLabel": "Überschreitungstarif",
     "overageRateTooltip": "Gebühr für jede {{unit}} über der enthaltenen Menge hinaus.",
@@ -1826,9 +1815,7 @@
       },
       "modePlaceholder": "Verlängerungsmodus auswählen",
       "noticePeriodLabel": "Kündigungsfrist (Tage)",
-      "noticePeriodPlaceholder": "z. B. 30",
       "termLabel": "Verlängerungszeitraum (Monate)",
-      "termPlaceholder": "z. B. 12",
       "useTenantDefaultsDescription": "Solange dies aktiviert ist, gelten die Mandantenstandards. Wenn Sie den Verlängerungsmodus oder die Kündigungsfrist ändern, wird die Option für diesen Vertrag deaktiviert.",
       "useTenantDefaultsLabel": "Mandanten-Verlängerungsstandards verwenden"
     },
@@ -1886,7 +1873,6 @@
     "baseRate": {
       "hint": "Gesamte wiederkehrende Gebühr für alle festen Services zusammen.",
       "label": "Wiederkehrender Grundtarif",
-      "placeholder": "0.00",
       "hintWithUnits": "Wiederkehrende Gesamtgebühr für die Paketleistungen. Wiederkehrende Plätze/Einheiten werden separat als Menge × Stückpreis abgerechnet und sind nicht Teil dieses Preises."
     },
     "description": "Konfigurieren Sie Services, die in jedem Abrechnungszyklus zu einem festen Tarif abgerechnet werden. Sie können weiterhin Zeiten erfassen, aber die Abrechnung basiert auf diesem Pauschalbetrag.",
@@ -1971,7 +1957,6 @@
       "enterHourlyRate": "Stundensatz eingeben",
       "hourlyRate": "Stundensatz",
       "hourlyRatePerHour": "{{rate}}/Stunde",
-      "hourlyRatePlaceholder": "0.00",
       "hourlyServices": "Stunden-Services",
       "selectServicePlaceholder": "Service auswählen",
       "serviceItem": "Dienst {{index}}",
@@ -1982,13 +1967,11 @@
     },
     "minimumBillableTime": {
       "hint": "z. B. 15 Minuten – jeder Zeiteintrag darunter wird aufgerundet",
-      "label": "Minimale abrechenbare Zeit (Minuten)",
-      "placeholder": "15"
+      "label": "Minimale abrechenbare Zeit (Minuten)"
     },
     "roundUpToNearest": {
       "hint": "z. B. 15 Minuten – Zeiteinträge werden auf das nächste Intervall aufgerundet",
-      "label": "Aufrunden auf (Minuten)",
-      "placeholder": "15"
+      "label": "Aufrunden auf (Minuten)"
     },
     "summary": {
       "labels": {
@@ -2031,7 +2014,6 @@
     "labels": {
       "enterUnitRate": "Einheitstarif eingeben",
       "ratePerUnit": "Tarif pro Einheit",
-      "ratePerUnitPlaceholder": "0.00",
       "ratePerUnitValue": "{{rate}}/{{unit}}",
       "selectServicePlaceholder": "Service auswählen",
       "serviceItem": "Dienst {{index}}",
@@ -2411,8 +2393,7 @@
       "minimumBillableTime": "Minimale abrechenbare Zeit (Minuten)",
       "minimumBillableTimeHelp": "Beispiel: 15 Minuten. Jeder Zeiteintrag unterhalb dieses Schwellenwerts wird aufgerundet.",
       "roundUpToNearest": "Aufrunden auf (Minuten)",
-      "roundUpToNearestHelp": "Beispiel: 15 Minuten. Zeiteinträge werden auf das nächste Intervall aufgerundet.",
-      "defaultIntervalPlaceholder": "15"
+      "roundUpToNearestHelp": "Beispiel: 15 Minuten. Zeiteinträge werden auf das nächste Intervall aufgerundet."
     },
     "fields": {
       "services": "Dienste",
@@ -2831,12 +2812,7 @@
       "overageRate": "Überschreitungssatz",
       "overtime": "Überstunden",
       "placeholders": {
-        "fromServiceTerms": "aus Services",
-        "minimum": "Minimum",
-        "minimumMinutes": "Mindestminuten",
-        "overtimeRate": "Überstundensatz pro Stunde",
-        "roundMinutes": "Minuten runden",
-        "thresholdHours": "Schwellenstunden"
+        "fromServiceTerms": "aus Services"
       },
       "pricingSchedules": "Preispläne",
       "productUnitPrice": "Stückpreis",

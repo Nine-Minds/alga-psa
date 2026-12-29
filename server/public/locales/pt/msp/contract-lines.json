@@ -253,7 +253,6 @@
       }
     },
     "common": {
-      "moneyPlaceholder": "0.00",
       "quantity": "Quantidade"
     },
     "errors": {
@@ -289,7 +288,6 @@
       "hourlyRateSummary": "{{rate}}/hora",
       "minimumBillableTimeHelp": "por exemplo, 15 minutos - qualquer tempo menor que esse será arredondado para cima",
       "minimumBillableTimeLabel": "Tempo mínimo faturável (minutos)",
-      "minutesPlaceholder": "15",
       "recommendBucketLabel": "Recomendar intervalo de horas",
       "roundUpToNearestHelp": "por exemplo, 15 minutos - as entradas de tempo serão arredondadas para o intervalo mais próximo",
       "roundUpToNearestLabel": "Arredondar para o mais próximo (minutos)",
@@ -342,10 +340,6 @@
         "allowRollover": "Permitir que {{units}} não utilizado passe",
         "overageRatePerUnit": "Taxa excedente por {{unit}}",
         "totalInBucket": "Total {{units}} no intervalo"
-      },
-      "placeholders": {
-        "overageRate": "Insira a taxa excedente",
-        "totalHours": "Insira o total de horas"
       },
       "tooltips": {
         "allowRollover": "Se marcada, {{units}} não utilizado de um período poderá ser usado no próximo.",
@@ -444,7 +438,6 @@
         "unitOfMeasure": "Unidade de medida"
       },
       "placeholders": {
-        "minimumUsage": "0",
         "selectUnit": "Selecione a unidade"
       },
       "requiredFieldHint": "Indica um campo obrigatório.",
@@ -595,7 +588,6 @@
         "heading": "Noções básicas de predefinições de linha de contrato",
         "minimumBillableTimeHelp": "por exemplo, 15 minutos - qualquer tempo menor que esse será arredondado para cima",
         "minimumBillableTimeLabel": "Tempo mínimo faturável (minutos)",
-        "minutesPlaceholder": "por exemplo, 15",
         "nameLabel": "Nome predefinido da linha de contrato *",
         "namePlaceholder": "por exemplo Suporte de tempo e materiais",
         "roundUpToNearestHelp": "por exemplo, 15 minutos - as entradas de tempo serão arredondadas para o intervalo mais próximo",
@@ -731,7 +723,6 @@
       },
       "loadingServices": "Carregando serviços...",
       "serviceToAdd": {
-        "enterRatePlaceholder": "Insira a taxa",
         "metadata": "Tipo de serviço: {{type}} | Método: {{method}}",
         "noCurrencyPrice": "Sem preço {{currency}}",
         "rateDetail": "Taxa: {{symbol}}{{amount}}",

@@ -4,7 +4,8 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
-import { Input } from '@alga-psa/ui/components/Input';
+import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { Plus, MoreVertical, HelpCircle } from 'lucide-react';
 import {
   DropdownMenu,
@@ -585,25 +586,15 @@ const planServiceColumns: ColumnDefinition<SimplePlanService>[] = [
                                             currency: contractCurrency,
                                           })}
                                         </span>
-                                        <div className="relative w-28">
-                                          <span className="absolute left-2 top-1/2 -translate-y-1/2 text-muted-foreground text-xs">
-                                            {currencySymbol}
-                                          </span>
-                                          <Input
-                                            id={`fixed-add-product-rate-${service.service_id}`}
-                                            type="text"
-                                            inputMode="decimal"
-                                            value={customRates[service.service_id] ?? ''}
-                                            onChange={(e) => {
-                                              const sanitized = e.target.value.replace(/[^0-9.]/g, '');
-                                              const decimalCount = (sanitized.match(/\\./g) || []).length;
-                                              if (decimalCount <= 1) {
-                                                setCustomRates((prev) => ({ ...prev, [service.service_id!]: sanitized }));
-                                              }
-                                            }}
-                                            className="pl-6 text-sm"
-                                          />
-                                        </div>
+                                        <CurrencyInput
+                                          id={`fixed-add-product-rate-${service.service_id}`}
+                                          currencyCode={contractCurrency}
+                                          min={0}
+                                          size="sm"
+                                          containerClassName="w-28"
+                                          value={textToNumber(customRates[service.service_id])}
+                                          onChange={(rate) => setCustomRates((prev) => ({ ...prev, [service.service_id!]: numberToText(rate) }))}
+                                        />
                                       </div>
                                     )}
                                 </div>
@@ -644,7 +635,7 @@ const planServiceColumns: ColumnDefinition<SimplePlanService>[] = [
           serviceId={selectedService.service_id}
           serviceName={selectedService.service_name || t('contractLineServices.unknownService', { defaultValue: 'Unknown service' })}
           currentQuantity={selectedService.quantity || 1}
-          currencySymbol={selectedService.item_kind === 'product' ? currencySymbol : undefined}
+          currencyCode={selectedService.item_kind === 'product' ? contractCurrency : undefined}
           currentUnitRateCents={
             selectedService.item_kind === 'product' ? (selectedService.custom_rate ?? null) : undefined
           }

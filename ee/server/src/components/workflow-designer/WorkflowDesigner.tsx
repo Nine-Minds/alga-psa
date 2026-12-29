@@ -35,6 +35,8 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { Input } from '@alga-psa/ui/components/Input';
 import ViewSwitcher from '@alga-psa/ui/components/ViewSwitcher';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
@@ -244,8 +246,6 @@ import {
   composeTimeWaitDurationMs,
   decomposeTimeWaitDurationMs,
   formatTimeWaitDuration,
-  formatTimeWaitDurationPart,
-  parseTimeWaitDurationPart,
 } from './timeWaitDuration';
 import { useRouter, useSearchParams } from 'next/navigation';
 
@@ -4286,15 +4286,14 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                   }
                   label={t('designer.propsPanel.paused')}
                 />
-                <Input
+                <NumericInput
                   id="workflow-settings-concurrency"
                   label={t('designer.propsPanel.concurrencyLimit')}
-                  type="number"
-                  value={metadataDraft.concurrencyLimit}
-                  onChange={(event) =>
-                    setMetadataDraft((prev) => (prev ? { ...prev, concurrencyLimit: event.target.value } : prev))
-                  }
                   placeholder={t('designer.propsPanel.unlimited')}
+                  maxDecimals={0}
+                  min={0}
+                  value={textToNumber(metadataDraft.concurrencyLimit)}
+                  onChange={(value) => setMetadataDraft((prev) => (prev ? { ...prev, concurrencyLimit: numberToText(value) } : prev))}
                 />
                 <Switch
                   id="workflow-settings-auto-pause"
@@ -4304,27 +4303,25 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                   }
                   label={t('designer.propsPanel.autoPauseFailureRate')}
                 />
-                <Input
+                <NumericInput
                   id="workflow-settings-failure-threshold"
                   label={t('designer.propsPanel.failureRateThreshold')}
-                  type="number"
-                  value={metadataDraft.failureRateThreshold}
                   disabled={!metadataDraft.autoPauseOnFailure}
-                  onChange={(event) =>
-                    setMetadataDraft((prev) => (prev ? { ...prev, failureRateThreshold: event.target.value } : prev))
-                  }
-                  placeholder="0.5"
+                  maxDecimals={20}
+                  min={0}
+                  max={1}
+                  step={0.1}
+                  value={textToNumber(metadataDraft.failureRateThreshold)}
+                  onChange={(value) => setMetadataDraft((prev) => (prev ? { ...prev, failureRateThreshold: numberToText(value) } : prev))}
                 />
-                <Input
+                <NumericInput
                   id="workflow-settings-failure-min"
                   label={t('designer.propsPanel.minRunsBeforeAutoPause')}
-                  type="number"
-                  value={metadataDraft.failureRateMinRuns}
                   disabled={!metadataDraft.autoPauseOnFailure}
-                  onChange={(event) =>
-                    setMetadataDraft((prev) => (prev ? { ...prev, failureRateMinRuns: event.target.value } : prev))
-                  }
-                  placeholder="10"
+                  maxDecimals={0}
+                  min={0}
+                  value={textToNumber(metadataDraft.failureRateMinRuns)}
+                  onChange={(value) => setMetadataDraft((prev) => (prev ? { ...prev, failureRateMinRuns: numberToText(value) } : prev))}
                 />
                 <Button
                   id="workflow-settings-save"
@@ -4485,13 +4482,13 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                       value={activeDefinition?.name ?? ''}
                       onChange={(event) => handleDefinitionChange({ name: event.target.value })}
                     />
-                    <Input
+                    <NumericInput
                       id="workflow-designer-version"
                       label={t('designer.form.nextVersionLabel', { defaultValue: 'Next version to publish' })}
-                      type="number"
+                      maxDecimals={0}
                       min={1}
                       value={activeDefinition?.version ?? 1}
-                      onChange={(event) => handleDefinitionChange({ version: Number(event.target.value) })}
+                      onChange={(version) => handleDefinitionChange({ version: version ?? 1 })}
                     />
                     <div
                       id="workflow-designer-published-version"
@@ -4826,13 +4823,19 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                                   {getDateTriggerSourceDefinition(dateTrigger.source)?.usesOffset !== false && (<>
                                   <div>
                                     <label htmlFor="workflow-date-offset" className="mb-1 block text-sm font-medium">{t('designer.form.dateOffset', { defaultValue: 'Days' })}</label>
-                                    <Input id="workflow-date-offset" type="number" min={0} max={365} value={Math.abs(dateTrigger.offsetDays)} disabled={!canManage} onChange={(event) => {
-                                      const amount = Math.min(365, Math.max(0, Number(event.target.value) || 0));
+                                    <NumericInput id="workflow-date-offset" disabled={!canManage}
+                                      maxDecimals={0}
+                                      min={0}
+                                      max={365}
+                                      value={Math.abs(dateTrigger.offsetDays)}
+                                      onChange={(days) => {
+                                      const amount = Math.min(365, Math.max(0, days ?? 0));
                                       const direction = amount === 0 ? 'on' : dateOffsetDirection === 'on' ? 'after' : dateOffsetDirection;
                                       if (direction !== dateOffsetDirection) setDateOffsetDirection(direction);
                                       const sign = direction === 'before' ? -1 : direction === 'after' ? 1 : 0;
                                       handleDefinitionChange({ trigger: { ...dateTrigger, offsetDays: sign * amount } });
-                                    }} />
+                                    }}
+                                    />
                                   </div>
                                   <div>
                                     <label htmlFor="workflow-date-direction" className="mb-1 block text-sm font-medium">{t('designer.form.dateDirection', { defaultValue: 'Timing' })}</label>
@@ -7289,14 +7292,14 @@ export const StepConfigPanel: React.FC<{
     });
   }, [onChange, removeInvalidWaitConfigFields, step]);
 
-  const updateTimeWaitDurationPart = useCallback((unit: 'days' | 'hours' | 'minutes' | 'seconds', raw: string) => {
+  const updateTimeWaitDurationPart = useCallback((unit: 'days' | 'hours' | 'minutes' | 'seconds', value: number | undefined) => {
     if (!timeWaitConfig) {
       return;
     }
 
     const nextDurationMs = composeTimeWaitDurationMs({
       ...timeWaitDurationParts,
-      [unit]: parseTimeWaitDurationPart(raw)
+      [unit]: value ?? 0
     });
 
     updateWaitNodeConfig({
@@ -7544,12 +7547,13 @@ export const StepConfigPanel: React.FC<{
               value={feStep.itemVar}
               onChange={(event) => onChange({ ...feStep, itemVar: event.target.value })}
             />
-            <Input
+            <NumericInput
               id={`foreach-concurrency-${step.id}`}
               label={t('designer.stepConfig.concurrency')}
-              type="number"
+              maxDecimals={0}
+              min={1}
               value={feStep.concurrency ?? 1}
-              onChange={(event) => onChange({ ...feStep, concurrency: Number(event.target.value) })}
+              onChange={(concurrency) => onChange({ ...feStep, concurrency: concurrency ?? 1 })}
             />
             <CustomSelect
               id={`foreach-onitemerror-${step.id}`}
@@ -7587,12 +7591,13 @@ export const StepConfigPanel: React.FC<{
               value={cwStep.workflowId}
               onChange={(event) => onChange({ ...cwStep, workflowId: event.target.value })}
             />
-            <Input
+            <NumericInput
               id={`call-workflow-version-${step.id}`}
               label={t('designer.stepConfig.workflowVersion')}
-              type="number"
+              maxDecimals={0}
+              min={1}
               value={cwStep.workflowVersion}
-              onChange={(event) => onChange({ ...cwStep, workflowVersion: Number(event.target.value) })}
+              onChange={(workflowVersion) => onChange({ ...cwStep, workflowVersion: workflowVersion ?? 1 })}
             />
             <MappingExprEditor
               idPrefix={`call-workflow-input-${step.id}`}
@@ -7783,13 +7788,13 @@ export const StepConfigPanel: React.FC<{
                           disabled={!editable}
                         />
                       ) : fieldMeta?.type === 'number' && !expectsArray ? (
-                        <Input
+                        <NumericInput
                           id={`event-wait-filter-value-${step.id}-${index}`}
                           label={t('designer.stepConfig.value')}
-                          type="number"
-                          value={valueAsString}
                           disabled={!editable}
-                          onChange={(event) => updateEventFilterClause(index, { value: Number(event.target.value) })}
+                          maxDecimals={20}
+                          value={textToNumber(valueAsString)}
+                          onChange={(value) => updateEventFilterClause(index, { value: value ?? '' })}
                         />
                       ) : (
                         <Input
@@ -7820,19 +7825,14 @@ export const StepConfigPanel: React.FC<{
             })}
           </div>
 
-          <Input
+          <NumericInput
             id={`event-wait-timeout-${step.id}`}
             label={t('designer.stepConfig.timeoutMs', { defaultValue: 'Timeout (ms)' })}
-            type="number"
-            value={typeof eventWaitConfig.timeoutMs === 'number' ? eventWaitConfig.timeoutMs : ''}
             disabled={!editable}
-            onChange={(event) => {
-              const raw = event.target.value.trim();
-              updateWaitNodeConfig({
-                ...eventWaitConfig,
-                timeoutMs: raw ? Number(raw) : undefined
-              });
-            }}
+            maxDecimals={0}
+            min={1}
+            value={typeof eventWaitConfig.timeoutMs === 'number' ? eventWaitConfig.timeoutMs : undefined}
+            onChange={(timeoutMs) => updateWaitNodeConfig({ ...eventWaitConfig, timeoutMs })}
           />
 
           <MappingExprEditor
@@ -7875,37 +7875,41 @@ export const StepConfigPanel: React.FC<{
               <div className="space-y-2">
                 <Label>{t('designer.stepConfig.duration', { defaultValue: 'Duration' })}</Label>
                 <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-                  <Input
+                  <NumericInput
                     id={`time-wait-duration-days-${step.id}`}
                     label={t('designer.stepConfig.days')}
-                    type="number"
-                    value={formatTimeWaitDurationPart(timeWaitDurationParts.days)}
                     disabled={!editable}
-                    onChange={(event) => updateTimeWaitDurationPart('days', event.target.value)}
+                    maxDecimals={0}
+                    min={0}
+                    value={timeWaitDurationParts.days || undefined}
+                    onChange={(value) => updateTimeWaitDurationPart('days', value)}
                   />
-                  <Input
+                  <NumericInput
                     id={`time-wait-duration-hours-${step.id}`}
                     label={t('designer.stepConfig.hours')}
-                    type="number"
-                    value={formatTimeWaitDurationPart(timeWaitDurationParts.hours)}
                     disabled={!editable}
-                    onChange={(event) => updateTimeWaitDurationPart('hours', event.target.value)}
+                    maxDecimals={0}
+                    min={0}
+                    value={timeWaitDurationParts.hours || undefined}
+                    onChange={(value) => updateTimeWaitDurationPart('hours', value)}
                   />
-                  <Input
+                  <NumericInput
                     id={`time-wait-duration-minutes-${step.id}`}
                     label={t('designer.stepConfig.minutes')}
-                    type="number"
-                    value={formatTimeWaitDurationPart(timeWaitDurationParts.minutes)}
                     disabled={!editable}
-                    onChange={(event) => updateTimeWaitDurationPart('minutes', event.target.value)}
+                    maxDecimals={0}
+                    min={0}
+                    value={timeWaitDurationParts.minutes || undefined}
+                    onChange={(value) => updateTimeWaitDurationPart('minutes', value)}
                   />
-                  <Input
+                  <NumericInput
                     id={`time-wait-duration-seconds-${step.id}`}
                     label={t('designer.stepConfig.seconds')}
-                    type="number"
-                    value={formatTimeWaitDurationPart(timeWaitDurationParts.seconds)}
                     disabled={!editable}
-                    onChange={(event) => updateTimeWaitDurationPart('seconds', event.target.value)}
+                    maxDecimals={0}
+                    min={0}
+                    value={timeWaitDurationParts.seconds || undefined}
+                    onChange={(value) => updateTimeWaitDurationPart('seconds', value)}
                   />
                 </div>
                 <p className="text-xs text-[rgb(var(--color-text-500))]">
@@ -8277,13 +8281,13 @@ const SchemaForm: React.FC<{
     if (propType === 'number' || propType === 'integer') {
       return (
         <div key={key}>
-          <Input
+          <NumericInput
             id={`config-${stepId}-${key}`}
             label={meta.label}
-            type="number"
-            value={(configValue[key] as number) ?? 0}
             disabled={disabled}
-            onChange={(event) => updateValue(key, Number(event.target.value))}
+            maxDecimals={propType === 'integer' ? 0 : 20}
+            value={(configValue[key] ?? undefined) as number | undefined}
+            onChange={(next) => updateValue(key, next ?? resolvedProp.default)}
           />
           {fieldDescription && <div className="text-xs text-gray-500 mt-1">{fieldDescription}</div>}
         </div>

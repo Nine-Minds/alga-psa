@@ -449,16 +449,13 @@
       },
       "fields": {
         "minAmount": {
-          "label": "Minimibelopp *",
-          "placeholder": "T.ex. 0"
+          "label": "Minimibelopp *"
         },
         "maxAmount": {
-          "label": "Maximibelopp (lämna tomt för ingen gräns)",
-          "placeholder": "T.ex. 10000 eller tomt"
+          "label": "Maximibelopp (lämna tomt för ingen gräns)"
         },
         "rate": {
-          "label": "Skattesats (%) *",
-          "placeholder": "T.ex. 10"
+          "label": "Skattesats (%) *"
         }
       },
       "actions": {
@@ -512,12 +509,10 @@
           "placeholder": "T.ex. federal skatt, delstatsskatt"
         },
         "rate": {
-          "label": "Skattesats (%) *",
-          "placeholder": "T.ex. 10"
+          "label": "Skattesats (%) *"
         },
         "sequence": {
-          "label": "Ordning *",
-          "placeholder": "T.ex. 1"
+          "label": "Ordning *"
         },
         "compound": {
           "label": "Skatt på skatt",
@@ -685,7 +680,6 @@
       },
       "displayOrder": {
         "label": "Visningsordning",
-        "placeholder": "Ange visningsordning",
         "help": "Styr i vilken ordning tjänstekategorier visas i rullgardinsmenyer på hela plattformen. Lägre nummer visas först."
       }
     },
@@ -753,7 +747,6 @@
       },
       "displayOrder": {
         "label": "Visningsordning *",
-        "placeholder": "T.ex. 1, 2, 3…",
         "help": "Styr i vilken ordning tjänstetyper visas i rullgardinsmenyer på hela plattformen. Lägre nummer visas först.",
         "usedOrders": "Använda ordningsnummer: {{orders}}"
       }
@@ -836,8 +829,7 @@
         "primaryRateHelp": "Priset i den första valutan är det primära priset.",
         "multiCurrencyHelp": "Lägg till priser i flera valutor. Priset i den första valutan är det primära priset.",
         "placeholders": {
-          "currency": "Valuta",
-          "rate": "0,00"
+          "currency": "Valuta"
         },
         "rateType": {
           "monthly": "Månadsvis",
@@ -861,12 +853,10 @@
         "placeholder": "SKU"
       },
       "inventoryCount": {
-        "label": "Lagerantal",
-        "placeholder": "Lagerantal"
+        "label": "Lagerantal"
       },
       "seatLimit": {
-        "label": "Maximalt antal användarplatser",
-        "placeholder": "Maximalt antal användarplatser"
+        "label": "Maximalt antal användarplatser"
       },
       "licenseTerm": {
         "label": "Licensperiod",
@@ -1053,8 +1043,7 @@
         "label": "Prissättning *",
         "help": "Lägg till priser i flera valutor. Priset i den första valutan är det primära priset.",
         "placeholders": {
-          "currency": "Valuta",
-          "rate": "0,00"
+          "currency": "Valuta"
         },
         "rateType": {
           "monthly": "Månadsvis",
@@ -1081,12 +1070,10 @@
         "placeholder": "SKU"
       },
       "inventoryCount": {
-        "label": "Lagerantal",
-        "placeholder": "Lagerantal"
+        "label": "Lagerantal"
       },
       "seatLimit": {
-        "label": "Maximalt antal användarplatser",
-        "placeholder": "Maximalt antal användarplatser"
+        "label": "Maximalt antal användarplatser"
       },
       "licenseTerm": {
         "label": "Licensperiod",
@@ -1150,8 +1137,7 @@
         "label": "Tillverkare"
       },
       "cost": {
-        "label": "Kostnad",
-        "placeholder": "0,00"
+        "label": "Kostnad"
       },
       "billingMethod": {
         "label": "Debiteringsmetod"
@@ -1163,8 +1149,7 @@
           "rate": "Pris"
         },
         "placeholders": {
-          "currency": "Valuta",
-          "rate": "0,00"
+          "currency": "Valuta"
         }
       },
       "taxRate": {
@@ -1494,8 +1479,7 @@
       },
       "initialValue": {
         "label": "Startvärde",
-        "help": "Ange startnumret för nummerföljden. Det kan bara anges en gång.",
-        "placeholder": "Ange värde"
+        "help": "Ange startnumret för nummerföljden. Det kan bara anges en gång."
       },
       "lastUsedNumber": {
         "label": "Senast använda nummer",

@@ -181,7 +181,6 @@
       "expirationDate": "Data wygaśnięcia (opcjonalnie)"
     },
     "placeholders": {
-      "amount": "Wprowadź kwotę",
       "description": "Powód przyznania kredytu",
       "expirationDate": "Wybierz datę wygaśnięcia"
     },
