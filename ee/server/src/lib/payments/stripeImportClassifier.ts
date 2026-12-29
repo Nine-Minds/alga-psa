@@ -1,5 +1,7 @@
+import { supportsStripeAchCurrency, type StripeAchEvidence } from './stripeAchEligibility';
+
 /**
- * Pure classifier for the Stripe customer / saved-card import.
+ * Pure classifier for the Stripe customer / saved payment method import.
  *
  * This is the ONLY place the import rules live. The dry-run preview is this
  * function's output, and the executor applies exactly that output. Nothing in
@@ -29,6 +31,14 @@ export interface StripePaymentMethodSnapshot {
     expMonth: number;
     expYear: number;
     fingerprint: string | null;
+  };
+  bank?: {
+    customerId: string | null;
+    name: string | null;
+    last4: string | null;
+    accountType: string | null;
+    fingerprint: string | null;
+    evidence: StripeAchEvidence;
   };
   allowRedisplay?: string | null;
   metadata: Record<string, string>;
@@ -65,6 +75,8 @@ export interface AlgaPaymentMethodState {
   isDefault: boolean;
   isDeleted: boolean;
   status: string;
+  type?: string;
+  mandateId?: string | null;
 }
 
 export interface AlgaState {
@@ -79,7 +91,7 @@ export interface AlgaState {
 }
 
 export type RowAction = 'adopt' | 'already-imported' | 'conflict' | 'skip';
-export type CardAction = 'import' | 'already-imported' | 'conflict' | 'skip';
+export type MethodAction = 'import' | 'already-imported' | 'conflict' | 'skip';
 
 export type RowReason =
   | 'invalid-customer-id'
@@ -95,26 +107,30 @@ export type RowReason =
   | 'customer-metadata-owned-by-other'
   | 'profile-mapped-to-other-customer';
 
-export type CardReason = 'unsupported-method' | 'expired-card' | 'card-claimed-elsewhere';
+export type MethodReason = 'unsupported-method' | 'expired-card' | 'method-claimed-elsewhere'
+  | 'bank-authorization-update-required' | NonNullable<StripeAchEvidence['reason']>;
 
-export type RowWarning = 'no-cards' | 'customer-currency-mismatch' | 'no-importable-card';
+export type RowWarning = 'no-payment-methods' | 'customer-currency-mismatch' | 'no-importable-method';
 
-export interface CardPlan {
+export interface MethodPlan {
   externalPaymentMethodId: string;
-  action: CardAction;
-  reason?: CardReason;
+  action: MethodAction;
+  reason?: MethodReason;
   type: string;
   brand: string | null;
   last4: string | null;
   expMonth: string | null;
   expYear: string | null;
   fingerprint: string | null;
-  /** The importable card that will become (or already is) the profile default via this import. */
+  /** The importable payment method that will become (or already is) the profile default via this import. */
   setAsDefault: boolean;
   /** Imported, but nothing proves it was saved for off-session use: expect SCA challenges. */
   scaRisk: boolean;
   allowRedisplay: string | null;
   needsMetadataStamp: boolean;
+  bankName?: string | null;
+  bank?: StripePaymentMethodSnapshot['bank'];
+  usdRequiredForAutopay?: boolean;
 }
 
 export interface RowPlan {
@@ -136,8 +152,8 @@ export interface RowPlan {
   needsCustomerStamp: boolean;
   /** Step 2 of adoption: client_payment_customers row still needs writing. */
   needsMapping: boolean;
-  cards: CardPlan[];
-  /** Stripe pm_ id of the card enrollment would use (new default, or the profile's existing usable default). */
+  methods: MethodPlan[];
+  /** Stripe pm_ id of the payment method enrollment would use (new default, or the profile's existing usable default). */
   enrollmentExternalPaymentMethodId: string | null;
   alreadyEnrolled: boolean;
   /** An operator may attest and enroll this row. */
@@ -178,7 +194,7 @@ function emptyRow(row: ImportInputRow, partial: Partial<RowPlan>): RowPlan {
   return {
     rowId: row.rowId, clientId: row.clientId, billingProfileId: row.billingProfileId, customerId: row.customerId,
     source: row.source ?? 'mapping', action: 'skip', warnings: [], currency: null, customerEmail: null, customerName: null, clientName: null, profileName: null,
-    needsCustomerStamp: false, needsMapping: false, cards: [], enrollmentExternalPaymentMethodId: null,
+    needsCustomerStamp: false, needsMapping: false, methods: [], enrollmentExternalPaymentMethodId: null,
     alreadyEnrolled: false, enrollable: false, ...partial,
   };
 }
@@ -245,76 +261,90 @@ export function classifyImport(input: {
     const warnings: RowWarning[] = [];
     if (customer.currency && customer.currency.toLowerCase() !== profile.currency.toLowerCase()) warnings.push('customer-currency-mismatch');
 
-    // --- cards -------------------------------------------------------------
     const profileMethods = alga.paymentMethods.filter((method) => method.billingProfileId === row.billingProfileId &&
       method.clientId === row.clientId && !method.isDeleted);
     const existingDefault = profileMethods.find((method) => method.isDefault);
     const methodByExternal = new Map(alga.paymentMethods.map((method) => [method.externalPaymentMethodId, method]));
-
-    const cards: CardPlan[] = [];
-    const importable: StripePaymentMethodSnapshot[] = [];
+    const usd = supportsStripeAchCurrency(profile.currency);
+    const methods: MethodPlan[] = [];
     const sorted = [...customer.paymentMethods].sort((a, b) => b.created - a.created || a.id.localeCompare(b.id));
     for (const method of sorted) {
       const stamped = metadataMatches(method.metadata, alga.tenantId, row.clientId, row.billingProfileId);
+      const bank = method.type === 'us_bank_account' ? method.bank : undefined;
       const common = {
         externalPaymentMethodId: method.id, type: method.type,
-        brand: method.card?.brand ?? null, last4: method.card?.last4 ?? null,
+        brand: method.card?.brand ?? null, last4: method.card?.last4 ?? bank?.last4 ?? null,
         expMonth: method.card ? String(method.card.expMonth) : null, expYear: method.card ? String(method.card.expYear) : null,
-        fingerprint: method.card?.fingerprint ?? null, setAsDefault: false, scaRisk: false,
+        fingerprint: method.card?.fingerprint ?? bank?.fingerprint ?? null, setAsDefault: false, scaRisk: false,
         allowRedisplay: method.allowRedisplay ?? null, needsMetadataStamp: false,
+        ...(bank ? { bank, bankName: bank.name, usdRequiredForAutopay: !usd } : {}),
       };
-      if (method.type !== 'card' || !method.card) {
-        cards.push({ ...common, action: 'skip', reason: 'unsupported-method' });
+      if (!bank && (method.type !== 'card' || !method.card)) {
+        methods.push({ ...common, action: 'skip', reason: method.type === 'us_bank_account' ? 'bank-verification-unproven' : 'unsupported-method' });
         continue;
       }
       const existing = methodByExternal.get(method.id);
-      if (existing && !existing.isDeleted && (existing.clientId !== row.clientId || existing.billingProfileId !== row.billingProfileId)) {
-        cards.push({ ...common, action: 'conflict', reason: 'card-claimed-elsewhere' });
+      const differentOwner = existing && (existing.clientId !== row.clientId || existing.billingProfileId !== row.billingProfileId);
+      if ((differentOwner && (bank || !existing.isDeleted))
+        || (bank && metadataClaimedByOther(method.metadata, alga.tenantId, row.clientId, row.billingProfileId))) {
+        methods.push({ ...common, action: 'conflict', reason: 'method-claimed-elsewhere' });
         continue;
       }
-      // A card the SCA fallback parked in requires_update stays parked: a re-run must not re-activate it.
+      if (bank) {
+        if (bank.customerId !== customer.id && !(bank.customerId === null && bank.evidence.verification === 'pending')) {
+          methods.push({ ...common, action: 'skip', reason: 'bank-not-attached' });
+          continue;
+        }
+        if (bank.evidence.verification !== 'verified' || !bank.last4 || !bank.evidence.authorization) {
+          methods.push({ ...common, action: 'skip', reason: bank.evidence.reason ?? 'bank-verification-unproven' });
+          continue;
+        }
+        if (existing && (existing.status !== 'active' || existing.isDeleted
+          || existing.mandateId !== bank.evidence.authorization.mandateId)) {
+          methods.push({ ...common, action: 'skip', reason: 'bank-authorization-update-required' });
+          continue;
+        }
+      }
+      const scaRisk = !bank && !method.offSessionEvidence;
       if (existing && !existing.isDeleted) {
-        cards.push({ ...common, action: 'already-imported', needsMetadataStamp: !stamped, scaRisk: !method.offSessionEvidence });
+        methods.push({ ...common, action: 'already-imported', needsMetadataStamp: !stamped, scaRisk });
         continue;
       }
-      if (isExpired(method.card, alga.now)) {
-        cards.push({ ...common, action: 'skip', reason: 'expired-card' });
+      if (method.card && isExpired(method.card, alga.now)) {
+        methods.push({ ...common, action: 'skip', reason: 'expired-card' });
         continue;
       }
-      importable.push(method);
-      cards.push({ ...common, action: 'import', needsMetadataStamp: !stamped, scaRisk: !method.offSessionEvidence });
+      methods.push({ ...common, action: 'import', needsMetadataStamp: !stamped, scaRisk });
     }
 
-    // Default selection: never displace an existing default. Otherwise prefer the
-    // customer's own invoice default, then the newest card.
+    const candidates = methods.filter((method) => !method.usdRequiredForAutopay && (method.action === 'import' || method.action === 'already-imported'));
+    // Keep the profile's local default. For an unconfigured profile, use the
+    // Stripe customer default if eligible, then the newest eligible method.
     let defaultExternalId: string | null = null;
     if (!existingDefault) {
-      const candidates = cards.filter((card) => card.action === 'import' || card.action === 'already-imported');
-      const preferred = candidates.find((card) => card.externalPaymentMethodId === customer.defaultPaymentMethodId) ?? candidates[0];
+      const preferred = candidates.find((method) => method.externalPaymentMethodId === customer.defaultPaymentMethodId) ?? candidates[0];
       if (preferred) {
         defaultExternalId = preferred.externalPaymentMethodId;
         preferred.setAsDefault = true;
       }
     }
+    const existingDefaultUsable = existingDefault?.status === 'active'
+      && (existingDefault.type !== 'bank_account' || candidates.some((method) => method.externalPaymentMethodId === existingDefault.externalPaymentMethodId));
+    const enrollmentExternalPaymentMethodId = defaultExternalId ?? (existingDefaultUsable ? existingDefault.externalPaymentMethodId : null);
 
-    const existingDefaultUsable = existingDefault
-      ? alga.paymentMethods.find((method) => method.paymentMethodId === existingDefault.paymentMethodId && method.status === 'active')
-      : undefined;
-    const enrollmentExternalPaymentMethodId = defaultExternalId ?? existingDefaultUsable?.externalPaymentMethodId ?? null;
-
-    if (customer.paymentMethods.length === 0) warnings.push('no-cards');
-    else if (cards.every((card) => card.action === 'skip' || card.action === 'conflict')) warnings.push('no-importable-card');
+    if (customer.paymentMethods.length === 0) warnings.push('no-payment-methods');
+    else if (methods.every((method) => method.action === 'skip' || method.action === 'conflict')) warnings.push('no-importable-method');
 
     const needsCustomerStamp = !metadataMatches(customer.metadata, alga.tenantId, row.clientId, row.billingProfileId);
     const needsMapping = !profileMapping;
-    const pendingCards = cards.some((card) => card.action === 'import' || (card.action === 'already-imported' && card.needsMetadataStamp));
-    const pending = needsCustomerStamp || needsMapping || pendingCards || defaultExternalId !== null;
+    const pendingMethods = methods.some((method) => method.action === 'import' || (method.action === 'already-imported' && method.needsMetadataStamp));
+    const pending = needsCustomerStamp || needsMapping || pendingMethods || defaultExternalId !== null;
     const alreadyEnrolled = alga.enrolledProfileIds.includes(row.billingProfileId);
 
     return {
       rowId: row.rowId, clientId: row.clientId, billingProfileId: row.billingProfileId, customerId: row.customerId,
       source: row.source ?? 'mapping', action: pending ? 'adopt' : 'already-imported', warnings, ...base,
-      needsCustomerStamp, needsMapping, cards, enrollmentExternalPaymentMethodId, alreadyEnrolled,
+      needsCustomerStamp, needsMapping, methods, enrollmentExternalPaymentMethodId, alreadyEnrolled,
       enrollable: !alreadyEnrolled && enrollmentExternalPaymentMethodId !== null,
     };
   });

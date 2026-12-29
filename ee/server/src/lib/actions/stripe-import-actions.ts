@@ -1,7 +1,7 @@
 'use server';
 
 /**
- * Server actions for importing existing Stripe customers and their saved cards (EE).
+ * Server actions for importing existing Stripe customers and their saved payment methods (EE).
  *
  * preview -> (operator review + per-row attestation) -> execute. Execute re-classifies server-side and
  * refuses to run unless the result is identical to the plan the operator previewed.
@@ -43,7 +43,10 @@ export const previewStripeImportAction = withAuth(async (
     const service = await StripeCustomerImportService.create(tenant);
     const rows = resolveImportRows(input.rows, (await service.loadAlgaState()).profiles);
     const plan = await service.preview(rows);
-    return { success: true, data: { plan, digest: computePlanDigest(plan) } };
+    const digest = computePlanDigest(plan);
+    const displayPlan = { rows: plan.rows.map(row => ({ ...row, methods: row.methods.map(({ bank, ...method }) =>
+      bank ? { ...method, fingerprint: null } : method) })) };
+    return { success: true, data: { plan: displayPlan, digest } };
   } catch (error) {
     return { success: false, error: error instanceof Error ? error.message : 'Failed to preview import' };
   }

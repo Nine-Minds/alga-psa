@@ -62,7 +62,7 @@ describe('Stripe customer card imports on Citus', () => {
 
     const results = await new StripeCustomerImportService(TENANT, db, gateway).execute(plan);
 
-    expect(results).toMatchObject([{ status: 'imported', cardsImported: 1 }]);
+    expect(results).toMatchObject([{ status: 'imported', methodsImported: 1 }]);
     expect(gateway.updateCustomerMetadata).toHaveBeenCalledWith(CUSTOMER, STAMP, expect.any(String));
     expect(gateway.updateSavedPaymentMethodMetadata).toHaveBeenCalledWith(PAYMENT_METHOD, STAMP);
 

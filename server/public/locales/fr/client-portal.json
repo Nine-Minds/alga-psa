@@ -3,6 +3,7 @@
     "paymentMethods": "Moyens de paiement et prélèvement automatique"
   },
   "invoice": {
+    "bankPaymentPending": "Paiement bancaire en cours de traitement",
     "autopayWillCharge": "Sera débité le {{date}} sur {{brand}} •••• {{last4}}",
     "algapayApproved": "Prélèvement automatique approuvé pour cette facture.",
     "algapayApproveFailed": "Impossible d’approuver le prélèvement automatique. Veuillez réessayer.",
@@ -611,6 +612,13 @@
       }
     },
     "billing": {
+      "bankAccount": "Compte bancaire américain",
+      "bankVerification": {
+        "pending": "Vérification en attente",
+        "expired": "Vérification expirée",
+        "update": "Mettre à jour ou renouveler l’autorisation",
+        "usdOnly": "Le prélèvement automatique nécessite une facturation en USD"
+      },
       "loadError": "Échec du chargement des données de facturation",
       "addPaymentError": "Échec de l'ajout du moyen de paiement",
       "removePaymentError": "Échec de la suppression du moyen de paiement",
@@ -629,6 +637,7 @@
         "paysFor": "Paie pour {{profile}}"
       },
       "actions": {
+        "addBankAccount": "Ajouter un compte bancaire américain",
         "setDefault": "Définir par défaut",
         "remove": "Retirer",
         "addPaymentMethod": "Ajouter une méthode de paiement",
@@ -640,6 +649,9 @@
         "error": "Nous n'avons pas pu enregistrer la carte. Veuillez réessayer."
       },
       "autopay": {
+        "bankConsent": "J'autorise des prélèvements bancaires récurrents pour les factures finalisées.",
+        "changeBankAccount": "Utiliser ce compte bancaire pour le prélèvement automatique",
+        "noPaymentMethods": "Ajoutez un moyen de paiement admissible pour activer le prélèvement automatique.",
         "title": "Moyens de paiement et prélèvement automatique",
         "loading": "Chargement des moyens de paiement…",
         "profileUnavailable": "Les moyens de paiement et les paramètres de prélèvement automatique ne sont pas disponibles pour ce profil de facturation.",
@@ -665,7 +677,8 @@
         "notPayable": "Cette facture ne peut plus être payée avec ce lien. Elle est peut-être déjà payée ou n'accepte plus le paiement en ligne.",
         "unavailable": "Nous n'avons pas pu ouvrir la page de paiement pour le moment. Veuillez réessayer dans quelques minutes.",
         "viewInPortal": "Voir la facture dans le portail client",
-        "contactProvider": "Veuillez contacter votre fournisseur de facturation pour obtenir un nouveau lien."
+        "contactProvider": "Veuillez contacter votre fournisseur de facturation pour obtenir un nouveau lien.",
+        "paymentPending": "Un paiement bancaire est déjà en cours de traitement pour cette facture."
       },
       "fields": {
         "cardNumber": "Numéro de carte",
@@ -745,6 +758,11 @@
           "finalizationSummary": "À la finalisation (préavis de {{days}} j)"
         },
         "loadError": "Impossible de charger les paramètres de paiement AlgaPay."
+      },
+      "bankSetup": {
+        "pending": "Consultez l’e-mail envoyé par Stripe pour terminer la vérification de votre compte bancaire.",
+        "verified": "Compte bancaire vérifié et enregistré.",
+        "unavailable": "Votre compte bancaire n’est pas disponible pour le paiement automatique. Vérifiez-le ou ajoutez à nouveau un compte bancaire."
       }
     }
   },

@@ -32,17 +32,17 @@ describe('classifyImport', () => {
   it('adopts a customer with cards and no subscriptions, stamping and defaulting', () => {
     const { rows } = classifyImport({ rows: [row('r', 'c1', 'p1', 'cus_1')], customers: [customer('cus_1')], alga: alga() });
     expect(rows[0]).toMatchObject({ action: 'adopt', needsCustomerStamp: true, needsMapping: true, enrollable: true, enrollmentExternalPaymentMethodId: 'pm_1' });
-    expect(rows[0].cards[0]).toMatchObject({ action: 'import', setAsDefault: true, expMonth: '12', expYear: '2030', scaRisk: false });
+    expect(rows[0].methods[0]).toMatchObject({ action: 'import', setAsDefault: true, expMonth: '12', expYear: '2030', scaRisk: false });
   });
 
   it('prefers the Stripe invoice default, otherwise the newest card, and never displaces an existing default', () => {
     const cust = customer('cus_1', { defaultPaymentMethodId: 'pm_old', paymentMethods: [pm('pm_new', { created: 300 }), pm('pm_old', { created: 100 })] });
-    expect(classifyImport({ rows: [row('r', 'c1', 'p1', 'cus_1')], customers: [cust], alga: alga() }).rows[0].cards.find((c) => c.setAsDefault)?.externalPaymentMethodId).toBe('pm_old');
+    expect(classifyImport({ rows: [row('r', 'c1', 'p1', 'cus_1')], customers: [cust], alga: alga() }).rows[0].methods.find((c) => c.setAsDefault)?.externalPaymentMethodId).toBe('pm_old');
     const noPref = { ...cust, defaultPaymentMethodId: null };
-    expect(classifyImport({ rows: [row('r', 'c1', 'p1', 'cus_1')], customers: [noPref], alga: alga() }).rows[0].cards.find((c) => c.setAsDefault)?.externalPaymentMethodId).toBe('pm_new');
+    expect(classifyImport({ rows: [row('r', 'c1', 'p1', 'cus_1')], customers: [noPref], alga: alga() }).rows[0].methods.find((c) => c.setAsDefault)?.externalPaymentMethodId).toBe('pm_new');
     const withDefault = alga({ paymentMethods: [{ paymentMethodId: 'x', externalPaymentMethodId: 'pm_existing', clientId: 'c1', billingProfileId: 'p1', isDefault: true, isDeleted: false, status: 'active' }] });
     const plan = classifyImport({ rows: [row('r', 'c1', 'p1', 'cus_1')], customers: [cust], alga: withDefault }).rows[0];
-    expect(plan.cards.some((c) => c.setAsDefault)).toBe(false);
+    expect(plan.methods.some((c) => c.setAsDefault)).toBe(false);
     expect(plan.enrollmentExternalPaymentMethodId).toBe('pm_existing');
   });
 
@@ -55,7 +55,7 @@ describe('classifyImport', () => {
     });
     const plan = classifyImport({ rows: [row('r', 'c1', 'p1', 'cus_1')], customers: [cust], alga: state }).rows[0];
     expect(plan.action).toBe('already-imported');
-    expect(plan.cards[0].action).toBe('already-imported');
+    expect(plan.methods[0].action).toBe('already-imported');
     expect(plan.needsCustomerStamp || plan.needsMapping).toBe(false);
   });
 
@@ -73,7 +73,7 @@ describe('classifyImport', () => {
     }).rows[0];
 
     expect(plan).toMatchObject({ action: 'adopt', needsCustomerStamp: false, needsMapping: true });
-    expect(plan.cards[0]).toMatchObject({ action: 'import', needsMetadataStamp: false });
+    expect(plan.methods[0]).toMatchObject({ action: 'import', needsMetadataStamp: false });
   });
 
   it('does not re-activate a card parked in requires_update', () => {
@@ -83,7 +83,7 @@ describe('classifyImport', () => {
       paymentMethods: [{ paymentMethodId: 'x', externalPaymentMethodId: 'pm_1', clientId: 'c1', billingProfileId: 'p1', isDefault: true, isDeleted: false, status: 'requires_update' }],
     });
     const plan = classifyImport({ rows: [row('r', 'c1', 'p1', 'cus_1')], customers: [customer('cus_1', { metadata: stamped, paymentMethods: [pm('pm_1', { metadata: stamped })] })], alga: state }).rows[0];
-    expect(plan.cards[0].action).toBe('already-imported');
+    expect(plan.methods[0].action).toBe('already-imported');
     expect(plan.action).toBe('already-imported');
     expect(plan.enrollable).toBe(false); // a parked card is not a chargeable enrollment target
   });
@@ -118,21 +118,21 @@ describe('classifyImport', () => {
   it('skips non-card payment methods visibly with unsupported-method, never dropping them', () => {
     const cust = customer('cus_1', { paymentMethods: [pm('pm_1'), { id: 'pm_bank', type: 'us_bank_account', created: 1, metadata: {}, offSessionEvidence: false }] });
     const plan = classifyImport({ rows: [row('r', 'c1', 'p1', 'cus_1')], customers: [cust], alga: alga() }).rows[0];
-    expect(plan.cards).toHaveLength(2);
-    expect(plan.cards.find((c) => c.externalPaymentMethodId === 'pm_bank')).toMatchObject({ action: 'skip', reason: 'unsupported-method' });
+    expect(plan.methods).toHaveLength(2);
+    expect(plan.methods.find((c) => c.externalPaymentMethodId === 'pm_bank')).toMatchObject({ action: 'skip', reason: 'bank-verification-unproven' });
   });
 
   it('skips expired cards visibly', () => {
     const cust = customer('cus_1', { paymentMethods: [pm('pm_1', { card: { brand: 'visa', last4: '1111', expMonth: 9, expYear: 2026, fingerprint: null } })] });
     const plan = classifyImport({ rows: [row('r', 'c1', 'p1', 'cus_1')], customers: [cust], alga: alga() }).rows[0];
-    expect(plan.cards[0]).toMatchObject({ action: 'skip', reason: 'expired-card' });
+    expect(plan.methods[0]).toMatchObject({ action: 'skip', reason: 'expired-card' });
     expect(plan.enrollable).toBe(false);
-    expect(plan.warnings).toContain('no-importable-card');
+    expect(plan.warnings).toContain('no-importable-method');
   });
 
   it('flags SCA risk on imported cards without off-session evidence but still imports them', () => {
     const cust = customer('cus_1', { paymentMethods: [pm('pm_1', { offSessionEvidence: false })] });
-    const card = classifyImport({ rows: [row('r', 'c1', 'p1', 'cus_1')], customers: [cust], alga: alga() }).rows[0].cards[0];
+    const card = classifyImport({ rows: [row('r', 'c1', 'p1', 'cus_1')], customers: [cust], alga: alga() }).rows[0].methods[0];
     expect(card).toMatchObject({ action: 'import', scaRisk: true });
   });
 
@@ -159,7 +159,7 @@ describe('classifyImport', () => {
   it('adopts a customer with no cards (mapping only)', () => {
     const plan = classifyImport({ rows: [row('r', 'c1', 'p1', 'cus_1')], customers: [customer('cus_1', { paymentMethods: [] })], alga: alga() }).rows[0];
     expect(plan).toMatchObject({ action: 'adopt', enrollable: false });
-    expect(plan.warnings).toContain('no-cards');
+    expect(plan.warnings).toContain('no-payment-methods');
   });
 
   it('does not offer enrollment when already enrolled', () => {
@@ -221,5 +221,56 @@ describe('import helpers', () => {
     expect(shouldParkPaymentMethod(undefined, undefined, false, true)).toBe(true);
     expect(shouldParkPaymentMethod('card_declined', 'insufficient_funds')).toBe(false);
     expect(shouldParkPaymentMethod('card_declined', 'stolen_card', true)).toBe(true);
+  });
+});
+
+describe('Stripe bank account import classification', () => {
+  const bank: StripePaymentMethodSnapshot = {
+    id: 'pm_ach', type: 'us_bank_account', created: 50, metadata: {}, offSessionEvidence: false,
+    bank: { customerId: 'cus_1', last4: '6789', name: 'Bank fixture', accountType: 'checking', fingerprint: null,
+      evidence: { verification: 'verified', reason: null, setupIntentId: 'seti_ach',
+        authorization: { mandateId: 'mandate_ach', acceptedAt: 1700000000, acceptanceType: 'online' } } },
+  };
+  function plan(methods: StripePaymentMethodSnapshot[], usd = true) {
+    return classifyImport({ rows: [usd ? row('r', 'c1', 'p1', 'cus_1') : row('r', 'c2', 'p2', 'cus_1')],
+      customers: [customer('cus_1', { defaultPaymentMethodId: 'pm_ach', paymentMethods: methods })], alga: alga() }).rows[0];
+  }
+
+  it('defaults and enrolls an eligible ACH-only USD customer with no card data', () => {
+    const result = plan([bank]);
+    expect(result.warnings).toEqual([]);
+    expect(result).toMatchObject({ enrollable: true, enrollmentExternalPaymentMethodId: 'pm_ach' });
+    expect(result.methods[0]).toMatchObject({ action: 'import', setAsDefault: true, scaRisk: false, brand: null, expMonth: null, expYear: null });
+  });
+
+  it('classifies mixed methods independently and keeps card SCA handling', () => {
+    const result = plan([bank, pm('pm_card', { offSessionEvidence: false })]);
+    expect(result.methods).toMatchObject([
+      { action: 'import', type: 'card', scaRisk: true, setAsDefault: false },
+      { action: 'import', type: 'us_bank_account', scaRisk: false, setAsDefault: true },
+    ]);
+  });
+
+  it('shows ACH as import-only for a non-USD profile and keeps eligible cards available', () => {
+    const result = plan([bank], false);
+    expect(result.enrollable).toBe(false);
+    expect(result.methods[0]).toMatchObject({ action: 'import', setAsDefault: false, usdRequiredForAutopay: true });
+    expect(plan([bank, pm('pm_card')], false).enrollmentExternalPaymentMethodId).toBe('pm_card');
+  });
+
+  it.each([null, 'cus_other'])('excludes bank accounts without matching attachment (%s)', (customerId) => {
+    expect(plan([{ ...bank, bank: { ...bank.bank!, customerId } }]).methods[0])
+      .toMatchObject({ action: 'skip', reason: 'bank-not-attached' });
+  });
+
+  it('distinguishes pending verification from a missing usable mandate', () => {
+    const pending = { ...bank, bank: { ...bank.bank!, customerId: null, evidence: {
+      verification: 'pending' as const, reason: 'bank-verification-pending' as const, setupIntentId: 'seti_ach', authorization: null,
+    } } };
+    const noMandate = { ...bank, bank: { ...bank.bank!, evidence: {
+      ...bank.bank!.evidence, reason: 'bank-mandate-unusable' as const, authorization: null,
+    } } };
+    expect(plan([pending]).methods[0]).toMatchObject({ action: 'skip', reason: 'bank-verification-pending' });
+    expect(plan([noMandate]).methods[0]).toMatchObject({ action: 'skip', reason: 'bank-mandate-unusable' });
   });
 });

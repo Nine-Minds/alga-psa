@@ -70,7 +70,7 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
   const [selectedInvoice, setSelectedInvoice] = useState<InvoiceViewModel | null>(null);
   const [downloadingInvoices, setDownloadingInvoices] = useState<Set<string>>(new Set());
   const [sendingEmails, setSendingEmails] = useState<Set<string>>(new Set());
-  const [autopayContexts, setAutopayContexts] = useState<Record<string, { scheduledFor: string; brand: string | null; last4: string; status: string }>>({});
+  const [autopayContexts, setAutopayContexts] = useState<Record<string, { scheduledFor: string; type?: string; brand: string | null; last4: string; status: string }>>({});
   const [algaPayContexts, setAlgaPayContexts] = useState<Partial<Record<string, AlgaPayPortalInvoiceContext>>>({});
   const refreshAlgaPayContexts = useRef<((invoiceIds: string[]) => Promise<void>) | null>(null);
   const [approvingInvoices, setApprovingInvoices] = useState<Set<string>>(new Set());
@@ -318,6 +318,7 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
   // Check if invoice can be paid online (finalized, not a credit note, not
   // fully covered, and not issued for payment by check or bank transfer)
   const canPayInvoice = (invoice: InvoiceViewModel): boolean => {
+    if (autopayContexts[invoice.invoice_id]?.status === 'bank_processing') return false;
     // Voided invoices (stored as 'cancelled') are never payable
     if (isVoidedInvoice(invoice)) return false;
     if (algaPayEnabled) return canShowPayAction(invoice);
@@ -342,18 +343,21 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
             <span>
               {value}
               {!isVoidedInvoice(record) && autopayContexts[record.invoice_id] && (
-                <span className="block text-xs text-muted-foreground">
-                  {tPortal('invoice.autopayWillCharge', {
+                <span className="block whitespace-normal text-xs text-muted-foreground">
+                  {autopayContexts[record.invoice_id].status === 'bank_processing'
+                    ? tPortal('invoice.bankPaymentPending', { defaultValue: 'Bank payment processing' })
+                    : tPortal('invoice.autopayWillCharge', {
                     date: formatDate(autopayContexts[record.invoice_id].scheduledFor),
                     brand:
                       autopayContexts[record.invoice_id].brand ??
-                      tPortal('account.billing.autopay.cardFallback'),
+                      tPortal(autopayContexts[record.invoice_id].type === 'bank_account'
+                        ? 'account.billing.bankAccount' : 'account.billing.autopay.cardFallback'),
                     last4: autopayContexts[record.invoice_id].last4,
                   })}
                 </span>
               )}
               {!isVoidedInvoice(record) && !autopayContexts[record.invoice_id] && algaPayAuto?.active && (
-                <span className="block text-xs text-muted-foreground">
+                <span className="block whitespace-normal text-xs text-muted-foreground">
                   {algaPayAuto.exceedsCap && !algaPayAuto.capApproved
                     ? tPortal('invoice.algapayCapApprovalNeeded', {
                         cap:
