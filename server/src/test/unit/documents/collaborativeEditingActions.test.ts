@@ -26,6 +26,16 @@ vi.mock('@alga-psa/documents/actions/documentActions', () => ({
   getAuthorizedDocumentById: (...args: unknown[]) => getAuthorizedDocumentByIdMock(...args),
 }));
 
+// Persistence re-verifies the room credential; its signing has its own tests.
+vi.mock('@shared/lib/documentRoomToken', () => {
+  let claims: unknown;
+  return {
+    DOCUMENT_ROOM_TOKEN_TTL_SECONDS: 300,
+    signDocumentRoomToken: (value: unknown) => { claims = value; return 'room-credential'; },
+    verifyDocumentRoomToken: () => claims,
+  };
+});
+
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: (...args: unknown[]) => createTenantKnexMock(...args),
   withTransaction: (...args: unknown[]) => withTransactionMock(...args),

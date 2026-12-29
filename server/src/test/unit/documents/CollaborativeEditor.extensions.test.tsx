@@ -83,9 +83,12 @@ vi.mock('@alga-psa/documents/actions/documentBlockContentActions', () => ({
   getBlockContent: (...args: unknown[]) => getBlockContentMock(...args),
 }));
 
-vi.mock('@alga-psa/documents/actions/collaborativeEditingActions', () => ({
-  getDocumentRoomToken: (...args: unknown[]) => getDocumentRoomTokenMock(...args),
-}));
+/** The editor asks the live-token route for its credential; `getDocumentRoomTokenMock` answers for it. */
+const liveTokenFetch = vi.fn(async (input: unknown) => {
+  const documentId = decodeURIComponent(String(input).match(/^\/api\/documents\/([^/]+)\/live-token$/)![1]);
+  const credential = await getDocumentRoomTokenMock(documentId);
+  return credential.permissionError ? new Response(null, { status: 403 }) : Response.json(credential);
+});
 
 let CollaborativeEditor: typeof import('@alga-psa/documents/components/CollaborativeEditor').CollaborativeEditor;
 const emitProviderEvent = (event: string, payload?: any) => {
@@ -97,6 +100,7 @@ const emitProviderEvent = (event: string, payload?: any) => {
 describe('CollaborativeEditor', () => {
   beforeEach(async () => {
     vi.clearAllMocks();
+    vi.stubGlobal('fetch', liveTokenFetch);
     getDocumentRoomTokenMock.mockResolvedValue({ token: 'signed-room-token', expiresAt: Date.now() + 900_000 });
     getBlockContentMock.mockResolvedValue(null);
     ydoc = new Y.Doc();
@@ -122,6 +126,7 @@ describe('CollaborativeEditor', () => {
 
   afterEach(() => {
     cleanup();
+    vi.unstubAllGlobals();
   });
 
   it('waits for a server credential before connecting', async () => {
@@ -129,13 +134,15 @@ describe('CollaborativeEditor', () => {
     getDocumentRoomTokenMock.mockImplementationOnce(() => new Promise(resolve => { issueCredential = resolve; }));
     render(<CollaborativeEditor documentId="doc-1" tenantId="tenant-1" userId="user-1" userName="Editor One" />);
 
-    expect(getDocumentRoomTokenMock).toHaveBeenCalledWith('doc-1');
+    await waitFor(() => expect(getDocumentRoomTokenMock).toHaveBeenCalledWith('doc-1'));
     expect(providerMock.connect).not.toHaveBeenCalled();
     await act(async () => {
       issueCredential({ token: 'server-credential', expiresAt: Date.now() + 900_000 });
     });
 
-    expect(providerMock.setConfiguration).toHaveBeenCalledWith({ token: 'server-credential' });
+    // The provider asks this function for the token each time it authenticates.
+    const [{ token }] = providerMock.setConfiguration.mock.calls.at(-1) as unknown as [{ token: () => Promise<string> }];
+    expect(await token()).toBe('server-credential');
     expect(providerMock.connect).toHaveBeenCalledTimes(1);
     expect(providerMock.setConfiguration.mock.invocationCallOrder.at(-1))
       .toBeLessThan(providerMock.connect.mock.invocationCallOrder[0]);
@@ -183,11 +190,8 @@ describe('CollaborativeEditor', () => {
       />
     );
 
+    // No tenant or user parameters: the server takes both from the signed credential.
     expect(createYjsProviderMock).toHaveBeenCalledWith('document:tenant-99:doc-88', {
-      parameters: {
-        tenantId: 'tenant-99',
-        userId: 'user-88',
-      },
       connect: false,
     });
   });

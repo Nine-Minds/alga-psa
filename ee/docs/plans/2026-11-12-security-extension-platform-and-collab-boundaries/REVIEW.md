@@ -10,13 +10,13 @@ Start with publication across the data and storage boundary, the runner's author
 | F004 | `ee/runner/src/http/server.rs` authenticates privileged routes before JSON or authority lookup. `install-config/route.ts` resolves the enabled install, version, hash, grants, limits and configuration. It validates the optional user's tenant membership and checks the portal client against the user's contact. | Review the deployed reverse-hop service configuration and canonical grants against real extensions. |
 | F005 | `ee/runner/src/http/idempotency.rs` scopes reservations and replays by tenant, extension, install, version, runner route and key. The fingerprint binds the effective HTTP and execution request. | The store is process-local. Pending requests conflict, entries expire after five minutes, and replay bodies are capped at 64 KiB. Confirm these limits match retry expectations. |
 | F006 | Both iframe modes omit `allow-same-origin`. The configured external host must be on a different registrable domain. The bridge checks the exact window and opaque origin, and transfers API responses on a document-owned port. | Test sample extensions and older bundles. The `sha256-ui1:` path and versioned ETags roll over cached UI. |
-| F007 | `bundles/verify.ts` verifies Ed25519 signatures over the bundle digest. The publication transaction owns the namespace and version writes and compensates newly written objects on storage failure. | Confirm the trust anchor distribution and reconciliation when a storage delete or a database commit has an ambiguous outcome. |
+| F007 | `bundles/verify.ts` verifies Ed25519 signatures over the bundle digest. The publication transaction owns the registry entry and version writes and compensates newly written objects on storage failure. | Review entry resolution, the per-tenant and name advisory lock, and reconciliation when a storage delete or a database commit has an ambiguous outcome. |
 | F008 | The persistence and authorization endpoints check a private service credential in constant time and reauthorize the writer. The persistence route caps request and update bytes, and the storage action caps the serialized document. | Exercise coordinated credential rotation and confirm production mounts before switching traffic. |
 | F009 | The document live-token route and snapshot action authorize the exact document for update and mint a short-lived token. Hocuspocus rejects unknown rooms, validates signed room and user claims, and rechecks authorization. | Review the client portal sharing policy and the editor's reconnect behavior. Ticket and notification rooms retain their existing authorization. |
 
 ## Rollout and rotation
 
-1. Run the EE migration before the new publishers. It adds tenant-scoped staging and uses the same owner column as upstream PR #5065. This plan keeps one publisher/name namespace across the registry. A legacy entry can be claimed by its sole installing tenant. Names with several owners or an unassigned legacy entry without a sole installer require operator review. Releases previously stored without verification are marked unverified.
+1. Run both migrations before the new publishers. `20261226230000_scope_extension_registry_entries` (from main) assigns owners and replaces the global publisher/name constraint. `20261227220000_secure_extension_publishing` adds tenant-scoped staging and the signature status. They work in timestamp order on a fresh database, and in the reverse order on a database that ran only the second one. An entry is identified by owner tenant, publisher and name: each tenant that publishes a name gets its own entry, and no tenant can add a version to another's. This ownership rule follows main and is **awaiting the captain's confirmation**. A legacy entry without an owner can be claimed by its sole installing tenant; otherwise publishing is refused with `EXTENSION_ENTRY_UNASSIGNED` until an operator assigns it. Releases previously stored without verification are marked unverified.
 2. Provision independent `collab_persist_api_key`, `hocuspocus_jwt_secret` and `runner_service_token` files with `scripts/generate-secrets.sh`. On an existing installation, the script repairs empty or known development service files. `scripts/generate-secrets.sh --rotate` replaces these three service credentials and preserves database, authentication and encryption keys. Remove any earlier environment overrides for the rotated credentials. Run it in a maintenance window, then recreate the server and Hocuspocus together. Recreate every runner and scheduling worker that consumes the runner token in the same window. Recreating containers remounts the atomically replaced files.
 3. For Helm, the chart generates independent values and preserves existing Secret data on upgrade. Mount the same `RUNNER_SERVICE_TOKEN` Secret key in the externally managed runner. If you configure `runner.serviceTokenSecret`, use that Secret for the runner too. Set `REGISTRY_BASE_URL` on the runner to the internal web application's origin. Retain `ALGA_AUTH_KEY` for static install validation and host lookup.
 4. Roll out the app and job callers with the runner credential and the execution-authority route before rolling out runner enforcement. Keep the registry URL internal. The public runner allowlist contains `GET /healthz`, `GET /` and `GET /ext-ui/:extensionId/:contentHash/*path`. Execution and warmup require service authentication.
@@ -30,9 +30,9 @@ The test ledger records fixture results separately from running Seattle services
 | Requirement | Fixture and assertions |
 | --- | --- |
 | T001 | Migrated publisher suite rejects forged request headers, absent sessions, client users and read-only staff. Registry and bucket counters remain unchanged. |
-| T002 | Session and API-key publishing tests send foreign tenant selectors and assert the authenticated staging location and registry result. |
+| T002 | Session and API-key publishing tests send foreign tenant selectors in the query and body and assert the authenticated staging location and registry result. An API key sent with another tenant's `x-tenant-id` is refused with 401. |
 | T003 | Migrated staging test checks cross-tenant finalize and abort refusal, expiry and sweeping, and matching route/action key shapes. |
-| T004 | Injected manifest-copy failure rolls back registry writes and removes canonical objects. A second tenant cannot publish to the same namespace. |
+| T004 | Injected copy and manifest failures roll back registry writes, including a legacy claim, and remove canonical objects. A second tenant publishing the same bundle gets its own entry and adds nothing to the first. |
 | T005 | Extractor unit cases cover cap configuration, compressed-read preflight, expansion, entry/manifest limits, unsafe tar names and early completion. |
 | T006 | Finalize receives an unreadable archive and an unsupported signature. Extraction rejects first and registry and canonical storage remain unchanged. |
 | T007 | Unit and migrated route fixtures cover required, invalid, incorrect, unsupported and valid signatures. The stored status and finalize response report verification. |
@@ -80,6 +80,20 @@ The workflow-worker container was running and waiting for Temporal. Its publishe
 
 The final staged sources passed server and EE typechecking and an isolated route-scoped EE production build. The build emitted the corrected document token route and eight other security routes. The full webpack retry reached its 12 GiB Node heap limit during compilation. The [verification log](SCRATCHPAD.md#recovery-verification-2026-12-28-utc) records each build outcome.
 
+## Repair round, 2026-12-28
+
+This round merged main, adopted its ownership rule and fixed three smaller defects. The [verification record](SCRATCHPAD.md#repair-round-2026-12-28) has the commands.
+
+- Read first: entry resolution, locking and compensation in `ee/server/src/lib/extensions/bundles/publication.ts`, the savepoints in `registry-v2-repo-knex.ts`, then the two migrations.
+- The debug stream reads the mounted `redis_password` secret. `DEBUG_STREAM_REDIS_PASSWORD` still takes precedence.
+- The debug console no longer offers a tenant field.
+- A failed manifest extraction shows the refusal without manual manifest entry.
+
+The live demonstration has not been repeated on the merged revision. Before it:
+
+- Remove `DEBUG_STREAM_REDIS_PASSWORD` from `~/.config/alga-workspace/review.compose.json`, which hides the secret-file fix.
+- Run main's `20261226230000` migration on the dev database. It still has the global publisher/name constraint, so a second tenant cannot publish live until then.
+
 ## Deployment review follow-up
 
 Compose sets the worker's runner URL to the published runner endpoint and mounts the per-install token file. The standalone Kubernetes Deployment uses the runner Service in `msp` and references `extension-runner-credentials` in `temporal`. For Helm, set the runner URL and a Secret reference in the worker's namespace together. Provision the worker Secret with the same service token as the runner and application before enabling scheduled invocations. See the [worker Helm settings](../../../helm/temporal-worker/README.md#scheduled-extension-invocations) and [standalone deployment instructions](../../../temporal-workflows/README.md#configuration).
@@ -88,4 +102,4 @@ Client, service, and invoicing host APIs still prefer their dedicated storage to
 
 The focused Helm and deployment suites passed 24 tests. Seattle's Compose config rendered the default host endpoint, host mapping and token mount, and a second render confirmed the endpoint and token override reach the worker. The 12 scheduler integration tests passed against disposable PostgreSQL, including credential forwarding and refusal to send a request without a configured endpoint. The 16 host API tests and 44 gateway and runner-auth tests passed, including file-only credentials and credential precedence. Server, EE server and jobs typechecks passed. These checks ran without starting or deploying the application. The full-build and live Seattle limitations above still apply.
 
-The captain's review gate remains pending. Review publication ownership and rollback across the database and object store first, then runner authority and document mutation authorization.
+The captain's review gate remains pending, including the ownership rule. Review publication ownership and rollback across the database and object store first, then runner authority and document mutation authorization.

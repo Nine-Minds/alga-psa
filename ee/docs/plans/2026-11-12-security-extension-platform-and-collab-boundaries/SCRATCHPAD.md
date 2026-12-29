@@ -186,3 +186,15 @@ The work order superseded the instruction to recover a missing implementation SH
 | SDK publisher, iframe SDK and runner backends | 10 tests passed. The client SDK also compiled. |
 | Rust 1.101 locked runner library, binary, HTTP authority, static, secret material and Wasmtime host suites | 100 passed. The HTTP fixture exercises genuine WASM execution. The deployed runner image remains unverified. |
 | Compose parse, Hocuspocus build guard and shell/JavaScript syntax validation | Passed. The Seattle wrapper reported its existing Compose warnings. |
+
+## Repair round 2026-12-28
+
+- Merged `origin/main` with merge commits. Main's per-tenant ownership (`20261226230000`, `registry-v2.ts`) replaces the global publisher/name namespace described in earlier notes above. `EXTENSION_NAMESPACE_OWNED` no longer exists. The captain has not confirmed the rule.
+- Publication runs main's `createExtensionIfMissing` on a transaction-bound repository. Inserts and claims run in a savepoint, because a unique violation otherwise aborts the publication transaction. Removing the savepoints makes both race tests fail with `current transaction is aborted`.
+- The advisory lock is `[tenant, manifest name]`, shared by publication and compensation. A manifest without a publisher can resolve to a named publisher's entry, so the publisher is not part of the key.
+- API keys use main's default tenant resolution: a foreign `x-tenant-id` gets 401. The `deriveTenantFromKey` option was removed.
+- `20261227220000` no longer adds `owner_tenant_id`, and its `CREATE TABLE` is guarded for the R7 migration lint.
+- Main's bundle auth suites use `stagingId` and real archives. Where a storage key was the input, the same foreign keys are still refused with 400, and another tenant's staging ID with 404.
+- The EE extension suites run through `node scripts/run-additional-workspace-tests.mjs enterprise-integration ext-bundle extension-` with `DB_HOST`, `DB_PORT=5432` and admin and app credentials exported. It builds the combined CE and EE migration directory and its own database.
+- A workspace warmed before the merge lacks the `node_modules/@alga-psa/ee-email-conversations` link, so the EE typecheck reports TS2307 until dependencies are reinstalled.
+- The branch's opaque token flow and required runner credential had left three older suites failing (`documents/collaborativeEditingActions`, `documents/CollaborativeEditor.extensions`, `api/ext/[extensionId]` route). They now assert the new behaviour.
