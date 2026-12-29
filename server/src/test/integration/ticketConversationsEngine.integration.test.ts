@@ -2704,6 +2704,9 @@ describe('S13: named conversation notification delivery (T014 and T015)', () => 
     const additional = await createUser(w.tenant);
     const optedOut = await createUser(w.tenant);
     await assign(w, assignee.userId);
+    const board = await createBoard(w.tenant);
+    await db('tickets').where({ tenant: w.tenant, ticket_id: w.owner.ownerId }).update({ board_id: board });
+    await db('users').where({ tenant: w.tenant, user_id: assignee.userId }).update({ first_name: 'Ada', last_name: 'Assignee' });
     await insert('ticket_resources', { tenant: w.tenant, ticket_id: w.owner.ownerId, assigned_to: assignee.userId, additional_user_id: additional.userId });
     await follow(w, follower);
     await follow(w, w.peer);
@@ -2745,6 +2748,10 @@ describe('S13: named conversation notification delivery (T014 and T015)', () => 
       const actual = await mail.templateProcessor!.process({ tenantId: w.tenant });
       expect(actual.html).toContain(`href="${Handlebars.escapeExpression(origin + link)}"`);
       expect(actual.html).not.toMatch(/data-alga-reply|please reply above this line|tc1:/i);
+      // The native comment template lists ticket details; none of them may be left blank.
+      if (mail.userId === follower.userId) {
+        for (const text of [`Board ${board.slice(0, 8)}`, 'Not categorized', 'Ada Assignee', 'Unspecified']) expect(actual.html).toContain(text);
+      }
     }
     expect(await db('email_reply_tokens').where({ tenant: w.tenant })).toHaveLength(0);
     expect(await ticketMetadata()).toEqual(before);

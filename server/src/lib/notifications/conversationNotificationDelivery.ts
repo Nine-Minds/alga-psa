@@ -11,6 +11,7 @@ import { extractMentionUserIds } from '@alga-psa/shared/lib/mentionUserIds';
 import { flagStaleSendingDeliveries, readDelivery, type DeliveryLedger } from '@alga-psa/shared/lib/deliveryLedger';
 import { getAllTicketAssignees } from '@alga-psa/shared/lib/tickets/ticketAssignees';
 import { createNotificationFromTemplateInternal } from '@alga-psa/notifications/actions/internal-notification-actions/internalNotificationActions';
+import { buildTicketSummaryEmailContext, fetchTicketForEmail } from '../eventBus/subscribers/ticketEmailSubscriber';
 import { resolveTenantAppBase } from '@alga-psa/tenancy/server';
 import { recordPath, recordUrl } from '@alga-psa/types';
 import {
@@ -119,9 +120,7 @@ async function deliverRecipients(db: Knex, key: ConversationNotificationKey): Pr
 
   const scoped = tenantDb(db, tenant);
   const [ticket, author, comment] = await Promise.all([
-    scoped.tenantJoin(scoped.table('tickets as ticket').where('ticket.ticket_id', message.ticketId),
-      'clients as client', 'ticket.client_id', 'client.client_id', { type: 'left' })
-      .first('ticket.title', 'ticket.ticket_number', 'ticket.board_id', 'client.client_name'),
+    fetchTicketForEmail(db, tenant, message.ticketId),
     message.authorId && scoped.table('users').where('user_id', message.authorId).first('first_name', 'last_name'),
     renderMentionComment(db, tenant, message.note),
   ]);
@@ -132,6 +131,10 @@ async function deliverRecipients(db: Knex, key: ConversationNotificationKey): Pr
   const link = `${recordPath('ticket', message.ticketId)}${suffix}`;
   const ticketAudience = { ticketId: message.ticketId, audience: message.audience };
   const commentPreview = comment.text.slice(0, 100);
+  // Followers and assignees get the native comment template, which shows the ticket's details.
+  let ticketDetails: ReturnType<typeof buildTicketSummaryEmailContext> | undefined;
+  const loadTicketDetails = async () =>
+    (await (ticketDetails ??= buildTicketSummaryEmailContext(db, tenant, ticket, message.authorId ?? undefined))).baseTicketContext;
   let complete = true;
 
   for (const userId of recipients) {
@@ -177,9 +180,7 @@ async function deliverRecipients(db: Knex, key: ConversationNotificationKey): Pr
           authorName, entityType: 'ticket', entityId: message.ticketId,
           entityName: `#${ticket.ticket_number} ${ticket.title}`, contextName: ticket.title,
           url, mailClass: 'ticket', boardId: ticket.board_id ?? undefined, ticketAudience,
-        }, batch, comment, mentioned ? null : {
-          id: ticket.ticket_number, title: ticket.title, clientName: ticket.client_name ?? '',
-        }, { ledger: LEDGER, key: deliveryKey, extra: { updated_at: new Date() } }, authorizeSend);
+        }, batch, comment, mentioned ? null : await loadTicketDetails(), { ledger: LEDGER, key: deliveryKey, extra: { updated_at: new Date() } }, authorizeSend);
       } catch (error) {
         const outcome = await read();
         // A claim stuck in sending has an unknown outcome. It stays terminal for automation.

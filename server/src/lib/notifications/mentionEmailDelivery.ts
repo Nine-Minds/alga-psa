@@ -166,7 +166,8 @@ export async function sendConversationNotificationEmail(
   context: MentionEmailContext,
   batch: MentionRecipientBatch,
   comment: MentionEmailComment,
-  ticket: { id: string; title: string; clientName: string } | null,
+  /** The ticket fields the comment template shows, or null for a mention. */
+  ticket: ({ id: string; title: string } & Record<string, unknown>) | null,
   delivery: NonNullable<SendEmailParams['delivery']>,
   authorizeDelivery: () => Promise<boolean>,
 ): Promise<void> {
