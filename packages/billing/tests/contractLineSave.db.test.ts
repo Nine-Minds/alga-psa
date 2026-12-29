@@ -10,6 +10,8 @@ import {
 import { isContractLineConflict } from '../src/lib/billing/contractLineConflict';
 import { ContractLineServiceConfigurationService } from '../src/services/contractLineServiceConfigurationService';
 import { syncRecurringServicePeriodsForContractLine } from '../src/actions/recurringServicePeriodSync';
+import { getContractLineServicesWithConfigurations } from '../src/actions/contractLineServiceActions';
+import { getNextContractServiceBoundary } from '../src/actions/contractLineSemanticsActions';
 
 // Guarded DB test (real schema) for the single-transaction Contract Lines save
 // (alga-2026-0002714). Enable with CONTRACT_LINE_SAVE_DB_TESTS=1. Connection
@@ -110,6 +112,8 @@ describe.runIf(enabled)('saveContractLineEdit: one transaction per edit', () => 
       'contract_line_service_configuration',
       'contract_line_services',
       'contract_lines',
+      'recurring_service_periods',
+      'client_contracts',
       'contracts',
       'service_catalog',
       'service_types',
@@ -366,6 +370,70 @@ describe.runIf(enabled)('saveContractLineEdit: one transaction per edit', () => 
       const rows = await revisionRows();
       expect(rows).toHaveLength(1);
       expect([rows[0].quantity, Number(rows[0].version)]).toEqual([12, 4]);
+    });
+  });
+
+  describe('a unit rate saved on a contract that has not started', () => {
+    const year = new Date().getUTCFullYear() + 1;
+
+    async function seedFutureContract(startDate: string) {
+      const line = await db('contract_lines').where({ tenant, contract_line_id: seed.lineId }).first();
+      const contract = await db('contracts').where({ tenant, contract_id: line.contract_id }).first();
+      await db('client_contracts').insert({
+        tenant, client_contract_id: uuidv4(), client_id: contract.owner_client_id,
+        contract_id: contract.contract_id, start_date: startDate, is_active: true,
+      });
+      await db('contract_line_service_fixed_config').where({ tenant, config_id: seed.fixedConfigId })
+        .update({ pricing_basis: 'unit', base_rate: 100 });
+    }
+
+    /** Save $75.00 the way the editor does: at the boundary it showed. */
+    async function saveRate() {
+      const boundary = await getNextContractServiceBoundary(seed.lineId) as string;
+      const result = await saveContractLineEdit(seed.lineId, draft(await version(), {
+        members: [{ config_id: seed.fixedConfigId, service_id: seed.fixedServiceId, quantity: 2, base_rate: 7500 }],
+        effective_boundary: boundary,
+      }));
+      expect(result).toMatchObject({ status: 'saved' });
+      const revisions = await db('contract_line_unit_pricing_revisions').where({ tenant });
+      expect(revisions.map((row) => Number(row.unit_rate_cents))).toEqual([7500]);
+      return boundary;
+    }
+
+    /** The view-mode read after a reload. */
+    async function viewRate(effectiveDate?: string) {
+      const services = await getContractLineServicesWithConfigurations(seed.lineId, 'live', effectiveDate) as any[];
+      return Number(services.find((s) => s.configuration.config_id === seed.fixedConfigId).typeConfig.base_rate);
+    }
+
+    it('is written as a revision and read back as of the contract start', async () => {
+      const start = `${year}-01-01`;
+      await seedFutureContract(start);
+      expect(await saveRate()).toBe(start);
+      expect(await viewRate(start)).toBe(7500);
+      // Callers that pass no date still read as of today, where the baseline applies.
+      expect(await viewRate()).toBe(100);
+    });
+
+    it('is read back when the first service boundary falls after the contract start', async () => {
+      const start = `${year}-01-15`;
+      await seedFutureContract(start);
+      expect(await saveRate()).toBe(`${year}-02-01`);
+      expect(await viewRate(start)).toBe(7500);
+    });
+
+    it('is not presented as current once the line has billed history', async () => {
+      const start = `${year}-01-15`;
+      await seedFutureContract(start);
+      await saveRate();
+      await db('recurring_service_periods').insert({
+        tenant, record_id: uuidv4(), schedule_key: 'view-rate', period_key: 'billed-1', obligation_id: seed.lineId,
+        charge_family: 'fixed', cadence_owner: 'client', due_position: 'advance', lifecycle_state: 'billed',
+        service_period_start: start, service_period_end: `${year}-02-01`,
+        invoice_window_start: start, invoice_window_end: `${year}-02-01`,
+        provenance_kind: 'generated', source_rule_version: 'test',
+      });
+      expect(await viewRate(start)).toBe(100);
     });
   });
 });

@@ -34,6 +34,7 @@ import type {
   ScenarioPricingSchedule,
   ScenarioServiceConfig,
 } from "@alga-psa/types";
+import { resolveScenarioUnitPricing } from "../../../lib/billing/simulator/scenarioUnitPricing";
 
 interface ScenarioPanelProps {
   lines: ScenarioLine[];
@@ -182,6 +183,12 @@ const InlineRateEditor: React.FC<InlineRateEditorProps> = ({
   );
 };
 
+/** The saved terms the editor shows; null when the baseline fields apply. */
+const shownUnitPricing = (service: ScenarioLineService, currencyCode: string) =>
+  service.unit_pricing
+    ? resolveScenarioUnitPricing(service, service.unit_pricing.display_date, currencyCode)
+    : null;
+
 const serviceRateEditor = (
   line: ScenarioLine,
   service: ScenarioLineService,
@@ -238,17 +245,22 @@ const serviceRateEditor = (
       />
     );
   }
+  const effective = shownUnitPricing(service, currencyCode);
+  const shown = effective
+    ? effective.rateCents
+    : (configuration.base_rate ?? service.custom_rate ?? service.default_rate);
   return (
     <InlineRateEditor
       id={`edit-rate-${line.key}-${service.service_id}`}
       label={label}
-      cents={
-        configuration.base_rate ?? service.custom_rate ?? service.default_rate
-      }
+      cents={shown}
       currencyCode={currencyCode}
-      onCommit={(cents) =>
-        onRateChange(line.key, service.service_id, "Fixed", cents)
-      }
+      onCommit={(cents) => {
+        // Leaving the field untouched must not count as a what-if edit, or
+        // it would flatten the saved schedule.
+        if (service.unit_pricing && cents === shown) return;
+        onRateChange(line.key, service.service_id, "Fixed", cents);
+      }}
     />
   );
 };
@@ -1118,20 +1130,26 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                       config.configuration_type === "Fixed" &&
                       line.contract_line_type === "Fixed" &&
                       line.custom_rate !== null;
+                    const effective = shownUnitPricing(service, currencyCode);
+                    const shownProductRate = effective
+                      ? effective.rateCents
+                      : (service.custom_rate ?? service.default_rate);
                     const editor =
                       fixedServiceRateIsOverridden ? null : service.item_kind ===
                         "product" ? (
                         <InlineRateEditor
                           id={`edit-rate-${line.key}-${service.service_id}`}
                           label={rateLabel}
-                          cents={service.custom_rate ?? service.default_rate}
+                          cents={shownProductRate}
                           currencyCode={currencyCode}
-                          onCommit={(cents) =>
+                          onCommit={(cents) => {
+                            if (service.unit_pricing && cents === shownProductRate) return;
                             updateService((draft) => {
                               draft.custom_rate = cents;
                               draft.configuration_custom_rate = cents;
-                            })
-                          }
+                              if (draft.unit_pricing) draft.unit_pricing.rate_edited = true;
+                            });
+                          }}
                         />
                       ) : (
                         serviceRateEditor(
@@ -1246,9 +1264,10 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                                 type="number"
                                 min="1"
                                 className={fieldClass}
-                                value={service.quantity}
+                                value={effective?.quantity ?? service.quantity}
                                 onChange={(event) =>
                                   updateService((draft) => {
+                                    if (draft.unit_pricing) draft.unit_pricing.quantity_edited = true;
                                     draft.quantity = Math.max(
                                       1,
                                       Number(event.target.value) || 1,
