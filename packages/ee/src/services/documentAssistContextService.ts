@@ -27,6 +27,11 @@ function canonicalCadenceName(value: string | null | undefined): string | null {
   return CADENCE_SPELLING_ALIASES[normalized] ?? normalized;
 }
 
+/** `BILLING_CYCLES` in the same shared file. Other text on a billing profile inherits the client's cycle. */
+const BILLING_CYCLES: ReadonlySet<string | null> = new Set([
+  'weekly', 'bi-weekly', 'monthly', 'quarterly', 'semi-annually', 'annually',
+]);
+
 /**
  * `mainStreamCommentCondition` of `@alga-psa/shared/lib/commentAudience`, copied for the reason
  * above: ticket AI context reads the main stream only, never a named conversation. The contract
@@ -261,7 +266,8 @@ async function loadLineCycleReader(
     const own = profiles.find((profile) =>
       profile.billing_profile_id === (lineProfileId ?? assignment?.billing_profile_id));
     const billing = own?.is_active && own.bills_separately ? own : profiles.find((profile) => profile.is_default);
-    return canonicalCadenceName(billing?.billing_cycle) ?? clientCycle;
+    const profileCycle = canonicalCadenceName(billing?.billing_cycle);
+    return BILLING_CYCLES.has(profileCycle) ? profileCycle : clientCycle;
   };
 }
 

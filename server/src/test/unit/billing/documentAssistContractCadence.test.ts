@@ -126,6 +126,9 @@ describe('document-assist contract billing fact', () => {
       { billing_profile_id: 'd', is_default: true, is_active: true, billing_cycle: null },
       { billing_profile_id: 'p', is_active: true, bills_separately: false, billing_cycle: 'annually' },
     ], 'p', 'monthly'],
+    ['a default profile holding text that is no cycle', [
+      { billing_profile_id: 'd', is_default: true, is_active: true, billing_cycle: 'every other week' },
+    ], undefined, 'monthly'],
   ] as Array<[string, ProfileRow[], string | undefined, string]>)(
     'names the cycle of %s for a monthly client', async (_label, profiles, contractProfileId, expected) => {
       const context = await contractContext({

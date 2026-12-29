@@ -45,6 +45,7 @@ vi.mock('@alga-psa/authorization/clientScopeAuthorization', async (importOrigina
 }));
 
 import { getClientBillingCycleAnchor } from '@alga-psa/billing/actions/billingCycleAnchorActions';
+import { getClientBillingScheduleSummaries } from '@alga-psa/billing/actions/billingScheduleActions';
 import { getClientByIdForBilling } from '@alga-psa/billing/actions/billingClientsActions';
 import { getContractSummary } from '@alga-psa/billing/actions/contractActions';
 import { getDetailedContractLines } from '@alga-psa/billing/actions/contractLineMappingActions';
@@ -111,6 +112,11 @@ describe('a monthly client with a quarterly default billing profile', () => {
     expect(await getClientByIdForBilling(clientId, { contractProfileId: null }))
       .toMatchObject({ billing_cycle: 'monthly', line_billing_cycle: 'quarterly' });
     expect(await getClientByIdForBilling(clientId, { contractProfileId: monthly })).toMatchObject({ line_billing_cycle: 'monthly' });
+
+    const plainClientId = await fixture.client();
+    expect(await getClientBillingScheduleSummaries([clientId, plainClientId])).toMatchObject({
+      [clientId]: { billingCycle: 'quarterly' }, [plainClientId]: { billingCycle: 'monthly' },
+    });
 
     const [onDefault, onSite, ownSchedule] = [
       await fixedLine(), await fixedLine({ billing_frequency: 'monthly' }), await fixedLine({ cadence_owner: 'contract', billing_frequency: 'annually' }),
