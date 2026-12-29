@@ -85,7 +85,19 @@ function service(
   };
 }
 
-async function bill(member: ScenarioLineService, month: string, clientContractId = "cc-1") {
+interface BillOptions {
+  /** Shared across calls, as the run's periods share one array. */
+  diagnostics?: SimulationDiagnostic[];
+  /** Overrides the default period within `month`. */
+  period?: { start: string; endExclusive: string };
+}
+
+async function bill(
+  member: ScenarioLineService,
+  month: string,
+  clientContractId = "cc-1",
+  options: BillOptions = {},
+) {
   const line: ScenarioLine = {
     key: "line",
     origin_contract_line_id: "line",
@@ -102,15 +114,16 @@ async function bill(member: ScenarioLineService, month: string, clientContractId
     overtime_rate: null,
     services: [member],
   };
+  const { start, endExclusive } = options.period ?? { start: `${month}-01`, endExclusive: `${month}-28` };
   const timing: ResolvedBillingTiming = {
     duePosition: "advance",
-    servicePeriodStart: `${month}-01`,
+    servicePeriodStart: start,
     servicePeriodEnd: `${month}-27`,
-    servicePeriodStartExclusive: `${month}-01`,
-    servicePeriodEndExclusive: `${month}-28`,
+    servicePeriodStartExclusive: start,
+    servicePeriodEndExclusive: endExclusive,
     coverageRatio: 1,
   };
-  const diagnostics: SimulationDiagnostic[] = [];
+  const diagnostics = options.diagnostics ?? [];
   const source = new ScenarioChargeSource({
     scenario: { contract_id: clientContractId, pricing_schedules: [], assumptions: {} } as unknown as ContractScenario,
     line,
@@ -143,7 +156,7 @@ async function bill(member: ScenarioLineService, month: string, clientContractId
 
   const supplied =
     member.item_kind === "product"
-      ? await source.recurringQuantity("product", timing)
+      ? await source.recurringQuantity(member.is_license ? "license" : "product", timing)
       : await source.fixed(timing);
   const charges = supplied
     ? calculateNormalizedContractCharge(supplied.facts, "simulate", supplied.taxContext).charges
@@ -225,5 +238,74 @@ describe.each(["service", "product"] as const)("saved unit pricing on a %s", (ki
       configuration_quantity: 10,
     });
     expect(await total(member, "2027-01")).toBe(75_000);
+  });
+});
+
+describe.each([
+  ["per-unit service", "service", false],
+  ["product", "product", false],
+  ["license", "product", true],
+] as const)("the missing-price warning for a %s", (_label, kind, isLicense) => {
+  // USD is priced only by the February override; the catalog revisions have no
+  // USD catalog price, so every other month is unpriced.
+  const member = service(
+    kind,
+    pricing(
+      [
+        revision({ price_policy: "catalog", unit_rate_cents: null }),
+        revision({ revision_id: "rev-2", effective_period_start: "2027-03-01" }),
+        revision({
+          revision_id: "rev-3", price_policy: "catalog", unit_rate_cents: null,
+          effective_period_start: "2027-04-01",
+        }),
+      ],
+      { tenant_default_currency: "EUR" },
+    ),
+    { is_license: isLicense },
+  );
+
+  const billMonths = async (months: number[]) => {
+    const diagnostics: SimulationDiagnostic[] = [];
+    const totals: number[] = [];
+    const iso = (month: number) => `2027-${String(month).padStart(2, "0")}-01`;
+    for (const month of months) {
+      const result = await bill(member, iso(month).slice(0, 7), "cc-1", {
+        diagnostics,
+        period: { start: iso(month), endExclusive: iso(month + 1) },
+      });
+      totals.push(result.total);
+    }
+    return { totals, diagnostics };
+  };
+
+  const warning = (periodStart: string, periodEnd: string, lastDay: string) => ({
+    severity: "warning",
+    line_key: "line",
+    service_id: "svc",
+    service_name: "Managed seat",
+    message: `Managed seat has no USD price for ${periodStart} – ${lastDay}, so it is omitted there. Add a catalog or service rate to include it.`,
+    message_key: "contractSimulator.diagnostics.missingPrice",
+    message_params: { serviceName: "Managed seat", currencyCode: "USD", periodStart, periodEnd },
+  });
+
+  it("is keyed with the item and the exclusive period end", async () => {
+    const { totals, diagnostics } = await billMonths([1]);
+    expect(totals).toEqual([0]);
+    expect(diagnostics).toEqual([warning("2027-01-01", "2027-02-01", "2027-01-31")]);
+  });
+
+  it("merges consecutive periods and does not repeat one", async () => {
+    const { totals, diagnostics } = await billMonths([1, 2, 2, 1]);
+    expect(totals).toEqual([0, 0, 0, 0]);
+    expect(diagnostics).toEqual([warning("2027-01-01", "2027-03-01", "2027-02-28")]);
+  });
+
+  it("starts a new warning after a priced gap, keeping priced totals", async () => {
+    const { totals, diagnostics } = await billMonths([2, 3, 4, 5]);
+    expect(totals).toEqual([0, 7_500, 0, 0]);
+    expect(diagnostics).toEqual([
+      warning("2027-02-01", "2027-03-01", "2027-02-28"),
+      warning("2027-04-01", "2027-06-01", "2027-05-31"),
+    ]);
   });
 });

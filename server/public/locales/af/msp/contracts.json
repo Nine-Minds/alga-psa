@@ -2663,6 +2663,7 @@
       "title": "Simulasienotas",
       "scheduleWithoutFixedFee": "{{period}}: Die geskeduleerde tarief van {{rate}} het niks aan {{line}} verander nie. ’n Prysskedule vervang ’n vaste fooi en hierdie reël het geen vaste fooi nie. Die dienste word per eenheid gefaktureer of is produkte met individuele pryse.",
       "scheduleWithoutService": "{{period}}: Die geskeduleerde tarief van {{rate}} het niks aan {{line}} verander nie. Die reël het geen diens waarteen die fooi gefaktureer kan word nie. Niks word dus teen dié tarief gefaktureer nie.",
+      "missingPrice": "{{serviceName}} het geen prys in {{currencyCode}} vir die tydperk {{period}} nie en word dus daar weggelaat. Voeg ’n katalogus- of dienstarief by om dit in te sluit.",
       "unnamedLine": "Kontrakreël"
     },
     "explanation": {

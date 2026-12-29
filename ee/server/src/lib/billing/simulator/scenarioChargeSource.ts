@@ -49,7 +49,7 @@ import {
   type TimingRequest,
   type TimingResolution,
 } from "@alga-psa/billing/lib/billing/chargeResolution";
-import { toPlainDate } from "@alga-psa/core";
+import { toISODate, toPlainDate } from "@alga-psa/core";
 import { selectActivePricingSchedule } from "@alga-psa/billing/lib/billing/pricing/resolveFixedLineRate";
 import {
   buildHourlyServiceConfigMap,
@@ -540,7 +540,7 @@ export class ScenarioChargeSource implements ContractChargeSource {
         this.input.currencyCode,
       );
       if (effective && !isUnitPricingResolved(effective)) {
-        this.reportUnpriced(service, "unit");
+        this.reportUnpriced(service, timing);
         return [];
       }
       return [{
@@ -798,12 +798,36 @@ export class ScenarioChargeSource implements ContractChargeSource {
     };
   }
 
-  /** A period with no resolvable price is omitted and said so, never billed at zero. */
-  private reportUnpriced(service: ScenarioLineService, label: string): void {
+  /**
+   * A period with no resolvable price is omitted and said so, never billed at
+   * zero. Consecutive unpriced periods extend one warning. The warnings live in
+   * the shared diagnostics because a source covers only one invoice window.
+   */
+  private reportUnpriced(service: ScenarioLineService, timing: ResolvedBillingTiming): void {
     const { line, diagnostics, currencyCode } = this.input;
-    const message = `${service.service_name} has no ${currencyCode} ${label} price for part of this projection, so it is omitted there. Add a catalog or service rate to include it.`;
-    if (diagnostics.some((d) => d.line_key === line.key && d.message === message)) return;
-    diagnostics.push({ severity: "warning", line_key: line.key, message });
+    const messageKey = "contractSimulator.diagnostics.missingPrice";
+    const periodStart = timing.servicePeriodStart;
+    const periodEnd = timing.servicePeriodEndExclusive;
+    const reported = diagnostics.filter(
+      (d) => d.line_key === line.key && d.service_id === service.service_id && d.message_key === messageKey,
+    );
+    if (reported.some((d) => periodStart >= String(d.message_params?.periodStart)
+      && periodEnd <= String(d.message_params?.periodEnd))) return;
+
+    const adjacent = reported.find((d) => d.message_params?.periodEnd === periodStart);
+    const start = String(adjacent?.message_params?.periodStart ?? periodStart);
+    const lastDay = toISODate(toPlainDate(periodEnd).subtract({ days: 1 }));
+    const warning: SimulationDiagnostic = {
+      severity: "warning",
+      line_key: line.key,
+      service_id: service.service_id,
+      service_name: service.service_name,
+      message: `${service.service_name} has no ${currencyCode} price for ${start} – ${lastDay}, so it is omitted there. Add a catalog or service rate to include it.`,
+      message_key: messageKey,
+      message_params: { serviceName: service.service_name, currencyCode, periodStart: start, periodEnd },
+    };
+    if (adjacent) Object.assign(adjacent, warning);
+    else diagnostics.push(warning);
   }
 
   async recurringQuantity(
@@ -823,7 +847,7 @@ export class ScenarioChargeSource implements ContractChargeSource {
         : hasRecurringQuantityPrice(service);
       if (!priced) {
         // Services without saved revisions are reported once per line instead.
-        if (service.unit_pricing) this.reportUnpriced(service, kind);
+        if (service.unit_pricing) this.reportUnpriced(service, timing);
         return [];
       }
       return [{ service, effective }];
