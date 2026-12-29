@@ -340,7 +340,7 @@ const CategoriesSettings = (): React.JSX.Element => {
   const activeBoards = boards.filter(board => !board.is_inactive);
   // A category without its parent on the board stays out, so the rows cannot be matched one by one.
   const list = useListController({
-    id: 'categories',
+    id: 'ticket-categories',
     filters: [
       selectFilter({
         key: 'board',
