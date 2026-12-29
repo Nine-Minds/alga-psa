@@ -9,6 +9,7 @@ import {
   seedProjectTask,
   type ProjectTaskEventWorld,
   type RecordedTaskEvent,
+  grantPermissions,
 } from '../../../../shared/lib/projects/__tests__/projectTaskEventWorld';
 
 const session = vi.hoisted(() => ({ knex: null as Knex | null, tenant: '', user: null as any }));
@@ -230,7 +231,12 @@ describe('project task checklists', () => {
     let service: ProjectService;
     let context: any;
 
-    beforeEach(() => {
+    beforeEach(async () => {
+      // The service makes the record-level project decision itself, so its caller needs the grants a REST caller has.
+      await grantPermissions(db, world.tenant, world.alice, [
+        { resource: 'project', action: 'read' },
+        { resource: 'project', action: 'update' },
+      ]);
       context = { tenant: world.tenant, userId: world.alice, user: world.user };
       service = new ProjectService();
       vi.spyOn(service as any, 'getDbForContext').mockResolvedValue(db);
