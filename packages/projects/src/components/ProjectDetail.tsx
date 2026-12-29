@@ -3614,35 +3614,28 @@ export default function ProjectDetail({
     const idSuffix = viewMode === 'kanban' ? 'kanban' : 'list';
     return (
       <div className="mb-4 space-y-3 flex-shrink-0">
-        {/* Top row: Project name + Zoom or Density + Pin + View Switcher. A long name wraps to
-            8rem first, then the switcher stacks. It goes under the name, where it has a whole line,
-            when even the stack does not fit; how wide that is depends on the language. */}
-        <div className="flex flex-wrap justify-between items-center gap-x-4 gap-y-2">
-          <h2
-            className="flex-[1_1_8rem] text-xl font-bold line-clamp-2 break-words"
-            title={project.project_name}
-          >
-            {project.project_name}
-          </h2>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            {viewMode === 'kanban' && <KanbanZoomControl
-              zoomLevel={kanbanZoomLevel}
-              onZoomChange={setKanbanZoomLevel}
-              className="flex-wrap"
-            />}
-            {viewMode === 'list' && <ViewDensityControl
-              idPrefix="project-task-list-density"
-              value={listDensityLevel ?? PROJECT_LIST_DENSITY_DEFAULT}
-              onChange={setListDensityLevel}
-              step={PROJECT_LIST_DENSITY_STEP}
-              defaultValue={PROJECT_LIST_DENSITY_DEFAULT}
-              compactLabel={t('projectDetail.spacing.compact', 'Compact')}
-              spaciousLabel={t('projectDetail.spacing.spacious', 'Spacious')}
-              decreaseTitle={t('projectDetail.spacing.decrease', 'Decrease list spacing')}
-              increaseTitle={t('projectDetail.spacing.increase', 'Increase list spacing')}
-              resetTitle={t('projectDetail.spacing.reset', 'Reset list spacing')}
-              className="flex-wrap"
-            />}
+        {/* Top row: Zoom or Density + Pin + View Switcher. The switcher stacks first; when even the
+            stack does not fit, it goes on its own line. How wide that is depends on the language. */}
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          {viewMode === 'kanban' && <KanbanZoomControl
+            zoomLevel={kanbanZoomLevel}
+            onZoomChange={setKanbanZoomLevel}
+            className="flex-wrap"
+          />}
+          {viewMode === 'list' && <ViewDensityControl
+            idPrefix="project-task-list-density"
+            value={listDensityLevel ?? PROJECT_LIST_DENSITY_DEFAULT}
+            onChange={setListDensityLevel}
+            step={PROJECT_LIST_DENSITY_STEP}
+            defaultValue={PROJECT_LIST_DENSITY_DEFAULT}
+            compactLabel={t('projectDetail.spacing.compact', 'Compact')}
+            spaciousLabel={t('projectDetail.spacing.spacious', 'Spacious')}
+            decreaseTitle={t('projectDetail.spacing.decrease', 'Decrease list spacing')}
+            increaseTitle={t('projectDetail.spacing.increase', 'Increase list spacing')}
+            resetTitle={t('projectDetail.spacing.reset', 'Reset list spacing')}
+            className="flex-wrap"
+          />}
+          <div className="ml-auto">
             <Tooltip content={isHeaderPinned ? t('projectDetail.unpinHeader', 'Unpin header') : t('projectDetail.pinHeader', 'Pin header to top')}>
               <Button
                 id={`pin-header-toggle-${idSuffix}`}
