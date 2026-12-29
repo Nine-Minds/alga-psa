@@ -35,9 +35,9 @@ Ensures required props are defined in React components.
 
 Prevents imports from legacy extension system paths, enforcing use of v2 APIs.
 
-### `ui-back-nav`, `ui-list-filter`, `ui-list-spacing`, `ui-page-heading`, `ui-raw-button`, `ui-settings-group`
+### `ui-back-nav`, `ui-list-filter`, `ui-list-spacing`, `ui-page-heading`, `ui-raw-button`, `ui-settings-group`, `ui-view-switcher-class`
 
-Stop new hand-made back controls, `<h1>` page titles, raw `<button>` elements, and search fields or clear-filters buttons above a `DataTable`, in `.tsx` files outside `packages/ui` and `packages/ui-kit`. `ui-settings-group` looks at settings screens only; see [below](#ui-settings-group). `ui-list-spacing` looks at every file that renders `<ListPage>` and counts margin, padding and gap classes with a number, and control heights with a number (`h-7` to `h-12`), instead of the named steps.
+Stop new hand-made back controls, `<h1>` page titles, raw `<button>` elements, and search fields or clear-filters buttons above a `DataTable`, in `.tsx` files outside `packages/ui` and `packages/ui-kit`. `ui-settings-group` looks at settings screens only; see [below](#ui-settings-group). `ui-list-spacing` looks at every file that renders `<ListPage>` and counts margin, padding and gap classes with a number, and control heights with a number (`h-7` to `h-12`), instead of the named steps. `ui-view-switcher-class` counts each `<ViewSwitcher>` whose `className` sets a colour, border, height or text size.
 
 These rules are ratchets. Each counts its occurrences in a file and compares the count with that file's ceiling in `ui-chrome-baseline.json`; a file that is not listed has a ceiling of zero. A count above the ceiling fails, and so does one below it, until the ceiling is lowered:
 
@@ -49,7 +49,7 @@ npm run lint:ui-chrome:check                      # dead entries and comments th
 
 `ui-chrome-ratchet.js` holds the shared logic and `ui-chrome-scope.js` the file scope.
 
-**Documentation**: See [Page chrome](../docs/ui/design_guidelines.md#page-chrome) for the rules and the exception path, and [List filters](../docs/ui/design_guidelines.md#list-filters) for `ui-list-filter`.
+**Documentation**: See [Page chrome](../docs/ui/design_guidelines.md#page-chrome) for the rules and the exception path, [View switcher](../docs/ui/design_guidelines.md#view-switcher) for the look of the switcher, and [List filters](../docs/ui/design_guidelines.md#list-filters) for `ui-list-filter`.
 
 #### `ui-settings-group`
 

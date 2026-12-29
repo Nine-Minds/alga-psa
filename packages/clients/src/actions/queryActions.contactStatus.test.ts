@@ -3,14 +3,19 @@ import knexFactory from 'knex';
 
 vi.mock('@alga-psa/auth', () => ({
   withAuth: (fn: any) => (...args: any[]) =>
-    fn({ user_id: 'user-1', user_type: 'internal' }, { tenant: 'tenant-1' }, ...args),
+    fn({ user_id: 'user-1', user_type: 'internal' }, { tenant: reader.tenant }, ...args),
 }));
 vi.mock('@alga-psa/db', async (importOriginal) => ({
   ...await importOriginal<typeof import('@alga-psa/db')>(),
   createTenantKnex: async () => ({ knex: db }),
   withTransaction: (_db: unknown, fn: any) => fn(db),
 }));
-vi.mock('../lib/authHelpers', () => ({ hasPermissionAsync: async () => true }));
+const reader = vi.hoisted(() => ({
+  tenant: 'tenant-1',
+  hasPermission: vi.fn(),
+}));
+
+vi.mock('../lib/authHelpers', () => ({ hasPermissionAsync: reader.hasPermission }));
 vi.mock('@alga-psa/authorization/clientScopeAuthorization', () => ({
   createClientScopeContext: async () => ({
     narrowing: async (_resource: string, alias: string) => ({
@@ -36,19 +41,32 @@ vi.mock('../lib/contactLocations', () => ({
 // only the driver: no database or shared infrastructure is needed.
 const db = knexFactory({ client: 'pg' });
 const queries: { sql: string; bindings: unknown[] }[] = [];
+const contact = { contact_name_id: 'directory-contact', client_id: 'allowed-client', full_name: 'Directory contact' };
+const client = { client_id: 'allowed-client', client_name: 'Directory client' };
+let directoryRows = false;
 vi.spyOn(db.client, 'acquireConnection').mockResolvedValue({});
 vi.spyOn(db.client, 'releaseConnection').mockResolvedValue(undefined);
 vi.spyOn(db.client, 'query').mockImplementation(async (_connection, query: any) => {
   queries.push({ sql: query.sql, bindings: query.bindings });
+  let rows: object[] = [];
+  if (query.bindings.includes('tenant-1')) {
+    if (query.sql.includes('from "clients"')) rows = [client];
+    if (directoryRows && query.sql.includes('from "contacts"')) rows = [contact];
+  }
   return {
     ...query,
-    response: { command: 'SELECT', rows: query.sql.includes('from "clients"') ? [{ client_id: 'allowed-client' }] : [] },
+    response: { command: 'SELECT', rows },
   };
 });
 
-const { getContactsByClient } = await import('./queryActions');
+const { getAllContacts, getContactsByClient } = await import('./queryActions');
 
-beforeEach(() => { queries.length = 0; });
+beforeEach(() => {
+  queries.length = 0;
+  directoryRows = false;
+  reader.tenant = 'tenant-1';
+  reader.hasPermission.mockReset().mockResolvedValue(true);
+});
 afterAll(async () => { await db.destroy(); });
 
 describe('getContactsByClient activity filter', () => {
@@ -72,4 +90,43 @@ describe('getContactsByClient activity filter', () => {
       }
     },
   );
+});
+
+describe('Projects contact filter directory response', () => {
+  it('serializes contact/client pairs using contact read scope and no project selection', async () => {
+    directoryRows = true;
+    const result = JSON.parse(JSON.stringify(await getAllContacts('all')));
+    expect(result).toEqual([{
+      ...contact,
+      client_name: client.client_name,
+      avatarUrl: null,
+      client_logo_url: null,
+    }]);
+    expect(reader.hasPermission).toHaveBeenCalledWith(
+      expect.objectContaining({ user_id: 'user-1' }), 'contact', 'read', undefined,
+    );
+    expect(queries).toHaveLength(2);
+    expect(queries[0]).toMatchObject({
+      sql: expect.stringContaining('from "contacts" where "contacts"."tenant" = ? and "contacts"."client_id" = ?'),
+      bindings: ['tenant-1', 'allowed-client'],
+    });
+    expect(queries[1]).toMatchObject({
+      sql: expect.stringContaining('from "clients" where "clients"."tenant" = ? and "client_id" in (?)'),
+      bindings: ['tenant-1', contact.client_id],
+    });
+  });
+
+  it('returns no foreign contacts or client enrichment', async () => {
+    directoryRows = true;
+    reader.tenant = 'other-tenant';
+    expect(JSON.stringify(await getAllContacts('all'))).toBe('[]');
+    expect(queries).toHaveLength(1);
+    expect(queries[0].bindings).toEqual(['other-tenant', 'allowed-client']);
+  });
+
+  it('checks contact permission before querying the directory', async () => {
+    reader.hasPermission.mockResolvedValue(false);
+    await expect(getAllContacts('all')).rejects.toThrow('Permission denied: Cannot read contacts');
+    expect(queries).toEqual([]);
+  });
 });

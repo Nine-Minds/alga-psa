@@ -13,6 +13,8 @@ import {
 import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import SearchableSelect from '@alga-psa/ui/components/SearchableSelect';
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
+import ViewSwitcher from '@alga-psa/ui/components/ViewSwitcher';
+import { cn } from '@alga-psa/ui/lib/utils';
 import { SettingsPart, SettingsSection, SettingsSections } from '@alga-psa/ui/components/SettingsSection';
 import { ArrowLeft, ChevronLeft, ListFilter } from 'lucide-react';
 
@@ -46,6 +48,9 @@ export function Clean({ t, dateNavigator, density, rows, columns }) {
       <Button id="reset-layout">Reset to default</Button>
       <Button id="open-rules"><ListFilter /> Rules</Button>
       <SearchableSelect placeholder="Search clients" />
+      <ViewSwitcher size="sm" className="ml-auto w-fit self-end text-center" />
+      <ViewSwitcher className={cn('sm:ml-auto', 'max-w-full')} options={[{ value: 'h-7', label: 'text-xs' }]} />
+      <div className="bg-white h-6" />
       <SettingsSections>
         <SettingsSection title="Currency" description={t('currency.description')}>
           <SettingsPart title="Rounding" />
