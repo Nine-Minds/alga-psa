@@ -5424,7 +5424,25 @@
           "targetPending": "hangende",
           "failedPermanentDescription": "’n Permanente fout het tydens opruiming by die verskaffer voorgekom. U kan weer probeer of afhandeling afdwing om die gestoorde aanmeldbewyse te verwyder en die aksie in die ouditlogboek aan te teken."
         },
-        "credentialsStoredDescription": "Die kliënt-ID en kliëntgeheim word veilig gestoor."
+        "credentialsStoredDescription": "Die kliënt-ID en kliëntgeheim word veilig gestoor.",
+        "ownApp": {
+          "description": "AlgaPSA koppel deur ’n Xero-toepassing wat aan u besigheid behoort. Stel dit een keer op en klik dan op “Koppel Xero”.",
+          "stepsTitle": "Stel u Xero-toepassing op",
+          "stepCreate": "Meld aan by die Xero-ontwikkelaarsportaal, klik op “New app” en kies “Web app”.",
+          "openPortal": "Maak die Xero-ontwikkelaarsportaal oop",
+          "stepRedirect": "Voer u maatskappy se webwerf en die herleiding-URI hieronder in en skep dan die toepassing.",
+          "stepCredentials": "Maak die toepassing se “Configuration”-bladsy oop, kopieer die kliënt-ID en genereer ’n kliëntgeheim. Xero wys die geheim net een keer.",
+          "stepSave": "Plak albei waardes in die velde hieronder en stoor dit.",
+          "redirectUriCopied": "Herleiding-URI gekopieer",
+          "redirectUriCopyFailed": "Die herleiding-URI kon nie gekopieer word nie."
+        },
+        "sharedApp": {
+          "title": "Gedeelde AlgaPSA-toepassing",
+          "optionDescription": "U kan ook sonder u eie toepassing koppel. Xero beperk hoeveel organisasies aan die gedeelde toepassing gekoppel kan word en kan dus die verbinding weier.",
+          "connect": "Koppel met die gedeelde toepassing",
+          "connectedTitle": "Die gedeelde AlgaPSA-toepassing word gebruik",
+          "connectedDescription": "Om na u eie Xero-toepassing oor te skakel, ontkoppel eers Xero. Daarna kan u u aanmeldbewyse hier invoer."
+        }
       }
     },
     "stripe": {

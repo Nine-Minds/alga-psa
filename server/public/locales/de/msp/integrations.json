@@ -5401,7 +5401,25 @@
           "dangerTitle": "Xero trennen"
         },
         "connectNeedsAttention": "Die Xero-Autorisierung ist abgeschlossen, aber die Verbindung erfordert noch Aufmerksamkeit. Die Synchronisierung bleibt pausiert.",
-        "credentialsStoredDescription": "Client-ID und Client-Geheimnis werden sicher gespeichert."
+        "credentialsStoredDescription": "Client-ID und Client-Geheimnis werden sicher gespeichert.",
+        "ownApp": {
+          "description": "AlgaPSA verbindet sich über eine Xero-App, die Ihrem Unternehmen gehört. Richten Sie sie einmal ein und klicken Sie dann auf „Xero verbinden“.",
+          "stepsTitle": "Ihre Xero-App einrichten",
+          "stepCreate": "Melden Sie sich im Xero-Entwicklerportal an, klicken Sie auf „New app“ und wählen Sie „Web app“.",
+          "openPortal": "Xero-Entwicklerportal öffnen",
+          "stepRedirect": "Geben Sie die Website Ihres Unternehmens und die unten angezeigte Redirect URI ein und erstellen Sie dann die App.",
+          "stepCredentials": "Öffnen Sie die Seite „Configuration“ der App, kopieren Sie die Client-ID und generieren Sie ein Client Secret. Xero zeigt das Secret nur einmal an.",
+          "stepSave": "Fügen Sie beide Werte in die Felder unten ein und speichern Sie sie.",
+          "redirectUriCopied": "Redirect URI kopiert",
+          "redirectUriCopyFailed": "Die Redirect URI konnte nicht kopiert werden."
+        },
+        "sharedApp": {
+          "title": "Gemeinsame AlgaPSA-App",
+          "optionDescription": "Sie können sich auch ohne eigene App verbinden. Xero begrenzt, wie viele Organisationen mit der gemeinsamen App verknüpft werden können. Daher kann Xero die Verbindung ablehnen.",
+          "connect": "Mit der gemeinsamen App verbinden",
+          "connectedTitle": "Gemeinsame AlgaPSA-App wird verwendet",
+          "connectedDescription": "Um zu Ihrer eigenen Xero-App zu wechseln, trennen Sie zuerst Xero. Danach können Sie Ihre Anmeldedaten hier eingeben."
+        }
       }
     },
     "stripe": {

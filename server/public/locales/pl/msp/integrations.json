@@ -5427,7 +5427,25 @@
           "dangerTitle": "Odłącz Xero"
         },
         "connectNeedsAttention": "Autoryzacja Xero została zakończona, ale połączenie nadal wymaga uwagi. Synchronizacja pozostaje wstrzymana.",
-        "credentialsStoredDescription": "Identyfikator i sekret klienta są bezpiecznie przechowywane."
+        "credentialsStoredDescription": "Identyfikator i sekret klienta są bezpiecznie przechowywane.",
+        "ownApp": {
+          "description": "AlgaPSA łączy się przez aplikację Xero należącą do Twojej firmy. Skonfiguruj ją raz, a następnie kliknij „Połącz Xero”.",
+          "stepsTitle": "Skonfiguruj swoją aplikację Xero",
+          "stepCreate": "Zaloguj się do portalu deweloperskiego Xero, kliknij „New app” i wybierz „Web app”.",
+          "openPortal": "Otwórz portal deweloperski Xero",
+          "stepRedirect": "Wpisz adres witryny swojej firmy i identyfikator URI przekierowania pokazany poniżej, a następnie utwórz aplikację.",
+          "stepCredentials": "Otwórz stronę „Configuration” aplikacji, skopiuj identyfikator klienta i wygeneruj klucz tajny klienta. Xero pokazuje go tylko raz.",
+          "stepSave": "Wklej obie wartości w pola poniżej i zapisz je.",
+          "redirectUriCopied": "Skopiowano identyfikator URI przekierowania",
+          "redirectUriCopyFailed": "Nie udało się skopiować identyfikatora URI przekierowania."
+        },
+        "sharedApp": {
+          "title": "Wspólna aplikacja AlgaPSA",
+          "optionDescription": "Możesz też połączyć się bez własnej aplikacji. Xero ogranicza liczbę organizacji, które można połączyć ze wspólną aplikacją, więc może odrzucić połączenie.",
+          "connect": "Połącz przez wspólną aplikację",
+          "connectedTitle": "Używana jest wspólna aplikacja AlgaPSA",
+          "connectedDescription": "Aby przejść na własną aplikację Xero, najpierw odłącz Xero. Następnie możesz wprowadzić tutaj swoje poświadczenia."
+        }
       }
     },
     "stripe": {

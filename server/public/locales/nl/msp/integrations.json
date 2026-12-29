@@ -5401,7 +5401,25 @@
           "dangerTitle": "Xero ontkoppelen"
         },
         "connectNeedsAttention": "De Xero-autorisatie is voltooid, maar de verbinding vereist nog aandacht. Synchronisatie blijft gepauzeerd.",
-        "credentialsStoredDescription": "De client-ID en het clientgeheim worden veilig opgeslagen."
+        "credentialsStoredDescription": "De client-ID en het clientgeheim worden veilig opgeslagen.",
+        "ownApp": {
+          "description": "AlgaPSA maakt verbinding via een Xero-app die van uw bedrijf is. Stel deze één keer in en klik daarna op “Xero verbinden”.",
+          "stepsTitle": "Uw Xero-app instellen",
+          "stepCreate": "Meld u aan bij de Xero-ontwikkelaarsportal, klik op “New app” en kies “Web app”.",
+          "openPortal": "Xero-ontwikkelaarsportal openen",
+          "stepRedirect": "Voer de website van uw bedrijf en de onderstaande redirect URI in en maak daarna de app aan.",
+          "stepCredentials": "Open de pagina “Configuration” van de app, kopieer de client-ID en genereer een client secret. Xero toont het secret maar één keer.",
+          "stepSave": "Plak beide waarden in de velden hieronder en sla ze op.",
+          "redirectUriCopied": "Redirect URI gekopieerd",
+          "redirectUriCopyFailed": "De redirect URI kon niet worden gekopieerd."
+        },
+        "sharedApp": {
+          "title": "Gedeelde AlgaPSA-app",
+          "optionDescription": "U kunt ook verbinding maken zonder eigen app. Xero beperkt hoeveel organisaties aan de gedeelde app gekoppeld kunnen worden en kan de verbinding dus weigeren.",
+          "connect": "Verbinden met de gedeelde app",
+          "connectedTitle": "De gedeelde AlgaPSA-app wordt gebruikt",
+          "connectedDescription": "Als u wilt overstappen op uw eigen Xero-app, verbreekt u eerst de verbinding met Xero. Daarna kunt u hier uw inloggegevens invoeren."
+        }
       }
     },
     "stripe": {

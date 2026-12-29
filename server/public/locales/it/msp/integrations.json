@@ -5401,7 +5401,25 @@
           "dangerTitle": "Disconnetti Xero"
         },
         "connectNeedsAttention": "L’autorizzazione Xero è completata, ma la connessione richiede ancora attenzione. La sincronizzazione rimane sospesa.",
-        "credentialsStoredDescription": "L’ID client e il segreto client sono archiviati in modo sicuro."
+        "credentialsStoredDescription": "L’ID client e il segreto client sono archiviati in modo sicuro.",
+        "ownApp": {
+          "description": "AlgaPSA si connette tramite un'app Xero di proprietà della tua azienda. Configurala una volta, quindi clicca su “Connetti Xero”.",
+          "stepsTitle": "Configura la tua app Xero",
+          "stepCreate": "Accedi al portale per sviluppatori Xero, clicca su “New app” e scegli “Web app”.",
+          "openPortal": "Apri il portale per sviluppatori Xero",
+          "stepRedirect": "Inserisci il sito web della tua azienda e l'URI di reindirizzamento mostrato qui sotto, quindi crea l'app.",
+          "stepCredentials": "Apri la pagina “Configuration” dell'app, copia l'ID client e genera un segreto client. Xero mostra il segreto una sola volta.",
+          "stepSave": "Incolla entrambi i valori nei campi qui sotto e salvali.",
+          "redirectUriCopied": "URI di reindirizzamento copiato",
+          "redirectUriCopyFailed": "Impossibile copiare l'URI di reindirizzamento."
+        },
+        "sharedApp": {
+          "title": "App AlgaPSA condivisa",
+          "optionDescription": "Puoi anche connetterti senza un'app tua. Xero limita il numero di organizzazioni che l'app condivisa può collegare, quindi potrebbe rifiutare la connessione.",
+          "connect": "Connetti con l'app condivisa",
+          "connectedTitle": "App AlgaPSA condivisa in uso",
+          "connectedDescription": "Per passare alla tua app Xero, disconnetti prima Xero. Potrai poi inserire qui le tue credenziali."
+        }
       }
     },
     "stripe": {
