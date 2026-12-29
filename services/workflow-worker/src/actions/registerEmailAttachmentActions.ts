@@ -425,6 +425,8 @@ async function persistDocumentForBuffer(args: {
   try {
     uploadResult = await storageProvider.upload(args.buffer, storagePath, {
       mime_type: args.mimeType,
+      // Inbound mail is not held to the attachment allowlist here; the size limit still applies.
+      origin: 'system-artifact',
     });
   } catch (uploadErr: any) {
     await markProcessedAttachment(args.knex, {

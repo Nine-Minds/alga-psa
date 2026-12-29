@@ -113,7 +113,7 @@ export async function storeCoManagedArchiveFiles(db: Knex, tenant: string, limit
         if (!row) return false;
         if (!Buffer.isBuffer(row.staged_bytes) || row.staged_bytes.length !== row.file_size || checksum(row.staged_bytes) !== row.content_hash) throw new Error('Archive staging failed integrity verification');
         const path = coManagedArchiveFilePath(tenant, row.archive_file_id), provider = await coManagedArchiveStorageProvider();
-        const uploaded = await provider.upload(row.staged_bytes, path, { mime_type: row.mime_type });
+        const uploaded = await provider.upload(row.staged_bytes, path, { mime_type: row.mime_type, origin: 'system-artifact' });
         if (uploaded.path !== path || uploaded.size !== row.file_size) throw new Error('Archive storage did not confirm the complete object');
         // write-admission: exempt — co-managed archive file ledger, written by the retainFile primitive
         await owner.table(TABLE).where('archive_file_id', row.archive_file_id).update({ status: 'ready', staged_bytes: null, stored_at: trx.raw('now()'), error_code: null });

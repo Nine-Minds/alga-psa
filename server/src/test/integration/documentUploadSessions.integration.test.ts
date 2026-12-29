@@ -11,7 +11,7 @@
  */
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { randomUUID } from 'node:crypto';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Knex } from 'knex';
@@ -67,6 +67,7 @@ import { createTestDbConnection } from '../../../test-utils/dbConfig';
 import { StorageService } from '@alga-psa/storage/StorageService';
 import { SNIFF_HEAD_BYTES } from '@alga-psa/storage/ingest/pipeline';
 import sharp from 'sharp';
+import { stageInboundSourceMime } from '../../../../shared/services/email/inboundEmailSourceStager';
 import { StorageProviderFactory } from '@alga-psa/storage/StorageProviderFactory';
 import { clearCachedStorageConfig, getUploadPolicy } from '@alga-psa/storage/config/storage';
 import type { StorageProviderInterface } from '@alga-psa/storage/providers/StorageProvider';
@@ -499,6 +500,149 @@ describe.each<Provider>(['s3', 'local'])('resumable document uploads (%s storage
         expect(Number((await row(sessionId)).committed_offset)).toBe(0);
         expect(await persisted()).toEqual(before);
         await abort(sessionId);
+      });
+
+      describe('the allowlist judges the source, not the converted type', () => {
+        async function restrict(allowlist: string, maxFileSize?: number) {
+          const prefix = `STORAGE_${providerType.toUpperCase()}`;
+          vi.stubEnv(`${prefix}_ALLOWED_MIME_TYPES`, allowlist);
+          if (maxFileSize) vi.stubEnv(`${prefix}_MAX_FILE_SIZE`, String(maxFileSize));
+          await configureProvider(providerType, localDir);
+          expect((await getUploadPolicy()).allowedMimeTypes).toEqual(allowlist.split(','));
+        }
+
+        const image = (format: 'jpeg' | 'png') =>
+          sharp({ create: { width: 48, height: 48, channels: 3, background: '#0055aa' } })[format]().toBuffer();
+        const cropRect = { x: 0, y: 0, width: 0.5, height: 0.5 };
+        const avatar = { isImageAvatar: true, metadata: { context: 'user_avatar' } };
+        const logo = { isEntityLogo: true, metadata: { context: 'client_logo' } };
+        const mark = { isImageAvatar: true, cropRect, metadata: { context: 'client_logo' } };
+        const favicon = { isImageAvatar: true, isFavicon: true, metadata: { context: 'client_logo' } };
+
+        function send(bytes: Buffer, name: string, mime: string, options: Record<string, unknown>) {
+          return runWithTenant(fx.tenant, () => StorageService.uploadFile(fx.tenant, bytes, name, {
+            uploaded_by_id: fx.uploader, mime_type: mime, ...options,
+          }));
+        }
+
+        /** Write sessions still open: local staging directories, or S3 multipart uploads. */
+        async function openSessions() {
+          if (providerType === 's3') {
+            const result = await s3!.send(new ListMultipartUploadsCommand({ Bucket: process.env.STORAGE_S3_BUCKET! }));
+            return (result.Uploads ?? []).map(({ UploadId }) => UploadId).sort();
+          }
+          const staging = join(localDir, '.alga-upload-staging');
+          return existsSync(staging) ? readdirSync(staging).sort() : [];
+        }
+
+        it.each([
+          { kind: 'JPEG avatar', allowlist: 'image/jpeg,image/png', source: 'jpeg' as const, options: avatar, stored: 'webp' },
+          { kind: 'PNG avatar', allowlist: 'image/jpeg,image/png', source: 'png' as const, options: avatar, stored: 'webp' },
+          { kind: 'cropped logo mark', allowlist: 'image/jpeg,image/png', source: 'png' as const, options: mark, stored: 'webp' },
+          { kind: 'JPEG entity logo', allowlist: 'image/jpeg', source: 'jpeg' as const, options: logo, stored: 'png' },
+          { kind: 'JPEG favicon', allowlist: 'image/jpeg', source: 'jpeg' as const, options: favicon, stored: 'png' },
+        ])('stores a $kind as $stored under $allowlist', async ({ allowlist, source, options, stored }) => {
+          await restrict(allowlist);
+          const file = await send(await image(source), `picture.${source}`, `image/${source}`, options);
+          expect(file.mime_type).toBe(`image/${stored}`);
+          // Also checks the row's type and, on MinIO, the object's Content-Type.
+          const bytes = await storedImage(file.file_id, `image/${stored}`);
+          expect((await sharp(bytes).metadata()).format).toBe(stored);
+        });
+
+        const posing = [
+          { kind: 'HTML', bytes: html },
+          { kind: 'an executable', bytes: executable },
+          { kind: 'plain text', bytes: Buffer.from('not an image at all') },
+        ].flatMap((entry) => [
+          { kind: `${entry.kind} posing as a JPEG`, bytes: entry.bytes, name: 'picture.jpg', mime: 'image/jpeg' },
+          { kind: `${entry.kind} posing as an SVG`, bytes: entry.bytes, name: 'picture.svg', mime: 'image/svg+xml' },
+        ]);
+
+        const slots = [{ slot: 'avatar', options: avatar }, { slot: 'logo', options: logo }, { slot: 'cropped mark', options: mark }];
+
+        it.each(posing.flatMap((entry) => slots.map((slot) => ({ ...entry, ...slot }))))(
+          'refuses $kind as a $slot and leaves nothing behind',
+          async ({ bytes, name, mime, options }) => {
+            await restrict('image/jpeg,image/png,image/svg+xml');
+            const before = await persisted();
+            const sessions = await openSessions();
+            await expect(send(bytes, name, mime, options)).rejects.toMatchObject({ code: 'UPLOAD_CONTENT_TYPE_REJECTED' });
+            expect(await persisted()).toEqual(before);
+            expect(await openSessions()).toEqual(sessions);
+          },
+        );
+
+        it.each([
+          { kind: 'declared', declared: 'image/png' },
+          { kind: 'detected', declared: 'image/jpeg' },
+        ])('refuses a source whose $kind type is not allowed', async ({ declared }) => {
+          await restrict('image/jpeg');
+          const source = await image('png');
+          for (const options of [avatar, logo, mark, favicon]) {
+            const before = await persisted();
+            const sessions = await openSessions();
+            await expect(send(source, 'picture.png', declared, options)).rejects.toMatchObject({ code: 'UPLOAD_CONTENT_TYPE_REJECTED' });
+            expect(await persisted()).toEqual(before);
+            expect(await openSessions()).toEqual(sessions);
+          }
+        });
+
+        it('refuses converted output over the size limit although the source is within it', async () => {
+          // Low-quality JPEG noise is far smaller than the lossless PNG made from it.
+          const source = await sharp({
+            create: { width: 128, height: 128, channels: 3, background: '#808080', noise: { type: 'gaussian', mean: 128, sigma: 60 } },
+          }).jpeg({ quality: 10 }).toBuffer();
+          const limit = source.length + 100;
+          expect((await sharp(source).png().toBuffer()).length).toBeGreaterThan(limit);
+          await restrict('image/jpeg', limit);
+          const before = await persisted();
+          const sessions = await openSessions();
+          await expect(send(source, 'noise.jpg', 'image/jpeg', logo)).rejects.toMatchObject({ code: 'UPLOAD_SIZE_LIMIT_EXCEEDED' });
+          expect(await persisted()).toEqual(before);
+          expect(await openSessions()).toEqual(sessions);
+        });
+
+        it.each([
+          { kind: 'kept as SVG', options: logo },
+          { kind: 'cropped to WebP', options: mark },
+        ])('refuses an octet-stream .svg to be $kind when SVG is not allowed', async ({ options }) => {
+          await restrict('application/octet-stream,image/webp,image/png');
+          const before = await persisted();
+          const sessions = await openSessions();
+          await expect(send(Buffer.from(svg), 'logo.svg', 'application/octet-stream', options))
+            .rejects.toMatchObject({ code: 'UPLOAD_CONTENT_TYPE_REJECTED' });
+          expect(await persisted()).toEqual(before);
+          expect(await openSessions()).toEqual(sessions);
+        });
+
+        it('stages raw inbound email although the allowlist is images only', async () => {
+          await restrict('image/*');
+          const rawMime = Buffer.from(`From: a@example.com\r\nSubject: ${randomUUID()}\r\n\r\nHello\r\n`);
+          const staged = await stageInboundSourceMime({
+            tenant: fx.tenant, providerId: randomUUID(), providerType: 'imap', normalizedMessageId: randomUUID(), rawMime,
+          });
+          const provider = await StorageProviderFactory.createProvider();
+          expect(await provider.download(staged.objectKey)).toEqual(rawMime);
+        });
+
+        // Only the local provider re-checks the assembled bytes against the allowlist.
+        if (providerType === 'local') {
+          it('stores a product-generated PDF and refuses the same bytes as a user upload', async () => {
+            await restrict('image/*');
+            const provider = await StorageProviderFactory.createProvider();
+            const pdf = Buffer.from('%PDF-1.7\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n');
+            const key = `${fx.tenant}/pdfs/${randomUUID()}.pdf`;
+            const sessions = await openSessions();
+
+            await expect(provider.upload(pdf, key, { mime_type: 'application/pdf' })).rejects.toThrow(/not an allowed file type/);
+            expect(await provider.exists(key)).toBe(false);
+            expect(await openSessions()).toEqual(sessions);
+
+            await provider.upload(pdf, key, { mime_type: 'application/pdf', origin: 'system-artifact' });
+            expect(await provider.download(key)).toEqual(pdf);
+          });
+        }
       });
     });
   });

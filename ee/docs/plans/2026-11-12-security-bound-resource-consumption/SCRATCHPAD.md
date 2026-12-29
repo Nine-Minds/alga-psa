@@ -568,3 +568,60 @@ Found by running both rules over every file-type type, the labels above and samp
 | ESLint on the three changed TypeScript files | 0 errors, warnings only. |
 
 Two assertions encoded the old rule and changed, both in `streamIngest.test.ts`: the "every other mismatch is still refused" loop, and the `text/html` row of the `audio/mpeg` exception test. No browser or running-application check was made.
+
+## The allowlist judges the source upload, not converted bytes
+
+Repair of `e89a60da48`, which refused valid images because of the format we convert them to (a JPEG avatar under `image/jpeg,image/png`, a JPEG logo under `image/jpeg`).
+
+### Rule
+
+- The allowlist judges what the user sent: its declared type and its detected type.
+- Converted output (WebP from avatars and `cropRect`, PNG from raster logos and non-ICO favicons) skips the allowlist. `StorageService` still enforces the size limit (`UPLOAD_SIZE_LIMIT_EXCEEDED`), verifies for both providers that the bytes are the type claimed, and passes `origin: 'system-artifact'` on the provider call only.
+- Pass-through images (SVG stored as is, ICO favicons) are the user's bytes, so the allowlist applies to their real type. An SVG about to be cropped gets the same source check.
+- `resolveUploadMime`, the providers and the limits are unchanged.
+
+### Provider caller audit
+
+`LocalStorageProvider` checks assembled bytes against the allowlist unless the origin is `system-artifact`. `origin/main` has no provider check, and S3 has none here either. Callers of `provider.upload` without an origin therefore regressed on local storage under a restricted allowlist.
+
+| Caller | Decision | Reason |
+| --- | --- | --- |
+| `billing/.../pdfGenerationService.ts` | exempt | PDF we generate. An image-only allowlist blocked invoice and quote PDFs. |
+| `billing/.../checkoutAcceptanceReceiptService.ts` | exempt | PDF we generate. |
+| `shared/services/email/inboundEmailSourceStager.ts` | exempt | Raw inbound email kept as the authoritative source. |
+| `workflow-worker/.../registerEmailAttachmentActions.ts` | exempt | Restores main. See the gap below. |
+| `co-managed/src/archiveFiles.ts` | exempt | Hash-verified archive copy of a file already accepted. |
+| `jobs/.../apply/workspaceAppliers.ts` | exempt | Migration attachment with a verified digest. |
+| `conversations/src/files/storage.ts` | keep the check | User upload. |
+| `server/src/lib/co-managed/conversationAttachments.ts` | keep the check | User upload. Also carries thread-disclosure copies (`discloseTicketThread.ts`). |
+
+No other direct caller was found. The other write paths already declare provenance: `uploadStream`, the inbound artifact ingest (`allowedMimeTypes: null`) and migration-source sessions. Document ingest, resumable sessions and the workflow URL attachment are user uploads and keep the check.
+
+Gap, present on `origin/main`: the worker's `process_email_attachment` actions never apply the attachment allowlist to sender attachments, on either provider. The sibling in `processInboundEmailArtifacts.ts` checks the declared type before persisting. Not changed here.
+
+Limit, present on `origin/main`: `recropEntityLogo` resubmits a stored, already converted PNG as a new source, so a JPEG-only allowlist refuses the recrop.
+
+### Remaining differences: `origin/main` accepts, this revision refuses
+
+Adds to the list above, which stands.
+
+11. Restricted allowlist, entity images: a raster source whose detected type is not allowed, even when its label is.
+12. Converted output over the size limit (main does not check the converted bytes).
+13. An `application/octet-stream` `.svg` with a crop when `image/svg+xml` is not allowed (main checked only the label and the WebP output).
+14. Restricted allowlist, local storage, conversation attachments and their disclosure or publication copies: content is judged at the provider, not only the declared type.
+
+### Results
+
+| Check | Result |
+| --- | --- |
+| New T004 cases against `e89a60da48` source | 13 failed, 46 passed: the five accepted conversions and the cropped octet-stream SVG on both providers, and inbound staging on local. The PDF case drives the provider directly and passes on both. |
+| `documentUploadSessions.integration.test.ts` and the memory suite, disposable PostgreSQL 16 and MinIO | 214 passed. 256 MiB upload grew peak RSS by 7.3 MiB. |
+| `@alga-psa/storage` / `@alga-psa/documents` suites | 197 / 290 passed. |
+| `artifactMimePin`, `invoicePdfExport`, `invoiceEmailHandler` unit suites | 49 passed. |
+| Billing PDF and filing tests; `shared/services/email/__tests__` | 57 passed after updating one exact upload-argument assertion; 675 passed. |
+| `assetCheckoutAcceptanceLink`, `emailAttachmentIngestion`, `coManagedDepartureArchive.db`, `ampWorkspace.db` | 15, 16, 16 and 21 passed. |
+| `packages/co-managed`; `packages/jobs/src/lib/migrations`; `workflow-worker/src/__tests__` | 822 passed and 4 skipped; 61 passed; 16 passed. |
+| Build and typecheck: storage, billing, jobs, shared; co-managed typecheck; workflow-worker build; server `tsc`; focused test-type project | Passed. |
+| ESLint on the 14 changed TypeScript files | 0 errors, 260 warnings. |
+
+For the database suites outside the upload harness, set `TEST_DB_PORT` to the throwaway port. `ampWorkspace.db.test.ts` also needs `AMP_WORKSPACE_TEST_DATABASE` naming a migrated `amp_*_test` database (cloned here from the upload suite's). No browser or running-application check was made.

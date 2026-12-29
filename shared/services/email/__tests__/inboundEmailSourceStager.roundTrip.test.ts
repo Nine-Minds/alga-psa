@@ -2,12 +2,14 @@ import { describe, expect, it, vi } from 'vitest';
 
 // In-memory object store standing in for the durable source bucket.
 const objects = vi.hoisted(() => new Map<string, Buffer>());
+const uploadOptions = vi.hoisted(() => [] as unknown[]);
 
 vi.mock('@alga-psa/storage/StorageProviderFactory', () => ({
   StorageProviderFactory: {
     createProvider: async () => ({
       exists: async (key: string) => objects.has(key),
-      upload: async (body: Buffer, key: string) => {
+      upload: async (body: Buffer, key: string, options: unknown) => {
+        uploadOptions.push(options);
         objects.set(key, Buffer.from(body));
       },
       download: async (key: string) => {
@@ -57,6 +59,7 @@ describe('V2 durable staging round trip keeps the header bag', () => {
       rawMime,
     });
     expect(staged.uploaded).toBe(true);
+    expect(uploadOptions).toEqual([{ mime_type: 'message/rfc822', origin: 'system-artifact' }]);
 
     const readBack = await readStagedSourceMime({
       tenant: 'tenant-1',

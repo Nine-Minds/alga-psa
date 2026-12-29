@@ -97,12 +97,12 @@ vi.mock('@alga-psa/integrations/runtime', () => ({
   },
 }));
 
-const uploads: Array<{ path: string; size: number; mime_type?: string }> = [];
+const uploads: Array<{ path: string; size: number; mime_type?: string; origin?: string }> = [];
 vi.mock('@alga-psa/storage/StorageProviderFactory', () => ({
   StorageProviderFactory: {
     createProvider: vi.fn(async () => ({
-      upload: vi.fn(async (file: Buffer, path: string, options?: { mime_type?: string }) => {
-        uploads.push({ path, size: file.length, mime_type: options?.mime_type });
+      upload: vi.fn(async (file: Buffer, path: string, options?: { mime_type?: string; origin?: string }) => {
+        uploads.push({ path, size: file.length, mime_type: options?.mime_type, origin: options?.origin });
         return { path, size: file.length, mime_type: options?.mime_type };
       }),
     })),
@@ -280,7 +280,7 @@ describe('Email attachment ingestion (workflow-worker action override)', () => {
     const first = await action.execute(params, context);
     expect(first).toMatchObject({ success: true });
     expect(uploads.length).toBe(1);
-    expect(uploads[0]).toMatchObject({ size: 5, mime_type: 'text/plain' });
+    expect(uploads[0]).toMatchObject({ size: 5, mime_type: 'text/plain', origin: 'system-artifact' });
 
     const second = await action.execute(params, context);
     expect(second).toMatchObject({ success: true, duplicate: true });
@@ -379,7 +379,7 @@ describe('Email attachment ingestion (workflow-worker action override)', () => {
       contentType: 'text/plain',
     });
     expect(uploads).toHaveLength(1);
-    expect(uploads[0]).toMatchObject({ size: payloadBytes.length, mime_type: 'text/plain' });
+    expect(uploads[0]).toMatchObject({ size: payloadBytes.length, mime_type: 'text/plain', origin: 'system-artifact' });
 
     const fileRow = await scopedDb(db, tenantId).table('external_files')
       .where({ original_name: fileName })
@@ -964,7 +964,7 @@ describe('Email attachment ingestion (workflow-worker action override)', () => {
     });
 
     expect(uploads).toHaveLength(1);
-    expect(uploads[0]).toMatchObject({ size: mime.length, mime_type: 'message/rfc822' });
+    expect(uploads[0]).toMatchObject({ size: mime.length, mime_type: 'message/rfc822', origin: 'system-artifact' });
 
     const docs = await scopedDb(db, tenantId).table('documents')
       .where({ document_name: 'original-email-imap-source-1-example.com.eml' })

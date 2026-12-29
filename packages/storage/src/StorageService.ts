@@ -464,6 +464,8 @@ export class StorageService {
               throw new Error('Invalid file format. Only JPEG, PNG, GIF, WebP, SVG are allowed for avatars/logos.');
             }
           }
+          // The output is WebP, so the source check below never sees an SVG's own type.
+          if (isSvg) await validateUpload(options.origin, 'image/svg+xml', fileSize);
           const sharp = await loadSharp();
           processedBuffer = await renderSquareMark(sharp, fileBuffer, options.cropRect, isSvg);
           processedMimeType = 'image/webp';
@@ -541,8 +543,18 @@ export class StorageService {
           processedOriginalName = changeFileExtension(originalName, options.isEntityLogo ? 'png' : 'webp');
         }
       }
-      await validateUpload(options.origin, processedMimeType, processedFileSize);
-
+      // The allowlist judges what the user sent, never a format the product converted it to.
+      const isConverted = processedBuffer !== fileBuffer;
+      if (isConverted) {
+        await validateSystemArtifact(processedFileSize);
+        const actualMimeType = (await fileTypeFromBuffer(processedBuffer))?.mime;
+        if (actualMimeType !== processedMimeType) {
+          throw new UploadContentTypeError('Converted image does not match its type', processedMimeType, actualMimeType);
+        }
+      } else {
+        // Stored as sent (SVG, ICO): still the user's bytes, checked under their real type.
+        await validateUpload(options.origin, processedMimeType, processedFileSize);
+      }
 
       const provider = await StorageProviderFactory.createProvider();
 
@@ -552,7 +564,8 @@ export class StorageService {
       await stageFileUpload(tenant, fileId, storagePath);
       const uploadResult = await provider.upload(processedBuffer, storagePath, {
         mime_type: processedMimeType,
-        ...(options.origin && { origin: options.origin }),
+        // Tells the provider the product chose this type, so it enforces size only.
+        ...(isConverted ? { origin: 'system-artifact' as const } : options.origin && { origin: options.origin }),
       });
 
       return await StorageService.recordUpload(tenant, {
