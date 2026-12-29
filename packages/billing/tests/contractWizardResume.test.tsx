@@ -1048,7 +1048,7 @@ describe('ContractWizard resume behavior', () => {
 
     // This file's t() mock returns the raw default, placeholders included; the
     // interpolated sentence is asserted in clientCadenceFrequencyAuthoring.ui.
-    expect(screen.getByText(/Choose what the .* lines bill on the .* client billing schedule\./)).toBeInTheDocument();
+    expect(screen.getByText(/Choose what the .* lines bill on the .* billing cycle\./)).toBeInTheDocument();
     expect(screen.getByTestId('step-contract-basics')).toBeInTheDocument();
     expect(createClientContractFromWizard).not.toHaveBeenCalled();
   });

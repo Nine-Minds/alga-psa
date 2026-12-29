@@ -487,8 +487,8 @@ describe('client-cadence frequency: the authoring screens', () => {
     expect(source).toContain('contract-line-frequency-mismatch-');
     expect(source).toContain('<ContractLineFrequencyResolution');
     const resolution = read('../src/components/billing-dashboard/contracts/ContractLineFrequencyResolution.tsx');
-    expect(resolution).toContain('Billed once per {{cycle}} client billing period.');
-    expect(resolution).toContain('Confirm the rate is per {{cycle}} client billing period');
+    expect(resolution).toContain('Billed once per {{cycle}} billing period.');
+    expect(resolution).toContain('Confirm the rate is per {{cycle}} billing period');
   });
 
   // Contract cadence schedules only the frequencies it supports. Saving a

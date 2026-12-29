@@ -21,7 +21,7 @@ import { WizardNavigation } from "@alga-psa/ui/components/onboarding/WizardNavig
 import { ConfirmationDialog } from "@alga-psa/ui/components/ConfirmationDialog";
 import { Button } from "@alga-psa/ui/components/Button";
 import { Checkbox } from "@alga-psa/ui/components/Checkbox";
-import { lineBillingCycleOf, useBillingClient } from "../../../hooks/useBillingClient";
+import { billsOnProfileCycle, lineBillingCycleOf, useBillingClient } from "../../../hooks/useBillingClient";
 import { useProductCatalogRates } from "../../../hooks/useProductCatalogRates";
 import { ContractBasicsStep } from "./wizard-steps/ContractBasicsStep";
 import { FixedFeeServicesStep } from "./wizard-steps/FixedFeeServicesStep";
@@ -1033,7 +1033,7 @@ export function ContractWizard({
     if (!divergence) return null;
     return t("clientCadenceFrequency.draftFrequencyUnanswered", {
       defaultValue:
-        "Choose what the {{frequency}} lines bill on the {{cycle}} client billing schedule.",
+        "Choose what the {{frequency}} lines bill on the {{cycle}} billing cycle.",
       frequency: divergence.authoredFrequencies.map(formatCadenceName).join(", "),
       cycle: formatCadenceName(divergence.clientCycle),
     });
@@ -1713,6 +1713,7 @@ export function ContractWizard({
               loadError={templateViewError}
               edits={wizardData.template_lines ?? []}
               onChange={(edits) => updateData({ template_lines: edits })}
+              fromBillingProfile={billsOnProfileCycle(billingClient.client)}
             />
           );
         }

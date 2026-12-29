@@ -11,7 +11,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ContractScenario, ScenarioDiscount } from "@alga-psa/types";
 import ContractSimulatorWorkspace from "@ee/components/billing/simulator/ContractSimulatorWorkspace";
 
-const CURRENT = "Simulation current · 6 client billing periods";
+const CURRENT = "Simulation current · 6 billing periods";
 const STALE = "Changes not simulated";
 const STALE_BANNER =
   "These amounts are from the previous simulation. Update the simulation to include your latest changes.";

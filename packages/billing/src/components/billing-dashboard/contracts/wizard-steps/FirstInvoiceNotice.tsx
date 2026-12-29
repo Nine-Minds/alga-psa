@@ -156,19 +156,19 @@ function describeFirstInvoice(
           periodStart: formatYmd(result.servicePeriodStart),
           periodEnd: formatYmd(result.servicePeriodEndInclusive),
           defaultValue:
-            "Billed in arrears on the client's billing schedule: the first invoice becomes available on {{date}}, when the client's billing period containing the start date ({{cycleStart}} – {{cycleEnd}}) ends. Because the start date falls partway through that period, the first invoice covers {{periodStart}} – {{periodEnd}} only.",
+            "Billed in arrears on the client's billing schedule: the first invoice becomes available on {{date}}, when the billing period containing the start date ({{cycleStart}} – {{cycleEnd}}) ends. Because the start date falls partway through that period, the first invoice covers {{periodStart}} – {{periodEnd}} only.",
         });
       }
       return t('wizardFirstInvoice.client.arrears', {
         date,
         defaultValue:
-          "Billed in arrears on the client's billing schedule: the first invoice becomes available on {{date}}, when the client's billing period containing the start date ends.",
+          "Billed in arrears on the client's billing schedule: the first invoice becomes available on {{date}}, when the billing period containing the start date ends.",
       });
     case 'client_advance':
       return t('wizardFirstInvoice.client.advance', {
         date,
         defaultValue:
-          "Billed in advance on the client's billing schedule: the first invoice is available from {{date}}, the start of the client's billing period that contains the contract start date.",
+          "Billed in advance on the client's billing schedule: the first invoice is available from {{date}}, the start of the billing period that contains the contract start date.",
       });
   }
 }

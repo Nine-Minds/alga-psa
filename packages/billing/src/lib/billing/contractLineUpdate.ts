@@ -88,7 +88,7 @@ export class ProtectedContractLineCadenceError extends Error {
     constructor() {
         super(
             'This contract line has already been invoiced or claimed, so the schedule it bills on cannot change. '
-            + "Its billing frequency can still be confirmed as the client's billing period.",
+            + 'Its billing frequency can still be confirmed as the billing cycle it bills on.',
         );
         this.name = 'ProtectedContractLineCadenceError';
     }

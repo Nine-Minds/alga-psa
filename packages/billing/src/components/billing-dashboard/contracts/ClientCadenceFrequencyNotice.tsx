@@ -97,14 +97,14 @@ export function useClientCadenceFrequencyIntentMessage(): (
     return intent.status === 'unsupported'
       ? t('clientCadenceFrequency.intent.unsupported', {
           defaultValue:
-            'The {{frequency}} frequency cannot be billed here: the client\'s billing schedule is {{cycle}}, and the contract\'s own schedule supports {{supported}} only. Price the line per {{cycle}} period, or change the client\'s billing schedule.',
+            'The {{frequency}} frequency cannot be billed here: this line\'s billing cycle is {{cycle}}, and the contract\'s own schedule supports {{supported}} only. Price the line per {{cycle}} period, or change that billing cycle.',
           frequency,
           cycle,
           supported,
         })
       : t('clientCadenceFrequency.intent.choiceRequired', {
           defaultValue:
-            'This line invoices on the client billing schedule ({{cycle}}), so its rate is charged once per {{cycle}} period and the {{frequency}} frequency would be ignored. Either price the line per {{cycle}} period, or switch it to the contract\'s own schedule to bill {{frequency}}.',
+            'This line\'s billing cycle is {{cycle}}, so its rate is charged once per {{cycle}} period and the {{frequency}} frequency would be ignored. Either price the line per {{cycle}} period, or switch it to the contract\'s own schedule to bill {{frequency}}.',
           frequency,
           cycle,
         });
@@ -323,15 +323,15 @@ export function ContractCadenceFrequencyNotice({
 
 /**
  * The rate label for a client-cadence line: the amount is charged once per
- * CLIENT billing period, whatever a line frequency might say.
+ * period of the cycle the line bills on, whatever a line frequency might say.
  */
 export function useClientCadencePeriodRateLabel(clientBillingCycle?: string | null): string {
   const { t } = useTranslation('msp/contracts');
   const formatClientBillingCycle = useFormatClientBillingCycle();
   return clientBillingCycle
     ? t('clientCadenceFrequency.perClientPeriodWithCycle', {
-        defaultValue: 'per client billing period ({{cycle}})',
+        defaultValue: 'per billing period ({{cycle}})',
         cycle: formatClientBillingCycle(clientBillingCycle),
       })
-    : t('clientCadenceFrequency.perClientPeriod', { defaultValue: 'per client billing period' });
+    : t('clientCadenceFrequency.perClientPeriod', { defaultValue: 'per billing period' });
 }

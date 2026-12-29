@@ -183,7 +183,7 @@ describe.each(['attachment action', 'attachment model'] as const)('%s copy frequ
     if (path === 'attachment action') {
       expect(await attach()).toMatchObject({ status: 'unsupported', clientBillingCycle: 'monthly', authoredFrequency: frequency });
     } else {
-      await expect(attach()).rejects.toThrow(/client's billing schedule is monthly.*supports monthly, quarterly, semi-annually, and annual/);
+      await expect(attach()).rejects.toThrow(/this line's billing cycle is monthly.*supports monthly, quarterly, semi-annually, and annual/);
     }
     expect(state.writes).toEqual([]);
   });

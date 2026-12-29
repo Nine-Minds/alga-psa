@@ -250,7 +250,7 @@ export function clientCadenceFrequencyNotAllowedMessage(
   clientBillingCycle: string,
 ): string {
   return (
-    `This line invoices on the client billing schedule (${clientBillingCycle}), so its rate is charged once per ` +
+    `This line's billing cycle is ${clientBillingCycle}, so its rate is charged once per ` +
     `${clientBillingCycle} period and the ${authoredFrequency} frequency would be ignored. ` +
     `Either price the line per ${clientBillingCycle} period, or switch it to the contract's own schedule to bill ${authoredFrequency}.`
   );
@@ -261,9 +261,9 @@ export function unsupportedContractCadenceFrequencyMessage(
   clientBillingCycle: string,
 ): string {
   return (
-    `The ${authoredFrequency} frequency cannot be billed here: the client's billing schedule is ${clientBillingCycle}, ` +
+    `The ${authoredFrequency} frequency cannot be billed here: this line's billing cycle is ${clientBillingCycle}, ` +
     `and the contract's own schedule supports ${supportedFrequenciesInEnglish()} billing frequencies only. ` +
-    `Price the line per ${clientBillingCycle} period, or change the client's billing schedule.`
+    `Price the line per ${clientBillingCycle} period, or change that billing cycle.`
   );
 }
 

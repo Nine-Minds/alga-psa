@@ -235,7 +235,7 @@ WHERE period_end_date IS NOT NULL AND period_end_date > period_start_date;
 ## Implementation Details
 
 1. The `BillingEngine` class considers custom billing cycles when calculating charges and applying proration.
-2. Recurring generation (`generateInvoiceForSelectionInput(s)`) takes the invoice window from the selected due work, which follows the client's billing cycle, and uses it to determine the invoice period and due date.
+2. Recurring generation (`generateInvoiceForSelectionInput(s)`) takes the invoice window from the selected due work, which follows the billing cycle of the profile invoiced (the client's when the profile sets none), and uses it to determine the invoice period and due date.
 3. The `billingCycleActions.ts` file contains server actions for managing billing cycles.
 4. The BillingDashboard component includes a "Billing Cycles" tab for easy management of client billing cycles.
 
