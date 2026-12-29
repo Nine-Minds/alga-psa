@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
-import { act, cleanup, renderHook } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { DataTable } from '../components/DataTable';
 import { dateFilter, selectFilter, tagsFilter, toggleFilter } from '../components/ListFilters';
 import { useListController, type ListRows } from './useListController';
 
@@ -255,6 +256,32 @@ describe('loaded rows', () => {
 
     rerender({ rows: items.slice(0, 12) });
     expect(result.current.table.currentPage).toBe(2);
+  });
+});
+
+describe('the table of loaded rows', () => {
+  const unsorted: Item[] = ['b', 'a', 'c'].map((name, id) => ({ id, name, status: 'active' }));
+  const columns = [{ title: 'Name', dataIndex: 'name' }];
+  /** Like a settings screen that shows an editor in place of its table. */
+  function Screen({ editing }: { editing: boolean }) {
+    const list = useListController({ id: 'items', filters: [], rows: unsorted, match: () => true });
+    return editing ? null : <DataTable id="items" columns={columns} pagination {...list.table} />;
+  }
+  const shown = () => [...document.querySelectorAll('tbody tr')].map((row) => row.textContent);
+
+  it('is sorted as the address says after it was away', () => {
+    const { rerender } = render(<Screen editing={false} />);
+    expect(shown()).toEqual(['b', 'a', 'c']);
+    fireEvent.click(screen.getByText('Name'));
+    expect(shown()).toEqual(['a', 'b', 'c']);
+    expect(window.location.search).toBe('?sort=name&direction=asc');
+
+    rerender(<Screen editing />);
+    rerender(<Screen editing={false} />);
+    expect(shown()).toEqual(['a', 'b', 'c']);
+    fireEvent.click(screen.getByText('Name'));
+    expect(shown()).toEqual(['c', 'b', 'a']);
+    expect(window.location.search).toBe('?sort=name&direction=desc');
   });
 });
 

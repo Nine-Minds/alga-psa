@@ -387,7 +387,9 @@ export function useListController<const F extends readonly ListFilter[], Row ext
     onSortChange: (by, direction) => change(() => ({ sort: { by, direction } })),
   };
 
-  const [initialSorting] = useState(() => state.sort && [{ id: state.sort.by, desc: state.sort.direction === 'desc' }]);
+  // The current sort, not the first one: a screen may take the table away, e.g. for an editor, and bring it back.
+  const { by: sortBy, direction: sortDirection } = state.sort ?? {};
+  const initialSorting = useMemo(() => (sortBy ? [{ id: sortBy, desc: sortDirection === 'desc' }] : undefined), [sortBy, sortDirection]);
   if (rows) return { ...controller, rows: matching.current, table: { ...table, data: matching.current, initialSorting } };
 
   const serverTable = { ...table, manualSorting: true as const, sortBy: state.sort?.by, sortDirection: state.sort?.direction };
