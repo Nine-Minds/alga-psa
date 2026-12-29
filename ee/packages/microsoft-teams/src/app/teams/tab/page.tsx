@@ -239,6 +239,7 @@ export default async function TeamsTabPage({ searchParams }: TeamsTabPageProps) 
       <TeamsTabSignInGate
         fallbackSignInUrl={fallbackSignInUrl}
         popupSignInUrl={popupSignInUrl}
+        brandName={state.brandName}
       />
     );
   }

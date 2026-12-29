@@ -144,6 +144,19 @@ describe('TeamsTabPage', () => {
     );
   });
 
+  it('shows the tenant\'s own app name on the sign-in gate', async () => {
+    resolveTeamsTabAuthStateMock.mockResolvedValue({
+      status: 'unauthenticated',
+      message: 'Sign in with your MSP account to open Contoso IT Desk in Teams.',
+      brandName: 'Contoso IT Desk',
+    });
+
+    const result = await TeamsTabPage({ searchParams: Promise.resolve({ tenantId: 'tenant-1' }) });
+
+    expect(resolveTeamsTabAuthStateMock).toHaveBeenCalledWith(expect.objectContaining({ expectedTenantId: 'tenant-1' }));
+    expect((result as any)?.props?.brandName).toBe('Contoso IT Desk');
+  });
+
   it('T185/T187: renders the Teams personal tab entry point at the default my-work landing destination', async () => {
     resolveTeamsTabAuthStateMock.mockResolvedValue(readyAuthState);
 
