@@ -1280,7 +1280,8 @@ export const getContractOverview = withAuth(async (user, { tenant }, contractId:
         const configMap = new Map<string, any>((configs as any[]).map((c: any) => [c.service_id, c]));
 
         // Per-seat services carry their basis (and an optional default unit
-        // rate) in the template fixed-config row; bundle services have none.
+        // rate) in the template fixed-config row; a bundle service has a
+        // 'bundle' row or none.
         const templateConfigIds = (configs as any[]).map((c: any) => c.config_id).filter(Boolean);
         const templateFixedRows = templateConfigIds.length > 0
           ? await tenantScopedTable(knex, tenant, 'contract_template_line_service_fixed_config')

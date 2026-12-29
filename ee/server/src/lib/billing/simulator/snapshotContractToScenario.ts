@@ -110,8 +110,8 @@ interface TemplateServiceConfigRow {
 
 interface TemplateFixedConfigRow {
   config_id: string;
-  pricing_basis: string | null;
   base_rate: number | string | null;
+  pricing_basis: string | null;
 }
 
 interface TemplateHourlyConfigRow {
@@ -469,22 +469,13 @@ export async function snapshotContractToScenario(
         )) as TemplateServiceConfigRow[])
     : [];
   const templateConfigIds = templateConfigs.map((config) => config.config_id);
-  const [
-    templateFixedConfigs,
-    templateHourlyConfigs,
-    templateUsageConfigs,
-    templateBucketConfigs,
-  ] =
+  const [templateFixedConfigs, templateHourlyConfigs, templateUsageConfigs, templateBucketConfigs] =
     templateConfigIds.length > 0
       ? await Promise.all([
           db
             .table("contract_template_line_service_fixed_config")
             .whereIn("config_id", templateConfigIds)
-            .select(
-              "config_id",
-              "pricing_basis",
-              "base_rate",
-            ) as Promise<TemplateFixedConfigRow[]>,
+            .select("config_id", "base_rate", "pricing_basis") as Promise<TemplateFixedConfigRow[]>,
           db
             .table("contract_template_line_service_hourly_config")
             .whereIn("config_id", templateConfigIds)

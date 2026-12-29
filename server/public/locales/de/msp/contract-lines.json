@@ -455,6 +455,13 @@
         "unitOfMeasure": "z. B. GB, Benutzer, Gerät."
       },
       "catalogUnitPrecedence": "Die Katalogeinheit hat Vorrang vor der Einheit in dieser Nutzungskonfiguration."
+    },
+    "templateServiceForm": {
+      "quantityInvalid": "Geben Sie eine Menge von null oder größer ein.",
+      "blankUnitRate": "Lassen Sie den Einzelpreis leer, um den Katalogpreis in der Währung des Kunden zu verwenden.",
+      "priceRemovalTitle": "Preise in anderen Währungen löschen?",
+      "priceRemovalMessage": "Wenn Sie die Preisberechnung dieses Dienstes ändern, werden seine gespeicherten Preise in folgenden Währungen gelöscht: {{currencies}}.",
+      "priceRemovalConfirm": "Preise löschen und speichern"
     }
   },
   "list": {
@@ -846,7 +853,12 @@
       "notAllowed": "Einer der Dienstwerte ist nicht zulässig. Bitte prüfen Sie das Formular und versuchen Sie es erneut.",
       "addedOnce": "Ein Dienst kann bei der Bearbeitung einer Vertragslinie nur einmal hinzugefügt werden.",
       "removedOnce": "Ein Dienst kann bei der Bearbeitung einer Vertragslinie nur einmal entfernt werden.",
-      "addedAndRemoved": "Derselbe Dienst kann bei der Bearbeitung einer Vertragslinie nicht gleichzeitig hinzugefügt und entfernt werden."
+      "addedAndRemoved": "Derselbe Dienst kann bei der Bearbeitung einer Vertragslinie nicht gleichzeitig hinzugefügt und entfernt werden.",
+      "unitQuantityInvalid": "Die Menge für „{{service}}“ muss null oder größer sein.",
+      "unitQuantityNotWhole": "Die wiederkehrende Menge für „{{service}}“ muss eine ganze Zahl sein.",
+      "unitRateInvalid": "Geben Sie einen gültigen Einzelpreis für „{{service}}“ ein.",
+      "pricingBasisInvalid": "Wählen Sie Paketpreis oder wiederkehrende Einheitenabrechnung.",
+      "unitRateZero": "Geben Sie für „{{service}}“ einen Preis über null ein oder lassen Sie das Feld leer, um den Katalogpreis zu verwenden."
     },
     "configuration": {
       "unavailable": "Die ausgewählte Dienstkonfiguration ist nicht mehr verfügbar. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
