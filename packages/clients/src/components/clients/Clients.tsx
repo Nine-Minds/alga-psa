@@ -9,6 +9,7 @@ import {
   ListPage,
   ListPageActions,
   ListPageHeading,
+  ListToolbarEnd,
   ListToolbarRow,
   ListToolbarSelectAll,
 } from '@alga-psa/ui/components/ListToolbar';
@@ -61,6 +62,8 @@ import {
 } from '@alga-psa/ui/lib/errorHandling';
 import { useListViews } from '@alga-psa/list-views/hooks';
 import { ListViewPicker } from '@alga-psa/list-views/components';
+import { ListColumnChooser } from '../ListColumnChooser';
+import { CLIENT_LIST_COLUMNS, normalizeListColumns, type ListColumnPreferences } from '../../lib/clientListColumns';
 import {
   createClientListViewAdapter,
   type ClientListLiveState,
@@ -136,6 +139,7 @@ interface ClientResultsProps {
   onSortChange?: (sortBy: string, sortDirection: 'asc' | 'desc') => void;
   columnSizing?: Record<string, number>;
   onColumnSizingChange?: (columnSizing: Record<string, number>) => void;
+  tableColumns: ListColumnPreferences;
 }
 
 const ClientResults = memo(({
@@ -169,6 +173,7 @@ const ClientResults = memo(({
   onSortChange,
   columnSizing,
   onColumnSizingChange,
+  tableColumns,
 }: ClientResultsProps) => {
   const { t } = useTranslation('msp/clients');
   const [page, setPage] = useState(initial?.page);
@@ -300,6 +305,7 @@ const ClientResults = memo(({
           onSortChange={onSortChange}
           columnSizing={columnSizing}
           onColumnSizingChange={onColumnSizingChange}
+          tableColumns={tableColumns}
         />
         </Suspense>
       )}
@@ -979,6 +985,7 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
   // The filters live in separate pieces of state; they are assembled into one
   // typed live state for capture and spread back out on apply.
   const [columnSizing, setColumnSizing] = useState<Record<string, number> | undefined>(initial?.live.columnSizing);
+  const [tableColumns, setTableColumns] = useState(() => normalizeListColumns(CLIENT_LIST_COLUMNS, initial?.live));
 
   const listViewLive = useMemo<ClientListLiveState>(() => ({
     filters: {
@@ -990,7 +997,8 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
     sort: { by: sortBy, direction: sortDirection },
     pageSize: listPageSize ?? 10,
     columnSizing,
-  }), [filterStatus, clientTypeFilter, lifecycleFilter, selectedTags, sortBy, sortDirection, listPageSize, columnSizing]);
+    ...tableColumns,
+  }), [filterStatus, clientTypeFilter, lifecycleFilter, selectedTags, sortBy, sortDirection, listPageSize, columnSizing, tableColumns]);
 
   const clientListViewAdapter = useMemo(() => createClientListViewAdapter({
     defaultPageSize: 10,
@@ -1010,6 +1018,7 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
     setSortDirection(next.sort.direction);
     setListPageSize(next.pageSize);
     setColumnSizing(next.columnSizing);
+    setTableColumns(normalizeListColumns(CLIENT_LIST_COLUMNS, next));
     setCurrentPage(1);
   }, [setListPageSize]);
 
@@ -1570,9 +1579,18 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
               {t('clientsPage.reset', { defaultValue: 'Reset' })}
             </Button>
 
-            <div className="ml-auto shrink-0">
+            <ListToolbarEnd>
+              {viewMode === 'list' && (
+                <ListColumnChooser
+                  id="clients-column-chooser"
+                  namespace="msp/clients"
+                  catalog={CLIENT_LIST_COLUMNS}
+                  columns={tableColumns}
+                  onChange={setTableColumns}
+                />
+              )}
               <ListViewPicker id="clients-view-picker" controller={listViews} />
-            </div>
+            </ListToolbarEnd>
         </ListToolbarRow>
 
       <div className="app-print-root app-print-only">
@@ -1661,6 +1679,7 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
         onSortChange={handleSortChange}
         columnSizing={columnSizing}
         onColumnSizingChange={setColumnSizing}
+        tableColumns={tableColumns}
       />
         </div>
 
