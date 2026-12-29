@@ -410,7 +410,7 @@ async function assertProjectDeletionAllowed(
   includeProjectFields = false,
   databaseRoots: readonly ProjectDeletionRoot[] = [],
   externalDependencyProjectIds: readonly string[] = [],
-): Promise<void> {
+): Promise<string[]> {
   const coarseUpdateDenied = await checkPermission(user, 'project', 'update', trx);
   if (coarseUpdateDenied) throw coarseUpdateDenied;
 
@@ -446,6 +446,7 @@ async function assertProjectDeletionAllowed(
       assertProjectChildFieldsWritable(updateDecision.redactedFields ?? [], resource, fields);
     }
   }
+  return [...affectedProjectIds];
 }
 
 const PROJECT_DELETION_WRITES: readonly ProjectDeletionWrite[] = [
@@ -509,16 +510,32 @@ async function resolveProjectIdsForStatus(
   return Array.from(new Set(rows.map((row) => row.project_id)));
 }
 
-/** A project that mapped the status while the locks were awaited was never authorized: write nothing. */
-async function assertNoUnlockedStatusProjects(
+/** Every project that deleting the status writes to: those that map it and those its foreign keys reach. */
+async function resolveStatusDeletionProjectIds(
   trx: Knex.Transaction,
   tenant: string,
   statusId: string,
-  lockedProjectIds: readonly string[],
-): Promise<void> {
+  projectId: string,
+): Promise<string[]> {
+  const mapped = await resolveProjectIdsForStatus(trx, tenant, statusId);
+  const effects = await resolveProjectDeletionEffects(trx, tenant, [
+    { table: 'statuses', keyColumn: 'status_id', ids: [statusId], projectId },
+  ]);
+  return [...mapped, ...effects.flatMap((effect) => effect.projectIds)];
+}
+
+/**
+ * Call once the projects are locked, never before. Locking the status row holds off new mappings, which take a key
+ * share on it, so the projects resolved next are the ones the write will reach.
+ */
+async function lockStatus(trx: Knex.Transaction, tenant: string, statusId: string): Promise<void> {
+  await tenantScopedTable(trx, 'statuses', tenant).where({ status_id: statusId }).forUpdate().first('status_id');
+}
+
+/** A project that started using the status while the locks were awaited was never authorized: write nothing. */
+function assertStatusProjectsLocked(currentProjectIds: readonly string[], lockedProjectIds: readonly string[]): void {
   const locked = new Set(sortedIds(lockedProjectIds));
-  const current = await resolveProjectIdsForStatus(trx, tenant, statusId);
-  if (sortedIds(current).some((id) => !locked.has(id))) {
+  if (sortedIds(currentProjectIds).some((id) => !locked.has(id))) {
     throw new Error('Project status is not associated with the supplied project');
   }
 }
@@ -1610,27 +1627,31 @@ export const deletePhase = withAuth(async (user, { tenant }, phaseId: string): P
                 .where({ phase_id: phaseId })
                 .pluck('task_id') as string[];
             const externalDependencyProjectIds = await resolveExternalDependencyProjectIds(trx, tenant, taskIds);
-            await assertProjectDeletionAllowed(
+            const deletionRoots: ProjectDeletionRoot[] = [
+                { table: 'project_phases', keyColumn: 'phase_id', ids: [phaseId], projectId },
+                { table: 'project_tasks', keyColumn: 'task_id', ids: taskIds, projectId },
+            ];
+            const lockedProjectIds = new Set(await assertProjectDeletionAllowed(
                 trx,
                 tenant,
                 user as IUserWithRoles,
                 projectId,
                 PHASE_DELETION_WRITES,
                 false,
-                [
-                    { table: 'project_phases', keyColumn: 'phase_id', ids: [phaseId], projectId },
-                    { table: 'project_tasks', keyColumn: 'task_id', ids: taskIds, projectId },
-                ],
+                deletionRoots,
                 externalDependencyProjectIds,
-            );
+            ));
             const phase = await tenantScopedTable(trx, 'project_phases', tenant)
                 .where({ phase_id: phaseId, project_id: projectId }).forUpdate().first('phase_id');
             if (!phase) throw new Error('Project phase not found');
+            // The phase and task locks hold off new rows that reference them, so the effects resolved next are final.
             const currentTaskIds = await tenantScopedTable(trx, 'project_tasks', tenant)
-                .where({ phase_id: phaseId }).pluck<string[]>('task_id');
+                .where({ phase_id: phaseId }).orderBy('task_id').forUpdate().pluck<string[]>('task_id');
+            const currentEffects = await resolveProjectDeletionEffects(trx, tenant, deletionRoots);
             const currentExternalProjects = await resolveExternalDependencyProjectIds(trx, tenant, currentTaskIds);
             if (currentTaskIds.length !== taskIds.length || currentTaskIds.some(id => !taskIds.includes(id)) ||
-                currentExternalProjects.some(id => !externalDependencyProjectIds.includes(id))) {
+                currentExternalProjects.some(id => !externalDependencyProjectIds.includes(id)) ||
+                currentEffects.some(effect => effect.projectIds.some(id => !lockedProjectIds.has(id)))) {
                 throw new Error('Project phase changed while resolving deletion');
             }
             await ProjectModel.deletePhase(trx, tenant, phaseId, { userId: user.user_id });
@@ -2925,7 +2946,8 @@ export const updateProjectStatus = withAuth(async (
             for (const affectedProjectId of sortedIds(affectedProjectIds)) {
                 decisions.push(await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, affectedProjectId, 'update'));
             }
-            await assertNoUnlockedStatusProjects(trx, tenant, statusId, affectedProjectIds);
+            await lockStatus(trx, tenant, statusId);
+            assertStatusProjectsLocked(await resolveProjectIdsForStatus(trx, tenant, statusId), affectedProjectIds);
             for (const decision of decisions) {
                 const projectFields = [
                     ...(Object.keys(statusData).includes('name') ? ['status_name'] : []),
@@ -2983,6 +3005,14 @@ export const deleteProjectStatus = withAuth(async (user, { tenant }, projectId: 
                 { resource: 'statuses' },
                 { resource: 'project_status_mappings' },
             ];
+            // One sorted pass over every affected project before the first check, then the status row.
+            const lockedProjectIds = await resolveStatusDeletionProjectIds(trx, tenant, statusId, projectId);
+            await lockProjects(trx, tenant, lockedProjectIds);
+            await lockStatus(trx, tenant, statusId);
+            assertStatusProjectsLocked(
+                await resolveStatusDeletionProjectIds(trx, tenant, statusId, projectId),
+                lockedProjectIds,
+            );
             for (const affectedProjectId of projectIds) {
                 await assertProjectDeletionAllowed(
                     trx,

@@ -57,6 +57,10 @@ vi.mock('@alga-psa/authorization/recordCreateAuthorization', async (original) =>
   const actual = await original<typeof import('@alga-psa/authorization/recordCreateAuthorization')>();
   return { ...actual, assertResourceOperationOpen: vi.fn(actual.assertResourceOperationOpen) };
 });
+vi.mock('../lib/projectDeletionFootprint', async (original) => {
+  const actual = await original<typeof import('../lib/projectDeletionFootprint')>();
+  return { ...actual, resolveProjectDeletionEffects: vi.fn(actual.resolveProjectDeletionEffects) };
+});
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 // The project detail read lists users through another package's connection; no case here reads that list.
 vi.mock('@alga-psa/user-composition/actions/userQueryActions', () => ({ getAllUsers: async () => [], findUserById: async () => null }));
@@ -84,6 +88,7 @@ import { projectInboundActions } from './inboundActions';
 import { assertTaskEditAllowed } from '../lib/projectTaskWriteAuthorization';
 import { withTaskCommentAccess } from '../lib/taskComments/taskCommentAuthorization';
 import { assertResourceOperationOpen } from '@alga-psa/authorization/recordCreateAuthorization';
+import { resolveProjectDeletionEffects } from '../lib/projectDeletionFootprint';
 import { writeEntityMapping } from '@alga-psa/shared/inboundWebhooks/externalEntityMappings';
 import { updateContainer } from '@alga-psa/inventory/lib';
 import { bulkApplyTagsToEntities } from '@alga-psa/tags/actions/tagActions';
@@ -2250,7 +2255,7 @@ describe('project authorization acceptance against persisted records', () => {
     }
   }, 15000);
 
-  it.each(['update', 'delete'] as const)('a shared status %s locks its projects in sorted order', async operation => {
+  it.each(['update', 'delete', 'delete without foreign key effects'] as const)('a shared status %s locks its projects in sorted order', async operation => {
     const f = await orderedProjects(`status ${operation}`);
     const statusId = await createClosedStatus(`Shared ${operation} ${f.userId}`);
     // The higher project is mapped first, so lookup order alone would lock it first.
@@ -2265,6 +2270,8 @@ describe('project authorization acceptance against persisted records', () => {
     await commitFixtureForContention();
     testState.trx = knex;
 
+    // An environment without the mappings foreign key reports no effects: the order must not depend on them.
+    if (operation === 'delete without foreign key effects') vi.mocked(resolveProjectDeletionEffects).mockResolvedValue([]);
     const holder = await knex.transaction();
     const requests: Promise<unknown>[] = [];
     try {
@@ -2281,10 +2288,103 @@ describe('project authorization acceptance against persisted records', () => {
       const [bulk, status] = await Promise.all(requests) as [Response, unknown];
       expect(JSON.stringify(status) ?? '').not.toMatch(/actionError|permissionError/);
       expect(bulk.status, await bulk.text()).toBe(200);
+      expect(await knex('statuses').where({ tenant, status_id: statusId })).toHaveLength(operation === 'update' ? 1 : 0);
     } finally {
+      vi.mocked(resolveProjectDeletionEffects).mockReset();
       if (!holder.isCompleted()) await holder.rollback();
       await Promise.allSettled(requests);
       testState.trx = null;
     }
   }, 20000);
+
+  // A project that starts to be affected while a deletion waits for its locks was never authorized.
+  it.each(['nothing changes', 'another project maps it'] as const)('status deletion while %s', async change => {
+    const f = await fixture(` status delete ${change}`);
+    await assignProjectRule(f.userId, [], [f.clientId]);
+    const statusId = await createClosedStatus(`Changing ${f.userId}`);
+    const mapTo = (conn: Knex, projectId: string) => conn('project_status_mappings').insert({
+      tenant, project_id: projectId, project_status_mapping_id: randomUUID(), status_id: statusId,
+      custom_name: 'Shared', display_order: 1, is_standard: false,
+    });
+    await mapTo(trx(), f.projectId);
+    await commitFixtureForContention();
+    const holder = await knex.transaction();
+    const writer = await knex.transaction();
+    let deletion: Promise<unknown> | undefined;
+    try {
+      await holder.raw("SET LOCAL statement_timeout = '5s'");
+      await writer.raw("SET LOCAL statement_timeout = '5s'");
+      await holder('projects').where({ tenant, project_id: f.projectId }).forUpdate().first();
+      testState.trx = writer;
+      const pending = await waitForProjectLock<unknown>(holder, writer,
+        () => (deletion = deleteProjectStatus(f.projectId, statusId)));
+      if (change === 'another project maps it') await mapTo(holder, f.foreignProjectId);
+      await holder.commit();
+
+      const outcome = await pending.result;
+      await writer.commit();
+      const statuses = await knex('statuses').where({ tenant, status_id: statusId });
+      const mappings = await knex('project_status_mappings').where({ tenant, status_id: statusId }).pluck('project_id');
+      if (change === 'nothing changes') {
+        expect(outcome).toEqual({ value: undefined });
+        expect([statuses.length, mappings.length]).toEqual([0, 0]);
+      } else {
+        expect(String((outcome as { error?: unknown }).error)).toContain('Project status is not associated');
+        expect(statuses).toHaveLength(1);
+        expect(mappings.sort()).toEqual([f.projectId, f.foreignProjectId].sort());
+      }
+    } finally {
+      if (!holder.isCompleted()) await holder.rollback();
+      await deletion?.catch(() => undefined);
+      if (!writer.isCompleted()) await writer.rollback();
+    }
+  }, 15000);
+
+  it.each(['nothing changes', 'a milestone of another project appears'] as const)('phase deletion while %s', async change => {
+    const f = await fixture(` phase delete ${change}`);
+    const phaseId = await createPhase(f.projectId, 'Doomed phase', 2);
+    await createTask(phaseId, 'Doomed task');
+    await assignProjectRule(f.userId, [], [f.clientId]);
+    const milestone = async (conn: Knex, projectId: string) => {
+      const configId = randomUUID();
+      const entryId = randomUUID();
+      await conn('project_billing_configs').insert({ tenant, config_id: configId, project_id: projectId, billing_model: 'fixed_price' });
+      await conn('project_billing_schedule_entries').insert({
+        tenant, schedule_entry_id: entryId, config_id: configId, entry_type: 'milestone', description: 'Phase milestone',
+        amount: 10000, trigger_type: 'phase', phase_id: phaseId, display_order: 1,
+      });
+      return entryId;
+    };
+    await commitFixtureForContention();
+    const holder = await knex.transaction();
+    const writer = await knex.transaction();
+    let deletion: Promise<unknown> | undefined;
+    try {
+      await holder.raw("SET LOCAL statement_timeout = '5s'");
+      await writer.raw("SET LOCAL statement_timeout = '5s'");
+      await holder('projects').where({ tenant, project_id: f.projectId }).forUpdate().first();
+      testState.trx = writer;
+      const pending = await waitForProjectLock<unknown>(holder, writer, () => (deletion = deletePhase(phaseId)));
+      const entryId = change === 'nothing changes' ? null : await milestone(holder, f.foreignProjectId);
+      await holder.commit();
+
+      const outcome = await pending.result;
+      await writer.commit();
+      const phase = await knex('project_phases').where({ tenant, phase_id: phaseId }).first();
+      if (!entryId) {
+        expect(outcome).toEqual({ value: undefined });
+        expect(phase).toBeUndefined();
+      } else {
+        expect(String((outcome as { error?: unknown }).error)).toContain('Project phase changed');
+        expect(phase).toBeDefined();
+        expect(await knex('project_tasks').where({ tenant, phase_id: phaseId })).toHaveLength(1);
+        expect(await knex('project_billing_schedule_entries').where({ tenant, schedule_entry_id: entryId }).first())
+          .toMatchObject({ phase_id: phaseId });
+      }
+    } finally {
+      if (!holder.isCompleted()) await holder.rollback();
+      await deletion?.catch(() => undefined);
+      if (!writer.isCompleted()) await writer.rollback();
+    }
+  }, 15000);
 });

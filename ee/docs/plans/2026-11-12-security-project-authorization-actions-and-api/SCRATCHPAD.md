@@ -644,6 +644,12 @@ Decisions:
 
 Results: six PostgreSQL suites 442 (373 plus 69 new); mutation suite 211, three runs in a row; `staging.db.test.ts` 28; projects 1,290; auth `preCheckDeletion` and `rbac` 15; nine server unit files including the ticket test 403; 30 server unit files that reference the changed server code, plus the write entry-point contract, 646; four integration files 47; `test:nx` 19; typecheck and build for projects, auth and inventory; server typecheck. With the source changes stashed and the tests kept, 41 of the 69 new database cases and both new unit cases failed. The other new cases are controls. Live app checks and the production build were not run.
 
+Review round on `5dd26af557`:
+
+- `deleteProjectStatus` had been audited as already correct. It resolved its projects before any lock and never again, and its sorted order depended on the mappings foreign key. It now locks every affected project, then the status row, and resolves the set again. `updateProjectStatus` takes the status row lock before its recheck too. The status row is never taken before the project locks.
+- `deletePhase` now locks its task rows and resolves foreign-key effects again; a project it did not lock aborts the deletion.
+- Six PostgreSQL suites 447; mutation suite 216, three runs in a row; projects 1,290; projects typecheck and build and server typecheck passed. With `projectActions.ts` reverted to `5dd26af557`, the three new regression cases failed (both changed sets and the order without foreign key effects); the two controls passed.
+
 ### Audit
 
 Search commands (run from the repository root):
@@ -710,6 +716,8 @@ In the tables, "waiting X" and similar quoted names are cases in `projectMutatio
 | packages/inventory `staging.ts`, `stagingContainers.ts` | `assertTaskInProject`, `updateContainer` | fixed (project share lock) | "waiting staging box" |
 | actions/projectTaskActions.ts | edit, add, status, checklist writes, delete, team, move, duplicate, reorder, bulk tags | already correct | Existing contention cases and code |
 | actions/projectActions.ts, projectTaskStatusActions.ts, server `ProjectService.ts` | phase, structure, status-mapping and task writers | already correct | A phase never changes project; structure and REST writers resolve under the lock |
+| actions/projectActions.ts | `deletePhase` | fixed: phase and task rows are locked, then foreign-key effects are resolved again; an unlocked project aborts the deletion | "phase deletion while a milestone of another project appears" failed before the fix |
+| actions/projectActions.ts | `deleteProjectStatus` | fixed: affected projects are resolved again under the project and status row locks | "status deletion while another project maps it" failed before the fix |
 | lib/recordsImport | row writer | already correct, no project lock | Creates new tasks only, in a phase whose project cannot change |
 | actions/projectTaskCommentAttachmentDraftActions.ts, description uploads | draft rows | out of scope | Write only the session's own draft rows; draft discard has no project authorization |
 
@@ -718,9 +726,9 @@ In the tables, "waiting X" and similar quoted names are cases in `projectMutatio
 | File | Function | Outcome | Evidence |
 | --- | --- | --- | --- |
 | actions/projectActions.ts | `deleteProject` | fixed: target, dependency and foreign-key effect projects are locked in one sorted pass before the first locking check; a project that appears afterwards aborts the deletion | Both "cannot deadlock" cases and "appears after resolution" failed before |
-| actions/projectActions.ts | `updateProjectStatus` | fixed | "shared status update" failed before |
-| actions/projectActions.ts | `deleteProjectStatus` | already correct | Its first deletion check locks every mapped project in order; "shared status delete" passes before and after. A project that maps the status during the locks could still be locked late; not changed |
-| actions/projectActions.ts | `deletePhase` (`assertProjectDeletionAllowed`) | already correct | Sorts before locking |
+| actions/projectActions.ts | `updateProjectStatus` | fixed: sorted project locks, then the status row, then the recheck | "shared status update" failed before; the status row lock has no case of its own |
+| actions/projectActions.ts | `deleteProjectStatus` | fixed: mapping and foreign-key effect projects are locked in one sorted pass before the first check, then the status row; a project that appears aborts the deletion | "status deletion while another project maps it" and "delete without foreign key effects" failed before the fix |
+| actions/projectActions.ts | `deletePhase` (`assertProjectDeletionAllowed`) | already correct | Sorts its whole set before locking |
 | actions/projectTaskActions.ts | move, duplicate, dependency, ticket-link, bulk tags | already correct | Sorted |
 | server `ProjectService.ts` | `bulkUpdateProjects` | already correct | `ORDER BY project_id FOR UPDATE` |
 | packages/co-managed | seat admission and project lookups | already correct | Sorted or single project |
@@ -733,5 +741,6 @@ In the tables, "waiting X" and similar quoted names are cases in `projectMutatio
 - The child write guard does not block the whole-relation redactions `task_checklist_items`, `checklist_items`, `checklist_items.*`, `project_tasks.checklist_items` or `project_tasks.task_id`, so REST checklist writes accept them.
 - Other relations in the same reads are not fully redacted: resources and tags are returned raw, ticket links only get the ticket restriction, dependencies are partly projected, and move, duplicate and add-task responses return the raw task row.
 - `createTicketLink` has no authorization.
+- Where the mappings-to-statuses foreign key is missing, a mapping inserted between the recheck and the delete is not held off by the status row lock.
 - Project creation does not check field redactions.
 - The app's forms are stricter than REST when a field is hidden.
