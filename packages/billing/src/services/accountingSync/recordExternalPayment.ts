@@ -219,9 +219,10 @@ async function insertTransaction(
     description: string;
     metadata?: Record<string, unknown>;
   }
-): Promise<void> {
+): Promise<string> {
+  const transactionId = uuidv4();
   await tenantDb(trx, tenantId).table('transactions').insert({
-    transaction_id: uuidv4(),
+    transaction_id: transactionId,
     client_id: params.clientId,
     invoice_id: params.invoiceId,
     amount: params.amount,
@@ -232,6 +233,7 @@ async function insertTransaction(
     metadata: params.metadata ?? {},
     tenant: tenantId
   });
+  return transactionId;
 }
 
 /**
@@ -574,6 +576,9 @@ export interface ExternalPaymentReversalInput {
    * callers deduplicate by their own transaction/allocation identity ledger).
    */
   allowMultiplePartialReversals?: boolean;
+  /** Persist linked effects in this transaction before deriving invoice status. */
+  postReversalEffects?: (trx: Knex.Transaction, reversal: { paymentId: string; transactionId: string }) => Promise<void>;
+  settleFullyCredited?: boolean;
   /** Flag decision resolved before opening an event or snapshot transaction. */
   collectionEnabled?: boolean;
 }
@@ -690,12 +695,7 @@ export async function reverseExternalPayment(
       })
       .returning('payment_id');
 
-    const paid = await sumPayments(trx, tenantId, input.invoiceId);
-    const settleFullyCredited = algaPayEnabled && reversalDelegated &&
-      isAlgaPaySettlementEligibleInvoice(effectiveInvoice);
-    const status = await applyStatus(trx, tenantId, effectiveInvoice, paid, settleFullyCredited);
-
-    await insertTransaction(trx, tenantId, {
+    const transactionId = await insertTransaction(trx, tenantId, {
       clientId: effectiveInvoice.client_id,
       invoiceId: input.invoiceId,
       amount: -Math.abs(input.amount),
@@ -710,8 +710,19 @@ export async function reverseExternalPayment(
       }
     });
 
+    const paymentId = payment.payment_id as string;
+    let correctedInvoice = effectiveInvoice;
+    if (input.postReversalEffects) {
+      await input.postReversalEffects(trx, { paymentId, transactionId });
+      correctedInvoice = (await getInvoice(trx, tenantId, input.invoiceId)) ?? effectiveInvoice;
+    }
+    const paid = await sumPayments(trx, tenantId, input.invoiceId);
+    const settleFullyCredited = input.settleFullyCredited || (algaPayEnabled && reversalDelegated &&
+      isAlgaPaySettlementEligibleInvoice(effectiveInvoice));
+    const status = await applyStatus(trx, tenantId, correctedInvoice, paid, settleFullyCredited);
+
     return {
-      paymentId: payment.payment_id as string,
+      paymentId,
       newStatus: status,
       totalPaid: paid,
       alreadyRecorded: false,

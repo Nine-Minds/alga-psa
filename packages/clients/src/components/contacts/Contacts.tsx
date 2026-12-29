@@ -61,9 +61,20 @@ import { useUserPreference } from '@alga-psa/user-composition/hooks';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { ShortcutActiveRegion, usePageCreateShortcut } from '@alga-psa/ui/keyboard-shortcuts';
 import { PhoneText } from '@alga-psa/ui/components/PhoneText';
-import { PageHeader } from '@alga-psa/ui/components/PageHeader';
+import {
+  ListCard,
+  ListCardBody,
+  ListPage,
+  ListPageActions,
+  ListPageHeading,
+  ListToolbarEnd,
+  ListToolbarRow,
+  ListToolbarSurface,
+} from '@alga-psa/ui/components/ListToolbar';
 import { useListViews } from '@alga-psa/list-views/hooks';
 import { ListViewPicker } from '@alga-psa/list-views/components';
+import { ListColumnChooser } from '../ListColumnChooser';
+import { CONTACT_LIST_COLUMNS, normalizeListColumns } from '../../lib/clientListColumns';
 import {
   createContactListViewAdapter,
   type ContactListLiveState,
@@ -489,13 +500,15 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
 
   // ── Named list views ──────────────────────────────────────────────────────
   const [columnSizing, setColumnSizing] = useState<Record<string, number> | undefined>(initialPage?.live.columnSizing);
+  const [tableColumns, setTableColumns] = useState(() => normalizeListColumns(CONTACT_LIST_COLUMNS, initialPage?.live));
 
   const listViewLive = useMemo<ContactListLiveState>(() => ({
     filters: { status: filterStatus, tags: selectedTags, clientIds: selectedClientIds },
     sort: { by: sortBy, direction: sortDirection },
     pageSize: pageSize ?? DEFAULT_CONTACTS_PAGE_SIZE,
     columnSizing,
-  }), [filterStatus, selectedTags, selectedClientIds, sortBy, sortDirection, pageSize, columnSizing]);
+    ...tableColumns,
+  }), [filterStatus, selectedTags, selectedClientIds, sortBy, sortDirection, pageSize, columnSizing, tableColumns]);
 
   const { searchClients } = useClientPickerSearch();
   /** Undefined until checked: nothing is dropped. */
@@ -523,6 +536,7 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
     setSortDirection(next.sort.direction);
     setPageSize(paginated ? Math.min(next.pageSize, 100) : next.pageSize);
     setColumnSizing(next.columnSizing);
+    setTableColumns(normalizeListColumns(CONTACT_LIST_COLUMNS, next));
     setCurrentPage(1);
   }, [paginated, setPageSize]);
 
@@ -949,16 +963,14 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
   }
 
   return (
-    <div className="p-6">
-        <PageHeader
-          className="mb-4"
+    <ListPage>
+        <ListPageHeading
           title={t('contactsPage.heading', { defaultValue: 'Contacts' })}
           actions={
-            <>
+            <ListPageActions id="contacts-page" controls={
               <ShareActionsMenu
                 id="contacts-actions-button"
                 aria-label={t('contactsPage.shareTooltip', { defaultValue: 'Print, import and export' })}
-                triggerClassName="w-10"
                 actions={[
                   {
                     id: 'contacts-actions-print',
@@ -990,18 +1002,20 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
                   },
                 ]}
               />
+            } primary={
               <Button
                 id="new-contact-dialog-button"
                 onClick={openQuickAddContact}
               >
                 {t('contactsPage.addContact', { defaultValue: '+ Add contact' })}
               </Button>
-            </>
+            } />
           }
         />
-        <div className="bg-white shadow rounded-lg p-4">
+        <ListCard>
+          <ListToolbarSurface>
           <ReflectionContainer id='filters'>
-            <div className="flex items-center mb-4 gap-4">
+            <ListToolbarRow>
                 <SearchInput
                   id='filter-contacts'
                   placeholder={t('contactsPage.searchPlaceholder', {
@@ -1062,11 +1076,20 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
                   <XCircle className="h-4 w-4" />
                   {t('contactsPage.resetFilters', { defaultValue: 'Reset' })}
                 </Button>
-                <div className="ml-auto shrink-0">
+                <ListToolbarEnd>
+                  <ListColumnChooser
+                    id="contacts-column-chooser"
+                    namespace="msp/contacts"
+                    catalog={CONTACT_LIST_COLUMNS}
+                    columns={tableColumns}
+                    onChange={setTableColumns}
+                  />
                   <ListViewPicker id="contacts-view-picker" controller={listViews} />
-                </div>
-            </div>
+                </ListToolbarEnd>
+            </ListToolbarRow>
           </ReflectionContainer>
+          </ListToolbarSurface>
+          <ListCardBody>
           {loadError && (
             <Alert id="contacts-load-error" variant="destructive">
               <AlertDescription>
@@ -1094,6 +1117,7 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
                 manualSorting={true}
                 columnSizing={columnSizing}
                 onColumnSizingChange={setColumnSizing}
+                {...tableColumns}
               />
             </div>
           </ShortcutActiveRegion>
@@ -1125,7 +1149,8 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
             onPrint={() => triggerPrintContacts()}
             isPrinting={isPreparingContactPrint}
           />
-        </div>
+          </ListCardBody>
+        </ListCard>
         <Suspense fallback={null}>
           {isQuickAddOpen && (
             <QuickAddContact
@@ -1183,7 +1208,7 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
           })}
           cancelLabel={t('common.actions.cancel', { defaultValue: 'Cancel' })}
         />
-      </div>
+    </ListPage>
   );
 };
 

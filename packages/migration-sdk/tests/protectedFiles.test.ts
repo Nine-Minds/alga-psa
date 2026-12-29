@@ -22,7 +22,7 @@ const protectedFile = () => ({ package_record_id: 'protected-file:f1', file_id: 
 const attachment = (package_record_id: string) => ({ package_record_id, entity_type: 'tickets', entity_package_record_id: 'ticket-1001',
   file_name: 'quote.pdf', media_type: 'application/pdf', sha256, size: bytes.length });
 
-function build(change: (rows: AmpPackageRows) => void, version = '2.12.0') {
+function build(change: (rows: AmpPackageRows) => void, version = '2.14.0') {
   const rows = sampleEntityRows();
   rows.protected_files = [protectedFile()] as AmpPackageRows['protected_files'];
   change(rows);
@@ -64,10 +64,10 @@ describe('protected files', () => {
   });
 
   it('is left out of a package built for an earlier version only when it is empty', () => {
-    const older = build(rows => { rows.protected_files = []; rows.attachments = [attachment('ordinary-upload')]; }, '2.11.0');
+    const older = build(rows => { rows.protected_files = []; rows.attachments = [attachment('ordinary-upload')]; }, '2.13.0');
     expect(validateAmpPackage(older).diagnostics).toEqual([]);
     const reader = new AmpSqliteReader(older);
     try { expect(reader.tableNames()).not.toContain('protected_files'); } finally { reader.close(); }
-    expect(() => build(() => undefined, '2.11.0')).toThrow();
+    expect(() => build(() => undefined, '2.13.0')).toThrow();
   });
 });

@@ -184,7 +184,7 @@ describe('named conversations in the co-managed export', () => {
     }
     for (const table of TABLES) expect(after.coManaged[table], table).toEqual(before.coManaged[table]);
     expect(after.coManaged.protected).toEqual([]);
-    expect([before.coManaged.version, after.coManaged.version]).toEqual(['2.11.0', '2.11.0']);
+    expect([before.coManaged.version, after.coManaged.version]).toEqual(['2.13.0', '2.13.0']);
   });
 });
 
@@ -210,7 +210,7 @@ describe("named conversations in the tenant owner's export", () => {
       exclusions: after.tenantOwner.exclusions.filter(row => row.package_record_id !== declaration) };
     for (const table of TABLES) expect(compared[table], table).toEqual(before.tenantOwner[table]);
     expect(after.tenantOwner.exclusions.map(row => row.package_record_id)).toContain(declaration);
-    expect([before.tenantOwner.version, after.tenantOwner.version]).toEqual(['2.11.0', '2.12.0']);
+    expect([before.tenantOwner.version, after.tenantOwner.version]).toEqual(['2.13.0', '2.14.0']);
   });
 });
 

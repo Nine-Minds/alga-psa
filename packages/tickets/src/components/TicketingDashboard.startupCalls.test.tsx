@@ -156,6 +156,7 @@ vi.mock('@alga-psa/ui/components/DatePicker', h.autoMock());
 vi.mock('@alga-psa/ui/components/ListToolbar', h.autoMock({
   LIST_FILTER_DENSITY_PRESETS: Array.from({ length: 11 }, () => ({})),
   useDebouncedValue: (value: unknown) => value,
+  ListPage: ({ children }: any) => <div>{children}</div>,
   ListCard: ({ children }: any) => <div>{children}</div>,
   ListToolbarSurface: ({ children }: any) => <div>{children}</div>,
   ListToolbarRow: ({ children }: any) => <div>{children}</div>,

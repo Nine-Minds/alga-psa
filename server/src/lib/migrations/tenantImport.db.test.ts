@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import { LocalStorageProvider } from '@alga-psa/storage/providers/LocalStorageProvider';
 import { AmpPackageBuilder, AmpSqliteReader } from '@alga-psa/migration-sdk';
-import { AMP_210_COLUMNS, AMP_210_TABLES, AMP_211_COLUMNS, AMP_211_TABLES, AMP_29_COLUMNS, AMP_29_TABLES, type AmpTable } from '@alga-psa/migration-spec';
+import { AMP_210_COLUMNS, AMP_210_TABLES, AMP_211_COLUMNS, AMP_211_TABLES, AMP_212_COLUMNS, AMP_212_TABLES, AMP_213_TABLES, AMP_29_COLUMNS, AMP_29_TABLES, type AmpTable } from '@alga-psa/migration-spec';
 
 /**
  * A tenant admin's own import, from the export screen of tenant A to the confirmed result in
@@ -876,8 +876,8 @@ describe('the contracts, discounts and tax rules of a tenant admin', { timeout: 
     const id = await seedContractPricing(db, { tenant: source.tenant, user: source.admin });
     const older = await rewritten((await exportPackage(source)).bytes, (records, manifest) => {
       manifest.format_version = '2.8.0';
-      for (const table of [...AMP_29_TABLES, ...AMP_210_TABLES, ...AMP_211_TABLES]) delete records[table];
-      for (const [table, columns] of [...Object.entries(AMP_29_COLUMNS), ...Object.entries(AMP_210_COLUMNS), ...Object.entries(AMP_211_COLUMNS)]) for (const row of records[table] ?? []) for (const column of columns!) delete row[column];
+      for (const table of [...AMP_29_TABLES, ...AMP_210_TABLES, ...AMP_211_TABLES, ...AMP_212_TABLES, ...AMP_213_TABLES]) delete records[table];
+      for (const [table, columns] of [...Object.entries(AMP_29_COLUMNS), ...Object.entries(AMP_210_COLUMNS), ...Object.entries(AMP_211_COLUMNS), ...Object.entries(AMP_212_COLUMNS)]) for (const row of records[table] ?? []) for (const column of columns!) delete row[column];
       // As that version declared them.
       records.exclusions.push({ package_record_id: statedId({ code: 'FINANCIAL_HISTORY_UNSUPPORTED', entity: 'contract_pricing' }, 1), reason: 'deferred', detail: 'Contract buckets, block schedules and unit pricing: this format does not carry these records, which prevents a complete transfer.' },
         { package_record_id: statedId({ code: 'FINANCIAL_HISTORY_UNSUPPORTED', entity: 'hour_blocks', fields: 'prepaid_origin' }, 2), reason: 'deferred', detail: 'hour_blocks: the billing records travel without where a prepaid block came from.' });
@@ -937,6 +937,37 @@ describe('contract templates and presets', { timeout: WHOLE_IMPORT_TIMEOUT_MS },
     expect(await confirmTenantImport(migrationJobId)).toEqual({ ok: true });
     expect(publishEvent).not.toHaveBeenCalled();
     expect(publishWorkflowEvent).not.toHaveBeenCalled();
+  });
+});
+
+describe('marketplace pricing', { timeout: WHOLE_IMPORT_TIMEOUT_MS }, () => {
+  it('imports everything else where the edition has no marketplace, and names those records', async () => {
+    const source = await createWorkspace('enterprise', 'Reseller MSP');
+    await insert('clients', source.tenant, { client_id: randomUUID(), client_name: 'Harbor Dental', default_currency_code: 'USD' });
+    const policy = randomUUID();
+    const bytes = await rewritten((await exportPackage(source)).bytes, records => {
+      const now = '2026-12-01T00:00:00.000Z', row = (id: string) => ({ ...identity(id), created_at: now, updated_at: now });
+      records.marketplace_pricing_policies = [{ ...row(policy), key: 'standard-margin', name: 'Standard margin', state: 'active', metadata: '{}' }];
+      records.marketplace_pricing_policy_versions = [{ ...row(randomUUID()), policy_package_record_id: policy, version_number: 1, pricing_mode: 'markup', rate: '0.500000', repricing_timing: 'renewal_only', auto_apply: 0, effective_start: now, metadata: '{}' }];
+    });
+    const target = await createWorkspace('community', 'Reseller MSP, new');
+    const migrationJobId = await uploadPackage(target, bytes);
+    const { review } = (await getTenantImport(migrationJobId))!;
+    expect(review!.state, JSON.stringify([review!.blockers, review!.found])).toBe('ready');
+    // The lane may run on the Enterprise schema as well, and there they arrive.
+    const provisioned = await db.schema.hasTable('marketplace_pricing_policies');
+    expect(review!.gaps.filter(gap => gap.code === 'DOMAIN_NOT_PROVISIONED').map(gap => [gap.entity, gap.count])).toEqual(provisioned ? [] : [['marketplace_pricing_policies', 1], ['marketplace_pricing_policy_versions', 1]]);
+    expect(await start(migrationJobId)).toEqual({ ok: true });
+    await work();
+    expect(await failedOutcomes(target)).toEqual([]);
+    const job = await jobOf(target, migrationJobId);
+    expect(job.state, job.error).toBe('completed');
+    expect(await rows('clients', target.tenant, { client_name: 'Harbor Dental' })).toHaveLength(1);
+    const { report } = (await getTenantImport(migrationJobId))!;
+    expect(report!.gaps).toEqual(review!.gaps);
+    if (provisioned) expect(report!.marketplacePricing).toMatchObject({ policies: { active: 1 } });
+    else expect(report).not.toHaveProperty('marketplacePricing');
+    expect(await confirmTenantImport(migrationJobId)).toEqual({ ok: true });
   });
 });
 
@@ -1012,7 +1043,7 @@ describe('files of named ticket conversations', { timeout: WHOLE_IMPORT_TIMEOUT_
     await writeFile(exported, bytes);
     const reader = new AmpSqliteReader(exported);
     try {
-      expect(reader.manifestRows()[0].format_version).toBe('2.12.0');
+      expect(reader.manifestRows()[0].format_version).toBe('2.14.0');
       expect(reader.allRows('protected_files')).toEqual([expect.objectContaining({ file_id: fileId, file_name: FILE_NAME, sha256, size: SECRET.length })]);
       expect(await readFile(reader.attachmentPath(sha256)!)).toEqual(SECRET);
     } finally { reader.close(); }

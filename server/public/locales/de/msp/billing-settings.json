@@ -668,7 +668,6 @@
     "loading": "Zahlungseinstellungen werden geladen..."
   },
   "serviceCategories": {
-    "title": "Servicekategorien",
     "description": "Optionale Gruppierungen für Ihre Produkte. Kategorien steuern die Spalte und den Filter „Kategorie“ auf der Registerkarte Produkte und sind von den Servicetypen zu unterscheiden, die erforderlich sind und in Berichten und Zeiterfassung verwendet werden.",
     "dialog": {
       "addTitle": "Servicekategorie hinzufügen",
@@ -733,8 +732,6 @@
     }
   },
   "serviceTypes": {
-    "title": "Benutzerdefinierte Servicetypen",
-    "description": "Verwalten Sie die benutzerdefinierten Servicetypen Ihrer Organisation.",
     "loading": "Diensttypen werden geladen...",
     "dialog": {
       "addTitle": "Benutzerdefinierten Servicetyp hinzufügen",
@@ -946,7 +943,6 @@
     }
   },
   "products": {
-    "title": "Produkte",
     "loading": "Produkte werden geladen",
     "thisProduct": "dieses Produkt",
     "actions": {

@@ -1792,7 +1792,6 @@
       "returnLink": "Zu AlgaPSA zurückkehren"
     },
     "descriptions": {
-      "emailLogs": "Überprüfen Sie ausgehende E-Mail-Aktivitäten und beheben Sie Probleme bei der Zustellung von Benachrichtigungen.",
       "accountManagement": "Verwalten Sie Ihren Tarif, Ihre Lizenzen, Add-ons und Zahlungsdaten."
     }
   },
@@ -2147,6 +2146,11 @@
     "empty": "Keine E-Mail-Benachrichtigungskategorien verfügbar."
   },
   "listViews": {
+    "columnChooser": {
+      "title": "Spalten",
+      "moveUp": "{{column}} nach oben verschieben",
+      "moveDown": "{{column}} nach unten verschieben"
+    },
     "defaultView": "Standardansicht",
     "unsavedChanges": "Diese Ansicht hat ungespeicherte Änderungen",
     "searchPlaceholder": "Ansichten durchsuchen",
@@ -2674,7 +2678,10 @@
     "workflow": "Zurück zum Workflow",
     "workflowEvents": "Zurück zu den Ereignissen",
     "deadLetter": "Zurück zur Dead-Letter-Liste",
-    "tasks": "Zurück zu den Aufgaben"
+    "tasks": "Zurück zu den Aufgaben",
+    "accountingIntegrations": "Zurück zu den Buchhaltungsintegrationen",
+    "telephonyProviders": "Zurück zu den Telefonieanbietern",
+    "integrationProviders": "Zurück zu Google und Microsoft"
   },
   "treeSelect": {
     "includeCategory": "Kategorie einschließen",

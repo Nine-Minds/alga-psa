@@ -4,8 +4,6 @@
   },
   "moduleFrame": {
     "title": "Kundnöjdhetsenkäter",
-    "description": "Bevaka svarskvaliteten, analysera trender i kundnöjdheten och följ upp återkopplingen.",
-    "badge": "Insikter om kundnöjdhet",
     "nav": {
       "dashboard": "Översikt",
       "responses": "Svar",
@@ -269,7 +267,6 @@
       }
     },
     "page": {
-      "filterTitle": "Filtrera svar",
       "loading": "Uppdaterar svar…",
       "error": "Det gick inte att läsa in enkätsvaren. Försök igen.",
       "pageSizeOptions": {

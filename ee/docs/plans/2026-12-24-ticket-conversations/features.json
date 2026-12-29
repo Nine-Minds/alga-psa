@@ -291,7 +291,7 @@
     "id": "F033",
     "area": "Attention",
     "description": "Closing a ticket warns about open email conversations without blocking",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 7"
     ]
@@ -399,7 +399,7 @@
     "id": "F045",
     "area": "Navigator",
     "description": "The navigator shows the author's own draft marker, unread counts and Done state",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 5"
     ]
@@ -669,7 +669,7 @@
     "id": "F075",
     "area": "AI",
     "description": "Pro: a whole conversation can be synthesized into a private draft for a destination chosen beforehand",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 9"
     ]
@@ -678,7 +678,7 @@
     "id": "F076",
     "area": "AI",
     "description": "Pro: synthesis uses the full source or says it cannot be completed",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 9"
     ]

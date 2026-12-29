@@ -97,7 +97,9 @@ field and the collapsed menu follow the entry height.
 portal. The MSP shells give the sides and the top; a page there ends with `pb-page-edge`. A
 page adds no other edge of its own. Pages that
 replace the main menu with their own (settings, billing, inventory, extensions) bring the edge
-themselves, with `px-page-edge pt-page-top pb-page-edge`.
+themselves, with `px-page-edge pt-page-top pb-page-edge`. Settings pages get it from
+`SettingsPageFrame`. In the other areas `SectionPageEdge` in the area's `layout.tsx` gives it once
+for every page.
 
 **Side menus.** The MSP app and the client portal have the same side menu measures: entry
 height and padding, the x an entry starts at, icon gap, section labels and dividers, logo
@@ -166,6 +168,17 @@ subject inside a section, under a line; directly at the top of a section it has 
 - **Narrow windows.** A group is never wider than a 390 px window. A `grid` names its columns at
   every width (`grid-cols-1 sm:grid-cols-2`), because a grid without them is as wide as its
   longest label. A plain `Table` stands in an `overflow-x-auto` block; `DataTable` does this itself.
+- **`badges`** puts the state of a group ("Connected", "Default") beside its title.
+- **A place to choose a provider** (accounting, RMM, telephony) is a list on the page, not a group:
+  `ProviderList` and `ProviderListRow` from `@alga-psa/ui/components/ProviderList`, one row per
+  provider with its `ProviderMark`, name, one sentence, its `ProviderState` and one button. The
+  mark is a round colour with letters or an icon; in a long list it is found faster than a name.
+  Never give each provider a `SettingsSection`. Two providers that will stay two stand side by side
+  with `layout="cards"`. An opened provider replaces the list: `ProviderHeader` shows the way back,
+  the mark, the name and the state, each once, and the provider's groups follow. Its first group is
+  titled "Overview" or "Connection", never with the name again.
+- **Every group has a description**, also while it loads: what the group is for, or what a change
+  in it does.
 - **`SettingsFacts` and `SettingsFact`** show a read-only label and value.
 - **`tone="danger"`** marks a group that deletes or disconnects something.
 
@@ -247,6 +260,76 @@ read `useContentCardVariant()` (`'default' | 'bento'`) from
 `ContentCardVariantProvider` rather than taking ad-hoc size props. When a
 component can't reasonably compress (e.g. the documents manager), build a
 compact tile representation and open the full component in a `Dialog`.
+
+### List pages
+
+A list page is a page whose main content is a list of records: tickets, clients, invoices,
+stock. Every one has the same top, in this order: heading row, filter row, list. The pieces
+are in `@alga-psa/ui/components/ListToolbar`.
+
+```tsx
+<ListPage>
+  <ListPageHeading
+    title={t('campaigns.title')}
+    summary={t('campaigns.count', { count })}
+    actions={
+      <ListPageActions
+        id="campaigns"
+        controls={<ViewSwitcher … />}
+        secondary={[{ id: 'import-campaigns', label: t('campaigns.import'), icon: Upload, onSelect: openImport }]}
+        primary={<Button id="add-campaign">{t('campaigns.add')}</Button>}
+      />
+    }
+  />
+  <ListCard>
+    <ListToolbarSurface>
+      <ListToolbarRow>…filters…</ListToolbarRow>
+    </ListToolbarSurface>
+    <ListCardBody><DataTable … /></ListCardBody>
+  </ListCard>
+</ListPage>
+```
+
+- **Frame.** `ListPage` gives the bottom edge on a page of the MSP main menu. Pass `edge="shell"`
+  where the layout gives the whole edge: client portal, billing, inventory. The page adds no
+  margin of its own.
+- **Heading row.** One row on every list: heading left, actions right. The heading is the page's
+  menu name, so a new list needs no new text. No second title under it.
+- **Actions**, in order: view switch and share menu (`controls`), secondary buttons, primary button
+  last. Where the row is under 768 px wide, the secondary buttons go into a "More actions" menu
+  beside the primary button. `controls` and the primary button never fold. A menu item can't own a
+  dialog, so the page holds the dialog's open state.
+- **Live line.** A count, a total or a rule in force ("Credits expire after 90 days") is the
+  `summary`. It stands beside the heading and costs no height.
+- **Sentence under the heading.** Keep it (`subtitle`) only when it says something the page doesn't
+  show elsewhere, such as what a number includes. Drop it when it repeats the heading.
+- **Filter row of a table** stands in the card with the table, as in the example. A table without
+  filters needs no card.
+- **Filter row of a card list** stands on the page: a `ListToolbarRow` with `className="mb-head"`.
+- **Select all.** A list of cards has `ListToolbarSelectAll` as the first child of the filter row. A
+  table has the checkbox in the header of its checkbox column. Neither gets a row of its own.
+- **Tabs with one frame** (billing): the page renders one heading, the open tab's name. The tab
+  puts its buttons in that row with `PageHeaderActions`
+  (`@alga-psa/ui/components/PageHeaderActions`).
+- **Density.** The ticket list has a density setting and passes its preset to `ListToolbarSurface`
+  and `ListFilterRow`. Every other list leaves `density` out. The density setting of a project's
+  task list is separate and stays as it is.
+- **Loading.** The heading row, actions and filter row stand in place while the records load; only
+  the list under them is a skeleton. A live line with figures keeps its place unseen until they
+  arrive, so nothing below it moves.
+- **Narrow windows.** A filter row wraps whole controls. Lists have no layout of their own for
+  phones: the mobile app covers those.
+
+| Relation on a list page | Step |
+|---|---|
+| Heading row to what it heads | `page-head` (set by `ListPageHeading`) |
+| Tabs to the filter row or list, filter row to the list | `head` |
+| Control to control | `toolbar` |
+| Notice or tiles to the filter row, card to card, list to the pager | `block` |
+| Filter row and table to the edge of their card | `list-x`, `list-y` (set by `ListToolbarSurface` and `ListCardBody`) |
+
+Heading, live line, sentence, density and phone rules were decided with the operator on
+2026-12-27.
 
 ## Page chrome
 
@@ -331,7 +414,8 @@ only `<h1>`, in one size on every screen.
 | `actions` | Buttons and view controls, in reading order: destructive action, controls, secondary buttons, primary button. |
 | `id`, `titleId`, `className` | Stable ids for the header and the `<h1>`, and spacing. The look is not configurable. |
 
-`ListPageHeading` is a `PageHeader` with the spacing of the ticket list.
+A list page uses `ListPageHeading`, a `PageHeader` with the spacing of a list and a `summary`.
+See [List pages](#list-pages).
 
 **Save actions.** "Save" when creating an entry, "Save changes" when editing one,
 "Saving…" (the single ellipsis character) while pending. Cancel
@@ -423,7 +507,7 @@ only the last crumb is left. The full text of a cut crumb shows on hover.
 
 ### How the rules are enforced
 
-Four ratchets run in the required check "Run ext-v2 guard and ESLint". Each holds
+Five ratchets run in the required check "Run ext-v2 guard and ESLint". Each holds
 today's count as a ceiling that may fall but never rise. The same check runs the
 ratchets' own tests.
 
@@ -432,13 +516,16 @@ ratchets' own tests.
 | `custom-rules/ui-back-nav` | A button or link holding an `ArrowLeft` icon, a typed "←", a `common:backTo.*` label, or a `ChevronLeft` whose text or id says "back"; any `<BackButton>` | `BackNav` | per file, `eslint-plugin-custom-rules/ui-chrome-baseline.json` |
 | `custom-rules/ui-page-heading` | `<h1>` | `PageHeader` | same file |
 | `custom-rules/ui-raw-button` | `<button>` | `Button` | same file |
-| `custom-rules/ui-settings-group` | On settings, profile and account screens: `CardHeader`, `CardTitle`, `CardDescription`, `<h2>`, `<h3>` | `SettingsSection` and `SettingsPart` | same file |
+| `custom-rules/ui-settings-group` | On settings, profile and account screens, and in any file that uses `SettingsSection` or another part of the settings layout ("Settings pages" above): `CardHeader`, `CardTitle`, `CardDescription`, `<h2>` to `<h6>`, and a `SettingsSection` without a `description`. `<h4>` to `<h6>` inside a dialog, drawer or alert are not judged here; they belong to the dialogs and forms rules | `SettingsSection` with a `description`, and `SettingsPart` for a sub-heading | same file |
+| `custom-rules/ui-list-spacing` | In a file that renders `<ListPage>`: margin, padding and gap classes with a number, and control heights with a number (`h-7` to `h-12`) | The named steps, see [List pages](#list-pages) | same file |
 | `tools/i18n/check-chrome-labels.cjs` | English values outside `common.json` that read "Save", "Save changes", "Saving…" or "Cancel", start with the word "Back", or contain "←" (any letter case) | `common:actions.*` | per namespace, `tools/i18n/chrome-labels-baseline.json` |
 | `tools/i18n/sentence-case.cjs --check` | Title case in supported languages except German, and code fallbacks that differ from their English labels | See [Capitalisation](#capitalisation) | zero findings in every namespace |
 | `tools/i18n/find-untranslated-ui.cjs --fail-on-high` | English page text or a label written in a component instead of a translation key; runs in "Validate translations" | A key in `server/public/locales/en`, or an `i18n-literal` comment with the reason | none |
 
 For checks with a baseline, unlisted files and namespaces have a ceiling of zero. The lint
-rules skip `packages/ui`, `packages/ui-kit`, tests and stories.
+rules skip `packages/ui`, `packages/ui-kit`, tests and stories. They read one file at a time:
+`ui-settings-group` misses a heading in a child component from another file, unless that file is in
+a settings folder or uses the settings layout itself.
 
 - **You removed one.** If a check asks for a lower ceiling, run
   `npm run lint:ui-chrome:baseline` or

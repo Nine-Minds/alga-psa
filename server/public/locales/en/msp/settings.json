@@ -2721,6 +2721,7 @@
         "description": "Export this workspace’s records and files as an AMP package, a CSV ZIP, or both. Downloads expire after seven days. Secrets are excluded. To move to a new workspace, include files, then upload the AMP {{version}} package there under Settings > Import/export.",
         "activeExplanation": "One export runs at a time. Wait for the current one to finish, or cancel it.",
         "progress": "{{entity}} · {{rows}} records · {{files}} files",
+        "progressPdfs": "Making invoice PDFs: {{done}} of {{total}}",
         "empty": {
           "title": "No exports yet",
           "amp": "AMP is a validated archive of records and files. An administrator can import an AMP {{version}} package with files into a new workspace. The export says what would stay behind.",
@@ -2759,7 +2760,7 @@
       },
       "dialog": {
         "title": "New export",
-        "scope": "This exports the whole book of business for this tenant: clients, contacts, tickets and their comments, assets, projects, documents, knowledge articles, contracts, invoices, quotes and billable time. Credentials, sessions, connections to other systems, logs and personal display preferences are never included. Any other business records or details left out are listed on the finished export.",
+        "scope": "This exports the whole book of business for this tenant: clients, contacts, tickets and their comments, assets, projects, documents, knowledge articles, contracts, invoices, quotes, billable time and the audit log of recorded changes. Credentials, sessions, connections to other systems, technical logs and personal display preferences are never included, and neither are audit entries about credentials, passwords and sign-in. Any other business records or details left out are listed on the finished export.",
         "estimateTotals": "{{records}} records · {{files}} files · {{bytes}}",
         "estimateMore": "and {{types}} more record types",
         "recordsOnlyOffer": "Export records only and the export will fit. The files are listed as an exclusion so nothing is lost silently.",
@@ -2768,6 +2769,7 @@
         "formatHelp": "Choose AMP {{version}} with files to import the data into a new workspace. CSV provides one spreadsheet per record type and cannot be imported back.",
         "includeFilesLabel": "Include files",
         "includeFilesHelp": "Document and attachment bytes travel with the records. Turn this off for a records-only export.",
+        "invoicePdfs": "Finalized invoices and credit notes without a PDF that can be confirmed as the issued one: {{number}}. The export makes a PDF for each and marks it as made for the export, which takes extra time.",
         "start": "Start export",
         "starting": "Starting…"
       },
@@ -2784,6 +2786,15 @@
         "exclusions": "Left out of this export",
         "downloads": "Download history",
         "noDownloads": "No one has downloaded this export yet."
+      },
+      "invoicePdfs": {
+        "title": "PDFs of finalized invoices and credit notes",
+        "stored": "The PDF stored with the invoice, unchanged",
+        "rendered": "Made for this export on {{date}}, because no stored PDF could be confirmed as the issued one. It may differ from what the client received, and its file name says so.",
+        "missing": "No PDF: no stored PDF could be confirmed as the issued one, and none could be made. Run the export again to try once more.",
+        "missingList": "Without a PDF",
+        "showAll": "Show all {{number}}",
+        "showFirst": "Show the first {{number}} only"
       },
       "exclusionReasons": {
         "secret": "Secrets, never exported",
@@ -2823,19 +2834,42 @@
         "REFERENCE_CLEARED": "{{entity}}: the link to “{{target}}” was cleared because its target is not in this export. The records themselves travel.",
         "RECORDS_NOT_CARRIED": "{{entity}}: not part of this export. These records stay in the exported workspace.",
         "DETAILS_NOT_CARRIED": "{{entity}}: the records travel without these details: {{fields}}.",
+        "PART_NOT_CARRIED": "{{entity}} ({{count}}): these stay in the exported workspace: {{fields}}.",
         "ARRIVES_UNSCHEDULED": "{{entity}} ({{count}}): they arrive cancelled, and repeating ones no longer repeat.",
         "ARRIVES_CANCELLED": "{{entity}} ({{count}}): they arrive cancelled.",
         "ARRIVES_ENDED": "{{entity}} ({{count}}): they arrive as ended and cannot be joined.",
         "ARRIVES_OFF": "{{entity}} ({{count}}): they arrive switched off.",
         "ARRIVES_PAUSED": "{{entity}} ({{count}}): their SLA clock arrives paused.",
         "ARRIVES_AS_HISTORY": "{{entity}} ({{count}}): they are kept in the audit log only and do not appear as tasks.",
+        "ARRIVES_AS_AUDIT_HISTORY": "{{entity}} ({{count}}): they are kept as history of the exported workspace, not as changes made in this one.",
+        "AUDIT_SECURITY_WITHHELD": "Audit log entries left out for security, which are never exported ({{count}}): {{fields}}.",
+        "AUDIT_ENTRIES_NOT_CARRIED": "Audit log entries that stay in the exported workspace ({{count}}): {{fields}}.",
+        "AUDIT_DETAILS_WITHHELD": "Audit log entries that travel without some of their details ({{count}}): technical references, replaced invoice lines and fields named like a secret stay behind.",
+        "INVOICE_PDFS_RENDERED": "Finalized invoices and credit notes for which no stored PDF could be confirmed as the issued one ({{count}}): the export holds one that was made for it and may differ from what the client received.",
+        "INVOICE_PDF_MISSING": "A finalized invoice or credit note travels without a PDF: no stored PDF could be confirmed as the issued one, and none could be made.",
         "unknown": "This package reports an exclusion this version does not describe: {{detail}}",
         "BILLING_DETAILS_NOT_CARRIED": "{{entity}}: the records travel, but some of their billing details do not. Those details stay in the exported workspace.",
         "FOLDER_OWNER_UNAVAILABLE": "{{count}} document folder(s) of records that are deleted or not in this export were left out."
       },
+      "withheldAuditGroups": {
+        "credential_vault": "credential vault access and changes",
+        "sign_in": "passwords, sign-in and mobile devices",
+        "connection_secrets": "keys, mailboxes and connections to other systems",
+        "agent_subscriptions": "event subscriptions of AI agents",
+        "payment_accounts": "payment methods and payment provider accounts",
+        "source_downloads": "downloads of import files",
+        "workflow_log": "workflow setup and run log, except changes to clients and converted quotes",
+        "service_requests": "service request processing",
+        "board_notifications": "board notification rules",
+        "portal_invitations": "clean-up of expired portal invitations",
+        "accounting_reads": "lookups in the accounting system",
+        "shared_work": "work shared with another organization",
+        "other": "other operations"
+      },
       "uncarriedAreas": {
         "contract_pricing": "Contract buckets, block schedules and unit pricing",
         "marketplace_pricing": "Marketplace pricing rules and contract quantity links",
+        "marketplace_quantity_updates": "Log of quantity changes taken from marketplace subscriptions",
         "discounts": "Discounts",
         "contract_templates": "Contract templates and presets",
         "materials": "Ticket and project materials",
@@ -2937,7 +2971,13 @@
         "inbound_defaults": "inbound ticket defaults",
         "calendar": "calendar they are on",
         "document_template": "document template they were made from",
-        "service_request": "service request condition"
+        "service_request": "service request condition",
+        "provider_offer_costs": "costs entered by hand or from a file for the offers of a connected provider",
+        "provider_cost_calculations": "prices calculated from the costs of a connected provider",
+        "subscription_quantity_links": "links that take their quantity from a provider subscription, and their issues",
+        "open_marketplace_issues": "issues that are still open",
+        "draft_invoice_evidence": "details of invoices that are not finalized",
+        "provider_renewal_rules": "rules for one connection, subscription or offer of a provider"
       },
       "limits": {
         "packageBytes": "The files in this tenant total {{actual}} bytes, more than the {{value}} bytes one package may hold.",
@@ -3916,7 +3956,22 @@
         "contract_line_presets": "Contract line presets",
         "contract_line_preset_services": "Contract line preset services",
         "contract_line_preset_fixed_configs": "Fixed-fee settings of contract line presets",
-        "contract_line_preset_prepaid_blocks": "Prepaid blocks of contract line presets"
+        "contract_line_preset_prepaid_blocks": "Prepaid blocks of contract line presets",
+        "marketplace_supplier_offers": "Marketplace supplier offers",
+        "marketplace_offer_costs": "Costs of marketplace supplier offers",
+        "marketplace_pricing_policies": "Marketplace pricing policies",
+        "marketplace_pricing_policy_versions": "Versions of marketplace pricing policies",
+        "marketplace_pricing_assignments": "Marketplace pricing rules of products and contracts",
+        "marketplace_pricing_decisions": "Marketplace price calculations",
+        "marketplace_pricing_publications": "Published marketplace prices",
+        "marketplace_quantity_links": "Marketplace quantity links of contracts",
+        "marketplace_pricing_review_issues": "Marketplace pricing issues",
+        "marketplace_reconciliation_issues": "Marketplace billing issues",
+        "marketplace_reconciliation_issue_events": "History of marketplace billing issues",
+        "marketplace_invoice_evidence": "Marketplace costs and margins of invoices",
+        "marketplace_invoice_evidence_segments": "Marketplace cost and margin lines of invoices",
+        "marketplace_renewal_rules": "Marketplace renewal window rules",
+        "audit_entries": "Audit log entries"
       },
       "states": {
         "uploaded": "Uploaded",
@@ -3954,8 +4009,7 @@
         "comment": "Comment",
         "asset": "Asset",
         "product": "Product",
-        "vendor": "Vendor",
-        "audit_logs": "Audit logs"
+        "vendor": "Vendor"
       },
       "diagnostics": {
         "CONFIG_TICKETS_MISSING": "Tickets are staged but no ticket configuration (board, status and priority mappings, default requester client) has been provided.",
@@ -3983,6 +4037,8 @@
         "AMP_210_REQUIRED": "This table requires AMP 2.10.0 or later.",
         "AMP_211_REQUIRED": "This table requires AMP 2.11.0 or later.",
         "AMP_212_REQUIRED": "This table requires AMP 2.12.0 or later.",
+        "AMP_213_REQUIRED": "This table requires AMP 2.13.0 or later.",
+        "AMP_214_REQUIRED": "This table requires AMP 2.14.0 or later.",
         "CONTRACT_DATE_INVALID": "Use valid contract dates in YYYY-MM-DD format.",
         "CONTRACT_DATE_ORDER": "The contract ends before it starts.",
         "TIME_ENTRY_DURATION_INVALID": "The time entry duration must be a whole number of minutes from 0 to 2147483647.",
@@ -4304,8 +4360,10 @@
           "title": "Records here that the import replaces or changes",
           "text": "A workspace can have only one product with a SKU or barcode, and one vendor or stock location with a name. A record that becomes the one in the package takes over all its fields, also the empty ones.",
           "products": "Products: {{number}}. Their prices, vendor prices, stock settings and kit components are replaced too.",
+          "pricing": "Products that also take the marketplace pricing of the package: {{number}}. Their own pricing rules are switched off and their own supplier offers unlinked.",
           "vendors": "Vendors: {{number}}. Their contact details, payment terms, account number and notes are replaced.",
           "locations": "Stock locations: {{number}}. Their type, address and assignment are replaced, and whether they are active or the default.",
+          "offers": "Marketplace supplier offers: {{number}}. The package has the same ones, so these take over its values, product and costs. Other costs entered here no longer count. An offer from a price list cannot be kept as it is.",
           "byName": "“{{here}}” becomes “{{incoming}}”",
           "bySku": "“{{here}}” becomes “{{incoming}}” (same SKU: {{value}})",
           "byBarcode": "“{{here}}” becomes “{{incoming}}” (same barcode: {{value}})",
@@ -4415,6 +4473,15 @@
         "currencies": "Further currencies of templates that lack an amount a new contract needs, as in the exported workspace: {{number}}. Complete the prices in the template before you use that currency.",
         "discounts": "Default discounts for a line or service that was deleted in the exported workspace: {{number}}. Correct them in the template before you make a contract from it."
       },
+      "marketplacePricing": {
+        "title": "Marketplace pricing",
+        "policies": "Pricing policies: {{active}} active, {{archived}} archived.",
+        "assignments": "Pricing rules of products and contracts: {{on}} active, {{held}} waiting for a provider.",
+        "quantityLinks": "Quantity links of contracts: {{on}} active, {{held}} waiting for a provider.",
+        "waitsFor": "Rules that wait for a provider arrived switched off, because they need its offers or subscriptions: {{names}}. After you connect the provider here, set the offer or subscription again on the product or contract item.",
+        "history": "Price calculations: {{calculations}}. Published prices: {{publications}}. Invoices with their costs and margins: {{invoices}}.",
+        "disagreements": "Marketplace records that contradicted each other in the exported workspace: {{number}}. They were copied as they were."
+      },
       "adjustments": {
         "title": "Changed to fit this workspace",
         "clients": "Clients whose name is taken here were imported with “(imported)” after it: {{names}}.",
@@ -4426,7 +4493,9 @@
         "folders": "Document folders whose record is not in the package were left out ({{number}}): {{names}}.",
         "workflowVersions": "Versions of workflows that are already here were left out, because the workflows here keep their own: {{number}}.",
         "costRates": "Labor cost rates of people who already have their own here were left out: {{number}}.",
-        "timeSheets": "Time sheets that were here already keep their own status, which differs from the one in the package: {{names}}."
+        "timeSheets": "Time sheets that were here already keep their own status, which differs from the one in the package: {{names}}.",
+        "productPricing": "Products that were here already take the marketplace pricing of the package. Their own pricing rules were switched off and their own supplier offers unlinked: {{names}}.",
+        "offerCosts": "Supplier offers that were here already take the costs of the package. Other costs entered here no longer count: {{names}}."
       },
       "next": {
         "title": "What to do next",
@@ -5086,6 +5155,7 @@
           "link": "Link",
           "product": "Product"
         },
+        "description": "What one source read, run by run: its staged pages, rejected rows and observations, and the contracts it affects.",
         "loading": "Loading run history, staged pages, and observations...",
         "noObservations": "No observations stored for this source yet.",
         "noRuns": "No ingestion runs recorded for this source yet.",
@@ -5223,7 +5293,8 @@
         "stale": "Stale",
         "removed": "Removed"
       }
-    }
+    },
+    "heading": "Integration settings"
   },
   "orgChart": {
     "emptyState": "No users available.",

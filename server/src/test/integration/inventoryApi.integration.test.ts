@@ -1,12 +1,19 @@
 import { insertTestAssets } from '../../../../shared/test-utils/assetFixtures';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createHash, randomUUID } from 'node:crypto';
 import { NextRequest } from 'next/server';
 import type { Knex } from 'knex';
 
+import { getUserWithRoles, tenantDb, withTransaction } from '@alga-psa/db';
+import { runWithApiKeyUser } from '@alga-psa/auth';
+import { openVendorBillsAging, setVendorBillStatus } from '@alga-psa/inventory/actions/vendorBillActions';
+import { setVendorBillStatusCore } from '@alga-psa/inventory/lib/vendorBills';
+import {
+  clearVendorBillAutoExporterForTest,
+  registerVendorBillAutoExporter,
+} from '@alga-psa/inventory/lib/vendorBillAutoExport';
 import { registerInventoryActions } from '@alga-psa/shared/workflow/runtime/actions/businessOperations/inventory';
 import { getActionRegistryV2 } from '@alga-psa/shared/workflow/runtime/registries/actionRegistry';
-import { tenantDb } from '@alga-psa/db';
 import { publishBuiltWorkflowPayload } from '@alga-psa/event-bus/publishers';
 import type { PurchaseOrderApiRow } from '../../lib/api/services/InventoryService';
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
@@ -195,6 +202,9 @@ async function seedFixture(): Promise<Fixture> {
     ['purchase_order', 'create'],
     ['purchase_order', 'delete'],
     ['purchase_order', 'update'],
+    ['vendor_bill', 'read'],
+    ['vendor_bill', 'create'],
+    ['vendor_bill', 'update'],
     ['stock_transfer', 'read'],
     ['stock_transfer', 'update'],
   ]);
@@ -477,6 +487,8 @@ async function cleanupTenant(tenant: string): Promise<void> {
     'count_sessions',
     'stock_transfer_lines',
     'stock_transfers',
+    'vendor_bill_lines',
+    'vendor_bills',
     'purchase_order_lines',
     'purchase_orders',
     'stock_levels',
@@ -1169,5 +1181,368 @@ describe('inventory REST API (integration)', () => {
       expect(multi.matches.map((match: any) => match.kind)).toEqual(['product', 'asset']);
       expect(multi.matches[1].asset.asset_id).toBe(fx.productCollisionAssetId);
     }, HOOK_TIMEOUT);
+  });
+
+  describe('vendor bills', () => {
+    const base = '/api/v1/inventory/vendor-bills';
+    let routes: {
+      list: typeof import('../../app/api/v1/inventory/vendor-bills/route');
+      detail: typeof import('../../app/api/v1/inventory/vendor-bills/[billId]/route');
+      status: typeof import('../../app/api/v1/inventory/vendor-bills/[billId]/status/route');
+      aging: typeof import('../../app/api/v1/inventory/vendor-bills/aging/route');
+      fromPo: typeof import('../../app/api/v1/inventory/purchase-orders/[poId]/vendor-bills/route');
+    };
+
+    beforeAll(async () => {
+      routes = {
+        list: await import('../../app/api/v1/inventory/vendor-bills/route'),
+        detail: await import('../../app/api/v1/inventory/vendor-bills/[billId]/route'),
+        status: await import('../../app/api/v1/inventory/vendor-bills/[billId]/status/route'),
+        aging: await import('../../app/api/v1/inventory/vendor-bills/aging/route'),
+        fromPo: await import('../../app/api/v1/inventory/purchase-orders/[poId]/vendor-bills/route'),
+      };
+    });
+
+    afterEach(clearVendorBillAutoExporterForTest);
+
+    async function create(fixture: Fixture, overrides: Record<string, unknown> = {}) {
+      return routes.list.POST(request(fixture, base, {
+        method: 'POST',
+        body: { vendor_id: fixture.vendorId, bill_number: 'Invoice-1', currency_code: 'EUR', ...overrides },
+      }));
+    }
+
+    async function detail(fixture: Fixture, billId: string) {
+      return routes.detail.GET(request(fixture, `${base}/${billId}`), { params: Promise.resolve({ billId }) });
+    }
+
+    async function status(fixture: Fixture, billId: string, next: string) {
+      return routes.status.POST(request(fixture, `${base}/${billId}/status`, {
+        method: 'POST', body: { status: next },
+      }), { params: Promise.resolve({ billId }) });
+    }
+
+    async function fromPo(fixture: Fixture, billNumber: string, poId = fixture.poId, currencyCode?: string) {
+      return routes.fromPo.POST(request(fixture, `/api/v1/inventory/purchase-orders/${poId}/vendor-bills`, {
+        method: 'POST', body: { bill_number: billNumber, currency_code: currencyCode },
+      }), { params: Promise.resolve({ poId }) });
+    }
+
+    async function asVendorBillUser<T>(fixture: Fixture, action: () => Promise<T>) {
+      const user = await getUserWithRoles(fixture.userId, fixture.tenantId);
+      if (!user) throw new Error('Vendor bill test user not found');
+      return runWithApiKeyUser(user, action);
+    }
+
+    it('T001 creates and retrieves two lines in minor units and resolves currency in order', async () => {
+      const fixture = await seedFixture();
+      const created = await create(fixture, {
+        vendor_id: fixture.vendorId.toUpperCase(),
+        po_id: fixture.poId,
+        bill_date: '2026-11-11',
+        notes: 'Invoice received',
+        lines: [
+          { service_id: fixture.stockedServiceId, quantity: 3, unit_cost: 200 },
+          { description: 'Freight', quantity: 1, unit_cost: 25 },
+        ],
+      });
+      expect(created.status).toBe(201);
+      const { data: bill } = await created.json();
+      expect(bill).toMatchObject({ status: 'draft', total_amount: 625, currency_code: 'EUR' });
+      const billRow = await table(fixture.tenantId, 'vendor_bills').where({ bill_id: bill.bill_id }).first();
+      expect(billRow).toMatchObject({
+        vendor_id: fixture.vendorId, po_id: fixture.poId, currency_code: 'EUR',
+      });
+      expect(Number(billRow.total_amount)).toBe(625);
+      const lines = await table(fixture.tenantId, 'vendor_bill_lines')
+        .where({ bill_id: bill.bill_id }).orderBy('unit_cost');
+      expect(lines.map((line) => ({
+        service_id: line.service_id,
+        quantity: Number(line.quantity),
+        unit_cost: Number(line.unit_cost),
+      }))).toEqual([
+        { service_id: null, quantity: 1, unit_cost: 25 },
+        { service_id: fixture.stockedServiceId, quantity: 3, unit_cost: 200 },
+      ]);
+
+      const stored = await detail(fixture, bill.bill_id);
+      expect(stored.status).toBe(200);
+      expect((await stored.json()).data).toMatchObject({
+        total_amount: 625,
+        currency_code: 'EUR',
+        po_id: fixture.poId,
+        po_number: `PO-${fixture.poId.slice(0, 8)}`,
+        notes: 'Invoice received',
+        vendor_name: 'Inventory Test Vendor',
+        variance_vs_received_cents: null,
+        lines: expect.arrayContaining([
+          expect.objectContaining({
+            service_id: fixture.stockedServiceId, quantity: 3, unit_cost: 200, amount: 600,
+            po_unit_cost: 180, line_variance_cents: null,
+          }),
+          expect.objectContaining({
+            quantity: 1, unit_cost: 25, amount: 25, description: 'Freight', line_variance_cents: null,
+          }),
+        ]),
+      });
+      expect((await detail(fixture, randomUUID())).status).toBe(404);
+      const other = await seedFixture();
+      expect((await detail(other, bill.bill_id)).status).toBe(404);
+
+      const poCurrency = await create(fixture, { bill_number: 'PO-currency', po_id: fixture.poId, currency_code: undefined });
+      expect(poCurrency.status).toBe(201);
+      expect((await poCurrency.json()).data.currency_code).toBe('USD');
+      const tenantCurrency = await create(fixture, { bill_number: 'Tenant-currency', currency_code: undefined });
+      expect(tenantCurrency.status).toBe(201);
+      expect((await tenantCurrency.json()).data.currency_code).toBe('CAD');
+    });
+
+    it('T002 refuses unreceived orders and currency mismatches and bills received quantities in PO currency', async () => {
+      const fixture = await seedFixture();
+      const enqueue = vi.fn(async () => {});
+      registerVendorBillAutoExporter(enqueue);
+      const refused = await fromPo(fixture, 'PO-invoice');
+      expect(refused.status).toBe(409);
+      expect(await table(fixture.tenantId, 'vendor_bills')).toEqual([]);
+      expect((await fromPo(fixture, 'Unknown-PO', randomUUID())).status).toBe(404);
+
+      const receive = new ApiInventoryController('purchase_order').receivePurchaseOrderLine();
+      const receipt = await receive(withParams(request(fixture,
+        `/api/v1/inventory/purchase-orders/${fixture.poId}/lines/${fixture.poLineId}/receive`,
+        { method: 'POST', body: { quantity: 1 } },
+      ), { poId: fixture.poId, lineId: fixture.poLineId }));
+      expect(receipt.status).toBe(200);
+
+      const mismatch = await fromPo(fixture, 'PO-invoice', fixture.poId, 'EUR');
+      expect(mismatch.status).toBe(400);
+      expect((await mismatch.json()).error.details).toEqual(
+        expect.arrayContaining([expect.objectContaining({ path: ['currency_code'] })]),
+      );
+      expect(await table(fixture.tenantId, 'vendor_bills')).toEqual([]);
+      expect(await table(fixture.tenantId, 'vendor_bill_lines')).toEqual([]);
+      expect(enqueue).not.toHaveBeenCalled();
+
+      for (const [billNumber, currencyCode] of [['PO-invoice', undefined], ['PO-invoice-USD', 'USD']] as const) {
+        const created = await fromPo(fixture, billNumber, fixture.poId, currencyCode);
+        expect(created.status).toBe(201);
+        const { data: bill } = await created.json();
+        expect(bill).toMatchObject({
+          vendor_id: fixture.vendorId, po_id: fixture.poId, total_amount: 180, currency_code: 'USD',
+        });
+        const stored = await detail(fixture, bill.bill_id);
+        expect(stored.status).toBe(200);
+        expect((await stored.json()).data).toMatchObject({
+          variance_vs_received_cents: 0,
+          lines: [{
+            service_id: fixture.stockedServiceId, quantity: 1, unit_cost: 180, amount: 180, line_variance_cents: 0,
+          }],
+        });
+      }
+
+      const created = await create(fixture, {
+        po_id: fixture.poId,
+        currency_code: 'USD',
+        lines: [{ service_id: fixture.stockedServiceId, quantity: 2, unit_cost: 200 }],
+      });
+      expect(created.status).toBe(201);
+      const { data: bill } = await created.json();
+      const stored = await detail(fixture, bill.bill_id);
+      expect(stored.status).toBe(200);
+      expect((await stored.json()).data).toMatchObject({
+        total_amount: 400,
+        variance_vs_received_cents: 220,
+        lines: [{ po_unit_cost: 180, line_variance_cents: 40 }],
+      });
+    });
+
+    it('T003 preserves the transition table and leaves rejected rows unchanged', async () => {
+      registerVendorBillAutoExporter(async () => {});
+      const fixture = await seedFixture();
+      const { data: bill } = await (await create(fixture)).json();
+      const open = await status(fixture, bill.bill_id, 'open');
+      expect(open.status).toBe(200);
+      expect((await open.json()).data.status).toBe('open');
+      const paid = await status(fixture, bill.bill_id, 'paid');
+      expect(paid.status).toBe(200);
+      expect((await paid.json()).data).toMatchObject({ status: 'paid', paid_at: expect.any(String) });
+      expect((await status(fixture, randomUUID(), 'open')).status).toBe(404);
+
+      const { data: toVoid } = await (await create(fixture, { bill_number: 'Void' })).json();
+      expect((await status(fixture, toVoid.bill_id, 'void')).status).toBe(200);
+      for (const [billId, rejected] of [[bill.bill_id, 'draft'], [toVoid.bill_id, 'open']]) {
+        const row = () => table(fixture.tenantId, 'vendor_bills').where({ bill_id: billId }).first();
+        const before = await row();
+        expect((await status(fixture, billId, rejected)).status).toBe(409);
+        expect(await row()).toEqual(before);
+      }
+    });
+
+    it('T004 queues REST and UI draft-to-open exactly once after commit', async () => {
+      const fixture = await seedFixture();
+      const makeDraft = async (billNumber: string) => {
+        const response = await create(fixture, { bill_number: billNumber });
+        expect(response.status).toBe(201);
+        return (await response.json()).data.bill_id as string;
+      };
+      const restId = await makeDraft('REST');
+      const uiId = await makeDraft('UI');
+      const rolledBack = await makeDraft('Rollback');
+      const observed: Array<{ billId: string; status: string }> = [];
+      const enqueue = vi.fn(async (knex: Knex, tenant: string, billId: string) => {
+        const bill = await tenantDb(knex, tenant).table('vendor_bills').where({ bill_id: billId }).first();
+        observed.push({ billId, status: bill.status });
+      });
+      registerVendorBillAutoExporter(enqueue);
+
+      await expect(withTransaction(db, async (trx) => {
+        await setVendorBillStatusCore(trx, fixture.tenantId, rolledBack, 'open');
+        expect(enqueue).not.toHaveBeenCalled();
+        throw new Error('rollback fixture');
+      })).rejects.toThrow('rollback fixture');
+      expect(enqueue).not.toHaveBeenCalled();
+
+      const outcomes = await Promise.all([status(fixture, restId, 'open'), status(fixture, restId, 'open')]);
+      expect(outcomes.map((response) => response.status).sort()).toEqual([200, 409]);
+      const ui = await asVendorBillUser(fixture, () => setVendorBillStatus(uiId, 'open'));
+      expect(ui).toMatchObject({ status: 'open' });
+      await vi.waitFor(() => {
+        expect(observed).toHaveLength(2);
+        expect(observed).toEqual(expect.arrayContaining([
+          { billId: restId, status: 'open' },
+          { billId: uiId, status: 'open' },
+        ]));
+      });
+      expect((await status(fixture, restId, 'paid')).status).toBe(200);
+      expect(enqueue).toHaveBeenCalledTimes(2);
+      expect((await table(fixture.tenantId, 'vendor_bills').where({ bill_id: rolledBack }).first()).status).toBe('draft');
+    });
+
+    it.each([
+      { label: 'omitted currency', currency_code: undefined },
+      { label: 'explicit PO currency', currency_code: 'USD' },
+    ])('rejects a direct bill linked to another vendor’s purchase order with $label', async ({ currency_code }) => {
+      const fixture = await seedFixture();
+      const otherVendorId = randomUUID();
+      await table(fixture.tenantId, 'vendors').insert({
+        tenant: fixture.tenantId,
+        vendor_id: otherVendorId,
+        vendor_name: 'Other Inventory Test Vendor',
+        is_active: true,
+      });
+
+      const response = await create(fixture, {
+        vendor_id: otherVendorId,
+        po_id: fixture.poId,
+        currency_code,
+        lines: [{ service_id: fixture.stockedServiceId, quantity: 1, unit_cost: 200 }],
+      });
+
+      expect(response.status).toBe(400);
+      expect((await response.json()).error.details).toEqual([
+        expect.objectContaining({ path: ['po_id'] }),
+      ]);
+      expect(await table(fixture.tenantId, 'vendor_bills')).toEqual([]);
+      expect(await table(fixture.tenantId, 'vendor_bill_lines')).toEqual([]);
+    });
+
+    it('T005 maps guard failures and rolls back both bill and lines', async () => {
+      const fixture = await seedFixture();
+      expect((await create(fixture)).status).toBe(201);
+      await table(fixture.tenantId, 'default_billing_settings').del();
+      const cases = [
+        {
+          input: { vendor_id: randomUUID(), po_id: fixture.poId, lines: [{ quantity: 1, unit_cost: 1 }] },
+          status: 404,
+        },
+        {
+          input: { po_id: randomUUID(), lines: [{ quantity: 1, unit_cost: 1 }] },
+          status: 404,
+        },
+        { input: { bill_number: '  ' }, status: 400, path: ['bill_number'] },
+        { input: { vendor_id: undefined }, status: 400, path: ['vendor_id'] },
+        { input: { currency_code: undefined, bill_number: 'No currency' }, status: 400, path: ['currency_code'] },
+        { input: { lines: [{ quantity: 0, unit_cost: 1 }] }, status: 400, path: ['lines', 0, 'quantity'] },
+        { input: { lines: [{ quantity: 1.5, unit_cost: 1 }] }, status: 400, path: ['lines', 0, 'quantity'] },
+        { input: { lines: [{ quantity: 1, unit_cost: -1 }] }, status: 400, path: ['lines', 0, 'unit_cost'] },
+        { input: { lines: [{ quantity: 1, unit_cost: 1.5 }] }, status: 400, path: ['lines', 0, 'unit_cost'] },
+        { input: { lines: [{ quantity: 2, unit_cost: Number.MAX_SAFE_INTEGER }] }, status: 400, path: ['lines', 0, 'unit_cost'] },
+        {
+          input: { lines: [{ service_id: 'invalid', quantity: 1, unit_cost: 1 }] },
+          status: 400, path: ['lines', 0, 'service_id'],
+        },
+        {
+          input: { lines: [{ quantity: 1, unit_cost: 1 }, { service_id: randomUUID(), quantity: 1, unit_cost: 1 }] },
+          status: 404,
+        },
+      ];
+      for (const { input, status: expectedStatus, path } of cases) {
+        const response = await create(fixture, { bill_number: 'Reject-this', ...input });
+        expect(response.status).toBe(expectedStatus);
+        if (path) expect((await response.json()).error.details).toEqual(
+          expect.arrayContaining([expect.objectContaining({ path })]),
+        );
+      }
+      expect((await create(fixture)).status).toBe(409);
+      expect(await table(fixture.tenantId, 'vendor_bills').pluck('bill_number')).toEqual(['Invoice-1']);
+      expect(await table(fixture.tenantId, 'vendor_bill_lines')).toEqual([]);
+    });
+
+    it('T006 paginates and filters vendor bills and matches UI aging', async () => {
+      registerVendorBillAutoExporter(async () => {});
+      const fixture = await seedFixture();
+      const linkedResponse = await create(fixture, { po_id: fixture.poId, due_date: '2026-11-12' });
+      expect(linkedResponse.status).toBe(201);
+      const { data: linked } = await linkedResponse.json();
+      const otherVendor = randomUUID();
+      await table(fixture.tenantId, 'vendors').insert({ tenant: fixture.tenantId, vendor_id: otherVendor, vendor_name: 'Second supplier' });
+      const unlinked = await create(fixture, { vendor_id: otherVendor, bill_number: 'Other-vendor', due_date: '2026-11-13' });
+      expect(unlinked.status).toBe(201);
+      const { data: otherBill } = await unlinked.json();
+      expect((await status(fixture, otherBill.bill_id, 'open')).status).toBe(200);
+      const voidResponse = await create(fixture, { bill_number: 'Void-me' });
+      const { data: voidBill } = await voidResponse.json();
+      expect((await status(fixture, voidBill.bill_id, 'void')).status).toBe(200);
+
+      const list = async (query: string) => {
+        const response = await routes.list.GET(request(fixture, `${base}?${query}`));
+        expect(response.status).toBe(200);
+        return response.json();
+      };
+      const filtered = await list(`status=draft&vendor_id=${fixture.vendorId}&po_id=${fixture.poId}`);
+      expect(filtered.data).toMatchObject([{ bill_id: linked.bill_id }]);
+      expect((await list(`po_id=${fixture.poId}`)).data).toMatchObject([{ bill_id: linked.bill_id }]);
+      expect((await list(`vendor_id=${otherVendor}`)).data).toMatchObject([{ bill_number: 'Other-vendor' }]);
+      expect((await list('status=void')).data).toMatchObject([{ bill_id: voidBill.bill_id }]);
+      const first = await list('limit=1');
+      const second = await list('limit=1&page=2');
+      expect(first.pagination).toMatchObject({ total: 3, page: 1, limit: 1 });
+      expect(first.data).toHaveLength(1);
+      expect(second.data).toHaveLength(1);
+      expect(first.data[0].bill_id).not.toBe(second.data[0].bill_id);
+      expect((await list('limit=1&page=9')).pagination.total).toBe(3);
+
+      const aging = await routes.aging.GET(request(fixture, `${base}/aging`));
+      expect(aging.status).toBe(200);
+      const ui = await asVendorBillUser(fixture, openVendorBillsAging);
+      const { data } = await aging.json();
+      expect(data).toHaveLength(2);
+      expect(data).toEqual(JSON.parse(JSON.stringify(ui)));
+    });
+
+    it('T007 requires vendor_bill grants on all six routes', async () => {
+      const fixture = await seedFixture();
+      const billId = randomUUID();
+      const denied = { ...fixture, apiKey: fixture.deniedApiKey };
+      const responses = await Promise.all([
+        routes.list.GET(request(denied, base)),
+        detail(denied, billId),
+        routes.aging.GET(request(denied, `${base}/aging`)),
+        create(denied),
+        fromPo(denied, 'Denied'),
+        status(denied, billId, 'open'),
+      ]);
+      expect(responses.map((response) => response.status)).toEqual([403, 403, 403, 403, 403, 403]);
+      expect(await table(fixture.tenantId, 'vendor_bills')).toEqual([]);
+    });
   });
 });

@@ -16,6 +16,8 @@ export function SettingsSections({ children, className }: { children: React.Reac
 interface SettingsSectionProps {
   id?: string;
   title: React.ReactNode;
+  /** The state of what the group is about, beside its title: `Badge`. */
+  badges?: React.ReactNode;
   description?: React.ReactNode;
   /** The fields: `SettingsField`, `SettingsSwitchField`, `SettingsPart`, or anything else. */
   children: React.ReactNode;
@@ -43,6 +45,7 @@ const TWO_COLUMNS = '@[900px]:grid-cols-[minmax(0,300px)_minmax(0,1fr)] @[900px]
 export function SettingsSection({
   id,
   title,
+  badges,
   description,
   children,
   collapse,
@@ -51,14 +54,21 @@ export function SettingsSection({
   tone = 'default',
   className,
 }: SettingsSectionProps) {
+  const cardTitle = <CardTitle className={tone === 'danger' ? 'text-destructive' : undefined}>{title}</CardTitle>;
+  const badgeRow = badges ? <div className="flex flex-wrap items-center gap-2">{badges}</div> : null;
   const text = (
     <div className="min-w-0 space-y-title">
-      <CardTitle className={tone === 'danger' ? 'text-destructive' : undefined}>{title}</CardTitle>
+      {badgeRow && !collapse ? (
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          {cardTitle}
+          {badgeRow}
+        </div>
+      ) : cardTitle}
       {description ? <CardDescription>{description}</CardDescription> : null}
     </div>
   );
   const open = !collapse?.collapsed;
-  const heading = collapse ? (
+  const foldButton = collapse ? (
     <button
       id={collapse.id}
       type="button"
@@ -69,7 +79,14 @@ export function SettingsSection({
       <ChevronDown className={cn('h-4 w-4 shrink-0 text-muted-foreground transition-transform', !open && '-rotate-90')} />
       {text}
     </button>
-  ) : text;
+  ) : null;
+  // A badge is not part of the button's name, so it stands beside the button that folds the group.
+  const heading = foldButton && badgeRow ? (
+    <div className="flex flex-wrap items-start gap-x-2 gap-y-1">
+      <div className="min-w-0 flex-[1_1_12rem]">{foldButton}</div>
+      {badgeRow}
+    </div>
+  ) : foldButton ?? text;
 
   return (
     <Card id={id} className={cn('@container p-card', tone === 'danger' && 'border-destructive/50', className)}>

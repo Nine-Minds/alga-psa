@@ -1,13 +1,14 @@
 import { readFileSync } from 'node:fs';
 import type { Knex } from 'knex';
 import { tenantDb, withTransaction } from '@alga-psa/db';
-import { AMP_BILLING_TABLES, AMP_ENTITY_TABLES, AMP_WORKSPACE_TABLES, type AmpEntityType } from '@alga-psa/migration-spec';
+import { AMP_BILLING_TABLES, AMP_ENTITY_TABLES, AMP_OPTIONAL_DOMAIN_TABLES, AMP_WORKSPACE_TABLES, type AmpEntityType } from '@alga-psa/migration-spec';
 import {
   AmpSqliteReader,
   validateAmpPackage,
   type AmpDiagnostic,
   type AmpValidationResult,
 } from '@alga-psa/migration-sdk';
+import { WORKSPACE_MAPPING } from './apply/workspaceMapping';
 import { isExternalPsaSource } from './sourceTypes';
 import { EXCLUSION_REPORT_PREFIX, parsePullOptionsRecord, migrationPhaseFor, migrationTargetPolicies } from './types';
 import { assertWorkspacePackageBinding, workspacePackageDigest } from './workspaceProvenance';
@@ -113,6 +114,10 @@ export class MigrationStager {
         if (manifest.source_system === 'halopsa' && excluded.has('products')) {
           excluded.add('catalog_prices');
           excluded.add('vendor_products');
+        }
+        // The review named the records of a type this installation does not have; the package keeps them.
+        if (migrationTargetPolicies(job)?.transfer) {
+          for (const entity of AMP_OPTIONAL_DOMAIN_TABLES) if (validation.rowCounts[entity] && !await trx.schema.hasTable(WORKSPACE_MAPPING[entity].table)) excluded.add(entity);
         }
         const workspace = AMP_WORKSPACE_TABLES.some(entity => entity !== 'services' && !AMP_BILLING_TABLES.includes(entity) && (validation.rowCounts[entity] ?? 0) > 0) || (validation.rowCounts.attachments ?? 0) > 0;
         if (workspace && !migrationTargetPolicies(job)) {

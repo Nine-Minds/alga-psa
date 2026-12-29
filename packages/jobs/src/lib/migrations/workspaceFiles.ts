@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
-import { createWriteStream } from 'node:fs';
-import { rm } from 'node:fs/promises';
+import { createReadStream, createWriteStream } from 'node:fs';
+import { rm, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
@@ -183,6 +183,25 @@ export async function exportWorkspaceFiles(
         appendRow(rows, 'exclusions', { package_record_id: `unreadable-conversation-file:${index}`, reason: 'attachment_unreadable', detail: 'A conversation attachment was unreadable, changed or exceeded package limits.' });
       }
     }
-    return { attachments, dispose: () => rm(directory, { recursive: true, force: true }) };
+    /** Add a file made into `directory` for this export, or take none of it when the package would pass `ceiling` bytes. */
+    const stageLocalFile = async (path: string, ceiling: number): Promise<{ sha256: string; size: number } | null> => {
+      const { size } = await stat(path);
+      if (size > AMP_LIMITS.attachmentBytes || expanded + size > ceiling) {
+        await rm(path, { force: true });
+        return null;
+      }
+      const hash = createHash('sha256');
+      for await (const chunk of createReadStream(path)) hash.update(chunk as Buffer);
+      const sha256 = hash.digest('hex');
+      if (byDigest.has(sha256)) await rm(path, { force: true });
+      else {
+        expanded += size;
+        const attachment = { sha256, size, filePath: path };
+        byDigest.set(sha256, attachment);
+        attachments.push(attachment);
+      }
+      return { sha256, size };
+    };
+    return { attachments, directory, stageLocalFile, dispose: () => rm(directory, { recursive: true, force: true }) };
   } catch (error) { await rm(directory, { recursive: true, force: true }); throw error; }
 }
