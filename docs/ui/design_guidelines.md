@@ -630,6 +630,9 @@ own `value` and `onChange`, and keeps doing it the way its save path expects.
   English and "1.500" in German are 1500. `CurrencyInput` reads the language's own sign only.
 - **Thousands** are not grouped in `NumericInput`. `CurrencyInput` groups them.
 - **Alignment.** Left in a form, right in a table column of numbers.
+- **Width in a table.** A table cell shrinks to its content, and an input has none to hold it
+  open: give the field a smallest width, `containerClassName="min-w-32"` for money and
+  `"min-w-20"` for a quantity. The currency sign and the padding alone take 46 px.
 - **Unit.** Say it once: in the label ("Duration (days)") or beside the field with `unit`.
 - **Placeholder.** A field without a value shows a grey 0, which the control draws itself.
   Pass words only when empty does not mean zero: "No limit", "No start date".

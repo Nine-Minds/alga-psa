@@ -345,6 +345,20 @@ describe('QuoteLineItemsEditor missing quote price', () => {
 describe('QuoteLineItemsEditor quantity', () => {
   afterEach(cleanup);
 
+  it('keeps room for the number while the quantity or the price is edited', () => {
+    render(<Harness onChange={vi.fn()} />);
+    const openField = (index: number) => {
+      fireEvent.click(rowFor('item-1').querySelectorAll('button:has(svg.lucide-pencil)')[index]);
+      const field = rowFor('item-1').querySelector('input[data-number-field]') as HTMLInputElement;
+      // The Input mock puts every prop on the element.
+      const box = field.getAttribute('containerclassname');
+      fireEvent.keyDown(field, { key: 'Escape' });
+      return box;
+    };
+    expect(openField(0)).toContain('min-w-20');
+    expect(openField(1)).toContain('min-w-32');
+  });
+
   const openQuantity = () => {
     fireEvent.click(Array.from(rowFor('item-1').querySelectorAll('button')).find((button) => button.textContent === '1')!);
     return rowFor('item-1').querySelector('input[inputmode="numeric"]') as HTMLInputElement;

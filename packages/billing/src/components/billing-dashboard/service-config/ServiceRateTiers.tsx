@@ -356,7 +356,7 @@ export function ServiceRateTiers({ service, onUpdate }: ServiceRateTiersProps) {
                     <div>
                       <CurrencyInput
                         id={`rate-${tier.id}`}
-                        className="w-24"
+                        className="w-32"
                         currencyCode={currencyCode}
                         min={0}
                         value={tier.rate}

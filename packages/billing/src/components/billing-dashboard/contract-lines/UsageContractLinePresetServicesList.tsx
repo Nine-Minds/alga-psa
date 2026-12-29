@@ -409,7 +409,7 @@ const UsageContractLinePresetServicesList: React.FC<UsageContractLinePresetServi
                           {t('services.usagePreset.ratePerUnitLabel', { defaultValue: 'Rate per unit:' })}
                         </label>
                       <CurrencyInput
-                        className="w-24"
+                        className="w-32"
                         min={0}
                         value={service.custom_rate != null ? service.custom_rate / 100 : undefined}
                         onChange={(rate) => handleRateChange(service.service_id, Math.round((rate ?? 0) * 100))}

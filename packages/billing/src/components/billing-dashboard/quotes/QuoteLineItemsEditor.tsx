@@ -107,9 +107,11 @@ const InlineEditableValue: React.FC<InlineEditableValueProps> = ({
     className: 'w-full',
   };
 
+  // A table cell shrinks to its content: without a smallest width the padding and the
+  // currency sign leave no room for the number in a narrow window.
   return currencyCode
-    ? <CurrencyInput {...field} currencyCode={currencyCode} min={0} />
-    : <NumericInput {...field} maxDecimals={0} min={1} />;
+    ? <CurrencyInput {...field} currencyCode={currencyCode} min={0} containerClassName="min-w-32" />
+    : <NumericInput {...field} maxDecimals={0} min={1} containerClassName="min-w-20" />;
 };
 
 interface PhaseSectionInputProps {
