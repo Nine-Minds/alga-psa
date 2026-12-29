@@ -246,7 +246,6 @@
       "title": "Alla användarsessioner",
       "description": "Alla som är inloggade just nu: dina egna användare och kundportalens användare. Om du återkallar en session loggas personen ut på den enheten.",
       "filters": {
-        "search": "Sök",
         "searchPlaceholder": "Sök efter namn, e-postadress, enhet eller IP-adress…",
         "user": "Användare",
         "allUsers": "Alla användare",
@@ -255,9 +254,7 @@
         "userType": "Användartyp",
         "allTypes": "Alla typer",
         "from": "Från",
-        "to": "Till",
-        "selectDate": "Välj datum",
-        "reset": "Återställ"
+        "to": "Till"
       },
       "loginMethods": {
         "password": "Lösenord",
@@ -865,8 +862,7 @@
           "active": "Aktiv",
           "inactive": "Inaktiv",
           "lastUsedAfter": "Senast använd efter",
-          "expiresBefore": "Går ut före",
-          "reset": "Återställ"
+          "expiresBefore": "Går ut före"
         },
         "columns": {
           "description": "Beskrivning",

@@ -77,7 +77,13 @@ export function ActivitiesCardsView({ filterState, filterOptions, focusNotificat
           users={viewableUsers}
         />
       )}
-      <ActivitiesTableFilters filters={filters} onChange={setFilters} {...filterOptions} />
+      <ActivitiesTableFilters
+        filters={filters}
+        onChange={setFilters}
+        onAddress={filterState.setAddressFilters}
+        inAddress={!filterState.hasOverride}
+        {...filterOptions}
+      />
     </div>
   );
 

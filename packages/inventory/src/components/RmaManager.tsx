@@ -36,6 +36,9 @@ import {
   listVendors,
   type DeadUnitOwedRow,
 } from '../actions';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { selectFilter } from '@alga-psa/ui/components/ListFilters';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 
 const STATUS_VARIANT: Record<string, 'secondary' | 'info' | 'warning' | 'success' | 'error'> = {
   dead_unit_owed: 'warning',
@@ -110,8 +113,6 @@ export function RmaManager({
   const pathname = usePathname();
   const rmaIdParam = searchParams?.get('rmaId') ?? null;
   const { t } = useTranslation('features/inventory');
-  const statusParam = searchParams?.get('status') ?? '';
-  const statusFilter = RMA_STATUS_FILTERS.has(statusParam) ? statusParam : '';
   const assetIdParam = searchParams?.get('assetId') ?? null;
   const [tab, setTab] = useState<RmaTab>('all');
   const [claimOpen, setClaimOpen] = useState(false);
@@ -416,12 +417,24 @@ export function RmaManager({
     return product ? `${product} · ${identifier}` : identifier;
   };
 
-  const visibleCases = React.useMemo(
-    () => cases.filter((rma) =>
-      (!statusFilter || rma.status === statusFilter) &&
-      (tab === 'all' || TAB_STATUSES[tab].has(rma.status))),
-    [cases, statusFilter, tab],
-  );
+  const list = useListController({
+    id: 'rma',
+    filters: [
+      {
+        ...selectFilter({
+          key: 'status',
+          name: t('stockUnits.filter.status', 'Status'),
+          all: '',
+          options: [{ value: '', label: '' }, ...[...RMA_STATUS_FILTERS].map((status) => ({ value: status, label: statusLabel(status) }))],
+        }),
+        // Only links from the dashboard name one status; on the page the tabs narrow the list.
+        linkOnly: true,
+      },
+    ],
+    rows: cases,
+    match: (rma, { values }) =>
+      (!values.status || rma.status === values.status) && (tab === 'all' || TAB_STATUSES[tab].has(rma.status)),
+  });
 
   const openRmaDetail = (rmaId: string) => {
     const next = new URLSearchParams(searchParams?.toString() ?? '');
@@ -441,10 +454,6 @@ export function RmaManager({
     } catch (e: any) {
       toast.error(e?.message || t('rma.warranty.mirrorFailed', "Couldn't add the vendor case to the ticket."));
     }
-  };
-
-  const clearStatusFilter = () => {
-    router.push('/msp/inventory/rma');
   };
 
   const caseColumns: ColumnDefinition<IRmaCase>[] = [
@@ -602,18 +611,9 @@ export function RmaManager({
         ]}
       />
 
-      {statusFilter && (
-        <div className="mb-block flex items-center gap-toolbar rounded-md border border-amber-200 bg-amber-50 p-tile">
-          <span className="text-sm text-amber-900">
-            {t('rma.filters.statusActive', 'Showing {{status}} RMA cases.', { status: statusLabel(statusFilter) })}
-          </span>
-          <Button id="rma-clear-status-filter" variant="link" size="sm" onClick={clearStatusFilter}>
-            {t('common.clear', 'Clear')}
-          </Button>
-        </div>
-      )}
+      {list.isFiltered && <ListFilterToolbar controller={list} className="mb-block" />}
 
-      <DataTable id="rma-cases-table" data={visibleCases} columns={caseColumns} />
+      <DataTable id="rma-cases-table" data={list.rows} columns={caseColumns} {...list.paging} />
 
       <div className="space-y-head pt-block">
         <h2 className="text-lg font-semibold">{t('rma.deadUnitsOwed', 'Dead units owed')}</h2>

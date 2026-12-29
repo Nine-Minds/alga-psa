@@ -14,6 +14,9 @@ import { Label } from '@alga-psa/ui/components/Label';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
+import { toggleFilter } from '@alga-psa/ui/components/ListFilters';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -98,9 +101,23 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
   const { t } = useTranslation('msp/billing-settings');
   const format = useCurrencyFormat();
   const [policies, setPolicies] = useState<MarketplacePricingPolicyWithVersions[]>([]);
-  const [includeArchived, setIncludeArchived] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  const list = useListController({
+    id: 'marketplace-policies',
+    filters: [
+      toggleFilter({
+        key: 'includeArchived',
+        name: t('marketplace.policies.showArchived', { defaultValue: 'Show archived policies' }),
+      }),
+    ],
+    address: { prefix: 'pricing.' },
+    rows: policies,
+    // The server already left the archived ones out.
+    match: () => true,
+  });
+  const { includeArchived } = list.query.values;
   const [saving, setSaving] = useState(false);
 
   const [dialogMode, setDialogMode] = useState<'create' | 'version' | null>(null);
@@ -485,12 +502,7 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
         </Button>
       )}
     >
-        <SwitchWithLabel
-          id="marketplace-policies-include-archived"
-          checked={includeArchived}
-          onCheckedChange={setIncludeArchived}
-          label={t('marketplace.policies.showArchived', { defaultValue: 'Show archived policies' })}
-        />
+      <ListFilterToolbar controller={list} />
 
       {error && (
         <Alert id="marketplace-policies-error" variant="destructive">
@@ -508,10 +520,9 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
       ) : (
         <DataTable
           id="marketplace-policies-table"
-          data={policies}
           columns={columns}
           pagination
-          pageSize={10}
+          {...list.table}
         />
       )}
 

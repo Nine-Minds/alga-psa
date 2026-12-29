@@ -214,8 +214,7 @@
     "filter": {
       "all": "All users",
       "active": "Active users",
-      "inactive": "Inactive users",
-      "selectStatus": "Select status"
+      "inactive": "Inactive users"
     },
     "tabs": {
       "list": "List",
@@ -1345,9 +1344,7 @@
         "unknownClient": "Unknown client"
       },
       "filter": {
-        "client": "Client",
-        "allClients": "All clients",
-        "clear": "Clear filter"
+        "client": "Client"
       },
       "predicate": {
         "fields": {
@@ -2124,8 +2121,7 @@
       },
       "description": "Each event type has a standard template that can be customized. You can either use the standard template or create a custom version.",
       "filter": {
-        "languages": "Languages",
-        "reset": "Reset"
+        "languages": "Languages"
       },
       "test": {
         "sentTo": "Test email sent to {{recipient}}",
@@ -4797,7 +4793,6 @@
       "unlinkSelected": "Unlink selected users",
       "actionPlaceholder": "Select SSO bulk action",
       "actionDescription": "Linking adds the provider to each selected user. Unlinking removes the provider so the user returns to password/TOTP sign-in until they link again.",
-      "searchLabel": "Find internal users",
       "searchPlaceholder": "Search by email or name",
       "noneSelected": "No users selected yet.",
       "selected_one": "{{count}} user selected.",
@@ -5331,9 +5326,7 @@
     },
     "filters": {
       "allResources": "All resources",
-      "allRoles": "All roles",
-      "selectRole": "Select a role",
-      "filterByResource": "Filter by resource"
+      "allRoles": "All roles"
     },
     "columns": {
       "resource": "Resource",

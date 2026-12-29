@@ -2146,6 +2146,10 @@
     "mixed": "Gedeeltelijk ingeschakeld",
     "empty": "Geen categorieën voor e-mailmeldingen beschikbaar."
   },
+  "listToolbar": {
+    "filters": "Filters",
+    "removeFilter": "Filter verwijderen: {{label}}"
+  },
   "listViews": {
     "columnChooser": {
       "title": "Kolommen",

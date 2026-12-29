@@ -1422,22 +1422,38 @@ way to keep the filters. The rules are in
 | Card | Scope | Status |
 |---|---|---|
 | 1 | Audit, written rules and the lint rule `ui-list-filter`. | Implemented |
-| 2 | A shared list controller (filters, search delay, page reset, page address), and `DataTable` owns client-side paging. | Not started |
-| 3 | Settings lists. | Not started |
-| 4 | Entity lists. | Not started |
-| 5 | One description per filter, from which the count, the chips and the clear actions follow. | Not started |
+| 2 | A shared list controller (filters, search delay, page reset, page address), and `DataTable` owns client-side paging. Proven on `ApiKeysSetup`, `EmailLogsClient` and `Clients`. | Implemented |
+| 3 | Settings lists: the screens under [Settings lists](#settings-lists-card-3). | Implemented |
+| 4 | Entity lists: the screens under [Entity lists](#entity-lists-card-4) and [Other lists](#other-lists-card-4). | Implemented |
+| 5 | The ticket list: one description per filter, from which the count, the chips and the clear actions follow. Every list on the controller has this from card 2. | Implemented |
 
-Cards 3 and 4 lower the `ui-list-filter` ceilings with `npm run lint:ui-chrome:baseline`.
+Cards 3 to 5 lower the `ui-list-filter` ceilings with `npm run lint:ui-chrome:baseline`.
 
-Still to do in the filter cards (operator, 2026-12-27):
+Decided by the operator for every list, 2026-12-28:
 
-- Build the rule that filters stay in the row while they fit on one line and move behind the
-  Filters button when they do not. It goes into the shared toolbar in card 2; cards 3 and 4
-  use it on each list.
-- Decide where a filter's name stands, and use that one form on every list. Today some
-  lists put the name above the control and some inside it. The operator prefers the name
-  inside the control; the decision is made in the filter cards, with the lists in front of
-  her, not in the list pages card of the sizes and spacing series.
+- All filters stand in the row, or all of them behind the Filters button. A row that kept
+  some would have to guess which ones matter most.
+- A filter's name stands inside its control and gives way to the chosen value.
+- An on/off filter is a switch in the filter row.
+- A group of buttons that filters becomes a dropdown. Counts stand in the texts of its options.
+- A search over rows that are already loaded filters on each key.
+- A filter that a link sets, such as the ticket in the quarantine queue, shows as a chip that can
+  be removed.
+
+The ticket list has 17 filters, described in `ticketListFilters.tsx`. They fit on one line
+only in a very wide window, so it mostly shows search in the row and every filter behind the
+button. How it uses the shared layer:
+
+- A filter with several values, such as the boards to include and to exclude, gives one chip
+  per value (`chips`).
+- Each filter reads its value from the ticket filters and writes it back, also the
+  conditions of saved links (`where`).
+- **The one exception:** `TicketingDashboardContainer` keeps the page address and the loading
+  (`address: false` with `kept`). They carry more than filters: `where`, a step in the
+  browser's history for each board tab, the filters remembered for the user, and a first page
+  that the server sends with the screen.
+- "Bundled" stays with the view controls. It gives no chip and does not count as a filter, and
+  Reset turns it back on.
 
 ### Starting totals for list filters
 
@@ -1476,6 +1492,46 @@ The rule does not see every list. These are in the audit with a count of 0:
 - 32 screens whose filters are in another file than the table, or that show cards or a
   plain table instead of a `DataTable`.
 
+### Totals after the settings lists
+
+Recorded on 2026-12-28 with `npm run lint:ui-chrome:baseline`.
+
+| `ui-list-filter` | Occurrences | Files |
+|---|---|---|
+| Before card 3 | 54 | 42 |
+| After card 3 | 39 | 29 |
+
+`EntraClientsTab` keeps one: the "Clear filters" button of its empty state, which now calls the
+reset of the shared controller.
+
+### Totals after the entity lists
+
+Recorded on 2026-12-29 with `npm run lint:ui-chrome:baseline`.
+
+| Rule | Before card 4 | After card 4 |
+|---|---|---|
+| `ui-list-filter` | 39 in 29 files | 12 in 10 files |
+| `ui-list-spacing` | 1010 | 973 |
+| `ui-raw-button` | 614 | 605 |
+
+The 12 that remain are not toolbar controls: the "Clear filters" button of eight empty states,
+which calls the reset of the controller, the item picker of `CoManagedPolicyEditors`, and three
+searches in `Contracts`, which only tests import.
+
+### Totals after the ticket list
+
+Recorded on 2026-12-29 with `npm run lint:ui-chrome:baseline`.
+
+| Rule | Before card 5 | After card 5 |
+|---|---|---|
+| `ui-list-filter` | 12 in 10 files | 4 in 2 files |
+| `ui-list-spacing` | 973 | 972 |
+
+The rule no longer counts a clear button that calls the reset, or empties the search, of a
+`useListController` of the same file. That took out the eight empty states. The four that
+remain stay: three searches in `Contracts`, the old contracts screen, and the item picker of
+`CoManagedPolicyEditors`.
+
 ### What the audit found
 
 113 screens have filters and do not use the shared toolbar.
@@ -1505,137 +1561,208 @@ press; "–" means none. "Reset" says when a reset shows. "Count" is the number 
 
 #### Settings lists (card 3)
 
-| Screen | Route | Filters | Position | Filtering | State kept in | Debounce, ms | Reset | Count |
-|---|---|---|---|---|---|---|---|---|
-| `UserManagement` | `/msp/settings/users` | search, status, client (portal users) | search first, actions right; table in `UserList` | client | nowhere | – | none | 0 |
-| `ApiKeysSetup` | `/msp/profile`, API keys | search, status, last used, expires | search first | client | nowhere | 300 | active | 2 |
-| `AdminApiKeysSetup` | `/msp/security-settings`, API keys | search, status, last used, expires | search first | client | nowhere | 300 | active | 2 |
-| `AdminSessionManagement` | `/msp/security-settings`, sessions | search, user, login method, user type, two dates | labelled grid in a panel, search first; not a `DataTable` | client | nowhere | – | active | 0 |
-| `UserRoleAssignment` | `/msp/security-settings`, user roles | show inactive (toggle) | card header, right | client | nowhere | – | none | 0 |
-| `AdminWebhooksSetup` | `/msp/security-settings`, webhooks | owner (outbound), status (deliveries) | header row, right | server | owner scope read from the URL, never written | – | none | 0 |
-| `PermissionsMatrix` | `/msp/security-settings`, permissions | role, resource | own row, left | client; role loads from the server | nowhere | – | none | 0 |
-| `PolicyManagement` | `/msp/security-settings`, policies | search, show archived (toggle) | card header, right | server | nowhere | 250 | none | 1 |
-| `SsoBulkAssignmentForm` | `/msp/security-settings`, single sign-on | search | above the table, left | server | nowhere | 350 | none | 1 |
-| `SecretsManagement` | `/msp/settings/secrets` | search | own row, left | client | nowhere | – | none | 1 |
-| `AssetTypesManager` | `/msp/settings/assets` | search | own row, left | client | nowhere | – | none | 1 |
-| `BoardsSettings` | `/msp/settings?tab=ticketing`, boards | search | own row, left | client | nowhere | – | none | 1 |
-| `CategoriesSettings` | `/msp/settings?tab=ticketing`, categories | board | title row, right | client | nowhere | – | none | 0 |
-| `ChecklistTemplatesSettings` | `/msp/settings?tab=ticketing`, checklist templates | client | own row, left | client | nowhere | – | active | 1 |
-| `EmailTemplates` | `/msp/settings?tab=notifications` | languages (checkbox menu) | title row, right | client | nowhere | – | inside the menu | 0 |
-| `InboundQuarantineQueue` | `/msp/settings/email/quarantine` | mailbox, reason, status, ticket (from a link) | own row, left | server | nowhere | – | ticket only, active | 1 |
-| `EmailProviderList` | `/msp/settings/email` | search, provider | own row; cards, not a `DataTable` | client | nowhere | – | none | 0 |
-| `AccountingMappingBulkGrid` | `/msp/settings/integrations`, accounting mappings | search, mapping status | search first | client | nowhere | – | none | 1 |
-| `Action1IntegrationSettings` | `/msp/settings/integrations`, Action1 | search, mapping status | search first | client | nowhere | – | none | 1 |
-| `XcitiumIntegrationSettings` | `/msp/settings/integrations`, Xcitium | search, mapping status | search first | client | nowhere | – | none | 1 |
-| `XcitiumDeviceBrowser` | same, device dialog | search, import status | search first, in a dialog | client | nowhere | – | none | 1 |
-| `SalesbuildrMappingManager` | `/msp/settings/integrations`, Salesbuildr | search, mapping status | search first | server | nowhere | 300 | none | 1 |
-| `EntraClientsTab` | `/msp/settings/integrations`, Entra clients | search, sync state (button group) | search first | client | nowhere | – | empty state only | 2 |
-| `EntraHistoryTab` | `/msp/settings/integrations`, Entra history | trigger (button group), two toggles | own row, left | client | nowhere | – | none | 0 |
-| `TeamsAuditLogViewer` | `/msp/settings/integrations`, Teams audit log | surface, action (text) | own row; not a `DataTable` | server | nowhere | – | none | 0 |
-| `TeamsDeliveryLogViewer` | `/msp/settings/integrations`, Teams deliveries | status, category | own row; not a `DataTable` | server | nowhere | – | none | 0 |
-| `MarketplacePricingPoliciesPanel` | `/msp/settings/billing` | show archived (toggle) | own row, left | server | nowhere | – | none | 0 |
-| `MigrationResultsPanel` | `/msp/settings/import-export` | entity, action | above the results; not a `DataTable` | server | nowhere | – | none | 0 |
-| `AiUsageSection` | `/msp/account` | feature | card header, right; not a `DataTable` | server | nowhere | – | none | 0 |
+The table shows the screens as the audit found them, and "Status" says what became of them. A
+moved screen uses `ListFilterToolbar` and `useListController`, with the filters it had and the
+same starting values. The filters are in the page address, except in dialogs and in the delivery
+logs of inbound webhooks. A list inside a settings section uses `wide`.
+
+Differences from the usual pattern:
+
+- `MigrationResultsPanel`, `AiUsageSection` and the two Teams logs keep their plain tables, and
+  `AiUsageSection` its "Load more".
+- `SalesbuildrMappingManager` has an address prefix per tab, so each tab keeps its own filters.
+- `EmailTemplates` still starts with the default language of the workspace. Reset shows every
+  language, as it did before.
+- `UserManagement`, `PermissionsMatrix`, `UserRoleAssignment`, `AdminWebhooksSetup` and
+  `SalesbuildrMappingManager` switch between lists. The open one is in the address as well
+  (`useAddressView`).
+- The columns are unchanged. `DataTable` has no way yet to declare which columns stay, which hide
+  first and what kind each one is, so there was nothing to declare.
+- The delivery logs of inbound webhooks still show no page after the first ten rows, because the
+  table is not told how many rows there are. This was so before.
+
+| Screen | Route | Filters | Position | Filtering | State kept in | Debounce, ms | Reset | Count | Status |
+|---|---|---|---|---|---|---|---|---|---|
+| `UserManagement` | `/msp/settings/users` | search, status, client (portal users) | search first, actions right; table in `UserList` | client | nowhere | – | none | 0 | moved |
+| `ApiKeysSetup` | `/msp/profile`, API keys | search, status, last used, expires | shared toolbar (card 2) | client | page address | 500 | active | 0 | card 2 |
+| `AdminApiKeysSetup` | `/msp/security-settings`, API keys | search, status, last used, expires | search first | client | nowhere | 300 | active | 2 | moved |
+| `AdminSessionManagement` | `/msp/security-settings`, sessions | search, user, login method, user type, two dates | labelled grid in a panel, search first; not a `DataTable` | client | nowhere | – | active | 0 | moved |
+| `UserRoleAssignment` | `/msp/security-settings`, user roles | show inactive (toggle) | card header, right | client | nowhere | – | none | 0 | moved |
+| `AdminWebhooksSetup` | `/msp/security-settings`, webhooks | owner (outbound), status (deliveries) | header row, right | server | owner scope read from the URL, never written | – | none | 0 | moved |
+| `PermissionsMatrix` | `/msp/security-settings`, permissions | role, resource | own row, left | client; role loads from the server | nowhere | – | none | 0 | moved |
+| `PolicyManagement` | `/msp/security-settings`, policies | search, show archived (toggle) | card header, right | server | nowhere | 250 | none | 1 | moved |
+| `SsoBulkAssignmentForm` | `/msp/security-settings`, single sign-on | search | above the table, left | server | nowhere | 350 | none | 1 | moved |
+| `SecretsManagement` | `/msp/settings/secrets` | search | own row, left | client | nowhere | – | none | 1 | moved |
+| `AssetTypesManager` | `/msp/settings/assets` | search | own row, left | client | nowhere | – | none | 1 | moved |
+| `BoardsSettings` | `/msp/settings?tab=ticketing`, boards | search | own row, left | client | nowhere | – | none | 1 | moved |
+| `CategoriesSettings` | `/msp/settings?tab=ticketing`, categories | board | title row, right | client | nowhere | – | none | 0 | moved |
+| `ChecklistTemplatesSettings` | `/msp/settings?tab=ticketing`, checklist templates | client | own row, left | client | nowhere | – | active | 1 | moved |
+| `EmailTemplates` | `/msp/settings?tab=notifications` | languages (checkbox menu) | title row, right | client | nowhere | – | inside the menu | 0 | moved |
+| `InboundQuarantineQueue` | `/msp/settings/email/quarantine` | mailbox, reason, status, ticket (from a link) | own row, left | server | nowhere | – | ticket only, active | 1 | moved |
+| `EmailProviderList` | `/msp/settings/email` | search, provider | own row; cards, not a `DataTable` | client | nowhere | – | none | 0 | moved |
+| `AccountingMappingBulkGrid` | `/msp/settings/integrations`, accounting mappings | search, mapping status | search first | client | nowhere | – | none | 1 | moved |
+| `Action1IntegrationSettings` | `/msp/settings/integrations`, Action1 | search, mapping status | search first | client | nowhere | – | none | 1 | moved |
+| `XcitiumIntegrationSettings` | `/msp/settings/integrations`, Xcitium | search, mapping status | search first | client | nowhere | – | none | 1 | moved |
+| `XcitiumDeviceBrowser` | same, device dialog | search, import status | search first, in a dialog | client | nowhere | – | none | 1 | moved |
+| `SalesbuildrMappingManager` | `/msp/settings/integrations`, Salesbuildr | search, mapping status | search first | server | nowhere | 300 | none | 1 | moved |
+| `EntraClientsTab` | `/msp/settings/integrations`, Entra clients | search, sync state (button group) | search first | client | nowhere | – | empty state only | 2 | moved |
+| `EntraHistoryTab` | `/msp/settings/integrations`, Entra history | trigger (button group), two toggles | own row, left | client | nowhere | – | none | 0 | moved |
+| `TeamsAuditLogViewer` | `/msp/settings/integrations`, Teams audit log | surface, action (text) | own row; not a `DataTable` | server | nowhere | – | none | 0 | moved |
+| `TeamsDeliveryLogViewer` | `/msp/settings/integrations`, Teams deliveries | status, category | own row; not a `DataTable` | server | nowhere | – | none | 0 | moved |
+| `MarketplacePricingPoliciesPanel` | `/msp/settings/billing` | show archived (toggle) | own row, left | server | nowhere | – | none | 0 | moved |
+| `MigrationResultsPanel` | `/msp/settings/import-export` | entity, action | above the results; not a `DataTable` | server | nowhere | – | none | 0 | moved |
+| `AiUsageSection` | `/msp/account` | feature | card header, right; not a `DataTable` | server | nowhere | – | none | 0 | moved |
 
 #### Entity lists (card 4)
 
 Products, services and tax rates open under Billing, so they are here although their files
 are in the settings folders.
 
-| Screen | Route | Filters | Position | Filtering | State kept in | Debounce, ms | Reset | Count |
-|---|---|---|---|---|---|---|---|---|
-| `Clients` | `/msp/clients` | search, status, lifecycle, type, tags, saved views | search first; table in `ClientsList` | server | saved view id in the URL, filters nowhere; view and page size in preferences | 300 | active | 0 |
-| `Contacts` | `/msp/contacts` | search, tags, clients, status, saved views | search first | server; client in the unpaged variant | saved view id in the URL, filters nowhere; page size in preferences | 300 | active | 2 |
-| `ClientContactsList` | `/msp/clients/[id]`, contacts | status, location, invitation, search | search last, after a "Show:" label | status and search on the server, the rest client | nowhere | 300 | none | 1 |
-| `ClientSoftwareView` | `/msp/clients/[id]`, software | search | search first, export right | server | nowhere | 300 | none | 1 |
-| `MspClientTickets` | `/msp/clients/[id]`, tickets | board, status, priority, assignee, category, search, tags | search sixth of seven | server; tags also client | nowhere | 500 | active | 2 |
-| `MspContactTickets` | `/msp/contacts/[id]`, tickets | board, status, priority, assignee, category, search, tags | search sixth of seven | server; tags also client | nowhere | 500 | active | 2 |
-| `MspClientAssets` | `/msp/clients/[id]`, assets | asset type | header row | server | nowhere | – | none | 0 |
-| `OverallInteractionsFeed` | `/msp/interactions` | search, type, user, client, contact, status, two times | search first, Filters button with a count, panel below | server | nowhere | 300 | always, disabled when idle, in the panel | 2 |
-| `InteractionsFeed` | client and contact records | search, type, dates | search first, Filters button opens a dialog; not a `DataTable` | client | nowhere | – | in the dialog | 0 |
-| `Projects` | `/msp/projects` | search, status, project status, client, contact, manager, deadline, tags, saved views | search first | client; search ids from the server | URL | 300 | active | 2 |
-| `ProjectTemplatesList` | `/msp/projects/templates` | search, category | search first | server | nowhere; page size in preferences | – | none | 1 |
-| `AssetDashboardClient` | `/msp/assets` | search, source id, client, status, type, agent status, RMM, group, ownership, custody, holder, overdue, acceptance, audit, saved views | search first, the rest in a second group | server | saved view id in the URL, filters nowhere | 250 | always, disabled when idle | 4 |
-| `AssetAuditsList` | `/msp/assets/audits` | client, location, status, started | own row, left | server | nowhere | – | none | 0 |
-| `AssetAuditDetail` | `/msp/assets/audits/[id]` | search, result (tabs) | search under the tabs | client | nowhere | – | none | 1 |
-| `CheckoutLedger` | `/msp/assets/checkouts` | item kind, holder kind, client, status, acceptance, two dates | own row, left | server | nowhere | – | active | 1 |
-| `CustodyQueue` | `/msp/assets/custody` | client, location, holder, purpose, only mine (checkbox) | own row under the tabs | server | nowhere | – | none | 0 |
-| `LicensesList` | `/msp/assets/licenses` | search, client | search first | server | nowhere | 300 | none | 1 |
-| `SoftwareInventoryTab` | `/msp/assets/[id]`, software | search, category | search first | server | search read from the URL, never written | 300 | none | 1 |
-| `AssetSoftwareInventory` | asset drawer | search | section header; not a `DataTable` | server | nowhere | 300 | none | 0 |
-| `MaintenanceCommandCenter` | `/msp/assets/maintenance` | search, status, client, asset type, plan type, due dates | search first, "due" fields in a panel; not a `DataTable` | server | nowhere | – | always, in the panel | 0 |
-| `AutomaticInvoices` | `/msp/billing?tab=invoicing` | view (tabs), window open, charge type, currency, period, client; history: search | Filters button with a count, client field last; history search in the title row, right | client name, period and history on the server, the rest client | client name in the URL, the rest nowhere | 300 | active, in the popover | 3 |
-| `DraftsTab` | `/msp/billing?tab=invoicing`, drafts | search | own row, left | server | nowhere | 300 | none | 1 |
-| `FinalizedTab` | `/msp/billing?tab=invoicing`, finalized | search | own row, left | server | nowhere | 300 | none | 1 |
-| `BillingCycles` | `/msp/billing?tab=billing-cycles` | search, period | card header, search first, "Search" button applies the period | server | nowhere | 300 | none | 1 |
-| `UsageTracking` | `/msp/billing?tab=usage-tracking` | client, service, period (from a link) | own row, left | server | service and period can come from a link | – | always; client and period also have their own clear | 3 |
-| `ContractLinesOverview` | `/msp/billing?tab=contract-lines` | search, type | search first | client | nowhere | – | active | 2 |
-| `ClientContractsTab` | `/msp/billing?tab=client-contracts` | contracts: search; renewals: window, search | search left; the renewal window sits in the section title row, right | client | nowhere | – | none | 2 |
-| `TemplatesTab` | `/msp/billing?tab=contract-templates` | search | search left, actions right | client | nowhere | – | none | 1 |
-| `QuotesTab` | `/msp/billing?tab=quotes` | status (tabs), client | own row, left | client | status tab in the URL, client nowhere | – | none | 0 |
-| `QuoteApprovalDashboard` | `/msp/quote-approvals` | status | own row, left | server | nowhere | – | none | 0 |
-| `CreditsTable` | `/msp/billing/credits` | client, status | own row, left | server | client read from the URL, never written | – | client only, active | 1 |
-| `ProductsManager` | `/msp/billing?tab=products` | search, active, category, type | search first | server | nowhere | 300 | none | 1 |
-| `ServiceCatalogManager` | `/msp/billing?tab=service-catalog` | search, type, billing method | search first, actions right | server | nowhere | 300 | empty state only | 2 |
-| `TaxRegionsAndRates` | `/msp/billing?tab=tax-rates` | search | own row, left | client | nowhere | – | none | 1 |
-| `MarketplaceBillingIssueQueueTab` | `/msp/billing?tab=marketplace-issues` | search, status, severity | search first; not a `DataTable` | search client, the rest server | nowhere | – | none | 0 |
-| `AlgaPayCollectionsPanel` | `/msp/billing?tab=payments`, collections | status (button group with counts) | above the list; not a `DataTable` | client | nowhere | – | none | 0 |
-| `AlgaPayReviewQueuePanel` | `/msp/billing?tab=payments`, review queue | kind | card header; not a `DataTable` | client | nowhere | – | none | 0 |
-| `StockOverview` | `/msp/inventory/stock` | search, needs attention (toggle button) | search first | client | "needs attention" read from the URL, never written | – | empty state only | 2 |
-| `StockUnitsManager` | `/msp/inventory/units` | search by, status, client, search | search last, applied with Enter or a button | search server, the rest client | nowhere | – | empty state only | 2 |
-| `StockLocationsManager` | `/msp/inventory/locations` | search, show inactive (toggle); stock dialog: search | search first | client | nowhere | – | empty state only | 3 |
-| `LoanersManager` | `/msp/inventory/loaners` | overdue, search | search last | client | nowhere | – | empty state only | 2 |
-| `PurchaseOrdersManager` | `/msp/inventory/purchase-orders` | search, status, vendor | search first | client | status read from the URL, never written | – | empty state only | 2 |
-| `SalesOrdersManager` | `/msp/inventory/sales-orders` | "ready to invoice" and service, both from a link | banner above the table with a clear link | client | URL | – | active, in the banner | 2 |
-| `RmaManager` | `/msp/inventory/rma` | status, from a link | banner above the table with a clear link | client | URL | – | active, in the banner | 1 |
-| `VendorBillsManager` | `/msp/inventory/vendor-bills` | status | own row, left | client | nowhere | – | none | 0 |
-| `KitManager` | `/msp/inventory/kits` | search, status | search first, above a side list; not a `DataTable` | client | nowhere | – | none | 0 |
+As above, the table shows the screens as the audit found them. A moved screen has the filters
+and the starting values it had, on `ListFilterToolbar` and `useListController`. The filters are in
+the page address; a list under a tab, beside another list or inside a record has a prefix there.
 
-#### Lists no card names yet
+What a user sees differently, beside the common pattern:
 
-These 38 screens are outside the areas cards 3 and 4 name. The plan for card 4 decides
-which of them it takes and which need a later card.
+- **"Apply" and "Search" buttons are gone**: automatic invoices, project deadline, survey
+  responses, stock units, workflow runs, run logs, event catalog. A filter applies at once.
+- **Groups of buttons are dropdowns** with the counts in the options: AlgaPay collections and
+  review queue, workflow runs ("Active workflows"), skipped launches. "Last 24h" and "Last 7d" of
+  the runs stand in the period filter. Tabs stay tabs: quotes, asset audits, appointments,
+  automatic invoices.
+- **Links that filter are chips**: sales orders, returns, the signal of the customer ticket list.
+- **Project tasks**: the board, the list and the timeline share one filter row. "Word", "Aa" and
+  "Primary" are the switches "Whole word", "Case sensitive" and "Primary assignee only". The view
+  switcher, the spacing and the pin stay in the row above.
+- **My activities** still remembers the filters for the user. A link with filters wins for that
+  visit and is not remembered.
+- **The workflow task drawer** lost the activity filters behind its button. The loader ignores
+  them, so they never did anything.
+- **The maintenance command center** finds its client in the client picker, as every other list, not
+  among the clients of the loaded visits. The picker offers inactive clients too.
+- **Portal notifications**: the read and unread boxes of the old dialog are gone, because the tabs
+  say the same.
 
-| Screen | Route | Filters | Position | Filtering | State kept in | Debounce, ms | Reset | Count |
-|---|---|---|---|---|---|---|---|---|
-| `CannedResponsesPage` | `/msp/tickets/canned-responses` | search, category, show inactive (toggle) | search first; the toggle is in the page header | server | nowhere | 250 | none | 1 |
-| `TicketTemplatesPage` | `/msp/tickets/templates` | client, show inactive (toggle) | own row, left | server | nowhere | – | client only, active | 1 |
-| `RecurringTicketsPage` | `/msp/tickets/recurring` | status | own row, left | server | nowhere | – | none | 0 |
-| `RecurringHistorySection` | `/msp/tickets/recurring`, history | status, client | section, left | server | nowhere | – | none | 0 |
-| `TicketActivityTimeline` | `/msp/tickets/[id]`, activity | entry type, event type, source, actor type | own row; reset right | client | nowhere | – | always, disabled when idle | 1 |
-| `CoManagedOverview` | `/msp/co-managed` | search | section title row, right | server | nowhere | – | none | 1 |
-| `CoManagedProjectTaskQueue` | `/msp/co-management/tasks` | assigned to | own row, left | server | nowhere | – | none | 0 |
-| `EmailLogsClient` | `/msp/email-logs` | two dates, status, recipient, ticket | labelled grid in a card | server | nowhere | 300 | none | 2 |
-| `ServiceRequestsManagementPage` | `/msp/service-requests` | show archived (toggle) | own row, left | client | nowhere | – | none | 0 |
-| `WorkflowList` | `/msp/workflow-editor` | search, status, trigger | search first | server | URL | 300 | empty state only | 2 |
-| `Schedules` | `/msp/workflow-control?section=schedules` | search, workflow, trigger, status | search first | server | URL | – | none | 1 |
-| `EventsCatalogV2` | `/msp/workflow-control?section=event-catalog` | search, category, status, source, sort | search first, with an "Apply" button; not a `DataTable` | server | nowhere; view mode in browser storage | – | always | 0 |
-| `WorkflowEventList` | `/msp/workflow-control?section=events` | event name, correlation key, status, two dates | two search fields first | server | nowhere | 300 | active | 2 |
-| `WorkflowRunList` | `/msp/workflow-control?section=runs` | search, status, workflow, version, two dates, sort | search first, with an "Apply filters" button; not a `DataTable` | server | nowhere | – | always | 0 |
-| `WorkflowDeadLetterQueue` | `/msp/workflow-control?section=dead-letter` | minimum retries | own row; not a `DataTable` | server | nowhere | – | none | 0 |
-| `WorkflowLaunchSkipsDrawer` | workflow drawer, skipped launches | time window, reason | in a drawer | server | nowhere | – | none | 0 |
-| `WorkflowRunDetailsPanel` | workflow run | steps: status, type, collapse (toggle); logs: search, level | steps in the card, logs with an "Apply" button | steps client, logs server | nowhere | – | always (logs) | 1 |
-| `PostsQueue` | `/msp/marketing/posts` | status, channel, campaign, two dates | own row, left | server | nowhere | – | none | 0 |
-| `CredentialsScreen` | `/msp/credentials` | search, client, source | search first; not a `DataTable` | client | nowhere | – | client only, active | 0 |
-| `CredentialAuditScreen` | `/msp/credentials/audit` | operation (checkboxes), user, client, dates | filter card, reset in its header; not a `DataTable` | server | nowhere | – | active | 0 |
-| `DocumentFilters` | `/msp/documents` | search, type, entity, uploaded by, visibility, two dates, sort | side pane that collapses; not a `DataTable` | server | folder in the URL, filters nowhere; pane state in preferences | – | always | 0 |
-| `HuduDocumentsTab` | `/msp/documents`, Hudu | search | header row; not a `DataTable` | server | nowhere | 300 | none | 0 |
-| `KBArticleFilters` | `/msp/knowledge-base` | search, status, audience, type, category, client, tags | side pane; not a `DataTable` | server | nowhere | – | active | 0 |
-| `ActivitiesTableFilters` | `/msp/user-activities` | types, show closed, search, client, priority, opportunities, board, status, project, tags, two date ranges | always-open panel, search in its second row; table in `ActivitiesDataTable` | server | preferences | – | always; client and dates also have their own clear | 0 |
-| `NotificationInlineFilters` | `/msp/user-activities`, notifications | category, dates | own row; not a `DataTable` | server | nowhere | – | active | 0 |
-| `WorkflowTaskListDrawer` | `/msp/user-activities`, workflow tasks drawer | search, the activity filters, sort | search first, Filters button opens the panel; not a `DataTable` | search client, the rest server | nowhere | – | in the panel | 0 |
-| `ResponseFilters` | `/msp/surveys/responses` | template, technician, client, dates | own row with an "Apply" button; not a `DataTable` | server | nowhere | – | always | 0 |
-| `AppointmentRequestsPanel` | `/msp/schedule`, requests drawer | status | in a drawer; not a `DataTable` | client | nowhere | – | none | 0 |
-| `ProjectDetail` | `/msp/projects/[id]`, tasks | search, tags, assignee, priority, type | own row, repeated for list and board views; not a `DataTable` | client | nowhere | – | search only, active | 0 |
-| `TicketList` | `/client-portal/tickets` | status, response state, priority, category, search | search last | status on the server, the rest client after the fetch | nowhere | 500 | active | 2 |
-| `ProjectsOverviewPage` | `/client-portal/projects` | search, status | search first | server | nowhere | – | active | 2 |
-| `ClientDevicesPage` | `/client-portal/devices` | search, type, status | search first | server | nowhere | 250 | active | 2 |
-| `ClientCheckoutLedgerPage` | `/client-portal/checkouts` | status, item kind | own row, left | server | nowhere | – | none | 0 |
-| `AppointmentsPage` | `/client-portal/appointments` | status (tabs with counts) | card header, left | server and client | nowhere | – | none | 0 |
-| `UserManagementSettings` | `/client-portal/client-settings`, users | search | search left, action right | client | nowhere | – | none | 1 |
-| `ClientDocumentsPage` | `/client-portal/documents` | search, folder | header row; not a `DataTable` | server | nowhere | – | none | 0 |
-| `ClientKBPage` | `/client-portal/knowledge-base` | search, tags, category | header row; not a `DataTable` | server | nowhere | – | none | 0 |
-| `ClientNotificationsList` | `/client-portal/profile`, notifications | category, priority, dates | Filters button opens a dialog; not a `DataTable` | server | nowhere | – | active | 0 |
+Faults the move put right:
+
+- The category filter of the client and contact ticket tabs sends every chosen and every excluded
+  category. Before, only the first chosen one reached the server.
+- `section=events&eventType=…` opens the workflow events filtered; the list never read it.
+- The page buttons of the event catalog load the page asked for, not the one before.
+- Sales orders keep the kit of a link after an order changes.
+- Choosing a phase or a task keeps the rest of the address of a project page, with the filters and
+  the way back to the project list.
+- Reset of the project list resets the status too.
+- The end date of the survey responses includes that day.
+
+What stays outside the pattern:
+
+- The drawers and dialogs (appointment requests, skipped launches, workflow tasks, stock of a
+  location, software of an asset) start clean and leave the address alone. The same holds for a
+  run's steps and logs, unless the run has a page of its own.
+- Page size of `Contacts` and `ProjectTemplatesList`, layouts, column widths and view modes stay
+  preferences.
+- The folder tree of the portal documents and the category tree of its knowledge base stay
+  navigation beside the list.
+- `MaintenanceCommandCenter`, `KitManager` and the others that are not a `DataTable` keep the way
+  they show their results.
+- The columns are unchanged. `DataTable` has no way yet to declare which columns stay and which
+  hide first, so there was nothing to declare.
+
+| Screen | Route | Filters | Position | Filtering | State kept in | Debounce, ms | Reset | Count | Status |
+|---|---|---|---|---|---|---|---|---|---|
+| `Clients` | `/msp/clients` | search, status, lifecycle, type, tags, saved views | shared toolbar (card 2); table in `ClientsList` | server | page address, saved view included; layout and page size in preferences | 500 | active | 0 | card 2 |
+| `Contacts` | `/msp/contacts` | search, tags, clients, status, saved views | search first | server; client in the unpaged variant | saved view id in the URL, filters nowhere; page size in preferences | 300 | active | 2 | moved |
+| `ClientContactsList` | `/msp/clients/[id]`, contacts | status, location, invitation, search | search last, after a "Show:" label | status and search on the server, the rest client | nowhere | 300 | none | 1 | moved |
+| `ClientSoftwareView` | `/msp/clients/[id]`, software | search | search first, export right | server | nowhere | 300 | none | 1 | moved |
+| `MspClientTickets` | `/msp/clients/[id]`, tickets | board, status, priority, assignee, category, search, tags | search sixth of seven | server; tags also client | nowhere | 500 | active | 2 | moved |
+| `MspContactTickets` | `/msp/contacts/[id]`, tickets | board, status, priority, assignee, category, search, tags | search sixth of seven | server; tags also client | nowhere | 500 | active | 2 | moved |
+| `MspClientAssets` | `/msp/clients/[id]`, assets | asset type | header row | server | nowhere | – | none | 0 | moved |
+| `OverallInteractionsFeed` | `/msp/interactions` | search, type, user, client, contact, status, two times | search first, Filters button with a count, panel below | server | nowhere | 300 | always, disabled when idle, in the panel | 2 | moved |
+| `InteractionsFeed` | client and contact records | search, type, dates | search first, Filters button opens a dialog; not a `DataTable` | client | nowhere | – | in the dialog | 0 | moved |
+| `Projects` | `/msp/projects` | search, status, project status, client, contact, manager, deadline, tags, saved views | search first | client; search ids from the server | URL | 300 | active | 2 | moved |
+| `ProjectTemplatesList` | `/msp/projects/templates` | search, category | search first | server | nowhere; page size in preferences | – | none | 1 | moved |
+| `AssetDashboardClient` | `/msp/assets` | search, source id, client, status, type, agent status, RMM, group, ownership, custody, holder, overdue, acceptance, audit, saved views | search first, the rest in a second group | server | saved view id in the URL, filters nowhere | 250 | always, disabled when idle | 4 | moved |
+| `AssetAuditsList` | `/msp/assets/audits` | client, location, status, started | own row, left | server | nowhere | – | none | 0 | moved |
+| `AssetAuditDetail` | `/msp/assets/audits/[id]` | search, result (tabs) | search under the tabs | client | nowhere | – | none | 1 | moved |
+| `CheckoutLedger` | `/msp/assets/checkouts` | item kind, holder kind, client, status, acceptance, two dates | own row, left | server | nowhere | – | active | 1 | moved |
+| `CustodyQueue` | `/msp/assets/custody` | client, location, holder, purpose, only mine (checkbox) | own row under the tabs | server | nowhere | – | none | 0 | moved |
+| `LicensesList` | `/msp/assets/licenses` | search, client | search first | server | nowhere | 300 | none | 1 | moved |
+| `SoftwareInventoryTab` | `/msp/assets/[id]`, software | search, category | search first | server | search read from the URL, never written | 300 | none | 1 | moved |
+| `AssetSoftwareInventory` | asset drawer | search | section header; not a `DataTable` | server | nowhere | 300 | none | 0 | moved |
+| `MaintenanceCommandCenter` | `/msp/assets/maintenance` | search, status, client, asset type, plan type, due dates | search first, "due" fields in a panel; not a `DataTable` | server | nowhere | – | always, in the panel | 0 | moved |
+| `AutomaticInvoices` | `/msp/billing?tab=invoicing` | view (tabs), window open, charge type, currency, period, client; history: search | Filters button with a count, client field last; history search in the title row, right | client name, period and history on the server, the rest client | client name in the URL, the rest nowhere | 300 | active, in the popover | 3 | moved |
+| `DraftsTab` | `/msp/billing?tab=invoicing`, drafts | search | own row, left | server | nowhere | 300 | none | 1 | moved |
+| `FinalizedTab` | `/msp/billing?tab=invoicing`, finalized | search | own row, left | server | nowhere | 300 | none | 1 | moved |
+| `BillingCycles` | `/msp/billing?tab=billing-cycles` | search, period | card header, search first, "Search" button applies the period | server | nowhere | 300 | none | 1 | moved |
+| `UsageTracking` | `/msp/billing?tab=usage-tracking` | client, service, period (from a link) | own row, left | server | service and period can come from a link | – | always; client and period also have their own clear | 3 | moved |
+| `ContractLinesOverview` | `/msp/billing?tab=contract-lines` | search, type | search first | client | nowhere | – | active | 2 | moved |
+| `ClientContractsTab` | `/msp/billing?tab=client-contracts` | contracts: search; renewals: window, search | search left; the renewal window sits in the section title row, right | client | nowhere | – | none | 2 | moved |
+| `TemplatesTab` | `/msp/billing?tab=contract-templates` | search | search left, actions right | client | nowhere | – | none | 1 | moved |
+| `QuotesTab` | `/msp/billing?tab=quotes` | status (tabs), client | own row, left | client | status tab in the URL, client nowhere | – | none | 0 | moved |
+| `QuoteApprovalDashboard` | `/msp/quote-approvals` | status | own row, left | server | nowhere | – | none | 0 | moved |
+| `CreditsTable` | `/msp/billing/credits` | client, status | own row, left | server | client read from the URL, never written | – | client only, active | 1 | moved |
+| `ProductsManager` | `/msp/billing?tab=products` | search, active, category, type | search first | server | nowhere | 300 | none | 1 | moved |
+| `ServiceCatalogManager` | `/msp/billing?tab=service-catalog` | search, type, billing method | search first, actions right | server | nowhere | 300 | empty state only | 2 | moved |
+| `TaxRegionsAndRates` | `/msp/billing?tab=tax-rates` | search | own row, left | client | nowhere | – | none | 1 | moved |
+| `MarketplaceBillingIssueQueueTab` | `/msp/billing?tab=marketplace-issues` | search, status, severity | search first; not a `DataTable` | search client, the rest server | nowhere | – | none | 0 | moved |
+| `AlgaPayCollectionsPanel` | `/msp/billing?tab=payments`, collections | status (button group with counts) | above the list; not a `DataTable` | client | nowhere | – | none | 0 | moved |
+| `AlgaPayReviewQueuePanel` | `/msp/billing?tab=payments`, review queue | kind | card header; not a `DataTable` | client | nowhere | – | none | 0 | moved |
+| `StockOverview` | `/msp/inventory/stock` | search, needs attention (toggle button) | search first | client | "needs attention" read from the URL, never written | – | empty state only | 2 | moved |
+| `StockUnitsManager` | `/msp/inventory/units` | search by, status, client, search | search last, applied with Enter or a button | search server, the rest client | nowhere | – | empty state only | 2 | moved |
+| `StockLocationsManager` | `/msp/inventory/locations` | search, show inactive (toggle); stock dialog: search | search first | client | nowhere | – | empty state only | 3 | moved |
+| `LoanersManager` | `/msp/inventory/loaners` | overdue, search | search last | client | nowhere | – | empty state only | 2 | moved |
+| `PurchaseOrdersManager` | `/msp/inventory/purchase-orders` | search, status, vendor | search first | client | status read from the URL, never written | – | empty state only | 2 | moved |
+| `SalesOrdersManager` | `/msp/inventory/sales-orders` | "ready to invoice" and service, both from a link | banner above the table with a clear link | client | URL | – | active, in the banner | 2 | moved |
+| `RmaManager` | `/msp/inventory/rma` | status, from a link | banner above the table with a clear link | client | URL | – | active, in the banner | 1 | moved |
+| `VendorBillsManager` | `/msp/inventory/vendor-bills` | status | own row, left | client | nowhere | – | none | 0 | moved |
+| `KitManager` | `/msp/inventory/kits` | search, status | search first, above a side list; not a `DataTable` | client | nowhere | – | none | 0 | moved |
+
+#### Other lists (card 4)
+
+These 38 screens are outside the areas the series named at first. Card 4 took them all, except
+the two that stand in a side pane.
+
+| Screen | Route | Filters | Position | Filtering | State kept in | Debounce, ms | Reset | Count | Status |
+|---|---|---|---|---|---|---|---|---|---|
+| `CannedResponsesPage` | `/msp/tickets/canned-responses` | search, category, show inactive (toggle) | search first; the toggle is in the page header | server | nowhere | 250 | none | 1 | moved |
+| `TicketTemplatesPage` | `/msp/tickets/templates` | client, show inactive (toggle) | own row, left | server | nowhere | – | client only, active | 1 | moved |
+| `RecurringTicketsPage` | `/msp/tickets/recurring` | status | own row, left | server | nowhere | – | none | 0 | moved |
+| `RecurringHistorySection` | `/msp/tickets/recurring`, history | status, client | section, left | server | nowhere | – | none | 0 | moved |
+| `TicketActivityTimeline` | `/msp/tickets/[id]`, activity | entry type, event type, source, actor type | own row; reset right | client | nowhere | – | always, disabled when idle | 1 | moved |
+| `CoManagedOverview` | `/msp/co-managed` | search | section title row, right | server | nowhere | – | none | 1 | moved |
+| `CoManagedProjectTaskQueue` | `/msp/co-management/tasks` | assigned to | own row, left | server | nowhere | – | none | 0 | moved |
+| `EmailLogsClient` | `/msp/email-logs` | search by recipient, ticket, status, two dates | shared toolbar (card 2) | server | page address | 500 | active | 0 | card 2 |
+| `ServiceRequestsManagementPage` | `/msp/service-requests` | show archived (toggle) | own row, left | client | nowhere | – | none | 0 | moved |
+| `WorkflowList` | `/msp/workflow-editor` | search, status, trigger | search first | server | URL | 300 | empty state only | 2 | moved |
+| `Schedules` | `/msp/workflow-control?section=schedules` | search, workflow, trigger, status | search first | server | URL | – | none | 1 | moved |
+| `EventsCatalogV2` | `/msp/workflow-control?section=event-catalog` | search, category, status, source, sort | search first, with an "Apply" button; not a `DataTable` | server | nowhere; view mode in browser storage | – | always | 0 | moved |
+| `WorkflowEventList` | `/msp/workflow-control?section=events` | event name, correlation key, status, two dates | two search fields first | server | nowhere | 300 | active | 2 | moved |
+| `WorkflowRunList` | `/msp/workflow-control?section=runs` | search, status, workflow, version, two dates, sort | search first, with an "Apply filters" button; not a `DataTable` | server | nowhere | – | always | 0 | moved |
+| `WorkflowDeadLetterQueue` | `/msp/workflow-control?section=dead-letter` | minimum retries | own row; not a `DataTable` | server | nowhere | – | none | 0 | moved |
+| `WorkflowLaunchSkipsDrawer` | workflow drawer, skipped launches | time window, reason | in a drawer | server | nowhere | – | none | 0 | moved |
+| `WorkflowRunDetailsPanel` | workflow run | steps: status, type, collapse (toggle); logs: search, level | steps in the card, logs with an "Apply" button | steps client, logs server | nowhere | – | always (logs) | 1 | moved |
+| `PostsQueue` | `/msp/marketing/posts` | status, channel, campaign, two dates | own row, left | server | nowhere | – | none | 0 | moved |
+| `CredentialsScreen` | `/msp/credentials` | search, client, source | search first; not a `DataTable` | client | nowhere | – | client only, active | 0 | moved |
+| `CredentialAuditScreen` | `/msp/credentials/audit` | operation (checkboxes), user, client, dates | filter card, reset in its header; not a `DataTable` | server | nowhere | – | active | 0 | moved |
+| `DocumentFilters` | `/msp/documents` | search, type, entity, uploaded by, visibility, two dates, sort | side pane that collapses; not a `DataTable` | server | folder in the URL, filters nowhere; pane state in preferences | – | always | 0 | open |
+| `HuduDocumentsTab` | `/msp/documents`, Hudu | search | header row; not a `DataTable` | server | nowhere | 300 | none | 0 | moved |
+| `KBArticleFilters` | `/msp/knowledge-base` | search, status, audience, type, category, client, tags | side pane; not a `DataTable` | server | nowhere | – | active | 0 | open |
+| `ActivitiesTableFilters` | `/msp/user-activities` | types, show closed, search, client, priority, opportunities, board, status, project, tags, two date ranges | always-open panel, search in its second row; table in `ActivitiesDataTable` | server | preferences | – | always; client and dates also have their own clear | 0 | moved |
+| `NotificationInlineFilters` | `/msp/user-activities`, notifications | category, dates | own row; not a `DataTable` | server | nowhere | – | active | 0 | moved |
+| `WorkflowTaskListDrawer` | `/msp/user-activities`, workflow tasks drawer | search, the activity filters, sort | search first, Filters button opens the panel; not a `DataTable` | search client, the rest server | nowhere | – | in the panel | 0 | moved |
+| `ResponseFilters` | `/msp/surveys/responses` | template, technician, client, dates | own row with an "Apply" button; not a `DataTable` | server | nowhere | – | always | 0 | moved |
+| `AppointmentRequestsPanel` | `/msp/schedule`, requests drawer | status | in a drawer; not a `DataTable` | client | nowhere | – | none | 0 | moved |
+| `ProjectDetail` | `/msp/projects/[id]`, tasks | search, tags, assignee, priority, type | own row, repeated for list and board views; not a `DataTable` | client | nowhere | – | search only, active | 0 | moved |
+| `TicketList` | `/client-portal/tickets` | status, response state, priority, category, search | search last | status on the server, the rest client after the fetch | nowhere | 500 | active | 2 | moved |
+| `ProjectsOverviewPage` | `/client-portal/projects` | search, status | search first | server | nowhere | – | active | 2 | moved |
+| `ClientDevicesPage` | `/client-portal/devices` | search, type, status | search first | server | nowhere | 250 | active | 2 | moved |
+| `ClientCheckoutLedgerPage` | `/client-portal/checkouts` | status, item kind | own row, left | server | nowhere | – | none | 0 | moved |
+| `AppointmentsPage` | `/client-portal/appointments` | status (tabs with counts) | card header, left | server and client | nowhere | – | none | 0 | moved |
+| `UserManagementSettings` | `/client-portal/client-settings`, users | search | search left, action right | client | nowhere | – | none | 1 | moved |
+| `ClientDocumentsPage` | `/client-portal/documents` | search, folder | header row; not a `DataTable` | server | nowhere | – | none | 0 | moved |
+| `ClientKBPage` | `/client-portal/knowledge-base` | search, tags, category | header row; not a `DataTable` | server | nowhere | – | none | 0 | moved |
+| `ClientNotificationsList` | `/client-portal/profile`, notifications | category, priority, dates | Filters button opens a dialog; not a `DataTable` | server | nowhere | – | active | 0 | moved |
 
 #### Left out, and why
 
@@ -1643,21 +1770,23 @@ which of them it takes and which need a later card.
 |---|---|---|
 | `Contracts` | Three searches in a component that only tests import; `ClientContractsTab` and `TemplatesTab` replaced it. Delete it rather than migrate it. | 3 |
 | `CoManagedPolicyEditors` | The search picks items to add; it does not filter the table. | 1 |
+| `DocumentFilters`, `KBArticleFilters` | **Open.** The filters stand in a side pane, not above the list. Whether that pane stays needs a decision first. | 0 |
+| Metrics dialog of `EventsCatalogV2` | From and to of a chart, with its own refresh: parameters of a report, not filters of a list. | 0 |
 | `PhaseTaskImportDialog`, `PriceBookImportDialog` | "Which rows" dropdown over an import preview, one step of a dialog. | 0 |
-| `ContractReports`, `ProfitabilityReport`, `SpendByBillingProfileReport`, `GhostUsageReport`, `MarginReport`, `WriteOffsReport`, `OpportunityForecastView`, `HoursByServiceTab`, `UsageMetricsTab`, `SurveyAnalyticsView` | Report parameters (period, currency, board): a report always has them, so there is nothing to reset to. | 0 |
+| `ContractReports`, `ProfitabilityReport`, `SpendByBillingProfileReport`, `GhostUsageReport`, `MarginReport`, `WriteOffsReport`, `OpportunityForecastView`, `HoursByServiceTab`, `UsageMetricsTab` | Report parameters (period, currency, board): a report always has them, so there is nothing to reset to. | 0 |
+| `SurveyAnalyticsView` | A report too, but it shared its filter bar with `SurveyResponsesView`, so both moved. | 0 |
 | `WorkItemListPanel` | The narrow panel that work items are dragged from, not a list page. | 0 |
 | `AttentionStream`, `ClientTimelinePanel` | Category buttons on a dashboard card. | 0 |
 | `ReportsHub`, `SearchPageClient` | A catalogue of cards, and the search page itself. | 0 |
 
 ### Counted controls that are not toolbar controls
 
-Nine of the 95 occurrences are not part of a toolbar. They stay counted, because the rule
-cannot tell them apart and a ceiling costs nothing while the file does not change.
+Nine of the first 95 occurrences are not part of a toolbar.
 
-| Control | Count | Where |
-|---|---|---|
-| "Clear filters" inside the message shown when nothing matches | 8 | `WorkflowList`, `LoanersManager`, `PurchaseOrdersManager`, `StockLocationsManager`, `StockOverview`, `StockUnitsManager`, `EntraClientsTab`, `ServiceCatalogManager` |
-| Search that picks items to add | 1 | `CoManagedPolicyEditors` |
+| Control | Count | Where | Now |
+|---|---|---|---|
+| "Clear filters" inside the message shown when nothing matches | 8 | `WorkflowList`, `LoanersManager`, `PurchaseOrdersManager`, `StockLocationsManager`, `StockOverview`, `StockUnitsManager`, `EntraClientsTab`, `ServiceCatalogManager` | Not counted since card 5: they clear the list controller of the same file. "Clear search" of `StockLocationsManager` empties only the search and leaves "Show inactive" on. |
+| Search that picks items to add | 1 | `CoManagedPolicyEditors` | Counted. The rule cannot tell it apart, and a ceiling costs nothing while the file does not change. |
 
 The searches in the device dialog of `XcitiumDeviceBrowser` and the stock dialog of
 `StockLocationsManager` do filter a table, so they count as toolbar controls.

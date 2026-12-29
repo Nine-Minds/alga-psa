@@ -49,7 +49,7 @@ npm run lint:ui-chrome:check                      # dead entries and comments th
 
 `ui-chrome-ratchet.js` holds the shared logic of the ratchets. `ui-chrome-scope.js` holds the file scope and says which rules are ratchets.
 
-**Documentation**: See [Page chrome](../docs/ui/design_guidelines.md#page-chrome) for the rules and the exception path, [Number fields](../docs/ui/design_guidelines.md#number-fields), [View switcher](../docs/ui/design_guidelines.md#view-switcher) for the look of the switcher, and [List filters](../docs/ui/design_guidelines.md#list-filters) for `ui-list-filter`.
+**Documentation**: See [Page chrome](../docs/ui/design_guidelines.md#page-chrome) for the rules and the exception path, [List filters](../docs/ui/design_guidelines.md#list-filters) for `ui-list-filter`, [Number fields](../docs/ui/design_guidelines.md#number-fields), and [View switcher](../docs/ui/design_guidelines.md#view-switcher) for the look of the switcher.
 
 #### `ui-settings-group`
 

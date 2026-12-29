@@ -269,15 +269,14 @@ describe('AdminWebhooksSetup inbound UI contract', () => {
   });
 
   it('T160: delivery log paginates and filters by webhook plus dispatch status', () => {
-    expect(adminWebhooksSource).toContain('const [inboundDeliveryStatusFilter, setInboundDeliveryStatusFilter]');
+    expect(adminWebhooksSource).toContain('const deliveryList = useListController({');
     expect(adminWebhooksSource).toContain('const loadInboundDialogDeliveries = useCallback(async (');
     expect(adminWebhooksSource).toContain('inboundWebhookId: webhookId');
     expect(adminWebhooksSource).toContain("status: status === 'all' ? undefined : status");
-    expect(adminWebhooksSource).toContain('id="inbound-webhook-delivery-status-filter"');
-    expect(adminWebhooksSource).toContain('options={inboundDeliveryStatusOptions}');
+    expect(adminWebhooksSource).toContain('<ListFilterToolbar controller={deliveryList}');
     expect(adminWebhooksSource).toContain('id="inbound-webhook-deliveries-table"');
     expect(adminWebhooksSource).toContain('pagination');
-    expect(adminWebhooksSource).toContain('onPageChange={setInboundDeliveryPageNumber}');
+    expect(adminWebhooksSource).toContain('onPageChange={deliveryList.setPage}');
   });
 
   it('renders inbound delivery dispatch statuses with badge variants', () => {

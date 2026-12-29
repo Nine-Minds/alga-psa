@@ -14,7 +14,6 @@
       "selectAllExplanation": "Wählen Sie übergeordnete Gruppen oder einzelne Zeilen aus, um die Rechnungserstellung zu steuern.",
       "filterPlaceholder": "Filtern Sie rechnungsfertige Zeilen",
       "dateRange": "Rechnungsfenster",
-      "search": "Suchen",
       "groupedPreviewUnavailable": "Die Vorschau unterstützt gruppierte Auswahlen. Direktes „Generieren aus Vorschau“ bleibt nur Einzelauswahl.",
       "selectionHintCombined": "1 Rechnung, wenn Eltern ausgewählt wurden",
       "selectionHintSeparate": "Wählen Sie Elemente einzeln aus",
@@ -322,12 +321,10 @@
       "notYetDue": "Noch nicht fällig"
     },
     "filters": {
-      "title": "Filter",
       "windowOpen": "Fenster offen",
       "charge": "Leistung",
       "currency": "Währung",
-      "any": "alle",
-      "clear": "Zurücksetzen",
+      "any": "Alle",
       "countSummary": "{{groups}} Gruppe(n) · {{obligations}} Posten"
     },
     "lateTime": {
@@ -830,7 +827,6 @@
     "description": "Kundenabrechnungspläne definieren Rechnungsfenster für wiederkehrende Zeilen, die nach dem Kundenabrechnungsplan fakturieren. Ein Abrechnungsprofil kann einen eigenen Zyklus haben; diese Liste zeigt den Zyklus, nach dem das Standardprofil des Kunden abgerechnet wird. Vertragsjubiläumszeilen können ihrem eigenen Rhythmus folgen und werden hier nicht in der Vorschau angezeigt.",
     "searchPlaceholder": "Kunden suchen...",
     "dateRange": "Datumsbereich des Abrechnungszyklus",
-    "search": "Suchen",
     "loading": "Abrechnungszyklen werden geladen",
     "errors": {
       "loadFailed": "Daten konnten nicht abgerufen werden. Bitte versuchen Sie es später noch einmal."

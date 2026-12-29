@@ -6,7 +6,6 @@ import { Alert, AlertDescription, AlertTitle } from '@alga-psa/ui/components/Ale
 import BackNav from '@alga-psa/ui/components/BackNav';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
-import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import ClientNameCell from '@alga-psa/ui/components/ClientNameCell';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
@@ -25,6 +24,9 @@ import { getQuoteApprovalSettings, listQuotes, updateQuoteApprovalSettings, upda
 import QuoteDetail from './QuoteDetail';
 import QuoteSoleApproverNotice from './QuoteSoleApproverNotice';
 import QuoteStatusBadge from './QuoteStatusBadge';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { selectFilter } from '@alga-psa/ui/components/ListFilters';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 
 interface QuoteApprovalDashboardProps {
   embedded?: boolean;
@@ -39,10 +41,26 @@ const QuoteApprovalDashboard: React.FC<QuoteApprovalDashboardProps> = ({ embedde
   const router = useRouter();
   const searchParams = useSearchParams();
   const selectedQuoteId = embedded ? null : searchParams?.get('quoteId');
+  const returnFilters = searchParams?.get('returnFilters');
   const [quotes, setQuotes] = useState<IQuoteListItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [statusFilter, setStatusFilter] = useState<'pending_approval' | 'approved'>('pending_approval');
+  const list = useListController({
+    id: 'quote-approvals',
+    filters: [
+      selectFilter({
+        key: 'status',
+        name: t('quoteApproval.filters.status', { defaultValue: 'Status' }),
+        defaultValue: 'pending_approval',
+        options: [
+          { value: 'pending_approval', label: t('quoteApproval.filters.pendingApproval', { defaultValue: 'Pending approval' }) },
+          { value: 'approved', label: t('quoteApproval.filters.approved', { defaultValue: 'Approved' }) },
+        ],
+      }),
+    ],
+    address: embedded ? { prefix: 'approvals.', keep: ['subtab'] } : {},
+  });
+  const statusFilter = list.query.values.status;
   const [approvalRequired, setApprovalRequired] = useState(false);
   // True when the current user is the tenant's only possible quote approver, so they
   // can approve their own quotes (alga-2026-0002597).
@@ -189,18 +207,18 @@ const QuoteApprovalDashboard: React.FC<QuoteApprovalDashboardProps> = ({ embedde
     return (
       <QuoteDetail
         quoteId={selectedQuoteId}
-        onBack={() => router.push('/msp/quote-approvals')}
+        onBack={() => router.push(`/msp/quote-approvals${returnFilters ? `?${decodeURIComponent(returnFilters)}` : ''}`)}
         backTo="quoteApprovals"
-        onSelectVersion={(quoteVersionId) => router.push(`/msp/quote-approvals?quoteId=${quoteVersionId}`)}
+        onSelectVersion={(quoteVersionId) => router.push(`/msp/quote-approvals?quoteId=${quoteVersionId}${returnFilters ? `&returnFilters=${encodeURIComponent(returnFilters)}` : ''}`)}
       />
     );
   }
 
   const handleRowClickNavigation = (record: IQuoteListItem) => {
     if (embedded) {
-      router.push(`/msp/billing?tab=quotes&quoteId=${record.quote_id}&mode=detail`);
+      list.openRecord(`/msp/billing?tab=quotes&quoteId=${record.quote_id}&mode=detail`);
     } else {
-      router.push(`/msp/quote-approvals?quoteId=${record.quote_id}`);
+      list.openRecord(`/msp/quote-approvals?quoteId=${record.quote_id}`);
     }
   };
 
@@ -273,34 +291,15 @@ const QuoteApprovalDashboard: React.FC<QuoteApprovalDashboardProps> = ({ embedde
           </div>
         )}
       </div>
-      <div className="flex flex-col gap-label text-sm font-medium text-foreground">
-        <label htmlFor="quote-approvals-status-filter">
-          {t('quoteApproval.filters.status', { defaultValue: 'Status' })}
-        </label>
-        <div className="min-w-[180px]">
-          <CustomSelect
-            id="quote-approvals-status-filter"
-            value={statusFilter}
-            onValueChange={(value) => setStatusFilter(value as 'pending_approval' | 'approved')}
-            options={[
-              {
-                value: 'pending_approval',
-                label: t('quoteApproval.filters.pendingApproval', { defaultValue: 'Pending approval' }),
-              },
-              {
-                value: 'approved',
-                label: t('quoteApproval.filters.approved', { defaultValue: 'Approved' }),
-              },
-            ]}
-          />
-        </div>
-      </div>
     </ListToolbarRow>
   );
 
-  const list = (
+  const content = (
     <ListCard>
-      <ListToolbarSurface>{approvalControls}</ListToolbarSurface>
+      <ListToolbarSurface className="space-y-head">
+        {approvalControls}
+        <ListFilterToolbar controller={list} />
+      </ListToolbarSurface>
       <ListCardBody>
         {approvalRequired && isSoleApprover && (
           <QuoteSoleApproverNotice id="quote-approvals-sole-approver-notice" context="settings" />
@@ -335,6 +334,7 @@ const QuoteApprovalDashboard: React.FC<QuoteApprovalDashboardProps> = ({ embedde
         ) : (
           <DataTable id="quote-approvals-table"
             data={quotes}
+            {...list.paging}
             columns={columns}
             pagination
             onRowClick={handleRowClickNavigation}
@@ -346,7 +346,7 @@ const QuoteApprovalDashboard: React.FC<QuoteApprovalDashboardProps> = ({ embedde
   );
 
   if (embedded) {
-    return list;
+    return content;
   }
 
   return (
@@ -355,7 +355,7 @@ const QuoteApprovalDashboard: React.FC<QuoteApprovalDashboardProps> = ({ embedde
         back={<BackNav id="quote-approvals-back-billing" href="/msp/billing?tab=quotes" backTo="quotes" />}
         title={t('quoteApproval.title', { defaultValue: 'Quote approvals' })}
       />
-      {list}
+      {content}
     </ListPage>
   );
 };

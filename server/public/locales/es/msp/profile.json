@@ -171,7 +171,6 @@
       "title": "Todas las sesiones de usuarios",
       "description": "Todas las personas con la sesión iniciada ahora: sus propios usuarios y los del portal del cliente. Al revocar una sesión, se cierra la sesión de esa persona en ese dispositivo.",
       "filters": {
-        "search": "Buscar",
         "searchPlaceholder": "Buscar por nombre, correo electrónico, dispositivo o IP...",
         "user": "Usuario",
         "allUsers": "Todos los usuarios",
@@ -180,9 +179,7 @@
         "userType": "Tipo de usuario",
         "allTypes": "Todos los tipos",
         "from": "Desde",
-        "to": "Hasta",
-        "selectDate": "Seleccionar fecha",
-        "reset": "Restablecer"
+        "to": "Hasta"
       },
       "loginMethods": {
         "password": "Contraseña",
@@ -790,8 +787,7 @@
           "active": "Activa",
           "inactive": "Inactiva",
           "lastUsedAfter": "Usada por última vez después de",
-          "expiresBefore": "Expira antes de",
-          "reset": "Restablecer"
+          "expiresBefore": "Expira antes de"
         },
         "columns": {
           "description": "Descripción",

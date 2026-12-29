@@ -214,8 +214,7 @@
     "filter": {
       "all": "Todos los usuarios",
       "active": "Usuarios activos",
-      "inactive": "Usuarios inactivos",
-      "selectStatus": "Seleccionar estado"
+      "inactive": "Usuarios inactivos"
     },
     "tabs": {
       "list": "Lista",
@@ -1345,9 +1344,7 @@
         "unknownClient": "Cliente desconocido"
       },
       "filter": {
-        "client": "Cliente",
-        "allClients": "Todos los clientes",
-        "clear": "Borrar filtro"
+        "client": "Cliente"
       },
       "predicate": {
         "fields": {
@@ -2124,8 +2121,7 @@
       },
       "description": "Cada tipo de evento tiene una plantilla estándar que se puede personalizar. Puede usar la plantilla estándar o crear una versión personalizada.",
       "filter": {
-        "languages": "Idiomas",
-        "reset": "Restablecer"
+        "languages": "Idiomas"
       },
       "test": {
         "sentTo": "Correo electrónico de prueba enviado a {{recipient}}",
@@ -4797,7 +4793,6 @@
       "unlinkSelected": "Desvincular usuarios seleccionados",
       "actionPlaceholder": "Seleccionar acción masiva de SSO",
       "actionDescription": "Vincular agrega el proveedor a cada usuario seleccionado. Desvincular elimina el proveedor para que el usuario regrese al inicio de sesión con contraseña/TOTP hasta que vuelva a vincularse.",
-      "searchLabel": "Buscar usuarios internos",
       "searchPlaceholder": "Buscar por correo electrónico o nombre",
       "noneSelected": "Aún no hay usuarios seleccionados.",
       "selected_one": "{{count}} usuario seleccionado.",
@@ -5331,9 +5326,7 @@
     },
     "filters": {
       "allResources": "Todos los recursos",
-      "allRoles": "Todos los roles",
-      "selectRole": "Seleccione un rol",
-      "filterByResource": "Filtrar por recurso"
+      "allRoles": "Todos los roles"
     },
     "columns": {
       "resource": "Recurso",

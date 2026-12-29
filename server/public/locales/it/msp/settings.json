@@ -214,8 +214,7 @@
     "filter": {
       "all": "Tutti gli utenti",
       "active": "Utenti attivi",
-      "inactive": "Utenti inattivi",
-      "selectStatus": "Seleziona stato"
+      "inactive": "Utenti inattivi"
     },
     "tabs": {
       "list": "Elenco",
@@ -1345,9 +1344,7 @@
         "unknownClient": "Cliente sconosciuto"
       },
       "filter": {
-        "client": "Cliente",
-        "allClients": "Tutti i clienti",
-        "clear": "Cancella filtro"
+        "client": "Cliente"
       },
       "predicate": {
         "fields": {
@@ -2124,8 +2121,7 @@
       },
       "description": "Ogni tipo di evento ha un modello standard che può essere personalizzato. Puoi usare il modello standard o creare una versione personalizzata.",
       "filter": {
-        "languages": "Lingue",
-        "reset": "Reimposta"
+        "languages": "Lingue"
       },
       "test": {
         "sentTo": "Email di prova inviata a {{recipient}}",
@@ -4797,7 +4793,6 @@
       "unlinkSelected": "Scollega utenti selezionati",
       "actionPlaceholder": "Seleziona l'azione SSO in blocco",
       "actionDescription": "Il collegamento aggiunge il provider a ciascun utente selezionato. Lo scollegamento rimuove il provider, quindi l'utente torna all'accesso con password/TOTP fino al prossimo collegamento.",
-      "searchLabel": "Trovi utenti interni",
       "searchPlaceholder": "Cerca per email o nome",
       "noneSelected": "Nessun utente ancora selezionato.",
       "selected_one": "{{count}} utente selezionato.",
@@ -5331,9 +5326,7 @@
     },
     "filters": {
       "allResources": "Tutte le risorse",
-      "allRoles": "Tutti i ruoli",
-      "selectRole": "Seleziona un ruolo",
-      "filterByResource": "Filtra per risorsa"
+      "allRoles": "Tutti i ruoli"
     },
     "columns": {
       "resource": "Risorsa",

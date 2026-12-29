@@ -194,15 +194,11 @@
   },
   "projectDetail": {
     "permissionDenied": "U heeft geen toestemming om dit project te bekijken.",
-    "allAgents": "Alle agenten",
-    "primaryAssigneeOnly": "Toon alleen taken waarbij de geselecteerde agent de primaire toegewezen persoon is",
     "taskType": "Taaktype",
     "priority": "Prioriteit",
     "searchTasksPlaceholder": "Taken zoeken...",
     "caseSensitive": "Hoofdlettergevoelig",
     "wholeWord": "Hele woord",
-    "wholeWordShort": "Woord",
-    "clearSearch": "Duidelijke zoekopdracht",
     "spacing": {
       "compact": "Compact",
       "spacious": "Ruim",
@@ -242,7 +238,6 @@
     "taskNotFound": "Taak niet gevonden",
     "taskPhaseNotFound": "Taakfase niet gevonden",
     "allTypes": "Alle typen",
-    "primaryShort": "Primair",
     "deletePhaseTitle": "Fase verwijderen",
     "deletePhaseMessage": "Weet u zeker dat u fase \"{{phaseName}}\" wilt verwijderen? Hiermee verwijdert u ook alle taken en hun checklists in deze fase.",
     "deleteTaskTitle": "Taak verwijderen",
@@ -328,7 +323,8 @@
     "tasksReorderFailed": "Kan de volgorde van taken niet wijzigen",
     "taskDuplicateLoadFailed": "Kan de taakdetails voor het dupliceren niet laden.",
     "taskDuplicateFailed": "Kon taak niet dupliceren.",
-    "taskDeleteFailed": "Kan taak niet verwijderen."
+    "taskDeleteFailed": "Kan taak niet verwijderen.",
+    "primaryAssigneeFilter": "Alleen primaire toegewezen persoon"
   },
   "taskForm": {
     "addTitle": "Nieuwe taak toevoegen",
@@ -920,9 +916,7 @@
   },
   "filters": {
     "deadline": {
-      "placeholder": "Filter op deadline",
       "filterTypeLabel": "Filtertype",
-      "selectFilterType": "Selecteer filtertype",
       "before": "Voor",
       "after": "Na",
       "on": "Op",
@@ -931,7 +925,6 @@
       "startDate": "Startdatum",
       "endDate": "Einddatum",
       "clear": "Duidelijk",
-      "apply": "Filter toepassen",
       "beforeDate": "Vóór {{date}}",
       "afterDate": "Na {{date}}",
       "onDate": "Op {{date}}",
@@ -1113,7 +1106,6 @@
     "list": {
       "title": "Projectsjablonen",
       "searchPlaceholder": "Sjablonen zoeken...",
-      "categoryPlaceholder": "Filter op categorie",
       "loading": "Laden...",
       "loadFailed": "Kon sjablonen niet laden",
       "deletedSuccess": "Sjabloon succesvol verwijderd",

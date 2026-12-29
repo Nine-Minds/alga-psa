@@ -147,15 +147,12 @@
       "newUsage": "Novo registro de uso",
       "updateUsage": "Atualizar uso",
       "edit": "Editar",
-      "delete": "Excluir",
-      "resetFilters": "Reiniciar"
+      "delete": "Excluir"
     },
     "filters": {
       "client": "Cliente",
       "service": "Serviço",
       "clientPlaceholder": "Filtrar por cliente",
-      "servicePlaceholder": "Filtrar por serviço",
-      "allClients": "Todos os clientes",
       "allServices": "Todos os serviços"
     },
     "table": {
@@ -216,8 +213,7 @@
     "periodReport": "Informação de uso do período",
     "periodAlreadyInvoiced": "Este período já foi faturado. Corrija-o pelo processo de ajuste de fatura.",
     "periodFilter": {
-      "notice": "Exibindo o uso do período de serviço de {{start}} a {{end}}",
-      "clear": "Limpar"
+      "notice": "Exibindo o uso do período de serviço de {{start}} a {{end}}"
     }
   },
   "lineItem": {
@@ -1167,15 +1163,7 @@
       "withdrawing": "Retirando...",
       "confirmWithdraw": "Confirmar retirada",
       "filters": {
-        "all": "Todos",
-        "upcoming": "Futuras",
-        "processing": "Em processamento",
-        "settled": "Liquidadas",
-        "failed": "Falhas",
-        "returned": "Devolvidas",
-        "disputed": "Contestadas",
-        "refunded": "Reembolsadas",
-        "ariaLabel": "Filtros de status de cobrança"
+        "all": "Todos"
       },
       "status": {
         "upcoming": "Futura",
@@ -1263,7 +1251,7 @@
         "open": "Abertos",
         "resolved": "Resolvidos",
         "all": "Todos",
-        "ariaLabel": "Filtros de status da fila de revisão"
+        "kind": "Tipo de conflito"
       },
       "status": {
         "open": "Aberto",
@@ -1342,8 +1330,6 @@
     },
     "filters": {
       "searchPlaceholder": "Pesquisar por cliente, contrato, produto ou item...",
-      "statusLabel": "Filtro por status da ocorrência",
-      "severityLabel": "Filtro por gravidade da ocorrência",
       "openAndAcknowledged": "Abertas e reconhecidas",
       "openOnly": "Somente abertas",
       "acknowledgedOnly": "Somente reconhecidas",
@@ -1351,7 +1337,9 @@
       "allStatuses": "Todos os status",
       "allSeverities": "Todas as gravidades",
       "blockingHolds": "Retenções bloqueantes",
-      "warnings": "Avisos"
+      "warnings": "Avisos",
+      "status": "Status",
+      "severity": "Gravidade"
     },
     "history": {
       "title": "Histórico da ocorrência",

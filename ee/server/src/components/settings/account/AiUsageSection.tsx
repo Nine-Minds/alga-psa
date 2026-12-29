@@ -22,6 +22,9 @@ import { Badge } from '@alga-psa/ui/components/Badge';
 import { Progress } from '@alga-psa/ui/components/Progress';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
+import { selectFilter } from '@alga-psa/ui/components/ListFilters';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 import {
   Table,
   TableBody,
@@ -161,7 +164,22 @@ export default function AiUsageSection({ packs: propPacks }: AiUsageSectionProps
   const [events, setEvents] = useState<AiUsageEvent[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [loadingUsage, setLoadingUsage] = useState(false);
-  const [featureFilter, setFeatureFilter] = useState<'all' | AiFeature>('all');
+  const list = useListController({
+    id: 'ai-usage',
+    filters: [
+      selectFilter({
+        key: 'feature',
+        name: t('aiUsage.history.feature', { defaultValue: 'Feature' }),
+        options: [
+          { value: 'all', label: t('aiUsage.history.allFeatures', { defaultValue: 'All features' }) },
+          ...AI_FEATURES.map((value) => ({ value, label: featureLabel(t, value) })),
+        ],
+        all: 'all',
+      }),
+    ],
+    address: { prefix: 'usage.' },
+  });
+  const { feature } = list.query.values;
 
   const [autoEnabled, setAutoEnabled] = useState(false);
   const [autoThreshold, setAutoThreshold] = useState('');
@@ -218,7 +236,7 @@ export default function AiUsageSection({ packs: propPacks }: AiUsageSectionProps
       try {
         const page = await getAiUsageHistory({
           limit: USAGE_PAGE_SIZE,
-          ...(featureFilter !== 'all' ? { feature: featureFilter } : {}),
+          ...(feature !== 'all' ? { feature } : {}),
           ...(fromCursor ? { cursor: fromCursor } : {}),
         });
         if (page.status !== 'ok') {
@@ -233,7 +251,7 @@ export default function AiUsageSection({ packs: propPacks }: AiUsageSectionProps
         setLoadingUsage(false);
       }
     },
-    [featureFilter, t],
+    [feature, t],
   );
 
   // (Re)load the first page when subscribed or when the feature filter changes.
@@ -322,14 +340,6 @@ export default function AiUsageSection({ packs: propPacks }: AiUsageSectionProps
       }
     },
     [autoEnabled, autoThreshold, autoPack, summary, t],
-  );
-
-  const featureOptions = useMemo(
-    () => [
-      { value: 'all', label: t('aiUsage.history.allFeatures', { defaultValue: 'All features' }) },
-      ...AI_FEATURES.map((feature) => ({ value: feature, label: featureLabel(t, feature) })),
-    ],
-    [t],
   );
 
   const packOptions = useMemo(
@@ -663,17 +673,11 @@ export default function AiUsageSection({ packs: propPacks }: AiUsageSectionProps
 
         {/* Usage history card */}
         <SettingsSection
+          wide
           title={t('aiUsage.history.title', { defaultValue: 'Usage history' })}
           description={t('aiUsage.history.description', { defaultValue: 'Per-request credit consumption.' })}
         >
-          <SettingsRow>
-            <CustomSelect
-              id="ai-usage-history-feature-filter"
-              options={featureOptions}
-              value={featureFilter}
-              onValueChange={(value) => setFeatureFilter(value as 'all' | AiFeature)}
-            />
-          </SettingsRow>
+          <ListFilterToolbar controller={list} />
           <div className="overflow-x-auto">
             <Table>
               <TableHeader>

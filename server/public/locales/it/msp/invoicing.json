@@ -14,7 +14,6 @@
       "selectAllExplanation": "Seleziona gruppi principali o singole righe per controllare la generazione della fattura.",
       "filterPlaceholder": "Filtra le righe pronte per la fatturazione",
       "dateRange": "Finestra fattura",
-      "search": "Cerca",
       "groupedPreviewUnavailable": "L'anteprima supporta selezioni raggruppate; la funzione \"Genera da anteprima\" diretta rimane solo a selezione singola.",
       "selectionHintCombined": "1 fattura se selezionato dal genitore",
       "selectionHintSeparate": "Seleziona gli elementi individualmente",
@@ -322,12 +321,10 @@
       "notYetDue": "Non ancora dovuto"
     },
     "filters": {
-      "title": "Filtri",
       "windowOpen": "Finestra aperta",
       "charge": "Tariffa",
       "currency": "Valuta",
-      "any": "tutte",
-      "clear": "Cancella",
+      "any": "Tutte",
       "countSummary": "{{groups}} gruppo/i · {{obligations}} voce/i"
     },
     "lateTime": {
@@ -830,7 +827,6 @@
     "description": "Le pianificazioni di fatturazione cliente definiscono le finestre di fatturazione per le righe ricorrenti che fatturano in base alla pianificazione di fatturazione cliente. Un profilo di fatturazione può avere un proprio ciclo; questo elenco mostra quello con cui viene fatturato il profilo predefinito del cliente. Le linee contratto-anniversario possono seguire la propria cadenza e non sono qui previste in anteprima.",
     "searchPlaceholder": "Cerca clienti...",
     "dateRange": "Intervallo di date del ciclo di fatturazione",
-    "search": "Cerca",
     "loading": "Caricamento cicli di fatturazione",
     "errors": {
       "loadFailed": "Impossibile recuperare i dati. Per favore riprova più tardi."

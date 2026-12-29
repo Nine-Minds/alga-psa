@@ -786,6 +786,7 @@
     },
     "pricing": {
       "catalog": "katalog",
+      "noCatalogPrice": "Brak ceny katalogowej w {{currency}} na dzień {{date}}",
       "override": "nadpisana",
       "cost": "Koszt: {{cost}}",
       "costInCurrency": "Koszt w {{currency}}: {{cost}}",
@@ -1258,7 +1259,6 @@
       "required": "Wymagane"
     },
     "search": {
-      "ariaLabel": "Wyszukaj umowy klienta",
       "placeholder": "Wyszukaj według klienta lub umowy..."
     },
     "tabs": {
@@ -1297,7 +1297,6 @@
       },
       "description": "Umowy z decyzjami o odnowieniu przypadającymi w wybranym oknie.",
       "empty": "Brak nadchodzących odnowień dla wybranego okna.",
-      "filterAriaLabel": "Filtruj nadchodzące odnowienia",
       "filterPlaceholder": "Filtruj nadchodzące odnowienia...",
       "openEnded": "bezterminowo",
       "overdueDays": "{{count}} dni po terminie",
@@ -1325,7 +1324,7 @@
         "next60": "Następne 60 dni",
         "next90": "Następne 90 dni"
       },
-      "windowPlaceholder": "Wybierz okno odnowienia"
+      "windowName": "Okres odnowienia"
     },
     "values": {
       "mixedFrequency": "Mieszana"
@@ -1355,7 +1354,6 @@
     },
     "loading": "Ładowanie szablonów...",
     "search": {
-      "ariaLabel": "Wyszukaj szablony umów",
       "placeholder": "Wyszukaj szablony..."
     },
     "status": {

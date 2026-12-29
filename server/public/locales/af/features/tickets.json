@@ -189,23 +189,19 @@
   "createButton": "Nuwe ondersteuningskaartjie",
   "viewAll": "Bekyk alle ondersteuningskaartjies",
   "myTickets": "My ondersteuningskaartjies",
-  "resetFilters": "Stel terug",
   "filters": {
     "allStatuses": "Alle statusse",
     "allClients": "Alle kliënte",
     "unknownClient": "Onbekende kliënt",
     "unknownContactGroup": "Onbekende groep",
-    "allTickets": "Alle ondersteuningskaartjies",
     "sharedWithMyGroups": "Met my groepe gedeel",
     "allOpen": "Alle oop ondersteuningskaartjies",
     "allClosed": "Alle geslote ondersteuningskaartjies",
     "allPriorities": "Alle prioriteite",
     "search": "Deursoek ondersteuningskaartjies en opmerkings...",
-    "button": "Filters",
     "unassigned": "Nie toegewys nie",
     "me": "Ek",
     "category": "Filtreer volgens kategorie",
-    "removeFilterChip": "Verwyder filter: {{label}}",
     "assignee": "Toegewysde persoon",
     "allAssignees": "Alle toegewysde persone",
     "responseState": "Antwoordstatus",
@@ -242,8 +238,7 @@
     "droppedFromLink": "Sommige filters in hierdie skakel is ongeldig en is geïgnoreer.",
     "clearFilters": "Vee filters uit",
     "location": "Ligging",
-    "requesterLocation": "Versoeker se ligging",
-    "selectStatus": "Kies status"
+    "requesterLocation": "Versoeker se ligging"
   },
   "create": {
     "title": "Skep ondersteuningskaartjie",
@@ -1434,7 +1429,6 @@
       "title": "Kategorieë",
       "sectionDescription": "Deel ’n bord se ondersteuningskaartjies volgens onderwerp in. Elke kategorie behoort aan een bord en kan subkategorieë hê.",
       "allBoards": "Alle borde",
-      "filterByBoard": "Filtreer volgens bord",
       "addCategory": "Voeg kategorie by",
       "newCategory": "Nuwe kategorie",
       "importStandardCategories": "Voer uit standaardkategorieë in",
@@ -3073,8 +3067,7 @@
         "schedules": "Skedules"
       },
       "deleteBlocked": "Herhalende skedules wat hierdie sjabloon gebruik: {{count}}. Koppel hulle eers aan ’n ander sjabloon of argiveer hulle.",
-      "allClients": "Alle kliënte",
-      "clientFilter": "Alle kliënte"
+      "allClients": "Alle kliënte"
     },
     "status": {
       "active": "Aktief",
@@ -3244,7 +3237,6 @@
       "new": "Nuwe standaardantwoord",
       "showInactive": "Wys onaktiewe standaardantwoorde",
       "searchPlaceholder": "Soek volgens naam, kategorie of teks…",
-      "searchLabel": "Soek standaardantwoorde",
       "allCategories": "Alle kategorieë",
       "noResults": "Geen standaardantwoorde voldoen aan u filters nie.",
       "empty": "Nog geen standaardantwoorde nie. Skep een om dit weer in antwoorde op ondersteuningskaartjies te gebruik.",
@@ -3578,8 +3570,7 @@
       "entryType": "Tipe",
       "eventType": "Gebeurtenis",
       "source": "Bron",
-      "actorType": "Uitvoerder",
-      "reset": "Stel filters terug"
+      "actorType": "Uitvoerder"
     },
     "columns": {
       "when": "Wanneer",

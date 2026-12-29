@@ -4,6 +4,7 @@
 import React from 'react';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { DataTablePreferencesProvider } from '@alga-psa/ui/components/DataTablePreferences';
 import BoardsSettings from './BoardsSettings';
 import { toast } from 'react-hot-toast';
 
@@ -52,7 +53,8 @@ const listEmailSendersMock = vi.fn(async () => ({ senders: [], routes: [] }));
 const listSelectableSendersMock = vi.fn(async () => ({ effectiveSenderAddress: 'provider@example.test', effectiveSenderDisplayName: 'Support' }));
 const setEmailSenderRouteMock = vi.fn();
 const clearEmailSenderRouteMock = vi.fn();
-const renderBoardsSettings = () => render(<BoardsSettings listEmailSenders={listEmailSendersMock} listSelectableSenders={listSelectableSendersMock} setEmailSenderRoute={setEmailSenderRouteMock} clearEmailSenderRoute={clearEmailSenderRouteMock} />);
+// The MSP layout always provides the table preferences.
+const renderBoardsSettings = () => render(<DataTablePreferencesProvider pageSizes={{}} onPageSizesChange={() => {}}><BoardsSettings listEmailSenders={listEmailSendersMock} listSelectableSenders={listSelectableSendersMock} setEmailSenderRoute={setEmailSenderRouteMock} clearEmailSenderRoute={clearEmailSenderRouteMock} /></DataTablePreferencesProvider>);
 
 vi.mock('@alga-psa/tickets/actions/board-actions/boardActions', () => ({
   getAllBoards: (...args: unknown[]) => getAllBoardsMock(...args),
@@ -175,6 +177,7 @@ vi.mock('@alga-psa/ui/lib/errorHandling', () => ({
 }));
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useFormatters: () => ({ formatDate: String }),
   useOptionalI18n: () => null,
   useTranslation: () => ({
     t: (key: string) => key,

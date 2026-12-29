@@ -339,6 +339,7 @@ const RunStudioShell: React.FC<RunStudioShellProps> = ({ runId }) => {
             runId={runId}
             workflowName={workflowName}
             canAdmin={canAdmin}
+            ownsPage
           />
         </div>
       </div>

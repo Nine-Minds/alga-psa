@@ -22,8 +22,6 @@ const projectsSource = fs.readFileSync(
 const sources = {
   invoices: invoicesSource,
   quotes: quotesSource,
-  devices: devicesSource,
-  projects: projectsSource,
 };
 
 describe('client portal pagination contract', () => {
@@ -34,5 +32,10 @@ describe('client portal pagination contract', () => {
     expect(source).toContain('const [pageSize, setPageSize]');
     expect(source).toContain('onItemsPerPageChange={(size) =>');
     expect(source).toContain('pageSize={pageSize}');
+  });
+
+  it('devices and projects take their paging from the list controller', () => {
+    expect(devicesSource).toContain('{...list.table}');
+    expect(projectsSource).toContain('{...list.paging}');
   });
 });

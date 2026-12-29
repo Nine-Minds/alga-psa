@@ -518,8 +518,7 @@
     "filters": {
       "searchPlaceholder": "Cerca le preimpostazioni delle linee di contratto",
       "type": {
-        "allTypes": "Tutti i tipi",
-        "selectTypePlaceholder": "Seleziona il tipo"
+        "allTypes": "Tutti i tipi"
       }
     },
     "loading": "Caricamento delle preimpostazioni della riga di contratto",

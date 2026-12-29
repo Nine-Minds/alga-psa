@@ -4,7 +4,10 @@ import React from 'react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
-import { SettingsField, SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
+import { selectFilter, textFilter } from '@alga-psa/ui/components/ListFilters';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
+import { SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@alga-psa/ui/components/Table';
 import { AlertTriangle, RefreshCw } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -28,14 +31,32 @@ export function TeamsAuditLogViewer() {
   const { t } = useTranslation('msp/integrations');
   const [rows, setRows] = React.useState<TeamsAuditLogRow[]>([]);
   const [nextCursor, setNextCursor] = React.useState<string | null>(null);
-  const [surfaceFilter, setSurfaceFilter] = React.useState<string>('');
-  const [actionFilter, setActionFilter] = React.useState<string>('');
   const [loading, setLoading] = React.useState(false);
   const [loadingMore, setLoadingMore] = React.useState(false);
   const [forbidden, setForbidden] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
+  const list = useListController({
+    id: 'teams-audit',
+    filters: [
+      selectFilter({
+        key: 'surface',
+        name: t('integrations.teams.settings.auditLog.filter.surfaceLabel', { defaultValue: 'Surface' }),
+        options: [
+          { value: 'all', label: t('integrations.teams.settings.auditLog.filter.surfaceAll', { defaultValue: 'All surfaces' }) },
+          ...AUDIT_SURFACE_FILTERS.map((value) => ({ value, label: t(`integrations.teams.settings.auditLog.surface.${value}`, { defaultValue: value }) })),
+        ],
+        all: 'all',
+      }),
+      textFilter({ key: 'action', name: t('integrations.teams.settings.auditLog.filter.actionLabel', { defaultValue: 'Action id' }) }),
+    ],
+    address: { prefix: 'teamsAudit.' },
+  });
+  const { values } = list.query;
+  const latestRequest = React.useRef(0);
+
   const fetchPage = React.useCallback(async (cursor: string | null, append: boolean) => {
+    const request = ++latestRequest.current;
     if (append) {
       setLoadingMore(true);
     } else {
@@ -45,14 +66,16 @@ export function TeamsAuditLogViewer() {
 
     try {
       const page = await listTeamsAuditEvents({
-        surface: (surfaceFilter || undefined) as any,
-        action_id: actionFilter.trim() || undefined,
+        surface: values.surface === 'all' ? undefined : values.surface,
+        action_id: values.action.trim() || undefined,
         cursor: cursor || undefined,
       });
+      if (request !== latestRequest.current) return;
       setForbidden(false);
       setRows((current) => (append ? [...current, ...page.rows] : page.rows));
       setNextCursor(page.nextCursor);
     } catch (err) {
+      if (request !== latestRequest.current) return;
       if (isForbidden(err)) {
         setForbidden(true);
         setRows([]);
@@ -61,16 +84,16 @@ export function TeamsAuditLogViewer() {
         setError((err as Error)?.message || t('integrations.teams.settings.auditLog.error', { defaultValue: 'Failed to load Teams audit log' }));
       }
     } finally {
-      setLoading(false);
-      setLoadingMore(false);
+      if (request === latestRequest.current) {
+        setLoading(false);
+        setLoadingMore(false);
+      }
     }
-  }, [surfaceFilter, actionFilter, t]);
+  }, [values, t]);
 
   React.useEffect(() => {
     void fetchPage(null, false);
-    // Surface changes refetch immediately; the action filter refetches on submit/refresh.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [surfaceFilter]);
+  }, [fetchPage]);
 
   return (
     <SettingsSection
@@ -88,49 +111,20 @@ export function TeamsAuditLogViewer() {
         </Alert>
       ) : (
         <>
-          <SettingsRow>
-            <SettingsField
-              label={t('integrations.teams.settings.auditLog.filter.surfaceLabel', { defaultValue: 'Surface' })}
-              htmlFor="teams-audit-surface-filter"
-            >
-              <select
-                id="teams-audit-surface-filter"
-                className="flex h-control w-short-control rounded-md border bg-background px-3 text-sm"
-                value={surfaceFilter}
-                onChange={(event) => setSurfaceFilter(event.target.value)}
+          <ListFilterToolbar
+            controller={list}
+            end={(
+              <Button
+                id="teams-audit-refresh"
+                variant="outline"
+                onClick={() => void fetchPage(null, false)}
+                disabled={loading}
               >
-                <option value="">{t('integrations.teams.settings.auditLog.filter.surfaceAll', { defaultValue: 'All surfaces' })}</option>
-                {AUDIT_SURFACE_FILTERS.map((value) => (
-                  <option key={value} value={value}>
-                    {t(`integrations.teams.settings.auditLog.surface.${value}`, { defaultValue: value })}
-                  </option>
-                ))}
-              </select>
-            </SettingsField>
-
-            <SettingsField
-              label={t('integrations.teams.settings.auditLog.filter.actionLabel', { defaultValue: 'Action id' })}
-              htmlFor="teams-audit-action-filter"
-            >
-              <input
-                id="teams-audit-action-filter"
-                className="flex h-control w-short-control rounded-md border bg-background px-3 text-sm"
-                value={actionFilter}
-                onChange={(event) => setActionFilter(event.target.value)}
-                placeholder={t('integrations.teams.settings.auditLog.filter.actionPlaceholder', { defaultValue: 'e.g. assign_ticket' })}
-              />
-            </SettingsField>
-
-            <Button
-              id="teams-audit-refresh"
-              variant="outline"
-              onClick={() => void fetchPage(null, false)}
-              disabled={loading}
-            >
-              <RefreshCw className="mr-2 h-4 w-4" />
-              {t('integrations.teams.settings.auditLog.refresh', { defaultValue: 'Refresh' })}
-            </Button>
-          </SettingsRow>
+                <RefreshCw className="mr-2 h-4 w-4" />
+                {t('integrations.teams.settings.auditLog.refresh', { defaultValue: 'Refresh' })}
+              </Button>
+            )}
+          />
 
           {error ? (
             <Alert variant="destructive">

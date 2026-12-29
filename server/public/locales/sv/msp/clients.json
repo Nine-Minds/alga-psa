@@ -44,8 +44,6 @@
     "all": "Alla livscykelfaser"
   },
   "clientsPage": {
-    "filterByLifecycle": "Filtrera efter livscykel",
-    "lifecycleFilterLabel": "Livscykelfilter",
     "title": "Kundsida",
     "description": "Huvudsida för kundhantering med sökning, filter och kort- eller listvy över kunder",
     "searchPlaceholder": "Sök bland kunder, anteckningar, dokument och interaktioner",
@@ -58,8 +56,6 @@
     "individuals": "Privatpersoner",
     "filterByStatus": "Filtrera efter status",
     "filterByType": "Filtrera efter typ",
-    "statusFilterLabel": "Statusfilter",
-    "clientTypeFilterLabel": "Kundtypsfilter",
     "cardsView": "Kort",
     "tableView": "Tabell",
     "loadingClients": "Läser in kunder…",
@@ -69,7 +65,6 @@
     "deleteSelectedClients": "Radera markerade kunder",
     "markAsInactive": "Markera som inaktiv",
     "markShort": "Markera",
-    "reset": "Återställ",
     "deleteResults": "Raderingsresultat",
     "associatedRecords": "Kopplade poster",
     "deleteBlockedSingle": "Det går inte att radera kunden på grund av följande kopplade poster:",
@@ -1874,11 +1869,7 @@
       "addInteraction": "Lägg till interaktion",
       "newInteraction": "Ny interaktion",
       "allTypes": "Alla typer",
-      "applyFilters": "Tillämpa filter",
       "endDate": "Slutdatum",
-      "filter": "Filter",
-      "filterDialogTitle": "Filtrera interaktioner",
-      "reset": "Återställ",
       "searchPlaceholder": "Sök interaktioner",
       "startDate": "Startdatum",
       "title": "Interaktioner",
@@ -1887,7 +1878,6 @@
       "typesLoadFailed": "Det gick inte att läsa in interaktionstyperna. Försök igen."
     },
     "overall": {
-      "allContacts": "Alla kontakter",
       "allStatuses": "Alla statusar",
       "allUsers": "Alla användare",
       "columns": {
@@ -1908,15 +1898,9 @@
       "openUser": "Öppna användaren {{name}}",
       "byUser": "Av {{name}}",
       "collapse": "Fäll ihop senaste interaktioner",
-      "contactsFromClient": "Kontakter från vald kund",
-      "endTime": "Sluttid",
       "endTimeLabel": "Interaktionens sluttid",
-      "endTimePlaceholder": "Filtrera till denna sluttid",
       "expand": "Fäll ut senaste interaktioner",
-      "startTime": "Starttid",
       "startTimeLabel": "Interaktionens starttid",
-      "startTimePlaceholder": "Filtrera från denna starttid",
-      "statusPlaceholder": "Status",
       "title": "Senaste interaktioner",
       "statusesLoadFailed": "Det gick inte att läsa in interaktionsstatusarna. Försök igen."
     },
@@ -2014,7 +1998,6 @@
       },
       "drawerLoadError": "Det går inte att läsa in tillgångsuppgifterna just nu. Försök igen.",
       "expiredSuffix": "(Utgången)",
-      "filterByType": "Filtrera efter typ",
       "inventory": {
         "subtitle": "Hantera och spåra kundens alla tillgångar",
         "title": "Tillgångar"
@@ -2041,7 +2024,6 @@
         "totalAssets": "Totalt antal tillgångar",
         "upcomingMaintenance": "Kommande underhåll"
       },
-      "typePlaceholder": "Alla tillgångstyper…",
       "types": {
         "all": "Alla tillgångstyper",
         "mobileDevice": "Mobil enhet",
@@ -2079,12 +2061,7 @@
     "tickets": {
       "addTicket": "Lägg till ärende",
       "filters": {
-        "allAssignees": "Alla ansvariga",
-        "allPriorities": "Alla prioriteter",
-        "categoryPlaceholder": "Alla kategorier",
-        "reset": "Återställ",
-        "searchPlaceholder": "Sök ärenden…",
-        "statusPlaceholder": "Välj status"
+        "searchPlaceholder": "Sök ärenden…"
       },
       "loadMore": {
         "label": "Ladda fler ärenden",

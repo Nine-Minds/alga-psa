@@ -518,8 +518,7 @@
     "filters": {
       "searchPlaceholder": "Sök förinställningar för avtalsrader",
       "type": {
-        "allTypes": "Alla typer",
-        "selectTypePlaceholder": "Välj typ"
+        "allTypes": "Alla typer"
       }
     },
     "loading": "Läser in förinställningar för avtalsrader",

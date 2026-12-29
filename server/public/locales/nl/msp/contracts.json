@@ -786,6 +786,7 @@
     },
     "pricing": {
       "catalog": "catalogus",
+      "noCatalogPrice": "Geen catalogusprijs in {{currency}} op {{date}}",
       "override": "overschreven",
       "cost": "Kosten: {{cost}}",
       "costInCurrency": "Kosten in {{currency}}: {{cost}}",
@@ -1258,7 +1259,6 @@
       "required": "Verplicht"
     },
     "search": {
-      "ariaLabel": "Klantcontracten zoeken",
       "placeholder": "Zoeken op klant of contract..."
     },
     "tabs": {
@@ -1297,7 +1297,6 @@
       },
       "description": "Contracten met verlengingsbeslissingen die binnen het geselecteerde venster moeten worden genomen.",
       "empty": "Geen aankomende verlengingen voor het geselecteerde venster.",
-      "filterAriaLabel": "Aankomende verlengingen filteren",
       "filterPlaceholder": "Aankomende verlengingen filteren...",
       "openEnded": "onbepaalde tijd",
       "overdueDays": "{{count}} dagen te laat",
@@ -1325,7 +1324,7 @@
         "next60": "Volgende 60 dagen",
         "next90": "Volgende 90 dagen"
       },
-      "windowPlaceholder": "Selecteer verlengingsvenster"
+      "windowName": "Verlengingsperiode"
     },
     "values": {
       "mixedFrequency": "Gemengd"
@@ -1355,7 +1354,6 @@
     },
     "loading": "Sjablonen laden...",
     "search": {
-      "ariaLabel": "Contractsjablonen zoeken",
       "placeholder": "Sjablonen zoeken..."
     },
     "status": {

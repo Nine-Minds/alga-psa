@@ -701,10 +701,8 @@
       "startDate": "Data początkowa",
       "endDate": "Data końcowa",
       "status": "Status",
-      "recipient": "Odbiorca",
-      "recipientPlaceholder": "Szukaj email…",
-      "ticket": "Zgłoszenie",
-      "ticketPlaceholder": "Nr zgłoszenia…",
+      "recipientPlaceholder": "Szukaj po odbiorcy…",
+      "ticket": "Numer zgłoszenia",
       "statusOptions": {
         "all": "Wszystkie",
         "sent": "Wysłane",

@@ -786,6 +786,7 @@
     },
     "pricing": {
       "catalog": "listino",
+      "noCatalogPrice": "Nessun prezzo di catalogo in {{currency}} al {{date}}",
       "override": "personalizzato",
       "cost": "Costo: {{cost}}",
       "costInCurrency": "Costo in {{currency}}: {{cost}}",
@@ -1258,7 +1259,6 @@
       "required": "Obbligatorio"
     },
     "search": {
-      "ariaLabel": "Cerca contratti cliente",
       "placeholder": "Cerca per cliente o contratto..."
     },
     "tabs": {
@@ -1297,7 +1297,6 @@
       },
       "description": "Contratti con decisioni di rinnovo in scadenza entro la finestra selezionata.",
       "empty": "Nessun rinnovo imminente per la finestra selezionata.",
-      "filterAriaLabel": "Filtra rinnovi imminenti",
       "filterPlaceholder": "Filtra rinnovi imminenti...",
       "openEnded": "senza scadenza",
       "overdueDays": "{{count}} giorni di ritardo",
@@ -1325,7 +1324,7 @@
         "next60": "Prossimi 60 giorni",
         "next90": "Prossimi 90 giorni"
       },
-      "windowPlaceholder": "Seleziona finestra di rinnovo"
+      "windowName": "Periodo di rinnovo"
     },
     "values": {
       "mixedFrequency": "Mista"
@@ -1355,7 +1354,6 @@
     },
     "loading": "Caricamento modelli...",
     "search": {
-      "ariaLabel": "Cerca modelli di contratto",
       "placeholder": "Cerca modelli..."
     },
     "status": {

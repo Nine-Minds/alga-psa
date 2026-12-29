@@ -2422,7 +2422,8 @@
       "tenant:",
       "Polling",
       "Database",
-      "Afrikaans"
+      "Afrikaans",
+      "Kit: {{kit}}"
     ],
     "caseInsensitive": [
       "account",

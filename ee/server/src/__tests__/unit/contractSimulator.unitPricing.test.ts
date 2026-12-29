@@ -85,7 +85,12 @@ function service(
   };
 }
 
-async function bill(member: ScenarioLineService, month: string, clientContractId = "cc-1") {
+async function bill(
+  member: ScenarioLineService,
+  month: string,
+  clientContractId = "cc-1",
+  linePriceCents: number | null = null,
+) {
   const line: ScenarioLine = {
     key: "line",
     origin_contract_line_id: "line",
@@ -94,7 +99,7 @@ async function bill(member: ScenarioLineService, month: string, clientContractId
     billing_frequency: "monthly",
     billing_timing: "advance",
     cadence_owner: "client",
-    custom_rate: null,
+    custom_rate: linePriceCents,
     enable_proration: false,
     location_id: null,
     enable_overtime: false,
@@ -125,7 +130,7 @@ async function bill(member: ScenarioLineService, month: string, clientContractId
       billingTiming: "advance",
       currencyCode: "USD",
       locationId: null,
-      customRate: null,
+      customRate: linePriceCents,
       endDate: null,
       enableProration: false,
       isSystemManagedDefault: false,
@@ -225,5 +230,27 @@ describe.each(["service", "product"] as const)("saved unit pricing on a %s", (ki
       configuration_quantity: 10,
     });
     expect(await total(member, "2027-01")).toBe(75_000);
+  });
+});
+
+describe("unit pricing on a line with its own recurring price", () => {
+  const seats = (
+    overrides: Partial<ScenarioUnitPricing> = {},
+    serviceOverrides: Partial<ScenarioLineService> = {},
+  ) => service("service", pricing([revision({ quantity: 10 })], overrides), serviceOverrides);
+  const totalAt = async (member: ScenarioLineService, linePriceCents: number | null) =>
+    (await bill(member, "2027-01", "cc-1", linePriceCents)).total;
+
+  it("bills quantity times the unit rate, ignoring the line price", async () => {
+    expect(await totalAt(seats(), null)).toBe(75_000);
+    expect(await totalAt(seats(), 50_000)).toBe(75_000);
+  });
+
+  it("applies a what-if unit rate", async () => {
+    const edited = seats(
+      { rate_edited: true },
+      { configuration: { configuration_type: "Fixed", base_rate: 8_000, pricing_basis: "unit" } },
+    );
+    expect(await totalAt(edited, 50_000)).toBe(80_000);
   });
 });

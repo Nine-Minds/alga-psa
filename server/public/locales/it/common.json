@@ -2146,6 +2146,10 @@
     "mixed": "Parzialmente attivato",
     "empty": "Nessuna categoria di notifiche email disponibile."
   },
+  "listToolbar": {
+    "filters": "Filtri",
+    "removeFilter": "Rimuovi filtro: {{label}}"
+  },
   "listViews": {
     "columnChooser": {
       "title": "Colonne",
