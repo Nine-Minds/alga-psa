@@ -220,3 +220,110 @@ The failed-contact CSV uses the spreadsheet serializer. The dialog's **Retry fai
 - The follow-up passed 178 surrounding tests, both deterministic timer cases, and all 24 provenance and rendering cases on each of PostgreSQL and Citus. The database cases include visible SVG and raster branding, file-backed provenance and delivery-byte checks.
 - Community and Enterprise Turbopack builds exited zero and generated all 78 static pages using the follow-up executable sources at 4bb20edd7081b6bf3e3e5c0b81d5bc789220ddc1. The emitted bundles contain the opaque quote image references, and both edition workflow guards passed.
 - Core, storage, documents, billing, billing tooling and server typechecks exited zero. Verification used standalone test runners and offline builds.
+
+### Issued download and delivery review
+
+| Finding | Implementation and executable coverage |
+| --- | --- |
+| Invoice downloads (F001, T001) | `downloadClientInvoicePdf` selects the tenant’s published, associated invoice key and returns the verified bytes and document ID. The PostgreSQL and Citus fixture issues a real PDF, adds a newer upload, changes the stored bytes and both MIME records in turn, then changes invoice ownership. An independent historical fixture keeps its stored bytes and never renders. |
+| Quote downloads (F001, T001) | `downloadClientQuotePdf` reads the newest sent generation. Each send has a distinct UUID. The signed copy keeps its decision ID. The database test adds a newer same-name upload, checks the selected bytes, and leaves a historical-looking copy on file while testing invalid MIME, bytes and identity. Portal unit cases still deny draft and other-client quotes. |
+| Invoice mail (F001, T001) | The queued handler and immediate action pass the filing result to `readGeneratedPdfForDelivery`. The handler tests replace the stored bytes, change the storage MIME, remove the file and simulate a filing exception. Each failed attempt sends zero messages and publishes zero documents. Recovery sends the expected bytes once. The database invoice case verifies real file bytes at the same delivery boundary. |
+| Client invoice preview (F003, F011, F014, T005, T012) | `getClientInvoicePreview` runs logo and template resolution in one scope. The real action tests share count, downloaded bytes and expanded output. The same source resolves once, including across document URL aliases, and each serialized inclusion consumes output. Both deadline cases share a signal and prove that expired work cannot start another read. |
+| Browser preview isolation (F006, F009, F017, T010) | `previewPagination.pdf.test.ts` builds the normal preview document, paginates it, and mounts the real `PreviewSheetFrame` in standalone Chromium. The marker runs in the positive control. It stays inert with CSP alone, the sandbox alone, and the production combination. The test checks the actual iframe content, sheet numbering and measured height. `PreviewSheetFrame.test.tsx` retains the structural check. |
+| Filing before delivery (F001, T001) | Both database fixtures capture a readable rendered PDF at association insertion, reject the insertion, and verify that filing rolls back. The sales-order action returns a filing error with zero sends, then files, attaches and publishes one copy on recovery. The invoice handler checks the matching job status, no send or publication on error, and one verified message after retry. |
+
+Historical lookup uses the server’s historical paths and filed names. A missing or unreadable expected file, wrong MIME, failed digest, invalid relevant key, or ambiguous historical association ends the download attempt. A truly absent issued copy can be generated. Pre-provenance files have no independent original digest or cryptographic binding to their initial association. A move, rename, import or reassociation that loses the historical filing signals may require manual review. Retired artifacts with a digest retain the integrity check.
+
+### Filing failure capture in Prepare Human Review
+
+Use a disposable PostgreSQL review tenant and a captured outbound mailbox. The pre-existing guide and recordings cover earlier flows. This repair adds standalone evidence. The UI and mailbox captures below require the running review application.
+
+| Fixture | Initial state and action | Failure and recovery |
+| --- | --- | --- |
+| Invoice | Create one manual invoice for the test client with a deliverable test billing contact. Finalize it. Use a new invoice with no previously issued or filed copy, no earlier delivery and no external delivery owner. Open Billing → Invoicing → Finalized, then **Send email**. Use **Schedule** in **Send invoice email** to exercise the job handler. | In **Job History** (`/msp/jobs`), capture the failed attempt and the message `Failed to process Invoice #<number> for <client>: review fixture: document filing refused`, allowing the database driver’s SQL context around the final phrase. After cleanup, let the pending retry finish or schedule once after the failed job is terminal. On **Send** instead of **Schedule**, the immediate path shows `Failed to send 1 invoice` and records the cause in server logs. Retry via the same dialog. |
+| Sales order | Create and confirm one sales order for the same test client. Use a fresh order with one valid item and no filed confirmation or prior message. In **Sales Orders** (`/msp/inventory/sales-orders`), open the row menu and select **Email confirmation to client…**. Confirm the send. | Capture the toast `The order confirmation PDF could not be filed or verified. No email was sent. Please try again.` and the failure response from `POST /api/inventory/sales-orders/<id>/email-confirmation`. After cleanup, use the same action once. Capture `Confirmation emailed to <recipient>`. |
+
+Install the following temporary trigger **only in the disposable review database**. Set the three `psql` variables to the fixture tenant, invoice ID, and sales-order ID. The trigger runs after the renderer, upload, external-file creation and document insert have succeeded. Its exception rolls back the filing transaction. The service retires the failed upload after rollback.
+
+```sql
+BEGIN;
+CREATE FUNCTION public.render_delivery_review_block() RETURNS trigger
+LANGUAGE plpgsql AS $$
+DECLARE
+  artifact record;
+BEGIN
+  SELECT d.file_id, d.file_size, d.generation_sha256
+    INTO STRICT artifact
+    FROM public.documents d
+    JOIN public.external_files f ON f.tenant = d.tenant AND f.file_id = d.file_id
+    WHERE d.tenant = NEW.tenant AND d.document_id = NEW.document_id;
+  RAISE LOG 'PDF rendered and uploaded before refused filing, file %, bytes %, digest %',
+    artifact.file_id, artifact.file_size, artifact.generation_sha256;
+  RAISE EXCEPTION 'review fixture: document filing refused';
+END;
+$$;
+CREATE TRIGGER render_delivery_review_block
+BEFORE INSERT ON public.document_associations
+FOR EACH ROW
+WHEN (NEW.tenant = :'review_tenant'::uuid AND
+      ((NEW.entity_type = 'invoice' AND NEW.entity_id = :'review_invoice'::uuid) OR
+       (NEW.entity_type = 'sales_order' AND NEW.entity_id = :'review_sales_order'::uuid)))
+EXECUTE FUNCTION public.render_delivery_review_block();
+COMMIT;
+```
+
+- During each failure, capture the database log with the rendered object’s positive byte count and recorded digest. Capture the action or job error, zero associated filed PDFs, and zero matching mailbox messages. The standalone fixtures independently parse the staged PDF before the injected failure.
+- Remove the trigger and function before the successful attempt. The trigger and function use a dedicated name so the cleanup leaves normal database behavior in place.
+
+```sql
+BEGIN;
+DROP TRIGGER render_delivery_review_block ON public.document_associations;
+DROP FUNCTION public.render_delivery_review_block();
+COMMIT;
+```
+
+- On recovery, capture the completed job or successful action, one associated generated document with a populated digest and client visibility, and a readable attachment in the test mailbox. Hash that attachment and compare it with `documents.generation_sha256`. Record the message ID and search the captured mailbox across the failure and recovery window. Require one matching message per fixture after the job queue settles. An explicit resend after success is a new send.
+
+### Standalone verification of the delivery repair
+
+The executable repair is `f176ce47da3bfb266729f1753d8ee686c0ea5ba0`. The subsequent invoice-mail fixture commit `69e6b07ab1ee06f22bb14801c514f94601b8e033` changes tests only. Whole-plan evidence for F001–F019 and T001–T021 remains in the earlier sections. This run concentrated on the affected artifact, preview, and delivery boundaries and their adjacent regressions.
+
+| Run | Result |
+| --- | --- |
+| `npm -w @alga-psa/client-portal test -- client-billing InvoiceDetailsDialog InvoicesTab portalBillingDates` | 100 passed in 15 files. This includes both download actions, seven shared-budget cases and the corrected dialog fixtures using the authorized component payload. |
+| `npm -w @alga-psa/billing test -- previewPagination.pdf PreviewSheetFrame invoiceDownloadFiling invoiceJobActions.copies invoiceJobActions.statusGate generatedDocumentFiling quoteSignedFiling quoteAcceptanceFinalization templateActionValidation templateCss server-render.inlineImages registeredRenderingBoundary pdfGenerationService.ssrf pdfDocumentImages previewSheetScale previewPan` | 159 passed in 23 files. |
+| `npm -w @alga-psa/billing test -- invoiceJobActions.sender invoiceCalendarDate` | 5 passed in the sender suite. The package config excludes the calendar suite, which ran separately below. The immediate send also refuses a changed PDF without calling mail or publication. |
+| `cd server && ../node_modules/.bin/vitest run --project node invoiceEmailHandler.test.ts` | 29 passed, including file integrity, failure and recovery. |
+| `cd server && ../node_modules/.bin/vitest run --project node invoiceCalendarDate.test.ts` | 7 passed through the in-process SMTP sink, including date formatting in delivered invoice emails. |
+| `cd server && ../node_modules/.bin/vitest run --project node invoiceEmailPaymentLinks.journey.integration.test.ts -t 'sends a finalized invoice with a Checkout URL'` | One passed, 24 filtered. Disposable PostgreSQL and an in-process Stripe emulator exercised the actual direct email action. |
+| `npm -w @alga-psa/billing test -- previewPagination.pdf -t 'browser-executable marker' --reporter=verbose --silent=false` | Chrome/156.0.8078.47. One passed, six filtered. The production marker, sandbox-only marker and CSP-only marker were inactive. The unprotected marker ran. Three page sheets displayed with a measured iframe height of 2301 px. The full billing run also exercised the six surrounding pagination assertions. |
+| `cd server && ../node_modules/.bin/vitest run --project node generatedDocumentProvenance.db.test.ts` | 28 passed on PostgreSQL and 28 passed on Citus 12.1. Set `DB_HOST`, `DB_PORT`, `DB_USER_ADMIN` and `DB_PASSWORD_ADMIN` for a disposable-database-capable connection. Set `TEST_DB_BACKEND=citus` for the Citus run, which creates a four-shard test schema. The suite creates and drops its own database on each engine. |
+| `npm -w @alga-psa/core test -- isolatedRendering safeFetch csvParser` | 143 passed in four files. |
+| `npm -w @alga-psa/documents test -- renderHtmlToPng DocumentHandlerRegistry.preview documentPreviewProvenance` | 30 passed in four files. |
+| `node scripts/generate-pseudo-locales.cjs` and `node scripts/validate-translations.cjs` | Exited zero. Locale validation reported zero errors and warnings. |
+| `git diff --check` and `cmp .alga-dev/plan/source-findings.md ee/docs/plans/2026-11-12-security-render-pipeline-hardening/source-findings.md` | Exited zero. The workspace plan was read-only. |
+
+The negative comparisons used private bind mounts to substitute files from `003bbd113865ad0bd8ca2c97966c9f31a78353a9` without modifying the worktree. The three `generatedDocumentProvenance.db.test.ts` portal cases failed with the original portal action. The original client preview action and inlining helpers reproduced seven shared-budget failures. The original `invoiceEmailHandler.ts` completed instead of refusing the changed attachment. The original sales-order action reported a successful send after the filing refusal. With `allow-scripts` added to the test copy of the iframe sandbox, Chrome ran the marker in the sandbox-only control and the regression failed. These comparisons selected only the listed tests.
+
+The live-capture trigger was separately installed and removed in disposable PostgreSQL. It refused both fixture associations, logged the staged file fields, allowed an unrelated association, and allowed both fixture inserts after removal.
+
+The local logs and reproduction scripts are in `/tmp/render-delivery-repair`. The existing guide is `~/.alga-xo/reviews/aba5cc4e-a718-4ce3-8959-da5e61b7f5ff/index.html`. The guide and its prior captures were preserved. Use the filing-failure procedure above for the two new live captures.
+
+### Edition and workspace checks
+
+- `NODE_OPTIONS=--max-old-space-size=12288 npm -w @alga-psa/billing run typecheck` passed, including the tooling test typecheck. `NODE_OPTIONS=--max-old-space-size=12288 npm -w @alga-psa/client-portal run typecheck` passed. `NODE_OPTIONS=--max-old-space-size=16384 npm -w server run typecheck` exited zero after temporary suspension during the Enterprise build to reduce memory contention.
+- `NX_DAEMON=false npx nx build-deps server --parallel=3` completed all 74 tasks, including 11 cache hits.
+- Next.js 16.4.6 Turbopack completed both edition builds and generated 78 static pages on each. The executable sources stayed identical between the build runs and the published repair. The commands below ran inside private mount namespaces. The protected tenant-secrets directory was masked in those mounts. The mounted copy of the Next config turned off build-cache persistence. The Enterprise retry also mounted a private output directory.
+
+```sh
+env USE_PREBUILT=true EDITION=community NEXT_PUBLIC_EDITION=community \
+  NEXT_DIST_DIR=.next/render-delivery-repair-ce NEXT_BUILD_CPUS=1 RAYON_NUM_THREADS=3 TURBO_TASKS_WORKERS=3 \
+  NEXT_TELEMETRY_DISABLED=1 NODE_OPTIONS=--max-old-space-size=8192 npm -w server run build:turbo
+
+env USE_PREBUILT=true EDITION=ee NEXT_PUBLIC_EDITION=enterprise \
+  NEXT_DIST_DIR=.next/render-delivery-repair-ee NEXT_BUILD_CPUS=1 RAYON_NUM_THREADS=3 TURBO_TASKS_WORKERS=3 \
+  NEXT_TELEMETRY_DISABLED=1 NODE_OPTIONS=--max-old-space-size=8192 npm -w server run build:enterprise:turbo
+```
+
+- An optional Community output guard was invoked without its skip-build flag after the successful Community build. It cleared the ignored `server/.next` tree and started its default Webpack build. That extra command and the interrupted Enterprise build were stopped. The Enterprise retry used a private bind-mounted output directory. The successful Community build log remains in `/tmp/render-delivery-repair/final-ce.log`. The completed Enterprise build log is `/tmp/render-delivery-repair/isolated-ee.log`. `node scripts/guard-ee-workflows-next-build.mjs server/.next/render-delivery-repair-ee` passed inside the private output mount.
+- The app container was already running at inspection. The user-level reconciliation timer restarted it after the stop commands. Verification used standalone processes, and no check used the app. The reconciliation timer and app container were stopped before final verification and left stopped for Prepare Human Review. The source configuration, secrets permissions and prior review guide were preserved.

@@ -1,7 +1,7 @@
 [
   {
     "id": "T001",
-    "description": "DB-backed integration: a user-uploaded, client-visible document named exactly like a signed-quote (and invoice and sales-order) artifact and associated to the target is NOT returned by generateAndStore / finalize; the server renders and files a fresh document carrying a generation key, and the uploaded file is never mailed. Also: a document that carries the server-created generation key but has the wrong mime_type, or whose stored content hash does not match the recorded hash, is NOT reused (a fresh keyed document is filed instead); a legacy row with a null key is never reused as a generated artifact. Fails without the fix.",
+    "description": "DB-backed integration: a user-uploaded, client-visible document named exactly like a signed-quote (and invoice and sales-order) artifact and associated to the target is NOT returned by generateAndStore / finalize; the server renders and files a fresh document carrying a generation key, and the uploaded file is never mailed. Also: a document that carries the server-created generation key but has the wrong mime_type, or whose stored content hash does not match the recorded hash, is NOT reused (a fresh keyed document is filed instead); a legacy row with a null key is never reused as a generated artifact. Fails without the fix. The actual client actions also verify issued invoices and sent quotes, exercise historical downloads, and refuse corrupt candidates. Invoice and sales-order delivery checks cover verification, filing failures and recovery.",
     "implemented": true,
     "featureIds": [
       "F001"
@@ -85,7 +85,7 @@
   },
   {
     "id": "T010",
-    "description": "Component test: PreviewSheetFrame renders its iframe with sandbox lacking allow-scripts and the preview HTML contains the CSP meta; injected script payload in a template does not execute in a JSDOM/Playwright preview; frame height measurement still works.",
+    "description": "Component test: PreviewSheetFrame renders its iframe with sandbox lacking allow-scripts and the preview HTML contains the CSP meta; injected script payload in a template does not execute in a JSDOM/Playwright preview; frame height measurement still works. The standalone Chromium pagination suite mounts the production component and checks a positive execution control, independent sandbox and CSP controls, page contents and measured frame height.",
     "implemented": true,
     "featureIds": [
       "F006",
@@ -104,7 +104,7 @@
   },
   {
     "id": "T012",
-    "description": "Unit: resolveRemoteAssets with N unique URLs enforces the count cap, aggregate byte cap (charged before base64) and total deadline with a stubbed slow/large fetchAsset; later assets become placeholders; peak retained bytes stay under budget; markdown/BlockNote document with hundreds of image URLs completes within the deadline. Same budgets are asserted on the PNG path in T018.",
+    "description": "Unit: resolveRemoteAssets with N unique URLs enforces the count cap, aggregate byte cap (charged before base64) and total deadline with a stubbed slow/large fetchAsset; later assets become placeholders; peak retained bytes stay under budget; markdown/BlockNote document with hundreds of image URLs completes within the deadline. Same budgets are asserted on the PNG path in T018. The client invoice preview action also shares limits across the tenant logo and template image sources and charges repeated serialized output against the same budget.",
     "implemented": true,
     "featureIds": [
       "F011",

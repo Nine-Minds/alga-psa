@@ -115,6 +115,14 @@ The migration and the view-model change are therefore not independently releasab
 - Budget limits could truncate a legitimate document with many images; placeholders are visible and limits are constants easy to tune.
 - Integration tests that mock `browserPoolService` must keep working or be updated.
 
+### Issued download and delivery compatibility
+
+The portal returns the PDF bytes it reads and verifies. Invoice downloads select a published invoice artifact. The quote download selects the newest filed sent variant, whose key ends in a server-generated UUID. The signed copy keeps its decision-bound key and separate delivery path.
+
+Historical download candidates require a visible entity association, the historical filing folder and names, and the PDF service’s tenant storage path on both document and external-file records. Ambiguous file aliases and competing billing associations fail closed. When a retired key leaves a recorded digest, the download still checks it. The historical PDF signature and MIME checks establish format. An original content digest is unavailable for files issued before provenance was recorded. Ordinary uploads use a different object namespace.
+
+Invoice email and sales-order confirmation email check the PDF attachment digest using the filing result. Sales-order confirmation can be retried after a failed filing without sending a message on the failed attempt. The sales-order download retains its unfiled render fallback. The client invoice preview uses one resolver for the tenant logo and literal template images.
+
 ## Acceptance criteria (definition of done)
 
 1. For each of the twelve findings, `features.json` has `implemented: true` only with either a failing-without-the-fix regression test (listed in `tests.json` and passing) or recorded refutation evidence (file:line) in `SCRATCHPAD.md`. `verifyFirst` features are explicitly re-confirmed.
