@@ -30,6 +30,8 @@ vi.mock('@alga-psa/db', () => ({
   tenantDb: () => ({
     table: () => ({
       where() { return this; },
+      forUpdate() { return this; },
+      pluck: async () => [],
       first: async () => ({ project_id: 'P1' }),
       select: async () => [],
     }),
@@ -39,6 +41,8 @@ vi.mock('@alga-psa/db', () => ({
 vi.mock('../../../core/src/server/deletion/deletionValidation', () => ({
   validateDeletion: (...args: unknown[]) => state.deletionValidator(...args),
 }));
+
+vi.mock('../lib/projectDeletionFootprint', () => ({ resolveProjectDeletionEffects: async () => [] }));
 
 vi.mock('@alga-psa/core/server', async () => {
   const { deleteEntityWithValidation } = await import('../../../core/src/server/deletion/deletionActions');

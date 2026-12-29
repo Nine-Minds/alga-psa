@@ -76,6 +76,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     });
   } catch (error) {
     if (error instanceof AuthenticationError) return json(401, { error: 'Not authenticated.' });
+    console.error('Error generating staging manifest:', error);
     return json(500, { error: 'Failed to generate the manifest.' });
   }
 }

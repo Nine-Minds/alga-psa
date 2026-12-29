@@ -52,6 +52,9 @@ function permissionActionFor(entityType: string): string {
 
 type RecordDeletionGate = (trx: Knex.Transaction, tenant: string, user: IUserWithRoles, id: string) => Promise<boolean>;
 
+/** What the ticket gate throws to refuse. The project gate returns false instead. */
+const EXPECTED_GATE_REFUSALS = ['Ticket not found', 'Permission denied: Cannot access ticket'];
+
 const recordDeletionGates: Partial<Record<string, RecordDeletionGate>> = {
   ticket: async (trx, tenant, user, ticketId) => {
     await authorizeTicketRecordAccessConcealed({ trx, tenant, user, ticketId, action: 'delete' });
@@ -137,7 +140,11 @@ export async function preCheckDeletion(
         if (!await gate(trx, tenant, user as IUserWithRoles, entityId)) {
           return buildPermissionDenied(`You don't have permission to delete ${entityType} records.`);
         }
-      } catch {
+      } catch (error) {
+        // Still fail closed, with no dependency metadata. Anything but a refusal is a fault worth seeing.
+        if (!(error instanceof Error) || !EXPECTED_GATE_REFUSALS.includes(error.message)) {
+          console.error(`[preCheckDeletion] ${entityType} record check failed:`, error);
+        }
         return buildPermissionDenied(`You don't have permission to delete ${entityType} records.`);
       }
     }

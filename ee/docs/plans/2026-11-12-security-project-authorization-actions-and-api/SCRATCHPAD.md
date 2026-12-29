@@ -627,3 +627,111 @@ This round started at `5a2bc6c24a`.
 - `updateTaskWithDecisions` returns 403 when a write would replace non-null stored `description_rich_text` that the admitting decisions hide. The field stays out of the controller's `submittedFields`, so an edit of a task with no stored editor content still saves.
 
 The six PostgreSQL suites passed 373 cases, the 362 above plus 11. The mutation suite has 142 and passed five further runs in a row. With the two source fixes removed, six new cases failed: both description refusals, both moved-task rechecks and both original-fault cases. The other new cases are controls for behaviour that already held. The projects package passed 1,287, the project REST server unit files 804, and the projects typecheck and build and the server typecheck passed. The standalone CE Turbopack build and live app checks were not run.
+
+## Four authorization gaps closed by class
+
+This round started at `3dea9685ab`.
+
+Decisions:
+
+- Checklist rows go through `lib/projectChecklistProjection.ts` on every read. Nesting them in a task row is not enough.
+- Row locks live in `lib/projectLocks.ts`: projects, phases, tasks, child rows, sorted within a level. Read a relationship again under the project lock before writing from it.
+- Only `Project not found`, `Permission denied` and `Permission denied:` errors are concealed (`lib/projectAccessDenial.ts`).
+- Comment writes and reactions now lock the project, phase and task. Co-managed admission takes its lifecycle lock after these.
+- Staging takes the project lock `FOR SHARE` before checking that a task belongs to it.
+- A task form that was shown no checklist leaves the stored one alone.
+- Source-text contracts that named moved helpers were updated. Two assertions about the removed `resolveProjectIdForTaskResourceAssignment` were dropped (its name, and its `task_resources as tr` query). Unit mocks gained the new query methods.
+
+Results: six PostgreSQL suites 442 (373 plus 69 new); mutation suite 211, three runs in a row; `staging.db.test.ts` 28; projects 1,290; auth `preCheckDeletion` and `rbac` 15; nine server unit files including the ticket test 403; 30 server unit files that reference the changed server code, plus the write entry-point contract, 646; four integration files 47; `test:nx` 19; typecheck and build for projects, auth and inventory; server typecheck. With the source changes stashed and the tests kept, 41 of the 69 new database cases and both new unit cases failed. The other new cases are controls. Live app checks and the production build were not run.
+
+### Audit
+
+Search commands (run from the repository root):
+
+```sh
+# 1. checklist reads
+rg -n "task_checklist_items|getChecklistItems|getAllTaskChecklistItems" packages/*/src server/src shared -g '!*.test.*'
+# 2. catch blocks on the project surface
+rg -n "catch\s*(\(\w*(: *\w+)?\))?\s*\{|\.catch\(" packages/projects/src packages/auth/src/lib/preCheckDeletion.ts server/src/lib/api/services/ProjectService.ts server/src/lib/api/controllers/ApiProjectController.ts server/src/app/api/projects -g '!*.test.*'
+# 3. task, phase and project ownership writers
+rg -n "assertProjectActionAllowed|assertProjectMutationAllowed|lockTaskInPhase|lockTaskOwners|assertTaskInProject|withTaskCommentAccess" packages/*/src server/src/lib/api -g '!*.test.*'
+# 4. project row locks
+rg -nU "'projects'[\s\S]{0,200}?\.for(Update|Share)\(|lockProjects" packages/*/src server/src/lib shared -g '!*.test.*'
+```
+
+In the tables, "waiting X" and similar quoted names are cases in `projectMutationRedaction.db.test.ts`. Paths are under `packages/projects/src` unless they start with another package or `server/`.
+
+#### 1. Checklist redaction
+
+| File | Function | Outcome | Evidence |
+| --- | --- | --- | --- |
+| actions/projectTaskActions.ts | `getTaskChecklistItems` | already correct | The reference policy, now in `lib/projectChecklistProjection.ts`; its cases pass before and after |
+| actions/projectTaskActions.ts | `getTasksForPhase`, `getAllProjectTasksForListView`, `getProjectTaskData`, `getTaskWithDetails` | fixed | Hidden-relation and hidden-field cases failed before |
+| actions/projectActions.ts | `getProjectDetails` | fixed | Same; the nested task projection ignores `task_checklist_items.*` |
+| actions/projectTaskExportActions.ts | `exportProjectTasksToCSV` | fixed | Progress counted hidden rows and hidden `completed`; both cases failed before |
+| actions/projectTaskActions.ts | `duplicateTaskToPhase` | fixed | Copied a checklist the caller could not read; a hidden item field was already refused by the write guard |
+| actions/projectTaskActions.ts | `addChecklistItemToTask`, `updateChecklistItem` responses | fixed | Response cases failed before |
+| actions/projectTaskActions.ts | `updateTaskWithChecklist` | fixed | With reads now hiding items, the form's empty list would have deleted them. It is now ignored, and a non-empty replacement is refused |
+| server/src/lib/api | REST checklist list, create and update responses | already correct | Reprojected with the checklist source in `ApiProjectController` |
+| actions/projectTemplateActions.ts | `createTemplateFromProject` | already correct | `policy.project` per item |
+| packages/scheduling `projectTaskLookupActions.ts` | `getSchedulingProjectTaskById` | **out of scope, open** | Returns a task and its checklist with no project authorization at all. It is used by the dispatch work item drawer. It needs its own decision on the scheduling permission model |
+| packages/client-portal `client-project-details.ts` | `getClientProjectTasks` | out of scope | Separate portal model: client user, project read permission, portal visibility filter, `show_tasks`, `visible_task_fields`. Bundle field redactions are not applied |
+| server `webhookProjectPayload.ts`, shared workflow `businessOperations/projects.ts` | checklist rows | out of scope | System payloads and workflow actions, not this read surface |
+
+#### 2. No swallowed faults
+
+| File | Function | Outcome | Evidence |
+| --- | --- | --- | --- |
+| actions/projectActions.ts | `deleteProject` authorization and error message | fixed | A rule-lookup fault was reported as `Project not found`; two cases failed before |
+| packages/auth `preCheckDeletion.ts` | record gate | fixed | Logs the original error, returns the same denial; failed before |
+| server `ApiProjectController.ts` | material operation gate | fixed | A fault returned 403, now 500; failed before |
+| server `ProjectService.ts` | `assertSubmittedFieldsWritable` | fixed | Only `Permission denied` becomes `ForbiddenError`. No test: the guard is a pure function with no fault to inject |
+| lib/taskComments/taskCommentCollaboration.ts | co-managed admission | fixed | Unit case failed before |
+| actions/projectTaskCommentActions.ts | co-managed board counts | fixed | Unit case failed before |
+| actions/projectTaskActions.ts, projectTaskExportActions.ts | task tag load `.catch` | fixed (now logged) | Code |
+| server `api/projects/route.ts`, staging manifest route, `templateRouteErrors.ts` | 500 responses | fixed (now logged) | Code |
+| actions/projectTaskActions.ts | `bulkAddTagsToTasks` | already correct | `isProjectAccessDenial`, now in `lib/projectAccessDenial.ts` |
+| actions/projectActions.ts, template, status and reference-data actions; `ApiProjectController`, `ProjectService`, `taskCommentAuthorization` other catches | | already correct | They rethrow unexpected errors, or log them before a fallback |
+| models, ordering utilities, list view adapter, rich text, ticket mapping, `createProject` status lookup, database error-code mappers | | not authorization catches | Unchanged |
+
+#### 3. Ownership recheck after the lock
+
+| File | Function | Outcome | Evidence |
+| --- | --- | --- | --- |
+| actions/projectTaskActions.ts | `addTaskResourceAction`, `addTaskResourcesAction`, `removeTaskResourceAction` | fixed | "waiting add / bulk add / remove resource" failed before |
+| actions/projectTaskActions.ts | `addTicketLinkInTransaction` (also called by tickets) | already correct, now locks phase and task | "waiting link ticket" passes before and after |
+| actions/projectTaskActions.ts | `setTicketLinkBillingAction`, `deleteTaskTicketLinkAction`, `deleteTaskTicketLinksByTicketIdAction` | fixed | "waiting link billing / unlink ticket / unlink ticket everywhere" |
+| actions/projectTaskActions.ts | `addTaskDependency`, `removeTaskDependency`, `updateTaskDependency` | fixed | "waiting add / remove / update dependency" |
+| actions/projectTaskActions.ts | `reorderTasksInStatus`, order-key cleanup | fixed (shared lock helpers; cleanup locks the phase) | Existing "waiting batch reorder" cases |
+| lib/projectTaskWriteAuthorization.ts | `assertTaskEditAllowed` (used by user activities) | fixed | "waiting edit guard" |
+| actions/inboundActions.ts | status update by external ID | fixed | "waiting inbound status" |
+| lib/taskComments/taskCommentAuthorization.ts | comment create, update, delete, react | fixed; these took no project lock | "waiting comment" |
+| server `ProjectService.ts` | `createTicketLink` | fixed; it has **no authorization** and no production caller | "waiting REST link ticket" |
+| packages/inventory `staging.ts`, `stagingContainers.ts` | `assertTaskInProject`, `updateContainer` | fixed (project share lock) | "waiting staging box" |
+| actions/projectTaskActions.ts | edit, add, status, checklist writes, delete, team, move, duplicate, reorder, bulk tags | already correct | Existing contention cases and code |
+| actions/projectActions.ts, projectTaskStatusActions.ts, server `ProjectService.ts` | phase, structure, status-mapping and task writers | already correct | A phase never changes project; structure and REST writers resolve under the lock |
+| lib/recordsImport | row writer | already correct, no project lock | Creates new tasks only, in a phase whose project cannot change |
+| actions/projectTaskCommentAttachmentDraftActions.ts, description uploads | draft rows | out of scope | Write only the session's own draft rows; draft discard has no project authorization |
+
+#### 4. Sorted project locks
+
+| File | Function | Outcome | Evidence |
+| --- | --- | --- | --- |
+| actions/projectActions.ts | `deleteProject` | fixed: target, dependency and foreign-key effect projects are locked in one sorted pass before the first locking check; a project that appears afterwards aborts the deletion | Both "cannot deadlock" cases and "appears after resolution" failed before |
+| actions/projectActions.ts | `updateProjectStatus` | fixed | "shared status update" failed before |
+| actions/projectActions.ts | `deleteProjectStatus` | already correct | Its first deletion check locks every mapped project in order; "shared status delete" passes before and after. A project that maps the status during the locks could still be locked late; not changed |
+| actions/projectActions.ts | `deletePhase` (`assertProjectDeletionAllowed`) | already correct | Sorts before locking |
+| actions/projectTaskActions.ts | move, duplicate, dependency, ticket-link, bulk tags | already correct | Sorted |
+| server `ProjectService.ts` | `bulkUpdateProjects` | already correct | `ORDER BY project_id FOR UPDATE` |
+| packages/co-managed | seat admission and project lookups | already correct | Sorted or single project |
+| actions/projectActions.ts `updateProject`, `ProjectService` `update` and `delete` | | single project | |
+
+#### Open gaps
+
+- `getSchedulingProjectTaskById` has no project authorization (table 1).
+- `ProjectService.delete` locks only its own project. The model removes dependencies that reach other projects without locking or authorizing them. REST deletion policy is unchanged.
+- The child write guard does not block the whole-relation redactions `task_checklist_items`, `checklist_items`, `checklist_items.*`, `project_tasks.checklist_items` or `project_tasks.task_id`, so REST checklist writes accept them.
+- Other relations in the same reads are not fully redacted: resources and tags are returned raw, ticket links only get the ticket restriction, dependencies are partly projected, and move, duplicate and add-task responses return the raw task row.
+- `createTicketLink` has no authorization.
+- Project creation does not check field redactions.
+- The app's forms are stricter than REST when a field is hidden.

@@ -75,16 +75,13 @@ import {
   buildProjectTaskDependencyUnblockedPayload,
   buildProjectTaskAdditionalAgentAssignedPayload,
 } from '@alga-psa/workflow-streams';
-import { assertProjectActionAllowed, assertProjectReadAllowed, createProjectReadAuthorizer } from '../lib/projectReadAuthorization';
+import { decideProjectResponseProjection, assertProjectActionAllowed, assertProjectReadAllowed, createProjectReadAuthorizer } from '../lib/projectReadAuthorization';
 import { isRecordFieldHidden } from '@alga-psa/authorization/recordProjection';
 import { projectFamilyRow, projectFamilyRows } from '../lib/projectFamilyProjection';
-import {
-    createRecordProjectionPolicy,
-    PROJECT_RECORD_SOURCE,
-    PROJECT_TASK_CHECKLIST_ITEM_SOURCE,
-    PROJECT_TASK_RECORD_SOURCE,
-} from '@alga-psa/authorization/recordProjectionDescriptors';
 import { assertProjectChildFieldsWritable, isProjectChildFieldRedacted, isProjectFieldRedacted, isWholeProjectRedacted } from '../lib/projectReadProjection';
+import { isProjectAccessDenial } from '../lib/projectAccessDenial';
+import { lockTaskInPhase, lockTaskOwners, lockTaskPhases, sortedIds } from '../lib/projectLocks';
+import { projectChecklistItems, projectChecklistItemsByTask } from '../lib/projectChecklistProjection';
 import { assertGovernedTaskFieldsWritable, assertTaskAssigneesInActorProjection, assertTaskWritePermission } from '../lib/projectTaskWriteAuthorization';
 import { assertResourceOperationOpen } from '@alga-psa/authorization/recordCreateAuthorization';
 import {
@@ -124,6 +121,7 @@ const EXPECTED_PROJECT_TASK_ERROR_PREFIXES = [
     'Task not found',
     'Task reorder neighbor must belong to the same phase and status',
     'Team lead not found',
+    'Ticket links changed while resolving deletion',
     'Team not found',
 ];
 
@@ -612,10 +610,41 @@ async function assertProjectMutationAllowed(
     }
 }
 
-/** The refusals a project authorization decision or tag target check raises. Anything else is a fault. */
-function isProjectAccessDenial(error: unknown): boolean {
-    return error instanceof Error
-        && (error.message === 'Project not found' || error.message.startsWith('Permission denied:'));
+/** A written checklist item as the caller may read it. Gates nothing: the write is already authorized. */
+async function projectChecklistResponse(
+    trx: Knex.Transaction,
+    tenant: string,
+    user: IUserWithRoles,
+    projectId: string,
+    item: ITaskChecklistItem,
+): Promise<ITaskChecklistItem> {
+    const project = await ProjectModel.getById(trx, tenant, projectId);
+    if (!project) throw new Error('Project not found');
+    const { redactedFields } = await decideProjectResponseProjection(trx, tenant, user, project);
+    return projectChecklistItems([item], redactedFields)[0] ?? ({} as ITaskChecklistItem);
+}
+
+/**
+ * The task form replaces the whole checklist with what it was shown. Where the caller's read decision hides
+ * every item, an empty replacement leaves the checklist alone and any other is refused. Hidden item fields
+ * need nothing here: the write guard refuses the save.
+ */
+async function preserveUnreadableChecklist<T>(
+    trx: Knex.Transaction,
+    tenant: string,
+    user: IUserWithRoles,
+    projectId: string,
+    taskId: string,
+    submitted: T[],
+): Promise<T[] | undefined> {
+    const stored = await ProjectTaskModel.getChecklistItems(trx, tenant, taskId);
+    if (stored.length === 0) return submitted;
+    const project = await ProjectModel.getById(trx, tenant, projectId);
+    if (!project) throw new Error('Project not found');
+    const { redactedFields } = await decideProjectResponseProjection(trx, tenant, user, project);
+    if (projectChecklistItems(stored, redactedFields).length > 0) return submitted;
+    if (submitted.length === 0) return undefined;
+    throw new Error('Permission denied: Cannot update redacted project field');
 }
 
 async function getTenantTask(
@@ -661,24 +690,22 @@ async function resolveTaskOwner(trx: Knex.Transaction, tenant: string, taskId: s
     return { taskId: task.task_id, phaseId: task.phase_id, projectId };
 }
 
-/** Call after authorizing every owning project, before taking task locks. */
-async function lockTaskPhases(
+/** Locks a dependency's tasks, then the row itself, which must still join those two tasks. */
+async function lockDependency(
     trx: Knex.Transaction,
     tenant: string,
-    phases: readonly { phaseId: string; projectId: string }[],
+    dependency: { dependency_id: string; predecessor_task_id: string; successor_task_id: string },
+    owners: Awaited<ReturnType<typeof resolveTaskOwner>>[],
 ): Promise<void> {
-    for (const { phaseId, projectId } of [...phases].sort((a, b) => a.phaseId.localeCompare(b.phaseId))) {
-        const phase = await tenantScopedTable(trx, 'project_phases', tenant)
-            .where({ phase_id: phaseId, project_id: projectId })
-            .forUpdate().first('phase_id');
-        if (!phase) throw new Error('Project phase not found');
-    }
-}
-
-async function lockTaskInPhase(trx: Knex.Transaction, tenant: string, taskId: string, phaseId: string) {
-    const task = await ProjectTaskModel.getTaskById(trx, tenant, taskId, true, phaseId);
-    if (!task || task.phase_id !== phaseId) throw new Error('Task not found');
-    return task;
+    await lockTaskOwners(trx, tenant, owners);
+    const locked = await tenantScopedTable(trx, 'project_task_dependencies', tenant)
+        .where({
+            dependency_id: dependency.dependency_id,
+            predecessor_task_id: dependency.predecessor_task_id,
+            successor_task_id: dependency.successor_task_id,
+        })
+        .forUpdate().first('dependency_id');
+    if (!locked) throw new Error('Dependency not found');
 }
 
 async function resolveProjectIdForTask(
@@ -690,22 +717,6 @@ async function resolveProjectIdForTask(
     tenantDb(trx, tenant).tenantJoin(query, 'project_phases as pp', 'pt.phase_id', 'pp.phase_id');
     const row = await query
         .where({ 'pt.task_id': taskId })
-        .first<{ project_id: string }>('pp.project_id');
-
-    return row?.project_id ?? null;
-}
-
-async function resolveProjectIdForTaskResourceAssignment(
-    trx: Knex.Transaction,
-    tenant: string,
-    assignmentId: string
-): Promise<string | null> {
-    const query = tenantScopedTable(trx, 'task_resources as tr', tenant);
-    const db = tenantDb(trx, tenant);
-    db.tenantJoin(query, 'project_tasks as pt', 'tr.task_id', 'pt.task_id');
-    db.tenantJoin(query, 'project_phases as pp', 'pt.phase_id', 'pp.phase_id');
-    const row = await query
-        .where({ 'tr.assignment_id': assignmentId })
         .first<{ project_id: string }>('pp.project_id');
 
     return row?.project_id ?? null;
@@ -771,9 +782,14 @@ export const updateTaskWithChecklist = withAuth(async (
             }
             const { checklist_items, phase_id: _phase, order_key: _order, tenant: _tenant, ...taskUpdateData } = taskData;
             const validatedTaskData = validateData(updateTaskSchema, taskUpdateData);
-            const validatedChecklistItems = checklist_items === undefined
+            let validatedChecklistItems = checklist_items === undefined
                 ? undefined
                 : validateArray(saveChecklistItemSchema, checklist_items);
+            if (validatedChecklistItems !== undefined && redactions.length > 0) {
+                validatedChecklistItems = await preserveUnreadableChecklist(
+                    trx, tenant, user as IUserWithRoles, projectId, taskId, validatedChecklistItems,
+                );
+            }
             const existingChecklistItems = validatedChecklistItems === undefined
                 ? []
                 : await ProjectTaskModel.getChecklistItems(trx, tenant, taskId);
@@ -975,7 +991,7 @@ export const addChecklistItemToTask = withAuth(async (
             await lockTaskPhases(trx, tenant, [{ phaseId: task.phase_id, projectId }]);
             await lockTaskInPhase(trx, tenant, taskId, task.phase_id);
             const [item] = await addProjectTaskChecklistItems(trx, tenant, taskActor(user), { taskId, items: [validatedData] });
-            return item;
+            return projectChecklistResponse(trx, tenant, user as IUserWithRoles, projectId, item);
         });
     } catch (error) {
         const expected = projectTaskActionErrorFrom(error);
@@ -1015,11 +1031,12 @@ export const updateChecklistItem = withAuth(async (
                 .where({ checklist_item_id: checklistItemId, task_id: source.task_id })
                 .forUpdate().first('checklist_item_id');
             if (!lockedItem) throw new Error('Checklist item not found');
-            return await updateProjectTaskChecklistItem(trx, tenant, taskActor(user), {
+            const updatedItem = await updateProjectTaskChecklistItem(trx, tenant, taskActor(user), {
                 taskId: source.task_id,
                 itemId: checklistItemId,
                 patch: validatedData,
             });
+            return projectChecklistResponse(trx, tenant, user as IUserWithRoles, projectId, updatedItem);
         });
     } catch (error) {
         const expected = projectTaskActionErrorFrom(error);
@@ -1080,17 +1097,7 @@ export const getTaskChecklistItems = withAuth(async (
                 throw new Error('Project not found for task');
             }
             const { redactedFields } = await assertProjectActionAllowed(trx, tenant, user as IUserWithRoles, projectId, 'read');
-            const policy = createRecordProjectionPolicy(redactedFields, PROJECT_RECORD_SOURCE);
-            if (!policy.readable('task_id', PROJECT_TASK_RECORD_SOURCE) ||
-                !policy.readable('checklist_item_id', PROJECT_TASK_CHECKLIST_ITEM_SOURCE)) {
-                return [];
-            }
-
-            const items = await ProjectTaskModel.getChecklistItems(trx, tenant, taskId);
-            return items.flatMap((item) => {
-                const readable = policy.project(item, PROJECT_TASK_CHECKLIST_ITEM_SOURCE);
-                return readable ? [readable as ITaskChecklistItem] : [];
-            });
+            return projectChecklistItems(await ProjectTaskModel.getChecklistItems(trx, tenant, taskId), redactedFields);
         });
     } catch (error) {
         const expected = projectTaskActionErrorFrom(error);
@@ -1180,8 +1187,10 @@ export async function addTicketLinkInTransaction(
     await assertProjectMutationAllowed(trx, tenant, user, projectId, [
         { resource: 'project_ticket_links', fields: ['project_id', 'phase_id', 'task_id', 'ticket_id', 'bill_under_project'] },
     ]);
+    await lockTaskPhases(trx, tenant, [{ phaseId, projectId }]);
     if (taskId) {
-        const task = await getTenantTask(trx, tenant, taskId);
+        const task = await tenantScopedTable(trx, 'project_tasks', tenant)
+            .where({ task_id: taskId }).forUpdate().first('phase_id');
         if (!task || task.phase_id !== phaseId) {
             throw new Error('Task not found in requested project phase');
         }
@@ -1255,6 +1264,19 @@ export const setTicketLinkBillingAction = withAuth(async (
             await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, affectedProjectIds, [
                 { resource: 'project_ticket_links', fields: ['bill_under_project'] },
             ]);
+            if (link.phase_id) await lockTaskPhases(trx, tenant, [{ phaseId: link.phase_id, projectId }]);
+            if (link.task_id) {
+                const task = await tenantScopedTable(trx, 'project_tasks', tenant)
+                    .where({ task_id: link.task_id }).forUpdate().first('phase_id');
+                if (!task || (link.phase_id && task.phase_id !== link.phase_id)
+                    || await resolveProjectIdForPhase(trx, tenant, task.phase_id) !== projectId) {
+                    throw new Error('Task not found for task ticket link');
+                }
+            }
+            const lockedLink = await tenantScopedTable(trx, 'project_ticket_links', tenant)
+                .where({ link_id: linkId, project_id: projectId, phase_id: link.phase_id, task_id: link.task_id })
+                .forUpdate().first('link_id');
+            if (!lockedLink) throw new Error('Task not found for task ticket link');
             await ProjectTaskModel.setTicketLinkBilling(trx, tenant, linkId, billUnderProject);
         });
     } catch (error) {
@@ -1416,7 +1438,10 @@ export const getTasksForPhase = withAuth(async (
                         .orderBy('order_number')
                     : [],
                 taskIds.length > 0
-                    ? findTagsByEntityIds(taskIds, 'project_task').catch(() => [])
+                    ? findTagsByEntityIds(taskIds, 'project_task').catch((error) => {
+                        console.error('Failed to load project task tags:', error);
+                        return [];
+                    })
                 : [],
                 // Fetch dependencies where task is the successor (predecessors of task)
                 taskIds.length > 0
@@ -1454,7 +1479,7 @@ export const getTasksForPhase = withAuth(async (
             // Convert arrays to maps
             const ticketLinks: { [taskId: string]: IProjectTicketLinkWithDetails[] } = {};
             const taskResources: { [taskId: string]: any[] } = {};
-            const checklistItems: { [taskId: string]: ITaskChecklistItem[] } = {};
+            const checklistItems = projectChecklistItemsByTask<ITaskChecklistItem>(checklistItemsArray, redactions);
             const taskTags: Record<string, ITag[]> = {};
             const taskDependencies: { [taskId: string]: { predecessors: IProjectTaskDependency[]; successors: IProjectTaskDependency[] } } = {};
 
@@ -1473,15 +1498,6 @@ export const getTasksForPhase = withAuth(async (
                         taskResources[resource.task_id] = [];
                     }
                     taskResources[resource.task_id].push(resource);
-                }
-            }
-
-            for (const item of checklistItemsArray) {
-                if (item.task_id) {
-                    if (!checklistItems[item.task_id]) {
-                        checklistItems[item.task_id] = [];
-                    }
-                    checklistItems[item.task_id].push(item);
                 }
             }
 
@@ -1553,15 +1569,13 @@ export const addTaskResourceAction = withAuth(async (
         await withTransaction(db, async (trx: Knex.Transaction) => {
             const { publishWorkflowEvent } = projectEventsAfterCommit(trx);
             await assertTaskWritePermission(trx, tenant, user);
-            const projectId = await resolveProjectIdForTask(trx, tenant, taskId);
-            if (!projectId) {
-                throw new Error('Project not found for task');
-            }
-            const access = await assertProjectActionAllowed(trx, tenant, user as IUserWithRoles, projectId, 'update');
+            const owner = await resolveTaskOwner(trx, tenant, taskId);
+            const access = await assertProjectActionAllowed(trx, tenant, user as IUserWithRoles, owner.projectId, 'update');
             assertProjectChildFieldsWritable(access.redactedFields, 'task_resources', [
                 'tenant', 'assignment_id', 'task_id', 'assigned_to', 'additional_user_id', 'role', 'created_at', 'updated_at',
             ]);
             await assertTaskAssigneesInActorProjection(trx, tenant, user, [userId], access);
+            await lockTaskOwners(trx, tenant, [owner]);
             await ProjectTaskModel.addTaskResource(trx, tenant, taskId, userId, role);
 
             // When adding additional resource, publish task additional agent assigned event
@@ -1611,22 +1625,16 @@ export const addTaskResourcesAction = withAuth(async (
         const {knex: db} = await createTenantKnex();
         const { resources, added, projectId, primaryAgentId } = await withTransaction(db, async (trx: Knex.Transaction) => {
             await assertTaskWritePermission(trx, tenant, user);
-            const projectId = await resolveProjectIdForTask(trx, tenant, taskId);
-            if (!projectId) {
-                throw new Error('Project not found for task');
-            }
+            const owner = await resolveTaskOwner(trx, tenant, taskId);
+            const { projectId } = owner;
             const access = await assertProjectActionAllowed(trx, tenant, user as IUserWithRoles, projectId, 'update');
             assertProjectChildFieldsWritable(access.redactedFields, 'task_resources', [
                 'tenant', 'assignment_id', 'task_id', 'assigned_to', 'additional_user_id', 'role', 'created_at', 'updated_at',
             ]);
             await assertTaskAssigneesInActorProjection(trx, tenant, user, userIds, access);
 
-            const task = await tenantScopedTable(trx, 'project_tasks', tenant)
-                .where({ task_id: taskId })
-                .first();
-            if (!task) {
-                throw new Error('Task not found');
-            }
+            await lockTaskPhases(trx, tenant, [owner]);
+            const task = await lockTaskInPhase(trx, tenant, owner.taskId, owner.phaseId);
 
             const wanted = Array.from(new Set(userIds.filter(Boolean)));
             const existing = await tenantScopedTable(trx, 'task_resources', tenant)
@@ -1866,13 +1874,20 @@ export const removeTaskResourceAction = withAuth(async (
         const {knex: db} = await createTenantKnex();
         await withTransaction(db, async (trx: Knex.Transaction) => {
             await checkPermission(user, 'project', 'update', trx);
-            const projectId = await resolveProjectIdForTaskResourceAssignment(trx, tenant, assignmentId);
-            if (!projectId) {
+            const assignment = await tenantScopedTable(trx, 'task_resources', tenant)
+                .where({ assignment_id: assignmentId }).first('task_id');
+            if (!assignment) {
                 throw new Error('Project not found for task resource assignment');
             }
-            await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, [projectId], [
+            const owner = await resolveTaskOwner(trx, tenant, assignment.task_id);
+            await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, [owner.projectId], [
                 { resource: 'task_resources', fields: ['tenant', 'assignment_id', 'task_id', 'assigned_to', 'additional_user_id', 'role', 'created_at', 'updated_at'] },
             ]);
+            await lockTaskOwners(trx, tenant, [owner]);
+            const lockedAssignment = await tenantScopedTable(trx, 'task_resources', tenant)
+                .where({ assignment_id: assignmentId, task_id: owner.taskId })
+                .forUpdate().first('assignment_id');
+            if (!lockedAssignment) throw new Error('Task not found');
             await ProjectTaskModel.removeTaskResource(trx, tenant, assignmentId);
         });
     } catch (error) {
@@ -1929,6 +1944,10 @@ export const deleteTaskTicketLinkAction = withAuth(async (
             await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, [projectId], [
                 { resource: 'project_ticket_links', fields: ['project_id', 'phase_id', 'task_id', 'ticket_id', 'bill_under_project'] },
             ]);
+            // A task moved to another project takes its links with it while the project lock is awaited.
+            const lockedLink = await tenantScopedTable(trx, 'project_ticket_links', tenant)
+                .where({ link_id: linkId, project_id: projectId }).forUpdate().first('link_id');
+            if (!lockedLink) throw new Error('Task not found for task ticket link');
             await ProjectTaskModel.deleteTaskTicketLink(trx, tenant, linkId);
         });
     } catch (error) {
@@ -1957,7 +1976,15 @@ export const deleteTaskTicketLinksByTicketIdAction = withAuth(async (
                     { resource: 'project_ticket_links', fields: ['project_id', 'phase_id', 'task_id', 'ticket_id', 'bill_under_project'] },
                 ]);
             }
-            await ProjectTaskModel.deleteTaskTicketLinksByTicketId(trx, tenant, ticketId);
+            // Delete only the links covered by the locked projects; one that appeared elsewhere aborts the request.
+            const links = await tenantScopedTable(trx, 'project_ticket_links', tenant)
+                .where({ ticket_id: ticketId }).orderBy('link_id').forUpdate()
+                .select<{ link_id: string; project_id: string }[]>('link_id', 'project_id');
+            const lockedProjects = new Set(sortedIds(projectIds));
+            if (links.some((link) => !lockedProjects.has(link.project_id.toLowerCase()))) {
+                throw new Error('Ticket links changed while resolving deletion. Please try again.');
+            }
+            await ProjectTaskModel.deleteTaskTicketLinksByTicketId(trx, tenant, ticketId, links.map((link) => link.link_id));
         });
     } catch (error) {
         const expected = projectTaskActionErrorFrom(error);
@@ -2321,7 +2348,17 @@ export const duplicateTaskToPhase = withAuth(async (
             // 5. Optionally duplicate related data
             // Duplicate Checklist Items
             if (options?.duplicateChecklist) {
-                const originalChecklistItems = await ProjectTaskModel.getChecklistItems(trx, tenant, originalTaskId);
+                // Copy only what the source read shows: a duplicate must not reveal hidden items in a new project.
+                const sourceProject = await ProjectModel.getById(trx, tenant, sourceProjectId);
+                const sourceRead = sourceProject
+                    ? await decideProjectResponseProjection(trx, tenant, user as IUserWithRoles, sourceProject)
+                    : null;
+                const originalChecklistItems = sourceRead?.allowed
+                    ? projectChecklistItems(
+                        await ProjectTaskModel.getChecklistItems(trx, tenant, originalTaskId),
+                        sourceRead.redactedFields,
+                    ).filter((item) => item.item_name)
+                    : [];
                 await addProjectTaskChecklistItems(trx, tenant, taskActor(user), { taskId: newTask.task_id, items: originalChecklistItems });
             }
 
@@ -2448,7 +2485,7 @@ export const getTaskWithDetails = withAuth(async (
 
             return {
                 ...projectFamilyRow('task', task, redactions),
-                checklist_items: checklistItems,
+                checklist_items: projectChecklistItems(checklistItems, redactions),
                 ticket_links: authorizedTicketLinks,
                 resources: resources
             };
@@ -2533,10 +2570,7 @@ export const reorderTasksInStatus = withAuth(async (
                 { resource: 'project_tasks', fields: ['wbs_code', 'updated_at'] },
             ]);
 
-            await lockTaskPhases(trx, tenant, owners);
-            for (const owner of [...owners].sort((a, b) => a.taskId.localeCompare(b.taskId))) {
-                await lockTaskInPhase(trx, tenant, owner.taskId, owner.phaseId);
-            }
+            await lockTaskOwners(trx, tenant, owners);
             await reorderProjectTasksByWbs(trx, tenant, tasks.map((task, index) => ({
                 ...task,
                 taskId: owners[index].taskId,
@@ -2570,6 +2604,7 @@ export const cleanupOrderKeysForStatus = withAuth(async (
             await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, [projectId], [
                 { resource: 'project_tasks', fields: ['order_key', 'updated_at'] },
             ]);
+            await lockTaskPhases(trx, tenant, [{ phaseId, projectId }]);
 
             const wasFixed = await repairTaskOrderKeys(trx, tenant, phaseId, statusId);
 
@@ -2658,16 +2693,12 @@ export const addTaskDependency = withAuth(async (
         return await withTransaction(db, async (trx) => {
             const { publishWorkflowEvent } = projectEventsAfterCommit(trx);
             await checkPermission(user, 'project', 'update', trx);
-            const [predecessorProjectId, successorProjectId] = await Promise.all([
-                resolveProjectIdForTask(trx as Knex.Transaction, tenant, predecessorTaskId),
-                resolveProjectIdForTask(trx as Knex.Transaction, tenant, successorTaskId),
-            ]);
-            if (!predecessorProjectId || !successorProjectId) {
-                throw new Error('Project not found for dependency task');
-            }
-            await assertProjectMutationAllowed(trx as Knex.Transaction, tenant, user as IUserWithRoles, [predecessorProjectId, successorProjectId], [
+            const owners = await Promise.all([predecessorTaskId, successorTaskId]
+                .map((taskId) => resolveTaskOwner(trx as Knex.Transaction, tenant, taskId)));
+            await assertProjectMutationAllowed(trx as Knex.Transaction, tenant, user as IUserWithRoles, owners.map((owner) => owner.projectId), [
                 { resource: 'project_task_dependencies', fields: ['dependency_id', 'tenant', 'predecessor_task_id', 'successor_task_id', 'dependency_type', 'lead_lag_days', 'notes', 'created_at', 'updated_at'] },
             ]);
+            await lockTaskOwners(trx as Knex.Transaction, tenant, owners);
 
         // Handle 'blocked_by' by swapping the tasks and using 'blocks' instead
         let actualPredecessorId = predecessorTaskId;
@@ -2795,16 +2826,12 @@ export const removeTaskDependency = withAuth(async (
         if (!dependency) {
             throw new Error('Dependency not found');
         }
-        const [predecessorProjectId, successorProjectId] = await Promise.all([
-            resolveProjectIdForTask(trx as Knex.Transaction, tenant, dependency.predecessor_task_id),
-            resolveProjectIdForTask(trx as Knex.Transaction, tenant, dependency.successor_task_id),
-        ]);
-        if (!predecessorProjectId || !successorProjectId) {
-            throw new Error('Project not found for dependency task');
-        }
-        await assertProjectMutationAllowed(trx as Knex.Transaction, tenant, user as IUserWithRoles, [predecessorProjectId, successorProjectId], [
+        const owners = await Promise.all([dependency.predecessor_task_id, dependency.successor_task_id]
+            .map((taskId) => resolveTaskOwner(trx as Knex.Transaction, tenant, taskId)));
+        await assertProjectMutationAllowed(trx as Knex.Transaction, tenant, user as IUserWithRoles, owners.map((owner) => owner.projectId), [
                 { resource: 'project_task_dependencies', fields: ['dependency_id', 'tenant', 'predecessor_task_id', 'successor_task_id', 'dependency_type', 'lead_lag_days', 'notes', 'created_at', 'updated_at'] },
         ]);
+        await lockDependency(trx as Knex.Transaction, tenant, dependency, owners);
 
         await TaskDependencyModel.removeDependency(trx, tenant, dependencyId);
 
@@ -2862,16 +2889,12 @@ export const updateTaskDependency = withAuth(async (
                 throw new Error('Dependency not found');
             }
 
-            const [predecessorProjectId, successorProjectId] = await Promise.all([
-                resolveProjectIdForTask(trx, tenant, dependency.predecessor_task_id),
-                resolveProjectIdForTask(trx, tenant, dependency.successor_task_id),
-            ]);
-            if (!predecessorProjectId || !successorProjectId) {
-                throw new Error('Project not found for dependency task');
-            }
-            await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, [predecessorProjectId, successorProjectId], [
+            const owners = await Promise.all([dependency.predecessor_task_id, dependency.successor_task_id]
+                .map((taskId) => resolveTaskOwner(trx, tenant, taskId)));
+            await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, owners.map((owner) => owner.projectId), [
                 { resource: 'project_task_dependencies', fields: ['lead_lag_days', 'notes', 'updated_at'] },
             ]);
+            await lockDependency(trx, tenant, dependency, owners);
 
             return TaskDependencyModel.updateDependency(trx, tenant, dependencyId, validatedData);
         });
@@ -2966,7 +2989,10 @@ export const getAllProjectTasksForListView = withAuth(async (
                     .orderBy('order_number')
                 : [],
             taskIds.length > 0
-                ? findTagsByEntityIds(taskIds, 'project_task').catch(() => [])
+                ? findTagsByEntityIds(taskIds, 'project_task').catch((error) => {
+                        console.error('Failed to load project task tags:', error);
+                        return [];
+                    })
                 : [],
             // Fetch dependencies where task is the successor (predecessors of task)
             taskIds.length > 0
@@ -3004,7 +3030,7 @@ export const getAllProjectTasksForListView = withAuth(async (
         // 5. Convert arrays to maps keyed by task_id
         const ticketLinks: Record<string, IProjectTicketLinkWithDetails[]> = {};
         const taskResources: Record<string, any[]> = {};
-        const checklistItems: Record<string, ITaskChecklistItem[]> = {};
+        const checklistItems = projectChecklistItemsByTask<ITaskChecklistItem>(checklistItemsArray, redactions);
         const taskTags: Record<string, ITag[]> = {};
         const taskDependencies: Record<string, { predecessors: IProjectTaskDependency[]; successors: IProjectTaskDependency[] }> = {};
 
@@ -3017,9 +3043,6 @@ export const getAllProjectTasksForListView = withAuth(async (
             if (resource.task_id) {
                 (taskResources[resource.task_id] ??= []).push(resource);
             }
-        }
-        for (const item of checklistItemsArray) {
-            (checklistItems[item.task_id] ??= []).push(item);
         }
         // Tags: findTagsByEntityIds returns ITag[] with tagged_id field
         for (const tag of safeTagsArray) {
@@ -3224,7 +3247,10 @@ export const getProjectTaskData = withAuth(async (
                     .orderBy('order_number')
                 : [],
             taskIds.length > 0
-                ? findTagsByEntityIds(taskIds, 'project_task').catch(() => [])
+                ? findTagsByEntityIds(taskIds, 'project_task').catch((error) => {
+                        console.error('Failed to load project task tags:', error);
+                        return [];
+                    })
                 : [],
             taskIds.length > 0
                 ? projectTaskDependencyTaskQuery(trx, tenant, 'predecessor_task_id')
@@ -3249,7 +3275,7 @@ export const getProjectTaskData = withAuth(async (
 
         // 3. Convert arrays to maps keyed by task_id
         const taskResources: Record<string, any[]> = {};
-        const checklistItems: Record<string, ITaskChecklistItem[]> = {};
+        const checklistItems = projectChecklistItemsByTask<ITaskChecklistItem>(checklistItemsArray, redactions);
         const taskTags: Record<string, ITag[]> = {};
         const taskDependencies: Record<string, { predecessors: IProjectTaskDependency[]; successors: IProjectTaskDependency[] }> = {};
 
@@ -3257,9 +3283,6 @@ export const getProjectTaskData = withAuth(async (
             if (resource.task_id) {
                 (taskResources[resource.task_id] ??= []).push(resource);
             }
-        }
-        for (const item of checklistItemsArray) {
-            (checklistItems[item.task_id] ??= []).push(item);
         }
         for (const tag of safeTagsArray) {
             if (tag.tagged_id) {

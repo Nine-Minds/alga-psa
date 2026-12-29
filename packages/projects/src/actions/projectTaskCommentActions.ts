@@ -214,7 +214,8 @@ async function coManagedBoardCommentCounts(db: Parameters<typeof countTaskCommen
   const { countCoManagedNativeTaskComments } = await import('@alga-psa/co-managed/nativeTaskCommentAccess');
   try {
     return await countCoManagedNativeTaskComments(db, { kind: 'session', tenant, userId: user.user_id, sessionId: session.session_id }, taskIds);
-  } catch {
+  } catch (error) {
+    if (!isCoManagedSharedWorkError(error)) throw error;
     throw new Error('Permission denied: cannot read task comments');
   }
 }

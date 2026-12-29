@@ -4,6 +4,7 @@ import type { Knex } from 'knex';
 
 import ProjectModel from '../models/project';
 import { createProjectTask, moveProjectTaskStatus } from '@alga-psa/shared/lib/projects/projectTaskWriteCore';
+import { lockProjects, lockTaskInPhase, lockTaskPhases } from '../lib/projectLocks';
 
 import {
   registerAction,
@@ -223,6 +224,11 @@ const updateProjectTaskStatusByExternalIdAction: InboundActionDefinition<UpdateP
         if (!task) {
           return null;
         }
+
+        // Read the owner again under its locks: the task may move while they are awaited.
+        await lockProjects(trx, ctx.tenant, [task.project_id]);
+        await lockTaskPhases(trx, ctx.tenant, [{ phaseId: task.phase_id, projectId: task.project_id }]);
+        await lockTaskInPhase(trx, ctx.tenant, task.task_id, task.phase_id);
 
         await assertStatusMappingValidForTaskProject(
           trx,

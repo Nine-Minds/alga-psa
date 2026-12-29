@@ -422,13 +422,15 @@ const ProjectTaskModel = {
     }
   },
 
-  deleteTaskTicketLinksByTicketId: async (knexOrTrx: Knex | Knex.Transaction, tenant: string, ticketId: string): Promise<void> => {
+  /** `linkIds` limits the delete to rows the caller has locked and authorized. */
+  deleteTaskTicketLinksByTicketId: async (knexOrTrx: Knex | Knex.Transaction, tenant: string, ticketId: string, linkIds?: readonly string[]): Promise<void> => {
     try {
       if (!tenant) {
         throw new Error('Tenant context is required');
       }
       await tenantScopedTable(knexOrTrx, 'project_ticket_links', tenant)
         .where('ticket_id', ticketId)
+        .modify((query) => { if (linkIds) query.whereIn('link_id', linkIds); })
         .del();
     } catch (error) {
       console.error('Error deleting ticket links by ticket_id:', error);

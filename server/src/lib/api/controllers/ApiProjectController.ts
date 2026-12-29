@@ -2569,7 +2569,8 @@ export class ApiProjectController extends ApiBaseController {
               'projects',
             );
           } catch (error) {
-            throw new ForbiddenError(error instanceof Error ? error.message : 'Permission denied');
+            if (!(error instanceof Error) || !error.message.startsWith('Permission denied')) throw error;
+            throw new ForbiddenError(error.message);
           }
 
           const materials = await this.projectService.getProjectMaterials(projectId, apiRequest.context!);

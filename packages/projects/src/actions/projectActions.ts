@@ -56,6 +56,9 @@ import { applyTicketLinkRestriction } from '../lib/taskTicketMapping';
 import { revalidatePath } from 'next/cache';
 import { assertProjectActionAllowed, assertProjectCreateAllowed, assertProjectReadAllowed, assertProjectCandidateAllowed, createProjectReadAuthorizer, decideProjectResponseProjection, readProjectRecord } from '../lib/projectReadAuthorization';
 import { resolveProjectDeletionEffects, type ProjectDeletionRoot } from '../lib/projectDeletionFootprint';
+import { projectChecklistItemsByTask } from '../lib/projectChecklistProjection';
+import { isProjectAccessDenial } from '../lib/projectAccessDenial';
+import { lockProjects, sortedIds } from '../lib/projectLocks';
 import { assertProjectChildFieldsWritable, assertProjectFieldsWritable, authorizeAndProjectProjectRecords, authorizeProjectRecordsForDisplay, isWholeProjectRedacted, projectAuthorizedRecord, projectRecord, PROJECT_SEARCH_INDEX_TYPES, type ProjectReadDecision } from '../lib/projectReadProjection';
 import { projectFamilyRow, projectFamilyRows } from '../lib/projectFamilyProjection';
 import { canReadTaskComments, createSearchableTaskCommentRelation, canReadTaskCommentSources } from '../lib/taskComments/taskCommentAuthorization';
@@ -210,8 +213,8 @@ function projectDeleteErrorMessage(error: unknown): string {
         if (error.message.includes('Permission denied')) {
             return error.message;
         }
-        if (error.message.includes('not found')) {
-            return 'Project not found';
+        if (error.message === 'Project not found' || error.message === PROJECT_DELETION_CHANGED) {
+            return error.message;
         }
         if (error.message.includes('violates foreign key constraint')) {
             return 'Cannot delete project because it has associated records';
@@ -504,6 +507,20 @@ async function resolveProjectIdsForStatus(
     .select<{ project_id: string }[]>('project_id');
 
   return Array.from(new Set(rows.map((row) => row.project_id)));
+}
+
+/** A project that mapped the status while the locks were awaited was never authorized: write nothing. */
+async function assertNoUnlockedStatusProjects(
+  trx: Knex.Transaction,
+  tenant: string,
+  statusId: string,
+  lockedProjectIds: readonly string[],
+): Promise<void> {
+  const locked = new Set(sortedIds(lockedProjectIds));
+  const current = await resolveProjectIdsForStatus(trx, tenant, statusId);
+  if (sortedIds(current).some((id) => !locked.has(id))) {
+    throw new Error('Project status is not associated with the supplied project');
+  }
 }
 
 async function resolveExternalDependencyProjectIds(
@@ -2318,11 +2335,35 @@ export const updateProject = withAuth(async (user, { tenant }, projectId: string
     }
 });
 
+const PROJECT_DELETION_CHANGED = 'Project dependencies changed while resolving deletion. Please try again.';
+
+/** The rows a project deletion starts from and every project it writes to. */
+async function resolveProjectDeletionScope(trx: Knex.Transaction, tenantId: string, projectId: string) {
+    const phaseIds = await tenantScopedTable(trx, 'project_phases', tenantId)
+        .where({ project_id: projectId })
+        .pluck('phase_id') as string[];
+    const taskIds = phaseIds.length > 0
+        ? await tenantScopedTable(trx as Knex.Transaction, 'project_tasks', tenantId)
+            .whereIn('phase_id', phaseIds)
+            .pluck('task_id') as string[]
+        : [];
+    const externalDependencyProjectIds = await resolveExternalDependencyProjectIds(trx, tenantId, taskIds);
+    const effects = await resolveProjectDeletionEffects(trx, tenantId, [
+        { table: 'projects', keyColumn: 'project_id', ids: [projectId], projectId },
+        { table: 'project_phases', keyColumn: 'phase_id', ids: phaseIds, projectId },
+        { table: 'project_tasks', keyColumn: 'task_id', ids: taskIds, projectId },
+    ]);
+    const projectIds = [projectId, ...externalDependencyProjectIds, ...effects.flatMap((effect) => effect.projectIds)];
+    return { phaseIds, taskIds, externalDependencyProjectIds, projectIds };
+}
+
 export const deleteProject = withAuth(async (
     user,
     { tenant },
-    projectId: string
+    requestedProjectId: string
 ): Promise<(DeletionValidationResult & { success: boolean; deleted?: boolean }) | ActionPermissionError> => {
+    // IDs are compared and sorted against stored values, which are lowercase.
+    const projectId = requestedProjectId.toLowerCase();
     try {
         const { knex } = await createTenantKnex();
 
@@ -2332,28 +2373,38 @@ export const deleteProject = withAuth(async (
         const authorizeDeletion = async (conn: Knex | Knex.Transaction) => {
             try {
                 await assertProjectActionAllowed(conn, tenant, user as IUserWithRoles, projectId, 'delete');
-            } catch {
+            } catch (error) {
+                if (!isProjectAccessDenial(error)) throw error;
                 throw new Error('Project not found');
             }
         };
+        // Unlocked, so a denied caller locks nothing.
         await authorizeDeletion(knex);
+
+        // Every project the deletion writes to, locked in one sorted pass before the first locking check.
+        let lockedProjectIds = new Set<string>();
+        const assertProjectsLocked = (ids: readonly string[]) => {
+            if (sortedIds(ids).some((id) => !lockedProjectIds.has(id))) {
+                throw new Error(PROJECT_DELETION_CHANGED);
+            }
+        };
+        const lockAndAuthorizeDeletion = async (trx: Knex.Transaction) => {
+            const { projectIds } = await resolveProjectDeletionScope(trx, tenant, projectId);
+            await lockProjects(trx, tenant, projectIds);
+            lockedProjectIds = new Set(sortedIds(projectIds));
+            await authorizeDeletion(trx);
+            assertProjectsLocked((await resolveProjectDeletionScope(trx, tenant, projectId)).projectIds);
+        };
 
         // withTransaction owns the commit, so each deleted task is announced after it and before the project.
         const result = await withTransaction(knex, (outer) => deleteEntityWithValidation('project', projectId, outer, tenant, async (trx, tenantId) => {
             await authorizeDeletion(trx);
-            const phaseIds = await tenantScopedTable(trx as Knex.Transaction, 'project_phases', tenantId)
-                .where({ project_id: projectId })
-                .pluck('phase_id') as string[];
-            const taskIds = phaseIds.length > 0
-                ? await tenantScopedTable(trx as Knex.Transaction, 'project_tasks', tenantId)
-                    .whereIn('phase_id', phaseIds)
-                    .pluck('task_id') as string[]
-                : [];
-            const externalDependencyProjectIds = await resolveExternalDependencyProjectIds(
+            const { phaseIds, taskIds, externalDependencyProjectIds } = await resolveProjectDeletionScope(
                 trx as Knex.Transaction,
                 tenantId,
-                taskIds,
+                projectId,
             );
+            assertProjectsLocked(externalDependencyProjectIds);
             await assertProjectDeletionAllowed(
                 trx as Knex.Transaction,
                 tenantId,
@@ -2395,7 +2446,7 @@ export const deleteProject = withAuth(async (
                 .delete();
 
             await ProjectModel.delete(trx, tenantId, projectId, { userId: user.user_id });
-        }, authorizeDeletion));
+        }, lockAndAuthorizeDeletion));
 
         const response = {
             ...result,
@@ -2609,9 +2660,10 @@ export const getProjectDetails = withAuth(async (user, { tenant }, projectId: st
                 getAllUsers()
             ]);
 
+            const visibleChecklists = projectChecklistItemsByTask(Object.values(checklistItemsMap).flat(), projectRedactions);
             const tasks = rawTasks.map(task => ({
                 ...task,
-                checklist_items: checklistItemsMap[task.task_id] || [],
+                checklist_items: visibleChecklists[task.task_id] || [],
                 resources: taskResourcesMap[task.task_id] || []
             }));
             const ticketLinks = Object.values(ticketLinksMap).flat();
@@ -2868,9 +2920,12 @@ export const updateProjectStatus = withAuth(async (
             if ('tenant' in statusData || 'status_id' in statusData || 'tenant' in mappingData || 'project_id' in mappingData) {
                 throw new Error('Permission denied: Cannot change project status ownership');
             }
-            const decisions = await Promise.all(affectedProjectIds.map((affectedProjectId =>
-                assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, affectedProjectId, 'update')
-            )));
+            // Each check locks its project, so take them one at a time in sorted order.
+            const decisions: Awaited<ReturnType<typeof assertProjectMutationAllowed>>[] = [];
+            for (const affectedProjectId of sortedIds(affectedProjectIds)) {
+                decisions.push(await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, affectedProjectId, 'update'));
+            }
+            await assertNoUnlockedStatusProjects(trx, tenant, statusId, affectedProjectIds);
             for (const decision of decisions) {
                 const projectFields = [
                     ...(Object.keys(statusData).includes('name') ? ['status_name'] : []),

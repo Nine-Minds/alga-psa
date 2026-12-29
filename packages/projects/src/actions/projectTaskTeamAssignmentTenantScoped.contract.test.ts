@@ -10,7 +10,7 @@ const section = source.slice(
 
 describe('project task team assignment tenant-scoped query contract', () => {
   it('uses structural tenant scoping for resource batch add and team assignment roots', () => {
-    expect(section).toContain("tenantScopedTable(trx, 'project_tasks', tenant)");
+    expect(section).toContain('lockTaskInPhase(trx, tenant,');
     expect(section).toContain("tenantScopedTable(trx, 'task_resources', tenant)");
     expect(section).toContain("tenantScopedTable(trx, 'teams', tenant)");
     expect(section).toContain('assignProjectTask(trx, tenant,');

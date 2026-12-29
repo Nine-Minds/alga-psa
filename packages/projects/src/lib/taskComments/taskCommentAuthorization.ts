@@ -30,6 +30,7 @@ import {
 import { isCoManagedSharedWorkError } from '@alga-psa/co-managed/sharedWorkIdentity';
 import type { Knex } from 'knex';
 import ProjectModel from '../../models/project';
+import { lockProjects } from '../projectLocks';
 import { createProjectActionDecider, type ProjectReadDecision } from '../projectReadAuthorization';
 import { COLLABORATION_DENIED, collaborationActive, resolveTaskCommentCollaboration, type TaskCommentCollaboration } from './taskCommentCollaboration';
 
@@ -82,6 +83,19 @@ async function resolveTasks(trx: Knex.Transaction, tenant: string, taskIds: stri
   return await query
     .whereIn('project_tasks.task_id', taskIds)
     .select('project_tasks.task_id', 'project_phases.project_id') as ResolvedTask[];
+}
+
+/** False when the task is no longer in the project it was resolved to. */
+async function lockCommentTask(trx: Knex.Transaction, tenant: string, taskId: string, projectId: string): Promise<boolean> {
+  await lockProjects(trx, tenant, [projectId]);
+  const db = tenantDb(trx, tenant);
+  const current = await db.table('project_tasks').where({ task_id: taskId }).first('phase_id');
+  if (!current) return false;
+  const phase = await db.table('project_phases')
+    .where({ phase_id: current.phase_id, project_id: projectId }).forUpdate().first('phase_id');
+  if (!phase) return false;
+  return Boolean(await db.table('project_tasks')
+    .where({ task_id: taskId, phase_id: current.phase_id }).forUpdate().first('task_id'));
 }
 
 async function resolveComments(trx: Knex.Transaction, tenant: string, commentIds: string[]): Promise<CommentRow[]> {
@@ -305,6 +319,8 @@ export async function withTaskCommentAccess<T>(
 
     const [task] = await resolveTasks(trx, tenant, [taskId]);
     if (!task) throw new Error(notFound);
+    // A write holds the owning project, phase and task, so the task cannot move under it. A reaction writes too.
+    if (action !== 'read' && !await lockCommentTask(trx, tenant, taskId, task.project_id)) throw new Error(notFound);
 
     const decide = projectDecider(trx, tenant, user, writes ? ['read', 'update'] : ['read'], action !== 'read', apiKeyId);
     const decision = await decide(task.project_id);

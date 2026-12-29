@@ -162,8 +162,8 @@ describe('project authorization kernel contracts', () => {
 
   it('T020: task/checklist/dependency/resource/ticket-link actions enforce reusable parent-project gating', () => {
     expect(projectTaskActionsSource).toContain('async function resolveProjectIdForTask(');
-    expect(projectTaskActionsSource).toContain('async function lockTaskPhases(');
-    expect(projectTaskActionsSource).toContain('async function resolveProjectIdForTaskResourceAssignment(');
+    expect(readSource('../lib/projectLocks.ts')).toContain('export async function lockTaskPhases(');
+    expect(projectTaskActionsSource).toContain('await lockTaskPhases(trx');
     expect(projectTaskActionsSource).toContain('async function resolveProjectIdForTaskTicketLink(');
     expect(projectTaskActionsSource).toContain('async function resolveProjectIdsForTicket(');
     expect(projectTaskActionsSource).toContain('export const updateTaskWithChecklist = withAuth(async (');

@@ -22,6 +22,9 @@ vi.mock('@alga-psa/db', () => ({
       const q: any = {
         whereIn: (_col: string, values: string[]) => { expect(_col).toBe(key); ids = values; return q; },
         select: async () => rows.filter((r: any) => ids.includes(r[field])),
+        where: () => q,
+        forUpdate: () => q,
+        first: async () => ({ task_id: 'T1', phase_id: 'PH1', project_id: 'P1' }),
       };
       return q;
     },

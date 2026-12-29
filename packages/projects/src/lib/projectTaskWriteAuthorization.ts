@@ -7,6 +7,7 @@ import {
 } from '@alga-psa/authorization/recordCreateAuthorization';
 import type { IUser, IUserWithRoles } from '@alga-psa/types';
 import { assertProjectActionAllowed } from './projectReadAuthorization';
+import { lockTaskInPhase, lockTaskPhases } from './projectLocks';
 import { assertProjectChildFieldsWritable } from './projectReadProjection';
 
 /**
@@ -105,6 +106,10 @@ export async function assertTaskEditAllowed(
   if (!task) throw new Error('Task not found');
   const access = await assertProjectActionAllowed(trx, tenant, user, task.project_id, 'update');
   assertProjectChildFieldsWritable(access.redactedFields, 'project_tasks', Object.keys(patch));
-  if (access.governed) assertGovernedTaskFieldsWritable(task, patch, access.redactedFields);
+  // The task can move while the project lock is awaited. The caller writes under the locks taken here.
+  const phaseId = task.phase_id as string;
+  await lockTaskPhases(trx, tenant, [{ phaseId, projectId: task.project_id }]);
+  const locked = await lockTaskInPhase(trx, tenant, taskId, phaseId);
+  if (access.governed) assertGovernedTaskFieldsWritable(locked as unknown as Record<string, unknown>, patch, access.redactedFields);
   await assertTaskAssigneesInActorProjection(trx, tenant, user, [patch.assigned_to as string | null | undefined], access);
 }
