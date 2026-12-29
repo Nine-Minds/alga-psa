@@ -21,24 +21,17 @@ interface ReceivingProvider {
 
 export async function resolveMailboxSender(trx: Knex.Transaction, tenant: string, mailboxId: string) {
   const db = tenantDb(trx, tenant);
-  const mailbox = await db.table('email_sender_addresses').where({ sender_id: mailboxId }).forShare().first();
+  const mailbox = await db.table('email_sender_addresses').where({ sender_id: mailboxId }).forShare()
+    .first('email_address', 'display_name', 'microsoft_provider_id', 'verification_status');
   if (!mailbox) throw new EmailConversationError('EMAIL_MAILBOX_UNAVAILABLE');
 
+  // The locked, explicit mailbox supplies From even when settings are unavailable.
+  // Keep the ticket sender display-name default without applying any sender routes.
+  const from = { email: mailbox.email_address, name: mailbox.display_name?.trim() || 'Support' };
   const settings = await TenantEmailService.getTenantEmailSettings(tenant, trx);
-  if (!settings) throw new EmailConversationError('EMAIL_MAILBOX_CANNOT_SEND');
-
-  let sender: ReturnType<typeof TenantEmailService.resolveOutboundSender>;
-  try {
-    // Compare the locked From identity even after an address edit resets verification.
-    sender = TenantEmailService.resolveOutboundSender({
-      tenantId: tenant, mailClass: 'ticket', senderId: mailboxId, allowUnverifiedSender: true,
-    }, { ...settings, outboundSenders: [mailbox] });
-  } catch {
-    throw new EmailConversationError('EMAIL_MAILBOX_CANNOT_SEND');
-  }
   return {
-    settings, from: sender.from, transport: settings.emailProvider?.toLowerCase(),
-    boundMicrosoftProviderId: sender.sender?.microsoft_provider_id ?? null,
+    settings, from, transport: settings?.emailProvider?.toLowerCase(),
+    boundMicrosoftProviderId: mailbox.microsoft_provider_id ?? null,
     verificationStatus: mailbox.verification_status,
   };
 }
@@ -48,6 +41,8 @@ export async function validateMailboxReadiness(
   check: 'connection' | 'configuration',
 ) {
   const { settings, from, transport: transportType, boundMicrosoftProviderId, verificationStatus } = sender;
+  if (!settings) throw new EmailConversationError('EMAIL_MAILBOX_CANNOT_SEND');
+
   const microsoftProviderId = transportType === 'microsoft' ? boundMicrosoftProviderId : null;
   const parsedAddress = mailboxAddress.safeParse(from.email);
   const transport = settings.providerConfigs.find((config) => config.isEnabled);

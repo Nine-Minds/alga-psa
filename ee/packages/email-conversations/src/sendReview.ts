@@ -281,8 +281,8 @@ export async function confirmEmailConversationSend(
     const reviewed = current.reviewed_envelope;
     if (channel.mailboxId !== reviewed.mailboxId || channel.subject !== reviewed.subject) return supersede();
     const sender = await resolveMailboxSender(trx, actor.tenant, channel.mailboxId);
-    // A missing transport is a readiness failure. Use the reviewed transport
-    // for comparison while still checking the current sender and mailbox binding.
+    // Missing settings or transport block publication in beforeWrite. Reuse the
+    // reviewed transport for comparison and check the current sender and binding.
     const transport = sender.transport ?? reviewed.transport;
     const microsoftProviderId = transport === 'microsoft' ? sender.boundMicrosoftProviderId : null;
     if (sender.from.email !== reviewed.from.email || sender.from.name !== reviewed.from.name ||

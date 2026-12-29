@@ -827,6 +827,111 @@ describe('T022 S22 synchronous email review and confirmation', () => {
     },
   );
 
+  it.each(['source byte', 'staged byte', 'recipient', 'sender', 'unchanged content'] as const)(
+    'handles a missing tenant email settings row with %s', async (scenario) => {
+      const f = await sendFixture();
+      const attachment = await f.upload();
+      await f.save();
+      const review = await f.prepare();
+      const sourcePath = conversationFilePath(f.tenant, attachment.fileId);
+      const copyPath = conversationFilePath(f.tenant, publicationCopyId(f.tenant, attachment.fileId, review.operationId));
+      const settings = () => f.table('tenant_email_settings');
+      const sender = () => f.table('email_sender_addresses').where({ sender_id: f.sender.mailboxId });
+      const originalSettings = await settings().first();
+      const changed = scenario !== 'unchanged content';
+      const snapshot = async () => ({
+        settingsRows: (await settings().select('tenant')).length,
+        sender: await sender().first('email_address', 'display_name'),
+        operation: await f.table(operations).where({ operation_id: review.operationId }).first(),
+        draft: await f.getDraft(),
+        sourceBytes: Buffer.from(await f.storage.download(sourcePath)).toString('hex'),
+        stagedBytes: Buffer.from(await f.storage.download(copyPath)).toString('hex'),
+        files: await f.table('conversation_file_publications').select('status'),
+        publications: await f.table('conversation_message_publications'),
+        messages: await f.table('comments'),
+        workflowCalls: harness.publishWorkflow.mock.calls.length,
+      });
+      const confirmOriginal = () => f.confirm(review).catch((error) => ({ error: error.code ?? error.name }));
+      const before = await snapshot();
+      expect(before.settingsRows).toBe(1);
+      expect(await settings().delete()).toBe(1);
+
+      if (scenario === 'source byte' || scenario === 'staged byte') {
+        const path = scenario === 'source byte' ? sourcePath : copyPath;
+        const bytes = Buffer.from(await f.storage.download(path));
+        bytes[0] ^= 1;
+        f.objects.set(path, bytes);
+      } else if (scenario === 'recipient') {
+        // Change the stored payload at the reviewed revision to exercise envelope comparison.
+        await f.draft().update({ extension_fields: JSON.stringify({
+          [EMAIL_RECIPIENTS_DRAFT_FIELD]: { to: ['changed@example.test'], cc: review.envelope.cc },
+        }) });
+      } else if (scenario === 'sender') {
+        await sender().update({ display_name: 'Changed sender' });
+      }
+
+      const during = await snapshot();
+      const result = await confirmOriginal();
+      const unavailable = await snapshot();
+
+      await settings().insert({
+        ...originalSettings,
+        custom_domains: JSON.stringify(originalSettings.custom_domains),
+        provider_configs: JSON.stringify(originalSettings.provider_configs),
+      });
+      f.objects.set(sourcePath, Buffer.from(before.sourceBytes, 'hex'));
+      f.objects.set(copyPath, Buffer.from(before.stagedBytes, 'hex'));
+      if (scenario === 'recipient') {
+        await f.draft().update({ extension_fields: JSON.stringify(f.payload.extensionFields) });
+      } else if (scenario === 'sender') {
+        await sender().update({ display_name: before.sender.display_name });
+      }
+      const restored = await confirmOriginal();
+      const recovered = await snapshot();
+      reviewEvidence(`missing tenant email settings (${scenario})`, {
+        review, before, during, result, unavailable, restored, recovered,
+      });
+
+      expect.soft(result).toEqual(changed ? { status: 'new_review_required' } : { error: 'EMAIL_MAILBOX_CANNOT_SEND' });
+      expect.soft(unavailable).toMatchObject({
+        settingsRows: 0, draft: during.draft, files: [{ status: 'prepared' }],
+        operation: { state: changed ? 'superseded' : 'reviewed', comment_id: null, thread_id: null },
+        publications: [], messages: [], workflowCalls: 0,
+      });
+      expect(recovered.settingsRows).toBe(1);
+      if (changed) {
+        expect(restored).toEqual({ status: 'new_review_required' });
+        expect(recovered).toEqual({ ...before, operation: unavailable.operation });
+        const fresh = await f.prepare();
+        expect(fresh.operationId).not.toBe(review.operationId);
+        expect(fresh.envelopeHash).toBe(review.envelopeHash);
+        const freshResult = await f.confirm(fresh);
+        const freshOperation = await f.table(operations).where({ operation_id: fresh.operationId }).first();
+        const published = await snapshot();
+        expect(freshResult).toMatchObject({ status: 'confirmed' });
+        expect(freshOperation).toMatchObject({ state: 'pending' });
+        expect(published.publications).toMatchObject([{ operation_id: fresh.operationId }]);
+        expect(published.messages).toHaveLength(1);
+        reviewEvidence(`fresh review after missing tenant email settings (${scenario})`, { fresh, freshResult, freshOperation, published });
+      } else {
+        expect(unavailable).toEqual({ ...before, settingsRows: 0 });
+        expect(restored).toMatchObject({ status: 'confirmed' });
+        expect(recovered).toMatchObject({
+          draft: { revision: 2, payload: null },
+          operation: { operation_id: review.operationId, state: 'pending' },
+          publications: [{ operation_id: review.operationId }],
+        });
+        expect(recovered.messages).toHaveLength(1);
+        await settings().delete();
+        const replay = await confirmOriginal();
+        const afterReplay = await snapshot();
+        expect(replay).toEqual(restored);
+        expect(afterReplay).toEqual({ ...recovered, settingsRows: 0 });
+        reviewEvidence('confirmed replay with missing tenant email settings', { restored, replay, recovered, afterReplay });
+      }
+    },
+  );
+
   it.each(['bcc', 'replyTo'])('rejects hidden or unsupported recipient input (%s)', async (field) => {
     const f = await sendFixture();
     const bad = { [EMAIL_RECIPIENTS_DRAFT_FIELD]: { to: ['vendor@example.test'], cc: [], [field]: ['hidden@example.test'] } };
