@@ -122,6 +122,25 @@ type CreateQuoteItemInput = Omit<
 
 type UpdateQuoteItemInput = Partial<Omit<IQuoteItem, 'created_by' | 'updated_by'>> & { image_choice?: QuoteLineImageChoice };
 
+/**
+ * One editor row for `saveQuoteWithItems`. A row with `quote_item_id` is a
+ * stored line; a row without one is new. `applies_to_item_id` may name another
+ * row by its `local_id`. `service_id` only applies to new rows.
+ */
+export type SaveQuoteItemInput = UpdateQuoteItemInput & {
+  local_id: string;
+  needs_price?: boolean;
+};
+
+export interface SaveQuoteWithItemsInput {
+  quote: Partial<IQuote>;
+  /** Every line the quote should have afterwards, in display order. */
+  items: SaveQuoteItemInput[];
+  removed_item_ids: string[];
+}
+
+const QUOTE_LINES_CHANGED_MESSAGE = 'Quote lines changed since this quote was loaded. Please refresh and try again.';
+
 interface SendQuoteInput {
   email_addresses?: string[];
   subject?: string;
@@ -198,6 +217,10 @@ function quoteActionErrorFrom(error: unknown): QuoteActionError | null {
     }
     if (error.message.startsWith('Quote ') && error.message.includes(' not found in tenant ')) {
       return actionError('Quote not found. It may have been updated or deleted. Please refresh and try again.', 'msp/quotes:errors.quote.notFoundRefresh');
+    }
+
+    if (error.message === QUOTE_LINES_CHANGED_MESSAGE) {
+      return actionError(error.message, 'msp/quotes:errors.quote.linesChangedRefresh');
     }
 
     const expectedMessages = new Set([
@@ -1211,6 +1234,105 @@ export const reorderQuoteItems = withAuth(async (
   );
   const items = await QuoteItem.reorder(trx, tenant, quoteId, orderedQuoteItemIds);
   return projectActionItems(trx, tenant, user as BillingAuthUser, quoteId, items);
+  });
+  });
+});
+
+/**
+ * The quote editor's save for an existing quote or business template: the
+ * header and the full line list in one transaction. A client change has to be
+ * atomic, because the header refuses lines still sited at the old client and
+ * the lines refuse sites of a client the header does not name yet.
+ */
+export const saveQuoteWithItems = withAuth(async (
+  user,
+  { tenant },
+  quoteId: string,
+  input: SaveQuoteWithItemsInput
+): Promise<IQuote | QuoteActionError> => {
+  return withQuoteActionErrors(async () => {
+  const denied = await requireBillingUpdatePermission(user);
+  if (denied) {
+    return denied;
+  }
+
+  const { knex } = await createTenantKnex();
+  return withTransaction(knex, async (trx) => {
+  // Locks the quote row, which every line writer also takes.
+  const existingQuote = await assertAuthorizedQuoteMutation(
+    trx,
+    tenant,
+    user as BillingAuthUser,
+    quoteId,
+    'Permission denied: Cannot update quote'
+  );
+  const header = normalizeQuoteDates(updateQuoteSchema.parse(input.quote));
+  const actor = getActorUserId(user);
+
+  const storedIds = new Set(await tenantDb(trx, tenant).table('quote_items')
+    .where({ quote_id: quoteId })
+    .pluck('quote_item_id') as string[]);
+  const keptIds = input.items.flatMap((item) => (item.quote_item_id ? [item.quote_item_id] : []));
+  const namedIds = [...keptIds, ...input.removed_item_ids];
+  const foreignId = namedIds.find((id) => !storedIds.has(id));
+  if (foreignId) {
+    throw new Error(`Quote item ${foreignId} not found in tenant ${tenant}`);
+  }
+  // Each stored line is named exactly once; anything else means the editor's
+  // copy is out of date.
+  if (namedIds.length !== storedIds.size || new Set(namedIds).size !== namedIds.length) {
+    throw new Error(QUOTE_LINES_CHANGED_MESSAGE);
+  }
+
+  for (const removedId of input.removed_item_ids) {
+    await QuoteItem.delete(trx, tenant, removedId);
+  }
+
+  // The old client's sites are cleared first so the header's location check
+  // passes; each submitted site is then checked against the new client.
+  if (header.client_id !== undefined && header.client_id !== existingQuote.client_id && keptIds.length > 0) {
+    await tenantDb(trx, tenant).table('quote_items')
+      .where({ quote_id: quoteId })
+      .whereIn('quote_item_id', keptIds)
+      .update({ location_id: null });
+  }
+
+  await Quote.update(trx, tenant, quoteId, { ...header, updated_by: actor } as Partial<IQuote>);
+
+  const storedIdByLocalId = new Map<string, string>(
+    input.items.flatMap((item) => (item.quote_item_id ? [[item.local_id, item.quote_item_id] as const] : [])),
+  );
+  const savedIds: string[] = new Array(input.items.length);
+  // Discounts last, so a discount can target a line created by this save.
+  const writeOrder = input.items
+    .map((item, index) => ({ item, index }))
+    .sort((left, right) => Number(Boolean(left.item.is_discount)) - Number(Boolean(right.item.is_discount)));
+
+  for (const { item, index } of writeOrder) {
+    const { local_id: localId, quote_item_id: storedId, needs_price: _needsPrice, ...fields } = item;
+    // Same unmatched-target rule as createDraftItemsOnQuote: the id is kept so
+    // the discount stays item-scoped instead of widening to the whole quote.
+    const appliesToItemId = fields.applies_to_item_id
+      ? (storedIdByLocalId.get(fields.applies_to_item_id) ?? fields.applies_to_item_id)
+      : fields.applies_to_item_id;
+    const payload = { ...fields, applies_to_item_id: appliesToItemId };
+
+    if (storedId) {
+      await QuoteItem.update(trx, tenant, storedId, { ...updateQuoteItemSchema.parse(payload), updated_by: actor });
+      savedIds[index] = storedId;
+    } else {
+      const parsed = createQuoteItemSchema.parse({ ...payload, quote_id: quoteId });
+      const created = await QuoteItem.create(trx, tenant, { ...parsed, created_by: actor } as any);
+      storedIdByLocalId.set(localId, created.quote_item_id);
+      savedIds[index] = created.quote_item_id;
+    }
+  }
+
+  if (savedIds.length > 0) {
+    await QuoteItem.reorder(trx, tenant, quoteId, savedIds);
+  }
+
+  return projectActionQuote(trx, tenant, user as BillingAuthUser, (await Quote.getById(trx, tenant, quoteId))!);
   });
   });
 });

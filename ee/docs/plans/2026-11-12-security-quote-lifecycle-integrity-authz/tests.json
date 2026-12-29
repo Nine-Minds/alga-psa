@@ -19,7 +19,7 @@
   },
   {
     "id": "T003",
-    "description": "DB-backed integration: UI addQuoteItem/updateQuoteItem with another client's location_id is rejected and persists nothing; same-client location succeeds; REST item create/update and copy/template flows behave identically; changing a quote's client with located items is rejected",
+    "description": "DB-backed integration: UI addQuoteItem/updateQuoteItem with another client's location_id is rejected and persists nothing; same-client location succeeds; REST item create/update and copy/template flows behave identically; a header-only client change on a quote with located items is rejected; an editor save that changes the client and re-sites the lines in the same request succeeds, and a save that fails leaves the header and lines unchanged",
     "implemented": true,
     "featureIds": [
       "F002",

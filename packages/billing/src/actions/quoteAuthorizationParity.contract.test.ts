@@ -10,7 +10,7 @@ describe('quote action authorization parity contracts', () => {
     expect(source).toContain('async function getAuthorizedQuoteForRead(');
     expect(source).not.toContain('assertQuoteReadAllowedForMutation');
     for (const name of ['updateQuote', 'deleteQuote', 'addQuoteItem', 'updateQuoteItem', 'removeQuoteItem', 'reorderQuoteItems',
-      'createQuoteRevision', 'markQuoteAccepted']) {
+      'saveQuoteWithItems', 'createQuoteRevision', 'markQuoteAccepted']) {
       const start = source.indexOf(`export const ${name} =`);
       expect(start).toBeGreaterThanOrEqual(0);
       const end = source.indexOf('\nexport ', start + 1);

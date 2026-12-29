@@ -961,6 +961,7 @@
       "formInvalid": "Die kwotasievorm bevat ongeldige waardes. Gaan die vorm na en probeer weer.",
       "notFoundRefresh": "Die kwotasie is nie gevind nie. Dit is dalk bygewerk of geskrap. Verfris die bladsy en probeer weer.",
       "itemNotFoundRefresh": "Die kwotasie-item is nie gevind nie. Dit is dalk bygewerk of geskrap. Verfris die bladsy en probeer weer.",
+      "linesChangedRefresh": "Die kwotasie-items het verander sedert hierdie kwotasie gelaai is. Verfris die bladsy en probeer weer.",
       "templateNotFoundRefresh": "Die kwotasiesjabloon is nie gevind nie. Dit is dalk bygewerk of geskrap. Verfris die bladsy en probeer weer.",
       "invalidValue": "Een van die gekose kwotasiewaardes is ongeldig. Verfris die bladsy en probeer weer.",
       "referenceMissing": "Die gekose kwotasie, kliënt, kontakpersoon of diens bestaan nie meer nie. Verfris die bladsy en probeer weer.",

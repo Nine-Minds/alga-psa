@@ -961,6 +961,7 @@
       "formInvalid": "Quote form contains invalid values. Please review and try again.",
       "notFoundRefresh": "Quote not found. It may have been updated or deleted. Please refresh and try again.",
       "itemNotFoundRefresh": "Quote item not found. It may have been updated or deleted. Please refresh and try again.",
+      "linesChangedRefresh": "Quote lines changed since this quote was loaded. Please refresh and try again.",
       "templateNotFoundRefresh": "Quote template not found. It may have been updated or deleted. Please refresh and try again.",
       "invalidValue": "One of the selected quote values is invalid. Please refresh and try again.",
       "referenceMissing": "The selected quote, client, contact, or service no longer exists. Please refresh and try again.",

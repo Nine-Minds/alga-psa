@@ -967,6 +967,7 @@
       "formInvalid": "Formularz oferty zawiera nieprawidłowe wartości. Sprawdź go i spróbuj ponownie.",
       "notFoundRefresh": "Nie znaleziono oferty. Mogła zostać zaktualizowana lub usunięta. Odśwież stronę i spróbuj ponownie.",
       "itemNotFoundRefresh": "Nie znaleziono pozycji oferty. Mogła zostać zaktualizowana lub usunięta. Odśwież stronę i spróbuj ponownie.",
+      "linesChangedRefresh": "Pozycje oferty zmieniły się od czasu jej wczytania. Odśwież stronę i spróbuj ponownie.",
       "templateNotFoundRefresh": "Nie znaleziono szablonu oferty. Mógł zostać zaktualizowany lub usunięty. Odśwież stronę i spróbuj ponownie.",
       "invalidValue": "Jedna z wybranych wartości oferty jest nieprawidłowa. Odśwież stronę i spróbuj ponownie.",
       "referenceMissing": "Wybrana oferta, klient, kontakt lub usługa już nie istnieje. Odśwież stronę i spróbuj ponownie.",

@@ -961,6 +961,7 @@
       "formInvalid": "Das Angebotsformular enthält ungültige Werte. Bitte prüfen Sie es und versuchen Sie es erneut.",
       "notFoundRefresh": "Angebot nicht gefunden. Es wurde möglicherweise aktualisiert oder gelöscht. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
       "itemNotFoundRefresh": "Angebotsposition nicht gefunden. Sie wurde möglicherweise aktualisiert oder gelöscht. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
+      "linesChangedRefresh": "Die Angebotspositionen wurden seit dem Laden dieses Angebots geändert. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
       "templateNotFoundRefresh": "Angebotsvorlage nicht gefunden. Sie wurde möglicherweise aktualisiert oder gelöscht. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
       "invalidValue": "Einer der ausgewählten Angebotswerte ist ungültig. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
       "referenceMissing": "Das ausgewählte Angebot, der Kunde, Kontakt oder Dienst existiert nicht mehr. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",

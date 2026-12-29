@@ -19,6 +19,7 @@ const actionMocks = vi.hoisted(() => ({
   createQuoteFromTemplate: vi.fn(),
   addQuoteItem: vi.fn(),
   updateQuote: vi.fn(),
+  saveQuoteWithItems: vi.fn(),
   getQuote: vi.fn(),
   getQuoteDocumentTemplates: vi.fn(),
   getQuoteApprovalSettings: vi.fn(),
@@ -56,6 +57,7 @@ vi.mock('../../../actions/quoteActions', () => ({
   requestQuoteApprovalChanges: vi.fn(),
   resendQuote: vi.fn(),
   sendQuote: vi.fn(),
+  saveQuoteWithItems: (...args: unknown[]) => actionMocks.saveQuoteWithItems(...args),
   sendQuoteReminder: vi.fn(),
   submitQuoteForApproval: vi.fn(),
   updateQuoteItem: vi.fn(),
@@ -679,5 +681,111 @@ describe('QuoteForm multi-location editing (alga-2026-0002902)', () => {
     await waitFor(() => expect(actionMocks.addQuoteItem).toHaveBeenCalledWith(expect.objectContaining({
       quote_id: 'quote-new', service_id: 'foreign-only-service', unit_price: 0,
     })));
+  });
+});
+
+const storedLine = (id: string, overrides: Record<string, unknown> = {}) => ({
+  quote_item_id: id,
+  quote_id: 'quote-1',
+  description: id,
+  quantity: 1,
+  unit_price: 1000,
+  is_optional: false,
+  is_selected: true,
+  is_recurring: false,
+  ...overrides,
+});
+
+const SAVED_DRAFT = {
+  quote_id: 'quote-1',
+  quote_number: 'Q-001',
+  status: 'draft',
+  client_id: 'client-1',
+  title: 'Saved draft',
+  quote_date: '2026-12-01',
+  valid_until: '2027-01-31',
+  currency_code: 'USD',
+  quote_items: [
+    storedLine('item-a', { location_id: 'loc-a' }),
+    storedLine('item-b', { location_id: 'loc-b' }),
+    storedLine('item-gone', { location_id: 'loc-a' }),
+  ],
+};
+
+describe('QuoteForm saving a stored draft', () => {
+  const onSaved = vi.fn();
+
+  beforeEach(() => {
+    editorProps = null;
+    vi.clearAllMocks();
+
+    actionMocks.getDefaultBillingSettings.mockResolvedValue({ defaultCurrencyCode: 'USD' });
+    actionMocks.getContactsForPicker.mockResolvedValue([]);
+    actionMocks.getActiveClientLocationsForBilling.mockImplementation(async (clientId: string) =>
+      (clientId === 'client-2' ? CLIENT_2_LOCATIONS : CLIENT_1_LOCATIONS));
+    actionMocks.getQuoteDocumentTemplates.mockResolvedValue([]);
+    actionMocks.getQuoteApprovalSettings.mockResolvedValue({ approvalRequired: false });
+    actionMocks.listQuotes.mockResolvedValue({ data: [], total: 0, page: 1, pageSize: 200, totalPages: 1 });
+    actionMocks.getQuote.mockResolvedValue(SAVED_DRAFT);
+    actionMocks.saveQuoteWithItems.mockResolvedValue(SAVED_DRAFT);
+  });
+
+  afterEach(() => {
+    cleanup();
+  });
+
+  const switchClientAndEdit = async () => {
+    render(<QuoteForm quoteId="quote-1" onCancel={vi.fn()} onSaved={onSaved} />);
+    await waitFor(() => expect(editorProps?.items).toHaveLength(3));
+    await act(async () => {
+      (document.getElementById('quote-client-pick-client-2') as HTMLButtonElement).click();
+    });
+    await waitFor(() => expect(currentItems().every((item) => item.location_id === 'loc-c')).toBe(true));
+    await setItems([
+      ...currentItems().filter((item) => item.local_id !== 'item-gone'),
+      draft({ local_id: 'new-line', location_id: 'loc-d' }),
+      draft({ local_id: 'new-discount', is_discount: true, discount_type: 'percentage', discount_percentage: 10, applies_to_item_id: 'new-line' }),
+    ]);
+  };
+
+  const clickSave = async () => {
+    await act(async () => {
+      (document.getElementById('quote-form-save') as HTMLButtonElement).click();
+    });
+  };
+
+  it('sends the new client, the re-sited lines and the removals in one request', async () => {
+    await switchClientAndEdit();
+    await clickSave();
+
+    await waitFor(() => expect(onSaved).toHaveBeenCalledWith('quote-1'));
+    expect(actionMocks.saveQuoteWithItems).toHaveBeenCalledTimes(1);
+    const [quoteId, input] = actionMocks.saveQuoteWithItems.mock.calls[0];
+    expect(quoteId).toBe('quote-1');
+    expect(input.quote).toMatchObject({ client_id: 'client-2', title: 'Saved draft' });
+    expect(input.removed_item_ids).toEqual(['item-gone']);
+    expect(input.items.map((item: any) => [item.local_id, item.quote_item_id, item.location_id, item.applies_to_item_id])).toEqual([
+      ['item-a', 'item-a', 'loc-c', null],
+      ['item-b', 'item-b', 'loc-c', null],
+      ['new-line', undefined, 'loc-d', null],
+      ['new-discount', undefined, null, 'new-line'],
+    ]);
+    expect(actionMocks.updateQuote).not.toHaveBeenCalled();
+    expect(actionMocks.addQuoteItem).not.toHaveBeenCalled();
+  });
+
+  it('shows a returned error, keeps the edits and sends them again on retry', async () => {
+    actionMocks.saveQuoteWithItems.mockResolvedValueOnce({ actionError: 'Quote lines changed. Please refresh and try again.' });
+    await switchClientAndEdit();
+    await clickSave();
+
+    await waitFor(() => expect(document.body.textContent).toContain('Quote lines changed. Please refresh and try again.'));
+    expect(onSaved).not.toHaveBeenCalled();
+    expect(currentItems().map((item) => item.local_id)).toEqual(['item-a', 'item-b', 'new-line', 'new-discount']);
+    expect(currentItems().map((item) => item.location_id)).toEqual(['loc-c', 'loc-c', 'loc-d', undefined]);
+
+    await clickSave();
+    await waitFor(() => expect(onSaved).toHaveBeenCalledWith('quote-1'));
+    expect(actionMocks.saveQuoteWithItems.mock.calls[1]).toEqual(actionMocks.saveQuoteWithItems.mock.calls[0]);
   });
 });

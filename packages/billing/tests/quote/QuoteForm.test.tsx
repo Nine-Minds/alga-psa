@@ -35,6 +35,7 @@ const actions = vi.hoisted(() => ({
   requestQuoteApprovalChanges: vi.fn(),
   resendQuote: vi.fn(),
   sendQuote: vi.fn(),
+  saveQuoteWithItems: vi.fn(),
   sendQuoteReminder: vi.fn(),
   submitQuoteForApproval: vi.fn(),
   updateQuote: vi.fn(),
@@ -332,6 +333,7 @@ describe('QuoteForm template instantiation', () => {
     actions.updateQuote.mockResolvedValue({ quote_id: 'quote-1' });
     actions.addQuoteItem.mockResolvedValue({ quote_item_id: 'qi-new' });
     actions.updateQuoteItem.mockResolvedValue({ quote_item_id: 'qi-new' });
+    actions.saveQuoteWithItems.mockResolvedValue({ quote_id: 'quote-1', quote_items: [] });
   });
 
   afterEach(() => {
@@ -462,13 +464,13 @@ describe('QuoteForm template instantiation', () => {
     await waitFor(() =>
       expect(screen.getByText('Title is required unless creating from template')).toBeTruthy(),
     );
-    expect(actions.updateQuote).not.toHaveBeenCalled();
+    expect(actions.saveQuoteWithItems).not.toHaveBeenCalled();
 
     fireEvent.change(titleInput, { target: { value: 'Edited title' } });
     fireEvent.click(document.getElementById('quote-form-save') as HTMLButtonElement);
 
-    await waitFor(() => expect(actions.updateQuote).toHaveBeenCalledTimes(1));
-    const [, payload] = actions.updateQuote.mock.calls[0];
+    await waitFor(() => expect(actions.saveQuoteWithItems).toHaveBeenCalledTimes(1));
+    const [, { quote: payload }] = actions.saveQuoteWithItems.mock.calls[0];
     expect(payload).toMatchObject({ title: 'Edited title', template_id: 'layout-9' });
     expect(payload).not.toHaveProperty('source_template_id');
   });

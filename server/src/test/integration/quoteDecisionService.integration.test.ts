@@ -981,6 +981,226 @@ describe('decideQuote (alga-2026-0002820 1/6)', () => {
     expect(await amounts()).toEqual(acceptedAmounts);
   });
 
+  describe('editor save of a stored quote (saveQuoteWithItems)', () => {
+    async function addLocation(tenantId: string, clientId: string) {
+      const locationId = uuidv4();
+      await tt(tenantId, 'client_locations').insert({
+        tenant: tenantId, client_id: clientId, location_id: locationId, city: 'Test city',
+        country_code: 'US', country_name: 'United States', location_name: 'Site', address_line1: 'Street',
+      });
+      return locationId;
+    }
+
+    // Mirrors buildQuoteItemWritePayload plus the ids QuoteForm adds.
+    function editorRow(row: Record<string, any>, overrides: Record<string, unknown> = {}) {
+      return {
+        local_id: row.quote_item_id, quote_item_id: row.quote_item_id,
+        description: row.description, quantity: Number(row.quantity), unit_price: Number(row.unit_price),
+        needs_price: undefined, unit_of_measure: row.unit_of_measure ?? null, unit_code: row.unit_code ?? null,
+        phase: row.phase ?? null, is_optional: row.is_optional, is_selected: row.is_selected,
+        is_recurring: row.is_recurring ?? false, billing_frequency: row.billing_frequency ?? null,
+        billing_method: row.billing_method ?? null, is_discount: row.is_discount ?? false,
+        discount_type: row.discount_type ?? null, discount_percentage: row.discount_percentage ?? null,
+        applies_to_item_id: row.applies_to_item_id ?? null, applies_to_service_id: null,
+        is_taxable: row.is_taxable ?? true, tax_region: row.tax_region ?? null,
+        tax_rate: row.tax_rate == null ? null : Number(row.tax_rate), location_id: row.location_id ?? null,
+        cost: null, cost_currency: null, image_choice: undefined,
+        ...overrides,
+      } as any;
+    }
+
+    // A browser on a plain-HTTP origin has no crypto.randomUUID, so new local ids are not uuids.
+    const newRow = (localId: string, overrides: Record<string, unknown>) => ({
+      ...editorRow({ description: localId, quantity: 1, unit_price: 1000, is_optional: false, is_selected: true }, overrides),
+      local_id: localId, quote_item_id: undefined, service_id: null,
+    });
+
+    const header = (clientId: string | null, overrides: Record<string, unknown> = {}) => ({
+      client_id: clientId, contact_id: null, title: 'Edited title', description: null,
+      quote_date: '2026-12-01', valid_until: '2027-01-31', po_number: null,
+      recurring_section_title: null, onetime_section_title: null, client_notes: null,
+      terms_and_conditions: null, terms_and_conditions_block: null,
+      subtotal: 0, discount_total: 0, tax: 0, total_amount: 0,
+      currency_code: 'USD', is_template: false, template_id: null, ...overrides,
+    }) as any;
+
+    const lineRows = (tenantId: string, quoteId: string) =>
+      tt(tenantId, 'quote_items').where({ quote_id: quoteId }).orderBy('display_order').orderBy('quote_item_id');
+    const storedState = async (tenantId: string, quoteId: string) => ({
+      quote: await quoteRow(tenantId, quoteId),
+      lines: await lineRows(tenantId, quoteId),
+      activities: await tt(tenantId, 'quote_activities').where({ quote_id: quoteId }).orderBy('activity_id'),
+    });
+
+    /** A draft with two lines sited at the old client and one line with no site. */
+    async function locatedDraft() {
+      const tenantId = await createTenantFixture();
+      const clientId = await addClient(tenantId);
+      const nextClientId = await addClient(tenantId);
+      const oldSite = await addLocation(tenantId, clientId);
+      const newSite = await addLocation(tenantId, nextClientId);
+      const { quoteId, required: resited, optional: unsited } = await addQuote(tenantId, clientId, 'draft');
+      const removed = uuidv4();
+      await tt(tenantId, 'quote_items').insert({
+        tenant: tenantId, quote_item_id: removed, quote_id: quoteId, description: 'Removed', quantity: 1,
+        unit_price: 700, total_price: 700, net_amount: 700, is_optional: false, is_selected: true, display_order: 2,
+      });
+      await tt(tenantId, 'quote_items').where({ quote_id: quoteId }).whereIn('quote_item_id', [resited, removed])
+        .update({ location_id: oldSite });
+      mockCurrentUser = await addUser(tenantId, { permissions: [['billing', 'read'], ['billing', 'update']] });
+      const rows = await lineRows(tenantId, quoteId);
+      const row = (id: string) => rows.find((candidate) => candidate.quote_item_id === id)!;
+      const input = (rowOverrides: Record<string, unknown> = {}) => ({
+        quote: header(nextClientId),
+        items: [
+          newRow('quote-item-discount', {
+            is_discount: true, discount_type: 'percentage', discount_percentage: 10, unit_price: 0,
+            is_taxable: false, applies_to_item_id: 'quote-item-base',
+          }),
+          editorRow(row(unsited), { location_id: null }),
+          newRow('quote-item-base', { unit_price: 2000, location_id: newSite }),
+          editorRow(row(resited), { location_id: newSite, ...rowOverrides }),
+        ],
+        removed_item_ids: [removed],
+      });
+      return { tenantId, clientId, nextClientId, oldSite, newSite, quoteId, resited, unsited, removed, input };
+    }
+
+    const save = async (quoteId: string, input: any) => {
+      const { saveQuoteWithItems } = await import('@alga-psa/billing/actions/quoteActions');
+      return saveQuoteWithItems(quoteId, input);
+    };
+
+    it('T003 changes the client and re-sites the lines in one save', async () => {
+      const fixture = await locatedDraft();
+      const { tenantId, nextClientId, newSite, quoteId, resited, unsited, removed } = fixture;
+
+      const result: any = await save(quoteId, fixture.input());
+      expect(result).toMatchObject({ quote_id: quoteId, client_id: nextClientId, title: 'Edited title' });
+
+      const lines = await lineRows(tenantId, quoteId);
+      const discount = lines[0];
+      const added = lines[2];
+      expect(lines.map((line) => line.quote_item_id)).toEqual([discount.quote_item_id, unsited, added.quote_item_id, resited]);
+      expect(lines.map((line) => line.location_id)).toEqual([null, null, newSite, newSite]);
+      expect(discount).toMatchObject({ is_discount: true, applies_to_item_id: added.quote_item_id });
+      expect(lines.map((line) => line.quote_item_id)).not.toContain(removed);
+      expect(result.quote_items.map((item: any) => item.quote_item_id)).toEqual(lines.map((line) => line.quote_item_id));
+      // 15000 + 5000 + 2000, less 10% of the new line.
+      const quote = await quoteRow(tenantId, quoteId);
+      expect([quote.subtotal, quote.discount_total, quote.tax, quote.total_amount].map(Number))
+        .toEqual([22000, 200, 0, 21800]);
+    });
+
+    it('refuses a location of another client and changes nothing', async () => {
+      const fixture = await locatedDraft();
+      const { tenantId, oldSite, quoteId } = fixture;
+      const before = await storedState(tenantId, quoteId);
+
+      expect(await save(quoteId, fixture.input({ location_id: oldSite })))
+        .toMatchObject({ actionError: 'Quote item location_id must belong to the quote client' });
+      expect(await storedState(tenantId, quoteId)).toEqual(before);
+    });
+
+    it('rolls back a failure after the lines were written, and the same save then succeeds', async () => {
+      const { QuoteItem } = await import('@alga-psa/billing/models');
+      const fixture = await locatedDraft();
+      const { tenantId, nextClientId, quoteId } = fixture;
+      const before = await storedState(tenantId, quoteId);
+      let writtenBeforeFailure: unknown;
+      const reorder = vi.spyOn(QuoteItem, 'reorder').mockImplementationOnce(async (trx, tenant, id) => {
+        const scoped = tenantDb(trx as Knex, tenant);
+        writtenBeforeFailure = {
+          client_id: (await scoped.table('quotes').where({ quote_id: id }).first()).client_id,
+          lines: (await scoped.table('quote_items').where({ quote_id: id })).length,
+        };
+        throw new Error('Late failure');
+      });
+      try {
+        await expect(save(quoteId, fixture.input())).rejects.toThrow('Late failure');
+        expect(writtenBeforeFailure).toEqual({ client_id: nextClientId, lines: 4 });
+        expect(await storedState(tenantId, quoteId)).toEqual(before);
+      } finally {
+        reorder.mockRestore();
+      }
+      expect(await save(quoteId, fixture.input())).toMatchObject({ client_id: nextClientId });
+    });
+
+    it('refuses a line of another quote, and a line list that is out of date', async () => {
+      const fixture = await locatedDraft();
+      const { tenantId, clientId, quoteId } = fixture;
+      const other = await addQuote(tenantId, clientId, 'draft');
+      const before = await storedState(tenantId, quoteId);
+      const otherBefore = await storedState(tenantId, other.quoteId);
+      const notFound = { actionError: expect.stringContaining('Quote item not found') };
+
+      const input = fixture.input();
+      expect(await save(quoteId, { ...input, removed_item_ids: [...input.removed_item_ids, other.required] }))
+        .toMatchObject(notFound);
+      expect(await save(quoteId, fixture.input({ quote_item_id: other.required }))).toMatchObject(notFound);
+      // Another session added a line that this editor never loaded.
+      expect(await save(quoteId, { ...input, removed_item_ids: [] })).toMatchObject({
+        actionError: 'Quote lines changed since this quote was loaded. Please refresh and try again.',
+      });
+      expect(await storedState(tenantId, quoteId)).toEqual(before);
+      expect(await storedState(tenantId, other.quoteId)).toEqual(otherBefore);
+    });
+
+    it('refuses a non-draft quote, an opportunity-linked client change and a user without permission', async () => {
+      const fixture = await locatedDraft();
+      const { tenantId, clientId, quoteId } = fixture;
+      const editor = mockCurrentUser;
+      const expectRefusal = async (refusal: Record<string, unknown>) => {
+        const before = await storedState(tenantId, quoteId);
+        expect(await save(quoteId, fixture.input())).toMatchObject(refusal);
+        expect(await storedState(tenantId, quoteId)).toEqual(before);
+      };
+
+      mockCurrentUser = await addUser(tenantId, { permissions: [['billing', 'read']] });
+      await expectRefusal({ permissionError: expect.stringContaining('Permission denied') });
+      mockCurrentUser = editor;
+
+      await tt(tenantId, 'quotes').where({ quote_id: quoteId }).update({ status: 'sent' });
+      await expectRefusal({ actionError: 'Quote content can only be edited in draft status' });
+      await tt(tenantId, 'quotes').where({ quote_id: quoteId }).update({ status: 'draft' });
+
+      const opportunityId = uuidv4();
+      await tt(tenantId, 'opportunities').insert({
+        tenant: tenantId, opportunity_id: opportunityId, opportunity_number: 'O-SAVE', client_id: clientId, title: 'Deal',
+        opportunity_type: 'new_logo', owner_id: editor.user_id, created_by: editor.user_id,
+        currency_code: 'USD', last_activity_at: new Date(),
+      });
+      await tt(tenantId, 'quotes').where({ quote_id: quoteId }).update({ opportunity_id: opportunityId });
+      await expectRefusal({ actionError: 'Unlink the opportunity before changing the quote client' });
+    });
+
+    it('T003 still refuses a header-only client change while lines are located', async () => {
+      const { updateQuote } = await import('@alga-psa/billing/actions/quoteActions');
+      const { tenantId, nextClientId, quoteId } = await locatedDraft();
+      const before = await storedState(tenantId, quoteId);
+
+      expect(await updateQuote(quoteId, { client_id: nextClientId }))
+        .toMatchObject({ actionError: 'Quote item location_id must belong to the quote client' });
+      expect(await storedState(tenantId, quoteId)).toEqual(before);
+    });
+
+    it('saves a business template, which has no status or client', async () => {
+      const tenantId = await createTenantFixture();
+      const { quoteId, required, optional } = await addQuote(tenantId, await addClient(tenantId), 'draft');
+      await tt(tenantId, 'quotes').where({ quote_id: quoteId }).update({ is_template: true, status: null, client_id: null });
+      mockCurrentUser = await addUser(tenantId, { permissions: [['billing', 'read'], ['billing', 'update']] });
+      const [first] = await lineRows(tenantId, quoteId);
+
+      expect(await save(quoteId, {
+        quote: header(null, { is_template: true }),
+        items: [newRow('quote-item-added', {}), editorRow(first, { description: 'Renamed' })],
+        removed_item_ids: [optional],
+      })).toMatchObject({ quote_id: quoteId, is_template: true, title: 'Edited title' });
+      expect((await lineRows(tenantId, quoteId)).map((line) => line.description)).toEqual(['quote-item-added', 'Renamed']);
+      expect(first.quote_item_id).toBe(required);
+    });
+  });
+
   it('stamps item actors after parsing and preserves the original creator', async () => {
     const { addQuoteItem, updateQuoteItem } = await import('@alga-psa/billing/actions/quoteActions');
     const tenantId = await createTenantFixture();

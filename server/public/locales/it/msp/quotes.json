@@ -961,6 +961,7 @@
       "formInvalid": "Il modulo del preventivo contiene valori non validi. Controllarlo e riprovare.",
       "notFoundRefresh": "Preventivo non trovato. Potrebbe essere stato aggiornato o eliminato. Aggiornare la pagina e riprovare.",
       "itemNotFoundRefresh": "Voce del preventivo non trovata. Potrebbe essere stata aggiornata o eliminata. Aggiornare la pagina e riprovare.",
+      "linesChangedRefresh": "Le voci del preventivo sono cambiate dopo il caricamento. Aggiornare la pagina e riprovare.",
       "templateNotFoundRefresh": "Modello di preventivo non trovato. Potrebbe essere stato aggiornato o eliminato. Aggiornare la pagina e riprovare.",
       "invalidValue": "Uno dei valori del preventivo selezionati non è valido. Aggiornare la pagina e riprovare.",
       "referenceMissing": "Il preventivo, il cliente, il contatto o il servizio selezionato non esiste più. Aggiornare la pagina e riprovare.",

@@ -38,7 +38,7 @@ import { getActiveClientLocationsForBilling, type BillingLocationSummary } from 
 import { QuoteDecisionLine } from './QuoteDecisionLine';
 import { QuoteExternalSourceLine } from './QuoteExternalSourceLine';
 import { getSalesOrderForQuote, type SalesOrderQuoteLink } from '@alga-psa/inventory/actions/salesOrderLinkActions';
-import { addQuoteItem, approveQuote, cancelQuote, createQuoteForOpportunity, createQuoteFromTemplateForOpportunity, convertQuoteToContract, convertQuoteToInvoice, convertQuoteToSalesOrder, createQuote, createQuoteFromTemplate, createQuoteRevision, downloadQuotePdf, duplicateQuote, getQuote, getQuoteApprovalSettings, getQuoteConversionPreview, getQuoteLineImages, listQuotes, markQuoteAccepted, removeQuoteItem, reorderQuoteItems, requestQuoteApprovalChanges, resendQuote, sendQuote, sendQuoteReminder, submitQuoteForApproval, updateQuote, updateQuoteItem } from '../../../actions/quoteActions';
+import { addQuoteItem, approveQuote, cancelQuote, createQuoteForOpportunity, createQuoteFromTemplateForOpportunity, convertQuoteToContract, convertQuoteToInvoice, convertQuoteToSalesOrder, createQuote, createQuoteFromTemplate, createQuoteRevision, downloadQuotePdf, duplicateQuote, getQuote, getQuoteApprovalSettings, getQuoteConversionPreview, getQuoteLineImages, listQuotes, markQuoteAccepted, reorderQuoteItems, requestQuoteApprovalChanges, resendQuote, saveQuoteWithItems, sendQuote, sendQuoteReminder, submitQuoteForApproval } from '../../../actions/quoteActions';
 import { getQuoteDocumentTemplates } from '../../../actions/quoteDocumentTemplates';
 import { getContactsForPicker } from '@alga-psa/user-composition/actions/contactQueryActions';
 import QuoteLineItemsEditor from './QuoteLineItemsEditor';
@@ -852,7 +852,18 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
       let result: IQuote | { permissionError: string } | null;
 
       if (isEditMode && quoteId) {
-        result = await updateQuote(quoteId, payload as Partial<IQuote>);
+        // Header and lines go together: a client change is only valid with the
+        // re-sited lines, and a failed save must leave the quote as it was.
+        const keptItemIds = new Set(lineItems.map((item) => item.quote_item_id));
+        result = await saveQuoteWithItems(quoteId, {
+          quote: payload as Partial<IQuote>,
+          items: lineItems.map((item) => ({
+            ...buildQuoteItemWritePayload(item, item.applies_to_item_id ?? null),
+            ...(item.quote_item_id ? { quote_item_id: item.quote_item_id } : { service_id: item.service_id ?? null }),
+            local_id: item.local_id,
+          })),
+          removed_item_ids: persistedQuoteItemIds.filter((itemId) => !keptItemIds.has(itemId)),
+        });
       } else if (form.source_template_id) {
         // Send the editor's current drafts as the item override so pre-save
         // edits — above all the per-item location choices — are what gets
@@ -883,40 +894,22 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
         );
       }
 
-      // When creating from a template, the server already created all line items.
-      // Skip client-side item persistence to avoid duplicates.
-      const createdFromTemplate = !isEditMode && Boolean(form.source_template_id);
+      // An edit save and a create-from-template both write the lines on the
+      // server. Skip client-side item persistence to avoid duplicates.
+      const linesSavedByServer = isEditMode || Boolean(form.source_template_id);
 
-      let nextLineItems = createdFromTemplate
+      let nextLineItems = linesSavedByServer
         ? (result.quote_items || []).map(createDraftQuoteItemFromQuoteItem)
         : lineItems;
 
-      if (!createdFromTemplate) {
-        const quoteItemIdMap = new Map<string, string>(
-          lineItems
-            .filter((item) => Boolean(item.quote_item_id))
-            .map((item) => [item.local_id, item.quote_item_id as string])
-        );
+      if (!linesSavedByServer) {
+        const quoteItemIdMap = new Map<string, string>();
 
         const persistItem = async (item: DraftQuoteItem) => {
           const sharedPayload = buildQuoteItemWritePayload(
             item,
             item.applies_to_item_id ? (quoteItemIdMap.get(item.applies_to_item_id) ?? item.applies_to_item_id) : null,
           );
-
-          if (item.quote_item_id) {
-            const updatedItem = await updateQuoteItem(item.quote_item_id, sharedPayload);
-            if (isReturnedActionError(updatedItem)) {
-              throw new Error(getErrorMessage(updatedItem));
-            }
-
-            nextLineItems = nextLineItems.map((draftItem) => draftItem.local_id === item.local_id ? {
-              ...draftItem,
-              ...createDraftQuoteItemFromQuoteItem(updatedItem),
-            } : draftItem);
-            quoteItemIdMap.set(item.local_id, updatedItem.quote_item_id);
-            return;
-          }
 
           const createdItem = await addQuoteItem({
             quote_id: result.quote_id,
@@ -957,17 +950,6 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
           .map((item) => item.quote_item_id)
           .filter((value): value is string => Boolean(value));
 
-        const removedQuoteItemIds = persistedQuoteItemIds.filter((itemId) => !currentQuoteItemIds.includes(itemId));
-        for (const removedQuoteItemId of removedQuoteItemIds) {
-          const removalResult = await removeQuoteItem(removedQuoteItemId);
-          if (isReturnedActionError(removalResult)) {
-            throw new Error(getErrorMessage(removalResult));
-          }
-          if (typeof removalResult !== 'boolean') {
-            throw new Error(t('quoteForm.errors.removeItem', { defaultValue: 'Failed to remove quote item' }));
-          }
-        }
-
         if (currentQuoteItemIds.length > 0) {
           const reorderedItems = await reorderQuoteItems(result.quote_id, currentQuoteItemIds);
           if (isReturnedActionError(reorderedItems)) {
@@ -981,7 +963,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
       setPersistedQuoteItemIds(nextLineItems.map((item) => item.quote_item_id).filter((value): value is string => Boolean(value)));
       setLastSavedAt(new Date().toISOString());
 
-      onSaved(result.quote_id);
+      onSaved(isEditMode && quoteId ? quoteId : result.quote_id);
     } catch (submitError) {
       console.error('Error saving quote:', submitError);
       setError(
@@ -1218,7 +1200,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
       setError(null);
       const result = await createQuoteRevision(quote.quote_id);
       if (isReturnedActionError(result)) throw new Error(getErrorMessage(result));
-      onSaved(result.quote_id);
+      onSaved(isEditMode && quoteId ? quoteId : result.quote_id);
     } catch (actionError) {
       setError(
         actionError instanceof Error
@@ -1239,7 +1221,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
       setError(null);
       const result = await duplicateQuote(quote.quote_id);
       if (isReturnedActionError(result)) throw new Error(getErrorMessage(result));
-      onSaved(result.quote_id);
+      onSaved(isEditMode && quoteId ? quoteId : result.quote_id);
     } catch (actionError) {
       setError(
         actionError instanceof Error

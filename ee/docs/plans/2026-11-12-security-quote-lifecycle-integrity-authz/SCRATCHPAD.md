@@ -282,3 +282,21 @@ Earlier entries call several failing quote suites baseline failures. Those compa
 - The OpenAPI create and update bodies still listed `opportunity_id`, which the strict REST schemas now answer with 400. The field is gone from the source and from the generated SDK, chat and MCP registries. The ordered import still accepts it.
 - Convert, resend and opportunity link and unlink descriptions state the permissions and status they need.
 - Added direct cases for the refused field, resending a quote that was never sent, unlinking without quote or opportunity rights, duplicating a linked quote and unknown input on `crm.create_quote`.
+
+## 2026-12-28: client change on a saved draft with located lines
+
+### Decision
+
+- The editor's edit save was one transaction per call: `updateQuote`, then each line. `updateQuote` refused a new client while stored lines still pointed at the old client's locations, so the re-sited lines were never sent. Writing lines first fails the same way against the stored client.
+- `saveQuoteWithItems` now saves the header and full line list of an existing quote or business template in one transaction: delete removed lines, clear locations on kept lines when the client changes, `Quote.update`, write lines (non-discount first), reorder. Every submitted location is still checked by the write core against the new client.
+- Every stored line must be named exactly once, as kept or removed. A line the editor never loaded fails the save with a "refresh and try again" error.
+- The shared guard is unchanged (PRD open question 2): a header-only client change on a quote with located lines is still refused in `updateQuote`, REST and the workflow update. Create and create-from-template saves are unchanged.
+
+### Evidence
+
+- At `c462965eb2`, a database probe making the editor's first call (`updateQuote` with a new client on a draft with a located line) returned `Quote item location_id must belong to the quote client`.
+- Database cases are in `quoteDecisionService.integration.test.ts` under `editor save of a stored quote`; component cases are under `QuoteForm saving a stored draft`.
+
+### Tax region after a client change (not changed)
+
+Draft line of 10000 minor units. Client A and its site are US-NY (10%), client B and its site are US-CA (5%). After moving the quote to client B and re-siting the line, the line keeps `tax_region` US-NY, rate 10, tax 1000 (total 11000). A new line at the same site gets US-CA at 5, so 500 was expected. Merge base `ecd1fe7b1a` produces the same numbers, measured by running its quote actions, models, calculator and schemas with `updateQuote` then `updateQuoteItem`. The stored region cannot be told apart from a deliberate override, so tax rules were left alone.

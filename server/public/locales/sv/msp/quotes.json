@@ -961,6 +961,7 @@
       "formInvalid": "Offertformuläret innehåller ogiltiga värden. Granska formuläret och försök igen.",
       "notFoundRefresh": "Offerten hittades inte. Den kan ha uppdaterats eller raderats. Ladda om sidan och försök igen.",
       "itemNotFoundRefresh": "Offertraden hittades inte. Den kan ha uppdaterats eller raderats. Ladda om sidan och försök igen.",
+      "linesChangedRefresh": "Offertraderna har ändrats sedan offerten lästes in. Ladda om sidan och försök igen.",
       "templateNotFoundRefresh": "Offertmallen hittades inte. Den kan ha uppdaterats eller raderats. Ladda om sidan och försök igen.",
       "invalidValue": "Ett av de valda offertvärdena är ogiltigt. Ladda om sidan och försök igen.",
       "referenceMissing": "Den valda offerten, kunden, kontakten eller tjänsten finns inte längre. Ladda om sidan och försök igen.",

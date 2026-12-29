@@ -961,6 +961,7 @@
       "formInvalid": "O formulário de cotação contém valores inválidos. Revise-o e tente novamente.",
       "notFoundRefresh": "Cotação não encontrada. Ela pode ter sido atualizada ou excluída. Atualize a página e tente novamente.",
       "itemNotFoundRefresh": "Item da cotação não encontrado. Ele pode ter sido atualizado ou excluído. Atualize a página e tente novamente.",
+      "linesChangedRefresh": "Os itens da cotação mudaram desde que ela foi carregada. Atualize a página e tente novamente.",
       "templateNotFoundRefresh": "Modelo de cotação não encontrado. Ele pode ter sido atualizado ou excluído. Atualize a página e tente novamente.",
       "invalidValue": "Um dos valores de cotação selecionados é inválido. Atualize a página e tente novamente.",
       "referenceMissing": "A cotação, cliente, contato ou serviço selecionado não existe mais. Atualize a página e tente novamente.",
