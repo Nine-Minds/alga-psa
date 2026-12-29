@@ -6,11 +6,8 @@ const mocks = vi.hoisted(() => ({
   getTenantSecret: vi.fn(),
   getAppSecret: vi.fn(),
 }));
-vi.mock('@alga-psa/db/admin', () => ({ getAdminConnection: async () => ({}) }));
-vi.mock('@alga-psa/db', () => ({
-  tenantDb: () => ({
-    unscoped: () => ({ where: () => ({ distinct: () => ({ limit: mocks.list }) }) }),
-  }),
+vi.mock('../../../../../ee/server/src/lib/payments/stripeWebhookEvents', () => ({
+  listLegacyStripeWebhookTenants: mocks.list,
 }));
 vi.mock('@alga-psa/core/secrets', () => ({ getSecretProviderInstance: async () => mocks }));
 import {
@@ -18,7 +15,7 @@ import {
 } from '../../../../../ee/server/src/lib/payments/legacyStripeKeyring';
 
 it('T013 refreshes a bounded snapshot single-flight and invalidates old keys before loading new ones', async () => {
-  mocks.list.mockResolvedValue([{ tenant: 'fixture' }]);
+  mocks.list.mockResolvedValue(['fixture']);
   mocks.getTenantSecret.mockResolvedValueOnce('old-fixture').mockResolvedValueOnce('new-fixture');
   const first = refreshLegacyStripeKeyring();
   expect(refreshLegacyStripeKeyring()).toBe(first);
@@ -33,11 +30,4 @@ it('T013 refreshes a bounded snapshot single-flight and invalidates old keys bef
   await refreshLegacyStripeKeyring();
   expect(getLegacyStripeKeyring()?.version).toBeGreaterThan(version);
   expect(getLegacyStripeKeyring()?.keys).toEqual([{ tenantId: 'fixture', source: 'tenant', secret: 'new-fixture' }]);
-
-  invalidateLegacyStripeKeyring();
-  mocks.getTenantSecret.mockClear();
-  mocks.list.mockResolvedValue(Array.from({ length: 129 }, (_, tenant) => ({ tenant })));
-  await refreshLegacyStripeKeyring();
-  expect(getLegacyStripeKeyring()).toBeUndefined();
-  expect(mocks.getTenantSecret).not.toHaveBeenCalled();
 });

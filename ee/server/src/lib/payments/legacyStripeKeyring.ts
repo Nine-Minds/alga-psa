@@ -1,8 +1,7 @@
 import { globalSlot } from '@alga-psa/core/globalSlot';
 import logger from '@alga-psa/core/logger';
 import { getSecretProviderInstance } from '@alga-psa/core/secrets';
-import { getAdminConnection } from '@alga-psa/db/admin';
-import { tenantDb } from '@alga-psa/db';
+import { listLegacyStripeWebhookTenants } from './stripeWebhookEvents';
 
 const MAX_TENANTS = 128;
 const REFRESH_MS = 30_000;
@@ -19,6 +18,7 @@ interface Keyring {
   version: number;
   loadedAt: number;
   keys: Key[];
+  tenantKeysUnavailable: boolean;
 }
 
 interface State {
@@ -41,34 +41,54 @@ export function refreshLegacyStripeKeyring(): Promise<void> {
   if (!state().inFlight) {
     const version = state().version;
     state().inFlight = (async () => {
-      const knex = await getAdminConnection();
-      const rows = await tenantDb(knex, 'stripe-keyring')
-        .unscoped('payment_provider_configs', 'refresh the legacy Stripe keyring outside request processing')
-        .where({ provider_type: 'stripe', is_enabled: true })
-        .distinct('tenant')
-        .limit(MAX_TENANTS + 1);
-      if (rows.length > MAX_TENANTS) throw new Error('Legacy Stripe keyring tenant capacity exceeded');
-
       const provider = await getSecretProviderInstance();
+      const platformSecret = await provider.getAppSecret(SECRET_NAME) || await provider.getAppSecret('stripe_webhook_secret');
+      const tenantKeys: Key[] = [];
+      let tenantKeysUnavailable = false;
+      try {
+        const tenants = await listLegacyStripeWebhookTenants(MAX_TENANTS + 1);
+        if (tenants.length > MAX_TENANTS) {
+          logger.error('[Stripe Payment Webhook] Legacy Stripe keyring tenant capacity exceeded', {
+            capacity: MAX_TENANTS,
+            minimumEligibleTenants: tenants.length,
+          });
+          tenantKeysUnavailable = true;
+        } else {
+          let missingKeys = 0;
+          // Bound backend concurrency independently of the total keyring capacity.
+          for (let offset = 0; offset < tenants.length; offset += 8) {
+            const batch = tenants.slice(offset, offset + 8);
+            const secrets = await Promise.allSettled(batch.map(tenant => provider.getTenantSecret(tenant, SECRET_NAME)));
+            secrets.forEach((result, index) => {
+              if (result.status === 'rejected') tenantKeysUnavailable = true;
+              else if (result.value) tenantKeys.push({ tenantId: batch[index], secret: result.value, source: 'tenant' });
+              else missingKeys++;
+            });
+          }
+          if (missingKeys) logger.warn('[Stripe Payment Webhook] Legacy-eligible tenants have no signing key', { missingKeys });
+          if (tenantKeysUnavailable) logger.error('[Stripe Payment Webhook] Could not resolve all legacy tenant signing keys');
+        }
+      } catch {
+        logger.error('[Stripe Payment Webhook] Could not discover legacy tenant eligibility');
+        tenantKeysUnavailable = true;
+      }
+
+      if (state().version !== version) return;
+      // Include resolved keys in the uniqueness check even if another tenant's
+      // key failed to load and the tenant set cannot be published.
       const keys: Key[] = [];
       const owners = new Set<string>();
-      const add = (tenantId: string | null, secret: string | undefined | null) => {
-        if (!secret) return;
-        if (owners.has(secret)) throw new Error('Legacy Stripe signing secrets must be unique');
-        owners.add(secret);
-        keys.push({ tenantId, secret, source: tenantId ? 'tenant' : 'platform' });
-      };
-      // Bound backend concurrency independently of the total keyring capacity.
-      for (let offset = 0; offset < rows.length; offset += 8) {
-        const batch = rows.slice(offset, offset + 8);
-        const secrets = await Promise.all(batch.map(({ tenant }) => provider.getTenantSecret(tenant, SECRET_NAME)));
-        batch.forEach(({ tenant }, index) => add(tenant, secrets[index]));
+      if (platformSecret) keys.push({ tenantId: null, secret: platformSecret, source: 'platform' });
+      for (const key of [...keys, ...tenantKeys]) {
+        if (owners.has(key.secret)) {
+          state().snapshot = undefined;
+          logger.error('[Stripe Payment Webhook] Legacy Stripe signing secrets must be unique');
+          return;
+        }
+        owners.add(key.secret);
       }
-      add(null, await provider.getAppSecret(SECRET_NAME) || await provider.getAppSecret('stripe_webhook_secret'));
-
-      if (state().version === version) {
-        state().snapshot = { version: ++state().snapshotVersion, loadedAt: Date.now(), keys };
-      }
+      if (!tenantKeysUnavailable) keys.unshift(...tenantKeys);
+      state().snapshot = { version: ++state().snapshotVersion, loadedAt: Date.now(), keys, tenantKeysUnavailable };
     })().catch(() => {
       logger.error('[Stripe Payment Webhook] Could not refresh legacy keyring');
     }).finally(() => {

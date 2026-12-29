@@ -8,6 +8,7 @@ import { createClient, createTenant, createUser } from '../../../../test-utils/t
 const fixture = vi.hoisted(() => ({
   trx: null as Knex.Transaction | null,
   ticket: '',
+  exchange: false,
   token: undefined as string | undefined,
   metadata: undefined as unknown,
   writeComment: vi.fn(),
@@ -26,17 +27,30 @@ vi.mock('@alga-psa/core/capability', async original => ({
     reasons: { served: 'not-participating' },
   }),
 }));
-vi.mock('@alga-psa/shared/workflow/actions/emailWorkflowActions', async original => ({
-  ...(await original<typeof import('@alga-psa/shared/workflow/actions/emailWorkflowActions')>()),
-  parseEmailReplyBody: async () => ({
-    sanitizedText: 'A fixture reply', tokens: fixture.token ? { conversationToken: fixture.token } : {},
-  }),
-  findEmailProviderMailboxAddress: async () => 'mailbox@example.test',
-  findTicketByReplyToken: async () => fixture.token ? { ticketId: fixture.ticket, metadata: fixture.metadata } : null,
-  findTicketByEmailThread: async () => ({ ticketId: fixture.ticket, matchedBy: 'in_reply_to' }),
-  createCommentFromEmail: fixture.writeComment,
-  createTicketFromEmail: fixture.newTicket,
-  upsertTicketWatchListRecipients: fixture.watchers,
+type EmailActions = typeof import('@alga-psa/shared/workflow/actions/emailWorkflowActions');
+vi.mock('@alga-psa/shared/workflow/actions/emailWorkflowActions', async importOriginal => {
+  const original = await importOriginal<EmailActions>();
+  return {
+    ...original,
+    parseEmailReplyBody: async (...args: Parameters<EmailActions['parseEmailReplyBody']>) => fixture.exchange
+      ? original.parseEmailReplyBody(...args)
+      : { sanitizedText: 'A fixture reply', tokens: fixture.token ? { conversationToken: fixture.token } : {} },
+    findEmailProviderMailboxAddress: async () => 'mailbox@example.test',
+    findTicketByReplyToken: async () => fixture.token ? { ticketId: fixture.ticket, metadata: fixture.metadata } : null,
+    findTicketByEmailThread: (...args: Parameters<EmailActions['findTicketByEmailThread']>) => fixture.exchange
+      ? original.findTicketByEmailThread(...args)
+      : Promise.resolve({ ticketId: fixture.ticket, matchedBy: 'in_reply_to' }),
+    createCommentFromEmail: (...args: Parameters<EmailActions['createCommentFromEmail']>) => fixture.exchange
+      ? original.createCommentFromEmail(...args)
+      : fixture.writeComment(...args),
+    createTicketFromEmail: fixture.newTicket,
+    upsertTicketWatchListRecipients: fixture.watchers,
+  };
+});
+vi.mock('@alga-psa/event-bus/publishers', async importOriginal => ({
+  ...await importOriginal<typeof import('@alga-psa/event-bus/publishers')>(),
+  publishWorkflowEvent: vi.fn(),
+  publishBuiltWorkflowPayload: vi.fn(),
 }));
 vi.mock('@alga-psa/shared/services/email/processInboundEmailArtifacts', async original => ({
   ...(await original<typeof import('@alga-psa/shared/services/email/processInboundEmailArtifacts')>()),
@@ -44,6 +58,7 @@ vi.mock('@alga-psa/shared/services/email/processInboundEmailArtifacts', async or
   canArchiveOriginalEmail: async () => false,
 }));
 
+import { MicrosoftGraphAdapter } from '@alga-psa/shared/services/email/providers/MicrosoftGraphAdapter';
 import { processInboundEmailInApp } from '@alga-psa/shared/services/email/processInboundEmailInApp';
 import { coManagedDeliverySeam, coManagedInboundCommentSeam, mintCm2Token } from '@alga-psa/shared/lib/coManagedDelivery';
 import { buildSenderAuthEvidence } from '@alga-psa/shared/lib/email/senderAuthVerification';
@@ -65,6 +80,7 @@ afterAll(async () => { await db?.destroy(); });
 beforeEach(async () => {
   vi.clearAllMocks();
   fixture.trx = trx = await db.transaction();
+  fixture.exchange = false;
   fixture.token = undefined;
   fixture.metadata = undefined;
   tenant = await createTenant(trx, 'Reply admission fixture', { productCode: 'psa' });
@@ -102,6 +118,7 @@ beforeEach(async () => {
   fixture.artifacts.mockResolvedValue(undefined);
 });
 afterEach(async () => {
+  vi.unstubAllEnvs();
   coManagedDeliverySeam.reset();
   coManagedInboundCommentSeam.reset();
   await trx?.rollback();
@@ -248,5 +265,69 @@ it('T027 adds live co-managed authority to the tenant permission decision', asyn
       });
     }
     expect(await persisted()).toHaveLength(suspended ? 0 : 2);
+  }
+});
+
+it.each([
+  { name: 'mailbox submission', mechanism: 'mailbox', trustedInbox: true, admitted: true },
+  { name: 'SMTP authenticated submission', mechanism: 'smtp-auth', trustedInbox: true, admitted: true },
+  { name: 'connector-promoted submission', mechanism: 'connector', trustedInbox: true, admitted: false },
+  { name: 'submission to an unconfigured inbox', mechanism: 'mailbox', trustedInbox: false, admitted: false },
+])('Exchange fixture through Graph and ticket admission: $name', async ({ mechanism, trustedInbox, admitted }) => {
+  fixture.exchange = true;
+  vi.stubEnv('INBOUND_MICROSOFT_TRUSTED_RECEIVER_PROVIDER_IDS', trustedInbox ? provider : '');
+  await grant('read');
+  await grant('update');
+
+  const ticketQuery = () => trx('tickets').where({ tenant, ticket_id: fixture.ticket });
+  await ticketQuery().update({ email_metadata: { messageId: '<original@example.test>' } });
+  const ticketBefore = await ticketQuery().first();
+  const mailbox = 'mailbox@example.test';
+  const adapter = new MicrosoftGraphAdapter({
+    id: provider, tenant, name: 'Exchange fixture', provider_type: 'microsoft', mailbox, active: true,
+    folder_to_monitor: 'Inbox', connection_status: 'connected',
+    webhook_notification_url: 'https://example.test/api/email/webhooks/microsoft',
+  });
+  // This response models the verified receiver contract using synthetic
+  // assertions. Native Exchange header production needs separate evidence.
+  const get = vi.fn().mockResolvedValue({
+    data: {
+      id: 'graph-message-fixture',
+      receivedDateTime: new Date().toISOString(),
+      subject: 'Re: Fixture',
+      body: { contentType: 'text', content: 'An Exchange fixture reply' },
+      from: { emailAddress: { address: tech } },
+      toRecipients: [{ emailAddress: { address: mailbox } }],
+      internetMessageHeaders: [
+        { name: 'Authentication-Results', value: `mx.microsoft.com; auth=pass smtp.auth=${tech} policy.auth-mechanism=${mechanism}` },
+        { name: 'X-MS-Exchange-Organization-AuthAs', value: 'Internal' },
+        { name: 'In-Reply-To', value: '<original@example.test>' },
+        { name: 'Message-ID', value: '<exchange-reply@example.test>' },
+      ],
+    },
+  });
+  Object.assign(adapter, { httpClient: { get } });
+  const emailData = await adapter.getMessageDetails('graph-message-fixture');
+  expect(get).toHaveBeenCalledWith(`/users/${encodeURIComponent(mailbox)}/messages/graph-message-fixture`, expect.anything());
+  expect(emailData.senderAuth).toMatchObject({ source: trustedInbox ? 'graph-receiver' : 'none' });
+  if (admitted) expect(emailData.senderAuth?.microsoftPrincipal).toEqual({ email: tech, mechanism });
+  else expect(emailData.senderAuth?.microsoftPrincipal).toBeUndefined();
+
+  const result = await processInboundEmailInApp({ tenantId: tenant, providerId: provider, emailData });
+  const quarantine = () => trx('inbound_email_quarantine').where({ tenant, provider_id: provider });
+  if (admitted) {
+    expect(result).toMatchObject({ outcome: 'replied', ticketId: fixture.ticket, matchedBy: 'thread_headers' });
+    expect(await persisted().select('ticket_id', 'user_id', 'author_type', 'note')).toEqual([
+      { ticket_id: fixture.ticket, user_id: user, author_type: 'internal', note: expect.stringContaining('An Exchange fixture reply') },
+    ]);
+    expect(await quarantine()).toEqual([]);
+  } else {
+    expect(result).toMatchObject({ outcome: 'quarantined', ticketId: fixture.ticket, matchedBy: 'thread_headers' });
+    expect(await quarantine().first()).toMatchObject({ ticket_id: fixture.ticket, sender: tech, reason: result.reason });
+    expect(await persisted()).toEqual([]);
+    expect(await ticketQuery().first()).toEqual(ticketBefore);
+    expect(fixture.watchers).not.toHaveBeenCalled();
+    expect(fixture.artifacts).not.toHaveBeenCalled();
+    expect(fixture.newTicket).not.toHaveBeenCalled();
   }
 });

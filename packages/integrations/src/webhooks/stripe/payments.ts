@@ -92,9 +92,9 @@ function legacyRetired(): boolean {
   return process.env.STRIPE_LEGACY_PAYMENTS_RETIRED === 'true';
 }
 
-async function readLegacyKeys(): Promise<WebhookSecretCandidate[]> {
+async function readLegacyKeyring(): Promise<{ keys: WebhookSecretCandidate[]; tenantKeysUnavailable?: boolean } | undefined> {
   const payments = await importEnterprisePayments();
-  return payments.getLegacyStripeKeyring()?.keys ?? [];
+  return payments.getLegacyStripeKeyring();
 }
 
 type DeliveryRoute = 'legacy' | 'tenant';
@@ -191,8 +191,9 @@ export async function handlePaymentsWebhookDelivery(
         !/(?:^|,)v1=[a-f0-9]{64}(?:,|$)/i.test(signature))) {
       return NextResponse.json({ error: 'Invalid signature' }, { status: 401 });
     }
+    const keyring = route === 'legacy' ? await readLegacyKeyring() : undefined;
     const candidates = route === 'legacy'
-      ? await readLegacyKeys()
+      ? keyring?.keys ?? []
       : await resolveSignatureCandidates(await getSecretProviderInstance(), { tenantIdFromRoute });
 
     if (candidates.length === 0) {
@@ -207,6 +208,9 @@ export async function handlePaymentsWebhookDelivery(
 
     const result = verifyStripeSignature(body, signature, candidates);
     if (result.kind === 'invalid') {
+      if (keyring?.tenantKeysUnavailable) {
+        return NextResponse.json({ error: 'Webhook configuration error' }, { status: 503 });
+      }
       logDelivery({ route, tenantId: tenantIdFromRoute ?? null, secretSource: null, outcome: 'invalid_signature' }, 'error');
       return NextResponse.json({ error: 'Invalid signature' }, { status: 401 });
     }
@@ -449,7 +453,7 @@ export async function GET(req: NextRequest) {
 
   let webhookSecretStatus = 'missing';
   try {
-    webhookSecretStatus = ((await readLegacyKeys()).some((key) => key.source === 'platform')) ? 'configured' : 'missing';
+    webhookSecretStatus = (await readLegacyKeyring())?.keys.some((key) => key.source === 'platform') ? 'configured' : 'missing';
   } catch {
     webhookSecretStatus = 'missing';
   }

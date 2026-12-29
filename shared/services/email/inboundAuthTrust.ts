@@ -131,8 +131,8 @@ export async function resolveInboundAuthTrust(params: {
   const end = Math.min(crlf === -1 ? Infinity : crlf + 4, lf === -1 ? Infinity : lf + 2);
   const { headerLines } = await simpleParser(prefix.subarray(0, end));
   const arcValues = (name: string) => headerLines
-    .filter(({ key }) => key === name)
-    .map(({ line }) => line.slice(line.indexOf(':') + 1).trim());
+    .filter(({ key }: { key: string }) => key === name)
+    .map(({ line }: { line: string }) => line.slice(line.indexOf(':') + 1).trim());
   const arcSets = parseArcAuthenticationResults({
     authenticationResults: arcValues('arc-authentication-results'),
     seal: arcValues('arc-seal'),
