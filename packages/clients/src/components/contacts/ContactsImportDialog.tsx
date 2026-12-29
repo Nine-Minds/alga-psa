@@ -20,7 +20,7 @@ import { checkExistingEmails, generateContactCSVTemplate } from '@alga-psa/clien
 import { Upload, AlertTriangle, Check, Download } from 'lucide-react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { unparseCSV } from '@alga-psa/core';
-import type { CsvFormat } from '@alga-psa/core/csvFile';
+import { decodeSpreadsheetBytes, type CsvFormat } from '@alga-psa/core/csvFile';
 import { isGermanColumnName, mapGermanColumns } from '@alga-psa/core/germanColumnNames';
 import { CsvFileFormatControls, CsvUnevenRowsNotice } from '@alga-psa/ui/components/csvFile/CsvFileFormatControls';
 import { useCsvFile } from '@alga-psa/ui/components/csvFile/useCsvFile';
@@ -109,7 +109,7 @@ const ContactsImportDialog: React.FC<ContactsImportDialogProps> = ({
   const { t: tCommon } = useTranslation('common');
   // LEVERAGE: pattern spreadsheet-column-mapping — hand-rolled header-to-field mapping step; see SpreadsheetColumnMappingStep (packages/ui), used first by the price book import.
   const [step, setStep] = useState<'upload' | 'mapping' | 'preview'>('upload');
-  const csv = useCsvFile();
+  const csv = useCsvFile({ decode: decodeSpreadsheetBytes });
   const { contents, clear: clearCsv } = csv;
   const [columnMappings, setColumnMappings] = useState<ICSVColumnMapping[]>([]);
   const [validationResults, setValidationResults] = useState<PreviewRow[]>([]);

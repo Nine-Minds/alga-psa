@@ -473,6 +473,67 @@ it('names the row of a CSV file that could not be read, and the file of an expor
   await screen.findByText(`tickets.csv: ${sentence}`);
 });
 
+it.each([
+  ['spreadsheet_unreadable_workbook', 'spreadsheetUnreadableWorkbook'],
+  ['spreadsheet_no_worksheet', 'spreadsheetNoWorksheet'],
+  ['spreadsheet_undetectable_delimiter', 'spreadsheetUndetectableDelimiter'],
+])('translates background spreadsheet failure %s without exposing worker prose', async (failureCode, key) => {
+  actions.details.mockResolvedValue({
+    ...details, state: 'failed', sourceType: 'generic', failureCode,
+    error: 'Worker prose with /tmp/private.xlsx',
+    failureDiagnostics: [{ code: failureCode, message: 'English diagnostic prose' }],
+  });
+  render(<MigrationJobDetail migrationJobId="job-123" onBack={vi.fn()} />);
+  await screen.findByText(translator()(`importExport.migration.failures.${key}`));
+  expect(document.body).not.toHaveTextContent('/tmp/private.xlsx');
+  expect(document.body).not.toHaveTextContent('English diagnostic prose');
+});
+
+it('renders the generic spreadsheet failure without showing legacy exception details', async () => {
+  actions.details.mockResolvedValue({
+    ...details, state: 'failed', sourceType: 'generic', failureCode: 'conversion_failed',
+    error: "ENOENT: no such file or directory, open '/tmp/amp-prepare-a21/source.csv'",
+    failureDiagnostics: [{ code: 'AMP_NOT_SQLITE', message: 'Could not read /tmp/amp-prepare-a21/source.csv' }],
+  });
+  render(<MigrationJobDetail migrationJobId="job-123" onBack={vi.fn()} />);
+  await screen.findByText(translator()('importExport.migration.failures.conversionFailed'));
+  expect(document.body).not.toHaveTextContent('/tmp/amp-prepare-a21');
+});
+
+it.each(['en', 'de'])('shows all five distinct spreadsheet skip reasons in %s', async (language) => {
+  locale.language = language;
+  const reasons = [
+    { code: 'CSV_INVALID_TIMESTAMP', params: { column: 'Scheduled' } },
+    { code: 'CSV_MISSING_REQUIRED', params: { columns: 'ticket_package_record_id' } },
+    { code: 'CSV_MISSING_REQUIRED', params: { columns: 'body, ticket_package_record_id' } },
+    { code: 'CSV_INVALID_TIMESTAMP', params: { column: 'Published' } },
+    { code: 'CSV_INVALID_FLAG', params: { column: 'Internal' } },
+  ];
+  actions.details.mockResolvedValue({
+    ...details, state: 'failed', sourceType: 'generic', failureCode: 'no_importable_records', failureDiagnostics: [],
+    error: 'The converted package carries no record any entity could import',
+    conversionNotes: reasons.map(reason => ({ ...reason, severity: 'warning', message: 'English skip reason' })),
+    conversionNoteCount: 5,
+  });
+  render(<MigrationJobDetail migrationJobId="job-123" onBack={vi.fn()} />);
+  const t = translator();
+  await screen.findByText(t('importExport.migration.failures.noImportableRecords'));
+  const notes = await screen.findByTestId('amp-job-conversion-notes');
+  const key = 'importExport.migration.conversion.';
+  const messages = [
+    t(key + 'invalidValue', { column: 'Scheduled' }),
+    t(key + 'missingRequired', { columns: 'ticket_package_record_id' }),
+    t(key + 'missingRequired', { columns: 'body, ticket_package_record_id' }),
+    t(key + 'invalidValue', { column: 'Published' }),
+    t(key + 'invalidValue', { column: 'Internal' }),
+  ];
+  expect(within(notes).getAllByRole('listitem')).toHaveLength(5);
+  expect(messages.map(message => within(notes).getByText(message).closest('li')))
+    .toEqual(within(notes).getAllByRole('listitem'));
+  expect(notes).not.toHaveTextContent('English skip reason');
+  expect(document.body).not.toHaveTextContent('The converted package carries no record');
+});
+
 it('shows no conversion-notes panel for a job that carried none', async () => {
   actions.details.mockResolvedValue({ ...details, state: 'needs_configuration', conversionNotes: [], conversionNoteCount: 0 });
   render(<MigrationJobDetail migrationJobId="job-123" onBack={vi.fn()} />);
