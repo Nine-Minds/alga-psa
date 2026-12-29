@@ -48,17 +48,24 @@ export const createServiceRateTierSchema = serviceRateTierSchema.omit({
 
 // PostgreSQL returns timestamps as Dates. Expose the same instants as ISO strings.
 const databaseTimestamp = z.union([z.string(), z.date().transform((date) => date.toISOString())]).optional();
+// RETURNING yields the numeric rate as a string. Selects cast it in SQL.
+const databaseRate = z.union([z.number(), z.string().transform(Number)]).pipe(serviceRateTierSchema.shape.rate);
 const serviceRateTierRowSchema = serviceRateTierSchema.extend({
+  rate: databaseRate,
   created_at: databaseTimestamp,
   updated_at: databaseTimestamp,
 });
 
-function tierColumns(conn: Knex | Knex.Transaction) {
-  return [
-    'tier_id', 'service_id', 'min_quantity', 'max_quantity',
-    conn.raw('CAST(rate AS FLOAT) as rate'),
-    'tenant', 'created_at', 'updated_at',
-  ];
+// Plain names only in RETURNING, which Citus restricts to immutable expressions.
+const returnedColumns = [
+  'tier_id', 'service_id', 'min_quantity', 'max_quantity', 'rate',
+  'tenant', 'created_at', 'updated_at',
+];
+
+function selectedColumns(conn: Knex | Knex.Transaction) {
+  return returnedColumns.map((column) =>
+    column === 'rate' ? conn.raw('CAST(rate AS FLOAT) as rate') : column
+  );
 }
 
 const ServiceRateTier = {
@@ -76,7 +83,7 @@ const ServiceRateTier = {
           service_id: serviceId
         })
         .orderBy('min_quantity', 'asc')
-        .select(...tierColumns(knexOrTrx));
+        .select(...selectedColumns(knexOrTrx));
       
       log.info(`[ServiceRateTier.getByServiceId] Found ${tiers.length} rate tiers`);
 
@@ -104,7 +111,7 @@ const ServiceRateTier = {
         .where({
           tier_id: tierId
         })
-        .select(...tierColumns(knexOrTrx));
+        .select(...selectedColumns(knexOrTrx));
 
       if (!tier) {
         log.info(`[ServiceRateTier.getById] No rate tier found with ID: ${tierId} for tenant: ${tenant}`);
@@ -148,7 +155,7 @@ const ServiceRateTier = {
     try {
       const [createdTier] = await tenantScopedTable(knexOrTrx, tenant)
         .insert(newTier)
-        .returning(tierColumns(knexOrTrx));
+        .returning(returnedColumns);
 
       log.info('[ServiceRateTier.create] Successfully created rate tier:', createdTier);
       return validateData(serviceRateTierRowSchema, createdTier);
@@ -191,7 +198,7 @@ const ServiceRateTier = {
           ...tierData,
           updated_at: new Date().toISOString()
         })
-        .returning(tierColumns(knexOrTrx));
+        .returning(returnedColumns);
 
       if (!updatedTier) {
         log.info(`[ServiceRateTier.update] No rate tier found with ID: ${tierId} for tenant: ${tenant}`);

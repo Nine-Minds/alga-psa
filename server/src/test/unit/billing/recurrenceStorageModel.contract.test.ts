@@ -289,6 +289,10 @@ describe('recurrence storage model contracts', () => {
       path.join(repoRoot, 'packages/billing/src/actions/contractWizardActions.ts'),
       'utf8',
     );
+    const contractLineMappingSnapshot = fs.readFileSync(
+      path.join(repoRoot, 'packages/billing/src/lib/billing/contractLineMappingSnapshot.ts'),
+      'utf8',
+    );
     const contractLineMappingActions = fs.readFileSync(
       path.join(repoRoot, 'packages/billing/src/actions/contractLineMappingActions.ts'),
       'utf8',
@@ -324,7 +328,7 @@ describe('recurrence storage model contracts', () => {
     expect(contractLineAction).toContain("import { resolveBillingCycleAlignmentForCompatibility } from '@shared/billingClients/billingCycleAlignmentCompatibility';");
     expect(contractLineAction).toContain('fallbackAlignment: existingConfig?.billing_cycle_alignment,');
     expect(contractWizardActions).toContain('billing_cycle_alignment: recurringAuthoringPolicy.billingCycleAlignment,');
-    expect(contractLineMappingActions).toContain('resolveBillingCycleAlignmentForCompatibility({');
+    expect(contractLineMappingSnapshot).toContain('resolveBillingCycleAlignmentForCompatibility({');
     expect(contractLineDialog).toContain('resolveBillingCycleAlignmentForCompatibility({');
     expect(fixedPresetConfiguration).toContain('resolveBillingCycleAlignmentForCompatibility({');
     expect(fixedContractLineConfiguration).toContain('resolveBillingCycleAlignmentForCompatibility({');
@@ -336,6 +340,10 @@ describe('recurrence storage model contracts', () => {
   });
 
   it('T246: repository and model write paths no longer silently drop or normalize recurrence fields inconsistently', () => {
+    const contractLineMappingSnapshot = fs.readFileSync(
+      path.join(repoRoot, 'packages/billing/src/lib/billing/contractLineMappingSnapshot.ts'),
+      'utf8',
+    );
     const contractLineMappingActions = fs.readFileSync(
       path.join(repoRoot, 'packages/billing/src/actions/contractLineMappingActions.ts'),
       'utf8',
@@ -353,8 +361,8 @@ describe('recurrence storage model contracts', () => {
       'utf8',
     );
 
-    expect(contractLineMappingActions).toContain('const contractRecurringStorage = normalizeRecurringStorageForLineType(contractLine, contractLine.contract_line_type);');
-    expect(contractLineMappingActions).toContain('billing_timing: contractRecurringStorage.billing_timing,');
+    expect(contractLineMappingSnapshot).toContain('const contractRecurringStorage = normalizeRecurringStorageForLineType(contractLine, contractLine.contract_line_type);');
+    expect(contractLineMappingSnapshot).toContain('billing_timing: contractRecurringStorage.billing_timing,');
     expect(contractLineMappingActions).toContain('const recurringAuthoringPolicy = resolveRecurringAuthoringPolicy({');
     expect(contractLineMappingActions).toContain('billingTiming: dbUpdateData.billing_timing,');
     expect(contractLineMappingActions).toContain('billing_timing: recurringAuthoringPolicy.billingTiming,');

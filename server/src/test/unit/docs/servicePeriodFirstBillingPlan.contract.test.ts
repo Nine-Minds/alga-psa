@@ -110,6 +110,11 @@ const persistedReaderExclusions = new Set([
 // inventory snapshot was taken; they are excluded from the snapshot equality
 // check so the inventory remains an accurate record of its point in time.
 const billingCycleAlignmentPostInventoryRefs = new Set([
+  // Contract-line guard work moved the template snapshot out of the mapping
+  // actions and added route and denial-matrix fixtures that seed alignment.
+  'packages/billing/src/lib/billing/contractLineMappingSnapshot.ts',
+  'server/src/test/integration/api/contractLineService.routes.integration.test.ts',
+  'server/src/test/integration/billing/billingPortalDenialMatrix.integration.test.ts',
   // Atomic quick-add contract saves extracted preset copying into a shared
   // transactional service after the pass-0 snapshot.
   'packages/billing/src/services/contractLinePresetCopyService.ts',
@@ -190,6 +195,8 @@ const billingCycleAlignmentPostInventoryRefs = new Set([
 // createFixedPlanAssignment helper); the snapshot remains an accurate record
 // of its point in time.
 const billingCycleAlignmentPostInventoryRemovals = new Set([
+  // Its alignment copy moved to lib/billing/contractLineMappingSnapshot.ts.
+  'packages/billing/src/actions/contractLineMappingActions.ts',
   'server/src/lib/repositories/contractLineRepository.ts',
   'server/src/test/infrastructure/billing/credits/creditApplication.test.ts',
 ]);
@@ -198,6 +205,8 @@ const billingCycleAlignmentPostInventoryRemovals = new Set([
 // pass-0 inventory snapshot was taken (recurring service-period ledger work
 // landed after the inventory was captured).
 const servicePeriodPostInventoryRefs = new Set([
+  // The portal denial matrix reads service-period fields from seeded invoices.
+  'server/src/test/integration/billing/billingPortalDenialMatrix.integration.test.ts',
   // alga-2026-0002825: tenant export redaction policy names the service-period keys
   // an audit entry may carry out of the tenant.
   'packages/jobs/src/lib/migrations/auditEntryPolicy.ts',

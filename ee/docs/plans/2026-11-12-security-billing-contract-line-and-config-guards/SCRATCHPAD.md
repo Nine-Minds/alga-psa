@@ -379,3 +379,20 @@ The isolated Turbopack production build passed with two build workers, two Rayon
 Not completed: `ampMigrationPipeline` timed out at 420 seconds on both the branch and plain `origin/main` and never finished on either. `catalogPriceResolution` and `contractQuantityUsageSemantics` hit the same limit on both; with longer limits they passed on the branch (226 of 226, on the merge commit).
 
 The app, containers and timers were not started, stopped or rebuilt by this work. The file watcher may have copied merged source into the running container, which does not have main's new dependencies or migrations.
+
+## CI repair after the main merge
+
+CI at `ba4a6ec36f` failed for reasons this branch caused. The earlier verification did not run the static guards or the server unit suite, so it missed them.
+
+- `guard:citus-sql`: `ServiceRateTier` passed its column list to `.returning()` through a helper, which hid the `CAST(rate AS FLOAT)` expression from the scanner in both the insert and the update. RETURNING now lists plain column names and the row schema converts the numeric string to a number. Selects keep the cast. The allowlist entry is removed.
+- Two server unit contracts still looked for code that moved to `contractLineMappingSnapshot.ts`, or did not list new test fixtures in the service-period inventory. Updated both.
+- `ampMigrationPipeline`: a test session user had no `user_type`, so the MSP guard refused `getDraftContractForResume`. Added `user_type: 'internal'`; assertions are unchanged. The previous section's "not completed" was a 420-second limit on the whole 124-test file, not a problem shared with main.
+
+Verified on the tree committed with this note:
+
+- `ampMigrationPipeline`: 119 of 124 passed in a full run. The other 5 failed with `MIGRATION_DIRECT_DATABASE_REQUIRED` and passed (5 of 5) with `DB_HOST_ADMIN` and `DB_PORT_ADMIN` set.
+- `billingPortalDenialMatrix`, including the service-tier read, create, update, replace and delete cases: 311 passed.
+- Full billing package: 5377 passed. Billing build, billing typecheck and server typecheck passed.
+- The two server unit contract files: 75 passed. `guard:citus-sql` and its Node test passed.
+- Other guards passed locally: ee-import-counterparts, ext-v2, no-tracked-env-backups, override-references, ticket-board-field-rules, hocuspocus-compose-build, service-principals-boundary, microsoft-graph-endpoints, keyboard-shortcuts-boundary and no-legacy-workflows-shims.
+- `guard:temporal-readiness:fast`: 571 passed and 14 failed in two Helm test files because `helm` is not installed on this host. Not run: the bidi guard (owner-only `secrets/tenants`), the docker parity guard and the built-output workflow guard. CI covers these.
