@@ -258,11 +258,9 @@
       },
       "placeholders": {
         "allTemplates": "Alla mallar",
-        "allTechnicians": "Alla tekniker",
-        "allClients": "Alla kunder"
+        "allTechnicians": "Alla tekniker"
       },
       "actions": {
-        "apply": "Tillämpa",
         "reset": "Återställ"
       }
     },

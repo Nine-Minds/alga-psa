@@ -14,7 +14,6 @@
       "selectAllExplanation": "Select parent groups or individual rows to control invoice generation.",
       "filterPlaceholder": "Filter by client",
       "dateRange": "Invoice window",
-      "search": "Apply",
       "groupedPreviewUnavailable": "Preview supports grouped selections; direct \"Generate from preview\" remains single-selection only.",
       "selectionHintCombined": "1 invoice if parent selected",
       "selectionHintSeparate": "Select items individually",
@@ -322,12 +321,10 @@
       "notYetDue": "Not yet due"
     },
     "filters": {
-      "title": "Filters",
       "windowOpen": "Window open",
       "charge": "Charge",
       "currency": "Currency",
-      "any": "any",
-      "clear": "Clear",
+      "any": "Any",
       "countSummary": "{{groups}} group(s) · {{obligations}} line item(s)"
     },
     "lateTime": {
@@ -830,7 +827,6 @@
     "description": "Client billing schedules define invoice windows for recurring lines that invoice on the client billing schedule. A billing profile can set its own cycle; this list shows the one the client's default profile bills on. Contract-anniversary lines can follow their own cadence and are not previewed here.",
     "searchPlaceholder": "Search clients...",
     "dateRange": "Billing cycle date range",
-    "search": "Search",
     "loading": "Loading billing cycles",
     "errors": {
       "loadFailed": "Failed to fetch data. Please try again later."

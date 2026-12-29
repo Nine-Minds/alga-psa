@@ -860,7 +860,8 @@
             "scheduled": "Geskeduleer"
           },
           "title": "Sinchronisasiegeskiedenis",
-          "description": "Elke sinchronisasie-uitvoering en wat dit verander het. Filtreer die lys en voer dit as CSV uit."
+          "description": "Elke sinchronisasie-uitvoering en wat dit verander het. Filtreer die lys en voer dit as CSV uit.",
+          "previewsHidden": "Voorskoue versteek"
         },
         "lastRun": {
           "columns": {
@@ -5078,8 +5079,7 @@
           "filter": {
             "surfaceLabel": "Koppelvlak",
             "surfaceAll": "Alle koppelvlakke",
-            "actionLabel": "Aksie-ID",
-            "actionPlaceholder": "bv. assign_ticket"
+            "actionLabel": "Aksie-ID"
           },
           "surface": {
             "bot": "Bot",

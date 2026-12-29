@@ -201,15 +201,13 @@
     },
     "filters": {
       "searchPlaceholder": "Soek volgens naam, etiket, reeksnommer of bron-ID",
-      "reset": "Stel terug",
       "status": "Status",
       "type": "Tipe",
       "agent": "Agent",
       "columns": "Kolomme",
       "client": {
         "loading": "Laai kliënte…",
-        "placeholder": "Kliënt",
-        "clear": "Vee kliëntfilter uit"
+        "placeholder": "Kliënt"
       },
       "rmmManaged": {
         "managed": "Deur RMM bestuur",
@@ -234,24 +232,15 @@
         "stale": "Nie in die afgelope 90 dae geoudit nie"
       },
       "sourceIdPlaceholder": "Bron-ID",
-      "sourceIdLabel": "Filtreer volgens bron-ID",
       "holderKind": {
         "any": "Enige houer"
       },
       "overdue": {
-        "any": "Enige vervaldatum",
         "overdue": "Agterstallig"
       },
       "acceptance": {
         "any": "Enige aanvaarding"
       }
-    },
-    "activeFilters": {
-      "status": "Status: {{value}}",
-      "type": "Tipe: {{value}}",
-      "client": "Kliënt: {{value}}",
-      "agent": "Agent: {{value}}",
-      "sourceId": "Bron-ID: {{value}}"
     },
     "columns": {
       "select": "kies",
@@ -1601,14 +1590,13 @@
       "allStatuses": "Alle statusse",
       "completed": "Voltooi",
       "skipped": "Oorgeslaan",
-      "button": "Filters",
-      "allClients": "Alle kliënte",
       "allAssetTypes": "Alle batetipes",
       "allPlanTypes": "Alle plantipes",
       "due": "Sperdatum",
-      "clearAll": "Vee alles uit",
-      "done": "Klaar",
-      "clientChip": "Kliënt"
+      "clientChip": "Kliënt",
+      "status": "Status",
+      "assetType": "Batetipe",
+      "planType": "Plantipe"
     },
     "viewMode": {
       "list": "Lys",
@@ -2440,7 +2428,8 @@
         "allLocations": "Alle liggings",
         "holder": "Houer",
         "allPurposes": "Alle doeleindes",
-        "mine": "Myne"
+        "mine": "Myne",
+        "anyHolder": "Enige houer"
       },
       "empty": "Hierdie aansig bevat geen toerusting in bewaring nie."
     },
@@ -3124,10 +3113,8 @@
       "acceptance": "Aanvaarding",
       "from": "Uitgereik vanaf",
       "to": "Uitgereik tot",
-      "clear": "Maak filters skoon",
       "allItemKinds": "Alle itemsoorte",
       "allHolderKinds": "Alle houersoorte",
-      "allClients": "Alle kliënte",
       "allStatuses": "Alle statusse",
       "allAcceptance": "Alle aanvaardingstoestande"
     },

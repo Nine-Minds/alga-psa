@@ -9,21 +9,20 @@ function read(relativePath: string): string {
 }
 
 describe('overall interactions feed contact creation wiring contract', () => {
-  it('T011: the expandable filters keep add-new contact wired to QuickAddContact', () => {
+  it('T011: the filters keep add-new contact wired to QuickAddContact', () => {
     const source = read('./OverallInteractionsFeed.tsx');
 
-    expect(source).toContain('onAddNew={() => setIsQuickAddContactOpen(true)}');
+    expect(source).toContain('onAddNew: () => setIsQuickAddContactOpen(true)');
     expect(source).toContain('isOpen={isQuickAddContactOpen}');
-    expect(source).toContain("selectedClientId={selectedClient === 'all' ? undefined : selectedClient}");
-    expect(source).toContain('setSelectedContact(newContact.contact_name_id);');
+    expect(source).toContain('selectedClientId={selectedClient || undefined}');
+    expect(source).toContain("list.setFilter('contactId', newContact.contact_name_id);");
   });
 
-  it('T012: the standalone feed uses DataTable pagination and collapsed filters', () => {
+  it('T012: the standalone feed uses DataTable pagination and the shared filter row', () => {
     const source = read('./OverallInteractionsFeed.tsx');
 
     expect(source).toContain('getInteractionsPage({');
-    expect(source).toContain('id="overall-interactions-toggle-filters"');
-    expect(source).toContain('id="overall-interactions-expanded-filters"');
+    expect(source).toContain('<ListFilterToolbar');
     expect(source).toContain('id="overall-interactions-table"');
     expect(source).toContain('pagination');
     expect(source).toContain('totalItems={total}');

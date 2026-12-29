@@ -189,23 +189,19 @@
   "createButton": "Nuevo ticket de soporte",
   "viewAll": "Ver todos los tickets",
   "myTickets": "Mis tickets",
-  "resetFilters": "Reiniciar",
   "filters": {
     "allStatuses": "Todos los estados",
     "allClients": "Todos los clientes",
     "unknownClient": "Cliente desconocido",
     "unknownContactGroup": "Grupo desconocido",
-    "allTickets": "Todos los tickets",
     "sharedWithMyGroups": "Compartidos con mis grupos",
     "allOpen": "Todos los tickets abiertos",
     "allClosed": "Todos los tickets cerrados",
     "allPriorities": "Todas las prioridades",
     "search": "Buscar tickets y comentarios...",
-    "button": "Filtros",
     "unassigned": "Sin asignar",
     "me": "Yo",
     "category": "Filtrar por categoría",
-    "removeFilterChip": "Quitar filtro: {{label}}",
     "assignee": "Asignado",
     "allAssignees": "Todos los asignados",
     "responseState": "Estado de respuesta",
@@ -242,8 +238,7 @@
     "droppedFromLink": "Algunos filtros de este enlace no son válidos y se ignoraron.",
     "clearFilters": "Limpiar filtros",
     "location": "Ubicación",
-    "requesterLocation": "Ubicación del solicitante",
-    "selectStatus": "Seleccionar estado"
+    "requesterLocation": "Ubicación del solicitante"
   },
   "create": {
     "title": "Crear ticket de soporte",
@@ -1434,7 +1429,6 @@
       "title": "Categorías",
       "sectionDescription": "Clasifique los tickets de un tablero por tema. Cada categoría pertenece a un tablero y puede tener subcategorías.",
       "allBoards": "Todos los foros",
-      "filterByBoard": "Filtrar por tablero",
       "addCategory": "Agregar categoría",
       "newCategory": "Nueva categoría",
       "importStandardCategories": "Importar desde categorías estándar",
@@ -3073,8 +3067,7 @@
         "schedules": "Programaciones"
       },
       "deleteBlocked": "Usada por {{count}} programación(es) recurrente(s). Asígneles otra plantilla o archívelas primero.",
-      "allClients": "Todos los clientes",
-      "clientFilter": "Todos los clientes"
+      "allClients": "Todos los clientes"
     },
     "status": {
       "active": "Activa",
@@ -3244,7 +3237,6 @@
       "new": "Nueva respuesta predefinida",
       "showInactive": "Mostrar inactivas",
       "searchPlaceholder": "Buscar por nombre, categoría o texto…",
-      "searchLabel": "Buscar respuestas predefinidas",
       "allCategories": "Todas las categorías",
       "noResults": "Ninguna respuesta predefinida coincide con sus filtros.",
       "empty": "Aún no hay respuestas predefinidas. Cree una para reutilizarla en las respuestas de tickets.",
@@ -3578,8 +3570,7 @@
       "entryType": "Tipo",
       "eventType": "Evento",
       "source": "Origen",
-      "actorType": "Actor",
-      "reset": "Restablecer filtros"
+      "actorType": "Actor"
     },
     "columns": {
       "when": "Cuándo",

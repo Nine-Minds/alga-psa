@@ -189,23 +189,19 @@
   "createButton": "Nowe zgłoszenie wsparcia",
   "viewAll": "Zobacz wszystkie zgłoszenia",
   "myTickets": "Moje zgłoszenia",
-  "resetFilters": "Resetuj",
   "filters": {
     "allStatuses": "Wszystkie statusy",
     "allClients": "Wszyscy klienci",
     "unknownClient": "Nieznany klient",
     "unknownContactGroup": "Nieznana grupa",
-    "allTickets": "Wszystkie zgłoszenia",
     "sharedWithMyGroups": "Udostępnione moim grupom",
     "allOpen": "Wszystkie otwarte zgłoszenia",
     "allClosed": "Wszystkie zamknięte zgłoszenia",
     "allPriorities": "Wszystkie priorytety",
     "search": "Szukaj zgłoszeń i komentarzy...",
-    "button": "Filtry",
     "unassigned": "Nieprzypisane",
     "me": "Ja",
     "category": "Filtruj według kategorii",
-    "removeFilterChip": "Usuń filtr: {{label}}",
     "assignee": "Przypisany do",
     "allAssignees": "Wszyscy przypisani",
     "responseState": "Stan odpowiedzi",
@@ -242,8 +238,7 @@
     "droppedFromLink": "Niektóre filtry w tym łączu są nieprawidłowe i zostały zignorowane.",
     "clearFilters": "Wyczyść filtry",
     "location": "Lokalizacja",
-    "requesterLocation": "Lokalizacja zgłaszającego",
-    "selectStatus": "Wybierz status"
+    "requesterLocation": "Lokalizacja zgłaszającego"
   },
   "create": {
     "title": "Utwórz zgłoszenie wsparcia",
@@ -1442,7 +1437,6 @@
       "title": "Kategorie",
       "sectionDescription": "Porządkowanie zgłoszeń tablicy według tematu. Każda kategoria należy do jednej tablicy i może mieć podkategorie.",
       "allBoards": "Wszystkie tablice",
-      "filterByBoard": "Filtruj według tablicy",
       "addCategory": "Dodaj kategorię",
       "newCategory": "Nowa kategoria",
       "importStandardCategories": "Importuj ze standardowych kategorii",
@@ -3083,8 +3077,7 @@
         "schedules": "Harmonogramy"
       },
       "deleteBlocked": "Używany przez {{count}} cykliczny(ch) harmonogram(ów). Najpierw wskaż im inny szablon lub zarchiwizuj je.",
-      "allClients": "Wszyscy klienci",
-      "clientFilter": "Wszyscy klienci"
+      "allClients": "Wszyscy klienci"
     },
     "status": {
       "active": "Aktywny",
@@ -3254,7 +3247,6 @@
       "new": "Nowa gotowa odpowiedź",
       "showInactive": "Pokaż nieaktywne",
       "searchPlaceholder": "Szukaj według nazwy, kategorii lub tekstu…",
-      "searchLabel": "Szukaj gotowych odpowiedzi",
       "allCategories": "Wszystkie kategorie",
       "noResults": "Żadne gotowe odpowiedzi nie pasują do filtrów.",
       "empty": "Brak gotowych odpowiedzi. Utwórz jedną, aby używać jej ponownie w odpowiedziach na zgłoszenia.",
@@ -3600,8 +3592,7 @@
       "entryType": "Typ",
       "eventType": "Zdarzenie",
       "source": "Źródło",
-      "actorType": "Wykonawca",
-      "reset": "Resetuj filtry"
+      "actorType": "Wykonawca"
     },
     "columns": {
       "when": "Kiedy",

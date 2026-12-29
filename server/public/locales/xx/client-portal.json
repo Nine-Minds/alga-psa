@@ -160,7 +160,6 @@
       "allTypes": "⟦Ȧŀŀ ŧẏƥḗş⟧",
       "allStatuses": "⟦Ȧŀŀ şŧȧŧŭşḗş⟧"
     },
-    "clearFilters": "⟦Ƈŀḗȧř ƒīŀŧḗřş⟧",
     "columns": {
       "name": "⟦Ƞȧḿḗ⟧",
       "type": "⟦Ŧẏƥḗ⟧",
@@ -1207,21 +1206,11 @@
     "needsAttention": "⟦Ƞḗḗḓş ȧŧŧḗƞŧīȯƞ ({{count}})⟧",
     "lowPriority": "⟦Ŀȯẇ ƥřīȯřīŧẏ ({{count}})⟧",
     "filters": {
-      "title": "⟦Ƒīŀŧḗř ƞȯŧīƒīƈȧŧīȯƞş⟧",
-      "description": "⟦Şḗŀḗƈŧ ƈřīŧḗřīȧ ŧȯ ƒīŀŧḗř ƞȯŧīƒīƈȧŧīȯƞ ȧƈŧīṽīŧīḗş.⟧",
-      "statusLabel": "⟦Şŧȧŧŭş⟧",
-      "unreadOnly": "⟦Ŭƞřḗȧḓ ȯƞŀẏ⟧",
-      "showRead": "⟦Şħȯẇ řḗȧḓ⟧",
       "categoryLabel": "⟦Ƈȧŧḗɠȯřẏ⟧",
       "allCategories": "⟦Ȧŀŀ ƈȧŧḗɠȯřīḗş⟧",
-      "categoryPlaceholder": "⟦Şḗŀḗƈŧ ƈȧŧḗɠȯřẏ...⟧",
       "dateRangeLabel": "⟦Ḓȧŧḗ řȧƞɠḗ⟧",
       "priorityLabel": "⟦Ƥřīȯřīŧẏ⟧",
-      "allPriorities": "⟦Ȧŀŀ ƥřīȯřīŧīḗş⟧",
-      "priorityPlaceholder": "⟦Şḗŀḗƈŧ ƥřīȯřīŧẏ...⟧",
-      "reset": "⟦Řḗşḗŧ⟧",
-      "cancel": "⟦Ƈȧƞƈḗŀ⟧",
-      "apply": "⟦Ȧƥƥŀẏ ƒīŀŧḗřş⟧"
+      "allPriorities": "⟦Ȧŀŀ ƥřīȯřīŧīḗş⟧"
     },
     "card": {
       "unread": "⟦Ŭƞřḗȧḓ⟧",

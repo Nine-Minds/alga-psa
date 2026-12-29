@@ -25,7 +25,7 @@
     "ui-create-button": 2
   },
   "ee/packages/workflows/src/components/automation-hub/Schedules.tsx": {
-    "ui-list-spacing": 16,
+    "ui-list-spacing": 15,
     "ui-raw-button": 1
   },
   "ee/packages/workflows/src/components/automation-hub/WorkflowList.tsx": {
@@ -60,7 +60,7 @@
     "ui-raw-button": 1
   },
   "ee/server/src/components/billing/MarketplaceBillingIssueQueueTab.tsx": {
-    "ui-list-spacing": 20
+    "ui-list-spacing": 18
   },
   "ee/server/src/components/billing/simulator/AssumptionsPanel.tsx": {
     "ui-raw-button": 1
@@ -94,7 +94,7 @@
     "ui-list-spacing": 4
   },
   "ee/server/src/components/credentials/CredentialsScreen.tsx": {
-    "ui-list-spacing": 14
+    "ui-list-spacing": 13
   },
   "ee/server/src/components/credentials/EntityCredentialsSection.tsx": {
     "ui-create-button": 1,
@@ -280,7 +280,7 @@
     "ui-raw-button": 10
   },
   "packages/assets/src/components/AssetDashboardClient.tsx": {
-    "ui-list-spacing": 38,
+    "ui-list-spacing": 24,
     "ui-raw-button": 2
   },
   "packages/assets/src/components/AssetDetailDrawerClient.tsx": {
@@ -297,8 +297,8 @@
     "ui-raw-button": 1
   },
   "packages/assets/src/components/MaintenanceCommandCenter.tsx": {
-    "ui-list-spacing": 132,
-    "ui-raw-button": 17
+    "ui-list-spacing": 116,
+    "ui-raw-button": 10
   },
   "packages/assets/src/components/audits/AssetAuditDetail.tsx": {
     "ui-raw-button": 2
@@ -369,7 +369,7 @@
     "ui-raw-button": 1
   },
   "packages/billing/src/components/billing-dashboard/AutomaticInvoices.tsx": {
-    "ui-raw-button": 5
+    "ui-raw-button": 3
   },
   "packages/billing/src/components/billing-dashboard/BillingCycles.tsx": {
     "ui-list-spacing": 3
@@ -445,7 +445,8 @@
     "ui-raw-button": 7
   },
   "packages/billing/src/components/billing-dashboard/contracts/Contracts.tsx": {
-    "ui-create-button": 1
+    "ui-create-button": 1,
+    "ui-list-filter": 3
   },
   "packages/billing/src/components/billing-dashboard/contracts/CreateCustomContractLineDialog.tsx": {
     "ui-raw-button": 1
@@ -672,7 +673,7 @@
     "ui-raw-button": 1
   },
   "packages/client-portal/src/components/projects/ProjectsOverviewPage.tsx": {
-    "ui-list-spacing": 4
+    "ui-list-spacing": 3
   },
   "packages/client-portal/src/components/projects/TaskDocumentUpload.tsx": {
     "ui-raw-button": 7
@@ -709,7 +710,7 @@
     "ui-raw-button": 2
   },
   "packages/clients/src/components/clients/Clients.tsx": {
-    "ui-list-spacing": 11
+    "ui-list-spacing": 10
   },
   "packages/clients/src/components/clients/MergeClientsDialog.tsx": {
     "ui-raw-button": 1
@@ -739,7 +740,7 @@
     "ui-raw-button": 2
   },
   "packages/clients/src/components/contacts/Contacts.tsx": {
-    "ui-list-spacing": 14
+    "ui-list-spacing": 13
   },
   "packages/clients/src/components/contacts/QuickAddContact.tsx": {
     "ui-raw-button": 1
@@ -1057,7 +1058,7 @@
     "ui-raw-button": 4
   },
   "packages/projects/src/components/Projects.tsx": {
-    "ui-list-spacing": 7,
+    "ui-list-spacing": 6,
     "ui-raw-button": 1
   },
   "packages/projects/src/components/TaskCommentThread.tsx": {
@@ -1172,7 +1173,7 @@
     "ui-raw-button": 2
   },
   "packages/tickets/src/components/TicketingDashboard.tsx": {
-    "ui-list-spacing": 44,
+    "ui-list-spacing": 43,
     "ui-raw-button": 4
   },
   "packages/tickets/src/components/cannedResponses/CannedResponsesPage.tsx": {
@@ -1308,7 +1309,7 @@
     "ui-page-heading": 1
   },
   "server/src/app/msp/email-logs/EmailLogsClient.tsx": {
-    "ui-list-spacing": 7
+    "ui-list-spacing": 6
   },
   "server/src/app/msp/extensions/[id]/debug/page.tsx": {
     "ui-page-heading": 1,
@@ -1367,6 +1368,9 @@
   },
   "server/src/components/co-managed/CoManagedCustomerShell.tsx": {
     "ui-raw-button": 1
+  },
+  "server/src/components/co-managed/CoManagedPolicyEditors.tsx": {
+    "ui-list-filter": 1
   },
   "server/src/components/co-managed/CoManagedPoolEditor.tsx": {
     "ui-raw-button": 1

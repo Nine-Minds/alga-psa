@@ -14,7 +14,6 @@
       "selectAllExplanation": "Kies hoofgroepe of individuele rye om te bepaal watter fakture gegenereer word.",
       "filterPlaceholder": "Filtreer volgens kliënt",
       "dateRange": "Faktureringsvenster",
-      "search": "Pas toe",
       "groupedPreviewUnavailable": "U kan ’n voorskou van gegroepeerde keuses sien. “Genereer uit voorskou” werk slegs vir een keuse op ’n slag.",
       "selectionHintCombined": "1 faktuur as die hoofgroep gekies is",
       "selectionHintSeparate": "Kies items afsonderlik",
@@ -322,12 +321,10 @@
       "notYetDue": "Nog nie faktureerbaar nie"
     },
     "filters": {
-      "title": "Filters",
       "windowOpen": "Venster oop",
       "charge": "Heffing",
       "currency": "Geldeenheid",
       "any": "Enige",
-      "clear": "Vee uit",
       "countSummary": "Groepe: {{groups}} · Reëlitems: {{obligations}}"
     },
     "lateTime": {
@@ -830,7 +827,6 @@
     "description": "Die kliënt se faktureringskedule bepaal die faktureringsvensters vir herhalende reëls wat volgens dié skedule gefaktureer word. ’n Faktureringsprofiel kan sy eie siklus stel; hierdie lys wys die siklus waarvolgens die kliënt se verstekprofiel gefaktureer word. Reëls wat die kontrak se begindatum volg, kan hul eie frekwensie hê en verskyn nie in hierdie voorskou nie.",
     "searchPlaceholder": "Soek kliënte…",
     "dateRange": "Datumreeks van faktureringsiklus",
-    "search": "Soek",
     "loading": "Faktureringsiklusse word gelaai",
     "errors": {
       "loadFailed": "Die data kon nie verkry word nie. Probeer later weer."

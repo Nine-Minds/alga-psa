@@ -194,15 +194,11 @@
   },
   "projectDetail": {
     "permissionDenied": "Sie haben keine Berechtigung, dieses Projekt anzuzeigen.",
-    "allAgents": "Alle Agenten",
-    "primaryAssigneeOnly": "Nur Aufgaben anzeigen, bei denen der ausgewählte Agent der Hauptverantwortliche ist",
     "taskType": "Aufgabentyp",
     "priority": "Priorität",
     "searchTasksPlaceholder": "Aufgaben suchen...",
     "caseSensitive": "Groß-/Kleinschreibung beachten",
     "wholeWord": "Ganzes Wort",
-    "wholeWordShort": "Ganzes Wort",
-    "clearSearch": "Suche löschen",
     "spacing": {
       "compact": "Kompakt",
       "spacious": "Geräumig",
@@ -242,7 +238,6 @@
     "taskNotFound": "Aufgabe nicht gefunden",
     "taskPhaseNotFound": "Aufgabenphase nicht gefunden",
     "allTypes": "Alle Typen",
-    "primaryShort": "Primär",
     "deletePhaseTitle": "Phase löschen",
     "deletePhaseMessage": "Möchten Sie die Phase „{{phaseName}}\" wirklich löschen? Dadurch werden auch alle Aufgaben und deren Checklisten in dieser Phase gelöscht.",
     "deleteTaskTitle": "Aufgabe löschen",
@@ -328,7 +323,8 @@
     "tasksReorderFailed": "Aufgaben konnten nicht neu angeordnet werden",
     "taskDuplicateLoadFailed": "Aufgabendetails für die Duplizierung konnten nicht geladen werden.",
     "taskDuplicateFailed": "Aufgabe konnte nicht dupliziert werden.",
-    "taskDeleteFailed": "Aufgabe konnte nicht gelöscht werden."
+    "taskDeleteFailed": "Aufgabe konnte nicht gelöscht werden.",
+    "primaryAssigneeFilter": "Nur Hauptverantwortliche"
   },
   "taskForm": {
     "addTitle": "Aufgabe hinzufügen",
@@ -920,9 +916,7 @@
   },
   "filters": {
     "deadline": {
-      "placeholder": "Nach Fälligkeit filtern",
       "filterTypeLabel": "Filtertyp",
-      "selectFilterType": "Filtertyp auswählen",
       "before": "Vor",
       "after": "Nach",
       "on": "Am",
@@ -931,7 +925,6 @@
       "startDate": "Startdatum",
       "endDate": "Enddatum",
       "clear": "Zurücksetzen",
-      "apply": "Filter anwenden",
       "beforeDate": "Vor {{date}}",
       "afterDate": "Nach {{date}}",
       "onDate": "Am {{date}}",
@@ -1113,7 +1106,6 @@
     "list": {
       "title": "Projektvorlagen",
       "searchPlaceholder": "Vorlagen suchen...",
-      "categoryPlaceholder": "Nach Kategorie filtern",
       "loading": "Wird geladen...",
       "loadFailed": "Vorlagen konnten nicht geladen werden",
       "deletedSuccess": "Vorlage erfolgreich gelöscht",

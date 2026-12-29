@@ -1259,7 +1259,6 @@
       "required": "Obligatorio"
     },
     "search": {
-      "ariaLabel": "Buscar contratos del cliente",
       "placeholder": "Buscar por cliente o contrato..."
     },
     "tabs": {
@@ -1298,7 +1297,6 @@
       },
       "description": "Contratos con decisiones de renovación pendientes dentro de la ventana seleccionada.",
       "empty": "No hay próximas renovaciones para la ventana seleccionada.",
-      "filterAriaLabel": "Filtrar próximas renovaciones",
       "filterPlaceholder": "Filtrar próximas renovaciones...",
       "openEnded": "sin fecha de fin",
       "overdueDays": "{{count}} días de retraso",
@@ -1326,7 +1324,7 @@
         "next60": "Próximos 60 días",
         "next90": "Próximos 90 días"
       },
-      "windowPlaceholder": "Seleccione la ventana de renovación"
+      "windowName": "Periodo de renovación"
     },
     "values": {
       "mixedFrequency": "Mixta"
@@ -1356,7 +1354,6 @@
     },
     "loading": "Cargando plantillas...",
     "search": {
-      "ariaLabel": "Buscar plantillas de contrato",
       "placeholder": "Buscar plantillas..."
     },
     "status": {

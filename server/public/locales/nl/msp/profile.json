@@ -171,7 +171,6 @@
       "title": "Alle gebruikerssessies",
       "description": "Iedereen die nu is aangemeld: uw eigen gebruikers en gebruikers van het klantenportaal. Als u een sessie intrekt, wordt die persoon op dat apparaat afgemeld.",
       "filters": {
-        "search": "Zoeken",
         "searchPlaceholder": "Zoeken op naam, e-mail, apparaat of IP...",
         "user": "Gebruiker",
         "allUsers": "Alle gebruikers",
@@ -180,9 +179,7 @@
         "userType": "Gebruikerstype",
         "allTypes": "Alle typen",
         "from": "Van",
-        "to": "Tot",
-        "selectDate": "Datum selecteren",
-        "reset": "Herstellen"
+        "to": "Tot"
       },
       "loginMethods": {
         "password": "Wachtwoord",
@@ -790,8 +787,7 @@
           "active": "Actief",
           "inactive": "Inactief",
           "lastUsedAfter": "Laatst gebruikt na",
-          "expiresBefore": "Verloopt voor",
-          "reset": "Herstellen"
+          "expiresBefore": "Verloopt voor"
         },
         "columns": {
           "description": "Beschrijving",

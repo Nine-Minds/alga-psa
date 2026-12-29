@@ -5875,9 +5875,6 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
     <WorkflowListV2
       title={t('designer.page.editorTitle', { defaultValue: 'Workflow editor' })}
       headingSummary={workflowStepQuotaLine}
-      onSelectWorkflow={(workflowId) => {
-        router.push(`/msp/workflow-editor/${encodeURIComponent(workflowId)}`);
-      }}
       onOpenEventCatalog={() => {
         router.push('/msp/workflow-control?section=event-catalog');
       }}
@@ -5908,10 +5905,12 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
   }, [handleCreateDefinition, isNew, mode, router]);
 
   const handleBackToWorkflowList = useCallback(() => {
+    // The list puts its filters into the link to a workflow, as `BackNav` expects them.
+    const returnFilters = new URLSearchParams(searchParamsString).get('returnFilters');
     requestDiscardChangesConfirmation(() => {
-      router.push('/msp/workflow-editor');
+      router.push(`/msp/workflow-editor${returnFilters ? `?${decodeURIComponent(returnFilters)}` : ''}`);
     });
-  }, [requestDiscardChangesConfirmation, router]);
+  }, [requestDiscardChangesConfirmation, router, searchParamsString]);
 
   const designerContentKey = useMemo(() => {
     if (activeWorkflowId) {

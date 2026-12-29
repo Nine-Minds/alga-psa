@@ -701,10 +701,8 @@
       "startDate": "⟦Şŧȧřŧ ḓȧŧḗ⟧",
       "endDate": "⟦Ḗƞḓ ḓȧŧḗ⟧",
       "status": "⟦Şŧȧŧŭş⟧",
-      "recipient": "⟦Řḗƈīƥīḗƞŧ⟧",
-      "recipientPlaceholder": "⟦Şḗȧřƈħ ḗḿȧīŀ…⟧",
-      "ticket": "⟦Ŧīƈķḗŧ⟧",
-      "ticketPlaceholder": "⟦Ŧīƈķḗŧ #…⟧",
+      "recipientPlaceholder": "⟦Şḗȧřƈħ ƀẏ řḗƈīƥīḗƞŧ…⟧",
+      "ticket": "⟦Ŧīƈķḗŧ ƞŭḿƀḗř⟧",
       "statusOptions": {
         "all": "⟦Ȧŀŀ⟧",
         "sent": "⟦Şḗƞŧ⟧",

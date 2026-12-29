@@ -66,7 +66,6 @@ import {
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
-import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { Label } from '@alga-psa/ui/components/Label';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
@@ -76,6 +75,8 @@ import { Switch } from '@alga-psa/ui/components/Switch';
 import ViewSwitcher from '@alga-psa/ui/components/ViewSwitcher';
 import CustomSelect, { SelectOption } from '@alga-psa/ui/components/CustomSelect';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 import { SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import type { ColumnDefinition } from '@alga-psa/types';
 import {
@@ -434,9 +435,6 @@ const collapsedExceptFirstSection = (): Set<string> => new Set<string>(EDITOR_SE
 const collapsedForCreate = (): Set<string> =>
   new Set<string>(EDITOR_SECTION_IDS.filter((id) => id !== 'general' && id !== 'statuses'));
 
-// Initial page size for the boards list.
-const BOARDS_PAGE_SIZE = 10;
-
 // Minimal SLA policy shape this component renders. Injected by the host so the
 // tickets package doesn't import the sla feature package directly
 // (see custom-rules/no-feature-to-feature-imports).
@@ -561,9 +559,18 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
   const [priorities, setPriorities] = useState<IPriority[]>([]);
   const [slaPolicies, setSlaPolicies] = useState<BoardSlaPolicyOption[]>([]);
   const [boardStats, setBoardStats] = useState<Record<string, BoardListStats>>({});
-  const [listSearch, setListSearch] = useState('');
-  const [boardsPage, setBoardsPage] = useState(1);
-  const [boardsPageSize, setBoardsPageSize] = useState(BOARDS_PAGE_SIZE);
+  // Held here because the table is unmounted while the board editor is open.
+  const list = useListController({
+    id: 'boards',
+    search: { placeholder: t('ticketing.boards.searchPlaceholder', 'Search boards…') },
+    filters: [],
+    address: { prefix: 'boards.' },
+    rows: boards,
+    match: (board, { search }) => {
+      const term = search.trim().toLowerCase();
+      return (board.board_name || '').toLowerCase().includes(term) || (board.description || '').toLowerCase().includes(term);
+    },
+  });
   const [error, setError] = useState<string | null>(null);
   const [dialogError, setDialogError] = useState<string | null>(null);
   // Per-section validation errors shown inside the relevant accordion section,
@@ -1858,12 +1865,6 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
       formData.status_seed_mode === 'copy_existing' &&
       !formData.copy_ticket_statuses_from_board_id);
 
-  const visibleBoards = boards.filter((b) => {
-    const q = listSearch.trim().toLowerCase();
-    if (!q) return true;
-    return (b.board_name || '').toLowerCase().includes(q) || (b.description || '').toLowerCase().includes(q);
-  });
-
   // Columns for the boards DataTable. Derived per-board values (stats, assignee,
   // SLA) are resolved inside each render from the component-scope lookups. Only
   // the Name column is sortable; the composite/derived columns opt out so the
@@ -2036,35 +2037,26 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
           </Alert>
         )}
 
-        {/* Toolbar: search + active/inactive counts */}
-        <SettingsRow className="items-center">
-          <SearchInput
-            id="boards-search"
-            value={listSearch}
-            onChange={(e) => { setListSearch(e.target.value); setBoardsPage(1); }}
-            onClear={() => { setListSearch(''); setBoardsPage(1); }}
-            placeholder={t('ticketing.boards.searchPlaceholder', 'Search boards…')}
-            containerClassName="p-0"
-            className="w-short-control"
-          />
-          <ListPill tone="indigo">{boards.filter((b) => !b.is_inactive).length} {t('ticketing.boards.statusLabels.active')}</ListPill>
-          <ListPill tone="gray">{boards.filter((b) => b.is_inactive).length} {t('ticketing.boards.statusLabels.inactive')}</ListPill>
-        </SettingsRow>
+        <ListFilterToolbar
+          controller={list}
+          end={(
+            <>
+              <ListPill tone="indigo">{boards.filter((b) => !b.is_inactive).length} {t('ticketing.boards.statusLabels.active')}</ListPill>
+              <ListPill tone="gray">{boards.filter((b) => b.is_inactive).length} {t('ticketing.boards.statusLabels.inactive')}</ListPill>
+            </>
+          )}
+        />
 
         {/* Rich board table — shared DataTable (consistent with the other settings tabs). */}
         <DataTable
           id="boards-settings-table"
-          data={visibleBoards}
           columns={boardColumns}
           pagination={true}
-          currentPage={boardsPage}
-          onPageChange={setBoardsPage}
-          pageSize={boardsPageSize}
-          onItemsPerPageChange={(size) => { setBoardsPageSize(size); setBoardsPage(1); }}
+          {...list.table}
           onRowClick={boardPermissions.update ? (board) => startEditing(board) : undefined}
           rowClassName={(board) => (board.is_inactive ? 'opacity-60' : '')}
         />
-        {visibleBoards.length === 0 && (
+        {list.rows.length === 0 && (
           <p className="text-center text-sm text-gray-400">
             {t('ticketing.boards.empty', 'No boards found.')}
           </p>

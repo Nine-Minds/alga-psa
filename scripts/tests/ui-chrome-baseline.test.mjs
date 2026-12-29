@@ -39,6 +39,7 @@ test('finds every form of switching a page-chrome rule off', () => {
     '<button /> // eslint-disable-line',
     '{/* eslint-disable-next-line custom-rules/ui-page-heading */}',
     '/* eslint-disable no-console,\n   custom-rules/ui-back-nav */',
+    '// eslint-disable-next-line custom-rules/ui-list-filter',
     '/* eslint custom-rules/ui-raw-button: "off" */',
     '// eslint-disable-next-line custom-rules/ui-raw-number-field',
     'const accept = "image/*"; // eslint-disable-line custom-rules/ui-raw-button',

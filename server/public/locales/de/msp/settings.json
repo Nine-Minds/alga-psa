@@ -214,8 +214,7 @@
     "filter": {
       "all": "Alle Benutzer",
       "active": "Aktive Benutzer",
-      "inactive": "Inaktive Benutzer",
-      "selectStatus": "Status auswählen"
+      "inactive": "Inaktive Benutzer"
     },
     "tabs": {
       "list": "Liste",
@@ -1345,9 +1344,7 @@
         "unknownClient": "Unbekannter Kunde"
       },
       "filter": {
-        "client": "Kunde",
-        "allClients": "Alle Kunden",
-        "clear": "Filter zurücksetzen"
+        "client": "Kunde"
       },
       "predicate": {
         "fields": {
@@ -2124,8 +2121,7 @@
       },
       "description": "Jeder Ereignistyp verfügt über eine Standardvorlage, die angepasst werden kann. Sie können die Standardvorlage verwenden oder eine benutzerdefinierte Version erstellen.",
       "filter": {
-        "languages": "Sprachen",
-        "reset": "Zurücksetzen"
+        "languages": "Sprachen"
       },
       "test": {
         "sentTo": "Test-E-Mail gesendet an {{recipient}}",
@@ -4797,7 +4793,6 @@
       "unlinkSelected": "Verknüpfung ausgewählter Benutzer aufheben",
       "actionPlaceholder": "SSO-Massenaktion auswählen",
       "actionDescription": "Beim Verknüpfen wird der Anbieter zu jedem ausgewählten Benutzer hinzugefügt. Beim Aufheben der Verknüpfung wird der Anbieter entfernt, sodass der Benutzer wieder zur Passwort-/TOTP-Anmeldung zurückkehrt, bis er erneut verknüpft.",
-      "searchLabel": "Interne Benutzer suchen",
       "searchPlaceholder": "Nach E-Mail oder Name suchen",
       "noneSelected": "Noch keine Benutzer ausgewählt.",
       "selected_one": "{{count}} Benutzer ausgewählt.",
@@ -5331,9 +5326,7 @@
     },
     "filters": {
       "allResources": "Alle Ressourcen",
-      "allRoles": "Alle Rollen",
-      "selectRole": "Rolle auswählen",
-      "filterByResource": "Nach Ressource filtern"
+      "allRoles": "Alle Rollen"
     },
     "columns": {
       "resource": "Ressource",

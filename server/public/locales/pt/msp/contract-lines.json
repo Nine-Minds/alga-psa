@@ -518,8 +518,7 @@
     "filters": {
       "searchPlaceholder": "Pesquisar predefinições de linha de contrato",
       "type": {
-        "allTypes": "Todos os tipos",
-        "selectTypePlaceholder": "Selecione o tipo"
+        "allTypes": "Todos os tipos"
       }
     },
     "loading": "Carregando predefinições de linha de contrato",

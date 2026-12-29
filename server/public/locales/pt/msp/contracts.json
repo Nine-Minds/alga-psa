@@ -1259,7 +1259,6 @@
       "required": "Obrigatório"
     },
     "search": {
-      "ariaLabel": "Pesquisar contratos de clientes",
       "placeholder": "Pesquise por cliente ou contrato..."
     },
     "tabs": {
@@ -1298,7 +1297,6 @@
       },
       "description": "Contratos com decisões de renovação com vencimento na janela selecionada.",
       "empty": "Não há renovações futuras para a janela selecionada.",
-      "filterAriaLabel": "Filtre as próximas renovações",
       "filterPlaceholder": "Filtrar as próximas renovações...",
       "openEnded": "sem data de fim",
       "overdueDays": "{{count}} dias em atraso",
@@ -1326,7 +1324,7 @@
         "next60": "Próximos 60 dias",
         "next90": "Próximos 90 dias"
       },
-      "windowPlaceholder": "Selecione a janela de renovação"
+      "windowName": "Período de renovação"
     },
     "values": {
       "mixedFrequency": "Mista"
@@ -1356,7 +1354,6 @@
     },
     "loading": "Carregando modelos...",
     "search": {
-      "ariaLabel": "Pesquisar modelos de contrato",
       "placeholder": "Pesquisar modelos..."
     },
     "status": {

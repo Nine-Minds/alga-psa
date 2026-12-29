@@ -860,7 +860,8 @@
             "scheduled": "Planifiées"
           },
           "title": "Historique de synchronisation",
-          "description": "Chaque exécution de synchronisation et ce qu'elle a modifié. Filtrez la liste et exportez-la au format CSV."
+          "description": "Chaque exécution de synchronisation et ce qu'elle a modifié. Filtrez la liste et exportez-la au format CSV.",
+          "previewsHidden": "Prévisualisations masquées"
         },
         "lastRun": {
           "columns": {
@@ -5055,8 +5056,7 @@
           "filter": {
             "surfaceLabel": "Surface",
             "surfaceAll": "Toutes les surfaces",
-            "actionLabel": "Id d'action",
-            "actionPlaceholder": "p. ex. assign_ticket"
+            "actionLabel": "Id d'action"
           },
           "surface": {
             "bot": "Bot",

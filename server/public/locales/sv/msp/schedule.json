@@ -176,14 +176,14 @@
       "teamsMeetingGenerated": "Microsoft Teams-mötet har skapats"
     },
     "filters": {
-      "statusLabel": "Filtrera efter status",
       "statusOptions": {
         "all": "Alla",
         "pending": "Väntande",
         "approved": "Godkänd",
         "declined": "Avböjd",
         "cancelled": "Avbokad"
-      }
+      },
+      "status": "Status"
     },
     "fallbacks": {
       "invalidDateTime": "Ogiltigt datum/klockslag"

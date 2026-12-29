@@ -44,8 +44,6 @@
     "all": "Todas as fases do ciclo de vida"
   },
   "clientsPage": {
-    "filterByLifecycle": "Filtrar por ciclo de vida",
-    "lifecycleFilterLabel": "Filtro de ciclo de vida",
     "title": "Página de clientes",
     "description": "Página principal de gerenciamento de clientes com pesquisa, filtros e visualização em grade/lista de clientes",
     "searchPlaceholder": "Pesquise clientes, notas, documentos e interações",
@@ -58,8 +56,6 @@
     "individuals": "Indivíduos",
     "filterByStatus": "Filtrar por status",
     "filterByType": "Filtrar por tipo",
-    "statusFilterLabel": "Filtro de status",
-    "clientTypeFilterLabel": "Filtro de tipo de cliente",
     "cardsView": "Cartões",
     "tableView": "Mesa",
     "loadingClients": "Carregando clientes...",
@@ -69,7 +65,6 @@
     "deleteSelectedClients": "Excluir clientes selecionados",
     "markAsInactive": "Marcar como inativo",
     "markShort": "Marca",
-    "reset": "Reiniciar",
     "deleteResults": "Excluir resultados",
     "associatedRecords": "Registros associados",
     "deleteBlockedSingle": "Não foi possível excluir este cliente devido aos seguintes registros associados:",
@@ -1833,11 +1828,7 @@
       "addInteraction": "Adicionar interação",
       "newInteraction": "Nova interação",
       "allTypes": "Todos os tipos",
-      "applyFilters": "Aplicar filtros",
       "endDate": "Data de término",
-      "filter": "Filtro",
-      "filterDialogTitle": "Filtrar interações",
-      "reset": "Reiniciar",
       "searchPlaceholder": "Interações de pesquisa",
       "startDate": "Data de início",
       "title": "Interações",
@@ -1846,7 +1837,6 @@
       "typesLoadFailed": "Não foi possível carregar os tipos de interação. Tente novamente."
     },
     "overall": {
-      "allContacts": "Todos os contatos",
       "allStatuses": "Todos os status",
       "allUsers": "Todos os usuários",
       "columns": {
@@ -1867,15 +1857,9 @@
       "openUser": "Abrir usuário {{name}}",
       "byUser": "Por {{name}}",
       "collapse": "Recolher interações recentes",
-      "contactsFromClient": "Contatos do cliente selecionado",
-      "endTime": "Hora de término",
       "endTimeLabel": "Horário de término da interação",
-      "endTimePlaceholder": "Filtrar até o horário de término",
       "expand": "Expanda interações recentes",
-      "startTime": "Hora de início",
       "startTimeLabel": "Hora de início da interação",
-      "startTimePlaceholder": "Filtrar a partir deste horário de início",
-      "statusPlaceholder": "Status",
       "title": "Interações recentes",
       "statusesLoadFailed": "Não foi possível carregar os status de interação. Tente novamente."
     },
@@ -1973,7 +1957,6 @@
       },
       "drawerLoadError": "Não é possível carregar os detalhes do recurso no momento. Por favor, tente novamente.",
       "expiredSuffix": "(Expirado)",
-      "filterByType": "Filtrar por tipo",
       "inventory": {
         "subtitle": "Gerencie e rastreie todos os ativos do cliente",
         "title": "Inventário de ativos"
@@ -2000,7 +1983,6 @@
         "totalAssets": "Ativos totais",
         "upcomingMaintenance": "Próxima manutenção"
       },
-      "typePlaceholder": "Todos os tipos de ativos...",
       "types": {
         "all": "Todos os tipos de ativos",
         "mobileDevice": "Dispositivo móvel",
@@ -2038,12 +2020,7 @@
     "tickets": {
       "addTicket": "Adicionar ticket",
       "filters": {
-        "allAssignees": "Todos os responsáveis",
-        "allPriorities": "Todas as prioridades",
-        "categoryPlaceholder": "Filtrar por categoria",
-        "reset": "Reiniciar",
-        "searchPlaceholder": "Pesquisar tickets...",
-        "statusPlaceholder": "Selecione o status"
+        "searchPlaceholder": "Pesquisar tickets..."
       },
       "loadMore": {
         "label": "Carregar mais tickets",

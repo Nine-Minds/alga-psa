@@ -48,9 +48,14 @@ vi.mock('react-hot-toast', () => ({
 vi.mock('../../context/AssetCrossFeatureContext', () => ({
   useAssetCrossFeature: () => ({ renderQuickAddTicket: h.renderQuickAddTicket }),
 }));
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: h.push }) }));
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: h.push }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
 vi.mock('@alga-psa/ui', () => ({ useClientDrawer: () => ({ openClientDrawer: h.openClientDrawer }) }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useFormatters: () => ({ formatDate: (date: Date) => date.toISOString().slice(0, 10), formatNumber: String, formatCurrency: String }),
+  useOptionalI18n: () => null,
   useTranslation: () => ({
     t: (key: string, options?: any) => {
       const count = typeof options?.count === 'number' ? options.count : null;
@@ -236,6 +241,9 @@ beforeEach(() => {
 
 afterEach(cleanup);
 
+// A list keeps its filters in the page address, so no test may see those of the one before.
+beforeEach(() => window.history.replaceState(null, '', '/'));
+
 describe('AssetAuditDetail', () => {
   it('heads the run with its scope, counts and who started it', async () => {
     renderDetail();
@@ -353,7 +361,7 @@ describe('AssetAuditDetail', () => {
     await waitFor(() => expect(document.getElementById('asset-audit-segments-all')).not.toBeNull());
     fireEvent.click(document.getElementById('asset-audit-segments-all')!);
 
-    fireEvent.change(document.getElementById('asset-audit-item-search')!, { target: { value: 'tablet' } });
+    fireEvent.change(document.getElementById('asset-audit-items-search')!, { target: { value: 'tablet' } });
 
     await waitFor(() => expect(document.getElementById('asset-audit-items-table-row-as-3')).not.toBeNull());
     expect(document.getElementById('asset-audit-items-table-row-as-1')).toBeNull();
@@ -649,7 +657,7 @@ describe('AssetAuditDetail', () => {
     (URL as any).createObjectURL = createObjectURL;
     renderDetail();
     await waitFor(() => expect(document.getElementById('asset-audit-segments-all')).not.toBeNull());
-    fireEvent.change(document.getElementById('asset-audit-item-search')!, { target: { value: 'nothing here' } });
+    fireEvent.change(document.getElementById('asset-audit-items-search')!, { target: { value: 'nothing here' } });
 
     fireEvent.click(document.getElementById('asset-audit-export-button')!);
 

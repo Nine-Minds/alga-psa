@@ -6,7 +6,8 @@ import { DataTable } from "@alga-psa/ui/components/DataTable";
 import type { ColumnDefinition } from "@alga-psa/types";
 import { Alert, AlertDescription } from "@alga-psa/ui/components/Alert";
 import { Badge } from "@alga-psa/ui/components/Badge";
-import { SearchInput } from '@alga-psa/ui/components/SearchInput';
+import { ListFilterToolbar } from "@alga-psa/ui/components/ListFilterToolbar";
+import { useListController } from "@alga-psa/ui/hooks/useListController";
 import { SettingsField, SettingsPart, SettingsRow } from "@alga-psa/ui/components/SettingsSection";
 import { Checkbox } from "@alga-psa/ui/components/Checkbox";
 import { Tooltip } from "@alga-psa/ui/components/Tooltip";
@@ -41,8 +42,6 @@ interface SsoBulkAssignmentFormProps {
 
 type LinkProvider = "google" | "microsoft";
 type AssignmentMode = "link" | "unlink";
-
-const SEARCH_DEBOUNCE_MS = 350;
 
 function normalizeProvider(id: string): LinkProvider | null {
   if (id === "google") return "google";
@@ -197,77 +196,27 @@ export default function SsoBulkAssignmentForm({ providerOptions }: SsoBulkAssign
   const [isPending, startTransition] = useTransition();
   const { toast } = useToast();
 
-  const [searchInput, setSearchInput] = useState("");
-  const [searchQuery, setSearchQuery] = useState("");
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
-  const [totalItems, setTotalItems] = useState(0);
-  const [tableLoading, setTableLoading] = useState(true);
   const [tableError, setTableError] = useState<string | null>(null);
-  const [users, setUsers] = useState<SsoAssignableUser[]>([]);
-  const [tableRefreshKey, setTableRefreshKey] = useState(0);
+  const list = useListController({
+    id: "sso-users",
+    search: { placeholder: t("ssoBulk.form.searchPlaceholder") },
+    filters: [],
+    address: { prefix: "sso." },
+    fetch: async ({ search, page, pageSize }, { signal }) => {
+      const response: ListSsoAssignableUsersResponse = await listSsoAssignableUsersAction({ search: search.trim(), page, pageSize })
+        .catch((error) => ({ success: false, error: error?.message }));
+      const users = response.success ? response.users : undefined;
+      if (!signal.aborted) setTableError(users ? null : response.error ?? t("ssoBulk.form.loadUsersFailed"));
+      return { rows: users ?? [], total: response.pagination?.totalItems ?? users?.length ?? 0 };
+    },
+  });
+  const { rows: users, loading: tableLoading } = list;
 
   useEffect(() => {
     if (!selectedProvider) {
       setSelectedProvider(configuredProviders[0] ?? fallbackProviders[0] ?? null);
     }
   }, [selectedProvider, configuredProviders, fallbackProviders]);
-
-  useEffect(() => {
-    const handle = setTimeout(() => {
-      setSearchQuery(searchInput.trim());
-      setPage(1);
-    }, SEARCH_DEBOUNCE_MS);
-
-    return () => clearTimeout(handle);
-  }, [searchInput]);
-
-  useEffect(() => {
-    let cancelled = false;
-
-    async function loadUsers() {
-      setTableLoading(true);
-      setTableError(null);
-
-      try {
-        const response: ListSsoAssignableUsersResponse = await listSsoAssignableUsersAction({
-          search: searchQuery,
-          page,
-          pageSize,
-        });
-
-        if (cancelled) {
-          return;
-        }
-
-        if (!response.success || !response.users) {
-          setUsers([]);
-          setTotalItems(0);
-          setTableError(response.error ?? t("ssoBulk.form.loadUsersFailed"));
-          return;
-        }
-
-        setUsers(response.users);
-        setTotalItems(response.pagination?.totalItems ?? response.users.length);
-      } catch (error: any) {
-        if (!cancelled) {
-          setUsers([]);
-          setTotalItems(0);
-          setTableError(error?.message ?? t("ssoBulk.form.loadUsersFailed"));
-        }
-      } finally {
-        if (!cancelled) {
-          setTableLoading(false);
-        }
-      }
-    }
-
-    void loadUsers();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [searchQuery, page, pageSize, tableRefreshKey]);
 
   const selectedProviderConfigured =
     selectedProvider !== null ? providerMetadata.get(selectedProvider)?.configured ?? false : false;
@@ -369,7 +318,7 @@ export default function SsoBulkAssignmentForm({ providerOptions }: SsoBulkAssign
 
       if (mode === "execute") {
         clearSelection();
-        setTableRefreshKey((key) => key + 1);
+        list.refresh();
       }
     });
   };
@@ -389,12 +338,6 @@ export default function SsoBulkAssignmentForm({ providerOptions }: SsoBulkAssign
       : selectedUserIds.size === 0
         ? t("ssoBulk.form.actions.disabledSelectUsers")
         : null;
-
-  const handlePageChange = (newPage: number) => setPage(newPage);
-  const handlePageSizeChange = (newSize: number) => {
-    setPageSize(newSize);
-    setPage(1);
-  };
 
   const userTableColumns: ColumnDefinition<SsoAssignableUser>[] = [
     {
@@ -556,36 +499,29 @@ export default function SsoBulkAssignmentForm({ providerOptions }: SsoBulkAssign
           />
         </SettingsField>
 
-        <SettingsField label={t("ssoBulk.form.searchLabel")} htmlFor="sso-search">
-          <SearchInput
-            id="sso-search"
-            placeholder={t("ssoBulk.form.searchPlaceholder")}
-            value={searchInput}
-            onChange={(event) => setSearchInput(event.target.value)}
-            onClear={() => setSearchInput('')}
-            disabled={tableLoading && users.length === 0}
-            containerClassName="p-0"
-            className="w-full"
-          />
-        </SettingsField>
-        <div className="flex flex-wrap items-center gap-toolbar text-sm text-muted-foreground">
-          <span>
-            {selectionCount === 0
-              ? t("ssoBulk.form.noneSelected")
-              : t("ssoBulk.form.selected", { count: selectionCount })}
-          </span>
-          {selectionCount > 0 && (
-            <Button
-              id="bulk-sso-clear-selection-button"
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={clearSelection}
-            >
-              {t("ssoBulk.form.clearSelection")}
-            </Button>
+        <ListFilterToolbar
+          controller={list}
+          end={(
+            <>
+              <span className="text-sm text-muted-foreground">
+                {selectionCount === 0
+                  ? t("ssoBulk.form.noneSelected")
+                  : t("ssoBulk.form.selected", { count: selectionCount })}
+              </span>
+              {selectionCount > 0 && (
+                <Button
+                  id="bulk-sso-clear-selection-button"
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={clearSelection}
+                >
+                  {t("ssoBulk.form.clearSelection")}
+                </Button>
+              )}
+            </>
           )}
-        </div>
+        />
 
         <ActionButtons
           disableActions={disableActions}
@@ -611,20 +547,16 @@ export default function SsoBulkAssignmentForm({ providerOptions }: SsoBulkAssign
           </div>
         ) : users.length === 0 ? (
           <div className="flex items-center justify-center py-12 text-sm text-muted-foreground">
-            {searchQuery ? t("ssoBulk.form.noMatch") : t("ssoBulk.form.noUsers")}
+            {list.isFiltered ? t("ssoBulk.form.noMatch") : t("ssoBulk.form.noUsers")}
           </div>
         ) : (
           <DataTable
-            key={`${page}-${pageSize}`}
             id="sso-bulk-users-table"
             data={users}
             columns={userTableColumns}
             pagination={true}
-            currentPage={page}
-            pageSize={pageSize}
-            totalItems={totalItems}
-            onPageChange={handlePageChange}
-            onItemsPerPageChange={handlePageSizeChange}
+            totalItems={list.total}
+            {...list.paging}
           />
         )}
 

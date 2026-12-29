@@ -214,8 +214,7 @@
     "filter": {
       "all": "Alla användare",
       "active": "Aktiva användare",
-      "inactive": "Inaktiva användare",
-      "selectStatus": "Välj status"
+      "inactive": "Inaktiva användare"
     },
     "tabs": {
       "list": "Lista",
@@ -1345,9 +1344,7 @@
         "unknownClient": "Okänd kund"
       },
       "filter": {
-        "client": "Kund",
-        "allClients": "Alla kunder",
-        "clear": "Rensa filter"
+        "client": "Kund"
       },
       "predicate": {
         "fields": {
@@ -2124,8 +2121,7 @@
       },
       "description": "Varje händelsetyp har en standardmall som kan anpassas. Du kan använda standardmallen eller skapa en egen version.",
       "filter": {
-        "languages": "Språk",
-        "reset": "Återställ"
+        "languages": "Språk"
       },
       "test": {
         "sentTo": "Testmeddelandet har skickats till {{recipient}}",
@@ -4797,7 +4793,6 @@
       "unlinkSelected": "Ta bort koppling för valda användare",
       "actionPlaceholder": "Välj massåtgärd för SSO",
       "actionDescription": "Koppling lägger till SSO-leverantören för varje vald användare. När kopplingen tas bort återgår användaren till inloggning med lösenord/TOTP tills en ny koppling görs.",
-      "searchLabel": "Sök interna användare",
       "searchPlaceholder": "Sök efter e-postadress eller namn",
       "noneSelected": "Inga användare är valda ännu.",
       "selected_one": "{{count}} användare vald.",
@@ -5331,9 +5326,7 @@
     },
     "filters": {
       "allResources": "Alla resurser",
-      "allRoles": "Alla roller",
-      "selectRole": "Välj roll",
-      "filterByResource": "Filtrera efter resurs"
+      "allRoles": "Alla roller"
     },
     "columns": {
       "resource": "Resurs",

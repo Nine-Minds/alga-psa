@@ -2,7 +2,7 @@
 
 /** Client ticket history opens the ticket drawer with the shared wide drawer width. */
 import React from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { TICKET_DRAWER_WIDTH } from '@alga-psa/tickets/lib/ticketDrawer';
 
@@ -26,7 +26,10 @@ vi.mock('@alga-psa/tags/actions/tagActions', () => ({ findTagsByEntityIds: vi.fn
 vi.mock('@alga-psa/tags/actions/tagActionErrors', () => ({ isTagActionError: () => false }));
 vi.mock('@alga-psa/tags/hooks', () => ({ useTagPermissions: () => ({ canAddExisting: false, canCreateNew: false }) }));
 vi.mock('@alga-psa/tags/components', () => ({ TagManager: () => null }));
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
 vi.mock('@alga-psa/tickets/lib', async () => {
   const [columns, statusFilter] = await Promise.all([
     import('@alga-psa/tickets/lib/ticket-columns'),
@@ -50,7 +53,7 @@ vi.mock('@alga-psa/ui/components', () => ({ TagFilter: () => null }));
 vi.mock('@alga-psa/tickets/components/CategoryPicker', () => ({ __esModule: true, default: () => null }));
 vi.mock('@alga-psa/ui/components/DataTable', () => ({ DataTable: () => null }));
 vi.mock('@alga-psa/ui/components/settings/general/BoardPicker', () => ({ BoardPicker: () => null }));
-vi.mock('@alga-psa/ui/components/MultiUserPicker', () => ({ __esModule: true, default: () => null }));
+vi.mock('@alga-psa/ui/components/MultiUserAndTeamPicker', () => ({ __esModule: true, default: () => null }));
 vi.mock('@alga-psa/tickets/components/ticket/TicketDetails', () => ({ __esModule: true, default: () => null }));
 vi.mock('../tickets/ticketDetailsInitialProps', () => ({ ticketDetailsInitialProps: () => ({}) }));
 
@@ -64,6 +67,9 @@ vi.mock('@alga-psa/tickets/lib/ticket-columns', () => ({
 }));
 
 import MspClientTickets from './MspClientTickets';
+
+// A list keeps its filters in the page address, so no test may see those of the one before.
+beforeEach(() => window.history.replaceState(null, '', '/'));
 
 describe('client ticket history drawer width', () => {
   afterEach(() => cleanup());

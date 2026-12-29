@@ -1259,7 +1259,6 @@
       "required": "Requis"
     },
     "search": {
-      "ariaLabel": "Rechercher des contrats clients",
       "placeholder": "Rechercher par client ou contrat..."
     },
     "tabs": {
@@ -1298,7 +1297,6 @@
       },
       "description": "Contrats dont les décisions de renouvellement sont dues dans la fenêtre sélectionnée.",
       "empty": "Aucun renouvellement à venir pour la fenêtre sélectionnée.",
-      "filterAriaLabel": "Filtrer les renouvellements à venir",
       "filterPlaceholder": "Filtrer les renouvellements à venir...",
       "openEnded": "sans échéance",
       "overdueDays": "{{count}} jours de retard",
@@ -1326,7 +1324,7 @@
         "next60": "60 prochains jours",
         "next90": "90 prochains jours"
       },
-      "windowPlaceholder": "Sélectionnez la fenêtre de renouvellement"
+      "windowName": "Période de renouvellement"
     },
     "values": {
       "mixedFrequency": "Mixte"
@@ -1356,7 +1354,6 @@
     },
     "loading": "Chargement des modèles...",
     "search": {
-      "ariaLabel": "Rechercher des modèles de contrat",
       "placeholder": "Rechercher des modèles..."
     },
     "status": {
