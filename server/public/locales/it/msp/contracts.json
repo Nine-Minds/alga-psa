@@ -1830,7 +1830,7 @@
       "noticePeriodPlaceholder": "es. 30",
       "termLabel": "Termine di rinnovo (mesi)",
       "termPlaceholder": "es. 12",
-      "useTenantDefaultsDescription": "Applica le impostazioni di rinnovo a livello organizzativo salvo quando esplicitamente sovrascritte.",
+      "useTenantDefaultsDescription": "Le impostazioni predefinite del tenant si applicano finché questa opzione è attiva. La modifica della modalità di rinnovo o del periodo di preavviso la disattiva per questo contratto.",
       "useTenantDefaultsLabel": "Utilizza le impostazioni predefinite di rinnovo del tenant"
     },
     "summary": {

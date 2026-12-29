@@ -212,9 +212,6 @@
       "increase": "Increase list spacing",
       "reset": "Reset list spacing"
     },
-    "taskList": "Task list",
-    "kanbanBoard": "Kanban board",
-    "kanbanBoardWithPhase": "Kanban board: {{phaseName}}",
     "selectPhaseToViewKanban": "Please select or create a phase to view the Kanban board.",
     "selectPhaseToAddCard": "Please select a phase before adding a card.",
     "selectPhaseToAddTask": "Please select a phase before adding a task.",
@@ -310,7 +307,6 @@
     "moveTasksTitle": "Move tasks",
     "confirmMoveTasksMessage": "Are you sure you want to move {{count}} selected tasks to phase \"{{targetPhase}}\"?",
     "taskTypeFallback": "Task",
-    "timeline": "Timeline",
     "loadingTimeline": "Loading timeline...",
     "bulkTagsSuccess_few": "Tags added to {{count}} tasks",
     "bulkTagsSuccess_many": "Tags added to {{count}} tasks",
@@ -2333,6 +2329,7 @@
   "allOpenProjects": "All open projects",
   "allClosedProjects": "All closed projects",
   "taskList": {
+    "hiddenName": "Task name hidden",
     "clickToEdit": "Click to edit"
   },
   "taskCompletionHelp": "Shows the percentage of completed tasks across the entire project"

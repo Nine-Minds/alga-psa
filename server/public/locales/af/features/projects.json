@@ -212,9 +212,6 @@
       "increase": "Vergroot spasiëring in lys",
       "reset": "Stel spasiëring in lys terug"
     },
-    "taskList": "Taaklys",
-    "kanbanBoard": "Kanbanbord",
-    "kanbanBoardWithPhase": "Kanbanbord: {{phaseName}}",
     "selectPhaseToViewKanban": "Kies of skep ’n fase om die Kanbanbord te bekyk.",
     "selectPhaseToAddCard": "Kies ’n fase voordat u ’n kaart byvoeg.",
     "selectPhaseToAddTask": "Kies ’n fase voordat u ’n taak byvoeg.",
@@ -310,7 +307,6 @@
     "moveTasksTitle": "Skuif take",
     "confirmMoveTasksMessage": "Is u seker u wil die {{count}} gekose take na die fase “{{targetPhase}}” skuif?",
     "taskTypeFallback": "Taak",
-    "timeline": "Tydlyn",
     "loadingTimeline": "Laai tans tydlyn...",
     "bulkTagsSuccess_few": "Etikette by {{count}} take gevoeg",
     "bulkTagsSuccess_many": "Etikette by {{count}} take gevoeg",
@@ -2333,6 +2329,7 @@
   "allOpenProjects": "Alle oop projekte",
   "allClosedProjects": "Alle afgeslote projekte",
   "taskList": {
+    "hiddenName": "Taaknaam versteek",
     "clickToEdit": "Klik om te wysig"
   },
   "taskCompletionHelp": "Wys die persentasie voltooide take in die hele projek"

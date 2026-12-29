@@ -59,7 +59,8 @@ import SimulatedInvoiceDetail from "./SimulatedInvoiceDetail";
 import ChargeExplanationPanel from "./ChargeExplanationPanel";
 import { compareSimulations } from "@ee/lib/billing/simulator/compareSimulations";
 import { BillingTermsSection } from "@alga-psa/billing/components/billing-dashboard/contracts/BillingTermsSection";
-import { getInvoiceTemplates } from "@alga-psa/billing/actions/invoiceTemplates";
+import { getClientInvoiceTemplate } from "@alga-psa/billing/actions/invoiceTemplates";
+import { isActionPermissionError } from "@alga-psa/ui/lib/errorHandling";
 
 interface ContractSimulatorWorkspaceProps {
   contractId?: string;
@@ -137,21 +138,6 @@ const ContractSimulatorWorkspace: React.FC<ContractSimulatorWorkspaceProps> = ({
     ScenarioReplayInvoice[]
   >([]);
   const [focusedLineKey, setFocusedLineKey] = useState<string | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    void getInvoiceTemplates().then((templates) => {
-      if (cancelled || !Array.isArray(templates)) return;
-      setInvoiceTemplate(
-        templates.find((template) => template.is_default) ??
-          templates[0] ??
-          null,
-      );
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   const [selectedPeriodIndex, setSelectedPeriodIndex] = useState<number | null>(
     null,
@@ -241,6 +227,26 @@ const ContractSimulatorWorkspace: React.FC<ContractSimulatorWorkspaceProps> = ({
     initialScenario,
     hasSimulatorAccess,
   ]);
+
+  // The preview uses the layout the scenario's client is invoiced with.
+  const hasScenario = working !== null;
+  const layoutClientId =
+    working?.client_binding.kind === "client"
+      ? working.client_binding.client_id
+      : null;
+
+  useEffect(() => {
+    if (!hasSimulatorAccess || !hasScenario) return;
+    let cancelled = false;
+    setInvoiceTemplate(null);
+    void getClientInvoiceTemplate(layoutClientId).then((template) => {
+      if (cancelled || !template || isActionPermissionError(template)) return;
+      setInvoiceTemplate(template);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [hasSimulatorAccess, hasScenario, layoutClientId]);
 
   const updateWorking = useCallback(
     (mutate: (draft: ContractScenario) => void) => {
