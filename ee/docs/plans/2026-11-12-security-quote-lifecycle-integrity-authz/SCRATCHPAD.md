@@ -300,3 +300,10 @@ Earlier entries call several failing quote suites baseline failures. Those compa
 ### Tax region after a client change (not changed)
 
 Draft line of 10000 minor units. Client A and its site are US-NY (10%), client B and its site are US-CA (5%). After moving the quote to client B and re-siting the line, the line keeps `tax_region` US-NY, rate 10, tax 1000 (total 11000). A new line at the same site gets US-CA at 5, so 500 was expected. Merge base `ecd1fe7b1a` produces the same numbers, measured by running its quote actions, models, calculator and schemas with `updateQuote` then `updateQuoteItem`. The stored region cannot be told apart from a deliberate override, so tax rules were left alone.
+
+## 2026-12-28: editor save must not overwrite hidden fields
+
+- At `0bf65ada70`, a user with the Finance Reviewer redactions (`internal_cost`, `margin`) who changed only a draft's title zeroed every line price and cleared every cost. The editor receives no `unit_price` or `cost` and sends 0 and null. At merge base `ecd1fe7b1a` only top-level quote keys were deleted, so lines arrived intact.
+- `saveQuoteWithItems` now asks the read policy, on the stored quote and before writing, which header and line fields the user cannot read, and drops them from the header patch and each `QuoteItem.update`. It asks about the field, not the value, so a visible null still clears. New lines keep the entered values. A value typed over a hidden one is ignored.
+- Columns the write path derives from each other are dropped together (terms text and block, unit label and code). On a client change, a hidden location or contact ends as null because it belongs to the old client.
+- Cases: `fields the editing user cannot read` in `quoteDecisionService.integration.test.ts`.

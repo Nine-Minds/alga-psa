@@ -1004,7 +1004,7 @@ describe('decideQuote (alga-2026-0002820 1/6)', () => {
         applies_to_item_id: row.applies_to_item_id ?? null, applies_to_service_id: null,
         is_taxable: row.is_taxable ?? true, tax_region: row.tax_region ?? null,
         tax_rate: row.tax_rate == null ? null : Number(row.tax_rate), location_id: row.location_id ?? null,
-        cost: null, cost_currency: null, image_choice: undefined,
+        cost: row.cost == null ? null : Number(row.cost), cost_currency: row.cost_currency ?? null, image_choice: undefined,
         ...overrides,
       } as any;
     }
@@ -1182,6 +1182,141 @@ describe('decideQuote (alga-2026-0002820 1/6)', () => {
       expect(await updateQuote(quoteId, { client_id: nextClientId }))
         .toMatchObject({ actionError: 'Quote item location_id must belong to the quote client' });
       expect(await storedState(tenantId, quoteId)).toEqual(before);
+    });
+
+    describe('fields the editing user cannot read', () => {
+      const FINANCE_REVIEWER = ['internal_cost', 'margin'];
+      const restrict = (tenantId: string, clientIds: string[], redactedFields: string[]) =>
+        actionBundleRules.set(tenantId, (action) => action === 'read' ? [{
+          id: 'finance-reviewer', resource: 'billing', action, templateKey: 'selected_clients',
+          selectedClientIds: clientIds, redactedFields,
+        }] : []);
+
+      async function addCosts(tenantId: string, lineIds: string[]) {
+        const { QuoteItem } = await import('@alga-psa/billing/models');
+        for (const id of lineIds) await QuoteItem.update(db, tenantId, id, { cost: 300, cost_currency: 'USD' });
+      }
+
+      // What QuoteForm would submit for the quote exactly as this user receives it.
+      async function loadInEditor(quoteId: string) {
+        const { getQuote } = await import('@alga-psa/billing/actions/quoteActions');
+        const { createDraftQuoteItemFromQuoteItem } =
+          await import('@alga-psa/billing/components/billing-dashboard/quotes/quoteLineItemDraft');
+        const quote: any = await getQuote(quoteId);
+        const day = (value: unknown) => (value ? new Date(value as string).toISOString().slice(0, 10) : null);
+        return {
+          quote: header(quote.client_id || null, {
+            contact_id: quote.contact_id || null, title: quote.title || '', description: quote.description || null,
+            quote_date: day(quote.quote_date), valid_until: day(quote.valid_until), po_number: quote.po_number || null,
+            client_notes: quote.client_notes || null, terms_and_conditions: quote.terms_and_conditions || null,
+            terms_and_conditions_block: quote.terms_and_conditions_block || null,
+          }),
+          items: (quote.quote_items ?? []).map(createDraftQuoteItemFromQuoteItem)
+            .map((draft: any) => editorRow(draft)),
+          removed_item_ids: [] as string[],
+        };
+      }
+
+      const money = (lines: any[]) => lines.map(({ quote_item_id, unit_price, cost, cost_currency, total_price }) =>
+        ({ quote_item_id, unit_price, cost, cost_currency, total_price }));
+      const totals = ({ subtotal, discount_total, tax, total_amount }: any) => ({ subtotal, discount_total, tax, total_amount });
+
+      it('keeps hidden prices and costs when a Finance Reviewer changes only the title', async () => {
+        const tenantId = await createTenantFixture();
+        const clientId = await addClient(tenantId);
+        const { quoteId, required, optional } = await addQuote(tenantId, clientId, 'draft');
+        await tt(tenantId, 'quotes').where({ quote_id: quoteId }).update({ quote_date: '2026-12-01', valid_until: '2027-01-31' });
+        await addCosts(tenantId, [required, optional]);
+        mockCurrentUser = await addUser(tenantId, { permissions: [['billing', 'read'], ['billing', 'update']] });
+        restrict(tenantId, [clientId], FINANCE_REVIEWER);
+        const before = await storedState(tenantId, quoteId);
+
+        const input = await loadInEditor(quoteId);
+        expect(input.items.map((item: any) => [item.unit_price, item.cost])).toEqual([[0, null], [0, null]]);
+        const result: any = await save(quoteId, { ...input, quote: { ...input.quote, title: 'Retitled' } });
+
+        const after = await storedState(tenantId, quoteId);
+        expect(after.quote.title).toBe('Retitled');
+        expect(money(after.lines)).toEqual(money(before.lines));
+        expect(totals(after.quote)).toEqual(totals(before.quote));
+        expect(Number(after.quote.total_amount)).toBe(20000);
+        expect(result.quote_items).toHaveLength(2);
+        for (const item of result.quote_items) {
+          expect(item).not.toHaveProperty('unit_price');
+          expect(item).not.toHaveProperty('cost');
+          expect(item).not.toHaveProperty('cost_currency');
+        }
+      });
+
+      it.each([
+        { hidden: FINANCE_REVIEWER, locationHidden: false },
+        { hidden: [...FINANCE_REVIEWER, 'location_id', 'contact_id'], locationHidden: true },
+      ])('changes the client with $hidden hidden', async ({ hidden, locationHidden }) => {
+        const { tenantId, clientId, nextClientId, newSite, quoteId, resited, unsited, removed } = await locatedDraft();
+        const contactId = await addContact(tenantId, clientId);
+        await tt(tenantId, 'quotes').where({ quote_id: quoteId }).update({ contact_id: contactId, quote_date: '2026-12-01', valid_until: '2027-01-31' });
+        await addCosts(tenantId, [resited, unsited, removed]);
+        restrict(tenantId, [clientId, nextClientId], hidden);
+        const before = await lineRows(tenantId, quoteId);
+
+        const input = await loadInEditor(quoteId);
+        // The editor clears the contact and sites every line at the new client.
+        expect(await save(quoteId, {
+          ...input,
+          quote: { ...input.quote, client_id: nextClientId, contact_id: null },
+          items: input.items.map((item: any) => ({ ...item, location_id: newSite })),
+        })).toMatchObject({ client_id: nextClientId });
+
+        const lines = await lineRows(tenantId, quoteId);
+        expect(money(lines)).toEqual(money(before));
+        const site = locationHidden ? null : newSite;
+        expect(lines.map((line) => line.location_id)).toEqual([site, site, site]);
+        expect((await quoteRow(tenantId, quoteId)).contact_id).toBeNull();
+      });
+
+      it('keeps hidden header fields, and still clears and sets visible ones', async () => {
+        const tenantId = await createTenantFixture();
+        const clientId = await addClient(tenantId);
+        const { quoteId } = await addQuote(tenantId, clientId, 'draft');
+        const block = JSON.stringify([{ type: 'paragraph', content: [{ type: 'text', text: 'Net 30', styles: {} }] }]);
+        await tt(tenantId, 'quotes').where({ quote_id: quoteId }).update({
+          quote_date: '2026-12-01', valid_until: '2027-01-31', client_notes: 'Keep these notes',
+          terms_and_conditions: 'Net 30', terms_and_conditions_block: block, description: 'Old description',
+        });
+        mockCurrentUser = await addUser(tenantId, { permissions: [['billing', 'read'], ['billing', 'update']] });
+        // Only the plain terms are named; the editor still receives the rich block, which would rewrite them.
+        restrict(tenantId, [clientId], ['client_notes', 'terms_and_conditions']);
+        const before = await quoteRow(tenantId, quoteId);
+
+        const input = await loadInEditor(quoteId);
+        await save(quoteId, {
+          ...input,
+          quote: { ...input.quote, description: null, po_number: 'PO-7', terms_and_conditions_block: [
+            { type: 'paragraph', content: [{ type: 'text', text: 'Net 90', styles: {} }] },
+          ] },
+        });
+
+        const after = await quoteRow(tenantId, quoteId);
+        expect(after).toMatchObject({ description: null, po_number: 'PO-7', client_notes: 'Keep these notes', terms_and_conditions: 'Net 30' });
+        expect(after.terms_and_conditions_block).toEqual(before.terms_and_conditions_block);
+      });
+
+      it('lets an unrestricted user change a price and clear a cost', async () => {
+        const tenantId = await createTenantFixture();
+        const { quoteId, required, optional } = await addQuote(tenantId, await addClient(tenantId), 'draft');
+        await tt(tenantId, 'quotes').where({ quote_id: quoteId }).update({ quote_date: '2026-12-01', valid_until: '2027-01-31' });
+        await addCosts(tenantId, [required, optional]);
+        mockCurrentUser = await addUser(tenantId, { permissions: [['billing', 'read'], ['billing', 'update']] });
+
+        const input = await loadInEditor(quoteId);
+        await save(quoteId, { ...input, items: input.items.map((item: any) => item.quote_item_id === required
+          ? { ...item, unit_price: 12345, cost: null, cost_currency: null } : item) });
+
+        expect(money(await lineRows(tenantId, quoteId))).toEqual([
+          expect.objectContaining({ quote_item_id: required, unit_price: '12345', cost: null, cost_currency: null }),
+          expect.objectContaining({ quote_item_id: optional, unit_price: '5000', cost: '300', cost_currency: 'USD' }),
+        ]);
+      });
     });
 
     it('saves a business template, which has no status or client', async () => {

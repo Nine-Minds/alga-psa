@@ -1238,6 +1238,25 @@ export const reorderQuoteItems = withAuth(async (
   });
 });
 
+// Columns the write path derives from one another: replacing the visible one
+// would also rewrite the hidden one.
+const QUOTE_COUPLED_FIELDS = [
+  ['terms_and_conditions', 'terms_and_conditions_block'],
+  ['unit_of_measure', 'unit_code'],
+  // Not a column: the choice rewrites the line's stored picture.
+  ['image_choice', 'image_document_id', 'image_file_id', 'image_hidden'],
+];
+
+/**
+ * Drops the fields this user cannot read, so the editor's stand-in for a hidden
+ * value (an empty string, 0, null) never replaces the stored one. It asks the
+ * read policy about the field, not the value: a visible null is still written.
+ */
+function withoutUnreadableFields<T extends object>(input: T, readable: (field: string) => boolean): T {
+  return Object.fromEntries(Object.entries(input).filter(([field]) =>
+    (QUOTE_COUPLED_FIELDS.find((group) => group.includes(field)) ?? [field]).every(readable))) as T;
+}
+
 /**
  * The quote editor's save for an existing quote or business template: the
  * header and the full line list in one transaction. A client change has to be
@@ -1266,7 +1285,17 @@ export const saveQuoteWithItems = withAuth(async (
     quoteId,
     'Permission denied: Cannot update quote'
   );
-  const header = normalizeQuoteDates(updateQuoteSchema.parse(input.quote));
+  // Decided on the stored quote, before anything is written. Stored values the
+  // user cannot read are left alone; new lines keep what the user entered.
+  const { decision } = await authorizeQuoteReadDecision(trx, tenant, user as BillingAuthUser, existingQuote);
+  if (!decision.allowed) {
+    throw new Error('Permission denied: Cannot update quote');
+  }
+  const policy = createRecordProjectionPolicy(decision.redactedFields, QUOTE_RECORD_SOURCE);
+  // Filtered before parsing: a stand-in such as an empty title would not validate.
+  const header = normalizeQuoteDates(updateQuoteSchema.parse(
+    withoutUnreadableFields(input.quote, (field) => policy.readable(field, QUOTE_RECORD_SOURCE)),
+  ));
   const actor = getActorUserId(user);
 
   const storedIds = new Set(await tenantDb(trx, tenant).table('quote_items')
@@ -1290,14 +1319,17 @@ export const saveQuoteWithItems = withAuth(async (
 
   // The old client's sites are cleared first so the header's location check
   // passes; each submitted site is then checked against the new client.
-  if (header.client_id !== undefined && header.client_id !== existingQuote.client_id && keptIds.length > 0) {
+  const clientChanged = header.client_id !== undefined && header.client_id !== existingQuote.client_id;
+  if (clientChanged && keptIds.length > 0) {
     await tenantDb(trx, tenant).table('quote_items')
       .where({ quote_id: quoteId })
       .whereIn('quote_item_id', keptIds)
       .update({ location_id: null });
   }
 
-  await Quote.update(trx, tenant, quoteId, { ...header, updated_by: actor } as Partial<IQuote>);
+  // A contact the user cannot see still belongs to the old client, like a site.
+  const contactReset = clientChanged && !policy.readable('contact_id', QUOTE_RECORD_SOURCE) ? { contact_id: null } : {};
+  await Quote.update(trx, tenant, quoteId, { ...header, ...contactReset, updated_by: actor } as Partial<IQuote>);
 
   const storedIdByLocalId = new Map<string, string>(
     input.items.flatMap((item) => (item.quote_item_id ? [[item.local_id, item.quote_item_id] as const] : [])),
@@ -1318,7 +1350,8 @@ export const saveQuoteWithItems = withAuth(async (
     const payload = { ...fields, applies_to_item_id: appliesToItemId };
 
     if (storedId) {
-      await QuoteItem.update(trx, tenant, storedId, { ...updateQuoteItemSchema.parse(payload), updated_by: actor });
+      const visible = withoutUnreadableFields(payload, (field) => policy.readable(field, QUOTE_LINE_RECORD_SOURCE));
+      await QuoteItem.update(trx, tenant, storedId, { ...updateQuoteItemSchema.parse(visible), updated_by: actor });
       savedIds[index] = storedId;
     } else {
       const parsed = createQuoteItemSchema.parse({ ...payload, quote_id: quoteId });
