@@ -3,6 +3,7 @@
     "paymentMethods": "Betaalmetodes en outomatiese betaling"
   },
   "invoice": {
+    "bankPaymentPending": "Bankbetaling word verwerk",
     "autopayWillCharge": "Ons sal die bedrag op {{date}} van {{brand}} •••• {{last4}} aftrek.",
     "algapayApproved": "Outomatiese betaling vir hierdie faktuur is goedgekeur.",
     "algapayApproveFailed": "Kon nie outomatiese betaling goedkeur nie. Probeer weer.",
@@ -611,6 +612,13 @@
       }
     },
     "billing": {
+      "bankAccount": "Amerikaanse bankrekening",
+      "bankVerification": {
+        "pending": "Verifikasie hangende",
+        "expired": "Verifikasie het verval",
+        "update": "Werk magtiging by of hernu dit",
+        "usdOnly": "Outomatiese betaling vereis fakturering in USD"
+      },
       "loadError": "Die data vir rekeningadministrasie kon nie gelaai word nie.",
       "addPaymentError": "Die betaalmetode kon nie bygevoeg word nie.",
       "removePaymentError": "Die betaalmetode kon nie verwyder word nie.",
@@ -629,6 +637,7 @@
         "paysFor": "Betaal vir {{profile}}"
       },
       "actions": {
+        "addBankAccount": "Voeg Amerikaanse bankrekening by",
         "setDefault": "Gebruik as verstek",
         "remove": "Verwyder",
         "addPaymentMethod": "Voeg betaalmetode by",
@@ -640,6 +649,9 @@
         "error": "Ons kon nie die kaart stoor nie. Probeer weer."
       },
       "autopay": {
+        "bankConsent": "Ek magtig herhalende bankdebiete vir gefinaliseerde fakture.",
+        "changeBankAccount": "Gebruik hierdie bankrekening vir outomatiese betaling",
+        "noPaymentMethods": "Voeg ’n geskikte betaalmetode by om outomatiese betaling te aktiveer.",
         "title": "Betaalmetodes en outomatiese betaling",
         "loading": "Betaalmetodes word gelaai…",
         "profileUnavailable": "Die instellings vir betaalmetodes en outomatiese betaling is nie vir hierdie faktureringsprofiel beskikbaar nie.",

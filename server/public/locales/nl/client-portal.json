@@ -436,6 +436,13 @@
       }
     },
     "billing": {
+      "bankAccount": "Amerikaanse bankrekening",
+      "bankVerification": {
+        "pending": "Verificatie in behandeling",
+        "expired": "Verificatie verlopen",
+        "update": "Machtiging bijwerken of vernieuwen",
+        "usdOnly": "Automatische betaling vereist facturering in USD"
+      },
       "loadError": "Factureringsgegevens konden niet worden geladen",
       "addPaymentError": "Betalingsmethode kon niet worden toegevoegd",
       "removePaymentError": "Betalingsmethode kon niet worden verwijderd",
@@ -453,6 +460,7 @@
         "paysFor": "Betaalt voor {{profile}}"
       },
       "actions": {
+        "addBankAccount": "Amerikaanse bankrekening toevoegen",
         "setDefault": "Als standaard instellen",
         "remove": "Verwijderen",
         "addPaymentMethod": "Betaalmethode toevoegen",
@@ -486,6 +494,9 @@
         "error": "We konden de kaart niet opslaan. Probeer het opnieuw."
       },
       "autopay": {
+        "bankConsent": "Ik machtig terugkerende bankincasso's voor definitieve facturen.",
+        "changeBankAccount": "Deze bankrekening gebruiken voor automatische betaling",
+        "noPaymentMethods": "Voeg een geschikte betaalmethode toe om automatische betaling in te schakelen.",
         "title": "Betaalmethoden en automatische betaling",
         "loading": "Betaalmethoden laden…",
         "profileUnavailable": "Betaalmethoden en instellingen voor automatische betaling zijn niet beschikbaar voor dit factuurprofiel.",
@@ -1491,6 +1502,7 @@
     "paymentMethods": "Betaalmethoden en automatische betaling"
   },
   "invoice": {
+    "bankPaymentPending": "Bankbetaling wordt verwerkt",
     "autopayWillCharge": "Wordt op {{date}} afgeschreven van {{brand}} •••• {{last4}}",
     "algapayApproved": "Automatische betaling voor deze factuur goedgekeurd.",
     "algapayApproveFailed": "Kan automatische betaling niet goedkeuren. Probeer het opnieuw.",

@@ -3,6 +3,7 @@
     "paymentMethods": "Moyens de paiement et prélèvement automatique"
   },
   "invoice": {
+    "bankPaymentPending": "Paiement bancaire en cours de traitement",
     "autopayWillCharge": "Sera débité le {{date}} sur {{brand}} •••• {{last4}}",
     "algapayApproved": "Prélèvement automatique approuvé pour cette facture.",
     "algapayApproveFailed": "Impossible d’approuver le prélèvement automatique. Veuillez réessayer.",
@@ -611,6 +612,13 @@
       }
     },
     "billing": {
+      "bankAccount": "Compte bancaire américain",
+      "bankVerification": {
+        "pending": "Vérification en attente",
+        "expired": "Vérification expirée",
+        "update": "Mettre à jour ou renouveler l’autorisation",
+        "usdOnly": "Le prélèvement automatique nécessite une facturation en USD"
+      },
       "loadError": "Échec du chargement des données de facturation",
       "addPaymentError": "Échec de l'ajout du moyen de paiement",
       "removePaymentError": "Échec de la suppression du moyen de paiement",
@@ -629,6 +637,7 @@
         "paysFor": "Paie pour {{profile}}"
       },
       "actions": {
+        "addBankAccount": "Ajouter un compte bancaire américain",
         "setDefault": "Définir par défaut",
         "remove": "Retirer",
         "addPaymentMethod": "Ajouter une méthode de paiement",
@@ -640,6 +649,9 @@
         "error": "Nous n'avons pas pu enregistrer la carte. Veuillez réessayer."
       },
       "autopay": {
+        "bankConsent": "J'autorise des prélèvements bancaires récurrents pour les factures finalisées.",
+        "changeBankAccount": "Utiliser ce compte bancaire pour le prélèvement automatique",
+        "noPaymentMethods": "Ajoutez un moyen de paiement admissible pour activer le prélèvement automatique.",
         "title": "Moyens de paiement et prélèvement automatique",
         "loading": "Chargement des moyens de paiement…",
         "profileUnavailable": "Les moyens de paiement et les paramètres de prélèvement automatique ne sont pas disponibles pour ce profil de facturation.",

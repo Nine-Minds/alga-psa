@@ -596,6 +596,13 @@
       }
     },
     "billing": {
+      "bankAccount": "Conta bancária dos EUA",
+      "bankVerification": {
+        "pending": "Verificação pendente",
+        "expired": "Verificação expirada",
+        "update": "Atualizar ou renovar a autorização",
+        "usdOnly": "O pagamento automático exige faturamento em USD"
+      },
       "loadError": "Falha ao carregar dados de faturamento",
       "addPaymentError": "Falha ao adicionar forma de pagamento",
       "removePaymentError": "Falha ao remover a forma de pagamento",
@@ -613,6 +620,7 @@
         "paysFor": "Paga por {{profile}}"
       },
       "actions": {
+        "addBankAccount": "Adicionar conta bancária dos EUA",
         "setDefault": "Definir padrão",
         "remove": "Remover",
         "addPaymentMethod": "Adicionar forma de pagamento",
@@ -646,6 +654,9 @@
         "error": "Não foi possível salvar o cartão. Tente novamente."
       },
       "autopay": {
+        "bankConsent": "Autorizo débitos bancários recorrentes para faturas finalizadas.",
+        "changeBankAccount": "Usar esta conta bancária para o pagamento automático",
+        "noPaymentMethods": "Adicione uma forma de pagamento qualificada para ativar o pagamento automático.",
         "title": "Métodos de pagamento e pagamento automático",
         "loading": "Carregando métodos de pagamento…",
         "profileUnavailable": "Os métodos de pagamento e as configurações de pagamento automático não estão disponíveis para este perfil de faturamento.",
@@ -1491,6 +1502,7 @@
     "paymentMethods": "Métodos de pagamento e pagamento automático"
   },
   "invoice": {
+    "bankPaymentPending": "Pagamento bancário em processamento",
     "autopayWillCharge": "Será cobrado em {{date}} no {{brand}} •••• {{last4}}",
     "algapayApproved": "Pagamento automático aprovado para esta fatura.",
     "algapayApproveFailed": "Não foi possível aprovar o pagamento automático. Tente novamente.",

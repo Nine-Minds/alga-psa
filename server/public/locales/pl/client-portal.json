@@ -3,6 +3,7 @@
     "paymentMethods": "Metody płatności i płatność automatyczna"
   },
   "invoice": {
+    "bankPaymentPending": "Płatność bankowa jest przetwarzana",
     "autopayWillCharge": "Zostanie obciążona {{date}} karta {{brand}} •••• {{last4}}",
     "algapayApproved": "Zatwierdzono płatność automatyczną dla tej faktury.",
     "algapayApproveFailed": "Nie udało się zatwierdzić płatności automatycznej. Spróbuj ponownie.",
@@ -615,6 +616,13 @@
       }
     },
     "billing": {
+      "bankAccount": "Konto bankowe w USA",
+      "bankVerification": {
+        "pending": "Weryfikacja w toku",
+        "expired": "Weryfikacja wygasła",
+        "update": "Zaktualizuj lub odnów autoryzację",
+        "usdOnly": "Płatność automatyczna wymaga rozliczeń w USD"
+      },
       "loadError": "Nie udało się wczytać danych rozliczeniowych",
       "addPaymentError": "Nie udało się dodać metody płatności",
       "removePaymentError": "Nie udało się usunąć metody płatności",
@@ -633,6 +641,7 @@
         "paysFor": "Płaci za {{profile}}"
       },
       "actions": {
+        "addBankAccount": "Dodaj konto bankowe w USA",
         "setDefault": "Ustaw jako domyślną",
         "remove": "Usuń",
         "addPaymentMethod": "Dodaj metodę płatności",
@@ -644,6 +653,9 @@
         "error": "Nie udało się zapisać karty. Spróbuj ponownie."
       },
       "autopay": {
+        "bankConsent": "Upoważniam do cyklicznego obciążania konta bankowego za zatwierdzone faktury.",
+        "changeBankAccount": "Użyj tego konta bankowego do płatności automatycznej",
+        "noPaymentMethods": "Dodaj kwalifikującą się metodę płatności, aby włączyć płatność automatyczną.",
         "title": "Metody płatności i płatność automatyczna",
         "loading": "Ładowanie metod płatności…",
         "profileUnavailable": "Metody płatności i ustawienia płatności automatycznej są niedostępne dla tego profilu rozliczeniowego.",

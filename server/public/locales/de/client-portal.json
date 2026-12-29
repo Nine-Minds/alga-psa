@@ -3,6 +3,7 @@
     "paymentMethods": "Zahlungsmethoden & automatische Zahlung"
   },
   "invoice": {
+    "bankPaymentPending": "Bankzahlung wird verarbeitet",
     "autopayWillCharge": "Wird am {{date}} von {{brand}} •••• {{last4}} abgebucht",
     "algapayApproved": "Automatische Zahlung für diese Rechnung genehmigt.",
     "algapayApproveFailed": "Automatische Zahlung konnte nicht genehmigt werden. Bitte versuchen Sie es erneut.",
@@ -611,6 +612,13 @@
       }
     },
     "billing": {
+      "bankAccount": "US-Bankkonto",
+      "bankVerification": {
+        "pending": "Verifizierung ausstehend",
+        "expired": "Verifizierung abgelaufen",
+        "update": "Autorisierung aktualisieren oder erneuern",
+        "usdOnly": "Die automatische Zahlung erfordert eine Abrechnung in USD"
+      },
       "loadError": "Abrechnungsdaten konnten nicht geladen werden",
       "addPaymentError": "Zahlungsmethode konnte nicht hinzugefügt werden",
       "removePaymentError": "Zahlungsmethode konnte nicht entfernt werden",
@@ -629,6 +637,7 @@
         "paysFor": "Zahlt für {{profile}}"
       },
       "actions": {
+        "addBankAccount": "US-Bankkonto hinzufügen",
         "setDefault": "Als Standard festlegen",
         "remove": "Entfernen",
         "addPaymentMethod": "Zahlungsmethode hinzufügen",
@@ -640,6 +649,9 @@
         "error": "Die Karte konnte nicht gespeichert werden. Bitte versuchen Sie es erneut."
       },
       "autopay": {
+        "bankConsent": "Ich autorisiere wiederkehrende Banklastschriften für abgeschlossene Rechnungen.",
+        "changeBankAccount": "Dieses Bankkonto für die automatische Zahlung verwenden",
+        "noPaymentMethods": "Fügen Sie eine geeignete Zahlungsmethode hinzu, um die automatische Zahlung zu aktivieren.",
         "title": "Zahlungsmethoden & automatische Zahlung",
         "loading": "Zahlungsmethoden werden geladen…",
         "profileUnavailable": "Zahlungsmethoden und Einstellungen für die automatische Zahlung sind für dieses Abrechnungsprofil nicht verfügbar.",
