@@ -353,6 +353,15 @@ Draft line of 10000 minor units. Client A and its site are US-NY (10%), client B
 ### Branch regressions found in the merge check
 
 - Four cases in `unit/api/authorizationKernel.test.ts` and `kernel.ceMigratedFlows` T028 failed at `d5653aa4bf` and pass on main. Earlier rounds did not select either file. Quote reads use `createQuoteActionAuthorizer` since `db9c2111e7`; the tests now drive it.
+- Six cases in `crmWorkerDal.quoteItemTax` and one in `businessOperationsCrmActionsTenantScoped.contract` also failed at `d5653aa4bf` and pass on main. The earlier entry calling the six worker mock failures baseline compared with a commit of this branch. The harness now has the row lock and draft status; the contract follows the reads that moved to shared resolvers.
+- Comparisons with main need a worktree with its own copy of `node_modules`: a symlinked one resolves `server/…` back into this checkout.
+
+### Evidence
+
+- Authorization 606; billing quote suites 627; opportunities 222; `ee-salesbuildr` 114; every DB-less test file naming a changed source file, 2666 in 195 files (server config).
+- Databases: migration 1, quote suites 341, quote and tax infrastructure 196, CRM workflow 49, access links 13, four REST/MSP redaction suites 61, Salesbuildr integration and unit 260.
+- Authorization, shared, billing and worker builds; typechecks for authorization, billing, opportunities, client-portal and server (18 GB). Migration lint against origin/main passes.
+- The full DB-less server suite (7,286 files) was not run to completion.
 
 ### Test environment notes
 
