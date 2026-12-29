@@ -2805,7 +2805,10 @@ export class InvoiceService extends BaseService<IInvoice> {
       : await previewInvoiceForSelectionInput(this.requireRecurringSelectorInput(data, 'preview'), options);
     if (result && result.success === false && typeof result.error === 'string') {
       if (result.error.startsWith('Permission denied:')) throw new ForbiddenError(result.error);
-      if (result.error.startsWith(MIXED_PROFILE_SELECTION_MESSAGE) || result.code === 'BILLING_PROFILE_MISMATCH') throw new ValidationError(result.error);
+      // The single form returns this refusal in its 200 body; that shape is public.
+      if (data.selector_inputs && (result.error.startsWith(MIXED_PROFILE_SELECTION_MESSAGE) || result.code === 'BILLING_PROFILE_MISMATCH')) {
+        throw new ValidationError(result.error);
+      }
     }
     if (!result?.success || !result.billingProfileId) return result;
 

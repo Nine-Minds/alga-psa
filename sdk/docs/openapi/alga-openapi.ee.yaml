@@ -70893,9 +70893,9 @@ paths:
         selector_inputs as in POST /api/v1/invoices/generate. The answer names
         the billing profile the invoice would be issued for in billing_profile.
         A selection that cannot be invoiced answers 200 with success false and
-        the reason in error; one that combines different billing profiles
-        answers 400. Periods and amounts exist only once the contract, its
-        assignment and the line are active. For a draft contract, GET
+        the reason in error; selector_inputs that combine different billing
+        profiles answer 400. Periods and amounts exist only once the contract,
+        its assignment and the line are active. For a draft contract, GET
         /api/v1/contracts/{contractId}/billing-trace shows which profile each
         line will be invoiced on.
       tags:

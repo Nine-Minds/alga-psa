@@ -1167,7 +1167,7 @@ export function registerFinancialInvoiceRoutes(registry: ApiOpenApiRegistry) {
     method: 'post',
     path: '/api/v1/invoices/preview',
     summary: 'Preview recurring invoice',
-    description: `Calculates one invoice without storing it, from selector_input or selector_inputs as in POST /api/v1/invoices/generate. The answer names the billing profile the invoice would be issued for in billing_profile. A selection that cannot be invoiced answers 200 with success false and the reason in error; one that combines different billing profiles answers 400. ${DRAFT_CONTRACT_NOTE}`,
+    description: `Calculates one invoice without storing it, from selector_input or selector_inputs as in POST /api/v1/invoices/generate. The answer names the billing profile the invoice would be issued for in billing_profile. A selection that cannot be invoiced answers 200 with success false and the reason in error; selector_inputs that combine different billing profiles answer 400. ${DRAFT_CONTRACT_NOTE}`,
     tags: [invoiceTag],
     security: [{ ApiKeyAuth: [] }],
     request: { body: { schema: InvoiceSelectorBody } },

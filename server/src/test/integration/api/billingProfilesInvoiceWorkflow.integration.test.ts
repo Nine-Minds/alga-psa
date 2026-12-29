@@ -17,6 +17,7 @@ import {
 } from '../../../../test-utils/billingTestHelpers';
 import {
   assignContractLineToProfile,
+  convertLineToHourly,
   createApprovedTimeEntry,
   createBillingProfile,
   createTicket,
@@ -100,6 +101,7 @@ import { ApiInvoiceController } from '@/lib/api/controllers/ApiInvoiceController
 import { ContractLineService } from '@/lib/api/services/ContractLineService';
 import { InvoiceService } from '@/lib/api/services/InvoiceService';
 import { GET as getBillingTrace } from '@/app/api/v1/contracts/[contractId]/billing-trace/route';
+import { syncRecurringServicePeriodsForContractLine } from '@alga-psa/billing/actions/recurringServicePeriodSync';
 import { updateBillingProfile, type UpdateBillingProfileInput } from '@alga-psa/shared/billingClients/billingProfileMutations';
 import { previewProfileCadenceChange } from '@alga-psa/shared/billingClients/billingProfileCadenceSync';
 import { createClientContractLineCycles } from '@alga-psa/shared/billingClients/createBillingCycles';
@@ -204,7 +206,7 @@ describe('several invoices from one contract over REST', () => {
   }
 
   /** One contract with a line per entry of `lineProfiles`; each line bills its own amount. */
-  async function createContract(clientId: string, lineProfiles: Array<string | null>, options: { draft?: boolean; startDate?: string } = {}) {
+  async function createContract(clientId: string, lineProfiles: Array<string | null>, options: { draft?: boolean; startDate?: string; billingTiming?: 'advance' | 'arrears' } = {}) {
     const ids = { contractId: uuidv4(), clientContractId: uuidv4() };
     const lines: Array<{ lineId: string; profileId: string | null; amount: number }> = [];
     for (const [index, profileId] of lineProfiles.entries()) {
@@ -214,7 +216,7 @@ describe('several invoices from one contract over REST', () => {
       });
       await assignServiceTaxRate(context, '*', 'US-NY', { onlyUnset: true });
       const { contractLineId } = await createFixedPlanAssignment(context, serviceId, {
-        ...ids, clientId, planName: `Line ${index + 1}`, baseRateCents: amount, billingTiming: 'advance', startDate: options.startDate ?? '2026-03-01',
+        ...ids, clientId, planName: `Line ${index + 1}`, baseRateCents: amount, billingTiming: options.billingTiming ?? 'advance', startDate: options.startDate ?? '2026-03-01',
         materializeServicePeriods: !options.draft,
         ...(options.draft
           ? { contractHeaderIsActive: false, contractHeaderStatus: 'draft', assignmentIsActive: false }
@@ -318,6 +320,39 @@ describe('several invoices from one contract over REST', () => {
       success: true, billing_profile: { billing_profile_id: profileId, name: 'North office' }, data: { subtotal: 1000 },
     });
     expect((await post('preview', { ...period })).status).toBe(400);
+  }, 120_000);
+
+  it('answers a refused single preview with 200 and the reason, and only a selector_inputs one with 400', async () => {
+    await prepareClient(context.clientId);
+    const separate = await createSeparateProfile('North office');
+    // An hourly line without a profile, and its time on a ticket of a profile with its own invoice.
+    const { lines: [{ lineId }] } = await createContract(context.clientId, [null], { billingTiming: 'arrears' });
+    const { service_id: serviceId } = await context.db('contract_line_services')
+      .where({ tenant: context.tenantId, contract_line_id: lineId }).first('service_id');
+    await convertLineToHourly(context, { contractLineId: lineId, serviceId, hourlyRateCents: 6000 });
+    await context.db.transaction((trx) => syncRecurringServicePeriodsForContractLine(trx, {
+      tenant: context.tenantId, contractLineId: lineId, sourceRunPrefix: 'hourly-line',
+    }));
+    const ticketId = await createTicket(context, {
+      clientId: context.clientId, title: 'Site work', ticketNumber: 'T-SITE', billingProfileId: separate,
+    });
+    await createApprovedTimeEntry(context, { userId, ticketId, serviceId, contractLineId: lineId, workDate: '2026-03-10', minutes: 60 });
+    const { body: { data: [period] } } = await listPeriods(context.clientId);
+    expect(period.lines).toMatchObject([{ contract_line_id: lineId, service_period_start: '2026-03-01' }]);
+
+    const single = await post('preview', { selector_input: period.selector_inputs[0] });
+    expect(single.status).toBe(200);
+    expect(single.body.data).toMatchObject({
+      success: false,
+      error: expect.stringContaining('would exclude'),
+      code: 'BILLING_PROFILE_MISMATCH',
+      params: { count: '1' },
+      executionIdentityKey: period.selector_inputs[0].executionWindow.identityKey,
+    });
+
+    const several = await post('preview', { selector_inputs: period.selector_inputs });
+    expect(several.status).toBe(400);
+    expect(several.body.error.message).toContain('would exclude');
   }, 120_000);
 
   it('filters by client before it pages', async () => {
