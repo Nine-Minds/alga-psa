@@ -989,7 +989,8 @@
       "inactive": "Inactivo",
       "allCategories": "Todas las categorías",
       "allTypes": "Todos los tipos",
-      "loading": "Cargando..."
+      "loading": "Cargando...",
+      "status": "Estado"
     },
     "table": {
       "product": "Producto",

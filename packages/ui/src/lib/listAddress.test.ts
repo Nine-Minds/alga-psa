@@ -84,4 +84,11 @@ describe('list address', () => {
     expect(next.toString()).toBe('page=4&jobs_page=2');
     expect(readListAddress(next, params, baseline, options)).toMatchObject({ page: 2, pageSize: 25 });
   });
+
+  it('writes the search to the parameter its links already have', () => {
+    const options = { prefix: 'jobs_', searchKey: 'clientName' };
+    const next = writeListAddress(new URLSearchParams('clientName=Old'), params, { ...baseline, search: 'Acme', page: 2 }, baseline, options);
+    expect(next.toString()).toBe('clientName=Acme&jobs_page=2');
+    expect(readListAddress(next, params, baseline, options)).toMatchObject({ search: 'Acme', page: 2 });
+  });
 });

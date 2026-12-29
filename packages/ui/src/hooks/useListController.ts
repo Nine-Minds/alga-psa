@@ -35,7 +35,7 @@ export type ListQuery<F extends readonly ListFilter[]> = ListState<ListFilterVal
 /** The state a list opens with instead of its defaults, e.g. from a saved view. */
 export type ListPreset<F extends readonly ListFilter[]> = Partial<Pick<ListQuery<F>, 'values' | 'sort' | 'pageSize'>>;
 
-export interface ListAddress extends Pick<ListAddressOptions, 'prefix' | 'upgrade'> {
+export interface ListAddress extends Pick<ListAddressOptions, 'prefix' | 'searchKey' | 'upgrade'> {
   /** Other parameters of the page that belong to the list, e.g. `view`: a link to a record takes them along. */
   keep?: readonly string[];
 }
@@ -97,7 +97,7 @@ export interface ListRows<Row> {
 }
 
 interface LoadedRows<F extends readonly ListFilter[], Row> {
-  rows: Row[];
+  rows: readonly Row[];
   match: (row: Row, query: Pick<ListQuery<F>, 'search' | 'values'>) => boolean;
 }
 
@@ -198,6 +198,7 @@ export function useListController<const F extends readonly ListFilter[], Row ext
   const keepsPageSize = !onPageSizeChange;
   const addressOptions: ListAddressOptions = {
     prefix: address ? address.prefix : undefined,
+    searchKey: address ? address.searchKey : undefined,
     upgrade: address ? address.upgrade : undefined,
     pageSize: keepsPageSize,
     search: Boolean(search),
@@ -343,7 +344,7 @@ export function useListController<const F extends readonly ListFilter[], Row ext
   const matching = useRef<Row[]>([]);
   const shown = complete(state);
   if (rows) {
-    const next = match ? rows.filter((row) => match(row, shown)) : rows;
+    const next = match ? rows.filter((row) => match(row, shown)) : [...rows];
     // The same rows stay the same array, so the table is not rebuilt on every render.
     if (!sameRows(matching.current, next)) matching.current = next;
   }

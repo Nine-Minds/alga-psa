@@ -1262,7 +1262,8 @@
         "open": "Otwarte",
         "resolved": "Rozstrzygnięte",
         "all": "Wszystkie",
-        "ariaLabel": "Filtry statusu kolejki weryfikacji"
+        "ariaLabel": "Filtry statusu kolejki weryfikacji",
+        "kind": "Typ konfliktu"
       },
       "status": {
         "open": "Otwarte",
@@ -1350,7 +1351,9 @@
       "allStatuses": "Wszystkie statusy",
       "allSeverities": "Wszystkie poziomy ważności",
       "blockingHolds": "Blokady",
-      "warnings": "Ostrzeżenia"
+      "warnings": "Ostrzeżenia",
+      "status": "Status",
+      "severity": "Ważność"
     },
     "history": {
       "title": "Historia problemu",

@@ -1336,7 +1336,8 @@
         "next60": "Prossimi 60 giorni",
         "next90": "Prossimi 90 giorni"
       },
-      "windowPlaceholder": "Seleziona finestra di rinnovo"
+      "windowPlaceholder": "Seleziona finestra di rinnovo",
+      "windowName": "Periodo di rinnovo"
     },
     "values": {
       "mixedFrequency": "Mista"

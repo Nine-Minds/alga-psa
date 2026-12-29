@@ -1262,7 +1262,8 @@
         "open": "Open",
         "resolved": "Opgelost",
         "all": "Alle",
-        "ariaLabel": "Statusfilters voor de beoordelingswachtrij"
+        "ariaLabel": "Statusfilters voor de beoordelingswachtrij",
+        "kind": "Type conflict"
       },
       "status": {
         "open": "Open",
@@ -1350,7 +1351,9 @@
       "allStatuses": "Alle statussen",
       "allSeverities": "Alle ernstniveaus",
       "blockingHolds": "Blokkades",
-      "warnings": "Waarschuwingen"
+      "warnings": "Waarschuwingen",
+      "status": "Status",
+      "severity": "Ernst"
     },
     "history": {
       "title": "Probleemgeschiedenis",

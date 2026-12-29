@@ -1262,7 +1262,8 @@
         "open": "Öppna",
         "resolved": "Lösta",
         "all": "Alla",
-        "ariaLabel": "Statusfilter för granskningskön"
+        "ariaLabel": "Statusfilter för granskningskön",
+        "kind": "Konflikttyp"
       },
       "status": {
         "open": "Öppen",
@@ -1350,7 +1351,9 @@
       "allStatuses": "Alla statusar",
       "allSeverities": "Alla allvarlighetsgrader",
       "blockingHolds": "Blockerande spärrar",
-      "warnings": "Varningar"
+      "warnings": "Varningar",
+      "status": "Status",
+      "severity": "Allvarlighetsgrad"
     },
     "history": {
       "title": "Ärendehistorik",

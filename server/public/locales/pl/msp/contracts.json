@@ -1336,7 +1336,8 @@
         "next60": "Następne 60 dni",
         "next90": "Następne 90 dni"
       },
-      "windowPlaceholder": "Wybierz okno odnowienia"
+      "windowPlaceholder": "Wybierz okno odnowienia",
+      "windowName": "Okres odnowienia"
     },
     "values": {
       "mixedFrequency": "Mieszana"

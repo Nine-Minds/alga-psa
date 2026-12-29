@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Card } from '@alga-psa/ui/components/Card';
 import { Panel, PanelGroup, PanelResizeHandle } from 'react-resizable-panels';
@@ -11,7 +11,6 @@ import { useTabCrumb } from '@alga-psa/ui/components/RecordCrumb';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import ClientNameCell from '@alga-psa/ui/components/ClientNameCell';
 import { Button } from '@alga-psa/ui/components/Button';
-import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { DEFAULT_SENDER_SELECTION } from '@alga-psa/email/senderSelection';
 import { listSelectableSenders } from '@alga-psa/email/senderActions';
 import {
@@ -35,6 +34,9 @@ import QuoteForm from './QuoteForm';
 import QuotePreviewPanel from './QuotePreviewPanel';
 import { QuoteSendDialog, type QuoteSendDialogPayload } from './QuoteSendDialog';
 import QuoteStatusBadge from './QuoteStatusBadge';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { selectFilter } from '@alga-psa/ui/components/ListFilters';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 
 type QuoteSubTab = 'active' | 'sent' | 'closed' | 'approval';
 
@@ -55,9 +57,7 @@ interface QuoteSubTabContentProps {
   selectedQuoteId: string | null;
   templates: IQuoteDocumentTemplate[];
   onRowClick: (quote: IQuoteListItem) => void;
-  onOpen: () => void;
   onDownload: () => Promise<void>;
-  onEdit: (quoteId: string) => void;
   onSend: (quote: IQuoteListItem) => void;
   onResend: (quoteId: string) => Promise<void>;
   onSendReminder: (quoteId: string) => Promise<void>;
@@ -73,9 +73,7 @@ const QuoteSubTabContent: React.FC<QuoteSubTabContentProps> = ({
   selectedQuoteId,
   templates,
   onRowClick,
-  onOpen,
   onDownload,
-  onEdit,
   onSend,
   onResend,
   onSendReminder,
@@ -86,7 +84,6 @@ const QuoteSubTabContent: React.FC<QuoteSubTabContentProps> = ({
 }) => {
   const { t } = useTranslation('msp/quotes');
   const { formatCurrency, formatCalendarDate } = useFormatters();
-  const [clientFilter, setClientFilter] = useState('all');
   const [tableKey, setTableKey] = useState(0);
 
   const allowedStatuses = SUBTAB_STATUSES[subtab] ?? [];
@@ -101,10 +98,29 @@ const QuoteSubTabContent: React.FC<QuoteSubTabContentProps> = ({
     ).sort((a, b) => a.localeCompare(b));
   }, [filteredByStatus]);
 
-  const filteredQuotes = useMemo(() => {
-    if (clientFilter === 'all') return filteredByStatus;
-    return filteredByStatus.filter((q) => q.client_name === clientFilter);
-  }, [filteredByStatus, clientFilter]);
+  const list = useListController({
+    id: 'quotes',
+    filters: clientOptions.length > 1 ? [
+      selectFilter({
+        key: 'client',
+        name: t('quotesTab.filters.client', { defaultValue: 'Client' }),
+        all: 'all',
+        options: [
+          { value: 'all', label: t('quotesTab.filters.allClients', { defaultValue: 'All clients' }) },
+          ...clientOptions.map((name) => ({ value: name, label: name })),
+        ],
+      }),
+    ] : [],
+    rows: filteredByStatus,
+    match: (quote, { values }) => !values.client || values.client === 'all' || quote.client_name === values.client,
+    // The status tab leads back to the tab the quote was opened from.
+    address: { prefix: 'quotes.', keep: ['subtab'] },
+  });
+  const { openRecord } = list;
+  const onEdit = useCallback(
+    (quoteId: string) => openRecord(`/msp/billing?tab=quotes&quoteId=${quoteId}&mode=edit`),
+    [openRecord],
+  );
 
   const columns = useMemo((): ColumnDefinition<IQuoteListItem>[] => [
     {
@@ -250,26 +266,12 @@ const QuoteSubTabContent: React.FC<QuoteSubTabContentProps> = ({
     <PanelGroup direction="horizontal" className="min-h-[600px]">
       <Panel defaultSize={60} minSize={30} onResize={() => setTableKey((prev) => prev + 1)}>
         <div className="space-y-head pe-label">
-          {clientOptions.length > 1 && (
-            <div className="flex flex-col gap-label text-sm font-medium text-foreground">
-              <label htmlFor={`quotes-client-filter-${subtab}`}>{t('quotesTab.filters.client', { defaultValue: 'Client' })}</label>
-              <div className="w-fit min-w-[220px]">
-                <CustomSelect
-                  id={`quotes-client-filter-${subtab}`}
-                  value={clientFilter}
-                  onValueChange={(value) => setClientFilter(value)}
-                  options={[
-                    { value: 'all', label: t('quotesTab.filters.allClients', { defaultValue: 'All clients' }) },
-                    ...clientOptions.map((name) => ({ value: name, label: name })),
-                  ]}
-                />
-              </div>
-            </div>
-          )}
+          {clientOptions.length > 1 && <ListFilterToolbar controller={list} />}
 
           <DataTable id="quotes-table"
             key={tableKey}
-            data={filteredQuotes}
+            data={list.rows}
+            {...list.paging}
             columns={columns}
             pagination
             onRowClick={onRowClick}
@@ -291,7 +293,7 @@ const QuoteSubTabContent: React.FC<QuoteSubTabContentProps> = ({
             quoteId={selectedQuoteId}
             templates={templates}
             selectedTemplateId={quotes.find((q) => q.quote_id === selectedQuoteId)?.template_id ?? null}
-            onOpen={onOpen}
+            onOpen={() => selectedQuoteId && onEdit(selectedQuoteId)}
             onDownload={onDownload}
           />
         </div>
@@ -324,6 +326,7 @@ const QuotesTab: React.FC = () => {
   const opportunityContactId = searchParams?.get('contactId') ?? undefined;
   const opportunityTitle = searchParams?.get('title') ?? undefined;
   const sourceTemplateId = searchParams?.get('sourceTemplateId') ?? undefined;
+  const returnFilters = searchParams?.get('returnFilters');
   const activeSubTab = requestedSubtab && QUOTE_SUBTABS.includes(requestedSubtab as QuoteSubTab)
     ? (requestedSubtab as QuoteSubTab)
     : 'active';
@@ -400,20 +403,16 @@ const QuotesTab: React.FC = () => {
   };
 
   const handleRowClick = (record: IQuoteListItem) => {
-    const params = new URLSearchParams();
+    // The client filter and the page stay in the address.
+    const params = new URLSearchParams(searchParams?.toString());
     params.set('tab', 'quotes');
     params.set('subtab', activeSubTab);
     if (selectedQuoteId === record.quote_id) {
+      params.delete('quoteId');
       router.push(`/msp/billing?${params.toString()}`);
     } else {
       params.set('quoteId', record.quote_id);
       router.push(`/msp/billing?${params.toString()}`);
-    }
-  };
-
-  const handleOpenQuote = () => {
-    if (selectedQuoteId) {
-      router.push(`/msp/billing?tab=quotes&quoteId=${selectedQuoteId}&mode=edit`);
     }
   };
 
@@ -604,7 +603,7 @@ const QuotesTab: React.FC = () => {
           ? router.push(`/msp/opportunities/${opportunityId}`)
           : isTemplateParam
             ? router.push('/msp/billing?tab=quote-business-templates')
-            : router.push('/msp/billing?tab=quotes')}
+            : router.push(`/msp/billing?tab=quotes${returnFilters ? `&${decodeURIComponent(returnFilters)}` : ''}`)}
         backTo={opportunityId ? 'opportunity' : isTemplateParam ? 'quoteTemplates' : 'quotes'}
         onSaved={(savedQuoteId) => {
           // Reload the list when it is shown again. Starting server actions here
@@ -668,9 +667,7 @@ const QuotesTab: React.FC = () => {
                   selectedQuoteId={selectedQuoteId}
                   templates={templates}
                   onRowClick={handleRowClick}
-                  onOpen={handleOpenQuote}
                   onDownload={handleDownloadPdf}
-                  onEdit={(id) => router.push(`/msp/billing?tab=quotes&quoteId=${id}&mode=edit`)}
                   onSend={(quote) => setSendDialogState({ isOpen: true, quoteId: quote.quote_id, clientId: quote.client_id ?? null })}
                   onResend={handleResendQuote}
                   onSendReminder={handleSendReminder}
@@ -691,9 +688,7 @@ const QuotesTab: React.FC = () => {
                   selectedQuoteId={selectedQuoteId}
                   templates={templates}
                   onRowClick={handleRowClick}
-                  onOpen={handleOpenQuote}
                   onDownload={handleDownloadPdf}
-                  onEdit={(id) => router.push(`/msp/billing?tab=quotes&quoteId=${id}&mode=edit`)}
                   onSend={(quote) => setSendDialogState({ isOpen: true, quoteId: quote.quote_id, clientId: quote.client_id ?? null })}
                   onResend={handleResendQuote}
                   onSendReminder={handleSendReminder}
@@ -714,9 +709,7 @@ const QuotesTab: React.FC = () => {
                   selectedQuoteId={selectedQuoteId}
                   templates={templates}
                   onRowClick={handleRowClick}
-                  onOpen={handleOpenQuote}
                   onDownload={handleDownloadPdf}
-                  onEdit={(id) => router.push(`/msp/billing?tab=quotes&quoteId=${id}&mode=edit`)}
                   onSend={(quote) => setSendDialogState({ isOpen: true, quoteId: quote.quote_id, clientId: quote.client_id ?? null })}
                   onResend={handleResendQuote}
                   onSendReminder={handleSendReminder}

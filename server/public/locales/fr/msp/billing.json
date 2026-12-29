@@ -1262,7 +1262,8 @@
         "open": "Ouverts",
         "resolved": "Résolus",
         "all": "Tous",
-        "ariaLabel": "Filtres par statut de la file d’examen"
+        "ariaLabel": "Filtres par statut de la file d’examen",
+        "kind": "Type de conflit"
       },
       "status": {
         "open": "Ouvert",
@@ -1350,7 +1351,9 @@
       "allStatuses": "Tous les statuts",
       "allSeverities": "Toutes les gravités",
       "blockingHolds": "Blocages de facturation",
-      "warnings": "Avertissements"
+      "warnings": "Avertissements",
+      "status": "Statut",
+      "severity": "Gravité"
     },
     "history": {
       "title": "Historique de l’anomalie",

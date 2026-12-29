@@ -1262,7 +1262,8 @@
         "open": "Abiertos",
         "resolved": "Resueltos",
         "all": "Todos",
-        "ariaLabel": "Filtros de estado de la cola de revisión"
+        "ariaLabel": "Filtros de estado de la cola de revisión",
+        "kind": "Tipo de conflicto"
       },
       "status": {
         "open": "Abierto",
@@ -1350,7 +1351,9 @@
       "allStatuses": "Todos los estados",
       "allSeverities": "Todas las gravedades",
       "blockingHolds": "Retenciones bloqueantes",
-      "warnings": "Advertencias"
+      "warnings": "Advertencias",
+      "status": "Estado",
+      "severity": "Gravedad"
     },
     "history": {
       "title": "Historial de la incidencia",

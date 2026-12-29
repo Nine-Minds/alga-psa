@@ -989,7 +989,8 @@
       "inactive": "Inaktiv",
       "allCategories": "Alla kategorier",
       "allTypes": "Alla typer",
-      "loading": "Läser in…"
+      "loading": "Läser in…",
+      "status": "Status"
     },
     "table": {
       "product": "Produkt",

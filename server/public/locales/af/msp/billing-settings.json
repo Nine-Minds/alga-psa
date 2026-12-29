@@ -989,7 +989,8 @@
       "inactive": "Onaktief",
       "allCategories": "Alle kategorieë",
       "allTypes": "Alle tipes",
-      "loading": "Word gelaai..."
+      "loading": "Word gelaai...",
+      "status": "Status"
     },
     "table": {
       "product": "Produk",

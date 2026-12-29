@@ -1336,7 +1336,8 @@
         "next60": "⟦Ƞḗẋŧ 60 ḓȧẏş⟧",
         "next90": "⟦Ƞḗẋŧ 90 ḓȧẏş⟧"
       },
-      "windowPlaceholder": "⟦Şḗŀḗƈŧ řḗƞḗẇȧŀ ẇīƞḓȯẇ⟧"
+      "windowPlaceholder": "⟦Şḗŀḗƈŧ řḗƞḗẇȧŀ ẇīƞḓȯẇ⟧",
+      "windowName": "⟦Řḗƞḗẇȧŀ ẇīƞḓȯẇ⟧"
     },
     "values": {
       "mixedFrequency": "⟦Ḿīẋḗḓ⟧"

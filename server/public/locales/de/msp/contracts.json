@@ -1336,7 +1336,8 @@
         "next60": "Nächste 60 Tage",
         "next90": "Nächste 90 Tage"
       },
-      "windowPlaceholder": "Verlängerungszeitraum auswählen"
+      "windowPlaceholder": "Verlängerungszeitraum auswählen",
+      "windowName": "Verlängerungszeitraum"
     },
     "values": {
       "mixedFrequency": "Gemischt"

@@ -1262,7 +1262,8 @@
         "open": "Open",
         "resolved": "Resolved",
         "all": "All",
-        "ariaLabel": "Review queue status filters"
+        "ariaLabel": "Review queue status filters",
+        "kind": "Conflict type"
       },
       "status": {
         "open": "Open",
@@ -1350,7 +1351,9 @@
       "allStatuses": "All statuses",
       "allSeverities": "All severities",
       "blockingHolds": "Blocking holds",
-      "warnings": "Warnings"
+      "warnings": "Warnings",
+      "status": "Status",
+      "severity": "Severity"
     },
     "history": {
       "title": "Issue history",

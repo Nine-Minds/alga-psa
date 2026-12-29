@@ -18,7 +18,6 @@ import { Card, CardHeader, CardTitle, CardContent } from '@alga-psa/ui/component
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { EmptyState } from '@alga-psa/ui/components/EmptyState';
-import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
@@ -53,6 +52,8 @@ import { TaxRateDetailPanel } from '../../billing-dashboard/TaxRateDetailPanel';
 import { TaxCapReadout } from '../../billing-dashboard/TaxCapFields';
 import { TaxRegionDialog } from './TaxRegionDialog';
 import { TaxRateDialog } from './TaxRateDialog';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 
 interface RegionRow extends ITaxRegion {
   summary: RegionRateSummary | undefined;
@@ -88,10 +89,7 @@ export function TaxRegionsAndRates() {
   const [rates, setRates] = useState<ITaxRate[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [query, setQuery] = useState('');
   const [expandedCodes, setExpandedCodes] = useState<Set<string>>(() => new Set());
-  const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(PAGE_SIZE);
   const [isToggling, setIsToggling] = useState(false);
 
   const [regionDialog, setRegionDialog] = useState<{ open: boolean; region: ITaxRegion | null }>({ open: false, region: null });
@@ -162,14 +160,18 @@ export function TaxRegionsAndRates() {
     });
   }, [regions, rates, today]);
 
-  const visibleRows = useMemo(() => {
-    const needle = query.trim().toLowerCase();
-    if (!needle) {
-      return rows;
-    }
-    return rows.filter((row) =>
-      row.region_name.toLowerCase().includes(needle) || row.region_code.toLowerCase().includes(needle));
-  }, [rows, query]);
+  const list = useListController({
+    id: 'tax-regions',
+    search: { placeholder: t('tax.regions.search.placeholder', { defaultValue: 'Search regions' }) },
+    filters: [],
+    rows,
+    match: (row, { search }) => {
+      const needle = search.trim().toLowerCase();
+      return !needle || row.region_name.toLowerCase().includes(needle) || row.region_code.toLowerCase().includes(needle);
+    },
+    pageSize: PAGE_SIZE,
+    address: { prefix: 'taxRegions.' },
+  });
 
   const toggleExpanded = (regionCode: string) => {
     setExpandedCodes((current) => {
@@ -622,24 +624,11 @@ export function TaxRegionsAndRates() {
           />
         ) : (
           <>
-            <SearchInput
-              id="tax-regions-search"
-              className="max-w-sm"
-              placeholder={t('tax.regions.search.placeholder', { defaultValue: 'Search regions' })}
-              value={query}
-              onChange={(e) => {
-                setQuery(e.target.value);
-                setCurrentPage(1);
-              }}
-              onClear={() => {
-                setQuery('');
-                setCurrentPage(1);
-              }}
-            />
-            {visibleRows.length === 0 ? (
+            <ListFilterToolbar controller={list} />
+            {list.rows.length === 0 ? (
               <EmptyState
                 title={t('tax.regions.empty.noMatch', {
-                  query: query.trim(),
+                  query: list.query.search.trim(),
                   defaultValue: 'No regions match "{{query}}"',
                 })}
                 className="py-8"
@@ -648,17 +637,11 @@ export function TaxRegionsAndRates() {
               <DataTable
                 id="tax-regions-table"
                 columns={columns}
-                data={visibleRows}
+                data={list.rows}
                 onRowClick={(row) => toggleExpanded(row.region_code)}
                 expandedRowRender={renderRatesPanel}
                 pagination={true}
-                currentPage={currentPage}
-                onPageChange={setCurrentPage}
-                pageSize={pageSize}
-                onItemsPerPageChange={(size) => {
-                  setPageSize(size);
-                  setCurrentPage(1);
-                }}
+                {...list.paging}
               />
             )}
           </>

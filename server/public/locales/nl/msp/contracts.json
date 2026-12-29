@@ -1336,7 +1336,8 @@
         "next60": "Volgende 60 dagen",
         "next90": "Volgende 90 dagen"
       },
-      "windowPlaceholder": "Selecteer verlengingsvenster"
+      "windowPlaceholder": "Selecteer verlengingsvenster",
+      "windowName": "Verlengingsperiode"
     },
     "values": {
       "mixedFrequency": "Gemengd"

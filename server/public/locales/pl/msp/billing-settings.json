@@ -991,7 +991,8 @@
       "inactive": "Nieaktywny",
       "allCategories": "Wszystkie kategorie",
       "allTypes": "Wszystkie typy",
-      "loading": "Załadunek..."
+      "loading": "Załadunek...",
+      "status": "Status"
     },
     "table": {
       "product": "Produkt",

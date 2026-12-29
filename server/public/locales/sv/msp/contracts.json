@@ -1336,7 +1336,8 @@
         "next60": "Nästa 60 dagar",
         "next90": "Nästa 90 dagar"
       },
-      "windowPlaceholder": "Välj förnyelseintervall"
+      "windowPlaceholder": "Välj förnyelseintervall",
+      "windowName": "Förnyelseperiod"
     },
     "values": {
       "mixedFrequency": "Blandad"

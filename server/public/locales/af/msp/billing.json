@@ -1262,7 +1262,8 @@
         "open": "Oop",
         "resolved": "Opgelos",
         "all": "Alles",
-        "ariaLabel": "Statusfilters vir die hersieningsry"
+        "ariaLabel": "Statusfilters vir die hersieningsry",
+        "kind": "Konfliktipe"
       },
       "status": {
         "open": "Oop",
@@ -1350,7 +1351,9 @@
       "allStatuses": "Alle statusse",
       "allSeverities": "Alle ernsvlakke",
       "blockingHolds": "Faktureringsblokkasies",
-      "warnings": "Waarskuwings"
+      "warnings": "Waarskuwings",
+      "status": "Status",
+      "severity": "Erns"
     },
     "history": {
       "title": "Kwessiegeskiedenis",

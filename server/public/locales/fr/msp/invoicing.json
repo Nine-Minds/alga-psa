@@ -326,7 +326,7 @@
       "windowOpen": "Fenêtre ouverte",
       "charge": "Type",
       "currency": "Devise",
-      "any": "tout",
+      "any": "Tout",
       "clear": "Effacer",
       "countSummary": "{{groups}} groupe(s) · {{obligations}} élément(s)"
     },

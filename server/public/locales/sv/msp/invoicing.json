@@ -326,7 +326,7 @@
       "windowOpen": "Öppen period",
       "charge": "Debitering",
       "currency": "Valuta",
-      "any": "alla",
+      "any": "Alla",
       "clear": "Rensa",
       "countSummary": "Grupper: {{groups}} · rader: {{obligations}}"
     },

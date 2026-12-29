@@ -1611,7 +1611,10 @@
       "due": "Sperdatum",
       "clearAll": "Vee alles uit",
       "done": "Klaar",
-      "clientChip": "Kliënt"
+      "clientChip": "Kliënt",
+      "status": "Status",
+      "assetType": "Batetipe",
+      "planType": "Plantipe"
     },
     "viewMode": {
       "list": "Lys",
@@ -2443,7 +2446,8 @@
         "allLocations": "Alle liggings",
         "holder": "Houer",
         "allPurposes": "Alle doeleindes",
-        "mine": "Myne"
+        "mine": "Myne",
+        "anyHolder": "Enige houer"
       },
       "empty": "Hierdie aansig bevat geen toerusting in bewaring nie."
     },

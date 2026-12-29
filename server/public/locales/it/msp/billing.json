@@ -1262,7 +1262,8 @@
         "open": "Aperti",
         "resolved": "Risolti",
         "all": "Tutti",
-        "ariaLabel": "Filtri per stato della coda di revisione"
+        "ariaLabel": "Filtri per stato della coda di revisione",
+        "kind": "Tipo di conflitto"
       },
       "status": {
         "open": "Aperto",
@@ -1350,7 +1351,9 @@
       "allStatuses": "Tutti gli stati",
       "allSeverities": "Tutte le gravità",
       "blockingHolds": "Con blocco",
-      "warnings": "Avvisi"
+      "warnings": "Avvisi",
+      "status": "Stato",
+      "severity": "Gravità"
     },
     "history": {
       "title": "Cronologia dell’anomalia",

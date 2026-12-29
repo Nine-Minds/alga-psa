@@ -34,6 +34,8 @@ export interface ListAddressOptions {
   pageSize?: boolean;
   /** False for a list without a search field. */
   search?: boolean;
+  /** The parameter of the search, taken without the prefix, for a list whose links have one already. */
+  searchKey?: string;
   /**
    * Renames the parameters of older links to the current ones, in the address it is given. The list
    * then writes the new address in place of the old one.
@@ -89,8 +91,9 @@ export function sameListValue<V>(param: ListParam<V>, a: V, b: V): boolean {
   return sameTexts(param.serialize(a), param.serialize(b));
 }
 
-function listAddressKeys(params: object, { prefix = '', pageSize = true, search = true }: ListAddressOptions): string[] {
-  return [...(search ? [SEARCH] : []), ...Object.keys(params), SORT, DIRECTION, PAGE, ...(pageSize ? [PAGE_SIZE] : [])].map((key) => prefix + key);
+function listAddressKeys(params: object, { prefix = '', pageSize = true, search = true, searchKey = prefix + SEARCH }: ListAddressOptions): string[] {
+  const keys = [...Object.keys(params), SORT, DIRECTION, PAGE, ...(pageSize ? [PAGE_SIZE] : [])].map((key) => prefix + key);
+  return search ? [searchKey, ...keys] : keys;
 }
 
 /** The address with current parameters; the same object when there was nothing to rename. */
@@ -115,7 +118,7 @@ export function readListAddress<V extends object>(
   given: URLSearchParams,
   params: ListParams<V>,
   baseline: ListState<V>,
-  { prefix = '', pageSize = true, search = true, upgrade }: ListAddressOptions = {},
+  { prefix = '', pageSize = true, search = true, searchKey = prefix + SEARCH, upgrade }: ListAddressOptions = {},
 ): ListState<V> {
   const address = upgradeListAddress(given, { upgrade });
   const values = { ...baseline.values };
@@ -131,7 +134,7 @@ export function readListAddress<V extends object>(
   const by = address.get(prefix + SORT);
   const direction = address.get(prefix + DIRECTION) === 'desc' ? 'desc' : 'asc';
   return {
-    search: (search ? address.get(prefix + SEARCH) : null) ?? baseline.search,
+    search: (search ? address.get(searchKey) : null) ?? baseline.search,
     values,
     sort: by ? { by, direction } : baseline.sort,
     page: positive(PAGE, 1),
@@ -147,11 +150,11 @@ export function writeListAddress<V extends object>(
   baseline: ListState<V>,
   options: ListAddressOptions = {},
 ): URLSearchParams {
-  const { prefix = '', pageSize = true, search = true } = options;
+  const { prefix = '', pageSize = true, search = true, searchKey = prefix + SEARCH } = options;
   const next = new URLSearchParams(address);
   for (const key of listAddressKeys(params, options)) next.delete(key);
 
-  if (search && state.search !== baseline.search) next.set(prefix + SEARCH, state.search);
+  if (search && state.search !== baseline.search) next.set(searchKey, state.search);
   for (const key of Object.keys(params) as Array<keyof V & string>) {
     if (sameListValue(params[key], state.values[key], baseline.values[key])) continue;
     for (const value of params[key].serialize(state.values[key])) next.append(prefix + key, value);

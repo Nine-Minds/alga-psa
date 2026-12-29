@@ -1336,7 +1336,8 @@
         "next60": "Next 60 days",
         "next90": "Next 90 days"
       },
-      "windowPlaceholder": "Select renewal window"
+      "windowPlaceholder": "Select renewal window",
+      "windowName": "Renewal window"
     },
     "values": {
       "mixedFrequency": "Mixed"

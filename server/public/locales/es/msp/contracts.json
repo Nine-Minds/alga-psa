@@ -1336,7 +1336,8 @@
         "next60": "Próximos 60 días",
         "next90": "Próximos 90 días"
       },
-      "windowPlaceholder": "Seleccione la ventana de renovación"
+      "windowPlaceholder": "Seleccione la ventana de renovación",
+      "windowName": "Periodo de renovación"
     },
     "values": {
       "mixedFrequency": "Mixta"
