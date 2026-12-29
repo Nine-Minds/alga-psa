@@ -1145,7 +1145,12 @@
       "searchPlaceholder": "Pesquisar por número ou título",
       "mspAlsoAssigned": "MSP também atribuído",
       "unavailableWorkspace": "Área de trabalho indisponível",
-      "reset": "Redefinir"
+      "reset": "Redefinir",
+      "signals": {
+        "escalatedUnassigned": "Escalados sem atribuição",
+        "awaitingReply": "Aguardando sua resposta"
+      },
+      "client": "Cliente"
     },
     "projects": {
       "assignment": {

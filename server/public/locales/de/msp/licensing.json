@@ -1145,7 +1145,12 @@
       "searchPlaceholder": "Nach Nummer oder Titel suchen",
       "mspAlsoAssigned": "MSP ebenfalls zugewiesen",
       "unavailableWorkspace": "Nicht verfügbarer Arbeitsbereich",
-      "reset": "Zurücksetzen"
+      "reset": "Zurücksetzen",
+      "signals": {
+        "escalatedUnassigned": "Eskaliert, nicht zugewiesen",
+        "awaitingReply": "Wartet auf Ihre Antwort"
+      },
+      "client": "Kunde"
     },
     "projects": {
       "assignment": {

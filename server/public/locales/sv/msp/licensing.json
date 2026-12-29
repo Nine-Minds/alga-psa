@@ -1145,7 +1145,12 @@
       "searchPlaceholder": "Sök efter nummer eller titel",
       "mspAlsoAssigned": "MSP också tilldelad",
       "unavailableWorkspace": "Arbetsytan är inte tillgänglig",
-      "reset": "Återställ"
+      "reset": "Återställ",
+      "signals": {
+        "escalatedUnassigned": "Eskalerade, otilldelade",
+        "awaitingReply": "Väntar på ditt svar"
+      },
+      "client": "Kund"
     },
     "projects": {
       "assignment": {

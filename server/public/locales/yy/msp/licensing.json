@@ -1130,7 +1130,12 @@
       "searchPlaceholder": "〖Şḗȧřƈħ ƀẏ ƞŭḿƀḗř ȯř ŧīŧŀḗ ··········〗",
       "mspAlsoAssigned": "〖ḾŞƤ ȧŀşȯ ȧşşīɠƞḗḓ ·······〗",
       "unavailableWorkspace": "〖Ŭƞȧṽȧīŀȧƀŀḗ ẇȯřķşƥȧƈḗ ·········〗",
-      "reset": "〖Řḗşḗŧ ··〗"
+      "reset": "〖Řḗşḗŧ ··〗",
+      "signals": {
+        "escalatedUnassigned": "〖Ḗşƈȧŀȧŧḗḓ, ŭƞȧşşīɠƞḗḓ ·········〗",
+        "awaitingReply": "〖Ȧẇȧīŧīƞɠ ẏȯŭř řḗƥŀẏ ········〗"
+      },
+      "client": "〖Ƈŀīḗƞŧ ···〗"
     },
     "projects": {
       "assignment": {

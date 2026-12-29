@@ -1130,7 +1130,12 @@
       "searchPlaceholder": "Search by number or title",
       "mspAlsoAssigned": "MSP also assigned",
       "unavailableWorkspace": "Unavailable workspace",
-      "reset": "Reset"
+      "reset": "Reset",
+      "signals": {
+        "escalatedUnassigned": "Escalated, unassigned",
+        "awaitingReply": "Awaiting your reply"
+      },
+      "client": "Client"
     },
     "projects": {
       "assignment": {

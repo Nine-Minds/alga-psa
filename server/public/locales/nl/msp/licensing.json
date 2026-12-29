@@ -1145,7 +1145,12 @@
       "searchPlaceholder": "Zoeken op nummer of titel",
       "mspAlsoAssigned": "MSP ook toegewezen",
       "unavailableWorkspace": "Werkruimte niet beschikbaar",
-      "reset": "Resetten"
+      "reset": "Resetten",
+      "signals": {
+        "escalatedUnassigned": "Geëscaleerd, niet toegewezen",
+        "awaitingReply": "Wacht op uw antwoord"
+      },
+      "client": "Klant"
     },
     "projects": {
       "assignment": {

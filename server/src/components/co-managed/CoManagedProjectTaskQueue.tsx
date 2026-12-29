@@ -4,7 +4,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
-import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import {
   ListCard,
@@ -16,12 +15,14 @@ import {
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { ColumnDefinition } from '@alga-psa/types';
 import { listCoManagedAssignedTasksAction, listCoManagedSharedProjectsAction } from '@/lib/actions/coManagedProjectTaskActions';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { selectFilter } from '@alga-psa/ui/components/ListFilters';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 
 type TaskPage = NonNullable<Awaited<ReturnType<typeof listCoManagedAssignedTasksAction>>>;
 type ProjectPage = NonNullable<Awaited<ReturnType<typeof listCoManagedSharedProjectsAction>>>;
 type TaskRow = TaskPage['rows'][number];
 type ProjectRow = ProjectPage['rows'][number];
-type Assigned = 'me' | 'my_teams' | 'any';
 const PAGE_SIZE = 25;
 const part = encodeURIComponent;
 
@@ -31,7 +32,22 @@ const part = encodeURIComponent;
  */
 export default function CoManagedProjectTaskQueue() {
   const { t } = useTranslation('msp/licensing');
-  const [assigned, setAssigned] = useState<Assigned>('me');
+  const list = useListController({
+    id: 'co-managed-shared-tasks',
+    filters: [
+      selectFilter({
+        key: 'assigned',
+        name: t('coManaged.sharedTasks.filter', { defaultValue: 'Show' }),
+        defaultValue: 'me',
+        options: [
+          { value: 'me', label: t('coManaged.sharedTasks.filterMe', { defaultValue: 'Assigned to me' }) },
+          { value: 'my_teams', label: t('coManaged.sharedTasks.filterTeams', { defaultValue: 'Assigned to my teams' }) },
+          { value: 'any', label: t('coManaged.sharedTasks.filterAny', { defaultValue: 'All shared tasks' }) },
+        ],
+      }),
+    ],
+  });
+  const { assigned } = list.query.values;
   const [tasks, setTasks] = useState<TaskRow[] | null>(null);
   const [taskNext, setTaskNext] = useState<TaskPage['next']>(null);
   const [projects, setProjects] = useState<ProjectRow[] | null>(null);
@@ -84,11 +100,6 @@ export default function CoManagedProjectTaskQueue() {
     { title: t('coManaged.sharedTasks.access', { defaultValue: 'Access' }), dataIndex: 'canCollaborate', sortable: false,
       render: (_v, row) => row.canCollaborate ? t('coManaged.sharedTasks.collaborate', { defaultValue: 'Collaborate' }) : t('coManaged.sharedTasks.viewOnly', { defaultValue: 'View only' }) },
   ];
-  const filterOptions = [
-    { value: 'me', label: t('coManaged.sharedTasks.filterMe', { defaultValue: 'Assigned to me' }) },
-    { value: 'my_teams', label: t('coManaged.sharedTasks.filterTeams', { defaultValue: 'Assigned to my teams' }) },
-    { value: 'any', label: t('coManaged.sharedTasks.filterAny', { defaultValue: 'All shared tasks' }) },
-  ];
 
   return <ListPage id="co-managed-shared-tasks">
     <ListPageHeading
@@ -99,10 +110,7 @@ export default function CoManagedProjectTaskQueue() {
       {t('coManaged.sharedTasks.loadError', { defaultValue: 'Could not load shared tasks.' })}</AlertDescription></Alert>}
     <ListCard className="mb-block">
       <ListToolbarSurface>
-        <div className="max-w-xs">
-          <CustomSelect id="co-managed-shared-tasks-filter" label={t('coManaged.sharedTasks.filter', { defaultValue: 'Show' })} value={assigned}
-            options={filterOptions} onValueChange={value => setAssigned(value as Assigned)} />
-        </div>
+        <ListFilterToolbar controller={list} />
       </ListToolbarSurface>
       <ListCardBody>
         {!tasks && !error && <p role="status">{t('coManaged.loading')}</p>}
