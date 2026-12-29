@@ -1677,7 +1677,9 @@
     },
     "filters": {
       "kitUsageActive": "Affichage des commandes clients utilisant {{kit}}.",
-      "invoiceableActive": "Affichage des commandes clients comportant des articles livrés non facturés."
+      "invoiceableActive": "Affichage des commandes clients comportant des articles livrés non facturés.",
+      "invoiceable": "Exécuté, non facturé",
+      "kit": "Kit : {{kit}}"
     },
     "fromQuote": "Depuis le devis",
     "fulfillDialog": {

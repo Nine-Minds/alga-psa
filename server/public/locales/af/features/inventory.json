@@ -1677,7 +1677,9 @@
     },
     "filters": {
       "kitUsageActive": "Verkoopsbestellings wat {{kit}} gebruik, word gewys.",
-      "invoiceableActive": "Verkoopsbestellings met items wat reeds uitgevoer maar nog nie gefaktureer is nie, word gewys."
+      "invoiceableActive": "Verkoopsbestellings met items wat reeds uitgevoer maar nog nie gefaktureer is nie, word gewys.",
+      "invoiceable": "Uitgevoer, nie gefaktureer nie",
+      "kit": "Stel: {{kit}}"
     },
     "fromQuote": "Uit kwotasie",
     "fulfillDialog": {

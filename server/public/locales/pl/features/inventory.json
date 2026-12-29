@@ -1677,7 +1677,9 @@
     },
     "filters": {
       "kitUsageActive": "Wyświetlanie zamówień sprzedaży używających zestawu {{kit}}.",
-      "invoiceableActive": "Wyświetlanie zamówień sprzedaży ze zrealizowanymi, niezafakturowanymi pozycjami."
+      "invoiceableActive": "Wyświetlanie zamówień sprzedaży ze zrealizowanymi, niezafakturowanymi pozycjami.",
+      "invoiceable": "Zrealizowane, niezafakturowane",
+      "kit": "Zestaw: {{kit}}"
     },
     "fromQuote": "Z oferty",
     "fulfillDialog": {

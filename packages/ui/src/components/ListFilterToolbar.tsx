@@ -89,9 +89,12 @@ export function ListFilterToolbar({ controller, start, afterSearch, end, classNa
   };
   const cells = filters.map((filter) => <ListFilterCell key={filter.filter.key} {...filter} />);
 
+  // A list that only links filter has chips and nothing to put in a row.
+  const hasRow = hasSearch || filters.length > 0 || Boolean(start || afterSearch || end);
+
   return (
     <div className={cn('space-y-head', className)}>
-      <ListToolbarRow ref={rowRef} className={cn('relative', inRow !== false && 'flex-nowrap', inRow === null && 'overflow-hidden')}>
+      {hasRow && <ListToolbarRow ref={rowRef} className={cn('relative', inRow !== false && 'flex-nowrap', inRow === null && 'overflow-hidden')}>
         <div ref={startRef} className="shrink-0 empty:hidden">{start}</div>
         {search && (
           <ListToolbarSearchInput
@@ -140,7 +143,7 @@ export function ListFilterToolbar({ controller, start, afterSearch, end, classNa
             {filters.map(({ filter }) => <ListFilterWidth key={filter.key} filter={filter} />)}
           </div>
         </div>
-      </ListToolbarRow>
+      </ListToolbarRow>}
 
       <ListFilterChips
         chips={chips.map((chip) => {

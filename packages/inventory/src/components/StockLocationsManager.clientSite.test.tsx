@@ -17,6 +17,10 @@ const mocks = vi.hoisted(() => ({
   toastError: vi.fn(),
 }));
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
 vi.mock('../actions', () => ({
   listStockLocations: (...args: unknown[]) => mocks.listStockLocations(...args),
   createStockLocation: (...args: unknown[]) => mocks.createStockLocation(...args),
@@ -51,6 +55,8 @@ const stableT = (
 };
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useFormatters: () => ({ formatDate: (date: Date) => date.toISOString().slice(0, 10), formatNumber: String, formatCurrency: String }),
+  useOptionalI18n: () => null,
   useTranslation: () => ({ t: stableT }),
 }));
 
@@ -188,6 +194,9 @@ const WAREHOUSE_LOCATION: IStockLocation = {
   is_default: false,
   is_active: true,
 };
+
+// A list keeps its filters in the page address, so no test may see those of the one before.
+beforeEach(() => window.history.replaceState(null, '', '/'));
 
 describe('StockLocationsManager client_site UI (F054)', () => {
   beforeEach(() => {

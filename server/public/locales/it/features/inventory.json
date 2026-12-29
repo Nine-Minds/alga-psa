@@ -1677,7 +1677,9 @@
     },
     "filters": {
       "kitUsageActive": "Visualizzazione degli ordini di vendita che usano {{kit}}.",
-      "invoiceableActive": "Visualizzazione degli ordini di vendita con articoli evasi e non fatturati."
+      "invoiceableActive": "Visualizzazione degli ordini di vendita con articoli evasi e non fatturati.",
+      "invoiceable": "Evaso, non fatturato",
+      "kit": "Kit: {{kit}}"
     },
     "fromQuote": "Da preventivo",
     "fulfillDialog": {

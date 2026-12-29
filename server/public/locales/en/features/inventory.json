@@ -1677,7 +1677,9 @@
     },
     "filters": {
       "kitUsageActive": "Showing sales orders using {{kit}}.",
-      "invoiceableActive": "Showing sales orders with fulfilled, uninvoiced items."
+      "invoiceableActive": "Showing sales orders with fulfilled, uninvoiced items.",
+      "invoiceable": "Fulfilled, not invoiced",
+      "kit": "Kit: {{kit}}"
     },
     "fromQuote": "From quote",
     "fulfillDialog": {

@@ -1677,7 +1677,9 @@
     },
     "filters": {
       "kitUsageActive": "Kundenaufträge mit {{kit}} werden angezeigt.",
-      "invoiceableActive": "Kundenaufträge mit ausgelieferten, nicht abgerechneten Artikeln werden angezeigt."
+      "invoiceableActive": "Kundenaufträge mit ausgelieferten, nicht abgerechneten Artikeln werden angezeigt.",
+      "invoiceable": "Erfüllt, nicht abgerechnet",
+      "kit": "Kit: {{kit}}"
     },
     "fromQuote": "Aus Angebot",
     "fulfillDialog": {

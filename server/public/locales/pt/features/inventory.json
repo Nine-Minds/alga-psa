@@ -1677,7 +1677,9 @@
     },
     "filters": {
       "kitUsageActive": "Exibindo pedidos de venda que usam {{kit}}.",
-      "invoiceableActive": "Exibindo pedidos de venda com itens atendidos e não faturados."
+      "invoiceableActive": "Exibindo pedidos de venda com itens atendidos e não faturados.",
+      "invoiceable": "Atendido, não faturado",
+      "kit": "Kit: {{kit}}"
     },
     "fromQuote": "A partir de cotação",
     "fulfillDialog": {

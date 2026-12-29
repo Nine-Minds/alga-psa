@@ -188,6 +188,12 @@ describe('ListFilterToolbar', () => {
     expect(screen.getByText('Emails of one ticket')).toBeInTheDocument();
   });
 
+  it('shows only the chips on a list that has nothing for the row', () => {
+    render(<ListFilterToolbar controller={{ id: 'list', filters: [bind(linkFilter({ key: 'kit', text: 'Kit: Desk' }), 'k1')], isFiltered: true, reset: vi.fn() }} />);
+    expect(screen.getByText('Kit: Desk')).toBeInTheDocument();
+    expect(document.querySelector('#list-reset')).toBeNull();
+  });
+
   it('names a chosen client in its chip', async () => {
     const searchClients = vi.fn(async () => ({ clients: [{ client_id: 'c1', client_name: 'Contoso' }], total: 1 }));
     const client = bind(clientFilter({ key: 'client', name: 'Client' }), 'c1');

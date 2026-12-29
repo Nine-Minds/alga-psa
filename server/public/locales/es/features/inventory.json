@@ -1677,7 +1677,9 @@
     },
     "filters": {
       "kitUsageActive": "Se muestran las órdenes de venta que usan {{kit}}.",
-      "invoiceableActive": "Se muestran las órdenes de venta con artículos cumplidos y sin facturar."
+      "invoiceableActive": "Se muestran las órdenes de venta con artículos cumplidos y sin facturar.",
+      "invoiceable": "Completado, sin facturar",
+      "kit": "Kit: {{kit}}"
     },
     "fromQuote": "Desde cotización",
     "fulfillDialog": {

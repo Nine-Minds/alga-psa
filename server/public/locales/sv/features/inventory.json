@@ -1677,7 +1677,9 @@
     },
     "filters": {
       "kitUsageActive": "Visar försäljningsorder med {{kit}}.",
-      "invoiceableActive": "Visar försäljningsorder med levererade, ofakturerade poster."
+      "invoiceableActive": "Visar försäljningsorder med levererade, ofakturerade poster.",
+      "invoiceable": "Levererat, ej fakturerat",
+      "kit": "Kit: {{kit}}"
     },
     "fromQuote": "Från offert",
     "fulfillDialog": {

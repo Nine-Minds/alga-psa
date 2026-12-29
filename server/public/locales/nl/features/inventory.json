@@ -1677,7 +1677,9 @@
     },
     "filters": {
       "kitUsageActive": "Verkooporders met {{kit}} worden weergegeven.",
-      "invoiceableActive": "Verkooporders met afgehandelde, niet-gefactureerde artikelen worden weergegeven."
+      "invoiceableActive": "Verkooporders met afgehandelde, niet-gefactureerde artikelen worden weergegeven.",
+      "invoiceable": "Uitgevoerd, niet gefactureerd",
+      "kit": "Kit: {{kit}}"
     },
     "fromQuote": "Uit offerte",
     "fulfillDialog": {

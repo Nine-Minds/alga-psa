@@ -5,7 +5,6 @@ import Link from 'next/link';
 import { AlertTriangle, Boxes, CheckCircle2, DollarSign, ExternalLink, PackagePlus, RefreshCw, ShoppingCart } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
-import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { UnitOfMeasureInput } from '@alga-psa/ui/components/UnitOfMeasureInput';
 import type { UnitSelection } from '@alga-psa/ui/components/UnitOfMeasureInput';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -44,6 +43,9 @@ import {
   updateKitProduct,
 } from '../actions';
 import { formatCurrencyWithSymbol } from '@alga-psa/core/formatters';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { selectFilter } from '@alga-psa/ui/components/ListFilters';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 
 interface KitManagerProps {
   initialKits: KitSummary[];
@@ -51,7 +53,6 @@ interface KitManagerProps {
   componentCandidates: KitComponentCandidate[];
 }
 
-type StatusFilter = 'all' | KitStatus;
 
 interface CreateKitDraft {
   service_name: string;
@@ -112,8 +113,6 @@ export function KitManager({ initialKits, serviceTypes, componentCandidates: ini
   const [detail, setDetail] = useState<KitDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState<string | null>(null);
-  const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [componentServiceId, setComponentServiceId] = useState('');
   const [quantity, setQuantity] = useState('1');
   const [savingComponent, setSavingComponent] = useState(false);
@@ -211,17 +210,31 @@ export function KitManager({ initialKits, serviceTypes, componentCandidates: ini
     }
   }, [selectedKitId, loadDetail]);
 
-  const visibleKits = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return kits.filter((kit) => {
-      const matchesStatus = statusFilter === 'all' || kit.status === statusFilter;
-      const matchesSearch =
-        !q ||
-        kit.service_name.toLowerCase().includes(q) ||
-        (kit.sku || '').toLowerCase().includes(q);
-      return matchesStatus && matchesSearch;
-    });
-  }, [kits, search, statusFilter]);
+  const list = useListController({
+    id: 'kits',
+    search: { placeholder: t('kits.searchPlaceholder', { defaultValue: 'Search kits or SKUs' }) },
+    filters: [
+      selectFilter({
+        key: 'status',
+        name: t('stockUnits.filter.status', { defaultValue: 'Status' }),
+        all: 'all',
+        options: [
+          { value: 'all', label: t('kits.filters.all', { defaultValue: 'All' }) },
+          { value: 'ready', label: t('kits.status.ready', { defaultValue: 'Ready' }) },
+          { value: 'no_bom', label: t('kits.status.noBom', { defaultValue: 'No BOM' }) },
+          { value: 'low_stock', label: t('kits.status.lowStock', { defaultValue: 'Low stock' }) },
+          { value: 'incomplete', label: t('kits.status.incomplete', { defaultValue: 'Incomplete' }) },
+        ],
+      }),
+    ],
+    rows: kits,
+    match: (kit, { search, values }) => {
+      if (values.status !== 'all' && kit.status !== values.status) return false;
+      const q = search.trim().toLowerCase();
+      return !q || kit.service_name.toLowerCase().includes(q) || (kit.sku || '').toLowerCase().includes(q);
+    },
+  });
+  const visibleKits = list.rows;
 
   const readyCount = kits.filter((kit) => kit.status === 'ready').length;
   const attentionCount = kits.filter((kit) => kit.status !== 'ready').length;
@@ -420,31 +433,7 @@ export function KitManager({ initialKits, serviceTypes, componentCandidates: ini
       <div className="grid gap-4 xl:grid-cols-[minmax(360px,0.9fr)_minmax(0,1.5fr)]">
         <section className="min-w-0 rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))]" aria-label={t('kits.list.label', { defaultValue: 'Kit list' })}>
           <div className="border-b border-[rgb(var(--color-border-100))] px-list-x py-list-y">
-            <div className="flex items-center gap-toolbar">
-              <div className="relative min-w-0 flex-1">
-                <SearchInput
-                  id="kits-search"
-                  value={search}
-                  onChange={(event) => setSearch(event.target.value)}
-                  onClear={() => setSearch('')}
-                  placeholder={t('kits.searchPlaceholder', { defaultValue: 'Search kits or SKUs' })}
-                  className="w-full text-sm"
-                />
-              </div>
-              <CustomSelect
-                id="kits-status-filter"
-                value={statusFilter}
-                onValueChange={(value) => setStatusFilter(value as StatusFilter)}
-                options={[
-                  { value: 'all', label: t('kits.filters.all', { defaultValue: 'All' }) },
-                  { value: 'ready', label: t('kits.status.ready', { defaultValue: 'Ready' }) },
-                  { value: 'no_bom', label: t('kits.status.noBom', { defaultValue: 'No BOM' }) },
-                  { value: 'low_stock', label: t('kits.status.lowStock', { defaultValue: 'Low stock' }) },
-                  { value: 'incomplete', label: t('kits.status.incomplete', { defaultValue: 'Incomplete' }) },
-                ]}
-                className="w-36"
-              />
-            </div>
+            <ListFilterToolbar controller={list} />
           </div>
 
           <div className="divide-y divide-[rgb(var(--color-border-100))]" id="kits-list">
