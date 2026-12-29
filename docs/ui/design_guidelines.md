@@ -305,7 +305,8 @@ are in `@alga-psa/ui/components/ListToolbar`.
 - **Sentence under the heading.** Keep it (`subtitle`) only when it says something the page doesn't
   show elsewhere, such as what a number includes. Drop it when it repeats the heading.
 - **Filter row of a table** stands in the card with the table, as in the example. A table without
-  filters needs no card.
+  filters needs no card. The card ends with its table
+  ([rule](#tables-column-widths)).
 - **Filter row of a card list** stands on the page: a `ListToolbarRow` with `className="mb-head"`.
 - **Select all.** A list of cards has `ListToolbarSelectAll` as the first child of the filter row. A
   table has the checkbox in the header of its checkbox column. Neither gets a row of its own.
@@ -410,8 +411,18 @@ for every table, never on one screen.
   Declare badges, dates, amounts and the column that names the row: as `text` they narrow to 96 before
   a column hides.
   Other field names are not read: `client_id` is a name in one table and the row menu in another.
-- **Spare room** goes only to the kinds with a share, up to their widest. **The table ends there**: on a
-  wide screen the card may be wider than its rows. Do not stretch a column to fill it.
+- **No cut text beside spare room.** Spare room goes first to every column whose content is cut, past the
+  widest of its kind and also with a px width, until its content fits or the room runs out. Only a
+  dragged width stays as it is. So do not cap a value inside its cell (`max-w-…`): the column limits it.
+- **The rest of the spare room** goes only to the kinds with a share, up to their widest.
+- **The card ends with the table.** A table that needs less room than there is never shows a blank band:
+  its frame ends with its last column, and in a `ListCard` the whole card does, toolbar included. The
+  page heading keeps the full width. `DataTable` and `ListCard` do this; a screen sets no width. A card
+  of your own around a toolbar and a table does not follow: use `ListCard`.
+- **The floor.** The card is never narrower than its toolbar row and its paging row need on one line. The
+  columns then share the rest, past their widest: by their declared percents, else by the same shares.
+  The filters stand in a `ListToolbarRow`; a toolbar without one takes `data-list-toolbar` and counts at
+  its content. Messages, chips and an open filter panel wrap inside the card.
 - **Too little room:** text narrows to its narrowest first, then columns hide in their
   [keep order](#tables-which-columns-stay). A name goes down to 140 only on a phone, when the columns
   that never hide do not fit otherwise. A value that is cut ends in "…" and shows in full on hover.
@@ -424,10 +435,13 @@ for every table, never on one screen.
 - **A width a person dragged** always wins, is remembered per table `id`, and counts when the table
   decides what fits. A double-click on the column edge forgets it and fits the column to the rows on
   screen.
-- **`width` and `minWidth`** win over the kind. A px or rem width is taken as it is, takes no spare room
-  and narrows only to a declared `minWidth`, so never give one to a badge, a date, an amount or a
-  phrase: another language needs more. A percent width is a share of the table.
-- **Row buttons with text** cannot end in "…", and `actions` stops at 180. Up to 180 the buttons are
+- **`width` and `minWidth`** win over the kind. A px or rem width is taken as it is, grows only when it
+  cuts its content in a table with room to spare, and narrows only to a declared `minWidth`, so never
+  give one to a badge, a date, an amount or a phrase: another language needs more.
+- **A percent width** does not say how wide a column is. While all columns fit at their content it counts
+  for nothing: the column is sized like one with no width. It is a proportion, for a table that is short
+  of room and for a card that is wider than its table. Do not add one to a new column; declare the kind.
+- **Row buttons with text** cannot end in "…", and in a full table `actions` stops at 180. Up to 180 the buttons are
   measured: set no width. When they need more, declare a `minWidth` that holds the widest row of
   buttons in the longest language, with 28 px of cell padding. That room is empty in the shorter
   languages.

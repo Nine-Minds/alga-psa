@@ -21,6 +21,7 @@ import ContactAvatar from '@alga-psa/ui/components/ContactAvatar';
 import { ContactPicker } from '@alga-psa/ui/components/ContactPicker';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
+import { ListCard, ListToolbarRow } from '@alga-psa/ui/components/ListToolbar';
 import { DateTimePicker } from '@alga-psa/ui/components/DateTimePicker';
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import InteractionIcon from '@alga-psa/ui/components/InteractionIcon';
@@ -508,9 +509,9 @@ export default function OverallInteractionsFeed({
   );
 
   return (
-    <section className="overflow-hidden rounded-lg bg-[rgb(var(--color-card))] shadow" id="overall-interactions-feed" aria-label={t('interactions.overall.title', { defaultValue: 'Recent interactions' })}>
-      <div className="space-y-3 border-b border-[rgb(var(--color-border-200))] p-4">
-        <div className="flex flex-wrap items-center gap-2">
+    <ListCard role="region" className="overflow-hidden" id="overall-interactions-feed" aria-label={t('interactions.overall.title', { defaultValue: 'Recent interactions' })}>
+      <div className="space-y-3 border-b border-[rgb(var(--color-border-200))] p-4" data-list-toolbar>
+        <ListToolbarRow>
           <SearchInput
             id="overall-interactions-search"
             value={searchTerm}
@@ -530,7 +531,7 @@ export default function OverallInteractionsFeed({
             onClick={() => setIsQuickAddInteractionOpen(true)}
             label={t('interactions.feed.newInteraction', { defaultValue: 'New interaction' })}
           />
-        </div>
+        </ListToolbarRow>
 
         {showFilters ? (
           <div className="grid gap-3 border-t border-[rgb(var(--color-border-200))] pt-3 md:grid-cols-2 xl:grid-cols-4" id="overall-interactions-expanded-filters">
@@ -664,6 +665,6 @@ export default function OverallInteractionsFeed({
           refreshInteractions();
         }}
       />
-    </section>
+    </ListCard>
   );
 }

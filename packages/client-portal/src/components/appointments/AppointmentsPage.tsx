@@ -325,8 +325,9 @@ export default function AppointmentsPage() {
           </>
         }
       />
-      <ListCard>
-        <div className="border-b border-gray-200 px-list-x pt-list-y">
+      {/* The calendar takes the whole width; only the table ends its card. */}
+      <ListCard data-list-card={viewMode === 'calendar' ? undefined : ''}>
+        <div className="border-b border-gray-200 px-list-x pt-list-y" data-list-toolbar>
           {/* Filter Tabs */}
           <div className="flex gap-toolbar">
             {(['all', 'pending', 'approved', 'declined'] as FilterStatus[]).map((status) => (

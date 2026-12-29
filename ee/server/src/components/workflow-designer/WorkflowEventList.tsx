@@ -454,7 +454,7 @@ const WorkflowEventList: React.FC<WorkflowEventListProps> = ({ isActive, canAdmi
         keep: 6,
         sortable: false,
         render: (value: unknown, record: WorkflowEventRecord) => (
-          <div className="text-xs text-[rgb(var(--color-text-600))] max-w-[220px] truncate">
+          <div className="text-xs text-[rgb(var(--color-text-600))] truncate">
             {payloadPreview(record.payload)}
           </div>
         )

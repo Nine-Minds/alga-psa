@@ -369,5 +369,6 @@ Inline markers are the per-site ledger; `grep -rn "LEVERAGE:"` is the count.
   `kind` ([rule](../ui/design_guidelines.md#tables-column-widths)): the table measures the content
   once (`useColumnContentWidths`), keeps it inside the limits of the kind (`dataTableColumnKinds.ts`),
   gives spare room only to text and narrows text before it hides a column. The browser shares nothing
-  any more (`table-layout: fixed`). The measured widths outlive a remount, so the tables of
+  any more (`table-layout: fixed`), and the card ends with the table (`useTableCard`,
+  `styles/data-table.css`). The measured widths outlive a remount, so the tables of
   [[datatable-paging-remount]] keep theirs.

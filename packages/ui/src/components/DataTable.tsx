@@ -40,6 +40,7 @@ import { useTranslation } from '../lib/i18n/client';
 import { useDataTablePageSizePreference } from './DataTablePreferences';
 import { usePersistedTableState } from './usePersistedTableState';
 import { useColumnContentWidths } from './useColumnContentWidths';
+import { useTableCard } from './useTableCard';
 import '../styles/data-table.css';
 
 // A header cell narrower than this has no room for its label beside the hidden-columns button.
@@ -408,6 +409,7 @@ export const DataTable = <T extends object>(props: ExtendedDataTableProps<T>): R
   // Reference to the table container for measuring available width
   const tableContainerRef = useRef<HTMLDivElement>(null);
   const tableRef = useRef<HTMLTableElement>(null);
+  const pagingRef = useRef<HTMLDivElement>(null);
   const suppressNextHeaderSortClickRef = useRef(false);
   const suppressHeaderSortClickTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -439,33 +441,6 @@ export const DataTable = <T extends object>(props: ExtendedDataTableProps<T>): R
     (raw) => raw === true,
     { controlled: controlledShowAllColumns, onChange: onShowAllColumnsChange }
   );
-  // Measured container width. Observed with ResizeObserver so layout changes that don't fire a
-  // window resize (sidebar collapse, tab becoming visible, drawers) still recalculate the fit.
-  // Read before paint, so the first thing on screen is already fitted.
-  const [containerWidth, setContainerWidth] = useState(0);
-
-  useLayoutEffect(() => {
-    const element = tableContainerRef.current;
-    if (!element) return;
-
-    const updateWidth = () => setContainerWidth(element.clientWidth);
-    updateWidth();
-
-    if (typeof ResizeObserver === 'undefined') {
-      window.addEventListener('resize', updateWidth);
-      return () => window.removeEventListener('resize', updateWidth);
-    }
-
-    const observer = new ResizeObserver(updateWidth);
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, []);
-
-  const columnLayout = useMemo<ColumnLayoutContext>(
-    () => getColumnLayout(columns, containerWidth),
-    [columns, containerWidth]
-  );
-
   // Every column the caller defined, hidden or not: a width remembered for a
   // column a view hides must survive until the column is shown again.
   const columnIds = useMemo(() => inputColumns.map(col => getColumnId(col)), [inputColumns]);
@@ -561,6 +536,15 @@ export const DataTable = <T extends object>(props: ExtendedDataTableProps<T>): R
     []
   );
 
+  // LEVERAGE: friction datatable-client-paging — half-controlled paging: the table keeps its own
+  // page/size state AND syncs from controlled props, and renders the items-per-page selector but
+  // delegates the size change back to the parent. So every client-side consumer must re-derive
+  // page/size state + a reset-to-page-1 handler just to use built-in pagination (see ~13 sites).
+  const [{ pageIndex, pageSize: currentPageSize }, setPagination] = React.useState({
+    pageIndex: currentPage - 1,
+    pageSize,
+  });
+
   // While a column edge is dragged the other columns stand still; the fit runs on release.
   const heldColumnSizingRef = useRef(effectiveColumnSizing);
   if (!columnSizingInfo.isResizingColumn) heldColumnSizingRef.current = effectiveColumnSizing;
@@ -569,12 +553,28 @@ export const DataTable = <T extends object>(props: ExtendedDataTableProps<T>): R
   const actionsTitle = t('common.actions', 'Actions');
   const actionTitles = useMemo(() => (actionsTitle ? [actionsTitle] : []), [actionsTitle]);
   const columnKinds = useMemo(() => getColumnKinds(columns, actionTitles), [columns, actionTitles]);
+
+  // Before the fit: the page the table shows says how wide its paging row can get.
+  const total = totalItems ?? safeData.length;
+  const totalPages = Math.ceil(total / currentPageSize);
+  const isResizingColumn = !!columnSizingInfo.isResizingColumn;
+  // The room is read before paint, so the first thing on screen is already fitted.
+  const { room, width: frameWidth, floor, inListCard, read: readCard } = useTableCard({
+    frameRef: tableContainerRef,
+    pagingRef,
+    pages: totalPages,
+    missingDigits: 2 * String(total).length
+      - String(pageIndex * currentPageSize + 1).length
+      - String(Math.min((pageIndex + 1) * currentPageSize, total)).length,
+    hold: isResizingColumn,
+  });
+  const columnLayout = useMemo<ColumnLayoutContext>(() => getColumnLayout(columns, room), [columns, room]);
   const { measured, measuring, remeasureColumn } = useColumnContentWidths({
     tableRef,
     id,
     columns,
     kinds: columnKinds,
-    ready: containerWidth > 0,
+    ready: room > 0,
     hasRows: safeData.length > 0,
     cellsLoading,
   });
@@ -583,16 +583,20 @@ export const DataTable = <T extends object>(props: ExtendedDataTableProps<T>): R
   // algorithm). Null until the table is measured, e.g. while it is rendered inside a hidden tab.
   // `showAllColumns` renders the columns that do not fit too, with horizontal scroll.
   const columnFit = useMemo(
-    () => containerWidth && !measuring
-      ? computeColumnFit(columns, containerWidth, columnLayout, {
+    () => room && !measuring
+      ? computeColumnFit(columns, room, columnLayout, {
         actionTitles,
         measured,
         remembered: heldColumnSizing,
         showAll: showAllColumns,
+        floor: frameWidth,
       })
       : null,
-    [columns, containerWidth, columnLayout, actionTitles, measuring, measured, heldColumnSizing, showAllColumns]
+    [columns, room, frameWidth, columnLayout, actionTitles, measuring, measured, heldColumnSizing, showAllColumns]
   );
+  // The card ends with the table when both the table and the rows around it need less than there is.
+  const cardWidth = columnFit ? Math.max(columnFit.neededWidth, floor) : room;
+  const cardEnds = cardWidth < room;
   const visibleColumnIds = useMemo(
     () => columnFit?.visibleColumnIds ?? columns.map(col => getColumnId(col)),
     [columnFit, columns]
@@ -676,14 +680,6 @@ export const DataTable = <T extends object>(props: ExtendedDataTableProps<T>): R
     [columns, visibleColumnIds, columnLayout, columnFit]
   );
 
-  // LEVERAGE: friction datatable-client-paging — half-controlled paging: the table keeps its own
-  // page/size state AND syncs from controlled props, and renders the items-per-page selector but
-  // delegates the size change back to the parent. So every client-side consumer must re-derive
-  // page/size state + a reset-to-page-1 handler just to use built-in pagination (see ~13 sites).
-  const [{ pageIndex, pageSize: currentPageSize }, setPagination] = React.useState({
-    pageIndex: currentPage - 1,
-    pageSize,
-  });
   const pageSizeChangedRef = useRef(false);
   const appliedSavedSizeRef = useRef(false);
 
@@ -710,10 +706,6 @@ export const DataTable = <T extends object>(props: ExtendedDataTableProps<T>): R
       pageSize: onItemsPerPageChange || pageSizePropChanged ? pageSize : prev.pageSize
     }));
   }, [currentPage, pageSize, onItemsPerPageChange]);
-
-  // Calculate total pages based on totalItems if provided, otherwise use data length
-  const total = totalItems ?? safeData.length;
-  const totalPages = Math.ceil(total / currentPageSize);
 
   // Manage sorting state - filter to only include columns that exist
   const [sorting, setSorting] = React.useState<SortingState>(() => {
@@ -908,21 +900,29 @@ export const DataTable = <T extends object>(props: ExtendedDataTableProps<T>): R
 
   const tableWidth = table.getTotalSize();
 
+  // How wide the card really is, once it has taken the width asked for below.
+  useLayoutEffect(readCard, [readCard, cardWidth, cardEnds, isResizingColumn, pageIndex, currentPageSize, total, t]);
+
   return (
     // isolate: the layers inside the table never paint over a sticky bar of the page.
     <div
       className="datatable-container relative isolate overflow-hidden rounded-xl border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] card-elevated"
       data-automation-id={id}
+      data-table-card={cardEnds ? (inListCard ? 'list' : 'own') : (inListCard ? 'full' : undefined)}
       ref={tableContainerRef}
     >
+        {/* The width a card that ends with its table takes. It follows a column edge while it is dragged. */}
+        {cardEnds && (
+          <div aria-hidden="true" data-table-width="" style={{ width: isResizingColumn ? Math.min(room, Math.max(floor, tableWidth)) : cardWidth }} />
+        )}
         <div role="status" aria-live="polite" className="sr-only">{columnsStatus}</div>
         {hasColumnsToggle && (
           // One pixel shorter than the header row, so the line under the row stays whole.
           // z-30: above the header cells a screen pins (z-20).
-          // `right`: the table may end before its container does, and the button stays on its last cell.
+          // `right`: while a column edge is dragged the table may end before its card does.
           <div
             className="absolute top-0 z-30 flex h-[calc(2rem-1px)] w-14 items-center justify-center bg-[rgb(var(--color-table-row-alt))]"
-            style={{ right: Math.max(0, containerWidth - tableWidth) }}
+            style={{ right: Math.max(0, frameWidth - tableWidth) }}
           >
             <Tooltip content={columnsToggleLabel}>
               <Button
@@ -939,7 +939,7 @@ export const DataTable = <T extends object>(props: ExtendedDataTableProps<T>): R
             </Tooltip>
           </div>
         )}
-        <div className="overflow-x-auto supports-[not_selector(::-webkit-scrollbar)]:[scrollbar-color:rgb(var(--color-border-300))_transparent] supports-[not_selector(::-webkit-scrollbar)]:[scrollbar-width:thin] [&::-webkit-scrollbar]:h-2 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[rgb(var(--color-border-300)/0.65)] [&::-webkit-scrollbar-thumb:hover]:bg-[rgb(var(--color-border-400)/0.8)]">
+        <div className={cn(cardEnds && 'w-0 min-w-full', 'overflow-x-auto supports-[not_selector(::-webkit-scrollbar)]:[scrollbar-color:rgb(var(--color-border-300))_transparent] supports-[not_selector(::-webkit-scrollbar)]:[scrollbar-width:thin] [&::-webkit-scrollbar]:h-2 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[rgb(var(--color-border-300)/0.65)] [&::-webkit-scrollbar-thumb:hover]:bg-[rgb(var(--color-border-400)/0.8)]')}>
           <table
             ref={tableRef}
             className="table-fixed border-collapse text-[13px]"
@@ -1148,7 +1148,7 @@ export const DataTable = <T extends object>(props: ExtendedDataTableProps<T>): R
           </table>
         </div>
         {pagination && (safeData.length > 0 || pageIndex > 0 || hasMorePages) && (pageIndex > 0 || hasMorePages || totalPages > 1 || onItemsPerPageChange || pageSizePreference.enabled) && (
-          <div className="border-t border-[rgb(var(--color-border-200)/0.7)]">
+          <div ref={pagingRef} className="border-t border-[rgb(var(--color-border-200)/0.7)]">
             <Pagination
               id={`${id || generatedTableId}-pagination`}
               currentPage={pageIndex + 1}

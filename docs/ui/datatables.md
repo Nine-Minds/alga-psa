@@ -352,7 +352,7 @@ const columns: ColumnDefinition<Contact>[] = [
 - `render` (optional): Custom cell renderer function
 - `kind` (optional): What the column holds, such as `name`, `status`, `date` or `actions`. Sets how narrow and how wide the column may get and whether it takes spare room; see [Tables: column widths](design_guidelines.md#tables-column-widths)
 - `keep` (optional): Which columns stay when the table is too narrow; see [Tables: which columns stay](design_guidelines.md#tables-which-columns-stay)
-- `width` (optional): Column width (px, rem or %). Wins over the kind; set one only for a reason
+- `width` (optional): Column width (px or rem). Wins over the kind; set one only for a reason. A percent counts only when room is short; do not add one to a new column
 - `minWidth` (optional): Narrowest width (px or rem) when space is short, in place of the kind's own
 - `headerClassName` (optional): CSS class for the header cell
 - `cellClassName` (optional): CSS class for body cells

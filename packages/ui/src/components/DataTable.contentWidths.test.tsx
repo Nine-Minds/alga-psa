@@ -3,6 +3,7 @@ import React from 'react';
 import { act, fireEvent, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DataTable } from './DataTable';
+import { ListCard, ListCardBody, ListToolbarRow, ListToolbarSurface } from './ListToolbar';
 import type { ColumnDefinition } from '@alga-psa/types';
 
 vi.mock('../lib/i18n/client', () => ({
@@ -25,6 +26,22 @@ let content: Record<string, number>;
 /** Column ids of every measuring pass. */
 let passes: string[][];
 let container = 800;
+/** Width of the search field in the toolbar, and of the paging row on one line without its digits. */
+let toolbar = 0;
+let paging = 0;
+
+/** What styles/data-table.css does: a card that ends with its table is as wide as that table asks. */
+const frameWidth = (frame: HTMLElement): number => {
+  const holder = frame.parentElement?.closest<HTMLElement>('[data-list-card], .datatable-container');
+  const ending = holder?.matches('[data-list-card]') ? holder : frame;
+  if (ending.style.width === 'auto') return container;
+  const frames = ending === frame ? [frame] : Array.from(ending.querySelectorAll<HTMLElement>('.datatable-container'))
+    .filter(each => !each.parentElement?.closest('.datatable-container'));
+  const asked = frames.map(each => each.querySelector<HTMLElement>(':scope > [data-table-width]'));
+  return asked.every(Boolean) ? Math.max(...asked.map(each => Number.parseFloat(each!.style.width))) : container;
+};
+const frame = () => document.querySelector<HTMLElement>('.datatable-container')!;
+const tableWidth = () => Number.parseFloat(document.querySelector('table')!.style.width);
 
 const widths = () => Object.fromEntries(
   Array.from(document.querySelectorAll<HTMLElement>('thead th')).map(th => [th.dataset.columnId, Number.parseFloat(th.style.width)])
@@ -43,12 +60,21 @@ describe('DataTable content widths', () => {
     content = { name: 250, status: 99, due: 119 };
     passes = [];
     container = 800;
-    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => container);
+    toolbar = 0;
+    paging = 0;
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains('datatable-container') ? frameWidth(this) : container;
+    });
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
       const measuring = this.closest('table')?.hasAttribute('data-measuring');
       if (measuring && this.dataset.columnId) {
         if (this === this.parentElement?.firstElementChild) passes.push([]);
         passes[passes.length - 1].push(this.dataset.columnId);
+      }
+      if (this.dataset.testid === 'search') return { width: toolbar } as DOMRect;
+      if (this.style.width === 'max-content') {
+        const digits = this.querySelector('p')?.textContent?.match(/\d/g)?.length ?? 0;
+        return { width: paging + digits * 7 } as DOMRect;
       }
       return { width: measuring ? content[this.dataset.columnId ?? ''] ?? 0 : 0 } as DOMRect;
     });
@@ -63,13 +89,78 @@ describe('DataTable content widths', () => {
     <DataTable<Row> id={id} data={page(1)} columns={COLUMNS} pagination={false} {...props} />
   );
 
-  it('sizes columns by their content and ends the table there', () => {
+  it('sizes columns by their content and ends the card with the table', () => {
     render(ui());
+    expect(frame().dataset.tableCard).toBe('own');
+    expect(frame().clientWidth).toBe(700);
     expect(widths()).toEqual({ name: 480, status: 100, due: 120 });
     const table = document.querySelector('table')!;
     expect(table.style.width).toBe('700px');
     expect(table.style.minWidth).toBe('');
     expect(table.hasAttribute('data-measuring')).toBe(false);
+  });
+
+  const inList = (table: React.ReactNode) => (
+    <ListCard>
+      <ListToolbarSurface><ListToolbarRow><div data-testid="search" /></ListToolbarRow></ListToolbarSurface>
+      <ListCardBody>{table}</ListCardBody>
+    </ListCard>
+  );
+  const card = () => document.querySelector<HTMLElement>('[data-list-card]')!;
+
+  it('ends the list card with the table, toolbar included', () => {
+    toolbar = 300;
+    render(inList(ui()));
+    expect(frame().dataset.tableCard).toBe('list');
+    expect(frame().clientWidth).toBe(700);
+    expect(tableWidth()).toBe(700);
+    expect(card().style.width).toBe('');
+  });
+
+  it('keeps the card as wide as its toolbar row, and the columns fill it', () => {
+    toolbar = 740;
+    render(inList(ui()));
+    expect(frame().clientWidth).toBe(740);
+    expect(tableWidth()).toBe(740);
+    expect(widths()).toEqual({ name: 520, status: 100, due: 120 });
+  });
+
+  it('takes the whole room when the toolbar needs more than there is', () => {
+    toolbar = 1200;
+    render(inList(ui()));
+    expect(frame().dataset.tableCard).toBe('full');
+    expect(tableWidth()).toBe(800);
+  });
+
+  it('leaves a card alone that its table fills', () => {
+    container = 700;
+    render(inList(ui()));
+    expect(frame().dataset.tableCard).toBe('full');
+    expect(frame().querySelector('[data-table-width]')).toBeNull();
+    expect(widths()).toEqual({ name: 480, status: 100, due: 120 });
+  });
+
+  it('keeps the card at its width while something else stands in for the table', () => {
+    vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(732);
+    const { rerender } = render(inList(ui()));
+    rerender(inList(<p>Loading</p>));
+    expect(card().style.getPropertyValue('--list-card-width')).toBe('732px');
+  });
+
+  it('keeps room for the widest paging row, so turning the page moves no column', () => {
+    paging = 720;
+    const paged = { totalItems: 95, pagination: true } as const;
+    const { rerender } = render(ui({ ...paged, currentPage: 1 }));
+    const before = tableWidth();
+    expect(before).toBeGreaterThanOrEqual(720);
+    rerender(ui({ ...paged, data: page(4), currentPage: 4 }));
+    expect(tableWidth()).toBe(before);
+  });
+
+  it('gives a table in the detail row of another a card of its own', () => {
+    render(inList(ui({ expandedRowRender: () => ui({ id: `${id}-inner` }) })));
+    expect(Array.from(document.querySelectorAll<HTMLElement>('.datatable-container'), each => each.dataset.tableCard)).toEqual(['list', 'own']);
   });
 
   it('measures the columns that end up hidden too', () => {

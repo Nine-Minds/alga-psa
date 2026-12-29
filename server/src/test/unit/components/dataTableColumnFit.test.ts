@@ -211,7 +211,7 @@ describe('computeColumnFit shrinkable columns (minWidth)', () => {
   it('leaves columns at their preferred size when everything fits', () => {
     const columns = [shrinkCol('a', '300px', '100px'), shrinkCol('b', '200px')];
     expect(fit(columns, 800)).toEqual({
-      visibleColumnIds: ['a', 'b'], widths: { a: 300, b: 200 }, sizeOverrides: {}, hiddenCount: 0,
+      visibleColumnIds: ['a', 'b'], widths: { a: 300, b: 200 }, neededWidth: 500, sizeOverrides: {}, hiddenCount: 0,
     });
   });
 
@@ -375,6 +375,123 @@ describe('computeColumnFit kinds and content', () => {
     expect(widths).toEqual({ n: 480, t: 240, s: 100 });
   });
 
+  it('ends with the table when nothing is cut', () => {
+    const columns = [kindCol('n', 'name'), kindCol('t'), kindCol('s', 'status')];
+    const { neededWidth, widths } = fitWith(columns, 2000, { measured: { n: 250, t: 100, s: 100 } });
+    expect(neededWidth).toBe(820);
+    expect(sum(widths)).toBe(820);
+  });
+
+  it('shows cut content in full before the card ends, whatever the kind or the declared width', () => {
+    // Service requests: name and description declare nothing.
+    const columns = [kindCol('n'), kindCol('d'), kindCol('s'), kindCol('u'), kindCol('actions')];
+    const measured = { n: 338, d: 435, s: 87, u: 165, actions: 89 };
+    expect(fitWith(columns, 1638, { measured })).toMatchObject({
+      widths: { n: 338, d: 435, s: 240, u: 240, actions: 89 }, neededWidth: 1342,
+    });
+    const others = [kindCol('n', 'name'), kindCol('i', 'identifier'), kindCol('p', undefined, { width: '150px' }), kindCol('c', undefined, { width: '10%' })];
+    expect(fitWith(others, 4000, { measured: { n: 600, i: 260, p: 190, c: 700 } }).widths).toEqual({ n: 600, i: 260, p: 190, c: 700 });
+  });
+
+  it('takes the room for cut content from columns that have more than they need', () => {
+    const columns = [kindCol('n'), kindCol('d'), kindCol('s'), kindCol('u'), kindCol('actions')];
+    const { widths, neededWidth } = fitWith(columns, 1158, { measured: { n: 338, d: 435, s: 87, u: 165, actions: 89 } });
+    expect(neededWidth).toBe(1158);
+    expect(widths.n).toBe(338);
+    expect(widths.d).toBe(435);
+    expect(widths.s).toBeLessThan(240);
+  });
+
+  it('gives what is left to cut content until the room runs out: badges first, then text by weight', () => {
+    const columns = [kindCol('l', 'longText'), kindCol('t'), kindCol('s', 'status')];
+    const { widths, neededWidth } = fitWith(columns, 1000, { measured: { l: 5000, t: 3000, s: 230 } });
+    // 160 spare: 30 for the badge, then 2 + 1 shares.
+    expect(neededWidth).toBe(1000);
+    expect(widths.s).toBe(230);
+    expect(widths.l).toBeGreaterThan(400);
+    expect(widths.t).toBeGreaterThan(240);
+    expect(widths.l - 400).toBeGreaterThan(widths.t - 240);
+  });
+
+  it('serves cut content before it stretches a column', () => {
+    const columns = [kindCol('n', 'name'), kindCol('t'), kindCol('s', 'status')];
+    // 370 spare: 30 for the badge, the rest stretches the text columns, 3 + 1 shares.
+    const { widths, neededWidth } = fitWith(columns, 920, { measured: { n: 250, t: 100, s: 230 } });
+    expect(widths.s).toBe(230);
+    expect(neededWidth).toBe(920);
+  });
+
+  it('does not widen a dragged column whose content is cut', () => {
+    const columns = [kindCol('n', 'name'), kindCol('t')];
+    expect(fitWith(columns, 2000, { measured: { n: 600, t: 100 }, remembered: { n: 90 } }).widths).toEqual({ n: 90, t: 240 });
+  });
+
+  describe('a card that is wider for its toolbar (floor)', () => {
+    it('shares the rest among the columns that grow, by weight and past their maximum', () => {
+      const columns = [kindCol('n', 'name'), kindCol('t'), kindCol('s', 'status')];
+      const measured = { n: 250, t: 100, s: 100 };
+      const result = fitWith(columns, 2000, { measured, floor: 900 });
+      // 80 more than the table needs: 3 + 1 shares.
+      expect(result.widths).toEqual({ n: 540, t: 260, s: 100 });
+      expect(result.neededWidth).toBe(820);
+      expect(sum(fitWith(columns, 2000, { measured, floor: 907 }).widths)).toBe(907);
+      expect(fitWith(columns, 2000, { measured, floor: 700 }).widths).toEqual({ n: 480, t: 240, s: 100 });
+    });
+
+    it('gives it to the first column with data when none grows', () => {
+      const columns = [kindCol('sel', 'selection'), kindCol('i', 'identifier'), kindCol('s', 'status'), kindCol('actions')];
+      const measured = { sel: 50, i: 110, s: 90, actions: 60 };
+      expect(fitWith(columns, 2000, { measured, floor: 500 }).widths).toEqual({ sel: 50, i: 300, s: 90, actions: 60 });
+      expect(fitWith(columns, 2000, { measured, floor: 500, remembered: { i: 100 } }).widths).toEqual({ sel: 50, i: 100, s: 290, actions: 60 });
+      const dragged = { sel: 50, i: 100, s: 100, actions: 60 };
+      expect(sum(fitWith(columns, 2000, { measured, floor: 500, remembered: dragged }).widths)).toBe(500);
+    });
+
+    it('never passes the room there is', () => {
+      const columns = [kindCol('i', 'identifier')];
+      expect(sum(fitWith(columns, 400, { measured: { i: 100 }, floor: 900 }).widths)).toBe(400);
+    });
+  });
+
+  describe('percent widths', () => {
+    // The interactions feed: 96% declared, no kinds.
+    const columns = [
+      kindCol('title', undefined, { width: '26%' }), kindCol('status', undefined, { width: '12%' }),
+      kindCol('client', undefined, { width: '15%' }), kindCol('contact', undefined, { width: '15%' }),
+      kindCol('user', undefined, { width: '14%' }), kindCol('date', undefined, { width: '14%' }),
+    ];
+    const measured = { title: 300, status: 170, client: 200, contact: 210, user: 140, date: 165 };
+
+    it('does not stretch a column when the table has room: the card ends with the table', () => {
+      const { widths, neededWidth } = fitWith(columns, 2400, { measured });
+      expect(neededWidth).toBeLessThan(2400);
+      expect(sum(widths)).toBe(neededWidth);
+      columns.forEach(({ dataIndex }) => {
+        const id = dataIndex as keyof typeof measured;
+        const widest = id === 'title' ? COLUMN_KINDS.name.max : COLUMN_KINDS.text.max;
+        expect(widths[id]).toBeGreaterThanOrEqual(measured[id]);
+        expect(widths[id]).toBeLessThanOrEqual(Math.max(widest, measured[id]));
+      });
+      // The same as with no width at all.
+      expect(widths).toEqual(fitWith(columns.map(column => ({ ...column, width: undefined })), 2400, { measured }).widths);
+    });
+
+    it('keeps the declared proportion when the columns do not all fit at their content', () => {
+      expect(fitWith(columns, 1000, { measured }).widths).toEqual({
+        title: 268, status: 147, client: 147, contact: 147, user: 147, date: 144,
+      });
+    });
+
+    it('shares the room of a wider toolbar by the declared proportion', () => {
+      const { widths, neededWidth } = fitWith(columns, 2400, { measured });
+      const wide = fitWith(columns, 2400, { measured, floor: neededWidth + 96 }).widths;
+      expect(wide).toEqual({
+        title: widths.title + 26, status: widths.status + 12, client: widths.client + 15,
+        contact: widths.contact + 15, user: widths.user + 14, date: widths.date + 14,
+      });
+    });
+  });
+
   it('keeps every column at its content when none grows', () => {
     const columns = [kindCol('i', 'identifier'), kindCol('s', 'status'), kindCol('d', 'date')];
     const measured = { i: 110, s: 90, d: 130 };
@@ -407,7 +524,7 @@ describe('computeColumnFit kinds and content', () => {
     expect(fitWith(columns, 200, { measured }).widths).toEqual({ sel: 50, n: 140, a: 60 });
   });
 
-  it('takes a declared px width as it is, whatever the content, and gives it no spare room', () => {
+  it('takes a declared px width as it is when its content fits, and gives it no spare room', () => {
     const columns = [kindCol('n', 'name', { width: '300px' }), kindCol('t')];
     expect(fitWith(columns, 1000, { measured: { n: 120, t: 100 } }).widths).toEqual({ n: 300, t: 240 });
   });
@@ -417,12 +534,14 @@ describe('computeColumnFit kinds and content', () => {
     expect(fitWith(columns, 1000, { measured: { n: 200, actions: 130 } }).widths.actions).toBe(130);
   });
 
-  it('stops row buttons at the maximum of the kind unless the column declares a wider minimum', () => {
+  it('stops row buttons at the maximum of the kind in a full table unless the column declares a wider minimum', () => {
     const actionsWidth = (minWidth: string | undefined, containerWidth: number) => {
       const columns = [kindCol('n', 'name'), kindCol('t'), kindCol('actions', undefined, { minWidth })];
       return fitWith(columns, containerWidth, { measured: { n: 200, t: 100, actions: 293 } }).widths.actions;
     };
-    expect(actionsWidth(undefined, 1640)).toBe(COLUMN_KINDS.actions.max);
+    expect(actionsWidth(undefined, 500)).toBe(COLUMN_KINDS.actions.max);
+    // With room to spare no button is cut.
+    expect(actionsWidth(undefined, 1640)).toBe(293);
     expect(actionsWidth('420px', 1640)).toBe(420);
     // Text narrows and hides around it, and a phone scrolls: the buttons stay whole.
     expect(actionsWidth('420px', 700)).toBe(420);

@@ -216,7 +216,8 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
   const [pageSize, setPageSize] = useState(initialAssets.limit || 10);
   const [currentPage, setCurrentPage] = useState(initialAssets.page || 1);
   const [maintenanceSummaries, setMaintenanceSummaries] = useState<Record<string, ClientMaintenanceSummary>>({});
-  const [assetsLoading, setAssetsLoading] = useState(false);
+  // The page opens with rows from the server and loads them again at once, with patching and system.
+  const [assetsLoading, setAssetsLoading] = useState(true);
   const [maintenanceLoading, setMaintenanceLoading] = useState(false);
   const loading = assetsLoading || maintenanceLoading;
 
@@ -1177,7 +1178,7 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
       keep: 'always',
       title: t('assetDashboardClient.table.name', { defaultValue: 'Name' }),
       render: (_value: unknown, record: Asset) => (
-        <div className="max-w-[240px] truncate" title={record.name}>
+        <div className="truncate" title={record.name}>
           <button
             type="button"
             className="font-medium text-primary-600 hover:text-primary-700 hover:underline transition-colors block w-full truncate text-left"
@@ -2243,6 +2244,7 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
             id="asset-table"
             data={assets}
             columns={columns}
+            cellsLoading={assetsLoading}
             pagination
             pageSize={pageSize}
             currentPage={currentPage}

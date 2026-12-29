@@ -223,6 +223,8 @@ export interface ColumnFitOptions {
   measured?: Record<string, number>;
   /** Widths a person dragged, by column id. They win over everything else. */
   remembered?: Record<string, number>;
+  /** Width the card keeps for its toolbar and paging row; the table is never narrower. */
+  floor?: number;
   /** Show the columns that do not fit too, at the width they ask for; the table then scrolls. */
   showAll?: boolean;
 }
@@ -232,6 +234,8 @@ export interface ColumnFitResult {
   visibleColumnIds: string[];
   /** Width of every visible column. */
   widths: Record<string, number>;
+  /** What the visible columns need together, before a wider card gives them the rest of its room. */
+  neededWidth: number;
   /** The widths among them that are narrower than asked for because space is short. */
   sizeOverrides: Record<string, number>;
   /** How many columns do not fit. */
@@ -249,6 +253,8 @@ interface FitEntry {
   /** Narrowest width when the never-hidden columns do not fit on their own. */
   hardMin: number;
   maxSize: number;
+  /** Width its header and rows need, when known. */
+  content?: number;
   grow: number;
   neverHidden: boolean;
   rank: number;
@@ -284,6 +290,7 @@ const toFitEntry = (
   return {
     ...common,
     size,
+    content: kind === 'control' ? undefined : measured?.[id],
     minSize: grow > 0 || column.minWidth ? minSize : size,
     leftoverMin: column.width ? minSize : size,
     hardMin,
@@ -311,10 +318,14 @@ const shrink = (entries: FitEntry[], deficit: number, widths: Record<string, num
 };
 
 /**
- * Give `spare` px to the columns that grow, by weight. What a column at its maximum cannot
- * take goes round again to the others; when all are at their maximum the rest stays empty.
+ * Give `spare` px to the columns that grow, by weight. What a column at its maximum cannot take
+ * goes round again to the others. Returns what is left when all are at their maximum.
  */
-const grow = (entries: FitEntry[], spare: number, widths: Record<string, number>): void => {
+const grow = (
+  entries: Pick<FitEntry, 'id' | 'grow' | 'maxSize'>[],
+  spare: number,
+  widths: Record<string, number>
+): number => {
   let growers = entries.filter(entry => entry.grow > 0 && widths[entry.id] < entry.maxSize);
   let rest = spare;
   while (rest > 0 && growers.length > 0) {
@@ -334,12 +345,31 @@ const grow = (entries: FitEntry[], spare: number, widths: Record<string, number>
     }
     growers = growers.filter(entry => widths[entry.id] < entry.maxSize);
   }
+  return rest;
 };
+
+/**
+ * Give `spare` px to the columns whose content is cut, past the maximum of their kind if need be.
+ * Those that take no spare room come first, because they need little; then text, by weight.
+ */
+const uncut = (entries: FitEntry[], spare: number, widths: Record<string, number>): number => {
+  const cut = entries.flatMap(entry => (
+    entry.content && entry.content > widths[entry.id] ? { ...entry, maxSize: entry.content } : []
+  ));
+  const rest = grow(cut.filter(entry => entry.grow === 0).map(entry => ({ ...entry, grow: 1 })), spare, widths);
+  return grow(cut, rest, widths);
+};
+
+const sumWidths = (widths: Record<string, number>): number => (
+  Object.values(widths).reduce((sum, width) => sum + width, 0)
+);
 
 // Decides which columns fit a container of the given width and how wide each one is.
 //
 // The width a column asks for: the one a person dragged, else a declared px or rem width, else
-// its share of a percent width, else its measured content inside the limits of its kind.
+// its measured content inside the limits of its kind. A percent width says nothing about the room a
+// column needs. It is a proportion, and it counts only when the columns do not all fit at their
+// content (each then asks for its share of the container) and in a card that is wider than its table.
 //
 // Never-hidden columns come first, then the others in their keep order: numbered columns from 1
 // up, then unnumbered ones from left to right, until the next one would overflow. A column that
@@ -350,8 +380,11 @@ const grow = (entries: FitEntry[], spare: number, widths: Record<string, number>
 // to their minimum sizes, and if that is still too wide the table scrolls rather than hide one.
 //
 // Then the room is shared among the visible columns. Missing room comes out of the columns that
-// can shrink, by slack. Spare room goes only to the columns whose kind grows, by weight and up
-// to their maximum; the table ends there and leaves the rest of the container empty.
+// can shrink, by slack. Spare room goes first to the columns whose content is cut, whatever their
+// kind or declared width, so no text is cut beside spare room. What then remains goes only to the
+// columns whose kind grows, by weight and up to their maximum. The table ends there and its card
+// with it. Only a card that is wider for its toolbar or paging row (`floor`)
+// has more to give: its columns share that too, past their maximum, so no blank band is left.
 //
 // Integers only: the same input always gives the same widths.
 export const computeColumnFit = (
@@ -361,14 +394,18 @@ export const computeColumnFit = (
   options: ColumnFitOptions = {}
 ): ColumnFitResult => {
   const kinds = getColumnKinds(columns, options.actionTitles);
-  const entries = columns.map((column, index) => toFitEntry(
-    column,
+  const percents = columns.map(column => getPercentWidth(column.width));
+  const toEntries = (withPercents: boolean) => columns.map((column, index) => toFitEntry(
+    withPercents || percents[index] === undefined ? column : { ...column, width: undefined },
     kinds[index],
     index === columns.length - 1,
     isNeverHidden(index, columns, options.actionTitles),
     layout,
     options
   ));
+  const byContent = toEntries(false);
+  const fitsByContent = byContent.reduce((sum, entry) => sum + entry.size, 0) <= containerWidth;
+  const entries = fitsByContent ? byContent : toEntries(true);
 
   let admitted = entries.filter(entry => entry.neverHidden);
   let usedWidth = admitted.reduce((sum, entry) => sum + entry.minSize, 0);
@@ -403,6 +440,7 @@ export const computeColumnFit = (
     return {
       visibleColumnIds: entries.map(entry => entry.id),
       widths: Object.fromEntries(entries.map(entry => [entry.id, entry.size])),
+      neededWidth: entries.reduce((sum, entry) => sum + entry.size, 0),
       sizeOverrides: {},
       hiddenCount,
     };
@@ -419,8 +457,26 @@ export const computeColumnFit = (
       if (widths[entry.id] < entry.size) sizeOverrides[entry.id] = widths[entry.id];
     });
   } else {
-    grow(visible, spare, widths);
+    grow(visible, uncut(visible, spare, widths), widths);
   }
 
-  return { visibleColumnIds: visible.map(entry => entry.id), widths, sizeOverrides, hiddenCount };
+  const neededWidth = sumWidths(widths);
+  const extra = Math.min(options.floor ?? 0, containerWidth) - neededWidth;
+  if (extra > 0) {
+    const free = visible.filter(entry => !options.remembered?.[entry.id]);
+    const indexOf = (entry: FitEntry) => entries.findIndex(({ id }) => id === entry.id);
+    const isData = (entry: FitEntry) => !['selection', 'actions'].includes(kinds[indexOf(entry)]);
+    const proportional = free.filter(isData).flatMap((entry) => {
+      const percent = percents[indexOf(entry)];
+      return percent ? [{ ...entry, grow: percent }] : [];
+    });
+    const growing = free.filter(entry => entry.grow > 0);
+    // By declared percent, else by the shares of the kinds. When no column grows, the one that names
+    // the row takes it: the first that holds data.
+    const takers = [proportional, growing].find(group => group.length > 0)
+      ?? [{ ...(free.find(isData) ?? visible.find(isData) ?? visible[visible.length - 1]), grow: 1 }];
+    grow(takers.map(entry => ({ ...entry, maxSize: Number.POSITIVE_INFINITY })), extra, widths);
+  }
+
+  return { visibleColumnIds: visible.map(entry => entry.id), widths, neededWidth, sizeOverrides, hiddenCount };
 };

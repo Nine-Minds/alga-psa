@@ -304,7 +304,7 @@ export function GhostUsageReport({
       <div className="space-y-0.5">
         {badge}
         {rec.ai_reason && (
-          <div className="text-xs text-gray-500 max-w-[16rem] truncate" title={rec.ai_reason}>
+          <div className="text-xs text-gray-500 truncate" title={rec.ai_reason}>
             {rec.ai_reason}
           </div>
         )}
@@ -403,7 +403,7 @@ export function GhostUsageReport({
       dataIndex: 'title',
       keep: 1,
       render: (v: any) => (
-        <span className="block max-w-[20rem] truncate" title={v || ''}>
+        <span className="block truncate" title={v || ''}>
           {v || t('common.emptyValue', '—')}
         </span>
       ),

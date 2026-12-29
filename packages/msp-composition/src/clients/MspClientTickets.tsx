@@ -4,6 +4,7 @@ import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { ITicketListItem, ITicketCategory, ITicketListFilters } from '@alga-psa/types';
 import { IBoard, IUser } from '@alga-psa/types';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
+import { ListCard, ListToolbarRow } from '@alga-psa/ui/components/ListToolbar';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
@@ -400,9 +401,9 @@ const MspClientTickets: React.FC<ClientTicketsProps> = ({
   }
 
   return (
-    <div className="bg-white shadow rounded-lg">
+    <ListCard>
       {/* Sticky Header and Filters */}
-      <div className="sticky top-0 z-40 bg-white rounded-t-lg p-6 border-b border-gray-100">
+      <div className="sticky top-0 z-40 bg-white rounded-t-lg p-6 border-b border-gray-100" data-list-toolbar>
         <div className="flex justify-between items-center mb-4">
           <h3 className="text-lg font-semibold text-gray-900">{t('clientTabs.tickets.title', { defaultValue: 'Tickets' })}</h3>
           <CreateButton
@@ -416,7 +417,7 @@ const MspClientTickets: React.FC<ClientTicketsProps> = ({
         {/* Filters */}
         {/* Wraps instead of overflowing — this toolbar renders inside the
             focus drawer, not just the full-page tickets screen. */}
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+        <ListToolbarRow>
           {initialBoards.length > 0 && (
             <BoardPicker
               id="client-tickets-board-picker"
@@ -520,7 +521,7 @@ const MspClientTickets: React.FC<ClientTicketsProps> = ({
               <XCircle className="h-4 w-4" />
               {t('clientTabs.tickets.filters.reset', { defaultValue: 'Reset' })}
             </Button>
-        </div>
+        </ListToolbarRow>
       </div>
 
       {/* Tickets Table */}
@@ -550,7 +551,7 @@ const MspClientTickets: React.FC<ClientTicketsProps> = ({
           </div>
         )}
       </div>
-    </div>
+    </ListCard>
   );
 };
 

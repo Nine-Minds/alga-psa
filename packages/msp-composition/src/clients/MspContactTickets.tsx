@@ -4,6 +4,7 @@ import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { ITicketListItem, ITicketCategory, ITicketListFilters } from '@alga-psa/types';
 import { IBoard, IUser } from '@alga-psa/types';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
+import { ListCard, ListToolbarRow } from '@alga-psa/ui/components/ListToolbar';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
@@ -386,9 +387,9 @@ const MspContactTickets: React.FC<ContactTicketsProps> = ({
 
   return (
     <ReflectionContainer id="contact-tickets" label="Contact tickets">
-      <div className="bg-white shadow rounded-lg">
+      <ListCard>
         {/* Sticky Header and Filters */}
-        <div className="sticky top-0 z-40 bg-white rounded-t-lg p-6 border-b border-gray-100">
+        <div className="sticky top-0 z-40 bg-white rounded-t-lg p-6 border-b border-gray-100" data-list-toolbar>
           <div className="flex justify-between items-center mb-4">
             <h3 className="text-lg font-semibold text-gray-900">{t('contactTabs.tickets.title', { defaultValue: 'Contact tickets' })}</h3>
             <CreateButton
@@ -400,7 +401,7 @@ const MspContactTickets: React.FC<ContactTicketsProps> = ({
           </div>
 
           {/* Filters */}
-          <div className="flex items-center gap-4">
+          <ListToolbarRow>
             {initialBoards.length > 0 && (
               <BoardPicker
                 id="contact-tickets-board-picker"
@@ -503,7 +504,7 @@ const MspContactTickets: React.FC<ContactTicketsProps> = ({
                 <XCircle className="h-4 w-4" />
                 {t('contactTabs.tickets.filters.reset', { defaultValue: 'Reset' })}
               </Button>
-          </div>
+          </ListToolbarRow>
         </div>
 
         {/* Tickets Table */}
@@ -560,7 +561,7 @@ const MspContactTickets: React.FC<ContactTicketsProps> = ({
           )}
         </div>
 
-      </div>
+      </ListCard>
     </ReflectionContainer>
   );
 };

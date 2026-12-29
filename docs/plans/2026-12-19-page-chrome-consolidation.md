@@ -1052,8 +1052,11 @@ Left as it is:
 
 The rule is in [Tables: column widths](../ui/design_guidelines.md#tables-column-widths). On 2026-12-29
 the operator compared three ways on the real ticket and client lists and chose the third: the kind
-alone, the content alone, the content inside the limits of the kind. She also decided that a table
-with room to spare ends where its columns end, instead of filling its card.
+alone, the content alone, the content inside the limits of the kind.
+
+A table with room to spare ends where its columns end. On 2026-12-29, after seeing that on real
+screens, she decided that **the card ends with it**, toolbar included, but never narrower than its
+toolbar row and its paging row need on one line, and that no text is cut beside spare room.
 
 The proof screens, whose columns declare a kind and no width any more:
 
@@ -1062,7 +1065,7 @@ The proof screens, whose columns declare a kind and no width any more:
 | Ticket list | At 1440 px statuses are whole and the title has 333 px (312 before). The status cell shows the small "awaiting" icon; the words show only when a person drags the column wider |
 | Clients | At 1440 px 9 columns show (7 before), and the account manager column is 144 px (265 before). The URL and the address are cut |
 | Finalized invoices | The checkbox column is as wide as its header needs, and an empty auto-pay column no longer takes 150 px |
-| Service categories | Order and the row menu are as wide as their content. At 1440 px the table ends 114 px before its card |
+| Service categories | Order and the row menu are as wide as their content. At 1440 px the table and its frame end 114 px before the group does |
 | Xero bulk item mapping | The pickers share the spare room with the service name. The fields keep at least 140 px |
 
 The client's and the contact's ticket tabs use the columns of the ticket list. The client's tab had a
@@ -1072,8 +1075,11 @@ Visible changes on every other table:
 
 - A column with no width of its own is as wide as its content, from 96 to 240 px, instead of 160 to
   280 px by the length of its header.
-- Spare room goes to text columns only, up to their widest. A table that needs less room than its card
-  has ends before the card does; before, every column was stretched.
+- Spare room goes first to columns whose content is cut, also past the widest of their kind and past a
+  px width, then to text columns only, up to their widest; before, every column was stretched.
+- A table that needs less room than there is ends its card: its own frame, or the whole list card with
+  the toolbar. The page heading keeps the full width. While the list loads again or finds nothing, the
+  card keeps the width it had.
 - Text columns, also those with a percent width, narrow to 96 px before a column hides, so more columns
   show in a narrow window.
 - A column called `title` keeps at least 220 px (140 before), except on a phone.
@@ -1088,6 +1094,36 @@ Visible changes on every other table:
 - A double-click on a column edge fits the column to the rows on screen. Pressing the edge without
   moving it no longer fixes the width.
 - After "Show all", columns have the width their content asks for.
+
+Where the card ends, in px, on 2026-12-29 (the width of the frame, or of the list card):
+
+| Screen | Room at 1440 / 1920 / 2560 | Card |
+|---|---|---|
+| Cost rates | 794 / 1274 / 1914 | 794 / 1076 / 1076 |
+| Service requests | 1160 / 1640 / 2280 | 1160 / 1344 / 1344. Name (338) and description (435) are whole at every width |
+| Tickets | 1160 / 1640 / 2280 | 1160 / 1640 / 2215 |
+| Clients | 1160 / 1640 / 2280 | 1160 / 1640 / 2083 |
+| Projects | 1160 / 1640 / 2280 | 1160 / 1607 / 1607 |
+| Interactions | 1160 / 1640 / 2280 | 1160 / 1640 / 1682 (full at every width before) |
+| Contacts | 1160 / 1640 / 2280 | 1160 / 1640 / 1746 (full before). At 1920 the name and the email are whole |
+| User activities | 1126 / 1606 / 2246 | 1126 / 1515 / 1515 (full before) |
+| Project templates | 1160 / 1640 / 2280 | Full. The description takes the room: 501 / 981 / 1254, whole at 2560 (356 / 520 / 520 before) |
+
+- A percent width no longer stretches a column. 323 columns in 93 files declare one. It counts only when
+  the columns do not all fit at their content, where the widths are what they were, and in a card that is
+  wider than its table. A later card removes the declarations and gives these columns their kinds.
+- The client's and the contact's ticket tabs, the client's assets and spare-stock pools, the interactions
+  feed and the client list had a card of their own around the toolbar and the table. They use `ListCard`
+  now, and three of them `ListToolbarRow`, so their filters stand 8 px apart (16 before on the ticket tabs)
+  and the contact's filters wrap.
+- Six cells capped a value at 220 to 320 px inside their column, in assets, boards, ghost usage, capture
+  forms and workflow events. The caps are gone.
+- The asset list measures after its second load, which brings the patching and the system of a device.
+- **Not done:** a settings group (`SettingsSection`) and a plain `Card` that hold a table keep their width,
+  so the frame of a short table ends inside them. They hold more than the table, and their neighbours have
+  the full width.
+- In a table with percent widths that is short of room nothing changed: a value can still be cut beside a
+  wider column, as the email of a contact at 1440 px.
 
 Row buttons cannot end in "…". Every row-actions column whose text buttons need more than 180 px, or
 more than the width it had, was measured in ten languages on 2026-12-29 and declares the room of the

@@ -7,6 +7,7 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { BulkActionBar } from '@alga-psa/ui/components/BulkActionBar';
 import {
+  ListCard,
   ListPage,
   ListPageActions,
   ListPageHeading,
@@ -14,6 +15,7 @@ import {
   ListToolbarRow,
   ListToolbarSelectAll,
 } from '@alga-psa/ui/components/ListToolbar';
+import { cn } from '@alga-psa/ui/lib/utils';
 import { usePrintAction } from '@alga-psa/ui/components/PrintButton';
 import {
   PrintOptionsDialog,
@@ -1474,7 +1476,10 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
         {/* Grid view drops the card panel: the cards ARE card-surfaced, so a
             card-surfaced container behind them left nothing to see. The table
             keeps it — a table needs a surface to sit on. */}
-        <div className={`flex flex-col rounded-lg ${viewMode === 'grid' ? '' : 'bg-card shadow-sm p-card'}`}>
+        <ListCard
+          data-list-card={viewMode === 'grid' ? undefined : ''}
+          className={cn('flex flex-col', viewMode === 'grid' ? 'bg-transparent shadow-none' : 'p-card')}
+        >
         {/* Filter row */}
         <ListToolbarRow className="mb-head items-end">
             {viewMode === 'grid' && (
@@ -1688,7 +1693,7 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
         onColumnSizingChange={setColumnSizing}
         tableColumns={tableColumns}
       />
-        </div>
+        </ListCard>
 
       {/* Multi-delete confirmation dialog */}
       <Dialog

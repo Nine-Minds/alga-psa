@@ -93,7 +93,7 @@ export function CaptureFormsList({
       sortable: false,
       render: (_value: string, record: IMarketingCaptureForm) => (
         <div className="flex items-center gap-1.5">
-          <span className="max-w-64 truncate text-xs text-[rgb(var(--color-text-400))]">
+          <span className="truncate text-xs text-[rgb(var(--color-text-400))]">
             {`/api/marketing/capture/${tenant ?? '{tenant}'}/${record.slug}`}
           </span>
           <Button
