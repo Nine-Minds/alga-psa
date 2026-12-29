@@ -34,7 +34,7 @@
     "description": "Página principal de gerenciamento de contatos com pesquisa, filtros, visualização de lista e ações em massa",
     "heading": "Contatos",
     "sharedMailbox": "Caixa de correio partilhada",
-    "addContact": "+ Adicionar contato",
+    "addContact": "Novo contato",
     "actions": "Ações",
     "searchPlaceholder": "Pesquise contatos, notas e interações",
     "loadFailed": "Não foi possível carregar os contatos.",
@@ -666,7 +666,7 @@
     "actions": {
       "openMenu": "Abrir menu",
       "quickView": "Visualização rápida",
-      "addNewContact": "Adicionar novo contato",
+      "addNewContact": "Adicionar contato",
       "selectAll": "Selecionar todos os contatos",
       "selectContact": "Selecionar {{name}}",
       "inviteSelected": "Convidar para o portal ({{selected}})",
@@ -850,9 +850,9 @@
       "phone": "Telefone",
       "primaryMeta": "principal",
       "noEmails": "Nenhum endereço de email",
-      "addEmail": "Adicionar um email",
+      "addEmail": "Adicionar email",
       "noPhones": "Nenhum número de telefone",
-      "addPhone": "Adicionar um número de telefone"
+      "addPhone": "Adicionar número de telefone"
     },
     "portalChip": {
       "deactivated": "Portal · desativado",
@@ -880,8 +880,7 @@
     },
     "tickets": {
       "title": "Tickets",
-      "create": "Criar ticket",
-      "createFirst": "Criar um ticket",
+      "create": "Adicionar ticket",
       "empty": "Nenhum ticket ainda",
       "fallbackTitle": "Ticket {{number}}"
     },
@@ -896,7 +895,6 @@
     "documents": {
       "title": "Documentos",
       "add": "Adicionar documento",
-      "addFirst": "Adicionar um documento",
       "empty": "Nenhum documento ainda",
       "fallbackTitle": "Documento",
       "dialogTitle": "Documentos do contato"

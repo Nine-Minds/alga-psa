@@ -16,6 +16,7 @@ import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
 import { selectFilter } from '@alga-psa/ui/components/ListFilters';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import ViewSwitcher from '@alga-psa/ui/components/ViewSwitcher';
 import { QuickAddAsset } from '@alga-psa/assets/components/QuickAddAsset';
 import { StartAuditDialog } from '@alga-psa/assets/components/audits/StartAuditDialog';
@@ -499,9 +500,12 @@ const ClientAssets: React.FC<ClientAssetsProps> = ({ clientId }) => {
               ]}
             />
             {view === 'groups' ? (
-              <Button id="client-assets-new-group" size="sm" onClick={() => setIsNewGroupOpen(true)}>
-                {t('clientTabs.assets.groups.newGroup', { defaultValue: 'New group' })}
-              </Button>
+              <CreateButton
+                id="client-assets-new-group"
+                size="sm"
+                onClick={() => setIsNewGroupOpen(true)}
+                label={t('clientTabs.assets.groups.addGroup', { defaultValue: 'Add group' })}
+              />
             ) : null}
           </div>
         </div>

@@ -72,6 +72,8 @@ export default defineConfig({
       // A standard layout is listed under its own name; only the "(Standard)" badge is translated.
       'src/components/billing-dashboard/documents/DocumentTemplatesPage.standardName.test.tsx',
       'src/components/billing-dashboard/LineItem.test.tsx',
+      // Template services list: basis picker, and no live-line calls from its editor.
+      'src/components/billing-dashboard/contract-lines/GenericContractLineServicesList.template.test.tsx',
       'src/components/billing-dashboard/ManualInvoices.expandedSave.test.tsx',
       'src/components/billing-dashboard/ManualInvoices.delegatedTaxLabel.test.tsx',
       'src/components/billing-dashboard/invoicing/DraftInvoiceAdjustmentsCard.authRecovery.test.tsx',

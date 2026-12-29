@@ -16,6 +16,7 @@ import type {
 } from '@alga-psa/portal-shared/types';
 import { contactMatchesPhoneDigits, phoneSearchDigits } from '../../lib/contactSearchMatch';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { PhoneText } from '@alga-psa/ui/components/PhoneText';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
@@ -644,14 +645,11 @@ const ClientContactsList: React.FC<ClientContactsListProps> = ({ clientId, clien
               })}
             </Button>
           )}
-          <Button
+          <CreateButton
             id="add-new-contact-btn"
             onClick={() => setIsQuickAddContactOpen(true)}
-          >
-            {t('clientContactsList.actions.addNewContact', {
-              defaultValue: 'Add contact'
-            })}
-          </Button>
+            label={t('clientContactsList.actions.addNewContact', { defaultValue: 'Add contact' })}
+          />
         </>}
       />
       {loading ? (

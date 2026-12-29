@@ -5,7 +5,8 @@ import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import { checkCurrentUserPermissions } from '@alga-psa/auth/actions/permissionActions';
 import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Plus, MoreVertical, HelpCircle, ChevronDown, AlertTriangle, CheckCircle2, Settings2, Users, ListChecks, Mail, Zap, Clock, Inbox, Star, LayoutGrid, EyeOff, Bell } from "lucide-react";
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
+import { MoreVertical, HelpCircle, ChevronDown, AlertTriangle, CheckCircle2, Settings2, Users, ListChecks, Mail, Zap, Clock, Inbox, Star, LayoutGrid, EyeOff, Bell } from "lucide-react";
 import { IBoard, ITeam, ITicketCategory, CategoryType, PriorityType, IPriority, IUser, DeletionValidationResult, DeletionDependency, isSenderActionFailure, type SenderActionFailure } from '@alga-psa/types';
 import {
   getAllBoards,
@@ -2061,7 +2062,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
         )}
         {boardPermissions.create && (
         <SettingsRow>
-          <Button
+          <CreateButton
             id="add-board-button"
             onClick={() => {
               setEditingBoard(null);
@@ -2088,9 +2089,8 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
               setIsLoadingCloseRules(false);
               void loadChatChannelProviders();
             }}
-          >
-            <Plus className="h-4 w-4 mr-2" /> {t('ticketing.boards.actions.addBoard')}
-          </Button>
+            label={t('ticketing.boards.actions.addBoard')}
+          />
           <Button
             id="import-boards-button"
             variant="outline"
@@ -2553,7 +2553,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
                   {t('ticketing.boards.editor.sections.notificationsRulesHelp', 'Recipients get one notification per event. They are not added as watchers.')}
                 </p>
               </div>
-              <Button
+              <CreateButton
                 id="add-board-notification-rule-button"
                 type="button"
                 variant="outline"
@@ -2561,10 +2561,8 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
                 onClick={() =>
                   setNotificationRules((prev) => [...prev, createEmptyNotificationRule(prev.length)])
                 }
-              >
-                <Plus className="h-4 w-4 mr-1" />
-                {t('ticketing.boards.editor.sections.notificationsAddRule', 'Add rule')}
-              </Button>
+                label={t('ticketing.boards.editor.sections.notificationsAddRule', 'Add rule')}
+              />
             </div>
 
             {notificationRules.map((rule, index) => {
@@ -2859,7 +2857,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
                       {t('ticketing.boards.closeRules.autoCloseHelp')}
                     </p>
                   </div>
-                  <Button
+                  <CreateButton
                     id="add-auto-close-rule-button"
                     type="button"
                     variant="outline"
@@ -2867,10 +2865,8 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
                     onClick={() =>
                       setAutoCloseRulesForm((prev) => [...prev, createEmptyAutoCloseRule(prev.length)])
                     }
-                  >
-                    <Plus className="h-4 w-4 mr-1" />
-                    {t('ticketing.boards.closeRules.addAutoCloseRule')}
-                  </Button>
+                    label={t('ticketing.boards.closeRules.addAutoCloseRule')}
+                  />
                 </div>
 
                 {autoCloseRulesForm.map((rule, index) => {
@@ -3236,9 +3232,13 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
 
                 {!isLoadingBoardStatuses && (
                   <div className="flex justify-start">
-                    <Button id="add-inline-ticket-status-button" type="button" variant="outline" onClick={addManagedTicketStatus}>
-                      {t('ticketing.boards.actions.addStatus')}
-                    </Button>
+                    <CreateButton
+                      id="add-inline-ticket-status-button"
+                      type="button"
+                      variant="outline"
+                      onClick={addManagedTicketStatus}
+                      label={t('ticketing.boards.actions.addStatus')}
+                    />
                   </div>
                 )}
 

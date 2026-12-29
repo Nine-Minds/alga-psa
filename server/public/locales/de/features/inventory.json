@@ -924,7 +924,8 @@
     "actions": {
       "addComponent": "Komponente hinzufügen",
       "createKit": "Kit erstellen",
-      "createSalesOrder": "Kundenauftrag erstellen",
+      "newKit": "Neues Kit",
+      "createSalesOrder": "Neuer Kundenauftrag",
       "productSettings": "Produkteinstellungen öffnen",
       "updateQuantity": "Menge aktualisieren",
       "viewSalesOrders": "Kundenaufträge anzeigen"
@@ -1119,6 +1120,7 @@
   },
   "locations": {
     "addLocation": "Standort hinzufügen",
+    "newLocation": "Neuer Standort",
     "addressLabel": "Adresse (optional)",
     "assignedPlaceholder": "Wem gehört dieser Standort?",
     "cityPlaceholder": "Stadt",
@@ -1268,6 +1270,7 @@
       "submit": "Einreichen"
     },
     "addPurchaseOrder": "Bestellung hinzufügen",
+    "newPurchaseOrder": "Neue Bestellung",
     "allVendors": "Alle Lieferanten",
     "amountOnOrder": "{{amount}} bestellt",
     "mixedCurrencyOnOrder": "{{count}} Bestellungen über mehrere Währungen hinweg bestellt",
@@ -1554,7 +1557,7 @@
       "confirmShipment": "Versand bestätigen",
       "confirming": "Wird bestätigt…",
       "createBackorderPo": "Entwurfs-PO für Rückstand erstellen",
-      "createDropShipPo": "Direktversand-PO erstellen",
+      "createDropShipPo": "Direktversand-PO hinzufügen",
       "createPo": "PO erstellen",
       "creating": "Wird erstellt…",
       "document": "Dokument",
@@ -1572,6 +1575,7 @@
       "printLabel": "Etikett drucken"
     },
     "addSalesOrder": "Kundenauftrag hinzufügen",
+    "newSalesOrder": "Neuer Kundenauftrag",
     "allocationMode": {
       "hard": "Fest",
       "soft": "Weich"
@@ -2041,7 +2045,7 @@
       "open": "Öffnen",
       "void": "Stornieren"
     },
-    "addBill": "Rechnung hinzufügen",
+    "addBill": "Neue Rechnung",
     "allStatuses": "Alle Status",
     "billCreated": "Rechnung erstellt (Entwurf).",
     "billLoadError": "Die Rechnung konnte nicht geladen werden.",
@@ -2139,6 +2143,7 @@
   },
   "vendors": {
     "addVendor": "Lieferant hinzufügen",
+    "newVendor": "Neuer Lieferant",
     "columns": {
       "contact": "Kontakt",
       "email": "E-Mail",

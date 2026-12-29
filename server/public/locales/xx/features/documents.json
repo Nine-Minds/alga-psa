@@ -14,7 +14,8 @@
     "visibleInPortal": "⟦Ṽīşīƀŀḗ īƞ ƈŀīḗƞŧ ƥȯřŧȧŀ⟧",
     "hiddenFromPortal": "⟦Ħīḓḓḗƞ ƒřȯḿ ƈŀīḗƞŧ ƥȯřŧȧŀ⟧",
     "folderPathPlaceholder": "⟦{{folder}} ȯř {{nested}}⟧",
-    "unsaved": "⟦ŭƞşȧṽḗḓ⟧"
+    "unsaved": "⟦ŭƞşȧṽḗḓ⟧",
+    "addFolder": "⟦Ȧḓḓ ƒȯŀḓḗř⟧"
   },
   "title": "⟦Ḓȯƈŭḿḗƞŧş⟧",
   "noDocuments": "⟦Ƞȯ ḓȯƈŭḿḗƞŧş ȧŧŧȧƈħḗḓ⟧",
@@ -439,7 +440,7 @@
     "limitDownloads": "⟦Ŀīḿīŧ ḓȯẇƞŀȯȧḓş⟧",
     "maxDownloadsPlaceholder": "⟦Ḿȧẋ ḓȯẇƞŀȯȧḓş⟧",
     "create": "⟦Ƈřḗȧŧḗ ŀīƞķ⟧",
-    "createNew": "⟦Ƈřḗȧŧḗ ƞḗẇ şħȧřḗ ŀīƞķ⟧"
+    "createNew": "⟦Ȧḓḓ şħȧřḗ ŀīƞķ⟧"
   },
   "offlineManualSave": "⟦Ȯƒƒŀīƞḗ — ḿȧƞŭȧŀ şȧṽḗ ḿȯḓḗ⟧"
 }

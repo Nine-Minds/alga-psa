@@ -1511,7 +1511,7 @@
       },
       "setup": {
         "appRegistration": {
-          "addButton": "Agregar registro de aplicación",
+          "addButton": "Nuevo registro de aplicación",
           "bindFailed": "No se pudo guardar la aplicación de Microsoft elegida para Entra.",
           "emptyBody": "La conexión directa usa el registro de aplicación de Microsoft de su propia organización. Registre una aplicación multiinquilino en su inquilino de partner, agregue la URI de redirección de Entra y otorgue el consentimiento de administrador para ManagedTenants.Read.All y Directory.Read.All.",
           "label": "Registro de aplicación de Microsoft",
@@ -1774,7 +1774,7 @@
         "licensedUsersOnly": "Solo usuarios con licencia",
         "patternPlaceholder": "Expresión regular de exclusión",
         "invalidPattern": "Expresión regular no válida.",
-        "addPattern": "Añadir patrón",
+        "addPattern": "Agregar patrón",
         "remove": "Quitar",
         "saveFailed": "No se pudo guardar el filtro de importación.",
         "broadGroupWarning": "Este filtro incluye o excluye un grupo amplio, como «Todos los usuarios». Comprueba el impacto antes de guardar.",
@@ -2556,7 +2556,7 @@
         },
         "actions": {
           "entraLink": "Microsoft Entra",
-          "newProfile": "Nuevo perfil",
+          "newProfile": "Nuevo registro de aplicación",
           "openTeamsSetup": "Abrir configuración de Teams",
           "refresh": "Actualizar",
           "resetProviders": "Restablecer proveedores de Microsoft",
@@ -3317,7 +3317,7 @@
             "contains_ci": "contiene, sin distinguir mayúsculas y minúsculas",
             "not_contains_ci": "no contiene, sin distinguir mayúsculas y minúsculas"
           },
-          "addGroup": "Añadir grupo",
+          "addGroup": "Agregar grupo",
           "removeGroup": "Eliminar grupo"
         }
       },
@@ -4099,7 +4099,7 @@
           "labelPlaceholder": "Por ejemplo: fabric de Acme",
           "keyField": "Clave de API",
           "addKey": "Añadir clave",
-          "addAnother": "Añadir otra clave",
+          "addAnother": "Agregar clave",
           "cancel": "Cancelar",
           "replaceKey": "Reemplazar clave",
           "replaceTitle": "Reemplazar clave: {{label}}",
@@ -4555,7 +4555,7 @@
       },
       "msp": {
         "actions": {
-          "add": "Añadir",
+          "add": "Agregar dominio",
           "refresh": "Actualizar",
           "request": "Solicitar",
           "resetChallenge": "Restablecer desafío",

@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'react-hot-toast';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { EmptyState } from '@alga-psa/ui/components/EmptyState';
 import { ListPage, ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
@@ -159,16 +160,15 @@ export function CampaignsList({ items }: { items: IMarketingCampaign[] }): React
       <ListPageHeading
         title={t('marketing.campaigns.title', 'Campaigns')}
         actions={
-          <Button
+          <CreateButton
             id="marketing-campaigns-new"
             type="button"
             onClick={() => {
               setDialogFor(null);
               setDialogOpen(true);
             }}
-          >
-            {t('marketing.campaigns.new', 'New campaign')}
-          </Button>
+            label={t('marketing.campaigns.new', 'New campaign')}
+          />
         }
       />
 
@@ -181,7 +181,7 @@ export function CampaignsList({ items }: { items: IMarketingCampaign[] }): React
             'Campaigns group posts, content, forms, and sequences so you can see the funnel in one place.'
           )}
           action={
-            <Button
+            <CreateButton
               id="marketing-campaigns-empty-new"
               type="button"
               size="sm"
@@ -189,9 +189,8 @@ export function CampaignsList({ items }: { items: IMarketingCampaign[] }): React
                 setDialogFor(null);
                 setDialogOpen(true);
               }}
-            >
-              {t('marketing.campaigns.new', 'New campaign')}
-            </Button>
+              label={t('marketing.campaigns.new', 'New campaign')}
+            />
           }
         />
       ) : (

@@ -176,13 +176,12 @@
     "showingOfTotal": "Mostrando {{shown}} de {{total}} — digite para refinar",
     "selected": "Selecionado",
     "selectedOption": "{{label}} selecionado",
-    "useCustomValue": "Usar \"{{value}}\"",
-    "addNew": "Adicionar novo"
+    "useCustomValue": "Usar \"{{value}}\""
   },
   "pickers": {
-    "addNewClient": "Adicionar novo cliente",
+    "addNewClient": "Novo cliente",
     "clientsSelectedCount": "{{count}} clientes",
-    "addNewContact": "Adicionar novo contato",
+    "addNewContact": "Novo contato",
     "loadingUsers": "Carregando usuários...",
     "errorLoadingUsers": "Erro ao carregar usuários",
     "searchUsers": "Pesquisar usuários...",
@@ -234,7 +233,7 @@
   "serviceTypeSelect": {
     "placeholder": "Selecione um tipo de serviço...",
     "newNamePlaceholder": "Nome do novo tipo de serviço...",
-    "addNew": "Adicionar novo tipo de serviço",
+    "addNew": "Novo tipo de serviço",
     "deleteTitle": "Excluir tipo de serviço",
     "deleteConfirm": "Tem certeza de que deseja excluir este tipo de serviço? Esta ação não pode ser desfeita.",
     "errors": {
@@ -822,7 +821,7 @@
     "delete": "Excluir",
     "deletePermanently": "Excluir permanentemente",
     "previewUnavailable": "Visualização indisponível",
-    "newDocument": "Novo documento",
+    "newDocument": "Adicionar documento",
     "uploadFile": "Carregar arquivo",
     "deleteTitle": "Excluir documento permanentemente",
     "deleteMessage": "Tem certeza de que deseja excluir permanentemente \"{{name}}\" do sistema?\\n\\nIsso removerá o arquivo completamente e ele não estará mais disponível em nenhum lugar. Esta ação não pode ser desfeita.",
@@ -2073,6 +2072,7 @@
     },
     "actions": {
       "removeTag": "Remover tag {{tag}}",
+      "addTag": "Adicionar tag",
       "saving": "..."
     },
     "errors": {

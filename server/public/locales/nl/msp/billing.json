@@ -144,6 +144,7 @@
     "retryBucketBalances": "Saldi van urenbundels opnieuw laden",
     "actions": {
       "addUsage": "Gebruik toevoegen",
+      "newUsage": "Nieuw gebruiksrecord",
       "updateUsage": "Gebruik bijwerken",
       "edit": "Bewerken",
       "delete": "Verwijderen"

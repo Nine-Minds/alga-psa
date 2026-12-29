@@ -924,7 +924,8 @@
     "actions": {
       "addComponent": "Voeg komponent by",
       "createKit": "Skep stel",
-      "createSalesOrder": "Skep verkoopsbestelling",
+      "newKit": "Nuwe stel",
+      "createSalesOrder": "Nuwe verkoopsbestelling",
       "productSettings": "Maak produkinstellings oop",
       "updateQuantity": "Werk hoeveelheid by",
       "viewSalesOrders": "Bekyk verkoopsbestellings"
@@ -1119,6 +1120,7 @@
   },
   "locations": {
     "addLocation": "Voeg ligging by",
+    "newLocation": "Nuwe ligging",
     "addressLabel": "Adres (opsioneel)",
     "assignedPlaceholder": "Aan wie behoort hierdie ligging?",
     "cityPlaceholder": "Stad",
@@ -1268,6 +1270,7 @@
       "submit": "Dien in"
     },
     "addPurchaseOrder": "Voeg aankoopbestelling by",
+    "newPurchaseOrder": "Nuwe aankoopbestelling",
     "allVendors": "Alle verskaffers",
     "amountOnOrder": "{{amount}} bestel",
     "mixedCurrencyOnOrder": "Uitstaande aankoopbestellings in verskeie geldeenhede: {{count}}",
@@ -1554,7 +1557,7 @@
       "confirmShipment": "Bevestig versending",
       "confirming": "Bevestig tans…",
       "createBackorderPo": "Skep konsepaankoopbestelling vir nabestelling",
-      "createDropShipPo": "Skep aankoopbestelling vir regstreekse versending",
+      "createDropShipPo": "Voeg aankoopbestelling vir regstreekse versending by",
       "createPo": "Skep aankoopbestelling",
       "creating": "Skep tans…",
       "document": "Dokument",
@@ -1572,6 +1575,7 @@
       "printLabel": "Druk etiket"
     },
     "addSalesOrder": "Voeg verkoopsbestelling by",
+    "newSalesOrder": "Nuwe verkoopsbestelling",
     "allocationMode": {
       "hard": "Eksklusief",
       "soft": "Voorlopig"
@@ -2091,7 +2095,7 @@
       "open": "Merk as oop",
       "void": "Maak ongeldig"
     },
-    "addBill": "Voeg faktuur by",
+    "addBill": "Nuwe faktuur",
     "allStatuses": "Alle statusse",
     "billCreated": "Konsepfaktuur geskep.",
     "billLoadError": "Die faktuur kon nie gelaai word nie.",
@@ -2189,6 +2193,7 @@
   },
   "vendors": {
     "addVendor": "Voeg verskaffer by",
+    "newVendor": "Nuwe verskaffer",
     "columns": {
       "contact": "Kontakpersoon",
       "email": "E-pos",

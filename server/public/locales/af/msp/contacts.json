@@ -34,7 +34,7 @@
     "description": "Hoofbladsy vir die bestuur van kontakpersone met ’n soekfunksie, filters, ’n lysaansig en grootmaataksies",
     "heading": "Kontakpersone",
     "sharedMailbox": "Gedeelde posbus",
-    "addContact": "+ Voeg kontakpersoon by",
+    "addContact": "Nuwe kontakpersoon",
     "actions": "Aksies",
     "searchPlaceholder": "Soek in kontakpersone, notas en interaksies",
     "loadFailed": "Die kontakpersone kon nie gelaai word nie.",
@@ -846,9 +846,9 @@
       "phone": "Telefoon",
       "primaryMeta": "primêr",
       "noEmails": "Geen e-posadresse",
-      "addEmail": "Voeg ’n e-posadres by",
+      "addEmail": "Voeg e-posadres by",
       "noPhones": "Geen telefoonnommers",
-      "addPhone": "Voeg ’n telefoonnommer by"
+      "addPhone": "Voeg telefoonnommer by"
     },
     "portalChip": {
       "deactivated": "Portaal · gedeaktiveer",
@@ -876,8 +876,7 @@
     },
     "tickets": {
       "title": "Ondersteuningskaartjies",
-      "create": "Skep ondersteuningskaartjie",
-      "createFirst": "Skep ’n ondersteuningskaartjie",
+      "create": "Voeg ondersteuningskaartjie by",
       "empty": "Nog geen ondersteuningskaartjies nie",
       "fallbackTitle": "Ondersteuningskaartjie {{number}}"
     },
@@ -892,7 +891,6 @@
     "documents": {
       "title": "Dokumente",
       "add": "Voeg dokument by",
-      "addFirst": "Voeg ’n dokument by",
       "empty": "Nog geen dokumente nie",
       "fallbackTitle": "Dokument",
       "dialogTitle": "Kontakpersoon se dokumente"

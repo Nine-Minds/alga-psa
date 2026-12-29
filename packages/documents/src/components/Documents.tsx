@@ -13,6 +13,7 @@ import DocumentsPagination from './DocumentsPagination';
 import { DocumentsGridSkeleton } from './DocumentsPageSkeleton';
 import { DocumentCredentialsSection } from './DocumentCredentialsSection';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { BulkActionBar } from '@alga-psa/ui/components/BulkActionBar';
 import { CollapseToggleButton } from '@alga-psa/ui/components/CollapseToggleButton';
@@ -26,7 +27,7 @@ import DocumentListView from './DocumentListView';
 import ShareLinkDialog from './ShareLinkDialog';
 import ViewSwitcher from '@alga-psa/ui/components/ViewSwitcher';
 import FolderSelectorModal from './FolderSelectorModal';
-import { Plus, Link, FileText, Edit3, Download, Grid, List as ListIcon, FolderPlus, X, FolderInput, Trash2, Printer } from 'lucide-react';
+import { Plus, Link, FileText, Edit3, Download, Grid, List as ListIcon, X, FolderInput, Trash2, Printer } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { downloadDocument, getDocumentDownloadUrl } from '@alga-psa/documents/lib/documentUtils';
 import { isAwaitingPreview } from '../lib/documentPreviewPending';
@@ -1763,14 +1764,11 @@ const Documents = ({
 
               {/* New Document Button */}
               {allowBlockDocuments && (
-              <Button
+              <CreateButton
                 id={`${id}-new-document-btn`}
-                variant="default"
                 onClick={handleCreateDocument}
-              >
-                <FileText className="w-4 h-4 mr-2" />
-                {tDoc('newDocument', 'Add document')}
-              </Button>
+                label={tDoc('newDocument', 'Add document')}
+              />
               )}
 
               {/* Upload Button */}
@@ -1784,14 +1782,12 @@ const Documents = ({
               </Button>
 
               {/* Create Folder Button */}
-              <Button
+              <CreateButton
                 id={`${id}-new-folder-btn`}
                 variant="outline"
                 onClick={() => setShowFolderManager(true)}
-              >
-                <FolderPlus className="w-4 h-4 mr-2" />
-                {tDoc('folderSelector.newFolderButton', 'New folder')}
-              </Button>
+                label={tDoc('folderSelector.newFolderButton', 'New folder')}
+              />
             </div>
 
             {/* View Mode Switcher */}
@@ -2073,14 +2069,11 @@ const Documents = ({
         {!readOnly && <div className="flex justify-between items-center mb-4">
           <div className="flex space-x-2">
             {allowBlockDocuments && (
-            <Button
+            <CreateButton
               id={`${id}-new-document-btn`}
               onClick={handleCreateDocument}
-              variant="default"
-            >
-              <FileText className="w-4 h-4 mr-2" />
-              {tDoc('newDocument', 'Add document')}
-            </Button>
+              label={tDoc('newDocument', 'Add document')}
+            />
             )}
             <Button
               id={`${id}-upload-btn`}

@@ -383,7 +383,6 @@
         "roundUpToNearest": "Las entradas de tiempo se redondearán al intervalo de minutos especificado más cercano (por ejemplo, 15 minutos). Establezca en 1 o 0 para desactivar el redondeo."
       },
       "userTypeRates": {
-        "addNewRateLabel": "Agregar nueva tarifa",
         "heading": "Tarifas específicas por tipo de usuario",
         "options": {
           "administrator": "Administrador",
@@ -455,11 +454,18 @@
         "unitOfMeasure": "por ejemplo, GB, Usuario, Dispositivo."
       },
       "catalogUnitPrecedence": "La unidad del catálogo tiene prioridad sobre la unidad de esta configuración de uso."
+    },
+    "templateServiceForm": {
+      "quantityInvalid": "Introduzca una cantidad de cero o mayor.",
+      "blankUnitRate": "Deje la tarifa unitaria en blanco para usar el precio del catálogo en la moneda del cliente.",
+      "priceRemovalTitle": "¿Eliminar los precios en otras monedas?",
+      "priceRemovalMessage": "Si cambia la forma de calcular el precio de este servicio, se eliminarán sus precios guardados en: {{currencies}}.",
+      "priceRemovalConfirm": "Eliminar precios y guardar"
     }
   },
   "list": {
     "actions": {
-      "addContractLine": "Agregar línea de contrato"
+      "addContractLine": "Nueva línea de contrato"
     },
     "columns": {
       "actions": "Comportamiento",
@@ -504,7 +510,7 @@
   },
   "overview": {
     "actions": {
-      "addContractLinePreset": "Agregar línea de contrato preestablecida"
+      "addContractLinePreset": "Nueva línea de contrato preestablecida"
     },
     "columns": {
       "actions": "Comportamiento",
@@ -845,7 +851,12 @@
       "notAllowed": "Uno de los valores del servicio no está permitido. Revise el formulario e inténtelo de nuevo.",
       "addedOnce": "Un servicio solo se puede añadir una vez al editar una línea de contrato.",
       "removedOnce": "Un servicio solo se puede quitar una vez al editar una línea de contrato.",
-      "addedAndRemoved": "El mismo servicio no se puede añadir y quitar en una misma edición de la línea de contrato."
+      "addedAndRemoved": "El mismo servicio no se puede añadir y quitar en una misma edición de la línea de contrato.",
+      "unitQuantityInvalid": "La cantidad de «{{service}}» debe ser cero o mayor.",
+      "unitQuantityNotWhole": "La cantidad recurrente de «{{service}}» debe ser un número entero.",
+      "unitRateInvalid": "Introduzca una tarifa unitaria válida para «{{service}}».",
+      "pricingBasisInvalid": "Elija precio de paquete o precio por unidad recurrente.",
+      "unitRateZero": "Introduzca un precio superior a cero para \"{{service}}\" o déjelo en blanco para usar el precio del catálogo."
     },
     "configuration": {
       "unavailable": "La configuración de servicio seleccionada ya no está disponible. Actualice la página e inténtelo de nuevo.",

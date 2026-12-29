@@ -144,6 +144,7 @@
     "bucketHoursOverview": "Oorsig van urepoele",
     "actions": {
       "addUsage": "Voeg verbruik by",
+      "newUsage": "Nuwe verbruiksrekord",
       "updateUsage": "Werk verbruik by",
       "edit": "Wysig",
       "delete": "Skrap"

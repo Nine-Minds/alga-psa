@@ -1,10 +1,11 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { MoreVertical, Plus, Trash2 } from 'lucide-react';
+import { MoreVertical, Trash2 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import type { TFunction } from 'i18next';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Card } from '@alga-psa/ui/components/Card';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { BulkActionBar } from '@alga-psa/ui/components/BulkActionBar';
@@ -498,16 +499,13 @@ export function AnswerMappingSection({
           <p className="text-sm text-[rgb(var(--color-text-600))]">{t('editor.answerMapping.description')}</p>
         </div>
         <div className="flex items-center gap-2">
-          <Button
+          <CreateButton
             id="service-request-answer-mapping-add-rule"
             variant="outline"
-            className="gap-1.5"
             disabled={questions.length === 0 || loading}
             onClick={() => setForm(emptyForm())}
-          >
-            <Plus className="h-4 w-4" />
-            {t('editor.answerMapping.addRule')}
-          </Button>
+            label={t('editor.answerMapping.addRule')}
+          />
           <Button
             id="service-request-answer-mapping-publish"
             variant="default"

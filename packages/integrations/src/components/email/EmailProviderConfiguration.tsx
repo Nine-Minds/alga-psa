@@ -8,8 +8,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { SettingsRow, SettingsSection, SettingsSections } from '@alga-psa/ui/components/SettingsSection';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
-import { Plus } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { PROVIDER_SETUP_ENTRY_PATH } from '@alga-psa/types';
 import {
@@ -546,15 +546,11 @@ function EmailProviderConfigurationContent({
           />
 
             <SettingsRow>
-              <Button
+              <CreateButton
                 id="add-provider-btn"
                 onClick={() => setWizardOpen(true)}
-              >
-                <Plus className="h-4 w-4 mr-2" />
-                {t('configuration.actions.addProvider', {
-                  defaultValue: 'Add email provider',
-                })}
-              </Button>
+                label={t('configuration.actions.addProvider', { defaultValue: 'Add email provider' })}
+              />
             </SettingsRow>
         </SettingsSection>
 

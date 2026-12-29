@@ -9,6 +9,7 @@ import { toast } from 'react-hot-toast';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
@@ -215,13 +216,12 @@ export function RecurringTicketsClientSection({ clientId }: RecurringTicketsClie
             {t('recurring.clientTab.add', 'Add to recurring ticket')}
           </Button>
           {permissions.create && (
-            <Link
+            <CreateButton
               id="recurring-client-tab-new"
+              variant="link"
               href="/msp/tickets/recurring/new"
-              className="text-sm text-[rgb(var(--color-primary-600))] hover:underline"
-            >
-              {t('recurring.list.new', 'New recurring ticket')}
-            </Link>
+              label={t('recurring.list.add', 'Add recurring ticket')}
+            />
           )}
         </div>
       )}

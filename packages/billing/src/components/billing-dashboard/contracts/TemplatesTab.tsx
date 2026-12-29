@@ -3,9 +3,10 @@
 import React, { useEffect, useState } from 'react';
 import { Card } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
-import { MoreVertical, Sparkles } from 'lucide-react';
+import { MoreVertical } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -225,13 +226,11 @@ const TemplatesTab: React.FC<TemplatesTabProps> = ({ onRefreshNeeded, refreshTri
   return (
     <ListPage edge="shell">
       <PageHeaderActions>
-        <Button
+        <CreateButton
           id="create-template-button"
           onClick={() => setShowTemplateWizard(true)}
-        >
-          <Sparkles className="mr-2 h-4 w-4" />
-          {t('templatesTab.actions.createTemplate', { defaultValue: 'Create template' })}
-        </Button>
+          label={t('templatesTab.actions.createTemplate', { defaultValue: 'New template' })}
+        />
       </PageHeaderActions>
       <ListCard>
         <ListToolbarSurface>

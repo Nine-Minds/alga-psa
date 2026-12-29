@@ -1511,7 +1511,7 @@
       },
       "setup": {
         "appRegistration": {
-          "addButton": "Add app registration",
+          "addButton": "New app registration",
           "bindFailed": "Could not save the Microsoft app choice for Entra.",
           "emptyBody": "Direct connect runs on your own Microsoft app registration. Register a multi-tenant app in your partner tenant, add the Entra redirect URI, and grant admin consent for ManagedTenants.Read.All and Directory.Read.All.",
           "label": "Microsoft app registration",
@@ -4122,7 +4122,7 @@
           "labelPlaceholder": "For example: Acme fabric",
           "keyField": "API key",
           "addKey": "Add key",
-          "addAnother": "Add another key",
+          "addAnother": "Add key",
           "cancel": "Cancel",
           "replaceKey": "Replace key",
           "replaceTitle": "Replace key: {{label}}",
@@ -4578,7 +4578,7 @@
       },
       "msp": {
         "actions": {
-          "add": "Add",
+          "add": "Add domain",
           "refresh": "Refresh",
           "request": "Request",
           "resetChallenge": "Reset challenge",

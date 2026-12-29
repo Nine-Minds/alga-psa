@@ -162,7 +162,7 @@
     }
   },
   "createNew": "Neues Ticket erstellen",
-  "createButton": "Support-Ticket erstellen",
+  "createButton": "Neues Support-Ticket",
   "viewAll": "Alle Tickets anzeigen",
   "myTickets": "Meine Tickets",
   "filters": {
@@ -359,8 +359,8 @@
     "rowActions": "Aktionen",
     "openMenu": "Menü öffnen",
     "moreActions": "Weitere Aktionen",
-    "createTemplate": "Vorlage aus Ticket erstellen",
-    "createWorkflowFromTicket": "Workflow aus Ticket erstellen",
+    "createTemplate": "Neue Vorlage aus Ticket",
+    "createWorkflowFromTicket": "Neuer Workflow aus Ticket",
     "printWorkTag": "Arbeitsetikett drucken",
     "retry": "Erneut versuchen",
     "duplicateMultiple": "Mehrfach duplizieren …",
@@ -643,7 +643,7 @@
   },
   "dashboard": {
     "title": "Ticket-Dashboard",
-    "addTicket": "Ticket hinzufügen",
+    "addTicket": "Neues Ticket",
     "shareTooltip": "Drucken, importieren und exportieren",
     "exportCsv": "CSV exportieren",
     "bundledToggle": "Gebündelt",
@@ -1326,6 +1326,7 @@
       "sectionDescription": "Ordnen Sie die Tickets eines Boards nach Thema. Jede Kategorie gehört zu einem Board und kann Unterkategorien haben.",
       "allBoards": "Alle Boards",
       "addCategory": "Kategorie hinzufügen",
+      "newCategory": "Neue Kategorie",
       "importStandardCategories": "Standardkategorien importieren",
       "copyToBoard": "Kategorien auf ein anderes Board kopieren",
       "copyTitle": "Kategorien auf ein anderes Board kopieren",
@@ -1599,7 +1600,7 @@
     "placeholder": "Kategorien auswählen...",
     "searchPlaceholder": "Kategorien suchen...",
     "noCategory": "Keine Kategorie",
-    "addNew": "Neue Kategorie hinzufügen",
+    "addNew": "Neue Kategorie",
     "itilBadge": "ITIL",
     "categoriesCount_one": "{{count}} Kategorie",
     "categoriesCount_other": "{{count}} Kategorien",
@@ -2042,7 +2043,7 @@
   },
   "checklist": {
     "addFailed": "Checklistenpunkt konnte nicht hinzugefügt werden",
-    "addItem": "Hinzufügen",
+    "addItem": "Element hinzufügen",
     "addItemPlaceholder": "Checklistenpunkt hinzufügen",
     "applyTemplate": "Vorlage anwenden",
     "applyTemplateFailed": "Checklistenvorlage konnte nicht angewendet werden",
@@ -2704,6 +2705,7 @@
         "clients": "Kunden"
       },
       "new": "Neues wiederkehrendes Ticket",
+      "add": "Wiederkehrendes Ticket hinzufügen",
       "hasFailure": "Der letzte Lauf ist fehlgeschlagen. Öffnen Sie ihn, um den Grund zu sehen.",
       "title": "Wiederkehrende Tickets",
       "empty": "Noch keine wiederkehrenden Tickets vorhanden.",
@@ -2913,7 +2915,7 @@
     "list": {
       "title": "Ticket-Vorlagen",
       "new": "Neue Vorlage",
-      "empty": "Noch keine Ticket-Vorlagen. Öffnen Sie ein Ticket und wählen Sie „Vorlage aus Ticket erstellen“ oder erstellen Sie eine neu.",
+      "empty": "Noch keine Ticket-Vorlagen. Öffnen Sie ein Ticket und wählen Sie „Neue Vorlage aus Ticket“ oder erstellen Sie eine neu.",
       "showInactive": "Inaktive anzeigen",
       "deleted": "Vorlage gelöscht",
       "deleteTitle": "Vorlage löschen",

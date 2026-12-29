@@ -3,10 +3,11 @@
 import React, { useState, useEffect } from 'react';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
 import { selectFilter } from '@alga-psa/ui/components/ListFilters';
 import { useListController } from '@alga-psa/ui/hooks/useListController';
-import { Plus, Trash, MoreVertical, Pencil, Play, Wand2 } from 'lucide-react';
+import { Trash, MoreVertical, Pencil, Play } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { IProjectTemplate } from '@alga-psa/types';
@@ -299,16 +300,13 @@ export default function ProjectTemplatesList({ initialTemplates, initialCategori
                 },
                 {
                   id: 'create-template-from-project',
-                  icon: Plus,
-                  label: t('templates.list.createFromProject', 'Create from project'),
+                  create: true,
+                  label: t('templates.list.createFromProject', 'New from project'),
                   onSelect: () => setShowCreateDialog(true),
                 },
               ]}
               primary={
-                <Button id="add-template" onClick={() => setShowAddDialog(true)}>
-                  <Wand2 className="h-4 w-4 mr-2" />
-                  {t('templates.list.addTemplate', 'Add template')}
-                </Button>
+                <CreateButton id="add-template" onClick={() => setShowAddDialog(true)} label={t('templates.list.addTemplate', 'New template')} />
               }
             />
           }

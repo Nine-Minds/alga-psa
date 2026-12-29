@@ -81,7 +81,7 @@ import {
   tabToPanelParam,
   type AssetDrawerServerData,
 } from './AssetDetailDrawer.types';
-import { Monitor, Server, Smartphone, Printer, Network, Boxes, Clock, AlertTriangle, TrendingUp, MoreVertical, ChevronDown, RefreshCw, Settings2, Trash2, MapPin, CircleDot, UserPlus, LogIn, LogOut } from 'lucide-react';
+import { Monitor, Server, Smartphone, Printer, Network, Boxes, Clock, AlertTriangle, TrendingUp, Filter, MoreVertical, ChevronDown, RefreshCw, X, Settings2, Trash2, MapPin, CircleDot, UserPlus, LogIn, LogOut, Plus } from 'lucide-react';
 import { MAX_LABELS_PER_REQUEST } from '@alga-psa/types';
 import { LabelPrintDialog } from '@alga-psa/ui/components/labels/LabelPrintDialog';
 import {
@@ -1439,7 +1439,8 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
               id={`create-ticket-${record.asset_id}`}
               onSelect={() => setTicketDialogAsset(record)}
             >
-              {t('assetDashboardClient.actions.createTicket', { defaultValue: 'Create ticket' })}
+              <Plus className="h-4 w-4 mr-toolbar" />
+              {t('assetDashboardClient.actions.createTicket', { defaultValue: 'Add ticket' })}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

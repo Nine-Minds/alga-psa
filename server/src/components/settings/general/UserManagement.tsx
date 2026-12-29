@@ -71,6 +71,7 @@ import toast from 'react-hot-toast';
 import { handleError } from '@alga-psa/ui/lib/errorHandling';
 import { IUser, IRole, isLicensedUserType, isClientUserType } from '@alga-psa/types';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { FieldWarnings } from '@alga-psa/ui/components/FieldWarnings';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
@@ -1089,13 +1090,12 @@ const UserManagement = (): React.JSX.Element => {
       )}
       {!showNewUserForm && (
         <div className="flex flex-col items-start gap-help">
-          <Button
+          <CreateButton
             id={`create-new-${portalType}-user-btn`}
             onClick={() => setShowNewUserForm(true)}
             disabled={portalType === 'msp' && soloMspUserLimitReached}
-          >
-            {portalType === 'msp' ? t('users.actions.createNewUser') : t('users.actions.createNewClientUser')}
-          </Button>
+            label={portalType === 'msp' ? t('users.actions.createNewUser') : t('users.actions.createNewClientUser')}
+          />
           {portalType === 'msp' && soloMspUserLimitReached && (
             <span className="text-sm text-muted-foreground">
               {soloMspLimitMessage}

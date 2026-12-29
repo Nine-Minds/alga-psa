@@ -1511,7 +1511,7 @@
       },
       "setup": {
         "appRegistration": {
-          "addButton": "Voeg toepassingsregistrasie by",
+          "addButton": "Nuwe toepassingsregistrasie",
           "bindFailed": "Kon nie die gekose Microsoft-toepassing vir Entra stoor nie.",
           "emptyBody": "’n Direkte verbinding gebruik u eie Microsoft-toepassingsregistrasie. Registreer ’n toepassing vir veelvuldige huurders in u vennoothuurder, voeg die Entra-herleiding-URI by en verleen as administrateur toestemming vir ManagedTenants.Read.All en Directory.Read.All.",
           "label": "Microsoft-toepassingsregistrasie",
@@ -4122,7 +4122,7 @@
           "labelPlaceholder": "Byvoorbeeld: Acme se netwerkstruktuur",
           "keyField": "API-sleutel",
           "addKey": "Voeg sleutel by",
-          "addAnother": "Voeg nog ’n sleutel by",
+          "addAnother": "Voeg sleutel by",
           "cancel": "Kanselleer",
           "replaceKey": "Vervang sleutel",
           "replaceTitle": "Vervang sleutel: {{label}}",
@@ -4578,7 +4578,7 @@
       },
       "msp": {
         "actions": {
-          "add": "Voeg by",
+          "add": "Voeg domein by",
           "refresh": "Verfris",
           "request": "Versoek",
           "resetChallenge": "Stel verifikasie-uitdaging terug",

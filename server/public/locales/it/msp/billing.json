@@ -144,6 +144,7 @@
     "retryBucketBalances": "Ricarica i saldi dei pacchetti ore",
     "actions": {
       "addUsage": "Aggiungi utilizzo",
+      "newUsage": "Nuovo record di utilizzo",
       "updateUsage": "Aggiorna utilizzo",
       "edit": "Modifica",
       "delete": "Elimina"

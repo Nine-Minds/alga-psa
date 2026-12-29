@@ -2,7 +2,7 @@
   "management": {
     "title": "Richieste di servizio",
     "showArchivedWithCount": "Mostra archiviate ({{count}})",
-    "createBlank": "Crea vuota",
+    "createBlank": "Nuova richiesta di servizio",
     "startFromExample": "Parti da un esempio",
     "loading": "Caricamento delle richieste di servizio…",
     "columns": {
@@ -755,7 +755,7 @@
       "choiceLabel": "Scelta {{index}}",
       "newChoice": "Scelta {{index}}",
       "removeChoice": "Rimuovi questa scelta",
-      "addChoice": "Aggiungi una scelta",
+      "addChoice": "Aggiungi scelta",
       "checkTheAnswer": "Verifica la risposta",
       "checkHelp": {
         "default": "Lascia un campo vuoto per saltare quel controllo.",
@@ -795,7 +795,7 @@
         "at-most": "al massimo",
         "at-least": "almeno"
       },
-      "addVisibilityRule": "Aggiungi una condizione",
+      "addVisibilityRule": "Aggiungi condizione",
       "formSettings": {
         "title": "L'intero modulo",
         "description": "Come appare il modulo e cosa succede dopo l'invio.",

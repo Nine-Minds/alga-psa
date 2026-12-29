@@ -47,8 +47,7 @@
     "title": "Kundsida",
     "description": "Huvudsida för kundhantering med sökning, filter och kort- eller listvy över kunder",
     "searchPlaceholder": "Sök bland kunder, anteckningar, dokument och interaktioner",
-    "createClient": "Skapa kund",
-    "createClientShort": "+ Skapa kund",
+    "newClient": "Ny kund",
     "allClients": "Alla kunder",
     "activeClients": "Aktiva kunder",
     "inactiveClients": "Inaktiva kunder",
@@ -288,6 +287,7 @@
       "deleteForms": "Gruppen tas bort från följande formulär för tjänstebegäran:",
       "deleteFormNobody": "{{name}} (erbjuds inte längre till någon)",
       "create": "Skapa grupp",
+      "add": "Lägg till grupp",
       "edit": "Redigera",
       "delete": "Radera",
       "save": "Spara grupp",
@@ -599,7 +599,7 @@
       "unset": "inte angivet"
     },
     "service": {
-      "newTicket": "Nytt ärende",
+      "newTicket": "Lägg till ärende",
       "none": "Inga öppna ärenden.",
       "oldest": "äldsta öppna",
       "open": "öppna ärenden",
@@ -722,7 +722,6 @@
     "title": "Hantera kundplatser",
     "listTitle": "Platser",
     "addLocation": "Lägg till plats",
-    "addNewLocation": "Lägg till ny plats",
     "editLocation": "Redigera plats",
     "deleteLocation": "Radera plats",
     "emptyTitle": "Inga platser ännu",
@@ -943,7 +942,7 @@
     "addError": "Det gick inte att lägga till avtalet för kunden",
     "deactivateError": "Det gick inte att inaktivera avtalet",
     "updateError": "Det gick inte att uppdatera avtalet",
-    "createContract": "Skapa avtal",
+    "createContract": "Lägg till avtal",
     "quickAdd": "Lägg till snabbt",
     "billingProfile": "Faktureringsprofil",
     "billingProfileUnassigned": "Inte tilldelad",
@@ -1245,7 +1244,7 @@
   "clientTaxRates": {
     "title": "Kundens standardskattesats",
     "assignDefaultRate": "Tilldela standardskattesats",
-    "createNewRate": "Skapa ny skattesats",
+    "createNewRate": "Ny skattesats",
     "selectAssign": "Välj skattesats att tilldela",
     "selectChange": "Välj ny standardskattesats",
     "description": "Beskrivning:",
@@ -1424,7 +1423,6 @@
   },
   "contractLines": {
     "title": "Avtalsrader",
-    "addNewPlan": "Lägg till ny avtalsrad",
     "plan": "Avtalsrad",
     "category": "Kategori",
     "startDate": "Startdatum",
@@ -1442,7 +1440,7 @@
   },
   "serviceCatalog": {
     "title": "Tjänstekatalog",
-    "addNewService": "Lägg till ny tjänst",
+    "addNewService": "Ny tjänst",
     "serviceName": "Tjänstenamn",
     "category": "Kategori",
     "defaultRate": "Standardtaxa",
@@ -1870,6 +1868,7 @@
     },
     "feed": {
       "addInteraction": "Lägg till interaktion",
+      "newInteraction": "Ny interaktion",
       "allTypes": "Alla typer",
       "endDate": "Slutdatum",
       "searchPlaceholder": "Sök interaktioner",
@@ -2042,6 +2041,7 @@
       },
       "groups": {
         "newGroup": "Ny grupp",
+        "addGroup": "Lägg till grupp",
         "drawerTitle": "Tillgångsgrupp",
         "name": "Namn",
         "kind": "Typ",

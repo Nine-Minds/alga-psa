@@ -144,6 +144,7 @@
     "bucketHoursOverview": "Bucket hours overview",
     "actions": {
       "addUsage": "Add usage",
+      "newUsage": "New usage record",
       "updateUsage": "Update usage",
       "edit": "Edit",
       "delete": "Delete"

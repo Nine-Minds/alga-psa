@@ -1160,7 +1160,7 @@
       "setDefault": "Définir par défaut",
       "delete": "Supprimer",
       "openMenu": "Ouvrir le menu",
-      "create": "Créer une nouvelle mise en page"
+      "create": "Nouvelle mise en page"
     },
     "loading": "Chargement des modèles de facture",
     "values": {
@@ -1962,7 +1962,7 @@
         "defaultLabel": "Pièce jointe",
         "title": "Titre",
         "items": "Éléments",
-        "add": "Ajouter",
+        "add": "Ajouter une pièce jointe",
         "empty": "Aucune pièce jointe définie."
       },
       "media": {
@@ -3419,10 +3419,10 @@
       "pipeline": {
         "title": "Chaîne de transformation",
         "description": "Les opérations s’exécutent de haut en bas.",
-        "addFilter": "+ Filtre",
-        "addSort": "+ Tri",
-        "addGroup": "+ Groupe",
-        "addAggregate": "+ Agrégation",
+        "addFilter": "Ajouter un filtre",
+        "addSort": "Ajouter un tri",
+        "addGroup": "Ajouter un groupe",
+        "addAggregate": "Ajouter une agrégation",
         "empty": "Ajoutez des opérations pour créer la chaîne de transformation.",
         "moveUp": "Déplacer {{operation}} vers le haut",
         "moveDown": "Déplacer {{operation}} vers le bas",
@@ -3441,13 +3441,13 @@
         "sortKey": "Clé de tri {{index}}",
         "remove": "Retirer",
         "direction": "Sens",
-        "addSortKey": "+ Clé de tri",
+        "addSortKey": "Ajouter une clé de tri",
         "groupField": "Champ de regroupement",
         "groupLabel": "Libellé (facultatif)",
         "aggregation": "Agrégation {{index}}",
         "outputId": "ID de sortie",
         "operation": "Opération",
-        "addAggregation": "+ Agrégation"
+        "addAggregation": "Ajouter une agrégation"
       },
       "output": {
         "title": "Aperçu de la sortie",
@@ -3557,7 +3557,7 @@
       },
       "columns": {
         "title": "Colonnes du tableau",
-        "add": "+ Colonne",
+        "add": "Ajouter une colonne",
         "quickAdd": "Ajout rapide :",
         "newColumnHeader": "Nouvelle colonne",
         "empty": "Aucune colonne définie. Ajoutez au moins une colonne.",
@@ -3571,13 +3571,13 @@
         "type": "Type",
         "width": "Largeur",
         "stackedLines": "Lignes empilées",
-        "addLine": "+ Ligne",
+        "addLine": "Ajouter une ligne",
         "clearLines": "Ligne unique",
         "stackedLinesHint": "Chaque ligne non vide s’affiche sur sa propre ligne. Lorsque toutes les lignes sont vides, la clé de liaison de la colonne ci-dessus est affichée.",
         "removeLine": "Retirer la ligne {{index}}",
         "valueLabels": "Libellé des valeurs",
-        "addKnownValues": "+ Valeurs connues",
-        "addValueLabel": "+ Valeur",
+        "addKnownValues": "Ajouter des valeurs connues",
+        "addValueLabel": "Ajouter une valeur",
         "valueLabelsHint": "Choisissez les mots imprimés pour une valeur, par exemple true → Inclus. Un libellé vide n’imprime rien.",
         "valueLabelKey": "Valeur",
         "valueLabelKeyPlaceholder": "true",

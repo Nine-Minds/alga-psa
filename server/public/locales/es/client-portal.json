@@ -102,7 +102,7 @@
     },
     "notAvailable": "N/D",
     "detailsTitle": "Detalles del activo",
-    "createTicket": "Crear ticket",
+    "createTicket": "Agregar ticket",
     "createTicketForDevice": "Crear ticket para este dispositivo",
     "rowActionsLabel": "Acciones de fila",
     "loadFailed": "No se pudieron cargar los dispositivos"
@@ -310,7 +310,7 @@
     },
     "quickActions": {
       "title": "Acciones rápidas",
-      "createTicket": "Crear ticket",
+      "createTicket": "Nuevo ticket",
       "requestAppointment": "Solicitar cita",
       "viewLatestInvoice": "Ver la última factura",
       "newServiceRequest": "Nueva solicitud de servicio",
@@ -969,6 +969,7 @@
       "title": "Gestión de usuarios",
       "searchUsers": "Buscar usuarios",
       "addNewUser": "Agregar nuevo usuario",
+      "newUser": "Nuevo usuario",
       "addUser": "Agregar usuario",
       "editUser": "Editar usuario",
       "removeUser": "Eliminar usuario",

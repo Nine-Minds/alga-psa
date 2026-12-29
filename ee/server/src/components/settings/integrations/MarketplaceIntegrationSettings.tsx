@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'next/navigation';
 import type { TFunction } from 'i18next';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
@@ -18,7 +19,7 @@ import {
 } from '@alga-psa/ui/components/SettingsSection';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { CheckCircle2, Clock, Eye, Plus, RefreshCw, XCircle } from 'lucide-react';
+import { CheckCircle2, Clock, Eye, RefreshCw, XCircle } from 'lucide-react';
 import type {
   MarketplaceConnectionHealthView,
   MarketplaceProviderCapabilities,
@@ -847,17 +848,13 @@ const MarketplaceIntegrationSettings: React.FC = () => {
             {t('integrations.marketplace.actions.refresh', { defaultValue: 'Refresh' })}
           </Button>
           {canUpdate && providers.length > 0 && (
-            <Button
+            <CreateButton
               id="marketplace-add-connection-button"
               type="button"
               size="sm"
               onClick={openSetupDialog}
-            >
-              <Plus className="mr-1.5 h-4 w-4" />
-              {t('integrations.marketplace.actions.addConnection', {
-                defaultValue: 'Add connection',
-              })}
-            </Button>
+              label={t('integrations.marketplace.actions.addConnection', { defaultValue: 'Add connection' })}
+            />
           )}
         </SettingsRow>
       </SettingsSection>
@@ -1150,7 +1147,7 @@ const MarketplaceIntegrationSettings: React.FC = () => {
                 {canUpdate && (
                   <SettingsRow>
                     {provider && provider.streams.length > 0 && (
-                      <Button
+                      <CreateButton
                         id={`marketplace-add-source-${conn.connectionId}`}
                         type="button"
                         variant="outline"
@@ -1161,12 +1158,8 @@ const MarketplaceIntegrationSettings: React.FC = () => {
                           setNewSourceNamespace('');
                           setNewSourceStreamKey(provider.streams[0]?.streamKey ?? '');
                         }}
-                      >
-                        <Plus className="mr-1 h-3.5 w-3.5" />
-                        {t('integrations.marketplace.actions.addSource', {
-                          defaultValue: 'Add source',
-                        })}
-                      </Button>
+                        label={t('integrations.marketplace.actions.addSource', { defaultValue: 'Add source' })}
+                      />
                     )}
                     <Button
                       id={`marketplace-toggle-connection-${conn.connectionId}`}

@@ -982,7 +982,7 @@
   },
   "inboundRules": {
     "actions": {
-      "addRule": "Voeg reël by",
+      "addRule": "Nuwe reël",
       "aiClassify": "Klassifiseer met AI",
       "aiClassifyUpsell": "Vereis die AI Assistant-byvoeging",
       "extractAssign": "Wys kliënt op grond van onttrekte teks toe",

@@ -3,7 +3,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ColumnDefinition, IContact, IInteraction, IInteractionType } from '@alga-psa/types';
 import type { IUser } from '@shared/interfaces/user.interfaces';
-import { Plus } from 'lucide-react';
 import {
   getAllInteractionTypes,
   getInteractionStatuses,
@@ -14,6 +13,7 @@ import { searchClientsForPicker } from '@alga-psa/clients/actions/clientPickerAc
 import { useClientNames } from '@alga-psa/ui/hooks';
 import { useClientDrawer, useDrawer } from '@alga-psa/ui';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import ClientAvatar from '@alga-psa/ui/components/ClientAvatar';
 import ContactAvatar from '@alga-psa/ui/components/ContactAvatar';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
@@ -507,14 +507,11 @@ export default function OverallInteractionsFeed({
         <ListFilterToolbar
           controller={list}
           end={
-            <Button
+            <CreateButton
               id="overall-interactions-add"
-              className="shrink-0 gap-1.5"
               onClick={() => setIsQuickAddInteractionOpen(true)}
-            >
-              <Plus className="h-4 w-4" />
-              {t('interactions.feed.addInteraction', { defaultValue: 'Add interaction' })}
-            </Button>
+              label={t('interactions.feed.newInteraction', { defaultValue: 'New interaction' })}
+            />
           }
         />
       </div>

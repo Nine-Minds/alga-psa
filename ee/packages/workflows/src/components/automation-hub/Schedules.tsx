@@ -1,10 +1,11 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
-import { CalendarClock, Clock3, MoreVertical, Pause, Pencil, Play, Plus, Trash2 } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { CalendarClock, Clock3, MoreVertical, Pause, Pencil, Play, Trash2 } from 'lucide-react';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { ReflectionContainer } from '@alga-psa/ui/ui-reflection/ReflectionContainer';
-import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Badge, type BadgeVariant } from '@alga-psa/ui/components/Badge';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
@@ -500,10 +501,7 @@ export default function Schedules({
     >
       <ListPage className="h-full min-h-0">
         <PageHeaderActions>
-          <Button id="create-schedule-btn" onClick={openCreateDialog}>
-            <Plus className="mr-2 h-4 w-4" />
-            {t('schedules.actions.new', { defaultValue: 'New schedule' })}
-          </Button>
+          <CreateButton id="create-schedule-btn" onClick={openCreateDialog} label={t('schedules.actions.new', { defaultValue: 'New schedule' })} />
         </PageHeaderActions>
 
         <ListCard className="flex min-h-0 flex-col">

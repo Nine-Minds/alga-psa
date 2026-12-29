@@ -209,9 +209,9 @@ const eligibleLines = [
   },
 ];
 
-/** Opens the Add usage dialog and fills client + service so the form is submittable. */
+/** Opens the new usage dialog and fills client + service so the form is submittable. */
 async function openAndFillAddDialog() {
-  fireEvent.click(await screen.findByRole('button', { name: /Add usage/i }));
+  fireEvent.click(await screen.findByRole('button', { name: /New usage record/i }));
   await screen.findByRole('dialog');
   fireEvent.click(screen.getByTestId('pick-client'));
   fireEvent.click(screen.getByTestId('option-service-select-svc-1'));

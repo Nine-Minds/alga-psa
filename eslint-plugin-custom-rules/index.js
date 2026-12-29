@@ -4,6 +4,7 @@ import noLegacyExtImports from "./no-legacy-ext-imports.js";
 import migrationFilename from "./migration-filename.js";
 import noFeatureToFeatureImports from "./no-feature-to-feature-imports.js";
 import uiBackNav from "./ui-back-nav.js";
+import uiCreateButton from "./ui-create-button.js";
 import uiListSpacing from "./ui-list-spacing.js";
 import uiListFilter from "./ui-list-filter.js";
 import uiPageHeading from "./ui-page-heading.js";
@@ -19,6 +20,7 @@ export default {
     "no-feature-to-feature-imports": noFeatureToFeatureImports,
     "migration-filename": migrationFilename,
     "ui-back-nav": uiBackNav,
+    "ui-create-button": uiCreateButton,
     "ui-list-spacing": uiListSpacing,
     "ui-list-filter": uiListFilter,
     "ui-page-heading": uiPageHeading,

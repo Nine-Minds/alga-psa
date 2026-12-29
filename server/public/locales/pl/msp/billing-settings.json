@@ -342,7 +342,7 @@
         "editTitle": "Edytuj region podatkowy"
       },
       "actions": {
-        "add": "Dodaj region podatkowy",
+        "add": "Nowy region podatkowy",
         "edit": "Redagować",
         "activate": "Aktywować",
         "deactivate": "Dezaktywować"
@@ -690,7 +690,7 @@
       }
     },
     "actions": {
-      "add": "Dodaj kategorię usługi",
+      "add": "Nowa kategoria usługi",
       "importFromStandard": "Importuj z kategorii standardowych",
       "create": "Tworzyć",
       "update": "Aktualizacja"
@@ -759,7 +759,7 @@
       }
     },
     "actions": {
-      "add": "Dodaj typ niestandardowy",
+      "add": "Nowy rodzaj usługi",
       "importFromStandard": "Importuj ze standardowych typów usług",
       "close": "Zamknąć"
     },
@@ -876,7 +876,7 @@
     "actions": {
       "edit": "Redagować",
       "delete": "Usuwać",
-      "addCurrency": "+ Dodaj walutę",
+      "addCurrency": "Dodaj walutę",
       "remove": "Usunąć",
       "cancel": "Anuluj"
     },
@@ -946,7 +946,7 @@
     "loading": "Ładowanie produktów",
     "thisProduct": "ten produkt",
     "actions": {
-      "add": "Dodaj produkt",
+      "add": "Nowy produkt",
       "search": "Szukaj",
       "edit": "Redagować",
       "restore": "Przywrócić",
@@ -1026,8 +1026,8 @@
       "title": "Dodaj nową usługę"
     },
     "actions": {
-      "trigger": "Dodaj usługę",
-      "addCurrency": "+ Dodaj walutę",
+      "trigger": "Nowa usługa",
+      "addCurrency": "Dodaj walutę",
       "remove": "Usunąć",
       "cancel": "Anuluj",
       "save": "Zapisz usługę"
@@ -1117,7 +1117,7 @@
       "editTitle": "Edytuj produkt"
     },
     "actions": {
-      "addCurrency": "+ Dodaj walutę",
+      "addCurrency": "Dodaj walutę",
       "remove": "Usunąć",
       "cancel": "Anuluj",
       "create": "Tworzyć"
@@ -1833,7 +1833,7 @@
     },
     "actions": {
       "setDefault": "Ustaw domyślną",
-      "addRate": "Dodaj stawkę",
+      "addRate": "Nowa stawka kosztu",
       "addUserRate": "Dodaj stawkę użytkownika",
       "edit": "Edytuj",
       "delete": "Usuń",

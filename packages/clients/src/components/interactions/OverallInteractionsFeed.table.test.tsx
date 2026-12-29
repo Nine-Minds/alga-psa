@@ -305,11 +305,11 @@ describe('OverallInteractionsFeed table', () => {
     })));
   });
 
-  it('restores the Add interaction action and opens the standalone quick-add dialog', async () => {
+  it('restores the New interaction action and opens the standalone quick-add dialog', async () => {
     render(<OverallInteractionsFeed users={[]} contacts={[]} />);
     await screen.findByTestId('interaction-data-table');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Add interaction' }));
+    fireEvent.click(screen.getByRole('button', { name: 'New interaction' }));
 
     expect(screen.getByTestId('quick-add-interaction')).toBeTruthy();
   });

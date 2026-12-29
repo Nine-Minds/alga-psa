@@ -924,7 +924,8 @@
     "actions": {
       "addComponent": "⟦Ȧḓḓ ƈȯḿƥȯƞḗƞŧ⟧",
       "createKit": "⟦Ƈřḗȧŧḗ ķīŧ⟧",
-      "createSalesOrder": "⟦Ƈřḗȧŧḗ şȧŀḗş ȯřḓḗř⟧",
+      "newKit": "⟦Ƞḗẇ ķīŧ⟧",
+      "createSalesOrder": "⟦Ƞḗẇ şȧŀḗş ȯřḓḗř⟧",
       "productSettings": "⟦Ȯƥḗƞ ƥřȯḓŭƈŧ şḗŧŧīƞɠş⟧",
       "updateQuantity": "⟦Ŭƥḓȧŧḗ ʠŭȧƞŧīŧẏ⟧",
       "viewSalesOrders": "⟦Ṽīḗẇ şȧŀḗş ȯřḓḗřş⟧"
@@ -1119,6 +1120,7 @@
   },
   "locations": {
     "addLocation": "⟦Ȧḓḓ ŀȯƈȧŧīȯƞ⟧",
+    "newLocation": "⟦Ƞḗẇ ŀȯƈȧŧīȯƞ⟧",
     "addressLabel": "⟦Ȧḓḓřḗşş (ȯƥŧīȯƞȧŀ)⟧",
     "assignedPlaceholder": "⟦Ẇħȯşḗ ŀȯƈȧŧīȯƞ īş ŧħīş?⟧",
     "cityPlaceholder": "⟦Ƈīŧẏ⟧",
@@ -1268,6 +1270,7 @@
       "submit": "⟦Şŭƀḿīŧ⟧"
     },
     "addPurchaseOrder": "⟦Ȧḓḓ ƥŭřƈħȧşḗ ȯřḓḗř⟧",
+    "newPurchaseOrder": "⟦Ƞḗẇ ƥŭřƈħȧşḗ ȯřḓḗř⟧",
     "allVendors": "⟦Ȧŀŀ ṽḗƞḓȯřş⟧",
     "amountOnOrder": "⟦{{amount}} ȯƞ ȯřḓḗř⟧",
     "mixedCurrencyOnOrder": "⟦{{count}} ƥŭřƈħȧşḗ ȯřḓḗřş ȯƞ ȯřḓḗř ȧƈřȯşş ḿŭŀŧīƥŀḗ ƈŭřřḗƞƈīḗş⟧",
@@ -1554,7 +1557,7 @@
       "confirmShipment": "⟦Ƈȯƞƒīřḿ şħīƥḿḗƞŧ⟧",
       "confirming": "⟦Ƈȯƞƒīřḿīƞɠ…⟧",
       "createBackorderPo": "⟦Ƈřḗȧŧḗ ḓřȧƒŧ ƤȮ ƒȯř ƀȧƈķȯřḓḗř⟧",
-      "createDropShipPo": "⟦Ƈřḗȧŧḗ ḓřȯƥ-şħīƥ ƤȮ⟧",
+      "createDropShipPo": "⟦Ȧḓḓ ḓřȯƥ-şħīƥ ƤȮ⟧",
       "createPo": "⟦Ƈřḗȧŧḗ ƤȮ⟧",
       "creating": "⟦Ƈřḗȧŧīƞɠ…⟧",
       "document": "⟦Ḓȯƈŭḿḗƞŧ⟧",
@@ -1572,6 +1575,7 @@
       "printLabel": "⟦Ƥřīƞŧ ŀȧƀḗŀ⟧"
     },
     "addSalesOrder": "⟦Ȧḓḓ şȧŀḗş ȯřḓḗř⟧",
+    "newSalesOrder": "⟦Ƞḗẇ şȧŀḗş ȯřḓḗř⟧",
     "allocationMode": {
       "hard": "⟦Ħȧřḓ⟧",
       "soft": "⟦Şȯƒŧ⟧"
@@ -2041,7 +2045,7 @@
       "open": "⟦Ȯƥḗƞ⟧",
       "void": "⟦Ṽȯīḓ⟧"
     },
-    "addBill": "⟦Ȧḓḓ ƀīŀŀ⟧",
+    "addBill": "⟦Ƞḗẇ ƀīŀŀ⟧",
     "allStatuses": "⟦Ȧŀŀ şŧȧŧŭşḗş⟧",
     "billCreated": "⟦Ɓīŀŀ ƈřḗȧŧḗḓ (ḓřȧƒŧ).⟧",
     "billLoadError": "⟦Ƈȯŭŀḓƞ'ŧ ŀȯȧḓ ŧħḗ ƀīŀŀ.⟧",
@@ -2139,6 +2143,7 @@
   },
   "vendors": {
     "addVendor": "⟦Ȧḓḓ ṽḗƞḓȯř⟧",
+    "newVendor": "⟦Ƞḗẇ ṽḗƞḓȯř⟧",
     "columns": {
       "contact": "⟦Ƈȯƞŧȧƈŧ⟧",
       "email": "⟦Ḗḿȧīŀ⟧",

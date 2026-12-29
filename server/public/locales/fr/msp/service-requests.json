@@ -2,7 +2,7 @@
   "management": {
     "title": "Demandes de service",
     "showArchivedWithCount": "Afficher les archivées ({{count}})",
-    "createBlank": "Créer un modèle vierge",
+    "createBlank": "Nouvelle demande de service",
     "startFromExample": "Commencer à partir d'un exemple",
     "loading": "Chargement des demandes de service…",
     "columns": {

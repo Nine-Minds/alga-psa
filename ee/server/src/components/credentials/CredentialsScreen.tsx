@@ -18,6 +18,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
@@ -35,7 +36,6 @@ import {
   Trash2,
   Unlink,
   Pencil,
-  Plus,
   Users,
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
@@ -310,7 +310,7 @@ export function CredentialsScreen({
   // An entity embed's scope already fixes the client and its list is a handful of
   // associated rows, so it has no heading, search or filters.
   const newButton = readOnly ? null : (
-    <Button
+    <CreateButton
       id="credentials-screen-new"
       onClick={() => {
         setEditing(null);
@@ -320,10 +320,8 @@ export function CredentialsScreen({
           setFormOpen(true);
         }
       }}
-    >
-      <Plus className="mr-2 h-4 w-4" />
-      {t('credentials.screen.newPassword')}
-    </Button>
+      label={t('credentials.screen.newPassword')}
+    />
   );
   const pageActions = (
     <ListPageActions

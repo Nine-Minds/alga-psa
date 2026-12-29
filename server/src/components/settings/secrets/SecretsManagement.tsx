@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import type { ColumnDefinition } from '@alga-psa/types';
 import {
@@ -18,7 +19,7 @@ import {
   isActionMessageError,
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
-import { Plus, Trash2, Edit, Key, AlertTriangle } from 'lucide-react';
+import { Trash2, Edit, Key, AlertTriangle } from 'lucide-react';
 import SecretDialog from './SecretDialog';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
@@ -202,14 +203,12 @@ export default function SecretsManagement() {
       title={t('secrets.list.title')}
       subtitle={t('secrets.list.description')}
       actions={(
-        <Button
+        <CreateButton
           id="create-secret-button"
           onClick={handleCreate}
           disabled={!storagePosture.writable || permissionDenied}
-        >
-          <Plus className="h-4 w-4 mr-2" />
-          {t('secrets.list.createSecret')}
-        </Button>
+          label={t('secrets.list.createSecret')}
+        />
       )}
     >
       <div className="space-y-head">

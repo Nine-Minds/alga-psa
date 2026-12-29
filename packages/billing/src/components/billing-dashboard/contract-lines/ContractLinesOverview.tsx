@@ -4,7 +4,8 @@ import React, { useState, useEffect } from 'react';
 import { toast } from 'react-hot-toast'; // Import toast
 import { getErrorMessage, handleError, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { Button } from '@alga-psa/ui/components/Button';
-import { MoreVertical, Plus } from 'lucide-react';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
+import { MoreVertical } from 'lucide-react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import {
   DropdownMenu,
@@ -214,10 +215,7 @@ const ContractLinesOverview: React.FC = () => {
           editingPlan={editingPlan}
           onClose={() => setEditingPlan(null)}
           triggerButton={
-            <Button id='add-contract-line-button'>
-              <Plus className="h-4 w-4 mr-2" />
-              {t('overview.actions.addContractLinePreset', { defaultValue: 'Add contract line preset' })}
-            </Button>
+            <CreateButton id='add-contract-line-button' label={t('overview.actions.addContractLinePreset', { defaultValue: 'New contract line preset' })} />
           }
           allServiceTypes={allServiceTypes} // Pass the fetched service types
         />

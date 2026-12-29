@@ -47,8 +47,7 @@
     "title": "Pagina clienti",
     "description": "Pagina di gestione dei clienti principali con ricerca, filtri e visualizzazione griglia/elenco dei clienti",
     "searchPlaceholder": "Cerca clienti, note, documenti e interazioni",
-    "createClient": "Crea cliente",
-    "createClientShort": "+ Crea cliente",
+    "newClient": "Nuovo cliente",
     "allClients": "Tutti i clienti",
     "activeClients": "Clienti attivi",
     "inactiveClients": "Clienti inattivi",
@@ -288,6 +287,7 @@
       "deleteForms": "Il gruppo viene rimosso da questi moduli di richiesta di servizio:",
       "deleteFormNobody": "{{name}} (non è più proposto a nessuno)",
       "create": "Crea gruppo",
+      "add": "Aggiungi gruppo",
       "edit": "Modifica",
       "delete": "Elimina",
       "save": "Salva gruppo",
@@ -599,7 +599,7 @@
       "unset": "non impostato"
     },
     "service": {
-      "newTicket": "Nuovo ticket",
+      "newTicket": "Aggiungi ticket",
       "none": "Nessun ticket aperto.",
       "oldest": "più vecchio aperto",
       "open": "ticket aperti",
@@ -722,7 +722,6 @@
     "title": "Responsabile delle sedi dei clienti",
     "listTitle": "Posizioni",
     "addLocation": "Aggiungi posizione",
-    "addNewLocation": "Aggiungi nuova posizione",
     "editLocation": "Modifica posizione",
     "deleteLocation": "Elimina posizione",
     "emptyTitle": "Nessuna posizione ancora",
@@ -943,7 +942,7 @@
     "addError": "Impossibile aggiungere il contratto al cliente",
     "deactivateError": "Impossibile disattivare il contratto",
     "updateError": "Impossibile aggiornare il contratto",
-    "createContract": "Crea contratto",
+    "createContract": "Aggiungi contratto",
     "quickAdd": "Aggiunta rapida",
     "billingProfile": "Profilo di fatturazione",
     "billingProfileUnassigned": "Non assegnato",
@@ -1245,7 +1244,7 @@
   "clientTaxRates": {
     "title": "Aliquota fiscale predefinita per il cliente",
     "assignDefaultRate": "Assegna tasso predefinito",
-    "createNewRate": "Crea nuova aliquota fiscale",
+    "createNewRate": "Nuova aliquota fiscale",
     "selectAssign": "Seleziona l'aliquota fiscale da assegnare",
     "selectChange": "Seleziona nuova tariffa predefinita",
     "description": "Descrizione:",
@@ -1424,7 +1423,6 @@
   },
   "contractLines": {
     "title": "Righe contratto",
-    "addNewPlan": "Aggiungi nuovo piano",
     "plan": "Piano",
     "category": "Categoria",
     "startDate": "Data di inizio",
@@ -1442,7 +1440,7 @@
   },
   "serviceCatalog": {
     "title": "Catalogo dei servizi",
-    "addNewService": "Aggiungi nuovo servizio",
+    "addNewService": "Nuovo servizio",
     "serviceName": "Nome del servizio",
     "category": "Categoria",
     "defaultRate": "Tasso predefinito",
@@ -1829,6 +1827,7 @@
     },
     "feed": {
       "addInteraction": "Aggiungi interazione",
+      "newInteraction": "Nuova interazione",
       "allTypes": "Tutti i tipi",
       "endDate": "Data di fine",
       "searchPlaceholder": "Cerca interazioni",
@@ -2001,6 +2000,7 @@
       },
       "groups": {
         "newGroup": "Nuovo gruppo",
+        "addGroup": "Aggiungi gruppo",
         "drawerTitle": "Gruppo di asset",
         "name": "Nome",
         "kind": "Tipo",

@@ -144,6 +144,7 @@
     "retryBucketBalances": "Recarregar saldos dos pacotes de horas",
     "actions": {
       "addUsage": "Adicionar uso",
+      "newUsage": "Novo registro de uso",
       "updateUsage": "Atualizar uso",
       "edit": "Editar",
       "delete": "Excluir"

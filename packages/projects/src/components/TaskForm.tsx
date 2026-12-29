@@ -39,12 +39,13 @@ import { QuickAddTagPicker, TagManager } from '@alga-psa/tags/components';
 import type { PendingTag } from '@alga-psa/types';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { TextEditor } from '@alga-psa/ui/editor';
 import type { BlockNoteEditor } from '@blocknote/core';
 import { PartialBlock } from '@blocknote/core';
-import { ListChecks, Pencil, Plus, Trash2, Clock, Ticket, GripVertical } from 'lucide-react';
+import { ListChecks, Pencil, Plus, Trash2, Ticket, GripVertical } from 'lucide-react';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import UserAndTeamPicker from '@alga-psa/ui/components/UserAndTeamPicker';
 import MultiUserAndTeamPicker from '@alga-psa/ui/components/MultiUserAndTeamPicker';
@@ -1951,16 +1952,13 @@ export default function TaskForm({
   };
 
   const addTimeEntryButton = mode === 'edit' && !sharedMode && (
-    <Button
+    <CreateButton
       id='add-time-entry-button'
-      type="button"
       variant="soft"
       onClick={handleAddTimeEntry}
       disabled={isSubmitting || !task?.task_id}
-    >
-      <Clock className="h-4 w-4 mr-2" />
-      {taskFormT('addTimeEntry', 'Add time entry')}
-    </Button>
+      label={taskFormT('addTimeEntry', 'Add time entry')}
+    />
   );
 
   // Action buttons used in both dialog footer and drawer inline
@@ -2495,19 +2493,18 @@ export default function TaskForm({
             <div className="flex items-center gap-2 mb-2">
               <ListChecks className="h-5 w-5 text-gray-500" />
               <h3 className='font-semibold'>{taskFormT('checklistTitle', 'Checklist')}</h3>
-              <Button
+              <CreateButton
                 id="add-checklist-item-header"
-                type="button"
                 variant="soft"
                 size="sm"
+                collapse="always"
                 onClick={() => {
                   const newId = addChecklistItem();
                   setEditingChecklistItemId(newId);
                   setIsEditingChecklist(true);
                 }}
-              >
-                <Plus className="h-4 w-4" />
-              </Button>
+                label={taskFormT('addChecklistItem', 'Add checklist item')}
+              />
             </div>
 
                 <div className="flex flex-col space-y-2">

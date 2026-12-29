@@ -2,7 +2,7 @@
   "management": {
     "title": "Solicitudes de servicio",
     "showArchivedWithCount": "Mostrar archivadas ({{count}})",
-    "createBlank": "Crear en blanco",
+    "createBlank": "Nueva solicitud de servicio",
     "startFromExample": "Empezar desde un ejemplo",
     "loading": "Cargando solicitudes de servicio…",
     "columns": {
@@ -428,7 +428,7 @@
       "loading": "Cargando asignación…",
       "noQuestions": "Añada campos al formulario antes de asignar respuestas.",
       "noRules": "Todavía no hay reglas de asignación.",
-      "addRule": "Añadir regla",
+      "addRule": "Agregar regla",
       "editRule": "Editar",
       "removeRule": "Quitar",
       "actionsFor": "Acciones para {{question}}",
@@ -755,7 +755,7 @@
       "choiceLabel": "Opción {{index}}",
       "newChoice": "Opción {{index}}",
       "removeChoice": "Quitar esta opción",
-      "addChoice": "Añadir una opción",
+      "addChoice": "Agregar opción",
       "checkTheAnswer": "Comprobar la respuesta",
       "checkHelp": {
         "default": "Deje una casilla vacía para omitir esa comprobación.",
@@ -795,7 +795,7 @@
         "at-most": "como máximo",
         "at-least": "como mínimo"
       },
-      "addVisibilityRule": "Añadir una condición",
+      "addVisibilityRule": "Agregar condición",
       "formSettings": {
         "title": "Todo el formulario",
         "description": "Aspecto del formulario y qué ocurre tras enviarlo.",

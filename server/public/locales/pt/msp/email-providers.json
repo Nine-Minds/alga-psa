@@ -982,7 +982,7 @@
   },
   "inboundRules": {
     "actions": {
-      "addRule": "Adicionar regra",
+      "addRule": "Nova regra",
       "aiClassify": "Classifique com IA",
       "aiClassifyUpsell": "Requer o complemento IA Assistant",
       "extractAssign": "Atribuir cliente do texto extraído",

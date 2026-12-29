@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { EmptyState } from '@alga-psa/ui/components/EmptyState';
 import { getErrorMessage } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -79,9 +80,7 @@ export default function ClientContactGroupsTab({ clientId }: { clientId: string 
   };
 
   const createButton = canManage ? (
-    <Button id="client-contact-groups-create-button" onClick={() => setForm({})}>
-      {t('clientDetails.contactGroups.create')}
-    </Button>
+    <CreateButton id="client-contact-groups-create-button" onClick={() => setForm({})} label={t('clientDetails.contactGroups.add')} />
   ) : null;
 
   return (

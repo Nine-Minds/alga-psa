@@ -144,6 +144,7 @@
     "retryBucketBalances": "Reststunden erneut laden",
     "actions": {
       "addUsage": "Nutzung hinzufügen",
+      "newUsage": "Neuer Nutzungsdatensatz",
       "updateUsage": "Nutzung aktualisieren",
       "edit": "Bearbeiten",
       "delete": "Löschen"

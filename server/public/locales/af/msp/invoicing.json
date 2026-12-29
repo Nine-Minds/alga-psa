@@ -1160,7 +1160,7 @@
       "setDefault": "Stel as verstek in",
       "delete": "Skrap",
       "openMenu": "Maak kieslys oop",
-      "create": "Skep nuwe uitleg"
+      "create": "Nuwe uitleg"
     },
     "loading": "Faktuuruitlegte word gelaai",
     "values": {
@@ -1962,7 +1962,7 @@
         "defaultLabel": "Aanhegsel",
         "title": "Titel",
         "items": "Items",
-        "add": "Voeg by",
+        "add": "Voeg aanhegsel by",
         "empty": "Geen aanhegsels gedefinieer nie."
       },
       "media": {
@@ -3419,10 +3419,10 @@
       "pipeline": {
         "title": "Transformasiepyplyn",
         "description": "Bewerkings word van bo na onder uitgevoer.",
-        "addFilter": "+ Filtreer",
-        "addSort": "+ Sorteer",
-        "addGroup": "+ Groepeer",
-        "addAggregate": "+ Aggregeer",
+        "addFilter": "Voeg filter by",
+        "addSort": "Voeg sortering by",
+        "addGroup": "Voeg groep by",
+        "addAggregate": "Voeg aggregasie by",
         "empty": "Voeg bewerkings by om die transformasiepyplyn te bou.",
         "moveUp": "Skuif {{operation}} op",
         "moveDown": "Skuif {{operation}} af",
@@ -3441,13 +3441,13 @@
         "sortKey": "Sorteersleutel {{index}}",
         "remove": "Verwyder",
         "direction": "Rigting",
-        "addSortKey": "+ Sorteersleutel",
+        "addSortKey": "Voeg sorteersleutel by",
         "groupField": "Groeperingsveld",
         "groupLabel": "Etiket (opsioneel)",
         "aggregation": "Aggregasie {{index}}",
         "outputId": "Uitvoer-ID",
         "operation": "Bewerking",
-        "addAggregation": "+ Aggregasie"
+        "addAggregation": "Voeg aggregasie by"
       },
       "output": {
         "title": "Uitvoervoorskou",
@@ -3557,7 +3557,7 @@
       },
       "columns": {
         "title": "Tabelkolomme",
-        "add": "+ Kolom",
+        "add": "Voeg kolom by",
         "quickAdd": "Voeg vinnig by:",
         "newColumnHeader": "Nuwe kolom",
         "empty": "Geen kolomme is gedefinieer nie. Voeg minstens een kolom by.",
@@ -3571,13 +3571,13 @@
         "type": "Tipe",
         "width": "Breedte",
         "stackedLines": "Reëls onder mekaar",
-        "addLine": "+ Reël",
+        "addLine": "Voeg reël by",
         "clearLines": "Een reël",
         "stackedLinesHint": "Elke reël met inhoud verskyn in sy eie ry. As al die reëls leeg is, word die kolom se bindingsleutel hierbo vertoon.",
         "removeLine": "Verwyder reël {{index}}",
         "valueLabels": "Bewoording van waardes",
-        "addKnownValues": "+ Bekende waardes",
-        "addValueLabel": "+ Waarde",
+        "addKnownValues": "Voeg bekende waardes by",
+        "addValueLabel": "Voeg waarde by",
         "valueLabelsHint": "Kies die woorde wat vir ’n waarde gedruk word, byvoorbeeld true → Ingesluit. As die etiket leeg is, word niks gedruk nie.",
         "valueLabelKey": "Waarde",
         "valueLabelKeyPlaceholder": "true",

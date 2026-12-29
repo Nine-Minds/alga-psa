@@ -5,6 +5,7 @@ import React, { useMemo } from 'react';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { ReflectionContainer } from '@alga-psa/ui/ui-reflection/ReflectionContainer';
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
@@ -15,7 +16,7 @@ import { productUnitMarginCents } from '../../../../lib/productUnitMargin';
 import { ServiceCatalogPicker, ServiceCatalogPickerItem } from '../ServiceCatalogPicker';
 import type { ContractWizardData } from '../ContractWizard';
 import { BillingTimingField } from '../BillingTimingField';
-import { Plus, X, Package } from 'lucide-react';
+import { X, Package } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 interface ProductsStepProps {
@@ -278,16 +279,13 @@ export function ProductsStep({ data, updateData }: ProductsStepProps) {
             );
           })}
 
-          <Button
+          <CreateButton
             id="add-product"
             type="button"
             variant="outline"
             onClick={handleAddProduct}
-            className="flex items-center gap-2"
-          >
-            <Plus className="h-4 w-4" />
-            {t('wizardProducts.actions.addProduct', { defaultValue: 'Add product' })}
-          </Button>
+            label={t('wizardProducts.actions.addProduct', { defaultValue: 'Add product' })}
+          />
 
           {data.product_services.length > 0 ? (
             <div className="space-y-2">

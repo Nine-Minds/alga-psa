@@ -4,6 +4,7 @@ import type { DeletionValidationResult, IClient } from '@alga-psa/types';
 import { formatPhoneForDisplay, formatPhoneLabel } from '@alga-psa/validation';
 import { ITag } from '@alga-psa/types';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { BulkActionBar } from '@alga-psa/ui/components/BulkActionBar';
 import {
   ListPage,
@@ -1467,12 +1468,11 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
                 </>
               }
               primary={
-                <Button
+                <CreateButton
                   id="create-client-button"
                   onClick={openCreateClient}
-                >
-                  {t('clientsPage.createClientShort', { defaultValue: '+ Create client' })}
-                </Button>
+                  label={t('clientsPage.newClient', { defaultValue: 'New client' })}
+                />
               }
             />
           }

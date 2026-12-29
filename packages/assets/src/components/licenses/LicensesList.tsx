@@ -3,9 +3,10 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import useSWR, { useSWRConfig } from 'swr';
 import { toast } from 'react-hot-toast';
-import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { Pencil, Trash2 } from 'lucide-react';
 import type { ColumnDefinition, SoftwareLicenseView } from '@alga-psa/types';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import {
@@ -173,10 +174,7 @@ export function LicensesList() {
       <ListPageHeading
         title={t('licenses.title', { defaultValue: 'Licenses' })}
         actions={canCreate ? (
-          <Button id="licenses-create-button" onClick={openCreate}>
-            <Plus className="mr-2 h-4 w-4" />
-            {t('licenses.actions.create', { defaultValue: 'Create license' })}
-          </Button>
+          <CreateButton id="licenses-create-button" onClick={openCreate} label={t('licenses.actions.create', { defaultValue: 'New license' })} />
         ) : null}
       />
 

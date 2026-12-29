@@ -342,7 +342,7 @@
         "editTitle": "Belastingregio bewerken"
       },
       "actions": {
-        "add": "Belastingregio toevoegen",
+        "add": "Nieuwe belastingregio",
         "edit": "Bewerking",
         "activate": "Activeren",
         "deactivate": "Deactiveren"
@@ -690,7 +690,7 @@
       }
     },
     "actions": {
-      "add": "Servicecategorie toevoegen",
+      "add": "Nieuwe servicecategorie",
       "importFromStandard": "Importeren uit standaardcategorieën",
       "create": "Creëren",
       "update": "Bijwerken"
@@ -759,7 +759,7 @@
       }
     },
     "actions": {
-      "add": "Aangepast type toevoegen",
+      "add": "Nieuw servicetype",
       "importFromStandard": "Importeren uit standaard servicetypen",
       "close": "Dichtbij"
     },
@@ -874,7 +874,7 @@
     "actions": {
       "edit": "Bewerking",
       "delete": "Verwijderen",
-      "addCurrency": "+ Valuta toevoegen",
+      "addCurrency": "Valuta toevoegen",
       "remove": "Verwijderen",
       "cancel": "Annuleren"
     },
@@ -944,7 +944,7 @@
     "loading": "Producten laden",
     "thisProduct": "dit product",
     "actions": {
-      "add": "Product toevoegen",
+      "add": "Nieuw product",
       "search": "Zoekopdracht",
       "edit": "Bewerking",
       "restore": "Herstellen",
@@ -1024,8 +1024,8 @@
       "title": "Nieuwe dienst toevoegen"
     },
     "actions": {
-      "trigger": "Dienst toevoegen",
-      "addCurrency": "+ Valuta toevoegen",
+      "trigger": "Nieuwe dienst",
+      "addCurrency": "Valuta toevoegen",
       "remove": "Verwijderen",
       "cancel": "Annuleren",
       "save": "Dienst opslaan"
@@ -1115,7 +1115,7 @@
       "editTitle": "Product bewerken"
     },
     "actions": {
-      "addCurrency": "+ Valuta toevoegen",
+      "addCurrency": "Valuta toevoegen",
       "remove": "Verwijderen",
       "cancel": "Annuleren",
       "create": "Creëren"
@@ -1825,7 +1825,7 @@
     },
     "actions": {
       "setDefault": "Standaard instellen",
-      "addRate": "Tarief toevoegen",
+      "addRate": "Nieuw kostentarief",
       "addUserRate": "Gebruikerstarief toevoegen",
       "edit": "Bewerken",
       "delete": "Verwijderen",

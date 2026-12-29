@@ -459,6 +459,59 @@ describe("Contract simulator – migrated-schema integration", () => {
     }
   });
 
+  it("simulates per-unit template services as quantity x unit rate beside the bundle price", async () => {
+    const { templateId, fixedLineId } = await seedCustomerShapedTemplate(context, fixture);
+    const now = new Date().toISOString();
+    const addUnitService = async (quantity: number, baseRate: number | null) => {
+      const serviceId = await createTestService(context, {
+        service_name: `Template seat ${uuidv4()}`,
+        billing_method: "fixed",
+        default_rate: 20_000,
+      });
+      const shared = { tenant: context.tenantId, created_at: now, updated_at: now };
+      const configId = uuidv4();
+      await context.db("contract_template_line_services").insert({
+        ...shared,
+        template_line_id: fixedLineId,
+        service_id: serviceId,
+        quantity,
+      });
+      await context.db("contract_template_line_service_configuration").insert({
+        ...shared,
+        config_id: configId,
+        template_line_id: fixedLineId,
+        service_id: serviceId,
+        configuration_type: "Fixed",
+        quantity,
+      });
+      await context.db("contract_template_line_service_fixed_config").insert({
+        ...shared,
+        config_id: configId,
+        base_rate: baseRate,
+        pricing_basis: "unit",
+      });
+      return serviceId;
+    };
+    const rated = await addUnitService(20, 10_000);
+    const catalogPriced = await addUnitService(2, null);
+
+    const scenario = await snapshotContractToScenario(context.db, context.tenantId, {
+      contractId: templateId,
+      clientContractId: null,
+      forceProfile: true,
+    });
+    scenario.horizon = { start_date: "2025-05-15T00:00:00Z", period_count: 1 };
+    const result = await simulateContractScenario(context.db, context.tenantId, scenario);
+
+    const amount = (serviceId: string) =>
+      result.periods[0].lines
+        .filter((line) => line.service_id === serviceId)
+        .reduce((sum, line) => sum + line.net_amount, 0);
+    expect(amount(rated)).toBe(200_000);
+    expect(amount(catalogPriced)).toBe(40_000);
+    expect(amount(fixture.services.fixed)).toBe(30_000);
+  });
+
   it("simulates a pool carried only in contract_template_line_buckets (10h pool, 14h assumed => 4 overage hours, no plain hourly)", async () => {
     const { templateId, hourlyLineId, hourlyServices } =
       await seedCustomerShapedTemplate(context, fixture);

@@ -398,7 +398,7 @@
       "all": "Regels"
     },
     "actions": {
-      "addCharge": "Voeg kosten toe",
+      "addCharge": "Kosten toevoegen",
       "addDiscount": "Korting toevoegen",
       "generate": "Factuur genereren",
       "processing": "Verwerken...",
@@ -1160,7 +1160,7 @@
       "setDefault": "Instellen als standaard",
       "delete": "Verwijderen",
       "openMenu": "Menu openen",
-      "create": "Maak een nieuwe lay-out"
+      "create": "Nieuwe lay-out"
     },
     "loading": "Factuurlay-outs laden",
     "values": {
@@ -1962,7 +1962,7 @@
         "defaultLabel": "Bijlage",
         "title": "Titel",
         "items": "Items",
-        "add": "Toevoegen",
+        "add": "Bijlage toevoegen",
         "empty": "Geen bijlagen gedefinieerd."
       },
       "media": {
@@ -3419,10 +3419,10 @@
       "pipeline": {
         "title": "Transformatieketen",
         "description": "Bewerkingen worden van boven naar beneden uitgevoerd.",
-        "addFilter": "+ Filter toevoegen",
-        "addSort": "+ Sortering",
-        "addGroup": "+ Groep",
-        "addAggregate": "+ Aggregatie",
+        "addFilter": "Filter toevoegen",
+        "addSort": "Sortering toevoegen",
+        "addGroup": "Groep toevoegen",
+        "addAggregate": "Aggregatie toevoegen",
         "empty": "Voeg bewerkingen toe om de transformatieketen op te bouwen.",
         "moveUp": "{{operation}} omhoog verplaatsen",
         "moveDown": "{{operation}} omlaag verplaatsen",
@@ -3441,13 +3441,13 @@
         "sortKey": "Sorteersleutel {{index}}",
         "remove": "Verwijderen",
         "direction": "Richting",
-        "addSortKey": "+ Sorteersleutel",
+        "addSortKey": "Sorteersleutel toevoegen",
         "groupField": "Groeperingsveld",
         "groupLabel": "Label (optioneel)",
         "aggregation": "Aggregatie {{index}}",
         "outputId": "Uitvoer-ID",
         "operation": "Bewerking",
-        "addAggregation": "+ Aggregatie toevoegen"
+        "addAggregation": "Aggregatie toevoegen"
       },
       "output": {
         "title": "Uitvoervoorbeeld",
@@ -3557,7 +3557,7 @@
       },
       "columns": {
         "title": "Tabelkolommen",
-        "add": "+ Kolom",
+        "add": "Kolom toevoegen",
         "quickAdd": "Snel toevoegen:",
         "newColumnHeader": "Nieuwe kolom",
         "empty": "Er zijn geen kolommen gedefinieerd. Voeg ten minste één kolom toe.",
@@ -3571,13 +3571,13 @@
         "type": "Type",
         "width": "Breedte",
         "stackedLines": "Gestapelde regels",
-        "addLine": "+ Regel",
+        "addLine": "Regel toevoegen",
         "clearLines": "Enkele regel",
         "stackedLinesHint": "Elke niet-lege regel wordt op een eigen rij weergegeven. Wanneer alle regels leeg zijn, wordt de hierboven vermelde bindingssleutel van de kolom weergegeven.",
         "removeLine": "Regel {{index}} verwijderen",
         "valueLabels": "Tekst voor waarden",
-        "addKnownValues": "+ Bekende waarden",
-        "addValueLabel": "+ Waarde",
+        "addKnownValues": "Bekende waarden toevoegen",
+        "addValueLabel": "Waarde toevoegen",
         "valueLabelsHint": "Kies de woorden die voor een waarde worden afgedrukt, bijvoorbeeld true → Inbegrepen. Een leeg label drukt niets af.",
         "valueLabelKey": "Waarde",
         "valueLabelKeyPlaceholder": "true",

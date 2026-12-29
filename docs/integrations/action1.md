@@ -25,7 +25,7 @@ endpoint data belongs in this repository or its fixtures.
   provider, and settings return only whether each is present.
 - Organization discovery with explicit client mapping. Discovery never creates
   a client and never enables sync, and rediscovery refreshes names while
-  keeping existing mappings. The shared client picker offers **Add new client**
+  keeping existing mappings. The shared client picker offers **New client**
   for an unmapped organization, pre-filled with the organization's name. The
   settings routes mount no quick-add provider, so the panel falls back to the
   client dialog itself rather than the composition seam's no-op.

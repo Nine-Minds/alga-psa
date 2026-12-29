@@ -47,8 +47,7 @@
     "title": "Página de clientes",
     "description": "Página principal de gerenciamento de clientes com pesquisa, filtros e visualização em grade/lista de clientes",
     "searchPlaceholder": "Pesquise clientes, notas, documentos e interações",
-    "createClient": "Criar cliente",
-    "createClientShort": "+ Criar cliente",
+    "newClient": "Novo cliente",
     "allClients": "Todos os clientes",
     "activeClients": "Clientes ativos",
     "inactiveClients": "Clientes inativos",
@@ -288,6 +287,7 @@
       "deleteForms": "O grupo é removido destes formulários de solicitação de serviço:",
       "deleteFormNobody": "{{name}} (não é mais oferecido a ninguém)",
       "create": "Criar grupo",
+      "add": "Adicionar grupo",
       "edit": "Editar",
       "delete": "Excluir",
       "save": "Salvar grupo",
@@ -599,7 +599,7 @@
       "unset": "não definido"
     },
     "service": {
-      "newTicket": "Novo ticket",
+      "newTicket": "Adicionar ticket",
       "none": "Sem tickets abertos.",
       "oldest": "mais antigo aberto",
       "open": "tickets abertos",
@@ -722,7 +722,6 @@
     "title": "Gerente de locais de clientes",
     "listTitle": "Locais",
     "addLocation": "Adicionar local",
-    "addNewLocation": "Adicionar novo local",
     "editLocation": "Editar local",
     "deleteLocation": "Excluir local",
     "emptyTitle": "Ainda não há locais",
@@ -943,7 +942,7 @@
     "addError": "Falha ao adicionar contrato ao cliente",
     "deactivateError": "Falha ao desativar contrato",
     "updateError": "Falha ao atualizar o contrato",
-    "createContract": "Criar contrato",
+    "createContract": "Adicionar contrato",
     "quickAdd": "Adição rápida",
     "billingProfile": "Perfil de faturamento",
     "billingProfileUnassigned": "Não atribuído",
@@ -1245,7 +1244,7 @@
   "clientTaxRates": {
     "title": "Taxa de imposto do cliente padrão",
     "assignDefaultRate": "Atribuir taxa padrão",
-    "createNewRate": "Criar nova taxa de imposto",
+    "createNewRate": "Nova taxa de imposto",
     "selectAssign": "Selecione a taxa de imposto a ser atribuída",
     "selectChange": "Selecione nova taxa padrão",
     "description": "Descrição:",
@@ -1424,7 +1423,6 @@
   },
   "contractLines": {
     "title": "Linhas de contrato",
-    "addNewPlan": "Adicionar novo plano",
     "plan": "Plano",
     "category": "Categoria",
     "startDate": "Data de início",
@@ -1442,7 +1440,7 @@
   },
   "serviceCatalog": {
     "title": "Catálogo de serviços",
-    "addNewService": "Adicionar novo serviço",
+    "addNewService": "Novo serviço",
     "serviceName": "Nome do serviço",
     "category": "Categoria",
     "defaultRate": "Taxa padrão",
@@ -1829,6 +1827,7 @@
     },
     "feed": {
       "addInteraction": "Adicionar interação",
+      "newInteraction": "Nova interação",
       "allTypes": "Todos os tipos",
       "endDate": "Data de término",
       "searchPlaceholder": "Interações de pesquisa",
@@ -2001,6 +2000,7 @@
       },
       "groups": {
         "newGroup": "Novo grupo",
+        "addGroup": "Adicionar grupo",
         "drawerTitle": "Grupo de ativos",
         "name": "Nome",
         "kind": "Tipo",

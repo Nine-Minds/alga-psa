@@ -4,8 +4,8 @@ import React, { useCallback, useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import useSWR, { useSWRConfig } from 'swr';
 import { toast } from 'react-hot-toast';
-import { Plus } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
@@ -275,16 +275,13 @@ export const SoftwareInventoryTab: React.FC<SoftwareInventoryTabProps> = ({ asse
       <CardHeader className="flex flex-row items-center justify-between space-y-0">
         <CardTitle>{t('softwareInventoryTab.title', { defaultValue: 'Software inventory' })}</CardTitle>
         {canUpdate && (
-          <Button
+          <CreateButton
             id="asset-software-add"
             variant="outline"
             size="xs"
-            className="flex items-center gap-2"
             onClick={() => { setEditing(null); setDialogMode('add'); }}
-          >
-            <Plus size={14} />
-            {t('softwareInventoryTab.actions.add', { defaultValue: 'Add software' })}
-          </Button>
+            label={t('softwareInventoryTab.actions.add', { defaultValue: 'Add software' })}
+          />
         )}
       </CardHeader>
       <CardContent>

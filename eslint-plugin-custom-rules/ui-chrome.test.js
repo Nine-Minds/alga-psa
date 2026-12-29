@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import tsParser from '@typescript-eslint/parser';
 import { RuleTester } from 'eslint';
 import uiBackNav from './ui-back-nav.js';
+import uiCreateButton from './ui-create-button.js';
 import uiListSpacing from './ui-list-spacing.js';
 import uiListFilter from './ui-list-filter.js';
 import uiPageHeading from './ui-page-heading.js';
@@ -28,6 +29,7 @@ const ruleTester = new RuleTester({
 
 for (const { name, rule, fixture, count, occurrence, dir = '.' } of [
   { name: 'ui-back-nav', rule: uiBackNav, fixture: 'back-nav', count: 11, occurrence: '<a href="/msp">← Home</a>' },
+  { name: 'ui-create-button', rule: uiCreateButton, fixture: 'create-button', count: 11, occurrence: '<Button>+ Extra</Button>' },
   { name: 'ui-list-spacing', rule: uiListSpacing, fixture: 'list-spacing', count: 10, occurrence: '<ListPage className="p-6" />' },
   { name: 'ui-list-filter', rule: uiListFilter, fixture: 'list-filter', count: 7, occurrence: '<SearchInput />' },
   { name: 'ui-page-heading', rule: uiPageHeading, fixture: 'page-heading', count: 2, occurrence: '<h1>Extra</h1>' },

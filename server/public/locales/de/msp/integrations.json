@@ -1511,7 +1511,7 @@
       },
       "setup": {
         "appRegistration": {
-          "addButton": "App-Registrierung hinzufügen",
+          "addButton": "Neue App-Registrierung",
           "bindFailed": "Die Microsoft-App-Auswahl für Entra konnte nicht gespeichert werden.",
           "emptyBody": "Die Direktverbindung läuft über die App-Registrierung Ihrer eigenen Organisation. Registrieren Sie eine mandantenfähige App in Ihrer Partnerorganisation, fügen Sie die Entra-Redirect URI hinzu und erteilen Sie die Administratoreinwilligung für ManagedTenants.Read.All und Directory.Read.All.",
           "label": "Microsoft-App-Registrierung",
@@ -2556,7 +2556,7 @@
         },
         "actions": {
           "entraLink": "Microsoft Entra",
-          "newProfile": "Neues Profil",
+          "newProfile": "Neue App-Registrierung",
           "openTeamsSetup": "Teams-Einrichtung öffnen",
           "refresh": "Aktualisieren",
           "resetProviders": "Microsoft-Provider zurücksetzen",
@@ -4099,7 +4099,7 @@
           "labelPlaceholder": "Zum Beispiel: Acme-Fabric",
           "keyField": "API-Schlüssel",
           "addKey": "Schlüssel hinzufügen",
-          "addAnother": "Weiteren Schlüssel hinzufügen",
+          "addAnother": "Schlüssel hinzufügen",
           "cancel": "Abbrechen",
           "replaceKey": "Schlüssel ersetzen",
           "replaceTitle": "Schlüssel ersetzen: {{label}}",
@@ -4555,7 +4555,7 @@
       },
       "msp": {
         "actions": {
-          "add": "Hinzufügen",
+          "add": "Domain hinzufügen",
           "refresh": "Aktualisieren",
           "request": "Anfordern",
           "resetChallenge": "Challenge zurücksetzen",

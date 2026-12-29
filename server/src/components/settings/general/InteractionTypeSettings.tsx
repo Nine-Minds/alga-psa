@@ -3,7 +3,8 @@
 
 import React, { useState, useEffect } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Plus, Lock, MoreVertical } from "lucide-react";
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
+import { Lock, MoreVertical } from "lucide-react";
 import { IInteractionType, ISystemInteractionType } from '@alga-psa/types';
 import {
   getAllInteractionTypes,
@@ -276,12 +277,11 @@ const InteractionTypesSettings: React.FC = () => {
           pagination={true}
         />
         <SettingsRow>
-          <Button
+          <CreateButton
             id='add-interaction-type-button'
             onClick={() => setShowAddDialog(true)}
-          >
-            <Plus className="h-4 w-4 mr-2" /> {t('interactions.types.actions.addType')}
-          </Button>
+            label={t('interactions.types.actions.addType')}
+          />
           <Button 
             id="import-interaction-types-button" 
             variant="outline"

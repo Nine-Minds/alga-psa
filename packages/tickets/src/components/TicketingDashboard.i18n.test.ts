@@ -28,7 +28,7 @@ describe('ticketing dashboard i18n wiring contract', () => {
 
     expect(source).toContain("const { t } = useTranslation('features/tickets');");
     expect(source).toContain("t('dashboard.title', 'Ticketing dashboard')");
-    expect(source).toContain("t('dashboard.addTicket', 'Add ticket')");
+    expect(source).toContain("t('dashboard.addTicket', 'New ticket')");
     expect(source).toContain("t('dashboard.filters.allAssignees', 'All assignees')");
     expect(source).toContain("t('dashboard.filters.selectStatus', 'Select status')");
     expect(source).toContain("t('dashboard.filters.responseState', 'Response state')");

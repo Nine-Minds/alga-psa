@@ -982,7 +982,7 @@
   },
   "inboundRules": {
     "actions": {
-      "addRule": "Regel hinzufügen",
+      "addRule": "Neue Regel",
       "aiClassify": "Mit KI klassifizieren",
       "aiClassifyUpsell": "Erfordert das KI-Assistent-Add-on",
       "extractAssign": "Kunden aus extrahiertem Text zuweisen",

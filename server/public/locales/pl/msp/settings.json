@@ -225,8 +225,8 @@
       "structureDescription": "Wizualizacja i zarządzanie hierarchią raportowania w organizacji."
     },
     "actions": {
-      "createNewUser": "Utwórz nowego użytkownika",
-      "createNewClientUser": "Utwórz nowego użytkownika portalu klienta",
+      "createNewUser": "Nowy użytkownik",
+      "createNewClientUser": "Nowy użytkownik portalu klienta",
       "copyPortalLink": "Kopiuj link logowania do portalu",
       "copying": "Kopiowanie...",
       "createUser": "Utwórz użytkownika",
@@ -494,7 +494,7 @@
     "emptyState": "Wybierz zespół, aby zarządzać członkami",
     "list": {
       "title": "Zespoły",
-      "addNewTeam": "Dodaj nowy zespół",
+      "addNewTeam": "Nowy zespół",
       "createTeam": "Utwórz zespół",
       "cancel": "Anuluj",
       "delete": "Usuń",
@@ -677,7 +677,7 @@
         "hiddenFromPortal": "Ukryta w portalu"
       },
       "actions": {
-        "addBoard": "Dodaj tablicę",
+        "addBoard": "Nowa tablica",
         "importStandard": "Importuj ze standardowych tablic",
         "edit": "Edytuj",
         "delete": "Usuń",
@@ -1169,7 +1169,7 @@
         "projectTask": "Zadanie projektu"
       },
       "actions": {
-        "addPriority": "Dodaj priorytet",
+        "addPriority": "Nowy priorytet",
         "importStandard": "Importuj ze standardowych priorytetów",
         "openMenu": "Otwórz menu",
         "edit": "Edytuj",
@@ -1240,7 +1240,7 @@
         "inactive": "Nieaktywny"
       },
       "actions": {
-        "addTemplate": "Dodaj szablon",
+        "addTemplate": "Nowy szablon",
         "edit": "Edytuj",
         "delete": "Usuń",
         "cancel": "Anuluj",
@@ -1463,7 +1463,7 @@
         "actions": "Akcje"
       },
       "actions": {
-        "addType": "Dodaj typ interakcji",
+        "addType": "Nowy typ interakcji",
         "importStandard": "Importuj ze standardowych typów interakcji",
         "edit": "Edytuj",
         "delete": "Usuń",
@@ -1521,7 +1521,7 @@
         "openHelp": "Interakcje z tym statusem pozostaną otwarte"
       },
       "actions": {
-        "addStatus": "Dodaj status",
+        "addStatus": "Nowy status",
         "importStandard": "Importuj ze standardowych",
         "edit": "Edytuj",
         "delete": "Usuń"
@@ -2435,7 +2435,7 @@
       "title": "Ustawienia okresów rozliczeniowych",
       "description": "Skonfiguruj okresy rozliczeniowe",
       "loading": "Ładowanie ustawień okresów rozliczeniowych...",
-      "addNew": "Dodaj nowe ustawienie okresu",
+      "addNew": "Nowe ustawienie okresu",
       "help": {
         "title": "Jak działają ustawienia okresów",
         "intro": "Możesz zdefiniować wiele aktywnych ustawień, aby tworzyć złożone cykle rozliczeniowe. Dzień końcowy to ostatni dzień wchodzący w skład okresu.",
@@ -2524,7 +2524,7 @@
       "title": "Okresy",
       "description": "Przeglądaj okresy wpisów czasu używane do rejestrowania czasu i zarządzaj nimi",
       "loading": "Wczytywanie okresów...",
-      "create": "Utwórz nowy okres",
+      "create": "Nowy okres",
       "openMenu": "Otwórz menu",
       "columns": {
         "startDate": "Data początkowa",
@@ -2575,7 +2575,7 @@
       "title": "Sekrety",
       "description": "Zarządzanie sekretami do użycia w workflow. Sekrety są szyfrowane i mogą być odwoływane za pomocą { $secret: \"SECRET_NAME\" }",
       "search": "Szukaj sekretów...",
-      "createSecret": "Utwórz sekret",
+      "createSecret": "Nowy sekret",
       "table": {
         "name": "Nazwa",
         "description": "Opis",
@@ -4639,7 +4639,7 @@
       "required": "Rola musi mieć dostęp do co najmniej jednego portalu"
     },
     "actions": {
-      "addRole": "Dodaj rolę",
+      "addRole": "Nowa rola",
       "createRole": "Utwórz rolę"
     },
     "createDialog": {
@@ -5632,7 +5632,7 @@
         "openMenu": "Otwórz menu",
         "setDefault": "Ustaw jako domyślną"
       },
-      "addPolicy": "Dodaj politykę",
+      "addPolicy": "Nowa polityka",
       "columns": {
         "actions": "Działania",
         "description": "Opis",
@@ -5660,7 +5660,7 @@
         "usageTickets_many": "{{count}} zgłoszeń"
       },
       "description": "Zarządzaj politykami umów o gwarantowanym poziomie usług, które określają cele czasu odpowiedzi i rozwiązania",
-      "empty": "Nie znaleziono polityk SLA. Kliknij \"Dodaj politykę\", aby utworzyć pierwszą.",
+      "empty": "Nie znaleziono polityk SLA. Kliknij \"Nowa polityka\", aby utworzyć pierwszą.",
       "errors": {
         "deleteFailed": "Nie udało się usunąć polityki. Spróbuj ponownie.",
         "loadFailed": "Nie udało się wczytać polityk SLA. Spróbuj ponownie.",
@@ -5734,8 +5734,7 @@
         "update": "Zaktualizuj",
         "adding": "Dodawanie...",
         "createDefault": "Utwórz domyślny harmonogram",
-        "createCustom": "Utwórz niestandardowy harmonogram",
-        "addSchedule": "Dodaj harmonogram",
+        "addSchedule": "Nowy harmonogram",
         "addHoliday": "Dodaj dzień wolny"
       },
       "fields": {
@@ -5813,7 +5812,7 @@
         "searchPlaceholder": "Szukaj typów zasobów…"
       },
       "actions": {
-        "addType": "Dodaj typ zasobu",
+        "addType": "Nowy typ zasobu",
         "edit": "Edytuj",
         "delete": "Usuń",
         "cancel": "Anuluj",
@@ -5973,7 +5972,7 @@
         "hide": "Ukryj ręczne wprowadzanie"
       },
       "actions": {
-        "add": "Dodaj agenta",
+        "add": "Nowy agent",
         "change": "Zmień",
         "connectWith": "Połącz przez {{provider}}",
         "openMenu": "Otwórz działania agenta",

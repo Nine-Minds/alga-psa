@@ -67,7 +67,7 @@
     },
     "adHoc": {
       "addPlaceholder": "Lägg till aktivitet",
-      "addButton": "Lägg till",
+      "addButton": "Lägg till aktivitet",
       "markDone": "Markera som klar",
       "markNotDone": "Markera som inte klar",
       "convertToTicket": "Omvandla till ärende",

@@ -924,7 +924,8 @@
     "actions": {
       "addComponent": "Add component",
       "createKit": "Create kit",
-      "createSalesOrder": "Create sales order",
+      "newKit": "New kit",
+      "createSalesOrder": "New sales order",
       "productSettings": "Open product settings",
       "updateQuantity": "Update quantity",
       "viewSalesOrders": "View sales orders"
@@ -1119,6 +1120,7 @@
   },
   "locations": {
     "addLocation": "Add location",
+    "newLocation": "New location",
     "addressLabel": "Address (optional)",
     "assignedPlaceholder": "Whose location is this?",
     "cityPlaceholder": "City",
@@ -1268,6 +1270,7 @@
       "submit": "Submit"
     },
     "addPurchaseOrder": "Add purchase order",
+    "newPurchaseOrder": "New purchase order",
     "allVendors": "All vendors",
     "amountOnOrder": "{{amount}} on order",
     "mixedCurrencyOnOrder": "{{count}} purchase orders on order across multiple currencies",
@@ -1554,7 +1557,7 @@
       "confirmShipment": "Confirm shipment",
       "confirming": "Confirming…",
       "createBackorderPo": "Create draft PO for backorder",
-      "createDropShipPo": "Create drop-ship PO",
+      "createDropShipPo": "Add drop-ship PO",
       "createPo": "Create PO",
       "creating": "Creating…",
       "document": "Document",
@@ -1572,6 +1575,7 @@
       "printLabel": "Print label"
     },
     "addSalesOrder": "Add sales order",
+    "newSalesOrder": "New sales order",
     "allocationMode": {
       "hard": "Hard",
       "soft": "Soft"
@@ -2041,7 +2045,7 @@
       "open": "Open",
       "void": "Void"
     },
-    "addBill": "Add bill",
+    "addBill": "New bill",
     "allStatuses": "All statuses",
     "billCreated": "Bill created (draft).",
     "billLoadError": "Couldn't load the bill.",
@@ -2139,6 +2143,7 @@
   },
   "vendors": {
     "addVendor": "Add vendor",
+    "newVendor": "New vendor",
     "columns": {
       "contact": "Contact",
       "email": "Email",

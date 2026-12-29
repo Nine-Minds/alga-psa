@@ -367,7 +367,7 @@
         "title": "Wiederkehrende Plätze einrichten",
         "explanation": "Wiederkehrende Plätze rechnen in jedem Zeitraum Menge × Einzelpreis ohne Verbrauchsdatensätze ab. Sie gehören daher auf eine feste Vertragsposition mit Preisbasis „Wiederkehrende Plätze/Einheiten“ — nicht auf diese nutzungsbasierte Position.",
         "nextStep": "Öffnen Sie die Vertragspositionen, fügen Sie eine feste Position hinzu (oder öffnen Sie eine), nehmen Sie diesen Dienst auf, wählen Sie „Wiederkehrende Plätze/Einheiten“ und bestätigen Sie Menge und Einzelpreis. Die Änderung gilt ab dem nächsten nicht abgerechneten Leistungszeitraum; diese nutzungsbasierte Position und ihre Historie bleiben unverändert, bis Sie sie entfernen.",
-        "manualHandoff": "Öffnen Sie Vertragslinien → „Benutzerdefiniert erstellen“, wählen Sie „Festgebühr“, fügen Sie diesen Dienst hinzu und wählen Sie „Wiederkehrende Plätze/Einheiten“. Prüfen Sie Menge, Einzelpreis und Abrechnungszeitplan vor dem Speichern. Dadurch entsteht eine separate wiederkehrende Verpflichtung; dieser nutzungsbasierte Dienst wird weder umgestellt noch beendet. Stimmen Sie den Beginn auf das Ende der nutzungsbasierten Abrechnung ab und prüfen Sie den ausstehenden Verbrauch, bevor Sie beide für denselben Zeitraum aktivieren."
+        "manualHandoff": "Öffnen Sie Vertragslinien → „Benutzerdefinierte Zeile hinzufügen“, wählen Sie „Festgebühr“, fügen Sie diesen Dienst hinzu und wählen Sie „Wiederkehrende Plätze/Einheiten“. Prüfen Sie Menge, Einzelpreis und Abrechnungszeitplan vor dem Speichern. Dadurch entsteht eine separate wiederkehrende Verpflichtung; dieser nutzungsbasierte Dienst wird weder umgestellt noch beendet. Stimmen Sie den Beginn auf das Ende der nutzungsbasierten Abrechnung ab und prüfen Sie den ausstehenden Verbrauch, bevor Sie beide für denselben Zeitraum aktivieren."
       },
       "periodCount": {
         "title": "Menge für den Zeitraum melden",
@@ -600,7 +600,7 @@
     "actions": {
       "addFromPresets": "Aus Vorlagenbausteinen hinzufügen",
       "collapseLine": "Vertragslinie einklappen",
-      "createCustom": "Benutzerdefiniert erstellen",
+      "createCustom": "Benutzerdefinierte Zeile hinzufügen",
       "expandLine": "Vertragslinie ausklappen",
       "resetToStandard": "Auf Standard zurücksetzen"
     },
@@ -685,7 +685,7 @@
       "inline": "Wird geladen..."
     },
     "location": {
-      "addLocation": "+ Standort hinzufügen",
+      "addLocation": "Standort hinzufügen",
       "fallback": "Standort",
       "label": "Standort",
       "lineCountPlural": "{{count}} Linien",
@@ -1135,8 +1135,8 @@
   "contractsList": {
     "actions": {
       "deleting": "Wird gelöscht…",
-      "createContract": "Vertrag erstellen",
-      "createTemplate": "Vorlage erstellen",
+      "createContract": "Neuer Vertrag",
+      "createTemplate": "Neue Vorlage",
       "openMenu": "Menü öffnen",
       "quickAdd": "Schnell hinzufügen",
       "resume": "Fortsetzen",
@@ -1341,7 +1341,7 @@
   },
   "templatesTab": {
     "actions": {
-      "createTemplate": "Vorlage erstellen",
+      "createTemplate": "Neue Vorlage",
       "delete": "Löschen",
       "edit": "Bearbeiten"
     },
@@ -1542,7 +1542,6 @@
   },
   "quickStart": {
     "actions": {
-      "createFirstContract": "Ersten Vertrag erstellen",
       "dismiss": "Ausblenden",
       "minimize": "Minimieren",
       "showGuide": "Anleitung anzeigen"
@@ -2742,16 +2741,16 @@
       "updateSimulation": "Simulation aktualisieren"
     },
     "scenario": {
-      "addAdjustment": "+ Korrektur hinzufügen",
+      "addAdjustment": "Korrektur hinzufügen",
       "addBucket": "Inklusivstunden hinzufügen",
       "addCatalogService": "Katalogservice hinzufügen",
-      "addCatalogServiceOption": "+ Katalogservice hinzufügen…",
-      "addDiscount": "+ Rabatt hinzufügen",
+      "addCatalogServiceOption": "Katalogservice hinzufügen…",
+      "addDiscount": "Rabatt hinzufügen",
       "addIncludedHours": "Inklusivstunden hinzufügen",
       "addIncludedUnits": "Inklusiveinheiten hinzufügen",
       "addLine": "Linie hinzufügen",
-      "addSchedule": "+ Preisplan hinzufügen",
-      "addTier": "+ Stufe hinzufügen",
+      "addSchedule": "Preisplan hinzufügen",
+      "addTier": "Stufe hinzufügen",
       "adjustments": "Korrekturen",
       "advancedChanges": "Erweiterte Vertragsänderungen",
       "advancedSummary": "{{schedules}} Preispläne · {{discounts}} Rabatte · {{adjustments}} Korrekturen",
@@ -3266,7 +3265,7 @@
     "serviceItem": "Leistung {{index}}",
     "overageRate": "Stundensatz",
     "removeService": "Leistung entfernen",
-    "addService": "Leistung zu dieser Position hinzufügen",
+    "addService": "Leistung hinzufügen",
     "addLine": "Prepaid-Block-Position hinzufügen",
     "validation": {
       "invalidBlock": "Vervollständigen Sie Blockgröße, Preis und Auslöser für jede Prepaid-Block-Position, bevor Sie abschließen.",

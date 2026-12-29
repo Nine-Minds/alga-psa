@@ -6,6 +6,7 @@ import { THEME_PAIRS } from '@alga-psa/tenancy/lib/themePairs';
 
 // Buttons
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 // Badge
 import { Badge } from '@alga-psa/ui/components/Badge';
 
@@ -72,7 +73,7 @@ import { ContentCard } from '@alga-psa/ui/components';
 import {
 
   Sun, Moon, Monitor, ChevronDown, Settings,
-  Plus, Trash2, Edit, Check,
+  Trash2, Edit, Check,
   Inbox, MoreVertical, Copy, Download, Share2,                                                               
   Package, Users, Eye, Star 
 } from 'lucide-react';
@@ -687,7 +688,7 @@ export default function ComponentShowcasePage() {
             actions={
               <>
                 <Button id="showcase-header-secondary" variant="outline">Start from example</Button>
-                <Button id="showcase-header-primary">Create blank</Button>
+                <CreateButton id="showcase-header-primary" label="New service request" />
               </>
             }
           />
@@ -743,7 +744,7 @@ export default function ComponentShowcasePage() {
 
           <SubSection label="With icons">
             <div className="flex flex-wrap items-center gap-3">
-              <Button id="btn-icon-left"><Plus className="h-4 w-4 mr-2" /> Add New</Button>
+              <CreateButton id="btn-icon-left" label="New ticket" />
               <Button id="btn-icon-del" variant="destructive"><Trash2 className="h-4 w-4 mr-2" /> Delete</Button>
               <Button id="btn-icon-edit" variant="outline"><Edit className="h-4 w-4 mr-2" /> Edit</Button>
               <Button id="btn-icon-save" variant="soft"><Check className="h-4 w-4 mr-2" /> Save</Button>
@@ -1320,7 +1321,7 @@ export default function ComponentShowcasePage() {
               title="No tickets found"
               description="There are no tickets matching your current filters. Try adjusting your search criteria."
               icon={<Inbox className="h-6 w-6" />}
-              action={<Button id="empty-action" size="sm"><Plus className="h-4 w-4 mr-1" /> Create Ticket</Button>}
+              action={<CreateButton id="empty-action" size="sm" label="New ticket" />}
             />
           </Card>
         </Section>

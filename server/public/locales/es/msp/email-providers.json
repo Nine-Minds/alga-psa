@@ -816,7 +816,7 @@
       "domainsDescription": "Añada un dominio personalizado y siga las instrucciones DNS para verificar la propiedad.",
       "domainLabel": "Dominio",
       "domainPlaceholder": "ejemplo.com",
-      "addDomainButton": "Añadir dominio",
+      "addDomainButton": "Agregar dominio",
       "smtpConfigTitle": "Configuración SMTP",
       "smtpConfigDescription": "Introduzca los detalles de su servidor SMTP para enviar correo saliente.",
       "smtp": {
@@ -982,7 +982,7 @@
   },
   "inboundRules": {
     "actions": {
-      "addRule": "Agregar regla",
+      "addRule": "Nueva regla",
       "aiClassify": "Clasificar con IA",
       "aiClassifyUpsell": "Requiere el complemento Asistente de IA",
       "extractAssign": "Asignar cliente a partir del texto extraído",

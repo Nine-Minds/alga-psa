@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
@@ -313,13 +314,12 @@ export function ServicePrincipalsSettingsTab() {
       <DataTable id="service-principals-table" data={activeRows} columns={columns} pagination={false} />
       {hasPro && (
         <SettingsRow>
-          <Button
+          <CreateButton
             id="service-principal-new"
             disabled={!canCreate}
             onClick={() => setDialog({ open: true, principal: null })}
-          >
-            {t('servicePrincipals.actions.new', { defaultValue: 'New service principal' })}
-          </Button>
+            label={t('servicePrincipals.actions.new', { defaultValue: 'New service principal' })}
+          />
         </SettingsRow>
       )}
 

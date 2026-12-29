@@ -367,7 +367,7 @@
         "title": "Stel herhalende gebruikersplekke op",
         "explanation": "Herhalende gebruikersplekke word elke tydperk volgens die hoeveelheid × eenheidstarief gefaktureer sonder dat verbruik aangeteken word. Hulle hoort dus op ’n vaste kontrakreël met pryse per herhalende gebruikersplek of eenheid en nie op hierdie verbruiksreël nie.",
         "nextStep": "Gaan na “Kontrakreëls”, voeg ’n vaste reël by of maak een oop, voeg hierdie diens by en kies “Herhalende gebruikersplekke/eenhede”. Bevestig dan die hoeveelheid en eenheidstarief. Die wysiging geld vanaf die volgende dienstydperk wat nog nie gefaktureer is nie. Hierdie verbruiksreël en sy geskiedenis bly onveranderd totdat u die reël verwyder.",
-        "manualHandoff": "Gaan na “Kontrakreëls” → “Skep pasgemaakte reël”, kies “Vas”, voeg hierdie diens by en kies “Herhalende gebruikersplekke/eenhede”. Gaan die hoeveelheid, eenheidstarief en faktureringskedule na voordat u stoor. Dit skep ’n aparte herhalende verpligting. Die verbruiksdiens word nie omgeskakel of gesluit nie. Laat die aanvang daarvan saamval met die einde van verbruiksfakturering en gaan uitstaande verbruik na voordat u albei vir dieselfde tydperk aktiveer."
+        "manualHandoff": "Gaan na “Kontrakreëls” → “Voeg pasgemaakte reël by”, kies “Vas”, voeg hierdie diens by en kies “Herhalende gebruikersplekke/eenhede”. Gaan die hoeveelheid, eenheidstarief en faktureringskedule na voordat u stoor. Dit skep ’n aparte herhalende verpligting. Die verbruiksdiens word nie omgeskakel of gesluit nie. Laat die aanvang daarvan saamval met die einde van verbruiksfakturering en gaan uitstaande verbruik na voordat u albei vir dieselfde tydperk aktiveer."
       },
       "periodCount": {
         "title": "Gee aantal eenhede per tydperk op",
@@ -600,7 +600,7 @@
     "actions": {
       "addFromPresets": "Voeg uit voorafinstellings by",
       "collapseLine": "Vou kontrakreël in",
-      "createCustom": "Skep pasgemaakte reël",
+      "createCustom": "Voeg pasgemaakte reël by",
       "expandLine": "Vou kontrakreël uit",
       "resetToStandard": "Stel terug na standaard"
     },
@@ -685,7 +685,7 @@
       "inline": "Laai tans..."
     },
     "location": {
-      "addLocation": "+ Voeg ligging by",
+      "addLocation": "Voeg ligging by",
       "fallback": "Ligging",
       "label": "Ligging",
       "lineCountPlural": "{{count}} reëls",
@@ -1135,8 +1135,8 @@
   "contractsList": {
     "actions": {
       "deleting": "Skrap tans…",
-      "createContract": "Skep kontrak",
-      "createTemplate": "Skep sjabloon",
+      "createContract": "Nuwe kontrak",
+      "createTemplate": "Nuwe sjabloon",
       "openMenu": "Maak kieslys oop",
       "quickAdd": "Voeg vinnig by",
       "resume": "Hervat",
@@ -1341,7 +1341,7 @@
   },
   "templatesTab": {
     "actions": {
-      "createTemplate": "Skep sjabloon",
+      "createTemplate": "Nuwe sjabloon",
       "delete": "Skrap",
       "edit": "Wysig"
     },
@@ -1542,7 +1542,6 @@
   },
   "quickStart": {
     "actions": {
-      "createFirstContract": "Skep u eerste kontrak",
       "dismiss": "Maak toe",
       "minimize": "Minimeer",
       "showGuide": "Wys gids"
@@ -2742,18 +2741,18 @@
       "updateSimulation": "Werk simulasie by"
     },
     "scenario": {
-      "addAdjustment": "+ Voeg aanpassing by",
+      "addAdjustment": "Voeg aanpassing by",
       "advancedChanges": "Gevorderde kontrakwysigings",
       "advancedSummary": "Skedules: {{schedules}} · Afslagbedrae: {{discounts}} · Aanpassings: {{adjustments}}",
       "addBucket": "Voeg ingeslote ure by",
       "addCatalogService": "Voeg katalogusdiens by",
-      "addCatalogServiceOption": "+ Voeg katalogusdiens by…",
-      "addDiscount": "+ Voeg afslag by",
+      "addCatalogServiceOption": "Voeg katalogusdiens by…",
+      "addDiscount": "Voeg afslag by",
       "addIncludedHours": "Voeg ingeslote ure by",
       "addIncludedUnits": "Voeg ingeslote eenhede by",
       "addLine": "Voeg reël by",
-      "addSchedule": "+ Voeg skedule by",
-      "addTier": "+ Voeg vlak by",
+      "addSchedule": "Voeg skedule by",
+      "addTier": "Voeg vlak by",
       "adjustments": "Aanpassings",
       "allocationRate": "Toedelingstarief",
       "catalogRate": "Katalogustarief",
@@ -3266,7 +3265,7 @@
     "serviceItem": "Diens {{index}}",
     "overageRate": "Uurtarief",
     "removeService": "Verwyder diens",
-    "addService": "Voeg diens by hierdie reël",
+    "addService": "Voeg diens by",
     "addLine": "Voeg reël vir vooruitbetaalde blok by",
     "validation": {
       "invalidBlock": "Vul die blokgrootte, prys en snellerinstellings vir elke vooruitbetaalde blokreël in voordat u klaarmaak.",

@@ -223,8 +223,8 @@
       "structureDescription": "Visualiseer en beheer de organisatorische rapportagehiërarchie."
     },
     "actions": {
-      "createNewUser": "Nieuwe gebruiker aanmaken",
-      "createNewClientUser": "Nieuwe klantgebruiker aanmaken",
+      "createNewUser": "Nieuwe gebruiker",
+      "createNewClientUser": "Nieuwe klantgebruiker",
       "copyPortalLink": "Portaalinloglink kopiëren",
       "copying": "Kopiëren...",
       "createUser": "Gebruiker aanmaken",
@@ -488,7 +488,7 @@
     "emptyState": "Selecteer een team om leden te beheren",
     "list": {
       "title": "Teams",
-      "addNewTeam": "Nieuw team toevoegen",
+      "addNewTeam": "Nieuw team",
       "createTeam": "Team aanmaken",
       "cancel": "Annuleren",
       "delete": "Verwijderen",
@@ -671,7 +671,7 @@
         "hiddenFromPortal": "Verborgen in portaal"
       },
       "actions": {
-        "addBoard": "Bord toevoegen",
+        "addBoard": "Nieuw bord",
         "importStandard": "Importeren vanuit standaardborden",
         "edit": "Bewerken",
         "delete": "Verwijderen",
@@ -1163,7 +1163,7 @@
         "projectTask": "Projecttaak"
       },
       "actions": {
-        "addPriority": "Prioriteit toevoegen",
+        "addPriority": "Nieuwe prioriteit",
         "importStandard": "Importeren vanuit standaardprioriteiten",
         "openMenu": "Menu openen",
         "edit": "Bewerken",
@@ -1234,7 +1234,7 @@
         "inactive": "Inactief"
       },
       "actions": {
-        "addTemplate": "Sjabloon toevoegen",
+        "addTemplate": "Nieuw sjabloon",
         "edit": "Bewerken",
         "delete": "Verwijderen",
         "cancel": "Annuleren",
@@ -1457,7 +1457,7 @@
         "actions": "Acties"
       },
       "actions": {
-        "addType": "Interactietype toevoegen",
+        "addType": "Nieuw interactietype",
         "importStandard": "Importeren vanuit standaard interactietypen",
         "edit": "Bewerken",
         "delete": "Verwijderen",
@@ -1515,7 +1515,7 @@
         "openHelp": "Interacties met deze status blijven open"
       },
       "actions": {
-        "addStatus": "Status toevoegen",
+        "addStatus": "Nieuwe status",
         "importStandard": "Importeren vanuit standaard",
         "edit": "Bewerken",
         "delete": "Verwijderen"
@@ -2429,7 +2429,7 @@
       "title": "Instellingen voor factuurperioden",
       "description": "Configureer de factuurperioden",
       "loading": "Instellingen voor factuurperioden laden...",
-      "addNew": "Nieuwe periode-instelling toevoegen",
+      "addNew": "Nieuwe periode-instelling",
       "help": {
         "title": "Uitleg over periode-instellingen",
         "intro": "U kunt meerdere actieve instellingen definiëren om complexe facturatiecycli te maken. De einddag is de laatste dag die tot de periode behoort.",
@@ -2518,7 +2518,7 @@
       "title": "Perioden",
       "description": "Perioden voor tijdregistratie bekijken en beheren",
       "loading": "Perioden laden...",
-      "create": "Nieuwe periode maken",
+      "create": "Nieuwe periode",
       "openMenu": "Menu openen",
       "columns": {
         "startDate": "Startdatum",
@@ -2569,7 +2569,7 @@
       "title": "Geheimen",
       "description": "Beheer geheimen voor gebruik in workflows. Geheimen zijn versleuteld en kunnen worden gerefereerd met { $secret: \"SECRET_NAME\" }",
       "search": "Geheimen zoeken...",
-      "createSecret": "Geheim aanmaken",
+      "createSecret": "Nieuw geheim",
       "table": {
         "name": "Naam",
         "description": "Beschrijving",
@@ -4625,7 +4625,7 @@
       "required": "Een rol moet toegang hebben tot ten minste één portaal"
     },
     "actions": {
-      "addRole": "Rol toevoegen",
+      "addRole": "Nieuwe rol",
       "createRole": "Rol maken"
     },
     "createDialog": {
@@ -5602,7 +5602,7 @@
         "openMenu": "Menu openen",
         "setDefault": "Als standaard instellen"
       },
-      "addPolicy": "SLA-beleid toevoegen",
+      "addPolicy": "Nieuw SLA-beleid",
       "columns": {
         "actions": "Acties",
         "description": "Beschrijving",
@@ -5630,7 +5630,7 @@
         "usageTickets_many": "{{count}} tickets"
       },
       "description": "Beheer SLA-beleidsregels die doelen voor reactie- en oplossingstijden vastleggen",
-      "empty": "Geen SLA-beleid gevonden. Klik op \"SLA-beleid toevoegen\" om het eerste beleid te maken.",
+      "empty": "Geen SLA-beleid gevonden. Klik op \"Nieuw SLA-beleid\" om het eerste beleid te maken.",
       "errors": {
         "deleteFailed": "SLA-beleid kon niet worden verwijderd. Probeer het opnieuw.",
         "loadFailed": "SLA-beleid kon niet worden geladen. Probeer het opnieuw.",
@@ -5704,8 +5704,7 @@
         "update": "Bijwerken",
         "adding": "Toevoegen...",
         "createDefault": "Standaardschema aanmaken",
-        "createCustom": "Aangepast schema aanmaken",
-        "addSchedule": "Schema toevoegen",
+        "addSchedule": "Nieuw schema",
         "addHoliday": "Feestdag toevoegen"
       },
       "fields": {
@@ -5783,7 +5782,7 @@
         "searchPlaceholder": "Assettypen zoeken…"
       },
       "actions": {
-        "addType": "Assettype toevoegen",
+        "addType": "Nieuw assettype",
         "edit": "Bewerken",
         "delete": "Verwijderen",
         "cancel": "Annuleren",
@@ -5943,7 +5942,7 @@
         "hide": "Handmatige invoer verbergen"
       },
       "actions": {
-        "add": "Agent toevoegen",
+        "add": "Nieuwe agent",
         "change": "Wijzigen",
         "connectWith": "Verbinden met {{provider}}",
         "openMenu": "Agentacties openen",

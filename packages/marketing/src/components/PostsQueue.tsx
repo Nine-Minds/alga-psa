@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { toast } from 'react-hot-toast';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { EmptyState } from '@alga-psa/ui/components/EmptyState';
 import {
@@ -205,9 +206,7 @@ export function PostsQueue({
       <ListPageHeading
         title={t('marketing.posts.title', 'Posts')}
         actions={
-          <Button id="marketing-posts-new" type="button" onClick={() => setCreateOpen(true)}>
-            {t('marketing.posts.new', 'New post')}
-          </Button>
+          <CreateButton id="marketing-posts-new" type="button" onClick={() => setCreateOpen(true)} label={t('marketing.posts.new', 'New post')} />
         }
       />
 
@@ -225,9 +224,7 @@ export function PostsQueue({
                 'Create a post from your content library and it will appear in this queue.'
               )}
               action={
-                <Button id="marketing-posts-empty-new" type="button" size="sm" onClick={() => setCreateOpen(true)}>
-                  {t('marketing.posts.new', 'New post')}
-                </Button>
+                <CreateButton id="marketing-posts-empty-new" type="button" size="sm" onClick={() => setCreateOpen(true)} label={t('marketing.posts.new', 'New post')} />
               }
             />
           ) : (

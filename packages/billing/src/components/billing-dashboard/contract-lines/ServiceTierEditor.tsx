@@ -4,7 +4,8 @@
 import React from 'react';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Trash2, Plus, AlertCircle } from 'lucide-react';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
+import { Trash2, AlertCircle } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -113,16 +114,15 @@ export function ServiceTierEditor({
         <CardTitle className="text-base">
           {t('forms.tierEditor.cardTitle', { defaultValue: 'Pricing tiers' })}
         </CardTitle>
-        <Button
+        <CreateButton
           id={`add-tier-button-${serviceId}`}
           type="button"
           size="sm"
           variant="outline"
           onClick={handleAddTier}
           disabled={disabled}
-        >
-          <Plus className="h-4 w-4 mr-1" /> {t('forms.tierEditor.actions.addTier', { defaultValue: 'Add tier' })}
-        </Button>
+          label={t('forms.tierEditor.actions.addTier', { defaultValue: 'Add tier' })}
+        />
       </CardHeader>
       <CardContent className="space-y-3">
         {validationError && (

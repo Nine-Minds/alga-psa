@@ -47,8 +47,7 @@
     "title": "⟦Ƈŀīḗƞŧş ƥȧɠḗ⟧",
     "description": "⟦Ḿȧīƞ ƈŀīḗƞŧş ḿȧƞȧɠḗḿḗƞŧ ƥȧɠḗ ẇīŧħ şḗȧřƈħ, ƒīŀŧḗřş, ȧƞḓ ƈŀīḗƞŧ ɠřīḓ/ŀīşŧ ṽīḗẇ⟧",
     "searchPlaceholder": "⟦Şḗȧřƈħ ƈŀīḗƞŧş, ƞȯŧḗş, ḓȯƈŭḿḗƞŧş, ȧƞḓ īƞŧḗřȧƈŧīȯƞş⟧",
-    "createClient": "⟦Ƈřḗȧŧḗ ƈŀīḗƞŧ⟧",
-    "createClientShort": "⟦+ Ƈřḗȧŧḗ ƈŀīḗƞŧ⟧",
+    "newClient": "⟦Ƞḗẇ ƈŀīḗƞŧ⟧",
     "allClients": "⟦Ȧŀŀ ƈŀīḗƞŧş⟧",
     "activeClients": "⟦Ȧƈŧīṽḗ ƈŀīḗƞŧş⟧",
     "inactiveClients": "⟦Īƞȧƈŧīṽḗ ƈŀīḗƞŧş⟧",
@@ -288,6 +287,7 @@
       "deleteForms": "⟦Ŧħḗ ɠřȯŭƥ īş řḗḿȯṽḗḓ ƒřȯḿ ŧħḗşḗ şḗřṽīƈḗ řḗʠŭḗşŧ ƒȯřḿş:⟧",
       "deleteFormNobody": "⟦{{name}} (ƞȯ ŀȯƞɠḗř ȯƒƒḗřḗḓ ŧȯ ȧƞẏȯƞḗ)⟧",
       "create": "⟦Ƈřḗȧŧḗ ɠřȯŭƥ⟧",
+      "add": "⟦Ȧḓḓ ɠřȯŭƥ⟧",
       "edit": "⟦Ḗḓīŧ⟧",
       "delete": "⟦Ḓḗŀḗŧḗ⟧",
       "save": "⟦Şȧṽḗ ɠřȯŭƥ⟧",
@@ -599,7 +599,7 @@
       "unset": "⟦ƞȯŧ şḗŧ⟧"
     },
     "service": {
-      "newTicket": "⟦Ƞḗẇ ŧīƈķḗŧ⟧",
+      "newTicket": "⟦Ȧḓḓ ŧīƈķḗŧ⟧",
       "none": "⟦Ƞȯ ȯƥḗƞ ŧīƈķḗŧş.⟧",
       "oldest": "⟦ȯŀḓḗşŧ ȯƥḗƞ⟧",
       "open": "⟦ȯƥḗƞ ŧīƈķḗŧş⟧",
@@ -722,7 +722,6 @@
     "title": "⟦Ƈŀīḗƞŧ ŀȯƈȧŧīȯƞş ḿȧƞȧɠḗř⟧",
     "listTitle": "⟦Ŀȯƈȧŧīȯƞş⟧",
     "addLocation": "⟦Ȧḓḓ ŀȯƈȧŧīȯƞ⟧",
-    "addNewLocation": "⟦Ȧḓḓ ƞḗẇ ŀȯƈȧŧīȯƞ⟧",
     "editLocation": "⟦Ḗḓīŧ ŀȯƈȧŧīȯƞ⟧",
     "deleteLocation": "⟦Ḓḗŀḗŧḗ ŀȯƈȧŧīȯƞ⟧",
     "emptyTitle": "⟦Ƞȯ ŀȯƈȧŧīȯƞş ẏḗŧ⟧",
@@ -943,7 +942,7 @@
     "addError": "⟦Ƒȧīŀḗḓ ŧȯ ȧḓḓ ƈȯƞŧřȧƈŧ ŧȯ ƈŀīḗƞŧ⟧",
     "deactivateError": "⟦Ƒȧīŀḗḓ ŧȯ ḓḗȧƈŧīṽȧŧḗ ƈȯƞŧřȧƈŧ⟧",
     "updateError": "⟦Ƒȧīŀḗḓ ŧȯ ŭƥḓȧŧḗ ƈȯƞŧřȧƈŧ⟧",
-    "createContract": "⟦Ƈřḗȧŧḗ ƈȯƞŧřȧƈŧ⟧",
+    "createContract": "⟦Ȧḓḓ ƈȯƞŧřȧƈŧ⟧",
     "quickAdd": "⟦Ɋŭīƈķ ȧḓḓ⟧",
     "billingProfile": "⟦Ɓīŀŀīƞɠ ƥřȯƒīŀḗ⟧",
     "billingProfileUnassigned": "⟦Ƞȯŧ ȧşşīɠƞḗḓ⟧",
@@ -1245,7 +1244,7 @@
   "clientTaxRates": {
     "title": "⟦Ḓḗƒȧŭŀŧ ƈŀīḗƞŧ ŧȧẋ řȧŧḗ⟧",
     "assignDefaultRate": "⟦Ȧşşīɠƞ ḓḗƒȧŭŀŧ řȧŧḗ⟧",
-    "createNewRate": "⟦Ƈřḗȧŧḗ ƞḗẇ ŧȧẋ řȧŧḗ⟧",
+    "createNewRate": "⟦Ƞḗẇ ŧȧẋ řȧŧḗ⟧",
     "selectAssign": "⟦Şḗŀḗƈŧ ŧȧẋ řȧŧḗ ŧȯ ȧşşīɠƞ⟧",
     "selectChange": "⟦Şḗŀḗƈŧ ƞḗẇ ḓḗƒȧŭŀŧ řȧŧḗ⟧",
     "description": "⟦Ḓḗşƈřīƥŧīȯƞ:⟧",
@@ -1433,7 +1432,6 @@
   },
   "contractLines": {
     "title": "⟦Ƈȯƞŧřȧƈŧ ŀīƞḗş⟧",
-    "addNewPlan": "⟦Ȧḓḓ ƞḗẇ ƥŀȧƞ⟧",
     "plan": "⟦Ƥŀȧƞ⟧",
     "category": "⟦Ƈȧŧḗɠȯřẏ⟧",
     "startDate": "⟦Şŧȧřŧ ḓȧŧḗ⟧",
@@ -1451,7 +1449,7 @@
   },
   "serviceCatalog": {
     "title": "⟦Şḗřṽīƈḗ ƈȧŧȧŀȯɠ⟧",
-    "addNewService": "⟦Ȧḓḓ ƞḗẇ şḗřṽīƈḗ⟧",
+    "addNewService": "⟦Ƞḗẇ şḗřṽīƈḗ⟧",
     "serviceName": "⟦Şḗřṽīƈḗ ƞȧḿḗ⟧",
     "category": "⟦Ƈȧŧḗɠȯřẏ⟧",
     "defaultRate": "⟦Ḓḗƒȧŭŀŧ řȧŧḗ⟧",
@@ -1879,6 +1877,7 @@
     },
     "feed": {
       "addInteraction": "⟦Ȧḓḓ īƞŧḗřȧƈŧīȯƞ⟧",
+      "newInteraction": "⟦Ƞḗẇ īƞŧḗřȧƈŧīȯƞ⟧",
       "allTypes": "⟦Ȧŀŀ ŧẏƥḗş⟧",
       "endDate": "⟦Ḗƞḓ ḓȧŧḗ⟧",
       "searchPlaceholder": "⟦Şḗȧřƈħ īƞŧḗřȧƈŧīȯƞş⟧",
@@ -2051,6 +2050,7 @@
       },
       "groups": {
         "newGroup": "⟦Ƞḗẇ ɠřȯŭƥ⟧",
+        "addGroup": "⟦Ȧḓḓ ɠřȯŭƥ⟧",
         "drawerTitle": "⟦Ȧşşḗŧ ɠřȯŭƥ⟧",
         "name": "⟦Ƞȧḿḗ⟧",
         "kind": "⟦Ķīƞḓ⟧",

@@ -2,7 +2,7 @@
   "management": {
     "title": "Serviceanfragen",
     "showArchivedWithCount": "Archivierte anzeigen ({{count}})",
-    "createBlank": "Leere erstellen",
+    "createBlank": "Neue Serviceanfrage",
     "startFromExample": "Mit Beispiel beginnen",
     "loading": "Serviceanfragen werden geladen…",
     "columns": {

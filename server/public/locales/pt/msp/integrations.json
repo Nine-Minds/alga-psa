@@ -1511,7 +1511,7 @@
       },
       "setup": {
         "appRegistration": {
-          "addButton": "Adicionar registro de aplicativo",
+          "addButton": "Novo registro de aplicativo",
           "bindFailed": "Não foi possível salvar o aplicativo Microsoft escolhido para o Entra.",
           "emptyBody": "A conexão direta usa o registro de aplicativo Microsoft da sua própria organização. Registre um aplicativo multilocatário no locatário de parceiro, adicione o URI de redirecionamento do Entra e conceda o consentimento de administrador para ManagedTenants.Read.All e Directory.Read.All.",
           "label": "Registro de aplicativo Microsoft",
@@ -2557,7 +2557,7 @@
         "actions": {
           "disconnectProviders": "Desconectar provedores da Microsoft",
           "entraLink": "Microsoft Entrada",
-          "newProfile": "Novo perfil",
+          "newProfile": "Novo registro de aplicativo",
           "openTeamsSetup": "Configuração de equipes abertas",
           "refresh": "Atualizar",
           "resetProviders": "Redefinir provedores Microsoft",
@@ -4122,7 +4122,7 @@
           "labelPlaceholder": "Por exemplo: fabric Acme",
           "keyField": "Chave de API",
           "addKey": "Adicionar chave",
-          "addAnother": "Adicionar outra chave",
+          "addAnother": "Adicionar chave",
           "cancel": "Cancelar",
           "replaceKey": "Substituir chave",
           "replaceTitle": "Substituir chave: {{label}}",
@@ -4578,7 +4578,7 @@
       },
       "msp": {
         "actions": {
-          "add": "Adicionar",
+          "add": "Adicionar domínio",
           "refresh": "Atualizar",
           "request": "Solicitar",
           "resetChallenge": "Redefinir desafio",

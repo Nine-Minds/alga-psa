@@ -83,7 +83,7 @@
     },
     "actions": {
       "createAsset": {
-        "label": "Skapa tillgång",
+        "label": "Ny tillgång",
         "description": "Öppna snabbregistreringen för att registrera en ny tillgång"
       },
       "refreshData": {
@@ -143,7 +143,7 @@
       "openActionsForAsset": "Öppna åtgärder för tillgången {{name}}",
       "viewDetails": "Visa detaljer",
       "editAsset": "Redigera tillgång",
-      "createTicket": "Skapa ärende",
+      "createTicket": "Lägg till ärende",
       "refreshData": "Uppdatera data",
       "fullAdd": "Fullständig registrering"
     },
@@ -497,7 +497,7 @@
     "description": "Sidhuvud för tillgångsvyn med identitet, statusmärken och åtgärder för uppdatering",
     "assetTag": "Inventarienummer: {{tag}}",
     "actions": {
-      "createTicket": "Skapa ärende",
+      "createTicket": "Lägg till ärende",
       "menu": "Åtgärder",
       "refreshing": "Uppdaterar…",
       "refreshData": "Uppdatera data",
@@ -672,7 +672,7 @@
     "actions": {
       "viewClient": "Visa kund",
       "manageClientLocations": "Hantera kundplatser",
-      "createVendor": "Skapa leverantör",
+      "createVendor": "Ny leverantör",
       "clearHolder": "Rensa innehavare"
     },
     "alerts": {
@@ -1027,7 +1027,7 @@
     },
     "defaultTitle": "Problem med {{name}}",
     "actions": {
-      "open": "Skapa ärende",
+      "open": "Lägg till ärende",
       "create": "Skapa ärende",
       "creating": "Skapar…"
     },
@@ -1079,7 +1079,7 @@
     "title": "Snabbregistrering av tillgång",
     "description": "Flöde för snabbregistrering av en ny tillgång med de viktigaste fälten",
     "actions": {
-      "addAsset": "Lägg till tillgång",
+      "addAsset": "Ny tillgång",
       "creating": "Skapar…",
       "createAsset": "Skapa tillgång"
     },
@@ -1558,7 +1558,7 @@
       "skip": "Hoppa över",
       "skipTooltip": "Hoppa över med obligatorisk motivering – planen går vidare till nästa tillfälle",
       "complete": "Slutför underhåll",
-      "createTicket": "Skapa ärende",
+      "createTicket": "Lägg till ärende",
       "openTicket": "Öppna ärende ↗",
       "pausePlan": "Pausa plan"
     },
@@ -1761,7 +1761,7 @@
     "title": "Servicehistorik",
     "description": "Servicehistorikflik med en sammanfattning av tillgångens underhåll och ärendeaktivitet",
     "actions": {
-      "createTicket": "Skapa ärende"
+      "createTicket": "Lägg till ärende"
     },
     "table": {
       "ticketId": "Ärende-ID",
@@ -2223,7 +2223,7 @@
       "kind": "Livscykel"
     },
     "actions": {
-      "add": "Lägg till status",
+      "add": "Ny status",
       "rename": "Byt namn",
       "archive": "Arkivera",
       "openMenu": "Öppna meny",
@@ -2587,7 +2587,7 @@
       "empty": "Inga tillgångar i den här vyn.",
       "markPresent": "Markera som på plats",
       "undoMark": "Ångra",
-      "createTicket": "Skapa ärende",
+      "createTicket": "Lägg till ärende",
       "ticketTitle": "Saknas vid inventering på plats: {{asset}}",
       "ticketDescription": "Hittades inte vid inventeringen på plats som startades {{date}}."
     },
@@ -2900,7 +2900,7 @@
       "expiringSoon": "Löper snart ut"
     },
     "actions": {
-      "create": "Skapa licens",
+      "create": "Ny licens",
       "edit": "Redigera",
       "delete": "Ta bort",
       "cancel": "Avbryt",

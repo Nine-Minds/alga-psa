@@ -102,7 +102,7 @@
     },
     "notAvailable": "Brak",
     "detailsTitle": "Szczegóły zasobu",
-    "createTicket": "Utwórz zgłoszenie",
+    "createTicket": "Dodaj zgłoszenie",
     "createTicketForDevice": "Utwórz zgłoszenie dla tego urządzenia",
     "rowActionsLabel": "Akcje wiersza",
     "loadFailed": "Nie udało się załadować urządzeń"
@@ -310,7 +310,7 @@
     },
     "quickActions": {
       "title": "Szybkie akcje",
-      "createTicket": "Utwórz zgłoszenie",
+      "createTicket": "Nowe zgłoszenie",
       "requestAppointment": "Zarezerwuj wizytę",
       "viewLatestInvoice": "Zobacz ostatnią fakturę",
       "newServiceRequest": "Nowe zgłoszenie serwisowe",
@@ -973,6 +973,7 @@
       "title": "Zarządzanie użytkownikami",
       "searchUsers": "Szukaj użytkowników",
       "addNewUser": "Dodaj nowego użytkownika",
+      "newUser": "Nowy użytkownik",
       "addUser": "Dodaj użytkownika",
       "editUser": "Edytuj użytkownika",
       "removeUser": "Usuń użytkownika",

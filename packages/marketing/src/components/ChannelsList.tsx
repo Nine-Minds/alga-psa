@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'react-hot-toast';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { EmptyState } from '@alga-psa/ui/components/EmptyState';
@@ -97,16 +98,15 @@ export function ChannelsList({ items }: { items: IMarketingChannel[] }): React.R
       <ListPageHeading
         title={t('marketing.channels.title', 'Channels')}
         actions={
-          <Button
+          <CreateButton
             id="marketing-channels-new"
             type="button"
             onClick={() => {
               setDialogFor(null);
               setDialogOpen(true);
             }}
-          >
-            {t('marketing.channels.new', 'New channel')}
-          </Button>
+            label={t('marketing.channels.new', 'New channel')}
+          />
         }
       />
 
@@ -119,7 +119,7 @@ export function ChannelsList({ items }: { items: IMarketingChannel[] }): React.R
             'Channels are the places you publish — a LinkedIn profile, a YouTube channel, a blog.'
           )}
           action={
-            <Button
+            <CreateButton
               id="marketing-channels-empty-new"
               type="button"
               size="sm"
@@ -127,9 +127,8 @@ export function ChannelsList({ items }: { items: IMarketingChannel[] }): React.R
                 setDialogFor(null);
                 setDialogOpen(true);
               }}
-            >
-              {t('marketing.channels.new', 'New channel')}
-            </Button>
+              label={t('marketing.channels.new', 'New channel')}
+            />
           }
         />
       ) : (

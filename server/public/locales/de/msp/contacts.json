@@ -34,7 +34,7 @@
     "description": "Hauptseite zur Kontaktverwaltung mit Suche, Filtern, Listenansicht und Sammelaktionen",
     "heading": "Kontakte",
     "sharedMailbox": "Freigegebenes Postfach",
-    "addContact": "+ Kontakt hinzufügen",
+    "addContact": "Neuer Kontakt",
     "actions": "Aktionen",
     "searchPlaceholder": "Kontakte, Notizen und Interaktionen suchen",
     "loadFailed": "Kontakte konnten nicht geladen werden.",
@@ -662,7 +662,7 @@
     "actions": {
       "openMenu": "Menü öffnen",
       "quickView": "Schnellansicht",
-      "addNewContact": "Neuen Kontakt hinzufügen",
+      "addNewContact": "Kontakt hinzufügen",
       "selectAll": "Alle Kontakte auswählen",
       "selectContact": "{{name}} auswählen",
       "inviteSelected": "Zum Portal einladen ({{selected}})",
@@ -876,8 +876,7 @@
     },
     "tickets": {
       "title": "Tickets",
-      "create": "Ticket erstellen",
-      "createFirst": "Ticket erstellen",
+      "create": "Ticket hinzufügen",
       "empty": "Noch keine Tickets",
       "fallbackTitle": "Ticket {{number}}"
     },
@@ -892,7 +891,6 @@
     "documents": {
       "title": "Dokumente",
       "add": "Dokument hinzufügen",
-      "addFirst": "Dokument hinzufügen",
       "empty": "Noch keine Dokumente",
       "fallbackTitle": "Dokument",
       "dialogTitle": "Kontaktdokumente"

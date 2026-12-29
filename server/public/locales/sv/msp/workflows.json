@@ -3519,7 +3519,6 @@
       "actions": {
         "eventCatalog": "Händelsekatalog",
         "newWorkflow": "Nytt arbetsflöde",
-        "createFirst": "Skapa ditt första arbetsflöde",
         "retry": "Försök igen",
         "resetFilters": "Återställ"
       },

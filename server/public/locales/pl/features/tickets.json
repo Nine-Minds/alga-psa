@@ -186,7 +186,7 @@
     }
   },
   "createNew": "Utwórz nowe zgłoszenie",
-  "createButton": "Utwórz zgłoszenie wsparcia",
+  "createButton": "Nowe zgłoszenie wsparcia",
   "viewAll": "Zobacz wszystkie zgłoszenia",
   "myTickets": "Moje zgłoszenia",
   "filters": {
@@ -383,8 +383,8 @@
     "rowActions": "Akcje",
     "openMenu": "Otwórz menu",
     "moreActions": "Więcej akcji",
-    "createTemplate": "Utwórz szablon ze zgłoszenia",
-    "createWorkflowFromTicket": "Utwórz workflow ze zgłoszenia",
+    "createTemplate": "Nowy szablon ze zgłoszenia",
+    "createWorkflowFromTicket": "Nowy workflow ze zgłoszenia",
     "printWorkTag": "Drukuj etykietę roboczą",
     "retry": "Ponów",
     "duplicateMultiple": "Duplikuj wielokrotnie…",
@@ -679,7 +679,7 @@
   },
   "dashboard": {
     "title": "Panel zgłoszeń",
-    "addTicket": "Dodaj zgłoszenie",
+    "addTicket": "Nowe zgłoszenie",
     "shareTooltip": "Drukuj, importuj i eksportuj",
     "exportCsv": "Eksportuj CSV",
     "bundledToggle": "Zgrupowane",
@@ -1438,6 +1438,7 @@
       "sectionDescription": "Porządkowanie zgłoszeń tablicy według tematu. Każda kategoria należy do jednej tablicy i może mieć podkategorie.",
       "allBoards": "Wszystkie tablice",
       "addCategory": "Dodaj kategorię",
+      "newCategory": "Nowa kategoria",
       "importStandardCategories": "Importuj ze standardowych kategorii",
       "copyToBoard": "Kopiuj kategorie do innej tablicy",
       "copyTitle": "Kopiuj kategorie do innej tablicy",
@@ -1729,7 +1730,7 @@
     "placeholder": "Wybierz kategorie...",
     "searchPlaceholder": "Szukaj kategorii...",
     "noCategory": "Brak kategorii",
-    "addNew": "Dodaj nową kategorię",
+    "addNew": "Nowa kategoria",
     "itilBadge": "ITIL",
     "categoriesCount_one": "{{count}} kategoria",
     "categoriesCount_other": "{{count}} kategorii",
@@ -2188,7 +2189,7 @@
   },
   "checklist": {
     "addFailed": "Nie udało się dodać elementu listy kontrolnej",
-    "addItem": "Dodaj",
+    "addItem": "Dodaj element",
     "addItemPlaceholder": "Dodaj element listy kontrolnej",
     "applyTemplate": "Zastosuj szablon",
     "applyTemplateFailed": "Nie udało się zastosować szablonu listy kontrolnej",
@@ -2852,6 +2853,7 @@
         "clients": "Klienci"
       },
       "new": "Nowe zgłoszenie cykliczne",
+      "add": "Dodaj zgłoszenie cykliczne",
       "hasFailure": "Ostatnie uruchomienie nie powiodło się. Otwórz, aby zobaczyć powód.",
       "title": "Zgłoszenia cykliczne",
       "empty": "Brak zgłoszeń cyklicznych.",
@@ -3061,7 +3063,7 @@
     "list": {
       "title": "Szablony zgłoszeń",
       "new": "Nowy szablon",
-      "empty": "Brak szablonów zgłoszeń. Otwórz zgłoszenie i wybierz „Utwórz szablon ze zgłoszenia” albo utwórz szablon od podstaw.",
+      "empty": "Brak szablonów zgłoszeń. Otwórz zgłoszenie i wybierz „Nowy szablon ze zgłoszenia” albo utwórz szablon od podstaw.",
       "showInactive": "Pokaż nieaktywne",
       "deleted": "Szablon usunięty",
       "deleteTitle": "Usuń szablon",

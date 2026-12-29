@@ -3,7 +3,8 @@
 
 import React, { useState, useEffect } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Plus, MoreVertical } from "lucide-react";
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
+import { MoreVertical } from "lucide-react";
 import { getStatuses, deleteStatus, updateStatus } from '@alga-psa/reference-data/actions/status-actions/statusActions';
 import { isStatusActionError, statusActionErrorMessage } from '@alga-psa/reference-data/actions/status-actions/statusActionErrors';
 import { importReferenceData, getAvailableReferenceData, checkImportConflicts, type ImportConflict } from '@alga-psa/reference-data/actions/referenceDataActions';
@@ -362,15 +363,14 @@ const InteractionStatusSettings = (): React.JSX.Element => {
       />
 
       <SettingsRow>
-        <Button
+        <CreateButton
           id='add-interaction-status-button'
           onClick={() => {
             setEditingStatus(null);
             setShowStatusDialog(true);
           }}
-        >
-          <Plus className="h-4 w-4 mr-2" /> {t('interactions.statuses.actions.addStatus')}
-        </Button>
+          label={t('interactions.statuses.actions.addStatus')}
+        />
         <Button
           id='import-interaction-statuses-button'
           onClick={handleImportStatuses}

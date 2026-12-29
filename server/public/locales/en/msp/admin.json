@@ -321,7 +321,7 @@
       "description": "Configure default values for tickets created from email processing"
     },
     "actions": {
-      "addDefaults": "Add defaults"
+      "addDefaults": "New defaults"
     },
     "form": {
       "editTitle": "Edit ticket defaults",

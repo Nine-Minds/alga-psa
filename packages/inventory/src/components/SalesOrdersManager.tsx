@@ -4,6 +4,7 @@ import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Input } from '@alga-psa/ui/components/Input';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
@@ -774,9 +775,7 @@ export function SalesOrdersManager({
       <ListPageHeading
         title={t('salesOrders.title', 'Sales orders')}
         actions={
-          <Button id="sales-orders-add-button" onClick={openCreate}>
-            {t('salesOrders.addSalesOrder', 'Add sales order')}
-          </Button>
+          <CreateButton id="sales-orders-add-button" onClick={openCreate} label={t('salesOrders.newSalesOrder', 'New sales order')} />
         }
       />
 
@@ -845,9 +844,7 @@ export function SalesOrdersManager({
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <label className="block text-sm font-medium">{t('salesOrders.fields.items', 'Items')}</label>
-              <Button id="sales-order-add-line" variant="outline" size="sm" onClick={addLine}>
-                {t('salesOrders.actions.addLine', 'Add line')}
-              </Button>
+              <CreateButton id="sales-order-add-line" variant="outline" size="sm" onClick={addLine} label={t('salesOrders.actions.addLine', 'Add line')} />
             </div>
             {/* Column headers once, so each row carries inputs only. */}
             <div className="flex gap-2 items-center text-xs font-medium text-gray-600">

@@ -314,8 +314,8 @@
       "emptyValue": "—"
     },
     "actions": {
-      "addField": "Añadir campo",
-      "addItem": "Añadir elemento",
+      "addField": "Agregar campo",
+      "addItem": "Agregar elemento",
       "cloneLatestRun": "Clonar última ejecución",
       "close": "Cerrar",
       "copyPayload": "Copiar carga útil",
@@ -835,7 +835,7 @@
       "selectEvent": "Seleccionar evento",
       "correlationKey": "Expresión de clave de correlación",
       "payloadFilters": "Filtros de carga útil",
-      "addFilter": "Añadir filtro",
+      "addFilter": "Agregar filtro",
       "noFiltersConfigured": "No hay filtros configurados.",
       "loadingEventSchema": "Cargando campos del esquema del evento...",
       "timeoutMs": "Tiempo de espera (ms)",
@@ -1556,7 +1556,7 @@
       "numberPlaceholder": "Número",
       "textPlaceholder": "Valor",
       "removeValue": "Quitar valor",
-      "addValue": "Añadir valor",
+      "addValue": "Agregar valor",
       "modes": {
         "builder": "Generador",
         "expression": "Expresión"
@@ -1572,7 +1572,7 @@
       "removeCondition": "Quitar condición",
       "emptyHint": "Añada una condición para elegir cuándo se ejecuta la rama Then. De lo contrario, se ejecuta la rama Else.",
       "noFieldsHint": "Aún no hay campos disponibles. Elija un disparador o añada antes de este un paso que guarde su salida.",
-      "addCondition": "Añadir condición",
+      "addCondition": "Agregar condición",
       "operators": {
         "equals": "es",
         "not_equals": "no es",
@@ -1986,8 +1986,8 @@
     "headingDescription": "Elija qué debe incluir la respuesta de la IA para los siguientes pasos.",
     "modeSimple": "Simple",
     "modeAdvanced": "Avanzado",
-    "addField": "Añadir campo",
-    "addNested": "Añadir campo anidado",
+    "addField": "Agregar campo",
+    "addNested": "Agregar campo anidado",
     "remove": "Eliminar",
     "nameLabel": "Nombre",
     "answerType": "Tipo de respuesta",
@@ -2008,7 +2008,7 @@
   "composeText": {
     "heading": "Salidas de texto compuesto",
     "headingDescription": "Cree una o más salidas en markdown con claves de referencia estables.",
-    "addOutput": "Añadir salida",
+    "addOutput": "Agregar salida",
     "untitled": "Salida sin título",
     "outputFallback": "salida {{index}}",
     "moveUpAria": "Mover {{label}} hacia arriba",
@@ -2846,7 +2846,7 @@
     "objectFields": "Campos de objeto",
     "itemTitle": "Elemento {{index}}",
     "reset": "Restablecer",
-    "addItem": "Añadir elemento",
+    "addItem": "Agregar elemento",
     "fill": "Rellenar",
     "clearValues": "Borrar valores",
     "askAi": {
@@ -3426,7 +3426,7 @@
           "json": "Modo JSON"
         },
         "actions": {
-          "addItem": "Añadir elemento",
+          "addItem": "Agregar elemento",
           "removeItem": "Eliminar"
         },
         "states": {
@@ -3641,7 +3641,6 @@
       "actions": {
         "eventCatalog": "Catálogo de eventos",
         "newWorkflow": "Nuevo flujo de trabajo",
-        "createFirst": "Cree su primer flujo de trabajo",
         "retry": "Reintentar",
         "resetFilters": "Restablecer"
       },
@@ -3915,7 +3914,7 @@
         },
         "form": {
           "remove": "Quitar",
-          "addItem": "Añadir elemento",
+          "addItem": "Agregar elemento",
           "rootLabel": "Carga útil",
           "payloadJsonLabel": "Carga útil (JSON)",
           "true": "Verdadero",

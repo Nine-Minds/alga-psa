@@ -83,7 +83,7 @@
     },
     "actions": {
       "createAsset": {
-        "label": "Créer un actif",
+        "label": "Nouvel actif",
         "description": "Ouvrir l'ajout rapide pour enregistrer un nouvel actif"
       },
       "refreshData": {
@@ -143,7 +143,7 @@
       "openActionsForAsset": "Actions ouvertes pour l'élément {{name}}",
       "viewDetails": "Afficher les détails",
       "editAsset": "Modifier l'élément",
-      "createTicket": "Créer un ticket",
+      "createTicket": "Ajouter un ticket",
       "refreshData": "Actualiser les données",
       "fullAdd": "Ajout complet"
     },
@@ -497,7 +497,7 @@
     "description": "En-tête chromé pour l'expérience détaillée des actifs, y compris l'identité, les badges et les actions d'actualisation",
     "assetTag": "Numéro d'actif : {{tag}}",
     "actions": {
-      "createTicket": "Créer un ticket",
+      "createTicket": "Ajouter un ticket",
       "menu": "Actes",
       "refreshing": "Rafraîchissant...",
       "refreshData": "Actualiser les données",
@@ -671,7 +671,7 @@
     "actions": {
       "viewClient": "Afficher le client",
       "manageClientLocations": "Gérer les emplacements des clients",
-      "createVendor": "Créer un fournisseur",
+      "createVendor": "Nouveau fournisseur",
       "clearHolder": "Retirer le détenteur"
     },
     "alerts": {
@@ -1027,7 +1027,7 @@
     },
     "defaultTitle": "Problème avec {{name}}",
     "actions": {
-      "open": "Créer un ticket",
+      "open": "Ajouter un ticket",
       "create": "Créer un ticket",
       "creating": "Création..."
     },
@@ -1079,7 +1079,7 @@
     "title": "Ajout rapide d'un actif",
     "description": "Flux d'actifs de création rapide avec des champs essentiels pour ajouter un nouvel enregistrement d'actif",
     "actions": {
-      "addAsset": "Ajouter un actif",
+      "addAsset": "Nouvel actif",
       "creating": "Création...",
       "createAsset": "Créer un actif"
     },
@@ -1558,7 +1558,7 @@
       "skip": "Ignorer",
       "skipTooltip": "Ignorer en précisant obligatoirement un motif — le plan passe à l'occurrence suivante",
       "complete": "Terminer l'entretien",
-      "createTicket": "Créer un ticket",
+      "createTicket": "Ajouter un ticket",
       "openTicket": "Ouvrir le ticket ↗",
       "pausePlan": "Mettre le plan en pause"
     },
@@ -1761,7 +1761,7 @@
     "title": "Historique des services",
     "description": "Onglet Historique de service résumant l'activité de maintenance et de ticket pour l'actif",
     "actions": {
-      "createTicket": "Créer un ticket"
+      "createTicket": "Ajouter un ticket"
     },
     "table": {
       "ticketId": "Identifiant du ticket",
@@ -2223,7 +2223,7 @@
       "kind": "Cycle de vie"
     },
     "actions": {
-      "add": "Ajouter un statut",
+      "add": "Nouveau statut",
       "rename": "Renommer",
       "archive": "Archiver",
       "openMenu": "Ouvrir le menu",
@@ -2587,7 +2587,7 @@
       "empty": "Aucun actif dans cette vue.",
       "markPresent": "Pointer comme présent",
       "undoMark": "Annuler le pointage",
-      "createTicket": "Créer un ticket",
+      "createTicket": "Ajouter un ticket",
       "ticketTitle": "Actif manquant lors de l’audit sur site : {{asset}}",
       "ticketDescription": "Introuvable lors de l’audit sur site démarré le {{date}}."
     },
@@ -2900,7 +2900,7 @@
       "expiringSoon": "Expire bientôt"
     },
     "actions": {
-      "create": "Créer une licence",
+      "create": "Nouvelle licence",
       "edit": "Modifier",
       "delete": "Supprimer",
       "cancel": "Annuler",
