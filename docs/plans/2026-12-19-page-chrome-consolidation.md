@@ -819,7 +819,7 @@ data on a screen. The rules and values are in
 | Settings layout B | Data and integration: Secrets, Imports and exports, Integrations with Entra, Extensions, MCP server | Implemented |
 | Settings layout C | Profile, account, Security and License in the MSP app; company settings, profile and account in the client portal | Implemented |
 | Tables 1 | Which columns stay in a narrow table, and the hidden-columns notice in the header row | Implemented |
-| Tables 2 | Column widths and how spare space is shared | Planned |
+| Tables 2 | Column widths and how spare space is shared | Implemented |
 | Others | Remaining screens, and the burn-down of sizes that screens set themselves | Planned |
 
 ### Chosen values
@@ -1034,12 +1034,9 @@ Visible changes on every table:
 
 Changes on single screens:
 
-- Xero bulk item mapping has no size list of its own any more. Its columns have a `minWidth`, as in
-  other settings tables, and the two checkbox columns are 72 px. All six columns fit from 714 px
-  (824 before). The four that never leave need 374 px, so at phone width the grid scrolls sideways
-  to status, with Ignore still in view.
-- The checkbox column of the draft and finalized invoices is 50 px, as its screen always asked. The
-  table made it 96.
+- Xero bulk item mapping has no size list of its own any more. The four columns that never leave do
+  not fit a phone, so the grid scrolls sideways to status there, with Ignore still in view.
+- The checkbox column of the draft invoices is 50 px, as its screen always asked. The table made it 96.
 - A title column may shrink to 140 px (180 before), so the ticket list fits a 390 px window.
 - The client's ticket tab uses the order of the ticket list.
 
@@ -1051,6 +1048,54 @@ Left as it is:
   their own hidden-columns row.
 - Extension iframes use the table of `packages/ui-kit`.
 
+### Tables: column widths
+
+The rule is in [Tables: column widths](../ui/design_guidelines.md#tables-column-widths). On 2026-12-29
+the operator compared three ways on the real ticket and client lists and chose the third: the kind
+alone, the content alone, the content inside the limits of the kind. She also decided that a table
+with room to spare ends where its columns end, instead of filling its card.
+
+The proof screens, whose columns declare a kind and no width any more:
+
+| Screen | What changed |
+|---|---|
+| Ticket list | At 1440 px statuses are whole and the title has 333 px (312 before). The status cell shows the small "awaiting" icon; the words show only when a person drags the column wider |
+| Clients | At 1440 px 9 columns show (7 before), and the account manager column is 144 px (265 before). The URL and the address are cut |
+| Finalized invoices | The checkbox column is as wide as its header needs, and an empty auto-pay column no longer takes 150 px |
+| Service categories | Order and the row menu are as wide as their content. At 1440 px the table ends 114 px before its card |
+| Xero bulk item mapping | The pickers share the spare room with the service name. The fields keep at least 140 px |
+
+The client's and the contact's ticket tabs use the columns of the ticket list. The client's tab had a
+list of px widths of its own, made for a title that could not narrow; it is gone.
+
+Visible changes on every other table:
+
+- A column with no width of its own is as wide as its content, from 96 to 240 px, instead of 160 to
+  280 px by the length of its header.
+- Spare room goes to text columns only, up to their widest. A table that needs less room than its card
+  has ends before the card does; before, every column was stretched.
+- Text columns, also those with a percent width, narrow to 96 px before a column hides, so more columns
+  show in a narrow window.
+- A column called `title` keeps at least 220 px (140 before), except on a phone.
+- A row menu that the table knows only by its title is as wide as its button and header, not 160 px.
+- A column with a px width is exactly that wide; a longer header ends in "…".
+- Plain text that is too long ends in "…". Before, it was cut without a sign.
+- The place of the sort arrow is always kept. In a right-aligned header the arrow stands before the word.
+- Columns do not move when the page, the sort, a filter or the rows change.
+- A dragged width counts when the table decides what fits: text narrows and then a column hides, where
+  the table scrolled sideways before. A column can be dragged from 40 px up, with no upper limit.
+- A double-click on a column edge fits the column to the rows on screen. Pressing the edge without
+  moving it no longer fixes the width.
+- After "Show all", columns have the width their content asks for.
+
+Left as it is:
+
+- The other tables declare no kinds yet: "Kinds declared" below. List filters 3/5 and 4/5 declare them
+  on the lists they migrate. Until then a status or date column without a width counts as short text.
+- Tables whose cells load after their rows and that do not pass `cellsLoading` are measured without
+  those cells. Drafts is one: it was not part of this card.
+- Measured widths are not stored between visits.
+
 #### Every table and its order
 
 Read from the column definitions on 2026-12-28. "Row actions" says how the table knows that column:
@@ -1059,355 +1104,355 @@ English word any more.
 
 **assets**
 
-| Table | Never leaves | Leaves first, then to the right | Row actions |
-|---|---|---|---|
-| `AssetDashboardClient` | Checkbox, Name | Details, Import source, Group, Manufacturer, Model, Location, Tag, Patching, Coverage, Type, Assigned to, Due, Held by, Status, Agent, Client | id |
-| `AssetAuditDetail` | Asset | Marked at, Method, Type, Marked by, Serial / tag, Result | marked |
-| `AssetAuditsList` | Audit | Shared, Started by, Expected, Present, Completed, Started, Location, Unexpected, Missing, Status, Client | — |
-| `CheckoutLedger` | Item | Source, Note, Acceptance, Checked in, Checked out, Client, Due, Holder | — |
-| `CustodyQueue` | Asset | Purpose, Location, Ticket, Days held, Follow up, Holder, Client, Next action | marked |
-| `LicenseDetail` | Holder | Note, Checked out, Expected check-in | marked |
-| `LicensesList` | License | Expires, Client, Seats | marked |
-| `AssetNumberingSettings` | Client | Prefix | id |
-| `AssetStatusesManager` | Drag handle, Status | Built-in, In use, Lifecycle | id |
-| `AssetTypesManager` | Name | Order, Fields, Identifier | id |
-| `RemoteAccessLinksManager` | Checkbox, Button label | URL template | id |
-| `SoftwareInventoryTab` | Name | Install date, Publisher, Version | marked |
+| Table | Never leaves | Leaves first, then to the right | Row actions | Kinds declared |
+|---|---|---|---|---|
+| `AssetDashboardClient` | Checkbox, Name | Details, Import source, Group, Manufacturer, Model, Location, Tag, Patching, Coverage, Type, Assigned to, Due, Held by, Status, Agent, Client | id | no |
+| `AssetAuditDetail` | Asset | Marked at, Method, Type, Marked by, Serial / tag, Result | marked | no |
+| `AssetAuditsList` | Audit | Shared, Started by, Expected, Present, Completed, Started, Location, Unexpected, Missing, Status, Client | — | no |
+| `CheckoutLedger` | Item | Source, Note, Acceptance, Checked in, Checked out, Client, Due, Holder | — | no |
+| `CustodyQueue` | Asset | Purpose, Location, Ticket, Days held, Follow up, Holder, Client, Next action | marked | no |
+| `LicenseDetail` | Holder | Note, Checked out, Expected check-in | marked | no |
+| `LicensesList` | License | Expires, Client, Seats | marked | no |
+| `AssetNumberingSettings` | Client | Prefix | id | no |
+| `AssetStatusesManager` | Drag handle, Status | Built-in, In use, Lifecycle | id | no |
+| `AssetTypesManager` | Name | Order, Fields, Identifier | id | no |
+| `RemoteAccessLinksManager` | Checkbox, Button label | URL template | id | no |
+| `SoftwareInventoryTab` | Name | Install date, Publisher, Version | marked | no |
 
 **auth**
 
-| Table | Never leaves | Leaves first, then to the right | Row actions |
-|---|---|---|---|
-| `PermissionsMatrix` (role) | Resource | Special actions, Delete, Update, Create, Read | — |
-| `PermissionsMatrix` (resource) | Role | Special actions, Delete, Update, Create, Read | — |
-| `RoleManagement` | Role name | Description, Portal | id |
+| Table | Never leaves | Leaves first, then to the right | Row actions | Kinds declared |
+|---|---|---|---|---|
+| `PermissionsMatrix` (role) | Resource | Special actions, Delete, Update, Create, Read | — | no |
+| `PermissionsMatrix` (resource) | Role | Special actions, Delete, Update, Create, Read | — | no |
+| `RoleManagement` | Role name | Description, Portal | id | no |
 
 **billing**
 
-| Table | Never leaves | Leaves first, then to the right | Row actions |
-|---|---|---|---|
-| `ErroredSyncOpsDialog` | Item | Export batch, When, Operation, Error | — |
-| `AutomaticInvoices` (ready) | Checkbox, Client / group | Service period, Amount, Status | — |
-| `AutomaticInvoices` (history) | Client | Cadence source, Assignment scope, Invoice window, Service period, Invoice | marked |
-| `BillingCycles` | Client | Contract, Anchor, Current billing cycle | marked |
-| `ContractLines` (contractLine) | Contract line name | Is custom, Billing frequency, Contract line type | marked |
-| `ContractLines` (planService) | Service name | Unit of measure, Custom rate, Quantity | id |
-| `CreditApplicationUI` | Amount available, Select | Created, Expiration | marked |
-| `FixedContractLinePresetServicesList` | Service name | Billing method, Category, Pricing, Default rate, Quantity | marked |
-| `FixedContractLineServicesList` | Service name | Category, Billing method, Default rate, Quantity | marked |
-| `InactiveLineWorkNotices` | Client | Technician, Service, Work date, Quantity, Contract line | — |
-| `InvoiceTemplates` | Template name | Type, Default | marked |
-| `LateHourlyTimeNotices` | Client | Closed service period, Service, Technician, Work date, Status, Hours | — |
-| `UsageTracking` | Client | Contract line, Usage date, Quantity, Service | marked |
-| `ContractLinesOverview` | Contract line name | Billing frequency, Contract line type | marked |
-| `GenericContractLineServicesList` | Service name | Derived config type, Billing method, Service type, Unit of measure, Custom rate, Quantity | marked |
-| `ClientContractsTab` (clientContract) | Client | Source template, PO, Billing frequency, Start date, End date, Status, Contract name | marked |
-| `ClientContractsTab` (upcomingRenewal) | Client | Type, Renewal draft, Renewal, Days until due, Status, Decision due, Contract | marked |
-| `ClientContractsTab` (lapsedAutoRenew) | Client | Renewal draft, Days since end, Term ended, Contract | marked |
-| `ContractDetail` | Invoice #, Preview | Invoice date, Due date, Status, Amount | marked |
-| `Contracts` (template) | Contract name | Description, Status | marked |
-| `Contracts` (clientContract) | Client | Source template, Start date, End date, Status, Contract name | marked |
-| `Contracts` (Drafts) | Contract name | Created, Last modified, Client | marked |
-| `PricingSchedules` | Effective date | Notes, End date, Applies to, Custom rate | marked |
-| `TemplatesTab` | Template name | Description, Status | marked |
-| `DocumentTemplatesPage` | Name | Source, Default, Class | marked |
-| `DraftsTab` | Checkbox, Invoice number | Quickbooks sync, Invoice date, Due date, Status, Amount, Client | marked |
-| `FinalizedTab` | Checkbox, Invoice number | Auto-pay, Quickbooks sync, Finalized date, Status, Amount, Client | marked |
-| `ProjectBillingReviewTab` | Checkbox, Project | Trigger, Days waiting, Description, Client, Amount | marked |
-| `QuoteApprovalDashboard` | Quote # | Quote date, Valid until, Status, Title, Amount, Client | — |
-| `QuoteDocumentTemplatesPage` | Name | Source, Default | marked |
-| `QuoteTemplatesList` | Title | Created, Currency, Items | marked |
-| `quotes/QuotesTab` | Quote # | Date, Title, Status, Total, Client | marked |
-| `ContractReports` (revenue) | Contract | Status, Total billed (YTD), Monthly recurring, Client | — |
-| `ContractReports` (expiration) | Contract | Auto-renew, Monthly value, Days until expiration, End date, Client | — |
-| `ContractReports` (bucketUsage) | Client | Valid from, Status, Rate / hr, Remaining value, Expires, Overage, Utilization, Total hours, Used hours, Remaining, Contract, Service | — |
-| `ProfitabilityReport` | Client, agreement or ticket | Attribution, EHR, Hours, Material cost, Labor cost, Margin %, Revenue, Margin | — |
-| `SpendByBillingProfileReport` | Billing profile | Charges, Tax, Net, Fell back to default, Change, Total | — |
-| `CreditsTable` | Client | Description, Status, Expires, Balance | marked |
-| `HourBlocksSection` | Block | Source, Expiration, Value, Status, Remaining | marked |
-| `ExternalTaxBatchImportDashboard` | Invoice | Created, System, Amount, Client | marked |
-| `CostRatesSettings` | User | Effective to, Effective from, Status, Hourly cost | marked |
-| `PriceChangeRolloutDialog` | Client | Delta, Line, Contract, Rate at date, New | — |
-| `ProductsManager` | Checkbox, Product | Label, Tax rate, Type, Category, SKU, Active, Pricing | marked |
-| `RateReviewDialog` | Checkbox, Contract | Confidence, Current rate, Catalog rate, Proposed | — |
-| `ServiceCatalogManager` | Checkbox, Service name | Contracts, Tax rate, Unit, Service type, Billing method, Pricing | marked |
-| `ServiceCategoriesSettings` | Name | Order, Description | marked |
-| `ServiceTypeSettings` | Name | Order, Description | marked |
-| `TaxComponentEditor` | Name | Seq, Date range, Compound tax, Rate | id |
-| `TaxHolidayManager` | Start date | Status, Description, End date | id |
-| `TaxRegionsAndRates` | Row arrow, Region | Rates, Current rate | id |
-| `TaxThresholdEditor` | Min amount | Max amount, Rate | id |
+| Table | Never leaves | Leaves first, then to the right | Row actions | Kinds declared |
+|---|---|---|---|---|
+| `ErroredSyncOpsDialog` | Item | Export batch, When, Operation, Error | — | no |
+| `AutomaticInvoices` (ready) | Checkbox, Client / group | Service period, Amount, Status | — | no |
+| `AutomaticInvoices` (history) | Client | Cadence source, Assignment scope, Invoice window, Service period, Invoice | marked | no |
+| `BillingCycles` | Client | Contract, Anchor, Current billing cycle | marked | no |
+| `ContractLines` (contractLine) | Contract line name | Is custom, Billing frequency, Contract line type | marked | no |
+| `ContractLines` (planService) | Service name | Unit of measure, Custom rate, Quantity | id | no |
+| `CreditApplicationUI` | Amount available, Select | Created, Expiration | marked | no |
+| `FixedContractLinePresetServicesList` | Service name | Billing method, Category, Pricing, Default rate, Quantity | marked | no |
+| `FixedContractLineServicesList` | Service name | Category, Billing method, Default rate, Quantity | marked | no |
+| `InactiveLineWorkNotices` | Client | Technician, Service, Work date, Quantity, Contract line | — | no |
+| `InvoiceTemplates` | Template name | Type, Default | marked | no |
+| `LateHourlyTimeNotices` | Client | Closed service period, Service, Technician, Work date, Status, Hours | — | no |
+| `UsageTracking` | Client | Contract line, Usage date, Quantity, Service | marked | no |
+| `ContractLinesOverview` | Contract line name | Billing frequency, Contract line type | marked | no |
+| `GenericContractLineServicesList` | Service name | Derived config type, Billing method, Service type, Unit of measure, Custom rate, Quantity | marked | no |
+| `ClientContractsTab` (clientContract) | Client | Source template, PO, Billing frequency, Start date, End date, Status, Contract name | marked | no |
+| `ClientContractsTab` (upcomingRenewal) | Client | Type, Renewal draft, Renewal, Days until due, Status, Decision due, Contract | marked | no |
+| `ClientContractsTab` (lapsedAutoRenew) | Client | Renewal draft, Days since end, Term ended, Contract | marked | no |
+| `ContractDetail` | Invoice #, Preview | Invoice date, Due date, Status, Amount | marked | no |
+| `Contracts` (template) | Contract name | Description, Status | marked | no |
+| `Contracts` (clientContract) | Client | Source template, Start date, End date, Status, Contract name | marked | no |
+| `Contracts` (Drafts) | Contract name | Created, Last modified, Client | marked | no |
+| `PricingSchedules` | Effective date | Notes, End date, Applies to, Custom rate | marked | no |
+| `TemplatesTab` | Template name | Description, Status | marked | no |
+| `DocumentTemplatesPage` | Name | Source, Default, Class | marked | no |
+| `DraftsTab` | Checkbox, Invoice number | Quickbooks sync, Invoice date, Due date, Status, Amount, Client | marked | no |
+| `FinalizedTab` | Checkbox, Invoice number | Auto-pay, Quickbooks sync, Finalized date, Status, Amount, Client | marked | yes |
+| `ProjectBillingReviewTab` | Checkbox, Project | Trigger, Days waiting, Description, Client, Amount | marked | no |
+| `QuoteApprovalDashboard` | Quote # | Quote date, Valid until, Status, Title, Amount, Client | — | no |
+| `QuoteDocumentTemplatesPage` | Name | Source, Default | marked | no |
+| `QuoteTemplatesList` | Title | Created, Currency, Items | marked | no |
+| `quotes/QuotesTab` | Quote # | Date, Title, Status, Total, Client | marked | no |
+| `ContractReports` (revenue) | Contract | Status, Total billed (YTD), Monthly recurring, Client | — | no |
+| `ContractReports` (expiration) | Contract | Auto-renew, Monthly value, Days until expiration, End date, Client | — | no |
+| `ContractReports` (bucketUsage) | Client | Valid from, Status, Rate / hr, Remaining value, Expires, Overage, Utilization, Total hours, Used hours, Remaining, Contract, Service | — | no |
+| `ProfitabilityReport` | Client, agreement or ticket | Attribution, EHR, Hours, Material cost, Labor cost, Margin %, Revenue, Margin | — | no |
+| `SpendByBillingProfileReport` | Billing profile | Charges, Tax, Net, Fell back to default, Change, Total | — | no |
+| `CreditsTable` | Client | Description, Status, Expires, Balance | marked | no |
+| `HourBlocksSection` | Block | Source, Expiration, Value, Status, Remaining | marked | no |
+| `ExternalTaxBatchImportDashboard` | Invoice | Created, System, Amount, Client | marked | no |
+| `CostRatesSettings` | User | Effective to, Effective from, Status, Hourly cost | marked | no |
+| `PriceChangeRolloutDialog` | Client | Delta, Line, Contract, Rate at date, New | — | no |
+| `ProductsManager` | Checkbox, Product | Label, Tax rate, Type, Category, SKU, Active, Pricing | marked | no |
+| `RateReviewDialog` | Checkbox, Contract | Confidence, Current rate, Catalog rate, Proposed | — | no |
+| `ServiceCatalogManager` | Checkbox, Service name | Contracts, Tax rate, Unit, Service type, Billing method, Pricing | marked | no |
+| `ServiceCategoriesSettings` | Name | Order, Description | marked | yes |
+| `ServiceTypeSettings` | Name | Order, Description | marked | no |
+| `TaxComponentEditor` | Name | Seq, Date range, Compound tax, Rate | id | no |
+| `TaxHolidayManager` | Start date | Status, Description, End date | id | no |
+| `TaxRegionsAndRates` | Row arrow, Region | Rates, Current rate | id | no |
+| `TaxThresholdEditor` | Min amount | Max amount, Rate | id | no |
 
 **client-portal**
 
-| Table | Never leaves | Leaves first, then to the right | Row actions |
-|---|---|---|---|
-| `AppointmentsPage` | Service | Technician, Status, Date & time | marked |
-| `ClientDevicesPage` | Name | Updated, Location, Type, Assigned to, Status | marked |
-| `ClientEquipmentPage` | Name | Quantity, Held by, Acceptance, Due back | — |
-| `HoursByServiceTab` | Service | Service type, Hours | — |
-| `InvoicesTab` | Invoice # | Invoice date, Status, Amount | marked |
-| `billing/QuotesTab` | Quote # | Date, Title, Status, Amount | — |
-| `UsageMetricsTab` | Service | Unit of measure, Quantity | — |
-| `ClientCheckoutLedgerPage` | Item | Returned, Checked out, Type, Qty, Held by, Expected back, Status | — |
-| `ProjectsOverviewPage` | Project name, Details | Project #, Start date, End date, Status | marked |
-| `ClientAuditReportDetail` | Device | Location, Type, Serial / tag | — |
-| `ClientAuditReportList` | Location | Devices not expected here, Devices found, Devices not found, Audited | — |
-| `ClientWarrantyReport` | Device | Location, Type, Serial / tag, Time remaining, Warranty ends | — |
-| `UserManagementSettings` | First name | Phone, Last login, Roles, Status, Email, Last name | id |
-| `TicketList` | Title | Priority, Due date, Assigned to, Last updated, Status | — |
+| Table | Never leaves | Leaves first, then to the right | Row actions | Kinds declared |
+|---|---|---|---|---|
+| `AppointmentsPage` | Service | Technician, Status, Date & time | marked | no |
+| `ClientDevicesPage` | Name | Updated, Location, Type, Assigned to, Status | marked | no |
+| `ClientEquipmentPage` | Name | Quantity, Held by, Acceptance, Due back | — | no |
+| `HoursByServiceTab` | Service | Service type, Hours | — | no |
+| `InvoicesTab` | Invoice # | Invoice date, Status, Amount | marked | no |
+| `billing/QuotesTab` | Quote # | Date, Title, Status, Amount | — | no |
+| `UsageMetricsTab` | Service | Unit of measure, Quantity | — | no |
+| `ClientCheckoutLedgerPage` | Item | Returned, Checked out, Type, Qty, Held by, Expected back, Status | — | no |
+| `ProjectsOverviewPage` | Project name, Details | Project #, Start date, End date, Status | marked | no |
+| `ClientAuditReportDetail` | Device | Location, Type, Serial / tag | — | no |
+| `ClientAuditReportList` | Location | Devices not expected here, Devices found, Devices not found, Audited | — | no |
+| `ClientWarrantyReport` | Device | Location, Type, Serial / tag, Time remaining, Warranty ends | — | no |
+| `UserManagementSettings` | First name | Phone, Last login, Roles, Status, Email, Last name | id | no |
+| `TicketList` | Title | Priority, Due date, Assigned to, Last updated, Status | — | no |
 
 **clients**
 
-| Table | Never leaves | Leaves first, then to the right | Row actions |
-|---|---|---|---|
-| `ClientChecklistsTab` | Name | Items, Status | — |
-| `ClientContractAssignment` | Contract name | Billing profile, Description, Contract lines, Start date, Renewal, End date, Status | marked |
-| `ClientContractLineDashboard` (invoice) | Invoice number | Invoice date, Due date, Status, Balance due, Amount | — |
-| `ClientContractLineDashboard` (hours) | Service | Hours | — |
-| `ClientContractLineDashboard` (usage) | Service | Unit, Quantity | — |
-| `ClientEquipmentTab` (salesOrder) | Order number | Ordered, Amount, Status | — |
-| `ClientEquipmentTab` (equipment) | Product, Asset | SKU, Delivered, Serial number | marked |
-| `ClientEquipmentTab` (rma) | RMA number | Opened, Serial number, Product, Status | — |
-| `ClientsImportDialog` | Client name | Row, Exists, Email, Issues, Status | — |
-| `ClientsList` | Checkbox, Name | Created, URL, Type, Address, Tags, Account manager, Phone | marked |
-| `ServiceCatalog` | Service name | Unit of measure, Category, Default rate | marked |
-| `ClientSoftwareView` | Title | Versions, Last seen, Assets | — |
-| `ClientContactsList` | Checkbox, Name | Portal invitation, Location, Role, Phone number, Email | id |
-| `Contacts` | Name | Created, Tags, Location, Phone number, Email, Client | id |
-| `ContactsImportDialog` | Name | Row, Exists, Email, Issues, Status | — |
-| `OverallInteractionsFeed` | Title | Status, User, Contact, Date, Client | — |
+| Table | Never leaves | Leaves first, then to the right | Row actions | Kinds declared |
+|---|---|---|---|---|
+| `ClientChecklistsTab` | Name | Items, Status | — | no |
+| `ClientContractAssignment` | Contract name | Billing profile, Description, Contract lines, Start date, Renewal, End date, Status | marked | no |
+| `ClientContractLineDashboard` (invoice) | Invoice number | Invoice date, Due date, Status, Balance due, Amount | — | no |
+| `ClientContractLineDashboard` (hours) | Service | Hours | — | no |
+| `ClientContractLineDashboard` (usage) | Service | Unit, Quantity | — | no |
+| `ClientEquipmentTab` (salesOrder) | Order number | Ordered, Amount, Status | — | no |
+| `ClientEquipmentTab` (equipment) | Product, Asset | SKU, Delivered, Serial number | marked | no |
+| `ClientEquipmentTab` (rma) | RMA number | Opened, Serial number, Product, Status | — | no |
+| `ClientsImportDialog` | Client name | Row, Exists, Email, Issues, Status | — | no |
+| `ClientsList` | Checkbox, Name | Created, URL, Type, Address, Tags, Account manager, Phone | marked | yes |
+| `ServiceCatalog` | Service name | Unit of measure, Category, Default rate | marked | no |
+| `ClientSoftwareView` | Title | Versions, Last seen, Assets | — | no |
+| `ClientContactsList` | Checkbox, Name | Portal invitation, Location, Role, Phone number, Email | id | no |
+| `Contacts` | Name | Created, Tags, Location, Phone number, Email, Client | id | no |
+| `ContactsImportDialog` | Name | Row, Exists, Email, Issues, Status | — | no |
+| `OverallInteractionsFeed` | Title | Status, User, Contact, Date, Client | — | no |
 
 **ee**
 
-| Table | Never leaves | Leaves first, then to the right | Row actions |
-|---|---|---|---|
-| `Schedules` | Schedule | Last error, Last fire, Trigger type, Workflow, Next fire / run at, Status | marked |
-| `WorkflowList` | Checkbox, Name | Version, Last modified, Trigger, Status | id |
-| `ClientMarketplaceAllocationsPanel` (pool) | Product | Attribution source, Effective window, Shared pool, Status, Attributed quantity | — |
-| `ClientMarketplaceAllocationsPanel` (subscription) | Product | Term, Provider, Status, Subscription, Attributed quantity | — |
-| `MarketplacePriceBookPreviewPanel` | Product | Row, Source of authority, Suggested retail, Supplier offer, Wholesale cost, MSP sell price (catalogue) | — |
-| `MarketplacePricingPoliciesPanel` | Policy | Version, Cost authority, Repricing timing, Status, Rule | marked |
-| `ProductMarketplacePanel` | Offer / SKU | Source of authority, Vendor, Term, Effective wholesale cost | marked |
-| `ServicePrincipalKeysDialog` | Description | Last used, Expires, Status | marked |
-| `ServicePrincipalsSettingsTab` | Name | Created by, Last used, Act-as, Type, Active keys, Roles, Status | marked |
-| `Extensions` | Extension | Domain, Author, Version | marked |
-| `Action1IntegrationSettings` | Action1 organization | Last sync, Match user to contact, Alga client | — |
-| `DattoRmmIntegrationSettings` | Datto site | Billing profile, Default contact, People, Auto-sync, Alga client | — |
-| `EntraTenantMappingTable` | Entra tenant | Primary domain, Default role, Provisioning mode override, Portal access group, Suggested client, Status, Select client | marked |
-| `LevelIoIntegrationSettings` | Level group | Billing profile, Default contact, People, Auto sync, Mapped client | — |
-| `SalesbuildrIntegrationSettings` | Type | Finished, Checked, Conflicts, Sent, Need attention, Result | — |
-| `TaniumIntegrationSettings` | External scope | Billing profile, Default contact, People, Auto sync, Mapped client | — |
-| `UniFiCredentialsPanel` | Key | Last checked, Consoles reached, Type, Last error, Status | marked |
-| `UniFiIntegrationSettings` | UniFi site | Default contact, Reached by, Auto sync, Mapped client | — |
-| `XcitiumDeviceBrowser` | Checkbox, Device | Enrollment owner, Operating system, Alga asset, Status | — |
-| `XcitiumIntegrationSettings` | Xcitium company | Last import, Match owner to contact, Alga client | marked |
-| `EntraClientsTab` | Client | Users, Last sync, Result | marked |
-| `EntraConsole` | Client | Made inactive, Changed, Created, Linked, Result | — |
-| `EntraDiagnosticsDialog` | Client, Details | Tenant, Remedy, Status | marked |
-| `EntraHistoryTab` | When | Succeeded, Clients, Trigger, Scope, Failed, Result | — |
-| `huntress/OrganizationMappingManager` | Huntress organization | Billing profile, Default contact, People, Status, Create tickets, Alga client | — |
-| `ninjaone/OrganizationMappingManager` | NinjaOne organization | Billing profile, Default contact, People, Status, Auto-sync, Alga company | — |
-| `SalesbuildrMappingManager` | AlgaPSA record | Status, Salesbuildr record | marked |
-| `SalesbuildrOrdersTable` | Order | Received, Status | marked |
-| `PolicyManagement` | Bundle | Type, Updated, Assignments, Status | marked |
-| `SsoBulkAssignmentForm` | Checkbox, Email | Last login, Status, Name, Linked providers | — |
-| `WorkflowEventList` | Event | Payload, Schema, Correlation, Matched run, Created, Status | — |
-| `WorkflowLaunchSkipsDrawer` | Received | Message, Reason, Event | — |
-| `WorkflowRunDetailsPanel` (log) | Timestamp | Correlation, Event, Step, Level, Message | — |
-| `WorkflowRunDetailsPanel` (audit) | Timestamp | Details, User, Operation | — |
-| `WorkflowRunDetailsPanel` (stepTimeline) | Step path | Next retry, Attempt, Started, Type, Duration, Error, Status | marked |
-| `SmartSearchResults` | Match, plus those of the list searched | As the list searched | marked |
+| Table | Never leaves | Leaves first, then to the right | Row actions | Kinds declared |
+|---|---|---|---|---|
+| `Schedules` | Schedule | Last error, Last fire, Trigger type, Workflow, Next fire / run at, Status | marked | no |
+| `WorkflowList` | Checkbox, Name | Version, Last modified, Trigger, Status | id | no |
+| `ClientMarketplaceAllocationsPanel` (pool) | Product | Attribution source, Effective window, Shared pool, Status, Attributed quantity | — | no |
+| `ClientMarketplaceAllocationsPanel` (subscription) | Product | Term, Provider, Status, Subscription, Attributed quantity | — | no |
+| `MarketplacePriceBookPreviewPanel` | Product | Row, Source of authority, Suggested retail, Supplier offer, Wholesale cost, MSP sell price (catalogue) | — | no |
+| `MarketplacePricingPoliciesPanel` | Policy | Version, Cost authority, Repricing timing, Status, Rule | marked | no |
+| `ProductMarketplacePanel` | Offer / SKU | Source of authority, Vendor, Term, Effective wholesale cost | marked | no |
+| `ServicePrincipalKeysDialog` | Description | Last used, Expires, Status | marked | no |
+| `ServicePrincipalsSettingsTab` | Name | Created by, Last used, Act-as, Type, Active keys, Roles, Status | marked | no |
+| `Extensions` | Extension | Domain, Author, Version | marked | no |
+| `Action1IntegrationSettings` | Action1 organization | Last sync, Match user to contact, Alga client | — | no |
+| `DattoRmmIntegrationSettings` | Datto site | Billing profile, Default contact, People, Auto-sync, Alga client | — | no |
+| `EntraTenantMappingTable` | Entra tenant | Primary domain, Default role, Provisioning mode override, Portal access group, Suggested client, Status, Select client | marked | no |
+| `LevelIoIntegrationSettings` | Level group | Billing profile, Default contact, People, Auto sync, Mapped client | — | no |
+| `SalesbuildrIntegrationSettings` | Type | Finished, Checked, Conflicts, Sent, Need attention, Result | — | no |
+| `TaniumIntegrationSettings` | External scope | Billing profile, Default contact, People, Auto sync, Mapped client | — | no |
+| `UniFiCredentialsPanel` | Key | Last checked, Consoles reached, Type, Last error, Status | marked | no |
+| `UniFiIntegrationSettings` | UniFi site | Default contact, Reached by, Auto sync, Mapped client | — | no |
+| `XcitiumDeviceBrowser` | Checkbox, Device | Enrollment owner, Operating system, Alga asset, Status | — | no |
+| `XcitiumIntegrationSettings` | Xcitium company | Last import, Match owner to contact, Alga client | marked | no |
+| `EntraClientsTab` | Client | Users, Last sync, Result | marked | no |
+| `EntraConsole` | Client | Made inactive, Changed, Created, Linked, Result | — | no |
+| `EntraDiagnosticsDialog` | Client, Details | Tenant, Remedy, Status | marked | no |
+| `EntraHistoryTab` | When | Succeeded, Clients, Trigger, Scope, Failed, Result | — | no |
+| `huntress/OrganizationMappingManager` | Huntress organization | Billing profile, Default contact, People, Status, Create tickets, Alga client | — | no |
+| `ninjaone/OrganizationMappingManager` | NinjaOne organization | Billing profile, Default contact, People, Status, Auto-sync, Alga company | — | no |
+| `SalesbuildrMappingManager` | AlgaPSA record | Status, Salesbuildr record | marked | no |
+| `SalesbuildrOrdersTable` | Order | Received, Status | marked | no |
+| `PolicyManagement` | Bundle | Type, Updated, Assignments, Status | marked | no |
+| `SsoBulkAssignmentForm` | Checkbox, Email | Last login, Status, Name, Linked providers | — | no |
+| `WorkflowEventList` | Event | Payload, Schema, Correlation, Matched run, Created, Status | — | no |
+| `WorkflowLaunchSkipsDrawer` | Received | Message, Reason, Event | — | no |
+| `WorkflowRunDetailsPanel` (log) | Timestamp | Correlation, Event, Step, Level, Message | — | no |
+| `WorkflowRunDetailsPanel` (audit) | Timestamp | Details, User, Operation | — | no |
+| `WorkflowRunDetailsPanel` (stepTimeline) | Step path | Next retry, Attempt, Started, Type, Duration, Error, Status | marked | no |
+| `SmartSearchResults` | Match, plus those of the list searched | As the list searched | marked | no |
 
 **integrations**
 
-| Table | Never leaves | Leaves first, then to the right | Row actions |
-|---|---|---|---|
-| `AccountingMappingBulkGrid` | Save, Alga service, Ignore, Status | Extra fields, Map to, Xero target | — |
-| `AccountingMappingModuleView` | Alga record | Extra fields, External record | marked |
-| `InboundQuarantineQueue` | Subject | Ticket, Mailbox, Status, Received, Reason, Sender | marked |
-| `RmmUserContactMappingPanel` | Signed-in user | Devices, Matched by, Contact | — |
-| `TacticalRmmIntegrationSettings` | Tactical organization | Billing profile, Default contact, People, Auto-sync, Alga client | — |
+| Table | Never leaves | Leaves first, then to the right | Row actions | Kinds declared |
+|---|---|---|---|---|
+| `AccountingMappingBulkGrid` | Save, Alga service, Ignore, Status | Extra fields, Map to, Xero target | — | yes |
+| `AccountingMappingModuleView` | Alga record | Extra fields, External record | marked | no |
+| `InboundQuarantineQueue` | Subject | Ticket, Mailbox, Status, Received, Reason, Sender | marked | no |
+| `RmmUserContactMappingPanel` | Signed-in user | Devices, Matched by, Contact | — | no |
+| `TacticalRmmIntegrationSettings` | Tactical organization | Billing profile, Default contact, People, Auto-sync, Alga client | — | no |
 
 **inventory**
 
-| Table | Never leaves | Leaves first, then to the right | Row actions |
-|---|---|---|---|
-| `ClientStockPoolsSection` | Product | Checked out, Location, On hand | marked |
-| `CycleCountsManager` | Location | Started, Progress, Status | marked |
-| `GhostUsageReport` | Ticket # | Category, Board, Assigned to, Closed by, Closed, AI verdict, Client, Title | marked |
-| `InventoryValueReport` | Product | Unit cost, Location, Quantity, Value | — |
-| `LoanersManager` | Serial | Contact, Loaned, Product, Due, Client | marked |
-| `MarginReport` | Product | Qty sold, COGS, Margin %, Revenue, Margin | — |
-| `PurchaseOrdersManager` | PO number | Expected, Received, Amount, Status, Vendor | marked |
-| `RmaManager` (case) | RMA # | Ticket, Type, Credit at stake, Returned unit, Vendor, Return by, Client, Status | marked |
-| `RmaManager` (dead) | RMA # | Client, Returned unit, Days remaining, Due date, Credit at stake, Vendor | — |
-| `SalesOrdersManager` | SO number | Currency, Invoice mode, Invoiceable, Fulfillment, Amount, Status, Client | marked |
-| `StockLocationsManager` | Name | Assigned to, Type, Status, Stock | marked |
-| `StockLocationsManager` (stock) | Product | SKU, On hand, Available | — |
-| `StockOverview` | Checkbox, Product | SKU, Status, Available | marked |
-| `StockOverview` (level) | Location | On hand, Available | — |
-| `StockUnitsManager` | Serial number | MAC address, Unit cost, Warranty expires, Client, Location, Status, Product | marked |
-| `TransfersManager` | From | Received, Dispatched, Status, To | marked |
-| `VendorBillsManager` | Bill # | PO, Due, Status, Total, Vendor | marked |
-| `VendorsManager` | Vendor | Payment terms, Status, Contact, Email | marked |
-| `WriteOffsReport` (user) | User | Events, Found / added, Written off, Net | — |
-| `WriteOffsReport` (row) | When | By, Reason, Location, Type, Value, Qty, Product | — |
+| Table | Never leaves | Leaves first, then to the right | Row actions | Kinds declared |
+|---|---|---|---|---|
+| `ClientStockPoolsSection` | Product | Checked out, Location, On hand | marked | no |
+| `CycleCountsManager` | Location | Started, Progress, Status | marked | no |
+| `GhostUsageReport` | Ticket # | Category, Board, Assigned to, Closed by, Closed, AI verdict, Client, Title | marked | no |
+| `InventoryValueReport` | Product | Unit cost, Location, Quantity, Value | — | no |
+| `LoanersManager` | Serial | Contact, Loaned, Product, Due, Client | marked | no |
+| `MarginReport` | Product | Qty sold, COGS, Margin %, Revenue, Margin | — | no |
+| `PurchaseOrdersManager` | PO number | Expected, Received, Amount, Status, Vendor | marked | no |
+| `RmaManager` (case) | RMA # | Ticket, Type, Credit at stake, Returned unit, Vendor, Return by, Client, Status | marked | no |
+| `RmaManager` (dead) | RMA # | Client, Returned unit, Days remaining, Due date, Credit at stake, Vendor | — | no |
+| `SalesOrdersManager` | SO number | Currency, Invoice mode, Invoiceable, Fulfillment, Amount, Status, Client | marked | no |
+| `StockLocationsManager` | Name | Assigned to, Type, Status, Stock | marked | no |
+| `StockLocationsManager` (stock) | Product | SKU, On hand, Available | — | no |
+| `StockOverview` | Checkbox, Product | SKU, Status, Available | marked | no |
+| `StockOverview` (level) | Location | On hand, Available | — | no |
+| `StockUnitsManager` | Serial number | MAC address, Unit cost, Warranty expires, Client, Location, Status, Product | marked | no |
+| `TransfersManager` | From | Received, Dispatched, Status, To | marked | no |
+| `VendorBillsManager` | Bill # | PO, Due, Status, Total, Vendor | marked | no |
+| `VendorsManager` | Vendor | Payment terms, Status, Contact, Email | marked | no |
+| `WriteOffsReport` (user) | User | Events, Found / added, Written off, Net | — | no |
+| `WriteOffsReport` (row) | When | By, Reason, Location, Type, Value, Qty, Product | — | no |
 
 **jobs**
 
-| Table | Never leaves | Leaves first, then to the right | Row actions |
-|---|---|---|---|
-| `JobHistoryTable` | Job name | Created, Completed, Started, Status | — |
-| `RecentJobsDataTable` | Job name | Duration, Ended, Started, Status | — |
+| Table | Never leaves | Leaves first, then to the right | Row actions | Kinds declared |
+|---|---|---|---|---|
+| `JobHistoryTable` | Job name | Created, Completed, Started, Status | — | no |
+| `RecentJobsDataTable` | Job name | Duration, Ended, Started, Status | — | no |
 
 **marketing**
 
-| Table | Never leaves | Leaves first, then to the right | Row actions |
-|---|---|---|---|
-| `CampaignsList` | Name | End, Start, Status | marked |
-| `CaptureFormsList` | Name | Slug, Campaign, Capture URL, Status | marked |
-| `ChannelsList` | Name | Active, Handle / URL, Platform | marked |
-| `ContentLibrary` | Title | Updated, Variants, Campaign | marked |
-| `PostsQueue` | Content | Campaign, Channel, Scheduled, Status | marked |
-| `SequencesView` | Contact | Next send, Progress, State | marked |
+| Table | Never leaves | Leaves first, then to the right | Row actions | Kinds declared |
+|---|---|---|---|---|
+| `CampaignsList` | Name | End, Start, Status | marked | no |
+| `CaptureFormsList` | Name | Slug, Campaign, Capture URL, Status | marked | no |
+| `ChannelsList` | Name | Active, Handle / URL, Platform | marked | no |
+| `ContentLibrary` | Title | Updated, Variants, Campaign | marked | no |
+| `PostsQueue` | Content | Campaign, Channel, Scheduled, Status | marked | no |
+| `SequencesView` | Contact | Next send, Progress, State | marked | no |
 
 **msp-composition**
 
-| Table | Never leaves | Leaves first, then to the right | Row actions |
-|---|---|---|---|
-| `MspClientAssets` (group) | Name | Location, People, Members, Kind | — |
-| `MspClientAssets` | Name | Location, Patching, Coverage, Held by, Agent | — |
-| `MspClientTickets` | Title | Columns off by default, Board, Contact, Priority, Due date / SLA, Assigned to, Status | — |
-| `MspContactTickets` | Title | Columns off by default, Board, Contact, Priority, Due date / SLA, Assigned to, Client, Status | — |
+| Table | Never leaves | Leaves first, then to the right | Row actions | Kinds declared |
+|---|---|---|---|---|
+| `MspClientAssets` (group) | Name | Location, People, Members, Kind | — | no |
+| `MspClientAssets` | Name | Location, Patching, Coverage, Held by, Agent | — | no |
+| `MspClientTickets` | Title | Columns off by default, Board, Contact, Priority, Due date / SLA, Assigned to, Status | — | yes |
+| `MspContactTickets` | Title | Columns off by default, Board, Contact, Priority, Due date / SLA, Assigned to, Client, Status | — | yes |
 
 **notifications**
 
-| Table | Never leaves | Leaves first, then to the right | Row actions |
-|---|---|---|---|
-| `EmailTemplates` | Name | Language, Subject | marked |
-| `InternalNotificationCategories` | Name | Description, Default for users, Priority, Enabled | marked |
-| `NotificationCategories` | Name | Description, Default for users, Enabled | marked |
+| Table | Never leaves | Leaves first, then to the right | Row actions | Kinds declared |
+|---|---|---|---|---|
+| `EmailTemplates` | Name | Language, Subject | marked | no |
+| `InternalNotificationCategories` | Name | Description, Default for users, Priority, Enabled | marked | no |
+| `NotificationCategories` | Name | Description, Default for users, Enabled | marked | no |
 
 **opportunities**
 
-| Table | Never leaves | Leaves first, then to the right | Row actions |
-|---|---|---|---|
-| `PipelineList` | Deal | Owner, One-time, Confidence, Next action, Recurring, Stage | — |
-| `QueueActionsTable` | Next action | Value, Due, Client | marked |
-| `OpportunityReportsView` | Stage | One-time, Recurring, Deals, Weighted forecast | — |
+| Table | Never leaves | Leaves first, then to the right | Row actions | Kinds declared |
+|---|---|---|---|---|
+| `PipelineList` | Deal | Owner, One-time, Confidence, Next action, Recurring, Stage | — | no |
+| `QueueActionsTable` | Next action | Value, Due, Client | marked | no |
+| `OpportunityReportsView` | Stage | One-time, Recurring, Deals, Weighted forecast | — | no |
 
 **projects**
 
-| Table | Never leaves | Leaves first, then to the right | Row actions |
-|---|---|---|---|
-| `PhaseTaskImportDialog` | Task | Row, Status, Phase, Issues, Valid | — |
-| `Projects` | Project name | Created, Contact, Tags, Number, Project manager, Deadline, Status, Client | id |
-| `ProjectTemplatesList` | Name | Last used, Times used, Description, Category | marked |
-| `ProjectStatusSettings` | Name | Order, Status | id |
+| Table | Never leaves | Leaves first, then to the right | Row actions | Kinds declared |
+|---|---|---|---|---|
+| `PhaseTaskImportDialog` | Task | Row, Status, Phase, Issues, Valid | — | no |
+| `Projects` | Project name | Created, Contact, Tags, Number, Project manager, Deadline, Status, Client | id | no |
+| `ProjectTemplatesList` | Name | Last used, Times used, Description, Category | marked | no |
+| `ProjectStatusSettings` | Name | Order, Status | id | no |
 
 **reference-data**
 
-| Table | Never leaves | Leaves first, then to the right | Row actions |
-|---|---|---|---|
-| `PrioritySettings` | Name | Order, Color, Type | id |
+| Table | Never leaves | Leaves first, then to the right | Row actions | Kinds declared |
+|---|---|---|---|---|
+| `PrioritySettings` | Name | Order, Color, Type | id | no |
 
 **scheduling**
 
-| Table | Never leaves | Leaves first, then to the right | Row actions |
-|---|---|---|---|
-| `AvailabilitySettings` (configuredUsers) | User name | Status | id |
-| `AvailabilitySettings` (configuredServices) | Service name | Max per day, Without contract, Duration (min) | id |
-| `time-entry/TimePeriodList` | Start date | Last day | marked |
-| `ManagerApprovalDashboard` | Checkbox, Employee | Status, Period | id |
-| `time-entry/TimePeriodList` | Checkbox, Period | Last entry, Days logged, Hours entered, Status | id |
+| Table | Never leaves | Leaves first, then to the right | Row actions | Kinds declared |
+|---|---|---|---|---|
+| `AvailabilitySettings` (configuredUsers) | User name | Status | id | no |
+| `AvailabilitySettings` (configuredServices) | Service name | Max per day, Without contract, Duration (min) | id | no |
+| `time-entry/TimePeriodList` | Start date | Last day | marked | no |
+| `ManagerApprovalDashboard` | Checkbox, Employee | Status, Period | id | no |
+| `time-entry/TimePeriodList` | Checkbox, Period | Last entry, Days logged, Hours entered, Status | id | no |
 
 **server**
 
-| Table | Never leaves | Leaves first, then to the right | Row actions |
-|---|---|---|---|
-| `MyRequestsTable` | Request, Details | Ticket, Submitted, Status | marked |
-| `EmailLogsClient` | Time | Ticket, Subject, Status, Recipient | — |
-| `AnswerMappingSection` | Checkbox, Question | Rule id, Destination, Field | id |
-| `ServiceRequestsManagementPage` | Name | Description, Updated, State | marked |
-| `SubmissionMappingPanel` | Question | Destination, Before, Detail, After, Result, Target | — |
-| `CoManagedArchive` | Client | Files, Records, Archived | id |
-| `CoManagedCombinedOverview` | Client | Seats allocated, Seats used, Access type, State | id |
-| `CoManagedCustomerTickets` | Ticket | Board, Entered, Priority, Customer, Status, Title | — |
-| `CoManagedDelegatedAdministration` | Technician | Can edit, Record | id |
-| `CoManagedOverview` | Client | Workspace, Seats, Status | id |
-| `CoManagedPolicyEditors` | Name | Access | marked |
-| `CoManagedPolicyPanel` (grant) | Shared | Access | — |
-| `CoManagedPolicyPanel` (assignment) | Assigned | Role | — |
-| `CoManagedProjectTaskQueue` (task) | Task | Assigned to, Organization, Project | — |
-| `CoManagedProjectTaskQueue` (project) | Project | Access, Organization | — |
-| `CoManagedRelationshipHistory` | Event | Revision, By, When | — |
-| `CoManagedSeatPanel` | Name | Email, Status | id |
-| `CoManagedSeatSharedProjects` | Project, Shared with technicians | — | marked |
-| `QualifiedTicketList` | Checkbox, Ticket | Updated, Workspace, Responsible organization, Priority, Status, Title | — |
-| `OpportunityForecastView` | Deal | Currency, Why it is counted, Floor | — |
-| `PriceBookImportDialog` (row) | Item | Row, Kind, Currency, Item action, Change, Current price, Outcome, New price | — |
-| `PriceBookImportDialog` (impact) | Client | Pricing basis, Service period, Line, Contract, Rate | — |
-| `PriceBooksTab` (reactivationImpact) | Client | Hourly and usage rates, Currency, Pricing basis, Service period, Contract line, Current → restored, Contract | — |
-| `PriceBooksTab` (reactivationItem) | Item | Currency, Kind, Current, Restored | — |
-| `PriceBooksTab` | Name | Applied, Applied by, Currencies, Items, Effective date, Status | id |
-| `ChecklistTemplatesSettings` | Name | Description, Available to, Items, Status | marked |
-| `ExternalSystemsSettings` | Label | Key, URL template | id |
-| `InteractionStatusSettings` | Name | Order, Default, Status | id |
-| `InteractionTypeSettings` | Name | Order | marked |
-| `SeatTechnicianUsers` | Name | Client, Email, Status | id |
-| `TeamDetails` | Member | Role | id |
-| `UserList` | First name | Client, Last login, Role, Email, Last name | marked |
-| `AllowedDownloadHostsCard` (builtin) | Host, Allowed | Used for | marked |
-| `AllowedDownloadHostsCard` (custom) | Host | Added by, Added on, Note | marked |
-| `McpServerSettings` (idp) | Provider | Directory, Status | — |
-| `McpServerSettings` (agent) | Name | Provider, Agent ID, Status | marked |
-| `McpServerSettings` (audit) | When | Status, Result, Action | — |
-| `ApiKeysSetup` | Description | Created, Last used, Expires, Status | id |
-| `SecretsManagement` | Name | Description, Last accessed, Last updated | id |
-| `AdminApiKeysSetup` | User | Created, Rate limit, Last used, Expires, Status, Description | id |
-| `AdminWebhooksSetup` (inbound) | Name | Last delivery, Handler, Active | marked |
-| `AdminWebhooksSetup` (outbound) | Name | Connection, Expires, Owner, Last delivery, Success, Status | marked |
-| `AdminWebhooksSetup` (inboundDelivery) | Received | Duration, Response, Status | marked |
-| `UserRoleAssignment` | User | Email, Roles | marked |
+| Table | Never leaves | Leaves first, then to the right | Row actions | Kinds declared |
+|---|---|---|---|---|
+| `MyRequestsTable` | Request, Details | Ticket, Submitted, Status | marked | no |
+| `EmailLogsClient` | Time | Ticket, Subject, Status, Recipient | — | no |
+| `AnswerMappingSection` | Checkbox, Question | Rule id, Destination, Field | id | no |
+| `ServiceRequestsManagementPage` | Name | Description, Updated, State | marked | no |
+| `SubmissionMappingPanel` | Question | Destination, Before, Detail, After, Result, Target | — | no |
+| `CoManagedArchive` | Client | Files, Records, Archived | id | no |
+| `CoManagedCombinedOverview` | Client | Seats allocated, Seats used, Access type, State | id | no |
+| `CoManagedCustomerTickets` | Ticket | Board, Entered, Priority, Customer, Status, Title | — | no |
+| `CoManagedDelegatedAdministration` | Technician | Can edit, Record | id | no |
+| `CoManagedOverview` | Client | Workspace, Seats, Status | id | no |
+| `CoManagedPolicyEditors` | Name | Access | marked | no |
+| `CoManagedPolicyPanel` (grant) | Shared | Access | — | no |
+| `CoManagedPolicyPanel` (assignment) | Assigned | Role | — | no |
+| `CoManagedProjectTaskQueue` (task) | Task | Assigned to, Organization, Project | — | no |
+| `CoManagedProjectTaskQueue` (project) | Project | Access, Organization | — | no |
+| `CoManagedRelationshipHistory` | Event | Revision, By, When | — | no |
+| `CoManagedSeatPanel` | Name | Email, Status | id | no |
+| `CoManagedSeatSharedProjects` | Project, Shared with technicians | — | marked | no |
+| `QualifiedTicketList` | Checkbox, Ticket | Updated, Workspace, Responsible organization, Priority, Status, Title | — | no |
+| `OpportunityForecastView` | Deal | Currency, Why it is counted, Floor | — | no |
+| `PriceBookImportDialog` (row) | Item | Row, Kind, Currency, Item action, Change, Current price, Outcome, New price | — | no |
+| `PriceBookImportDialog` (impact) | Client | Pricing basis, Service period, Line, Contract, Rate | — | no |
+| `PriceBooksTab` (reactivationImpact) | Client | Hourly and usage rates, Currency, Pricing basis, Service period, Contract line, Current → restored, Contract | — | no |
+| `PriceBooksTab` (reactivationItem) | Item | Currency, Kind, Current, Restored | — | no |
+| `PriceBooksTab` | Name | Applied, Applied by, Currencies, Items, Effective date, Status | id | no |
+| `ChecklistTemplatesSettings` | Name | Description, Available to, Items, Status | marked | no |
+| `ExternalSystemsSettings` | Label | Key, URL template | id | no |
+| `InteractionStatusSettings` | Name | Order, Default, Status | id | no |
+| `InteractionTypeSettings` | Name | Order | marked | no |
+| `SeatTechnicianUsers` | Name | Client, Email, Status | id | no |
+| `TeamDetails` | Member | Role | id | no |
+| `UserList` | First name | Client, Last login, Role, Email, Last name | marked | no |
+| `AllowedDownloadHostsCard` (builtin) | Host, Allowed | Used for | marked | no |
+| `AllowedDownloadHostsCard` (custom) | Host | Added by, Added on, Note | marked | no |
+| `McpServerSettings` (idp) | Provider | Directory, Status | — | no |
+| `McpServerSettings` (agent) | Name | Provider, Agent ID, Status | marked | no |
+| `McpServerSettings` (audit) | When | Status, Result, Action | — | no |
+| `ApiKeysSetup` | Description | Created, Last used, Expires, Status | id | no |
+| `SecretsManagement` | Name | Description, Last accessed, Last updated | id | no |
+| `AdminApiKeysSetup` | User | Created, Rate limit, Last used, Expires, Status, Description | id | no |
+| `AdminWebhooksSetup` (inbound) | Name | Last delivery, Handler, Active | marked | no |
+| `AdminWebhooksSetup` (outbound) | Name | Connection, Expires, Owner, Last delivery, Success, Status | marked | no |
+| `AdminWebhooksSetup` (inboundDelivery) | Received | Duration, Response, Status | marked | no |
+| `UserRoleAssignment` | User | Email, Roles | marked | no |
 
 **sla**
 
-| Table | Never leaves | Leaves first, then to the right | Row actions |
-|---|---|---|---|
-| `BusinessHoursSettings` (schedule) | Name | Timezone | marked |
-| `BusinessHoursSettings` (holiday) | Holiday name | Date | marked |
-| `EscalationManagerSettings` | Board | Level 3, Level 2, Level 1 | — |
-| `SlaPolicyList` | Name | Description, Default | marked |
+| Table | Never leaves | Leaves first, then to the right | Row actions | Kinds declared |
+|---|---|---|---|---|
+| `BusinessHoursSettings` (schedule) | Name | Timezone | marked | no |
+| `BusinessHoursSettings` (holiday) | Holiday name | Date | marked | no |
+| `EscalationManagerSettings` | Board | Level 3, Level 2, Level 1 | — | no |
+| `SlaPolicyList` | Name | Description, Default | marked | no |
 
 **tickets**
 
-| Table | Never leaves | Leaves first, then to the right | Row actions |
-|---|---|---|---|
-| `TicketImportDialog` | Title | Row, Client, Issues, Status | — |
-| `CannedResponsesPage` | Name | Preview, Available to, Category, Status | id |
-| `RecurringClientsSection` | Client | Assets, Overrides, Location, Contact, Active, Next due | id |
-| `RecurringHistorySection` | Due | Reason, Ticket, Status, Client | — |
-| `RecurringTicketsClientSection` | Name | Overrides, Active, Status, Schedule, Next due | marked |
-| `RecurringTicketsPage` | Name | Clients, Status, Schedule, Next due | — |
-| `BoardsSettings` | Name | Automation, Statuses, SLA policy, Ticket load, Default agent | id |
-| `CategoriesSettings` | Name | Order, Board | marked |
-| `TicketTemplatesPage` | Name | Schedules, Checklist items, Board, Client, Ticket title, Status | id |
-| `SeatEffortCard` | Date | Notes, Duration | — |
-| `TicketActivityTimeline` | Event, Details button | Source, Actor, When | marked |
-| `TicketEmailNotifications` | Time | Error, Subject, Status, Recipient | — |
-| `TicketingDashboard` | Checkbox, Title | Columns off by default, Board, Contact, Priority, Due date / SLA, Assigned to, Client, Status | marked |
+| Table | Never leaves | Leaves first, then to the right | Row actions | Kinds declared |
+|---|---|---|---|---|
+| `TicketImportDialog` | Title | Row, Client, Issues, Status | — | no |
+| `CannedResponsesPage` | Name | Preview, Available to, Category, Status | id | no |
+| `RecurringClientsSection` | Client | Assets, Overrides, Location, Contact, Active, Next due | id | no |
+| `RecurringHistorySection` | Due | Reason, Ticket, Status, Client | — | no |
+| `RecurringTicketsClientSection` | Name | Overrides, Active, Status, Schedule, Next due | marked | no |
+| `RecurringTicketsPage` | Name | Clients, Status, Schedule, Next due | — | no |
+| `BoardsSettings` | Name | Automation, Statuses, SLA policy, Ticket load, Default agent | id | no |
+| `CategoriesSettings` | Name | Order, Board | marked | no |
+| `TicketTemplatesPage` | Name | Schedules, Checklist items, Board, Client, Ticket title, Status | id | no |
+| `SeatEffortCard` | Date | Notes, Duration | — | no |
+| `TicketActivityTimeline` | Event, Details button | Source, Actor, When | marked | no |
+| `TicketEmailNotifications` | Time | Error, Subject, Status, Recipient | — | no |
+| `TicketingDashboard` | Checkbox, Title | Columns off by default, Board, Contact, Priority, Due date / SLA, Assigned to, Client, Status | marked | yes |
 
 **ui**
 
-| Table | Never leaves | Leaves first, then to the right | Row actions |
-|---|---|---|---|
-| `ContactPickerDialog` | Name | Phone, Email | marked |
-| `SpreadsheetColumnMappingStep` | Source column, Maps to | Sample values | marked |
-| `RecordsImportProgress` | Name | Row, Detail, Message, Status | — |
+| Table | Never leaves | Leaves first, then to the right | Row actions | Kinds declared |
+|---|---|---|---|---|
+| `ContactPickerDialog` | Name | Phone, Email | marked | no |
+| `SpreadsheetColumnMappingStep` | Source column, Maps to | Sample values | marked | no |
+| `RecordsImportProgress` | Name | Row, Detail, Message, Status | — | no |
 
 **user-activities**
 
-| Table | Never leaves | Leaves first, then to the right | Row actions |
-|---|---|---|---|
-| `ActivitiesDataTable` | Title | Type, Priority, Status, Due date | id |
+| Table | Never leaves | Leaves first, then to the right | Row actions | Kinds declared |
+|---|---|---|---|---|
+| `ActivitiesDataTable` | Title | Type, Priority, Status, Due date | id | no |

@@ -146,8 +146,8 @@ subject inside a section, under a line; directly at the top of a section it has 
   is, not the menu label. A new screen reads "\<Name\> settings". The menu, the breadcrumb and
   the browser tab keep the menu label.
 - **Tables** stand at the right like any other control, with their "Add" button under them.
-  Give every column a `minWidth`, so that all of them show in a 1440 px window (the right column
-  is about 790 px there).
+  Declare the kind of every column ([Tables: column widths](#tables-column-widths)); text then
+  narrows by itself before a column hides (the right column is about 790 px in a 1440 px window).
 - **`wide`** puts the title and description above the content, in the same card. Use it only
   when a table still hides a column at 1440 px, or for two panes side by side.
 - **`SettingsRow`** holds controls that stand beside each other: a picker and its button,
@@ -361,7 +361,7 @@ const columns: ColumnDefinition<Invoice>[] = [
 - **An order a person chose** wins over the numbers. The ticket list drops them when the columns
   were arranged in the View menu, so the rightmost leaves first.
 - **Too narrow even for those that never hide:** they shrink to their minimum, then the table
-  scrolls sideways. A px width on the last column is kept, because its buttons need the room.
+  scrolls sideways. Row actions keep their width, because their buttons need the room.
 
 **The hidden-columns button** ("+6 →") stands at the right end of the header row, and only while
 columns do not fit. It is a `soft` button: the pale purple fill is always there, not only on hover.
@@ -371,6 +371,59 @@ Never give this notice a row of its own. In a last column under 104 px the heade
 the button and stays readable for screen readers.
 The table is its own stacking context (`isolate`), so a sticky bar of the page with any `z-*` covers
 the button on scroll. A header cell a screen pins inside the table stays at `z-20` or lower.
+
+### Tables: column widths
+
+**Declare the kind; set a width only for a reason, and write the reason.** A column of a `DataTable`
+says what it holds, not how many pixels it wants. The table measures the header and the rows on
+screen and gives each column what its content needs, inside the limits of its kind.
+
+```tsx
+const columns: ColumnDefinition<Invoice>[] = [
+  { title: t('number'), dataIndex: 'invoice_number', kind: 'identifier' },
+  { title: t('client'), dataIndex: 'client_name', kind: 'text', keep: 1 },
+  { title: t('amount'), dataIndex: 'total_amount', kind: 'number', keep: 2 },
+  { title: t('actions'), dataIndex: 'invoice_id', kind: 'actions', keep: 'always', render: … },
+];
+```
+
+| `kind` | What it holds | Narrowest | Widest | Share of spare room |
+|---|---|---|---|---|
+| `name` | The name of the record. One per table | 220 | 480 | 3 |
+| `longText` | A description, an address | 160 | 400 | 2 |
+| `text` | Short text. Also a column that declares nothing | 96 | 240 | 1 |
+| `control` | A picker or field edited in the row. Not measured: it starts at 200 | 140 | 320 | 1 |
+| `person` | A person or a company with a picture | 120 | 220 | – |
+| `identifier` | A number or code: ticket number, SKU, phone | 88 | 200 | – |
+| `status` | A status, a priority, a badge | 80 | 200 | – |
+| `date` | A date or a time | 96 | 200 | – |
+| `number` | An amount or a count | 72 | 160 | – |
+| `tags` | Tags | 96 | 280 | – |
+| `selection` | A checkbox or a switch | 48 | 120 | – |
+| `actions` | The row menu or row buttons | 56 | 180 | – |
+
+The values are px and live in `packages/ui/src/components/dataTableColumnKinds.ts`. Change them there,
+for every table, never on one screen.
+
+- **Without a kind** a column is `text`, except the ids `selection`, `checkbox` and `select`, `actions`
+  and `action`, `tags`, and `title` (a `name`), and a last column of row actions known by its title.
+  Other field names are not read: `client_id` is a name in one table and the row menu in another.
+- **Spare room** goes only to the kinds with a share, up to their widest. **The table ends there**: on a
+  wide screen the card may be wider than its rows. Do not stretch a column to fill it.
+- **Too little room:** text narrows to its narrowest first, then columns hide in their
+  [keep order](#tables-which-columns-stay). A name goes down to 140 only on a phone, when the columns
+  that never hide do not fit otherwise. A value that is cut ends in "…" and shows in full on hover.
+- **Widths stand still.** They are measured once, when a list first shows its rows, and kept until the
+  person leaves the page. Paging, sorting, filters and live updates change nothing, and a resized
+  window only shares the room again. A changed set of columns or another language measures again.
+  When cells load after their rows (tags, a sync state), pass `cellsLoading` until they are there.
+- **A width a person dragged** always wins, is remembered per table `id`, and counts when the table
+  decides what fits. A double-click on the column edge forgets it and fits the column to the rows on
+  screen.
+- **`width` and `minWidth`** win over the kind. A px or rem width is taken as it is, takes no spare room
+  and narrows only to a declared `minWidth`. A percent width is a share of the table.
+- **A cell with a container query** has no width of its own while it is measured, and shows its narrow
+  form. Name the container (`@container/status`), so that no outer one answers.
 
 ## View switcher
 
