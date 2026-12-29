@@ -1857,7 +1857,8 @@
       "teamLeadNotFound": "Wybrany zespół nie ma lidera. Wybierz inny zespół lub najpierw wyznacz lidera.",
       "commentNotFound": "Nie znaleziono komentarza. Mógł zostać usunięty. Odśwież stronę i spróbuj ponownie.",
       "boardNotFound": "Nie znaleziono tablicy. Mogła zostać usunięta. Odśwież stronę i spróbuj ponownie.",
-      "boardInactive": "Tablica docelowa jest nieaktywna. Wybierz aktywną tablicę."
+      "boardInactive": "Tablica docelowa jest nieaktywna. Wybierz aktywną tablicę.",
+      "contactClientMismatch": "Wybrany kontakt nie należy do klienta tego zgłoszenia"
     },
     "bundle": {
       "ambiguousNumber": "Więcej niż jedno zgłoszenie pasuje do tego numeru. Wybierz zgłoszenie z podpowiedzi.",

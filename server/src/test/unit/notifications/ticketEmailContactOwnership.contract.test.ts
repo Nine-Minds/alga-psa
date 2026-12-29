@@ -7,6 +7,7 @@ const files = {
   subscriber: 'eventBus/subscribers/ticketEmailSubscriber.ts',
   escalation: 'notifications/boardUnassignedEscalationSweep.ts',
   audience: 'notifications/ticketCommentEmailAudience.ts',
+  autoClose: 'eventBus/subscribers/ticketAutoCloseWarningSubscriber.ts',
 };
 const sources = Object.fromEntries(Object.entries(files).map(([key, file]) =>
   [key, readFileSync(resolve(__dirname, '../../../lib', file), 'utf8')],
@@ -18,6 +19,8 @@ const escalationClientMatch = "join.andOn('t.client_id', '=', 'co.client_id');";
 const directClientMatch = ', client_id: ticket.client_id }).first(\'email\')';
 const childContactClientMatch = ".where('client_id', ticket.client_id)";
 const childTicketClientMatch = 'master_ticket_id: ticket.ticket_id, client_id: ticket.client_id';
+// The event payload names this requester, so the ticket read here decides which client they must be on.
+const warningClientMatch = ', client_id: ticket.client_id }).first()';
 
 function inspectLookups(input: Record<string, string>) {
   const errors: string[] = [];
@@ -40,6 +43,9 @@ function inspectLookups(input: Record<string, string>) {
       ".whereIn('contact_name_id', childContactIds)",
       'const childContactIds = children.map((child) => child.contact_name_id)',
       `db.table('tickets').where({ ${childTicketClientMatch} })`,
+    ]],
+    ['autoClose:handleTicketAutoCloseWarningEvent:contacts', [
+      "tenantDb(knex, tenantId)", "scopedDb.table('contacts').where({ contact_name_id: contactNameId", warningClientMatch,
     ]],
   ]);
   for (const [file, source] of Object.entries(input)) {
@@ -93,6 +99,7 @@ it.each([
   ['audience', directClientMatch, " }).first('email')", 'audience:addressInTicketAudience:direct'],
   ['audience', childContactClientMatch, '', 'audience:addressInTicketAudience:children'],
   ['audience', childTicketClientMatch, 'master_ticket_id: ticket.ticket_id', 'audience:addressInTicketAudience:children'],
+  ['autoClose', warningClientMatch, ' }).first()', 'autoClose:handleTicketAutoCloseWarningEvent:contacts'],
 ])('T030 rejects a missing client match in %s (%s)', (file, predicate, replacement, lookup) => {
   const original = sources[file];
   expect(original.split(predicate)).toHaveLength(2);

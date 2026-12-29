@@ -97,6 +97,7 @@ import { createClientRowImporter } from '../../../../../packages/clients/src/lib
 import * as ticketLookups from '../../../../../packages/tickets/src/actions/clientLookupActions';
 import { setUserClientPortfolio } from '@alga-psa/authorization/portfolios/service';
 import * as contactGroups from '../../../../../packages/clients/src/actions/contactGroupActions';
+import { ContactGroupService } from '../../../lib/api/services/ContactGroupService';
 import * as portalGroups from '../../../../../packages/client-portal/src/actions/client-portal-actions/visibilityGroupActions';
 import { addTicket } from '../../../../../packages/tickets/src/actions/ticketActions';
 import { updateTicketWithCache } from '../../../../../packages/tickets/src/actions/optimizedTicketActions';
@@ -1032,6 +1033,8 @@ describe('client and contact reads narrowed by a client-scoped bundle (real kern
       const noClient = { messageKey: 'msp/contacts:errors.contact.clientInvalid' };
 
       asUser(userId);
+      const rest = new ContactGroupService();
+      const context = { tenant, userId };
       for (const key of ['b', 'c'] as const) {
         const contactId = contacts[`${key}1`];
         const spare = groups[`${key}Spare`];
@@ -1042,6 +1045,21 @@ describe('client and contact reads narrowed by a client-scoped bundle (real kern
         expect(await contactGroups.deleteClientContactGroup(spare, { confirmed: true })).toMatchObject(noGroup);
         expect(await contactGroups.addContactToGroup(spare, contactId)).toMatchObject(noGroup);
         expect(await contactGroups.removeContactFromGroup(groups[key], contactId)).toMatchObject(noGroup);
+
+        const client = clients[key];
+        for (const write of [
+          () => rest.create(client, { name: `T031 new ${mark}` }, context),
+          () => rest.create(client, { name: `T031 new ${mark}`, contact_ids: [contactId] }, context),
+          () => rest.update(client, groups[key], { name: 'Renamed' }, context),
+          () => rest.delete(client, spare, true, context),
+          () => rest.addMembers(client, spare, [contactId], context),
+          () => rest.replaceMembers(client, groups[key], [], context),
+          () => rest.removeMember(client, groups[key], contactId, context),
+          () => rest.replaceForContact(contactId, [spare], context),
+          () => rest.replaceForContact(contactId, [], context),
+        ]) {
+          await expect(write()).rejects.toMatchObject({ statusCode: 404 });
+        }
       }
       expect(await groupRows()).toEqual(before);
 
@@ -1059,6 +1077,21 @@ describe('client and contact reads narrowed by a client-scoped bundle (real kern
       expect(await contactGroups.removeContactFromGroup(created.group_id, contacts.a1)).toEqual({ ok: true });
       expect(await memberships()).toEqual([]);
       expect(await contactGroups.deleteClientContactGroup(created.group_id, { confirmed: true })).toEqual({ ok: true });
+
+      const viaRest = await rest.create(clients.a, { name: `T031 rest ${mark}`, contact_ids: [contacts.a1] }, context);
+      expect(await memberships()).toEqual([viaRest.group_id]);
+      expect(await rest.update(clients.a, viaRest.group_id, { name: `T031 rest renamed ${mark}` }, context))
+        .toMatchObject({ name: `T031 rest renamed ${mark}` });
+      await rest.removeMember(clients.a, viaRest.group_id, contacts.a1, context);
+      expect(await memberships()).toEqual([]);
+      await rest.addMembers(clients.a, viaRest.group_id, [contacts.a1], context);
+      expect(await memberships()).toEqual([viaRest.group_id]);
+      await rest.replaceMembers(clients.a, viaRest.group_id, [], context);
+      expect(await memberships()).toEqual([]);
+      await rest.replaceForContact(contacts.a1, [viaRest.group_id], context);
+      expect(await memberships()).toEqual([viaRest.group_id]);
+      await rest.delete(clients.a, viaRest.group_id, true, context);
+      expect(await memberships()).toEqual([]);
     }, HOOK_TIMEOUT);
 
     it('T007 and T008 conceal hidden contacts and require a readable destination on move', async () => {

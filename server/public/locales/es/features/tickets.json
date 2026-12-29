@@ -1849,7 +1849,8 @@
       "teamLeadNotFound": "El equipo seleccionado no tiene responsable. Elija otro equipo o asigne un responsable primero.",
       "commentNotFound": "Comentario no encontrado. Es posible que se haya eliminado. Actualice la página e inténtelo de nuevo.",
       "boardNotFound": "Tablero no encontrado. Es posible que se haya eliminado. Actualice la página e inténtelo de nuevo.",
-      "boardInactive": "El tablero de destino está inactivo. Elija un tablero activo."
+      "boardInactive": "El tablero de destino está inactivo. Elija un tablero activo.",
+      "contactClientMismatch": "El contacto seleccionado no pertenece al cliente del ticket"
     },
     "bundle": {
       "ambiguousNumber": "Más de un ticket coincide con este número. Seleccione un ticket de las sugerencias.",

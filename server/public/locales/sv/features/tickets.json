@@ -1719,7 +1719,8 @@
       "teamLeadNotFound": "Det valda teamet har ingen teamledare. Välj ett annat team eller tilldela en teamledare först.",
       "commentNotFound": "Kommentaren hittades inte. Den kan ha raderats. Ladda om sidan och försök igen.",
       "boardNotFound": "Tavlan hittades inte. Den kan ha raderats. Ladda om sidan och försök igen.",
-      "boardInactive": "Måltavlan är inaktiv. Välj en aktiv tavla."
+      "boardInactive": "Måltavlan är inaktiv. Välj en aktiv tavla.",
+      "contactClientMismatch": "Den valda kontakten tillhör inte ärendets kund"
     },
     "bundle": {
       "ambiguousNumber": "Flera ärenden matchar detta nummer. Välj ett ärende bland förslagen.",

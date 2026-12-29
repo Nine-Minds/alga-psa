@@ -359,7 +359,7 @@
   },
   {
     "id": "F025",
-    "description": "Ticket email notifications resolve the recipient contact only when the contact's client matches the ticket's client, so a pre-existing or racing mismatch fails closed (no external send of ticket content). Every recipient-selection site in ticketEmailSubscriber.ts that resolves a contact from a ticket (~316, ~364, ~1336, ~1677, ~2245, ~2598, ~3028, ~3686) requires both contact id and client id, so the notification joins generally fail closed on mismatch, verified per site and by a static inventory check (T030).",
+    "description": "Ticket email notifications resolve the recipient contact only when the contact's client matches the ticket's client, so a pre-existing or racing mismatch fails closed (no external send of ticket content). Every recipient-selection site in ticketEmailSubscriber.ts that resolves a contact from a ticket (~316, ~364, ~1336, ~1677, ~2245, ~2598, ~3028, ~3686) requires both contact id and client id, so the notification joins generally fail closed on mismatch, verified per site and by a static inventory check (T030). The auto-close warning, which takes the requester's ID from the event payload, requires the ticket's current client too.",
     "implemented": true,
     "prdRefs": [
       "Requirements > Per-area fix approach"
@@ -402,7 +402,7 @@
   },
   {
     "id": "F028",
-    "description": "Contact group writes use the shared record authorizer: group create/update/delete need update on the owning client; membership writes and setContactGroupsForContact need update on the client and then the contact, in the write transaction and in that lock order. Portal administrators keep their own-client path.",
+    "description": "Contact group writes use the shared record authorizer: group create/update/delete need update on the owning client; membership writes and setContactGroupsForContact need update on the client and then the contact, in the write transaction and in that lock order. Portal administrators keep their own-client path. The REST contact-group writes apply the same rule.",
     "implemented": true,
     "prdRefs": [
       "Requirements > Shared mechanism"
@@ -413,7 +413,7 @@
   },
   {
     "id": "F029",
-    "description": "Every ticket create and update path keeps the requester on the ticket's client. A waiting person or API caller gets the validation error; an unattended path keeps the ticket, leaves the contact off and records TICKET_REQUESTER_DROPPED (imports follow their own convention).",
+    "description": "Every ticket create and update path keeps the requester on the ticket's client. A waiting person or API caller gets the validation error; an unattended path keeps the ticket, leaves the contact off and records TICKET_REQUESTER_DROPPED (imports follow their own convention). The MSP UI and client portal return a localized action error.",
     "implemented": true,
     "prdRefs": [
       "Rollout / migration"

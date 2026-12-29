@@ -1849,7 +1849,8 @@
       "teamLeadNotFound": "L’équipe sélectionnée n’a pas de responsable. Choisissez une autre équipe ou désignez d’abord un responsable.",
       "commentNotFound": "Commentaire introuvable. Il a peut-être été supprimé. Veuillez actualiser la page et réessayer.",
       "boardNotFound": "Tableau introuvable. Il a peut-être été supprimé. Veuillez actualiser la page et réessayer.",
-      "boardInactive": "Le tableau de destination est inactif. Choisissez un tableau actif."
+      "boardInactive": "Le tableau de destination est inactif. Choisissez un tableau actif.",
+      "contactClientMismatch": "Le contact sélectionné n’appartient pas au client du ticket"
     },
     "bundle": {
       "ambiguousNumber": "Plusieurs tickets correspondent à ce numéro. Sélectionnez un ticket parmi les suggestions.",

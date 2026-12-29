@@ -176,7 +176,7 @@ The script signs in through the credentials callback and verifies the issued por
 
 ### Contact groups
 
-MSP membership writes and `main`'s group actions use `authorizeRecordMutation`: group writes on the owning client, membership writes on the client and then the contact, in the lifecycle command's lock order. Portal admins keep the own-client path. Follow-up, not changed here: `main`'s REST `ContactGroupService` applies the read scope but not the update rule on writes.
+MSP membership writes and `main`'s group actions use `authorizeRecordMutation`: group writes on the owning client, membership writes on the client and then the contact, in the lifecycle command's lock order. Portal admins keep the own-client path. `main`'s REST `ContactGroupService` applies the same rule to every write, with one request cache per command; affected contacts (including those `replaceMembers` removes) are locked in ID order. Its reads keep the read scope.
 
 ### Requester audit
 
@@ -185,9 +185,9 @@ MSP membership writes and `main`'s group actions use `authorizeRecordMutation`: 
 | Path (create unless noted) | Person waiting | Requester from another client |
 |---|---|---|
 | Inbound email `emailWorkflowActions.ts:1206` (callers `processInboundEmailInApp.ts:2885`, `registerEmailWorkflowActions.ts:566,612`) | No | Drop, trace |
-| Portal `client-tickets.ts:1722` | Yes | Refuse |
+| Portal `client-tickets.ts:1730` | Yes | Refuse; `toClientTicketActionError` returns `client-portal:errors.tickets.contactClientMismatch` |
 | Recurring `generateRecurringTicketsForTenant.ts:461` | No | Drop, trace |
-| Template API `ApiTicketTemplateController.ts:265` | Yes | Refuse |
+| Template API `ApiTicketTemplateController.ts:265` | Yes | 400 `BAD_REQUEST` from the template reference check (`ticketFieldReferences.ts`), before the model |
 | Workflow `tickets.create` `businessOperations/tickets.ts:626` | No | Drop, trace |
 | Workflow asset maintenance `assetMaintenance.ts:259` | No | An explicit contact is refused up front (`main`'s behavior); a default contact is filtered |
 | Workflow update `tickets.ts:1017,1196` | No | `TicketModel` rule for the call's options |
@@ -198,13 +198,13 @@ MSP membership writes and `main`'s group actions use `authorizeRecordMutation`: 
 | Missed or completed call `autoTicketFromCall.ts:154` | No | Drop, trace |
 | Create from call `telephonyActions.ts:1657` | Yes | `partyMismatch` |
 | Teams guest intake `teamsGuestIntake.ts:277` | No | Drop, trace |
-| Teams action `teamsActionRegistry.ts:1359` | Yes | Refuse |
+| Teams action `teamsActionRegistry.ts:1359` | Yes | Teams validation error, now also for a contact with no client |
 | Service request `ticketOnlyExecutionProvider.ts:391` | No | Drop, trace |
 | CSV ticket import `ticketRowImporter.ts:88` | Yes | Contact cleared with the existing `contactCleared` row warning (`ticketImportReferences.ts`), now also for a contact with no client |
 | Migration job `entityAppliers.ts:890` | No | Drop, trace, job warning |
 | Quote import `orderedQuoteImportService.ts:528` | Either | REST input is refused earlier; a stored contact is dropped |
 | Inbound webhook `inboundActions.ts:157,261` (create, update) | No | Drop, trace |
-| UI `ticketActions.ts:540,817,1281,1713`, `optimizedTicketActions.ts:3243` (create, duplicate, update) | Yes | Refuse; duplicate copies a consistent source |
+| UI `ticketActions.ts:540,817,1281,1713`, `optimizedTicketActions.ts:3243` (create, duplicate, update) | Yes | Refuse with `features/tickets:errors.action.contactClientMismatch` (`ticketActionErrorFrom`, matched by error name); duplicate copies a consistent source |
 | REST `TicketService.ts:2142,2370,2963` (create, update, from asset) | Yes | 400 validation error |
 | Client merge | n/a | Moves tickets and contacts together under the deferred foreign key |
 
@@ -262,3 +262,9 @@ Other "fails on `main`" notes below come from local comparison runs that may hav
 - The wider set of unit files referencing touched modules was last run on `66ba6619ce`, not on this commit.
 
 `4f087c38c7` in CI: two further failures. One was the `contractLineServiceMembershipAuthz` case. The other was `packages/clients` timing out at 5 seconds: `contactActions.workArrangement` (its first test loaded the action module inside the timeout; it now loads in `beforeAll`) and three `Contacts.serverPaging` tests, which this branch does not change and which pass locally.
+
+### Review round: UI errors, auto-close warning, REST contact groups
+
+- A mismatched requester reached the MSP UI and the portal as an unhandled error; both mappers now return an action error.
+- The auto-close warning loaded the requester named by the event payload by ID alone. It now also requires the ticket's current `client_id`, and sends the requester nothing when the ticket is gone. Contact group copies are unaffected.
+- Other requester lookups in notification code were checked. `internalNotificationSubscriber` and `webhookTicketPayload` read `contact_name_id` from the stored ticket row (not the event payload), which the foreign key covers; adding the explicit client match there is a follow-up. `surveySubscriber` also reads the stored row.

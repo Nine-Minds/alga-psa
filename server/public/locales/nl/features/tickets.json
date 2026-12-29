@@ -1849,7 +1849,8 @@
       "teamLeadNotFound": "Het geselecteerde team heeft geen teamleider. Kies een ander team of wijs eerst een teamleider toe.",
       "commentNotFound": "Reactie niet gevonden. Deze is mogelijk verwijderd. Vernieuw de pagina en probeer het opnieuw.",
       "boardNotFound": "Bord niet gevonden. Dit is mogelijk verwijderd. Vernieuw de pagina en probeer het opnieuw.",
-      "boardInactive": "Het doelbord is inactief. Kies een actief bord."
+      "boardInactive": "Het doelbord is inactief. Kies een actief bord.",
+      "contactClientMismatch": "De geselecteerde contactpersoon hoort niet bij de klant van het ticket"
     },
     "bundle": {
       "ambiguousNumber": "Meerdere tickets komen overeen met dit nummer. Selecteer een ticket uit de suggesties.",

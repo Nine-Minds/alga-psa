@@ -1849,7 +1849,8 @@
       "teamLeadNotFound": "A equipe selecionada não tem líder. Escolha outra equipe ou defina um líder primeiro.",
       "commentNotFound": "Comentário não encontrado. Ele pode ter sido excluído. Atualize a página e tente novamente.",
       "boardNotFound": "Quadro não encontrado. Ele pode ter sido excluído. Atualize a página e tente novamente.",
-      "boardInactive": "O quadro de destino está inativo. Escolha um quadro ativo."
+      "boardInactive": "O quadro de destino está inativo. Escolha um quadro ativo.",
+      "contactClientMismatch": "O contato selecionado não pertence ao cliente do ticket"
     },
     "bundle": {
       "ambiguousNumber": "Mais de um ticket corresponde a este número. Selecione um ticket nas sugestões.",

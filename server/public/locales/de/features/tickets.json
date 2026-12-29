@@ -1719,7 +1719,8 @@
       "teamLeadNotFound": "Das ausgewählte Team hat keine Teamleitung. Wählen Sie ein anderes Team oder legen Sie zuerst eine Teamleitung fest.",
       "commentNotFound": "Kommentar nicht gefunden. Er wurde möglicherweise gelöscht. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
       "boardNotFound": "Board nicht gefunden. Es wurde möglicherweise gelöscht. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
-      "boardInactive": "Das Zielboard ist inaktiv. Wählen Sie ein aktives Board."
+      "boardInactive": "Das Zielboard ist inaktiv. Wählen Sie ein aktives Board.",
+      "contactClientMismatch": "Der ausgewählte Kontakt gehört nicht zum Kunden des Tickets"
     },
     "bundle": {
       "ambiguousNumber": "Mehrere Tickets stimmen mit dieser Nummer überein. Wählen Sie ein Ticket aus den Vorschlägen aus.",

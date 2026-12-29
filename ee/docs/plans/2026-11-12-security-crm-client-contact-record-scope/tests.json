@@ -274,7 +274,7 @@
   },
   {
     "id": "T030",
-    "description": "Notification test, one case per recipient-selection site in ticketEmailSubscriber.ts (~316, ~364, ~1336, ~1677, ~2245, ~2598, ~3028, ~3686, covering each ticket event handler that resolves a contact from a ticket): a ticket whose contact_name_id points to a contact of a different client resolves no contact recipient and sends no client-facing email; a matching contact still receives it. Plus a static inventory check that fails if any contact-by-ticket join in the notification code lacks the client_id equality.",
+    "description": "Notification test, one case per recipient-selection site in ticketEmailSubscriber.ts (~316, ~364, ~1336, ~1677, ~2245, ~2598, ~3028, ~3686, covering each ticket event handler that resolves a contact from a ticket): a ticket whose contact_name_id points to a contact of a different client resolves no contact recipient and sends no client-facing email; a matching contact still receives it. Plus a static inventory check that fails if any contact-by-ticket join in the notification code lacks the client_id equality. The auto-close warning is in the inventory with its own predicate-removal control; a stale payload contact and a missing ticket send the requester nothing.",
     "implemented": true,
     "featureIds": [
       "F025",
@@ -283,7 +283,7 @@
   },
   {
     "id": "T031",
-    "description": "DB integration: a user who may read clients a and b but update only a calls every contact group write (setContactGroupsForContact, group create/update/delete, add/remove member). Writes on b and hidden c are not-found and the group rows are unchanged; writes on a succeed.",
+    "description": "DB integration: a user who may read clients a and b but update only a calls every contact group write (setContactGroupsForContact, group create/update/delete, add/remove member). Writes on b and hidden c are not-found and the group rows are unchanged; writes on a succeed. The same denials and admissions hold for every ContactGroupService write.",
     "implemented": true,
     "featureIds": [
       "F028",
@@ -304,6 +304,14 @@
     "implemented": true,
     "featureIds": [
       "F030"
+    ]
+  },
+  {
+    "id": "T034",
+    "description": "A mismatched requester where a person is waiting: addTicket, updateTicket and updateTicketWithCache return the action error and write nothing; the portal create maps it to its own key; the Teams message action refuses a contact with no client; the template API instantiate answers 400.",
+    "implemented": true,
+    "featureIds": [
+      "F029"
     ]
   }
 ]

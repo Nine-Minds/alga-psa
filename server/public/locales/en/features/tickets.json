@@ -1849,7 +1849,8 @@
       "teamLeadNotFound": "The selected team does not have a team lead. Choose another team or assign a lead first.",
       "commentNotFound": "Comment not found. It may have been deleted. Please refresh and try again.",
       "boardNotFound": "Board not found. It may have been deleted. Please refresh and try again.",
-      "boardInactive": "The destination board is inactive. Choose an active board."
+      "boardInactive": "The destination board is inactive. Choose an active board.",
+      "contactClientMismatch": "The selected contact does not belong to the ticket client"
     },
     "bundle": {
       "ambiguousNumber": "More than one ticket matches this number. Select a ticket from the suggestions.",

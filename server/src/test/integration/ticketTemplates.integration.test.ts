@@ -13,13 +13,21 @@ import * as ticketActions from '@alga-psa/tickets/actions/ticketActions';
 import * as templateActions from '@alga-psa/tickets/actions/ticketTemplateActions';
 import { TestContext } from '../../../test-utils/testContext';
 import { createUser } from '../../../test-utils/testDataFactory';
-import { tenantDb } from '@alga-psa/db';
+import { runWithTenant, tenantDb } from '@alga-psa/db';
+import { NextRequest } from 'next/server';
+import { ApiTicketTemplateController } from '../../lib/api/controllers/ApiTicketTemplateController';
 import { TICKET_ACTIVITY_EVENT } from '../../../../shared/lib/ticketActivity';
 
 vi.mock('@alga-psa/auth', async () => {
   const { createAuthModuleMock } = await import('../../../test-utils/authModuleMock');
   return createAuthModuleMock();
 });
+
+const apiConnection = vi.hoisted(() => ({ knex: null as any }));
+vi.mock('../../lib/db/db', async (original) => ({
+  ...(await original<typeof import('../../lib/db/db')>()),
+  getConnection: async () => apiConnection.knex,
+}));
 
 const HOOK_TIMEOUT = 900_000;
 
@@ -644,6 +652,36 @@ describe('Ticket templates (integration)', () => {
       expect(forCreate.board_id).toBeNull();
       expect(forCreate.category_id ?? null).toBeNull(); // dependants are dropped with the board
       expect(forCreate.warnings?.length ?? 0).toBeGreaterThan(0);
+    });
+
+    it('answers 400 to an API instantiate that names another client’s contact, writing nothing', async () => {
+      const templateId = await insertTemplate();
+      const otherClientId = uuidv4();
+      await tt('clients').insert({ tenant: tenantId, client_id: otherClientId, client_name: 'Other Co' });
+      const outsider = uuidv4();
+      await tt('contacts').insert({ tenant: tenantId, contact_name_id: outsider, client_id: otherClientId, full_name: 'Outsider', email: 'outsider@example.com' });
+      apiConnection.knex = context.db;
+      const controller = new ApiTicketTemplateController();
+      vi.spyOn(controller as any, 'authenticate').mockImplementation(async (req: any) => Object.assign(req, {
+        context: { tenant: tenantId, user: admin, userId: admin.user_id },
+      }));
+      vi.spyOn(controller as any, 'runWithApiKeyContext').mockImplementation(
+        async (_req: unknown, work: any) => runWithTenant(tenantId, work),
+      );
+      const before = await countTickets();
+
+      const response = await controller.instantiate()(new NextRequest(
+        `http://localhost/api/v1/tickets/templates/${templateId}/instantiate`,
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ client_id: clientId, contact_name_id: outsider, status_id: statusId }),
+        },
+      ));
+
+      expect(response.status).toBe(400);
+      expect(await response.json()).toMatchObject({ error: { code: 'BAD_REQUEST', message: expect.stringContaining('does not belong to this client') } });
+      expect(await countTickets()).toBe(before);
     });
 
     it('createTicketTemplate rejects a board from another tenant', async () => {

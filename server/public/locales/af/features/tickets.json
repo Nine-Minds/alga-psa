@@ -1849,7 +1849,8 @@
       "teamLeadNotFound": "Die gekose span het geen spanleier nie. Kies ’n ander span of wys eers ’n spanleier aan.",
       "commentNotFound": "Die opmerking is nie gevind nie. Dit is moontlik geskrap. Verfris en probeer weer.",
       "boardNotFound": "Die bord is nie gevind nie. Dit is moontlik geskrap. Verfris en probeer weer.",
-      "boardInactive": "Die bestemmingsbord is onaktief. Kies ’n aktiewe bord."
+      "boardInactive": "Die bestemmingsbord is onaktief. Kies ’n aktiewe bord.",
+      "contactClientMismatch": "Die gekose kontak behoort nie aan die kaartjie se kliënt nie"
     },
     "bundle": {
       "ambiguousNumber": "Meer as een ondersteuningskaartjie het hierdie nommer. Kies ’n ondersteuningskaartjie uit die voorstelle.",
