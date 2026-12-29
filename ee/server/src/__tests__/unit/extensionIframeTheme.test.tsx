@@ -30,7 +30,9 @@ describe('ExtensionIframe theme', () => {
 
     window.dispatchEvent(
       new MessageEvent('message', {
-        origin: `https://${DOMAIN}`,
+        // The sandboxed frame has an opaque origin, and only the frame itself is heard.
+        origin: 'null',
+        source: iframe.contentWindow,
         data: { alga: true, version: '1', type: 'ready' },
       }),
     );
