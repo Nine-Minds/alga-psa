@@ -13,10 +13,15 @@ import type {
   IContractLineServiceFixedConfig,
   IService,
 } from '@alga-psa/types';
-import { updateContractLineService } from '@alga-psa/billing/actions/contractLineServiceActions';
+import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
+import {
+  getTemplateServicePriceCurrencies,
+  updateContractLineService,
+} from '@alga-psa/billing/actions/contractLineServiceActions';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { FixedServiceConfigPanel } from '../service-configurations/FixedServiceConfigPanel';
+import { getFixedServiceBasisIssue } from '../../../lib/fixedServiceBasis';
 
 interface TemplateLineServiceFormProps {
   planService: IContractLineService;
@@ -27,6 +32,8 @@ interface TemplateLineServiceFormProps {
   onClose: () => void;
   onServiceUpdated: () => void;
 }
+
+type ServiceUpdates = Parameters<typeof updateContractLineService>[2];
 
 // Proration belongs to the line's "Edit rate" dialog, so it is hidden here.
 const NO_LINE_CONFIG = {};
@@ -55,23 +62,18 @@ const TemplateLineServiceForm: React.FC<TemplateLineServiceFormProps> = ({
   }));
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [pendingRemoval, setPendingRemoval] = useState<{ currencies: string[]; updates: ServiceUpdates } | null>(null);
 
-  const handleSubmit = async () => {
-    const parsedQuantity = quantity.trim() === '' ? NaN : Number(quantity);
-    if (!Number.isFinite(parsedQuantity) || parsedQuantity < 0) {
-      setError(t('forms.templateServiceForm.quantityInvalid', { defaultValue: 'Enter a quantity of zero or greater.' }));
-      return;
-    }
+  const showSaveFailure = (submitError: unknown) => {
+    console.error('Error updating template service:', submitError);
+    setError(t('forms.serviceForm.errors.failedToUpdateService', { defaultValue: 'Failed to update service' }));
+    setIsSubmitting(false);
+  };
+
+  const save = async (updates: ServiceUpdates) => {
     setIsSubmitting(true);
-    setError(null);
     try {
-      const result = await updateContractLineService(planService.contract_line_id, planService.service_id, {
-        quantity: parsedQuantity,
-        // A product has no basis choice, so its stored pricing is left alone.
-        ...(isProduct ? {} : {
-          typeConfig: pricing.pricing_basis === 'unit' ? pricing : { pricing_basis: 'bundle' as const },
-        }),
-      });
+      const result = await updateContractLineService(planService.contract_line_id, planService.service_id, updates);
       if (isActionMessageError(result) || isActionPermissionError(result)) {
         setError(getErrorMessage(result));
         setIsSubmitting(false);
@@ -79,10 +81,78 @@ const TemplateLineServiceForm: React.FC<TemplateLineServiceFormProps> = ({
       }
       onServiceUpdated();
     } catch (submitError) {
-      console.error('Error updating template service:', submitError);
-      setError(t('forms.serviceForm.errors.failedToUpdateService', { defaultValue: 'Failed to update service' }));
-      setIsSubmitting(false);
+      showSaveFailure(submitError);
     }
+  };
+
+  /** Problems the server would refuse, reported before any price-removal warning. */
+  const unitPricingError = (parsedQuantity: number): string | null => {
+    if (isProduct || pricing.pricing_basis !== 'unit') return null;
+    const name = { service: service?.service_name ?? planService.service_id };
+    if (pricing.base_rate === 0) {
+      return t('errors.service.unitRateZero', {
+        defaultValue: 'Enter a price above zero for "{{service}}", or leave it blank to use the catalog price.',
+        ...name,
+      });
+    }
+    const issue = getFixedServiceBasisIssue(
+      { pricing_basis: 'unit', quantity: parsedQuantity, unit_rate: pricing.base_rate },
+      { requireUnitRate: false },
+    );
+    if (issue === 'unit_quantity_not_whole') {
+      return t('errors.service.unitQuantityNotWhole', {
+        defaultValue: 'Recurring quantity for "{{service}}" must be a whole number.',
+        ...name,
+      });
+    }
+    return issue
+      ? t('errors.service.unitRateInvalid', { defaultValue: 'Enter a valid unit rate for "{{service}}".', ...name })
+      : null;
+  };
+
+  const handleSubmit = async () => {
+    const parsedQuantity = quantity.trim() === '' ? NaN : Number(quantity);
+    if (!Number.isFinite(parsedQuantity) || parsedQuantity < 0) {
+      setError(t('forms.templateServiceForm.quantityInvalid', { defaultValue: 'Enter a quantity of zero or greater.' }));
+      return;
+    }
+    const pricingError = unitPricingError(parsedQuantity);
+    if (pricingError) {
+      setError(pricingError);
+      return;
+    }
+    const updates: ServiceUpdates = {
+      quantity: parsedQuantity,
+      // A product has no basis choice, so its stored pricing is left alone.
+      ...(isProduct ? {} : {
+        typeConfig: pricing.pricing_basis === 'unit' ? pricing : { pricing_basis: 'bundle' as const },
+      }),
+    };
+    setIsSubmitting(true);
+    setError(null);
+
+    // A basis change deletes this service's other-currency prices. The server
+    // always stores a product as bundle.
+    const storedBasis = typeConfig?.pricing_basis === 'unit' ? 'unit' : 'bundle';
+    if ((isProduct ? 'bundle' : pricing.pricing_basis) !== storedBasis) {
+      try {
+        const currencies = await getTemplateServicePriceCurrencies(planService.contract_line_id, planService.service_id);
+        if (isActionMessageError(currencies) || isActionPermissionError(currencies)) {
+          setError(getErrorMessage(currencies));
+          setIsSubmitting(false);
+          return;
+        }
+        if (currencies.length > 0) {
+          setPendingRemoval({ currencies, updates });
+          setIsSubmitting(false);
+          return;
+        }
+      } catch (lookupError) {
+        showSaveFailure(lookupError);
+        return;
+      }
+    }
+    await save(updates);
   };
 
   const footer = (
@@ -99,6 +169,7 @@ const TemplateLineServiceForm: React.FC<TemplateLineServiceFormProps> = ({
   );
 
   return (
+    <>
     <Dialog
       isOpen={true}
       onClose={onClose}
@@ -154,6 +225,23 @@ const TemplateLineServiceForm: React.FC<TemplateLineServiceFormProps> = ({
         </div>
       </DialogContent>
     </Dialog>
+    <ConfirmationDialog
+      id="template-service-price-removal"
+      isOpen={pendingRemoval !== null}
+      onClose={() => setPendingRemoval(null)}
+      onConfirm={async () => {
+        if (!pendingRemoval) return;
+        setPendingRemoval(null);
+        await save(pendingRemoval.updates);
+      }}
+      title={t('forms.templateServiceForm.priceRemovalTitle', { defaultValue: 'Delete prices in other currencies?' })}
+      message={t('forms.templateServiceForm.priceRemovalMessage', {
+        defaultValue: 'Changing how this service prices deletes its saved prices in: {{currencies}}.',
+        currencies: pendingRemoval?.currencies.join(', ') ?? '',
+      })}
+      confirmLabel={t('forms.templateServiceForm.priceRemovalConfirm', { defaultValue: 'Delete prices and save' })}
+    />
+    </>
   );
 };
 

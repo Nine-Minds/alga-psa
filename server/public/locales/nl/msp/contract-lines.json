@@ -458,7 +458,10 @@
     },
     "templateServiceForm": {
       "quantityInvalid": "Voer een hoeveelheid van nul of hoger in.",
-      "blankUnitRate": "Laat het stuktarief leeg om de catalogusprijs in de valuta van de klant te gebruiken."
+      "blankUnitRate": "Laat het stuktarief leeg om de catalogusprijs in de valuta van de klant te gebruiken.",
+      "priceRemovalTitle": "Prijzen in andere valuta verwijderen?",
+      "priceRemovalMessage": "Als u wijzigt hoe deze dienst wordt geprijsd, worden de opgeslagen prijzen in deze valuta verwijderd: {{currencies}}.",
+      "priceRemovalConfirm": "Prijzen verwijderen en opslaan"
     }
   },
   "list": {
@@ -854,7 +857,8 @@
       "unitQuantityInvalid": "De hoeveelheid voor \"{{service}}\" moet nul of hoger zijn.",
       "unitQuantityNotWhole": "De terugkerende hoeveelheid voor \"{{service}}\" moet een geheel getal zijn.",
       "unitRateInvalid": "Voer een geldig stuktarief in voor \"{{service}}\".",
-      "pricingBasisInvalid": "Kies bundelprijs of terugkerende prijs per eenheid."
+      "pricingBasisInvalid": "Kies bundelprijs of terugkerende prijs per eenheid.",
+      "unitRateZero": "Voer voor \"{{service}}\" een prijs hoger dan nul in, of laat het veld leeg om de catalogusprijs te gebruiken."
     },
     "configuration": {
       "unavailable": "De geselecteerde serviceconfiguratie is niet meer beschikbaar. Vernieuw de pagina en probeer het opnieuw.",

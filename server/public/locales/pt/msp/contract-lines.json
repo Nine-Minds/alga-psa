@@ -458,7 +458,10 @@
     },
     "templateServiceForm": {
       "quantityInvalid": "Informe uma quantidade igual ou superior a zero.",
-      "blankUnitRate": "Deixe o valor unitário em branco para usar o preço de catálogo na moeda do cliente."
+      "blankUnitRate": "Deixe o valor unitário em branco para usar o preço de catálogo na moeda do cliente.",
+      "priceRemovalTitle": "Excluir os preços em outras moedas?",
+      "priceRemovalMessage": "Alterar a forma de precificação deste serviço exclui os preços salvos em: {{currencies}}.",
+      "priceRemovalConfirm": "Excluir preços e salvar"
     }
   },
   "list": {
@@ -854,7 +857,8 @@
       "unitQuantityInvalid": "A quantidade de \"{{service}}\" deve ser zero ou superior.",
       "unitQuantityNotWhole": "A quantidade recorrente de \"{{service}}\" deve ser um número inteiro.",
       "unitRateInvalid": "Informe um valor unitário válido para \"{{service}}\".",
-      "pricingBasisInvalid": "Escolha preço de pacote ou preço recorrente por unidade."
+      "pricingBasisInvalid": "Escolha preço de pacote ou preço recorrente por unidade.",
+      "unitRateZero": "Insira um preço acima de zero para \"{{service}}\" ou deixe em branco para usar o preço do catálogo."
     },
     "configuration": {
       "unavailable": "A configuração de serviço selecionada não está mais disponível. Atualize a página e tente novamente.",

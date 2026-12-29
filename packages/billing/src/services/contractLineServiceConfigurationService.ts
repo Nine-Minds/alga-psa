@@ -1030,6 +1030,11 @@ export class ContractLineServiceConfigurationService {
       unitRate = input.unitRate === undefined
         ? storedUnitRate
         : input.unitRate === null ? null : Number(input.unitRate);
+      // Contract creation reads a stored $0 as "follow the catalog", so the caller
+      // may not supply one. A $0 already stored survives a write that omits the rate.
+      if (input.unitRate != null && unitRate !== null && unitRate >= 0 && Math.round(unitRate) === 0) {
+        throw new FixedServiceBasisError('unit_rate_zero', serviceName);
+      }
       const issue = getFixedServiceBasisIssue(
         { pricing_basis: basis, quantity: input.quantity, unit_rate: unitRate },
         { requireUnitRate: false },

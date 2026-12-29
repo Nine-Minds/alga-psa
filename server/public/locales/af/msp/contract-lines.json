@@ -458,7 +458,10 @@
     },
     "templateServiceForm": {
       "quantityInvalid": "Voer ’n hoeveelheid van nul of meer in.",
-      "blankUnitRate": "Laat die eenheidstarief leeg om die katalogusprys in die kliënt se geldeenheid te gebruik."
+      "blankUnitRate": "Laat die eenheidstarief leeg om die katalogusprys in die kliënt se geldeenheid te gebruik.",
+      "priceRemovalTitle": "Pryse in ander geldeenhede uitvee?",
+      "priceRemovalMessage": "As jy verander hoe hierdie diens geprys word, word sy gestoorde pryse in die volgende geldeenhede uitgevee: {{currencies}}.",
+      "priceRemovalConfirm": "Vee pryse uit en stoor"
     }
   },
   "list": {
@@ -854,7 +857,8 @@
       "unitQuantityInvalid": "Die hoeveelheid vir “{{service}}” moet nul of meer wees.",
       "unitQuantityNotWhole": "Die herhalende hoeveelheid vir “{{service}}” moet ’n heelgetal wees.",
       "unitRateInvalid": "Voer ’n geldige eenheidstarief vir “{{service}}” in.",
-      "pricingBasisInvalid": "Kies “Bondelprys” of “Herhalende gebruikersplekke/eenhede”."
+      "pricingBasisInvalid": "Kies “Bondelprys” of “Herhalende gebruikersplekke/eenhede”.",
+      "unitRateZero": "Voer 'n prys hoër as nul vir \"{{service}}\" in, of laat dit leeg om die katalogusprys te gebruik."
     },
     "configuration": {
       "unavailable": "Die gekose diensopstelling is nie meer beskikbaar nie. Verfris die bladsy en probeer weer.",

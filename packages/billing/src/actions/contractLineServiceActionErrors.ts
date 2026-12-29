@@ -27,6 +27,7 @@ export function contractLineServiceActionErrorFrom(error: unknown): ContractLine
       unit_quantity_not_whole: 'unitQuantityNotWhole',
       unit_rate_required: 'unitRateInvalid',
       pricing_basis_invalid: 'pricingBasisInvalid',
+      unit_rate_zero: 'unitRateZero',
     }[error.issue];
     return actionError(error.message, `msp/contract-lines:errors.service.${key}`, { service: error.serviceName });
   }

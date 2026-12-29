@@ -104,6 +104,19 @@ const GenericPlanServicesList: React.FC<GenericPlanServicesListProps> = ({ contr
     [contractCurrency],
   );
 
+  const addsAsTemplateUnit = (service: IService) =>
+    isTemplate && planType === 'Fixed' && service.item_kind !== 'product' && pricingBases[service.service_id!] === 'unit';
+
+  // A $0 catalog price cannot be copied into a per-unit template service, so the
+  // rate input is offered for it too, showing the zero until replaced or blanked.
+  const isZeroRateUnitAdd = (service: IService) => {
+    const { rate } = resolveServiceRate(service);
+    return addsAsTemplateUnit(service) && rate !== null && Math.round(rate) === 0;
+  };
+  const rateInputValue = (service: IService) =>
+    customRates[service.service_id!] ?? (isZeroRateUnitAdd(service) ? '0.00' : '');
+  const rateInputCents = (service: IService) => Math.round(parseFloat(rateInputValue(service)) * 100);
+
   const fetchData = useCallback(async () => { // Added useCallback
     if (!contractLineId) return;
 
@@ -203,7 +216,7 @@ const GenericPlanServicesList: React.FC<GenericPlanServicesListProps> = ({ contr
       const service = availableServices.find(s => s.service_id === serviceId);
       if (service && resolveServiceRate(service).rate === null) {
         const customRate = customRates[serviceId];
-        if (!customRate || parseFloat(customRate) <= 0) {
+        if (!customRate || parseFloat(customRate) <= 0 || (addsAsTemplateUnit(service) && !(rateInputCents(service) > 0))) {
           setError(t('services.generic.errors.enterRateForService', {
             defaultValue: 'Please enter a rate for "{{serviceName}}" (no {{currency}} price configured)',
             serviceName: service.service_name,
@@ -211,6 +224,14 @@ const GenericPlanServicesList: React.FC<GenericPlanServicesListProps> = ({ contr
           }));
           return;
         }
+      }
+      // Blank follows the catalog; anything else must be above zero.
+      if (service && isZeroRateUnitAdd(service) && rateInputValue(service) !== '' && !(rateInputCents(service) > 0)) {
+        setError(t('errors.service.unitRateZero', {
+          defaultValue: 'Enter a price above zero for "{{service}}", or leave it blank to use the catalog price.',
+          service: service.service_name,
+        }));
+        return;
       }
     }
 
@@ -220,9 +241,11 @@ const GenericPlanServicesList: React.FC<GenericPlanServicesListProps> = ({ contr
         if (serviceToAdd) {
           // Get rate: prefer the resolved catalog rate (contract-currency price,
           // then default_rate), otherwise the manual rate validated above.
-          let rate: number;
+          let rate: number | undefined;
           const resolved = resolveServiceRate(serviceToAdd);
-          if (resolved.rate !== null) {
+          if (isZeroRateUnitAdd(serviceToAdd)) {
+            rate = rateInputValue(serviceToAdd) === '' ? undefined : rateInputCents(serviceToAdd);
+          } else if (resolved.rate !== null) {
             rate = resolved.rate;
           } else {
             rate = Math.round(parseFloat(customRates[serviceId]) * 100); // Convert to cents
@@ -597,7 +620,7 @@ const GenericPlanServicesList: React.FC<GenericPlanServicesListProps> = ({ contr
                                 } else {
                                   setSelectedServicesToAdd(selectedServicesToAdd.filter(id => id !== service.service_id));
                                   // Clear custom rate when deselecting
-                                  if (customRates[service.service_id!]) {
+                                  if (customRates[service.service_id!] !== undefined) {
                                     const newRates = { ...customRates };
                                     delete newRates[service.service_id!];
                                     setCustomRates(newRates);
@@ -637,17 +660,18 @@ const GenericPlanServicesList: React.FC<GenericPlanServicesListProps> = ({ contr
                               ]}
                             />
                           )}
-                          {/* Manual rate is only required when nothing resolves */}
-                          {!hasResolvedRate && isSelected && (
+                          {/* Manual rate: nothing resolves, or a per-unit template add resolves $0 */}
+                          {(!hasResolvedRate || isZeroRateUnitAdd(service)) && isSelected && (
                             <div className="flex items-center gap-1">
                               <span className="text-xs text-muted-foreground">{currencySymbol}</span>
                               <input
+                                id={`add-generic-service-rate-${service.service_id}`}
                                 type="text"
                                 inputMode="decimal"
                                 placeholder={t('services.generic.serviceToAdd.enterRatePlaceholder', {
                                   defaultValue: 'Enter rate',
                                 })}
-                                value={customRates[service.service_id!] || ''}
+                                value={rateInputValue(service)}
                                 onChange={(e) => {
                                   const value = e.target.value.replace(/[^0-9.]/g, '');
                                   setCustomRates({ ...customRates, [service.service_id!]: value });

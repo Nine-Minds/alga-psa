@@ -14,6 +14,7 @@ const actions = vi.hoisted(() => ({
   getContractLineServicesWithConfigurations: vi.fn(),
   addServiceToContractLine: vi.fn(),
   updateContractLineService: vi.fn(),
+  getTemplateServicePriceCurrencies: vi.fn(),
   getServices: vi.fn(),
   getContractLineById: vi.fn(),
 }));
@@ -31,6 +32,7 @@ vi.mock('@alga-psa/billing/actions/contractLineServiceActions', () => ({
   getContractLineServicesWithConfigurations: actions.getContractLineServicesWithConfigurations,
   addServiceToContractLine: actions.addServiceToContractLine,
   updateContractLineService: actions.updateContractLineService,
+  getTemplateServicePriceCurrencies: actions.getTemplateServicePriceCurrencies,
   removeServiceFromContractLine: vi.fn(),
 }));
 vi.mock('@alga-psa/billing/actions/serviceActions', () => ({ getServices: actions.getServices }));
@@ -148,6 +150,7 @@ describe('GenericContractLineServicesList template mode', () => {
     actions.getContractLineServicesWithConfigurations.mockResolvedValue([stored('existing', null)]);
     actions.addServiceToContractLine.mockResolvedValue('config-new');
     actions.updateContractLineService.mockResolvedValue(true);
+    actions.getTemplateServicePriceCurrencies.mockResolvedValue([]);
   });
 
   afterEach(() => cleanup());
@@ -232,5 +235,180 @@ describe('GenericContractLineServicesList template mode', () => {
     renderList();
     await screen.findByTestId('row-existing');
     expect(screen.queryByTestId('edit-generic-plan-service-existing')).toBeNull();
+  });
+
+  const click = (id: string) => fireEvent.click(document.getElementById(id)!);
+  const type = (id: string, value: string) => fireEvent.change(document.getElementById(id)!, { target: { value } });
+  const input = (id: string) => document.getElementById(id) as HTMLInputElement;
+  const ZERO_REFUSAL = (service: string) =>
+    `Enter a price above zero for "${service}", or leave it blank to use the catalog price.`;
+
+  /** Open the editor on "existing", stored with the given typed row. */
+  const openEditor = async (typeConfig: Record<string, unknown> | null) => {
+    actions.getContractLineServicesWithConfigurations.mockResolvedValue([stored('existing', typeConfig)]);
+    renderList();
+    fireEvent.click(await screen.findByTestId('edit-generic-plan-service-existing'));
+  };
+  const chooseBasis = (label: 'Recurring seats/units' | 'Bundle price') =>
+    fireEvent.click(screen.getByLabelText(label, { exact: false }));
+
+  it.each(['0', '0.001'])('refuses a unit rate of %s on edit, with no write and no price lookup', async (rate) => {
+    await openEditor(null);
+    chooseBasis('Recurring seats/units');
+    type('template-fixed-service-unit-rate', rate);
+    click('save-template-service-button');
+
+    expect(await screen.findByText(ZERO_REFUSAL('existing'))).toBeInTheDocument();
+    expect(actions.getTemplateServicePriceCurrencies).not.toHaveBeenCalled();
+    expect(actions.updateContractLineService).not.toHaveBeenCalled();
+  });
+
+  it.each([['', null], ['0.01', 1]])('saves a unit rate typed as "%s" on edit', async (rate, cents) => {
+    await openEditor({ pricing_basis: 'unit', base_rate: 2500 });
+    type('template-fixed-service-unit-rate', rate as string);
+    click('save-template-service-button');
+
+    await waitFor(() => expect(actions.updateContractLineService).toHaveBeenCalledWith('line-1', 'existing', {
+      quantity: 3, typeConfig: { pricing_basis: 'unit', base_rate: cents },
+    }));
+  });
+
+  it.each([
+    ['to per-unit', null, 'Recurring seats/units'],
+    ['to bundle', { pricing_basis: 'unit', base_rate: 2500 }, 'Bundle price'],
+  ] as const)('names the currencies before switching %s; cancel keeps the input, confirm saves', async (_, typeConfig, label) => {
+    actions.getTemplateServicePriceCurrencies.mockResolvedValue(['EUR', 'GBP']);
+    await openEditor(typeConfig);
+    chooseBasis(label);
+    type('template-service-quantity', '9');
+    click('save-template-service-button');
+
+    expect(await screen.findByText(/deletes its saved prices in: EUR, GBP\./)).toBeInTheDocument();
+    expect(actions.getTemplateServicePriceCurrencies).toHaveBeenCalledWith('line-1', 'existing');
+    click('template-service-price-removal-close');
+
+    await waitFor(() => expect(screen.queryByText(/deletes its saved prices/)).toBeNull());
+    expect(actions.updateContractLineService).not.toHaveBeenCalled();
+    expect(input('template-service-quantity').value).toBe('9');
+    expect(screen.getByLabelText(label, { exact: false })).toBeChecked();
+
+    click('save-template-service-button');
+    await screen.findByText(/deletes its saved prices/);
+    click('template-service-price-removal-confirm');
+    await waitFor(() => expect(actions.updateContractLineService).toHaveBeenCalledTimes(1));
+    expect(actions.updateContractLineService.mock.calls[0][2]).toMatchObject({
+      quantity: 9, typeConfig: { pricing_basis: label === 'Bundle price' ? 'bundle' : 'unit' },
+    });
+    await waitFor(() => expect(onServicesChanged).toHaveBeenCalled());
+  });
+
+  it('does not look up or warn when the basis is unchanged, including switching back', async () => {
+    actions.getTemplateServicePriceCurrencies.mockResolvedValue(['EUR']);
+    await openEditor({ pricing_basis: 'unit', base_rate: 2500 });
+    chooseBasis('Bundle price');
+    chooseBasis('Recurring seats/units');
+    type('template-service-quantity', '9');
+    click('save-template-service-button');
+
+    await waitFor(() => expect(actions.updateContractLineService).toHaveBeenCalled());
+    expect(actions.getTemplateServicePriceCurrencies).not.toHaveBeenCalled();
+    expect(screen.queryByText(/deletes its saved prices/)).toBeNull();
+  });
+
+  it('saves a basis change without a warning when there are no other-currency prices', async () => {
+    await openEditor(null);
+    chooseBasis('Recurring seats/units');
+    click('save-template-service-button');
+
+    await waitFor(() => expect(actions.updateContractLineService).toHaveBeenCalled());
+    expect(actions.getTemplateServicePriceCurrencies).toHaveBeenCalled();
+    expect(screen.queryByText(/deletes its saved prices/)).toBeNull();
+  });
+
+  it('reports a fractional per-unit quantity instead of warning', async () => {
+    actions.getTemplateServicePriceCurrencies.mockResolvedValue(['EUR']);
+    await openEditor(null);
+    chooseBasis('Recurring seats/units');
+    type('template-service-quantity', '1.5');
+    click('save-template-service-button');
+
+    expect(await screen.findByText('Recurring quantity for "existing" must be a whole number.')).toBeInTheDocument();
+    expect(actions.getTemplateServicePriceCurrencies).not.toHaveBeenCalled();
+    expect(actions.updateContractLineService).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['returns an error', () => actions.getTemplateServicePriceCurrencies.mockResolvedValue({ actionError: 'Lookup refused' }), 'Lookup refused'],
+    ['throws', () => actions.getTemplateServicePriceCurrencies.mockRejectedValue(new Error('down')), 'Failed to update service'],
+  ])('does not save when the currency lookup %s', async (_, arrange, message) => {
+    arrange();
+    await openEditor(null);
+    chooseBasis('Recurring seats/units');
+    click('save-template-service-button');
+
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    expect(actions.updateContractLineService).not.toHaveBeenCalled();
+  });
+
+  /** Select an ordinary service first, then one per-unit service priced at $0 in the catalog. */
+  const selectZeroCatalogAdd = async () => {
+    actions.getServices.mockResolvedValue({ services: [
+      catalog('new-default'), catalog('free', { prices: [{ currency_code: 'USD', rate: 0 }] }),
+    ] });
+    actions.getContractLineServicesWithConfigurations.mockResolvedValue([]);
+    renderList();
+    fireEvent.click(await byId('add-generic-service-new-default'));
+    click('add-generic-service-free');
+    expect(input('add-generic-service-rate-free')).toBeNull(); // bundle at $0 needs no price
+    fireEvent.change(screen.getByTestId('add-generic-service-basis-free'), { target: { value: 'unit' } });
+    expect(input('add-generic-service-rate-free').value).toBe('0.00');
+  };
+
+  it.each(['0.00', '0', '0.001', '.'])('refuses a whole selection holding a per-unit add at "%s"', async (rate) => {
+    await selectZeroCatalogAdd();
+    type('add-generic-service-rate-free', rate);
+    click('add-generic-plan-services-button');
+
+    expect(await screen.findByText(ZERO_REFUSAL('free'))).toBeInTheDocument();
+    expect(actions.addServiceToContractLine).not.toHaveBeenCalled();
+  });
+
+  it.each([['', undefined], ['12.50', 1250]])('adds a $0-catalog service per-unit with a price of "%s"', async (rate, cents) => {
+    await selectZeroCatalogAdd();
+    type('add-generic-service-rate-free', rate as string);
+    click('add-generic-plan-services-button');
+
+    await waitFor(() => expect(actions.addServiceToContractLine).toHaveBeenCalledTimes(2));
+    expect(actions.addServiceToContractLine.mock.calls[1]).toEqual(
+      ['line-1', 'free', 1, cents, undefined, { pricing_basis: 'unit' }],
+    );
+  });
+
+  it('refuses a per-unit price that rounds to zero when the catalog has no price', async () => {
+    actions.getServices.mockResolvedValue({ services: [catalog('unpriced', { prices: [] })] });
+    actions.getContractLineServicesWithConfigurations.mockResolvedValue([]);
+    renderList();
+    fireEvent.click(await byId('add-generic-service-unpriced'));
+    fireEvent.change(screen.getByTestId('add-generic-service-basis-unpriced'), { target: { value: 'unit' } });
+    type('add-generic-service-rate-unpriced', '0.001');
+    click('add-generic-plan-services-button');
+
+    expect(await screen.findByText(/Please enter a rate for "unpriced"/)).toBeInTheDocument();
+    expect(actions.addServiceToContractLine).not.toHaveBeenCalled();
+  });
+
+  it('still adds a $0 product and a $0 bundle service', async () => {
+    const free = { prices: [{ currency_code: 'USD', rate: 0 }] };
+    actions.getServices.mockResolvedValue({ services: [
+      catalog('free', free), catalog('laptop', { ...free, item_kind: 'product' }),
+    ] });
+    actions.getContractLineServicesWithConfigurations.mockResolvedValue([]);
+    renderList();
+    fireEvent.click(await byId('add-generic-service-free'));
+    click('add-generic-service-laptop');
+    click('add-generic-plan-services-button');
+
+    await waitFor(() => expect(actions.addServiceToContractLine).toHaveBeenCalledTimes(2));
+    expect(actions.addServiceToContractLine.mock.calls.map((call) => call[3])).toEqual([0, 0]);
   });
 });

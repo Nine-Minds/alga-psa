@@ -458,7 +458,10 @@
     },
     "templateServiceForm": {
       "quantityInvalid": "Enter a quantity of zero or greater.",
-      "blankUnitRate": "Leave the unit rate blank to use the catalog price in the client's currency."
+      "blankUnitRate": "Leave the unit rate blank to use the catalog price in the client's currency.",
+      "priceRemovalTitle": "Delete prices in other currencies?",
+      "priceRemovalMessage": "Changing how this service prices deletes its saved prices in: {{currencies}}.",
+      "priceRemovalConfirm": "Delete prices and save"
     }
   },
   "list": {
@@ -854,7 +857,8 @@
       "unitQuantityInvalid": "Quantity for \"{{service}}\" must be zero or greater.",
       "unitQuantityNotWhole": "Recurring quantity for \"{{service}}\" must be a whole number.",
       "unitRateInvalid": "Enter a valid unit rate for \"{{service}}\".",
-      "pricingBasisInvalid": "Choose bundle or recurring unit pricing."
+      "pricingBasisInvalid": "Choose bundle or recurring unit pricing.",
+      "unitRateZero": "Enter a price above zero for \"{{service}}\", or leave it blank to use the catalog price."
     },
     "configuration": {
       "unavailable": "The selected service configuration is no longer available. Please refresh and try again.",
