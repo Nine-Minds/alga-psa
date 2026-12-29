@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 /**
  * Journey: invoice email payment links (direct MSP send) against the
  * Stripe-like emulator.
@@ -211,9 +212,16 @@ vi.mock('@alga-psa/email', async (importOriginal) => {
 // action imports createPDFGenerationService through the relative
 // services/pdfGenerationService path, so mock that resolved module directly
 // (a mock of the @alga-psa/billing/services barrel does not intercept it).
-vi.mock('@alga-psa/billing/services/pdfGenerationService', () => ({
+const journeyPdf = Buffer.from('%PDF-1.4 journey-invoice-payment-links');
+const filedJourneyPdf = () => ({
+  file_id: `file-${uuidv4()}`, document_id: `document-${uuidv4()}`, mime_type: 'application/pdf',
+  generation_sha256: createHash('sha256').update(journeyPdf).digest('hex'),
+});
+
+vi.mock('@alga-psa/billing/services/pdfGenerationService', async (original) => ({
+  ...await original<Record<string, unknown>>(),
   createPDFGenerationService: vi.fn(() => ({
-    generateAndStore: vi.fn(async () => ({ file_id: `file-${uuidv4()}` })),
+    generateAndStore: vi.fn(async () => filedJourneyPdf()),
   })),
   PDFGenerationService: class {},
   publishGeneratedDocumentsToClient: vi.fn(async () => {}),
@@ -224,14 +232,14 @@ vi.mock('@alga-psa/billing/services', async (importOriginal) => {
   return {
     ...actual,
     createPDFGenerationService: vi.fn(() => ({
-      generateAndStore: vi.fn(async () => ({ file_id: `file-${uuidv4()}` })),
+      generateAndStore: vi.fn(async () => filedJourneyPdf()),
     })),
   };
 });
 
 vi.mock('@alga-psa/storage/StorageService', () => ({
   StorageService: {
-    downloadFile: vi.fn(async () => ({ buffer: Buffer.from('%PDF-1.4 journey-invoice-payment-links') })),
+    downloadFile: vi.fn(async () => ({ buffer: journeyPdf, metadata: { mime_type: 'application/pdf' } })),
   },
 }));
 

@@ -1,10 +1,17 @@
+import { createHash } from 'node:crypto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   sendEmail: vi.fn(async () => ({ success: true, queued: false })),
   hasPermission: vi.fn(async (_user: unknown, _resource: string, _action: string) => true),
   enqueueImmediateJob: vi.fn(async () => ({ jobId: 'job-1', scheduledJobId: 'scheduled-1' })),
-  generateAndStore: vi.fn(async () => ({ file_id: 'file-invoice-1' })),
+  generateAndStore: vi.fn(async () => ({
+    file_id: 'file-invoice-1', document_id: 'document-invoice-1', mime_type: 'application/pdf',
+    generation_sha256: createHash('sha256').update('%PDF-test').digest('hex'),
+  })),
+  downloadFile: vi.fn(async () => ({
+    buffer: Buffer.from('%PDF-test'), metadata: { mime_type: 'application/pdf' },
+  })),
   publish: vi.fn(async () => undefined),
 }));
 
@@ -44,7 +51,7 @@ vi.mock('@alga-psa/email', () => ({
   },
 }));
 vi.mock('@alga-psa/storage/StorageService', () => ({
-  StorageService: { downloadFile: vi.fn(async () => ({ buffer: Buffer.from('%PDF-test') })) },
+  StorageService: { downloadFile: mocks.downloadFile },
 }));
 vi.mock('@alga-psa/notifications/notifications/emailLocaleResolver', () => ({
   resolveEmailLocale: vi.fn(async () => 'en'),
@@ -63,7 +70,8 @@ vi.mock('../services/invoiceBillingRecipientService', () => ({
     recipientEmail: 'billing@example.test', recipientName: 'Billing Contact', recipientSource: 'billing_email',
   })),
 }));
-vi.mock('../services/pdfGenerationService', () => ({
+vi.mock('../services/pdfGenerationService', async (original) => ({
+  ...await original<typeof import('../services/pdfGenerationService')>(),
   createPDFGenerationService: () => ({ generateAndStore: mocks.generateAndStore }),
   publishGeneratedDocumentsToClient: mocks.publish,
 }));
@@ -107,6 +115,16 @@ describe('sendInvoiceEmailAction sender plumbing', () => {
       })],
     }));
     expect(mocks.hasPermission).toHaveBeenCalledWith(expect.anything(), 'invoice', 'send');
+  });
+
+  it('does not send an invoice if the delivery read returns different PDF bytes', async () => {
+    mocks.downloadFile.mockResolvedValueOnce({
+      buffer: Buffer.from('%PDF-changed'), metadata: { mime_type: 'application/pdf' },
+    });
+
+    await expect(sendInvoiceEmailAction(['invoice-1'])).resolves.toMatchObject({ successCount: 0, failureCount: 1 });
+    expect(mocks.sendEmail).not.toHaveBeenCalled();
+    expect(mocks.publish).not.toHaveBeenCalled();
   });
 
   it.each([

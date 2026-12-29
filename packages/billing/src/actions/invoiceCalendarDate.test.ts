@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Temporal } from '@js-temporal/polyfill';
 import { EmulatorHost } from '@alga-psa/emulator-host';
@@ -16,8 +17,11 @@ const mocks = vi.hoisted(() => ({
     // boundary as the production Knex connection.
     transaction: async (callback: (trx: {}) => unknown) => callback({}),
   } })),
-  generateAndStore: vi.fn(async ({ invoiceId }: { invoiceId: string }) => ({ file_id: `file-${invoiceId}` })),
-  downloadFile: vi.fn(async () => ({ buffer: Buffer.from('%PDF-test') })),
+  generateAndStore: vi.fn(async ({ invoiceId }: { invoiceId: string }) => ({
+    file_id: `file-${invoiceId}`, document_id: `document-${invoiceId}`, mime_type: 'application/pdf',
+    generation_sha256: createHash('sha256').update('%PDF-test').digest('hex'),
+  })),
+  downloadFile: vi.fn(async () => ({ buffer: Buffer.from('%PDF-test'), metadata: { mime_type: 'application/pdf' } })),
   getPaymentService: vi.fn(async () => ({
     hasEnabledProvider: vi.fn(async () => true),
     getPaymentSettings: vi.fn(async () => ({ paymentLinksInEmails: true })),
@@ -87,7 +91,8 @@ vi.mock('../services/invoiceBillingRecipientService', () => ({
     recipientSource: 'billing_email',
   })),
 }));
-vi.mock('../services/pdfGenerationService', () => ({
+vi.mock('../services/pdfGenerationService', async (original) => ({
+  ...await original<typeof import('../services/pdfGenerationService')>(),
   createPDFGenerationService: () => ({ generateAndStore: mocks.generateAndStore }),
   publishGeneratedDocumentsToClient: vi.fn(async () => undefined),
 }));
