@@ -2,6 +2,7 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react'
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog'
 import { Button } from '@alga-psa/ui/components/Button'
+import { CreateButton } from '@alga-psa/ui/components/CreateButton'
 import { Input } from '@alga-psa/ui/components/Input'
 import { UnitOfMeasureInput, type UnitSelection } from '@alga-psa/ui/components/UnitOfMeasureInput'
 import { listTenantUnitsOfMeasure, registerTenantUnitOfMeasure } from '@alga-psa/billing/actions/unitOfMeasureActions'
@@ -424,13 +425,12 @@ if (isActionMessageError(createdService)) {
     <>
       {/* Only render trigger button in uncontrolled mode */}
       {!isControlled && (
-        <Button
+        <CreateButton
           ref={setTriggerButton}
           id={triggerId}
           onClick={() => setInternalOpen(true)}
-        >
-          {t('quickAddService.actions.trigger', { defaultValue: 'Add service' })}
-        </Button>
+          label={t('quickAddService.actions.trigger', { defaultValue: 'New service' })}
+        />
       )}
       <Dialog
         isOpen={dialogOpen}
@@ -584,7 +584,7 @@ if (isActionMessageError(createdService)) {
                     )
                   </span>
                 </label>
-                <Button
+                <CreateButton
                   id="add-currency-btn"
                   type="button"
                   variant="outline"
@@ -599,9 +599,8 @@ if (isActionMessageError(createdService)) {
                     }
                   }}
                   disabled={!prices[0].currency_code || prices.length >= CURRENCY_OPTIONS.length}
-                >
-                  {t('quickAddService.actions.addCurrency', { defaultValue: '+ Add currency' })}
-                </Button>
+                  label={t('quickAddService.actions.addCurrency', { defaultValue: 'Add currency' })}
+                />
               </div>
 
               <div className="space-y-3">

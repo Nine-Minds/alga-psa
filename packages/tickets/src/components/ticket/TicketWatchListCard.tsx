@@ -3,6 +3,7 @@
 import React, { useState, useMemo } from 'react';
 import { AlertCircle, Eye, Trash2 } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { ContentCard } from '@alga-psa/ui/components';
 import { Badge } from '@alga-psa/ui/components/Badge';
@@ -415,17 +416,14 @@ const TicketWatchListCard: React.FC<TicketWatchListCardProps> = ({
                 />
               ) : null}
 
-            <Button
+            <CreateButton
               id={addButtonAutomationId}
-              type="button"
+              label={addButtonLabel}
               onClick={handleAddCurrentMode}
               disabled={addButtonDisabled}
               size="sm"
-              variant="default"
               className="flex-shrink-0 ml-auto"
-            >
-              {addButtonLabel}
-            </Button>
+            />
           </div>
         </Tabs>
 

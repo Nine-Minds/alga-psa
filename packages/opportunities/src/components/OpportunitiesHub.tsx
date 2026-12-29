@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { useRouter, useSearchParams } from 'next/navigation';
 import { toast } from 'react-hot-toast';
 import { CustomTabs } from '@alga-psa/ui/components/CustomTabs';
-import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { EmptyState } from '@alga-psa/ui/components/EmptyState';
 import { ListPage, ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -405,9 +405,7 @@ export function OpportunitiesHub({
       <ListPageHeading
         title={t('opportunities.pageTitle', 'Opportunities')}
         actions={
-          <Button id="opportunities-new-button" size="sm" onClick={() => setCreateOpen(true)}>
-            {t('opportunities.new', 'New opportunity')}
-          </Button>
+          <CreateButton id="opportunities-new-button" size="sm" onClick={() => setCreateOpen(true)} label={t('opportunities.new', 'New opportunity')} />
         }
       />
       <CustomTabs tabs={tabs} value={tab} onTabChange={handleTabChange} />

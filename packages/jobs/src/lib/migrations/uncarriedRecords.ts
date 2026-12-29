@@ -43,6 +43,8 @@ export const ACCEPTABLE_AREAS = {
   comment_time: { label: 'Links between ticket comments and time entries', tables: ['comment_time_entries'] },
   ticket_conversations: { label: 'Named ticket conversations', tables: [
     'conversations', 'email_conversation_channels', 'email_conversation_correspondents'] },
+  // No table: only a records-only export declares it. With files, a tenant-owner package carries them as protected files.
+  ticket_conversation_files: { label: 'Files in named ticket conversations', tables: [] },
   board_rules: { label: 'Ticket closing, notification and escalation rules', tables: [
     'board_auto_close_rules', 'board_close_rules', 'board_notification_rules', 'board_notification_rule_escalations',
     'board_notification_rule_recipients', 'board_notification_rule_statuses', 'escalation_managers', 'status_sla_pause_config'] },

@@ -1,9 +1,10 @@
 'use client';
 
 import React from 'react';
-import { AlertTriangle, Pencil, Plus, Trash2 } from 'lucide-react';
+import { AlertTriangle, Pencil, Trash2 } from 'lucide-react';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
@@ -310,29 +311,34 @@ export default function CostRatesSettings(): React.JSX.Element {
     {
       title: t('costRates.fields.rate.label', { defaultValue: 'Hourly cost' }),
       dataIndex: 'cost_rate',
+      keep: 1,
       minWidth: '104px',
       render: (value: number) => formatRate(value),
     },
     {
       title: t('costRates.table.status', { defaultValue: 'Status' }),
       dataIndex: 'status',
+      keep: 2,
       minWidth: '112px',
       render: (value: RateStatus) => statusBadge(value),
     },
     {
       title: t('costRates.fields.effectiveFrom.label', { defaultValue: 'Effective from' }),
       dataIndex: 'effective_from',
+      keep: 3,
       minWidth: '108px',
     },
     {
       title: t('costRates.fields.effectiveTo.label', { defaultValue: 'Effective to' }),
       dataIndex: 'effective_to',
+      keep: 4,
       minWidth: '104px',
       render: (value: string | null) => value ?? '—',
     },
     {
       title: t('costRates.table.actions', { defaultValue: 'Actions' }),
       dataIndex: 'rate_id',
+      keep: 'always',
       minWidth: '112px',
       sortable: false,
       render: (_value: string, row: CostRateRow) => (
@@ -352,10 +358,7 @@ export default function CostRatesSettings(): React.JSX.Element {
 
   // The user comes from the group whose button was pressed; empty means not chosen yet.
   const addRateButton = (id: string, userId: string) => (
-    <Button id={id} variant="outline" onClick={() => openCreateDialog(userId)}>
-      <Plus className="mr-2 h-4 w-4" />
-      {t('costRates.actions.addRate', { defaultValue: 'Add rate' })}
-    </Button>
+    <CreateButton id={id} variant="outline" onClick={() => openCreateDialog(userId)} label={t('costRates.actions.addRate', { defaultValue: 'New cost rate' })} />
   );
 
   // A reload after a save keeps the tables on screen.
@@ -429,7 +432,7 @@ export default function CostRatesSettings(): React.JSX.Element {
                 id="cost-rates-users-table"
                 data={userRows}
                 columns={[
-                  { title: t('costRates.table.user', { defaultValue: 'User' }), dataIndex: 'scope_label', minWidth: '120px' },
+                  { title: t('costRates.table.user', { defaultValue: 'User' }), dataIndex: 'scope_label', keep: 'always', minWidth: '120px' },
                   ...baseColumns,
                 ]}
                 pagination

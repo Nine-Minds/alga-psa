@@ -3,7 +3,8 @@
 
 import React, { useState, useEffect } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Plus, Lock, MoreVertical } from "lucide-react";
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
+import { Lock, MoreVertical } from "lucide-react";
 import { IInteractionType, ISystemInteractionType } from '@alga-psa/types';
 import {
   getAllInteractionTypes,
@@ -208,6 +209,7 @@ const InteractionTypesSettings: React.FC = () => {
     {
       title: t('interactions.types.table.order'),
       dataIndex: 'display_order',
+      keep: 1,
       width: '10%',
       minWidth: '110px',
       render: (value: number) => (
@@ -217,6 +219,7 @@ const InteractionTypesSettings: React.FC = () => {
     {
       title: t('interactions.types.table.actions'),
       dataIndex: 'type_id',
+      keep: 'always',
       width: '10%',
       minWidth: '90px',
       render: (_: any, record: IInteractionType) => (
@@ -289,12 +292,11 @@ const InteractionTypesSettings: React.FC = () => {
           onItemsPerPageChange={handlePageSizeChange}
         />
         <SettingsRow>
-          <Button
+          <CreateButton
             id='add-interaction-type-button'
             onClick={() => setShowAddDialog(true)}
-          >
-            <Plus className="h-4 w-4 mr-2" /> {t('interactions.types.actions.addType')}
-          </Button>
+            label={t('interactions.types.actions.addType')}
+          />
           <Button 
             id="import-interaction-types-button" 
             variant="outline"

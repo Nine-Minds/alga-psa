@@ -4,10 +4,11 @@ import { useEffect, useMemo, useState, useTransition } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import type { ColumnDefinition } from '@alga-psa/types';
-import { Archive, Copy, MoreVertical, Plus, Sparkles, Trash2, Undo2 } from 'lucide-react';
+import { Archive, Copy, MoreVertical, Sparkles, Trash2, Undo2 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { currentUserCanSubmitOnBehalf } from '../../../lib/service-requests/mspSubmitAccess';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -143,21 +144,25 @@ export default function ServiceRequestsManagementPage() {
       {
         title: t('management.columns.description'),
         dataIndex: 'description',
+        keep: 3,
         render: (value) => (value as string | null) ?? '-',
       },
       {
         title: t('management.columns.state'),
         dataIndex: 'lifecycle_state',
+        keep: 1,
         render: (_value, row) => lifecycleLabel(row, t),
       },
       {
         title: t('management.columns.updated'),
         dataIndex: 'updated_at',
+        keep: 2,
         render: (value) => formatDate(new Date(value as string), { dateStyle: 'medium', timeStyle: 'short' }),
       },
       {
         title: t('management.columns.actions'),
         dataIndex: 'definition_id',
+        keep: 'always',
         render: (_value, row) => (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -329,7 +334,7 @@ export default function ServiceRequestsManagementPage() {
               href: '/msp/service-requests/submit',
             }] : []}
             primary={
-              <Button
+              <CreateButton
                 id="service-request-create-blank"
                 onClick={() =>
                   startTransition(async () => {
@@ -344,10 +349,8 @@ export default function ServiceRequestsManagementPage() {
                   })
                 }
                 disabled={isPending}
-              >
-                <Plus className="mr-2 h-4 w-4" />
-                {t('management.createBlank')}
-              </Button>
+                label={t('management.createBlank')}
+              />
             }
           />
         }

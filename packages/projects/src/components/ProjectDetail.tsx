@@ -25,6 +25,7 @@ import { useTagPermissions } from '@alga-psa/tags/hooks';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import MultiUserAndTeamPicker from '@alga-psa/ui/components/MultiUserAndTeamPicker';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { CollapseToggleButton } from '@alga-psa/ui/components/CollapseToggleButton';
 import TaskQuickAdd from './TaskQuickAdd';
 import TaskEdit from './TaskEdit';
@@ -69,7 +70,7 @@ import ViewDensityControl from '@alga-psa/ui/components/ViewDensityControl';
 import DonutChart from './DonutChart';
 import { calculateProjectCompletion } from '@alga-psa/projects/lib/projectUtils';
 import { projectScreenOffers } from '../lib/projectSurface';
-import { HelpCircle, LayoutGrid, List, Search, Pin, X, XCircle, ClipboardList, Bug, Sparkles, TrendingUp, Flag, BookOpen, Columns3, Plus, EyeOff, Eye, Receipt, GanttChart } from 'lucide-react';
+import { HelpCircle, LayoutGrid, List, Search, Pin, X, XCircle, ClipboardList, Bug, Sparkles, TrendingUp, Flag, BookOpen, Columns3, EyeOff, Eye, Receipt, GanttChart } from 'lucide-react';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { Popover, PopoverTrigger, PopoverContent } from '@alga-psa/ui/components/Popover';
@@ -4357,18 +4358,14 @@ export default function ProjectDetail({
                             {status.custom_name || status.name}
                           </span>
                           {!createHidden && (
-                          <Button
+                          <CreateButton
                             id={`sticky-add-task-button-${status.project_status_mapping_id}`}
-                            variant="default"
-                            size="sm"
+                            collapse="always"
                             onClick={() => handleAddCard(status)}
                             disabled={isAddingTask || !selectedPhase}
-                            tooltipText={t('common:actions.add', 'Add')}
-                            tooltip={true}
-                            className="!w-5 !h-5 !min-h-0 !p-0 !min-w-0 flex-shrink-0"
-                          >
-                            <Plus className="w-3 h-3 text-white" />
-                          </Button>
+                            className="!w-5 !h-5 !min-h-0 flex-shrink-0 [&_svg]:h-3 [&_svg]:w-3"
+                            label={t('projectDetail.addTask', 'Add task')}
+                          />
                           )}
                           <span className={styles.kanbanStatusStripCount} style={countStyle}>
                             {statusTaskCounts[status.project_status_mapping_id] ?? 0}

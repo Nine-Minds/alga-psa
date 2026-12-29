@@ -49,8 +49,7 @@
     "title": "Page clients",
     "description": "Page principale de gestion des clients avec recherche, filtres et vue grille/liste des clients",
     "searchPlaceholder": "Rechercher des clients, notes, documents et interactions",
-    "createClient": "Créer un client",
-    "createClientShort": "+ Créer un client",
+    "newClient": "Nouveau client",
     "allClients": "Tous les clients",
     "activeClients": "Clients actifs",
     "inactiveClients": "Clients inactifs",
@@ -298,6 +297,7 @@
       "deleteForms": "Le groupe est retiré de ces formulaires de demande de service :",
       "deleteFormNobody": "{{name}} (n’est plus proposé à personne)",
       "create": "Créer un groupe",
+      "add": "Ajouter un groupe",
       "edit": "Modifier",
       "delete": "Supprimer",
       "save": "Enregistrer le groupe",
@@ -621,7 +621,7 @@
       "unset": "non défini"
     },
     "service": {
-      "newTicket": "Nouveau ticket",
+      "newTicket": "Ajouter un ticket",
       "none": "Aucun ticket ouvert.",
       "oldest": "le plus ancien ouvert",
       "open": "tickets ouverts",
@@ -744,7 +744,6 @@
     "title": "Gestionnaire des emplacements clients",
     "listTitle": "Emplacements",
     "addLocation": "Ajouter un emplacement",
-    "addNewLocation": "Ajouter un nouvel emplacement",
     "editLocation": "Modifier l'emplacement",
     "deleteLocation": "Supprimer l'emplacement",
     "emptyTitle": "Aucun emplacement pour l'instant",
@@ -965,7 +964,7 @@
     "addError": "Échec de l'ajout du contrat au client",
     "deactivateError": "Échec de la désactivation du contrat",
     "updateError": "Échec de la mise à jour du contrat",
-    "createContract": "Créer un contrat",
+    "createContract": "Ajouter un contrat",
     "quickAdd": "Ajout rapide",
     "billingProfile": "Profil de facturation",
     "billingProfileUnassigned": "Non attribué",
@@ -1267,7 +1266,7 @@
   "clientTaxRates": {
     "title": "Taux de taxe client par défaut",
     "assignDefaultRate": "Attribuer un taux par défaut",
-    "createNewRate": "Créer un nouveau taux de taxe",
+    "createNewRate": "Nouveau taux de taxe",
     "selectAssign": "Sélectionnez le taux de taxe à attribuer",
     "selectChange": "Sélectionnez un nouveau taux par défaut",
     "description": "Description :",
@@ -1446,7 +1445,6 @@
   },
   "contractLines": {
     "title": "Lignes de contrat",
-    "addNewPlan": "Ajouter un nouveau forfait",
     "plan": "Forfait",
     "category": "Catégorie",
     "startDate": "Date de début",
@@ -1464,7 +1462,7 @@
   },
   "serviceCatalog": {
     "title": "Catalogue de services",
-    "addNewService": "Ajouter un nouveau service",
+    "addNewService": "Nouveau service",
     "serviceName": "Nom du service",
     "category": "Catégorie",
     "defaultRate": "Taux par défaut",
@@ -1851,6 +1849,7 @@
     },
     "feed": {
       "addInteraction": "Ajouter une interaction",
+      "newInteraction": "Nouvelle interaction",
       "allTypes": "Tous les types",
       "applyFilters": "Appliquer les filtres",
       "endDate": "Date de fin",
@@ -2036,6 +2035,7 @@
       },
       "groups": {
         "newGroup": "Nouveau groupe",
+        "addGroup": "Ajouter un groupe",
         "drawerTitle": "Groupe d'actifs",
         "name": "Nom",
         "kind": "Type",

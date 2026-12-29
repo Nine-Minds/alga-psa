@@ -2,7 +2,8 @@
 
 import React, { useState, useEffect } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Plus, MoreVertical, FolderTree } from "lucide-react";
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
+import { MoreVertical, FolderTree } from "lucide-react";
 import { IServiceCategory, IStandardServiceCategory } from '@alga-psa/types';
 import { 
   getServiceCategories, 
@@ -245,6 +246,7 @@ const ServiceCategoriesSettings: React.FC = () => {
     {
       title: t('common.columns.description', { defaultValue: 'Description' }),
       dataIndex: 'description',
+      keep: 1,
       render: (value: string | null) => (
         <span className="text-muted-foreground">{value || t('common.emptyValue', { defaultValue: '-' })}</span>
       ),
@@ -252,6 +254,7 @@ const ServiceCategoriesSettings: React.FC = () => {
     {
       title: t('common.columns.order', { defaultValue: 'Order' }),
       dataIndex: 'display_order',
+      keep: 2,
       render: (value: number) => (
         <span className="text-muted-foreground">{value}</span>
       ),
@@ -259,6 +262,7 @@ const ServiceCategoriesSettings: React.FC = () => {
     {
       title: t('common.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'category_id',
+      keep: 'always',
       width: '10%',
       render: (value: string | null, record: IServiceCategory) => {
         if (!value) {
@@ -306,10 +310,7 @@ const ServiceCategoriesSettings: React.FC = () => {
               onSelect: openImportDialog,
             }]}
             primary={
-              <Button id="add-service-category" onClick={openAddDialog}>
-                <Plus className="h-4 w-4 mr-2" />
-                {t('serviceCategories.actions.add', { defaultValue: 'Add service category' })}
-              </Button>
+              <CreateButton id="add-service-category" onClick={openAddDialog} label={t('serviceCategories.actions.add', { defaultValue: 'New service category' })} />
             }
           />
         </PageHeaderActions>
@@ -346,10 +347,12 @@ const ServiceCategoriesSettings: React.FC = () => {
                   defaultValue: 'Import standard service categories'
                 })}
               </Button>
-              <Button id="empty-add-service-category" variant="outline" onClick={openAddDialog}>
-                <Plus className="h-4 w-4 mr-2" />
-                {t('serviceCategories.actions.add', { defaultValue: 'Add service category' })}
-              </Button>
+              <CreateButton
+                id="empty-add-service-category"
+                variant="outline"
+                onClick={openAddDialog}
+                label={t('serviceCategories.actions.add', { defaultValue: 'New service category' })}
+              />
             </div>
           }
         />

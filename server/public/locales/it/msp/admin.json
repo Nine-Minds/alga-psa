@@ -321,7 +321,7 @@
       "description": "Configura i valori predefiniti per i ticket creati dall'elaborazione delle email"
     },
     "actions": {
-      "addDefaults": "Aggiungi valori predefiniti"
+      "addDefaults": "Nuovi valori predefiniti"
     },
     "form": {
       "editTitle": "Modifica valori predefiniti ticket",

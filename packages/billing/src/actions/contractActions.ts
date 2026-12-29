@@ -7,7 +7,7 @@ import { resolveEffectiveBillingTiming } from '@alga-psa/shared/billingClients/c
 import { randomUUID } from 'node:crypto';
 
 import { resolveContractLineDisplayKinds, resolveTemplateLineDisplayKinds } from '../services/prepaidBlockConfigService';
-import { resolveEffectiveRecurringUnitPricingInTransaction } from '../lib/billing/seatRevisions';
+import { resolveEffectiveRecurringUnitPricingInTransaction, resolveUnitPricingViewDate } from '../lib/billing/seatRevisions';
 import { resolveUsageMeasurementRevision } from '../lib/billing/usageMeasurementTransitions';
 
 import Contract from '@alga-psa/billing/models/contract';
@@ -43,6 +43,7 @@ import { resolveMemberRate, type ServicePriceRateRow } from '@alga-psa/shared/bi
 import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { buildContractRecordCreatedPayload } from '@alga-psa/workflow-streams';
 import { getClientLogoUrlsBatch } from '@alga-psa/formatting/avatarUtils';
+import { toPlainDate } from '@alga-psa/core';
 import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 
 import { Knex } from 'knex';
@@ -1196,6 +1197,21 @@ export interface IContractOverview {
   billingTrace: ContractBillingTrace | null;
 }
 
+function currentCalendarDate(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+/** Today, or the earliest assignment start when the contract has not started yet. */
+async function resolveContractDisplayDate(knex: Knex, tenant: string, contractId: string): Promise<string> {
+  const today = currentCalendarDate();
+  const row = await tenantScopedTable(knex, tenant, 'client_contracts')
+    .where({ contract_id: contractId })
+    .orderBy('start_date', 'asc')
+    .first('start_date');
+  const start = row?.start_date ? toPlainDate(row.start_date).toString() : null;
+  return start && start > today ? start : today;
+}
+
 /**
  * Get comprehensive contract overview including contract lines, services, and estimated value
  */
@@ -1234,7 +1250,15 @@ export const getContractOverview = withAuth(async (user, { tenant }, contractId:
       }
     }
 
+    // A contract that has not started yet is shown as it will first bill: a rate
+    // saved before the start is effective from the start, not from today.
+    const displayDate = isTemplate
+      ? currentCalendarDate()
+      : await resolveContractDisplayDate(knex, tenant, contractId);
+
     let contractLines: IContractLineOverview[] = [];
+    // The date each line's rate is read at; its amount is valued at the same one.
+    const priceDateByLine = new Map<string, string>();
 
     if (isTemplate) {
       // Get template lines with their services
@@ -1280,7 +1304,8 @@ export const getContractOverview = withAuth(async (user, { tenant }, contractId:
         const configMap = new Map<string, any>((configs as any[]).map((c: any) => [c.service_id, c]));
 
         // Per-seat services carry their basis (and an optional default unit
-        // rate) in the template fixed-config row; bundle services have none.
+        // rate) in the template fixed-config row; a bundle service has a
+        // 'bundle' row or none.
         const templateConfigIds = (configs as any[]).map((c: any) => c.config_id).filter(Boolean);
         const templateFixedRows = templateConfigIds.length > 0
           ? await tenantScopedTable(knex, tenant, 'contract_template_line_service_fixed_config')
@@ -1409,7 +1434,15 @@ export const getContractOverview = withAuth(async (user, { tenant }, contractId:
           (services as any[]).map((svc: any) => [svc.service_id, svc.item_kind ?? null]),
         );
 
-        const asOf = new Date().toISOString().slice(0, 10);
+        // Unit pricing follows the Contract lines tab: the first service boundary
+        // for a line that has never billed, otherwise the contract's display date.
+        const asOf = await resolveUnitPricingViewDate({
+          trx: knex as Knex.Transaction,
+          tenant,
+          contractLineId: line.contract_line_id,
+          asOf: displayDate,
+        });
+        priceDateByLine.set(line.contract_line_id, asOf);
         // Configuration IDs whose displayed quantity/rate reflect the effective
         // revision-aware values rather than frozen columns.
         const effectiveUnitConfigIds = new Set<string>();
@@ -1588,7 +1621,7 @@ export const getContractOverview = withAuth(async (user, { tenant }, contractId:
     // A cadence Prepaid Block lives on an Hourly line but bills a fixed fee every period, so a
     // contract with only such lines still has a fixed monthly value.
     const contractValues = !isTemplate && (hasFixedServices || hasHourlyServices)
-      ? await getContractMonthlyFixedValuesByContract(knex, tenant, [contractId])
+      ? await getContractMonthlyFixedValuesByContract(knex, tenant, [contractId], displayDate, priceDateByLine)
       : null;
     if (contractValues && (hasFixedServices || contractValues.get(contractId)?.hasCadencePrepaidBlock)) {
       // Real contracts use the canonical shared valuation so the overview,

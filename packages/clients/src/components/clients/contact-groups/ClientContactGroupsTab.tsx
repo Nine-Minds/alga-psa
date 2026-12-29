@@ -6,6 +6,7 @@ import { Star } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { EmptyState } from '@alga-psa/ui/components/EmptyState';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import { getErrorMessage } from '@alga-psa/ui/lib/errorHandling';
@@ -146,9 +147,7 @@ export default function ClientContactGroupsTab({ clientId, revision = 0, onChang
   };
 
   const createButton = canManage ? (
-    <Button id="client-contact-groups-create-button" onClick={() => setForm({})}>
-      {t('clientDetails.contactGroups.create')}
-    </Button>
+    <CreateButton id="client-contact-groups-create-button" onClick={() => setForm({})} label={t('clientDetails.contactGroups.add')} />
   ) : null;
 
   return (

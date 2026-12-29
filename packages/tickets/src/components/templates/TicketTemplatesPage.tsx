@@ -9,6 +9,7 @@ import type { ColumnDefinition, TicketTemplateListItem } from '@alga-psa/types';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
@@ -99,21 +100,24 @@ export function TicketTemplatesPage({ isAlgaDeskMode = false }: { isAlgaDeskMode
   const columns = useMemo<ColumnDefinition<TicketTemplateListItem>[]>(() => {
     const cols: ColumnDefinition<TicketTemplateListItem>[] = [
       { title: t('templates.list.columns.name', 'Name'), dataIndex: 'name' },
-      { title: t('templates.list.columns.title', 'Ticket title'), dataIndex: 'title' },
+      { title: t('templates.list.columns.title', 'Ticket title'), dataIndex: 'title', keep: 2 },
       {
         title: t('templates.list.columns.client', 'Client'),
         dataIndex: 'client_name',
+        keep: 3,
         render: (value: string | null) => value || t('templates.list.allClients', 'All clients'),
       },
       {
         title: t('templates.list.columns.board', 'Board'),
         dataIndex: 'board_name',
+        keep: 4,
         render: (value: string | null) => value || '—',
       },
-      { title: t('templates.list.columns.checklist', 'Checklist items'), dataIndex: 'checklist_count' },
+      { title: t('templates.list.columns.checklist', 'Checklist items'), dataIndex: 'checklist_count', keep: 5 },
       {
         title: t('templates.list.columns.status', 'Status'),
         dataIndex: 'is_active',
+        keep: 1,
         render: (value: boolean, record: TicketTemplateListItem) => (
           <div className="flex flex-wrap gap-1">
             <Badge variant={value ? 'success' : 'default-muted'}>
@@ -126,7 +130,7 @@ export function TicketTemplatesPage({ isAlgaDeskMode = false }: { isAlgaDeskMode
           </div>
         ),
       },
-      { title: t('templates.list.columns.schedules', 'Schedules'), dataIndex: 'schedule_count' },
+      { title: t('templates.list.columns.schedules', 'Schedules'), dataIndex: 'schedule_count', keep: 6 },
     ];
     if (canCreateTicket || permissions.update || permissions.delete) {
       cols.push({
@@ -253,9 +257,7 @@ export function TicketTemplatesPage({ isAlgaDeskMode = false }: { isAlgaDeskMode
               onCheckedChange={setIncludeInactive}
             />
             {permissions.create && (
-              <Button id="ticket-templates-new" type="button" onClick={openNew}>
-                {t('templates.list.new', 'New template')}
-              </Button>
+              <CreateButton id="ticket-templates-new" type="button" onClick={openNew} label={t('templates.list.new', 'New template')} />
             )}
           </>
         }
@@ -284,12 +286,10 @@ export function TicketTemplatesPage({ isAlgaDeskMode = false }: { isAlgaDeskMode
             {!error && items.length === 0 && (
               <div className="flex flex-col items-center gap-block p-card text-center">
                 <p id="ticket-templates-empty" className="max-w-md text-sm text-[rgb(var(--color-text-500))]">
-                  {t('templates.list.empty', 'No ticket templates yet. Open a ticket and choose "Create template from ticket", or create one from scratch.')}
+                  {t('templates.list.empty', 'No ticket templates yet. Open a ticket and choose "New template from ticket", or create one from scratch.')}
                 </p>
                 {permissions.create && (
-                  <Button id="ticket-templates-empty-new" type="button" onClick={openNew}>
-                    {t('templates.list.new', 'New template')}
-                  </Button>
+                  <CreateButton id="ticket-templates-empty-new" type="button" onClick={openNew} label={t('templates.list.new', 'New template')} />
                 )}
               </div>
             )}

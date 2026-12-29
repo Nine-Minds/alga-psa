@@ -26,10 +26,17 @@ const ContractItemMarketplacePanel = dynamic(
 );
 import { Card } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
-import { Plus, ChevronDown, ChevronUp, Trash2, Package, Edit, Check, X, Loader2, MapPin, RotateCcw } from 'lucide-react';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@alga-psa/ui/components/DropdownMenu';
+import { ChevronDown, ChevronUp, Trash2, Package, Edit, Check, X, Loader2, MapPin, RotateCcw } from 'lucide-react';
 import { type BillingCycleType, IContract, IContractLineServiceRateTier } from '@alga-psa/types';
 import { UsageServiceConfigPanel } from '../service-configurations/UsageServiceConfigPanel';
 import { getNextContractServiceBoundary } from '@alga-psa/billing/actions/contractLineSemanticsActions';
@@ -43,6 +50,7 @@ import {
 import { isContractLineConflict } from '../../../lib/billing/contractLineConflict';
 import {
   parseProductRateInput,
+  parseRateInput,
   rateInputValue,
   resolveInitialRecurringProductRate,
 } from '../../../lib/billing/contractLineRateInput';
@@ -114,6 +122,12 @@ import { hasRecurringMemberRate, resolveRecurringMemberRate } from '../../../lib
 import { productUnitMarginCents } from '../../../lib/productUnitMargin';
 import { hourlyMinutesOrNull, resolveLineHourlyMinutes } from '../../../lib/billing/compute/hourlyTerms';
 import { ArrearsFirstInvoiceHint } from './ArrearsFirstInvoiceHint';
+
+/** The later of today (UTC) and the given calendar date. */
+function laterOfTodayAnd(date: string | null): string {
+  const today = new Date().toISOString().slice(0, 10);
+  return date && date > today ? date : today;
+}
 
 interface ContractLinesProps {
   contract: IContract;
@@ -556,6 +570,15 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
       }));
   }, [clientLocations, t]);
 
+  // Locations that don't have a group on this contract yet.
+  const unusedLocationOptions = useMemo(() => {
+    const usedIds = new Set<string | null | undefined>([
+      ...contractLines.map((line) => line.location_id),
+      ...pendingLocationIds,
+    ]);
+    return locationSelectOptions.filter((opt) => !usedIds.has(opt.value));
+  }, [contractLines, locationSelectOptions, pendingLocationIds]);
+
   const fetchData = async () => {
     if (!contract.contract_id) return;
 
@@ -592,7 +615,9 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
       const isTemplate = contract.is_template;
       const services = isTemplate
         ? await getTemplateLineServicesWithConfigurations(contractLineId)
-        : await getContractLineServicesWithConfigurations(contractLineId, 'live');
+        // Saved unit pricing is effective-dated: a contract that has not started
+        // yet is read as of its start, not as of today.
+        : await getContractLineServicesWithConfigurations(contractLineId, 'live', laterOfTodayAnd(startDate));
       if (isReturnedActionError(services)) {
         setError(getErrorMessage(services));
         return [];
@@ -1281,9 +1306,14 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
     const lookup = productCatalogRates[serviceConfig.service.service_id];
     // Exactly the engine's inputs (computeRecurringQuantityCharges): the fixed config's
     // base_rate is not one of them — the engine never reads it for a product member.
+    // A saved override or "use catalog" choice lives in the effective unit-pricing
+    // revision; the configuration columns below only describe the baseline.
+    const pricePolicy = serviceConfig.typeConfig?.price_policy;
     const member = {
-      configuration_custom_rate: serviceConfig.configuration.custom_rate,
-      service_line_custom_rate: serviceConfig.service_line_custom_rate,
+      configuration_custom_rate: pricePolicy
+        ? resolveInitialRecurringProductRate(serviceConfig)
+        : serviceConfig.configuration.custom_rate,
+      service_line_custom_rate: pricePolicy === 'catalog' ? null : serviceConfig.service_line_custom_rate,
       price_rate: lookup?.currency_rate,
       default_rate: lookup?.default_rate,
     };
@@ -1399,46 +1429,41 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
           </div>
           <div className="flex items-center gap-2">
             {clientId && locationSelectOptions.length > 0 && (
-              <CustomSelect
-                id="add-location-group-select"
-                value=""
-                placeholder={t('contractLines.location.addLocation', { defaultValue: '+ Add location' })}
-                options={locationSelectOptions.filter((opt) => {
-                  // Only offer locations that aren't already represented as a group.
-                  const usedIds = new Set<string | null>(
-                    contractLines.map((line) => line.location_id ?? null),
-                  );
-                  for (const pending of pendingLocationIds) {
-                    usedIds.add(pending);
-                  }
-                  return !usedIds.has(opt.value);
-                })}
-                onValueChange={(value) => {
-                  if (value && !pendingLocationIds.includes(value)) {
-                    setPendingLocationIds((prev) => [...prev, value]);
-                  }
-                }}
-                disabled={isReadOnly}
-                className="w-[220px]"
-              />
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <CreateButton
+                    id="add-location-group-select"
+                    variant="outline"
+                    disabled={isReadOnly || unusedLocationOptions.length === 0}
+                    label={t('contractLines.location.addLocation', { defaultValue: 'Add location' })}
+                  />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="max-h-72 overflow-y-auto">
+                  {unusedLocationOptions.map((opt) => (
+                    <DropdownMenuItem
+                      key={opt.value}
+                      id={`add-location-group-${opt.value}`}
+                      onSelect={() => setPendingLocationIds((prev) => [...prev, opt.value])}
+                    >
+                      {opt.label}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
             )}
-            <Button
+            <CreateButton
               id="add-contract-line-from-preset-btn"
               variant="outline"
               onClick={() => setShowAddDialog(true)}
               disabled={isReadOnly}
-            >
-              <Plus className="h-4 w-4 mr-2" />
-              {t('contractLines.actions.addFromPresets', { defaultValue: 'Add from presets' })}
-            </Button>
-            <Button
+              label={t('contractLines.actions.addFromPresets', { defaultValue: 'Add from presets' })}
+            />
+            <CreateButton
               id="create-custom-contract-line-btn"
               onClick={() => setShowCreateCustomDialog(true)}
               disabled={isReadOnly}
-            >
-              <Plus className="h-4 w-4 mr-2" />
-              {t('contractLines.actions.createCustom', { defaultValue: 'Create custom' })}
-            </Button>
+              label={t('contractLines.actions.createCustom', { defaultValue: 'Add custom line' })}
+            />
           </div>
         </div>
 
@@ -2302,17 +2327,15 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                                 })}
                               </h4>
                               {editingLineId === line.contract_line_id && !pricingOnly && (
-                                <Button
+                                <CreateButton
                                   id={`add-service-${line.contract_line_id}`}
                                   type="button"
                                   size="sm"
                                   variant="outline"
                                   onClick={() => setShowServiceSelectionDialog(true)}
                                   disabled={isSavingLine}
-                                >
-                                  <Plus className="mr-1 h-4 w-4" />
-                                  {t('createCustomLine.addItem', { defaultValue: 'Add item' })}
-                                </Button>
+                                  label={t('createCustomLine.addItem', { defaultValue: 'Add item' })}
+                                />
                               )}
                             </div>
                             {services.filter(s => s.configuration.configuration_type !== 'Bucket').length === 0 ? (
@@ -2456,59 +2479,40 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                                                     ? rateInputValue(productCatalogCurrencyRate)
                                                     : undefined
                                                 }
+                                                // Raw text while typing: formatting the parsed cents on
+                                                // every keystroke rewrites what the user is entering.
                                                 value={
-                                                  serviceConfig.configuration.configuration_type === 'Hourly'
-                                                    ? rateInputValue(editData.hourly_rate)
-                                                    : isRecurringProduct
-                                                      ? (configId in rateInputDrafts ? rateInputDrafts[configId] : rateInputValue(editData.base_rate))
-                                                      : rateInputValue(editData.base_rate)
+                                                  rateInputDrafts[configId] ?? rateInputValue(
+                                                    serviceConfig.configuration.configuration_type === 'Hourly'
+                                                      ? editData.hourly_rate
+                                                      : editData.base_rate,
+                                                  )
                                                 }
                                                 onChange={(e) => {
+                                                  const raw = e.target.value;
+                                                  let patch: Record<string, number | null | undefined>;
                                                   if (isRecurringProduct) {
-                                                    const raw = e.target.value;
                                                     const cents = parseProductRateInput(raw);
-                                                    setRateInputDrafts((prev) => ({ ...prev, [configId]: raw }));
-                                                    setEditServiceConfigs((prev) => ({
-                                                      ...prev,
-                                                      [configId]: {
-                                                        ...(prev[configId] ?? editData),
-                                                        base_rate: cents,
-                                                        custom_rate: cents,
-                                                      },
-                                                    }));
-                                                    return;
-                                                  }
-                                                  const cents = e.target.value ? Math.round(parseFloat(e.target.value) * 100) : undefined;
-                                                  if (serviceConfig.configuration.configuration_type === 'Hourly') {
-                                                    setEditServiceConfigs({
-                                                      ...editServiceConfigs,
-                                                      [configId]: {
-                                                        ...editData,
-                                                        hourly_rate: cents
-                                                      }
-                                                    });
+                                                    patch = { base_rate: cents, custom_rate: cents };
+                                                  } else if (serviceConfig.configuration.configuration_type === 'Hourly') {
+                                                    patch = { hourly_rate: parseRateInput(raw) };
                                                   } else {
-                                                    setEditServiceConfigs({
-                                                      ...editServiceConfigs,
-                                                      [configId]: {
-                                                        ...editData,
-                                                        base_rate: cents
-                                                      }
-                                                    });
+                                                    patch = { base_rate: parseRateInput(raw) };
                                                   }
+                                                  setRateInputDrafts((prev) => ({ ...prev, [configId]: raw }));
+                                                  setEditServiceConfigs((prev) => ({
+                                                    ...prev,
+                                                    [configId]: { ...(prev[configId] ?? editData), ...patch },
+                                                  }));
                                                 }}
-                                                onBlur={
-                                                  isRecurringProduct
-                                                    ? () => {
-                                                        setRateInputDrafts((prev) => {
-                                                          if (!(configId in prev)) return prev;
-                                                          const next = { ...prev };
-                                                          delete next[configId];
-                                                          return next;
-                                                        });
-                                                      }
-                                                    : undefined
-                                                }
+                                                onBlur={() => {
+                                                  setRateInputDrafts((prev) => {
+                                                    if (!(configId in prev)) return prev;
+                                                    const next = { ...prev };
+                                                    delete next[configId];
+                                                    return next;
+                                                  });
+                                                }}
                                                 onWheel={(e) => (e.target as HTMLInputElement).blur()}
                                               />
                                               {isRecurringProduct && contract.currency_code ? (

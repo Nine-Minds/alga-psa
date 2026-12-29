@@ -34,11 +34,11 @@ export default function SeatTechnicianUsers({ users, listings }: {
 
   const columns: ColumnDefinition<IUser>[] = [
     { title: t('users.seatTechnicians.columns.name', { defaultValue: 'Name' }), dataIndex: 'first_name', sortable: false, minWidth: '130px', render: (_value, user) => fullName(user) },
-    { title: t('users.seatTechnicians.columns.email', { defaultValue: 'Email' }), dataIndex: 'email', sortable: false, minWidth: '170px' },
-    { title: t('users.seatTechnicians.columns.client', { defaultValue: 'Client' }), dataIndex: 'user_id', id: 'client', sortable: false, minWidth: '120px',
+    { title: t('users.seatTechnicians.columns.email', { defaultValue: 'Email' }), dataIndex: 'email', keep: 2, sortable: false, minWidth: '170px' },
+    { title: t('users.seatTechnicians.columns.client', { defaultValue: 'Client' }), dataIndex: 'user_id', keep: 3, id: 'client', sortable: false, minWidth: '120px',
       render: (_value, user) => listings[user.user_id]?.clientName
         ?? t('users.seatTechnicians.clientUnavailable', { defaultValue: 'Client not available' }) },
-    { title: t('users.seatTechnicians.columns.status', { defaultValue: 'Status' }), dataIndex: 'user_id', id: 'status', sortable: false, minWidth: '110px',
+    { title: t('users.seatTechnicians.columns.status', { defaultValue: 'Status' }), dataIndex: 'user_id', keep: 1, id: 'status', sortable: false, minWidth: '110px',
       render: (_value, user) => listings[user.user_id]?.state === 'invited'
         ? t('users.seatTechnicians.state.invited', { defaultValue: 'Invitation pending' })
         : t('users.seatTechnicians.state.active', { defaultValue: 'Active' }) },

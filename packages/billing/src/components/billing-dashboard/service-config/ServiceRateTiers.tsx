@@ -3,9 +3,10 @@
 import React, { useState, useEffect } from 'react';
 import { Card, CardHeader, CardContent, CardTitle, CardFooter } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@alga-psa/ui/components/Table';
-import { PlusCircle, Trash2 } from 'lucide-react';
+import { Trash2 } from 'lucide-react';
 import { IService } from '@alga-psa/types';
 import { getServiceRateTiers, updateServiceRateTiers } from '@alga-psa/billing/actions/serviceRateTierActions';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -391,16 +392,13 @@ export function ServiceRateTiers({ service, onUpdate }: ServiceRateTiersProps) {
           </Table>
           
           <div className="flex justify-start">
-            <Button
+            <CreateButton
               id="add-tier-button"
               variant="outline"
               size="sm"
               onClick={addTier}
-              className="flex items-center gap-1"
-            >
-              <PlusCircle className="h-4 w-4" />
-              {t('rateTiers.actions.addTier', { defaultValue: 'Add tier' })}
-            </Button>
+              label={t('rateTiers.actions.addTier', { defaultValue: 'Add tier' })}
+            />
           </div>
           
           {error && <p className="text-red-500 text-sm">{error}</p>}

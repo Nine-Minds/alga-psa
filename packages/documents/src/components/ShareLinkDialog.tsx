@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Switch } from '@alga-psa/ui/components/Switch';
@@ -21,7 +22,6 @@ import {
   Globe,
   Users,
   Trash2,
-  Plus,
   ExternalLink,
   Check,
 } from 'lucide-react';
@@ -372,15 +372,13 @@ export default function ShareLinkDialog({
                   </div>
                 </div>
               ) : (
-                <Button
+                <CreateButton
                   id="share-new-link"
                   variant="outline"
                   className="w-full"
                   onClick={() => setShowCreateForm(true)}
-                >
-                  <Plus className="w-4 h-4 mr-2" />
-                  {t('shareLinks.createNew', { defaultValue: 'Create new share link' })}
-                </Button>
+                  label={t('shareLinks.createNew', { defaultValue: 'Add share link' })}
+                />
               )}
             </>
           )}

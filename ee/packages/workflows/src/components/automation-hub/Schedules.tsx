@@ -2,10 +2,10 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { CalendarClock, Clock3, MoreVertical, Pause, Pencil, Play, Plus, Trash2 } from 'lucide-react';
+import { CalendarClock, Clock3, MoreVertical, Pause, Pencil, Play, Trash2 } from 'lucide-react';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { ReflectionContainer } from '@alga-psa/ui/ui-reflection/ReflectionContainer';
-import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Badge, type BadgeVariant } from '@alga-psa/ui/components/Badge';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
@@ -325,6 +325,7 @@ export default function Schedules({
     {
       title: t('schedules.table.columns.workflow', { defaultValue: 'Workflow' }),
       dataIndex: 'workflow_name',
+      keep: 3,
       render: (_value, record) => (
         <span className="text-sm text-[rgb(var(--color-text-700))]">
           {record.workflow_name ?? t('schedules.states.unknownWorkflow', { defaultValue: 'Unknown workflow' })}
@@ -334,6 +335,7 @@ export default function Schedules({
     {
       title: t('schedules.table.columns.triggerType', { defaultValue: 'Trigger type' }),
       dataIndex: 'trigger_type',
+      keep: 4,
       render: (_value, record) => (
         <div className="flex items-center gap-2 text-sm text-[rgb(var(--color-text-700))]">
           {record.trigger_type === 'schedule' ? (
@@ -352,6 +354,7 @@ export default function Schedules({
     {
       title: t('schedules.table.columns.nextFire', { defaultValue: 'Next fire / run at' }),
       dataIndex: 'next_fire_at',
+      keep: 2,
       render: (_value, record) => (
         <div className="flex flex-col gap-1 text-sm text-[rgb(var(--color-text-700))]">
           <span>{getNextFireDisplayText(record, formatDate, t)}</span>
@@ -371,6 +374,7 @@ export default function Schedules({
     {
       title: t('schedules.table.columns.lastFire', { defaultValue: 'Last fire' }),
       dataIndex: 'last_fire_at',
+      keep: 5,
       render: (_value, record) => (
         <span className="text-sm text-[rgb(var(--color-text-700))]">
           {formatRelativeTimestamp(record.last_fire_at, formatRelativeTime, t)}
@@ -380,6 +384,7 @@ export default function Schedules({
     {
       title: t('schedules.table.columns.status', { defaultValue: 'Status' }),
       dataIndex: 'status',
+      keep: 1,
       render: (_value, record) => (
         <Badge variant={getScheduleStatusVariant(record)}>{getScheduleStatusLabel(record, t)}</Badge>
       )
@@ -387,6 +392,7 @@ export default function Schedules({
     {
       title: t('schedules.table.columns.lastError', { defaultValue: 'Last error' }),
       dataIndex: 'last_error',
+      keep: 6,
       render: (_value, record) => (
         <div className="max-w-[280px] text-sm text-[rgb(var(--color-text-600))]">
           {record.last_error ? (
@@ -402,6 +408,7 @@ export default function Schedules({
     {
       title: t('schedules.table.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'id',
+      keep: 'always',
       width: '72px',
       render: (_value, record) => (
         <div className="flex items-center justify-end" onClick={(event) => event.stopPropagation()}>
@@ -528,10 +535,7 @@ export default function Schedules({
     >
       <ListPage className="h-full min-h-0">
         <PageHeaderActions>
-          <Button id="create-schedule-btn" onClick={openCreateDialog}>
-            <Plus className="mr-2 h-4 w-4" />
-            {t('schedules.actions.new', { defaultValue: 'New schedule' })}
-          </Button>
+          <CreateButton id="create-schedule-btn" onClick={openCreateDialog} label={t('schedules.actions.new', { defaultValue: 'New schedule' })} />
         </PageHeaderActions>
 
         <ListCard className="flex min-h-0 flex-col">

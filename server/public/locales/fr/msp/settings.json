@@ -224,8 +224,8 @@
       "structureDescription": "Visualisez et gérez la hiérarchie organisationnelle."
     },
     "actions": {
-      "createNewUser": "Créer un nouvel utilisateur",
-      "createNewClientUser": "Créer un nouvel utilisateur client",
+      "createNewUser": "Nouvel utilisateur",
+      "createNewClientUser": "Nouvel utilisateur client",
       "copyPortalLink": "Copier le lien de connexion au portail",
       "copying": "Copie en cours...",
       "createUser": "Créer un utilisateur",
@@ -489,7 +489,7 @@
     "emptyState": "Veuillez sélectionner une équipe pour gérer les membres",
     "list": {
       "title": "Équipes",
-      "addNewTeam": "Ajouter une nouvelle équipe",
+      "addNewTeam": "Nouvelle équipe",
       "createTeam": "Créer une équipe",
       "cancel": "Annuler",
       "delete": "Supprimer",
@@ -672,7 +672,7 @@
         "hiddenFromPortal": "Masqué du portail"
       },
       "actions": {
-        "addBoard": "Ajouter un tableau",
+        "addBoard": "Nouveau tableau",
         "importStandard": "Importer depuis les tableaux standard",
         "edit": "Modifier",
         "delete": "Supprimer",
@@ -1168,7 +1168,7 @@
         "projectTask": "Tâche de projet"
       },
       "actions": {
-        "addPriority": "Ajouter une priorité",
+        "addPriority": "Nouvelle priorité",
         "importStandard": "Importer depuis les priorités standard",
         "openMenu": "Ouvrir le menu",
         "edit": "Modifier",
@@ -1239,7 +1239,7 @@
         "inactive": "Inactif"
       },
       "actions": {
-        "addTemplate": "Ajouter un modèle",
+        "addTemplate": "Nouveau modèle",
         "edit": "Modifier",
         "delete": "Supprimer",
         "cancel": "Annuler",
@@ -1464,7 +1464,7 @@
         "actions": "Actions"
       },
       "actions": {
-        "addType": "Ajouter un type d'interaction",
+        "addType": "Nouveau type d'interaction",
         "importStandard": "Importer depuis les types d'interaction standard",
         "edit": "Modifier",
         "delete": "Supprimer",
@@ -1522,7 +1522,7 @@
         "openHelp": "Les interactions avec ce statut resteront ouvertes"
       },
       "actions": {
-        "addStatus": "Ajouter un statut",
+        "addStatus": "Nouveau statut",
         "importStandard": "Importer depuis les standards",
         "edit": "Modifier",
         "delete": "Supprimer"
@@ -2437,7 +2437,7 @@
       "title": "Paramètres des périodes",
       "description": "Configurez les périodes de facturation",
       "loading": "Chargement des paramètres de période...",
-      "addNew": "Ajouter un paramètre de période",
+      "addNew": "Nouveau paramètre de période",
       "help": {
         "title": "Comprendre les paramètres de période",
         "intro": "Vous pouvez définir plusieurs paramètres actifs pour créer des cycles de facturation complexes. Le jour de fin est le dernier jour inclus dans la période.",
@@ -2526,7 +2526,7 @@
       "title": "Périodes",
       "description": "Consulter et gérer les périodes d’entrée de temps pour le suivi des heures",
       "loading": "Chargement des périodes...",
-      "create": "Créer une période",
+      "create": "Nouvelle période",
       "openMenu": "Ouvrir le menu",
       "columns": {
         "startDate": "Date de début",
@@ -2577,7 +2577,7 @@
       "title": "Secrets d'accès",
       "description": "Gérez les secrets utilisés dans les workflows. Les secrets sont chiffrés et peuvent être référencés en utilisant { $secret: \"SECRET_NAME\" }",
       "search": "Rechercher des secrets...",
-      "createSecret": "Créer un secret",
+      "createSecret": "Nouveau secret",
       "table": {
         "name": "Nom",
         "description": "Description",
@@ -2818,6 +2818,7 @@
         "CONVERSATION_FILE_PRIVATE": "Une pièce jointe de conversation privée du MSP gestionnaire a été laissée de côté.",
         "CONVERSATION_FILE_UNLINKED": "Une pièce jointe de conversation dont le message ne figure pas dans cet export a été laissée de côté.",
         "CONVERSATION_FILE_UNREADABLE": "Une pièce jointe de conversation était illisible ou dépassait une limite de taille.",
+        "PROTECTED_FILES_HELD_BACK": "{{count}} fichier(s) de conversations nommées de tickets : le paquet les contient, et une importation les retient car leurs conversations ne sont pas transférées.",
         "DOMAIN_NOT_PROVISIONED": "{{entity}} : cette installation ne dispose pas de ce type d’enregistrement.",
         "FINANCIAL_HISTORY_UNSUPPORTED": "{{entity}} : le format ne transporte pas ces enregistrements de facturation. Ils restent dans l’espace de travail exporté.",
         "FIELDS_NOT_PROVISIONED": "{{entity}} : cette installation n’enregistre pas certains détails de ce type d’enregistrement ; ils ont été omis.",
@@ -2892,6 +2893,7 @@
         "ticket_followers": "Observateurs, liens et regroupements de tickets",
         "comment_time": "Liens entre les commentaires de tickets et les entrées de temps",
         "ticket_conversations": "Conversations de ticket nommées",
+        "ticket_conversation_files": "Fichiers des conversations de ticket nommées",
         "board_rules": "Règles de clôture, de notification et d’escalade des tickets",
         "canned_responses": "Réponses prédéfinies",
         "surveys": "Enquêtes et réponses",
@@ -3852,6 +3854,7 @@
         "package_diagnostics": "Notes du paquet",
         "attachments": "Pièces jointes",
         "exclusions": "Éléments exclus",
+        "protected_files": "Fichiers de conversations nommées",
         "billing_profiles": "Profils de facturation",
         "invoice_payments": "Paiements de factures",
         "financial_transactions": "Transactions financières",
@@ -4038,6 +4041,7 @@
         "ASSET_CUSTOM_FIELD_REQUIRED_MISSING": "Enregistrements d’actifs sans les champs personnalisés requis : {{count}}. Complétez ces champs lors de la modification des actifs.",
         "CATALOG_PRICES_DEFERRED": "Téléchargez les prix et importez-les dans les grilles tarifaires pour vérifier leur date d’effet. Cette migration ignore les changements de prix.",
         "ATTACHMENT_FILES_EXCLUDED": "Les pièces jointes des tickets sont indisponibles. Téléchargez la liste des exclusions pour consulter les noms, les tailles et les tickets.",
+        "PROTECTED_FILES_HELD_BACK": "Les fichiers des conversations nommées de tickets sont retenus. Leurs conversations ne font pas partie du paquet, ils ne sont donc pas importés.",
         "AMP_23_REQUIRED": "Cette table nécessite AMP 2.3.0 ou une version ultérieure.",
         "AMP_27_REQUIRED": "Cette table nécessite AMP 2.7.0 ou une version ultérieure.",
         "AMP_28_REQUIRED": "Cette table nécessite AMP 2.8.0 ou une version ultérieure.",
@@ -4046,6 +4050,7 @@
         "AMP_211_REQUIRED": "Cette table nécessite AMP 2.11.0 ou une version ultérieure.",
         "AMP_212_REQUIRED": "Cette table nécessite AMP 2.12.0 ou une version ultérieure.",
         "AMP_213_REQUIRED": "Cette table nécessite AMP 2.13.0 ou une version ultérieure.",
+        "AMP_214_REQUIRED": "Cette table nécessite AMP 2.14.0 ou une version ultérieure.",
         "CONTRACT_DATE_INVALID": "Utilisez des dates de contrat valides au format YYYY-MM-DD.",
         "CONTRACT_DATE_ORDER": "Le contrat se termine avant sa date de début.",
         "TIME_ENTRY_DURATION_INVALID": "La durée de l’entrée de temps doit être un nombre entier de minutes compris entre 0 et 2147483647.",
@@ -4634,7 +4639,7 @@
       "required": "Un rôle doit avoir accès à au moins un portail"
     },
     "actions": {
-      "addRole": "Ajouter un rôle",
+      "addRole": "Nouveau rôle",
       "createRole": "Créer le rôle"
     },
     "createDialog": {
@@ -5614,7 +5619,7 @@
         "openMenu": "Ouvrir le menu",
         "setDefault": "Définir par défaut"
       },
-      "addPolicy": "Ajouter une politique",
+      "addPolicy": "Nouvelle politique",
       "columns": {
         "actions": "Actions",
         "description": "Description",
@@ -5642,7 +5647,7 @@
         "usageTickets_many": "{{count}} tickets"
       },
       "description": "Gérez les politiques d’accord de niveau de service qui définissent les objectifs de délai de réponse et de résolution",
-      "empty": "Aucune politique SLA trouvée. Cliquez sur \"Ajouter une politique\" pour créer la première.",
+      "empty": "Aucune politique SLA trouvée. Cliquez sur \"Nouvelle politique\" pour créer la première.",
       "errors": {
         "deleteFailed": "Impossible de supprimer la politique. Réessayez.",
         "loadFailed": "Impossible de charger les politiques SLA. Réessayez.",
@@ -5716,8 +5721,7 @@
         "update": "Mettre à jour",
         "adding": "Ajout...",
         "createDefault": "Créer le planning par défaut",
-        "createCustom": "Créer un planning personnalisé",
-        "addSchedule": "Ajouter un planning",
+        "addSchedule": "Nouveau planning",
         "addHoliday": "Ajouter un jour férié"
       },
       "fields": {
@@ -5795,7 +5799,7 @@
         "searchPlaceholder": "Rechercher des types d'actifs…"
       },
       "actions": {
-        "addType": "Ajouter un type d'actif",
+        "addType": "Nouveau type d'actif",
         "edit": "Modifier",
         "delete": "Supprimer",
         "cancel": "Annuler",
@@ -5955,7 +5959,7 @@
         "hide": "Masquer la saisie manuelle"
       },
       "actions": {
-        "add": "Ajouter un agent",
+        "add": "Nouvel agent",
         "change": "Modifier",
         "connectWith": "Se connecter avec {{provider}}",
         "openMenu": "Ouvrir les actions de l'agent",

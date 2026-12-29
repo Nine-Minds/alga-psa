@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { toast } from 'react-hot-toast';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { EmptyState } from '@alga-psa/ui/components/EmptyState';
 import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import ViewSwitcher from '@alga-psa/ui/components/ViewSwitcher';
@@ -247,14 +248,13 @@ export function MarketingCalendar({
                 },
               ]}
             />
-            <Button
+            <CreateButton
               id="marketing-calendar-new-post"
               type="button"
               size="sm"
               onClick={() => router.push('/msp/marketing/posts?create=1')}
-            >
-              {t('marketing.calendar.newPost', 'New post')}
-            </Button>
+              label={t('marketing.calendar.newPost', 'New post')}
+            />
           </>
         }
       />
@@ -268,14 +268,13 @@ export function MarketingCalendar({
             'Create a post from the Posts page and it will show up here on its scheduled day.'
           )}
           action={
-            <Button
+            <CreateButton
               id="marketing-calendar-empty-new-post"
               type="button"
               size="sm"
               onClick={() => router.push('/msp/marketing/posts?create=1')}
-            >
-              {t('marketing.calendar.newPost', 'New post')}
-            </Button>
+              label={t('marketing.calendar.newPost', 'New post')}
+            />
           }
         />
       ) : (

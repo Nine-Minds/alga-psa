@@ -6,13 +6,14 @@ import { resolveUnitOfMeasure } from '@alga-psa/core/unitOfMeasure';
 import React, { useState, useEffect } from 'react';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Input } from '@alga-psa/ui/components/Input';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { createCustomContractLine, CreateCustomContractLineInput, CustomContractLineServiceConfig } from '@alga-psa/billing/actions/contractLinePresetActions';
-import { Package, Clock, Activity, Plus, X, Coins, Layers } from 'lucide-react';
+import { Package, Clock, Activity, X, Coins, Layers } from 'lucide-react';
 import { SwitchWithLabel } from '@alga-psa/ui/components/SwitchWithLabel';
 import { BucketOverlayFields } from './BucketOverlayFields';
 import { BucketOverlayInput } from './ContractWizard';
@@ -558,18 +559,14 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
             </div>
           ))}
 
-          <Button
+          <CreateButton
             id="add-fixed-service-button"
             type="button"
             variant="outline"
             onClick={handleAddFixedService}
             className="w-full"
-          >
-            <Plus className="h-4 w-4 mr-2" />
-            {t('createCustomLine.addItem', {
-              defaultValue: 'Add item',
-            })}
-          </Button>
+            label={t('createCustomLine.addItem', { defaultValue: 'Add item' })}
+          />
         </div>
 
         {fixedServices.length === 0 && (
@@ -819,18 +816,14 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
             </div>
           ))}
 
-          <Button
+          <CreateButton
             id="add-hourly-service-button"
             type="button"
             variant="outline"
             onClick={handleAddHourlyService}
             className="w-full"
-          >
-            <Plus className="h-4 w-4 mr-2" />
-            {t('createCustomLine.addHourlyService', {
-              defaultValue: 'Add hourly service',
-            })}
-          </Button>
+            label={t('createCustomLine.addHourlyService', { defaultValue: 'Add hourly service' })}
+          />
         </div>
 
         {hourlyServices.length === 0 && (
@@ -1045,18 +1038,14 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
             </div>
           ))}
 
-          <Button
+          <CreateButton
             id="add-usage-service-button"
             type="button"
             variant="outline"
             onClick={handleAddUsageService}
             className="w-full"
-          >
-            <Plus className="h-4 w-4 mr-2" />
-            {t('createCustomLine.addUsageService', {
-              defaultValue: 'Add usage-based service',
-            })}
-          </Button>
+            label={t('createCustomLine.addUsageService', { defaultValue: 'Add usage-based service' })}
+          />
         </div>
 
         {usageServices.length === 0 && (

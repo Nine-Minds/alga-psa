@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
@@ -346,11 +347,13 @@ const ProductsManager: React.FC = () => {
     {
       title: t('products.table.sku', { defaultValue: 'SKU' }),
       dataIndex: 'sku',
+      keep: 3,
       render: (value) => value || '—'
     },
     {
       title: t('products.table.type', { defaultValue: 'Type' }),
       dataIndex: 'service_type_name',
+      keep: 5,
       // Only Product and SKU are sorted by the server; the rest would no-op.
       sortable: false,
       render: (value, record) => {
@@ -361,18 +364,21 @@ const ProductsManager: React.FC = () => {
     {
       title: t('products.table.category', { defaultValue: 'Category' }),
       dataIndex: 'category_id',
+      keep: 4,
       sortable: false,
       render: (value) => (value ? categoryNameById[value] || '—' : '—')
     },
     {
       title: t('products.table.label', { defaultValue: 'Label' }),
       dataIndex: 'product_category',
+      keep: 7,
       sortable: false,
       render: (value) => value || '—'
     },
     {
       title: t('products.table.pricing', { defaultValue: 'Pricing' }),
       dataIndex: 'prices',
+      keep: 1,
       sortable: false,
       render: (prices: IServicePrice[] | undefined, record) => {
         if (!prices || prices.length === 0) {
@@ -397,6 +403,7 @@ const ProductsManager: React.FC = () => {
     {
       title: t('products.table.taxRate', { defaultValue: 'Tax rate' }),
       dataIndex: 'tax_rate_id',
+      keep: 6,
       sortable: false,
       render: (taxRateId) => {
         if (!taxRateId) return t('products.table.nonTaxable', { defaultValue: 'Non-taxable' });
@@ -407,6 +414,7 @@ const ProductsManager: React.FC = () => {
     {
       title: t('products.table.active', { defaultValue: 'Active' }),
       dataIndex: 'is_active',
+      keep: 2,
       sortable: false,
       render: (value) =>
         value === false
@@ -416,6 +424,7 @@ const ProductsManager: React.FC = () => {
     {
       title: t('common.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'service_id',
+      keep: 'always',
       width: '5%',
       sortable: false,
       render: (_, record) => (
@@ -745,9 +754,7 @@ const ProductsManager: React.FC = () => {
   return (
     <ListPage edge="shell">
       <PageHeaderActions>
-        <Button id="products-add-button" onClick={() => setIsCreateOpen(true)}>
-          {t('products.actions.add', { defaultValue: 'Add product' })}
-        </Button>
+        <CreateButton id="products-add-button" onClick={() => setIsCreateOpen(true)} label={t('products.actions.add', { defaultValue: 'New product' })} />
       </PageHeaderActions>
       {error && <div className="text-red-500 mb-block">{error}</div>}
       <ListCard>

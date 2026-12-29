@@ -3,6 +3,7 @@
 import React, { useState, useCallback } from 'react';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -382,21 +383,23 @@ export function TransfersManager({
 
   const columns: ColumnDefinition<IStockTransfer>[] = [
     { title: t('transfers.columns.from', 'From'), dataIndex: 'from_location_id', render: (v: any) => locationName(v) },
-    { title: t('transfers.columns.to', 'To'), dataIndex: 'to_location_id', render: (v: any) => locationName(v) },
+    { title: t('transfers.columns.to', 'To'), dataIndex: 'to_location_id', keep: 1, render: (v: any) => locationName(v) },
     {
       title: t('common.status', 'Status'),
       dataIndex: 'status',
+      keep: 2,
       render: (v: any) => (
         <Badge variant={STATUS_VARIANT[v] ?? 'secondary'} size="sm">
           {statusLabel(v)}
         </Badge>
       ),
     },
-    { title: t('transfers.columns.dispatched', 'Dispatched'), dataIndex: 'dispatched_at', render: (v: any) => formatDate(v) },
-    { title: t('transfers.columns.received', 'Received'), dataIndex: 'received_at', render: (v: any) => formatDate(v) },
+    { title: t('transfers.columns.dispatched', 'Dispatched'), dataIndex: 'dispatched_at', keep: 3, render: (v: any) => formatDate(v) },
+    { title: t('transfers.columns.received', 'Received'), dataIndex: 'received_at', keep: 4, render: (v: any) => formatDate(v) },
     {
       title: t('common.actions', 'Actions'),
       dataIndex: 'transfer_id',
+      keep: 'always',
       render: (_: any, rec: IStockTransfer) => (
         <div className="flex gap-2">
           <Button
@@ -500,9 +503,7 @@ export function TransfersManager({
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <label className="block text-sm font-medium">{t('transfers.linesLabel', 'Lines *')}</label>
-              <Button id="transfer-add-line" variant="outline" size="sm" onClick={addLine}>
-                {t('transfers.addLine', 'Add line')}
-              </Button>
+              <CreateButton id="transfer-add-line" variant="outline" size="sm" onClick={addLine} label={t('transfers.addLine', 'Add line')} />
             </div>
             {form.lines.map((line, idx) => (
               <div key={idx} className="flex items-end gap-2">

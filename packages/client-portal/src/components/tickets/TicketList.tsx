@@ -28,6 +28,7 @@ import { ResponseStateBadge } from '@alga-psa/ui/components';
 import { CategoryPicker } from '@alga-psa/tickets/components';
 import { getTicketingDisplaySettings } from '@alga-psa/tickets/actions/ticketDisplaySettings';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import UserAvatar from '@alga-psa/ui/components/UserAvatar';
@@ -503,6 +504,7 @@ export function TicketList() {
     {
       title: t('fields.status'),
       dataIndex: 'status_name',
+      keep: 1,
       width: '20%',
       render: (value: string, record: ClientTicketListResponse) => {
         // Get response_state from the record (F026-F030)
@@ -573,6 +575,7 @@ export function TicketList() {
     {
       title: t('fields.priority'),
       dataIndex: 'priority_name',
+      keep: 5,
       width: '12%',
       render: (value: string, record: ClientTicketListResponse) => (
         <div className="flex items-center gap-2">
@@ -589,6 +592,7 @@ export function TicketList() {
       // colored for overdue/soon urgency. (No SLA line — clients don't see SLA.)
       title: t('fields.dueDate', 'Due date'),
       dataIndex: 'due_date',
+      keep: 4,
       width: '13%',
       render: (value: string | null) => {
         if (!value) {
@@ -617,6 +621,7 @@ export function TicketList() {
     {
       title: t('fields.assignedTo'),
       dataIndex: 'assigned_to_name',
+      keep: 3,
       width: '15%',
       render: (value: string | null, record: ClientTicketListResponse) => {
         const additionalCount = record.additional_agent_count || 0;
@@ -685,6 +690,7 @@ export function TicketList() {
     {
       title: t('fields.updatedAt'),
       dataIndex: 'updated_at',
+      keep: 2,
       width: '14%',
       render: (value: string | null) => (
         <div className="text-sm text-[rgb(var(--color-text-500))]">
@@ -715,9 +721,7 @@ export function TicketList() {
       <ListPageHeading
         title={tPortal('nav.tickets', { defaultValue: 'Tickets' })}
         actions={
-          <Button id="create-ticket-button" onClick={() => setIsAddTicketOpen(true)}>
-            {t('createButton')}
-          </Button>
+          <CreateButton id="create-ticket-button" onClick={() => setIsAddTicketOpen(true)} label={t('createButton')} />
         }
       />
       <ListCard>

@@ -7,7 +7,7 @@ import { describeRule } from '@alga-psa/shared/lib/recurrence';
 import type { ColumnDefinition } from '@alga-psa/types';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
-import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import DataTableSkeleton from '@alga-psa/ui/components/skeletons/DataTableSkeleton';
@@ -78,18 +78,21 @@ export function RecurringTicketsPage() {
       {
         title: t('recurring.list.columns.schedule', 'Schedule'),
         dataIndex: 'recurrence',
+        keep: 2,
         sortable: false,
         render: (_value, row) => describeRule(row.recurrence, describeT),
       },
-      { title: t('recurring.list.columns.clients', 'Clients'), dataIndex: 'client_count' },
+      { title: t('recurring.list.columns.clients', 'Clients'), dataIndex: 'client_count', keep: 4 },
       {
         title: t('recurring.list.columns.nextDue', 'Next due'),
         dataIndex: 'next_due_at',
+        keep: 1,
         render: (value, row) => formatInstant(value, i18n.language, row.time_zone) || '—',
       },
       {
         title: t('recurring.list.columns.status', 'Status'),
         dataIndex: 'status',
+        keep: 3,
         render: (value: RecurringDefinitionListItem['status']) => (
           <Badge variant={STATUS_BADGE[value]}>{t(`recurring.status.${value}`, value)}</Badge>
         ),
@@ -115,9 +118,7 @@ export function RecurringTicketsPage() {
               />
             </div>
             {permissions.create && (
-              <Button id="recurring-tickets-new" type="button" onClick={openNew}>
-                {t('recurring.list.new', 'New recurring ticket')}
-              </Button>
+              <CreateButton id="recurring-tickets-new" type="button" onClick={openNew} label={t('recurring.list.new', 'New recurring ticket')} />
             )}
           </>
         }
@@ -147,9 +148,7 @@ export function RecurringTicketsPage() {
                   {t('recurring.list.empty', 'No recurring tickets here yet.')}
                 </p>
                 {permissions.create && (
-                  <Button id="recurring-tickets-empty-new" type="button" onClick={openNew}>
-                    {t('recurring.list.new', 'New recurring ticket')}
-                  </Button>
+                  <CreateButton id="recurring-tickets-empty-new" type="button" onClick={openNew} label={t('recurring.list.new', 'New recurring ticket')} />
                 )}
               </div>
             )}

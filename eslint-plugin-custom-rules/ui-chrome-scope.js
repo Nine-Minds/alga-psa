@@ -1,6 +1,6 @@
 // Where the page-chrome rules apply. Shared by eslint.config.js and
 // scripts/ui-chrome-baseline.mjs so the gate and the generator cannot disagree.
-export const UI_CHROME_RULES = ["ui-back-nav", "ui-list-spacing", "ui-page-heading", "ui-raw-button", "ui-settings-group", "ui-view-switcher-class"];
+export const UI_CHROME_RULES = ["ui-back-nav", "ui-create-button", "ui-list-spacing", "ui-page-heading", "ui-raw-button", "ui-settings-group", "ui-view-switcher-class"];
 
 export const UI_CHROME_FILES = ["**/*.tsx"];
 

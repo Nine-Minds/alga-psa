@@ -129,12 +129,14 @@ export function ClientCheckoutLedgerPage() {
     {
       title: t('checkouts.columns.kind', 'Type'),
       dataIndex: 'item_kind',
+      keep: 5,
       sortable: false,
       render: (_: unknown, row) => itemKindLabel(row.item_kind, t),
     },
     {
       title: t('checkouts.columns.quantity', 'Qty'),
       dataIndex: 'quantity',
+      keep: 4,
       width: '72px',
       minWidth: '64px',
       sortable: false,
@@ -142,30 +144,35 @@ export function ClientCheckoutLedgerPage() {
     {
       title: t('checkouts.columns.heldBy', 'Held by'),
       dataIndex: 'holder_name',
+      keep: 3,
       sortable: false,
       render: (_: unknown, row) => holderLabel(row, t),
     },
     {
       title: t('checkouts.columns.checkedOut', 'Checked out'),
       dataIndex: 'checked_out_at',
+      keep: 6,
       sortable: false,
       render: (value: string | null) => formatDay(value),
     },
     {
       title: t('checkouts.columns.expectedBack', 'Expected back'),
       dataIndex: 'expected_checkin_at',
+      keep: 2,
       sortable: false,
       render: (value: string | null) => formatDay(value),
     },
     {
       title: t('checkouts.columns.checkedIn', 'Returned'),
       dataIndex: 'checked_in_at',
+      keep: 7,
       sortable: false,
       render: (value: string | null) => formatDay(value),
     },
     {
       title: t('checkouts.columns.status', 'Status'),
       dataIndex: 'state',
+      keep: 1,
       // Room for the state badge and the acceptance badge side by side; the table does not wrap cells.
       width: '240px',
       minWidth: '220px',

@@ -3,7 +3,8 @@
 
 import React, { useState, useEffect } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Plus, MoreVertical } from "lucide-react";
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
+import { MoreVertical } from "lucide-react";
 import { getStatuses, deleteStatus, updateStatus } from '@alga-psa/reference-data/actions/status-actions/statusActions';
 import { isStatusActionError, statusActionErrorMessage } from '@alga-psa/reference-data/actions/status-actions/statusActionErrors';
 import { importReferenceData, getAvailableReferenceData, checkImportConflicts, type ImportConflict } from '@alga-psa/reference-data/actions/referenceDataActions';
@@ -266,6 +267,7 @@ const InteractionStatusSettings = (): React.JSX.Element => {
     {
       title: t('interactions.statuses.table.status'),
       dataIndex: 'is_closed',
+      keep: 1,
       width: '35%',
       minWidth: '240px',
       render: (value, record) => (
@@ -290,6 +292,7 @@ const InteractionStatusSettings = (): React.JSX.Element => {
     {
       title: t('interactions.statuses.table.default'),
       dataIndex: 'is_default',
+      keep: 2,
       width: '20%',
       minWidth: '190px',
       render: (_, record) => (
@@ -312,6 +315,7 @@ const InteractionStatusSettings = (): React.JSX.Element => {
     {
       title: t('interactions.statuses.table.order'),
       dataIndex: 'order_number',
+      keep: 3,
       width: '10%',
       minWidth: '110px',
       render: (value) => value || 0,
@@ -374,15 +378,14 @@ const InteractionStatusSettings = (): React.JSX.Element => {
       />
 
       <SettingsRow>
-        <Button
+        <CreateButton
           id='add-interaction-status-button'
           onClick={() => {
             setEditingStatus(null);
             setShowStatusDialog(true);
           }}
-        >
-          <Plus className="h-4 w-4 mr-2" /> {t('interactions.statuses.actions.addStatus')}
-        </Button>
+          label={t('interactions.statuses.actions.addStatus')}
+        />
         <Button
           id='import-interaction-statuses-button'
           onClick={handleImportStatuses}

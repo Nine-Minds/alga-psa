@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { toast } from 'react-hot-toast';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
@@ -122,25 +123,29 @@ export function PostsQueue({
         <span className="font-medium text-[rgb(var(--color-text-800))]">{value}</span>
       ),
     },
-    { title: t('marketing.posts.columns.channel', 'Channel'), dataIndex: 'channel_name' },
+    { title: t('marketing.posts.columns.channel', 'Channel'), dataIndex: 'channel_name', keep: 3 },
     {
       title: t('marketing.posts.columns.campaign', 'Campaign'),
       dataIndex: 'campaign_name',
+      keep: 4,
       render: (value: string | null) => value ?? '—',
     },
     {
       title: t('marketing.posts.columns.scheduled', 'Scheduled'),
       dataIndex: 'scheduled_at',
+      keep: 2,
       render: (value: string | null) => formatDateTime(value),
     },
     {
       title: t('marketing.posts.columns.status', 'Status'),
       dataIndex: 'status',
+      keep: 1,
       render: (value: SocialPostTargetStatus) => <PostTargetStatusBadge status={value} />,
     },
     {
       title: t('marketing.posts.columns.actions', 'Actions'),
       dataIndex: 'target_id',
+      keep: 'always',
       sortable: false,
       render: (_value: string, record: ISocialPostQueueItem) => (
         <div className="flex flex-wrap items-center gap-1.5">
@@ -188,9 +193,7 @@ export function PostsQueue({
       <ListPageHeading
         title={t('marketing.posts.title', 'Posts')}
         actions={
-          <Button id="marketing-posts-new" type="button" onClick={() => setCreateOpen(true)}>
-            {t('marketing.posts.new', 'New post')}
-          </Button>
+          <CreateButton id="marketing-posts-new" type="button" onClick={() => setCreateOpen(true)} label={t('marketing.posts.new', 'New post')} />
         }
       />
 
@@ -251,9 +254,7 @@ export function PostsQueue({
                 'Create a post from your content library and it will appear in this queue.'
               )}
               action={
-                <Button id="marketing-posts-empty-new" type="button" size="sm" onClick={() => setCreateOpen(true)}>
-                  {t('marketing.posts.new', 'New post')}
-                </Button>
+                <CreateButton id="marketing-posts-empty-new" type="button" size="sm" onClick={() => setCreateOpen(true)} label={t('marketing.posts.new', 'New post')} />
               }
             />
           ) : (

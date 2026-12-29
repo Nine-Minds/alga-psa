@@ -37,6 +37,7 @@ import { AlignmentGuide, resolveFlexPadding } from './utils/layout';
 import { getDefinition } from './constants/componentCatalog';
 import { getPresetById } from './constants/presets';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import {
@@ -1899,9 +1900,13 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
           </div>
           <div className="flex items-center justify-between text-xs text-slate-600">
             <span>{t('designer.shell.attachments.items', { defaultValue: 'Items' })}</span>
-            <Button id="designer-attachment-add" variant="outline" size="xs" onClick={addItem}>
-              {t('designer.shell.attachments.add', { defaultValue: 'Add' })}
-            </Button>
+            <CreateButton
+              id="designer-attachment-add"
+              variant="outline"
+              size="xs"
+              onClick={addItem}
+              label={t('designer.shell.attachments.add', { defaultValue: 'Add attachment' })}
+            />
           </div>
           {items.length === 0 && <p className="text-xs text-slate-500">{t('designer.shell.attachments.empty', { defaultValue: 'No attachments defined.' })}</p>}
           {items.map((item) => (

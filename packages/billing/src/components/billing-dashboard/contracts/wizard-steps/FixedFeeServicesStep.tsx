@@ -2,8 +2,7 @@
 
 import React from 'react';
 import type { ContractWizardFixedLine } from '@alga-psa/types';
-import { Button } from '@alga-psa/ui/components/Button';
-import { Plus } from 'lucide-react';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { ReflectionContainer } from '@alga-psa/ui/ui-reflection/ReflectionContainer';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { ContractWizardData } from '../ContractWizard';
@@ -95,16 +94,14 @@ export function FixedFeeServicesStep({ data, updateData }: FixedFeeServicesStepP
           />
         ))}
 
-        <Button
+        <CreateButton
           id="add-fixed-line-button"
           type="button"
           variant="outline"
           onClick={addLine}
           className="w-full"
-        >
-          <Plus className="h-4 w-4 mr-2" />
-          {t('wizard.fixedLines.addLine', { defaultValue: 'Add fixed line' })}
-        </Button>
+          label={t('wizard.fixedLines.addLine', { defaultValue: 'Add fixed line' })}
+        />
 
         {lines.length === 0 && (
           <div className="p-4 bg-[rgb(var(--color-border-50))] border border-[rgb(var(--color-border-200))] rounded-md">

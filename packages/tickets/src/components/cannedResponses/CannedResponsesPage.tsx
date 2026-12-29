@@ -8,6 +8,7 @@ import type { CannedResponseListItem, CannedResponseScope, ColumnDefinition } fr
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
@@ -136,22 +137,26 @@ export function CannedResponsesPage() {
       {
         title: t('cannedResponses.list.columns.category', 'Category'),
         dataIndex: 'category',
+        keep: 2,
         render: (value: string | null) => value || '—',
       },
       {
         title: t('cannedResponses.list.columns.scope', 'Available to'),
         dataIndex: 'scope',
+        keep: 3,
         render: (_value: unknown, record: CannedResponseListItem) => scopeLabel(record),
       },
       {
         title: t('cannedResponses.list.columns.preview', 'Preview'),
         dataIndex: 'preview',
+        keep: 4,
         sortable: false,
         render: (value: string) => <span className="line-clamp-1 text-[rgb(var(--color-text-500))]">{value}</span>,
       },
       {
         title: t('cannedResponses.list.columns.status', 'Status'),
         dataIndex: 'is_active',
+        keep: 1,
         render: (value: boolean) => (
           <Badge variant={value ? 'success' : 'default-muted'}>
             {value ? t('cannedResponses.status.active', 'Active') : t('cannedResponses.status.inactive', 'Inactive')}
@@ -248,9 +253,7 @@ export function CannedResponsesPage() {
               onCheckedChange={setIncludeInactive}
             />
             {permissions.create && (
-              <Button id="canned-responses-new" type="button" onClick={openNew}>
-                {t('cannedResponses.list.new', 'New canned response')}
-              </Button>
+              <CreateButton id="canned-responses-new" type="button" onClick={openNew} label={t('cannedResponses.list.new', 'New canned response')} />
             )}
           </>
         }
@@ -311,9 +314,7 @@ export function CannedResponsesPage() {
                       : t('cannedResponses.list.empty', 'No canned responses yet. Create one to reuse it in ticket replies.')}
                   </p>
                   {permissions.create && !query && category === ALL && (
-                    <Button id="canned-responses-empty-new" type="button" onClick={openNew}>
-                      {t('cannedResponses.list.new', 'New canned response')}
-                    </Button>
+                    <CreateButton id="canned-responses-empty-new" type="button" onClick={openNew} label={t('cannedResponses.list.new', 'New canned response')} />
                   )}
                 </div>
               )}

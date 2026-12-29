@@ -16,6 +16,7 @@ import type {
 } from '@alga-psa/portal-shared/types';
 import { contactMatchesPhoneDigits, phoneSearchDigits } from '../../lib/contactSearchMatch';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { PhoneText } from '@alga-psa/ui/components/PhoneText';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
@@ -401,6 +402,7 @@ const ClientContactsList: React.FC<ClientContactsListProps> = ({ clientId, clien
     {
       title: t('clientContactsList.table.portalInvitation', { defaultValue: 'Portal invitation' }),
       dataIndex: 'contact_name_id',
+      keep: 5,
       id: 'portal-invitation',
       width: '15%',
       sortable: false,
@@ -448,6 +450,7 @@ const ClientContactsList: React.FC<ClientContactsListProps> = ({ clientId, clien
       // "who do I call for X" needs it.
       title: t('clientContactsList.table.role', { defaultValue: 'Role' }),
       dataIndex: 'role',
+      keep: 3,
       width: '15%',
       render: (value, record): React.ReactNode =>
         record.role || <span className="text-gray-400">—</span>,
@@ -455,6 +458,7 @@ const ClientContactsList: React.FC<ClientContactsListProps> = ({ clientId, clien
     {
       title: t('clientContactsList.table.email', { defaultValue: 'Email' }),
       dataIndex: 'email',
+      keep: 1,
       width: '22%',
       render: (value, record): React.ReactNode =>
         record.email || t('common.states.na', { defaultValue: 'N/A' }),
@@ -464,6 +468,7 @@ const ClientContactsList: React.FC<ClientContactsListProps> = ({ clientId, clien
       title: t('clientContactsList.table.location', { defaultValue: 'Location' }),
       // The nested name, so the table sorts the column by it rather than by the object.
       dataIndex: ['primaryLocation', 'location_name'],
+      keep: 4,
       width: '15%',
       render: (value, record): React.ReactNode => {
         const cell = contactLocationCell(record);
@@ -490,6 +495,7 @@ const ClientContactsList: React.FC<ClientContactsListProps> = ({ clientId, clien
         defaultValue: 'Phone number'
       }),
       dataIndex: 'default_phone_number',
+      keep: 2,
       width: '15%',
       render: (value, record): React.ReactNode =>
         <PhoneText value={record.default_phone_number || record.phone_numbers?.find((phoneNumber: any) => phoneNumber.is_default)?.phone_number} extension={record.phone_numbers?.find((phoneNumber: any) => phoneNumber.is_default)?.extension} defaultCountry={client.location_country_code} fallback={t('common.states.na', { defaultValue: 'N/A' })} />,
@@ -713,14 +719,11 @@ const ClientContactsList: React.FC<ClientContactsListProps> = ({ clientId, clien
               })}
             </Button>
           )}
-          <Button
+          <CreateButton
             id="add-new-contact-btn"
             onClick={() => setIsQuickAddContactOpen(true)}
-          >
-            {t('clientContactsList.actions.addNewContact', {
-              defaultValue: 'Add contact'
-            })}
-          </Button>
+            label={t('clientContactsList.actions.addNewContact', { defaultValue: 'Add contact' })}
+          />
         </div>
       </div>
       <DataTable

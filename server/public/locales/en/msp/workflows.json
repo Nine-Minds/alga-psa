@@ -3534,7 +3534,6 @@
       "actions": {
         "eventCatalog": "Event catalog",
         "newWorkflow": "New workflow",
-        "createFirst": "Create your first workflow",
         "retry": "Retry",
         "resetFilters": "Reset"
       },

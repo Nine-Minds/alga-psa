@@ -290,6 +290,7 @@ const ContractSimulatorWorkspace: React.FC<ContractSimulatorWorkspaceProps> = ({
           configuration.hourly_rate = cents;
         } else if (configuration.configuration_type === "Fixed") {
           configuration.base_rate = cents;
+          if (service.unit_pricing) service.unit_pricing.rate_edited = true;
         } else if (configuration.configuration_type === "Usage") {
           configuration.base_rate = cents;
         } else if (configuration.configuration_type === "Bucket") {

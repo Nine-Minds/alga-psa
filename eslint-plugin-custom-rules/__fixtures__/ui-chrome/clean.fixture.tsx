@@ -1,11 +1,13 @@
 import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
+import { DropdownMenuItem } from '@alga-psa/ui/components/DropdownMenu';
 import { ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
 import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import ViewSwitcher from '@alga-psa/ui/components/ViewSwitcher';
 import { cn } from '@alga-psa/ui/lib/utils';
 import { SettingsPart, SettingsSection, SettingsSections } from '@alga-psa/ui/components/SettingsSection';
-import { ArrowLeft, ChevronLeft } from 'lucide-react';
+import { ArrowLeft, ChevronLeft, Plus, UserPlus } from 'lucide-react';
 
 export function Clean({ t, dateNavigator }) {
   return (
@@ -22,6 +24,11 @@ export function Clean({ t, dateNavigator }) {
       <Button id="previous-period" onClick={dateNavigator.goBack} disabled={!dateNavigator.canGoBack}>
         <ChevronLeft />
       </Button>
+      <CreateButton id="new-ticket" label={t('newTicket')} />
+      <Button id="invite-user"><UserPlus /> {t('invite')}</Button>
+      <DropdownMenuItem><Plus /> {t('newTicket')}</DropdownMenuItem>
+      <Button id="more">{t('more', { defaultValue: '+1 more' })}</Button>
+      <p>+ {t('atGeneration')}</p>
       <ViewSwitcher size="sm" className="ml-auto w-fit self-end text-center" />
       <ViewSwitcher className={cn('sm:ml-auto', 'max-w-full')} options={[{ value: 'h-7', label: 'text-xs' }]} />
       <div className="bg-white h-6" />

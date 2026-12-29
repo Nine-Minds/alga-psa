@@ -321,7 +321,7 @@
       "description": "Konfigurieren Sie Standardwerte für Tickets, die durch E-Mail-Verarbeitung erstellt werden"
     },
     "actions": {
-      "addDefaults": "Standardwerte hinzufügen"
+      "addDefaults": "Neue Standardwerte"
     },
     "form": {
       "editTitle": "Ticket-Standardwerte bearbeiten",

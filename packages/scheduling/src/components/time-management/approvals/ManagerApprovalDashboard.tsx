@@ -282,6 +282,7 @@ export default function ManagerApprovalDashboard({ currentUser }: ManagerApprova
             // parses ISO-8601 date strings for accurate chronological sorting.
             // The render function displays both start and end dates from the full record.
             dataIndex: 'time_period.start_date',
+            keep: 1,
             width: '25%',
             render: (_, record) => (
               <>
@@ -293,6 +294,7 @@ export default function ManagerApprovalDashboard({ currentUser }: ManagerApprova
           {
             title: t('managerDashboard.columns.status', { defaultValue: 'Status' }),
             dataIndex: 'approval_status',
+            keep: 2,
             width: '20%',
             // Badge variants align with TimeSheetApproval.tsx statusConfig
             render: (status) => {

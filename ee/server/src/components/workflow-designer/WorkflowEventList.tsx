@@ -405,6 +405,7 @@ const WorkflowEventList: React.FC<WorkflowEventListProps> = ({ isActive, canAdmi
       {
         title: t('eventList.table.columns.correlation', { defaultValue: 'Correlation' }),
         dataIndex: 'correlation_key',
+        keep: 4,
         sortable: true,
         width: '160px',
         render: (value: unknown, record: WorkflowEventRecord) => (
@@ -414,6 +415,7 @@ const WorkflowEventList: React.FC<WorkflowEventListProps> = ({ isActive, canAdmi
       {
         title: t('eventList.table.columns.schema', { defaultValue: 'Schema' }),
         dataIndex: 'payload_schema_ref',
+        keep: 5,
         sortable: false,
         width: '220px',
         render: (value: unknown, record: WorkflowEventRecord) => (
@@ -430,6 +432,7 @@ const WorkflowEventList: React.FC<WorkflowEventListProps> = ({ isActive, canAdmi
       {
         title: t('eventList.table.columns.status', { defaultValue: 'Status' }),
         dataIndex: 'status',
+        keep: 1,
         sortable: true,
         width: '120px',
         render: (value: unknown, record: WorkflowEventRecord) => (
@@ -441,6 +444,7 @@ const WorkflowEventList: React.FC<WorkflowEventListProps> = ({ isActive, canAdmi
       {
         title: t('eventList.table.columns.matchedRun', { defaultValue: 'Matched run' }),
         dataIndex: 'matched_run_id',
+        keep: 3,
         sortable: false,
         width: '160px',
         render: (value: unknown, record: WorkflowEventRecord) => (
@@ -450,6 +454,7 @@ const WorkflowEventList: React.FC<WorkflowEventListProps> = ({ isActive, canAdmi
       {
         title: t('eventList.table.columns.payload', { defaultValue: 'Payload' }),
         dataIndex: 'payload',
+        keep: 6,
         sortable: false,
         render: (value: unknown, record: WorkflowEventRecord) => (
           <div className="text-xs text-[rgb(var(--color-text-600))] max-w-[220px] truncate">
@@ -460,6 +465,7 @@ const WorkflowEventList: React.FC<WorkflowEventListProps> = ({ isActive, canAdmi
       {
         title: t('eventList.table.columns.created', { defaultValue: 'Created' }),
         dataIndex: 'created_at',
+        keep: 2,
         sortable: true,
         width: '180px',
         render: (value: unknown, record: WorkflowEventRecord) => (

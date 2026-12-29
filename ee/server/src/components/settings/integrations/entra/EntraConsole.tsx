@@ -749,6 +749,7 @@ export function EntraConsole({
     {
       title: t('integrations.entra.console.lastRun.columns.result'),
       dataIndex: 'status',
+      keep: 1,
       width: '112px',
       render: (_value, result) => {
         const outcome = entraRunResultOutcome(result);
@@ -770,6 +771,7 @@ export function EntraConsole({
     {
       title: t('integrations.entra.console.lastRun.columns.linked'),
       dataIndex: 'linked',
+      keep: 2,
       width: '72px',
       headerClassName: 'text-right',
       cellClassName: 'text-right tabular-nums',
@@ -777,6 +779,7 @@ export function EntraConsole({
     {
       title: t('integrations.entra.console.lastRun.columns.created'),
       dataIndex: 'created',
+      keep: 3,
       width: '78px',
       headerClassName: 'text-right',
       cellClassName: 'text-right tabular-nums',
@@ -784,6 +787,7 @@ export function EntraConsole({
     {
       title: t('integrations.entra.console.lastRun.columns.updated'),
       dataIndex: 'updated',
+      keep: 4,
       width: '84px',
       headerClassName: 'text-right',
       cellClassName: 'text-right tabular-nums',
@@ -791,6 +795,7 @@ export function EntraConsole({
     {
       title: t('integrations.entra.console.lastRun.columns.inactivated'),
       dataIndex: 'inactivated',
+      keep: 5,
       width: '110px',
       headerClassName: 'text-right',
       cellClassName: 'text-right tabular-nums',

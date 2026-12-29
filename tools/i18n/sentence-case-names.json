@@ -198,7 +198,7 @@
       "billing.schedule.productsMovedToHold": ["On"],
       "materials.productsMovedToHoldOnClose": ["On"],
       "quickAddStatus.namePlaceholder": ["Done", "Review"],
-      "settings.statuses.all_library_statuses_used": ["Create"],
+      "settings.statuses.all_library_statuses_used": ["New"],
       "settings.statuses.no_statuses_available_hint": ["Settings"],
       "settings.statuses.status_name_placeholder": ["Blocked"],
       "staging.overrideMessage": ["Installing"],

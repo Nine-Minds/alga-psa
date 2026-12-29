@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
@@ -11,7 +12,7 @@ import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { Label } from '@alga-psa/ui/components/Label';
-import { MoreVertical, Plus } from 'lucide-react';
+import { MoreVertical } from 'lucide-react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import {
   DropdownMenu,
@@ -337,17 +338,20 @@ const ServiceTypeSettings: React.FC = () => {
     {
       title: t('common.columns.description', { defaultValue: 'Description' }),
       dataIndex: 'description',
+      keep: 1,
       width: '20%',
       render: (value) => value || t('common.emptyValue', { defaultValue: '-' }) 
     },
     { 
       title: t('common.columns.order', { defaultValue: 'Order' }),
       dataIndex: 'order_number',
+      keep: 2,
       width: '10%' 
     },
     {
       title: t('common.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'id',
+      keep: 'always',
       width: '5%',
       render: (id, record) => (
         <DropdownMenu>
@@ -410,10 +414,7 @@ const ServiceTypeSettings: React.FC = () => {
             },
           }]}
           primary={
-            <Button id="add-custom-service-type-button" onClick={handleOpenAddDialog}>
-              <Plus className="mr-2 h-4 w-4" />
-              {t('serviceTypes.actions.add', { defaultValue: 'Add custom type' })}
-            </Button>
+            <CreateButton id="add-custom-service-type-button" onClick={handleOpenAddDialog} label={t('serviceTypes.actions.add', { defaultValue: 'New service type' })} />
           }
         />
       </PageHeaderActions>

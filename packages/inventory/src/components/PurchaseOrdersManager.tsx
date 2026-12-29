@@ -4,6 +4,7 @@ import React, { useState, useCallback, useEffect } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { Label } from '@alga-psa/ui/components/Label';
@@ -527,6 +528,7 @@ export function PurchaseOrdersManager({
     {
       title: t('purchaseOrders.columns.vendor', 'Vendor'),
       dataIndex: 'vendor_id',
+      keep: 1,
       // Server-joined name first; the client-side vendors lookup is only a fallback
       // (it loads async, which used to flash raw UUIDs).
       render: (v: any, rec) => rec.vendor_name || vendorName(v),
@@ -536,6 +538,7 @@ export function PurchaseOrdersManager({
       // in the PO's own currency (which is why there's no separate constant "Currency" column).
       title: t('purchaseOrders.columns.amount', 'Amount'),
       dataIndex: 'total_amount',
+      keep: 3,
       headerClassName: NUM_HEADER,
       cellClassName: `${NUM_CELL} font-medium text-gray-900`,
       render: (v: any, rec: PurchaseOrderListRow) => money(Number(v ?? 0), rec.currency_code),
@@ -543,6 +546,7 @@ export function PurchaseOrdersManager({
     {
       title: t('common.status', 'Status'),
       dataIndex: 'status',
+      keep: 2,
       render: (v: any) => (
         <Badge variant={statusVariant(v)} size="sm">
           {statusLabel(v)}
@@ -553,6 +557,7 @@ export function PurchaseOrdersManager({
       // The magnitude the "Partially received" badge omits: how much of the order has landed.
       title: t('purchaseOrders.columns.received', 'Received'),
       dataIndex: 'qty_received',
+      keep: 4,
       headerClassName: NUM_HEADER,
       cellClassName: NUM_CELL,
       sortable: false,
@@ -563,6 +568,7 @@ export function PurchaseOrdersManager({
       // "When is it arriving" — the question an open PO exists to answer.
       title: t('purchaseOrders.columns.expected', 'Expected'),
       dataIndex: 'expected_date',
+      keep: 5,
       render: (v: any) => formatDate(v) || t('common.emptyValue', '—'),
     },
     {
@@ -572,6 +578,7 @@ export function PurchaseOrdersManager({
       // instead of painting all three on every row and greying the inapplicable ones.
       title: t('common.actions', 'Actions'),
       dataIndex: 'po_id',
+      keep: 'always',
       width: '230px',
       render: (_: any, rec: IPurchaseOrder) => {
         const canSubmit = rec.status === 'draft';
@@ -662,9 +669,7 @@ export function PurchaseOrdersManager({
           </>
         )}
         actions={
-          <Button id="purchase-orders-add-button" onClick={openCreate}>
-            {t('purchaseOrders.addPurchaseOrder', 'Add purchase order')}
-          </Button>
+          <CreateButton id="purchase-orders-add-button" onClick={openCreate} label={t('purchaseOrders.newPurchaseOrder', 'New purchase order')} />
         }
       />
 
@@ -723,9 +728,7 @@ export function PurchaseOrdersManager({
               title={t('purchaseOrders.emptyTitle', 'No purchase orders yet')}
               description={t('purchaseOrders.emptyDescription', "Create a purchase order to track what's on order from your vendors.")}
               action={
-                <Button id="purchase-orders-empty-add" onClick={openCreate}>
-                  {t('purchaseOrders.addPurchaseOrder', 'Add purchase order')}
-                </Button>
+                <CreateButton id="purchase-orders-empty-add" onClick={openCreate} label={t('purchaseOrders.newPurchaseOrder', 'New purchase order')} />
               }
             />
           ) : filtered.length === 0 ? (
@@ -787,9 +790,7 @@ export function PurchaseOrdersManager({
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <label className="block text-sm font-medium">{t('purchaseOrders.fields.items', 'Items')}</label>
-              <Button id="purchase-order-add-line" variant="outline" size="sm" onClick={addLine}>
-                {t('purchaseOrders.actions.addItem', 'Add item')}
-              </Button>
+              <CreateButton id="purchase-order-add-line" variant="outline" size="sm" onClick={addLine} label={t('purchaseOrders.actions.addItem', 'Add item')} />
             </div>
             {/* Column headers once, so each line row carries inputs only — not a hand-rolled
                 label per field repeated down the list. */}

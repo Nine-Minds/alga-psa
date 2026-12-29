@@ -3,7 +3,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { standardCategoryFilterOptions } from '@alga-psa/shared/lib/tickets/standardCategoryFilterOptions';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Plus, MoreVertical } from "lucide-react";
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
+import { MoreVertical } from "lucide-react";
 import { IBoard, IPriority, ITicketCategory, ColumnDefinition } from '@alga-psa/types';
 import {
   getAllBoards,
@@ -611,6 +612,7 @@ const ChecklistTemplatesSettings: React.FC = () => {
     {
       title: t('ticketing.checklistTemplates.table.description'),
       dataIndex: 'description',
+      keep: 4,
       width: '25%',
       minWidth: '170px',
       render: (value: string | null) => (
@@ -620,6 +622,7 @@ const ChecklistTemplatesSettings: React.FC = () => {
     {
       title: t('ticketing.checklistTemplates.table.scope'),
       dataIndex: 'client_id',
+      keep: 3,
       width: '12%',
       minWidth: '110px',
       render: (_value: string | null, record: IChecklistTemplate) => (
@@ -633,6 +636,7 @@ const ChecklistTemplatesSettings: React.FC = () => {
     {
       title: t('ticketing.checklistTemplates.table.items'),
       dataIndex: 'items',
+      keep: 2,
       width: '12%',
       minWidth: '90px',
       render: (value: IChecklistTemplateItem[] | undefined) => (
@@ -642,6 +646,7 @@ const ChecklistTemplatesSettings: React.FC = () => {
     {
       title: t('ticketing.checklistTemplates.table.status'),
       dataIndex: 'is_active',
+      keep: 1,
       width: '15%',
       minWidth: '140px',
       render: (value: boolean, record: IChecklistTemplate) => (
@@ -671,6 +676,7 @@ const ChecklistTemplatesSettings: React.FC = () => {
     {
       title: t('ticketing.checklistTemplates.table.actions'),
       dataIndex: 'template_id',
+      keep: 'always',
       width: '8%',
       minWidth: '90px',
       render: (value: string, record: IChecklistTemplate) => (
@@ -741,12 +747,11 @@ const ChecklistTemplatesSettings: React.FC = () => {
           onItemsPerPageChange={handlePageSizeChange}
         />
         <SettingsRow>
-          <Button
+          <CreateButton
             id="add-checklist-template-button"
             onClick={startAdding}
-          >
-            <Plus className="h-4 w-4 mr-2" /> {t('ticketing.checklistTemplates.actions.addTemplate')}
-          </Button>
+            label={t('ticketing.checklistTemplates.actions.addTemplate')}
+          />
         </SettingsRow>
       </SettingsSection>
 
@@ -958,15 +963,14 @@ const ChecklistTemplatesSettings: React.FC = () => {
                       placeholder={t('ticketing.checklistTemplates.fields.items.newItemPlaceholder')}
                     />
                   </div>
-                  <Button
+                  <CreateButton
                     id="add-checklist-template-item-button"
                     type="button"
                     variant="outline"
                     onClick={handleAddItem}
                     disabled={!newItemName.trim()}
-                  >
-                    {t('ticketing.checklistTemplates.actions.addItem')}
-                  </Button>
+                    label={t('ticketing.checklistTemplates.actions.addItem')}
+                  />
                 </div>
               </div>
             )}
@@ -1019,14 +1023,13 @@ const ChecklistTemplatesSettings: React.FC = () => {
                 ))}
 
                 <div className="flex justify-start">
-                  <Button
+                  <CreateButton
                     id="add-checklist-template-rule-button"
                     type="button"
                     variant="outline"
                     onClick={handleAddRule}
-                  >
-                    {t('ticketing.checklistTemplates.actions.addRule')}
-                  </Button>
+                    label={t('ticketing.checklistTemplates.actions.addRule')}
+                  />
                 </div>
               </div>
             )}

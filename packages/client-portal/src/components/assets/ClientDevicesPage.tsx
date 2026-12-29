@@ -16,7 +16,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@alga-psa/ui/components/DropdownMenu';
-import { Laptop, Server, Smartphone, Printer, Network, HardDrive, CheckCircle2, AlertTriangle, MoreVertical, PlusCircle } from 'lucide-react';
+import { Laptop, Server, Smartphone, Printer, Network, HardDrive, CheckCircle2, AlertTriangle, MoreVertical, Plus } from 'lucide-react';
 import {
   listClientAssets,
   type ClientAssetType,
@@ -199,11 +199,13 @@ export function ClientDevicesPage() {
     {
       title: t('devices.columns.type', 'Type'),
       dataIndex: 'asset_type',
+      keep: 3,
       render: (value: Asset['asset_type']) => labelForType(value, t),
     },
     {
       title: t('devices.columns.status', 'Status'),
       dataIndex: 'status',
+      keep: 1,
       // F021: the column said "Active" for every slug that was not `inactive`,
       // so a device the MSP put in a custom status contradicted its own
       // details panel. Both read the slug through the same helper now, and the
@@ -220,6 +222,7 @@ export function ClientDevicesPage() {
       // AssetDetails, which says the same thing about the same row.
       title: t('assets.columns.assignedTo', 'Assigned to'),
       dataIndex: 'contact_name',
+      keep: 2,
       sortable: false,
       render: (value: string | null | undefined, record: Asset) =>
         record.group?.kind === 'shared_workspace'
@@ -232,11 +235,13 @@ export function ClientDevicesPage() {
     {
       title: t('devices.columns.location', 'Location'),
       dataIndex: 'location',
+      keep: 4,
       render: (value?: string) => value || t('devices.notAvailable', 'N/A'),
     },
     {
       title: t('devices.columns.updated', 'Updated'),
       dataIndex: 'updated_at',
+      keep: 5,
       render: (value: string) => {
         try {
           const d = new Date(value);
@@ -253,6 +258,7 @@ export function ClientDevicesPage() {
     {
       title: t('devices.columns.actions', 'Actions'),
       dataIndex: 'asset_id',
+      keep: 'always',
       sortable: false,
       render: (_value: string, record: Asset) => (
         <DropdownMenu>
@@ -273,8 +279,8 @@ export function ClientDevicesPage() {
               id={`devices-create-ticket-${record.asset_id}`}
               onSelect={() => setTicketAsset(record)}
             >
-              <PlusCircle className="mr-2 h-4 w-4" />
-              {t('devices.createTicket', 'Create ticket')}
+              <Plus className="mr-2 h-4 w-4" />
+              {t('devices.createTicket', 'Add ticket')}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

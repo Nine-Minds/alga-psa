@@ -3,6 +3,7 @@
 import React, { useState, useCallback, useEffect } from 'react';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
@@ -328,6 +329,7 @@ export function StockLocationsManager({
     {
       title: t('locations.columns.type', 'Type'),
       dataIndex: 'location_type',
+      keep: 3,
       render: (v: any, rec: IStockLocation) => (
         <div>
           <div>{LOCATION_TYPE_LABELS[v as StockLocationType] ?? v}</div>
@@ -340,6 +342,7 @@ export function StockLocationsManager({
     {
       title: t('locations.columns.stock', 'Stock'),
       dataIndex: 'item_type_count',
+      keep: 1,
       render: (_: any, rec: IStockLocation) =>
         isLocationOccupied(rec) ? (
           <button
@@ -357,6 +360,7 @@ export function StockLocationsManager({
     {
       title: t('locations.columns.assignedTo', 'Assigned to'),
       dataIndex: 'assigned_user_id',
+      keep: 4,
       render: (_: any, rec: IStockLocation) => {
         const name = userDisplayName(users, rec.assigned_user_id);
         return name ? <span>{name}</span> : <span className="text-gray-400">{t('common.emptyValue', '—')}</span>;
@@ -365,6 +369,7 @@ export function StockLocationsManager({
     {
       title: t('common.status', 'Status'),
       dataIndex: 'is_active',
+      keep: 2,
       render: (v: any) => (
         <Badge variant={(v ? 'success' : 'secondary') as BadgeVariant} size="sm">
           {v ? t('common.active', 'Active') : t('common.inactive', 'Inactive')}
@@ -374,6 +379,7 @@ export function StockLocationsManager({
     {
       title: t('common.actions', 'Actions'),
       dataIndex: 'location_id',
+      keep: 'always',
       // Width matches the sibling managers (PO 230 / SO 260) so the action cluster aligns and labels
       // never clip — here sized for the three-verb active row (Edit · Set default · Deactivate).
       width: '260px',
@@ -423,9 +429,9 @@ export function StockLocationsManager({
   // Drill-in: the itemized stock at the selected location, filtered by product / SKU.
   const stockColumns: ColumnDefinition<LocationStockRow>[] = [
     { title: t('locations.columns.product', 'Product'), dataIndex: 'service_name', render: (v: any) => v || <span className="text-gray-400">{t('common.emptyValue', '—')}</span> },
-    { title: t('locations.columns.sku', 'SKU'), dataIndex: 'sku', render: (v: any) => v || <span className="text-gray-400">{t('common.emptyValue', '—')}</span> },
-    { title: t('locations.columns.onHand', 'On hand'), dataIndex: 'quantity_on_hand' },
-    { title: t('locations.columns.available', 'Available'), dataIndex: 'available' },
+    { title: t('locations.columns.sku', 'SKU'), dataIndex: 'sku', keep: 3, render: (v: any) => v || <span className="text-gray-400">{t('common.emptyValue', '—')}</span> },
+    { title: t('locations.columns.onHand', 'On hand'), dataIndex: 'quantity_on_hand', keep: 2 },
+    { title: t('locations.columns.available', 'Available'), dataIndex: 'available', keep: 1 },
   ];
   const sq = stockSearch.trim().toLowerCase();
   const stockVisible = sq
@@ -445,9 +451,7 @@ export function StockLocationsManager({
             : t('locations.countPlural', '{{n}} locations', { n: visible.length })
         )}
         actions={
-          <Button id="add-stock-location-button" onClick={openCreate}>
-            {t('locations.addLocation', 'Add location')}
-          </Button>
+          <CreateButton id="add-stock-location-button" onClick={openCreate} label={t('locations.newLocation', 'New location')} />
         }
       />
 
@@ -495,9 +499,7 @@ export function StockLocationsManager({
               title={t('locations.emptyTitle', 'No stock locations yet')}
               description={t('locations.emptyDescription', 'Add a warehouse, van, or office to track where stock lives.')}
               action={
-                <Button id="stock-locations-empty-add" onClick={openCreate}>
-                  {t('locations.addLocation', 'Add location')}
-                </Button>
+                <CreateButton id="stock-locations-empty-add" onClick={openCreate} label={t('locations.newLocation', 'New location')} />
               }
             />
           ) : visible.length === 0 ? (

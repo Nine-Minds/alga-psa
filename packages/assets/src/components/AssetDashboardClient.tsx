@@ -84,7 +84,7 @@ import {
   tabToPanelParam,
   type AssetDrawerServerData,
 } from './AssetDetailDrawer.types';
-import { Monitor, Server, Smartphone, Printer, Network, Boxes, Clock, AlertTriangle, TrendingUp, Filter, MoreVertical, ChevronDown, RefreshCw, X, Settings2, Trash2, MapPin, CircleDot, UserPlus, LogIn, LogOut } from 'lucide-react';
+import { Monitor, Server, Smartphone, Printer, Network, Boxes, Clock, AlertTriangle, TrendingUp, Filter, MoreVertical, ChevronDown, RefreshCw, X, Settings2, Trash2, MapPin, CircleDot, UserPlus, LogIn, LogOut, Plus } from 'lucide-react';
 import { MAX_LABELS_PER_REQUEST } from '@alga-psa/types';
 import { LabelPrintDialog } from '@alga-psa/ui/components/labels/LabelPrintDialog';
 import {
@@ -1174,6 +1174,7 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
     },
     name: {
       dataIndex: 'name',
+      keep: 'always',
       title: t('assetDashboardClient.table.name', { defaultValue: 'Name' }),
       render: (_value: unknown, record: Asset) => (
         <div className="max-w-[240px] truncate" title={record.name}>
@@ -1211,17 +1212,20 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
     },
     agent: {
       dataIndex: 'agent_status',
+      keep: 2,
       title: t('assetDashboardClient.table.agent', { defaultValue: 'Agent' }),
       render: (_: unknown, record: Asset) => <AssetAgentCell asset={record} now={Date.now()} />
     },
     patching: {
       dataIndex: 'patching',
+      keep: 9,
       title: t('assetDashboardClient.table.patching', { defaultValue: 'Patching' }),
       sortable: false,
       render: (_: unknown, record: Asset) => <AssetPatchingCell asset={record} now={Date.now()} />
     },
     coverage: {
       dataIndex: 'coverage',
+      keep: 8,
       title: t('assetDashboardClient.table.coverage', { defaultValue: 'Coverage' }),
       sortable: false,
       render: (_: unknown, record: Asset) => (
@@ -1230,6 +1234,7 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
     },
     asset_tag: {
       dataIndex: 'asset_tag',
+      keep: 10,
       title: t('assetDashboardClient.table.tag', { defaultValue: 'Tag' }),
       render: (value: unknown) => (
         <span className="font-mono text-sm text-gray-600">{value as string}</span>
@@ -1237,6 +1242,7 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
     },
     asset_type: {
       dataIndex: 'asset_type',
+      keep: 7,
       title: t('assetDashboardClient.table.type', { defaultValue: 'Type' }),
       render: (value: string) => (
         <div className="flex items-center gap-2">
@@ -1251,6 +1257,7 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
     },
     details: {
       dataIndex: 'details',
+      keep: 16,
       title: t('assetDashboardClient.table.details', { defaultValue: 'Details' }),
       sortable: false,
       render: (_: unknown, record: Asset) => (
@@ -1259,6 +1266,7 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
     },
     status: {
       dataIndex: 'status',
+      keep: 3,
       title: t('assetDashboardClient.table.status', { defaultValue: 'Status' }),
       render: (value: unknown) => {
         const status = value as string;
@@ -1277,6 +1285,7 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
     },
     agent_status: {
       dataIndex: 'agent_status',
+      keep: 2,
       title: t('assetDashboardClient.table.agent', { defaultValue: 'Agent' }),
       render: (_: unknown, record: Asset) => {
         // Only show for RMM-managed assets
@@ -1288,6 +1297,7 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
     },
     client_name: {
       dataIndex: 'client_name',
+      keep: 1,
       title: t('assetDashboardClient.table.client', { defaultValue: 'Client' }),
       render: (_: unknown, record: Asset) => {
         const name = record.client?.client_name || t('assetDashboardClient.details.unassigned', { defaultValue: 'Unassigned' });
@@ -1313,6 +1323,7 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
     },
     contact_name: {
       dataIndex: 'contact_name',
+      keep: 6,
       title: t('assetDashboardClient.table.assignedTo', { defaultValue: 'Assigned to' }),
       render: (value: unknown) => (
         <span className="text-sm font-medium text-gray-700">{(value as string) || t('common.states.none', { defaultValue: 'None' })}</span>
@@ -1322,6 +1333,7 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
     // asset holder, the effective contact the engine keeps on assets.contact_name_id/contact_name (A5).
     held_by: {
       dataIndex: 'held_by',
+      keep: 4,
       title: t('assetDashboardClient.table.heldBy', { defaultValue: 'Held by' }),
       sortable: false,
       render: (_: unknown, record: Asset) => {
@@ -1358,6 +1370,7 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
     },
     due: {
       dataIndex: 'due',
+      keep: 5,
       title: t('assetDashboardClient.table.due', { defaultValue: 'Due' }),
       sortable: false,
       render: (_: unknown, record: Asset) => {
@@ -1380,6 +1393,7 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
     },
     group: {
       dataIndex: 'group',
+      keep: 14,
       title: t('assetDashboardClient.table.group', { defaultValue: 'Group' }),
       sortable: false,
       render: (_: unknown, record: Asset) => (
@@ -1390,6 +1404,7 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
     },
     import_source: {
       dataIndex: 'import_source',
+      keep: 15,
       title: t('assetDashboardClient.table.importSource', { defaultValue: 'Import source' }),
       sortable: false,
       render: (_: unknown, record: Asset) => {
@@ -1430,6 +1445,7 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
     },
     manufacturer: {
       dataIndex: 'manufacturer',
+      keep: 13,
       title: t('assetDashboardClient.table.manufacturer', { defaultValue: 'Manufacturer' }),
       render: (value: unknown) => (
         <span className="text-sm font-medium text-gray-700">{(value as string) || t('common.states.none', { defaultValue: 'None' })}</span>
@@ -1437,6 +1453,7 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
     },
     model: {
       dataIndex: 'model',
+      keep: 12,
       title: t('assetDashboardClient.table.model', { defaultValue: 'Model' }),
       render: (value: unknown) => (
         <span className="text-sm font-medium text-gray-700">{(value as string) || t('common.states.none', { defaultValue: 'None' })}</span>
@@ -1444,6 +1461,7 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
     },
     location: {
       dataIndex: 'location',
+      keep: 11,
       title: t('assetDashboardClient.table.location', { defaultValue: 'Location' }),
       render: (value: unknown) => (
         <span className="text-sm font-medium text-gray-700">{(value as string) || t('common.states.none', { defaultValue: 'None' })}</span>
@@ -1499,7 +1517,8 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
               id={`create-ticket-${record.asset_id}`}
               onSelect={() => setTicketDialogAsset(record)}
             >
-              {t('assetDashboardClient.actions.createTicket', { defaultValue: 'Create ticket' })}
+              <Plus className="h-4 w-4 mr-toolbar" />
+              {t('assetDashboardClient.actions.createTicket', { defaultValue: 'Add ticket' })}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -1531,8 +1550,7 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
 
   useEffect(() => {
     if (!checkoutEnabled) return;
-    // Flag turned on: show Held by and Due by default, right after Client. DataTable's auto-fit hides columns from
-    // the end of the order when space runs out, so this keeps them ahead of Location rather than first to go.
+    // Flag turned on: show Held by and Due by default, right after Client.
     setVisibleColumnIds((prev) => {
       if (prev.includes('held_by') && prev.includes('due')) return prev;
       const withoutHeld = prev.filter((key) => key !== 'held_by' && key !== 'due' && key !== 'contact_name');

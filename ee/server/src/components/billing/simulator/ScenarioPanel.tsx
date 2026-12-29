@@ -6,6 +6,7 @@ import React, { useEffect, useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { Badge } from "@alga-psa/ui/components/Badge";
 import { Button } from "@alga-psa/ui/components/Button";
+import { CreateButton } from "@alga-psa/ui/components/CreateButton";
 import { DatePicker } from "@alga-psa/ui/components/DatePicker";
 import { UnitOfMeasureInput } from "@alga-psa/ui/components/UnitOfMeasureInput";
 import { currencyFractionDigits, toCalendarDateString } from "@alga-psa/core";
@@ -33,6 +34,7 @@ import type {
   ScenarioPricingSchedule,
   ScenarioServiceConfig,
 } from "@alga-psa/types";
+import { resolveScenarioUnitPricing } from "../../../lib/billing/simulator/scenarioUnitPricing";
 
 interface ScenarioPanelProps {
   lines: ScenarioLine[];
@@ -181,6 +183,12 @@ const InlineRateEditor: React.FC<InlineRateEditorProps> = ({
   );
 };
 
+/** The saved terms the editor shows; null when the baseline fields apply. */
+const shownUnitPricing = (service: ScenarioLineService, currencyCode: string) =>
+  service.unit_pricing
+    ? resolveScenarioUnitPricing(service, service.unit_pricing.display_date, currencyCode)
+    : null;
+
 const serviceRateEditor = (
   line: ScenarioLine,
   service: ScenarioLineService,
@@ -237,17 +245,22 @@ const serviceRateEditor = (
       />
     );
   }
+  const effective = shownUnitPricing(service, currencyCode);
+  const shown = effective
+    ? effective.rateCents
+    : (configuration.base_rate ?? service.custom_rate ?? service.default_rate);
   return (
     <InlineRateEditor
       id={`edit-rate-${line.key}-${service.service_id}`}
       label={label}
-      cents={
-        configuration.base_rate ?? service.custom_rate ?? service.default_rate
-      }
+      cents={shown}
       currencyCode={currencyCode}
-      onCommit={(cents) =>
-        onRateChange(line.key, service.service_id, "Fixed", cents)
-      }
+      onCommit={(cents) => {
+        // Leaving the field untouched must not count as a what-if edit, or
+        // it would flatten the saved schedule.
+        if (service.unit_pricing && cents === shown) return;
+        onRateChange(line.key, service.service_id, "Fixed", cents);
+      }}
     />
   );
 };
@@ -484,16 +497,13 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
             count: lines.length,
           })}
         </span>
-        <Button
+        <CreateButton
           id="add-scenario-line-button"
           variant="outline"
           size="xs"
           onClick={addLine}
-        >
-          {t("contractSimulator.scenario.addLine", {
-            defaultValue: "Add line",
-          })}
-        </Button>
+          label={t("contractSimulator.scenario.addLine", { defaultValue: "Add line" })}
+        />
         <Button
           id="reset-scenario-button"
           variant="ghost"
@@ -1120,20 +1130,26 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                       config.configuration_type === "Fixed" &&
                       line.contract_line_type === "Fixed" &&
                       line.custom_rate !== null;
+                    const effective = shownUnitPricing(service, currencyCode);
+                    const shownProductRate = effective
+                      ? effective.rateCents
+                      : (service.custom_rate ?? service.default_rate);
                     const editor =
                       fixedServiceRateIsOverridden ? null : service.item_kind ===
                         "product" ? (
                         <InlineRateEditor
                           id={`edit-rate-${line.key}-${service.service_id}`}
                           label={rateLabel}
-                          cents={service.custom_rate ?? service.default_rate}
+                          cents={shownProductRate}
                           currencyCode={currencyCode}
-                          onCommit={(cents) =>
+                          onCommit={(cents) => {
+                            if (service.unit_pricing && cents === shownProductRate) return;
                             updateService((draft) => {
                               draft.custom_rate = cents;
                               draft.configuration_custom_rate = cents;
-                            })
-                          }
+                              if (draft.unit_pricing) draft.unit_pricing.rate_edited = true;
+                            });
+                          }}
                         />
                       ) : (
                         serviceRateEditor(
@@ -1248,9 +1264,10 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                                 type="number"
                                 min="1"
                                 className={fieldClass}
-                                value={service.quantity}
+                                value={effective?.quantity ?? service.quantity}
                                 onChange={(event) =>
                                   updateService((draft) => {
+                                    if (draft.unit_pricing) draft.unit_pricing.quantity_edited = true;
                                     draft.quantity = Math.max(
                                       1,
                                       Number(event.target.value) || 1,
@@ -1531,9 +1548,10 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                                 </div>
                               </div>
                             ))}
-                            <button
-                              type="button"
-                              className="text-[10px] text-[rgb(var(--color-primary-600))]"
+                            <CreateButton
+                              id={`simulator-add-tier-${service.configuration_id}`}
+                              variant="link"
+                              className="text-[10px]"
                               onClick={() =>
                                 updateService((draft) => {
                                   if (
@@ -1547,11 +1565,10 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                                     });
                                 })
                               }
-                            >
-                              {t("contractSimulator.scenario.addTier", {
-                                defaultValue: "+ add tier",
+                              label={t("contractSimulator.scenario.addTier", {
+                                defaultValue: "Add tier",
                               })}
-                            </button>
+                            />
                           </div>
                         )}
                         {config.configuration_type === "Bucket" && (
@@ -1624,9 +1641,10 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                               candidate.configuration.configuration_type ===
                                 "Bucket",
                           ) && (
-                            <button
-                              type="button"
-                              className="mt-1 text-[10px] text-[rgb(var(--color-primary-600))]"
+                            <CreateButton
+                              id={`simulator-add-included-${service.configuration_id}`}
+                              variant="link"
+                              className="mt-1 text-[10px]"
                               onClick={() =>
                                 updateLine(line.key, (draft) => {
                                   draft.services.push({
@@ -1637,8 +1655,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                                   });
                                 })
                               }
-                            >
-                              {line.contract_line_type === "Usage"
+                              label={line.contract_line_type === "Usage"
                                 ? t(
                                     "contractSimulator.scenario.addIncludedUnits",
                                     { defaultValue: "Add included units" },
@@ -1647,7 +1664,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                                     "contractSimulator.scenario.addIncludedHours",
                                     { defaultValue: "Add included hours" },
                                   )}
-                            </button>
+                            />
                           )}
                       </div>
                     );
@@ -1668,7 +1685,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                   >
                     <option value="">
                       {t("contractSimulator.scenario.addCatalogServiceOption", {
-                        defaultValue: "+ Add catalog service…",
+                        defaultValue: "Add catalog service…",
                       })}
                     </option>
                     {availableServices.map((service) => (
@@ -1722,10 +1739,11 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                 <option value="" disabled>{t("pricingSchedules.dialog.fields.appliesToPlaceholder", { defaultValue: "Select a fixed-fee line" })}</option>
                 {eligibleScheduleLines.map((line) => <option key={line.key} value={line.key}>{line.contract_line_name}</option>)}
               </select>
-              <button
-                type="button"
+              <CreateButton
+                id="simulator-add-schedule"
+                variant="link"
                 disabled={!selectedScheduleLineKey}
-                className="text-[10px] text-[rgb(var(--color-primary-600))] disabled:opacity-50"
+                className="text-[10px]"
                 onClick={() => selectedScheduleLineKey &&
                   onPricingSchedulesChange([
                     ...pricingSchedules,
@@ -1737,11 +1755,10 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                     },
                   ])
                 }
-              >
-                {t("contractSimulator.scenario.addSchedule", {
-                  defaultValue: "+ add schedule",
+                label={t("contractSimulator.scenario.addSchedule", {
+                  defaultValue: "Add schedule",
                 })}
-              </button>
+              />
             </div>
             {eligibleScheduleLines.length === 0 && <p className="mt-2 text-xs">
               {t("pricingSchedules.dialog.empty.noEligibleLines", { defaultValue: "This contract has no fixed-fee line, so a pricing schedule has nothing to reprice." })}
@@ -1892,9 +1909,10 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
               {t("contractSimulator.scenario.discounts", {
                 defaultValue: "Discounts",
               })}
-              <button
-                type="button"
-                className="text-[10px] text-[rgb(var(--color-primary-600))]"
+              <CreateButton
+                id="simulator-add-discount"
+                variant="link"
+                className="text-[10px]"
                 onClick={() =>
                   onDiscountsChange([
                     ...discounts,
@@ -1914,11 +1932,10 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                     },
                   ])
                 }
-              >
-                {t("contractSimulator.scenario.addDiscount", {
-                  defaultValue: "+ add discount",
+                label={t("contractSimulator.scenario.addDiscount", {
+                  defaultValue: "Add discount",
                 })}
-              </button>
+              />
             </div>
             {discounts.length > 0 && (
               <div className="mt-2 grid grid-cols-[1.4fr_0.8fr_0.8fr_1fr_auto] gap-1 text-[9px] text-[rgb(var(--color-text-400))]">
@@ -2084,9 +2101,10 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
               {t("contractSimulator.scenario.adjustments", {
                 defaultValue: "Adjustments",
               })}
-              <button
-                type="button"
-                className="text-[10px] text-[rgb(var(--color-primary-600))]"
+              <CreateButton
+                id="simulator-add-adjustment"
+                variant="link"
+                className="text-[10px]"
                 onClick={() =>
                   onAdjustmentsChange([
                     ...adjustments,
@@ -2103,11 +2121,10 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                     },
                   ])
                 }
-              >
-                {t("contractSimulator.scenario.addAdjustment", {
-                  defaultValue: "+ add adjustment",
+                label={t("contractSimulator.scenario.addAdjustment", {
+                  defaultValue: "Add adjustment",
                 })}
-              </button>
+              />
             </div>
             {adjustments.length > 0 && (
               <div className="mt-2 grid grid-cols-[1.4fr_0.8fr_0.8fr_auto_auto] gap-1 text-[9px] text-[rgb(var(--color-text-400))]">

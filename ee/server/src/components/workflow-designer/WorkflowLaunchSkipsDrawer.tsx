@@ -144,11 +144,13 @@ export default function WorkflowLaunchSkipsDrawer({ workflowId, isOpen, onClose 
       {
         title: t('designer.launchSkips.drawer.columns.event', { defaultValue: 'Event' }),
         dataIndex: 'eventDisplayName',
+        keep: 1,
         render: (_value: unknown, record: WorkflowLaunchSkipListItem) => record.eventDisplayName || record.eventName,
       },
       {
         title: t('designer.launchSkips.drawer.columns.reason', { defaultValue: 'Reason' }),
         dataIndex: 'reason',
+        keep: 2,
         width: '180px',
         render: (_value: unknown, record: WorkflowLaunchSkipListItem) => (
           <Badge variant={record.intentional ? 'default-muted' : 'warning'} className="whitespace-normal text-left">
@@ -159,6 +161,7 @@ export default function WorkflowLaunchSkipsDrawer({ workflowId, isOpen, onClose 
       {
         title: t('designer.launchSkips.drawer.columns.message', { defaultValue: 'Message' }),
         dataIndex: 'message',
+        keep: 3,
         render: (_value: unknown, record: WorkflowLaunchSkipListItem) => (
           <span className="line-clamp-2 text-sm" title={record.message}>
             {record.message}

@@ -4,6 +4,7 @@ import { paymentTermsLabels } from '@alga-psa/shared/billingClients/paymentPrefe
 import { MoreVertical } from 'lucide-react';
 
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { SettingsRow } from '@alga-psa/ui/components/SettingsSection';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import {
@@ -294,6 +295,7 @@ export function AccountingMappingModuleView({
       {
         title: module.labels.externalColumn,
         dataIndex: 'externalName',
+        keep: 1,
         minWidth: '160px',
         render: (_value: unknown, record: DisplayMapping) => {
           const name =
@@ -321,6 +323,7 @@ export function AccountingMappingModuleView({
       ...(module.metadata?.fields ?? []).map((field) => ({
         title: field.columnLabel ?? field.label,
         dataIndex: `metadata.${field.key}`,
+        keep: 2,
         minWidth: '140px',
         render: (_value: unknown, record: DisplayMapping) => {
           const value = (record.metadata as Record<string, unknown> | null | undefined)?.[field.key];
@@ -332,6 +335,7 @@ export function AccountingMappingModuleView({
       {
         title: t('integrations.accounting.moduleView.actionsColumn', { defaultValue: 'Actions' }),
         dataIndex: 'id',
+        keep: 'always',
         sortable: false,
         width: '1%',
         minWidth: '80px',
@@ -421,15 +425,14 @@ export function AccountingMappingModuleView({
             ? t('integrations.accounting.bulk.exit', { defaultValue: 'Back to mappings' })
             : t('integrations.accounting.bulk.button', { defaultValue: 'Bulk map' })}
         </Button>
-        <Button
+        <CreateButton
           id={addButtonId}
           onClick={() => {
             setEditingMapping(null);
             setDialogOpen(true);
           }}
-        >
-          {module.labels.addButton}
-        </Button>
+          label={module.labels.addButton}
+        />
       </SettingsRow>
 
       {bulkMode && algaSearch && bulkLoadError ? (

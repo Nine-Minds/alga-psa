@@ -342,7 +342,7 @@
         "editTitle": "Editar región fiscal"
       },
       "actions": {
-        "add": "Agregar región fiscal",
+        "add": "Nueva región fiscal",
         "edit": "Editar",
         "activate": "Activar",
         "deactivate": "Desactivar"
@@ -403,7 +403,7 @@
           "inactive": "Inactiva"
         },
         "actions": {
-          "add": "Añadir tasa",
+          "add": "Agregar tasa",
           "edit": "Editar",
           "advanced": "Configuración avanzada",
           "delete": "Eliminar"
@@ -690,7 +690,7 @@
       }
     },
     "actions": {
-      "add": "Agregar categoría de servicio",
+      "add": "Nueva categoría de servicio",
       "importFromStandard": "Importar desde categorías estándar",
       "create": "Crear",
       "update": "Actualizar"
@@ -759,7 +759,7 @@
       }
     },
     "actions": {
-      "add": "Agregar tipo personalizado",
+      "add": "Nuevo tipo de servicio",
       "importFromStandard": "Importar desde tipos de servicios estándar",
       "close": "Cerca"
     },
@@ -876,7 +876,7 @@
     "actions": {
       "edit": "Editar",
       "delete": "Borrar",
-      "addCurrency": "+ Agregar moneda",
+      "addCurrency": "Agregar moneda",
       "remove": "Eliminar",
       "cancel": "Cancelar"
     },
@@ -946,7 +946,7 @@
     "loading": "Cargando productos",
     "thisProduct": "este producto",
     "actions": {
-      "add": "Agregar producto",
+      "add": "Nuevo producto",
       "search": "Buscar",
       "edit": "Editar",
       "restore": "Restaurar",
@@ -1026,8 +1026,8 @@
       "title": "Agregar nuevo servicio"
     },
     "actions": {
-      "trigger": "Agregar servicio",
-      "addCurrency": "+ Agregar moneda",
+      "trigger": "Nuevo servicio",
+      "addCurrency": "Agregar moneda",
       "remove": "Eliminar",
       "cancel": "Cancelar",
       "save": "Guardar servicio"
@@ -1117,7 +1117,7 @@
       "editTitle": "Editar producto"
     },
     "actions": {
-      "addCurrency": "+ Agregar moneda",
+      "addCurrency": "Agregar moneda",
       "remove": "Eliminar",
       "cancel": "Cancelar",
       "create": "Crear"
@@ -1828,7 +1828,7 @@
     },
     "actions": {
       "setDefault": "Establecer predeterminada",
-      "addRate": "Añadir tarifa",
+      "addRate": "Nueva tarifa de costo",
       "addUserRate": "Agregar tarifa de usuario",
       "edit": "Editar",
       "delete": "Eliminar",

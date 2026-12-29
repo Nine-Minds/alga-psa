@@ -177,12 +177,14 @@ export default function MarketplacePriceBookPreviewPanel({
       {
         title: t('priceBooks.import.preview.columns.row', { defaultValue: 'Row' }),
         dataIndex: 'sourceRow' as const,
+        keep: 6,
         width: '64px',
         render: (_: unknown, row) => row.sourceRow,
       },
       {
         title: t('priceBooks.import.marketplace.columns.product', { defaultValue: 'Product' }),
         dataIndex: 'productName',
+        keep: 'always',
         render: (_: unknown, row) => (
           <div>
             <div className="font-medium text-[rgb(var(--color-text-900))]">
@@ -199,6 +201,7 @@ export default function MarketplacePriceBookPreviewPanel({
       {
         title: t('priceBooks.import.marketplace.columns.offer', { defaultValue: 'Supplier offer' }),
         dataIndex: 'offerName',
+        keep: 3,
         render: (_: unknown, row) => (
           <div className="text-xs">
             <div>{[row.vendorName, row.offerCode ?? row.offerName].filter(Boolean).join(' · ') || '—'}</div>
@@ -213,6 +216,7 @@ export default function MarketplacePriceBookPreviewPanel({
       {
         title: wholesaleTitle,
         dataIndex: 'wholesaleCost',
+        keep: 2,
         render: (_: unknown, row) =>
           row.wholesaleCost
             ? formatDecimalMoney(format, row.wholesaleCost, row.wholesaleCurrency)
@@ -221,6 +225,7 @@ export default function MarketplacePriceBookPreviewPanel({
       {
         title: msrpTitle,
         dataIndex: 'suggestedRetail',
+        keep: 4,
         render: (_: unknown, row) =>
           row.suggestedRetail
             ? formatDecimalMoney(format, row.suggestedRetail, row.suggestedRetailCurrency)
@@ -233,6 +238,7 @@ export default function MarketplacePriceBookPreviewPanel({
           defaultValue: 'MSP sell price (catalogue)',
         }),
         dataIndex: 'sellPrices',
+        keep: 1,
         sortable: false,
         render: (_: unknown, row) =>
           row.sellPrices.length > 0 ? (
@@ -254,6 +260,7 @@ export default function MarketplacePriceBookPreviewPanel({
           defaultValue: 'Source of authority',
         }),
         dataIndex: 'selectedAuthorityPolicy',
+        keep: 5,
         sortable: false,
         render: (_: unknown, row) => (
           <div className="space-y-1">

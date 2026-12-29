@@ -15,6 +15,7 @@ import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { Input } from '@alga-psa/ui/components/Input';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Label } from '@alga-psa/ui/components/Label';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import UserAndTeamPicker from '@alga-psa/ui/components/UserAndTeamPicker';
@@ -1009,18 +1010,17 @@ export function TemplateTaskForm({
               <div className="flex items-center gap-2 mb-2">
                 <ListChecks className="h-5 w-5 text-gray-500" />
                 <h3 className="font-semibold">{t('templates.taskForm.checklist', 'Checklist')}</h3>
-                <Button
+                <CreateButton
                   id="add-checklist-item-header"
-                  type="button"
                   variant="soft"
                   size="sm"
+                  collapse="always"
                   onClick={() => {
                     const newId = addChecklistItem();
                     setEditingChecklistItemId(newId);
                   }}
-                >
-                  <Plus className="h-4 w-4" />
-                </Button>
+                  label={t('taskForm.addChecklistItem', 'Add checklist item')}
+                />
               </div>
 
               <div className="flex flex-col space-y-2">
@@ -1248,16 +1248,15 @@ export function TemplateTaskForm({
                       className="flex-1"
                       placeholder={t('templates.taskForm.selectTaskPlaceholder', 'Select task...')}
                     />
-                    <Button
+                    <CreateButton
                       id="add-dependency"
-                      type="button"
                       variant="soft"
                       size="sm"
+                      collapse="always"
                       onClick={addDependency}
                       disabled={!newDependencyTask}
-                    >
-                      <Plus className="h-4 w-4" />
-                    </Button>
+                      label={t('taskDependencies.add', 'Add dependency')}
+                    />
                   </div>
                 )}
 

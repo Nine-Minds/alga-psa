@@ -1,9 +1,10 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { MoreVertical, Plus } from 'lucide-react';
+import { MoreVertical } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { Label } from '@alga-psa/ui/components/Label';
@@ -326,6 +327,7 @@ const AssetTypesManager: React.FC = () => {
     {
       title: t('settings.assetTypes.table.slug', { defaultValue: 'Identifier' }),
       dataIndex: 'slug',
+      keep: 1,
       minWidth: '170px',
       render: (value: string) => <span className="text-gray-600 font-mono text-sm">{value}</span>,
     },
@@ -335,6 +337,7 @@ const AssetTypesManager: React.FC = () => {
       // sort indicator tracks the displayed count instead of the raw array reference.
       title: t('settings.assetTypes.table.fieldCount', { defaultValue: 'Fields' }),
       dataIndex: ['fields_schema', 'length'],
+      keep: 2,
       width: '10%',
       minWidth: '100px',
       render: (_value: number, record: AssetTypeRegistryEntry) => (
@@ -344,6 +347,7 @@ const AssetTypesManager: React.FC = () => {
     {
       title: t('settings.assetTypes.table.order', { defaultValue: 'Order' }),
       dataIndex: 'display_order',
+      keep: 3,
       width: '10%',
       minWidth: '110px',
       render: (value: number) => <span className="text-gray-600">{value || 0}</span>,
@@ -489,10 +493,7 @@ const AssetTypesManager: React.FC = () => {
         initialSorting={[{ id: 'display_order', desc: false }]}
       />
       <SettingsRow>
-        <Button id="assets-types-add-button" onClick={openCreateDialog}>
-          <Plus className="h-4 w-4 mr-2" />
-          {t('settings.assetTypes.actions.addType', { defaultValue: 'Add asset type' })}
-        </Button>
+        <CreateButton id="assets-types-add-button" onClick={openCreateDialog} label={t('settings.assetTypes.actions.addType', { defaultValue: 'New asset type' })} />
       </SettingsRow>
 
       <Dialog

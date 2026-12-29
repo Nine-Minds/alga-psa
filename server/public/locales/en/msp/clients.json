@@ -49,8 +49,7 @@
     "title": "Clients page",
     "description": "Main clients management page with search, filters, and client grid/list view",
     "searchPlaceholder": "Search clients, notes, documents, and interactions",
-    "createClient": "Create client",
-    "createClientShort": "+ Create client",
+    "newClient": "New client",
     "allClients": "All clients",
     "activeClients": "Active clients",
     "inactiveClients": "Inactive clients",
@@ -298,6 +297,7 @@
       "deleteForms": "The group is removed from these service request forms:",
       "deleteFormNobody": "{{name}} (no longer offered to anyone)",
       "create": "Create group",
+      "add": "Add group",
       "edit": "Edit",
       "delete": "Delete",
       "save": "Save group",
@@ -621,7 +621,7 @@
       "unset": "not set"
     },
     "service": {
-      "newTicket": "New ticket",
+      "newTicket": "Add ticket",
       "none": "No open tickets.",
       "oldest": "oldest open",
       "open": "open tickets",
@@ -744,7 +744,6 @@
     "title": "Client locations manager",
     "listTitle": "Locations",
     "addLocation": "Add location",
-    "addNewLocation": "Add new location",
     "editLocation": "Edit location",
     "deleteLocation": "Delete location",
     "emptyTitle": "No locations yet",
@@ -965,7 +964,7 @@
     "addError": "Failed to add contract to client",
     "deactivateError": "Failed to deactivate contract",
     "updateError": "Failed to update contract",
-    "createContract": "Create contract",
+    "createContract": "Add contract",
     "quickAdd": "Quick add",
     "billingProfile": "Billing profile",
     "billingProfileUnassigned": "Not assigned",
@@ -1267,7 +1266,7 @@
   "clientTaxRates": {
     "title": "Default client tax rate",
     "assignDefaultRate": "Assign default rate",
-    "createNewRate": "Create new tax rate",
+    "createNewRate": "New tax rate",
     "selectAssign": "Select tax rate to assign",
     "selectChange": "Select new default rate",
     "description": "Description:",
@@ -1455,7 +1454,6 @@
   },
   "contractLines": {
     "title": "Contract lines",
-    "addNewPlan": "Add new plan",
     "plan": "Plan",
     "category": "Category",
     "startDate": "Start date",
@@ -1473,7 +1471,7 @@
   },
   "serviceCatalog": {
     "title": "Service catalog",
-    "addNewService": "Add new service",
+    "addNewService": "New service",
     "serviceName": "Service name",
     "category": "Category",
     "defaultRate": "Default rate",
@@ -1901,6 +1899,7 @@
     },
     "feed": {
       "addInteraction": "Add interaction",
+      "newInteraction": "New interaction",
       "allTypes": "All types",
       "applyFilters": "Apply filters",
       "endDate": "End date",
@@ -2086,6 +2085,7 @@
       },
       "groups": {
         "newGroup": "New group",
+        "addGroup": "Add group",
         "drawerTitle": "Asset group",
         "name": "Name",
         "kind": "Kind",

@@ -53,7 +53,7 @@ test('an administrator authors a billed-time date sort and reopens its persisted
   await choose('#invoice-designer-transforms-source-binding', /^Billed time entries(?: \(timeEntries\))?$/);
   await page.locator('#invoice-designer-transforms-output-binding').fill(outputBinding);
   await page.locator('#invoice-designer-transforms-output-binding').press('Tab');
-  await page.getByRole('button', { name: '+ Sort', exact: true }).first().click();
+  await page.locator('#transform-add-sort').click();
   await choose('[role="combobox"][id^="transform-sort-field-"]', 'date');
   await choose('[role="combobox"][id^="transform-sort-direction-"]', 'Descending');
   await assertDates();

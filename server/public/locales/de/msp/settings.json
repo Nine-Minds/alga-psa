@@ -224,8 +224,8 @@
       "structureDescription": "Visualisieren und verwalten Sie die organisatorische Berichtshierarchie."
     },
     "actions": {
-      "createNewUser": "Neuen Benutzer erstellen",
-      "createNewClientUser": "Neuen Kundenbenutzer erstellen",
+      "createNewUser": "Neuer Benutzer",
+      "createNewClientUser": "Neuer Kundenbenutzer",
       "copyPortalLink": "Portal-Anmeldelink kopieren",
       "copying": "Wird kopiert...",
       "createUser": "Benutzer erstellen",
@@ -489,7 +489,7 @@
     "emptyState": "Bitte wählen Sie ein Team aus, um Mitglieder zu verwalten",
     "list": {
       "title": "Teams",
-      "addNewTeam": "Neues Team hinzufügen",
+      "addNewTeam": "Neues Team",
       "createTeam": "Team erstellen",
       "cancel": "Abbrechen",
       "delete": "Löschen",
@@ -672,7 +672,7 @@
         "hiddenFromPortal": "Im Portal ausgeblendet"
       },
       "actions": {
-        "addBoard": "Board hinzufügen",
+        "addBoard": "Neues Board",
         "importStandard": "Aus Standardboards importieren",
         "edit": "Bearbeiten",
         "delete": "Löschen",
@@ -1168,7 +1168,7 @@
         "projectTask": "Projektaufgabe"
       },
       "actions": {
-        "addPriority": "Priorität hinzufügen",
+        "addPriority": "Neue Priorität",
         "importStandard": "Aus Standardprioritäten importieren",
         "openMenu": "Menü öffnen",
         "edit": "Bearbeiten",
@@ -1239,7 +1239,7 @@
         "inactive": "Inaktiv"
       },
       "actions": {
-        "addTemplate": "Vorlage hinzufügen",
+        "addTemplate": "Neue Vorlage",
         "edit": "Bearbeiten",
         "delete": "Löschen",
         "cancel": "Abbrechen",
@@ -1464,7 +1464,7 @@
         "actions": "Aktionen"
       },
       "actions": {
-        "addType": "Interaktionstyp hinzufügen",
+        "addType": "Neuer Interaktionstyp",
         "importStandard": "Aus Standard-Interaktionstypen importieren",
         "edit": "Bearbeiten",
         "delete": "Löschen",
@@ -1522,7 +1522,7 @@
         "openHelp": "Interaktionen mit diesem Status bleiben offen"
       },
       "actions": {
-        "addStatus": "Status hinzufügen",
+        "addStatus": "Neuer Status",
         "importStandard": "Aus Standard importieren",
         "edit": "Bearbeiten",
         "delete": "Löschen"
@@ -2437,7 +2437,7 @@
       "title": "Abrechnungszeitraum-Einstellungen",
       "description": "Abrechnungszeiträume konfigurieren",
       "loading": "Abrechnungszeitraum-Einstellungen werden geladen...",
-      "addNew": "Neue Abrechnungszeitraum-Einstellung hinzufügen",
+      "addNew": "Neue Abrechnungszeitraum-Einstellung",
       "help": {
         "title": "Abrechnungszeitraum-Einstellungen verstehen",
         "intro": "Sie können mehrere aktive Einstellungen definieren, um komplexe Abrechnungszyklen abzubilden. Der Endtag ist der letzte Tag, der zum Zeitraum gehört.",
@@ -2526,7 +2526,7 @@
       "title": "Zeiträume",
       "description": "Zeiträume für die Zeiterfassung anzeigen und verwalten",
       "loading": "Zeiträume werden geladen ...",
-      "create": "Neuen Zeitraum erstellen",
+      "create": "Neuer Zeitraum",
       "openMenu": "Menü öffnen",
       "columns": {
         "startDate": "Startdatum",
@@ -2577,7 +2577,7 @@
       "title": "Geheimnisse",
       "description": "Verwalten Sie Geheimnisse zur Verwendung in Workflows. Geheimnisse werden verschlüsselt und können mit { $secret: \"SECRET_NAME\" } referenziert werden",
       "search": "Geheimnisse suchen...",
-      "createSecret": "Geheimnis erstellen",
+      "createSecret": "Neues Geheimnis",
       "table": {
         "name": "Name",
         "description": "Beschreibung",
@@ -2818,6 +2818,7 @@
         "CONVERSATION_FILE_PRIVATE": "Ein Konversationsanhang, der dem betreuenden MSP privat gehört, wurde ausgelassen.",
         "CONVERSATION_FILE_UNLINKED": "Ein Konversationsanhang, dessen Nachricht nicht in diesem Export enthalten ist, wurde ausgelassen.",
         "CONVERSATION_FILE_UNREADABLE": "Ein Konversationsanhang war nicht lesbar oder überschritt eine Größengrenze.",
+        "PROTECTED_FILES_HELD_BACK": "{{count}} Datei(en) aus benannten Ticket-Konversationen: Das Paket enthält sie, ein Import hält sie jedoch zurück, weil die Konversationen nicht mit übertragen werden.",
         "DOMAIN_NOT_PROVISIONED": "{{entity}}: Diese Installation verfügt nicht über diesen Datensatztyp.",
         "FINANCIAL_HISTORY_UNSUPPORTED": "{{entity}}: Das Format überträgt diese Abrechnungsdatensätze nicht. Sie bleiben im exportierten Arbeitsbereich.",
         "FIELDS_NOT_PROVISIONED": "{{entity}}: Diese Installation speichert einige Angaben dieses Datensatztyps nicht; sie wurden ausgelassen.",
@@ -2892,6 +2893,7 @@
         "ticket_followers": "Ticketbeobachter, Verknüpfungen und Bündel",
         "comment_time": "Verknüpfungen zwischen Ticket-Kommentaren und Zeiteinträgen",
         "ticket_conversations": "Benannte Ticket-Unterhaltungen",
+        "ticket_conversation_files": "Dateien in benannten Ticket-Unterhaltungen",
         "board_rules": "Regeln für Ticketabschluss, Benachrichtigung und Eskalation",
         "canned_responses": "Textbausteine",
         "surveys": "Umfragen und Antworten",
@@ -3852,6 +3854,7 @@
         "package_diagnostics": "Pakethinweise",
         "attachments": "Anhänge",
         "exclusions": "Ausschlüsse",
+        "protected_files": "Dateien aus benannten Konversationen",
         "billing_profiles": "Abrechnungsprofile",
         "invoice_payments": "Rechnungszahlungen",
         "financial_transactions": "Finanztransaktionen",
@@ -4038,6 +4041,7 @@
         "ASSET_CUSTOM_FIELD_REQUIRED_MISSING": "Asset-Datensätze mit fehlenden benutzerdefinierten Pflichtfeldern: {{count}}. Ergänzen Sie diese Felder beim Bearbeiten der Assets.",
         "CATALOG_PRICES_DEFERRED": "Laden Sie die Preise herunter und importieren Sie sie über die Preislisten, um das Gültigkeitsdatum zu prüfen. Dieser Import überspringt Preisänderungen.",
         "ATTACHMENT_FILES_EXCLUDED": "Ticketanhänge sind nicht verfügbar. Laden Sie die Ausschlussliste mit Dateinamen, Größen und Tickets herunter.",
+        "PROTECTED_FILES_HELD_BACK": "Dateien aus benannten Ticket-Konversationen werden zurückgehalten. Ihre Konversationen sind nicht Teil des Pakets, daher werden sie nicht importiert.",
         "AMP_23_REQUIRED": "Diese Tabelle erfordert AMP 2.3.0 oder höher.",
         "AMP_27_REQUIRED": "Diese Tabelle erfordert AMP 2.7.0 oder höher.",
         "AMP_28_REQUIRED": "Diese Tabelle erfordert AMP 2.8.0 oder höher.",
@@ -4046,6 +4050,7 @@
         "AMP_211_REQUIRED": "Diese Tabelle erfordert AMP 2.11.0 oder höher.",
         "AMP_212_REQUIRED": "Diese Tabelle erfordert AMP 2.12.0 oder höher.",
         "AMP_213_REQUIRED": "Diese Tabelle erfordert AMP 2.13.0 oder höher.",
+        "AMP_214_REQUIRED": "Diese Tabelle erfordert AMP 2.14.0 oder höher.",
         "CONTRACT_DATE_INVALID": "Verwenden Sie gültige Vertragsdaten im Format YYYY-MM-DD.",
         "CONTRACT_DATE_ORDER": "Der Vertrag endet vor seinem Beginn.",
         "TIME_ENTRY_DURATION_INVALID": "Die Dauer des Zeiteintrags muss eine ganze Zahl zwischen 0 und 2147483647 Minuten sein.",
@@ -4634,7 +4639,7 @@
       "required": "Eine Rolle muss Zugriff auf mindestens ein Portal haben"
     },
     "actions": {
-      "addRole": "Rolle hinzufügen",
+      "addRole": "Neue Rolle",
       "createRole": "Rolle erstellen"
     },
     "createDialog": {
@@ -5614,7 +5619,7 @@
         "openMenu": "Menü öffnen",
         "setDefault": "Als Standard festlegen"
       },
-      "addPolicy": "Richtlinie hinzufügen",
+      "addPolicy": "Neue Richtlinie",
       "columns": {
         "actions": "Aktionen",
         "description": "Beschreibung",
@@ -5642,7 +5647,7 @@
         "usageTickets_many": "{{count}} Tickets"
       },
       "description": "SLA-Richtlinien verwalten, die Zielwerte für Reaktions- und Lösungszeiten festlegen",
-      "empty": "Keine SLA-Richtlinien gefunden. Klicken Sie auf \"Richtlinie hinzufügen\", um Ihre erste Richtlinie zu erstellen.",
+      "empty": "Keine SLA-Richtlinien gefunden. Klicken Sie auf \"Neue Richtlinie\", um Ihre erste Richtlinie zu erstellen.",
       "errors": {
         "deleteFailed": "Richtlinie konnte nicht gelöscht werden. Versuchen Sie es erneut.",
         "loadFailed": "SLA-Richtlinien konnten nicht geladen werden. Versuchen Sie es erneut.",
@@ -5716,8 +5721,7 @@
         "update": "Aktualisieren",
         "adding": "Wird hinzugefügt...",
         "createDefault": "Standardzeitplan erstellen",
-        "createCustom": "Benutzerdefinierten Zeitplan erstellen",
-        "addSchedule": "Zeitplan hinzufügen",
+        "addSchedule": "Neuer Zeitplan",
         "addHoliday": "Feiertag hinzufügen"
       },
       "fields": {
@@ -5795,7 +5799,7 @@
         "searchPlaceholder": "Asset-Typen suchen…"
       },
       "actions": {
-        "addType": "Asset-Typ hinzufügen",
+        "addType": "Neuer Asset-Typ",
         "edit": "Bearbeiten",
         "delete": "Löschen",
         "cancel": "Abbrechen",
@@ -5955,7 +5959,7 @@
         "hide": "Manuelle Eingabe ausblenden"
       },
       "actions": {
-        "add": "Agenten hinzufügen",
+        "add": "Neuer Agent",
         "change": "Ändern",
         "connectWith": "Mit {{provider}} verbinden",
         "openMenu": "Agentenaktionen öffnen",

@@ -49,8 +49,7 @@
     "title": "Strona klientów",
     "description": "Główna strona zarządzania klientami z wyszukiwaniem, filtrami i widokiem siatki/listy klientów",
     "searchPlaceholder": "Szukaj klientów, notatek, dokumentów i interakcji",
-    "createClient": "Utwórz klienta",
-    "createClientShort": "+ Utwórz klienta",
+    "newClient": "Nowy klient",
     "allClients": "Wszyscy klienci",
     "activeClients": "Aktywni klienci",
     "inactiveClients": "Nieaktywni klienci",
@@ -324,6 +323,7 @@
       "deleteForms": "Grupa zostanie usunięta z tych formularzy zgłoszeń serwisowych:",
       "deleteFormNobody": "{{name}} (nie będzie już nikomu oferowany)",
       "create": "Utwórz grupę",
+      "add": "Dodaj grupę",
       "edit": "Edytuj",
       "delete": "Usuń",
       "save": "Zapisz grupę",
@@ -675,7 +675,7 @@
       "unset": "nie ustawiono"
     },
     "service": {
-      "newTicket": "Nowe zgłoszenie",
+      "newTicket": "Dodaj zgłoszenie",
       "none": "Brak otwartych zgłoszeń.",
       "oldest": "najstarsze otwarte",
       "open": "otwarte zgłoszenia",
@@ -802,7 +802,6 @@
     "title": "Menedżer lokalizacji klientów",
     "listTitle": "Lokalizacje",
     "addLocation": "Dodaj lokalizację",
-    "addNewLocation": "Dodaj nową lokalizację",
     "editLocation": "Edytuj lokalizację",
     "deleteLocation": "Usuń lokalizację",
     "emptyTitle": "Nie ma jeszcze lokalizacji",
@@ -1023,7 +1022,7 @@
     "addError": "Nie udało się dodać umowy do klienta",
     "deactivateError": "Nie udało się dezaktywować umowy",
     "updateError": "Nie udało się zaktualizować umowy",
-    "createContract": "Utwórz umowę",
+    "createContract": "Dodaj umowę",
     "quickAdd": "Szybkie dodawanie",
     "billingProfile": "Profil rozliczeniowy",
     "billingProfileUnassigned": "Nieprzypisany",
@@ -1327,7 +1326,7 @@
   "clientTaxRates": {
     "title": "Domyślna stawka podatku klienta",
     "assignDefaultRate": "Przypisz stawkę domyślną",
-    "createNewRate": "Utwórz nową stawkę podatku",
+    "createNewRate": "Nowa stawka podatku",
     "selectAssign": "Wybierz stawkę podatku do przypisania",
     "selectChange": "Wybierz opcję Nowa stawka domyślna",
     "description": "Opis:",
@@ -1506,7 +1505,6 @@
   },
   "contractLines": {
     "title": "Pozycje umowy",
-    "addNewPlan": "Dodaj nowy plan",
     "plan": "Plan usługi",
     "category": "Kategoria",
     "startDate": "Data rozpoczęcia",
@@ -1524,7 +1522,7 @@
   },
   "serviceCatalog": {
     "title": "Katalog usług",
-    "addNewService": "Dodaj nową usługę",
+    "addNewService": "Nowa usługa",
     "serviceName": "Nazwa usługi",
     "category": "Kategoria",
     "defaultRate": "Stawka domyślna",
@@ -1913,6 +1911,7 @@
     },
     "feed": {
       "addInteraction": "Dodaj interakcję",
+      "newInteraction": "Nowa interakcja",
       "allTypes": "Wszystkie typy",
       "applyFilters": "Zastosuj filtry",
       "endDate": "Data zakończenia",
@@ -2098,6 +2097,7 @@
       },
       "groups": {
         "newGroup": "Nowa grupa",
+        "addGroup": "Dodaj grupę",
         "drawerTitle": "Grupa zasobów",
         "name": "Nazwa",
         "kind": "Rodzaj",

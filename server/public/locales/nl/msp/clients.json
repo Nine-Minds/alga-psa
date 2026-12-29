@@ -49,8 +49,7 @@
     "title": "Klantenpagina",
     "description": "Hoofdbeheerpagina voor klanten met zoeken, filters en klantenraster/lijstweergave",
     "searchPlaceholder": "Zoek klanten, notities, documenten en interacties",
-    "createClient": "Klant aanmaken",
-    "createClientShort": "+ Klant aanmaken",
+    "newClient": "Nieuwe klant",
     "allClients": "Alle klanten",
     "activeClients": "Actieve klanten",
     "inactiveClients": "Inactieve klanten",
@@ -298,6 +297,7 @@
       "deleteForms": "De groep wordt verwijderd uit deze serviceaanvraagformulieren:",
       "deleteFormNobody": "{{name}} (wordt aan niemand meer aangeboden)",
       "create": "Groep aanmaken",
+      "add": "Groep toevoegen",
       "edit": "Bewerken",
       "delete": "Verwijderen",
       "save": "Groep opslaan",
@@ -621,7 +621,7 @@
       "unset": "niet ingesteld"
     },
     "service": {
-      "newTicket": "Nieuw ticket",
+      "newTicket": "Ticket toevoegen",
       "none": "Geen open tickets.",
       "oldest": "oudste open",
       "open": "openstaande tickets",
@@ -744,7 +744,6 @@
     "title": "Klantlocatiemanager",
     "listTitle": "Locaties",
     "addLocation": "Locatie toevoegen",
-    "addNewLocation": "Nieuwe locatie toevoegen",
     "editLocation": "Locatie bewerken",
     "deleteLocation": "Locatie verwijderen",
     "emptyTitle": "Nog geen locaties",
@@ -965,7 +964,7 @@
     "addError": "Kan contract niet toevoegen aan klant",
     "deactivateError": "Kan het contract niet deactiveren",
     "updateError": "Kan contract niet updaten",
-    "createContract": "Contract aanmaken",
+    "createContract": "Contract toevoegen",
     "quickAdd": "Snel toevoegen",
     "billingProfile": "Facturatieprofiel",
     "billingProfileUnassigned": "Niet toegewezen",
@@ -1267,7 +1266,7 @@
   "clientTaxRates": {
     "title": "Standaard belastingtarief voor klanten",
     "assignDefaultRate": "Wijs standaardtarief toe",
-    "createNewRate": "Nieuw belastingtarief maken",
+    "createNewRate": "Nieuw belastingtarief",
     "selectAssign": "Selecteer het belastingtarief dat u wilt toewijzen",
     "selectChange": "Selecteer nieuw standaardtarief",
     "description": "Beschrijving:",
@@ -1455,7 +1454,6 @@
   },
   "contractLines": {
     "title": "Contractregels",
-    "addNewPlan": "Nieuw abonnement toevoegen",
     "plan": "Plan",
     "category": "Categorie",
     "startDate": "Startdatum",
@@ -1473,7 +1471,7 @@
   },
   "serviceCatalog": {
     "title": "Servicecatalogus",
-    "addNewService": "Nieuwe dienst toevoegen",
+    "addNewService": "Nieuwe dienst",
     "serviceName": "Dienstnaam",
     "category": "Categorie",
     "defaultRate": "Standaardtarief",
@@ -1901,6 +1899,7 @@
     },
     "feed": {
       "addInteraction": "Interactie toevoegen",
+      "newInteraction": "Nieuwe interactie",
       "allTypes": "Alle typen",
       "applyFilters": "Filters toepassen",
       "endDate": "Einddatum",
@@ -2086,6 +2085,7 @@
       },
       "groups": {
         "newGroup": "Nieuwe groep",
+        "addGroup": "Groep toevoegen",
         "drawerTitle": "Assetgroep",
         "name": "Naam",
         "kind": "Soort",

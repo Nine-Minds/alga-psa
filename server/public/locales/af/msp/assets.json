@@ -83,7 +83,7 @@
     },
     "actions": {
       "createAsset": {
-        "label": "Skep bate",
+        "label": "Nuwe bate",
         "description": "Maak die kitsvorm oop om ’n nuwe bate te registreer"
       },
       "refreshData": {
@@ -143,7 +143,7 @@
       "openActionsForAsset": "Maak aksies vir bate {{name}} oop",
       "viewDetails": "Bekyk besonderhede",
       "editAsset": "Wysig bate",
-      "createTicket": "Skep ondersteuningskaartjie",
+      "createTicket": "Voeg ondersteuningskaartjie by",
       "refreshData": "Verfris data",
       "fullAdd": "Maak volledige vorm oop"
     },
@@ -508,7 +508,7 @@
     "description": "Kopstuk vir batebesonderhede met identifiserende inligting, kentekens en verfrisaksies",
     "assetTag": "Bate-etiket: {{tag}}",
     "actions": {
-      "createTicket": "Skep ondersteuningskaartjie",
+      "createTicket": "Voeg ondersteuningskaartjie by",
       "menu": "Aksies",
       "refreshing": "Verfris tans...",
       "refreshData": "Verfris data",
@@ -682,7 +682,7 @@
     "actions": {
       "viewClient": "Bekyk kliënt",
       "manageClientLocations": "Bestuur kliëntliggings",
-      "createVendor": "Skep verskaffer",
+      "createVendor": "Nuwe verskaffer",
       "clearHolder": "Verwyder houer"
     },
     "alerts": {
@@ -1038,7 +1038,7 @@
     },
     "defaultTitle": "Probleem met {{name}}",
     "actions": {
-      "open": "Skep ondersteuningskaartjie",
+      "open": "Voeg ondersteuningskaartjie by",
       "create": "Skep ondersteuningskaartjie",
       "creating": "Skep tans..."
     },
@@ -1090,7 +1090,7 @@
     "title": "Voeg bate vinnig by",
     "description": "Kitsvorm met die noodsaaklike velde om ’n nuwe baterekord by te voeg",
     "actions": {
-      "addAsset": "Voeg bate by",
+      "addAsset": "Nuwe bate",
       "creating": "Skep tans...",
       "createAsset": "Skep bate"
     },
@@ -1569,7 +1569,7 @@
       "skip": "Slaan oor",
       "skipTooltip": "Gee ’n rede om hierdie beurt oor te slaan. Die plan gaan dan voort na die volgende beurt.",
       "complete": "Voltooi onderhoud",
-      "createTicket": "Skep ondersteuningskaartjie",
+      "createTicket": "Voeg ondersteuningskaartjie by",
       "openTicket": "Maak ondersteuningskaartjie oop ↗",
       "pausePlan": "Onderbreek plan"
     },
@@ -1773,7 +1773,7 @@
     "title": "Diensgeskiedenis",
     "description": "Diensgeskiedenisoortjie met ’n opsomming van onderhoud en aktiwiteit op die bate se ondersteuningskaartjies",
     "actions": {
-      "createTicket": "Skep ondersteuningskaartjie"
+      "createTicket": "Voeg ondersteuningskaartjie by"
     },
     "table": {
       "ticketId": "Ondersteuningskaartjie-ID",
@@ -2235,7 +2235,7 @@
       "kind": "Lewensiklus"
     },
     "actions": {
-      "add": "Voeg status by",
+      "add": "Nuwe status",
       "rename": "Hernoem",
       "archive": "Argiveer",
       "openMenu": "Maak kieslys oop",
@@ -2598,7 +2598,7 @@
       "empty": "Geen bates in hierdie aansig nie.",
       "markPresent": "Merk as aanwesig",
       "undoMark": "Maak ongedaan",
-      "createTicket": "Skep ondersteuningskaartjie",
+      "createTicket": "Voeg ondersteuningskaartjie by",
       "ticketTitle": "Vermis tydens vestigingsoudit: {{asset}}",
       "ticketDescription": "Nie gevind tydens die vestigingsoudit wat op {{date}} begin het nie."
     },
@@ -2911,7 +2911,7 @@
       "expiringSoon": "Verval binnekort"
     },
     "actions": {
-      "create": "Skep lisensie",
+      "create": "Nuwe lisensie",
       "edit": "Wysig",
       "delete": "Skrap",
       "cancel": "Kanselleer",

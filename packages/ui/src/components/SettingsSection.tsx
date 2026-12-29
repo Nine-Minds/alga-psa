@@ -92,7 +92,7 @@ export function SettingsSection({
     <Card id={id} className={cn('@container p-card', tone === 'danger' && 'border-destructive/50', className)}>
       <div className={cn('grid grid-cols-[minmax(0,1fr)] items-start gap-y-card-head', open && !wide && TWO_COLUMNS)}>
         {actions ? (
-          <div className="flex flex-wrap items-start justify-between gap-toolbar">
+          <div className="flex flex-wrap items-start justify-between gap-toolbar" data-action-row>
             {/* The basis keeps a long description from pushing the actions to the next line. */}
             <div className="min-w-0 flex-[1_1_12rem]">{heading}</div>
             <div className="flex flex-wrap items-center gap-toolbar">{actions}</div>
