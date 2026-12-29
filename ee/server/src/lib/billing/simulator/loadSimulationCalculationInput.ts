@@ -424,7 +424,9 @@ function simulateLineDiagnostics(
   }
 
   for (const service of uniqueProductServices(line.services)) {
-    if (hasRecurringQuantityPrice(service)) continue;
+    // Saved revisions can price a product per period; the charge source reports
+    // the periods they leave unpriced.
+    if (hasRecurringQuantityPrice(service) || service.unit_pricing) continue;
     const chargeType = service.is_license ? "license" : "product";
     diagnostics.push({
       severity: "warning",

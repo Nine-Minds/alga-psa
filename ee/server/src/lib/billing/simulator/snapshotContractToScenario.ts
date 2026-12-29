@@ -24,6 +24,7 @@ import type {
   ScenarioPoolRef,
   ScenarioPrepaidBlockConfig,
 } from "@alga-psa/types";
+import { loadScenarioUnitPricing } from "./loadScenarioUnitPricing";
 import { toCalendarDateString, toISODate, toPlainDate } from "@alga-psa/core";
 import { tenantDb } from "@alga-psa/db";
 import { resolveCadenceOwner } from "@alga-psa/shared/billingClients/recurringTiming";
@@ -587,6 +588,14 @@ export async function snapshotContractToScenario(
       contract,
       currencyCode,
     );
+
+  if (!isTemplate) {
+    await loadScenarioUnitPricing(knex, tenant, {
+      lines,
+      clientContractId: params.clientContractId,
+      contractStartDate,
+    });
+  }
 
   const assumptions: Record<string, ScenarioAssumption> = {};
   for (const line of lines) {

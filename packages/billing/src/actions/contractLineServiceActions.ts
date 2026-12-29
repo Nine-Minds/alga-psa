@@ -12,6 +12,7 @@ import { IService } from '@alga-psa/types';
 import { v4 as uuidv4 } from 'uuid';
 import { ContractLineServiceConfigurationService } from '../services/contractLineServiceConfigurationService';
 import * as planServiceConfigActions from './contractLineServiceConfigurationActions';
+import { resolveUnitPricingViewDate } from '../lib/billing/seatRevisions';
 import { Knex } from 'knex';
 import {
   TEMPLATE_RATE_TIERS_UNSUPPORTED,
@@ -467,6 +468,8 @@ export const getContractLineServicesWithConfigurations = withAuth(async (
   { tenant },
   contractLineId: string,
   mode: 'auto' | 'live' = 'auto',
+  /** Read effective-dated pricing as of this calendar date; defaults to today (UTC). */
+  effectiveDate?: string,
 ): Promise<ContractLineServiceWithConfiguration[] | ContractLineServiceActionError> => {
   try {
     if (!await hasPermission(user, 'billing', 'read')) {
@@ -538,6 +541,10 @@ export const getContractLineServicesWithConfigurations = withAuth(async (
       return results;
     }
 
+  const pricingDate = effectiveDate
+    ? await resolveUnitPricingViewDate({ trx, tenant, contractLineId, asOf: effectiveDate })
+    : undefined;
+
   // Get all configurations for the plan
   const configurations = await planServiceConfigActions.getConfigurationsForPlan(contractLineId);
   if (isReturnedActionError(configurations)) {
@@ -592,7 +599,7 @@ export const getContractLineServicesWithConfigurations = withAuth(async (
       continue;
     }
 
-    const configDetails = await planServiceConfigActions.getConfigurationWithDetails(configToUse.config_id);
+    const configDetails = await planServiceConfigActions.getConfigurationWithDetails(configToUse.config_id, pricingDate);
     if (isReturnedActionError(configDetails)) {
       return configDetails;
     }
@@ -608,7 +615,7 @@ export const getContractLineServicesWithConfigurations = withAuth(async (
     // Fetch bucket config details if it exists
     let bucketConfigDetails: IContractLineServiceBucketConfig | null = null;
     if (bucketConfigRecord) {
-      const bucketDetails = await planServiceConfigActions.getConfigurationWithDetails(bucketConfigRecord.config_id);
+      const bucketDetails = await planServiceConfigActions.getConfigurationWithDetails(bucketConfigRecord.config_id, pricingDate);
       if (isReturnedActionError(bucketDetails)) {
         return bucketDetails;
       }

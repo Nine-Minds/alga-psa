@@ -43,6 +43,7 @@ import {
 import { isContractLineConflict } from '../../../lib/billing/contractLineConflict';
 import {
   parseProductRateInput,
+  parseRateInput,
   rateInputValue,
   resolveInitialRecurringProductRate,
 } from '../../../lib/billing/contractLineRateInput';
@@ -113,6 +114,12 @@ import { hasRecurringMemberRate, resolveRecurringMemberRate } from '../../../lib
 import { productUnitMarginCents } from '../../../lib/productUnitMargin';
 import { hourlyMinutesOrNull, resolveLineHourlyMinutes } from '../../../lib/billing/compute/hourlyTerms';
 import { ArrearsFirstInvoiceHint } from './ArrearsFirstInvoiceHint';
+
+/** The later of today (UTC) and the given calendar date. */
+function laterOfTodayAnd(date: string | null): string {
+  const today = new Date().toISOString().slice(0, 10);
+  return date && date > today ? date : today;
+}
 
 interface ContractLinesProps {
   contract: IContract;
@@ -588,7 +595,9 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
       const isTemplate = contract.is_template;
       const services = isTemplate
         ? await getTemplateLineServicesWithConfigurations(contractLineId)
-        : await getContractLineServicesWithConfigurations(contractLineId, 'live');
+        // Saved unit pricing is effective-dated: a contract that has not started
+        // yet is read as of its start, not as of today.
+        : await getContractLineServicesWithConfigurations(contractLineId, 'live', laterOfTodayAnd(startDate));
       if (isReturnedActionError(services)) {
         setError(getErrorMessage(services));
         return [];
@@ -1277,9 +1286,14 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
     const lookup = productCatalogRates[serviceConfig.service.service_id];
     // Exactly the engine's inputs (computeRecurringQuantityCharges): the fixed config's
     // base_rate is not one of them — the engine never reads it for a product member.
+    // A saved override or "use catalog" choice lives in the effective unit-pricing
+    // revision; the configuration columns below only describe the baseline.
+    const pricePolicy = serviceConfig.typeConfig?.price_policy;
     const member = {
-      configuration_custom_rate: serviceConfig.configuration.custom_rate,
-      service_line_custom_rate: serviceConfig.service_line_custom_rate,
+      configuration_custom_rate: pricePolicy
+        ? resolveInitialRecurringProductRate(serviceConfig)
+        : serviceConfig.configuration.custom_rate,
+      service_line_custom_rate: pricePolicy === 'catalog' ? null : serviceConfig.service_line_custom_rate,
       price_rate: lookup?.currency_rate,
       default_rate: lookup?.default_rate,
     };
@@ -2450,59 +2464,40 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                                                     ? rateInputValue(productCatalogCurrencyRate)
                                                     : undefined
                                                 }
+                                                // Raw text while typing: formatting the parsed cents on
+                                                // every keystroke rewrites what the user is entering.
                                                 value={
-                                                  serviceConfig.configuration.configuration_type === 'Hourly'
-                                                    ? rateInputValue(editData.hourly_rate)
-                                                    : isRecurringProduct
-                                                      ? (configId in rateInputDrafts ? rateInputDrafts[configId] : rateInputValue(editData.base_rate))
-                                                      : rateInputValue(editData.base_rate)
+                                                  rateInputDrafts[configId] ?? rateInputValue(
+                                                    serviceConfig.configuration.configuration_type === 'Hourly'
+                                                      ? editData.hourly_rate
+                                                      : editData.base_rate,
+                                                  )
                                                 }
                                                 onChange={(e) => {
+                                                  const raw = e.target.value;
+                                                  let patch: Record<string, number | null | undefined>;
                                                   if (isRecurringProduct) {
-                                                    const raw = e.target.value;
                                                     const cents = parseProductRateInput(raw);
-                                                    setRateInputDrafts((prev) => ({ ...prev, [configId]: raw }));
-                                                    setEditServiceConfigs((prev) => ({
-                                                      ...prev,
-                                                      [configId]: {
-                                                        ...(prev[configId] ?? editData),
-                                                        base_rate: cents,
-                                                        custom_rate: cents,
-                                                      },
-                                                    }));
-                                                    return;
-                                                  }
-                                                  const cents = e.target.value ? Math.round(parseFloat(e.target.value) * 100) : undefined;
-                                                  if (serviceConfig.configuration.configuration_type === 'Hourly') {
-                                                    setEditServiceConfigs({
-                                                      ...editServiceConfigs,
-                                                      [configId]: {
-                                                        ...editData,
-                                                        hourly_rate: cents
-                                                      }
-                                                    });
+                                                    patch = { base_rate: cents, custom_rate: cents };
+                                                  } else if (serviceConfig.configuration.configuration_type === 'Hourly') {
+                                                    patch = { hourly_rate: parseRateInput(raw) };
                                                   } else {
-                                                    setEditServiceConfigs({
-                                                      ...editServiceConfigs,
-                                                      [configId]: {
-                                                        ...editData,
-                                                        base_rate: cents
-                                                      }
-                                                    });
+                                                    patch = { base_rate: parseRateInput(raw) };
                                                   }
+                                                  setRateInputDrafts((prev) => ({ ...prev, [configId]: raw }));
+                                                  setEditServiceConfigs((prev) => ({
+                                                    ...prev,
+                                                    [configId]: { ...(prev[configId] ?? editData), ...patch },
+                                                  }));
                                                 }}
-                                                onBlur={
-                                                  isRecurringProduct
-                                                    ? () => {
-                                                        setRateInputDrafts((prev) => {
-                                                          if (!(configId in prev)) return prev;
-                                                          const next = { ...prev };
-                                                          delete next[configId];
-                                                          return next;
-                                                        });
-                                                      }
-                                                    : undefined
-                                                }
+                                                onBlur={() => {
+                                                  setRateInputDrafts((prev) => {
+                                                    if (!(configId in prev)) return prev;
+                                                    const next = { ...prev };
+                                                    delete next[configId];
+                                                    return next;
+                                                  });
+                                                }}
                                                 onWheel={(e) => (e.target as HTMLInputElement).blur()}
                                               />
                                               {isRecurringProduct && contract.currency_code ? (

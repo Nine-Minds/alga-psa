@@ -61,3 +61,13 @@ export function resolveInitialRecurringProductRate(serviceConfig: {
     null
   );
 }
+
+/**
+ * Parse a non-product rate input (unit, hourly, usage, share) into minor units.
+ * Empty or unparseable text -> `undefined` (no rate entered). Negative values
+ * pass through so the save action can refuse them.
+ */
+export function parseRateInput(raw: string): number | undefined {
+  const parsed = Number.parseFloat(raw);
+  return Number.isFinite(parsed) ? Math.round(parsed * 100) : undefined;
+}

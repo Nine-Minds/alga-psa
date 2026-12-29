@@ -256,6 +256,37 @@ export async function resolveNextUnbilledSeatBoundary(params: {
   return toBoundaryDay(nextUnbilled.service_period_start);
 }
 
+/**
+ * The date saved unit pricing should be read at for display. Normally `asOf`.
+ * A line that has never billed can have its first service period start after
+ * `asOf` (a later client billing cycle or line start date); the save writes its
+ * revision there, and no earlier rate will ever bill, so read at that boundary.
+ * A line with billed history keeps `asOf`: a scheduled rate is not yet current.
+ */
+export async function resolveUnitPricingViewDate(params: {
+  trx: Knex.Transaction;
+  tenant: string;
+  contractLineId: string;
+  asOf: string;
+}): Promise<string> {
+  const { trx, tenant, contractLineId, asOf } = params;
+  const laterRevision = await tenantScopedTable(trx, tenant, 'contract_line_unit_pricing_revisions')
+    .where({ contract_line_id: contractLineId })
+    .where('effective_period_start', '>', asOf)
+    .first('revision_id');
+  if (!laterRevision) return asOf;
+
+  const billedPeriod = await whereSeatPeriodProtected(
+    tenantScopedTable(trx, tenant, 'recurring_service_periods')
+      .where({ obligation_id: contractLineId }),
+    '',
+  ).first('record_id');
+  if (billedPeriod) return asOf;
+
+  const firstBoundary = await resolveNextUnbilledSeatBoundary({ trx, tenant, contractLineId });
+  return firstBoundary && firstBoundary > asOf ? firstBoundary : asOf;
+}
+
 async function hasMultipleActiveAssignments(
   trx: Knex.Transaction,
   tenant: string,
