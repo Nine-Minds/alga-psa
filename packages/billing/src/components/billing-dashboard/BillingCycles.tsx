@@ -303,6 +303,7 @@ const BillingCycles: React.FC = () => {
     {
       title: t('billingCycles.columns.client', { defaultValue: 'Client' }),
       dataIndex: 'client_name',
+      kind: 'person',
       render: (value, record) => <ClientNameCell clientName={value as string | null | undefined} clientId={record.client_id} logoUrl={record.logoUrl ?? null} />,
     },
     {

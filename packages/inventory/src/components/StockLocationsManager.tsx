@@ -306,6 +306,7 @@ export function StockLocationsManager({
     {
       title: t('common.name', 'Name'),
       dataIndex: 'name',
+      kind: 'name',
       // The row's identity — give it weight so it out-ranks the data beside it (matches siblings).
       // The single default is marked here as a badge rather than burning a near-empty column on it,
       // and the address (where to drive) sits beneath as a muted second line when present.

@@ -389,6 +389,7 @@ export function LoanersManager({
     {
       title: t('loaners.columns.serial', 'Serial'),
       dataIndex: 'serial_number',
+      kind: 'identifier',
       render: (_: any, rec: LoanerOutRow) => (
         <div className="leading-tight">
           <div>

@@ -407,7 +407,8 @@ for every table, never on one screen.
 
 - **Without a kind** a column is `text`, except the ids `selection`, `checkbox` and `select`, `actions`
   and `action`, `tags`, and `title` (a `name`), and a last column of row actions known by its title.
-  Declare badges, dates and amounts: as `text` they narrow to 96 before a column hides.
+  Declare badges, dates, amounts and the column that names the row: as `text` they narrow to 96 before
+  a column hides.
   Other field names are not read: `client_id` is a name in one table and the row menu in another.
 - **Spare room** goes only to the kinds with a share, up to their widest. **The table ends there**: on a
   wide screen the card may be wider than its rows. Do not stretch a column to fill it.

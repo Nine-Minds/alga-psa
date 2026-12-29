@@ -119,6 +119,7 @@ export function PostsQueue({
     {
       title: t('marketing.posts.columns.content', 'Content'),
       dataIndex: 'content_title',
+      kind: 'name',
       render: (value: string) => (
         <span className="font-medium text-[rgb(var(--color-text-800))]">{value}</span>
       ),

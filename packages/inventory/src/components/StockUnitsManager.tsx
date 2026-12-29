@@ -556,6 +556,7 @@ export function StockUnitsManager({
     {
       title: t('stockUnits.columns.serialNumber', 'Serial number'),
       dataIndex: 'serial_number',
+      kind: 'identifier',
       render: (value: string | null | undefined) =>
         value ? <span className="font-mono">{value}</span> : emptyCell,
     },
@@ -569,6 +570,7 @@ export function StockUnitsManager({
     {
       title: t('stockUnits.columns.macAddress', 'MAC address'),
       dataIndex: 'mac_address',
+      kind: 'identifier',
       keep: 7,
       render: (value: string | null | undefined) => {
         const mac = fmtMac(value);

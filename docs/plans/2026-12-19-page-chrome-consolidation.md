@@ -1129,8 +1129,10 @@ longest one. In px:
 
 - The room is empty in the shorter languages. With 1118 px for the table (a list page has 1158 in a
   1440 px window) no table shows fewer columns than before this card, except
-  `ServicePrincipalsSettingsTab`, which hides "Created by". With 790 px `PostsQueue` shows 3 columns (5 before), and `TransfersManager`,
-  `EntraClientsTab` and `ServicePrincipalsSettingsTab` one fewer.
+  `ServicePrincipalsSettingsTab`, which hides "Created by", and `PostsQueue`, which hides Campaign. With
+  790 px `PostsQueue` shows 2 columns (5 before), `CreditsTable` 3 (5 before), and
+  `TransfersManager`, `EntraClientsTab`, `ServicePrincipalsSettingsTab`, `StockUnitsManager`,
+  `StockLocationsManager`, `VendorsManager` and the lapsed renewals one fewer.
 - These lost a px width that cut their one button and are now measured: `ContractDetail` (Preview),
   `EntraDiagnosticsDialog`, `WorkflowRunDetailsPanel` (steps), `TeamDetails`, `InboundQuarantineQueue`,
   `RoleManagement` and the inbound webhook deliveries.
@@ -1181,6 +1183,16 @@ content and hide in their order; the text columns narrow as before.
 - `Projects` declares the kind of every column and no width. At 1440 px it shows 8 columns; Created and
   Contact are hidden. The name has 260 px, and numbers, statuses and dates are whole. A status that is
   too long ends in "…".
+- The column that names the row has a kind too in the lists with wide row buttons. As short text it was
+  cut beside a nearly empty actions column: on stock units at 1440 px four serial numbers read
+  "SN-YEA-…". Serial numbers (stock units, loaners) are an `identifier`; the client of billing cycles
+  and lapsed renewals, which has a logo, is a `person`; a stock location, a vendor, a post and the
+  client of a credit are a `name`. A name keeps 220 px, so other columns hide sooner: stock units hides
+  Warranty expires at 1440 px. By calculation, with long values: posts hide Campaign at 1440 px, and
+  also Channel and Scheduled at 1280; at 1280 vendors hide Payment terms, credits the description and
+  stock locations the type. `TransfersManager` stays as it is: From and To name the row together.
+- The checkbox column of `DraftsTab` is a `selection`. In its 50 px the place kept for the sort arrow left
+  a third of the header's checkbox.
 - Right-aligned groups in a cell that is too narrow lose their end, not their beginning, on every table.
 - Tag cells are measured with their chips and buttons: `TagManager` shows new tags and passed permissions
   in the render that brings them, and `ClientsList` and `Projects` pass `cellsLoading` until both are there.
@@ -1237,7 +1249,7 @@ English word any more.
 | `ErroredSyncOpsDialog` | Item | Export batch, When, Operation, Error | — | no |
 | `AutomaticInvoices` (ready) | Checkbox, Client / group | Service period, Amount, Status | — | yes |
 | `AutomaticInvoices` (history) | Client | Cadence source, Assignment scope, Invoice window, Service period, Invoice | marked | some |
-| `BillingCycles` | Client | Contract, Anchor, Current billing cycle | marked | no |
+| `BillingCycles` | Client | Contract, Anchor, Current billing cycle | marked | some |
 | `ContractLines` (contractLine) | Contract line name | Is custom, Billing frequency, Contract line type | marked | no |
 | `ContractLines` (planService) | Service name | Unit of measure, Custom rate, Quantity | id | no |
 | `CreditApplicationUI` | Amount available, Select | Created, Expiration | marked | no |

@@ -79,6 +79,7 @@ function createColumns(
     {
       title: t('columns.client', { defaultValue: 'Client' }),
       dataIndex: 'client_name',
+      kind: 'name',
       render: (value: string | undefined) => value || t('status.na', { defaultValue: 'N/A' }),
     },
     {

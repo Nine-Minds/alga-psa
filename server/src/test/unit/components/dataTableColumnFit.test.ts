@@ -530,4 +530,28 @@ describe('hide order of the proof screens', () => {
     expect(visibleColumnIds).toEqual(['select', 'title', 'status', 'amount']);
     expect(widths.amount).toBeGreaterThanOrEqual(150);
   });
+
+  // Same order, kinds, marks and minimum as StockUnitsManager.
+  const stockUnits: ColumnDefinition<any>[] = [
+    ...build([
+      ['serial_number', 'Serial number', 'identifier', undefined],
+      ['product_name', 'Product', undefined, 1],
+      ['mac_address', 'MAC address', 'identifier', 7],
+      ['status', 'Status', 'status', 2],
+      ['location_id', 'Location', undefined, 3],
+      ['client_id', 'Client', undefined, 4],
+      ['warranty_expires_at', 'Warranty expires', 'date', 5],
+      ['unit_cost', 'Unit cost', 'number', 6],
+    ]),
+    { dataIndex: 'unit_id', title: 'Actions', render: () => null, keep: 'always', minWidth: '500px' },
+  ];
+
+  it.each([1126, 966, 790])('stock units: the serial number is whole beside wide row buttons at %ipx', (width) => {
+    // Browser measurements; the widest serial needs 126 px.
+    const { widths, visibleColumnIds } = computeColumnFit(stockUnits, width, getColumnLayout(stockUnits, width), {
+      measured: { serial_number: 126, product_name: 240, status: 86, location_id: 168, client_id: 180 },
+    });
+    expect(widths.serial_number).toBe(126);
+    expect(visibleColumnIds).toEqual(expect.arrayContaining(['serial_number', 'product_name', 'unit_id']));
+  });
 });

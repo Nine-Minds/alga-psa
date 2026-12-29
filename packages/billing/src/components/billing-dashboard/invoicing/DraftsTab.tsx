@@ -460,9 +460,8 @@ const DraftsTab: React.FC<DraftsTabProps> = ({
         </div>
       ),
       dataIndex: 'invoice_id',
+      kind: 'selection',
       keep: 'always',
-      width: '50px',
-      minWidth: '50px',
       render: (_, record) => (
         <div className="flex items-center" onClick={(e) => e.stopPropagation()}>
           <Checkbox
