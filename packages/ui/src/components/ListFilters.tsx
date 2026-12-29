@@ -175,6 +175,13 @@ export interface ListDateRange {
   to: string;
 }
 
+/** A usual period, offered as a button above the two days, e.g. "Last 7 days". */
+export interface ListDatePreset {
+  key: string;
+  label: string;
+  range: () => ListDateRange;
+}
+
 const NO_DATES: ListDateRange = { from: '', to: '' };
 
 /** The ends of a range: days, or points in time. */
@@ -194,7 +201,11 @@ const TIMES: Omit<typeof DAYS, 'format'> & { format: Intl.DateTimeFormatOptions 
   format: { dateStyle: 'medium', timeStyle: 'short' },
 };
 
-function DateRangeFilterControl({ id, name, value, onChange, time }: ListFilterControlProps<ListDateRange> & { time: boolean }) {
+function DateRangeFilterControl({ id, name, value, onChange, time, presets }: ListFilterControlProps<ListDateRange> & {
+  time: boolean;
+  presets?: readonly ListDatePreset[];
+}) {
+  const [open, setOpen] = React.useState(false);
   const { t } = useTranslation('common');
   const { formatDate } = useFormatters();
   const { toDate, toText } = time ? TIMES : DAYS;
@@ -203,7 +214,7 @@ function DateRangeFilterControl({ id, name, value, onChange, time }: ListFilterC
   const fromLabel = t('form.fromDate', { defaultValue: 'From date' });
   const toLabel = t('form.toDate', { defaultValue: 'To date' });
   return (
-    <Popover>
+    <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button id={id} variant="outline" className="w-full justify-between gap-2 px-3" title={text ? `${name}: ${text}` : undefined}>
           <span className="min-w-0 truncate">{text || name}</span>
@@ -211,6 +222,24 @@ function DateRangeFilterControl({ id, name, value, onChange, time }: ListFilterC
         </Button>
       </PopoverTrigger>
       <PopoverContent align="start" className={cn('space-y-toolbar', time ? 'w-80' : 'w-64')} aria-label={name}>
+        {presets && (
+          <div className="flex flex-wrap gap-toolbar">
+            {presets.map((preset) => (
+              <Button
+                key={preset.key}
+                id={`${id}-${preset.key}`}
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  onChange(preset.range());
+                  setOpen(false);
+                }}
+              >
+                {preset.label}
+              </Button>
+            ))}
+          </div>
+        )}
         {/* The placeholder of a field with a time is the shape of a date, so its name stands above it. */}
         {time && <Label htmlFor={`${id}-from`}>{fromLabel}</Label>}
         <Picker
@@ -246,13 +275,14 @@ function rangeText({ from, to }: ListDateRange, formatDate: ListFilterText['form
 
 /**
  * A period: two days, either of which may stay open. One control and one name for both. With `time`
- * the ends are points in time.
+ * the ends are points in time. `presets` are periods to choose with one click.
  */
-export function dateRangeFilter<const K extends string>({ key, name, defaultValue = NO_DATES, time = false }: {
+export function dateRangeFilter<const K extends string>({ key, name, defaultValue = NO_DATES, time = false, presets }: {
   key: K;
   name: string;
   defaultValue?: ListDateRange;
   time?: boolean;
+  presets?: readonly ListDatePreset[];
 }): ListFilter<K, ListDateRange> {
   const { param } = time ? TIMES : DAYS;
   return {
@@ -266,11 +296,14 @@ export function dateRangeFilter<const K extends string>({ key, name, defaultValu
     defaultValue,
     valueText: (value, { formatDate }) => rangeText(value, formatDate, time),
     texts: [name, '00 000 0000 – 00 000 0000'],
-    render: (control) => <DateRangeFilterControl {...control} time={time} />,
+    render: (control) => <DateRangeFilterControl {...control} time={time} presets={presets} />,
   };
 }
 
-function TextFilterControl({ id, name, value, onChange, resetCount }: ListFilterControlProps<string>) {
+function TextFilterControl({ id, name, value, onChange, resetCount, number, placeholder = name }: ListFilterControlProps<string> & {
+  number?: boolean;
+  placeholder?: string;
+}) {
   const { draft, setDraft, flush } = useDebouncedSearchField(value, onChange);
 
   // Reset clears text that is still waiting. `value` does not change then, so it cannot tell.
@@ -288,27 +321,38 @@ function TextFilterControl({ id, name, value, onChange, resetCount }: ListFilter
   return (
     <Input
       id={id}
-      placeholder={name}
+      type={number ? 'number' : 'text'}
+      placeholder={placeholder}
       aria-label={name}
       value={draft}
       onChange={(event) => setDraft(event.target.value)}
       onKeyDown={(event) => { if (event.key === 'Enter') flush(); }}
       onBlur={flush}
+      // Scrolling the page must not change a number that has the focus.
+      onWheel={number ? (event) => event.currentTarget.blur() : undefined}
       className="w-full min-w-0"
     />
   );
 }
 
-/** A second text to look for, beside the search field. It applies as you type, like the search. */
-export function textFilter<const K extends string>({ key, name }: { key: K; name: string }): ListFilter<K, string> {
+/**
+ * A second text to look for, beside the search field. It applies as you type, like the search.
+ * `placeholder` may say what an empty field means, where that is not "anything".
+ */
+export function textFilter<const K extends string>({ key, name, number, placeholder }: {
+  key: K;
+  name: string;
+  number?: boolean;
+  placeholder?: string;
+}): ListFilter<K, string> {
   return {
     ...textParam,
     key,
     name,
     defaultValue: '',
     valueText: (value) => value,
-    texts: [name],
-    render: (control) => <TextFilterControl {...control} />,
+    texts: [placeholder ?? name],
+    render: (control) => <TextFilterControl {...control} number={number} placeholder={placeholder} />,
   };
 }
 

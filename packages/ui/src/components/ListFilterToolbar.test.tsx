@@ -331,6 +331,24 @@ describe('filter controls', () => {
     expect(filter.onChange).toHaveBeenLastCalledWith({ from: '2026-01-05', to: '2026-02-10' });
   });
 
+  it('take a usual period with one click', () => {
+    const lastWeek = { from: '2026-02-03', to: '2026-02-10' };
+    const filter = bind(dateRangeFilter({
+      key: 'period', name: 'Period', presets: [{ key: 'last-week', label: 'Last week', range: () => lastWeek }],
+    }), { from: '', to: '' });
+    renderToolbar([filter]);
+    fireEvent.click(screen.getByRole('button', { name: 'Period' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Last week' }));
+    expect(filter.onChange).toHaveBeenCalledWith(lastWeek);
+    expect(screen.queryByRole('button', { name: 'Last week' })).not.toBeInTheDocument();
+  });
+
+  it('take a number, and say what an empty field means', () => {
+    renderToolbar([bind(textFilter({ key: 'retries', name: 'Minimum retries', number: true, placeholder: 'Minimum retries: 3' }), '')]);
+    const field = screen.getByRole('spinbutton', { name: 'Minimum retries' });
+    expect(field).toHaveAttribute('placeholder', 'Minimum retries: 3');
+  });
+
   it('take a period between two points in time', () => {
     const period = dateRangeFilter({ key: 'period', name: 'Period', time: true });
     expect(period.parse(['2026-01-05T08:30:00.000Z', ''])).toEqual({ from: '2026-01-05T08:30:00.000Z', to: '' });
