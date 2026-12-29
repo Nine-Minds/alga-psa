@@ -2486,7 +2486,7 @@
     "seesTicketsColumn": "Kan die profiel se ondersteuningskaartjies sien",
     "noContacts": "Hierdie kliënt het geen kontakpersone nie.",
     "noProfile": "Geen profiel",
-    "contractsDescription": "As u ’n kontrak met sy oorspronklike datums skuif, bly alle faktureringstydperke onveranderd. By oorskakeling eindig die kontrak by die vorige kliënt en begin ’n kopie daarvan by die bestemmingskliënt op die datum wat u kies.",
+    "contractsDescription": "By oorskakeling eindig die kontrak by die vorige kliënt en begin ’n kopie daarvan by die bestemmingskliënt op die datum wat u kies. Die faktureringstydperke bly onveranderd, tensy ’n kontrakreël se faktureringsiklus verander. Dit word hier gewys.",
     "noContracts": "Hierdie kliënt het geen kontrakte nie.",
     "unnamedContract": "Kontrak",
     "openEnded": "sonder einddatum",

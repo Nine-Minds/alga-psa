@@ -2486,7 +2486,7 @@
     "seesTicketsColumn": "Sees profile tickets",
     "noContacts": "This client has no contacts.",
     "noProfile": "No profile",
-    "contractsDescription": "Moving a contract with its original dates changes no billing period. A cutover ends the contract on the old client and starts a copy on the destination from the date you choose.",
+    "contractsDescription": "A cutover ends the contract on the old client and starts a copy on the destination from the date you choose. Billing periods stay as they are unless a contract line changes its billing cycle, which is shown here.",
     "noContracts": "This client has no contracts.",
     "unnamedContract": "Contract",
     "openEnded": "open-ended",

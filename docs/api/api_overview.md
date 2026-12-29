@@ -316,7 +316,7 @@ When a company is acquired or multiple client records represent the same entity,
 | `POST` | `/clients/{id}/merge/preview` | Dry run: returns the merge plan and any blockers without committing |
 | `POST` | `/clients/{id}/merge` | Execute the merge; `{id}` is the **target** client that absorbs the source |
 
-The preview endpoint requires `client:update`; the execute endpoint requires `client:update` and `client:delete`. The execute endpoint is flagged `approvalRequired: true` in the AI/MCP tool registry so AI-driven callers prompt for human confirmation before proceeding. The preview endpoint is safe to call at any time; it identifies blockers (source already merged, tenant-default client, parent-link cycle, invalid contract cutover) and describes the full plan.
+The preview endpoint requires `client:update`; the execute endpoint requires `client:update` and `client:delete`. The execute endpoint is flagged `approvalRequired: true` in the AI/MCP tool registry so AI-driven callers prompt for human confirmation before proceeding. The preview endpoint is safe to call at any time; it identifies blockers (source already merged, tenant-default client, parent-link cycle, invalid contract cutover) and describes the full plan. `billingCycleChanges` lists the contract lines that will bill on another cycle at the target. Their rate per period stays the same, so what they charge per month changes.
 
 Supply `source_client_id` in the request body. Additional options control per-contract date treatment (`original` vs `cutover`), contact-to-billing-profile mapping, and whether existing portal access grants are pinned to the target profile.
 

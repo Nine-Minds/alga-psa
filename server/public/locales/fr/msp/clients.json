@@ -2486,7 +2486,7 @@
     "seesTicketsColumn": "Voit les tickets du profil",
     "noContacts": "Ce client n'a aucun contact.",
     "noProfile": "Aucun profil",
-    "contractsDescription": "Transférer un contrat avec ses dates d'origine ne modifie aucune période de facturation. Une bascule met fin au contrat chez l'ancien client et démarre une copie chez le client de destination à la date choisie.",
+    "contractsDescription": "Une bascule met fin au contrat chez l'ancien client et démarre une copie chez le client de destination à la date choisie. Les périodes de facturation restent les mêmes, sauf si une ligne de contrat change de cycle de facturation, ce qui est indiqué ici.",
     "noContracts": "Ce client n'a aucun contrat.",
     "unnamedContract": "Contrat",
     "openEnded": "sans échéance",

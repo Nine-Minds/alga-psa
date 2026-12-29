@@ -2486,7 +2486,7 @@
     "seesTicketsColumn": "Ziet profieltickets",
     "noContacts": "Deze klant heeft geen contactpersonen.",
     "noProfile": "Geen profiel",
-    "contractsDescription": "Een contract met zijn oorspronkelijke datums meenemen verandert geen enkele facturatieperiode. Bij een overstapdatum eindigt het contract bij de oude klant en start een kopie bij de doelklant vanaf de gekozen datum.",
+    "contractsDescription": "Bij een overstapdatum eindigt het contract bij de oude klant en start een kopie bij de doelklant vanaf de gekozen datum. De facturatieperioden blijven gelijk, tenzij een contractregel van facturatiecyclus wijzigt. Dat wordt hier getoond.",
     "noContracts": "Deze klant heeft geen contracten.",
     "unnamedContract": "Contract",
     "openEnded": "doorlopend",

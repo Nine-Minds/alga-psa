@@ -244,6 +244,7 @@ const servicePeriodPostInventoryRefs = new Set([
   'server/src/test/integration/billing/billingProfileAttribution.integration.test.ts',
   // alga-2026-0003868: periods of a billing profile with its own billing cycle.
   'server/src/test/integration/api/billingProfilesInvoiceWorkflow.integration.test.ts',
+  'server/src/test/integration/billing/clientMergeBillingCycles.integration.test.ts',
   'packages/billing/src/lib/billing/pricing/isPeriodAlreadyInvoiced.ts',
   // alga-2026-0002684: cadence Prepaid Block reads the client-cadence billed recurring periods.
   'shared/billingClients/billedClientCadenceRecurringPeriods.ts',

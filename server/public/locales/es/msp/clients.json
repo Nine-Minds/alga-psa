@@ -2486,7 +2486,7 @@
     "seesTicketsColumn": "Ve los tickets del perfil",
     "noContacts": "Este cliente no tiene contactos.",
     "noProfile": "Sin perfil",
-    "contractsDescription": "Trasladar un contrato con sus fechas originales no altera ningún periodo de facturación. Un cambio con fecha de corte finaliza el contrato en el cliente anterior e inicia una copia en el de destino a partir de la fecha que elija.",
+    "contractsDescription": "Un cambio con fecha de corte finaliza el contrato en el cliente anterior e inicia una copia en el de destino a partir de la fecha que elija. Los periodos de facturación no cambian, salvo que una línea de contrato cambie de ciclo de facturación, lo que se muestra aquí.",
     "noContracts": "Este cliente no tiene contratos.",
     "unnamedContract": "Contrato",
     "openEnded": "sin fecha de fin",

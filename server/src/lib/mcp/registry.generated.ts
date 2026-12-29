@@ -15495,7 +15495,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/clients/{id}/merge/preview",
     "displayName": "Preview a client merge",
     "summary": "Preview a client merge",
-    "description": "Dry run of absorbing source_client_id into this client as a billing profile. Writes nothing; returns the profiles that would move, per-entity row counts, the contacts and contracts needing a decision, the portal users whose billing-segment access would widen, the accounting mappings that would need re-pointing, and any blockers.",
+    "description": "Dry run of absorbing source_client_id into this client as a billing profile. Writes nothing; returns the profiles that would move, per-entity row counts, the contacts and contracts needing a decision, the contract lines whose billing cycle would change and with it what they charge, the portal users whose billing-segment access would widen, the accounting mappings that would need re-pointing, and any blockers.",
     "tags": [
       "Clients"
     ],
@@ -15547,7 +15547,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/clients/{id}/merge",
     "displayName": "Merge a client into this one",
     "summary": "Merge a client into this one",
-    "description": "Absorbs source_client_id into this client as a billing profile. The source's billing profiles are re-parented keeping their ids, so invoices, billing cycles, payment methods, credits and tax settings follow them; tickets, contacts, projects, assets, contracts, locations and portal visibility groups move to this client. The source client is archived with a forwarding marker. Irreversible. Requires client update and delete.",
+    "description": "Absorbs source_client_id into this client as a billing profile. The source's billing profiles are re-parented keeping their ids, so invoices, billing cycles, payment methods, credits and tax settings follow them; tickets, contacts, projects, assets, contracts, locations and portal visibility groups move to this client. Contract lines that bill on another cycle afterwards keep their rate per period, and their unbilled periods are rebuilt; the merge preview lists them in billingCycleChanges. The source client is archived with a forwarding marker. Irreversible. Requires client update and delete.",
     "tags": [
       "Clients"
     ],

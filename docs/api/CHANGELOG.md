@@ -4,7 +4,7 @@ Notable, externally visible changes to the Alga PSA REST API, newest first.
 
 ## 2026-12-28 — The billing cycle of a billing profile is applied
 
-**Affected endpoints:** `POST /api/v1/clients/{id}/billing-profiles`, `PATCH`, `PUT /api/v1/clients/{id}/billing-profiles/{profileId}`; every write of a contract line with `cadence_owner: client`; the periods returned by `GET /api/v1/invoices/billable-periods`
+**Affected endpoints:** `POST /api/v1/clients/{id}/billing-profiles`, `PATCH`, `PUT /api/v1/clients/{id}/billing-profiles/{profileId}`; every write of a contract line with `cadence_owner: client`; the periods returned by `GET /api/v1/invoices/billable-periods`; `POST /api/v1/clients/{id}/merge/preview`, `POST /api/v1/clients/{id}/merge`
 
 **Changes:**
 
@@ -12,10 +12,11 @@ Notable, externally visible changes to the Alga PSA REST API, newest first.
 - **The rate is per period.** A line charges its rate once per period, whatever the length. Moving a profile from monthly to quarterly does not multiply the rate by three.
 - **Changing the cycle.** Billed periods are kept and unbilled ones are rebuilt. When the last billed day falls inside a period of the new cycle, the next period starts on that day. It is shorter than a full cycle and still charges the full rate. The same happens when a line or contract moves to a profile on another cycle, and when a profile is archived, made default or stops billing separately. The shorter period also applies to a change of the client's own billing cycle, which used to fail in that case.
 - **Frequency check.** The `billing_frequency` of a client-cadence line must match the cycle the line bills on. Creating, updating, copying or assigning a line now compares it with the profile's cycle instead of the client's, including a `billing_profile_id` sent in the same request. A mismatch is refused as before; `clientBillingCycle` in the error names the cycle to match. When a profile's cycle changes, the stored frequency of its lines changes with it, if it matched before.
+- **Client merge.** A merged client's default profile is no longer a default, so its cycle applies only if it bills separately. Lines that bill on another cycle after the merge keep their rate per period, and their unbilled periods are rebuilt in the same call. The same goes for two clients with different billing cycles. The merge preview lists these lines in the new `billingCycleChanges`.
 - **Work outside a contract.** Approved time and usage without a contract line are listed once by `GET /api/v1/invoices/billable-periods`, in the period of the profile that invoices them. With a monthly client and a quarterly profile they were listed twice.
 - **Checks.** A value that is not a billing cycle returns `400`.
 
-**Migration note:** Billing cycles that are already stored on billing profiles start to apply. Review them with `GET /api/v1/clients/{id}/billing-profiles`, and set `billing_cycle` to `null` where the profile should keep following the client.
+**Migration note:** Billing cycles that are already stored on billing profiles start to apply. Review them with `GET /api/v1/clients/{id}/billing-profiles`, and set `billing_cycle` to `null` where the profile should keep following the client. The stored `billing_frequency` of their lines is not changed. Lines where it differs from the cycle that now applies are listed on the billing dashboard.
 
 ## 2026-12-28 — List, preview and generate one invoice per billing profile
 

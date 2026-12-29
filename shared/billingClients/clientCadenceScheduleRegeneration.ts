@@ -838,7 +838,8 @@ export type LineCadenceMovePreview = {
 
 /**
  * Dry-run impact of moving single lines to other cycles (`cycleOverrides`)
- * while the client's own schedule stays as it is. Writes nothing.
+ * while the client's own schedule stays as it is, or is replaced by
+ * `clientSchedule` when the client is merged into another. Writes nothing.
  */
 export async function previewLineCadenceMove(
   trx: Knex.Transaction,
@@ -847,9 +848,11 @@ export async function previewLineCadenceMove(
     clientId: string;
     contractLineIds: ReadonlySet<string>;
     cycleOverrides: ReadonlyMap<string, BillingCycleType>;
+    clientSchedule?: BillingSchedule;
   },
 ): Promise<LineCadenceMovePreview> {
-  const clientSchedule = await getClientBillingCycleAnchor(trx, params.tenant, params.clientId);
+  const clientSchedule = params.clientSchedule
+    ?? await getClientBillingCycleAnchor(trx, params.tenant, params.clientId);
   const { obligationPlans } = await computeClientCadenceRegeneration(trx, { ...params, ...clientSchedule });
 
   const movedLineIds = new Set(obligationPlans.map((entry) => entry.obligationId));

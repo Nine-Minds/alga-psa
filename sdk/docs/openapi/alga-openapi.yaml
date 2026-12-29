@@ -9576,6 +9576,66 @@ components:
               - isActive
               - suggestedChoice
               - suggestedCutoverDate
+        billingCycleChanges:
+          type: array
+          items:
+            type: object
+            properties:
+              previousBillingCycle:
+                type: string
+                enum:
+                  - weekly
+                  - bi-weekly
+                  - monthly
+                  - quarterly
+                  - semi-annually
+                  - annually
+              billingCycle:
+                type: string
+                enum:
+                  - weekly
+                  - bi-weekly
+                  - monthly
+                  - quarterly
+                  - semi-annually
+                  - annually
+              linesAffected:
+                type: number
+                description: Active contract lines that move from the one cycle to the other.
+              clientCadenceLineCount:
+                type: number
+                description: "Those among them with a rate per period. The rate is not
+                  converted: each charges its full amount once per new period."
+              shortFirstPeriod:
+                type:
+                  - object
+                  - "null"
+                properties:
+                  lineCount:
+                    type: number
+                  start:
+                    type: string
+                  end:
+                    type: string
+                    description: Exclusive.
+                required:
+                  - lineCount
+                  - start
+                  - end
+                description: The earliest first period cut short by service already billed. It
+                  still charges the full rate. Worked out for contracts that
+                  keep their original dates.
+            required:
+              - previousBillingCycle
+              - billingCycle
+              - linesAffected
+              - clientCadenceLineCount
+              - shortFirstPeriod
+          description: Contract lines of the source client that bill on another cycle
+            after the merge. A moved profile is no longer the default, so its
+            billing cycle applies only if it bills separately; otherwise its
+            lines follow the default profile of this client. Empty when nothing
+            changes.
         assets:
           type: object
           properties:
@@ -9690,6 +9750,7 @@ components:
         - counts
         - contacts
         - contracts
+        - billingCycleChanges
         - assets
         - billingChoice
         - visibilityGroupRenames
@@ -45616,8 +45677,9 @@ paths:
       description: Dry run of absorbing source_client_id into this client as a billing
         profile. Writes nothing; returns the profiles that would move,
         per-entity row counts, the contacts and contracts needing a decision,
-        the portal users whose billing-segment access would widen, the
-        accounting mappings that would need re-pointing, and any blockers.
+        the contract lines whose billing cycle would change and with it what
+        they charge, the portal users whose billing-segment access would widen,
+        the accounting mappings that would need re-pointing, and any blockers.
       tags:
         - Clients
       security:
@@ -45686,9 +45748,11 @@ paths:
         source's billing profiles are re-parented keeping their ids, so
         invoices, billing cycles, payment methods, credits and tax settings
         follow them; tickets, contacts, projects, assets, contracts, locations
-        and portal visibility groups move to this client. The source client is
-        archived with a forwarding marker. Irreversible. Requires client update
-        and delete.
+        and portal visibility groups move to this client. Contract lines that
+        bill on another cycle afterwards keep their rate per period, and their
+        unbilled periods are rebuilt; the merge preview lists them in
+        billingCycleChanges. The source client is archived with a forwarding
+        marker. Irreversible. Requires client update and delete.
       tags:
         - Clients
       security:

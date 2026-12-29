@@ -2486,7 +2486,7 @@
     "seesTicketsColumn": "Sieht Profil-Tickets",
     "noContacts": "Dieser Kunde hat keine Kontakte.",
     "noProfile": "Kein Profil",
-    "contractsDescription": "Wird ein Vertrag mit seinen ursprünglichen Daten übernommen, ändert sich kein Abrechnungszeitraum. Bei einem Stichtagswechsel endet der Vertrag beim bisherigen Kunden und eine Kopie beginnt beim Zielkunden ab dem gewählten Datum.",
+    "contractsDescription": "Bei einem Stichtagswechsel endet der Vertrag beim bisherigen Kunden und eine Kopie beginnt beim Zielkunden ab dem gewählten Datum. Die Abrechnungszeiträume bleiben unverändert, außer wenn eine Vertragsposition ihren Abrechnungszyklus wechselt. Das wird hier angezeigt.",
     "noContracts": "Dieser Kunde hat keine Verträge.",
     "unnamedContract": "Vertrag",
     "openEnded": "unbefristet",

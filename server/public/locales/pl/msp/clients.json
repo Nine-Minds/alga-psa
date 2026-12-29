@@ -2548,7 +2548,7 @@
     "seesTicketsColumn": "Widzi zgłoszenia profilu",
     "noContacts": "Ten klient nie ma kontaktów.",
     "noProfile": "Brak profilu",
-    "contractsDescription": "Przeniesienie umowy z pierwotnymi datami nie zmienia żadnego okresu rozliczeniowego. Przejście z datą graniczną kończy umowę u dotychczasowego klienta i rozpoczyna jej kopię u klienta docelowego od wybranej daty.",
+    "contractsDescription": "Przejście z datą graniczną kończy umowę u dotychczasowego klienta i rozpoczyna jej kopię u klienta docelowego od wybranej daty. Okresy rozliczeniowe pozostają bez zmian, chyba że pozycja umowy zmienia cykl rozliczeniowy, co jest pokazane tutaj.",
     "noContracts": "Ten klient nie ma umów.",
     "unnamedContract": "Umowa",
     "openEnded": "bezterminowa",

@@ -1,4 +1,5 @@
 import { createContactSchema, updateContactSchema } from '../../schemas/contact';
+import { BILLING_CYCLES } from '@alga-psa/shared/billingClients/clientCadenceFrequencyRule';
 import { ApiOpenApiRegistry, zOpenApi } from '../registry';
 import {
   clientLocationResponseSchema,
@@ -627,6 +628,19 @@ export function registerClientContactRoutes(registry: ApiOpenApiRegistry) {
         suggestedChoice: zOpenApi.enum(['original', 'cutover']),
         suggestedCutoverDate: zOpenApi.string(),
       })),
+      billingCycleChanges: zOpenApi.array(zOpenApi.object({
+        previousBillingCycle: zOpenApi.enum(BILLING_CYCLES),
+        billingCycle: zOpenApi.enum(BILLING_CYCLES),
+        linesAffected: zOpenApi.number().describe('Active contract lines that move from the one cycle to the other.'),
+        clientCadenceLineCount: zOpenApi.number()
+          .describe('Those among them with a rate per period. The rate is not converted: each charges its full amount once per new period.'),
+        shortFirstPeriod: zOpenApi.object({
+          lineCount: zOpenApi.number(),
+          start: zOpenApi.string(),
+          end: zOpenApi.string().describe('Exclusive.'),
+        }).nullable()
+          .describe('The earliest first period cut short by service already billed. It still charges the full rate. Worked out for contracts that keep their original dates.'),
+      })).describe('Contract lines of the source client that bill on another cycle after the merge. A moved profile is no longer the default, so its billing cycle applies only if it bills separately; otherwise its lines follow the default profile of this client. Empty when nothing changes.'),
       assets: zOpenApi.object({
         total: zOpenApi.number().describe('Assets that would move to the destination client.'),
         byRmmOrganization: zOpenApi.array(zOpenApi.object({
@@ -739,7 +753,7 @@ export function registerClientContactRoutes(registry: ApiOpenApiRegistry) {
     path: '/api/v1/clients/{id}/merge/preview',
     summary: 'Preview a client merge',
     description:
-      'Dry run of absorbing source_client_id into this client as a billing profile. Writes nothing; returns the profiles that would move, per-entity row counts, the contacts and contracts needing a decision, the portal users whose billing-segment access would widen, the accounting mappings that would need re-pointing, and any blockers.',
+      'Dry run of absorbing source_client_id into this client as a billing profile. Writes nothing; returns the profiles that would move, per-entity row counts, the contacts and contracts needing a decision, the contract lines whose billing cycle would change and with it what they charge, the portal users whose billing-segment access would widen, the accounting mappings that would need re-pointing, and any blockers.',
     tags: [clientTag],
     security: [{ ApiKeyAuth: [] }],
     request: { params: ClientMergeIdParams, body: { schema: ClientMergePreviewBody } },
@@ -760,7 +774,7 @@ export function registerClientContactRoutes(registry: ApiOpenApiRegistry) {
     path: '/api/v1/clients/{id}/merge',
     summary: 'Merge a client into this one',
     description:
-      'Absorbs source_client_id into this client as a billing profile. The source\'s billing profiles are re-parented keeping their ids, so invoices, billing cycles, payment methods, credits and tax settings follow them; tickets, contacts, projects, assets, contracts, locations and portal visibility groups move to this client. The source client is archived with a forwarding marker. Irreversible. Requires client update and delete.',
+      'Absorbs source_client_id into this client as a billing profile. The source\'s billing profiles are re-parented keeping their ids, so invoices, billing cycles, payment methods, credits and tax settings follow them; tickets, contacts, projects, assets, contracts, locations and portal visibility groups move to this client. Contract lines that bill on another cycle afterwards keep their rate per period, and their unbilled periods are rebuilt; the merge preview lists them in billingCycleChanges. The source client is archived with a forwarding marker. Irreversible. Requires client update and delete.',
     tags: [clientTag],
     security: [{ ApiKeyAuth: [] }],
     request: { params: ClientMergeIdParams, body: { schema: ClientMergeBody } },
