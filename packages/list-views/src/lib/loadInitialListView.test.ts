@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({ list: vi.fn(), get: vi.fn() }));
-vi.mock('@alga-psa/list-views/actions', () => ({ listListViews: mocks.list, getListView: mocks.get }));
+vi.mock('../actions', () => ({ listListViews: mocks.list, getListView: mocks.get }));
 import { loadInitialListView } from './loadInitialListView';
 
 const known = '11111111-2222-4333-8444-555555555555';

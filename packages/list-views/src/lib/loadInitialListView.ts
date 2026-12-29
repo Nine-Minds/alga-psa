@@ -1,12 +1,12 @@
-import { getListView, listListViews } from '@alga-psa/list-views/actions';
-import type { ListViewCollection, ListViewSummary } from '@alga-psa/types';
+import { getListView, listListViews } from '../actions';
+import type { ListViewCollection, ListViewKey, ListViewSummary } from '@alga-psa/types';
 import { isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 
 // A view id as the app mints it. Only this exact shape is trusted to mean "not in the collection => not visible".
 const CANONICAL_VIEW_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 /** `useDefault` is false when the address already says what the list shows: a personal default must not override a link. */
-export async function loadInitialListView<F>(listKey: 'clients' | 'contacts', requestedView?: string, useDefault = true) {
+export async function loadInitialListView<F>(listKey: ListViewKey, requestedView?: string, useDefault = true) {
   const result = await listListViews(listKey);
   const listed = !(isActionMessageError(result) || isActionPermissionError(result));
   const collection = (isActionMessageError(result) || isActionPermissionError(result)

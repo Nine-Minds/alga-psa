@@ -33,7 +33,7 @@ import {
 export type ListQuery<F extends readonly ListFilter[]> = ListState<ListFilterValues<F>>;
 
 /** The state a list opens with instead of its defaults, e.g. from a saved view. */
-export type ListPreset<F extends readonly ListFilter[]> = Partial<Pick<ListQuery<F>, 'values' | 'sort'>>;
+export type ListPreset<F extends readonly ListFilter[]> = Partial<Pick<ListQuery<F>, 'values' | 'sort' | 'pageSize'>>;
 
 export interface ListAddress extends Pick<ListAddressOptions, 'prefix' | 'upgrade'> {
   /** Other parameters of the page that belong to the list, e.g. `view`: a link to a record takes them along. */
@@ -207,7 +207,7 @@ export function useListController<const F extends readonly ListFilter[], Row ext
     values: { ...defaultValues, ...preset.values },
     sort: preset.sort ?? options.defaultSort,
     page: 1,
-    pageSize: options.pageSize ?? 10,
+    pageSize: preset.pageSize ?? options.pageSize ?? 10,
   });
 
   // A filter that was not there when the list opened has no value yet.
@@ -435,7 +435,7 @@ export function useListController<const F extends readonly ListFilter[], Row ext
       setDraft('');
       setResetCount((count) => count + 1);
       setBaseline(next);
-      change(() => ({ search: next.search, values: next.values, sort: next.sort }));
+      change((previous) => ({ search: next.search, values: next.values, sort: next.sort, pageSize: preset.pageSize ?? previous.pageSize }));
     },
     viewSaved: (preset) => setBaseline(presetState(preset)),
     recordHref,

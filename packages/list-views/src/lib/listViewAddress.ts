@@ -1,5 +1,5 @@
 import type { ListViewCollection, ListViewSummary } from '@alga-psa/types';
-import { pickListAddress, type ListAddressOptions } from '@alga-psa/ui/lib/listAddress';
+import { pickListAddress, upgradeListAddress, type ListAddressOptions } from '@alga-psa/ui/lib/listAddress';
 import { LIST_VIEW_URL_PARAM, NO_LIST_VIEW } from './registry';
 
 /**
@@ -15,7 +15,7 @@ import { LIST_VIEW_URL_PARAM, NO_LIST_VIEW } from './registry';
 export function addressedListView(address: URLSearchParams, params: object, options?: ListAddressOptions): string | null | undefined {
   const view = address.get(LIST_VIEW_URL_PARAM);
   if (view) return view === NO_LIST_VIEW ? null : view;
-  return pickListAddress(address, params, options) === '' ? undefined : null;
+  return pickListAddress(upgradeListAddress(address, options ?? {}), params, options) === '' ? undefined : null;
 }
 
 export interface LoadedListViews<F> {
@@ -54,15 +54,21 @@ export function listViewParam(viewId: string | null, defaultViewId: string | nul
   return { [LIST_VIEW_URL_PARAM]: viewId ?? (defaultViewId ? NO_LIST_VIEW : null) };
 }
 
+interface SavedState<P> {
+  values: P;
+  sort?: { by: string; direction: 'asc' | 'desc' };
+  pageSize?: number;
+}
+
 /** The views for the picker, where a save also tells the list what the view holds now. */
 export function keepSavedViewsInAddress<P, V extends {
   saveChanges: () => Promise<boolean>;
   saveAsNew: (...args: never[]) => Promise<boolean>;
-}>(listViews: V, list: { query: { values: P; sort?: { by: string; direction: 'asc' | 'desc' } }; viewSaved: (preset: { values: P; sort?: { by: string; direction: 'asc' | 'desc' } }) => void }): V {
+}>(listViews: V, list: { query: SavedState<P>; viewSaved: (preset: SavedState<P>) => void }): V {
   const andKeep = <Args extends never[]>(save: (...args: Args) => Promise<boolean>) => async (...args: Args) => {
-    const { values, sort } = list.query;
+    const { values, sort, pageSize } = list.query;
     const saved = await save(...args);
-    if (saved) list.viewSaved({ values, sort });
+    if (saved) list.viewSaved({ values, sort, pageSize });
     return saved;
   };
   return { ...listViews, saveChanges: andKeep(listViews.saveChanges), saveAsNew: andKeep(listViews.saveAsNew) };

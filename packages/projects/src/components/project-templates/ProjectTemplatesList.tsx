@@ -3,8 +3,9 @@
 import React, { useState, useEffect } from 'react';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Button } from '@alga-psa/ui/components/Button';
-import CustomSelect from '@alga-psa/ui/components/CustomSelect';
-import { SearchInput } from '@alga-psa/ui/components/SearchInput';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { selectFilter } from '@alga-psa/ui/components/ListFilters';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 import { Plus, Trash, MoreVertical, Pencil, Play, Wand2 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -34,7 +35,6 @@ import {
   ListPage,
   ListPageActions,
   ListPageHeading,
-  ListToolbarRow,
   ListToolbarSurface,
 } from '@alga-psa/ui/components/ListToolbar';
 import { useUserPreference } from '@alga-psa/user-composition/hooks';
@@ -59,15 +59,12 @@ export default function ProjectTemplatesList({ initialTemplates, initialCategori
   const router = useRouter();
   const [templates, setTemplates] = useState<IProjectTemplate[]>(initialTemplates);
   const [categories] = useState<string[]>(initialCategories);
-  const [selectedCategory, setSelectedCategory] = useState<string>('');
-  const [searchTerm, setSearchTerm] = useState('');
   const [loading, setLoading] = useState(false);
   const [showCreateDialog, setShowCreateDialog] = useState(false);
   const [showAddDialog, setShowAddDialog] = useState(false);
   const [showApplyDialog, setShowApplyDialog] = useState(false);
   const [selectedTemplateForApply, setSelectedTemplateForApply] = useState<IProjectTemplate | null>(null);
   const [deleteConfirmation, setDeleteConfirmation] = useState<{ templateId: string; templateName: string } | null>(null);
-  const [currentPage, setCurrentPage] = useState(1);
 
   const {
     value: pageSize,
@@ -77,22 +74,37 @@ export default function ProjectTemplatesList({ initialTemplates, initialCategori
     localStorageKey: PROJECT_TEMPLATES_PAGE_SIZE_KEY,
   });
 
-  const handlePageSizeChange = (newPageSize: number) => {
-    setPageSize(newPageSize);
-    setCurrentPage(1);
-  };
+  const list = useListController({
+    id: 'project-templates',
+    search: { placeholder: t('templates.list.searchPlaceholder', 'Search templates...') },
+    filters: [
+      selectFilter({
+        key: 'category',
+        name: t('templates.list.columns.category', 'Category'),
+        options: [
+          { value: '', label: t('templates.list.allCategories', 'All categories') },
+          ...categories.map((category) => ({ value: category, label: category })),
+        ],
+        all: '',
+      }),
+    ],
+    pageSize,
+    // The page size is kept as a preference.
+    onPageSizeChange: setPageSize,
+  });
+  const { search, values: { category } } = list.query;
 
   useEffect(() => {
     loadData();
-  }, [selectedCategory, searchTerm]);
+  }, [category, search]);
 
   async function loadData() {
     try {
       setLoading(true);
 
       const templatesData = await getTemplates({
-        category: selectedCategory || undefined,
-        search: searchTerm || undefined
+        category: category || undefined,
+        search: search || undefined
       });
       if (isReturnedActionError(templatesData)) {
         handleError(getErrorMessage(templatesData));
@@ -137,7 +149,7 @@ export default function ProjectTemplatesList({ initialTemplates, initialCategori
       render: (value, row) => (
         <Link
           id={`view-template-${row.template_id}`}
-          href={`/msp/projects/templates/${row.template_id}`}
+          href={list.recordHref(`/msp/projects/templates/${row.template_id}`)}
           className="text-blue-600 hover:underline block truncate"
           title={value as string}
         >
@@ -191,7 +203,7 @@ export default function ProjectTemplatesList({ initialTemplates, initialCategori
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
             <DropdownMenuItem
-              onClick={() => router.push(`/msp/projects/templates/${row.template_id}`)}
+              onClick={() => list.openRecord(`/msp/projects/templates/${row.template_id}`)}
             >
               <Pencil className="mr-2 h-4 w-4" />
               {t('templates.list.edit', 'Edit')}
@@ -299,30 +311,7 @@ export default function ProjectTemplatesList({ initialTemplates, initialCategori
 
         <ListCard>
           <ListToolbarSurface>
-            <ListToolbarRow>
-              <div className="w-80">
-                <SearchInput
-                  id="search-templates"
-                  placeholder={t('templates.list.searchPlaceholder', 'Search templates...')}
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  onClear={() => setSearchTerm('')}
-                  className="w-full text-sm"
-                />
-              </div>
-              <div className="w-64">
-                <CustomSelect
-                  id="category-filter"
-                  value={selectedCategory}
-                  onValueChange={setSelectedCategory}
-                  options={[
-                    { value: '', label: t('templates.list.allCategories', 'All categories') },
-                    ...categories.map(cat => ({ value: cat, label: cat }))
-                  ]}
-                  placeholder={t('templates.list.categoryPlaceholder', 'Filter by category')}
-                />
-              </div>
-            </ListToolbarRow>
+            <ListFilterToolbar controller={list} />
           </ListToolbarSurface>
           <ListCardBody>
             {loading ? (
@@ -334,10 +323,7 @@ export default function ProjectTemplatesList({ initialTemplates, initialCategori
                 data={templates}
                 columns={columns}
                 pagination={true}
-                currentPage={currentPage}
-                onPageChange={setCurrentPage}
-                pageSize={pageSize}
-                onItemsPerPageChange={handlePageSizeChange}
+                {...list.paging}
               />
             )}
           </ListCardBody>

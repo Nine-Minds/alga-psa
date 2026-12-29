@@ -4,7 +4,7 @@ import { addressedListView, type ClientListViewFilters } from '@alga-psa/list-vi
 import { readListAddress } from '@alga-psa/ui/lib/listAddress';
 import { getAllClientsPaginated, type ClientPaginationParams } from './clientActions';
 import { getClientOpenTicketCounts } from './clientTicketStatsActions';
-import { loadInitialListView } from '../lib/loadInitialListView';
+import { loadInitialListView } from '@alga-psa/list-views/lib/loadInitialListView';
 import { loadListTagMappings, loadListTagPermissions } from '../lib/listTagSeed';
 import { CLIENT_LIST_ADDRESS, CLIENT_LIST_PARAMS, openClientList, toClientListState } from '../lib/clientListAddress';
 import { DEFAULT_CLIENT_LIST_SORT } from '../lib/clientListViewAdapters';

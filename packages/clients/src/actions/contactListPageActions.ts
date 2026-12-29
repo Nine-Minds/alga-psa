@@ -14,7 +14,7 @@ import {
 } from '../lib/clientListViewAdapters';
 import { CONTACT_LIST_ADDRESS, CONTACT_LIST_PARAMS, toContactListState } from '../lib/contactListAddress';
 import { CONTACTS_PAGE_SIZE_SETTING, DEFAULT_CONTACTS_PAGE_SIZE } from '../lib/contactListPreferences';
-import { loadInitialListView } from '../lib/loadInitialListView';
+import { loadInitialListView } from '@alga-psa/list-views/lib/loadInitialListView';
 import { loadListTagPermissions } from '../lib/listTagSeed';
 
 /** Which of a view's clients still exist and are readable; all of them when that cannot be checked. */

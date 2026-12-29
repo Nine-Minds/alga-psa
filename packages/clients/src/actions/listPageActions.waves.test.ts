@@ -63,7 +63,7 @@ vi.mock('@alga-psa/user-composition/actions', () => ({
   getCurrentUserPreferencesBatch: () => dep('preferences', { company_view_mode: 'grid' }),
   getUserPreferencesBatch: () => dep('preferences', { company_view_mode: 'grid' }),
 }));
-vi.mock('../lib/loadInitialListView', () => ({
+vi.mock('@alga-psa/list-views/lib/loadInitialListView', () => ({
   loadInitialListView: (...args: unknown[]) => (listViewArgs = args) && dep('listViews', { collection: { views: [], defaultViewId: null, canShare: false }, view: savedView, invalidView: false }),
 }));
 vi.mock('../lib/listTagSeed', () => ({
