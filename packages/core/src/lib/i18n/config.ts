@@ -215,6 +215,7 @@ export const ROUTE_NAMESPACES = {
   '/client-portal/request-services': ['common', 'client-portal', 'client-portal/service-requests'],
   '/msp': ['common', 'msp/core', 'msp/dashboard', 'msp/keyboard-shortcuts'],
   '/msp/dashboard': ['common', 'msp/core', 'msp/dashboard'],
+  '/msp/operations': ['common', 'msp/core', 'msp/operations'],
   '/msp/surveys': ['common', 'msp/core', 'msp/surveys'],
   // The survey response form is designed in the shared form builder, whose own
   // copy ships in msp/service-requests; without it preloaded the designer's

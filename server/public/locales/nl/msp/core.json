@@ -1,6 +1,7 @@
 {
   "nav": {
     "home": "Start",
+    "dashboard": "Dashboard",
     "userActivities": "Gebruikersactiviteiten",
     "tickets": "Tickets",
     "serviceRequests": "Serviceaanvragen",
