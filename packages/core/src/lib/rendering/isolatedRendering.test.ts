@@ -6,7 +6,7 @@ import { configureIsolatedPage, prepareHtmlForIsolatedRendering } from './isolat
 
 describe('shared isolated rendering policy', () => {
   it('inlines validated images while removing active content and preserving document text', async () => {
-    const bytes = Buffer.from('image-bytes');
+    const bytes = Buffer.from('89504e470d0a1a0a', 'hex');
     const fetchAsset = vi.fn().mockResolvedValue({ bytes, contentType: 'image/png' });
     const html = await prepareHtmlForIsolatedRendering(`
       <p>Invoice total: 42</p>
@@ -17,7 +17,7 @@ describe('shared isolated rendering policy', () => {
     `, { fetchAsset });
     const { document } = new JSDOM(html).window;
 
-    expect(fetchAsset).toHaveBeenCalledExactlyOnceWith('https://assets.example/logo.png');
+    expect(fetchAsset).toHaveBeenCalledExactlyOnceWith('https://assets.example/logo.png', expect.objectContaining({ signal: expect.any(AbortSignal) }));
     expect(document.querySelector('img')?.getAttribute('src')).toBe(`data:image/png;base64,${bytes.toString('base64')}`);
     expect(document.querySelector('img')?.hasAttribute('onerror')).toBe(false);
     expect(document.querySelector('script, iframe')).toBeNull();
@@ -43,7 +43,7 @@ describe('shared isolated rendering policy', () => {
     const warn = vi.spyOn(logger, 'warn').mockImplementation(() => undefined as never);
     const fetchAsset = vi.fn(async (url: string) => {
       if (url.includes('page')) return { bytes: Buffer.from('<html>'), contentType: 'text/html' };
-      if (url.endsWith('ok.png')) return { bytes: Buffer.from('ok'), contentType: 'image/png' };
+      if (url.endsWith('ok.png')) return { bytes: Buffer.from('89504e470d0a1a0a', 'hex'), contentType: 'image/png' };
       throw new Error('refused address');
     });
     const html = await prepareHtmlForIsolatedRendering(
@@ -62,9 +62,9 @@ describe('shared isolated rendering policy', () => {
     expect(document.querySelector('[role="img"]')).toBeNull();
     expect(document.body.textContent?.trim()).toBe('Total 42');
     expect(warn.mock.calls.map(([, details]) => details)).toEqual([
-      { src: 'https://assets.example/refused.png', reason: 'refused address' },
-      { src: 'https://assets.example/page', reason: 'not an image (text/html)' },
-      { src: '/api/documents/view/aaaa-1111', reason: 'not embedded in the document' },
+      { src: 'https://assets.example/refused.png', reason: 'image could not be fetched' },
+      { src: 'https://assets.example/page', reason: 'unsupported image source' },
+      { src: '/api/documents/view/aaaa-1111', reason: 'image could not be fetched' },
     ]);
     warn.mockRestore();
   });
@@ -78,7 +78,7 @@ describe('shared isolated rendering policy', () => {
         on: vi.fn((_event, listener) => { onRequest = listener; }),
       };
       await configureIsolatedPage(page as unknown as Page);
-      const request = { url: () => url, abort: vi.fn(), continue: vi.fn() };
+      const request = { url: () => url, resourceType: () => 'image', abort: vi.fn(), continue: vi.fn() };
       onRequest(request as unknown as HTTPRequest);
 
       expect(page.setJavaScriptEnabled).toHaveBeenCalledWith(false);
@@ -95,7 +95,7 @@ describe('shared isolated rendering policy', () => {
       on: vi.fn((_event, listener) => { onRequest = listener; }),
     };
     await configureIsolatedPage(page as unknown as Page);
-    const request = { url: () => 'data:image/png;base64,aW1hZ2U=', abort: vi.fn(), continue: vi.fn() };
+    const request = { url: () => 'data:image/png;base64,iVBORw0KGgo=', resourceType: () => 'image', abort: vi.fn(), continue: vi.fn() };
     onRequest(request as unknown as HTTPRequest);
 
     expect(request.continue).toHaveBeenCalledOnce();

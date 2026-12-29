@@ -259,14 +259,16 @@ export class LocalStorageProvider extends BaseStorageProvider {
         }
     }
 
-    async getReadStream(storagePath: string, range?: RangeOptions): Promise<Readable> {
+    async getReadStream(storagePath: string, range?: RangeOptions, signal?: AbortSignal): Promise<Readable> {
         try {
+            signal?.throwIfAborted();
             const fullPath = path.join(this.basePath, storagePath);
             
             if (!await this.exists(storagePath)) {
                 throw new Error('File not found');
             }
 
+            signal?.throwIfAborted();
             if (range) {
                 // Create a read stream with the specified range
                 return createReadStream(fullPath, {

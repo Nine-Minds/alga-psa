@@ -6,7 +6,7 @@
 import type { Knex } from 'knex';
 import type { IQuoteItem, QuoteViewModel, TemplateAst } from '@alga-psa/types';
 import logger from '@alga-psa/core/logger';
-import { DEFAULT_RENDER_ASSET_LIMITS, readBoundedRenderAsset, withRenderAssetResolver } from '@alga-psa/core/rendering/isolatedRendering';
+import { readBoundedRenderAsset, type RenderAssetResolver } from '@alga-psa/core/rendering/isolatedRendering';
 import { isProductArtifact } from '@alga-psa/storage/productArtifacts';
 import { tenantDb } from '@alga-psa/db';
 import { StorageProviderFactory, toJpegCopy } from '@alga-psa/storage';
@@ -42,11 +42,34 @@ export async function embedQuoteImages(
   tenant: string,
   files: ReadonlyMap<string, string>,
   size: 'small' | 'preview',
-  forRender = false,
+  assets?: RenderAssetResolver,
 ): Promise<Record<string, string>> {
-  const ids = [...new Set(files.values())];
-  const fileIds = forRender ? ids.slice(0, DEFAULT_RENDER_ASSET_LIMITS.maxAssets) : ids;
+  const fileIds = [...new Set(files.values())];
   if (fileIds.length === 0) return {};
+
+  if (assets) {
+    const pairs: Array<[string, string]> = [];
+    for (const [key, fileId] of files) {
+      // Quote-line access permits only the derived copy. A template document
+      // URL still needs independent document authorization.
+      const image = await assets.stage(`quote-line:${fileId}`, async (_source, limits) => {
+        const file = await tenantDb(conn, tenant).table('external_files')
+          .where({ file_id: fileId, is_deleted: false }).first();
+        limits.signal.throwIfAborted();
+        if (!file || isProductArtifact(file) || Number(file.file_size) > limits.maxBytes) return null;
+        const provider = await StorageProviderFactory.createProvider();
+        const bytes = await readBoundedRenderAsset(
+          () => provider.getReadStream(file.storage_path, undefined, limits.signal), limits,
+        );
+        if (!bytes) return null;
+        limits.signal.throwIfAborted();
+        const jpeg = file.metadata?.context === 'document_preview' ? bytes : await toJpegCopy(bytes, size);
+        return { bytes: jpeg, contentType: 'image/jpeg' };
+      });
+      if (image.dataUri) pairs.push([key, image.dataUri]);
+    }
+    return Object.fromEntries(pairs);
+  }
 
   const rows: Array<{ file_id: string; storage_path: string; file_size: string | number; metadata: { context?: string } | null }> = await tenantDb(conn, tenant)
     .table('external_files')
@@ -56,28 +79,6 @@ export async function embedQuoteImages(
   const stored = new Map(rows.map((row) => [row.file_id, row]));
   const embedded = new Map<string, string>();
   const provider = rows.length > 0 ? await StorageProviderFactory.createProvider() : null;
-
-  if (forRender && provider) {
-    return withRenderAssetResolver({
-      fetchAsset: async (source, limits) => {
-        const fileId = source.slice('/api/documents/view/'.length);
-        const file = stored.get(fileId);
-        if (!file || isProductArtifact(file) || Number(file.file_size) > limits.maxBytes) return null;
-        const bytes = await readBoundedRenderAsset(await provider.getReadStream(file.storage_path), limits);
-        if (!bytes) return null;
-        limits.signal.throwIfAborted();
-        const jpeg = file.metadata?.context === 'document_preview' ? bytes : await toJpegCopy(bytes, size);
-        return { bytes: jpeg, contentType: 'image/jpeg' };
-      },
-    }, async (resolve) => {
-      const pairs: Array<[string, string]> = [];
-      for (const [key, fileId] of files) {
-        const image = await resolve(`/api/documents/view/${fileId}`);
-        if (image.dataUri) pairs.push([key, image.dataUri]);
-      }
-      return Object.fromEntries(pairs);
-    });
-  }
 
   const queue = [...fileIds];
   const readNext = async (): Promise<void> => {
@@ -120,14 +121,22 @@ export async function attachQuoteLineImages(
   tenant: string,
   viewModel: QuoteViewModel,
   templateAst?: TemplateAst,
+  assets?: RenderAssetResolver,
 ): Promise<void> {
   if (templateAst && !JSON.stringify(templateAst).includes('image_url')) return;
-  const items: QuoteLine[] = await tenantDb(conn, tenant).table('quote_items')
-    .where({ quote_id: viewModel.quote_id })
-    .where((query) => query.whereNotNull('image_file_id').orWhereNotNull('image_document_id'))
-    .select('quote_item_id', 'image_document_id', 'image_file_id');
-  const images = await embedQuoteImages(
-    conn, tenant, await resolveQuoteLineImageFiles(conn, tenant, items), 'preview', Boolean(templateAst));
+  const findFiles = async (signal?: AbortSignal) => {
+    const items: QuoteLine[] = await tenantDb(conn, tenant).table('quote_items')
+      .where({ quote_id: viewModel.quote_id })
+      .where((query) => query.whereNotNull('image_file_id').orWhereNotNull('image_document_id'))
+      .select('quote_item_id', 'image_document_id', 'image_file_id');
+    signal?.throwIfAborted();
+    return resolveQuoteLineImageFiles(conn, tenant, items);
+  };
+  const files = assets ? await assets.run(findFiles).catch((error) => {
+    if (error instanceof Error && error.name === 'AbortError') return new Map<string, string>();
+    throw error;
+  }) : await findFiles();
+  const images = await embedQuoteImages(conn, tenant, files, 'preview', assets);
   // Every other collection of the view model (by cadence, location, phase, kind) holds these same objects.
   for (const item of viewModel.line_items) {
     item.image_url = images[item.quote_item_id] ?? null;

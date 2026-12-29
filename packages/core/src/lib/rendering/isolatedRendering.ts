@@ -5,6 +5,7 @@ import postcss from 'postcss';
 import valueParser from 'postcss-value-parser';
 import { fetchPublicBytes, type FetchPublicBytesOptions } from '../net/safeFetch';
 import logger from '../logger';
+import { awaitWithAbort } from '../net/awaitWithAbort';
 
 /** These flags close Chromium's speculative connection path as well as page requests. */
 export const ISOLATED_RENDERER_BROWSER_ARGS = [
@@ -32,6 +33,8 @@ export interface IsolatedRenderingOptions {
   limits?: Partial<RenderAssetLimits>;
   signal?: AbortSignal;
   onAssetTimeout?: () => void;
+  /** Continue a render whose template already acquired and accounted for images. */
+  assetResolver?: RenderAssetResolver;
   /**
    * What becomes of an `<img>` whose picture cannot be embedded.
    * 'placeholder' (default): a grey box with the alt text, for mail and stored documents where the
@@ -52,6 +55,7 @@ const TRANSPARENT_PIXEL =
 const REMOTE_URL = /^\s*https?:\/\//i;
 const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/avif', 'image/bmp'];
 const STORED_IMAGE_TYPES = [...IMAGE_TYPES, 'image/svg+xml'];
+const MIN_IMAGE_URI_PREFIX_LENGTH = 'data:image/png;base64,'.length;
 const INLINE_IMAGE = /^data:image\/(png|jpeg|gif|webp|avif|bmp|svg\+xml);base64,([a-z0-9+/]+={0,2})$/i;
 export const MAX_RENDER_IMAGE_BYTES = 5 * 1024 * 1024;
 
@@ -117,21 +121,26 @@ export type RenderAssetFetchOptions =
 export type RenderAssetFetch = (url: string, options: RenderAssetFetchOptions) =>
   Promise<{ bytes: Buffer; contentType: string } | null>;
 export async function readBoundedRenderAsset(
-  input: Readable,
+  open: () => Promise<Readable>,
   limits: RenderAssetFetchOptions,
 ): Promise<Buffer | null> {
-  const stream = addAbortSignal(limits.signal, input);
+  const stream = await awaitWithAbort(limits.signal, open, (late) => late.destroy());
   const chunks: Buffer[] = [];
   let size = 0;
   try {
-    for await (const chunk of stream) {
-      const bytes = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+    limits.signal.throwIfAborted();
+    addAbortSignal(limits.signal, stream);
+    const iterator = stream[Symbol.asyncIterator]();
+    for (;;) {
+      const { done, value } = await awaitWithAbort(limits.signal, () => iterator.next());
+      limits.signal.throwIfAborted();
+      if (done) return Buffer.concat(chunks, size);
+      const bytes = Buffer.isBuffer(value) ? value : Buffer.from(value);
       limits.onDownload(bytes.length);
       size += bytes.length;
       if (size > limits.maxBytes) return null;
       chunks.push(bytes);
     }
-    return Buffer.concat(chunks, size);
   } finally {
     stream.destroy();
   }
@@ -142,7 +151,7 @@ export const fetchPublicRenderImage: RenderAssetFetch = async (url, options) => 
   return sniffImageMime(image.bytes.subarray(0, 32)) === image.contentType ? image : null;
 };
 
-type ResolvedAsset = { dataUri: string | null; reason?: string };
+type ResolvedAsset = { dataUri: string | null; reason?: string; limitReached?: boolean };
 type AssetResolver = (url: string) => Promise<ResolvedAsset>;
 
 /** Names the image in a log line without its query string, which can carry a token. */
@@ -155,9 +164,18 @@ function logOmittedImage(src: string, reason: string): void {
   logger.warn('[isolatedRendering] Image left out of the document', { src: describeImageSource(src), reason });
 }
 
+export interface RenderAssetResolver {
+  (source: string): Promise<ResolvedAsset>;
+  /** Prefetch an authorized representation without charging an intermediate inclusion. */
+  stage(source: string, fetchAsset: RenderAssetFetch): Promise<ResolvedAsset>;
+  /** Transfer an already charged inclusion into the HTML; account for any additional uses. */
+  forHtml(source: string): Promise<ResolvedAsset>;
+  run<T>(operation: (signal: AbortSignal) => Promise<T>): Promise<T>;
+}
+
 export async function withRenderAssetResolver<T>(
   opts: IsolatedRenderingOptions,
-  visit: (resolve: AssetResolver) => Promise<T>,
+  visit: (resolve: RenderAssetResolver) => Promise<T>,
 ): Promise<T> {
   const limits = { ...DEFAULT_RENDER_ASSET_LIMITS, ...opts.limits };
   for (const [name, value] of Object.entries(limits)) {
@@ -167,79 +185,139 @@ export async function withRenderAssetResolver<T>(
   }
   const deadline = new AbortController();
   const signal = opts.signal ? AbortSignal.any([opts.signal, deadline.signal]) : deadline.signal;
-  const endsAt = Date.now() + limits.totalTimeoutMs;
+  const endsAt = performance.now() + limits.totalTimeoutMs;
   const timeOut = () => {
     if (deadline.signal.aborted) return;
     deadline.abort();
     opts.onAssetTimeout?.();
   };
+  const checkDeadline = () => {
+    if (performance.now() >= endsAt) timeOut();
+  };
   const timer = setTimeout(timeOut, limits.totalTimeoutMs);
   const cache = new Map<string, ResolvedAsset>();
-  const fetchAsset = opts.fetchAsset ?? fetchPublicRenderImage;
+  const staged = new Set<string>();
+  const inclusions = new Map<string, number>();
+  const refused: ResolvedAsset = { dataUri: null, reason: 'render asset budget exhausted', limitReached: true };
   let downloaded = 0;
+  let retained = 0;
   let encoded = 0;
-  let exhausted = false;
+  let outputExhausted = false;
+  let pending = Promise.resolve();
+  let closed = false;
 
-  try {
-    return await visit(async (src) => {
-      if (Date.now() >= endsAt) timeOut();
-      if (exhausted || signal.aborted) {
-        return { dataUri: null, reason: 'render asset budget exhausted' };
+  async function acquire(url: string, fetchAsset: RenderAssetFetch, trustedSource = false): Promise<ResolvedAsset> {
+    checkDeadline();
+    if (closed || signal.aborted || outputExhausted) return refused;
+    const existing = cache.get(url);
+    if (existing) return existing;
+    if (staged.has(url)) return { dataUri: url };
+    if (cache.size >= limits.maxAssets) return { dataUri: null, reason: 'render asset count exceeded', limitReached: true };
+    let asset: ResolvedAsset = { dataUri: null, reason: 'unsupported image source' };
+    const encodedRemaining = limits.maxExpandedOutputBytes - Math.max(retained, encoded);
+    if (isValidatedInlineImage(url)) {
+      if (url.length <= encodedRemaining) asset = { dataUri: url };
+      else {
+        outputExhausted = true;
+        asset = refused;
       }
-      const url = src.trim();
-      let asset = cache.get(url);
-      if (!asset) {
-        if (cache.size >= limits.maxAssets) return { dataUri: null, reason: 'render asset count exceeded' };
-        asset = { dataUri: null, reason: 'unsupported image source' };
-        if (isValidatedInlineImage(url)) {
-          if (encoded + url.length > limits.maxExpandedOutputBytes) exhausted = true;
-          else asset = { dataUri: url };
-        } else if (opts.remoteAssets !== 'block' && (REMOTE_URL.test(url) || url.startsWith('/api/documents/view/'))) {
-          // Reserve room for the prefix and base64 padding before reading a body.
-          const rawRemaining = limits.maxTotalBytes - downloaded;
-          const encodedRemaining = limits.maxExpandedOutputBytes - encoded;
-          const maxBytes = Math.min(rawRemaining, MAX_RENDER_IMAGE_BYTES, Math.floor((encodedRemaining - 32) / 4) * 3);
-          if (maxBytes <= 0) exhausted = true;
-          else {
-            try {
-              let observed = 0;
-              const result = await fetchAsset(url, {
-                maxBytes,
-                signal,
-                onDownload(bytes) {
-                  observed += bytes;
-                  downloaded += bytes;
-                  if (downloaded >= limits.maxTotalBytes) exhausted = true;
-                },
-                timeoutMs: Math.min(limits.perAssetTimeoutMs, Math.max(1, endsAt - Date.now())),
-              });
-              if (result) {
-                downloaded += Math.max(0, result.bytes.length - observed);
-                const mime = result.contentType.toLowerCase();
-                const prefix = `data:${mime};base64,`;
-                const length = prefix.length + 4 * Math.ceil(result.bytes.length / 3);
-                if (result.bytes.length > maxBytes || length > encodedRemaining) exhausted = true;
-                else if (result.bytes.length && STORED_IMAGE_TYPES.includes(mime) && !signal.aborted) {
-                  asset = { dataUri: prefix + result.bytes.toString('base64') };
-                }
-              }
-            } catch {
-              asset = { dataUri: null, reason: 'image could not be fetched' };
+    } else if (trustedSource || (opts.remoteAssets !== 'block' && (REMOTE_URL.test(url) || url.startsWith('/api/documents/view/')))) {
+      const rawRemaining = limits.maxTotalBytes - downloaded;
+      const maxEncodableBytes = Math.floor((encodedRemaining - MIN_IMAGE_URI_PREFIX_LENGTH) / 4) * 3;
+      const maxBytes = Math.min(rawRemaining, MAX_RENDER_IMAGE_BYTES, trustedSource ? MAX_RENDER_IMAGE_BYTES : maxEncodableBytes);
+      if (maxBytes > 0 && encodedRemaining >= MIN_IMAGE_URI_PREFIX_LENGTH + 4) {
+        const timeoutMs = Math.min(limits.perAssetTimeoutMs, Math.max(1, endsAt - performance.now()));
+        const acquisition = new AbortController();
+        const assetSignal = AbortSignal.any([signal, acquisition.signal]);
+        const assetTimer = setTimeout(() => acquisition.abort(), timeoutMs);
+        try {
+          let observed = 0;
+          const result = await awaitWithAbort(assetSignal, () => fetchAsset(url, {
+            maxBytes,
+            signal: assetSignal,
+            timeoutMs,
+            onDownload(bytes) {
+              checkDeadline();
+              assetSignal.throwIfAborted();
+              observed += bytes;
+              downloaded += bytes;
+              if (observed > maxBytes) throw new Error('Render image byte limit exceeded');
+            },
+          }));
+          checkDeadline();
+          assetSignal.throwIfAborted();
+          if (result) {
+            // A derived representation can differ in size from the download.
+            // Its length is a fallback only when the reader reported no bytes.
+            downloaded += trustedSource && observed ? 0 : Math.max(0, result.bytes.length - observed);
+            const mime = result.contentType.toLowerCase();
+            const prefix = `data:${mime};base64,`;
+            const length = prefix.length + 4 * Math.ceil(result.bytes.length / 3);
+            if (downloaded > limits.maxTotalBytes || length > encodedRemaining) {
+              asset = refused;
+            } else if (result.bytes.length <= MAX_RENDER_IMAGE_BYTES && result.bytes.length > 0 &&
+                       STORED_IMAGE_TYPES.includes(mime)) {
+              asset = { dataUri: prefix + result.bytes.toString('base64') };
             }
           }
+        } catch {
+          asset = { dataUri: null, reason: 'image could not be fetched' };
+        } finally {
+          clearTimeout(assetTimer);
         }
-        cache.set(url, asset);
+      } else {
+        asset = refused;
       }
-      if (!asset.dataUri || signal.aborted) return { dataUri: null, reason: asset.reason };
-      if (encoded + asset.dataUri.length > limits.maxExpandedOutputBytes) {
-        exhausted = true;
-        return { dataUri: null, reason: 'encoded image budget exceeded' };
-      }
-      encoded += asset.dataUri.length;
-      return asset;
-    });
+    }
+    if (signal.aborted || closed) return refused;
+    cache.set(url, asset);
+    if (asset.dataUri) {
+      retained += asset.dataUri.length;
+      staged.add(asset.dataUri);
+    }
+    return asset;
+  }
+
+  // Serialize admission, including concurrent requests for the same source, so
+  // each acquisition sees the remaining byte budgets and the completed cache.
+  function enqueue(operation: () => Promise<ResolvedAsset>): Promise<ResolvedAsset> {
+    const result = pending.then(operation);
+    pending = result.then(() => undefined, () => undefined);
+    return result;
+  }
+
+  async function include(source: string, finalHtml: boolean): Promise<ResolvedAsset> {
+    if (closed) return refused;
+    const credits = inclusions.get(source) ?? 0;
+    if (finalHtml && credits > 0) {
+      inclusions.set(source, credits - 1);
+      return { dataUri: source };
+    }
+    const asset = staged.has(source) ? { dataUri: source } : await acquire(source, opts.fetchAsset ?? fetchPublicRenderImage);
+    if (!asset.dataUri) return asset;
+    if (encoded + asset.dataUri.length > limits.maxExpandedOutputBytes) {
+      outputExhausted = true;
+      return refused;
+    }
+    encoded += asset.dataUri.length;
+    if (!finalHtml) inclusions.set(asset.dataUri, (inclusions.get(asset.dataUri) ?? 0) + 1);
+    return asset;
+  }
+
+  const resolve: RenderAssetResolver = (src) => enqueue(() => include(src.trim(), false));
+  resolve.stage = (source, fetchAsset) => enqueue(() => acquire(source, fetchAsset, true));
+  resolve.forHtml = (src) => enqueue(() => include(src.trim(), true));
+  resolve.run = (operation) => {
+    checkDeadline();
+    return awaitWithAbort(signal, () => operation(signal));
+  };
+
+  try {
+    return await visit(resolve);
   } finally {
+    closed = true;
     clearTimeout(timer);
+    deadline.abort();
   }
 }
 
@@ -263,7 +341,7 @@ async function replaceAsync(
 async function resolveCssUrls(value: string, resolve: AssetResolver, mode: 'inline' | 'block'): Promise<string> {
   return replaceAsync(value, /url\(\s*(["']?)\s*((?:https?:\/\/|data:image\/)[^)"']*)\1\s*\)/gi, async (match) => {
     const url = match[2].trim();
-    const dataUri = mode === 'inline' || url.startsWith('data:') ? (await resolve(url)).dataUri : null;
+    const dataUri = mode === 'inline' || /^data:/i.test(url) ? (await resolve(url)).dataUri : null;
     return `url("${dataUri ?? TRANSPARENT_PIXEL}")`;
   });
 }
@@ -298,16 +376,18 @@ export async function resolveRemoteAssets(
   opts: IsolatedRenderingOptions = {}
 ): Promise<string> {
   const mode = opts.remoteAssets ?? 'inline';
-  return withRenderAssetResolver(opts, async (resolve) => {
+  const rewrite = async (resolve: AssetResolver) => {
     const dom = new JSDOM(html);
     const document = dom.window.document;
 
     for (const image of Array.from(document.querySelectorAll('img[src]'))) {
       const src = image.getAttribute('src') ?? '';
-      const asset = await resolve(src.trim());
+      const asset: ResolvedAsset = mode === 'block' && !/^data:/i.test(src.trim())
+        ? { dataUri: null, reason: 'remote images are disabled' }
+        : await resolve(src.trim());
       if (asset.dataUri) {
         image.setAttribute('src', asset.dataUri);
-      } else if (opts.unembeddableImages === 'omit') {
+      } else if (opts.unembeddableImages === 'omit' && !asset.limitReached) {
         logOmittedImage(src, asset.reason ?? 'unknown');
         image.remove();
       } else {
@@ -334,7 +414,10 @@ export async function resolveRemoteAssets(
     }
 
     return document.documentElement.outerHTML;
-  });
+  };
+  return opts.assetResolver
+    ? rewrite(opts.assetResolver.forHtml)
+    : withRenderAssetResolver(opts, (resolve) => rewrite(resolve.forHtml));
 }
 
 type CssValueNode = {

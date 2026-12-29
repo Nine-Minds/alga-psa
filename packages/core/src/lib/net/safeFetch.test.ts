@@ -375,3 +375,46 @@ it.each(['127.0.0.1', '10.1.2.3', '169.254.10.1', '169.254.169.254', '[fd00:ec2:
     expect(request).toHaveBeenCalledTimes(2);
   },
 );
+
+describe('public byte acquisition cancellation', () => {
+  it('destroys a late response without reading its body', async () => {
+    let release!: (response: Awaited<ReturnType<SafeRequestFn>>) => void;
+    const request = vi.fn<SafeRequestFn>(() => new Promise((resolve) => { release = resolve; }));
+    const controller = new AbortController();
+    const pending = fetchPublicBytes('https://93.184.216.34/image', { request, signal: controller.signal });
+    await vi.waitFor(() => expect(request).toHaveBeenCalledOnce());
+    controller.abort();
+    await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+    const destroy = vi.fn();
+    const next = vi.fn();
+    release({ status: 200, headers: { 'content-type': 'image/png' }, body: {
+      [Symbol.asyncIterator]: () => ({ next }),
+    }, destroy });
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    expect(destroy).toHaveBeenCalledOnce();
+    expect(next).not.toHaveBeenCalled();
+  });
+
+  it('stops a stalled read, destroys the body and ignores late bytes', async () => {
+    let release!: (value: IteratorResult<Uint8Array>) => void;
+    const next = vi.fn(() => new Promise<IteratorResult<Uint8Array>>((resolve) => { release = resolve; }));
+    const close = vi.fn(async () => ({ done: true as const, value: undefined }));
+    const destroy = vi.fn();
+    const onDownload = vi.fn();
+    const controller = new AbortController();
+    const pending = fetchPublicBytes('https://93.184.216.34/image', {
+      signal: controller.signal, onDownload,
+      request: async () => ({ status: 200, headers: { 'content-type': 'image/png' },
+        body: { [Symbol.asyncIterator]: () => ({ next, return: close }) }, destroy }),
+    });
+    await vi.waitFor(() => expect(next).toHaveBeenCalledOnce());
+    controller.abort();
+    await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+    release({ done: false, value: Buffer.from('late chunk') });
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    expect(onDownload).not.toHaveBeenCalled();
+    expect(next).toHaveBeenCalledOnce();
+    expect(destroy).toHaveBeenCalledOnce();
+    expect(close).toHaveBeenCalledOnce();
+  });
+});

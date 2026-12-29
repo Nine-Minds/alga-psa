@@ -1,6 +1,7 @@
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { fetchPublicBytes, type LookupFn } from '@alga-psa/core/net/safeFetch';
 import { renderHtmlToPng, resolveRemoteAssets } from './renderHtmlToPng';
 
 const PNG_MAGIC = Buffer.from('89504e470d0a1a0a', 'hex');
@@ -206,11 +207,12 @@ describe('renderHtmlToPng network policy', () => {
     expect(out).toContain('aria-label="second"');
   });
 
-  it('aborts and awaits one slow asset before returning the PNG fallback', async () => {
-    let settled = false;
-    const fetchAsset = vi.fn(async (_url: string, options: { signal: AbortSignal }) => {
-      await new Promise<void>((resolve) => options.signal.addEventListener('abort', () => {
-        setTimeout(() => { settled = true; resolve(); }, 10);
+  it('aborts a cooperative fetch before returning the PNG fallback', async () => {
+    const abort = vi.fn();
+    const fetchAsset = vi.fn(async (_url: string, { signal }: { signal: AbortSignal }) => {
+      await new Promise<void>((resolve) => signal.addEventListener('abort', () => {
+        abort();
+        resolve();
       }, { once: true }));
       return null;
     });
@@ -219,9 +221,27 @@ describe('renderHtmlToPng network policy', () => {
       html: '<img src="https://assets.example/a" /><img src="https://assets.example/b" />',
     }, { fetchAsset, limits: { totalTimeoutMs: 40 } });
     expect(result.equals(failurePng)).toBe(true);
-    expect(settled).toBe(true);
-    expect(fetchAsset).toHaveBeenCalledTimes(1);
+    expect(abort).toHaveBeenCalledOnce();
+    expect(fetchAsset).toHaveBeenCalledOnce();
   });
+
+  it('returns the PNG fallback while DNS is still pending and prevents late network activity', async () => {
+    let release!: (addresses: Awaited<ReturnType<LookupFn>>) => void;
+    const lookup = vi.fn<LookupFn>(() => new Promise((resolve) => { release = resolve; }));
+    const request = vi.fn(async () => { throw new Error('unexpected transport call'); });
+    const fetchAsset = vi.fn((url, options) => fetchPublicBytes(url, { ...options, lookup, request }));
+    const result = await renderHtmlToPng({
+      kind: 'rich-html',
+      html: '<img src="https://pending.example/a"><img src="https://next.example/b">',
+    }, { fetchAsset, limits: { totalTimeoutMs: 70 } });
+    expect(result.equals(failurePng)).toBe(true);
+    expect(lookup).toHaveBeenCalledOnce();
+    expect(lookup.mock.calls[0][1]?.aborted).toBe(true);
+    release([{ address: '93.184.216.34', family: 4 }]);
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    expect(request).not.toHaveBeenCalled();
+    expect(fetchAsset).toHaveBeenCalledOnce();
+  }, 3000);
 
   it('forwards the default and overridden per-asset timeout and rejects malformed values', async () => {
     const timeoutValues: Array<number | undefined> = [];

@@ -1,5 +1,6 @@
 import { Readable } from 'stream';
 import { createHash } from 'node:crypto';
+import { setTimeout as delay } from 'node:timers/promises';
 import { resolve } from 'node:path';
 import { StorageCapabilities, LocalProviderConfig, S3ProviderConfig } from '../types/storage';
 
@@ -115,7 +116,7 @@ export interface StorageProviderInterface {
     abortWrite(handle: WriteSessionHandle): Promise<void>;
 
     download(path: string): Promise<Buffer>;
-    getReadStream(path: string, range?: RangeOptions): Promise<Readable>;
+    getReadStream(path: string, range?: RangeOptions, signal?: AbortSignal): Promise<Readable>;
     /** Seekable input for external tools; `ttlSeconds` bounds a URL's validity. */
     getSeekableInput?(path: string, ttlSeconds: number): Promise<SeekableInput>;
     delete(path: string): Promise<void>;
@@ -279,8 +280,10 @@ export abstract class BaseStorageProvider implements StorageProviderInterface {
     }
     abstract download(path: string): Promise<Buffer>;
     
-    async getReadStream(path: string, range?: RangeOptions): Promise<Readable> {
+    async getReadStream(path: string, range?: RangeOptions, signal?: AbortSignal): Promise<Readable> {
+        signal?.throwIfAborted();
         const buffer = await this.download(path);
+        signal?.throwIfAborted();
         
         if (range) {
             // Create a partial buffer based on the range
@@ -331,11 +334,13 @@ export abstract class BaseStorageProvider implements StorageProviderInterface {
     protected async withRetry<T>(
         operation: () => Promise<T>,
         maxRetries: number = 3,
-        initialDelay: number = 1000
+        initialDelay: number = 1000,
+        signal?: AbortSignal
     ): Promise<T> {
         let lastError: Error | undefined;
         
         for (let attempt = 0; attempt < maxRetries; attempt++) {
+            signal?.throwIfAborted();
             try {
                 return await operation();
             } catch (error: any) {
@@ -344,8 +349,7 @@ export abstract class BaseStorageProvider implements StorageProviderInterface {
                     throw error;
                 }
                 
-                const delay = initialDelay * Math.pow(2, attempt);
-                await new Promise(resolve => setTimeout(resolve, delay));
+                await delay(initialDelay * Math.pow(2, attempt), undefined, { signal });
             }
         }
         

@@ -13,6 +13,7 @@ import {
 
 import { evaluateTemplateAst, type TemplateEvaluationResult } from '../invoice-template-ast/evaluator';
 import { resolveTemplatePrintSettingsFromAst } from '../invoice-template-ast/printSettings';
+import { normalizeImageSrc } from '../invoice-template-ast/react-renderer';
 import { renderTemplateAstFragment, type TemplateImageResolver } from '../invoice-template-ast/server-render';
 import { resolveTemplateExpressionValue } from '../invoice-template-ast/react-renderer';
 import { BarcodeError } from '../invoice-template-ast/barcode/constraints';
@@ -331,7 +332,16 @@ export async function renderLabelBatchHtml(
           });
         }
       }
-      const model = buildLabelModel(item.viewModel, options.tenantClient, labelSettings?.hiddenFields, {
+      const tenantClient = options.tenantClient;
+      const logoSource = labelSettings?.hiddenFields?.includes('tenantLogo') ? null : normalizeImageSrc(tenantClient?.logoUrl);
+      const resolveImage = options.resolveImage;
+      const resolvedLogo = logoSource && resolveImage ? await resolveImage(logoSource) : null;
+      // Keep the document reference in the model. The image callback supplies
+      // validated bytes only at the server's image boundary, including stored SVG.
+      const party = tenantClient && resolveImage
+        ? { ...tenantClient, logoUrl: resolvedLogo ? logoSource : null }
+        : tenantClient;
+      const model = buildLabelModel(item.viewModel, party, labelSettings?.hiddenFields, {
         worksheet: Boolean(worksheetSize),
       });
       const evaluation = evaluateTemplateAst(ast, model as unknown as Record<string, unknown>);
@@ -346,9 +356,18 @@ export async function renderLabelBatchHtml(
             metadata: { ...ast.metadata, printSettings: { ...DEFAULT_INVOICE_PRINT_SETTINGS, ...ast.metadata?.printSettings, marginMm: 0 } },
           }
         : ast;
+      let resolvedLogoForFirstUse = resolvedLogo;
       const { html, css } = await renderTemplateAstFragment(renderAst, evaluation, {
         locale: options.locale,
-        resolveImage: options.resolveImage,
+        resolveImage: resolveImage && (async (source) => {
+          if (source === logoSource && resolvedLogoForFirstUse) {
+            const logo = resolvedLogoForFirstUse;
+            // The preflight charged the first image inclusion on this label.
+            resolvedLogoForFirstUse = null;
+            return logo;
+          }
+          return resolveImage(source);
+        }),
       });
       const printSettings = ast.metadata?.printSettings;
       cells.push({

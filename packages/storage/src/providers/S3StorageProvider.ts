@@ -193,7 +193,7 @@ export class S3StorageProvider extends BaseStorageProvider {
     }
   }
 
-  async getReadStream(path: string, range?: { start: number; end: number }): Promise<Readable> {
+  async getReadStream(path: string, range?: { start: number; end: number }, signal?: AbortSignal): Promise<Readable> {
     try {
       return await this.withRetry(async () => {
         const response = await this.client.send(
@@ -202,12 +202,13 @@ export class S3StorageProvider extends BaseStorageProvider {
             Key: path,
             Range: range ? `bytes=${range.start}-${range.end}` : undefined,
           }),
+          { abortSignal: signal },
         );
         if (!response.Body) {
           throw new Error('Empty response body');
         }
         return response.Body as Readable;
-      });
+      }, undefined, undefined, signal);
     } catch (error) {
       this.handleError('download', error);
     }

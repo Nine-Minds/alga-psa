@@ -109,29 +109,30 @@ export async function renderLabelBatchPdf(
 ): Promise<{ pdf: Buffer; sheets: number; labels: number; missingImages: number; unavailableImages: number }> {
   const { knex } = await createTenantKnex();
   const party = await fetchTenantParty(knex, tenant);
-  const { html, geometry, printOptions, hasFlowSections, missingImages, unavailableImages } =
-    await withTemplateImageResolver({ knex, tenant, principal: options.principal ?? 'service' }, async (resolveImage) => {
-      const logoUrl = party?.logo_url ? await resolveImage(party.logo_url) : null;
-      const tenantClient = party ? { name: party.name ?? null, logoUrl } : null;
+  const { pdf, geometry, hasFlowSections, missingImages, unavailableImages } =
+    await withTemplateImageResolver({ knex, tenant, principal: options.principal ?? 'service' }, async (resolveImage, assetResolver) => {
+      const tenantClient = party ? { name: party.name ?? null, logoUrl: party.logo_url } : null;
       const descriptions = await inlineWorksheetDescriptionImages(
         items, resolveImage, options.missingImageText,
         { baseUrl: options.baseUrl, logContext: { tenant, itemCount: items.length } },
       );
-      return {
-        ...await renderLabelBatchHtml(descriptions.items, layout, { tenantClient, locale: options.locale, resolveImage }),
-        missingImages: descriptions.missingImages,
-        unavailableImages: descriptions.unavailableImages,
-      };
+      const batch = await renderLabelBatchHtml(descriptions.items, layout, {
+        tenantClient, locale: options.locale, resolveImage,
+      });
+      try {
+        return {
+          ...batch,
+          pdf: await renderHtmlToPdf(batch.html, batch.printOptions, { assetResolver, remoteAssets: 'block' }),
+          missingImages: descriptions.missingImages,
+          unavailableImages: descriptions.unavailableImages,
+        };
+      } catch (error) {
+        if (error instanceof LabelLayoutError && error.errorCode === 'worksheetTextOverflow' && error.labelIndexes?.length) {
+          throw labelTextOverflowError(items, error.labelIndexes);
+        }
+        throw error;
+      }
     });
-  let pdf: Buffer;
-  try {
-    pdf = await renderHtmlToPdf(html, printOptions);
-  } catch (error) {
-    if (error instanceof LabelLayoutError && error.errorCode === 'worksheetTextOverflow' && error.labelIndexes?.length) {
-      throw labelTextOverflowError(items, error.labelIndexes);
-    }
-    throw error;
-  }
   // Fixed-size labels print exactly the planned sheets. A worksheet flows across pages, so there the
   // plan is only a floor: report the real page count, falling back to the plan when it cannot be re-read.
   let sheets = geometry.sheets;

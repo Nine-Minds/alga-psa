@@ -1,28 +1,49 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createHash, randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { Readable } from 'node:stream';
+import { execFileSync } from 'node:child_process';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { setTimeout as delay } from 'node:timers/promises';
+import { join } from 'node:path';
+import sharp from 'sharp';
 import knexFactory, { type Knex } from 'knex';
 import { TEMPLATE_AST_VERSION, type IUser, type TemplateAst } from '@alga-psa/types';
 import { evaluateTemplateAst } from '../src/lib/invoice-template-ast/evaluator';
-import { renderTemplateAstHtmlDocument } from '../src/lib/invoice-template-ast/server-render';
-import type { FileStore } from '@alga-psa/storage/types/storage';
+import * as templateRenderer from '../src/lib/invoice-template-ast/server-render';
+import { FileStoreModel, StorageProviderFactory, StorageService } from '@alga-psa/storage';
+import type { RenderAssetLimits } from '@alga-psa/core/rendering/isolatedRendering';
+import { LocalStorageProvider } from '../../storage/src/providers/LocalStorageProvider';
+import { browserPoolService } from '../src/services/browserPoolService';
+import { renderLabelBatchPdf } from '../src/services/labelPdfService';
+import { finalizeLinkAcceptedQuote } from '../src/services/quoteAcceptanceFinalizationService';
+import { buildQuoteViewModelAcceptance } from '../src/lib/quoteAcceptance';
 import { downloadClientQuotePdf } from '../../client-portal/src/actions/client-portal-actions/client-billing';
-import { createPDFGenerationService } from '../src/services/pdfGenerationService';
+import { createPDFGenerationService, PDFGenerationService } from '../src/services/pdfGenerationService';
 
+const { renderTemplateAstHtmlDocument } = templateRenderer;
 const TENANT = randomUUID();
 const USER = randomUUID();
 const QUOTE = randomUUID();
 const DECISION = randomUUID();
-const storage = new Map<string, Buffer>();
-const files = new Map<string, FileStore>();
-const pdf = Buffer.from('%PDF-provenance fixture');
+const CLIENT = randomUUID();
+const sendEmail = vi.fn();
+const fixtureBrand = 'Fixture Tenant';
+const fixtureHeading = 'Server rendered artifact';
+let storage: LocalStorageProvider;
+let root: string;
+let logoUrl: string | null = null;
+let legacyBytes: Buffer;
 const sha256 = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex');
 let db: Knex;
 let admin: Knex;
 const database = `render_provenance_${randomUUID().replaceAll('-', '')}`;
 const distributed = process.env.TEST_DB_BACKEND === 'citus';
 const require = createRequire(import.meta.url);
+const { PDFDocument } = require('pdf-lib') as typeof import('pdf-lib');
 const migration = require('../../../server/migrations/20261227214212_add_document_generation_provenance.cjs');
 const indexName = 'documents_tenant_generation_key_unique';
 const legacy = {
@@ -51,33 +72,44 @@ const url = process.env.RENDER_PROVENANCE_TEST_DB_URL ?? (() => {
 vi.mock('@alga-psa/db', async (original) => ({
   ...await original<typeof import('@alga-psa/db')>(),
   getConnection: async () => db,
+  requireTenantId: async () => TENANT,
+  resolveEffectiveTimeZone: async () => 'UTC',
   createTenantKnex: async () => ({ knex: db, tenant: TENANT }),
   runWithTenant: async (_tenant: string, run: () => Promise<unknown>) => run(),
   withTransaction: async (knex: Knex, run: (trx: Knex.Transaction) => Promise<unknown>) => knex.transaction(run),
 }));
 
-vi.mock('@alga-psa/storage', () => ({
-  generateStoragePath: () => randomUUID(),
-  StorageProviderFactory: { createProvider: async () => ({
-    upload: async (bytes: Buffer, path: string) => {
-      storage.set(path, bytes);
-      return { path };
-    },
-    getReadStream: async (path: string) => {
-      const bytes = storage.get(path);
-      if (!bytes) throw new Error('File is missing');
-      return Readable.from([bytes]);
-    },
-  }) },
-  FileStoreModel: {
-    create: async (_knex: Knex, { fileId, ...data }: Omit<FileStore, 'file_id'> & { fileId: string }) => {
-      const record = { ...data, file_id: fileId, tenant: TENANT };
-      files.set(fileId, record);
-      return record;
-    },
-    findById: async (_knex: Knex, id: string) => files.get(id),
-    softDelete: async (_knex: Knex, id: string) => { files.delete(id); },
+vi.mock('../src/lib/adapters/tenantPartyAdapter', () => ({
+  fetchTenantParty: async () => ({ name: fixtureBrand, logo_url: logoUrl }),
+}));
+vi.mock('../src/lib/adapters/quoteAdapters', () => ({
+  mapDbQuoteToViewModel: async (_conn: Knex, tenant: string, quoteId: string, options?: {
+    acceptance?: Parameters<typeof buildQuoteViewModelAcceptance>[0];
+  }) => {
+    const quote = await db('quotes').where({ tenant, quote_id: quoteId }).first();
+    const items = await db('quote_items').where({ tenant, quote_id: quoteId }).orderBy('display_order');
+    return {
+      ...quote,
+      line_items: items,
+      acceptance: options?.acceptance ? buildQuoteViewModelAcceptance(options.acceptance, options.acceptance.signerName ?? null) : null,
+    };
   },
+}));
+vi.mock('../src/lib/quote-template-ast/templateSelection', () => ({
+  resolveQuoteTemplateAst: async () => ({ templateAst: template(), templateId: 'fixture' }),
+}));
+vi.mock('../src/services/quoteDecisionNotificationJob', () => ({
+  enqueueQuoteDecisionMspNotification: async () => undefined,
+}));
+vi.mock('../src/lib/quoteEmailRendering', () => ({
+  renderQuoteEmail: async () => ({ subject: 'Accepted', html: '<p>Accepted</p>', text: 'Accepted' }),
+}));
+vi.mock('@alga-psa/notifications/notifications/emailLocaleResolver', () => ({
+  resolveEmailLocale: async () => 'en',
+}));
+vi.mock('@alga-psa/email', async (original) => ({
+  ...await original<typeof import('@alga-psa/email')>(),
+  TenantEmailService: { getInstance: () => ({ sendEmail }) },
 }));
 
 vi.mock('@alga-psa/documents/models', () => ({
@@ -152,14 +184,99 @@ async function expectLegacyIntact() {
   expect(await db('document_associations').where(legacyAssociation)
     .first(Object.keys(legacyAssociation))).toEqual(legacyAssociation);
 
+  const file = await FileStoreModel.findById(db, legacy.file_id);
+  expect(await storage.download(file!.storage_path)).toEqual(legacyBytes);
+
   // Execute the portal's real association query after the authorization seam.
   await expect(downloadClientQuotePdf(QUOTE)).resolves.toEqual({
     success: true, fileId: legacy.file_id, fileName: legacy.document_name,
   });
 }
 
+function template(...children: TemplateAst['layout']['children']): TemplateAst {
+  return {
+    kind: 'invoice-template-ast', version: TEMPLATE_AST_VERSION,
+    layout: { id: 'root', type: 'document', children: [
+      { id: 'text', type: 'text', content: { type: 'literal', value: fixtureHeading } },
+      ...children,
+    ] },
+  };
+}
+
+async function markedPdf(marker: string): Promise<Buffer> {
+  const document = await PDFDocument.create();
+  document.addPage().drawText(marker);
+  return Buffer.from(await document.save());
+}
+
+async function inspectPdf<T>(bytes: Buffer, inspect: (path: string) => Promise<T> | T): Promise<T> {
+  const dir = await mkdtemp(join(root, 'inspect-'));
+  const path = join(dir, 'document.pdf');
+  try {
+    await writeFile(path, bytes);
+    return await inspect(path);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}
+
+function pdfText(bytes: Buffer) {
+  return inspectPdf(bytes, (path) => execFileSync('pdftotext', [path, '-'], { encoding: 'utf8' }));
+}
+
+async function competingUpload(entityId: string, entityType: string, name: string) {
+  const bytes = await markedPdf(`User uploaded PDF for ${entityType}`);
+  const file = await StorageService.uploadFile(TENANT, bytes, name, {
+    uploaded_by_id: USER, mime_type: 'application/pdf',
+  });
+  const documentId = randomUUID();
+  await db('documents').insert({
+    tenant: TENANT, document_id: documentId, document_name: name, file_id: file.file_id,
+    storage_path: file.storage_path, mime_type: file.mime_type, file_size: file.file_size,
+    user_id: USER, created_by: USER, is_client_visible: true,
+  });
+  await db('document_associations').insert([
+    { tenant: TENANT, document_id: documentId, entity_id: entityId, entity_type: entityType },
+    { tenant: TENANT, document_id: documentId, entity_id: CLIENT, entity_type: 'client' },
+  ]);
+  // Pin the pre-provenance selectors before any generated artifact exists.
+  // Include the file store join to prove the upload was eligible for reuse.
+  const candidate = await db('document_associations as da')
+    .join('documents as d', function () { this.on('d.document_id', 'da.document_id').andOn('d.tenant', 'da.tenant'); })
+    .join('external_files as f', function () { this.on('f.file_id', 'd.file_id').andOn('f.tenant', 'd.tenant'); })
+    .where({
+      'da.tenant': TENANT, 'da.entity_id': entityId, 'da.entity_type': entityType,
+      'd.document_name': name, 'd.is_client_visible': true, 'f.is_deleted': false,
+    })
+    .whereNotNull('d.file_id')
+    .orderBy('da.created_at', 'desc')
+    .first('d.document_id', 'd.generation_key', 'd.source_template_id', 'f.storage_path');
+  expect(candidate).toEqual({
+    document_id: documentId, generation_key: null, source_template_id: null, storage_path: file.storage_path,
+  });
+  return { bytes, file, documentId, name };
+}
+
+async function expectUploadIntact(upload: Awaited<ReturnType<typeof competingUpload>>) {
+  expect(await storage.download(upload.file.storage_path)).toEqual(upload.bytes);
+  expect(await db('documents').where({ tenant: TENANT, document_id: upload.documentId }).first()).toMatchObject({
+    document_name: upload.name, file_id: upload.file.file_id, generation_key: null, generation_sha256: null,
+  });
+  expect(await FileStoreModel.findById(db, upload.file.file_id)).toEqual(upload.file);
+}
+
+function keyedDocuments(decision: string) {
+  return db('documents').where({ tenant: TENANT }).whereRaw('generation_key LIKE ?', [`%${decision}%`]);
+}
+
 describe.skipIf(!url)('generated document DB provenance', () => {
   beforeAll(async () => {
+    root = await mkdtemp(join(tmpdir(), 'alga-render-provenance-'));
+    storage = new LocalStorageProvider({
+      type: 'local', basePath: root, maxFileSize: 5 * 1024 * 1024, retentionDays: 1,
+      allowedMimeTypes: ['application/pdf', 'image/png', 'image/jpeg', 'image/svg+xml'],
+    });
+    vi.spyOn(StorageProviderFactory, 'createProvider').mockResolvedValue(storage);
     admin = knexFactory({ client: 'pg', connection: url });
     await admin.raw('CREATE DATABASE ??', [database]);
     const testUrl = new URL(url!);
@@ -179,10 +296,20 @@ describe.skipIf(!url)('generated document DB provenance', () => {
         created_at timestamptz DEFAULT now(),
         FOREIGN KEY (tenant, document_id) REFERENCES documents (tenant, document_id)
       );
-      CREATE TABLE quotes (tenant uuid, quote_id uuid, quote_number text, title text);
+      CREATE TABLE quotes (tenant uuid, quote_id uuid, quote_number text, title text, status text, created_by uuid, client_id uuid);
+      CREATE TABLE quote_items (tenant uuid, quote_id uuid, quote_item_id uuid, image_file_id uuid, image_document_id uuid,
+        display_order integer, created_at timestamptz DEFAULT now());
+      CREATE TABLE quote_decisions (tenant uuid, quote_id uuid, decision_id uuid, decision text,
+        method text, contact_id uuid, signer_name text, signer_email text, signer_title text, ip text, decided_at timestamptz);
+      CREATE TABLE quote_activities (tenant uuid, quote_id uuid, activity_id uuid DEFAULT gen_random_uuid(),
+        activity_type text, description text, performed_by uuid, metadata jsonb, created_at timestamptz DEFAULT now());
+      CREATE TABLE clients (tenant uuid, client_id uuid);
+      CREATE TABLE tenant_settings (tenant uuid, settings jsonb);
       CREATE TABLE invoices (tenant uuid, invoice_id uuid, invoice_number text, client_id uuid);
       CREATE TABLE sales_orders (tenant uuid, so_id uuid, so_number text, client_id uuid);
-      CREATE TABLE external_files (tenant uuid, file_id uuid, storage_path text, is_deleted boolean, mime_type text, file_size integer);
+      CREATE TABLE external_files (tenant uuid, file_id uuid, storage_path text,
+        is_deleted boolean DEFAULT false, mime_type text, file_size integer, file_name text, original_name text,
+        content_sha256 text, uploaded_by_id uuid, metadata jsonb, deleted_at timestamptz, deleted_by_id uuid);
       CREATE TABLE ticket_comment_attachments (tenant uuid, document_id uuid);
       CREATE TABLE comment_attachment_drafts (tenant uuid, document_id uuid);
       CREATE TABLE render_document_viewers (tenant uuid, user_id uuid, file_id uuid);
@@ -202,6 +329,12 @@ describe.skipIf(!url)('generated document DB provenance', () => {
     }
     console.info('PostgreSQL version', (await db.raw('SHOW server_version')).rows[0].server_version);
     await db('quotes').insert({ tenant: TENANT, quote_id: QUOTE, quote_number: 'Q-001', title: 'Proposal' });
+    legacyBytes = await markedPdf('Previously issued proposal');
+    await storage.upload(legacyBytes, legacy.file_id, { mime_type: 'application/pdf' });
+    await FileStoreModel.create(db, {
+      fileId: legacy.file_id, file_name: legacy.file_id, original_name: legacy.document_name,
+      mime_type: legacy.mime_type, file_size: legacyBytes.length, storage_path: legacy.file_id, uploaded_by_id: USER,
+    });
     await db('documents').insert(legacy);
     await db('document_associations').insert(legacyAssociation);
     await migration.up(db);
@@ -275,7 +408,15 @@ describe.skipIf(!url)('generated document DB provenance', () => {
     });
   });
 
+  afterEach(() => {
+    logoUrl = null;
+    sendEmail.mockReset();
+  });
+
   afterAll(async () => {
+    await browserPoolService.cleanup();
+    vi.restoreAllMocks();
+    if (root) await rm(root, { recursive: true, force: true });
     await db?.destroy();
     await admin?.raw('DROP DATABASE IF EXISTS ??', [database]);
     await admin?.destroy();
@@ -283,67 +424,294 @@ describe.skipIf(!url)('generated document DB provenance', () => {
 
   it('reserves one identity across concurrent finalizations and replaces invalid keyed artifacts', async () => {
     const service = createPDFGenerationService(TENANT);
-    vi.spyOn(service as unknown as { renderPdf: () => Promise<unknown> }, 'renderPdf').mockResolvedValue({
-      buffer: pdf, templateId: null, templateVersion: null, renderedLocale: 'en',
-    });
-    const legacyId = randomUUID();
-    await db('documents').insert({
-      tenant: TENANT, document_id: legacyId, document_name: 'Proposal-signed.pdf',
-      mime_type: 'application/pdf', is_client_visible: true,
-    });
-    await db('document_associations').insert({
-      tenant: TENANT, document_id: legacyId, entity_id: QUOTE, entity_type: 'quote',
-    });
+    const upload = await competingUpload(QUOTE, 'quote', 'Proposal-signed.pdf');
     const options = {
       quoteId: QUOTE, userId: USER, quoteDecisionId: DECISION, quoteVariant: 'signed' as const,
       acceptance: { acceptedAt: '2026-12-27T00:00:00Z', method: 'email_link' },
     };
     const [first, concurrent] = await Promise.all([service.generateAndStore(options), service.generateAndStore(options)]);
+    expect(first.document_id).not.toBe(upload.documentId);
     expect(first.document_id).toBe(concurrent.document_id);
-    expect(first.document_id).not.toBe(legacyId);
-    expect(first.generation_sha256).toBe(sha256(pdf));
-    expect(await db('documents').where({ tenant: TENANT }).whereRaw('generation_key LIKE ?', [`%${DECISION}%`])).toHaveLength(1);
-    expect((await db('documents').where({ tenant: TENANT, document_id: legacyId }).first()).generation_key).toBeNull();
+    const bytes = await storage.download(first.storage_path);
+    expect(first.generation_sha256).toBe(sha256(bytes));
+    expect(await pdfText(bytes)).toContain(fixtureHeading);
+    expect(await service.generateAndStore(options)).toMatchObject({ document_id: first.document_id, file_id: first.file_id });
+    expect(await keyedDocuments(DECISION)).toHaveLength(1);
 
-    storage.set(first.storage_path, Buffer.from('%PDF-unrelated bytes'));
+    await writeFile(join(root, first.storage_path), upload.bytes);
     const afterContentChange = await service.generateAndStore(options);
     expect(afterContentChange.document_id).not.toBe(first.document_id);
+    expect(await pdfText(await storage.download(afterContentChange.storage_path))).toContain(fixtureHeading);
+
     await db('documents').where({ tenant: TENANT, document_id: afterContentChange.document_id })
       .update({ mime_type: 'text/plain' });
     const afterMimeChange = await service.generateAndStore(options);
     expect(afterMimeChange.document_id).not.toBe(afterContentChange.document_id);
-    expect(await db('documents').where({ tenant: TENANT }).whereRaw('generation_key LIKE ?', [`%${DECISION}%`])).toHaveLength(1);
-  });
-  it.each(['invoice', 'sales_order'] as const)('ignores legacy names when refreshing a %s document', async (kind) => {
-    const service = createPDFGenerationService(TENANT);
-    vi.spyOn(service as unknown as { renderPdf: () => Promise<unknown> }, 'renderPdf').mockResolvedValue({
-      buffer: pdf, templateId: null, templateVersion: null, renderedLocale: 'en',
-    });
-    const entityId = randomUUID();
-    const legacyId = randomUUID();
-    const invoice = kind === 'invoice';
-    await db(invoice ? 'invoices' : 'sales_orders').insert(invoice
-      ? { tenant: TENANT, invoice_id: entityId, invoice_number: '100' }
-      : { tenant: TENANT, so_id: entityId, so_number: '100' });
-    await db('documents').insert({
-      tenant: TENANT, document_id: legacyId, document_name: invoice ? 'Invoice_100.pdf' : 'SalesOrder_100.pdf',
-      mime_type: 'application/pdf', is_client_visible: true,
-    });
-    await db('document_associations').insert({
-      tenant: TENANT, document_id: legacyId, entity_id: entityId, entity_type: kind,
-    });
 
-    const rendered = await service.generateAndStore({ userId: USER, ...(invoice ? { invoiceId: entityId } : { salesOrderId: entityId }) });
-    expect(rendered.document_id).not.toBe(legacyId);
+    await db('documents').where({ tenant: TENANT, document_id: afterMimeChange.document_id })
+      .update({ generation_key: 'wrong-key' });
+    const afterKeyChange = await service.generateAndStore(options);
+    expect(afterKeyChange.document_id).not.toBe(afterMimeChange.document_id);
+    expect(await keyedDocuments(DECISION)).toHaveLength(1);
+    await expectUploadIntact(upload);
+  }, 45_000);
+
+  it.each(['invoice', 'sales_order'] as const)('ignores a file-backed same-name %s document', async (kind) => {
+    const service = createPDFGenerationService(TENANT);
+    const entityId = randomUUID();
+    const invoice = kind === 'invoice';
+    const title = invoice ? 'Invoice_100.pdf' : 'SalesOrder_100.pdf';
+    await db(invoice ? 'invoices' : 'sales_orders').insert(invoice
+      ? { tenant: TENANT, invoice_id: entityId, invoice_number: '100', client_id: CLIENT }
+      : { tenant: TENANT, so_id: entityId, so_number: '100', client_id: CLIENT });
+    const upload = await competingUpload(entityId, kind, title);
+
+    // Adapt the fixture's minimal business fields into HTML. The production
+    // Chromium render, lookup, artifact writes and refresh all run unchanged.
+    const ast = template();
+    const htmlContent = await renderTemplateAstHtmlDocument(ast, evaluateTemplateAst(ast, {}));
+    const htmlMethod = invoice ? 'getInvoiceHtml' : 'getSalesOrderHtml';
+    const loadHtml = vi.spyOn(service as unknown as Record<typeof htmlMethod, () => Promise<unknown>>, htmlMethod)
+      .mockResolvedValue({ htmlContent, templateAst: ast, templateId: null, templateVersion: null });
+    const options = { userId: USER, ...(invoice ? { invoiceId: entityId } : { salesOrderId: entityId }) };
+    const rendered = await service.generateAndStore(options);
+    expect(rendered.document_id).not.toBe(upload.documentId);
+    expect(await pdfText(await storage.download(rendered.storage_path))).toContain(fixtureHeading);
     expect((await db('documents').where({ tenant: TENANT, document_id: rendered.document_id }).first()).generation_key).toContain(kind);
-    expect((await db('documents').where({ tenant: TENANT, document_id: legacyId }).first()).generation_key).toBeNull();
-  });
+
+    await db('documents').where({ tenant: TENANT, document_id: rendered.document_id }).update({ is_client_visible: true });
+    expect(await service.generateAndStore(options)).toMatchObject({ file_id: rendered.file_id });
+    expect(loadHtml).toHaveBeenCalledOnce();
+    await expectUploadIntact(upload);
+  }, 30_000);
+
+  it('delivers the selected generated PDF and verifies the bytes again at delivery', async () => {
+    const quoteId = randomUUID();
+    const decisionId = randomUUID();
+    await db('quotes').insert({
+      tenant: TENANT, quote_id: quoteId, quote_number: 'Q-301', title: 'Delivery Fixture',
+      status: 'accepted', created_by: USER, client_id: CLIENT,
+    });
+    await db('quote_decisions').insert({
+      tenant: TENANT, quote_id: quoteId, decision_id: decisionId, decision: 'accepted', method: 'email_link',
+      signer_name: 'Fixture Signer', signer_email: 'signer@example.test', decided_at: '2026-12-27T00:00:00Z',
+    });
+    const upload = await competingUpload(quoteId, 'quote', 'Delivery Fixture-signed.pdf');
+    sendEmail.mockResolvedValue({ success: true });
+    const selected = await createPDFGenerationService(TENANT).generateAndStore({
+      quoteId, quoteDecisionId: decisionId, quoteVariant: 'signed', userId: USER,
+      acceptance: { acceptedAt: '2026-12-27T00:00:00Z', method: 'email_link', signerName: 'Fixture Signer' },
+    });
+    expect(selected.document_id).not.toBe(upload.documentId);
+
+    // Simulate a storage replacement after the selected artifact passed the
+    // lookup hash check and immediately before the delivery read.
+    const originalDownload = storage.download.bind(storage);
+    const delivery = vi.spyOn(storage, 'download').mockImplementationOnce(async (path) => {
+      await writeFile(join(root, path), await markedPdf('Bytes changed after selection'));
+      return originalDownload(path);
+    });
+    try {
+      const refused = await finalizeLinkAcceptedQuote(TENANT, quoteId, decisionId);
+      expect(refused.documentId).toBe(selected.document_id);
+      expect(refused.documentId).not.toBe(upload.documentId);
+      expect(refused.errors).toContain('The signed PDF could not be verified for delivery');
+      expect(sendEmail).not.toHaveBeenCalled();
+      expect(delivery).toHaveBeenCalledOnce();
+      // Retry renders a replacement, without ever asking the transport to send
+      // the changed file or the same-name upload.
+      const delivered = await finalizeLinkAcceptedQuote(TENANT, quoteId, decisionId);
+      expect(delivered).toMatchObject({ emailSent: true, errors: [] });
+      expect(delivered.documentId).not.toBe(refused.documentId);
+      expect(delivered.documentId).not.toBe(upload.documentId);
+      const doc = await db('documents').where({ tenant: TENANT, document_id: delivered.documentId }).first();
+      const file = await FileStoreModel.findById(db, doc.file_id);
+      const attached: Buffer = sendEmail.mock.calls[0][0].attachments[0].content;
+      expect(sendEmail).toHaveBeenCalledOnce();
+      expect(sendEmail.mock.calls[0][0].to).toEqual(['signer@example.test']);
+      expect(attached).toEqual(await originalDownload(file!.storage_path));
+      expect(sha256(attached)).toBe(doc.generation_sha256);
+      const text = await pdfText(attached);
+      expect(text).toContain(fixtureHeading);
+      expect(text).toContain('Fixture Signer');
+      expect(text).not.toContain('User uploaded PDF');
+      expect(text).not.toContain('Bytes changed after selection');
+      await expectUploadIntact(upload);
+    } finally {
+      delivery.mockRestore();
+    }
+  }, 45_000);
+
+  it.each([
+    { mode: 'svg', visible: true }, { mode: 'raster', visible: true },
+    { mode: 'missing', visible: false }, { mode: 'unauthorized', visible: false },
+    { mode: 'invalid', visible: false }, { mode: 'unavailable', visible: false },
+    { mode: 'loopback', visible: false },
+  ])('prints actual standard label branding for $mode', async ({ mode, visible }) => {
+    let hits = 0;
+    const canary = createServer((_request, response) => { hits++; response.end(); });
+    await new Promise<void>((resolve) => canary.listen(0, '127.0.0.1', resolve));
+    try {
+      const id = randomUUID();
+      const origin = `http://127.0.0.1:${(canary.address() as AddressInfo).port}`;
+      const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="40" height="12"><rect width="40" height="12" fill="#e51ac7"/></svg>');
+      if (mode === 'loopback') logoUrl = `${origin}/fixture.png`;
+      else if (mode !== 'missing') {
+        const raster = mode === 'raster';
+        const bytes = raster ? await sharp(svg).png().toBuffer()
+          : mode === 'invalid' ? Buffer.from('invalid SVG content') : svg;
+        const mime = raster ? 'image/png' : 'image/svg+xml';
+        const path = randomUUID();
+        if (mode !== 'unavailable') await storage.upload(bytes, path, { mime_type: mime });
+        await db('external_files').insert({
+          tenant: TENANT, file_id: id, storage_path: path, mime_type: mime, file_size: bytes.length,
+        });
+        await db('documents').insert({ tenant: TENANT, document_id: id, file_id: id });
+        if (mode !== 'unauthorized') {
+          await db('document_associations').insert({
+            tenant: TENANT, document_id: id, entity_id: TENANT, entity_type: 'tenant', is_entity_logo: true,
+          });
+        }
+        logoUrl = `/api/documents/view/${id}`;
+      }
+      const { pdf } = await renderLabelBatchPdf(TENANT, [{
+        viewModel: {
+          labelClass: 'ticket-work-tag', entityType: 'ticket', recordId: id,
+          url: `${origin}/msp/tickets/${id}`, identifier: 'T-235', code128Value: null,
+          title: 'Fixture label', clientName: 'Fixture Client', detail: null,
+        },
+      }], { kind: 'one-per-page', pageSize: { width: 4, height: 2, unit: 'in' } }, {
+        missingImageText: () => 'Image unavailable',
+      });
+      const text = await pdfText(pdf);
+      expect(text).toContain('T-235');
+      if (visible) expect(text).not.toContain(fixtureBrand);
+      else expect(text).toContain(fixtureBrand);
+
+      const pinkPixels = await inspectPdf(pdf, async (path) => {
+        const base = join(path, '..', 'raster');
+        execFileSync('pdftoppm', ['-singlefile', '-png', '-r', '144', path, base]);
+        const pixels = await sharp(await readFile(`${base}.png`)).removeAlpha().raw().toBuffer();
+        let count = 0;
+        for (let i = 0; i < pixels.length; i += 3) {
+          if (pixels[i] > 200 && pixels[i + 1] < 75 && pixels[i + 2] > 160) count++;
+        }
+        return count;
+      });
+      if (visible) expect(pinkPixels).toBeGreaterThan(100);
+      else expect(pinkPixels).toBe(0);
+      expect(hits).toBe(0);
+    } finally {
+      await new Promise<void>((resolve) => canary.close(() => resolve()));
+    }
+  }, 30_000);
+
+  it.each(['count', 'download', 'expanded', 'deadline', 'remaining', 'deduplication'] as const)(
+    'shares quote line, template and final HTML budgets for %s',
+    async (constraint) => {
+      const quoteId = randomUUID();
+      await db('quotes').insert({ tenant: TENANT, quote_id: quoteId, quote_number: 'Q-assets' });
+      const tile = (width: number, color: string) =>
+        sharp({ create: { width, height: 4, channels: 3, background: color } });
+      const jpeg = await tile(17, '#221195').jpeg().toBuffer();
+      const png = await tile(28, '#119522').png().toBuffer();
+      const extra = await tile(39, '#951122').png().toBuffer();
+      const lineFile = await StorageService.uploadFile(TENANT, jpeg, 'line.jpg', {
+        uploaded_by_id: USER, mime_type: 'image/jpeg', metadata: { context: 'document_preview' },
+      });
+      const templateFile = await StorageService.uploadFile(TENANT, png, 'logo.png', {
+        uploaded_by_id: USER, mime_type: 'image/png',
+      });
+      const logoDoc = randomUUID();
+      // System-signed rendering can see the actual public logo and the
+      // derivative copies belonging to this quote's lines.
+      await db('documents').insert({ tenant: TENANT, document_id: logoDoc, file_id: templateFile.file_id });
+      await db('document_associations').insert({
+        tenant: TENANT, document_id: logoDoc, entity_id: TENANT, entity_type: 'tenant', is_entity_logo: true,
+      });
+      await db('quote_items').insert([0, 1].map((display_order) => ({
+        tenant: TENANT, quote_id: quoteId, quote_item_id: randomUUID(),
+        image_file_id: lineFile.file_id, display_order,
+      })));
+      const lineLength = `data:image/jpeg;base64,${jpeg.toString('base64')}`.length;
+      const logoLength = `data:image/png;base64,${png.toString('base64')}`.length;
+      const limits: Partial<RenderAssetLimits> = {
+        count: { maxAssets: 1 },
+        download: { maxTotalBytes: jpeg.length + png.length - 1 },
+        expanded: { maxExpandedOutputBytes: 2 * lineLength - 1 },
+        deadline: { totalTimeoutMs: 500 },
+        remaining: { totalTimeoutMs: 500 },
+        deduplication: { maxAssets: 2, maxTotalBytes: jpeg.length + png.length, maxExpandedOutputBytes: 2 * lineLength + logoLength },
+      }[constraint];
+      const source = `/api/documents/view/${templateFile.file_id}`;
+      const ast = template(
+        { id: 'first-line', type: 'image', src: { type: 'path', path: 'line_items.0.image_url' } },
+        { id: 'second-line', type: 'image', src: { type: 'path', path: 'line_items.1.image_url' } },
+        { id: 'logo', type: 'image', src: { type: 'literal', value: source } },
+      );
+      const render = vi.spyOn(templateRenderer, 'renderTemplateAstHtmlDocument').mockImplementation(async (...args) => {
+        const html = await renderTemplateAstHtmlDocument(...args);
+        return html.replace('</body>', `<img src="data:image/png;base64,${extra.toString('base64')}" alt="Extra"></body>`);
+      });
+      const originalRead = storage.getReadStream.bind(storage);
+      let resolveStream: ((stream: Readable) => void) | undefined;
+      const stalled = new Readable({ read() {} });
+      let lineSignal: AbortSignal | undefined;
+      let lineWasActiveWhenLogoStarted = false;
+      const read = vi.spyOn(storage, 'getReadStream').mockImplementation(async (path, range, signal) => {
+        if (constraint === 'remaining') {
+          if (path === lineFile.storage_path) {
+            lineSignal = signal;
+            await delay(120);
+          } else if (path === templateFile.storage_path) {
+            lineWasActiveWhenLogoStarted = lineSignal?.aborted === false;
+            return new Promise((resolve) => { resolveStream = resolve; });
+          }
+        }
+        if (constraint === 'deadline' && path === lineFile.storage_path) {
+          return new Promise((resolve) => { resolveStream = resolve; });
+        }
+        return originalRead(path, range, signal);
+      });
+      try {
+        const service = new PDFGenerationService(TENANT, limits);
+        const pdf = await service.generatePDF({ quoteId, userId: USER, renderAsService: true, templateAst: ast });
+        const text = await pdfText(pdf);
+        expect(text).toContain(fixtureHeading);
+        if (constraint !== 'download') expect(text).toContain('Extra');
+        const widths = await inspectPdf(pdf, (path) => execFileSync('pdfimages', ['-list', path], { encoding: 'utf8' }))
+          .then((report) => report.split('\n').slice(2).filter(Boolean).map((row) => Number(row.trim().split(/\s+/)[3])));
+        expect(widths).toEqual({
+          count: [17, 17], download: [17, 17, 39], expanded: [17], deadline: [], remaining: [17, 17], deduplication: [17, 17, 28],
+        }[constraint]);
+        const paths = read.mock.calls.map(([path]) => path);
+        expect(paths.filter((path) => path === lineFile.storage_path)).toHaveLength(1);
+        const logoCount = ['deduplication', 'remaining'].includes(constraint) ? 1 : 0;
+        expect(paths.filter((path) => path === templateFile.storage_path)).toHaveLength(logoCount);
+        if (constraint === 'remaining') expect(lineWasActiveWhenLogoStarted).toBe(true);
+        if (constraint === 'deadline' || constraint === 'remaining') {
+          expect(read.mock.calls.every(([, , signal]) => signal?.aborted)).toBe(true);
+          expect(resolveStream).toBeDefined();
+          const started = vi.spyOn(stalled, '_read');
+          resolveStream!(stalled);
+          await new Promise<void>((resolve) => setImmediate(resolve));
+          expect(stalled.destroyed).toBe(true);
+          expect(started).not.toHaveBeenCalled();
+          expect(read).toHaveBeenCalledTimes(1 + logoCount);
+        }
+      } finally {
+        stalled.destroy();
+        render.mockRestore();
+        read.mockRestore();
+      }
+    }, 12_000,
+  );
 
   it('resolves a document image only for the authorized tenant viewer and only in the image node', async () => {
     const fileId = randomUUID();
     const documentId = randomUUID();
     const bytes = Buffer.from('89504e470d0a1a0a', 'hex');
-    storage.set(fileId, bytes);
+    await storage.upload(bytes, fileId, { mime_type: 'image/png' });
     await db('documents').insert({ tenant: TENANT, document_id: documentId, file_id: fileId });
     await db('external_files').insert({
       tenant: TENANT, file_id: fileId, storage_path: fileId, mime_type: 'image/png',

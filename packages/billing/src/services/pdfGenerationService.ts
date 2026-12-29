@@ -23,7 +23,7 @@ import {
   getUserInfoForEmail,
   resolveEmailLocale,
 } from '@alga-psa/notifications/notifications/emailLocaleResolver';
-import { renderIsolatedHtmlToPdf } from '@alga-psa/core/rendering/isolatedRendering';
+import { renderIsolatedHtmlToPdf, type RenderAssetLimits, type RenderAssetResolver } from '@alga-psa/core/rendering/isolatedRendering';
 import { sanitizeEmailHtml } from '@alga-psa/shared/lib/email/sanitizeEmailHtml';
 
 import { enrichContractChangeDescriptions } from '../lib/billing/contractChangeInvoiceProjection.server';
@@ -47,7 +47,7 @@ import {
 } from '../lib/quoteAcceptance';
 import { PDF_FONT_FACE_CSS } from '../lib/pdf-fonts';
 import { resolvePdfPrintOptionsFromAst } from '../lib/invoice-template-ast/printSettings';
-import { renderTemplateAstHtmlDocument, renderTemplateWithAssets } from '../lib/invoice-template-ast/server-render';
+import { renderTemplateAstHtmlDocument, renderTemplateWithAssets, withTemplateImageResolver } from '../lib/invoice-template-ast/server-render';
 import {
   autoSelectStandardInvoiceTemplateCode,
   getStandardTemplateAstByCode,
@@ -321,7 +321,10 @@ const DEFAULT_DOCUMENT_PDF_OPTIONS = {
 // ---------------------------------------------------------------------------
 
 export class PDFGenerationService {
-  constructor(private readonly tenant: string) {
+  constructor(
+    private readonly tenant: string,
+    private readonly quoteAssetLimits?: Partial<RenderAssetLimits>,
+  ) {
     if (!tenant) {
       throw new Error('Tenant is required for PDF generation');
     }
@@ -364,11 +367,12 @@ export class PDFGenerationService {
       templateId = result.templateId;
       templateVersion = result.templateVersion;
     } else if (options.quoteId) {
-      const result = await this.getQuoteHtml({ quoteId: options.quoteId, userId: options.renderAsService ? undefined : options.userId, templateAst: options.templateAst, acceptance: options.acceptance }, renderedLocale, renderedDateFormat);
-      htmlContent = result.htmlContent;
-      templateAst = result.templateAst;
-      templateId = result.templateId;
-      templateVersion = result.templateVersion;
+      return this.renderQuotePdf({
+        quoteId: options.quoteId,
+        userId: options.renderAsService ? undefined : options.userId,
+        templateAst: options.templateAst,
+        acceptance: options.acceptance,
+      }, renderedLocale, renderedDateFormat);
     } else if (options.salesOrderId) {
       const result = await this.getSalesOrderHtml({ salesOrderId: options.salesOrderId, userId: options.renderAsService ? undefined : options.userId, documentType: options.salesOrderDocumentType, templateAst: options.templateAst }, renderedLocale, renderedDateFormat);
       htmlContent = result.htmlContent;
@@ -1087,20 +1091,24 @@ export class PDFGenerationService {
       if (!templateAst) {
         throw new Error('No quote template AST available');
       }
-      await attachQuoteLineImages(knex, this.tenant, quoteViewModel, templateAst);
+      return withTemplateImageResolver({
+        knex, tenant: this.tenant, principal: options.userId ? { userId: options.userId } : 'service',
+      }, async (resolveImage, assets) => {
+        await attachQuoteLineImages(knex, this.tenant, quoteViewModel, templateAst, assets);
 
-      const evaluation = evaluateTemplateAst(
-        templateAst,
-        quoteViewModel as unknown as Record<string, unknown>
-      );
-      const localized = await localizeTemplateAstForLocale(templateAst, renderLocale);
-      const dateFormat = await this.resolveRenderCountry({ quoteId: options.quoteId });
-      const rendered = await renderTemplateWithAssets(localized.ast, evaluation, {
-        locale: localized.locale,
-        dateFormat,
-        t: localized.t,
-      }, { knex, tenant: this.tenant, principal: options.userId ? { userId: options.userId } : 'service' });
-      return { html: rendered.html, css: rendered.css, templateAst };
+        const evaluation = evaluateTemplateAst(
+          templateAst,
+          quoteViewModel as unknown as Record<string, unknown>
+        );
+        const localized = await localizeTemplateAstForLocale(templateAst, renderLocale);
+        const dateFormat = await this.resolveRenderCountry({ quoteId: options.quoteId });
+        const rendered = await renderTemplateWithAssets(localized.ast, evaluation, {
+          locale: localized.locale,
+          dateFormat,
+          t: localized.t,
+        }, undefined, resolveImage);
+        return { html: rendered.html, css: rendered.css, templateAst };
+      }, this.quoteAssetLimits);
     });
   }
 
@@ -1400,11 +1408,11 @@ export class PDFGenerationService {
 
   // ---- Quote HTML ----------------------------------------------------------
 
-  private async getQuoteHtml(
+  private async renderQuotePdf(
     options: QuotePDFOptions,
-    locale?: string,
-    dateFormat?: CountryDateFormat
-  ): Promise<{ htmlContent: string; templateAst: TemplateAst | null; templateId: string | null; templateVersion: number | null }> {
+    locale: string,
+    dateFormat: CountryDateFormat
+  ): Promise<RenderedPdf> {
     return runWithTenant(this.tenant, async () => {
       const { knex } = await createTenantKnex();
       const quoteViewModel = await mapDbQuoteToViewModel(knex, this.tenant, options.quoteId, {
@@ -1432,37 +1440,47 @@ export class PDFGenerationService {
       if (!templateAst) {
         throw new Error('No quote template AST available for PDF generation');
       }
-      await attachQuoteLineImages(knex, this.tenant, quoteViewModel, templateAst);
+      const ast = templateAst;
+      return withTemplateImageResolver({
+        knex, tenant: this.tenant, principal: options.userId ? { userId: options.userId } : 'service',
+      }, async (resolveImage, assets) => {
+        await attachQuoteLineImages(knex, this.tenant, quoteViewModel, ast, assets);
 
-      const evaluation = evaluateTemplateAst(
-        templateAst,
-        quoteViewModel as unknown as Record<string, unknown>
-      );
+        const evaluation = evaluateTemplateAst(
+          ast,
+          quoteViewModel as unknown as Record<string, unknown>
+        );
 
-      const renderedHtml = await renderTemplateAstHtmlDocument(templateAst, evaluation, {
-        title: `Quote ${quoteViewModel.quote_number ?? ''}`.trim(),
-        assets: { knex, tenant: this.tenant, principal: options.userId ? { userId: options.userId } : 'service' },
-        locale,
-        dateFormat,
-      });
+        const renderedHtml = await renderTemplateAstHtmlDocument(ast, evaluation, {
+          title: `Quote ${quoteViewModel.quote_number ?? ''}`.trim(),
+          resolveImage,
+          locale,
+          dateFormat,
+        });
 
-      // One stamp for every template: the acceptance block is appended to the
-      // finished document rather than authored into each template, so a signed
-      // copy shows who accepted whichever layout the quote uses. The view model
-      // carries the same fields for templates that want to bind them.
-      const htmlContent = quoteViewModel.acceptance
-        ? appendAcceptanceBlockToHtmlDocument(
-            renderedHtml,
-            renderQuoteAcceptanceBlockHtml(quoteViewModel.acceptance, {
-              locale,
-              dateFormat,
-              timeZone: options.acceptance?.timeZone,
-              t: await loadDocumentLabelTranslator(locale),
-            })
-          )
-        : renderedHtml;
+        // One stamp for every template: the acceptance block is appended to the
+        // finished document rather than authored into each template, so a signed
+        // copy shows who accepted whichever layout the quote uses. The view model
+        // carries the same fields for templates that want to bind them.
+        const htmlContent = quoteViewModel.acceptance
+          ? appendAcceptanceBlockToHtmlDocument(
+              renderedHtml,
+              renderQuoteAcceptanceBlockHtml(quoteViewModel.acceptance, {
+                locale,
+                dateFormat,
+                timeZone: options.acceptance?.timeZone,
+                t: await loadDocumentLabelTranslator(locale),
+              })
+            )
+          : renderedHtml;
 
-      return { htmlContent, templateAst, templateId, templateVersion: null };
+        return {
+          buffer: await this.generatePDFBuffer(htmlContent, ast, assets),
+          templateId,
+          templateVersion: null,
+          renderedLocale: locale,
+        };
+      }, this.quoteAssetLimits);
     });
   }
 
@@ -1610,12 +1628,12 @@ ${PDF_FONT_FACE_CSS}
 
   // ---- Puppeteer -----------------------------------------------------------
 
-  private async generatePDFBuffer(htmlContent: string, templateAst?: TemplateAst | null): Promise<Buffer> {
+  private async generatePDFBuffer(htmlContent: string, templateAst?: TemplateAst | null, assetResolver?: RenderAssetResolver): Promise<Buffer> {
     return renderIsolatedHtmlToPdf(
       browserPoolService,
       htmlContent,
       templateAst ? resolvePdfPrintOptionsFromAst(templateAst) : DEFAULT_DOCUMENT_PDF_OPTIONS,
-      { unembeddableImages: templateAst ? 'omit' : 'placeholder', remoteAssets: templateAst ? 'block' : 'inline' },
+      { unembeddableImages: templateAst ? 'omit' : 'placeholder', remoteAssets: templateAst ? 'block' : 'inline', assetResolver },
     );
   }
 }

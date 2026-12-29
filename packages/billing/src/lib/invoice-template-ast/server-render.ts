@@ -15,6 +15,8 @@ import {
   readBoundedRenderAsset,
   withRenderAssetResolver,
   type RenderAssetFetch,
+  type RenderAssetLimits,
+  type RenderAssetResolver,
 } from '@alga-psa/core/rendering/isolatedRendering';
 import {
   DOCUMENT_PRINT_GEOMETRY_CSS,
@@ -113,25 +115,33 @@ function templateAssetFetch(options?: InlineDocumentImagesOptions): RenderAssetF
     if (!options) return null;
     const { knex, tenant, principal } = options;
     const db = tenantDb(knex, tenant);
+    limits.signal.throwIfAborted();
     const file = await db.table<FileStore>('external_files').where({ file_id: fileId, is_deleted: false }).first();
     if (!file?.storage_path || isProductArtifact(file) || Number(file.file_size) > limits.maxBytes) return null;
     const contentType = file.mime_type?.toLowerCase();
     if (!contentType || !/^image\/(?:png|jpeg|gif|webp|avif|bmp|svg\+xml)$/.test(contentType)) return null;
 
+    limits.signal.throwIfAborted();
     if (!await isPublicTenantLogoFile(knex, tenant, fileId)) {
+      limits.signal.throwIfAborted();
       if (principal === 'service') return null;
       const user = 'userId' in principal
         ? await (await import('@alga-psa/users/actions')).findUserByIdForApi(principal.userId, tenant)
         : principal;
+      limits.signal.throwIfAborted();
       if (!user || user.tenant !== tenant) return null;
       const { getAuthorizedDocumentByFileId } = await import('@alga-psa/documents/actions/documentActions');
-      if (!await withTransaction(knex, (trx) => getAuthorizedDocumentByFileId(trx, tenant, user, fileId))) return null;
+      limits.signal.throwIfAborted();
+      if (!await withTransaction(knex, (trx) => {
+        limits.signal.throwIfAborted();
+        return getAuthorizedDocumentByFileId(trx, tenant, user, fileId);
+      })) return null;
     }
 
     limits.signal.throwIfAborted();
     const provider = await StorageProviderFactory.createProvider();
     limits.signal.throwIfAborted();
-    const bytes = await readBoundedRenderAsset(await provider.getReadStream(file.storage_path), limits);
+    const bytes = await readBoundedRenderAsset(() => provider.getReadStream(file.storage_path, undefined, limits.signal), limits);
     return bytes && sniffImageMime(bytes) === contentType ? { bytes, contentType } : null;
   };
 }
@@ -140,22 +150,15 @@ export type TemplateImageResolver = (source: string) => Promise<string | null>;
 
 export async function withTemplateImageResolver<T>(
   options: InlineDocumentImagesOptions | undefined,
-  render: (resolve: TemplateImageResolver) => Promise<T>,
+  render: (resolve: TemplateImageResolver, assets: RenderAssetResolver) => Promise<T>,
+  limits?: Partial<RenderAssetLimits>,
 ): Promise<T> {
-  return withRenderAssetResolver({ fetchAsset: templateAssetFetch(options) }, async (resolve) => {
-    // Callers composing a batch can visit several image nodes concurrently.
-    // Serialize admissions so they share one byte ledger and one fetch per source.
-    let pending = Promise.resolve();
-    try {
-      return await render((source) => {
-        const result = pending.then(async () => (await resolve(source)).dataUri);
-        pending = result.then(() => undefined, () => undefined);
-        return result;
-      });
-    } finally {
-      await pending;
-    }
-  });
+  return withRenderAssetResolver({ fetchAsset: templateAssetFetch(options), limits }, (assets) =>
+    render(async (source) => {
+      const fileId = ownDocumentFileId(source.trim());
+      return (await assets(fileId ? `/api/documents/view/${fileId.toLowerCase()}` : source)).dataUri;
+    }, assets)
+  );
 }
 
 export async function inlineDocumentImageUrl(url: unknown, options: InlineDocumentImagesOptions): Promise<string | null> {

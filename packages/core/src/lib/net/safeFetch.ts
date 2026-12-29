@@ -13,6 +13,7 @@
 // LEVERAGE: pattern outbound-url-policy — server/src/lib/net/safeFetch.ts and server/src/lib/webhooks/ssrf.ts still duplicate address ranges; consolidate when server imports can safely depend on core.
 import dns from 'node:dns';
 import { isIP } from 'node:net';
+import { awaitWithAbort } from './awaitWithAbort';
 import { Agent, request as undiciRequest } from 'undici';
 
 export class UnsafeUrlError extends Error {
@@ -141,7 +142,7 @@ export interface ResolvedAddress {
   address: string;
   family: number;
 }
-export type LookupFn = (hostname: string) => Promise<ResolvedAddress[]>;
+export type LookupFn = (hostname: string, signal?: AbortSignal) => Promise<ResolvedAddress[]>;
 
 export interface SafeFetchDeps {
   lookup?: LookupFn;
@@ -158,7 +159,7 @@ const defaultLookup: LookupFn = async (hostname) => {
  */
 export async function assertPublicUrl(
   rawUrl: string,
-  deps: SafeFetchDeps = {}
+  deps: SafeFetchDeps & { signal?: AbortSignal } = {}
 ): Promise<{ url: URL; address: string; family: number }> {
   let url: URL;
   try {
@@ -187,8 +188,11 @@ export async function assertPublicUrl(
   const lookup = deps.lookup ?? defaultLookup;
   let answers: ResolvedAddress[];
   try {
-    answers = await lookup(hostname);
+    answers = deps.signal
+      ? await awaitWithAbort(deps.signal, () => lookup(hostname, deps.signal))
+      : await lookup(hostname);
   } catch (error) {
+    deps.signal?.throwIfAborted();
     throw new UnsafeUrlError(`DNS resolution failed: ${error instanceof Error ? error.message : String(error)}`);
   }
   if (!answers || answers.length === 0) {
@@ -240,6 +244,9 @@ const defaultRequest: SafeRequestFn = async ({ url, address, family, signal, met
     signal,
     headers: { accept: 'image/*', 'user-agent': 'alga-psa-safe-fetch', ...headers },
     body: requestBody,
+  }).catch((error) => {
+    void dispatcher.destroy().catch(() => undefined);
+    throw error;
   });
   const closeAgent = () => {
     void dispatcher.close().catch(() => undefined);
@@ -378,20 +385,33 @@ export async function fetchPublicBytes(
   const request = opts.request ?? defaultRequest;
 
   const controller = new AbortController();
+  const endsAt = performance.now() + timeoutMs;
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   const signal = opts.signal ? AbortSignal.any([opts.signal, controller.signal]) : controller.signal;
+
+  const checkDeadline = () => {
+    if (performance.now() >= endsAt) controller.abort();
+    signal.throwIfAborted();
+  };
 
   try {
     let current = rawUrl;
     for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
       // Full policy on every hop, before connecting.
-      signal.throwIfAborted();
-      const { url, address, family } = await assertPublicUrl(current, { lookup: opts.lookup });
-      signal.throwIfAborted();
-      const res = await request({
+      checkDeadline();
+      const { url, address, family } = await assertPublicUrl(current, { lookup: opts.lookup, signal });
+      checkDeadline();
+      const res = await awaitWithAbort(signal, () => request({
         url, address, family, signal,
         ...(opts.accept && { headers: { accept: opts.accept } }),
-      });
+      }), (late) => late.destroy?.());
+
+      try {
+        checkDeadline();
+      } catch (error) {
+        res.destroy?.();
+        throw error;
+      }
 
       if ([301, 302, 303, 307, 308].includes(res.status)) {
         res.destroy?.();
@@ -421,15 +441,21 @@ export async function fetchPublicBytes(
 
       const chunks: Buffer[] = [];
       let total = 0;
-      for await (const chunk of res.body) {
-        opts.onDownload?.(chunk.byteLength);
-        signal.throwIfAborted();
-        total += chunk.byteLength;
-        if (total > maxBytes) {
-          res.destroy?.();
-          throw new ResponseTooLargeError(maxBytes);
+      const body = res.body[Symbol.asyncIterator]();
+      try {
+        for (;;) {
+          const { done, value } = await awaitWithAbort(signal, () => body.next());
+          checkDeadline();
+          if (done) break;
+          opts.onDownload?.(value.byteLength);
+          total += value.byteLength;
+          if (total > maxBytes) throw new ResponseTooLargeError(maxBytes);
+          chunks.push(Buffer.from(value));
         }
-        chunks.push(Buffer.from(chunk));
+      } catch (error) {
+        res.destroy?.();
+        void Promise.resolve().then(() => body.return?.()).catch(() => undefined);
+        throw error;
       }
       return { bytes: Buffer.concat(chunks), contentType, finalUrl: url.toString() };
     }
