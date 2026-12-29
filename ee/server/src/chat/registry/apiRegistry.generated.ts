@@ -19611,7 +19611,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/client-contract-lines",
     "displayName": "Assign contract line to client",
     "summary": "Assign contract line to client",
-    "description": "Assigns one contract line to a client by cloning a template line into the client contract, using createClientContractLineSchema validation. A template line that invoices on the client billing schedule at a frequency other than the client billing cycle requires divergent_frequency_resolution; without it the request is refused (400) and nothing is written. Authenticated and tenant-scoped via withApiKeyRouteAuth. Requires billing:create.",
+    "description": "Assigns one contract line to a client by cloning a template line into the client contract, using createClientContractLineSchema validation. A template line that invoices on the client billing schedule at a frequency other than the billing cycle it would bill on requires divergent_frequency_resolution; without it the request is refused (400) and nothing is written. Authenticated and tenant-scoped via withApiKeyRouteAuth. Requires billing:create.",
     "tags": [
       "Client Contract Lines"
     ],
@@ -22469,7 +22469,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/contract-lines/{id}",
     "displayName": "Update contract line",
     "summary": "Update contract line",
-    "description": "Updates a non-template contract line by contract_line_id using updateContractLineSchema validation (template line IDs are rejected with 409 directing callers to /api/v1/contract-templates/{templateId}/lines/{templateLineId}). A line that invoices on the client billing schedule (cadence_owner `client`) is billed once per client billing cycle and its billing_frequency is never read, so a request that SETS a billing_frequency other than the owning client billing cycle — or switches cadence_owner to `client` while a divergent frequency is stored — is refused with 400 `CLIENT_CADENCE_FREQUENCY_NOT_ALLOWED`. Previously such a value was accepted and silently ignored by the billing engine. A request that repeats the stored values of an existing divergent line, or that changes unrelated fields, still succeeds and leaves billing_frequency untouched. Sending billing_profile_id assigns the line to a billing profile and null clears the assignment; the caller needs access to the client that owns the contract. Changing is_active updates the invoicing schedule, and can be refused (409), the same way as PUT /api/v1/contract-lines/{id}/activation. Requires billing:update.",
+    "description": "Updates a non-template contract line by contract_line_id using updateContractLineSchema validation (template line IDs are rejected with 409 directing callers to /api/v1/contract-templates/{templateId}/lines/{templateLineId}). A line that invoices on the client billing schedule (cadence_owner `client`) is billed once per period of the billing cycle of the profile that invoices it (its own profile when that one has bills_separately, otherwise the client default profile), or of the client billing cycle when that profile sets none. Its billing_frequency is never read, so a request that SETS a billing_frequency other than that cycle — or switches cadence_owner to `client` while a divergent frequency is stored — is refused with 400 `CLIENT_CADENCE_FREQUENCY_NOT_ALLOWED`. Previously such a value was accepted and silently ignored by the billing engine. A request that repeats the stored values of an existing divergent line, or that changes unrelated fields, still succeeds and leaves billing_frequency untouched. Sending billing_profile_id assigns the line to a billing profile and null clears the assignment; the caller needs access to the client that owns the contract. Changing is_active updates the invoicing schedule, and can be refused (409), the same way as PUT /api/v1/contract-lines/{id}/activation. Requires billing:update.",
     "tags": [
       "Contract Lines"
     ],
@@ -23856,7 +23856,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/contract-lines/{id}/copy",
     "displayName": "Copy contract line",
     "summary": "Copy contract line",
-    "description": "Copies an existing contract line. Current implementation validates and uses `source_contract_line_id` from body, while path `{id}` is not consumed by service logic. A source line that invoices on the client billing schedule at a frequency other than the client billing cycle requires divergent_frequency_resolution; without it the request is refused (400). Requires billing:create.",
+    "description": "Copies an existing contract line. Current implementation validates and uses `source_contract_line_id` from body, while path `{id}` is not consumed by service logic. A source line that invoices on the client billing schedule at a frequency other than the billing cycle it would bill on requires divergent_frequency_resolution; without it the request is refused (400). Requires billing:create.",
     "tags": [
       "Contract Lines"
     ],
@@ -25133,7 +25133,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
             "contract-cadence",
             "client-period"
           ],
-          "description": "Required when the template invoices on the client billing schedule at a frequency other than the client billing cycle."
+          "description": "Required when the template invoices on the client billing schedule at a frequency other than the billing cycle the line would bill on."
         },
         "billing_profile_id": {
           "type": [
@@ -35673,7 +35673,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/company-contract-lines",
     "displayName": "Assign contract line to client (deprecated)",
     "summary": "Assign contract line to client (deprecated)",
-    "description": "Assigns a contract line to a client by cloning a template line into the client contract. A template line that invoices on the client billing schedule at a frequency other than the client billing cycle requires divergent_frequency_resolution; without it the request is refused (400). Requires billing:create. Deprecated: use /api/v1/client-contract-lines. This path is an alias kept for backwards compatibility.",
+    "description": "Assigns a contract line to a client by cloning a template line into the client contract. A template line that invoices on the client billing schedule at a frequency other than the billing cycle it would bill on requires divergent_frequency_resolution; without it the request is refused (400). Requires billing:create. Deprecated: use /api/v1/client-contract-lines. This path is an alias kept for backwards compatibility.",
     "tags": [
       "Contract Lines"
     ],
@@ -81183,7 +81183,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/contracts/{contractId}/contract-lines",
     "displayName": "Attach contract line",
     "summary": "Attach contract line",
-    "description": "Attaches contract line to contract via addContractLine() using body contract_line_id/custom_rate, and assigns it to billing_profile_id when one is sent. A template line that invoices on the client billing schedule at a frequency other than the client billing cycle requires divergent_frequency_resolution; without it the request is refused (400). Requires billing:create.",
+    "description": "Attaches contract line to contract via addContractLine() using body contract_line_id/custom_rate, and assigns it to billing_profile_id when one is sent. A template line that invoices on the client billing schedule at a frequency other than the billing cycle it would bill on requires divergent_frequency_resolution; without it the request is refused (400). Requires billing:create.",
     "tags": [
       "Quotes & Contracts v1"
     ],

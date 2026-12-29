@@ -43,7 +43,8 @@ interface ScenarioPanelProps {
   adjustments: ScenarioAdjustment[];
   currencyCode: string;
   /**
-   * The scenario's client billing cycle (`invoice_schedule.billing_cycle`).
+   * The scenario's client billing cycle (`invoice_schedule.billing_cycle`),
+   * unless a line carries its own `billing_schedule`.
    * A line that invoices on the client's schedule is simulated on this cycle,
    * exactly as the engine bills it, so the panel states the cycle instead of
    * offering a frequency the simulation will not use.
@@ -552,8 +553,8 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                           "{{type}} · {{frequency}} · {{timing}} · {{services}}",
                         type: line.contract_line_type,
                         frequency: formatClientBillingCycleLabel(
-                          (line.cadence_owner ?? "client") === "client" && clientBillingCycle
-                            ? clientBillingCycle
+                          (line.cadence_owner ?? "client") === "client"
+                            ? line.billing_schedule?.billing_cycle ?? clientBillingCycle ?? line.billing_frequency
                             : line.billing_frequency,
                         ),
                         timing:
@@ -741,8 +742,8 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                           className="mt-1 block text-sm text-[rgb(var(--color-text-700))]"
                           data-testid={`scenario-line-client-cycle-${line.key}`}
                         >
-                          {clientBillingCycle
-                            ? formatClientBillingCycleLabel(clientBillingCycle)
+                          {line.billing_schedule?.billing_cycle ?? clientBillingCycle
+                            ? formatClientBillingCycleLabel((line.billing_schedule?.billing_cycle ?? clientBillingCycle)!)
                             : t("contractSimulator.scenario.cadence.client", {
                                 defaultValue: "Use client billing schedule",
                               })}
@@ -872,8 +873,9 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                             // cycle, like the contract line editor does, so the
                             // line never carries a frequency the simulation
                             // (and the engine) would ignore.
-                            if (owner === "client" && clientBillingCycle) {
-                              draft.billing_frequency = clientBillingCycle;
+                            const lineCycle = draft.billing_schedule?.billing_cycle ?? clientBillingCycle;
+                            if (owner === "client" && lineCycle) {
+                              draft.billing_frequency = lineCycle;
                             }
                           })
                         }

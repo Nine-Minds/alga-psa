@@ -17,19 +17,25 @@ interface FirstInvoiceNoticeProps {
   billingFrequency?: string;
   startDate?: string;
   clientId?: string;
+  /** The contract's billing profile, whose own billing cycle the lines may bill on. */
+  billingProfileId?: string | null;
   /** Names of the lines this sentence covers; shown above it when more than one line could be meant. */
   lineNames?: string[];
   className?: string;
 }
 
 /**
- * Client cadence follows the client's own billing cycle, so it needs that cycle
+ * Client cadence follows the client's billing schedule, so it needs that cycle
  * before a date can be stated. A failed or forbidden fetch resolves to `null`
  * (rendered as a date-free sentence) rather than a guessed date.
  */
-function useFirstInvoiceDate(input: FirstInvoiceDateInput, clientId?: string) {
+function useFirstInvoiceDate(input: FirstInvoiceDateInput, clientId?: string, billingProfileId?: string | null) {
   const needsClientSchedule = input.cadenceOwner !== 'contract';
-  const { isLoading, schedule: clientSchedule } = useClientBillingSchedule(clientId, needsClientSchedule);
+  const { isLoading, newLineSchedule: clientSchedule } = useClientBillingSchedule(
+    clientId,
+    needsClientSchedule,
+    { contractProfileId: billingProfileId ?? null },
+  );
 
   const result = useMemo(
     () => resolveFirstInvoiceDate({ ...input, clientSchedule }),
@@ -52,6 +58,7 @@ export function FirstInvoiceNotice({
   billingFrequency,
   startDate,
   clientId,
+  billingProfileId,
   lineNames,
   className,
 }: FirstInvoiceNoticeProps) {
@@ -60,6 +67,7 @@ export function FirstInvoiceNotice({
   const { result, isLoading } = useFirstInvoiceDate(
     { cadenceOwner, billingTiming, billingFrequency, startDate },
     clientId,
+    billingProfileId,
   );
 
   if (isLoading) {

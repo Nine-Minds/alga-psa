@@ -8,6 +8,7 @@ import {
   getNextBillingBoundaryAfter,
   normalizeAnchorSettingsForCycle,
   validateAnchorSettingsForCycle,
+  withBillingCycle,
   type BillingCycleAnchorSettingsInput,
   type NormalizedBillingCycleAnchorSettings
 } from './billingCycleAnchors';
@@ -16,7 +17,7 @@ import {
   CLIENT_CADENCE_SCHEDULE_CONTEXT,
   type ClientCadenceScheduleContext,
 } from './clientCadenceScheduleContext';
-import { loadLineCycleOverrides, withBillingCycle } from './billingProfileCadence';
+import { loadLineCycleOverrides } from './billingProfileCadence';
 import { ensureClientBillingSettingsRow } from './billingSettings';
 import { loadBilledClientCadenceRecurringPeriods } from './billedClientCadenceRecurringPeriods';
 import type { HistoricalBillingCycleBoundary } from './clientCadenceServicePeriods';
@@ -117,13 +118,21 @@ export async function getLineBillingCycleAnchor(
  * overlapping pair, so ledger precedence is enforced here by dropping
  * overlapping table rows rather than by relying on sort order.
  * Shaped for `generateClientCadenceServicePeriods({ historicalCycles })`.
+ *
+ * Billing profiles can put a client's lines on different cycles, whose windows
+ * overlap. The history is the one of the lines that bill on `billingCycle`, the
+ * client's own cycle by default; the table rows only ever describe that one.
  */
 export async function loadClientBillingCycleHistory(
   knexOrTrx: Knex | Knex.Transaction,
   tenant: string,
-  clientId: string
+  clientId: string,
+  billingCycle?: BillingCycleType
 ): Promise<HistoricalBillingCycleBoundary[]> {
-  const [ledgerRows, tableRows] = await Promise.all([
+  const clientBillingCycle = (await getClientBillingCycleAnchor(knexOrTrx, tenant, clientId)).billingCycle;
+  const cycle = billingCycle ?? clientBillingCycle;
+  const cycleOverrides = await loadLineCycleOverrides(knexOrTrx, tenant, { clientIds: [clientId] });
+  const [billedRows, tableRows] = await Promise.all([
     loadBilledClientCadenceRecurringPeriods(knexOrTrx, { tenant, clientId }),
     tenantDb(knexOrTrx, tenant)
       .table('client_billing_cycles')
@@ -133,6 +142,8 @@ export async function loadClientBillingCycleHistory(
       .select('billing_cycle_id', 'period_start_date', 'period_end_date'),
   ]);
 
+  const ledgerRows = billedRows.filter((row) =>
+    (cycleOverrides.get(row.contract_line_id) ?? clientBillingCycle) === cycle);
   const ledger = new Map<string, HistoricalBillingCycleBoundary>();
   for (const row of ledgerRows) {
     if (row.invoice_window_start == null || row.invoice_window_end == null) {
@@ -152,7 +163,7 @@ export async function loadClientBillingCycleHistory(
       (window) => start.slice(0, 10) < window.end.slice(0, 10) && window.start.slice(0, 10) < end.slice(0, 10)
     );
 
-  const tableWindows: HistoricalBillingCycleBoundary[] = tableRows
+  const tableWindows: HistoricalBillingCycleBoundary[] = (cycle === clientBillingCycle ? tableRows : [])
     .map((row: any) => ({
       start: normalizeDbIsoUtcMidnight(row.period_start_date),
       end: normalizeDbIsoUtcMidnight(row.period_end_date),

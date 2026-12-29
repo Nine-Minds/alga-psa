@@ -186,7 +186,7 @@ export function registerPublicResourcesV1Routes(
   registry.registerRoute({
     method: 'post', path: '/api/v1/company-contract-lines',
     summary: 'Assign contract line to client (deprecated)',
-    description: `Assigns a contract line to a client by cloning a template line into the client contract. A template line that invoices on the client billing schedule at a frequency other than the client billing cycle requires divergent_frequency_resolution; without it the request is refused (400). Requires billing:create. ${ccLineDeprecation}`,
+    description: `Assigns a contract line to a client by cloning a template line into the client contract. A template line that invoices on the client billing schedule at a frequency other than the billing cycle it would bill on requires divergent_frequency_resolution; without it the request is refused (400). Requires billing:create. ${ccLineDeprecation}`,
     tags: ['Contract Lines'], security: [{ ApiKeyAuth: [] }],
     request: { body: { schema: registry.registerSchema('CompanyContractLineBody', zOpenApi.object({
       client_id: zOpenApi.string().guid(),

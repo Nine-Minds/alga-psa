@@ -3315,7 +3315,9 @@
     "contractCadenceNotSchedulable": "The contract's own schedule cannot bill {{frequency}}; it supports {{supported}} only. Choose a supported frequency for this line.",
     "contractCadenceLinesBill": "Lines bill {{frequency}} on the contract's own schedule.",
     "contractCadenceLinesMixed": "Lines bill on their own schedules, set on each line.",
-    "pointerContractLineFrequency": "To change it, open the Contract lines tab and set the frequency on the line."
+    "pointerContractLineFrequency": "To change it, open the Contract lines tab and set the frequency on the line.",
+    "followsBillingProfile": "Lines follow their billing profile's billing cycle ({{cycle}}).",
+    "followsSeveralBillingProfiles": "Lines follow the billing cycles of their billing profiles, shown on each line."
   },
   "divergentPresetFrequency": {
     "contractCadenceWithRate": "Bill bundle {{rate}} {{frequency}} on the contract’s own schedule",

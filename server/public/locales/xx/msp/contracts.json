@@ -3315,7 +3315,9 @@
     "contractCadenceNotSchedulable": "⟦Ŧħḗ ƈȯƞŧřȧƈŧ'ş ȯẇƞ şƈħḗḓŭŀḗ ƈȧƞƞȯŧ ƀīŀŀ {{frequency}}; īŧ şŭƥƥȯřŧş {{supported}} ȯƞŀẏ. Ƈħȯȯşḗ ȧ şŭƥƥȯřŧḗḓ ƒřḗʠŭḗƞƈẏ ƒȯř ŧħīş ŀīƞḗ.⟧",
     "contractCadenceLinesBill": "⟦Ŀīƞḗş ƀīŀŀ {{frequency}} ȯƞ ŧħḗ ƈȯƞŧřȧƈŧ'ş ȯẇƞ şƈħḗḓŭŀḗ.⟧",
     "contractCadenceLinesMixed": "⟦Ŀīƞḗş ƀīŀŀ ȯƞ ŧħḗīř ȯẇƞ şƈħḗḓŭŀḗş, şḗŧ ȯƞ ḗȧƈħ ŀīƞḗ.⟧",
-    "pointerContractLineFrequency": "⟦Ŧȯ ƈħȧƞɠḗ īŧ, ȯƥḗƞ ŧħḗ Ƈȯƞŧřȧƈŧ ŀīƞḗş ŧȧƀ ȧƞḓ şḗŧ ŧħḗ ƒřḗʠŭḗƞƈẏ ȯƞ ŧħḗ ŀīƞḗ.⟧"
+    "pointerContractLineFrequency": "⟦Ŧȯ ƈħȧƞɠḗ īŧ, ȯƥḗƞ ŧħḗ Ƈȯƞŧřȧƈŧ ŀīƞḗş ŧȧƀ ȧƞḓ şḗŧ ŧħḗ ƒřḗʠŭḗƞƈẏ ȯƞ ŧħḗ ŀīƞḗ.⟧",
+    "followsBillingProfile": "⟦Ŀīƞḗş ƒȯŀŀȯẇ ŧħḗīř ƀīŀŀīƞɠ ƥřȯƒīŀḗ'ş ƀīŀŀīƞɠ ƈẏƈŀḗ ({{cycle}}).⟧",
+    "followsSeveralBillingProfiles": "⟦Ŀīƞḗş ƒȯŀŀȯẇ ŧħḗ ƀīŀŀīƞɠ ƈẏƈŀḗş ȯƒ ŧħḗīř ƀīŀŀīƞɠ ƥřȯƒīŀḗş, şħȯẇƞ ȯƞ ḗȧƈħ ŀīƞḗ.⟧"
   },
   "divergentPresetFrequency": {
     "contractCadenceWithRate": "⟦Ɓīŀŀ ƀŭƞḓŀḗ {{rate}} {{frequency}} ȯƞ ŧħḗ ƈȯƞŧřȧƈŧ’ş ȯẇƞ şƈħḗḓŭŀḗ⟧",

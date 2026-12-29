@@ -8,6 +8,7 @@ import {
   PROFILE_CADENCE_COLUMNS,
   type ProfileCadenceRow,
 } from './billingProfileCadence';
+import { relabelLineFrequencies } from './clientCadenceLineFrequency';
 import { getClientBillingCycleAnchor, retireUninvoicedBillingCycles } from './billingSchedule';
 import { regenerateClientCadenceServicePeriodsForScheduleChange } from './clientCadenceScheduleRegeneration';
 
@@ -48,7 +49,8 @@ function changedKeys(before: Map<string, string>, after: Map<string, string>): s
  * Run a write that can change which billing cycle a client's lines bill on (a
  * profile's settings, or a line's or contract's profile) and rebuild the
  * unbilled service periods it moved. Billed and invoice-linked periods are
- * kept, exactly as when the client's own cycle changes.
+ * kept, and the frequency recorded on the lines follows, exactly as when the
+ * client's own cycle changes.
  *
  * The billing lock comes first, as in every other billing write, so two of
  * these queue instead of deadlocking on the profile rows.
@@ -67,8 +69,14 @@ export async function withProfileCadenceSync<T>(
   for (const billingProfileId of changedKeys(before.profileCycles, after.profileCycles)) {
     await retireUninvoicedBillingCycles(trx, tenant, clientId, billingProfileId);
   }
-  if (changedKeys(before.lineCycles, after.lineCycles).length > 0) {
+  const movedLineIds = changedKeys(before.lineCycles, after.lineCycles);
+  if (movedLineIds.length > 0) {
     const { billingCycle, anchor } = await getClientBillingCycleAnchor(trx, tenant, clientId);
+    await relabelLineFrequencies(trx, tenant, movedLineIds.map((contractLineId) => ({
+      contractLineId,
+      previousCycle: before.lineCycles.get(contractLineId) ?? billingCycle,
+      nextCycle: after.lineCycles.get(contractLineId) ?? billingCycle,
+    })));
     await regenerateClientCadenceServicePeriodsForScheduleChange(trx, { tenant, clientId, billingCycle, anchor });
   }
   return result;

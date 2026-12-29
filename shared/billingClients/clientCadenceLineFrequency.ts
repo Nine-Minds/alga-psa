@@ -1,7 +1,12 @@
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 
-import { loadLineCycleOverrides } from './billingProfileCadence';
+import {
+  buildLineInvoiceProfileResolver,
+  loadLineCycleOverrides,
+  PROFILE_CADENCE_COLUMNS,
+  type ProfileCadenceRow,
+} from './billingProfileCadence';
 import { canonicalCadenceName, canonicalCadenceSql } from './clientCadenceFrequencyRule';
 import { getContractMonthlyFixedValuesByContract } from './contractMonthlyValue';
 import {
@@ -22,39 +27,71 @@ export async function getClientBillingCycle(
   return row?.billing_cycle ?? null;
 }
 
+/** What decides which profile's invoice carries a line, when the line is not stored as asked about. */
+export interface LineBillingProfileRefs {
+  lineProfileId?: string | null;
+  contractProfileId?: string | null;
+}
+
 /**
- * `clients.billing_cycle` of the client that owns `contractId`, or null for a
- * template / unowned contract (then no client-cadence frequency rule applies).
+ * The billing cycle a client-cadence line of the client bills on: the cycle of
+ * the profile whose invoice carries it, the client's own otherwise. Null when
+ * the client is unknown. An authored per-period rate is compared with this.
  */
-export async function getOwnerClientBillingCycleForContract(
+export async function getClientLineBillingCycle(
+  conn: Knex | Knex.Transaction,
+  tenant: string,
+  clientId: string | null | undefined,
+  refs: LineBillingProfileRefs = {},
+): Promise<string | null> {
+  const clientCycle = await getClientBillingCycle(conn, tenant, clientId);
+  if (!clientId || !clientCycle) return clientCycle;
+  const profiles = await tenantDb(conn, tenant).table('client_billing_profiles')
+    .where({ client_id: clientId })
+    .select(...PROFILE_CADENCE_COLUMNS) as ProfileCadenceRow[];
+  if (!profiles.some((profile) => profile.billing_cycle)) return clientCycle;
+  return buildLineInvoiceProfileResolver(profiles, clientCycle)(refs).cycleOverride ?? clientCycle;
+}
+
+/** Profiles a request puts the line, or its contract, on but has not stored yet. */
+export interface RequestedBillingProfiles {
+  billingProfileId?: string | null;
+  contractProfileId?: string | null;
+}
+
+/**
+ * `getClientLineBillingCycle` for a line of an existing contract: one already
+ * stored (`contractLineId`), or a new one. Null for a template or an unowned
+ * contract (then no client-cadence frequency rule applies).
+ */
+export async function getContractLineBillingCycle(
   conn: Knex | Knex.Transaction,
   tenant: string,
   contractId: string | null | undefined,
+  line: { contractLineId?: string | null } & RequestedBillingProfiles = {},
 ): Promise<string | null> {
   if (!contractId) return null;
   const db = tenantDb(conn, tenant);
-  const query = db.table('contracts as ct');
-  // LEFT: an unowned contract still exists, it just has no cycle to compare a
-  // frequency against.
-  db.tenantJoin(query, 'clients as cli', 'cli.client_id', 'ct.owner_client_id', { type: 'left' });
-  const row = (await query
-    .where('ct.contract_id', contractId)
-    .first({ contract_id: 'ct.contract_id', billing_cycle: 'cli.billing_cycle' })) as
-    | { contract_id?: string | null; billing_cycle?: string | null }
-    | undefined;
-  return row?.billing_cycle ?? null;
-}
+  const contract = (await db.table('contracts')
+    .where({ contract_id: contractId })
+    .first('owner_client_id')) as { owner_client_id?: string | null } | undefined;
+  const clientId = contract?.owner_client_id;
+  if (!clientId) return null;
 
-/** Same lookup keyed by contract line. */
-export async function getOwnerClientBillingCycleForContractLine(
-  conn: Knex | Knex.Transaction,
-  tenant: string,
-  contractLineId: string,
-): Promise<string | null> {
-  const line = (await tenantDb(conn, tenant).table('contract_lines')
-    .where({ contract_line_id: contractLineId })
-    .first('contract_id')) as { contract_id?: string | null } | undefined;
-  return getOwnerClientBillingCycleForContract(conn, tenant, line?.contract_id ?? null);
+  const storedLine = line.billingProfileId === undefined && line.contractLineId
+    ? await db.table('contract_lines').where({ contract_line_id: line.contractLineId }).first('billing_profile_id')
+    : undefined;
+  const assignment = line.contractProfileId === undefined
+    ? await db.table('client_contracts')
+      .where({ contract_id: contractId, client_id: clientId })
+      // An ended assignment of the same contract must not outvote the active one.
+      .orderBy('is_active', 'desc')
+      .first('billing_profile_id')
+    : undefined;
+  return getClientLineBillingCycle(conn, tenant, clientId, {
+    lineProfileId: line.billingProfileId !== undefined ? line.billingProfileId : storedLine?.billing_profile_id,
+    contractProfileId: line.contractProfileId !== undefined ? line.contractProfileId : assignment?.billing_profile_id,
+  });
 }
 
 export type ClientCadenceLineRow = {
@@ -188,15 +225,19 @@ export async function listLiveClientCadenceLineIds(
  * Only the lines that can bill: the confirmation copy states that each counted
  * line will charge its full rate every new period, which is false of a line the
  * engine skips and of a line whose billing profile sets its own cycle.
+ * `contractLineIds` asks about exactly those lines instead, whatever cycle they are on.
  */
 export async function getClientCadenceRateImpact(
   conn: Knex | Knex.Transaction,
-  params: { tenant: string; clientId: string; asOfDate?: string },
+  params: { tenant: string; clientId: string; asOfDate?: string; contractLineIds?: ReadonlySet<string> },
 ): Promise<{ clientCadenceLineCount: number; exampleLinePeriodCents: number | null }> {
   const lines = await listLiveClientCadenceLinesForClient(conn, params);
-  const cycleOverrides = await loadLineCycleOverrides(conn, params.tenant, { clientIds: [params.clientId] });
+  const cycleOverrides = params.contractLineIds
+    ? null
+    : await loadLineCycleOverrides(conn, params.tenant, { clientIds: [params.clientId] });
   const perPeriodLines = lines.filter((line) => (line.contract_line_type === 'Fixed'
-    || line.prepaid_issue_mode === 'cadence') && !cycleOverrides.has(line.contract_line_id));
+    || line.prepaid_issue_mode === 'cadence')
+    && (cycleOverrides ? !cycleOverrides.has(line.contract_line_id) : params.contractLineIds!.has(line.contract_line_id)));
   const fixedValues = await getContractMonthlyFixedValuesByContract(
     conn, params.tenant,
     [...new Set(perPeriodLines.filter((line) => line.contract_line_type === 'Fixed').map((line) => line.contract_id))],
@@ -235,8 +276,13 @@ export async function refreshClientCadenceLineFrequencies(
   if (previous === null || next === null || previous === next) return [];
 
   const lines = await listClientCadenceLinesForClient(trx, params);
+  // A line whose billing profile sets another cycle does not move with the client.
+  const cycleOverrides = await loadLineCycleOverrides(trx, params.tenant, {
+    clientIds: [params.clientId],
+    clientBillingCycle: next,
+  });
   const lineIds = lines
-    .filter((line) => canonicalCadenceName(line.billing_frequency) === previous)
+    .filter((line) => canonicalCadenceName(line.billing_frequency) === previous && !cycleOverrides.has(line.contract_line_id))
     .map((line) => line.contract_line_id);
   if (lineIds.length === 0) return [];
 
@@ -245,6 +291,34 @@ export async function refreshClientCadenceLineFrequencies(
     .update({ billing_frequency: next, updated_at: new Date() });
 
   return lineIds;
+}
+
+/**
+ * The same re-label for lines that move to another cycle one by one, because
+ * their billing profile or its cycle changed. A legacy mismatch is left alone here too.
+ */
+export async function relabelLineFrequencies(
+  trx: Knex.Transaction,
+  tenant: string,
+  moves: ReadonlyArray<{ contractLineId: string; previousCycle: string; nextCycle: string }>,
+): Promise<void> {
+  if (moves.length === 0) return;
+  const db = tenantDb(trx, tenant);
+  const stored = await db.table('contract_lines')
+    .whereIn('contract_line_id', moves.map((move) => move.contractLineId))
+    .select('contract_line_id', 'billing_frequency') as Array<{ contract_line_id: string; billing_frequency: string | null }>;
+  const frequencyByLine = new Map(stored.map((line) => [line.contract_line_id, canonicalCadenceName(line.billing_frequency)]));
+  const lineIdsByCycle = new Map<string, string[]>();
+  for (const move of moves) {
+    const next = canonicalCadenceName(move.nextCycle);
+    if (!next || frequencyByLine.get(move.contractLineId) !== canonicalCadenceName(move.previousCycle)) continue;
+    lineIdsByCycle.set(next, [...(lineIdsByCycle.get(next) ?? []), move.contractLineId]);
+  }
+  for (const [next, lineIds] of lineIdsByCycle) {
+    await db.table('contract_lines')
+      .whereIn('contract_line_id', lineIds)
+      .update({ billing_frequency: next, updated_at: new Date() });
+  }
 }
 
 export type ClientCadenceFrequencyMismatchRow = ClientCadenceLineRow & {

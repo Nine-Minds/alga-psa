@@ -363,6 +363,17 @@ describe('ContractLines arrears first-invoice hint', () => {
     await waitFor(() => expect(hint()).not.toBeNull());
   });
 
+  it('names the period of the billing profile when the line bills on its cycle', async () => {
+    actionMocks.getDetailedContractLines.mockResolvedValue([line({ billing_frequency: 'quarterly', profile_billing_cycle: 'quarterly' })]);
+    renderLines();
+    await expandAndEdit();
+
+    await waitFor(() => expect(hint()).not.toBeNull());
+    expect(hint()!.textContent).toContain('the 2027-01-01 invoice covers 2026-10-20 – 2026-12-31');
+    // The rate is per quarter of the profile, so a monthly client is no mismatch.
+    expect(screen.queryByTestId('contract-line-frequency-mismatch-line-1')).toBeNull();
+  });
+
   it('follows the pending Cadence Owner select too (contract cadence is never mid-period)', async () => {
     renderLines();
     await expandAndEdit();

@@ -3315,7 +3315,9 @@
     "contractCadenceNotSchedulable": "Der eigene Plan des Vertrags kann {{frequency}} nicht abrechnen; er unterstützt nur {{supported}}. Wählen Sie für diese Position eine unterstützte Frequenz.",
     "contractCadenceLinesBill": "Positionen werden mit {{frequency}} nach dem eigenen Vertragsplan abgerechnet.",
     "contractCadenceLinesMixed": "Positionen werden nach ihren eigenen Plänen abgerechnet, die je Position festgelegt werden.",
-    "pointerContractLineFrequency": "Zum Ändern öffnen Sie den Reiter „Vertragslinien“ und legen die Frequenz an der Position fest."
+    "pointerContractLineFrequency": "Zum Ändern öffnen Sie den Reiter „Vertragslinien“ und legen die Frequenz an der Position fest.",
+    "followsBillingProfile": "Positionen folgen dem Abrechnungszyklus ihres Abrechnungsprofils ({{cycle}}).",
+    "followsSeveralBillingProfiles": "Positionen folgen den Abrechnungszyklen ihrer Abrechnungsprofile, die bei jeder Position angezeigt werden."
   },
   "divergentPresetFrequency": {
     "contractCadenceWithRate": "Paketpreis {{rate}} {{frequency}} nach dem eigenen Vertragsplan abrechnen",

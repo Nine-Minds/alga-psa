@@ -591,10 +591,12 @@ export const getDetailedContractLines = withAuth(async (user, { tenant }, contra
       );
       const cycleOverrides = await loadLineCycleOverrides(trx, tenant, {
         contractLineIds: rows.map((row) => String(row.contract_line_id)),
+        includeContractCadence: true,
       });
       return rows.map((row) => ({
         ...normalizeDetailedContractLine(row),
-        // Set only when the line's billing profile bills on its own cycle.
+        // Set only when the line's billing profile bills on its own cycle; for a
+        // contract-cadence line, the cycle it would bill on the client's schedule.
         profile_billing_cycle: cycleOverrides.get(String(row.contract_line_id)) ?? null,
         display_kind: displayKinds.get(String(row.contract_line_id)) ?? row.contract_line_type,
       }));

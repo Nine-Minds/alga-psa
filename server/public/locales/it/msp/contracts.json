@@ -3315,7 +3315,9 @@
     "contractCadenceNotSchedulable": "Il calendario proprio del contratto non può fatturare {{frequency}}; supporta solo {{supported}}. Scelga una frequenza supportata per questa riga.",
     "contractCadenceLinesBill": "Le righe vengono fatturate {{frequency}} secondo il calendario proprio del contratto.",
     "contractCadenceLinesMixed": "Le righe vengono fatturate secondo i propri calendari, impostati su ciascuna riga.",
-    "pointerContractLineFrequency": "Per modificarla, apri la scheda Righe contratto e imposta la frequenza sulla riga."
+    "pointerContractLineFrequency": "Per modificarla, apri la scheda Righe contratto e imposta la frequenza sulla riga.",
+    "followsBillingProfile": "Le righe seguono il ciclo di fatturazione del loro profilo di fatturazione ({{cycle}}).",
+    "followsSeveralBillingProfiles": "Le righe seguono i cicli di fatturazione dei loro profili di fatturazione, indicati su ogni riga."
   },
   "divergentPresetFrequency": {
     "contractCadenceWithRate": "Fattura il pacchetto di {{rate}} {{frequency}} secondo il calendario del contratto",

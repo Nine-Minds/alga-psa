@@ -13,7 +13,7 @@ import { actionError, permissionError, getActionErrorMessageKey } from '@alga-ps
 import type { ActionMessageError, ActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { ContractLineTimingNotAllowedError } from '@shared/billingClients/contractLineTimingRule';
 import { isClientCadenceFrequencyNotAllowedError } from '@shared/billingClients/clientCadenceFrequencyRule';
-import { getOwnerClientBillingCycleForContract } from '@shared/billingClients/clientCadenceLineFrequency';
+import { getContractLineBillingCycle } from '@shared/billingClients/clientCadenceLineFrequency';
 import {
     describeContractLineDeactivationRefusal,
     getContractLineDeactivationRefusal,
@@ -359,7 +359,7 @@ export async function updateContractLineInTransaction(
     // and its frequency is left byte-identical.
     const clientBillingCycle =
         'cadence_owner' in safeUpdateData || 'billing_frequency' in safeUpdateData
-            ? await getOwnerClientBillingCycleForContract(trx, tenant, existingPlan.contract_id)
+            ? await getContractLineBillingCycle(trx, tenant, existingPlan.contract_id, { contractLineId: planId })
             : null;
     const recurringAuthoringPolicy = resolveRecurringAuthoringPolicy({
         // Post-update type: a type change to Hourly/Usage resets inherited advance.

@@ -284,7 +284,7 @@ export function registerContractLineRoutes(registry: ApiOpenApiRegistry) {
       divergent_frequency_resolution: zOpenApi
         .enum(['contract-cadence', 'client-period'])
         .optional()
-        .describe('Required when the template invoices on the client billing schedule at a frequency other than the client billing cycle.'),
+        .describe('Required when the template invoices on the client billing schedule at a frequency other than the billing cycle the line would bill on.'),
       billing_profile_id: LineBillingProfile.describe(LINE_BILLING_PROFILE_DESCRIPTION),
     }),
   );
@@ -462,9 +462,11 @@ export function registerContractLineRoutes(registry: ApiOpenApiRegistry) {
     summary: 'Update contract line',
     description:
       'Updates a non-template contract line by contract_line_id using updateContractLineSchema validation (template line IDs are rejected with 409 directing callers to /api/v1/contract-templates/{templateId}/lines/{templateLineId}). '
-      + 'A line that invoices on the client billing schedule (cadence_owner `client`) is billed once per client '
-      + 'billing cycle and its billing_frequency is never read, so a request that SETS a billing_frequency other '
-      + 'than the owning client billing cycle — or switches cadence_owner to `client` while a divergent frequency '
+      + 'A line that invoices on the client billing schedule (cadence_owner `client`) is billed once per '
+      + 'period of the billing cycle of the profile that invoices it (its own profile when that one has bills_separately, '
+      + 'otherwise the client default profile), or of the client billing cycle when that profile sets none. '
+      + 'Its billing_frequency is never read, so a request that SETS a billing_frequency other '
+      + 'than that cycle — or switches cadence_owner to `client` while a divergent frequency '
       + 'is stored — is refused with 400 `CLIENT_CADENCE_FREQUENCY_NOT_ALLOWED`. Previously such a value was accepted '
       + 'and silently ignored by the billing engine. A request that repeats the stored values of an existing '
       + 'divergent line, or that changes unrelated fields, still succeeds and leaves billing_frequency untouched. '
@@ -479,7 +481,7 @@ export function registerContractLineRoutes(registry: ApiOpenApiRegistry) {
       400: {
         description:
           'Invalid request payload, or `CLIENT_CADENCE_FREQUENCY_NOT_ALLOWED`: error.code is that value, error.message '
-          + 'names the client billing cycle and the requested frequency, and error.details carries authoredFrequency, '
+          + 'names the billing cycle the line bills on and the requested frequency, and error.details carries authoredFrequency, '
           + 'clientBillingCycle, contractCadenceSupported, choiceRequired and resolutions '
           + '(`["contract-cadence","client-period"]`, or `["client-period"]` alone when the contract cadence cannot bill '
           + 'the requested frequency). Nothing is written.',
@@ -758,7 +760,7 @@ export function registerContractLineRoutes(registry: ApiOpenApiRegistry) {
     path: '/api/v1/contract-lines/{id}/copy',
     summary: 'Copy contract line',
     description:
-      'Copies an existing contract line. Current implementation validates and uses `source_contract_line_id` from body, while path `{id}` is not consumed by service logic. A source line that invoices on the client billing schedule at a frequency other than the client billing cycle requires divergent_frequency_resolution; without it the request is refused (400). Requires billing:create.',
+      'Copies an existing contract line. Current implementation validates and uses `source_contract_line_id` from body, while path `{id}` is not consumed by service logic. A source line that invoices on the client billing schedule at a frequency other than the billing cycle it would bill on requires divergent_frequency_resolution; without it the request is refused (400). Requires billing:create.',
     tags: [tag],
     security: [{ ApiKeyAuth: [] }],
     request: { params: ContractLineIdParam, body: { schema: CopyContractLineBody } },

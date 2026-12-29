@@ -30,12 +30,14 @@ vi.mock('@alga-psa/db', () => ({
       table: (name: string) => {
         const query: any = {
           where: () => query,
+          orderBy: () => query,
           whereNotNull: () => query,
           whereNotIn: () => query,
           // Billed/claimed history and invoice detail rows (the cadence lock).
           select: async () => (name === 'recurring_service_periods' ? state.claims : []),
           first: async () => name === 'contract_templates' ? undefined
-            : name === 'contracts as ct' ? { contract_id: 'contract', billing_cycle: 'monthly' } : { ...state.line },
+            : name === 'contracts' ? { owner_client_id: 'client' }
+            : name === 'clients' ? { billing_cycle: 'monthly' } : { ...state.line },
           update: (payload: any) => {
             state.writes.push(payload);
             Object.assign(state.line, payload);

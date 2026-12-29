@@ -114,6 +114,27 @@ export const canonicalCadenceSql = (expression: string): string => {
   return `(case ${normalized} ${whens} else ${normalized} end)`;
 };
 
+/**
+ * The cycle a client-cadence line bills on, for a query that has joined the
+ * client and its billing profiles: `buildLineInvoiceProfileResolver`'s rule in
+ * SQL. Each argument is a table alias of `client_billing_profiles`; `clientCycle`
+ * is a column. Pass only trusted SQL.
+ */
+export const lineBillingCycleSql = (aliases: {
+  lineProfile: string;
+  contractProfile: string;
+  defaultProfile: string;
+  clientCycle: string;
+}): string => {
+  const { lineProfile, contractProfile, defaultProfile, clientCycle } = aliases;
+  return `COALESCE(CASE
+    WHEN ${lineProfile}.billing_profile_id IS NOT NULL
+      AND NOT (${lineProfile}.is_active AND ${lineProfile}.bills_separately) THEN ${defaultProfile}.billing_cycle
+    WHEN ${lineProfile}.billing_profile_id IS NOT NULL THEN ${lineProfile}.billing_cycle
+    WHEN ${contractProfile}.is_active AND ${contractProfile}.bills_separately THEN ${contractProfile}.billing_cycle
+    ELSE ${defaultProfile}.billing_cycle END, ${clientCycle})`;
+};
+
 /** True when a line frequency and a client billing cycle name the same cadence. */
 export function cadenceNamesMatch(
   billingFrequency: string | null | undefined,

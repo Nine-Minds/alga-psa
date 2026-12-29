@@ -3315,7 +3315,9 @@
     "contractCadenceNotSchedulable": "Avtalets eget schema kan inte fakturera {{frequency}}; det stöder endast {{supported}}. Välj en frekvens som stöds för den här raden.",
     "contractCadenceLinesBill": "Raderna faktureras {{frequency}} enligt avtalets eget schema.",
     "contractCadenceLinesMixed": "Raderna faktureras enligt sina egna scheman, som ställs in på varje rad.",
-    "pointerContractLineFrequency": "För att ändra det, öppna fliken Avtalsrader och ställ in frekvensen på raden."
+    "pointerContractLineFrequency": "För att ändra det, öppna fliken Avtalsrader och ställ in frekvensen på raden.",
+    "followsBillingProfile": "Raderna följer faktureringscykeln för sin faktureringsprofil ({{cycle}}).",
+    "followsSeveralBillingProfiles": "Raderna följer faktureringscyklerna för sina faktureringsprofiler, som visas på varje rad."
   },
   "divergentPresetFrequency": {
     "contractCadenceWithRate": "Fakturera paketet på {{rate}} {{frequency}} enligt avtalets eget schema",

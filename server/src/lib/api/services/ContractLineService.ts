@@ -74,7 +74,7 @@ import {
 } from '@shared/billingClients/contractLineTimingRule';
 import { resolveCadenceOwner } from '@shared/billingClients/recurringTiming';
 import { resolveBillingCycleAlignmentForCompatibility } from '@shared/billingClients/billingCycleAlignmentCompatibility';
-import { getOwnerClientBillingCycleForContract } from '@shared/billingClients/clientCadenceLineFrequency';
+import { getContractLineBillingCycle } from '@shared/billingClients/clientCadenceLineFrequency';
 import {
   describeContractLineDeactivationRefusal,
   getContractLineDeactivationRefusal,
@@ -659,7 +659,7 @@ export class ContractLineService extends BaseService<IContractLine> {
           fallbackBillingTiming: existingPlan.billing_timing,
           billingFrequency: (data as any).billing_frequency,
           fallbackBillingFrequency: existingPlan.billing_frequency,
-          clientBillingCycle: await this.resolveOwnerClientBillingCycle(trx, context, data, existingPlan),
+          clientBillingCycle: await this.resolveLineBillingCycle(trx, context, data, existingPlan),
         });
         updateData.cadence_owner = recurringAuthoringPolicy.cadenceOwner;
         updateData.billing_timing = recurringAuthoringPolicy.billingTiming;
@@ -744,7 +744,7 @@ export class ContractLineService extends BaseService<IContractLine> {
           fallbackBillingTiming: existingPlan.billing_timing,
           billingFrequency: (data as any).billing_frequency,
           fallbackBillingFrequency: existingPlan.billing_frequency,
-          clientBillingCycle: await this.resolveOwnerClientBillingCycle(trx, context, data, existingPlan),
+          clientBillingCycle: await this.resolveLineBillingCycle(trx, context, data, existingPlan),
         });
         updateData.cadence_owner = recurringAuthoringPolicy.cadenceOwner;
         updateData.billing_timing = recurringAuthoringPolicy.billingTiming;
@@ -2053,6 +2053,7 @@ export class ContractLineService extends BaseService<IContractLine> {
         contractLineId,
         customRate,
         divergentFrequencyResolution,
+        billingProfileId,
       );
       // A new line starts unassigned, so null has nothing to clear.
       if (billingProfileId) {
@@ -2229,10 +2230,11 @@ export class ContractLineService extends BaseService<IContractLine> {
       const copiedCadence = resolveCopiedClientCadenceFrequency({
         sourceCadenceOwner: templateLine.cadence_owner,
         sourceBillingFrequency: templateLine.billing_frequency,
-        clientBillingCycle: await getOwnerClientBillingCycleForContract(
+        clientBillingCycle: await getContractLineBillingCycle(
           trx,
           context.tenant,
           targetContractId,
+          { billingProfileId: data.billing_profile_id },
         ),
         resolution: data.divergent_frequency_resolution,
       });
@@ -2459,10 +2461,11 @@ export class ContractLineService extends BaseService<IContractLine> {
       const copiedCadence = resolveCopiedClientCadenceFrequency({
         sourceCadenceOwner: sourcePlan.cadence_owner,
         sourceBillingFrequency: sourcePlan.billing_frequency,
-        clientBillingCycle: await getOwnerClientBillingCycleForContract(
+        clientBillingCycle: await getContractLineBillingCycle(
           trx,
           context.tenant,
           (sourcePlan as { contract_id?: string }).contract_id,
+          { contractLineId: data.source_contract_line_id, billingProfileId: data.billing_profile_id },
         ),
         resolution: data.divergent_frequency_resolution,
       });
@@ -2628,6 +2631,7 @@ export class ContractLineService extends BaseService<IContractLine> {
         data.template_id,
         await this.resolveTemplateOverrides(data, preset, trx),
         copiedLines,
+        { billingProfileId: data.billing_profile_id },
       ).catch((error) => {
         if (
           error instanceof ContractLinePresetDomainError
@@ -3214,11 +3218,11 @@ export class ContractLineService extends BaseService<IContractLine> {
   }
 
   /**
-   * `clients.billing_cycle` of the client owning the line's contract, read only
+   * The billing cycle the line bills on once this request is saved, read only
    * when the request actually touches cadence or frequency (otherwise there is
    * no rule to apply and no reason to pay for the join).
    */
-  private async resolveOwnerClientBillingCycle(
+  private async resolveLineBillingCycle(
     trx: Knex.Transaction,
     context: ServiceContext,
     data: Record<string, unknown>,
@@ -3229,11 +3233,10 @@ export class ContractLineService extends BaseService<IContractLine> {
     if (contractId) {
       await assertContractClientScope(trx, context.tenant, subjectFromServiceContext(context), contractId);
     }
-    return getOwnerClientBillingCycleForContract(
-      trx,
-      context.tenant,
-      contractId,
-    );
+    return getContractLineBillingCycle(trx, context.tenant, contractId, {
+      contractLineId: existingPlan.contract_line_id,
+      billingProfileId: data.billing_profile_id as string | null | undefined,
+    });
   }
 
   /**
@@ -3444,6 +3447,8 @@ export class ContractLineService extends BaseService<IContractLine> {
       .where('billing_timing', clonedCadence.billing_timing)
       .where('cadence_owner', clonedCadence.cadence_owner)
       .where('custom_rate', clonedCustomRate)
+      // The same line billed to another profile is on another invoice, so it is no duplicate.
+      .where('billing_profile_id', data.billing_profile_id ?? null)
       .first();
 
     if (overlapping) {

@@ -1,7 +1,7 @@
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import type { BillingCycleType, ISO8601String } from '@alga-psa/types';
-import { getBillingPeriodForDate, normalizeAnchorSettingsForCycle, type NormalizedBillingCycleAnchorSettings } from './billingCycleAnchors';
+import { getBillingPeriodForDate, type BillingSchedule } from './billingCycleAnchors';
 import { CLIENT_BILLING_PROFILES_TABLE } from './billingProfiles';
 import { canonicalCadenceName, profileBillingCycle } from './clientCadenceFrequencyRule';
 import { buildInvoiceProfileScope, resolveRecurringLineLandingProfile } from './invoiceProfileScope';
@@ -15,14 +15,6 @@ import { buildInvoiceProfileScope, resolveRecurringLineLandingProfile } from './
  * Anchors always come from the client. Contract-cadence lines keep their own
  * frequency.
  */
-
-export type BillingSchedule = { billingCycle: BillingCycleType; anchor: NormalizedBillingCycleAnchorSettings };
-
-/** `schedule` on `cycle` instead of the client's, with the client's anchor. */
-export function withBillingCycle<T extends BillingSchedule>(schedule: T, cycle: BillingCycleType | null | undefined): T {
-  if (!cycle || cycle === schedule.billingCycle) return schedule;
-  return { ...schedule, billingCycle: cycle, anchor: normalizeAnchorSettingsForCycle(cycle, schedule.anchor) };
-}
 
 /** Whether [start, end) is exactly one period of `schedule`. */
 export function isBillingPeriodOf(schedule: BillingSchedule, start: string, end: string): boolean {
@@ -88,6 +80,10 @@ type LineCycleScope = {
   contractLineIds?: readonly string[];
   /** The client cycle to compare with instead of the stored one, e.g. while previewing a change. */
   clientBillingCycle?: string;
+  /** Settings of one profile to assume instead of the stored ones, while previewing a change to it. */
+  assumedProfile?: { billing_profile_id: string } & Partial<Pick<ProfileCadenceRow, 'bills_separately' | 'billing_cycle'>>;
+  /** Also answer for contract-cadence lines: the cycle each would bill on if it moved to the client's schedule. */
+  includeContractCadence?: boolean;
 };
 
 /**
@@ -111,7 +107,14 @@ export async function loadLineCycleOverridesByClient(
 ): Promise<Map<string, Map<string, BillingCycleType>>> {
   const byClient = new Map<string, Map<string, BillingCycleType>>();
   const db = tenantDb(conn, tenant);
-  const profileQuery = db.table(CLIENT_BILLING_PROFILES_TABLE).whereNotNull('billing_cycle');
+  const { assumedProfile } = scope;
+  const profileQuery = db.table(CLIENT_BILLING_PROFILES_TABLE);
+  if (assumedProfile) {
+    profileQuery.where((builder) => builder.whereNotNull('billing_cycle')
+      .orWhere('billing_profile_id', assumedProfile.billing_profile_id));
+  } else {
+    profileQuery.whereNotNull('billing_cycle');
+  }
   if (scope.clientIds) profileQuery.whereIn('client_id', [...scope.clientIds]);
   const clientIds = [...new Set((await profileQuery.select('client_id') as Array<{ client_id: string }>)
     .map((row) => row.client_id))];
@@ -120,8 +123,10 @@ export async function loadLineCycleOverridesByClient(
   const lineQuery = db.table('client_contracts as cc');
   db.tenantJoin(lineQuery, 'contract_lines as cl', 'cl.contract_id', 'cc.contract_id');
   db.tenantJoin(lineQuery, 'clients as cli', 'cli.client_id', 'cc.client_id');
-  lineQuery.whereIn('cc.client_id', clientIds)
-    .where((builder) => builder.where('cl.cadence_owner', 'client').orWhereNull('cl.cadence_owner'));
+  lineQuery.whereIn('cc.client_id', clientIds);
+  if (!scope.includeContractCadence) {
+    lineQuery.where((builder) => builder.where('cl.cadence_owner', 'client').orWhereNull('cl.cadence_owner'));
+  }
   if (scope.contractLineIds) lineQuery.whereIn('cl.contract_line_id', [...scope.contractLineIds]);
   // An ended assignment of the same contract must not outvote the active one.
   const lines = await lineQuery.orderBy('cc.is_active', 'asc').select({
@@ -142,6 +147,10 @@ export async function loadLineCycleOverridesByClient(
   const profiles = await db.table(CLIENT_BILLING_PROFILES_TABLE)
     .whereIn('client_id', clientIds)
     .select('client_id', ...PROFILE_CADENCE_COLUMNS) as Array<ProfileCadenceRow & { client_id: string }>;
+  if (assumedProfile) {
+    const row = profiles.find((profile) => profile.billing_profile_id === assumedProfile.billing_profile_id);
+    if (row) Object.assign(row, assumedProfile);
+  }
   const resolvers = new Map<string, ReturnType<typeof buildLineInvoiceProfileResolver>>();
   for (const line of lines) {
     let resolve = resolvers.get(line.client_id);

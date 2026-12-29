@@ -750,7 +750,7 @@ describe('ContractWizard resume behavior', () => {
     });
 
     await waitFor(() => {
-      expect(getContractTemplateLinesForClientWizard).toHaveBeenCalledWith('template-1', 'client-1');
+      expect(getContractTemplateLinesForClientWizard).toHaveBeenCalledWith('template-1', 'client-1', null);
     });
 
     // Template mode collapses the per-type steps into one per-line step.

@@ -3331,7 +3331,9 @@
     "contractCadenceNotSchedulable": "Własny harmonogram umowy nie może rozliczać {{frequency}}; obsługuje tylko {{supported}}. Wybierz dla tej pozycji obsługiwaną częstotliwość.",
     "contractCadenceLinesBill": "Pozycje są rozliczane {{frequency}} według własnego harmonogramu umowy.",
     "contractCadenceLinesMixed": "Pozycje są rozliczane według własnych harmonogramów, ustawianych na każdej pozycji.",
-    "pointerContractLineFrequency": "Aby to zmienić, otwórz kartę Pozycje umowy i ustaw częstotliwość na pozycji."
+    "pointerContractLineFrequency": "Aby to zmienić, otwórz kartę Pozycje umowy i ustaw częstotliwość na pozycji.",
+    "followsBillingProfile": "Pozycje są zgodne z cyklem rozliczeniowym swojego profilu rozliczeniowego ({{cycle}}).",
+    "followsSeveralBillingProfiles": "Pozycje są zgodne z cyklami rozliczeniowymi swoich profili rozliczeniowych, podanymi przy każdej pozycji."
   },
   "divergentPresetFrequency": {
     "contractCadenceWithRate": "Nalicz opłatę za pakiet {{rate}} {{frequency}} według harmonogramu umowy",

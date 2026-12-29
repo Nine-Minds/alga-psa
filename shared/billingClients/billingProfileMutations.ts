@@ -44,7 +44,7 @@ const RULE_MESSAGES: Record<BillingProfileRuleCode, string> = {
   archivedCannotBeDefault: 'An archived billing profile cannot be made the default.',
   defaultCannotArchive: 'The default billing profile cannot be archived. Make another profile the default first.',
   defaultCannotDelete: 'The default billing profile cannot be deleted. Make another profile the default first.',
-  defaultCannotBeUnset: 'A client must always have a default billing profile. Make another profile the default instead.',
+  defaultCannotBeUnset: 'A client always has one default billing profile. To change it, set is_default to true on the profile that should be the default.',
   inUse: 'This billing profile is in use.',
   invalidPaymentTerms: 'Choose one of the listed payment terms.',
   invalidPaymentMethod: 'Choose one of the listed payment methods.',

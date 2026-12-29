@@ -783,6 +783,9 @@ export interface IContractSummary {
    * .billing_frequency` is not the cadence anything is billed on.
    */
   billedContractCadenceFrequencies: string[];
+  /** How many of the client-cadence lines bill on their billing profile's own cycle, and those cycles. */
+  billedProfileCycleLineCount: number;
+  billedProfileCycles: string[];
   totalClientAssignments: number;
   activeClientCount: number;
   poRequiredCount: number;
@@ -829,6 +832,8 @@ export const getContractSummary = withAuth(async (
     let billedContractCadenceLineCount = 0;
     let billedClientCadenceLineCount = 0;
     const billedContractCadenceFrequencies: string[] = [];
+    let billedProfileCycleLineCount = 0;
+    let billedProfileCycles: string[] = [];
     // The billed cadence is derived from the lines that can bill: an inactive
     // line generates no service period and no invoice item, so its frequency
     // must not turn an invoiced monthly contract into a "Mixed" header. The
@@ -881,17 +886,15 @@ export const getContractSummary = withAuth(async (
           billing_frequency: string | null;
           total: number | string;
         }>);
-      // A line whose billing profile sets its own cycle bills on that one, not
-      // on the client's: it counts as a line with its own frequency.
+      // A client-cadence line whose billing profile sets its own cycle bills on
+      // that one, not on the client's.
       const cycleOverrides = await loadLineCycleOverrides(knex, tenant, {
         contractLineIds: await tenantScopedTable(knex, tenant, 'contract_lines')
           .where({ contract_id: contractId, is_active: true })
           .pluck('contract_line_id'),
       });
-      for (const cycle of cycleOverrides.values()) {
-        billedClientCadenceLineCount -= 1;
-        countBilledCadenceRows([{ cadence_owner: 'contract', billing_frequency: cycle, total: 1 }]);
-      }
+      billedProfileCycleLineCount = cycleOverrides.size;
+      billedProfileCycles = [...new Set(cycleOverrides.values())];
     }
 
     const assignmentColumns = [
@@ -953,6 +956,8 @@ export const getContractSummary = withAuth(async (
       billedContractCadenceLineCount,
       billedClientCadenceLineCount,
       billedContractCadenceFrequencies,
+      billedProfileCycleLineCount,
+      billedProfileCycles,
       totalClientAssignments: totalAssignments,
       activeClientCount,
       poRequiredCount: poRequiredAssignments,

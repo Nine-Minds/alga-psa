@@ -12,6 +12,8 @@ import type {
 import {
   ensureUtcMidnightIsoDate,
   getBillingPeriodForDate,
+  withBillingCycle,
+  type BillingSchedule,
   type NormalizedBillingCycleAnchorSettings,
 } from './billingCycleAnchors';
 import type { HistoricalBillingCycleBoundary } from './clientCadenceServicePeriods';
@@ -24,12 +26,7 @@ import {
   loadBilledClientCadenceRecurringPeriods,
   type BilledClientCadenceRecurringPeriodRow,
 } from './billedClientCadenceRecurringPeriods';
-import {
-  isBillingPeriodOf,
-  loadLineCycleOverrides,
-  withBillingCycle,
-  type BillingSchedule,
-} from './billingProfileCadence';
+import { isBillingPeriodOf, loadLineCycleOverrides } from './billingProfileCadence';
 import { lockTenantBilling } from './billingMutationLock';
 import {
   backfillRecurringServicePeriods,
@@ -585,14 +582,21 @@ type ClientCadenceRegenerationComputation = {
  */
 async function computeClientCadenceRegeneration(
   trx: Knex.Transaction,
-  params: ClientCadenceScheduleChangeParams,
+  params: ClientCadenceScheduleChangeParams & {
+    /** Which cycle each line bills on, when that is what changes (default: as stored). */
+    cycleOverrides?: ReadonlyMap<string, BillingCycleType>;
+    /** Only these lines. */
+    contractLineIds?: ReadonlySet<string>;
+  },
 ): Promise<ClientCadenceRegenerationComputation> {
   const lineRules = await loadClientCadenceLineRules(trx, {
     tenant: params.tenant,
     clientId: params.clientId,
     clientSchedule: { billingCycle: params.billingCycle, anchor: params.anchor },
+    cycleOverrides: params.cycleOverrides,
   });
-  const obligations = await loadClientCadenceRecurringObligations(trx, params);
+  const obligations = (await loadClientCadenceRecurringObligations(trx, params))
+    .filter((row) => !params.contractLineIds || params.contractLineIds.has(row.client_contract_line_id));
   const materializedAt = new Date().toISOString();
   const sourceRunKey = `client-schedule-change:${params.clientId}:${materializedAt}`;
 
@@ -816,6 +820,59 @@ export async function previewClientCadenceScheduleChange(
     billedPeriodsInRange: billedBoundaryEnd != null,
     affectedScheduleKeys: [...affectedScheduleKeys],
     ...rateImpact,
+  };
+}
+
+export type LineCadenceMovePreview = {
+  /** Live lines that move to another cycle. */
+  linesAffected: number;
+  /** Those among them that charge a per-period rate, which does not scale with the cycle. */
+  clientCadenceLineCount: number;
+  exampleLinePeriodCents: number | null;
+  /**
+   * The lines whose first new period is cut short by service already billed,
+   * and the earliest such period, [start, end). It still charges the full rate.
+   */
+  shortFirstPeriod: { lineCount: number; start: ISO8601String; end: ISO8601String } | null;
+};
+
+/**
+ * Dry-run impact of moving single lines to other cycles (`cycleOverrides`)
+ * while the client's own schedule stays as it is. Writes nothing.
+ */
+export async function previewLineCadenceMove(
+  trx: Knex.Transaction,
+  params: {
+    tenant: string;
+    clientId: string;
+    contractLineIds: ReadonlySet<string>;
+    cycleOverrides: ReadonlyMap<string, BillingCycleType>;
+  },
+): Promise<LineCadenceMovePreview> {
+  const clientSchedule = await getClientBillingCycleAnchor(trx, params.tenant, params.clientId);
+  const { obligationPlans } = await computeClientCadenceRegeneration(trx, { ...params, ...clientSchedule });
+
+  const movedLineIds = new Set(obligationPlans.map((entry) => entry.obligationId));
+  const shortPeriods = new Map<string, { start: ISO8601String; end: ISO8601String }>();
+  for (const { obligationId, plan } of obligationPlans) {
+    const [first] = [...plan.backfilledRecords, ...plan.realignedRecords]
+      // An hourly or usage line charges what was worked, however long the period is.
+      .filter((record) => !['hourly', 'usage'].includes(record.sourceObligation.chargeFamily))
+      .map((record) => record.servicePeriod)
+      .sort((left, right) => compareIsoDateOnly(left.start, right.start));
+    const schedule = withBillingCycle(clientSchedule, params.cycleOverrides.get(obligationId));
+    if (first && !isBillingPeriodOf(schedule, first.start, first.end)) shortPeriods.set(obligationId, first);
+  }
+  const [earliest] = [...shortPeriods.values()].sort((left, right) => compareIsoDateOnly(left.start, right.start));
+
+  return {
+    linesAffected: movedLineIds.size,
+    ...await getClientCadenceRateImpact(trx, {
+      tenant: params.tenant, clientId: params.clientId, contractLineIds: movedLineIds,
+    }),
+    shortFirstPeriod: earliest
+      ? { lineCount: shortPeriods.size, start: earliest.start, end: earliest.end }
+      : null,
   };
 }
 

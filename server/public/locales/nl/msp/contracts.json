@@ -3315,7 +3315,9 @@
     "contractCadenceNotSchedulable": "Het eigen schema van het contract kan {{frequency}} niet factureren; het ondersteunt alleen {{supported}}. Kies een ondersteunde frequentie voor deze regel.",
     "contractCadenceLinesBill": "Regels worden {{frequency}} gefactureerd volgens het eigen schema van het contract.",
     "contractCadenceLinesMixed": "Regels worden gefactureerd volgens hun eigen schema's, die per regel worden ingesteld.",
-    "pointerContractLineFrequency": "Om dit te wijzigen, opent u het tabblad Contractregels en stelt u de frequentie op de regel in."
+    "pointerContractLineFrequency": "Om dit te wijzigen, opent u het tabblad Contractregels en stelt u de frequentie op de regel in.",
+    "followsBillingProfile": "Regels volgen de facturatiecyclus van hun facturatieprofiel ({{cycle}}).",
+    "followsSeveralBillingProfiles": "Regels volgen de facturatiecycli van hun facturatieprofielen, die bij elke regel staan."
   },
   "divergentPresetFrequency": {
     "contractCadenceWithRate": "Factureer het pakket van {{rate}} {{frequency}} volgens het eigen contractschema",

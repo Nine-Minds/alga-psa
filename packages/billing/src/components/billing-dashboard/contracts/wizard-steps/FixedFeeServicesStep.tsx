@@ -54,9 +54,10 @@ export function FixedFeeServicesStep({ data, updateData }: FixedFeeServicesStepP
   const lines = meaningfulFixedLines(data.fixed_lines);
 
   // One schedule fetch for the whole step; each line's first-invoice hint reads it.
-  const { schedule: clientSchedule } = useClientBillingSchedule(
+  const { newLineSchedule: clientSchedule } = useClientBillingSchedule(
     data.client_id,
     data.cadence_owner !== 'contract',
+    { contractProfileId: data.billing_profile_id ?? null },
   );
 
   return (

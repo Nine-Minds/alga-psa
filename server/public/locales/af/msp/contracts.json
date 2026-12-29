@@ -3315,7 +3315,9 @@
     "contractCadenceNotSchedulable": "Die kontrak se eie skedule ondersteun nie die frekwensie “{{frequency}}” nie. Slegs {{supported}} word ondersteun. Kies ’n ondersteunde frekwensie vir hierdie reël.",
     "contractCadenceLinesBill": "Reëls word {{frequency}} volgens die kontrak se eie skedule gefaktureer.",
     "contractCadenceLinesMixed": "Reëls word volgens hul eie skedules gefaktureer, soos op elke reël ingestel.",
-    "pointerContractLineFrequency": "Om dit te verander, maak die oortjie “Kontrakreëls” oop en stel die frekwensie op die reël in."
+    "pointerContractLineFrequency": "Om dit te verander, maak die oortjie “Kontrakreëls” oop en stel die frekwensie op die reël in.",
+    "followsBillingProfile": "Reëls volg die faktureringsiklus van hul faktureringsprofiel ({{cycle}}).",
+    "followsSeveralBillingProfiles": "Reëls volg die faktureringsiklusse van hul faktureringsprofiele, wat by elke reël gewys word."
   },
   "divergentPresetFrequency": {
     "contractCadenceWithRate": "Faktureer die bondel {{frequency}} teen {{rate}} volgens die kontrak se eie skedule",

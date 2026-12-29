@@ -21,7 +21,7 @@ import { WizardNavigation } from "@alga-psa/ui/components/onboarding/WizardNavig
 import { ConfirmationDialog } from "@alga-psa/ui/components/ConfirmationDialog";
 import { Button } from "@alga-psa/ui/components/Button";
 import { Checkbox } from "@alga-psa/ui/components/Checkbox";
-import { useBillingClient } from "../../../hooks/useBillingClient";
+import { lineBillingCycleOf, useBillingClient } from "../../../hooks/useBillingClient";
 import { useProductCatalogRates } from "../../../hooks/useProductCatalogRates";
 import { ContractBasicsStep } from "./wizard-steps/ContractBasicsStep";
 import { FixedFeeServicesStep } from "./wizard-steps/FixedFeeServicesStep";
@@ -218,7 +218,7 @@ export interface ContractWizardData {
   billing_timing?: "arrears" | "advance";
   billing_frequency: string;
   /**
-   * `clients.billing_cycle` of the selected client, mirrored into wizard state
+   * The billing cycle this contract's client-cadence lines bill on, mirrored into wizard state
    * by the basics step. UI only — never submitted; the server reads the client's
    * cycle itself. Under client cadence it IS the frequency every line bills on.
    */
@@ -490,8 +490,9 @@ export function ContractWizard({
 
   // Keep the lookup mounted across steps, and never let a resumed draft or a
   // previous client's cycle stand in for the selected client's live schedule.
-  const billingClient = useBillingClient(open ? wizardData.client_id : null);
-  const clientBillingCycle = billingClient.client?.billing_cycle ?? null;
+  // The cycle is the one this contract's lines bill on: the client's, or that of the billing profile picked for it.
+  const billingClient = useBillingClient(open ? wizardData.client_id : null, wizardData.billing_profile_id ?? null);
+  const clientBillingCycle = lineBillingCycleOf(billingClient.client);
   const followsClientSchedule = (wizardData.cadence_owner ?? "client") === "client";
   const isClientCycleUnknown = followsClientSchedule && Boolean(wizardData.client_id) &&
     (billingClient.isLoading || !clientBillingCycle ||
@@ -771,6 +772,7 @@ export function ContractWizard({
     getContractTemplateLinesForClientWizard(
       templateId,
       wizardData.client_id || undefined,
+      wizardData.billing_profile_id ?? null,
     )
       .then((view) => {
         if (cancelled) return;
@@ -828,7 +830,7 @@ export function ContractWizard({
     return () => {
       cancelled = true;
     };
-  }, [open, wizardData.template_id, wizardData.client_id, t]);
+  }, [open, wizardData.template_id, wizardData.client_id, wizardData.billing_profile_id, t]);
 
   const buildSubmissionData =
     async (

@@ -3315,7 +3315,9 @@
     "contractCadenceNotSchedulable": "El calendario propio del contrato no puede facturar {{frequency}}; solo admite {{supported}}. Elija una frecuencia admitida para esta línea.",
     "contractCadenceLinesBill": "Las líneas se facturan {{frequency}} según el calendario propio del contrato.",
     "contractCadenceLinesMixed": "Las líneas se facturan según sus propios calendarios, definidos en cada línea.",
-    "pointerContractLineFrequency": "Para cambiarlo, abra la pestaña Líneas del contrato y establezca la frecuencia en la línea."
+    "pointerContractLineFrequency": "Para cambiarlo, abra la pestaña Líneas del contrato y establezca la frecuencia en la línea.",
+    "followsBillingProfile": "Las líneas siguen el ciclo de facturación de su perfil de facturación ({{cycle}}).",
+    "followsSeveralBillingProfiles": "Las líneas siguen los ciclos de facturación de sus perfiles de facturación, que se muestran en cada línea."
   },
   "divergentPresetFrequency": {
     "contractCadenceWithRate": "Facturar el paquete de {{rate}} {{frequency}} según el calendario propio del contrato",

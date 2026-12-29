@@ -641,6 +641,9 @@ export const getActiveServices = withAuth(async (user, { tenant }): Promise<Serv
   // The cadence a client-cadence line is billed on.
   const clientBillingCycle = await getClientBillingCycle(knex, tenant, clientId);
 
+  // A billing profile with its own cycle bills its lines on that one.
+  const cycleOverrides = await loadLineCycleOverrides(knex, tenant, { clientIds: [clientId] });
+
   const now = new Date().toISOString();
 
   const services = await withTransaction(knex, async (trx: Knex.Transaction): Promise<ServiceRow[]> => {
@@ -723,12 +726,11 @@ export const getActiveServices = withAuth(async (user, { tenant }): Promise<Serv
         'clb.overage_rate', // Added new bucket field
         'clb.allow_rollover', // Added new bucket field
         'cc.start_date',
-        'cc.end_date'
+        'cc.end_date',
+        // Alike lines on differently cycled profiles are billed differently: one row each.
+        ...(cycleOverrides.size > 0 ? ['cl.billing_profile_id', 'cc.billing_profile_id'] : [])
       );
   });
-
-  // A billing profile with its own cycle bills its lines on that one.
-  const cycleOverrides = await loadLineCycleOverrides(knex, tenant, { clientIds: [clientId] });
 
   return services.map((service): Service => {
     // What the customer is actually billed on. A line that invoices on the

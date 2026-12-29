@@ -127,8 +127,10 @@ export type ClientCadencePointerTarget =
   | 'contract-wizard';
 
 interface ClientCadenceFrequencyNoticeProps {
-  /** `clients.billing_cycle` of the owning client; null when it is not known yet. */
+  /** The billing cycle the lines bill on; null when it is not known yet. */
   clientBillingCycle?: string | null;
+  /** That cycle is the billing profile's own, not the client's. A null cycle then means the lines have several. */
+  fromBillingProfile?: boolean;
   /** Rendered with the field Label when this replaces a Billing Frequency select. */
   withLabel?: boolean;
   /** Which control the "bill on a different frequency" pointer names. */
@@ -148,6 +150,7 @@ interface ClientCadenceFrequencyNoticeProps {
  */
 export function ClientCadenceFrequencyNotice({
   clientBillingCycle,
+  fromBillingProfile = false,
   withLabel = true,
   pointerTarget = 'cadence-below',
   automationId = 'client-cadence-frequency-notice',
@@ -186,7 +189,16 @@ export function ClientCadenceFrequencyNotice({
         {/* Before a client is picked there is no cycle to name, and naming the
             schedule twice ("... the client's billing schedule (the client's
             billing schedule)") says nothing. */}
-        {clientBillingCycle
+        {fromBillingProfile
+          ? clientBillingCycle
+            ? t('clientCadenceFrequency.followsBillingProfile', {
+                defaultValue: "Lines follow their billing profile's billing cycle ({{cycle}}).",
+                cycle: cycleLabel,
+              })
+            : t('clientCadenceFrequency.followsSeveralBillingProfiles', {
+                defaultValue: 'Lines follow the billing cycles of their billing profiles, shown on each line.',
+              })
+          : clientBillingCycle
           ? t('clientCadenceFrequency.followsClientSchedule', {
               defaultValue: "Lines follow the client's billing schedule ({{cycle}}).",
               cycle: cycleLabel,
