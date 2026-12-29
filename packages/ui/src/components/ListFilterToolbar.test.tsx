@@ -3,6 +3,7 @@ import '@testing-library/jest-dom/vitest';
 import React from 'react';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { useListController } from '../hooks/useListController';
 import { listFiltersFit } from './listFilterFit';
 import { ClientPickerSearchProvider } from '../context/ClientPickerSearchContext';
 import { ListFilterToolbar } from './ListFilterToolbar';
@@ -21,6 +22,8 @@ import {
   type BoundListFilter,
   type ListFilter,
 } from './ListFilters';
+
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }), useSearchParams: () => new URLSearchParams() }));
 
 let rowWidth = 0;
 let startWidth = 0;
@@ -105,6 +108,14 @@ describe('ListFilterToolbar', () => {
     fireEvent.keyDown(field, { key: 'Escape' });
     expect(search.onEscape).toHaveBeenCalled();
     expect(field.compareDocumentPosition(screen.getByText('Smart search')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('leaves the text alone on Enter where the list uses it for something else', () => {
+    const search = { placeholder: 'Search items', draft: 'vpn', setDraft: vi.fn(), flush: vi.fn(), onEnter: vi.fn(), enterApplies: false };
+    render(<ListFilterToolbar controller={{ id: 'list', search, filters: [], isFiltered: true, reset: vi.fn() }} />);
+    fireEvent.keyDown(screen.getByPlaceholderText('Search items'), { key: 'Enter' });
+    expect(search.onEnter).toHaveBeenCalledWith('vpn');
+    expect(search.flush).not.toHaveBeenCalled();
   });
 
   it('shows every filter in the row while all of them fit, without a button or chips', () => {
@@ -236,6 +247,95 @@ describe('ListFilterToolbar', () => {
     rowWidth = 200;
     act(() => remeasure());
     expect(row).not.toHaveClass('flex-nowrap');
+  });
+});
+
+describe('one definition per filter', () => {
+  const colours = {
+    ...tagsFilter({ key: 'colours', name: 'Colours', tags: [] }),
+    chips: (value: string[]) => value.map((colour) => ({ key: colour, label: `#${colour}`, without: value.filter((other) => other !== colour) })),
+  };
+  const definitions = [status, colours, toggleFilter({ key: 'archived', name: 'Show archived' }), linkFilter({ key: 'kit', text: 'Kit: Desk' })] as const;
+  let list: { query: { values: { status: string; colours: string[]; archived: boolean; kit: string } } };
+
+  function List() {
+    const controller = useListController({
+      id: 'list',
+      filters: definitions,
+      address: false,
+      preset: { values: { status: 'open', colours: ['red', 'blue'], archived: true, kit: 'k1' } },
+    });
+    list = controller;
+    return <ListFilterToolbar controller={controller} />;
+  }
+  const chips = () => screen.queryAllByRole('button', { name: /^Remove filter/ }).map((chip) => chip.getAttribute('aria-label')!.replace('Remove filter: ', ''));
+  const remove = (label: string) => fireEvent.click(screen.getByRole('button', { name: `Remove filter: ${label}` }));
+  const start = { status: 'all', colours: [], archived: false, kit: '' };
+
+  it('drives the row: every control, and a chip only for what has no control', () => {
+    rowWidth = 900;
+    render(<List />);
+    expect(cells()).toHaveLength(3);
+    expect(toggle()).toBeNull();
+    expect(chips()).toEqual(['Kit: Desk']);
+  });
+
+  it('drives the panel, the count, the chips and what each of them clears', () => {
+    rowWidth = 300;
+    render(<List />);
+    expect(toggle()).toHaveTextContent(/^Filters3$/);
+    expect(chips()).toEqual(['Status: Open', '#red', '#blue', 'Show archived', 'Kit: Desk']);
+    fireEvent.click(toggle()!);
+    expect(cells()).toHaveLength(3);
+
+    remove('#red');
+    expect(list.query.values.colours).toEqual(['blue']);
+    expect(toggle()).toHaveTextContent(/^Filters3$/);
+    remove('#blue');
+    expect(list.query.values.colours).toEqual([]);
+    expect(toggle()).toHaveTextContent(/^Filters2$/);
+    remove('Status: Open');
+    remove('Show archived');
+    expect(toggle()).toHaveTextContent(/^Filters$/);
+    remove('Kit: Desk');
+    expect(list.query.values).toEqual(start);
+    expect(chips()).toEqual([]);
+  });
+
+  it('drives Reset', () => {
+    rowWidth = 300;
+    render(<List />);
+    fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
+    expect(list.query.values).toEqual(start);
+    expect(toggle()).toHaveTextContent(/^Filters$/);
+    expect(chips()).toEqual([]);
+    expect(document.getElementById('list-reset')).toHaveClass('invisible');
+  });
+
+  it('mounts no control before the row is measured, so that none loads its options in vain', () => {
+    const mounted = vi.fn();
+    const Control = () => {
+      React.useEffect(mounted, []);
+      return null;
+    };
+    rowWidth = 300;
+    renderToolbar([bind({ ...status, render: () => <Control /> }, 'all')]);
+    expect(mounted).not.toHaveBeenCalled();
+    fireEvent.click(toggle()!);
+    expect(mounted).toHaveBeenCalledTimes(1);
+  });
+
+  it('takes the size and the gap of a list with a density setting', () => {
+    rowWidth = 300;
+    render(
+      <ListFilterToolbar
+        controller={{ id: 'list', filters: [bind(status, 'all')], isFiltered: false, reset: vi.fn() }}
+        density={{ filterGap: 'gap-dense', filterControlClass: 'size-dense' }}
+      />,
+    );
+    expect(document.querySelector('.w-max')).toHaveClass('gap-dense');
+    fireEvent.click(toggle()!);
+    expect(cells()[0].parentElement).toHaveClass('gap-dense', 'size-dense');
   });
 });
 

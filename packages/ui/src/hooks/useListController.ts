@@ -45,8 +45,10 @@ export type ListSelection<F extends readonly ListFilter[]> = Pick<ListQuery<F>, 
 
 /** A second use of the search field, beside the search that applies as you type. */
 interface ListSearchKeys {
-  /** Enter was pressed; the text is applied already. */
+  /** Enter was pressed; the text is applied already, unless `enterApplies` is false. */
   onEnter?: (text: string) => void;
+  /** False where `onEnter` uses the text for something else, so that it must not filter the list too. */
+  enterApplies?: boolean;
   onEscape?: () => void;
 }
 
@@ -82,8 +84,8 @@ interface ListOptions<F extends readonly ListFilter[]> {
    */
   kept?: ListSelection<F> & {
     onChange: (next: ListSelection<F>) => void;
-    /** The address was changed from outside, by a link or the browser. Null: it says nothing now. */
-    onAddress: (next: ListSelection<F> | null) => void;
+    /** The address was changed from outside, by a link or the browser. Null: it says nothing now. Not needed with `address: false`. */
+    onAddress?: (next: ListSelection<F> | null) => void;
   };
   /**
    * False for a list that starts clean and leaves the address alone. A list in a dialog or a drawer
@@ -316,7 +318,7 @@ export function useListController<const F extends readonly ListFilter[], Row ext
     written.current = own;
     const next = { ...readListAddress(current, known, latest.current.complete(base), names), ...(names.pageSize ? {} : { pageSize: shown.pageSize }) };
     setOwnState(next);
-    latest.current.kept?.onAddress(own === '' ? null : { search: next.search, values: next.values });
+    latest.current.kept?.onAddress?.(own === '' ? null : { search: next.search, values: next.values });
   }, [onAddress, addressText]);
 
   const returnQuery = useMemo(() => {

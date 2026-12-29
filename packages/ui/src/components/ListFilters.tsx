@@ -18,7 +18,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Input } from './Input';
 import { Label } from './Label';
 import { useDebouncedSearchField } from './ListToolbar';
-import MultiUserAndTeamPicker, { type GetTeamAvatarUrlsBatch, type MultiUserAndTeamPickerUser } from './MultiUserAndTeamPicker';
+import MultiUserAndTeamPicker, { type GetTeamAvatarUrlsBatch, type MultiUserAndTeamPickerPinnedOption, type MultiUserAndTeamPickerUser } from './MultiUserAndTeamPicker';
 import { Popover, PopoverContent, PopoverTrigger } from './Popover';
 import { Switch } from './Switch';
 import { TagFilter } from './tags/TagFilter';
@@ -51,6 +51,14 @@ export interface ListFilterText {
   clientName: (clientId: string) => string;
 }
 
+export interface ListFilterValueChip<V> {
+  key: string;
+  /** The whole text of the chip. */
+  label: string;
+  /** The value of the filter once this chip is removed. */
+  without: V;
+}
+
 export interface ListFilter<K extends string = string, V = any> extends ListParam<V> {
   key: K;
   name: string;
@@ -59,6 +67,8 @@ export interface ListFilter<K extends string = string, V = any> extends ListPara
   valueText: (value: V, text: ListFilterText) => string;
   /** The whole text of the chip, where "name: value" would say it badly. */
   chipText?: (value: V, text: ListFilterText) => string;
+  /** One chip for each chosen value instead of one for the filter. It still counts as one filter. */
+  chips?: (value: V, text: ListFilterText) => ReadonlyArray<ListFilterValueChip<V>>;
   /** The clients whose names `valueText` asks for. */
   clientIds?: (value: V) => string[];
   /** Only a link sets this filter. It has no control, so its chip shows whenever it is active. */
@@ -555,6 +565,17 @@ export function userFilter<const K extends string>({ key, name, anyone, users, u
 const UNASSIGNED = 'unassigned';
 const TEAM = 'team:';
 
+interface Assignees {
+  userIds: readonly string[];
+  teamIds: readonly string[];
+  unassigned: boolean;
+}
+
+/** The value of an `assigneeFilter` for these users and teams; the reverse of `splitAssignees`. */
+export function joinAssignees({ userIds, teamIds, unassigned }: Assignees): string[] {
+  return [...userIds, ...teamIds.map((teamId) => `${TEAM}${teamId}`), ...(unassigned ? [UNASSIGNED] : [])];
+}
+
 /** What the value of an `assigneeFilter` holds. */
 export function splitAssignees(value: readonly string[]): { userIds: string[]; teamIds: string[]; unassigned: boolean } {
   return {
@@ -570,6 +591,8 @@ interface AssigneeFilterSource {
   teams?: ITeam[];
   /** The picker shows its search by itself once the list is long. */
   showSearch?: boolean;
+  /** Choices above the users, such as "Me". Their values count as users. */
+  pinnedOptions?: MultiUserAndTeamPickerPinnedOption[];
   getUserAvatarUrlsBatch?: GetUserAvatarUrlsBatch;
   getTeamAvatarUrlsBatch?: GetTeamAvatarUrlsBatch;
 }
@@ -579,8 +602,7 @@ function AssigneeFilterControl({ id, name, value, onChange, ...source }: ListFil
   const latest = React.useRef(value);
   latest.current = value;
   const change = (part: Partial<ReturnType<typeof splitAssignees>>) => {
-    const next = { ...splitAssignees(latest.current), ...part };
-    latest.current = [...next.userIds, ...next.teamIds.map((teamId) => `${TEAM}${teamId}`), ...(next.unassigned ? [UNASSIGNED] : [])];
+    latest.current = joinAssignees({ ...splitAssignees(latest.current), ...part });
     onChange(latest.current);
   };
   const { userIds, teamIds, unassigned } = splitAssignees(value);
@@ -691,7 +713,7 @@ const cellClass = (filter: ListFilter) =>
  * type of `ListFilterRow`, with room for the padding, the border and the icon of a control.
  */
 function ListFilterTexts({ texts }: { texts: readonly string[] }) {
-  return texts.map((text) => (
+  return Array.from(new Set(texts), (text) => (
     <span
       key={text}
       aria-hidden="true"

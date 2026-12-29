@@ -10,12 +10,14 @@ import { LIST_SEARCH_MIN_WIDTH, LIST_SEARCH_WIDTH, listFiltersFit } from './list
 import { ListFilterCell, ListFilterWidth, type BoundListFilter } from './ListFilters';
 import {
   ListFilterChips,
+  type ListFilterChip,
   ListFilterPanel,
   ListFilterRow,
   ListToolbarFiltersToggle,
   ListToolbarResetButton,
   ListToolbarRow,
   ListToolbarSearchInput,
+  type ListFilterDensity,
 } from './ListToolbar';
 
 /**
@@ -24,7 +26,7 @@ import {
  * button, with a count on the button and a chip for each active one. The screen decides neither.
  * A filter that only a link sets has no control and always gets its chip.
  */
-export function ListFilterToolbar({ controller, start, afterSearch, end, className }: {
+export function ListFilterToolbar({ controller, start, afterSearch, end, density, className }: {
   controller: ListToolbarController;
   /** Before search: select-all of a list of cards. */
   start?: React.ReactNode;
@@ -32,6 +34,8 @@ export function ListFilterToolbar({ controller, start, afterSearch, end, classNa
   afterSearch?: React.ReactNode;
   /** At the right edge: the controls that change the look of the list, not its rows. */
   end?: React.ReactNode;
+  /** Only for a list with a density setting: the size of the filters and the gap between them. */
+  density?: Pick<ListFilterDensity, 'filterGap' | 'filterControlClass'>;
   className?: string;
 }) {
   const { t } = useTranslation('common');
@@ -83,9 +87,13 @@ export function ListFilterToolbar({ controller, start, afterSearch, end, classNa
   const active = behindButton ? filters.filter((filter) => filter.active) : [];
   const chips = [...active, ...controller.filters.filter(({ filter, active: isActive }) => filter.linkOnly && isActive)];
   const { clients } = useClientNames(chips.flatMap(({ filter, value }) => filter.clientIds?.(value) ?? []), searchClients);
-  const chipLabel = ({ filter, value }: BoundListFilter) => {
-    const text = { formatDate, clientName: (clientId: string) => clients[clientId]?.client_name ?? '' };
-    return filter.chipText?.(value, text) ?? `${filter.name}: ${filter.valueText(value, text)}`;
+  const text = { formatDate, clientName: (clientId: string) => clients[clientId]?.client_name ?? '' };
+  const chipsOf = ({ id: filterId, filter, value, onChange, clear }: BoundListFilter): ListFilterChip[] => {
+    const chip = (key: string, label: string, onRemove: () => void, removeId: string) =>
+      ({ key, label, onRemove, removeId, removeLabel: t('listToolbar.removeFilter', { label, defaultValue: 'Remove filter: {{label}}' }) });
+    if (!filter.chips) return [chip(filter.key, filter.chipText?.(value, text) ?? `${filter.name}: ${filter.valueText(value, text)}`, clear, `${filterId}-remove`)];
+    return filter.chips(value, text).map(({ key, label, without }, index) =>
+      chip(`${filter.key}:${key}`, label, () => onChange(without), `${filterId}-remove-${index + 1}`));
   };
   const cells = filters.map((filter) => <ListFilterCell key={filter.filter.key} {...filter} />);
 
@@ -107,7 +115,7 @@ export function ListFilterToolbar({ controller, start, afterSearch, end, classNa
             onChange={(event) => search.setDraft(event.target.value)}
             onKeyDown={(event) => {
               if (event.key === 'Enter') {
-                search.flush();
+                if (search.enterApplies !== false) search.flush();
                 search.onEnter?.(search.draft);
               } else if (event.key === 'Escape') {
                 search.onEscape?.();
@@ -127,7 +135,8 @@ export function ListFilterToolbar({ controller, start, afterSearch, end, classNa
             aria-controls={open ? `${id}-filters` : undefined}
           />
         ) : (
-          filters.length > 0 && <div className={cn('shrink-0', inRow === null && 'invisible')}><ListFilterRow>{cells}</ListFilterRow></div>
+          // No control before it is known where it stands: some load their options once they are there.
+          filters.length > 0 && <div className="min-h-control shrink-0">{inRow && <ListFilterRow density={density}>{cells}</ListFilterRow>}</div>
         )}
         <div ref={resetRef} className="shrink-0">
           <ListToolbarResetButton
@@ -139,28 +148,17 @@ export function ListFilterToolbar({ controller, start, afterSearch, end, classNa
         </div>
         <div ref={endRef} className="ml-auto flex max-w-full shrink-0 flex-wrap items-center gap-toolbar empty:hidden">{end}</div>
         <div aria-hidden="true" className="invisible absolute start-0 top-0 h-0 max-w-full overflow-hidden">
-          <div ref={filtersRef} className="flex w-max gap-toolbar">
+          <div ref={filtersRef} className={cn('flex w-max', density?.filterGap ?? 'gap-toolbar')}>
             {filters.map(({ filter }) => <ListFilterWidth key={filter.key} filter={filter} />)}
           </div>
         </div>
       </ListToolbarRow>}
 
-      <ListFilterChips
-        chips={chips.map((chip) => {
-          const label = chipLabel(chip);
-          return {
-            key: chip.filter.key,
-            label,
-            onRemove: chip.clear,
-            removeId: `${chip.id}-remove`,
-            removeLabel: t('listToolbar.removeFilter', { label, defaultValue: 'Remove filter: {{label}}' }),
-          };
-        })}
-      />
+      <ListFilterChips chips={chips.flatMap(chipsOf)} />
 
       {behindButton && open && (
         <div id={`${id}-filters`}>
-          <ListFilterPanel><ListFilterRow>{cells}</ListFilterRow></ListFilterPanel>
+          <ListFilterPanel><ListFilterRow density={density}>{cells}</ListFilterRow></ListFilterPanel>
         </div>
       )}
     </div>
