@@ -21,6 +21,11 @@ const actions = vi.hoisted(() => ({
   saveTeamsBrandingSettings: vi.fn(),
 }));
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
+
 vi.mock('../../../actions', () => actions);
 
 import { TeamsIntegrationSettings } from './TeamsIntegrationSettings';
