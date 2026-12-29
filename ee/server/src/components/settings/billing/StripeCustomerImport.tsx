@@ -17,6 +17,7 @@ const StripeCustomerImport: React.FC = () => {
   return (
     <SettingsSection
       id="stripe-customer-import-card"
+      wide={open}
       title={t('payment.import.title', { defaultValue: 'Import existing Stripe customers' })}
       description={t('payment.import.methodDescription', { defaultValue: 'Bring over Stripe customers and saved payment methods from another system. Confirm auto-pay enrollment for each client who has authorized recurring payments.' })}
     >

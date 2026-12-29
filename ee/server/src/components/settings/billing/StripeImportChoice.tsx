@@ -53,7 +53,7 @@ export const StripeImportChoice: React.FC<StripeImportChoiceProps> = ({
 
   if (linked) {
     return (
-      <div className="space-y-1">
+      <div className="space-y-1 whitespace-normal">
         <CustomSelect
           id={`stripe-import-mode-${id}`}
           value={choice.kind === 'skip' ? 'keep' : 'update'}
@@ -99,7 +99,7 @@ export const StripeImportChoice: React.FC<StripeImportChoiceProps> = ({
   const suggestions = [...new Set(candidates.map((candidate) => candidate.clientId))].filter((candidate) => candidate !== clientId);
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-2 whitespace-normal">
       <CustomSelect
         id={`stripe-import-mode-${id}`}
         value={mode}
@@ -115,12 +115,12 @@ export const StripeImportChoice: React.FC<StripeImportChoiceProps> = ({
       />
 
       {suggestions.length > 0 && mode !== 'skip' && mode !== 'create' && (
-        <div className="flex flex-wrap items-center gap-1 text-xs">
+        <div className="flex flex-col gap-1 text-xs">
           <span>{t('payment.import.choice.suggested', { defaultValue: 'Suggested:' })}</span>
           {suggestions.map((candidate) => (
             <Button key={candidate} id={`stripe-import-suggest-${id}-${candidate}`} variant="outline" size="sm" disabled={disabled}
-              onClick={() => onChange(linkTo(candidate))}>
-              {clientName(candidate)}
+              className="w-full justify-start" onClick={() => onChange(linkTo(candidate))}>
+              <span className="truncate">{clientName(candidate)}</span>
             </Button>
           ))}
         </div>

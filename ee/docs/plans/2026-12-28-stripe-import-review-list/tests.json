@@ -108,7 +108,7 @@
   {
     "id": "T012",
     "description": "Manual, Stripe emulator: with several hundred customers with payment history, reproduce the current gray state, then confirm choices respond at once, statuses filter correctly and an existing client name offers linking",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F004",
       "F012",

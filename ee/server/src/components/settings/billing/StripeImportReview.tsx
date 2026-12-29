@@ -316,11 +316,12 @@ const StripeImportReview: React.FC = () => {
     result.error ?? null,
   ].filter(Boolean).join(' · ');
 
+  // Minimum widths let the columns share a narrow window: a hidden Status column would hide why a row is blocked.
   const columns: ColumnDefinition<Row>[] = [
     {
-      title: t('payment.import.table.customer', { defaultValue: 'Stripe customer' }), dataIndex: 'id', id: 'customer', sortable: false, width: '18%',
+      title: t('payment.import.table.customer', { defaultValue: 'Stripe customer' }), dataIndex: 'id', id: 'customer', sortable: false, width: '18%', minWidth: '180px',
       render: (_value, row) => (
-        <div>
+        <div className="whitespace-normal [overflow-wrap:anywhere]">
           <div className="font-medium">{nameOf(row.customer)}</div>
           {row.customer.name && row.customer.email && <div className="text-xs">{row.customer.email}</div>}
           {CUSTOMER_ID_PATTERN.test(row.id) && <div className="text-xs text-[rgb(var(--color-text-500))]">{row.id}</div>}
@@ -333,7 +334,7 @@ const StripeImportReview: React.FC = () => {
       ),
     },
     {
-      title: t('payment.import.table.importTo', { defaultValue: 'Import to' }), dataIndex: 'id', id: 'choice', sortable: false, width: '28%',
+      title: t('payment.import.table.importTo', { defaultValue: 'Import to' }), dataIndex: 'id', id: 'choice', sortable: false, width: '28%', minWidth: '240px',
       render: (_value, row) => (
         <StripeImportChoice
           customer={row.customer} choice={row.choice} plan={row.plan} outcome={listing.matches[row.id]} linked={row.linked}
@@ -343,12 +344,12 @@ const StripeImportReview: React.FC = () => {
       ),
     },
     {
-      title: t('payment.import.table.methods', { defaultValue: 'Saved payment methods' }), dataIndex: 'id', id: 'methods', sortable: false, width: '22%',
+      title: t('payment.import.table.methods', { defaultValue: 'Saved payment methods' }), dataIndex: 'id', id: 'methods', sortable: false, width: '22%', minWidth: '170px',
       render: (_value, row) => {
         if (row.read?.state === 'reading') return <span className="text-xs">{statusLabel('reading')}</span>;
         if (row.read?.state === 'failed') {
           return (
-            <div className="text-xs space-y-1">
+            <div className="text-xs space-y-1 whitespace-normal">
               <div>{row.read.error || t('payment.import.errors.read', { defaultValue: 'This customer could not be read from Stripe' })}</div>
               <Button id={`stripe-import-retry-${row.id}`} variant="outline" size="sm" onClick={() => void readBatch([row.id])}>
                 {t('payment.import.retry', { defaultValue: 'Retry' })}
@@ -356,21 +357,24 @@ const StripeImportReview: React.FC = () => {
             </div>
           );
         }
-        return <div>{savedMethods(row)}</div>;
+        return <div className="whitespace-normal">{savedMethods(row)}</div>;
       },
     },
     {
-      title: t('payment.import.table.status', { defaultValue: 'Status' }), dataIndex: 'id', id: 'status', sortable: false, width: '18%',
+      title: t('payment.import.table.status', { defaultValue: 'Status' }), dataIndex: 'id', id: 'status', sortable: false, width: '18%', minWidth: '170px',
       render: (_value, row) => (
-        <div id={`stripe-import-status-${row.id}`}>
+        <div id={`stripe-import-status-${row.id}`} className="whitespace-normal">
           <div className="font-medium">{statusLabel(row.status)}</div>
           {row.plan.reason && row.status !== 'reading' && row.status !== 'read-failed' && (
             <div className="text-xs">
               {reasonLabel(row.plan.reason)}
-              {row.plan.conflictsWith?.length
-                ? ` ${row.plan.reason === 'shared-client-email-invalid'
-                  ? t('payment.import.fixOn', { defaultValue: 'Fix it on: {{names}}', names: names(row.plan.conflictsWith).join(', ') })
-                  : t('payment.import.alsoOn', { defaultValue: 'Also on: {{names}}', names: names(row.plan.conflictsWith).join(', ') })}` : ''}
+              {!!row.plan.conflictsWith?.length && (
+                <div>
+                  {row.plan.reason === 'shared-client-email-invalid'
+                    ? t('payment.import.fixOn', { defaultValue: 'Fix it on: {{names}}', names: names(row.plan.conflictsWith).join(', ') })
+                    : t('payment.import.alsoOn', { defaultValue: 'Also on: {{names}}', names: names(row.plan.conflictsWith).join(', ') })}
+                </div>
+              )}
             </div>
           )}
           {row.status === 'needs-choice' && !row.plan.reason && matchNote(row) && <div className="text-xs">{matchNote(row)}</div>}
@@ -382,17 +386,19 @@ const StripeImportReview: React.FC = () => {
       ),
     },
     {
-      title: t('payment.import.table.enroll', { defaultValue: 'Auto-pay' }), dataIndex: 'id', id: 'autopay', sortable: false, width: '14%',
+      title: t('payment.import.table.enroll', { defaultValue: 'Auto-pay' }), dataIndex: 'id', id: 'autopay', sortable: false, width: '14%', minWidth: '150px',
       render: (_value, row) => {
         if (canEnroll(row)) {
           return (
-            <Checkbox
-              id={`stripe-import-enroll-${row.id}`}
-              checked={attested.has(row.id)}
-              disabled={importing}
-              onChange={(e) => attest(row.id, e.target.checked)}
-              label={t('payment.import.methodAttest', { defaultValue: 'The client has authorized recurring payments with this payment method' })}
-            />
+            <div className="whitespace-normal">
+              <Checkbox
+                id={`stripe-import-enroll-${row.id}`}
+                checked={attested.has(row.id)}
+                disabled={importing}
+                onChange={(e) => attest(row.id, e.target.checked)}
+                label={t('payment.import.methodAttest', { defaultValue: 'The client has authorized recurring payments with this payment method' })}
+              />
+            </div>
           );
         }
         return row.plan.alreadyEnrolled
