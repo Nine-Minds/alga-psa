@@ -19,7 +19,9 @@ interface ReceivingProvider {
   inbound_paused_at: Date | null;
 }
 
-export async function requireReplyCapableMailbox(trx: Knex.Transaction, tenant: string, mailboxId: string): Promise<void> {
+export async function requireReplyCapableMailbox(
+  trx: Knex.Transaction, tenant: string, mailboxId: string, check: 'connection' | 'configuration' = 'connection',
+) {
   const db = tenantDb(trx, tenant);
   const mailbox = await db.table('email_sender_addresses').where({ sender_id: mailboxId }).forShare().first();
   if (!mailbox) throw new EmailConversationError('EMAIL_MAILBOX_UNAVAILABLE');
@@ -33,15 +35,17 @@ export async function requireReplyCapableMailbox(trx: Knex.Transaction, tenant: 
     throw new EmailConversationError('EMAIL_MAILBOX_CANNOT_SEND');
   }
 
-  let microsoftProviderId: string | undefined;
+  let sender: ReturnType<typeof TenantEmailService.resolveOutboundSender>;
   try {
-    microsoftProviderId = TenantEmailService.resolveOutboundSender({ tenantId: tenant, mailClass: 'ticket', senderId: mailboxId }, {
+    sender = TenantEmailService.resolveOutboundSender({ tenantId: tenant, mailClass: 'ticket', senderId: mailboxId }, {
       ...settings, outboundSenders: [mailbox],
-    }).microsoftProviderId;
+    });
   } catch {
     throw new EmailConversationError('EMAIL_MAILBOX_CANNOT_SEND');
   }
-  if (transportType === 'microsoft' && !microsoftProviderId) {
+  const { from, microsoftProviderId } = sender;
+  if ((from.name && /[\r\n\0\p{Surrogate}]/u.test(from.name)) ||
+      (transportType === 'microsoft' && !microsoftProviderId)) {
     throw new EmailConversationError('EMAIL_MAILBOX_CANNOT_SEND');
   }
 
@@ -60,7 +64,10 @@ export async function requireReplyCapableMailbox(trx: Knex.Transaction, tenant: 
 
   const receivingConfig = () => db.table(receiverConfigTables[receiver.provider_type])
     .where({ email_provider_id: receiver.id }).first('email_provider_id');
-  if (!await receivingConfig()) throw new EmailConversationError('EMAIL_MAILBOX_CANNOT_RECEIVE');
+  const config = receivingConfig();
+  if (!await (check === 'configuration' ? config.forShare() : config)) {
+    throw new EmailConversationError('EMAIL_MAILBOX_CANNOT_RECEIVE');
+  }
 
   if (transportType === 'resend') {
     const domain = await db.table('email_domains')
@@ -68,24 +75,29 @@ export async function requireReplyCapableMailbox(trx: Knex.Transaction, tenant: 
     if (!domain) throw new EmailConversationError('EMAIL_MAILBOX_CANNOT_SEND');
   }
 
-  // Use the configured tenant transport directly. The manager only enters its
-  // system fallback when there is no enabled config, which is rejected above.
   try {
     const manager = new EmailProviderManager();
-    await manager.initialize({
-      ...settings,
-      providerConfigs: [microsoftProviderId
-        ? { ...transport, config: { ...transport.config, inboundProviderId: microsoftProviderId } }
-        : transport],
-    });
-    if (!(await manager.getAvailableProviders(tenant)).length) throw new Error('Provider unavailable');
+    if (check === 'configuration') {
+      // Review and confirmation use the configured sender without connecting to a transport.
+      await manager.validateConfiguredTransport(settings, transport, microsoftProviderId, trx);
+    } else {
+      // There is an enabled tenant config, so the manager cannot select its system sender.
+      await manager.initialize({
+        ...settings,
+        providerConfigs: [microsoftProviderId
+          ? { ...transport, config: { ...transport.config, inboundProviderId: microsoftProviderId } }
+          : transport],
+      });
+      if (!(await manager.getAvailableProviders(tenant)).length) throw new Error('Provider unavailable');
+    }
   } catch {
     throw new EmailConversationError('EMAIL_MAILBOX_CANNOT_SEND');
   }
 
-  // Microsoft initialization can persist refreshed tokens on the admin pool.
-  // Lock the receiver configuration only after that write has completed.
-  if (!await receivingConfig().forShare()) {
+  // The creation probe can refresh Microsoft tokens on the admin pool. Lock the receiver
+  // configuration only after that write has completed in connection mode.
+  if (check === 'connection' && !await receivingConfig().forShare()) {
     throw new EmailConversationError('EMAIL_MAILBOX_CANNOT_RECEIVE');
   }
+  return { from, transport: transport.providerType, microsoftProviderId: microsoftProviderId ?? null };
 }

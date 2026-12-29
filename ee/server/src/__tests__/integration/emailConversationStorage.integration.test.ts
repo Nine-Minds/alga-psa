@@ -7,10 +7,21 @@ import { invalidateCapability } from '@alga-psa/core/capability';
 import { EmailProviderManager } from '@alga-psa/email';
 import { runWithTenant, tenantDb } from '@alga-psa/db';
 import { tenantDeletionOrder, tenantExportOrder } from '@alga-psa/db/tenantTableManifest';
-import { createConversation, getConversation, getConversationKind, unregisterConversationKind } from '@alga-psa/conversations/server';
+import {
+  bindReviewedConversationPublisher, createConversation, getConversation, getConversationDraft, getConversationKind, publishConversationDraft,
+  publishConversationMessage, saveConversationDraft, unregisterConversationKind, type ConversationDraftPayload,
+} from '@alga-psa/conversations/server';
+import {
+  CONVERSATION_FILE_OWNER_TYPE, conversationFilePath, publicationCopyId, readConversationFile,
+  uploadConversationFile, type ConversationFileStorage,
+} from '@alga-psa/conversations/files';
+import { CO_MANAGED_SEAT_RESOLVER_ID } from '@alga-psa/co-managed/seatAuthority';
+import { retainBuiltinResolverSubject } from '@alga-psa/authorization/subject';
 import { deleteTicketChildRecords } from '@alga-psa/tickets/lib/deleteTicketChildRecords';
 import {
-  addEmailConversationCorrespondents, createTicketEmailConversation, registerEmailConversationMatcherAvailability,
+  addEmailConversationCorrespondents, confirmEmailConversationSend, createTicketEmailConversation,
+  EMAIL_RECIPIENTS_DRAFT_FIELD, hashEmailConversationEnvelope, prepareEmailConversationSend, registerEmailConversationMatcherAvailability,
+  type EmailConversationSendReview,
 } from '@alga-psa/ee-email-conversations';
 import { registerEmailConversationKind } from '../../lib/conversations/registerEmailConversationKind';
 import { exportTenantData } from '../../lib/tenant-management/tenant-export';
@@ -20,8 +31,9 @@ import emailConversationStorageMigration from '../../../migrations/2026122717283
 
 const harness = vi.hoisted(() => {
   process.env.EDITION = 'enterprise';
-  return { admin: undefined as Knex | undefined, uploads: [] as string[] };
+  return { admin: undefined as Knex | undefined, uploads: [] as string[], publishWorkflow: vi.fn() };
 });
+vi.mock('@alga-psa/event-bus/publishers', () => ({ publishStoredWorkflowEvent: harness.publishWorkflow }));
 vi.mock('@temporalio/activity', () => ({
   Context: { current: () => ({ log: { info: vi.fn(), debug: vi.fn(), error: vi.fn() } }) },
 }));
@@ -38,6 +50,7 @@ vi.mock('@ee/lib/storage/s3-client', () => ({
 
 const channels = 'email_conversation_channels';
 const correspondents = 'email_conversation_correspondents';
+const operations = 'email_conversation_send_operations';
 let db: Knex;
 let app: Knex;
 let smtp: SmtpCapture;
@@ -71,6 +84,7 @@ beforeEach(() => {
   registerFeatureFlagChecker(async (flag) => flag === 'ticket-conversations');
   invalidateCapability('ticket-conversations');
   harness.uploads.length = 0;
+  harness.publishWorkflow.mockClear();
 });
 afterEach(() => {
   removeMatcher?.();
@@ -377,5 +391,348 @@ describe('S21 email conversation admission and storage', () => {
       expect(await table(name)).toEqual([]);
       expect(await tenantDb(app, neighbour.tenant).table(name).pluck('conversation_id')).toEqual([kept.conversationId]);
     }
+  });
+});
+
+async function sendFixture(shared = false) {
+  const pro = await fixture();
+  const { tenant, actor, owner } = pro;
+  const table = (name: string) => tenantDb(db, tenant).table(name);
+  removeMatcher = registerEmailConversationMatcherAvailability((id) => id === tenant);
+  const boardId = randomUUID();
+  const arrangementId = randomUUID();
+  if (shared) {
+    await table('boards').insert({ tenant, board_id: boardId, board_name: 'Shared' });
+    await table('tickets').where({ ticket_id: pro.ticketId }).update({ board_id: boardId });
+    await table('co_managed_seat_arrangements').insert({
+      tenant, client_id: pro.clientId, arrangement_id: arrangementId, allocation_id: randomUUID(), state: 'active',
+    });
+    await table('co_managed_seat_board_scopes').insert({
+      tenant, arrangement_id: arrangementId, board_id: boardId, can_create: true,
+    });
+  }
+  const { conversationId } = await pro.create({
+    ...pro.input(), audience: shared ? 'shared_it' : 'organization_private',
+  });
+  // Existing channels can prepare without changing matcher admission for new channels.
+  removeMatcher();
+  const objects = new Map<string, Uint8Array>();
+  const storage: ConversationFileStorage = {
+    async upload(path, buffer) { objects.set(path, Buffer.from(buffer)); },
+    async download(path) {
+      const buffer = objects.get(path);
+      if (!buffer) throw new Error('File not found');
+      return Buffer.from(buffer);
+    },
+    async delete(path) { objects.delete(path); },
+  };
+  const payload: ConversationDraftPayload = {
+    content: 'Vendor update\nExact text & punctuation.',
+    parentCommentId: null,
+    selectedFileIds: [],
+    extensionFields: { [EMAIL_RECIPIENTS_DRAFT_FIELD]: { to: ['vendor@example.test'], cc: ['tech@example.test'] } },
+  };
+  const save = (expectedRevision = 0, next = payload) =>
+    saveConversationDraft(app, actor, owner, conversationId, { expectedRevision, payload: next });
+  const getDraft = () => getConversationDraft(app, actor, owner, conversationId);
+  const prepare = (revision = 1) => prepareEmailConversationSend(app, actor, { conversationId, revision }, storage);
+  const confirm = ({ operationId, envelopeHash, revision }: EmailConversationSendReview, connection = app) =>
+    confirmEmailConversationSend(connection, actor, { operationId, envelopeHash, revision }, storage);
+  const draft = () => table('conversation_drafts').where({ conversation_id: conversationId, author_id: actor.userId });
+  const upload = async (content = Buffer.from('reviewed bytes')) => {
+    const file = await uploadConversationFile(app, actor, {
+      ownerType: CONVERSATION_FILE_OWNER_TYPE, ownerId: conversationId, conversationId,
+    }, { fileId: randomUUID(), fileName: 'vendor.txt', mimeType: 'text/plain', content }, storage);
+    payload.selectedFileIds.push(file.fileId);
+    return file;
+  };
+  return { ...pro, conversationId, arrangementId, table, payload, save, getDraft, prepare, confirm, draft, objects, storage, upload };
+}
+
+describe('T022 S22 synchronous email review and confirmation', () => {
+  it('returns and persists the exact envelope, then confirms once with the reviewed file and no native effects', async () => {
+    const f = await sendFixture();
+    const initialize = vi.spyOn(EmailProviderManager.prototype, 'initialize');
+    const sendEmail = vi.spyOn(EmailProviderManager.prototype, 'sendEmail');
+    const attachment = await f.upload();
+    await f.save();
+    const statusId = randomUUID();
+    await f.table('statuses').insert({
+      tenant: f.tenant, status_id: statusId, name: 'In progress', status_type: 'ticket', is_closed: false,
+      order_number: 1, created_by: f.actor.userId,
+    });
+    await f.table('tickets').where({ ticket_id: f.ticketId }).update({
+      status_id: statusId, response_state: 'awaiting_internal', sla_response_at: new Date(),
+      sla_response_met: true, sla_resolution_due_at: new Date(), sla_total_pause_minutes: 12,
+    });
+    await f.table('ticket_bundle_settings').insert({
+      tenant: f.tenant, master_ticket_id: f.ticketId, mode: 'sync_updates', reopen_on_child_reply: true,
+    });
+    const native = () => Promise.all([
+      ...['tickets', 'sla_audit_log', 'sla_notifications_sent', 'ticket_bundle_settings', 'ticket_bundle_mirrors',
+        'ticket_bundle_status_propagations', 'ticket_comment_email_deliveries'].map((name) => f.table(name).select('*')),
+      f.table('comment_threads').whereNull('conversation_id'),
+    ]);
+    const before = await native();
+    const review = await f.prepare();
+    const operation = () => f.table(operations).where({ operation_id: review.operationId });
+    const envelope = {
+      version: 1, mailboxId: f.sender.mailboxId, transport: 'smtp', microsoftProviderId: null,
+      from: { email: 'support@example.test', name: 'Support' },
+      to: ['vendor@example.test'], cc: ['tech@example.test'], subject: 'Vendor follow-up',
+      bodyText: f.payload.content, parentCommentId: null, files: [attachment],
+    };
+    expect(review).toMatchObject({ envelope, revision: 1 });
+    expect(review.envelope).toEqual(envelope);
+    expect(review.envelopeHash).toMatch(/^[0-9a-f]{64}$/);
+    expect(await operation().first()).toMatchObject({
+      tenant: f.tenant, author_id: f.actor.userId, conversation_id: f.conversationId, draft_revision: 1,
+      state: 'reviewed', outcome_unknown: false, reviewed_envelope: envelope, envelope_hash: review.envelopeHash,
+      comment_id: null, thread_id: null,
+    });
+
+    expect(hashEmailConversationEnvelope((await operation().first()).reviewed_envelope)).toBe(review.envelopeHash);
+    const copyId = publicationCopyId(f.tenant, attachment.fileId, review.operationId);
+    await expect(readConversationFile(app, f.actor, copyId, f.storage)).rejects.toMatchObject({ code: 'FILE_NOT_FOUND' });
+    expect(await f.getDraft()).toEqual({ revision: 1, payload: f.payload });
+    expect(await f.table('comments')).toEqual([]);
+    expect(await f.table('conversation_message_publications')).toEqual([]);
+    expect(await f.table('conversation_message_events')).toEqual([]);
+    expect(harness.publishWorkflow).not.toHaveBeenCalled();
+    expect(await native()).toEqual(before);
+
+    const [one, two] = await Promise.all([f.confirm(review), f.confirm(review)]);
+    expect(one.status).toBe('confirmed');
+    if (one.status !== 'confirmed') throw new Error('Expected publication');
+    expect(two).toEqual(one);
+    await expect(f.confirm(review)).resolves.toEqual(one);
+    expect(await f.table('comments')).toMatchObject([
+      { comment_id: one.commentId, thread_id: one.threadId, note: envelope.bodyText, is_internal: true, publish_state: 'published' },
+    ]);
+    expect(await f.table('comment_threads')).toMatchObject([
+      { thread_id: one.threadId, conversation_id: f.conversationId, collaboration_audience: 'organization_private', is_internal: true },
+    ]);
+    expect(await f.table('conversation_message_publications')).toMatchObject([
+      { operation_id: review.operationId, comment_id: one.commentId, thread_id: one.threadId, draft_revision: 1 },
+    ]);
+    expect(await f.table('conversation_message_events')).toMatchObject([{ comment_id: one.commentId }]);
+    expect(await f.getDraft()).toEqual({ revision: 2, payload: null });
+    expect(await operation().first()).toMatchObject({ state: 'pending', comment_id: one.commentId, thread_id: one.threadId });
+    expect(await f.storage.download(conversationFilePath(f.tenant, copyId))).toEqual(Buffer.from('reviewed bytes'));
+    expect((await readConversationFile(app, f.actor, copyId, f.storage)).file)
+      .toMatchObject({ ...attachment, fileId: copyId });
+    expect(await native()).toEqual(before);
+    expect(smtp.messages).toEqual([]);
+    expect(initialize).not.toHaveBeenCalled();
+    expect(sendEmail).not.toHaveBeenCalled();
+    expect(harness.publishWorkflow).toHaveBeenCalledExactlyOnceWith({
+      eventType: 'TICKET_CONVERSATION_MESSAGE_ADDED',
+      payload: expect.objectContaining({ kind: 'email', direction: 'outbound', messageId: one.commentId }),
+    }, { eventId: one.commentId, strict: true });
+
+    await expect(f.confirm({ ...review, envelopeHash: '0'.repeat(64) }))
+      .rejects.toMatchObject({ code: 'CONVERSATION_OPERATION_CONFLICT' });
+    await expect(f.confirm({ ...review, revision: review.revision + 1 }))
+      .rejects.toMatchObject({ code: 'CONVERSATION_OPERATION_CONFLICT' });
+    await operation().update({ state: 'sending', outcome_unknown: true });
+    const unknown = await operation().first();
+    await expect(f.confirm(review)).resolves.toEqual(one);
+    expect(await operation().first()).toEqual(unknown);
+    await f.table('email_providers').where({ id: f.sender.providerId }).update({ status: 'disconnected' });
+    await expect(f.confirm(review)).rejects.toMatchObject({ code: 'EMAIL_MAILBOX_CANNOT_RECEIVE' });
+    expect(await operation().first()).toEqual(unknown);
+    expect(await f.table('comments')).toHaveLength(1);
+  });
+
+  it.each(['bcc', 'replyTo'])('rejects hidden or unsupported recipient input (%s)', async (field) => {
+    const f = await sendFixture();
+    const bad = { [EMAIL_RECIPIENTS_DRAFT_FIELD]: { to: ['vendor@example.test'], cc: [], [field]: ['hidden@example.test'] } };
+    await expect(f.save(0, { ...f.payload, extensionFields: bad })).rejects.toMatchObject({ code: 'INVALID_CONVERSATION_DRAFT' });
+    await f.save();
+    const request = { conversationId: f.conversationId, revision: 1, [field]: ['hidden@example.test'] };
+    await expect(prepareEmailConversationSend(app, f.actor, request, f.storage)).rejects.toThrow();
+    await f.draft().update({ extension_fields: JSON.stringify(bad) });
+    await expect(f.prepare()).rejects.toMatchObject({ code: 'EMAIL_RECIPIENTS_INVALID' });
+    expect(await f.table(operations)).toEqual([]);
+  });
+
+  it.each(['sender', 'to', 'cc', 'subject', 'body', 'selection', 'file metadata', 'source byte', 'source missing', 'copy byte'] as const)(
+    'requires a fresh review after a change to %s, even at the same draft revision', async (field) => {
+      const f = await sendFixture();
+      const file = await f.upload();
+      await f.save();
+      const review = await f.prepare();
+      const sourcePath = conversationFilePath(f.tenant, file.fileId);
+      switch (field) {
+        case 'sender':
+          await f.table('email_sender_addresses').where({ sender_id: f.sender.mailboxId }).update({ display_name: 'New sender' });
+          break;
+        case 'to':
+        case 'cc': {
+          const current = f.payload.extensionFields[EMAIL_RECIPIENTS_DRAFT_FIELD] as { to: string[]; cc: string[] };
+          await f.draft().update({
+            extension_fields: JSON.stringify({ [EMAIL_RECIPIENTS_DRAFT_FIELD]: { ...current, [field]: ['changed@example.test'] } }),
+          });
+          break;
+        }
+        case 'subject':
+          await f.table(channels).where({ conversation_id: f.conversationId }).update({ subject: 'Different subject' });
+          break;
+        case 'body':
+          await f.draft().update({ content: 'Different body' });
+          break;
+        case 'selection':
+          await f.draft().update({ selected_files: JSON.stringify([]) });
+          break;
+        case 'file metadata':
+          await f.table('conversation_files').where({ file_id: file.fileId }).update({ mime_type: 'application/octet-stream' });
+          break;
+        case 'source byte':
+          f.objects.set(sourcePath, Buffer.from('Reviewed bytes'));
+          break;
+        case 'source missing':
+          f.objects.delete(sourcePath);
+          break;
+        case 'copy byte':
+          f.objects.set(conversationFilePath(f.tenant, publicationCopyId(f.tenant, file.fileId, review.operationId)),
+            Buffer.from('Reviewed bytes'));
+          break;
+      }
+      const before = await f.getDraft();
+      await expect(f.confirm(review)).resolves.toEqual({ status: 'new_review_required' });
+      await expect(f.confirm(review)).resolves.toEqual({ status: 'new_review_required' });
+      expect(await f.getDraft()).toEqual(before);
+      expect(await f.table(operations)).toMatchObject([{ state: 'superseded', comment_id: null }]);
+      expect(await f.table('conversation_file_publications')).toMatchObject([{ status: 'prepared' }]);
+      expect(await f.table('comments')).toEqual([]);
+      expect(await f.table('conversation_message_publications')).toEqual([]);
+      expect(harness.publishWorkflow).not.toHaveBeenCalled();
+    },
+  );
+
+  it('preserves a newer saved draft and refuses ordinary publication into email', async () => {
+    const f = await sendFixture();
+    await f.save();
+    const review = await f.prepare();
+    expect(() => bindReviewedConversationPublisher(getConversationKind('email')!))
+      .toThrowError(expect.objectContaining({ code: 'CONVERSATION_KIND_UNAVAILABLE' }));
+    await expect(publishConversationMessage(app, f.actor, f.owner, f.conversationId, {
+      operationId: review.operationId, content: f.payload.content,
+    }, null)).rejects.toMatchObject({ code: 'CONVERSATION_KIND_UNAVAILABLE' });
+    await expect(publishConversationDraft(app, f.actor, f.owner, f.conversationId, {
+      operationId: review.operationId, revision: 1,
+    })).rejects.toMatchObject({ code: 'CONVERSATION_KIND_UNAVAILABLE' });
+    const newer = { ...f.payload, content: 'Newer draft' };
+    await f.save(1, newer);
+    await expect(f.prepare(1)).rejects.toMatchObject({ code: 'CONVERSATION_DRAFT_CONFLICT' });
+    await expect(f.confirm(review)).resolves.toEqual({ status: 'new_review_required' });
+    expect(await f.getDraft()).toEqual({ revision: 2, payload: newer });
+    expect(await f.table('comments')).toEqual([]);
+  });
+
+  it.each(['permission', 'mailbox', 'transport config', 'tier', 'kill switch'])('rechecks authority after a change to %s', async (field) => {
+    const f = await sendFixture();
+    await f.save();
+    const review = await f.prepare();
+    if (field === 'permission') {
+      await f.table('role_permissions').where({ role_id: f.roleId }).whereIn('permission_id',
+        f.table('permissions').where({ resource: 'ticket', action: 'update' }).select('permission_id')).delete();
+    } else if (field === 'mailbox') {
+      await f.table('email_providers').where({ id: f.sender.providerId }).update({ status: 'disconnected' });
+    } else if (field === 'transport config') {
+      await f.table('tenant_email_settings').update({
+        provider_configs: JSON.stringify([{ providerId: randomUUID(), providerType: 'smtp', isEnabled: true, config: {} }]),
+      });
+    } else if (field === 'tier') {
+      await f.table('tenants').update({ plan: 'essentials' });
+    } else {
+      vi.stubEnv('FORCE_CAPABILITIES', 'ticket-conversations:off');
+    }
+    const code = {
+      permission: 'CONVERSATION_FORBIDDEN', mailbox: 'EMAIL_MAILBOX_CANNOT_RECEIVE',
+      tier: 'CONVERSATION_KIND_UNAVAILABLE', 'kill switch': 'CONVERSATION_UNAVAILABLE',
+      'transport config': 'EMAIL_MAILBOX_CANNOT_SEND',
+    }[field];
+    await expect(f.confirm(review)).rejects.toMatchObject({ code });
+    expect(await f.table(operations)).toMatchObject([{ state: 'reviewed', comment_id: null }]);
+    expect(await f.draft().first()).toMatchObject({ revision: 1, content: f.payload.content });
+    expect(await f.table('comments')).toEqual([]);
+  });
+
+  it('isolates operations by tenant and author and refuses a seat technician who can read the shared conversation', async () => {
+    const f = await sendFixture(true);
+    await f.save();
+    const { operationId, envelopeHash } = await f.prepare();
+    // Give another staff user the same ticket permissions.
+    const anotherId = randomUUID();
+    await f.table('users').insert({
+      tenant: f.tenant, user_id: anotherId, username: anotherId, email: 'other@example.test', hashed_password: 'x', user_type: 'internal',
+    });
+    await f.table('user_roles').insert({ tenant: f.tenant, user_id: anotherId, role_id: f.roleId });
+    const foreign = await sendFixture();
+    for (const actor of [foreign.actor, { ...f.actor, userId: anotherId }]) {
+      await expect(confirmEmailConversationSend(app, actor, { operationId, envelopeHash }, f.storage))
+        .rejects.toMatchObject({ code: 'CONVERSATION_NOT_FOUND' });
+    }
+    // Keep the original authored operation, but make its author a seat technician.
+    await db.transaction(async (trx) => {
+      const scoped = tenantDb(trx, f.tenant);
+      await scoped.table('users').where({ user_id: f.actor.userId }).update({ seat_reader: true });
+      await retainBuiltinResolverSubject(trx, f.actor, CO_MANAGED_SEAT_RESOLVER_ID);
+      await scoped.table('co_managed_seat_assignments').insert({
+        tenant: f.tenant, user_id: f.actor.userId, arrangement_id: f.arrangementId,
+        assignment_id: randomUUID(), state: 'active',
+      });
+    });
+    await expect(getConversation(app, f.actor, f.owner, f.conversationId)).resolves.toMatchObject({ audience: 'shared_it', canPost: true });
+    await expect(f.prepare()).rejects.toMatchObject({ code: 'CONVERSATION_FORBIDDEN' });
+    await expect(confirmEmailConversationSend(app, f.actor, { operationId, envelopeHash }, f.storage))
+      .rejects.toMatchObject({ code: 'CONVERSATION_FORBIDDEN' });
+    expect(await f.table('comments')).toEqual([]);
+  });
+
+  it('rolls back the message, attention, file publication and draft consumption if setting pending fails', async () => {
+    const f = await sendFixture();
+    await f.upload();
+    await f.save();
+    const review = await f.prepare();
+    await db.transaction(async (trx) => {
+      await trx.raw("ALTER TABLE ?? ADD CONSTRAINT s22_test_rollback CHECK (state <> 'pending') NOT VALID", [operations]);
+      await expect(f.confirm(review, trx)).rejects.toThrow(/s22_test_rollback/);
+      const scoped = tenantDb(trx, f.tenant);
+      for (const name of ['comments', 'comment_threads', 'conversation_message_publications', 'conversation_message_events']) {
+        expect(await scoped.table(name)).toEqual([]);
+      }
+      expect(await scoped.table('conversation_drafts')).toMatchObject([{ revision: 1, content: f.payload.content }]);
+      expect(await scoped.table('conversation_file_publications')).toMatchObject([{ status: 'prepared' }]);
+      expect(await scoped.table(operations)).toMatchObject([{ state: 'reviewed', comment_id: null }]);
+      await trx.raw('ALTER TABLE ?? DROP CONSTRAINT s22_test_rollback', [operations]);
+    });
+    expect(harness.publishWorkflow).not.toHaveBeenCalled();
+    await expect(f.confirm(review)).resolves.toMatchObject({ status: 'confirmed' });
+  });
+
+  it('exports reviewed operations, enforces their tenant-qualified channel and cascades ticket deletion', async () => {
+    const f = await sendFixture();
+    const other = await sendFixture();
+    await f.save();
+    await other.save();
+    const review = await f.prepare();
+    const kept = await other.prepare();
+    const row = await f.table(operations).where({ operation_id: review.operationId }).first();
+    await expect(app(operations).insert({ ...row, tenant: other.tenant })).rejects.toThrow(/send_operations_channel_fk/);
+    expect(tenantExportOrder()).toContain(operations);
+    expect((await exportTenantData({ tenantId: f.tenant, requestedBy: 'S22' })).success).toBe(true);
+    expect((await exportTenantDataActivity({ tenantId: f.tenant, requestedBy: 'S22' })).success).toBe(true);
+    expect(harness.uploads).toHaveLength(2);
+    for (const exported of harness.uploads) {
+      expect(JSON.parse(exported).tables[operations]).toMatchObject([{ operation_id: review.operationId, tenant: f.tenant }]);
+    }
+    await runWithTenant(f.tenant, () => db.transaction(async (trx) => {
+      await deleteTicketChildRecords(trx, f.ticketId, f.tenant, {});
+      await tenantDb(trx, f.tenant).table('tickets').where({ ticket_id: f.ticketId }).delete();
+    }));
+    expect(await f.table(operations)).toEqual([]);
+    expect(await other.table(operations)).toMatchObject([{ operation_id: kept.operationId }]);
   });
 });
