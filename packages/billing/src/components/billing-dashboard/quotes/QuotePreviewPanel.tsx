@@ -18,6 +18,8 @@ interface QuotePreviewPanelProps {
   templates: IQuoteDocumentTemplate[];
   /** The currently-persisted template_id on the quote (if any). */
   selectedTemplateId?: string | null;
+  /** The quote is past draft, so its layout can no longer change. */
+  layoutLocked?: boolean;
   onDownload?: () => Promise<void>;
   onOpen?: () => void;
 }
@@ -26,6 +28,7 @@ const QuotePreviewPanel: React.FC<QuotePreviewPanelProps> = ({
   quoteId,
   templates,
   selectedTemplateId: initialTemplateId,
+  layoutLocked = false,
   onDownload,
   onOpen,
 }) => {
@@ -157,6 +160,7 @@ const QuotePreviewPanel: React.FC<QuotePreviewPanelProps> = ({
           </h3>
           <CustomSelect
             id="quote-preview-layout-select"
+            disabled={layoutLocked}
             options={templates.map((template) => ({
               value: template.template_id,
               label: `${template.name}${template.isStandard ? ` (${t('common.badges.standard', { defaultValue: 'Standard' })})` : ''}`,

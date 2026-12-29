@@ -1174,6 +1174,26 @@ describe('decideQuote (alga-2026-0002820 1/6)', () => {
       await expectRefusal({ actionError: 'Unlink the opportunity before changing the quote client' });
     });
 
+    it('locks the layout after draft and leaves drafts and business templates editable', async () => {
+      const { updateQuote } = await import('@alga-psa/billing/actions/quoteActions');
+      const tenantId = await createTenantFixture();
+      const { quoteId } = await addQuote(tenantId, await addClient(tenantId), 'draft');
+      mockCurrentUser = await addUser(tenantId, { permissions: [['billing', 'read'], ['billing', 'update']] });
+      const draftLayout = uuidv4();
+      expect(await updateQuote(quoteId, { template_id: draftLayout })).toMatchObject({ template_id: draftLayout });
+
+      for (const status of ['pending_approval', 'approved', 'sent', 'accepted', 'rejected', 'converted']) {
+        await tt(tenantId, 'quotes').where({ quote_id: quoteId }).update({ status });
+        expect(await updateQuote(quoteId, { template_id: uuidv4() }))
+          .toMatchObject({ actionError: 'Quote content can only be edited in draft status' });
+        expect((await quoteRow(tenantId, quoteId)).template_id).toBe(draftLayout);
+      }
+
+      const templateLayout = uuidv4();
+      await tt(tenantId, 'quotes').where({ quote_id: quoteId }).update({ is_template: true, status: null, client_id: null });
+      expect(await updateQuote(quoteId, { template_id: templateLayout })).toMatchObject({ template_id: templateLayout });
+    });
+
     it('T003 still refuses a header-only client change while lines are located', async () => {
       const { updateQuote } = await import('@alga-psa/billing/actions/quoteActions');
       const { tenantId, nextClientId, quoteId } = await locatedDraft();

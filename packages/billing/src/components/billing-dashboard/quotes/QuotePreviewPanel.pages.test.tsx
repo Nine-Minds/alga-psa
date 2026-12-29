@@ -18,7 +18,9 @@ vi.mock('../../../actions/quoteActions', () => ({
 }));
 
 vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
-  default: (props: { id?: string }) => <div data-automation-id={props.id} />,
+  default: (props: { id?: string; disabled?: boolean }) => (
+    <button data-automation-id={props.id} disabled={props.disabled} />
+  ),
 }));
 
 vi.mock('../../invoice-designer/preview/PreviewSheetFrame', () => ({
@@ -58,5 +60,15 @@ describe('QuotePreviewPanel pages', () => {
 
     await waitFor(() => expect(screen.getByText('roll')).toBeTruthy());
     expect(document.querySelector('[data-automation-id="quote-preview-pages"]')).toBeNull();
+  });
+
+  it.each([true, false])('disables the layout selector only when the layout is locked (%s)', async (layoutLocked) => {
+    renderQuotePreviewMock.mockResolvedValue({ html: '<p>roll</p>', css: '' });
+
+    render(<QuotePreviewPanel quoteId="q-1" templates={templates} selectedTemplateId="tpl-1" layoutLocked={layoutLocked} />);
+
+    await screen.findByText('roll');
+    const selector = document.querySelector<HTMLButtonElement>('[data-automation-id="quote-preview-layout-select"]');
+    expect(selector?.disabled).toBe(layoutLocked);
   });
 });
