@@ -9,16 +9,16 @@ import { overview, type DashboardSnapshot, type ViewInput } from '@/lib/operatio
 import { deleteView, listViews, saveView } from '@/lib/operationsDashboard/views';
 import { readMetrics } from '@/lib/operationsDashboard/metrics';
 
-async function dashboardDb(tenant: string, user: IUserWithRoles) {
+async function assertDashboardPermission(tenant: string, user: IUserWithRoles) {
   if (!isLicensedUserType(user.user_type) ||
     resolveProductRouteBehavior(await getProductPrincipal(tenant, user.user_id), '/msp/operations') !== 'allowed') {
     throw new Error('Dashboard access denied');
   }
-  return (await createTenantKnex()).knex;
 }
 
 export const loadDashboard = withAuth(async (user, { tenant }, viewId: string): Promise<DashboardSnapshot> => {
-  const knex = await dashboardDb(tenant, user);
+  await assertDashboardPermission(tenant, user);
+  const { knex } = await createTenantKnex();
   const views = await listViews(knex, tenant, user.user_id);
   const selected = views.find(view => view.id === viewId);
   const now = new Date();
@@ -26,8 +26,14 @@ export const loadDashboard = withAuth(async (user, { tenant }, viewId: string): 
   return { views, selectedId: selected?.id ?? '', ...metrics, asOf: now.toISOString() };
 });
 
-export const saveDashboardView = withAuth(async (user, { tenant }, input: ViewInput) =>
-  saveView(await dashboardDb(tenant, user), tenant, user.user_id, input));
+export const saveDashboardView = withAuth(async (user, { tenant }, input: ViewInput) => {
+  await assertDashboardPermission(tenant, user);
+  const { knex } = await createTenantKnex();
+  return saveView(knex, tenant, user.user_id, input);
+});
 
-export const deleteDashboardView = withAuth(async (user, { tenant }, id: string) =>
-  deleteView(await dashboardDb(tenant, user), tenant, user.user_id, id));
+export const deleteDashboardView = withAuth(async (user, { tenant }, id: string) => {
+  await assertDashboardPermission(tenant, user);
+  const { knex } = await createTenantKnex();
+  return deleteView(knex, tenant, user.user_id, id);
+});
