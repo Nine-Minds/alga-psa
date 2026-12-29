@@ -278,17 +278,17 @@ export async function confirmEmailConversationSend(
     };
     const { resolveMailboxSender, validateMailboxReadiness } = await import('./mailbox');
     const channel = await resolveChannel(trx, actor.tenant, conversationId);
-    const sender = await resolveMailboxSender(trx, actor.tenant, channel.mailboxId);
     const reviewed = current.reviewed_envelope;
-    if (channel.mailboxId !== reviewed.mailboxId || channel.subject !== reviewed.subject ||
-        sender.from.email !== reviewed.from.email || sender.from.name !== reviewed.from.name) return supersede();
+    if (channel.mailboxId !== reviewed.mailboxId || channel.subject !== reviewed.subject) return supersede();
+    const sender = await resolveMailboxSender(trx, actor.tenant, channel.mailboxId);
+    if (sender.from.email !== reviewed.from.email || sender.from.name !== reviewed.from.name ||
+        sender.transport !== reviewed.transport || sender.microsoftProviderId !== reviewed.microsoftProviderId) return supersede();
 
-    const mailbox = await validateMailboxReadiness(trx, actor.tenant, sender, 'configuration');
     let draft: Awaited<ReturnType<typeof lockConversationDraftRevision>>;
     let publication: ConversationMessagePublication;
     try {
       draft = await lockConversationDraftRevision(trx, actor, owner, conversationId, current.draft_revision);
-      const envelope = await resolveEnvelope(trx, actor, conversationId, { ...channel, ...mailbox }, draft.payload, storage);
+      const envelope = await resolveEnvelope(trx, actor, conversationId, { ...channel, ...sender }, draft.payload, storage);
       if (hashEmailConversationEnvelope(envelope) !== envelopeHash ||
           hashEmailConversationEnvelope(current.reviewed_envelope) !== envelopeHash) return supersede();
 
@@ -304,6 +304,11 @@ export async function confirmEmailConversationSend(
               actual.mimeType !== source.mimeType || actual.size !== source.size || actual.contentHash !== source.contentHash) {
             throw new ConversationFileError('FILE_CONTENT_MISMATCH');
           }
+        },
+        async beforeWrite(writeTrx) {
+          // A readiness failure rolls back the writer savepoint, including the
+          // file publication. Content failures reach supersede before this check.
+          await validateMailboxReadiness(writeTrx, actor.tenant, sender, 'configuration');
         },
       });
     } catch (error) {

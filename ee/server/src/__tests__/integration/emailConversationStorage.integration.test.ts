@@ -723,6 +723,7 @@ describe('T022 S22 synchronous email review and confirmation', () => {
 
   it('preserves a review during a temporary disconnection and confirms it once reconnected', async () => {
     const f = await sendFixture();
+    await f.upload();
     await f.save();
     const review = await f.prepare();
     const receiver = () => f.table('email_providers').where({ id: f.sender.providerId });
@@ -733,18 +734,28 @@ describe('T022 S22 synchronous email review and confirmation', () => {
     const after = await f.table(operations).first();
     const draftAfter = await f.getDraft();
     const receiptsDuringOutage = await f.table('conversation_message_publications');
+    const filesDuringOutage = await f.table('conversation_file_publications').select('status');
+    const commentsDuringOutage = await f.table('comments');
+    const attentionDuringOutage = await f.table('conversation_message_events');
     expect(refusal).toBe('EMAIL_MAILBOX_CANNOT_RECEIVE');
     expect(after).toEqual(before);
     expect(draftAfter).toEqual(draft);
     expect(receiptsDuringOutage).toEqual([]);
+    expect(filesDuringOutage).toEqual([{ status: 'prepared' }]);
+    expect(commentsDuringOutage).toEqual([]);
+    expect(attentionDuringOutage).toEqual([]);
+    expect(harness.publishWorkflow).not.toHaveBeenCalled();
 
     await receiver().update({ status: 'connected' });
     const recovered = await f.confirm(review);
     expect(recovered).toMatchObject({ status: 'confirmed' });
     const receipts = await f.table('conversation_message_publications');
+    const recoveredOperation = await f.table(operations).first();
     expect(receipts).toMatchObject([{ operation_id: review.operationId }]);
+    expect(recoveredOperation).toMatchObject({ operation_id: review.operationId, state: 'pending' });
     reviewEvidence('temporary outage and recovery', {
-      refusal, before, after, draftBefore: draft, draftAfter, receiptsDuringOutage, recovered, receipts,
+      refusal, before, after, draftBefore: draft, draftAfter, receiptsDuringOutage, filesDuringOutage,
+      commentsDuringOutage, attentionDuringOutage, recovered, recoveredOperation, receipts,
     });
   });
 
@@ -761,15 +772,25 @@ describe('T022 S22 synchronous email review and confirmation', () => {
   });
 
   it.each(['sender', 'to', 'cc', 'subject', 'body', 'selection', 'file metadata', 'source byte', 'source missing', 'copy byte'] as const)(
-    'requires a fresh review after a change to %s, even at the same draft revision', async (field) => {
+    'permanently supersedes a change to %s during receiver disconnection', async (field) => {
       const f = await sendFixture();
       const file = await f.upload();
       await f.save();
       const review = await f.prepare();
       const sourcePath = conversationFilePath(f.tenant, file.fileId);
+      const receiver = () => f.table('email_providers').where({ id: f.sender.providerId });
+      const sender = () => f.table('email_sender_addresses').where({ sender_id: f.sender.mailboxId });
+      const channel = () => f.table(channels).where({ conversation_id: f.conversationId });
+      const source = () => f.table('conversation_files').where({ file_id: file.fileId });
+      const copyPath = conversationFilePath(f.tenant, publicationCopyId(f.tenant, file.fileId, review.operationId));
+      const originalBytes = await f.storage.download(sourcePath);
+      const changedBytes = Buffer.from(originalBytes);
+      changedBytes[0] ^= 1;
+      const originalDraft = await f.draft().first('extension_fields', 'content', 'selected_files');
+      await receiver().update({ status: 'disconnected' });
       switch (field) {
         case 'sender':
-          await f.table('email_sender_addresses').where({ sender_id: f.sender.mailboxId }).update({ display_name: 'New sender' });
+          await sender().update({ display_name: 'New sender' });
           break;
         case 'to':
         case 'cc': {
@@ -780,7 +801,7 @@ describe('T022 S22 synchronous email review and confirmation', () => {
           break;
         }
         case 'subject':
-          await f.table(channels).where({ conversation_id: f.conversationId }).update({ subject: 'Different subject' });
+          await channel().update({ subject: 'Different subject' });
           break;
         case 'body':
           await f.draft().update({ content: 'Different body' });
@@ -789,33 +810,75 @@ describe('T022 S22 synchronous email review and confirmation', () => {
           await f.draft().update({ selected_files: JSON.stringify([]) });
           break;
         case 'file metadata':
-          await f.table('conversation_files').where({ file_id: file.fileId }).update({ mime_type: 'application/octet-stream' });
+          await source().update({ mime_type: 'application/octet-stream' });
           break;
         case 'source byte':
-          f.objects.set(sourcePath, Buffer.from('Reviewed bytes'));
+          f.objects.set(sourcePath, changedBytes);
           break;
         case 'source missing':
           f.objects.delete(sourcePath);
           break;
         case 'copy byte':
-          f.objects.set(conversationFilePath(f.tenant, publicationCopyId(f.tenant, file.fileId, review.operationId)),
-            Buffer.from('Reviewed bytes'));
+          f.objects.set(copyPath, changedBytes);
           break;
       }
-      const before = await f.getDraft();
-      const result = await f.confirm(review);
-      expect(result).toEqual({ status: 'new_review_required' });
-      await expect(f.confirm(review)).resolves.toEqual({ status: 'new_review_required' });
-      const after = await f.getDraft();
-      const rows = await f.table(operations);
-      const publications = await f.table('conversation_message_publications');
-      expect(after).toEqual(before);
-      expect(rows).toMatchObject([{ state: 'superseded', comment_id: null }]);
-      expect(await f.table('conversation_file_publications')).toMatchObject([{ status: 'prepared' }]);
-      expect(await f.table('comments')).toEqual([]);
-      expect(publications).toEqual([]);
-      expect(harness.publishWorkflow).not.toHaveBeenCalled();
-      reviewEvidence(`envelope change (${field})`, { result, draftBefore: before, draftAfter: after, operations: rows, publications });
+      const snapshot = async () => ({
+        receiver: await receiver().first('status'),
+        sender: await sender().first('display_name'),
+        channel: await channel().first('subject'),
+        draft: await f.getDraft(),
+        operation: await f.table(operations).where({ operation_id: review.operationId }).first(),
+        sourceBytes: Buffer.from(f.objects.get(sourcePath) ?? []).toString('hex'),
+        stagedBytes: Buffer.from(f.objects.get(copyPath) ?? []).toString('hex'),
+        files: await f.table('conversation_file_publications').select('status'),
+        comments: await f.table('comments'),
+        threads: await f.table('comment_threads'),
+        publications: await f.table('conversation_message_publications'),
+        attention: await f.table('conversation_message_events'),
+        workflowCalls: harness.publishWorkflow.mock.calls.length,
+      });
+
+      const confirmOriginal = () => f.confirm(review).catch((error) => ({ error: error.code ?? error.message }));
+      const before = await snapshot();
+      const result = await confirmOriginal();
+      const after = await snapshot();
+
+      await sender().update({ display_name: review.envelope.from.name });
+      await channel().update({ subject: review.envelope.subject });
+      await source().update({ mime_type: file.mimeType });
+      await f.draft().update({
+        ...originalDraft,
+        extension_fields: JSON.stringify(originalDraft.extension_fields),
+        selected_files: JSON.stringify(originalDraft.selected_files),
+      });
+      f.objects.set(sourcePath, originalBytes);
+      f.objects.set(copyPath, originalBytes);
+      await receiver().update({ status: 'connected' });
+
+      const restored = await confirmOriginal();
+      const afterRestore = await snapshot();
+      reviewEvidence(`disconnected envelope change (${field})`, { review, before, result, after, restored, afterRestore });
+
+      expect.soft(result).toEqual({ status: 'new_review_required' });
+      expect.soft(after).toMatchObject({
+        receiver: { status: 'disconnected' }, draft: before.draft, files: [{ status: 'prepared' }],
+        operation: { state: 'superseded', comment_id: null, thread_id: null },
+        comments: [], threads: [], publications: [], attention: [], workflowCalls: 0,
+      });
+      expect(restored).toEqual({ status: 'new_review_required' });
+      expect(afterRestore).toMatchObject({
+        receiver: { status: 'connected' }, draft: { revision: 1, payload: f.payload }, files: [{ status: 'prepared' }],
+        operation: after.operation, comments: [], threads: [], publications: [], attention: [], workflowCalls: 0,
+      });
+
+      const fresh = await f.prepare();
+      expect(fresh.operationId).not.toBe(review.operationId);
+      expect(fresh.envelopeHash).toBe(review.envelopeHash);
+      const freshResult = await f.confirm(fresh);
+      const receipts = await f.table('conversation_message_publications');
+      expect(freshResult).toMatchObject({ status: 'confirmed' });
+      expect(receipts).toMatchObject([{ operation_id: fresh.operationId }]);
+      reviewEvidence(`fresh review after disconnected change (${field})`, { fresh, freshResult, receipts });
     },
   );
 

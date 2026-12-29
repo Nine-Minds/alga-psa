@@ -107,6 +107,7 @@ function queueConversationMessageEvent(
 interface ReviewedPublication {
   envelopeHash: string;
   verifyCopy: (sourceFileId: string, copy: ConversationFileRow) => Promise<void>;
+  beforeWrite?: (trx: Knex.Transaction) => Promise<void>;
 }
 
 /** Bind the server writer to a live kind registration. The edition owns the review, authorization
@@ -210,6 +211,7 @@ async function writeConversationMessage(
     const threadId = parentId === null ? randomUUID() : await resolveReplyThread(trx, conversation, parentId);
     await assertMentionsReadable(trx, conversation, content);
     if (fileIds.length) await publishMessageFiles(trx, conversation, authorId, operationId, fileIds, review?.verifyCopy);
+    await review?.beforeWrite?.(trx);
 
     if (parentId === null) {
       await scoped.table('comment_threads').insert({

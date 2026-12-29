@@ -37,7 +37,8 @@ export async function resolveMailboxSender(trx: Knex.Transaction, tenant: string
     throw new EmailConversationError('EMAIL_MAILBOX_CANNOT_SEND');
   }
   return {
-    settings, from: sender.from, microsoftProviderId: sender.microsoftProviderId,
+    settings, from: sender.from, transport: settings.emailProvider.toLowerCase(),
+    microsoftProviderId: sender.microsoftProviderId ?? null,
     verificationStatus: mailbox.verification_status,
   };
 }
@@ -46,10 +47,9 @@ export async function validateMailboxReadiness(
   trx: Knex.Transaction, tenant: string, sender: Awaited<ReturnType<typeof resolveMailboxSender>>,
   check: 'connection' | 'configuration',
 ) {
-  const { settings, from, microsoftProviderId, verificationStatus } = sender;
+  const { settings, from, transport: transportType, microsoftProviderId, verificationStatus } = sender;
   const parsedAddress = mailboxAddress.safeParse(from.email);
   const transport = settings.providerConfigs.find((config) => config.isEnabled);
-  const transportType = settings.emailProvider?.toLowerCase();
   if (verificationStatus !== 'verified' || !parsedAddress.success || !transport || transport.providerType !== transportType ||
       !['smtp', 'resend', 'microsoft'].includes(transport.providerType) ||
       (from.name && /[\r\n\0\p{Surrogate}]/u.test(from.name)) ||
@@ -89,7 +89,7 @@ export async function validateMailboxReadiness(
     const manager = new EmailProviderManager();
     if (check === 'configuration') {
       // Review and confirmation use the configured sender without connecting to a transport.
-      await manager.validateConfiguredTransport(settings, transport, microsoftProviderId, trx);
+      await manager.validateConfiguredTransport(settings, transport, microsoftProviderId ?? undefined, trx);
     } else {
       // There is an enabled tenant config, so the manager cannot select its system sender.
       await manager.initialize({
@@ -109,7 +109,7 @@ export async function validateMailboxReadiness(
   if (check === 'connection' && !await receivingConfig().forShare()) {
     throw new EmailConversationError('EMAIL_MAILBOX_CANNOT_RECEIVE');
   }
-  return { from, transport: transport.providerType, microsoftProviderId: microsoftProviderId ?? null };
+  return { from, transport: transportType, microsoftProviderId };
 }
 
 export async function requireReplyCapableMailbox(trx: Knex.Transaction, tenant: string, mailboxId: string) {
