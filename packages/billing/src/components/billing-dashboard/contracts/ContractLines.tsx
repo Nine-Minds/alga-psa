@@ -241,6 +241,8 @@ interface ServiceConfiguration {
   bucketConfig?: any; // Add bucketConfig property for merged bucket data
   /** Legacy `contract_line_services.custom_rate`; second link of the engine's member-rate chain. */
   service_line_custom_rate?: number | null;
+  /** Display-only catalog price of a seat-priced member that follows the catalog. */
+  catalog_unit_rate?: { rate_cents: number | null; currency_code: string; as_of: string };
 }
 
 interface PendingServiceAddition {
@@ -287,7 +289,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
     }
   };
 
-  const { formatCurrency } = useFormatters();
+  const { formatCurrency, formatDate } = useFormatters();
   const formatBillingFrequency = useFormatBillingFrequency();
   // Client cycles include spellings the line-frequency enum does not carry
   // (bi-weekly, semi-annually), so a cycle is never read through the line enum.
@@ -1291,6 +1293,34 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
     contract.currency_code,
     recurringProductIds,
   );
+
+  /** Read-only unit price of a seat-priced service that follows the catalog. */
+  const renderCatalogUnitRate = (
+    configId: string,
+    { rate_cents, currency_code, as_of }: NonNullable<ServiceConfiguration['catalog_unit_rate']>,
+  ) => {
+    if (rate_cents === null) {
+      return (
+        <span className="text-warning" data-testid={`catalog-unit-rate-missing-${configId}`}>
+          {t('contractLines.pricing.noCatalogPrice', {
+            defaultValue: 'No {{currency}} catalog price on {{date}}',
+            currency: currency_code,
+            date: formatDate(as_of),
+          })}
+        </span>
+      );
+    }
+    return (
+      <>
+        <span data-testid={`catalog-unit-rate-${configId}`}>
+          {formatMinorMoney(rate_cents, currency_code)}
+        </span>{' '}
+        <span className="text-xs text-muted-foreground">
+          ({t('contractLines.pricing.catalog', { defaultValue: 'catalog' })})
+        </span>
+      </>
+    );
+  };
 
   /** Read-only unit price of a recurring product member: price, catalog/override label, cost. */
   const renderRecurringProductRate = (serviceConfig: ServiceConfiguration) => {
@@ -2504,6 +2534,8 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                                             <p className="mt-1 text-sm text-[rgb(var(--color-text-800))]">
                                               {isRecurringProduct
                                                 ? renderRecurringProductRate(serviceConfig)
+                                                : serviceConfig.catalog_unit_rate
+                                                ? renderCatalogUnitRate(configId, serviceConfig.catalog_unit_rate)
                                                 : formatRate(serviceConfig.typeConfig?.hourly_rate || serviceConfig.typeConfig?.base_rate)}
                                             </p>
                                           )}

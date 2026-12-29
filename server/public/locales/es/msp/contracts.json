@@ -786,6 +786,7 @@
     },
     "pricing": {
       "catalog": "catálogo",
+      "noCatalogPrice": "No hay precio de catálogo en {{currency}} para el {{date}}",
       "override": "personalizado",
       "cost": "Coste: {{cost}}",
       "costInCurrency": "Coste en {{currency}}: {{cost}}",

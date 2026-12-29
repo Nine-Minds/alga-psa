@@ -786,6 +786,7 @@
     },
     "pricing": {
       "catalog": "catalogus",
+      "noCatalogPrice": "Geen catalogusprijs in {{currency}} op {{date}}",
       "override": "overschreven",
       "cost": "Kosten: {{cost}}",
       "costInCurrency": "Kosten in {{currency}}: {{cost}}",
