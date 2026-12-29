@@ -447,8 +447,7 @@
         "po_number": "Numero ordine di acquisto",
         "currency": "Valuta",
         "cadence": "Cadenza di fatturazione",
-        "profile_billing_cycle": "Ciclo di fatturazione del profilo",
-        "profile_billing_cycle_unapplied": "Ciclo di fatturazione del profilo (non ancora applicato)"
+        "profile_billing_cycle": "Ciclo di fatturazione del profilo"
       },
       "warnings": {
         "inactiveProfile": "{{name}} è inattivo. Gli addebiti restano attribuiti a esso, ma vengono fatturati sul profilo predefinito con i relativi termini di pagamento.",
@@ -677,7 +676,7 @@
       "failedToResetRate": "Impossibile ripristinare la tariffa della riga",
       "protectedStartDate": "La data di inizio deve essere il {{boundary}} o precedente per includere la cronologia protetta.",
       "protectedEndDate": "La data di fine deve essere il {{boundary}} o successiva per includere la cronologia protetta.",
-      "protectedCadenceOwner": "Questa linea contrattuale è già stata fatturata o bloccata, quindi il calendario in base al quale fattura non può cambiare. La sua frequenza di fatturazione può comunque essere confermata come periodo di fatturazione del cliente.",
+      "protectedCadenceOwner": "Questa linea contrattuale è già stata fatturata o bloccata, quindi il calendario in base al quale fattura non può cambiare. La sua frequenza di fatturazione può comunque essere confermata come il ciclo di fatturazione in base al quale fattura.",
       "cannotEditWithInvoices": "Impossibile modificare la linea contrattuale: questo contratto ha fatture associate. Le linee contrattuali non possono essere modificate una volta generate le fatture.",
       "reloadLatest": "Ricarica l'ultima versione"
     },
@@ -2320,7 +2319,7 @@
       "internalNotes": "Queste note rimangono con il modello per fornire contesto quando i membri del team lo utilizzano.",
       "billingFrequency": "Imposta la cadenza predefinita quando il modello viene applicato. Può comunque essere modificata per ciascun cliente.",
       "currency": "Le tariffe inserite in questa procedura guidata sono in questa valuta. I prezzi in altre valute possono essere aggiunti al modello in seguito. Gli importi non vengono mai convertiti.",
-      "billingFrequencyFollowsClient": "Le righe fatturate sulla pianificazione di fatturazione del cliente seguono invece il ciclo di fatturazione di quel cliente; la loro tariffa viene addebitata una volta per periodo di fatturazione del cliente.",
+      "billingFrequencyFollowsClient": "Le righe fatturate sulla pianificazione di fatturazione del cliente seguono invece il ciclo di fatturazione di quel cliente, o quello del loro profilo di fatturazione se ne ha uno proprio; la loro tariffa viene addebitata una volta per periodo di fatturazione.",
       "billingFrequencyContractCadence": "Si applica quando le righe vengono fatturate con la cadenza propria del contratto."
     }
   },
@@ -2565,7 +2564,7 @@
       "client": {
         "label": "Pianificazione di fatturazione del cliente",
         "summary": "I periodi di servizio e le finestre di fatturazione rimangono allineati al calendario di fatturazione del cliente.",
-        "summaryWithCycle": "I periodi di servizio e le finestre di fatturazione seguono la pianificazione di fatturazione del cliente ({{cycle}}); la tariffa viene addebitata una volta per periodo {{cycle}}."
+        "summaryWithCycle": "I periodi di servizio e le finestre di fatturazione seguono il ciclo di fatturazione della riga ({{cycle}}); la tariffa viene addebitata una volta per periodo {{cycle}}."
       }
     },
     "billingTiming": {
@@ -2735,8 +2734,8 @@
     "runBar": {
       "blocked": "Simulazione non possibile",
       "compareToggle": "Mostra le differenze rispetto al contratto corrente",
-      "horizonOption": "{{count}} periodi di fatturazione del cliente",
-      "lastRun": "Simulazione aggiornata · {{count}} periodi di fatturazione del cliente",
+      "horizonOption": "{{count}} periodi di fatturazione",
+      "lastRun": "Simulazione aggiornata · {{count}} periodi di fatturazione",
       "neverRun": "Non ancora simulato",
       "simulate": "Simula",
       "simulating": "Simulazione in corso…",
@@ -3047,9 +3046,9 @@
       "advance": "Fatturata in anticipo con la cadenza del contratto: la prima fattura è disponibile dal {{date}}, la data di inizio del contratto."
     },
     "client": {
-      "arrears": "Fatturata a posticipo secondo il calendario di fatturazione del cliente: la prima fattura sarà disponibile il {{date}}, alla fine del periodo di fatturazione del cliente che contiene la data di inizio.",
-      "arrearsPartial": "Fatturata a posticipo secondo il calendario di fatturazione del cliente: la prima fattura sarà disponibile il {{date}}, alla fine del periodo di fatturazione del cliente che contiene la data di inizio ({{cycleStart}} – {{cycleEnd}}). Poiché la data di inizio cade a metà di quel periodo, la prima fattura copre solo {{periodStart}} – {{periodEnd}}.",
-      "advance": "Fatturata in anticipo secondo il calendario di fatturazione del cliente: la prima fattura è disponibile dal {{date}}, l'inizio del periodo di fatturazione del cliente che comprende la data di inizio del contratto."
+      "arrears": "Fatturata a posticipo secondo il calendario di fatturazione del cliente: la prima fattura sarà disponibile il {{date}}, alla fine del periodo di fatturazione che contiene la data di inizio.",
+      "arrearsPartial": "Fatturata a posticipo secondo il calendario di fatturazione del cliente: la prima fattura sarà disponibile il {{date}}, alla fine del periodo di fatturazione che contiene la data di inizio ({{cycleStart}} – {{cycleEnd}}). Poiché la data di inizio cade a metà di quel periodo, la prima fattura copre solo {{periodStart}} – {{periodEnd}}.",
+      "advance": "Fatturata in anticipo secondo il calendario di fatturazione del cliente: la prima fattura è disponibile dal {{date}}, l'inizio del periodo di fatturazione che comprende la data di inizio del contratto."
     }
   },
   "wizardCreated": {
@@ -3293,21 +3292,21 @@
     "unknownCycle": "la pianificazione di fatturazione del cliente",
     "cycleUnavailable": "Non è stato possibile leggere la pianificazione di fatturazione di questo cliente, quindi le righe che la seguono non possono essere salvate qui. Serve l’accesso in lettura alla fatturazione di questo cliente: chiedilo a un amministratore e riprova.",
     "clientUnassigned": "Questa riga segue la pianificazione di fatturazione del cliente, ma a questo contratto non è ancora assegnato alcun cliente, quindi non esiste una pianificazione su cui fatturare. Assegna un cliente oppure imposta «Proprietario della cadenza» su «Anniversario contrattuale» per scegliere una frequenza di fatturazione per questa riga.",
-    "perClientPeriodWithCycle": "per periodo di fatturazione del cliente ({{cycle}})",
-    "perClientPeriod": "per periodo di fatturazione del cliente",
-    "billedPerClientPeriod": "Fatturato una volta per periodo di fatturazione del cliente ({{cycle}}).",
-    "confirmOnlyOption": "Confermare la tariffa per periodo del cliente per rimuovere questo contrassegno.",
+    "perClientPeriodWithCycle": "per periodo di fatturazione ({{cycle}})",
+    "perClientPeriod": "per periodo di fatturazione",
+    "billedPerClientPeriod": "Fatturato una volta per periodo di fatturazione ({{cycle}}).",
+    "confirmOnlyOption": "Confermare la tariffa per periodo di fatturazione per rimuovere questo contrassegno.",
     "contractCadenceLockedByHistory": "Questa linea è già stata fatturata, quindi non può passare al calendario proprio del contratto: cambierebbe il modo in cui vengono fatturati i suoi periodi futuri.",
-    "confirmPerClientPeriod": "Confermare che la tariffa è per periodo di fatturazione del cliente ({{cycle}})",
+    "confirmPerClientPeriod": "Confermare che la tariffa è per periodo di fatturazione ({{cycle}})",
     "intent": {
-      "choiceRequired": "Questa riga viene fatturata secondo il calendario di fatturazione del cliente ({{cycle}}), quindi la sua tariffa viene addebitata una volta per periodo {{cycle}} e una frequenza {{frequency}} verrebbe ignorata. Imposta il prezzo della riga per periodo {{cycle}} oppure passala al calendario proprio del contratto per fatturare {{frequency}}.",
-      "unsupported": "Una frequenza {{frequency}} non può essere fatturata qui: il calendario di fatturazione del cliente è {{cycle}} e il calendario proprio del contratto supporta solo {{supported}}. Imposta il prezzo della riga per periodo {{cycle}} oppure modifica il calendario di fatturazione del cliente."
+      "choiceRequired": "Il ciclo di fatturazione di questa riga è {{cycle}}, quindi la sua tariffa viene addebitata una volta per periodo {{cycle}} e una frequenza {{frequency}} verrebbe ignorata. Imposta il prezzo della riga per periodo {{cycle}} oppure passala al calendario proprio del contratto per fatturare {{frequency}}.",
+      "unsupported": "Una frequenza {{frequency}} non può essere fatturata qui: il ciclo di fatturazione di questa riga è {{cycle}} e il calendario proprio del contratto supporta solo {{supported}}. Imposta il prezzo della riga per periodo {{cycle}} oppure modifica tale ciclo di fatturazione."
     },
     "contractCadenceFrequencyHint": "La riga viene fatturata secondo il calendario proprio del contratto con questa frequenza.",
-    "draftFrequencyPrompt": "Questa bozza è stata salvata con righe {{frequency}}, ma {{client}} fattura {{cycle}}. Scegli cosa fatturano queste righe prima di completare.",
+    "draftFrequencyPrompt": "Questa bozza è stata salvata con righe {{frequency}}, ma per {{client}} queste righe seguono ora il ciclo {{cycle}}. Scegli cosa fatturano queste righe prima di completare.",
     "draftFollowClientSchedule": "Fattura ogni periodo {{cycle}} secondo il calendario di fatturazione del cliente",
     "draftKeepOwnFrequency": "Mantieni la fatturazione {{frequency}} secondo il calendario proprio del contratto",
-    "draftFrequencyUnanswered": "Scegli cosa fatturano le righe {{frequency}} nel calendario di fatturazione del cliente ({{cycle}}).",
+    "draftFrequencyUnanswered": "Scegli cosa fatturano le righe {{frequency}} nel ciclo di fatturazione ({{cycle}}).",
     "draftClientFallback": "questo cliente",
     "followsClientScheduleUnknownCycle": "Le righe seguono il piano di fatturazione del cliente.",
     "selectFrequencyPlaceholder": "Selezioni la frequenza di fatturazione",
@@ -3316,7 +3315,9 @@
     "contractCadenceNotSchedulable": "Il calendario proprio del contratto non può fatturare {{frequency}}; supporta solo {{supported}}. Scelga una frequenza supportata per questa riga.",
     "contractCadenceLinesBill": "Le righe vengono fatturate {{frequency}} secondo il calendario proprio del contratto.",
     "contractCadenceLinesMixed": "Le righe vengono fatturate secondo i propri calendari, impostati su ciascuna riga.",
-    "pointerContractLineFrequency": "Per modificarla, apri la scheda Righe contratto e imposta la frequenza sulla riga."
+    "pointerContractLineFrequency": "Per modificarla, apri la scheda Righe contratto e imposta la frequenza sulla riga.",
+    "followsBillingProfile": "Le righe seguono il ciclo di fatturazione del loro profilo di fatturazione ({{cycle}}).",
+    "followsSeveralBillingProfiles": "Le righe seguono i cicli di fatturazione dei loro profili di fatturazione, indicati su ogni riga."
   },
   "divergentPresetFrequency": {
     "contractCadenceWithRate": "Fattura il pacchetto di {{rate}} {{frequency}} secondo il calendario del contratto",

@@ -1,5 +1,11 @@
 import { ApiOpenApiRegistry, zOpenApi } from '../registry';
-import { CONTRACT_START_DATE_DESCRIPTION, CONTRACT_END_DATE_DESCRIPTION } from '../../schemas/contractLineSchemas';
+import {
+  CONTRACT_START_DATE_DESCRIPTION,
+  CONTRACT_END_DATE_DESCRIPTION,
+  LINE_BILLING_PROFILE_DESCRIPTION,
+  contractBillingTraceQuerySchema,
+  contractBillingTraceResponseSchema,
+} from '../../schemas/contractLineSchemas';
 
 export function registerQuotesContractsV1Routes(registry: ApiOpenApiRegistry) {
   const tag = 'Quotes & Contracts v1';
@@ -23,6 +29,12 @@ export function registerQuotesContractsV1Routes(registry: ApiOpenApiRegistry) {
       contractId: zOpenApi.string().guid().describe('Contract UUID from contracts.contract_id.'),
       contractLineId: zOpenApi.string().guid().describe('Contract line UUID from contract_lines.contract_line_id.'),
     }),
+  );
+
+  const ContractBillingTraceQuery = registry.registerSchema('ContractBillingTraceQueryV1', contractBillingTraceQuerySchema);
+  const ContractBillingTraceResponse = registry.registerSchema(
+    'ContractBillingTraceResponseV1',
+    zOpenApi.object({ data: contractBillingTraceResponseSchema }),
   );
 
   const ContractIdParam = registry.registerSchema(
@@ -170,13 +182,15 @@ export function registerQuotesContractsV1Routes(registry: ApiOpenApiRegistry) {
       end_date: zOpenApi.string().nullable().optional(),
       status: zOpenApi.enum(['active', 'draft', 'terminated', 'expired', 'published', 'archived']).optional().describe('Defaults to draft semantics: a draft contract gets an inactive assignment.'),
       is_active: zOpenApi.boolean().optional(),
-      billing_profile_id: zOpenApi.string().uuid().nullable().optional(),
+      billing_profile_id: zOpenApi.string().uuid().nullable().optional().describe('Billing profile for every line that has none of its own. null or unset: the client\'s default profile.'),
       po_required: zOpenApi.boolean().optional(),
       po_number: zOpenApi.string().nullable().optional(),
       po_amount: zOpenApi.number().nullable().optional(),
       lines: zOpenApi.array(zOpenApi.object({
         contract_line_id: zOpenApi.string().uuid(),
         custom_rate: zOpenApi.number().min(0).optional(),
+        divergent_frequency_resolution: zOpenApi.enum(['contract-cadence', 'client-period']).optional(),
+        billing_profile_id: zOpenApi.string().uuid().nullable().optional().describe(LINE_BILLING_PROFILE_DESCRIPTION),
       })).optional().describe('Optional contract lines attached in the same transaction. Any invalid line rolls back the header, the assignment and all lines.'),
     }),
   );
@@ -468,7 +482,7 @@ export function registerQuotesContractsV1Routes(registry: ApiOpenApiRegistry) {
 
     { method: 'get', path: '/api/v1/contracts', summary: 'List contracts', description: 'Lists contracts via ApiContractLineController.listContracts() (v2 controller mounted under v1 route). Requires billing:read.', family: 'contract' },
     { method: 'post', path: '/api/v1/contracts', summary: 'Create contract', description: 'Creates a client-owned contract the way the UI wizard does: header + client_contracts assignment (+ optional lines) in ONE transaction, so the contract appears in the product. client_id is required (400 otherwise). Responds 201. Requires billing:create.', family: 'contract' },
-    { method: 'get', path: '/api/v1/contracts/{contractId}', summary: 'Get contract', description: 'Gets a contract with its assignments and contract lines.', family: 'contract' },
+    { method: 'get', path: '/api/v1/contracts/{contractId}', summary: 'Get contract', description: 'Gets a contract with its assignments and contract lines. Each line carries its own billing_profile_id; null means it follows the contract\'s billing profile, and after that the client\'s default.', family: 'contract' },
     { method: 'put', path: '/api/v1/contracts/{contractId}', summary: 'Update contract', description: 'Updates contract header fields with the UI rules (system-managed contracts: 422; invoiced/expired restrictions: 409).', family: 'contract' },
     { method: 'patch', path: '/api/v1/contracts/{contractId}', summary: 'Patch contract', description: 'Alias of PUT (partial header update).', family: 'contract' },
     { method: 'delete', path: '/api/v1/contracts/{contractId}', summary: 'Delete contract', description: 'Deletes a contract with the UI rules: 404 not found, 422 system-managed, 409 has invoices. 204 on success.', family: 'contract' },
@@ -478,7 +492,8 @@ export function registerQuotesContractsV1Routes(registry: ApiOpenApiRegistry) {
     { method: 'put', path: '/api/v1/contracts/{contractId}/assignments/{clientContractId}', summary: 'Update contract assignment', description: 'Updates dates/terms; is_active:true activates the assignment and contract.', family: 'contract' },
     { method: 'patch', path: '/api/v1/contracts/{contractId}/assignments/{clientContractId}', summary: 'Patch contract assignment', description: 'Alias of PUT.', family: 'contract' },
     { method: 'delete', path: '/api/v1/contracts/{contractId}/assignments/{clientContractId}', summary: 'Delete contract assignment', description: 'Removes an assignment unless invoices reference it (409; end it with an update instead). 204 on success.', family: 'contract' },
-    { method: 'post', path: '/api/v1/contracts/{contractId}/contract-lines', summary: 'Attach contract line', description: 'Attaches contract line to contract via addContractLine() using body contract_line_id/custom_rate. A template line that invoices on the client billing schedule at a frequency other than the client billing cycle requires divergent_frequency_resolution; without it the request is refused (400). Requires billing:create.', family: 'contract' },
+    { method: 'get', path: '/api/v1/contracts/{contractId}/billing-trace', summary: 'Get contract billing trace', description: 'Shows which billing profile each line of the contract is invoiced on and where that comes from: the line, its contract, or the client\'s default profile. Works for draft contracts, so the split can be checked before activation; periods and amounts exist only once the contract, its assignment and the line are active. Lists active lines only. Time on an hourly line without a line or contract profile can follow the profile of its ticket or project instead, see work_item_profiles. 404 for a template or a contract without a client. Requires billing:read.', family: 'contract' },
+    { method: 'post', path: '/api/v1/contracts/{contractId}/contract-lines', summary: 'Attach contract line', description: 'Attaches contract line to contract via addContractLine() using body contract_line_id/custom_rate, and assigns it to billing_profile_id when one is sent. A template line that invoices on the client billing schedule at a frequency other than the billing cycle it would bill on requires divergent_frequency_resolution; without it the request is refused (400). Requires billing:create.', family: 'contract' },
     { method: 'delete', path: '/api/v1/contracts/{contractId}/contract-lines/{contractLineId}', summary: 'Detach contract line', description: 'Detaches contract line from contract via removeContractLine(). Requires billing:delete.', family: 'contract' },
 
     { method: 'get', path: '/api/v1/contract-templates', summary: 'List contract templates', description: 'Lists canonical contract templates from contract_templates. Requires billing:read.', family: 'contract' },
@@ -500,6 +515,8 @@ export function registerQuotesContractsV1Routes(registry: ApiOpenApiRegistry) {
     else if (def.path.includes('/contract-templates/{templateId}')) req.params = ContractTemplateIdParam;
 
     if (def.path === '/api/v1/quotes' || def.path === '/api/v1/contracts' || def.path === '/api/v1/contract-templates') req.query = ListQuery;
+
+    if (def.path === '/api/v1/contracts/{contractId}/billing-trace') req.query = ContractBillingTraceQuery;
 
     if (def.path === '/api/v1/quotes' && def.method === 'post') req.body = { schema: CreateQuoteBody };
     if (def.path.startsWith('/api/v1/quotes/') && ['post', 'put'].includes(def.method)) req.body = { schema: GenericBody };
@@ -531,6 +548,7 @@ export function registerQuotesContractsV1Routes(registry: ApiOpenApiRegistry) {
           divergent_frequency_resolution: zOpenApi
             .enum(['contract-cadence', 'client-period'])
             .optional(),
+          billing_profile_id: zOpenApi.string().guid().nullable().optional().describe(LINE_BILLING_PROFILE_DESCRIPTION),
         }),
       };
     }
@@ -560,6 +578,10 @@ export function registerQuotesContractsV1Routes(registry: ApiOpenApiRegistry) {
     }
 
     responses[200] = { description: 'Operation succeeded.', schema: ApiSuccess };
+    if (def.path === '/api/v1/contracts/{contractId}/billing-trace') {
+      responses[200] = { description: 'Billing profile and invoice of every active line.', schema: ContractBillingTraceResponse };
+      responses[409] = { description: 'The contract or a line points at a billing profile of a different client.', schema: ApiError };
+    }
 
     if (def.family === 'contract' && (def.method === 'put' || def.method === 'patch' || def.method === 'delete' || def.method === 'post')) {
       responses[409] = { description: 'Conflicts with current state (invoices exist, already assigned, mixed currency).', schema: ApiError };

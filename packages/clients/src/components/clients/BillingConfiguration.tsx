@@ -191,6 +191,9 @@ const BillingConfiguration: React.FC<BillingConfigurationProps> = ({ client, onS
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [client.client_id, bundleState, bundle]);
 
+    /** Counts saved changes to the billing profiles: they decide what the billing schedule applies to. */
+    const [profilesVersion, setProfilesVersion] = useState(0);
+
     // The default billing profile can hold the main recipient, and it is edited further down this screen.
     // Only that answer is taken over: the list itself may have unsaved changes.
     const refreshMainRecipient = async () => {
@@ -398,13 +401,18 @@ const BillingConfiguration: React.FC<BillingConfigurationProps> = ({ client, onS
                         <ClientBillingSchedule
                             clientId={client.client_id}
                             initialConfig={part(bundle?.billingCycleAnchor)}
+                            initialProfileCycles={part(bundle?.billingProfileCycles)}
+                            profilesVersion={profilesVersion}
                         />
 
                         <ClientBillingProfiles
                             clientId={client.client_id}
                             initialProfiles={part(bundle?.billingProfiles)}
                             initialAutopayByProfileId={part(bundle?.billingProfiles) ? bundle?.autopayByProfileId : undefined}
-                            onChanged={() => void refreshMainRecipient()}
+                            onChanged={() => {
+                                setProfilesVersion((version) => version + 1);
+                                void refreshMainRecipient();
+                            }}
                         />
 
                         <ClientZeroDollarInvoiceSettings

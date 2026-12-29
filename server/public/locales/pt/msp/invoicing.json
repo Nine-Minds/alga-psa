@@ -827,7 +827,7 @@
     }
   },
   "billingCycles": {
-    "description": "As programações de faturamento do cliente definem janelas de fatura para linhas recorrentes faturadas na programação de faturamento do cliente. As linhas de aniversário de contrato podem seguir sua própria cadência e não são visualizadas aqui.",
+    "description": "As programações de faturamento do cliente definem janelas de fatura para linhas recorrentes faturadas na programação de faturamento do cliente. Um perfil de faturamento pode ter o seu próprio ciclo; esta lista mostra aquele em que o perfil padrão do cliente é faturado. As linhas de aniversário de contrato podem seguir sua própria cadência e não são visualizadas aqui.",
     "searchPlaceholder": "Pesquisar clientes...",
     "dateRange": "Período do ciclo de faturamento",
     "search": "Procurar",

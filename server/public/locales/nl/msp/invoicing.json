@@ -827,7 +827,7 @@
     }
   },
   "billingCycles": {
-    "description": "Factureringsschema's voor klanten definiëren factuurvensters voor terugkerende regels die factureren volgens het factureringsschema van de klant. Contractverjaardagslijnen kunnen hun eigen cadans volgen en worden hier niet weergegeven.",
+    "description": "Factureringsschema's voor klanten definiëren factuurvensters voor terugkerende regels die factureren volgens het factureringsschema van de klant. Een facturatieprofiel kan een eigen cyclus hebben; deze lijst toont de cyclus waarop het standaardprofiel van de klant wordt gefactureerd. Contractverjaardagslijnen kunnen hun eigen cadans volgen en worden hier niet weergegeven.",
     "searchPlaceholder": "Klanten zoeken...",
     "dateRange": "Datumbereik van de factureringscyclus",
     "search": "Zoeken",
