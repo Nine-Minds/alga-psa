@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 const fixture = vi.hoisted(() => ({ tasks: [] as any[] }));
 vi.mock('@alga-psa/auth', () => ({ withAuth: (fn: any) => (...args: any[]) => fn({ user_id: 'user' }, { tenant: 'tenant' }, ...args) }));
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: async () => true }));
-vi.mock('../lib/projectReadAuthorization', () => ({ assertProjectReadAllowed: async () => undefined }));
+vi.mock('../lib/projectReadAuthorization', () => ({ readProjectRecord: async () => ({ decision: { redactedFields: [] } }) }));
 vi.mock('@shared/services/productAccessGuard', () => ({ assertPsaOnlyTenantAccess: async () => undefined, ProductAccessError: class extends Error {} }));
 vi.mock('@alga-psa/tags/actions/tagActions', () => ({ findTagsByEntityIds: async () => [] }));
 vi.mock('@alga-psa/db', () => ({

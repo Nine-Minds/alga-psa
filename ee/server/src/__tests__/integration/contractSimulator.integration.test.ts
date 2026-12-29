@@ -21,7 +21,11 @@ import {
   setupClientTaxConfiguration,
 } from "@main-test-utils/billingTestHelpers";
 import { createClient, createTenant } from "@main-test-utils/testDataFactory";
-import { createTicket as createBillingTestTicket } from "@main-test-utils/billingProfileTestHelpers";
+import {
+  assignContractLineToProfile,
+  createBillingProfile,
+  createTicket as createBillingTestTicket,
+} from "@main-test-utils/billingProfileTestHelpers";
 import {
   loadRecentAverageAssumptions,
   loadReplayAssumptions,
@@ -369,6 +373,51 @@ describe("Contract simulator – migrated-schema integration", () => {
     const withField = await simulateContractScenario(context.db, context.tenantId, scenario);
     const withoutField = await simulateContractScenario(context.db, context.tenantId, legacyScenario);
     expect(withoutField.periods.map((p) => p.total)).toEqual(withField.periods.map((p) => p.total));
+  });
+
+  // The client bills monthly; only the billing profile says quarterly.
+  it("simulates a client-cadence line on its billing profile's cycle, at one rate per period", async () => {
+    const snapshot = () =>
+      snapshotContractToScenario(context.db, context.tenantId, {
+        contractId: fixture.contractId,
+        clientContractId: fixture.clientContractId,
+      });
+    const fixedCharges = async (scenario: ContractScenario, periodCount: number) => {
+      scenario.lines = scenario.lines
+        .filter((line) => line.key === fixture.lines.fixed)
+        .map((line) => ({ ...line, billing_timing: "advance" }));
+      scenario.pricing_schedules = [];
+      scenario.horizon = { start_date: "2025-07-15T00:00:00Z", period_count: periodCount };
+      const result = await simulateContractScenario(context.db, context.tenantId, scenario);
+      return result.periods.map((period) => [period.period_start.slice(0, 10), period.subtotal]);
+    };
+    const [[, periodRate]] = await fixedCharges(await snapshot(), 1);
+    expect(periodRate).toBeGreaterThan(0);
+
+    const quarterlyId = await createBillingProfile(context, context.clientId, "Quarterly");
+    await context.db("client_billing_profiles")
+      .where({ tenant: context.tenantId, billing_profile_id: quarterlyId })
+      .update({ billing_cycle: "quarterly", bills_separately: true });
+    await assignContractLineToProfile(context, fixture.lines.fixed, quarterlyId);
+    const onLine = await snapshot();
+    expect(onLine.invoice_schedule.billing_cycle).toBe("monthly");
+    expect(onLine.lines.filter((line) => line.billing_schedule).map((line) => [line.key, line.billing_schedule?.billing_cycle]))
+      .toEqual([[fixture.lines.fixed, "quarterly"]]);
+    expect(await fixedCharges(onLine, 6)).toEqual([
+      ["2025-07-15", periodRate], ["2025-08-15", 0], ["2025-09-15", 0],
+      ["2025-10-15", periodRate], ["2025-11-15", 0], ["2025-12-15", 0],
+    ]);
+
+    await assignContractLineToProfile(context, fixture.lines.fixed, null);
+    await context.db("client_billing_profiles")
+      .where({ tenant: context.tenantId, client_id: context.clientId, is_default: true })
+      .update({ billing_cycle: "quarterly" });
+    const onDefault = await snapshot();
+    expect(onDefault.invoice_schedule.billing_cycle).toBe("quarterly");
+    expect(onDefault.lines.some((line) => line.billing_schedule)).toBe(false);
+    expect(await fixedCharges(onDefault, 2)).toEqual([
+      ["2025-07-15", periodRate], ["2025-10-15", periodRate],
+    ]);
   });
 
   it("snapshots and simulates a customer-shaped contract template for profile and client contexts", async () => {
@@ -983,6 +1032,37 @@ describe("Contract simulator – migrated-schema integration", () => {
     expect(replay.actual_invoices?.[0].invoice_view_model).toHaveProperty(
       "recurringItems",
     );
+    expect(replay.actual_invoices?.[0].invoice_view_model).toMatchObject({
+      hasMultipleLocations: false,
+      groupsByLocation: [
+        {
+          location_id: fixture.locationId,
+          location: { id: fixture.locationId },
+          subtotal: 10_000,
+          tax: 1_000,
+          total: 11_000,
+        },
+      ],
+    });
+  });
+
+  it("groups a simulated invoice by the contract lines' stored locations", async () => {
+    const result = await simulateContractScenario(
+      context.db,
+      context.tenantId,
+      fixture.scenario,
+    );
+
+    const viewModel = result.periods.find(
+      (period) => period.lines.length > 1,
+    )!.invoice_view_model;
+    expect(
+      viewModel.groupsByLocation?.map((group) => group.location_id),
+    ).toEqual(expect.arrayContaining([fixture.locationId, null]));
+    expect(viewModel.groupsByLocation).toHaveLength(2);
+    expect(
+      viewModel.groupsByLocation?.find((group) => group.location_id)?.location,
+    ).toMatchObject({ id: fixture.locationId });
   });
 });
 
@@ -1417,6 +1497,8 @@ async function seedIssuedInvoice(
       item_id: uuidv4(),
       invoice_id: invoiceId,
       service_id: fixture.services.hourly,
+      // The hourly contract line has no location: replay must take the charge's.
+      location_id: fixture.locationId,
       description: "Engineering",
       quantity: 2,
       unit_price: 5_000,

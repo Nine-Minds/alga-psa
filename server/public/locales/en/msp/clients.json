@@ -921,6 +921,12 @@
     "reviewing": "Checking impact...",
     "confirmSave": "Confirm & save",
     "reviewChanges": "Review changes",
+    "profileCycles": {
+      "default": "The default billing profile bills on its own cycle ({{cycle}}). This schedule applies to billing profiles without their own cycle.",
+      "separate": "Charges on the invoice of billing profile \"{{name}}\" follow that profile's cycle ({{cycle}}).",
+      "others": "Other recurring charges invoice on this schedule.",
+      "contractAnniversary": "Contract-anniversary charges bill on their own dates."
+    },
     "impact": {
       "title": "Review before you apply",
       "periods": "{{count}} upcoming charge period(s) across {{lines}} contract line(s) will be rebuilt to match the new schedule.",
@@ -1592,6 +1598,7 @@
       "msp": "MSP"
     },
     "attemptStatus": {
+      "returned": "Bank debit returned",
       "scheduled": "Scheduled",
       "processing": "Processing",
       "succeeded": "Succeeded",
@@ -1601,7 +1608,10 @@
     },
     "cardStatus": {
       "active": "Active"
-    }
+    },
+    "noticeReview": "Verify the email delivery in your provider log before resending",
+    "bankAccount": "US bank account",
+    "changeBankAccount": "Use this bank account for auto-pay"
   },
   "actions": {
     "cancel": "Cancel",
@@ -2208,11 +2218,18 @@
     },
     "cardExpiry": ", exp {{month}}/{{year}}",
     "legacyPaymentTerms": "\"{{value}}\" is not a recognized payment term and was never applied. Saving clears it.",
+    "billingCycleHint": "Contract lines invoiced on this profile charge their rate once per cycle. Takes effect when the profile bills separately or is the default.",
+    "legacyBillingCycle": "\"{{value}}\" is not a recognized billing cycle and was never applied. Saving clears it.",
     "cardOnFile": "{{type}} ending in {{last4}}{{expiry}}",
     "tenantDefaultValue": "Tenant default: {{value}}",
     "usingClientCopyList": "Using the client's list. Add someone here to use a separate list for this profile.",
     "noInvoiceCopies": "Do not send copies for this profile",
-    "noInvoiceCopiesHint": "Invoices on this profile go only to their main recipient. Saving clears the list for this profile."
+    "noInvoiceCopiesHint": "Invoices on this profile go only to their main recipient. Saving clears the list for this profile.",
+    "cadenceImpact": {
+      "lines": "{{count}} contract line(s) will change their billing cycle from {{previousCycle}} to {{cycle}}.",
+      "perPeriodRates": "{{count}} of them charge a rate per period. Their rate does not scale: each will now bill its full amount every {{cycle}} period.",
+      "shortFirstPeriod": "{{count}} contract line(s) get a shorter first period at the full rate. The first one is {{start}} – {{end}}."
+    }
   },
   "invoiceCopyRecipients": {
     "label": "Also send invoices to",
@@ -2420,7 +2437,12 @@
       "selectionNotThisClient": "One of the selected billing profiles does not belong to this client.",
       "ignoredPaymentTerm": "Ignored unknown payment term “{{value}}”.",
       "invalidPaymentTerms": "Choose one of the listed payment terms.",
-      "invalidPaymentMethod": "Choose one of the listed payment methods."
+      "invalidPaymentMethod": "Choose one of the listed payment methods.",
+      "invalidBillToLocation": "The bill-to location does not belong to this client.",
+      "invalidBillingContact": "The billing contact does not belong to this client.",
+      "invalidInvoiceTemplate": "That invoice template does not exist.",
+      "defaultCannotBeUnset": "A client must always have a default billing profile. Make another profile the default instead.",
+      "invalidBillingCycle": "Choose one of the listed billing cycles."
     },
     "clientMerge": {
       "blocked": "This merge cannot be completed.",
@@ -2491,7 +2513,7 @@
     "seesTicketsColumn": "Sees profile tickets",
     "noContacts": "This client has no contacts.",
     "noProfile": "No profile",
-    "contractsDescription": "Moving a contract with its original dates changes no billing period. A cutover ends the contract on the old client and starts a copy on the destination from the date you choose.",
+    "contractsDescription": "A cutover ends the contract on the old client and starts a copy on the destination from the date you choose. Billing periods stay as they are unless a contract line changes its billing cycle, which is shown here.",
     "noContracts": "This client has no contracts.",
     "unnamedContract": "Contract",
     "openEnded": "open-ended",

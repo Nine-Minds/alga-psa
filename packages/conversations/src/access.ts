@@ -56,10 +56,10 @@ export const isConversationUuid = (value: unknown): value is string => typeof va
 
 const DENIED = { status: 'denied' } as const;
 
-/** Fails closed: a malformed id, unknown owner type, missing provider or provider error is `denied`.
- * Says nothing about the capability gate; the conversation primitives apply that. */
+/** Fails closed: a malformed id, unknown owner type, missing provider or provider error is `denied` unless a durable caller
+ * opts to handle provider errors as retryable failures. Says nothing about the capability gate; the conversation primitives apply that. */
 export async function resolveConversationAccess(
-  owner: ConversationOwnerRef, actor: ConversationActor, options: { db?: Knex | Knex.Transaction } = {},
+  owner: ConversationOwnerRef, actor: ConversationActor, options: { db?: Knex | Knex.Transaction; throwOnProviderError?: boolean } = {},
 ): Promise<ConversationAccess> {
   if (![owner?.tenant, owner?.ownerId, actor?.tenant, actor?.userId].every(isConversationUuid)) return DENIED;
   const provider = registry().primary.get(owner.ownerType);
@@ -84,6 +84,7 @@ export async function resolveConversationAccess(
       event: 'conversation_access_failed', ownerType: owner.ownerType, tenantId: owner.tenant,
       error: error instanceof Error ? error.message : String(error),
     });
+    if (options.throwOnProviderError) throw error;
     return DENIED;
   }
 }

@@ -118,7 +118,7 @@ export function TemplateContractBasicsStep({
           {(data.cadence_owner ?? 'client') === 'client'
             ? t('templateBasics.help.billingFrequencyFollowsClient', {
                 defaultValue:
-                  "Lines that invoice on the client's billing schedule follow that client's billing cycle instead; their rate is charged once per client billing period.",
+                  "Lines that invoice on the client's billing schedule follow that client's billing cycle instead, or their billing profile's if it sets one; their rate is charged once per billing period.",
               })
             : t('templateBasics.help.billingFrequencyContractCadence', {
                 defaultValue: "Applies when lines bill on the contract's own cadence.",

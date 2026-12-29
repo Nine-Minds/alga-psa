@@ -3,6 +3,7 @@
     "paymentMethods": "Betalningsmetoder och automatisk betalning"
   },
   "invoice": {
+    "bankPaymentPending": "Bankbetalningen behandlas",
     "autopayWillCharge": "Debiteras {{date}} på {{brand}} •••• {{last4}}",
     "algapayApproved": "Automatisk betalning godkänd för den här fakturan.",
     "algapayApproveFailed": "Det gick inte att godkänna automatisk betalning. Försök igen.",
@@ -611,6 +612,13 @@
       }
     },
     "billing": {
+      "bankAccount": "Amerikanskt bankkonto",
+      "bankVerification": {
+        "pending": "Verifiering väntar",
+        "expired": "Verifieringen har gått ut",
+        "update": "Uppdatera eller förnya medgivandet",
+        "usdOnly": "Automatisk betalning kräver fakturering i USD"
+      },
       "loadError": "Det gick inte att läsa in faktureringsuppgifterna",
       "addPaymentError": "Det gick inte att lägga till betalningsmetoden",
       "removePaymentError": "Det gick inte att ta bort betalningsmetoden",
@@ -629,6 +637,7 @@
         "paysFor": "Betalar för {{profile}}"
       },
       "actions": {
+        "addBankAccount": "Lägg till amerikanskt bankkonto",
         "setDefault": "Ange som standard",
         "remove": "Ta bort",
         "addPaymentMethod": "Lägg till betalningsmetod",
@@ -640,6 +649,9 @@
         "error": "Det gick inte att spara kortet. Försök igen."
       },
       "autopay": {
+        "bankConsent": "Jag godkänner återkommande bankdebiteringar för fastställda fakturor.",
+        "changeBankAccount": "Använd det här bankkontot för automatisk betalning",
+        "noPaymentMethods": "Lägg till en giltig betalningsmetod för att aktivera automatisk betalning.",
         "title": "Betalningsmetoder och automatisk betalning",
         "loading": "Läser in betalningsmetoder…",
         "profileUnavailable": "Inställningar för betalningsmetod och automatisk betalning är inte tillgängliga för den här faktureringsprofilen.",
@@ -665,7 +677,8 @@
         "notPayable": "Den här fakturan kan inte längre betalas med den här länken. Den kan redan vara betald eller inte längre öppen för onlinebetalning.",
         "unavailable": "Vi kunde inte öppna betalningssidan just nu. Försök igen om några minuter.",
         "viewInPortal": "Visa fakturan i kundportalen",
-        "contactProvider": "Kontakta din faktureringsleverantör för en ny länk."
+        "contactProvider": "Kontakta din faktureringsleverantör för en ny länk.",
+        "paymentPending": "En bankbetalning för den här fakturan behandlas redan."
       },
       "fields": {
         "cardNumber": "Kortnummer",
@@ -745,6 +758,11 @@
           "finalizationSummary": "Vid fastställande ({{days}} dagars förvarning)"
         },
         "loadError": "Det gick inte att läsa in betalningsinställningarna för AlgaPay."
+      },
+      "bankSetup": {
+        "pending": "Kontrollera e-postmeddelandet från Stripe för att slutföra verifieringen av ditt bankkonto.",
+        "verified": "Bankkontot har verifierats och sparats.",
+        "unavailable": "Ditt bankkonto är inte tillgängligt för automatisk betalning. Verifiera det eller lägg till ett bankkonto igen."
       }
     }
   },

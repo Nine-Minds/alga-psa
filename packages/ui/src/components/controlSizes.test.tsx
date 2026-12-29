@@ -60,11 +60,37 @@ describe('shared control sizes', () => {
     }
   });
 
-  it('lets a view switch put its options under each other', () => {
-    render(<ViewSwitcher currentView="a" onChange={() => {}} options={[{ value: 'a', label: 'Email' }, { value: 'b', label: 'Internal' }]} />);
-    const group = screen.getByRole('group').className.split(/\s+/);
-    expect(group).toEqual(expect.arrayContaining(['min-h-control', 'flex-wrap', 'max-w-full']));
-    expect(heightOf(screen.getByRole('button', { name: 'Email' }))).toEqual(['h-auto']);
+  it('gives a view switch one look at every size, and size only the height', () => {
+    const options = [{ value: 'grid', label: 'Grid' }, { value: 'list', label: 'List' }];
+    const lookAt = (size: 'default' | 'sm') => {
+      const { unmount } = render(<ViewSwitcher size={size} currentView="grid" onChange={() => {}} options={options} />);
+      const classesOf = (element: HTMLElement) => element.className.split(/\s+/);
+      const looks = (name: string) =>
+        classesOf(screen.getByRole('button', { name })).filter((c) => /(^|:)(bg-|text-\[|border)/.test(c)).sort();
+      const result = {
+        pressed: screen.getByRole('button', { pressed: true }).textContent,
+        chosen: looks('Grid'),
+        other: looks('List'),
+        group: classesOf(screen.getByRole('group')),
+      };
+      unmount();
+      return result;
+    };
+    const normal = lookAt('default');
+    const compact = lookAt('sm');
+
+    expect(normal.pressed).toBe('Grid');
+    expect(normal.chosen).toEqual(expect.arrayContaining([
+      'bg-[rgb(var(--color-primary-500)/0.18)]',
+      'dark:bg-[rgb(var(--color-primary-500)/0.30)]',
+    ]));
+    expect(normal.chosen).not.toContain('bg-[rgb(var(--color-primary-500))]');
+    expect(normal.other.filter((c) => c.startsWith('bg-'))).toEqual([]);
+    expect(normal.other).not.toContain('border');
+    expect(compact.chosen).toEqual(normal.chosen);
+    expect(compact.other).toEqual(normal.other);
+    expect(normal.group).toContain('min-h-control');
+    expect(compact.group).toContain('min-h-control-xs');
   });
 
   it('drops the minimum when a caller sets a height or a minimum', () => {

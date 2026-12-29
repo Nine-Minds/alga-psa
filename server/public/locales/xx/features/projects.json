@@ -212,9 +212,6 @@
       "increase": "⟦Īƞƈřḗȧşḗ ŀīşŧ şƥȧƈīƞɠ⟧",
       "reset": "⟦Řḗşḗŧ ŀīşŧ şƥȧƈīƞɠ⟧"
     },
-    "taskList": "⟦Ŧȧşķ ŀīşŧ⟧",
-    "kanbanBoard": "⟦Ķȧƞƀȧƞ ƀȯȧřḓ⟧",
-    "kanbanBoardWithPhase": "⟦Ķȧƞƀȧƞ ƀȯȧřḓ: {{phaseName}}⟧",
     "selectPhaseToViewKanban": "⟦Ƥŀḗȧşḗ şḗŀḗƈŧ ȯř ƈřḗȧŧḗ ȧ ƥħȧşḗ ŧȯ ṽīḗẇ ŧħḗ Ķȧƞƀȧƞ ƀȯȧřḓ.⟧",
     "selectPhaseToAddCard": "⟦Ƥŀḗȧşḗ şḗŀḗƈŧ ȧ ƥħȧşḗ ƀḗƒȯřḗ ȧḓḓīƞɠ ȧ ƈȧřḓ.⟧",
     "selectPhaseToAddTask": "⟦Ƥŀḗȧşḗ şḗŀḗƈŧ ȧ ƥħȧşḗ ƀḗƒȯřḗ ȧḓḓīƞɠ ȧ ŧȧşķ.⟧",
@@ -310,7 +307,6 @@
     "moveTasksTitle": "⟦Ḿȯṽḗ ŧȧşķş⟧",
     "confirmMoveTasksMessage": "⟦Ȧřḗ ẏȯŭ şŭřḗ ẏȯŭ ẇȧƞŧ ŧȯ ḿȯṽḗ {{count}} şḗŀḗƈŧḗḓ ŧȧşķş ŧȯ ƥħȧşḗ \"{{targetPhase}}\"?⟧",
     "taskTypeFallback": "⟦Ŧȧşķ⟧",
-    "timeline": "⟦Ŧīḿḗŀīƞḗ⟧",
     "loadingTimeline": "⟦Ŀȯȧḓīƞɠ ŧīḿḗŀīƞḗ...⟧",
     "bulkTagsSuccess_few": "⟦Ŧȧɠş ȧḓḓḗḓ ŧȯ {{count}} ŧȧşķş⟧",
     "bulkTagsSuccess_many": "⟦Ŧȧɠş ȧḓḓḗḓ ŧȯ {{count}} ŧȧşķş⟧",
@@ -2333,6 +2329,7 @@
   "allOpenProjects": "⟦Ȧŀŀ ȯƥḗƞ ƥřȯĵḗƈŧş⟧",
   "allClosedProjects": "⟦Ȧŀŀ ƈŀȯşḗḓ ƥřȯĵḗƈŧş⟧",
   "taskList": {
+    "hiddenName": "⟦Ŧȧşķ ƞȧḿḗ ħīḓḓḗƞ⟧",
     "clickToEdit": "⟦Ƈŀīƈķ ŧȯ ḗḓīŧ⟧"
   },
   "taskCompletionHelp": "⟦Şħȯẇş ŧħḗ ƥḗřƈḗƞŧȧɠḗ ȯƒ ƈȯḿƥŀḗŧḗḓ ŧȧşķş ȧƈřȯşş ŧħḗ ḗƞŧīřḗ ƥřȯĵḗƈŧ⟧"

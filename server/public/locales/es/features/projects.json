@@ -212,9 +212,6 @@
       "increase": "Aumentar el espaciado de la lista",
       "reset": "Restablecer el espaciado de la lista"
     },
-    "taskList": "Lista de tareas",
-    "kanbanBoard": "Tablero Kanban",
-    "kanbanBoardWithPhase": "Tablero Kanban: {{phaseName}}",
     "selectPhaseToViewKanban": "Seleccione o cree una fase para ver el tablero Kanban.",
     "selectPhaseToAddCard": "Seleccione una fase antes de agregar una tarjeta.",
     "selectPhaseToAddTask": "Seleccione una fase antes de agregar una tarea.",
@@ -310,7 +307,6 @@
     "bulkTagsPartial": "No se pudieron añadir etiquetas a algunas tareas",
     "bulkTagsFailure": "No se pudieron añadir etiquetas a las tareas seleccionadas",
     "taskTypeFallback": "Tarea",
-    "timeline": "Cronograma",
     "loadingTimeline": "Cargando cronograma...",
     "bulkTagsSuccess_few": "Etiquetas añadidas a {{count}} tareas",
     "bulkTagsSuccess_many": "Etiquetas añadidas a {{count}} tareas",
@@ -2333,6 +2329,7 @@
   "allOpenProjects": "Todos los proyectos abiertos",
   "allClosedProjects": "Todos los proyectos cerrados",
   "taskList": {
+    "hiddenName": "Nombre de la tarea oculto",
     "clickToEdit": "Haga clic para editar"
   },
   "taskCompletionHelp": "Muestra el porcentaje de tareas completadas en todo el proyecto"
