@@ -40,6 +40,8 @@ const knexMock: any = vi.fn((table: string) => {
         })
       })),
       where: vi.fn((criteria: Record<string, unknown>) => ({
+        select: vi.fn().mockReturnThis(),
+        forUpdate: vi.fn().mockReturnThis(),
         first: vi.fn(async () => {
           if (!workflowRecord) return null;
           return workflowRecord.workflow_id === criteria.workflow_id ? workflowRecord : null;
@@ -72,7 +74,7 @@ const knexMock: any = vi.fn((table: string) => {
     return {
       insert: vi.fn((data: VersionRecord) => ({
         returning: vi.fn(async () => {
-          const record = { ...data };
+          const record = { version_id: uuidv4(), ...data };
           versionRecords.set(Number(record.version), record);
           return [record];
         })
@@ -163,8 +165,12 @@ const knexMock: any = vi.fn((table: string) => {
       first: vi.fn(async () => Array.from(scheduleRecords.values())[0] ?? null),
     };
   }
+  if (table === 'tag_references') {
+    return { where: vi.fn(() => ({ pluck: vi.fn(async () => []), del: vi.fn(async () => 0) })) };
+  }
   throw new Error(`Unexpected table access: ${table}`);
 });
+knexMock.isTransaction = true;
 knexMock.schema = {
   hasTable: hasTableMock
 };
@@ -193,6 +199,7 @@ vi.mock('@alga-psa/db', () => ({
     tenantWhereColumn: (q: any) => q,
   }),
   createTenantKnex: vi.fn(async () => ({ knex: knexMock, tenant: 'tenant-1' })),
+  withTransaction: (conn: any, callback: (trx: any) => Promise<unknown>) => callback(conn),
   auditLog: vi.fn(async () => undefined)
 }));
 

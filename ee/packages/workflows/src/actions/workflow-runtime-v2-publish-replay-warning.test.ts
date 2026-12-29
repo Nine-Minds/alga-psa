@@ -28,11 +28,12 @@ const fixture = vi.hoisted(() => ({
 
 const knexMock: any = vi.hoisted(() => vi.fn());
 knexMock.schema = { hasTable: vi.fn(async () => false) };
-knexMock.mockImplementation(() => {
+knexMock.mockImplementation((table: string) => {
   const q: any = {
     where: () => q,
     max: () => q,
-    first: async () => ({ max_version: null })
+    forUpdate: () => q,
+    first: async () => (table === 'workflow_definitions' ? fixture.workflow : { max_version: null })
   };
   return q;
 });
@@ -40,6 +41,7 @@ knexMock.mockImplementation(() => {
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: vi.fn(async () => ({ knex: knexMock, tenant: fixture.tenant })),
   auditLog: vi.fn().mockResolvedValue(undefined),
+  withTransaction: (conn: any, callback: (trx: any) => Promise<unknown>) => callback(conn),
   tenantDb: (conn: any, _tenant: string) => ({
     table: (t: string) => conn(t),
     unscoped: (t: string) => conn(t),
@@ -221,6 +223,7 @@ describe('publishWorkflowDefinitionAction latest-event replay warning', () => {
       tenant: 'tenant-a',
       payload_schema_mode: 'pinned',
       draft_definition: eventTriggerDefinition,
+      draft_version: 1,
       is_paused: false
     };
     vi.mocked(WorkflowRuntimeEventModelV2.getLatestByEventName).mockClear();

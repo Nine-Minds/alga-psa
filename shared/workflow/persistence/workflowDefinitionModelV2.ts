@@ -1,7 +1,7 @@
 import type { Knex } from 'knex';
 import { tenantDb, withTransaction } from '@alga-psa/db';
 
-import { bindWorkflowTagSelections, WORKFLOW_DRAFT_TAG_REFERRER, writeWorkflowTagReferences } from './workflowTagReferences';
+import { bindWorkflowTagSelections, WORKFLOW_DRAFT_TAG_REFERRER, WORKFLOW_VERSION_TAG_REFERRER, writeWorkflowTagReferences } from './workflowTagReferences';
 
 export type WorkflowDefinitionRecord = {
   workflow_id: string;
@@ -143,6 +143,15 @@ const WorkflowDefinitionModelV2 = {
       }
       return record;
     });
+  },
+
+  /** Releases the tags of a workflow that is being deleted, inside the deleting transaction. */
+  releaseTags: async (trx: Knex.Transaction, tenantId: string, workflowId: string, versionIds: readonly string[]): Promise<void> => {
+    const tenant = assertTenantId(tenantId);
+    for (const versionId of versionIds) {
+      await writeWorkflowTagReferences(trx, tenant, WORKFLOW_VERSION_TAG_REFERRER, versionId, null);
+    }
+    await writeWorkflowTagReferences(trx, tenant, WORKFLOW_DRAFT_TAG_REFERRER, workflowId, null);
   },
 
   getById: async (knex: Knex, tenantId: string, workflowId: string): Promise<WorkflowDefinitionRecord | null> => {

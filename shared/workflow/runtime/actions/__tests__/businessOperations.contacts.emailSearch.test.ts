@@ -104,7 +104,7 @@ describe('workflow business contact email lookup', () => {
           if (table === 'contacts') {
             return searchQuery;
           }
-          if (table === 'contact_additional_email_addresses as caea') {
+          if (table === 'contact_additional_email_addresses as caea' || table === 'contact_phone_numbers as cpn') {
             return makeExistsQuery();
           }
           throw new Error(`Unexpected table ${table}`);

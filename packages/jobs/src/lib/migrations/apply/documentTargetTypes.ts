@@ -75,6 +75,10 @@ export const TAG_TARGET_TYPES: Readonly<Record<string, AmpEntityType>> = {
   workflow_form: 'workflow_forms', document: 'documents', knowledge_base_article: 'knowledge_articles',
 };
 export const TAG_REFERRER_TYPES: Readonly<Record<string, AmpEntityType>> = { tag_display_rule: 'tag_display_rules', checklist_template_apply_rule: 'checklist_rules' };
-/** The same for settings of an area that is not carried; `opportunity` is in `UNCARRIED_DOCUMENT_OWNERS`. */
-export const UNCARRIED_TAG_REFERRERS: ReadonlySet<string> = new Set(['service_request_audience']);
+/**
+ * The same for settings of an area that is not carried; `opportunity` is in `UNCARRIED_DOCUMENT_OWNERS`.
+ * A workflow is carried, but names its tags: it refers to them again once it is saved here.
+ */
+export const UNCARRIED_TAG_REFERRERS: ReadonlySet<string> = new Set(['service_request_audience', 'ticket_template', 'recurring_ticket_definition',
+  'webhook_tag_filter', 'workflow_draft', 'workflow_version']);
 export const nativeTagOwner = (types: Readonly<Record<string, AmpEntityType>>, entity: unknown): string | undefined => Object.keys(types).find(type => types[type] === entity);

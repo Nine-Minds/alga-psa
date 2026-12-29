@@ -95,7 +95,7 @@ function* workflowTagConfigs(steps: unknown): Generator<{ actionId: string; inpu
   }
 }
 
-/** Workflow bundles can move between tenants. Exchange typed names at the bundle boundary. */
+/** Workflow bundles and workspace transfers move between tenants. Exchange typed names at the boundary. A deleted tag has no name and is left out. */
 export async function exportWorkflowTagSelections(
   knex: Knex,
   tenant: string,
@@ -121,13 +121,14 @@ export async function exportWorkflowTagSelections(
   for (const config of configs) {
     config.inputMapping = mapWorkflowTagArray(config.actionId, config.inputMapping, (value) => {
       if (!value || typeof value !== 'object' || !('tag_ids' in value)) return value;
-      const labels = Object.entries(workflowTagReferenceSchema.parse(value).tag_ids).map(([type, id]) => {
+      const selected = Object.entries(workflowTagReferenceSchema.parse(value).tag_ids);
+      const labels = selected.flatMap(([type, id]) => {
         const tag = byId.get(id);
-        if (!tag || tag.tagged_type !== type) throw new Error('A workflow tag definition is missing');
-        return [type, tag.tag_text];
+        return tag?.tagged_type === type ? [[type, tag.tag_text]] : [];
       });
+      if (!labels.length) return undefined;
       const names = new Set(labels.map(([, label]) => label));
-      return names.size === 1 && labels.length === workflowTagTypes(config.actionId, config.inputMapping.entity_type)?.length
+      return names.size === 1 && selected.length === workflowTagTypes(config.actionId, config.inputMapping.entity_type)?.length
         ? labels[0][1]
         : { tag_labels: Object.fromEntries(labels) };
     });

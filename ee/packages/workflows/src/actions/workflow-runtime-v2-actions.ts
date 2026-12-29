@@ -43,9 +43,6 @@ import {
 import { createTenantSecretProvider } from '@alga-psa/workflows/secrets';
 import {
   WorkflowActionInvocationModelV2,
-  WORKFLOW_DRAFT_TAG_REFERRER,
-  WORKFLOW_VERSION_TAG_REFERRER,
-  writeWorkflowTagReferences,
   WorkflowDataStoreModel,
   WorkflowDefinitionModelV2,
   WorkflowDefinitionVersionModelV2,
@@ -2307,10 +2304,7 @@ export const deleteWorkflowDefinitionAction = withAuth(async (
     const versions = await db.table('workflow_definition_versions')
       .where({ workflow_id: parsed.workflowId })
       .del().returning('version_id');
-    for (const { version_id } of versions) {
-      await writeWorkflowTagReferences(trx, tenant, WORKFLOW_VERSION_TAG_REFERRER, version_id, null);
-    }
-    await writeWorkflowTagReferences(trx, tenant, WORKFLOW_DRAFT_TAG_REFERRER, parsed.workflowId, null);
+    await WorkflowDefinitionModelV2.releaseTags(trx, tenant, parsed.workflowId, versions.map(({ version_id }) => version_id));
 
     await db.table('tenant_workflow_schedule')
       .where({ workflow_id: parsed.workflowId })

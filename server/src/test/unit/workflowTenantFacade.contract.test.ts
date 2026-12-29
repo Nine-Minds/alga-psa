@@ -46,7 +46,7 @@ describe('workflow tenant facade roots', () => {
     for (const file of files) {
       const source = read(file);
 
-      expect(source, file).toContain("import { tenantDb } from '@alga-psa/db'");
+      expect(source, file).toMatch(/import \{ tenantDb(?:, withTransaction)? \} from '@alga-psa\/db'/);
       expect(source, file).not.toMatch(/if\s*\(\s*tenant(?:Id)?\s*\)\s+query\.andWhere\(\{\s*tenant\s*\}\)/);
       expect(source, file).not.toMatch(/\.where\(\{\s*tenant:\s*tenant(?:Id)?/);
     }

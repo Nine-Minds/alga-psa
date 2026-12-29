@@ -72,10 +72,11 @@ export function bindLegacyWorkflowTags(actionId: string, mapping: InputMapping, 
     : value);
 }
 
+/** Maps each tag of the step. A tag mapped to `undefined` is left out. */
 export function mapWorkflowTagArray(actionId: string, mapping: InputMapping, map: (value: unknown) => unknown): InputMapping {
   const tags = workflowTagArray(actionId, mapping);
   if (!tags) return mapping;
-  const replace = tags.map(map);
+  const replace = tags.map(map).filter((tag) => tag !== undefined);
   const container = workflowTagContainer(actionId);
   return container
     ? { ...mapping, [container]: { ...(mapping[container] as object), tags: replace } } as InputMapping

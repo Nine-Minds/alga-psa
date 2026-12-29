@@ -208,6 +208,46 @@ describeDb('tag_references (DB)', () => {
     });
   });
 
+  // The destination gives every tag another identity, so a package that carried the source's would name nothing there.
+  it('a workspace export names the tags of a workflow and leaves out a deleted one', async () => {
+    const { WorkflowDefinitionModelV2, WorkflowDefinitionVersionModelV2 } = await import('@alga-psa/workflows/persistence');
+    const { exportWorkspaceRecords } = await import('@alga-psa/jobs/lib/migrations/workspaceExport');
+    const { replaceTagReferences } = await api();
+    const TagDefinition = await model();
+    const suffix = uuidv4().slice(0, 8);
+    const renamed = await newTag(tenantA, `Before ${suffix}`);
+    const deleted = await newTag(tenantA, `Gone ${suffix}`);
+    const step = (tags: unknown[]) => ({ steps: [{ id: 's1', type: 'action.call', config: { actionId: 'contacts.add_tag', inputMapping: { tags } } }] });
+    const byId = step([{ tag_ids: { contact: renamed } }, { tag_ids: { contact: deleted } }]);
+    const { workflow_id } = await WorkflowDefinitionModelV2.create(db, tenantA, {
+      name: `Transfer ${suffix}`, payload_schema_ref: 'payload.Empty.v1', status: 'published', draft_version: 3, draft_definition: byId,
+    });
+    await WorkflowDefinitionVersionModelV2.create(db, { tenant: tenantA, workflow_id, version: 2, definition_json: byId });
+    // Version 1 was published before tags had references, and is bound beside its unchanged JSON.
+    await db('workflow_definition_versions').insert({
+      tenant: tenantA, workflow_id, version: 1, definition_json: step([`Before ${suffix}`]),
+      legacy_tag_bindings: { by_literal: { [JSON.stringify(['contacts.add_tag', `Before ${suffix}`])]: { tag_ids: { contact: renamed } } } },
+    });
+    await db.transaction(async (trx) => {
+      for (const type of ['ticket_template', 'recurring_ticket_definition', 'webhook_tag_filter']) {
+        await replaceTagReferences(trx, tenantA, type, uuidv4(), [renamed]);
+      }
+      await TagDefinition.update(trx, tenantA, renamed, { tag_text: `After ${suffix}` });
+      await TagDefinition.delete(trx, tenantA, deleted);
+    });
+
+    const rows: Record<string, any[]> = {};
+    await db.transaction((trx) => exportWorkspaceRecords(trx, tenantA, rows as never));
+
+    const tagsOf = (row: any) => JSON.parse(row.definition).steps[0].config.inputMapping.tags;
+    expect(rows.workflow_definitions.map(tagsOf)).toEqual([[`After ${suffix}`]]);
+    expect(rows.workflow_versions.map((row) => [row.revision, tagsOf(row)]).sort()).toEqual([
+      [1, [`After ${suffix}`]],
+      [2, [`After ${suffix}`]],
+    ]);
+    expect((rows.exclusions ?? []).filter((row) => String(row.detail).startsWith('tag_references'))).toEqual([]);
+  });
+
   describe('(d) references are tenant scoped', () => {
     it('a reference in A does not protect a same-id or same-text tag in B', async () => {
       const { replaceTagReferences } = await api();
