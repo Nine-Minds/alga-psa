@@ -228,6 +228,8 @@ export const SoftwareInventoryTab: React.FC<SoftwareInventoryTabProps> = ({ asse
       title: t('softwareInventoryTab.table.actions', { defaultValue: 'Actions' }),
       dataIndex: 'software_id',
       keep: 'always',
+      // Row buttons cannot end in "…": wide enough for them in every language.
+      minWidth: '200px',
       sortable: false,
       render: (_value: string, record: Row) => (
         <div className="flex items-center gap-2">

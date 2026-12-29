@@ -888,7 +888,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
       title: t('runDetails.stepTimeline.columns.action', { defaultValue: 'Action' }),
       dataIndex: ['step_id', 'action'],
       keep: 'always',
-      width: '110px',
+      kind: 'actions',
       sortable: false,
       render: (_value: unknown, step: WorkflowRunStepRecord) => (
         <Button

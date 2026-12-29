@@ -498,7 +498,8 @@ export function RmaManager({
       title: t('common.actions', 'Actions'),
       dataIndex: 'rma_id',
       keep: 'always',
-      width: '230px',
+      // Row buttons cannot end in "…": wide enough for them in every language.
+      minWidth: '450px',
       render: (_: any, rec: IRmaCase) => isAssetTracked(rec) ? (
         <div className="flex gap-2">
           <Button

@@ -1052,6 +1052,8 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
       title: t('clientContracts.upcoming.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'client_contract_id',
       keep: 'always',
+        // Row buttons cannot end in "…": wide enough for them in every language.
+        minWidth: '330px',
       render: (_value: string, row: LapsedAutoRenewRow) => {
         const isPending = Boolean(pendingUpcomingRenewalActions[row.client_contract_id]);
         const hasReplaceRenewalDraft = row.available_actions.includes('replace_renewal_draft');

@@ -441,7 +441,7 @@ export function EntraDiagnosticsDialog({
       title: t('integrations.entra.diagnostics.clients.columns.details', { defaultValue: 'Details' }),
       dataIndex: 'clientId',
       keep: 'always',
-      width: '80px',
+      kind: 'actions',
       render: (_value, record) => (
         <Button id={`entra-diag-expand-${record.clientId}`} variant="ghost" size="sm"
           aria-expanded={expandedClients.has(record.clientId)}

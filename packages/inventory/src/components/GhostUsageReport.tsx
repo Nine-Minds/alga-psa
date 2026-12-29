@@ -418,12 +418,14 @@ export function GhostUsageReport({
   const candidateColumns: ColumnDefinition<GhostUsageCandidateRow>[] = [
     ...baseColumns,
     { title: t('ghostUsage.columns.aiVerdict', 'AI verdict'), dataIndex: 'ai_classification', keep: 3, render: (_v: any, rec) => verdictCell(rec) },
-    { title: t('common.actions', 'Actions'), dataIndex: 'review_id', keep: 'always', render: (_v: any, rec) => candidateActions(rec) },
+    // Row buttons cannot end in "…": wide enough for them in every language.
+    { title: t('common.actions', 'Actions'), dataIndex: 'review_id', keep: 'always', minWidth: '250px', render: (_v: any, rec) => candidateActions(rec) },
   ];
 
   const worklistColumns: ColumnDefinition<GhostUsageCandidateRow>[] = [
     ...baseColumns,
-    { title: t('common.actions', 'Actions'), dataIndex: 'ticket_id', keep: 'always', render: (_v: any, rec) => worklistActions(rec) },
+    // Row buttons cannot end in "…": wide enough for them in every language.
+    { title: t('common.actions', 'Actions'), dataIndex: 'ticket_id', keep: 'always', minWidth: '470px', render: (_v: any, rec) => worklistActions(rec) },
   ];
 
   // Print drops the links/badges/action buttons and keeps the evidence columns.

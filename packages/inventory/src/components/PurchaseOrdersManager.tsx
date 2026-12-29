@@ -572,14 +572,14 @@ export function PurchaseOrdersManager({
       render: (v: any) => formatDate(v) || t('common.emptyValue', '—'),
     },
     {
-      // Width matches the sibling managers (RMA/SO) so the labels never clip to
+      // Wide enough for the row buttons in every language, so the labels never clip to
       // "Submi"/"Receiv". Only the actions that actually apply to a row's status are
       // rendered — Submit on drafts, Receive on receivable POs, Cancel until terminal —
       // instead of painting all three on every row and greying the inapplicable ones.
       title: t('common.actions', 'Actions'),
       dataIndex: 'po_id',
       keep: 'always',
-      width: '230px',
+      minWidth: '380px',
       render: (_: any, rec: IPurchaseOrder) => {
         const canSubmit = rec.status === 'draft';
         const canReceive = RECEIVABLE_STATUSES.has(rec.status);

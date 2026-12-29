@@ -417,6 +417,18 @@ describe('computeColumnFit kinds and content', () => {
     expect(fitWith(columns, 1000, { measured: { n: 200, actions: 130 } }).widths.actions).toBe(130);
   });
 
+  it('stops row buttons at the maximum of the kind unless the column declares a wider minimum', () => {
+    const actionsWidth = (minWidth: string | undefined, containerWidth: number) => {
+      const columns = [kindCol('n', 'name'), kindCol('t'), kindCol('actions', undefined, { minWidth })];
+      return fitWith(columns, containerWidth, { measured: { n: 200, t: 100, actions: 293 } }).widths.actions;
+    };
+    expect(actionsWidth(undefined, 1640)).toBe(COLUMN_KINDS.actions.max);
+    expect(actionsWidth('420px', 1640)).toBe(420);
+    // Text narrows and hides around it, and a phone scrolls: the buttons stay whole.
+    expect(actionsWidth('420px', 700)).toBe(420);
+    expect(actionsWidth('420px', 360)).toBe(420);
+  });
+
   it('puts a remembered width before the kind, the content and a declared width', () => {
     const columns = [kindCol('n', 'name'), kindCol('t'), kindCol('p', undefined, { width: '200px' })];
     const measured = { n: 300, t: 100, p: 100 };

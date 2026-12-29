@@ -400,6 +400,8 @@ export function TransfersManager({
       title: t('common.actions', 'Actions'),
       dataIndex: 'transfer_id',
       keep: 'always',
+      // Row buttons cannot end in "…": wide enough for them in every language.
+      minWidth: '420px',
       render: (_: any, rec: IStockTransfer) => (
         <div className="flex gap-2">
           <Button

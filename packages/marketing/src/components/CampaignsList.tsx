@@ -126,6 +126,8 @@ export function CampaignsList({ items }: { items: IMarketingCampaign[] }): React
       title: t('marketing.campaigns.columns.actions', 'Actions'),
       dataIndex: 'campaign_id',
       keep: 'always',
+      // Row buttons cannot end in "…": wide enough for them in every language.
+      minWidth: '190px',
       sortable: false,
       render: (_value: string, record: IMarketingCampaign) => (
         <div className="flex items-center gap-1.5">

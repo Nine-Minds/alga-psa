@@ -63,6 +63,7 @@ export function SalesbuildrMappingManager({ counts, showOpportunities, ...props 
       id="salesbuildr-mapping-card"
       title={t('integrations.salesbuildr.records.title')}
       description={t('integrations.salesbuildr.records.description')}
+      wide
     >
       <CustomTabs idPrefix="salesbuildr-mapping" tabs={tabs} value={entity} onTabChange={(value) => setEntity(value as SalesbuildrEntity)} />
     </SettingsSection>
@@ -219,7 +220,9 @@ function RecordsTable({ entity, counts, refreshKey, describeError, formatTime, o
       },
     },
     {
-      title: t('integrations.salesbuildr.records.columns.actions'), dataIndex: 'algaId', keep: 'always', minWidth: '210px', sortable: false,
+      title: t('integrations.salesbuildr.records.columns.actions'), dataIndex: 'algaId', keep: 'always', sortable: false,
+      // Row buttons cannot end in "…": wide enough for them in every language.
+      minWidth: '430px',
       render: (_value, row) => (
         <div className="flex flex-wrap gap-1">
           {row.conflict && !row.conflict.applying && (

@@ -405,12 +405,14 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
         dataIndex: 'policy',
         keep: 'always',
         id: 'policy-actions',
-        width: '205px',
-        minWidth: '195px',
+        // Row buttons cannot end in "…": wide enough for them in every language. In a narrower window
+        // they do not shrink, so "New version" shows its plus alone.
+        width: '240px',
+        minWidth: '210px',
         sortable: false,
         render: (_: unknown, row) =>
           row.policy.status === 'active' ? (
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 [&>*]:shrink-0">
               <CreateButton
                 id={`marketplace-policy-new-version-${row.policy.policyKey}`}
                 type="button"

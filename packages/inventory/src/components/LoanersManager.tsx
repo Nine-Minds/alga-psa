@@ -473,7 +473,8 @@ export function LoanersManager({
       title: t('common.actions', 'Actions'),
       dataIndex: 'unit_id',
       keep: 'always',
-      width: '260px',
+      // Row buttons cannot end in "…": wide enough for them in every language.
+      minWidth: '360px',
       headerClassName: 'text-right',
       sortable: false,
       render: (_: any, rec: LoanerOutRow) => (

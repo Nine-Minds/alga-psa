@@ -81,6 +81,8 @@ export function ContentLibrary({
       title: t('marketing.content.columns.actions', 'Actions'),
       dataIndex: 'content_id',
       keep: 'always',
+      // Row buttons cannot end in "…": wide enough for them in every language.
+      minWidth: '200px',
       sortable: false,
       render: (_value: string, record: IMarketingContent) => (
         <div className="flex items-center gap-1.5">

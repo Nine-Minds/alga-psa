@@ -1366,7 +1366,7 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
       title: t('contractDetail.invoices.columns.preview', { defaultValue: 'Preview' }),
       dataIndex: 'invoice_id',
       keep: 'always',
-      width: '120px',
+      kind: 'actions',
       render: (_, record) => (
         <Button
           id={`contract-invoice-preview-${record.invoice_id}`}

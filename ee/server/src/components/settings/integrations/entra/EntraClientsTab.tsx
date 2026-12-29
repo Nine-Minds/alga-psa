@@ -439,7 +439,9 @@ export function EntraClientsTab({
       title: t('integrations.entra.tenantMapping.columns.actions'),
       dataIndex: 'managedTenantId',
       keep: 'always',
-      width: sharedDirectoryWrites ? '310px' : '250px',
+      // Wide enough for the buttons in every language. Their labels wrap, so measuring them on one
+      // line would ask for more.
+      width: sharedDirectoryWrites ? '470px' : '390px',
       sortable: false,
       headerClassName: 'sr-only',
       render: (_value, mapping) => {

@@ -310,7 +310,8 @@ export default function ManagerApprovalDashboard({ currentUser }: ManagerApprova
           {
             title: t('managerDashboard.columns.actions', { defaultValue: 'Actions' }),
             dataIndex: 'actions',
-            width: '15%',
+            // Row buttons cannot end in "…": wide enough for them in every language.
+            minWidth: '250px',
             sortable: false, // Non-data column, sorting disabled
             render: (_, record) => (
               <div className="flex gap-2">

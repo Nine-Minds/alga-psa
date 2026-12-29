@@ -373,6 +373,8 @@ const BillingCycles: React.FC = () => {
       id: 'client_billing_link',
       dataIndex: 'client_id',
       keep: 'always',
+      // Row buttons cannot end in "…": wide enough for them in every language.
+      minWidth: '310px',
       sortable: false,
       render: (value: string) => (
         <div className="flex items-center gap-2">

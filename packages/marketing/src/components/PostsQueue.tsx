@@ -146,6 +146,8 @@ export function PostsQueue({
       title: t('marketing.posts.columns.actions', 'Actions'),
       dataIndex: 'target_id',
       keep: 'always',
+      // Row buttons cannot end in "…": wide enough for them in every language.
+      minWidth: '520px',
       sortable: false,
       render: (_value: string, record: ISocialPostQueueItem) => (
         <div className="flex flex-wrap items-center gap-1.5">

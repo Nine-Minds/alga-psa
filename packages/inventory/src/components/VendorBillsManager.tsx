@@ -319,7 +319,8 @@ export function VendorBillsManager({
       title: t('common.actions', 'Actions'),
       dataIndex: 'bill_id',
       keep: 'always',
-      width: '320px',
+      // Row buttons cannot end in "…": wide enough for them and an export badge in every language.
+      minWidth: showExportState ? '430px' : '320px',
       render: (_: any, rec) => {
         const exp = exportStatuses.get(rec.bill_id);
         const expMeta = exp ? EXPORT_BADGES[exp.state] : null;

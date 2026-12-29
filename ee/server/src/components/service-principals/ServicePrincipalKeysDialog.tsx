@@ -132,6 +132,8 @@ export function ServicePrincipalKeysDialog({ principal, canIssue, onClose, onCha
         title: t('servicePrincipals.columns.actions', { defaultValue: 'Actions' }),
         dataIndex: 'api_key_id',
         keep: 'always',
+        // Row buttons cannot end in "…": wide enough for them in every language.
+        minWidth: '250px',
         sortable: false,
         render: (_: string, record: ServicePrincipalKeyListItem) =>
           record.active ? (

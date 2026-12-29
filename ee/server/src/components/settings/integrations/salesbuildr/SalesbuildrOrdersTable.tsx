@@ -137,6 +137,8 @@ export function SalesbuildrOrdersTable({ summary, refreshKey, describeError, for
     },
     {
       title: t('integrations.salesbuildr.orders.columns.actions'), dataIndex: 'externalId', keep: 'always', sortable: false,
+      // Row buttons cannot end in "…": wide enough for them in every language.
+      minWidth: '230px',
       render: (_value, row) => (
         <div className="flex flex-wrap gap-1">
           {['attention', 'failed', 'ignored'].includes(row.status) && (

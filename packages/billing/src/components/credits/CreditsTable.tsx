@@ -129,6 +129,8 @@ function createColumns(
       title: t('columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'credit_id',
       keep: 'always',
+      // Row buttons cannot end in "…": wide enough for them in every language.
+      minWidth: '380px',
       cellClassName: 'whitespace-nowrap',
       render: (value: string, record) => {
         const isExpired = record.is_expired;

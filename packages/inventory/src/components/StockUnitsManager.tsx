@@ -633,7 +633,8 @@ export function StockUnitsManager({
       title: t('common.actions', 'Actions'),
       dataIndex: 'unit_id',
       keep: 'always',
-      width: '300px',
+      // Row buttons cannot end in "…": wide enough for them in every language.
+      minWidth: '500px',
       headerClassName: 'text-right',
       sortable: false,
       render: (_value: unknown, rec: IStockUnit) => (

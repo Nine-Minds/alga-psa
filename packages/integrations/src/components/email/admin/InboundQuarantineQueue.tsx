@@ -180,7 +180,6 @@ export function InboundQuarantineQueue({ initialTicketId, initialStatus = 'open'
       dataIndex: 'id',
       keep: 'always',
       sortable: false,
-      width: '130px',
       minWidth: '120px',
       render: (_value: unknown, row: InboundQuarantineRow) => row.status === 'open' ? (
         <Button

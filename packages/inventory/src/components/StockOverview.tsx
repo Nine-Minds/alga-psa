@@ -490,6 +490,8 @@ export function StockOverview({
       title: t('common.actions', 'Actions'),
       dataIndex: 'service_id',
       keep: 'always',
+      // Row buttons cannot end in "…": wide enough for them in every language.
+      minWidth: '310px',
       headerClassName: 'text-right',
       render: (_: any, rec: InventoryProduct) => (
         <div className="flex justify-end gap-2">

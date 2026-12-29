@@ -984,7 +984,6 @@ function InboundWebhooksListView() {
       dataIndex: 'deliveryId',
       keep: 'always',
       sortable: false,
-      width: '80px',
       minWidth: '80px',
       render: (_value, delivery) => (
         <Button

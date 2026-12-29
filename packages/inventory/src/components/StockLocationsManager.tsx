@@ -380,9 +380,9 @@ export function StockLocationsManager({
       title: t('common.actions', 'Actions'),
       dataIndex: 'location_id',
       keep: 'always',
-      // Width matches the sibling managers (PO 230 / SO 260) so the action cluster aligns and labels
-      // never clip — here sized for the three-verb active row (Edit · Set default · Deactivate).
-      width: '260px',
+      // Row buttons cannot end in "…": wide enough in every language for the three-verb active
+      // row (Edit · Set default · Deactivate).
+      minWidth: '460px',
       render: (_: any, rec: IStockLocation) => (
         <div className="flex gap-2">
           <Button id={`edit-location-${rec.location_id}`} variant="outline" size="sm" onClick={() => openEdit(rec)}>
