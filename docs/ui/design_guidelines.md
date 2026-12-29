@@ -555,7 +555,7 @@ ratchets' own tests.
 | `custom-rules/ui-back-nav` | A button or link holding an `ArrowLeft` icon, a typed "←", a `common:backTo.*` label, or a `ChevronLeft` whose text or id says "back"; any `<BackButton>` | `BackNav` | per file, `eslint-plugin-custom-rules/ui-chrome-baseline.json` |
 | `custom-rules/ui-page-heading` | `<h1>` | `PageHeader` | same file |
 | `custom-rules/ui-raw-button` | `<button>` | `Button` | same file |
-| `custom-rules/ui-list-filter` | In a file that renders a `DataTable`: a search field, or a button that clears or resets the search or filters | [`ListFilterToolbar`](#list-filters) with `useListController` | same file |
+| `custom-rules/ui-list-filter` | In a file that renders a `DataTable`: a search field, or a button that clears or resets the search or filters. A button that calls the reset, or empties the search, of a `useListController` in the same file is not counted | [`ListFilterToolbar`](#list-filters) with `useListController` | same file |
 | `custom-rules/ui-settings-group` | On settings, profile and account screens, and in any file that uses `SettingsSection` or another part of the settings layout ("Settings pages" above): `CardHeader`, `CardTitle`, `CardDescription`, `<h2>` to `<h6>`, and a `SettingsSection` without a `description`. `<h4>` to `<h6>` inside a dialog, drawer or alert are not judged here; they belong to the dialogs and forms rules | `SettingsSection` with a `description`, and `SettingsPart` for a sub-heading | same file |
 | `custom-rules/ui-view-switcher-class` | A `<ViewSwitcher>` whose `className` sets a colour, border, height or text size | The shared look; see [View switcher](#view-switcher) | same file, no entries |
 | `custom-rules/ui-list-spacing` | In a file that renders `<ListPage>`: margin, padding and gap classes with a number, and control heights with a number (`h-7` to `h-12`) | The named steps, see [List pages](#list-pages) | same file |
@@ -618,7 +618,11 @@ active filter, with its own clear, because a closed panel hides what is set. A f
 the row shows its own value and gets no chip, and neither does the search text. A filter
 that only a link sets, such as the quarantined emails of one ticket, has no control in the
 row. It always has its chip, which says what is shown and takes the filter off. A list with
-nothing but such filters shows the chips and no empty row.
+nothing but such filters shows the chips and no empty row. A filter with several values that
+people take off one at a time can give one chip per value; the button still counts it once.
+
+The count, the chips and what each of them clears follow from the description of the filter.
+Do not write any of them in a screen.
 
 **Paging.** Every change of search, filter, sort or page size leads to page 1. A table
 that has all its rows needs no paging state: leave out `currentPage`, and `DataTable`
@@ -694,11 +698,14 @@ Less common needs also have an option on the controller. Do not build around it:
 | Page size is a preference | `pageSize` with `onPageSizeChange` |
 | Enter or Escape in the search field does more, or a button uses its text | `search.onEnter`, `search.onEscape`, `afterSearch` on the toolbar (`Projects`, smart search) |
 | A drawer opens with a search text | `search.initial` |
+| Enter does something else with the text and must not search | `search.enterApplies: false` (`TicketingDashboard`, smart search) |
 | The screen filters loaded rows itself, for several views at once | `search.onEveryKey` (`useProjectTaskFilters`) |
+| One chip per chosen value | `chips` on the filter (`ticketListFilters`) |
+| The list has a density setting | `density` on `ListFilterToolbar` |
 | Saved views | `applyView` and `viewSaved`. `useOpenedListViews`, `loadInitialListView`, `listViewParam` and `keepSavedViewsInAddress` in `@alga-psa/list-views` read and write the view in the address (`Contacts`, `Projects`) |
 
-The ticket list has too many filters to ever fit in a row and arranges the parts of
-`ListToolbar` itself. Do not copy it for a new list.
+The ticket list uses the same toolbar and definitions, but keeps its own page address and
+loading. Do not copy that part for a new list.
 
 The lint rule `ui-list-filter` counts hand-made search fields and clear buttons in files
 that render a `DataTable`. It cannot see a dropdown that filters, or a filter bar in

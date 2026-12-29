@@ -1019,9 +1019,9 @@ way to keep the filters. The rules are in
 | 2 | A shared list controller (filters, search delay, page reset, page address), and `DataTable` owns client-side paging. Proven on `ApiKeysSetup`, `EmailLogsClient` and `Clients`. | Implemented |
 | 3 | Settings lists: the screens under [Settings lists](#settings-lists-card-3). | Implemented |
 | 4 | Entity lists: the screens under [Entity lists](#entity-lists-card-4) and [Other lists](#other-lists-card-4). | Implemented |
-| 5 | The ticket list: one description per filter, from which the count, the chips and the clear actions follow. Every list on the controller has this from card 2. | Not started |
+| 5 | The ticket list: one description per filter, from which the count, the chips and the clear actions follow. Every list on the controller has this from card 2. | Implemented |
 
-Cards 3 and 4 lower the `ui-list-filter` ceilings with `npm run lint:ui-chrome:baseline`.
+Cards 3 to 5 lower the `ui-list-filter` ceilings with `npm run lint:ui-chrome:baseline`.
 
 Decided by the operator for every list, 2026-12-28:
 
@@ -1034,18 +1034,20 @@ Decided by the operator for every list, 2026-12-28:
 - A filter that a link sets, such as the ticket in the quarantine queue, shows as a chip that can
   be removed.
 
-The ticket list stays as it is in card 2. It has about 16 filters, which never fit on one
-line, so the first rule gives what it shows today: search in the row and every filter
-behind the button. Card 4 added part of what it needs: `assigneeFilter` (users, teams and unassigned), `adjust` and
-the other values of the list in a control (statuses of one board), `address.upgrade` (older
-parameters), and `onEnter` with `afterSearch` (smart search). Still missing:
+The ticket list has 17 filters, described in `ticketListFilters.tsx`. They fit on one line
+only in a very wide window, so it mostly shows search in the row and every filter behind the
+button. How it uses the shared layer:
 
-- boards to include and boards to exclude in one filter;
-- one chip per chosen value instead of one per filter;
-- the `where` conditions that saved links use;
-- a step in the browser's history for a change of filter, and rows that come back with the
-  page instead of a separate request;
-- the "Bundled" switch, which is a filter but stands with the view controls.
+- A filter with several values, such as the boards to include and to exclude, gives one chip
+  per value (`chips`).
+- Each filter reads its value from the ticket filters and writes it back, also the
+  conditions of saved links (`where`).
+- **The one exception:** `TicketingDashboardContainer` keeps the page address and the loading
+  (`address: false` with `kept`). They carry more than filters: `where`, a step in the
+  browser's history for each board tab, the filters remembered for the user, and a first page
+  that the server sends with the screen.
+- "Bundled" stays with the view controls. It gives no chip and does not count as a filter, and
+  Reset turns it back on.
 
 ### Starting totals for list filters
 
@@ -1109,6 +1111,20 @@ Recorded on 2026-12-29 with `npm run lint:ui-chrome:baseline`.
 The 12 that remain are not toolbar controls: the "Clear filters" button of eight empty states,
 which calls the reset of the controller, the item picker of `CoManagedPolicyEditors`, and three
 searches in `Contracts`, which only tests import.
+
+### Totals after the ticket list
+
+Recorded on 2026-12-29 with `npm run lint:ui-chrome:baseline`.
+
+| Rule | Before card 5 | After card 5 |
+|---|---|---|
+| `ui-list-filter` | 12 in 10 files | 4 in 2 files |
+| `ui-list-spacing` | 973 | 972 |
+
+The rule no longer counts a clear button that calls the reset, or empties the search, of a
+`useListController` of the same file. That took out the eight empty states. The four that
+remain stay: three searches in `Contracts`, the old contracts screen, and the item picker of
+`CoManagedPolicyEditors`.
 
 ### What the audit found
 
@@ -1349,7 +1365,6 @@ the two that stand in a side pane.
 | `Contracts` | Three searches in a component that only tests import; `ClientContractsTab` and `TemplatesTab` replaced it. Delete it rather than migrate it. | 3 |
 | `CoManagedPolicyEditors` | The search picks items to add; it does not filter the table. | 1 |
 | `DocumentFilters`, `KBArticleFilters` | **Open.** The filters stand in a side pane, not above the list. Whether that pane stays needs a decision first. | 0 |
-| `TicketingDashboard` | Card 5. | 0 |
 | Metrics dialog of `EventsCatalogV2` | From and to of a chart, with its own refresh: parameters of a report, not filters of a list. | 0 |
 | `PhaseTaskImportDialog`, `PriceBookImportDialog` | "Which rows" dropdown over an import preview, one step of a dialog. | 0 |
 | `ContractReports`, `ProfitabilityReport`, `SpendByBillingProfileReport`, `GhostUsageReport`, `MarginReport`, `WriteOffsReport`, `OpportunityForecastView`, `HoursByServiceTab`, `UsageMetricsTab` | Report parameters (period, currency, board): a report always has them, so there is nothing to reset to. | 0 |
@@ -1360,13 +1375,12 @@ the two that stand in a side pane.
 
 ### Counted controls that are not toolbar controls
 
-Nine of the first 95 occurrences are not part of a toolbar. They stay counted, because the rule
-cannot tell them apart and a ceiling costs nothing while the file does not change.
+Nine of the first 95 occurrences are not part of a toolbar.
 
-| Control | Count | Where |
-|---|---|---|
-| "Clear filters" inside the message shown when nothing matches | 8 | `WorkflowList`, `LoanersManager`, `PurchaseOrdersManager`, `StockLocationsManager`, `StockOverview`, `StockUnitsManager`, `EntraClientsTab`, `ServiceCatalogManager` |
-| Search that picks items to add | 1 | `CoManagedPolicyEditors` |
+| Control | Count | Where | Now |
+|---|---|---|---|
+| "Clear filters" inside the message shown when nothing matches | 8 | `WorkflowList`, `LoanersManager`, `PurchaseOrdersManager`, `StockLocationsManager`, `StockOverview`, `StockUnitsManager`, `EntraClientsTab`, `ServiceCatalogManager` | Not counted since card 5: they clear the list controller of the same file. "Clear search" of `StockLocationsManager` empties only the search and leaves "Show inactive" on. |
+| Search that picks items to add | 1 | `CoManagedPolicyEditors` | Counted. The rule cannot tell it apart, and a ceiling costs nothing while the file does not change. |
 
 The searches in the device dialog of `XcitiumDeviceBrowser` and the stock dialog of
 `StockLocationsManager` do filter a table, so they count as toolbar controls.
