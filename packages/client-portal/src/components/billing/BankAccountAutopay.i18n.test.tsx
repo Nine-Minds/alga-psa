@@ -133,7 +133,9 @@ describe('bank-account auto-pay text in German', () => {
 
       render(<InvoicesTab formatCurrency={(amount) => `$${amount}`} formatDate={(date) => String(date)} />);
 
-      expect(await screen.findByText(`Wird am 2026-09-30 von ${label} •••• 4321 abgebucht`)).toBeInTheDocument();
+      const notice = await screen.findByText(`Wird am 2026-09-30 von ${label} •••• 4321 abgebucht`);
+      // Table cells clip on one line; without wrapping, the account name is cut off.
+      expect(notice).toHaveClass('whitespace-normal');
       expectNoMissingKeys();
     },
   );

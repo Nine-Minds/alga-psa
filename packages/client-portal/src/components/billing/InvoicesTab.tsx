@@ -343,7 +343,7 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
             <span>
               {value}
               {!isVoidedInvoice(record) && autopayContexts[record.invoice_id] && (
-                <span className="block text-xs text-muted-foreground">
+                <span className="block whitespace-normal text-xs text-muted-foreground">
                   {autopayContexts[record.invoice_id].status === 'bank_processing'
                     ? tPortal('invoice.bankPaymentPending', { defaultValue: 'Bank payment processing' })
                     : tPortal('invoice.autopayWillCharge', {
@@ -357,7 +357,7 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
                 </span>
               )}
               {!isVoidedInvoice(record) && !autopayContexts[record.invoice_id] && algaPayAuto?.active && (
-                <span className="block text-xs text-muted-foreground">
+                <span className="block whitespace-normal text-xs text-muted-foreground">
                   {algaPayAuto.exceedsCap && !algaPayAuto.capApproved
                     ? tPortal('invoice.algapayCapApprovalNeeded', {
                         cap:
