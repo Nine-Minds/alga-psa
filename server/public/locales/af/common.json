@@ -2152,6 +2152,11 @@
     "removeFilter": "Verwyder filter: {{label}}"
   },
   "listViews": {
+    "columnChooser": {
+      "title": "Kolomme",
+      "moveUp": "Skuif {{column}} op",
+      "moveDown": "Skuif {{column}} af"
+    },
     "defaultView": "Verstekaansig",
     "unsavedChanges": "Hierdie aansig bevat wysigings wat nog nie gestoor is nie.",
     "searchPlaceholder": "Soek aansigte",

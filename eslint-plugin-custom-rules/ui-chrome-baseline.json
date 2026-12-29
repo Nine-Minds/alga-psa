@@ -1,6 +1,13 @@
 {
   "ee/packages/calendar/src/components/calendar/CalendarSyncStatusDisplay.tsx": {
-    "ui-raw-button": 1
+    "ui-raw-button": 1,
+    "ui-settings-group": 1
+  },
+  "ee/packages/calendar/src/components/calendar/GoogleCalendarProviderForm.tsx": {
+    "ui-settings-group": 7
+  },
+  "ee/packages/calendar/src/components/calendar/MicrosoftCalendarProviderForm.tsx": {
+    "ui-settings-group": 7
   },
   "ee/packages/microsoft-teams/src/app/teams/auth/popup-complete/TeamsTabPopupComplete.tsx": {
     "ui-page-heading": 1
@@ -24,7 +31,7 @@
     "ui-raw-button": 5
   },
   "ee/packages/workflows/src/components/automation-hub/WorkflowScheduleDialog.tsx": {
-    "ui-raw-button": 3
+    "ui-raw-button": 1
   },
   "ee/packages/workflows/src/components/workflow/ConditionalFormExample.tsx": {
     "ui-page-heading": 1
@@ -142,7 +149,10 @@
     "ui-raw-button": 2
   },
   "ee/server/src/components/settings/account/AccountManagement.tsx": {
-    "ui-settings-group": 3
+    "ui-settings-group": 14
+  },
+  "ee/server/src/components/settings/account/AiUsageSection.tsx": {
+    "ui-settings-group": 1
   },
   "ee/server/src/components/settings/billing/PaymentSettings.tsx": {
     "ui-settings-group": 6
@@ -151,10 +161,17 @@
     "ui-settings-group": 1
   },
   "ee/server/src/components/settings/email/ManagedEmailSettings.tsx": {
-    "ui-raw-button": 1
+    "ui-raw-button": 1,
+    "ui-settings-group": 1
+  },
+  "ee/server/src/components/settings/extensions/ExtensionDetails.tsx": {
+    "ui-settings-group": 4
   },
   "ee/server/src/components/settings/extensions/ExtensionDetailsModal.tsx": {
     "ui-raw-button": 4,
+    "ui-settings-group": 1
+  },
+  "ee/server/src/components/settings/extensions/ExtensionPermissions.tsx": {
     "ui-settings-group": 1
   },
   "ee/server/src/components/settings/extensions/ExtensionsSimple.tsx": {
@@ -163,6 +180,9 @@
   },
   "ee/server/src/components/settings/extensions/InstallExtensionSimple.tsx": {
     "ui-settings-group": 1
+  },
+  "ee/server/src/components/settings/integrations/EntraReconciliationQueue.tsx": {
+    "ui-settings-group": 4
   },
   "ee/server/src/components/settings/integrations/NinjaOneIntegrationSettings.tsx": {
     "ui-settings-group": 1
@@ -173,8 +193,12 @@
   "ee/server/src/components/settings/integrations/entra/FieldSyncRules.tsx": {
     "ui-raw-button": 1
   },
+  "ee/server/src/components/settings/integrations/entra/ManagedTenantUserFilterPanel.tsx": {
+    "ui-settings-group": 1
+  },
   "ee/server/src/components/settings/policy/PolicyManagement.tsx": {
-    "ui-raw-button": 2
+    "ui-raw-button": 2,
+    "ui-settings-group": 4
   },
   "ee/server/src/components/settings/policy/UserClientPortfolioEditor.tsx": {
     "ui-raw-button": 1,
@@ -191,9 +215,6 @@
   },
   "ee/server/src/components/workflow-designer/WorkflowComposeTextSection.tsx": {
     "ui-raw-button": 4
-  },
-  "ee/server/src/components/workflow-designer/WorkflowConditionBuilder.tsx": {
-    "ui-raw-button": 1
   },
   "ee/server/src/components/workflow-designer/WorkflowDesigner.tsx": {
     "ui-raw-button": 10
@@ -331,6 +352,9 @@
   },
   "packages/auth/src/components/settings/policy/PermissionsMatrix.tsx": {
     "ui-raw-button": 2
+  },
+  "packages/auth/src/components/settings/security/SessionManagement.tsx": {
+    "ui-settings-group": 1
   },
   "packages/billing/src/components/accounting/QboCustomerMappingPanel.tsx": {
     "ui-raw-button": 1
@@ -521,12 +545,21 @@
   "packages/billing/src/components/settings/tax/DefaultTaxRateSettings.tsx": {
     "ui-settings-group": 5
   },
+  "packages/billing/src/components/settings/tax/TaxComponentEditor.tsx": {
+    "ui-settings-group": 2
+  },
+  "packages/billing/src/components/settings/tax/TaxHolidayManager.tsx": {
+    "ui-settings-group": 1
+  },
   "packages/billing/src/components/settings/tax/TaxRegionsAndRates.tsx": {
     "ui-list-filter": 1,
     "ui-settings-group": 2
   },
   "packages/billing/src/components/settings/tax/TaxSourceSettings.tsx": {
     "ui-settings-group": 5
+  },
+  "packages/billing/src/components/settings/tax/TaxThresholdEditor.tsx": {
+    "ui-settings-group": 2
   },
   "packages/billing/src/components/tax/TaxSettingsForm.tsx": {
     "ui-raw-button": 2
@@ -535,7 +568,7 @@
     "ui-raw-button": 1
   },
   "packages/client-portal/src/components/account/ServicesSection.tsx": {
-    "ui-settings-group": 3
+    "ui-settings-group": 6
   },
   "packages/client-portal/src/components/appointments/AppointmentRequestDetailsPage.tsx": {
     "ui-page-heading": 1
@@ -789,7 +822,7 @@
     "ui-raw-button": 1
   },
   "packages/integrations/src/components/email/EmailProviderConfiguration.tsx": {
-    "ui-settings-group": 1
+    "ui-settings-group": 4
   },
   "packages/integrations/src/components/email/EmailProviderSelector.tsx": {
     "ui-settings-group": 10
@@ -808,14 +841,26 @@
   "packages/integrations/src/components/email/admin/EmailSettings.tsx": {
     "ui-raw-button": 2
   },
+  "packages/integrations/src/components/email/admin/InboundEmailRulesManager.tsx": {
+    "ui-settings-group": 2
+  },
+  "packages/integrations/src/components/email/admin/InboundTicketDefaultsManager.tsx": {
+    "ui-settings-group": 2
+  },
   "packages/integrations/src/components/email/providers/gmail/BasicConfigCard.tsx": {
     "ui-settings-group": 3
+  },
+  "packages/integrations/src/components/email/providers/gmail/OAuthSection.tsx": {
+    "ui-settings-group": 1
   },
   "packages/integrations/src/components/email/providers/gmail/ProcessingSettingsCard.tsx": {
     "ui-settings-group": 3
   },
   "packages/integrations/src/components/settings/integrations/MicrosoftEmailSetupDialog.tsx": {
     "ui-raw-button": 3
+  },
+  "packages/integrations/src/components/settings/integrations/XeroCsvIntegrationSettings.tsx": {
+    "ui-settings-group": 3
   },
   "packages/integrations/src/components/settings/integrations/teams/TeamsTroubleshootingPanel.tsx": {
     "ui-raw-button": 1
@@ -1058,8 +1103,12 @@
   "packages/scheduling/src/components/time-management/time-entry/time-sheet/WorkItemList.tsx": {
     "ui-raw-button": 3
   },
+  "packages/sla/src/components/BusinessHoursSettings.tsx": {
+    "ui-settings-group": 4
+  },
   "packages/sla/src/components/SlaPolicyForm.tsx": {
-    "ui-raw-button": 2
+    "ui-raw-button": 2,
+    "ui-settings-group": 6
   },
   "packages/sla/src/components/reports/SlaBreachRateReport.tsx": {
     "ui-page-heading": 1,
@@ -1073,6 +1122,9 @@
   },
   "packages/tags/src/components/QuickAddTagPicker.tsx": {
     "ui-raw-button": 2
+  },
+  "packages/tags/src/components/TagDisplaySettings.tsx": {
+    "ui-settings-group": 1
   },
   "packages/telephony/src/components/IncomingCallCard.tsx": {
     "ui-raw-button": 1
@@ -1107,7 +1159,7 @@
   },
   "packages/tickets/src/components/settings/BoardsSettings.tsx": {
     "ui-raw-button": 4,
-    "ui-settings-group": 3
+    "ui-settings-group": 4
   },
   "packages/tickets/src/components/templates/TicketTemplatesPage.tsx": {
     "ui-list-filter": 1,
@@ -1298,13 +1350,16 @@
   },
   "server/src/components/forms/builder/FormBuilder.tsx": {
     "ui-back-nav": 1,
-    "ui-raw-button": 3
+    "ui-raw-button": 1
   },
   "server/src/components/forms/builder/FormBuilderCanvas.tsx": {
     "ui-raw-button": 1
   },
   "server/src/components/forms/builder/FormBuilderTemplateGallery.tsx": {
     "ui-raw-button": 1
+  },
+  "server/src/components/keyboard-shortcuts/KeyboardShortcutsPanel.tsx": {
+    "ui-settings-group": 1
   },
   "server/src/components/layout/Header.tsx": {
     "ui-raw-button": 1
@@ -1318,6 +1373,9 @@
   },
   "server/src/components/layout/SidebarMenuItem.tsx": {
     "ui-raw-button": 2
+  },
+  "server/src/components/licenses/LicenseManagementPage.tsx": {
+    "ui-settings-group": 1
   },
   "server/src/components/platform-updates/PlatformUpdateDetail.tsx": {
     "ui-page-heading": 1
@@ -1337,6 +1395,9 @@
   "server/src/components/settings/general/AppearanceSettings.tsx": {
     "ui-raw-button": 2
   },
+  "server/src/components/settings/general/ClientPortalDomainSettings.tsx": {
+    "ui-settings-group": 1
+  },
   "server/src/components/settings/general/ClientPortalSettings.tsx": {
     "ui-raw-button": 3
   },
@@ -1344,7 +1405,7 @@
     "ui-raw-button": 4
   },
   "server/src/components/settings/general/CustomThemeEditor.tsx": {
-    "ui-raw-button": 2
+    "ui-raw-button": 1
   },
   "server/src/components/settings/general/SignInPagePreview.tsx": {
     "ui-settings-group": 1
@@ -1367,22 +1428,33 @@
     "ui-raw-button": 1
   },
   "server/src/components/settings/general/UserManagement.tsx": {
-    "ui-raw-button": 1
+    "ui-raw-button": 1,
+    "ui-settings-group": 1
   },
   "server/src/components/settings/migrations/ExportDetail.tsx": {
-    "ui-settings-group": 10
+    "ui-settings-group": 11
+  },
+  "server/src/components/settings/migrations/MigrationCarriedSummary.tsx": {
+    "ui-settings-group": 1
   },
   "server/src/components/settings/migrations/MigrationConfigurePanel.tsx": {
+    "ui-settings-group": 9
+  },
+  "server/src/components/settings/migrations/MigrationConnectForm.tsx": {
     "ui-settings-group": 1
   },
   "server/src/components/settings/migrations/MigrationJobDetail.tsx": {
-    "ui-raw-button": 1
+    "ui-raw-button": 1,
+    "ui-settings-group": 4
   },
   "server/src/components/settings/migrations/MigrationPreflightPanel.tsx": {
+    "ui-settings-group": 3
+  },
+  "server/src/components/settings/migrations/MigrationPreflightRecordsSection.tsx": {
     "ui-settings-group": 1
   },
   "server/src/components/settings/migrations/MigrationPullPanel.tsx": {
-    "ui-settings-group": 1
+    "ui-settings-group": 2
   },
   "server/src/components/settings/migrations/MigrationResultsPanel.tsx": {
     "ui-settings-group": 1
@@ -1395,6 +1467,9 @@
   },
   "server/src/components/settings/secrets/SecretDialog.tsx": {
     "ui-raw-button": 1
+  },
+  "server/src/components/settings/security/AdminSessionManagement.tsx": {
+    "ui-settings-group": 1
   },
   "server/src/components/settings/security/AdminWebhooksSetup.tsx": {
     "ui-raw-button": 3,

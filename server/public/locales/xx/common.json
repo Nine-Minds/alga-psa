@@ -2152,6 +2152,11 @@
     "removeFilter": "⟦Řḗḿȯṽḗ ƒīŀŧḗř: {{label}}⟧"
   },
   "listViews": {
+    "columnChooser": {
+      "title": "⟦Ƈȯŀŭḿƞş⟧",
+      "moveUp": "⟦Ḿȯṽḗ {{column}} ŭƥ⟧",
+      "moveDown": "⟦Ḿȯṽḗ {{column}} ḓȯẇƞ⟧"
+    },
     "defaultView": "⟦Ḓḗƒȧŭŀŧ ṽīḗẇ⟧",
     "unsavedChanges": "⟦Ŧħīş ṽīḗẇ ħȧş ŭƞşȧṽḗḓ ƈħȧƞɠḗş⟧",
     "searchPlaceholder": "⟦Şḗȧřƈħ ṽīḗẇş⟧",
