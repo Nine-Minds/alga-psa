@@ -58,6 +58,10 @@ export interface ExternalSystemDefinition {
   icon: string;
   /** `{realm}` and `{external_id}` placeholders. Absent requires a URL unless allowTextIdentity is set. */
   urlTemplate?: string;
+  /** Other addresses of the same records, recognised when reading the site from a URL; never rendered. */
+  alternateUrlTemplates?: readonly string[];
+  /** How many path segments a realm has, when fixed (`owner/repo` is 2). */
+  realmPathSegments?: number;
   /** Retained identities can remain useful after the source system is retired. */
   allowTextIdentity?: boolean;
   /** Human label for the realm field, e.g. 'Repository', 'Server'. */
@@ -74,6 +78,7 @@ export const BUILT_IN_EXTERNAL_SYSTEMS: readonly ExternalSystemDefinition[] = [
     label: 'Discord',
     icon: 'MessagesSquare',
     urlTemplate: 'https://discord.com/channels/{realm}/{external_id}',
+    realmPathSegments: 1,
     realmLabel: 'Server',
     originCategory: 'other',
   },
@@ -90,6 +95,9 @@ export const BUILT_IN_EXTERNAL_SYSTEMS: readonly ExternalSystemDefinition[] = [
     label: 'GitHub',
     icon: 'Github',
     urlTemplate: 'https://github.com/{realm}/issues/{external_id}',
+    // Issues and pull requests share one number sequence per repository.
+    alternateUrlTemplates: ['https://github.com/{realm}/pull/{external_id}'],
+    realmPathSegments: 2,
     realmLabel: 'Repository',
     originCategory: 'other',
   },

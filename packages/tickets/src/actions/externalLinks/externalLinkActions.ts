@@ -93,6 +93,8 @@ export interface ExternalSystemOption {
   labelKey?: string;
   icon: string;
   urlTemplate?: string;
+  alternateUrlTemplates?: readonly string[];
+  realmPathSegments?: number;
   allowTextIdentity?: boolean;
   realmLabel?: string;
   realmLabelKey?: string;
@@ -545,6 +547,8 @@ export const listExternalSystems = withAuth(
         labelKey: definition.labelKey,
         icon: definition.icon,
         urlTemplate: definition.urlTemplate,
+        alternateUrlTemplates: definition.alternateUrlTemplates,
+        realmPathSegments: definition.realmPathSegments,
         allowTextIdentity: definition.allowTextIdentity,
         realmLabel: definition.realmLabel,
         realmLabelKey: definition.realmLabelKey,

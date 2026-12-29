@@ -12,6 +12,7 @@ import {
   type ITenantExternalSystem,
 } from '@alga-psa/types';
 import {
+  externalRealmFromUrl,
   renderExternalLinkUrl,
   resolveExternalSystem,
   safeExternalUrl,
@@ -196,7 +197,8 @@ export interface ValidatedLinkTarget {
 
 /**
  * The pure rules every link target obeys, with no ticket/comment lookups: external id present, system
- * resolves, `url` is a safe http(s) URL, and the link has somewhere clickable to go. Used by
+ * resolves, `url` is a safe http(s) URL, and the link has somewhere clickable to go. A blank realm is
+ * read from the URL when the system's template recognises it; a supplied one is kept. Used by
  * `prepareExternalLink` (ticket links) and by ticket-template save validation.
  */
 export function validateLinkTarget(
@@ -224,7 +226,8 @@ export function validateLinkTarget(
     }
   }
 
-  const realm = input.realm?.trim() || null;
+  // The site is part of the record's identity, so a URL that names it fills a blank realm.
+  const realm = input.realm?.trim() || externalRealmFromUrl(definition, { external_id: externalId, url });
   assertLinkDestination(definition, { external_id: externalId, realm, url });
   return { definition, system: definition.key, external_id: externalId, realm, url };
 }

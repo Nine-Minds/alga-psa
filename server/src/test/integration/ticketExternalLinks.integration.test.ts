@@ -473,6 +473,25 @@ describe('ticket external system links', () => {
     expect(await updateExternalLink(takenSite.link_id, { relationship: 'mirror' })).toMatchObject({ code: 'duplicate_external_link' });
   });
 
+  it('T323: links entered by URL only are identified by the site the URL names', async () => {
+    const externalId = `url-${uuidv4()}`;
+    const [first, second, third] = [await insertTicket(db, fixture), await insertTicket(db, fixture), await insertTicket(db, fixture)];
+    const url = (repo: string, page = 'issues') => `https://github.com/acme/${repo}/${page}/${externalId}`;
+    const mirror = (ticket_id: string, link: { realm?: string; url?: string }) =>
+      addExternalLink({ ticket_id, system: 'github', external_id: externalId, relationship: 'mirror', ...link });
+
+    expect(expectActionSuccess(await mirror(first, { url: url('one') }))).toMatchObject({ realm: 'acme/one', url: url('one') });
+    expect(expectActionSuccess(await mirror(second, { url: url('two') }))).toMatchObject({ realm: 'acme/two' });
+
+    // The same record, whichever way each of the two links was entered.
+    expectActionSuccess(await mirror(third, { realm: 'acme/three' }));
+    expect(await mirror(first, { url: url('three', 'pull') })).toMatchObject({ code: 'duplicate_external_link' });
+    expect(await mirror(third, { realm: 'acme/one' })).toMatchObject({ code: 'duplicate_external_link' });
+    await expect(db.transaction((trx) => persistExternalLinksForCreate(trx, fixture.tenantId, third,
+      [{ system: 'github', external_id: externalId, url: url('two'), relationship: 'mirror' }],
+      { type: 'user', userId: fixture.userId }))).rejects.toMatchObject({ code: 'duplicate_external_link' });
+  });
+
   it('T321: lookup takes the site, and reports an ambiguity instead of guessing without it', async () => {
     const externalId = `lookup-${uuidv4()}`;
     const [first, second, third] = [await insertTicket(db, fixture), await insertTicket(db, fixture), await insertTicket(db, fixture)];

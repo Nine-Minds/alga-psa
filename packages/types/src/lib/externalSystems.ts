@@ -92,6 +92,59 @@ export function renderExternalLinkUrl(
   return safeExternalUrl(href);
 }
 
+/**
+ * The reverse of `renderExternalLinkUrl`: the site a record's URL names, or null. Null unless the URL
+ * matches one of the system's templates and carries exactly this external id, so it never guesses.
+ */
+export function externalRealmFromUrl(
+  definition: ExternalSystemDefinition | null,
+  link: Pick<IExternalEntityLink, 'external_id' | 'url'>,
+): string | null {
+  const externalId = link.external_id.trim();
+  const address = comparableAddress(safeExternalUrl(link.url));
+  if (!definition?.urlTemplate || !externalId || !address) return null;
+  for (const template of [definition.urlTemplate, ...(definition.alternateUrlTemplates ?? [])]) {
+    const realm = realmPattern(template, externalId)?.exec(address)?.[1].trim();
+    if (!realm) continue;
+    const segments = realm.split('/');
+    if (segments.some((segment) => !segment.trim())) continue;
+    if (definition.realmPathSegments && segments.length !== definition.realmPathSegments) continue;
+    return realm;
+  }
+  return null;
+}
+
+/** Lowercase and alphanumeric, so URL parsing leaves them as they are even in the host. */
+const REALM_TOKEN = 'x0realm0x';
+const EXTERNAL_ID_TOKEN = 'x0externalid0x';
+
+function realmPattern(template: string, externalId: string): RegExp | null {
+  const address = comparableAddress(
+    template.replaceAll('{realm}', REALM_TOKEN).replaceAll('{external_id}', EXTERNAL_ID_TOKEN),
+  );
+  if (!address?.includes(REALM_TOKEN) || !address.includes(EXTERNAL_ID_TOKEN)) return null;
+  const [before, ...after] = address.split(REALM_TOKEN);
+  const literal = (text: string) => escapeRegExp(text.replaceAll(EXTERNAL_ID_TOKEN, () => externalId));
+  // A realm may span segments (`owner/repo`) only where it fills whole ones, not inside `{realm}.slack.com`.
+  const fillsSegments = before.endsWith('/') && (after[0] === '' || after[0].startsWith('/'));
+  return new RegExp(`^${literal(before)}(${fillsSegments ? '.+' : '[^/]+'})${after.map(literal).join('\\1')}$`);
+}
+
+/** Scheme, host and decoded path; the query, hash and trailing slashes do not identify a record. */
+function comparableAddress(value: string | null): string | null {
+  if (!value) return null;
+  try {
+    const url = new URL(value);
+    return `${url.protocol}//${url.host}${decodeURIComponent(url.pathname).replace(/\/+$/, '')}`;
+  } catch {
+    return null;
+  }
+}
+
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 /** An external record as shown to people: the site is part of its identity, so it is shown when known. */
 export function externalRecordReference(link: Pick<IExternalEntityLink, 'external_id' | 'realm'>): string {
   return link.realm ? `${link.realm}/${link.external_id}` : link.external_id;
