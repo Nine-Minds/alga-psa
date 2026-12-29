@@ -23,7 +23,7 @@
   "lastDays": "Afgelopen {{days}} dagen",
   "mine": "Alleen tickets die aan mij zijn toegewezen",
   "share": "Delen met mijn organisatie",
-  "sharing": "Iedereen ziet gegevens volgens de eigen rechten. Alleen jij kunt deze indeling wijzigen.",
+  "sharing": "Iedereen ziet gegevens volgens de eigen rechten. Alleen u kunt deze indeling wijzigen.",
   "shared": "Gedeeld",
   "private": "Privé",
   "updated": "Bijgewerkt om {{time}}",
@@ -40,6 +40,6 @@
   "late": "Verlopen",
   "noBoard": "Geen bord",
   "empty": "Geen overeenkomende gegevens.",
-  "noAccess": "Je hebt geen beschikbare widgets in deze weergave.",
+  "noAccess": "U hebt geen beschikbare widgets in deze weergave.",
   "error": "Het verzoek is mislukt. Probeer het opnieuw."
 }

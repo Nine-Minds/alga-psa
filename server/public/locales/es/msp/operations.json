@@ -23,12 +23,12 @@
   "lastDays": "Últimos {{days}} días",
   "mine": "Solo tickets asignados a mí",
   "share": "Compartir con mi organización",
-  "sharing": "Cada persona ve los datos según sus permisos. Solo tú puedes cambiar este diseño.",
+  "sharing": "Cada persona ve los datos según sus permisos. Solo usted puede cambiar este diseño.",
   "shared": "Compartida",
   "private": "Privada",
   "updated": "Actualización a las {{time}}",
   "add": "Añadir widget",
-  "instructions": "Arrastra para mover. Para cambiar el tamaño, arrastra una esquina o usa las flechas del teclado en ella.",
+  "instructions": "Arrastre para mover. Para cambiar el tamaño, arrastre una esquina o use las flechas del teclado en ella.",
   "move": "Mover {{name}}",
   "resize": "Cambiar tamaño de {{name}} ({{width}} × {{height}})",
   "remove": "Quitar {{name}}",
@@ -40,6 +40,6 @@
   "late": "Vencido",
   "noBoard": "Sin tablero",
   "empty": "No hay registros coincidentes.",
-  "noAccess": "No tienes widgets disponibles en esta vista.",
-  "error": "No se pudo completar la solicitud. Inténtalo de nuevo."
+  "noAccess": "No tiene widgets disponibles en esta vista.",
+  "error": "No se pudo completar la solicitud. Inténtelo de nuevo."
 }

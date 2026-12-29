@@ -1,11 +1,11 @@
 {
   "widget": {
-    "open": "Oop kaartjies",
-    "closed": "Geslote kaartjies",
+    "open": "Oop ondersteuningskaartjies",
+    "closed": "Geslote ondersteuningskaartjies",
     "hours": "My aangetekende ure",
     "payments": "Netto betalings",
-    "queue": "Oop kaartjies om na te gaan",
-    "boards": "Oop kaartjies per bord",
+    "queue": "Oop ondersteuningskaartjies om na te gaan",
+    "boards": "Oop ondersteuningskaartjies per bord",
     "pipeline": "Oop geleenthede per fase"
   },
   "stage": {
@@ -21,9 +21,9 @@
   "period": "Tydperk",
   "lastDay": "Laaste 24 uur",
   "lastDays": "Laaste {{days}} dae",
-  "mine": "Slegs kaartjies wat aan my toegewys is",
+  "mine": "Slegs ondersteuningskaartjies wat aan my toegewys is",
   "share": "Deel met my organisasie",
-  "sharing": "Elke persoon sien data volgens hul eie toestemmings. Net jy kan hierdie uitleg verander.",
+  "sharing": "Elke persoon sien data volgens hul eie toestemmings. Net u kan hierdie uitleg verander.",
   "shared": "Gedeel",
   "private": "Privaat",
   "updated": "Bygewerk om {{time}}",
@@ -32,7 +32,7 @@
   "move": "Skuif {{name}}",
   "resize": "Verander grootte van {{name}} ({{width}} × {{height}})",
   "remove": "Verwyder {{name}}",
-  "onSave": "Data laai wanneer jy stoor.",
+  "onSave": "Data laai wanneer u stoor.",
   "deleteTitle": "Vee aansig uit?",
   "deleteMessage": "Vee “{{name}}” uit vir almal wat dit gebruik?",
   "overdue": "{{total}} agterstallig",
@@ -40,6 +40,6 @@
   "late": "Agterstallig",
   "noBoard": "Geen bord nie",
   "empty": "Geen passende rekords nie.",
-  "noAccess": "Jy het geen beskikbare legstukke in hierdie aansig nie.",
+  "noAccess": "U het geen beskikbare legstukke in hierdie aansig nie.",
   "error": "Die versoek kon nie voltooi word nie. Probeer weer."
 }
