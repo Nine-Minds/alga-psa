@@ -7,7 +7,8 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
 import { ContactPicker } from '@alga-psa/ui/components/ContactPicker';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
-import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useQuickAddClient } from '@alga-psa/ui/context';
 import { getAllContacts } from '@alga-psa/clients/actions';
@@ -466,14 +467,14 @@ export default function UniFiIntegrationSettings({ onConnectionChange }: { onCon
               defaultValue: 'How long a device must be continuously offline before an alert is raised. Use 0 to alert immediately.',
             })}
           >
-            <Input
+            <NumericInput
               id="unifi-grace-minutes"
-              type="number"
+              disabled={isSavingAlerting}
+              maxDecimals={0}
               min={0}
               max={1440}
-              value={graceMinutes}
-              onChange={(e) => setGraceMinutes(e.target.value)}
-              disabled={isSavingAlerting}
+              value={textToNumber(graceMinutes)}
+              onChange={(value) => setGraceMinutes(numberToText(value))}
             />
           </SettingsField>
           <p className="text-sm text-muted-foreground">

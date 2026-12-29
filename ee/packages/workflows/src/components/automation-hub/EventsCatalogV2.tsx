@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Card } from '@alga-psa/ui/components/Card';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { DateTimePicker } from '@alga-psa/ui/components/DateTimePicker';
@@ -780,16 +781,20 @@ const SchemaForm: React.FC<{
     return (
       <div className="rounded border border-gray-200 bg-white p-3 space-y-1">
         {commonHeader}
-        <Input
-          id={`simulate-form-${fieldPath}`}
-          type={isNumeric ? 'number' : 'text'}
-          value={currentValue == null ? '' : String(currentValue)}
-          onChange={(e) => {
-            const raw = e.target.value;
-            const parsed = raw === '' ? null : (isNumeric ? Number(raw) : raw);
-            onChange(setDeepValue(value, path, parsed) as Record<string, unknown>);
-          }}
-        />
+        {isNumeric ? (
+          <NumericInput
+            id={`simulate-form-${fieldPath}`}
+            maxDecimals={type === 'integer' ? 0 : 20}
+            value={currentValue == null ? undefined : Number(currentValue)}
+            onChange={(next) => onChange(setDeepValue(value, path, next ?? null) as Record<string, unknown>)}
+          />
+        ) : (
+          <Input
+            id={`simulate-form-${fieldPath}`}
+            value={currentValue == null ? '' : String(currentValue)}
+            onChange={(e) => onChange(setDeepValue(value, path, e.target.value === '' ? null : e.target.value) as Record<string, unknown>)}
+          />
+        )}
         {resolved.description && <div className="text-[11px] text-gray-500">{resolved.description}</div>}
         {fieldErrors.map((err) => (
           <div key={`${fieldPath}-${err.message}`} className="text-xs text-destructive">{err.message}</div>

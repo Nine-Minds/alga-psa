@@ -30,8 +30,7 @@
     "ui-raw-button": 5
   },
   "ee/packages/workflows/src/components/automation-hub/WorkflowScheduleDialog.tsx": {
-    "ui-raw-button": 1,
-    "ui-raw-number-field": 1
+    "ui-raw-button": 1
   },
   "ee/packages/workflows/src/components/workflow/ConditionalFormExample.tsx": {
     "ui-page-heading": 1
@@ -49,8 +48,7 @@
     "ui-page-heading": 1
   },
   "ee/server/src/components/ImapProviderForm.tsx": {
-    "ui-raw-button": 2,
-    "ui-raw-number-field": 1
+    "ui-raw-button": 2
   },
   "ee/server/src/components/assets/AssetPatchStatusSection.tsx": {
     "ui-raw-button": 1
@@ -62,15 +60,13 @@
     "ui-list-spacing": 20
   },
   "ee/server/src/components/billing/simulator/AssumptionsPanel.tsx": {
-    "ui-raw-button": 1,
-    "ui-raw-number-field": 4
+    "ui-raw-button": 1
   },
   "ee/server/src/components/billing/simulator/ContractSimulatorWorkspace.tsx": {
     "ui-raw-button": 1
   },
   "ee/server/src/components/billing/simulator/ScenarioPanel.tsx": {
-    "ui-raw-button": 13,
-    "ui-raw-number-field": 32
+    "ui-raw-button": 13
   },
   "ee/server/src/components/billing/simulator/SimulatedInvoiceDetail.tsx": {
     "ui-raw-button": 1
@@ -93,9 +89,6 @@
   },
   "ee/server/src/components/credentials/CredentialAuditScreen.tsx": {
     "ui-list-spacing": 4
-  },
-  "ee/server/src/components/credentials/CredentialFormDialog.tsx": {
-    "ui-raw-number-field": 2
   },
   "ee/server/src/components/credentials/CredentialsScreen.tsx": {
     "ui-list-spacing": 15
@@ -149,42 +142,25 @@
     "ui-raw-button": 5
   },
   "ee/server/src/components/licensing/LicensePurchaseForm.tsx": {
-    "ui-raw-button": 1,
-    "ui-raw-number-field": 2
-  },
-  "ee/server/src/components/licensing/ReduceLicensesModal.tsx": {
-    "ui-raw-number-field": 2
-  },
-  "ee/server/src/components/marketplace/ContractItemMarketplacePanel.tsx": {
-    "ui-raw-number-field": 1
-  },
-  "ee/server/src/components/marketplace/MarketplacePricingPoliciesPanel.tsx": {
-    "ui-raw-number-field": 1
+    "ui-raw-button": 1
   },
   "ee/server/src/components/message/Message.tsx": {
     "ui-raw-button": 2
-  },
-  "ee/server/src/components/service-principals/ServicePrincipalDialog.tsx": {
-    "ui-raw-number-field": 2
   },
   "ee/server/src/components/settings/account/AccountManagement.tsx": {
     "ui-settings-group": 14
   },
   "ee/server/src/components/settings/account/AiUsageSection.tsx": {
-    "ui-raw-number-field": 1,
     "ui-settings-group": 1
   },
   "ee/server/src/components/settings/billing/PaymentSettings.tsx": {
-    "ui-raw-number-field": 2,
     "ui-settings-group": 6
   },
   "ee/server/src/components/settings/billing/PaymentSettingsConfig.tsx": {
-    "ui-raw-number-field": 2,
     "ui-settings-group": 1
   },
   "ee/server/src/components/settings/email/ManagedEmailSettings.tsx": {
     "ui-raw-button": 1,
-    "ui-raw-number-field": 2,
     "ui-settings-group": 1
   },
   "ee/server/src/components/settings/extensions/ExtensionDetails.tsx": {
@@ -197,9 +173,6 @@
   "ee/server/src/components/settings/extensions/ExtensionPermissions.tsx": {
     "ui-settings-group": 1
   },
-  "ee/server/src/components/settings/extensions/ExtensionSettings.tsx": {
-    "ui-raw-number-field": 2
-  },
   "ee/server/src/components/settings/extensions/ExtensionsSimple.tsx": {
     "ui-raw-button": 1,
     "ui-settings-group": 3
@@ -207,20 +180,11 @@
   "ee/server/src/components/settings/extensions/InstallExtensionSimple.tsx": {
     "ui-settings-group": 1
   },
-  "ee/server/src/components/settings/integrations/Action1IntegrationSettings.tsx": {
-    "ui-raw-number-field": 2
-  },
   "ee/server/src/components/settings/integrations/EntraReconciliationQueue.tsx": {
     "ui-settings-group": 4
   },
-  "ee/server/src/components/settings/integrations/HuntressIntegrationSettings.tsx": {
-    "ui-raw-number-field": 1
-  },
   "ee/server/src/components/settings/integrations/NinjaOneIntegrationSettings.tsx": {
     "ui-settings-group": 1
-  },
-  "ee/server/src/components/settings/integrations/UniFiIntegrationSettings.tsx": {
-    "ui-raw-number-field": 1
   },
   "ee/server/src/components/settings/integrations/entra/FieldSyncRules.tsx": {
     "ui-raw-button": 1
@@ -242,33 +206,20 @@
   "ee/server/src/components/workflow-designer/ActionSchemaReference.tsx": {
     "ui-raw-button": 7
   },
-  "ee/server/src/components/workflow-designer/DateTriggerStatusAgeFields.tsx": {
-    "ui-raw-number-field": 2
-  },
   "ee/server/src/components/workflow-designer/WorkflowActionInputFixedPicker.tsx": {
     "ui-raw-button": 2
   },
   "ee/server/src/components/workflow-designer/WorkflowComposeTextSection.tsx": {
     "ui-raw-button": 4
   },
-  "ee/server/src/components/workflow-designer/WorkflowConditionBuilder.tsx": {
-    "ui-raw-number-field": 1
-  },
-  "ee/server/src/components/workflow-designer/WorkflowDeadLetterQueue.tsx": {
-    "ui-raw-number-field": 1
-  },
   "ee/server/src/components/workflow-designer/WorkflowDesigner.tsx": {
-    "ui-raw-button": 10,
-    "ui-raw-number-field": 20
+    "ui-raw-button": 10
   },
   "ee/server/src/components/workflow-designer/WorkflowRecipientEditors.tsx": {
     "ui-raw-button": 1
   },
   "ee/server/src/components/workflow-designer/WorkflowRunDialog.tsx": {
     "ui-raw-button": 4
-  },
-  "ee/server/src/components/workflow-designer/WorkflowRunList.tsx": {
-    "ui-raw-number-field": 1
   },
   "ee/server/src/components/workflow-designer/expression-editor/ExpressionEditor.tsx": {
     "ui-raw-button": 1
@@ -278,8 +229,7 @@
   },
   "ee/server/src/components/workflow-designer/mapping/InputMappingEditor.tsx": {
     "ui-back-nav": 1,
-    "ui-raw-button": 5,
-    "ui-raw-number-field": 2
+    "ui-raw-button": 5
   },
   "ee/server/src/components/workflow-designer/mapping/MappingEditorSkeleton.tsx": {
     "ui-raw-button": 1

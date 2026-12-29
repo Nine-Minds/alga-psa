@@ -3,6 +3,7 @@
 import React, { useState, useMemo, useCallback, useEffect } from 'react';
 import { ChevronRight, ChevronDown, Plus, Trash2, AlertTriangle, Wand2, Sparkles, RotateCcw, Expand } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { Card } from '@alga-psa/ui/components/Card';
@@ -1540,16 +1541,12 @@ const LiteralValueEditor: React.FC<{
   // Handle number/integer
   if (fieldType === 'number' || fieldType === 'integer') {
     return wrapNullableEditor(
-      <Input
+      <NumericInput
         id={`${idPrefix}-literal-num`}
-        type="number"
-        value={typeof value === 'number' ? value : Number(value ?? 0)}
-        onChange={(e) => {
-          const parsed = Number(e.target.value);
-          if (Number.isNaN(parsed)) return;
-          onChange(parsed);
-        }}
         disabled={disabled}
+        maxDecimals={fieldType === 'integer' ? 0 : 20}
+        value={typeof value === 'number' ? value : Number(value ?? 0)}
+        onChange={(next) => onChange(next ?? 0)}
       />
     );
   }

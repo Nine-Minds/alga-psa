@@ -14,7 +14,8 @@ import {
 import { ShareActionsMenu, type ShareAction } from '@alga-psa/ui/components/ShareActionsMenu';
 import { PrintableTable } from '@alga-psa/ui/components/PrintableTable';
 import { Card } from '@alga-psa/ui/components/Card';
-import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { Label } from '@alga-psa/ui/components/Label';
@@ -783,18 +784,14 @@ const WorkflowRunList: React.FC<WorkflowRunListProps> = ({
               value={filters.workflowId}
               onValueChange={(value) => setFilters((prev) => ({ ...prev, workflowId: value }))}
             />
-            <Input
+            <NumericInput
               id="workflow-runs-version"
               label={t('runList.filters.versionLabel', { defaultValue: 'Workflow version' })}
-              type="number"
-              value={filters.workflowVersion}
-              onChange={(event) => setFilters((prev) => ({ ...prev, workflowVersion: event.target.value }))}
-              onWheel={(event) => {
-                if (document.activeElement === event.currentTarget) {
-                  event.currentTarget.blur();
-                }
-              }}
               placeholder={t('runList.filters.versionPlaceholder', { defaultValue: 'Any version' })}
+              maxDecimals={0}
+              min={1}
+              value={textToNumber(filters.workflowVersion)}
+              onChange={(value) => setFilters((prev) => ({ ...prev, workflowVersion: numberToText(value) }))}
             />
             <div>
               <Label className="block mb-1" htmlFor="workflow-runs-from">{t('runList.filters.fromLabel', { defaultValue: 'From' })}</Label>

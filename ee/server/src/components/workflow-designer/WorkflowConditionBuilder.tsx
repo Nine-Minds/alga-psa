@@ -5,6 +5,7 @@ import { Plus, Trash2 } from 'lucide-react';
 
 import { Button } from '@alga-psa/ui/components/Button';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import ViewSwitcher from '@alga-psa/ui/components/ViewSwitcher';
@@ -343,17 +344,12 @@ const ConditionValueInput: React.FC<{
 
   if (field?.type === 'number') {
     return (
-      <Input
+      <NumericInput
         id={`${idPrefix}-number`}
-        type="number"
-        value={typeof value === 'number' ? String(value) : ''}
-        onChange={(event) => {
-          const raw = event.target.value;
-          const parsed = Number(raw);
-          onChange(raw.trim() === '' || !Number.isFinite(parsed) ? '' : parsed);
-        }}
-        placeholder={t('designer.conditionBuilder.numberPlaceholder', { defaultValue: 'Number' })}
         disabled={disabled}
+        maxDecimals={20}
+        value={typeof value === 'number' ? value : undefined}
+        onChange={(next) => onChange(next ?? '')}
       />
     );
   }
