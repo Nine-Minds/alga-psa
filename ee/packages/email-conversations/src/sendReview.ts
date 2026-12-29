@@ -123,9 +123,7 @@ async function resolveChannel(trx: Knex.Transaction, tenant: string, conversatio
   const channel = await tenantDb(trx, tenant).table(CHANNELS).where({ conversation_id: conversationId })
     .forShare().first('mailbox_id', 'subject');
   if (!channel) throw new EmailConversationError('EMAIL_MAILBOX_UNAVAILABLE');
-  const { requireReplyCapableMailbox } = await import('./mailbox');
-  const sender = await requireReplyCapableMailbox(trx, tenant, channel.mailbox_id, 'configuration');
-  return { mailboxId: channel.mailbox_id as string, ...sender, subject: channel.subject as string };
+  return { mailboxId: channel.mailbox_id as string, subject: channel.subject as string };
 }
 
 function fileIdsOf(draft: ConversationDraftPayload) {
@@ -160,7 +158,8 @@ const fileOwner = (conversationId: string) => ({
 
 async function resolveEnvelope(
   trx: Knex.Transaction, actor: ConversationActor, conversationId: string,
-  channel: Awaited<ReturnType<typeof resolveChannel>>, draft: ConversationDraftPayload, storage: ConversationFileStorage,
+  channel: Pick<EmailConversationEnvelope, 'mailboxId' | 'transport' | 'microsoftProviderId' | 'from' | 'subject'>,
+  draft: ConversationDraftPayload, storage: ConversationFileStorage,
 ): Promise<EmailConversationEnvelope> {
   const parsed = recipients.safeParse(draft.extensionFields[EMAIL_RECIPIENTS_DRAFT_FIELD]);
   if (!parsed.success || Object.keys(draft.extensionFields).some((name) => name !== EMAIL_RECIPIENTS_DRAFT_FIELD)) {
@@ -195,12 +194,15 @@ export async function prepareEmailConversationSend(
   const { conversationId, revision } = prepareInput.parse(input);
   const actor = await sendActor(actorInput);
   const operationId = randomUUID();
+  const { resolveMailboxSender, validateMailboxReadiness } = await import('./mailbox');
 
   // The file engine reserves and uploads copies outside the message transaction. Establish
   // authority before staging, then reacquire it and read the named revision before recording review.
   const fileIds = await withTransaction(db, async (trx) => {
     const owner = await lockDestination(trx, actor, conversationId);
-    await resolveChannel(trx, actor.tenant, conversationId);
+    const channel = await resolveChannel(trx, actor.tenant, conversationId);
+    const sender = await resolveMailboxSender(trx, actor.tenant, channel.mailboxId);
+    await validateMailboxReadiness(trx, actor.tenant, sender, 'configuration');
     const { payload } = await lockConversationDraftRevision(trx, actor, owner, conversationId, revision);
     return fileIdsOf(payload);
   });
@@ -211,8 +213,10 @@ export async function prepareEmailConversationSend(
   return withTransaction(db, async (trx) => {
     const owner = await lockDestination(trx, actor, conversationId);
     const channel = await resolveChannel(trx, actor.tenant, conversationId);
+    const sender = await resolveMailboxSender(trx, actor.tenant, channel.mailboxId);
+    const mailbox = await validateMailboxReadiness(trx, actor.tenant, sender, 'configuration');
     const { payload } = await lockConversationDraftRevision(trx, actor, owner, conversationId, revision);
-    const envelope = await resolveEnvelope(trx, actor, conversationId, channel, payload, storage);
+    const envelope = await resolveEnvelope(trx, actor, conversationId, { ...channel, ...mailbox }, payload, storage);
     const stagedFiles = staged?.manifest ?? [];
     if (envelope.files.length !== stagedFiles.length || envelope.files.some((file, index) => {
       const stagedFile = stagedFiles[index];
@@ -258,7 +262,6 @@ export async function confirmEmailConversationSend(
     // publication receipt and copies. Replay has the same authority checks before it returns.
     const current = await operation().where({ conversation_id: conversationId }).forUpdate().first();
     if (!current) throw new ConversationError('CONVERSATION_NOT_FOUND');
-    const channel = await resolveChannel(trx, actor.tenant, conversationId);
     await requireStaff(trx, actor, owner, conversationId);
     if (current.envelope_hash !== envelopeHash || (revision !== undefined && current.draft_revision !== revision)) {
       throw new ConversationError('CONVERSATION_OPERATION_CONFLICT');
@@ -273,11 +276,19 @@ export async function confirmEmailConversationSend(
       await operation().update({ state: 'superseded', updated_at: new Date() });
       return { status: 'new_review_required' } as const;
     };
+    const { resolveMailboxSender, validateMailboxReadiness } = await import('./mailbox');
+    const channel = await resolveChannel(trx, actor.tenant, conversationId);
+    const sender = await resolveMailboxSender(trx, actor.tenant, channel.mailboxId);
+    const reviewed = current.reviewed_envelope;
+    if (channel.mailboxId !== reviewed.mailboxId || sender.from.email !== reviewed.from.email ||
+        sender.from.name !== reviewed.from.name) return supersede();
+
+    const mailbox = await validateMailboxReadiness(trx, actor.tenant, sender, 'configuration');
     let draft: Awaited<ReturnType<typeof lockConversationDraftRevision>>;
     let publication: ConversationMessagePublication;
     try {
       draft = await lockConversationDraftRevision(trx, actor, owner, conversationId, current.draft_revision);
-      const envelope = await resolveEnvelope(trx, actor, conversationId, channel, draft.payload, storage);
+      const envelope = await resolveEnvelope(trx, actor, conversationId, { ...channel, ...mailbox }, draft.payload, storage);
       if (hashEmailConversationEnvelope(envelope) !== envelopeHash ||
           hashEmailConversationEnvelope(current.reviewed_envelope) !== envelopeHash) return supersede();
 

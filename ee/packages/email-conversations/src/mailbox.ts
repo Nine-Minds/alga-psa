@@ -19,21 +19,14 @@ interface ReceivingProvider {
   inbound_paused_at: Date | null;
 }
 
-export async function requireReplyCapableMailbox(
-  trx: Knex.Transaction, tenant: string, mailboxId: string, check: 'connection' | 'configuration' = 'connection',
-) {
+export async function resolveMailboxSender(trx: Knex.Transaction, tenant: string, mailboxId: string) {
   const db = tenantDb(trx, tenant);
   const mailbox = await db.table('email_sender_addresses').where({ sender_id: mailboxId }).forShare().first();
   if (!mailbox) throw new EmailConversationError('EMAIL_MAILBOX_UNAVAILABLE');
 
   const settings = await TenantEmailService.getTenantEmailSettings(tenant, trx);
-  const transport = settings?.providerConfigs.find((config) => config.isEnabled);
-  const transportType = settings?.emailProvider?.toLowerCase();
   const address = mailboxAddress.safeParse(mailbox.email_address);
-  if (!settings || !transport || transport.providerType !== transportType || !address.success ||
-      !['smtp', 'resend', 'microsoft'].includes(transport.providerType)) {
-    throw new EmailConversationError('EMAIL_MAILBOX_CANNOT_SEND');
-  }
+  if (!settings || !address.success) throw new EmailConversationError('EMAIL_MAILBOX_CANNOT_SEND');
 
   let sender: ReturnType<typeof TenantEmailService.resolveOutboundSender>;
   try {
@@ -43,22 +36,34 @@ export async function requireReplyCapableMailbox(
   } catch {
     throw new EmailConversationError('EMAIL_MAILBOX_CANNOT_SEND');
   }
-  const { from, microsoftProviderId } = sender;
-  if ((from.name && /[\r\n\0\p{Surrogate}]/u.test(from.name)) ||
+  return { settings, address: address.data, from: sender.from, microsoftProviderId: sender.microsoftProviderId };
+}
+
+export async function validateMailboxReadiness(
+  trx: Knex.Transaction, tenant: string, sender: Awaited<ReturnType<typeof resolveMailboxSender>>,
+  check: 'connection' | 'configuration',
+) {
+  const { settings, address, from, microsoftProviderId } = sender;
+  const transport = settings.providerConfigs.find((config) => config.isEnabled);
+  const transportType = settings.emailProvider?.toLowerCase();
+  if (!transport || transport.providerType !== transportType ||
+      !['smtp', 'resend', 'microsoft'].includes(transport.providerType) ||
+      (from.name && /[\r\n\0\p{Surrogate}]/u.test(from.name)) ||
       (transportType === 'microsoft' && !microsoftProviderId)) {
     throw new EmailConversationError('EMAIL_MAILBOX_CANNOT_SEND');
   }
 
+  const db = tenantDb(trx, tenant);
   const receivers = db.table<ReceivingProvider>('email_providers')
     .where({ is_active: true, status: 'connected' })
     .whereNull('inbound_paused_at').forShare();
   const receiver = await (microsoftProviderId
     ? receivers.where({ id: microsoftProviderId, provider_type: 'microsoft' })
     : receivers.whereIn('provider_type', Object.keys(receiverConfigTables))
-      .whereRaw('lower(btrim(??)) = ?', ['mailbox', address.data]))
+      .whereRaw('lower(btrim(??)) = ?', ['mailbox', address]))
     .first('id', 'mailbox', 'provider_type');
   if (!receiver) throw new EmailConversationError('EMAIL_MAILBOX_CANNOT_RECEIVE');
-  if (receiver.mailbox.trim().toLowerCase() !== address.data) {
+  if (receiver.mailbox.trim().toLowerCase() !== address) {
     throw new EmailConversationError('EMAIL_MAILBOX_RECEIVE_ADDRESS_MISMATCH');
   }
 
@@ -71,7 +76,7 @@ export async function requireReplyCapableMailbox(
 
   if (transportType === 'resend') {
     const domain = await db.table('email_domains')
-      .where({ domain_name: address.data.split('@')[1], status: 'verified' }).forShare().first('domain_name');
+      .where({ domain_name: address.split('@')[1], status: 'verified' }).forShare().first('domain_name');
     if (!domain) throw new EmailConversationError('EMAIL_MAILBOX_CANNOT_SEND');
   }
 
@@ -100,4 +105,9 @@ export async function requireReplyCapableMailbox(
     throw new EmailConversationError('EMAIL_MAILBOX_CANNOT_RECEIVE');
   }
   return { from, transport: transport.providerType, microsoftProviderId: microsoftProviderId ?? null };
+}
+
+export async function requireReplyCapableMailbox(trx: Knex.Transaction, tenant: string, mailboxId: string) {
+  const sender = await resolveMailboxSender(trx, tenant, mailboxId);
+  return validateMailboxReadiness(trx, tenant, sender, 'connection');
 }
