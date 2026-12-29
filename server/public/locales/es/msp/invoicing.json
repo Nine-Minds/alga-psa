@@ -51,7 +51,6 @@
       "selectAllExplanation": "Seleccione grupos principales o filas individuales para controlar la generación de facturas.",
       "filterPlaceholder": "Filtrar filas listas para facturar",
       "dateRange": "ventana de factura",
-      "search": "Buscar",
       "groupedPreviewUnavailable": "La vista previa admite selecciones agrupadas; la opción \"Generar desde vista previa\" directa sigue siendo de selección única.",
       "selectionHintCombined": "1 factura si el padre lo selecciona",
       "selectionHintSeparate": "Seleccionar elementos individualmente",
@@ -359,12 +358,10 @@
       "notYetDue": "Aún no vence"
     },
     "filters": {
-      "title": "Filtros",
       "windowOpen": "Ventana abierta",
       "charge": "Cargo",
       "currency": "Moneda",
       "any": "Cualquiera",
-      "clear": "Limpiar",
       "countSummary": "{{groups}} grupo(s) · {{obligations}} cargo(s)"
     },
     "lateTime": {
@@ -867,7 +864,6 @@
     "description": "Los cronogramas de facturación del cliente definen ventanas de facturación para líneas recurrentes que facturan en el cronograma de facturación del cliente. Las líneas de aniversario de contrato pueden seguir su propia cadencia y no se muestran aquí.",
     "searchPlaceholder": "Buscar clientes...",
     "dateRange": "Intervalo de fechas del ciclo de facturación",
-    "search": "Buscar",
     "loading": "Cargando ciclos de facturación",
     "errors": {
       "loadFailed": "No se pudieron recuperar los datos. Inténtelo de nuevo más tarde."

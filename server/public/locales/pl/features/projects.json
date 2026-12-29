@@ -196,15 +196,11 @@
   },
   "projectDetail": {
     "permissionDenied": "Nie masz uprawnień do wyświetlania tego projektu.",
-    "allAgents": "Wszyscy agenci",
-    "primaryAssigneeOnly": "Wyświetlaj tylko zadania, w przypadku których wybrany agent jest głównym przypisanym",
     "taskType": "Typ zadania",
     "priority": "Priorytet",
     "searchTasksPlaceholder": "Wyszukaj zadania...",
     "caseSensitive": "Wielkość liter ma znaczenie",
     "wholeWord": "Całe słowo",
-    "wholeWordShort": "Wyraz",
-    "clearSearch": "Wyczyść wyszukiwanie",
     "spacing": {
       "compact": "Kompaktowo",
       "spacious": "Przestronnie",
@@ -244,7 +240,6 @@
     "taskNotFound": "Nie znaleziono zadania",
     "taskPhaseNotFound": "Nie znaleziono fazy zadania",
     "allTypes": "Wszystkie typy",
-    "primaryShort": "Główny",
     "deletePhaseTitle": "Usuń fazę",
     "deletePhaseMessage": "Na pewno usunąć fazę „{{phaseName}}\"? Spowoduje to również usunięcie wszystkich zadań i ich list kontrolnych w tej fazie.",
     "deleteTaskTitle": "Usuń zadanie",
@@ -922,9 +917,7 @@
   },
   "filters": {
     "deadline": {
-      "placeholder": "Filtruj według terminu",
       "filterTypeLabel": "Typ filtra",
-      "selectFilterType": "Wybierz typ filtra",
       "before": "Przed",
       "after": "Po",
       "on": "W dniu",
@@ -933,7 +926,6 @@
       "startDate": "Data rozpoczęcia",
       "endDate": "Data zakończenia",
       "clear": "Wyczyść",
-      "apply": "Zastosuj filtr",
       "beforeDate": "Przed {{date}}",
       "afterDate": "Po {{date}}",
       "onDate": "W dniu {{date}}",
@@ -1117,7 +1109,6 @@
     "list": {
       "title": "Szablony projektów",
       "searchPlaceholder": "Wyszukaj szablony...",
-      "categoryPlaceholder": "Filtruj według kategorii",
       "loading": "Ładowanie...",
       "loadFailed": "Nie udało się załadować szablonów",
       "deletedSuccess": "Szablon został pomyślnie usunięty",

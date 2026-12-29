@@ -1269,7 +1269,6 @@
       "required": "Verplicht"
     },
     "search": {
-      "ariaLabel": "Klantcontracten zoeken",
       "placeholder": "Zoeken op klant of contract..."
     },
     "tabs": {
@@ -1308,7 +1307,6 @@
       },
       "description": "Contracten met verlengingsbeslissingen die binnen het geselecteerde venster moeten worden genomen.",
       "empty": "Geen aankomende verlengingen voor het geselecteerde venster.",
-      "filterAriaLabel": "Aankomende verlengingen filteren",
       "filterPlaceholder": "Aankomende verlengingen filteren...",
       "openEnded": "onbepaalde tijd",
       "overdueDays": "{{count}} dagen te laat",
@@ -1336,7 +1334,6 @@
         "next60": "Volgende 60 dagen",
         "next90": "Volgende 90 dagen"
       },
-      "windowPlaceholder": "Selecteer verlengingsvenster",
       "windowName": "Verlengingsperiode"
     },
     "values": {
@@ -1367,7 +1364,6 @@
     },
     "loading": "Sjablonen laden...",
     "search": {
-      "ariaLabel": "Contractsjablonen zoeken",
       "placeholder": "Sjablonen zoeken..."
     },
     "status": {

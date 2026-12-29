@@ -519,8 +519,7 @@
     "filters": {
       "searchPlaceholder": "Search contract line presets",
       "type": {
-        "allTypes": "All types",
-        "selectTypePlaceholder": "Select type"
+        "allTypes": "All types"
       }
     },
     "loading": "Loading contract line presets",

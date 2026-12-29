@@ -1269,7 +1269,6 @@
       "required": "Krävs"
     },
     "search": {
-      "ariaLabel": "Sök kundavtal",
       "placeholder": "Sök efter kund eller avtal…"
     },
     "tabs": {
@@ -1308,7 +1307,6 @@
       },
       "description": "Avtal där beslut om förnyelse ska fattas inom det valda intervallet.",
       "empty": "Inga kommande förnyelser för det valda intervallet.",
-      "filterAriaLabel": "Filtrera kommande förnyelser",
       "filterPlaceholder": "Filtrera kommande förnyelser…",
       "openEnded": "tills vidare",
       "overdueDays": "{{count}} dagar försenat",
@@ -1336,7 +1334,6 @@
         "next60": "Nästa 60 dagar",
         "next90": "Nästa 90 dagar"
       },
-      "windowPlaceholder": "Välj förnyelseintervall",
       "windowName": "Förnyelseperiod"
     },
     "values": {
@@ -1367,7 +1364,6 @@
     },
     "loading": "Läser in mallar…",
     "search": {
-      "ariaLabel": "Sök avtalsmallar",
       "placeholder": "Sök mallar…"
     },
     "status": {

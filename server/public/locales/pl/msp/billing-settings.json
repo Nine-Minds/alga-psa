@@ -811,9 +811,7 @@
     },
     "filters": {
       "allServiceTypes": "Wszystkie rodzaje usług",
-      "serviceTypePlaceholder": "Filtruj według typu usługi...",
       "allBillingMethods": "Wszystkie metody rozliczeń",
-      "billingMethodPlaceholder": "Filtruj według metody rozliczeń...",
       "searchPlaceholder": "Szukaj usług według nazwy, SKU lub opisu..."
     },
     "fields": {
@@ -991,7 +989,6 @@
       "inactive": "Nieaktywny",
       "allCategories": "Wszystkie kategorie",
       "allTypes": "Wszystkie typy",
-      "loading": "Załadunek...",
       "status": "Status"
     },
     "table": {

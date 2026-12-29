@@ -519,8 +519,7 @@
     "filters": {
       "searchPlaceholder": "⟦Şḗȧřƈħ ƈȯƞŧřȧƈŧ ŀīƞḗ ƥřḗşḗŧş⟧",
       "type": {
-        "allTypes": "⟦Ȧŀŀ ŧẏƥḗş⟧",
-        "selectTypePlaceholder": "⟦Şḗŀḗƈŧ ŧẏƥḗ⟧"
+        "allTypes": "⟦Ȧŀŀ ŧẏƥḗş⟧"
       }
     },
     "loading": "⟦Ŀȯȧḓīƞɠ ƈȯƞŧřȧƈŧ ŀīƞḗ ƥřḗşḗŧş⟧",

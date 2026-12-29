@@ -146,15 +146,12 @@
       "addUsage": "Lägg till förbrukning",
       "updateUsage": "Uppdatera förbrukning",
       "edit": "Redigera",
-      "delete": "Radera",
-      "resetFilters": "Återställ"
+      "delete": "Radera"
     },
     "filters": {
       "client": "Kund",
       "service": "Tjänst",
       "clientPlaceholder": "Filtrera efter kund",
-      "servicePlaceholder": "Filtrera efter tjänst",
-      "allClients": "Alla kunder",
       "allServices": "Alla tjänster"
     },
     "table": {
@@ -215,8 +212,7 @@
     "periodReport": "Förbrukningsrapport för perioden",
     "periodAlreadyInvoiced": "Denna period har redan fakturerats. Korrigera den genom processen för fakturajustering.",
     "periodFilter": {
-      "notice": "Visar förbrukning för tjänsteperioden {{start}} till {{end}}",
-      "clear": "Rensa"
+      "notice": "Visar förbrukning för tjänsteperioden {{start}} till {{end}}"
     }
   },
   "lineItem": {
@@ -1166,15 +1162,7 @@
       "withdrawing": "Drar tillbaka...",
       "confirmWithdraw": "Bekräfta tillbakadragande",
       "filters": {
-        "all": "Alla",
-        "upcoming": "Kommande",
-        "processing": "Behandlas",
-        "settled": "Avräknade",
-        "failed": "Misslyckade",
-        "returned": "Returnerade",
-        "disputed": "Tvistade",
-        "refunded": "Återbetalda",
-        "ariaLabel": "Filter för inkasseringsstatus"
+        "all": "Alla"
       },
       "status": {
         "upcoming": "Kommande",
@@ -1262,7 +1250,6 @@
         "open": "Öppna",
         "resolved": "Lösta",
         "all": "Alla",
-        "ariaLabel": "Statusfilter för granskningskön",
         "kind": "Konflikttyp"
       },
       "status": {
@@ -1342,8 +1329,6 @@
     },
     "filters": {
       "searchPlaceholder": "Sök efter kund, avtal, produkt eller objekt...",
-      "statusLabel": "Filter för ärendestatus",
-      "severityLabel": "Filter för allvarlighetsgrad",
       "openAndAcknowledged": "Öppna och bekräftade",
       "openOnly": "Endast öppna",
       "acknowledgedOnly": "Endast bekräftade",

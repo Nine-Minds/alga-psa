@@ -1824,11 +1824,7 @@
     "feed": {
       "addInteraction": "Adicionar interação",
       "allTypes": "Todos os tipos",
-      "applyFilters": "Aplicar filtros",
       "endDate": "Data de término",
-      "filter": "Filtro",
-      "filterDialogTitle": "Filtrar interações",
-      "reset": "Reiniciar",
       "searchPlaceholder": "Interações de pesquisa",
       "startDate": "Data de início",
       "title": "Interações",
@@ -1837,7 +1833,6 @@
       "typesLoadFailed": "Não foi possível carregar os tipos de interação. Tente novamente."
     },
     "overall": {
-      "allContacts": "Todos os contatos",
       "allStatuses": "Todos os status",
       "allUsers": "Todos os usuários",
       "columns": {
@@ -1858,15 +1853,9 @@
       "openUser": "Abrir usuário {{name}}",
       "byUser": "Por {{name}}",
       "collapse": "Recolher interações recentes",
-      "contactsFromClient": "Contatos do cliente selecionado",
-      "endTime": "Hora de término",
       "endTimeLabel": "Horário de término da interação",
-      "endTimePlaceholder": "Filtrar até o horário de término",
       "expand": "Expanda interações recentes",
-      "startTime": "Hora de início",
       "startTimeLabel": "Hora de início da interação",
-      "startTimePlaceholder": "Filtrar a partir deste horário de início",
-      "statusPlaceholder": "Status",
       "title": "Interações recentes",
       "statusesLoadFailed": "Não foi possível carregar os status de interação. Tente novamente."
     },
@@ -1964,7 +1953,6 @@
       },
       "drawerLoadError": "Não é possível carregar os detalhes do recurso no momento. Por favor, tente novamente.",
       "expiredSuffix": "(Expirado)",
-      "filterByType": "Filtrar por tipo",
       "inventory": {
         "subtitle": "Gerencie e rastreie todos os ativos do cliente",
         "title": "Inventário de ativos"
@@ -1991,7 +1979,6 @@
         "totalAssets": "Ativos totais",
         "upcomingMaintenance": "Próxima manutenção"
       },
-      "typePlaceholder": "Todos os tipos de ativos...",
       "types": {
         "all": "Todos os tipos de ativos",
         "mobileDevice": "Dispositivo móvel",
@@ -2028,12 +2015,7 @@
     "tickets": {
       "addTicket": "Adicionar ticket",
       "filters": {
-        "allAssignees": "Todos os responsáveis",
-        "allPriorities": "Todas as prioridades",
-        "categoryPlaceholder": "Filtrar por categoria",
-        "reset": "Reiniciar",
-        "searchPlaceholder": "Pesquisar tickets...",
-        "statusPlaceholder": "Selecione o status"
+        "searchPlaceholder": "Pesquisar tickets..."
       },
       "loadMore": {
         "label": "Carregar mais tickets",

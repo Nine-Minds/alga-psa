@@ -146,15 +146,12 @@
       "addUsage": "Dodaj użycie",
       "updateUsage": "Aktualizuj użycie",
       "edit": "Edytuj",
-      "delete": "Usuń",
-      "resetFilters": "Resetuj"
+      "delete": "Usuń"
     },
     "filters": {
       "client": "Klient",
       "service": "Usługa",
       "clientPlaceholder": "Filtruj według klienta",
-      "servicePlaceholder": "Filtruj według usługi",
-      "allClients": "Wszyscy klienci",
       "allServices": "Wszystkie usługi"
     },
     "table": {
@@ -215,8 +212,7 @@
     "periodReport": "Raport użycia za okres",
     "periodAlreadyInvoiced": "Ten okres jest już zafakturowany. Popraw go w procesie korekty faktury.",
     "periodFilter": {
-      "notice": "Wyświetlane jest użycie dla okresu usługi od {{start}} do {{end}}",
-      "clear": "Wyczyść"
+      "notice": "Wyświetlane jest użycie dla okresu usługi od {{start}} do {{end}}"
     }
   },
   "lineItem": {
@@ -1166,15 +1162,7 @@
       "withdrawing": "Wycofywanie...",
       "confirmWithdraw": "Potwierdź wycofanie",
       "filters": {
-        "all": "Wszystkie",
-        "upcoming": "Nadchodzące",
-        "processing": "Przetwarzane",
-        "settled": "Rozliczone",
-        "failed": "Nieudane",
-        "returned": "Odrzucone",
-        "disputed": "Sporne",
-        "refunded": "Zwrócone",
-        "ariaLabel": "Filtry statusu inkasa"
+        "all": "Wszystkie"
       },
       "status": {
         "upcoming": "Nadchodzące",
@@ -1262,7 +1250,6 @@
         "open": "Otwarte",
         "resolved": "Rozstrzygnięte",
         "all": "Wszystkie",
-        "ariaLabel": "Filtry statusu kolejki weryfikacji",
         "kind": "Typ konfliktu"
       },
       "status": {
@@ -1342,8 +1329,6 @@
     },
     "filters": {
       "searchPlaceholder": "Szukaj według klienta, umowy, produktu lub pozycji...",
-      "statusLabel": "Filtr statusu problemu",
-      "severityLabel": "Filtr ważności problemu",
       "openAndAcknowledged": "Otwarte i potwierdzone",
       "openOnly": "Tylko otwarte",
       "acknowledgedOnly": "Tylko potwierdzone",

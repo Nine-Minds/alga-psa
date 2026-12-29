@@ -146,15 +146,12 @@
       "addUsage": "⟦Ȧḓḓ ŭşȧɠḗ⟧",
       "updateUsage": "⟦Ŭƥḓȧŧḗ ŭşȧɠḗ⟧",
       "edit": "⟦Ḗḓīŧ⟧",
-      "delete": "⟦Ḓḗŀḗŧḗ⟧",
-      "resetFilters": "⟦Řḗşḗŧ⟧"
+      "delete": "⟦Ḓḗŀḗŧḗ⟧"
     },
     "filters": {
       "client": "⟦Ƈŀīḗƞŧ⟧",
       "service": "⟦Şḗřṽīƈḗ⟧",
       "clientPlaceholder": "⟦Ƒīŀŧḗř ƀẏ ƈŀīḗƞŧ⟧",
-      "servicePlaceholder": "⟦Ƒīŀŧḗř ƀẏ şḗřṽīƈḗ⟧",
-      "allClients": "⟦Ȧŀŀ ƈŀīḗƞŧş⟧",
       "allServices": "⟦Ȧŀŀ şḗřṽīƈḗş⟧"
     },
     "table": {
@@ -215,8 +212,7 @@
     "periodReport": "⟦Ƥḗřīȯḓ ŭşȧɠḗ řḗƥȯřŧ⟧",
     "periodAlreadyInvoiced": "⟦Ŧħīş ƥḗřīȯḓ īş ȧŀřḗȧḓẏ īƞṽȯīƈḗḓ. Ƈȯřřḗƈŧ īŧ ŧħřȯŭɠħ ŧħḗ īƞṽȯīƈḗ ȧḓĵŭşŧḿḗƞŧ ƥřȯƈḗşş.⟧",
     "periodFilter": {
-      "notice": "⟦Şħȯẇīƞɠ ŭşȧɠḗ ƒȯř ŧħḗ şḗřṽīƈḗ ƥḗřīȯḓ {{start}} ŧȯ {{end}}⟧",
-      "clear": "⟦Ƈŀḗȧř⟧"
+      "notice": "⟦Şħȯẇīƞɠ ŭşȧɠḗ ƒȯř ŧħḗ şḗřṽīƈḗ ƥḗřīȯḓ {{start}} ŧȯ {{end}}⟧"
     }
   },
   "lineItem": {
@@ -1166,15 +1162,7 @@
       "withdrawing": "⟦Ẇīŧħḓřȧẇīƞɠ...⟧",
       "confirmWithdraw": "⟦Ƈȯƞƒīřḿ ẇīŧħḓřȧẇȧŀ⟧",
       "filters": {
-        "all": "⟦Ȧŀŀ⟧",
-        "upcoming": "⟦Ŭƥƈȯḿīƞɠ⟧",
-        "processing": "⟦Ƥřȯƈḗşşīƞɠ⟧",
-        "settled": "⟦Şḗŧŧŀḗḓ⟧",
-        "failed": "⟦Ƒȧīŀḗḓ⟧",
-        "returned": "⟦Řḗŧŭřƞḗḓ⟧",
-        "disputed": "⟦Ḓīşƥŭŧḗḓ⟧",
-        "refunded": "⟦Řḗƒŭƞḓḗḓ⟧",
-        "ariaLabel": "⟦Ƈȯŀŀḗƈŧīȯƞ şŧȧŧŭş ƒīŀŧḗřş⟧"
+        "all": "⟦Ȧŀŀ⟧"
       },
       "status": {
         "upcoming": "⟦Ŭƥƈȯḿīƞɠ⟧",
@@ -1262,7 +1250,6 @@
         "open": "⟦Ȯƥḗƞ⟧",
         "resolved": "⟦Řḗşȯŀṽḗḓ⟧",
         "all": "⟦Ȧŀŀ⟧",
-        "ariaLabel": "⟦Řḗṽīḗẇ ʠŭḗŭḗ şŧȧŧŭş ƒīŀŧḗřş⟧",
         "kind": "⟦Ƈȯƞƒŀīƈŧ ŧẏƥḗ⟧"
       },
       "status": {
@@ -1342,8 +1329,6 @@
     },
     "filters": {
       "searchPlaceholder": "⟦Şḗȧřƈħ ƀẏ ƈŀīḗƞŧ, ƈȯƞŧřȧƈŧ, ƥřȯḓŭƈŧ, ȯř şŭƀĵḗƈŧ...⟧",
-      "statusLabel": "⟦Īşşŭḗ şŧȧŧŭş ƒīŀŧḗř⟧",
-      "severityLabel": "⟦Īşşŭḗ şḗṽḗřīŧẏ ƒīŀŧḗř⟧",
       "openAndAcknowledged": "⟦Ȯƥḗƞ & ȧƈķƞȯẇŀḗḓɠḗḓ⟧",
       "openOnly": "⟦Ȯƥḗƞ ȯƞŀẏ⟧",
       "acknowledgedOnly": "⟦Ȧƈķƞȯẇŀḗḓɠḗḓ ȯƞŀẏ⟧",

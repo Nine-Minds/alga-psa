@@ -1870,11 +1870,7 @@
     "feed": {
       "addInteraction": "Interactie toevoegen",
       "allTypes": "Alle typen",
-      "applyFilters": "Filters toepassen",
       "endDate": "Einddatum",
-      "filter": "Filteren",
-      "filterDialogTitle": "Interacties filteren",
-      "reset": "Resetten",
       "searchPlaceholder": "Interacties zoeken",
       "startDate": "Startdatum",
       "title": "Interacties",
@@ -1883,7 +1879,6 @@
       "typesLoadFailed": "Interactietypen konden niet worden geladen. Probeer het opnieuw."
     },
     "overall": {
-      "allContacts": "Alle contacten",
       "allStatuses": "Alle statussen",
       "allUsers": "Alle gebruikers",
       "columns": {
@@ -1904,15 +1899,9 @@
       "openUser": "Gebruiker {{name}} openen",
       "byUser": "Door {{name}}",
       "collapse": "Recente interacties samenvouwen",
-      "contactsFromClient": "Contacten van de geselecteerde klant",
-      "endTime": "Eindtijd",
       "endTimeLabel": "Eindtijd interactie",
-      "endTimePlaceholder": "Filteren tot deze eindtijd",
       "expand": "Recente interacties uitvouwen",
-      "startTime": "Starttijd",
       "startTimeLabel": "Starttijd interactie",
-      "startTimePlaceholder": "Filteren vanaf deze starttijd",
-      "statusPlaceholder": "Status",
       "title": "Recente interacties",
       "statusesLoadFailed": "Interactiestatussen konden niet worden geladen. Probeer het opnieuw."
     },
@@ -2010,7 +1999,6 @@
       },
       "drawerLoadError": "Kan assetdetails momenteel niet laden. Probeer het opnieuw.",
       "expiredSuffix": "(Verlopen)",
-      "filterByType": "Filteren op type",
       "inventory": {
         "subtitle": "Beheer en volg alle assets van de klant",
         "title": "Assetinventaris"
@@ -2037,7 +2025,6 @@
         "totalAssets": "Totaal aantal assets",
         "upcomingMaintenance": "Aankomend onderhoud"
       },
-      "typePlaceholder": "Alle assettypen...",
       "types": {
         "all": "Alle assettypen",
         "mobileDevice": "Mobiel apparaat",
@@ -2074,12 +2061,7 @@
     "tickets": {
       "addTicket": "Ticket toevoegen",
       "filters": {
-        "allAssignees": "Alle toegewezen personen",
-        "allPriorities": "Alle prioriteiten",
-        "categoryPlaceholder": "Filteren op categorie",
-        "reset": "Resetten",
-        "searchPlaceholder": "Tickets zoeken...",
-        "statusPlaceholder": "Status selecteren"
+        "searchPlaceholder": "Tickets zoeken..."
       },
       "loadMore": {
         "label": "Meer tickets laden",

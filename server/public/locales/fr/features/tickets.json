@@ -195,7 +195,6 @@
     "allClients": "Tous les clients",
     "unknownClient": "Client inconnu",
     "unknownContactGroup": "Groupe inconnu",
-    "allTickets": "Tous les tickets",
     "sharedWithMyGroups": "Partagés avec mes groupes",
     "allOpen": "Tous les tickets ouverts",
     "allClosed": "Tous les tickets fermés",
@@ -242,8 +241,7 @@
     "droppedFromLink": "Certains filtres de ce lien ne sont pas valides et ont été ignorés.",
     "clearFilters": "Effacer les filtres",
     "location": "Site",
-    "requesterLocation": "Site du demandeur",
-    "selectStatus": "Sélectionner un statut"
+    "requesterLocation": "Site du demandeur"
   },
   "create": {
     "title": "Créer un ticket d'assistance",
@@ -3071,8 +3069,7 @@
         "schedules": "Planifications"
       },
       "deleteBlocked": "Utilisée par {{count}} planification(s) récurrente(s). Associez-les à un autre modèle ou archivez-les d'abord.",
-      "allClients": "Tous les clients",
-      "clientFilter": "Tous les clients"
+      "allClients": "Tous les clients"
     },
     "status": {
       "active": "Actif",
@@ -3242,7 +3239,6 @@
       "new": "Nouvelle réponse prédéfinie",
       "showInactive": "Afficher les inactives",
       "searchPlaceholder": "Rechercher par nom, catégorie ou texte…",
-      "searchLabel": "Rechercher des réponses prédéfinies",
       "allCategories": "Toutes les catégories",
       "noResults": "Aucune réponse prédéfinie ne correspond à vos filtres.",
       "empty": "Aucune réponse prédéfinie pour l'instant. Créez-en une pour la réutiliser dans les réponses aux tickets.",
@@ -3576,8 +3572,7 @@
       "entryType": "Type",
       "eventType": "Événement",
       "source": "Source",
-      "actorType": "Acteur",
-      "reset": "Réinitialiser les filtres"
+      "actorType": "Acteur"
     },
     "columns": {
       "when": "Date et heure",

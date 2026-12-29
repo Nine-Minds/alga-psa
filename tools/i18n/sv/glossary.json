@@ -533,6 +533,7 @@
   ],
   "identicalAllowlist": {
     "exact": [
+      "Kit: {{kit}}",
       "AlgaPay",
       "Aa",
       "ACME Corp",

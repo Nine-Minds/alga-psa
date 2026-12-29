@@ -1269,7 +1269,6 @@
       "required": "Vereis"
     },
     "search": {
-      "ariaLabel": "Soek kliëntkontrakte",
       "placeholder": "Soek volgens kliënt of kontrak..."
     },
     "tabs": {
@@ -1308,7 +1307,6 @@
       },
       "description": "Kontrakte waaroor ’n hernuwingsbesluit binne die gekose tydperk geneem moet word.",
       "empty": "Geen komende hernuwings vir die gekose tydperk nie.",
-      "filterAriaLabel": "Filtreer komende hernuwings",
       "filterPlaceholder": "Filtreer komende hernuwings...",
       "openEnded": "sonder einddatum",
       "overdueDays": "Dae ná die sperdatum: {{count}}",
@@ -1336,7 +1334,6 @@
         "next60": "Volgende 60 dae",
         "next90": "Volgende 90 dae"
       },
-      "windowPlaceholder": "Kies hernuwingsvenster",
       "windowName": "Hernuwingstydperk"
     },
     "values": {
@@ -1367,7 +1364,6 @@
     },
     "loading": "Laai sjablone...",
     "search": {
-      "ariaLabel": "Soek kontraksjablone",
       "placeholder": "Soek sjablone..."
     },
     "status": {

@@ -37,10 +37,6 @@
     "addContact": "+ Aggiungi contatto",
     "actions": "Azioni",
     "searchPlaceholder": "Cerca contatti, note e interazioni",
-    "clientFilter": {
-      "placeholder": "Tutti i clienti"
-    },
-    "resetFilters": "Reimposta",
     "loadFailed": "Impossibile caricare i contatti.",
     "unknownClient": "Cliente sconosciuto",
     "noClient": "Nessun cliente",
@@ -656,7 +652,6 @@
       "portalInvitation": "Invito al portale"
     },
     "filter": {
-      "show": "Mostra:",
       "active": "Contatti attivi",
       "inactive": "Contatti inattivi",
       "all": "Tutti i contatti",
@@ -790,12 +785,7 @@
       "addTicket": "Aggiungi ticket",
       "empty": "Nessun ticket trovato per questo contatto",
       "filters": {
-        "allAssignees": "Tutti gli assegnatari",
-        "allPriorities": "Tutte le priorità",
-        "categoryPlaceholder": "Filtra per categoria",
-        "reset": "Reimposta",
-        "searchPlaceholder": "Cerca ticket...",
-        "statusPlaceholder": "Seleziona stato"
+        "searchPlaceholder": "Cerca ticket..."
       },
       "loadMore": {
         "label": "Carica altri ticket",

@@ -176,7 +176,6 @@
       "teamsMeetingGenerated": "Microsoft Teams-mötet har skapats"
     },
     "filters": {
-      "statusLabel": "Filtrera efter status",
       "statusOptions": {
         "all": "Alla",
         "pending": "Väntande",

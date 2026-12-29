@@ -1269,7 +1269,6 @@
       "required": "Required"
     },
     "search": {
-      "ariaLabel": "Search client contracts",
       "placeholder": "Search by client or contract..."
     },
     "tabs": {
@@ -1308,7 +1307,6 @@
       },
       "description": "Contracts with renewal decisions due within the selected window.",
       "empty": "No upcoming renewals for the selected window.",
-      "filterAriaLabel": "Filter upcoming renewals",
       "filterPlaceholder": "Filter upcoming renewals...",
       "openEnded": "open-ended",
       "overdueDays": "{{count}} days overdue",
@@ -1336,7 +1334,6 @@
         "next60": "Next 60 days",
         "next90": "Next 90 days"
       },
-      "windowPlaceholder": "Select renewal window",
       "windowName": "Renewal window"
     },
     "values": {
@@ -1367,7 +1364,6 @@
     },
     "loading": "Loading templates...",
     "search": {
-      "ariaLabel": "Search contract templates",
       "placeholder": "Search templates..."
     },
     "status": {

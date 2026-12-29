@@ -201,15 +201,13 @@
     },
     "filters": {
       "searchPlaceholder": "Zoek op naam, tag, serienummer of bron-ID",
-      "reset": "Opnieuw instellen",
       "status": "Status",
       "type": "Type",
       "agent": "Tussenpersoon",
       "columns": "Kolommen",
       "client": {
         "loading": "Klanten laden…",
-        "placeholder": "Klant",
-        "clear": "Cliëntfilter wissen"
+        "placeholder": "Klant"
       },
       "rmmManaged": {
         "managed": "RMM beheerd",
@@ -234,24 +232,15 @@
         "stale": "Niet gecontroleerd in de afgelopen 90 dagen"
       },
       "sourceIdPlaceholder": "Bron-ID",
-      "sourceIdLabel": "Filteren op bron-ID",
       "holderKind": {
         "any": "Elke houder"
       },
       "overdue": {
-        "any": "Elke vervaldatum",
         "overdue": "Achterstallig"
       },
       "acceptance": {
         "any": "Elke acceptatie"
       }
-    },
-    "activeFilters": {
-      "status": "Status: {{value}}",
-      "type": "Type: {{value}}",
-      "client": "Klant: {{value}}",
-      "agent": "Medewerker: {{value}}",
-      "sourceId": "Bron-ID: {{value}}"
     },
     "columns": {
       "select": "selecteren",
@@ -1604,13 +1593,9 @@
       "allStatuses": "Alle statussen",
       "completed": "Voltooid",
       "skipped": "Overgeslagen",
-      "button": "Filters",
-      "allClients": "Alle klanten",
       "allAssetTypes": "Alle assettypen",
       "allPlanTypes": "Alle plantypen",
       "due": "Onderhoudsdatum",
-      "clearAll": "Alles wissen",
-      "done": "Klaar",
       "clientChip": "Klant",
       "status": "Status",
       "assetType": "Assettype",
@@ -3131,10 +3116,8 @@
       "acceptance": "Acceptatie",
       "from": "Uitgegeven vanaf",
       "to": "Uitgegeven tot",
-      "clear": "Filters wissen",
       "allItemKinds": "Alle artikelsoorten",
       "allHolderKinds": "Alle ontvangersoorten",
-      "allClients": "Alle klanten",
       "allStatuses": "Alle statussen",
       "allAcceptance": "Alle acceptatiestatussen"
     },

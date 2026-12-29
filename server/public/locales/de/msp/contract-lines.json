@@ -519,8 +519,7 @@
     "filters": {
       "searchPlaceholder": "Voreinstellungen für Vertragspositionen durchsuchen",
       "type": {
-        "allTypes": "Alle Arten",
-        "selectTypePlaceholder": "Typ auswählen"
+        "allTypes": "Alle Arten"
       }
     },
     "loading": "Voreinstellungen für Vertragszeilen werden geladen",

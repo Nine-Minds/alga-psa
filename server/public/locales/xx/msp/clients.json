@@ -1870,11 +1870,7 @@
     "feed": {
       "addInteraction": "⟦Ȧḓḓ īƞŧḗřȧƈŧīȯƞ⟧",
       "allTypes": "⟦Ȧŀŀ ŧẏƥḗş⟧",
-      "applyFilters": "⟦Ȧƥƥŀẏ ƒīŀŧḗřş⟧",
       "endDate": "⟦Ḗƞḓ ḓȧŧḗ⟧",
-      "filter": "⟦Ƒīŀŧḗřş⟧",
-      "filterDialogTitle": "⟦Ƒīŀŧḗř īƞŧḗřȧƈŧīȯƞş⟧",
-      "reset": "⟦Řḗşḗŧ⟧",
       "searchPlaceholder": "⟦Şḗȧřƈħ īƞŧḗřȧƈŧīȯƞş⟧",
       "startDate": "⟦Şŧȧřŧ ḓȧŧḗ⟧",
       "title": "⟦Īƞŧḗřȧƈŧīȯƞş⟧",
@@ -1883,7 +1879,6 @@
       "typesLoadFailed": "⟦Īƞŧḗřȧƈŧīȯƞ ŧẏƥḗş ƈȯŭŀḓ ƞȯŧ ƀḗ ŀȯȧḓḗḓ. Ƥŀḗȧşḗ ŧřẏ ȧɠȧīƞ.⟧"
     },
     "overall": {
-      "allContacts": "⟦Ȧŀŀ ƈȯƞŧȧƈŧş⟧",
       "allStatuses": "⟦Ȧŀŀ şŧȧŧŭşḗş⟧",
       "allUsers": "⟦Ȧŀŀ ŭşḗřş⟧",
       "columns": {
@@ -1904,15 +1899,9 @@
       "openUser": "⟦Ȯƥḗƞ ŭşḗř {{name}}⟧",
       "byUser": "⟦Ɓẏ {{name}}⟧",
       "collapse": "⟦Ƈȯŀŀȧƥşḗ řḗƈḗƞŧ īƞŧḗřȧƈŧīȯƞş⟧",
-      "contactsFromClient": "⟦Ƈȯƞŧȧƈŧş ƒřȯḿ şḗŀḗƈŧḗḓ ƈŀīḗƞŧ⟧",
-      "endTime": "⟦Ḗƞḓ ŧīḿḗ⟧",
       "endTimeLabel": "⟦Īƞŧḗřȧƈŧīȯƞ ḗƞḓ ŧīḿḗ⟧",
-      "endTimePlaceholder": "⟦Ƒīŀŧḗř ŭƞŧīŀ ŧħīş ḗƞḓ ŧīḿḗ⟧",
       "expand": "⟦Ḗẋƥȧƞḓ řḗƈḗƞŧ īƞŧḗřȧƈŧīȯƞş⟧",
-      "startTime": "⟦Şŧȧřŧ ŧīḿḗ⟧",
       "startTimeLabel": "⟦Īƞŧḗřȧƈŧīȯƞ şŧȧřŧ ŧīḿḗ⟧",
-      "startTimePlaceholder": "⟦Ƒīŀŧḗř ƒřȯḿ ŧħīş şŧȧřŧ ŧīḿḗ⟧",
-      "statusPlaceholder": "⟦Şŧȧŧŭş⟧",
       "title": "⟦Řḗƈḗƞŧ īƞŧḗřȧƈŧīȯƞş⟧",
       "statusesLoadFailed": "⟦Īƞŧḗřȧƈŧīȯƞ şŧȧŧŭşḗş ƈȯŭŀḓ ƞȯŧ ƀḗ ŀȯȧḓḗḓ. Ƥŀḗȧşḗ ŧřẏ ȧɠȧīƞ.⟧"
     },
@@ -2010,7 +1999,6 @@
       },
       "drawerLoadError": "⟦Ŭƞȧƀŀḗ ŧȯ ŀȯȧḓ ȧşşḗŧ ḓḗŧȧīŀş řīɠħŧ ƞȯẇ. Ƥŀḗȧşḗ ŧřẏ ȧɠȧīƞ.⟧",
       "expiredSuffix": "⟦(Ḗẋƥīřḗḓ)⟧",
-      "filterByType": "⟦Ƒīŀŧḗř ƀẏ ŧẏƥḗ⟧",
       "inventory": {
         "subtitle": "⟦Ḿȧƞȧɠḗ ȧƞḓ ŧřȧƈķ ȧŀŀ ƈŀīḗƞŧ ȧşşḗŧş⟧",
         "title": "⟦Ȧşşḗŧş⟧"
@@ -2037,7 +2025,6 @@
         "totalAssets": "⟦Ŧȯŧȧŀ ȧşşḗŧş⟧",
         "upcomingMaintenance": "⟦Ŭƥƈȯḿīƞɠ ḿȧīƞŧḗƞȧƞƈḗ⟧"
       },
-      "typePlaceholder": "⟦Ȧŀŀ ȧşşḗŧ ŧẏƥḗş...⟧",
       "types": {
         "all": "⟦Ȧŀŀ ȧşşḗŧ ŧẏƥḗş⟧",
         "mobileDevice": "⟦Ḿȯƀīŀḗ ḓḗṽīƈḗ⟧",
@@ -2074,12 +2061,7 @@
     "tickets": {
       "addTicket": "⟦Ȧḓḓ ŧīƈķḗŧ⟧",
       "filters": {
-        "allAssignees": "⟦Ȧŀŀ ȧşşīɠƞḗḗş⟧",
-        "allPriorities": "⟦Ȧŀŀ ƥřīȯřīŧīḗş⟧",
-        "categoryPlaceholder": "⟦Ȧŀŀ ƈȧŧḗɠȯřīḗş⟧",
-        "reset": "⟦Řḗşḗŧ⟧",
-        "searchPlaceholder": "⟦Şḗȧřƈħ ŧīƈķḗŧş...⟧",
-        "statusPlaceholder": "⟦Şḗŀḗƈŧ şŧȧŧŭş⟧"
+        "searchPlaceholder": "⟦Şḗȧřƈħ ŧīƈķḗŧş...⟧"
       },
       "loadMore": {
         "label": "⟦Ŀȯȧḓ ḿȯřḗ ŧīƈķḗŧş⟧",

@@ -519,8 +519,7 @@
     "filters": {
       "searchPlaceholder": "Rechercher des préréglages de ligne de contrat",
       "type": {
-        "allTypes": "Tous types",
-        "selectTypePlaceholder": "Sélectionnez le type"
+        "allTypes": "Tous types"
       }
     },
     "loading": "Chargement des préréglages de ligne de contrat",

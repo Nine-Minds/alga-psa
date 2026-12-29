@@ -37,10 +37,6 @@
     "addContact": "+ Contact toevoegen",
     "actions": "Acties",
     "searchPlaceholder": "Zoek contacten, notities en interacties",
-    "clientFilter": {
-      "placeholder": "Alle klanten"
-    },
-    "resetFilters": "Opnieuw instellen",
     "loadFailed": "Contacten konden niet worden geladen.",
     "unknownClient": "Onbekende klant",
     "noClient": "Geen klant",
@@ -652,7 +648,6 @@
       "portalInvitation": "Portaaluitnodiging"
     },
     "filter": {
-      "show": "Toon:",
       "active": "Actieve contacten",
       "inactive": "Inactieve contacten",
       "all": "Alle contacten",
@@ -786,12 +781,7 @@
       "addTicket": "Ticket toevoegen",
       "empty": "Geen tickets gevonden voor dit contact",
       "filters": {
-        "allAssignees": "Alle toegewezen personen",
-        "allPriorities": "Alle prioriteiten",
-        "categoryPlaceholder": "Filteren op categorie",
-        "reset": "Resetten",
-        "searchPlaceholder": "Tickets zoeken...",
-        "statusPlaceholder": "Status selecteren"
+        "searchPlaceholder": "Tickets zoeken..."
       },
       "loadMore": {
         "label": "Meer tickets laden",

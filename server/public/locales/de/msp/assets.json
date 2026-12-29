@@ -201,15 +201,13 @@
     },
     "filters": {
       "searchPlaceholder": "Suchen Sie nach Name, Tag, Seriennummer oder Quell-ID",
-      "reset": "Zurücksetzen",
       "status": "Status",
       "type": "Typ",
       "agent": "Agent",
       "columns": "Spalten",
       "client": {
         "loading": "Kunden werden geladen…",
-        "placeholder": "Kunde",
-        "clear": "Kundenfilter löschen"
+        "placeholder": "Kunde"
       },
       "rmmManaged": {
         "managed": "RMM Verwaltet",
@@ -234,24 +232,15 @@
         "stale": "Seit 90 Tagen keine Inventur"
       },
       "sourceIdPlaceholder": "Quell-ID",
-      "sourceIdLabel": "Nach Quell-ID filtern",
       "holderKind": {
         "any": "Beliebiger Halter"
       },
       "overdue": {
-        "any": "Beliebiges Fälligkeitsdatum",
         "overdue": "Überfällig"
       },
       "acceptance": {
         "any": "Beliebige Annahme"
       }
-    },
-    "activeFilters": {
-      "status": "Status: {{value}}",
-      "type": "Typ: {{value}}",
-      "client": "Kunde: {{value}}",
-      "agent": "Agent: {{value}}",
-      "sourceId": "Quell-ID: {{value}}"
     },
     "columns": {
       "select": "wählen",
@@ -1604,13 +1593,9 @@
       "allStatuses": "Alle Status",
       "completed": "Abgeschlossen",
       "skipped": "Übersprungen",
-      "button": "Filter",
-      "allClients": "Alle Kunden",
       "allAssetTypes": "Alle Asset-Typen",
       "allPlanTypes": "Alle Plantypen",
       "due": "Fällig",
-      "clearAll": "Alle zurücksetzen",
-      "done": "Fertig",
       "clientChip": "Kunde",
       "status": "Status",
       "assetType": "Asset-Typ",
@@ -3131,10 +3116,8 @@
       "acceptance": "Annahme",
       "from": "Ausgegeben ab",
       "to": "Ausgegeben bis",
-      "clear": "Filter zurücksetzen",
       "allItemKinds": "Alle Artikelarten",
       "allHolderKinds": "Alle Empfängerarten",
-      "allClients": "Alle Kunden",
       "allStatuses": "Alle Status",
       "allAcceptance": "Alle Annahmestatus"
     },

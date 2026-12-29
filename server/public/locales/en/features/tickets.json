@@ -195,7 +195,6 @@
     "allClients": "All clients",
     "unknownClient": "Unknown client",
     "unknownContactGroup": "Unknown group",
-    "allTickets": "All tickets",
     "sharedWithMyGroups": "Shared with my groups",
     "allOpen": "All open tickets",
     "allClosed": "All closed tickets",
@@ -242,8 +241,7 @@
     "droppedFromLink": "Some filters in this link are not valid and were ignored.",
     "clearFilters": "Clear filters",
     "location": "Location",
-    "requesterLocation": "Requester location",
-    "selectStatus": "Select status"
+    "requesterLocation": "Requester location"
   },
   "create": {
     "title": "Create support ticket",
@@ -3071,8 +3069,7 @@
         "schedules": "Schedules"
       },
       "deleteBlocked": "Used by {{count}} recurring schedule(s). Point them at another template or archive them first.",
-      "allClients": "All clients",
-      "clientFilter": "All clients"
+      "allClients": "All clients"
     },
     "status": {
       "active": "Active",
@@ -3242,7 +3239,6 @@
       "new": "New canned response",
       "showInactive": "Show inactive",
       "searchPlaceholder": "Search name, category or text…",
-      "searchLabel": "Search canned responses",
       "allCategories": "All categories",
       "noResults": "No canned responses match your filters.",
       "empty": "No canned responses yet. Create one to reuse it in ticket replies.",
@@ -3576,8 +3572,7 @@
       "entryType": "Type",
       "eventType": "Event",
       "source": "Source",
-      "actorType": "Actor",
-      "reset": "Reset filters"
+      "actorType": "Actor"
     },
     "columns": {
       "when": "When",

@@ -201,15 +201,13 @@
     },
     "filters": {
       "searchPlaceholder": "Search by name, tag, serial number, or source ID",
-      "reset": "Reset",
       "status": "Status",
       "type": "Type",
       "agent": "Agent",
       "columns": "Columns",
       "client": {
         "loading": "Loading clients…",
-        "placeholder": "Client",
-        "clear": "Clear client filter"
+        "placeholder": "Client"
       },
       "rmmManaged": {
         "managed": "RMM managed",
@@ -234,24 +232,15 @@
         "stale": "Not audited in 90 days"
       },
       "sourceIdPlaceholder": "Source ID",
-      "sourceIdLabel": "Filter by source ID",
       "holderKind": {
         "any": "Any holder"
       },
       "overdue": {
-        "any": "Any due date",
         "overdue": "Overdue"
       },
       "acceptance": {
         "any": "Any acceptance"
       }
-    },
-    "activeFilters": {
-      "status": "Status: {{value}}",
-      "type": "Type: {{value}}",
-      "client": "Client: {{value}}",
-      "agent": "Agent: {{value}}",
-      "sourceId": "Source ID: {{value}}"
     },
     "columns": {
       "select": "select",
@@ -1604,13 +1593,9 @@
       "allStatuses": "All statuses",
       "completed": "Completed",
       "skipped": "Skipped",
-      "button": "Filters",
-      "allClients": "All clients",
       "allAssetTypes": "All asset types",
       "allPlanTypes": "All plan types",
       "due": "Due",
-      "clearAll": "Clear all",
-      "done": "Done",
       "clientChip": "Client",
       "status": "Status",
       "assetType": "Asset type",
@@ -3131,10 +3116,8 @@
       "acceptance": "Acceptance",
       "from": "Checked out from",
       "to": "Checked out to",
-      "clear": "Clear filters",
       "allItemKinds": "All item kinds",
       "allHolderKinds": "All holder kinds",
-      "allClients": "All clients",
       "allStatuses": "All statuses",
       "allAcceptance": "All acceptance states"
     },

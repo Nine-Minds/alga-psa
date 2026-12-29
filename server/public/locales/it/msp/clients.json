@@ -1824,11 +1824,7 @@
     "feed": {
       "addInteraction": "Aggiungi interazione",
       "allTypes": "Tutti i tipi",
-      "applyFilters": "Applica filtri",
       "endDate": "Data di fine",
-      "filter": "Filtra",
-      "filterDialogTitle": "Filtra interazioni",
-      "reset": "Reimposta",
       "searchPlaceholder": "Cerca interazioni",
       "startDate": "Data di inizio",
       "title": "Interazioni",
@@ -1837,7 +1833,6 @@
       "typesLoadFailed": "Impossibile caricare i tipi di interazione. Riprova."
     },
     "overall": {
-      "allContacts": "Tutti i contatti",
       "allStatuses": "Tutti gli stati",
       "allUsers": "Tutti gli utenti",
       "columns": {
@@ -1858,15 +1853,9 @@
       "openUser": "Apri utente {{name}}",
       "byUser": "Di {{name}}",
       "collapse": "Comprimi le interazioni recenti",
-      "contactsFromClient": "Contatti del cliente selezionato",
-      "endTime": "Ora di fine",
       "endTimeLabel": "Ora di fine dell'interazione",
-      "endTimePlaceholder": "Filtra fino a questa ora di fine",
       "expand": "Espandi le interazioni recenti",
-      "startTime": "Ora di inizio",
       "startTimeLabel": "Ora di inizio dell'interazione",
-      "startTimePlaceholder": "Filtra a partire da questa ora di inizio",
-      "statusPlaceholder": "Stato",
       "title": "Interazioni recenti",
       "statusesLoadFailed": "Impossibile caricare gli stati delle interazioni. Riprova."
     },
@@ -1964,7 +1953,6 @@
       },
       "drawerLoadError": "Impossibile caricare i dettagli dell'asset in questo momento. Riprova.",
       "expiredSuffix": "(Scaduta)",
-      "filterByType": "Filtra per tipo",
       "inventory": {
         "subtitle": "Gestisci e monitora tutti gli asset del cliente",
         "title": "Inventario asset"
@@ -1991,7 +1979,6 @@
         "totalAssets": "Asset totali",
         "upcomingMaintenance": "Prossima manutenzione"
       },
-      "typePlaceholder": "Tutti i tipi di asset...",
       "types": {
         "all": "Tutti i tipi di asset",
         "mobileDevice": "Dispositivo mobile",
@@ -2028,12 +2015,7 @@
     "tickets": {
       "addTicket": "Aggiungi ticket",
       "filters": {
-        "allAssignees": "Tutti gli assegnatari",
-        "allPriorities": "Tutte le priorità",
-        "categoryPlaceholder": "Filtra per categoria",
-        "reset": "Reimposta",
-        "searchPlaceholder": "Cerca ticket...",
-        "statusPlaceholder": "Seleziona stato"
+        "searchPlaceholder": "Cerca ticket..."
       },
       "loadMore": {
         "label": "Carica altri ticket",

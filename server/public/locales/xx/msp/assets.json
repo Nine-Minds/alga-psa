@@ -201,15 +201,13 @@
     },
     "filters": {
       "searchPlaceholder": "⟦Şḗȧřƈħ ƀẏ ƞȧḿḗ, ŧȧɠ, şḗřīȧŀ ƞŭḿƀḗř, ȯř şȯŭřƈḗ ĪḒ⟧",
-      "reset": "⟦Řḗşḗŧ⟧",
       "status": "⟦Şŧȧŧŭş⟧",
       "type": "⟦Ŧẏƥḗ⟧",
       "agent": "⟦Ȧɠḗƞŧ⟧",
       "columns": "⟦Ƈȯŀŭḿƞş⟧",
       "client": {
         "loading": "⟦Ŀȯȧḓīƞɠ ƈŀīḗƞŧş…⟧",
-        "placeholder": "⟦Ƈŀīḗƞŧ⟧",
-        "clear": "⟦Ƈŀḗȧř ƈŀīḗƞŧ ƒīŀŧḗř⟧"
+        "placeholder": "⟦Ƈŀīḗƞŧ⟧"
       },
       "rmmManaged": {
         "managed": "⟦ŘḾḾ ḿȧƞȧɠḗḓ⟧",
@@ -234,24 +232,15 @@
         "stale": "⟦Ƞȯŧ ȧŭḓīŧḗḓ īƞ 90 ḓȧẏş⟧"
       },
       "sourceIdPlaceholder": "⟦Şȯŭřƈḗ ĪḒ⟧",
-      "sourceIdLabel": "⟦Ƒīŀŧḗř ƀẏ şȯŭřƈḗ ĪḒ⟧",
       "holderKind": {
         "any": "⟦Ȧƞẏ ħȯŀḓḗř⟧"
       },
       "overdue": {
-        "any": "⟦Ȧƞẏ ḓŭḗ ḓȧŧḗ⟧",
         "overdue": "⟦Ȯṽḗřḓŭḗ⟧"
       },
       "acceptance": {
         "any": "⟦Ȧƞẏ ȧƈƈḗƥŧȧƞƈḗ⟧"
       }
-    },
-    "activeFilters": {
-      "status": "⟦Şŧȧŧŭş: {{value}}⟧",
-      "type": "⟦Ŧẏƥḗ: {{value}}⟧",
-      "client": "⟦Ƈŀīḗƞŧ: {{value}}⟧",
-      "agent": "⟦Ȧɠḗƞŧ: {{value}}⟧",
-      "sourceId": "⟦Şȯŭřƈḗ ĪḒ: {{value}}⟧"
     },
     "columns": {
       "select": "⟦şḗŀḗƈŧ⟧",
@@ -1604,13 +1593,9 @@
       "allStatuses": "⟦Ȧŀŀ şŧȧŧŭşḗş⟧",
       "completed": "⟦Ƈȯḿƥŀḗŧḗḓ⟧",
       "skipped": "⟦Şķīƥƥḗḓ⟧",
-      "button": "⟦Ƒīŀŧḗřş⟧",
-      "allClients": "⟦Ȧŀŀ ƈŀīḗƞŧş⟧",
       "allAssetTypes": "⟦Ȧŀŀ ȧşşḗŧ ŧẏƥḗş⟧",
       "allPlanTypes": "⟦Ȧŀŀ ƥŀȧƞ ŧẏƥḗş⟧",
       "due": "⟦Ḓŭḗ⟧",
-      "clearAll": "⟦Ƈŀḗȧř ȧŀŀ⟧",
-      "done": "⟦Ḓȯƞḗ⟧",
       "clientChip": "⟦Ƈŀīḗƞŧ⟧",
       "status": "⟦Şŧȧŧŭş⟧",
       "assetType": "⟦Ȧşşḗŧ ŧẏƥḗ⟧",
@@ -3131,10 +3116,8 @@
       "acceptance": "⟦Ȧƈƈḗƥŧȧƞƈḗ⟧",
       "from": "⟦Ƈħḗƈķḗḓ ȯŭŧ ƒřȯḿ⟧",
       "to": "⟦Ƈħḗƈķḗḓ ȯŭŧ ŧȯ⟧",
-      "clear": "⟦Ƈŀḗȧř ƒīŀŧḗřş⟧",
       "allItemKinds": "⟦Ȧŀŀ īŧḗḿ ķīƞḓş⟧",
       "allHolderKinds": "⟦Ȧŀŀ ħȯŀḓḗř ķīƞḓş⟧",
-      "allClients": "⟦Ȧŀŀ ƈŀīḗƞŧş⟧",
       "allStatuses": "⟦Ȧŀŀ şŧȧŧŭşḗş⟧",
       "allAcceptance": "⟦Ȧŀŀ ȧƈƈḗƥŧȧƞƈḗ şŧȧŧḗş⟧"
     },

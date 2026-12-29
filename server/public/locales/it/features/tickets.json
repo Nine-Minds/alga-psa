@@ -195,7 +195,6 @@
     "allClients": "Tutti i clienti",
     "unknownClient": "Cliente sconosciuto",
     "unknownContactGroup": "Gruppo sconosciuto",
-    "allTickets": "Tutti i ticket",
     "sharedWithMyGroups": "Condivisi con i miei gruppi",
     "allOpen": "Tutti i ticket aperti",
     "allClosed": "Tutti i ticket chiusi",
@@ -242,8 +241,7 @@
     "droppedFromLink": "Alcuni filtri di questo link non sono validi e sono stati ignorati.",
     "clearFilters": "Pulisci filtri",
     "location": "Sede",
-    "requesterLocation": "Sede del richiedente",
-    "selectStatus": "Seleziona stato"
+    "requesterLocation": "Sede del richiedente"
   },
   "create": {
     "title": "Crea ticket di supporto",
@@ -3071,8 +3069,7 @@
         "schedules": "Pianificazioni"
       },
       "deleteBlocked": "Usato da {{count}} pianificazione/i ricorrente/i. Assegna prima un altro modello o archiviale.",
-      "allClients": "Tutti i clienti",
-      "clientFilter": "Tutti i clienti"
+      "allClients": "Tutti i clienti"
     },
     "status": {
       "active": "Attivo",
@@ -3242,7 +3239,6 @@
       "new": "Nuova risposta predefinita",
       "showInactive": "Mostra inattive",
       "searchPlaceholder": "Cerca per nome, categoria o testo…",
-      "searchLabel": "Cerca risposte predefinite",
       "allCategories": "Tutte le categorie",
       "noResults": "Nessuna risposta predefinita corrisponde ai filtri.",
       "empty": "Ancora nessuna risposta predefinita. Creane una per riutilizzarla nelle risposte ai ticket.",
@@ -3576,8 +3572,7 @@
       "entryType": "Tipo",
       "eventType": "Evento",
       "source": "Origine",
-      "actorType": "Autore",
-      "reset": "Reimposta filtri"
+      "actorType": "Autore"
     },
     "columns": {
       "when": "Quando",

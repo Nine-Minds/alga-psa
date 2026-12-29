@@ -201,15 +201,13 @@
     },
     "filters": {
       "searchPlaceholder": "Pesquise por nome, etiqueta, número de série ou ID de origem",
-      "reset": "Reiniciar",
       "status": "Status",
       "type": "Tipo",
       "agent": "Agente",
       "columns": "Colunas",
       "client": {
         "loading": "Carregando clientes…",
-        "placeholder": "Cliente",
-        "clear": "Limpar filtro de cliente"
+        "placeholder": "Cliente"
       },
       "rmmManaged": {
         "managed": "RMM gerenciado",
@@ -234,24 +232,15 @@
         "stale": "Sem auditoria há 90 dias"
       },
       "sourceIdPlaceholder": "ID de origem",
-      "sourceIdLabel": "Filtrar por ID de origem",
       "holderKind": {
         "any": "Qualquer detentor"
       },
       "overdue": {
-        "any": "Qualquer vencimento",
         "overdue": "Atrasado"
       },
       "acceptance": {
         "any": "Qualquer aceitação"
       }
-    },
-    "activeFilters": {
-      "status": "Status: {{value}}",
-      "type": "Tipo: {{value}}",
-      "client": "Cliente: {{value}}",
-      "agent": "Agente: {{value}}",
-      "sourceId": "ID de origem: {{value}}"
     },
     "columns": {
       "select": "selecione",
@@ -1604,13 +1593,9 @@
       "allStatuses": "Todos os status",
       "completed": "Concluídas",
       "skipped": "Puladas",
-      "button": "Filtros",
-      "allClients": "Todos os clientes",
       "allAssetTypes": "Todos os tipos de ativo",
       "allPlanTypes": "Todos os tipos de plano",
       "due": "Vencimento",
-      "clearAll": "Limpar tudo",
-      "done": "Feito",
       "clientChip": "Cliente",
       "status": "Status",
       "assetType": "Tipo de ativo",
@@ -3131,10 +3116,8 @@
       "acceptance": "Aceitação",
       "from": "Entregue a partir de",
       "to": "Entregue até",
-      "clear": "Limpar filtros",
       "allItemKinds": "Todos os tipos de item",
       "allHolderKinds": "Todos os tipos de responsável",
-      "allClients": "Todos os clientes",
       "allStatuses": "Todos os status",
       "allAcceptance": "Todos os estados de aceitação"
     },

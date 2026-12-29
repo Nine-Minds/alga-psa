@@ -519,8 +519,7 @@
     "filters": {
       "searchPlaceholder": "Soek voorafinstellings vir kontrakreëls",
       "type": {
-        "allTypes": "Alle tipes",
-        "selectTypePlaceholder": "Kies tipe"
+        "allTypes": "Alle tipes"
       }
     },
     "loading": "Laai voorafinstellings vir kontrakreëls...",

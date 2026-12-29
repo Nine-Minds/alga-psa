@@ -196,15 +196,11 @@
   },
   "projectDetail": {
     "permissionDenied": "You do not have permission to view this project.",
-    "allAgents": "All agents",
-    "primaryAssigneeOnly": "Only show tasks where selected agent is the primary assignee",
     "taskType": "Task type",
     "priority": "Priority",
     "searchTasksPlaceholder": "Search tasks...",
     "caseSensitive": "Case sensitive",
     "wholeWord": "Whole word",
-    "wholeWordShort": "Word",
-    "clearSearch": "Clear search",
     "spacing": {
       "compact": "Compact",
       "spacious": "Spacious",
@@ -244,7 +240,6 @@
     "taskNotFound": "Task not found",
     "taskPhaseNotFound": "Task phase not found",
     "allTypes": "All types",
-    "primaryShort": "Primary",
     "deletePhaseTitle": "Delete phase",
     "deletePhaseMessage": "Are you sure you want to delete phase \"{{phaseName}}\"? This will also delete all tasks and their checklists in this phase.",
     "deleteTaskTitle": "Delete task",
@@ -922,9 +917,7 @@
   },
   "filters": {
     "deadline": {
-      "placeholder": "Filter by deadline",
       "filterTypeLabel": "Filter type",
-      "selectFilterType": "Select filter type",
       "before": "Before",
       "after": "After",
       "on": "On",
@@ -933,7 +926,6 @@
       "startDate": "Start date",
       "endDate": "End date",
       "clear": "Clear",
-      "apply": "Apply filter",
       "beforeDate": "Before {{date}}",
       "afterDate": "After {{date}}",
       "onDate": "On {{date}}",
@@ -1117,7 +1109,6 @@
     "list": {
       "title": "Project templates",
       "searchPlaceholder": "Search templates...",
-      "categoryPlaceholder": "Filter by category",
       "loading": "Loading...",
       "loadFailed": "Failed to load templates",
       "deletedSuccess": "Template deleted successfully",

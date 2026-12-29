@@ -196,15 +196,11 @@
   },
   "projectDetail": {
     "permissionDenied": "Non hai il permesso di visualizzare questo progetto.",
-    "allAgents": "Tutti gli agenti",
-    "primaryAssigneeOnly": "Mostra solo le attività in cui l’agente selezionato è l’assegnatario principale",
     "taskType": "Tipo attività",
     "priority": "Priorità",
     "searchTasksPlaceholder": "Cerca attività...",
     "caseSensitive": "Maiuscole/minuscole",
     "wholeWord": "Parola intera",
-    "wholeWordShort": "Parola",
-    "clearSearch": "Cancella ricerca",
     "spacing": {
       "compact": "Compatto",
       "spacious": "Ampio",
@@ -244,7 +240,6 @@
     "taskNotFound": "Attività non trovata",
     "taskPhaseNotFound": "Fase dell’attività non trovata",
     "allTypes": "Tutti i tipi",
-    "primaryShort": "Principale",
     "deletePhaseTitle": "Elimina fase",
     "deletePhaseMessage": "Sicuro di voler eliminare la fase \"{{phaseName}}\"? Verranno eliminate anche tutte le attività e le relative checklist di questa fase.",
     "deleteTaskTitle": "Elimina attività",
@@ -922,9 +917,7 @@
   },
   "filters": {
     "deadline": {
-      "placeholder": "Filtra per scadenza",
       "filterTypeLabel": "Tipo filtro",
-      "selectFilterType": "Seleziona tipo filtro",
       "before": "Prima di",
       "after": "Dopo",
       "on": "Il",
@@ -933,7 +926,6 @@
       "startDate": "Data di inizio",
       "endDate": "Data di fine",
       "clear": "Cancella",
-      "apply": "Applica filtro",
       "beforeDate": "Prima del {{date}}",
       "afterDate": "Dopo il {{date}}",
       "onDate": "Il {{date}}",
@@ -1117,7 +1109,6 @@
     "list": {
       "title": "Modelli di progetto",
       "searchPlaceholder": "Cerca modelli...",
-      "categoryPlaceholder": "Filtra per categoria",
       "loading": "Caricamento...",
       "loadFailed": "Impossibile caricare i modelli",
       "deletedSuccess": "Modello eliminato con successo",

@@ -25,7 +25,6 @@
     "runReport": "Ejecutar informe",
     "running": "Ejecutando…",
     "saveFailed": "Error al guardar",
-    "search": "Buscar",
     "status": "Estado",
     "to": "Hasta",
     "today": "Hoy",
@@ -1092,8 +1091,6 @@
       "overdueSuffix": " · {{n}} vencidas"
     },
     "filter": {
-      "label": "Mostrar",
-      "all": "Todas las unidades en préstamo",
       "overdue": "Solo vencidas"
     },
     "empty": {
@@ -1419,9 +1416,6 @@
       "repaired": "Reparado"
     },
     "ageAtVendor": "{{days}} d con el proveedor",
-    "filters": {
-      "statusActive": "Se muestran los casos de RMA con estado {{status}}."
-    },
     "detail": {
       "title": "RMA {{id}}",
       "reference": "Referencia de RMA",
@@ -1676,8 +1670,6 @@
       "unitPriceIn": "Precio unitario ({{currency}})"
     },
     "filters": {
-      "kitUsageActive": "Se muestran las órdenes de venta que usan {{kit}}.",
-      "invoiceableActive": "Se muestran las órdenes de venta con artículos cumplidos y sin facturar.",
       "invoiceable": "Completado, sin facturar",
       "kit": "Kit: {{kit}}"
     },

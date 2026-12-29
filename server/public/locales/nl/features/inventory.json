@@ -25,7 +25,6 @@
     "runReport": "Rapport uitvoeren",
     "running": "Uitvoeren…",
     "saveFailed": "Opslaan mislukt",
-    "search": "Zoeken",
     "status": "Status",
     "to": "Naar",
     "today": "Vandaag",
@@ -1092,8 +1091,6 @@
       "overdueSuffix": " · {{n}} achterstallig"
     },
     "filter": {
-      "label": "Weergeven",
-      "all": "Alle leeneenheden",
       "overdue": "Alleen achterstallig"
     },
     "empty": {
@@ -1419,9 +1416,6 @@
       "repaired": "Gerepareerd"
     },
     "ageAtVendor": "{{days}} d bij leverancier",
-    "filters": {
-      "statusActive": "RMA-zaken met status {{status}} worden weergegeven."
-    },
     "detail": {
       "title": "RMA {{id}}",
       "reference": "RMA-referentie",
@@ -1676,8 +1670,6 @@
       "unitPriceIn": "Eenheidsprijs ({{currency}})"
     },
     "filters": {
-      "kitUsageActive": "Verkooporders met {{kit}} worden weergegeven.",
-      "invoiceableActive": "Verkooporders met afgehandelde, niet-gefactureerde artikelen worden weergegeven.",
       "invoiceable": "Uitgevoerd, niet gefactureerd",
       "kit": "Kit: {{kit}}"
     },

@@ -176,7 +176,6 @@
       "teamsMeetingGenerated": "Utworzono spotkanie Microsoft Teams"
     },
     "filters": {
-      "statusLabel": "Filtruj według stanu",
       "statusOptions": {
         "all": "Wszystkie",
         "pending": "Oczekujące",

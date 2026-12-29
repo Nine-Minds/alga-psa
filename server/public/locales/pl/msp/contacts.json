@@ -37,10 +37,6 @@
     "addContact": "+ Dodaj kontakt",
     "actions": "Akcje",
     "searchPlaceholder": "Szukaj kontaktów, notatek i interakcji",
-    "clientFilter": {
-      "placeholder": "Wszyscy klienci"
-    },
-    "resetFilters": "Resetuj",
     "loadFailed": "Nie udało się załadować kontaktów.",
     "unknownClient": "Nieznany klient",
     "noClient": "Brak klienta",
@@ -658,7 +654,6 @@
       "portalInvitation": "Zaproszenie do portalu"
     },
     "filter": {
-      "show": "Pokaż:",
       "active": "Aktywne kontakty",
       "inactive": "Nieaktywne kontakty",
       "all": "Wszystkie kontakty",
@@ -800,12 +795,7 @@
       "addTicket": "Dodaj zgłoszenie",
       "empty": "Nie znaleziono zgłoszeń dla tego kontaktu",
       "filters": {
-        "allAssignees": "Wszyscy przypisani",
-        "allPriorities": "Wszystkie priorytety",
-        "categoryPlaceholder": "Filtruj według kategorii",
-        "reset": "Resetuj",
-        "searchPlaceholder": "Szukaj zgłoszeń...",
-        "statusPlaceholder": "Wybierz status"
+        "searchPlaceholder": "Szukaj zgłoszeń..."
       },
       "loadMore": {
         "label": "Załaduj więcej zgłoszeń",

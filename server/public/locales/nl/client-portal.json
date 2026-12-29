@@ -1013,21 +1013,11 @@
     "needsAttention": "Vereist aandacht ({{count}})",
     "lowPriority": "Lage prioriteit ({{count}})",
     "filters": {
-      "title": "Notificaties filteren",
-      "description": "Selecteer criteria om notificatieactiviteiten te filteren.",
-      "statusLabel": "Status",
-      "unreadOnly": "Alleen ongelezen",
-      "showRead": "Gelezen tonen",
       "categoryLabel": "Categorie",
       "allCategories": "Alle categorieën",
-      "categoryPlaceholder": "Selecteer een categorie...",
       "dateRangeLabel": "Datumbereik",
       "priorityLabel": "Prioriteit",
-      "allPriorities": "Alle prioriteiten",
-      "priorityPlaceholder": "Selecteer een prioriteit...",
-      "reset": "Opnieuw instellen",
-      "cancel": "Annuleren",
-      "apply": "Filters toepassen"
+      "allPriorities": "Alle prioriteiten"
     },
     "card": {
       "unread": "Ongelezen",
@@ -1077,7 +1067,6 @@
       "allTypes": "Alle types",
       "allStatuses": "Alle statussen"
     },
-    "clearFilters": "Filters wissen",
     "columns": {
       "name": "Naam",
       "type": "Type",

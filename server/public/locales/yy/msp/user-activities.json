@@ -250,7 +250,6 @@
       },
       "listDrawer": {
         "searchPlaceholder": "〖Şḗȧřƈħ ŧȧşķş... ······〗",
-        "filters": "〖Ƒīŀŧḗřş ···〗",
         "refresh": "〖Řḗƒřḗşħ ···〗",
         "sortBy": "〖Şȯřŧ ƀẏ: ····〗",
         "sortOptions": {
@@ -290,7 +289,6 @@
       "title": "〖Ƞȯŧīƒīƈȧŧīȯƞş ······〗",
       "actions": {
         "refresh": "〖Řḗƒřḗşħ ···〗",
-        "reset": "〖Řḗşḗŧ ··〗",
         "viewAll": "〖Ṽīḗẇ ȧŀŀ ····〗"
       },
       "ariaLabels": {
@@ -311,7 +309,6 @@
       "filterDialog": {
         "fields": {
           "category": "〖Ƈȧŧḗɠȯřẏ ····〗",
-          "categoryPlaceholder": "〖Şḗŀḗƈŧ ƈȧŧḗɠȯřẏ... ········〗",
           "allCategories": "〖Ȧŀŀ ƈȧŧḗɠȯřīḗş ······〗",
           "categories": {
             "tickets": "〖Ŧīƈķḗŧş ···〗",
@@ -347,7 +344,6 @@
   },
   "filters": {
     "labels": {
-      "types": "〖Ŧẏƥḗş: ···〗",
       "tickets": "〖Ŧīƈķḗŧş: ····〗",
       "tasks": "〖Ŧȧşķş: ···〗",
       "priority": "〖Ƥřīȯřīŧẏ ····〗",
@@ -355,12 +351,8 @@
       "dueDate": "〖Ḓŭḗ ḓȧŧḗ ····〗",
       "showClosed": "〖Şħȯẇ ƈŀȯşḗḓ ·····〗",
       "client": "〖Ƈŀīḗƞŧ ···〗",
-      "dueDateShort": "〖Ḓŭḗ ··〗",
       "createdShort": "〖Ƈřḗȧŧḗḓ ···〗",
       "tags": "〖Ŧȧɠş ··〗",
-      "tagsSelected": "〖{{count}} ŧȧɠş ······〗",
-      "tasksCompact": "〖Ŧȧşķş ··〗",
-      "ticketsCompact": "〖Ŧīƈķḗŧş ···〗",
       "opportunityScope": "〖Ḓḗȧŀ ẇȯřķ ····〗"
     },
     "activityTypeOptions": {
@@ -370,26 +362,10 @@
       "workflowTask": "〖Ẇȯřķƒŀȯẇ ŧȧşķş ······〗"
     },
     "placeholders": {
-      "allBoards": "〖Ȧŀŀ ƀȯȧřḓş ····〗",
-      "allStatuses": "〖Ȧŀŀ şŧȧŧŭşḗş ·····〗",
-      "allProjects": "〖Ȧŀŀ ƥřȯĵḗƈŧş ·····〗",
-      "allPriorities": "〖Ȧŀŀ ƥřīȯřīŧīḗş ······〗",
-      "selectPriority": "〖Şḗŀḗƈŧ ƥřīȯřīŧẏ... ········〗",
       "search": "〖Şḗȧřƈħ ȧƈŧīṽīŧīḗş... ········〗",
       "searchBoards": "〖Şḗȧřƈħ ƀȯȧřḓş... ·······〗",
       "searchStatuses": "〖Şḗȧřƈħ şŧȧŧŭşḗş... ········〗",
-      "searchProjects": "〖Şḗȧřƈħ ƥřȯĵḗƈŧş... ········〗",
-      "allClients": "〖Ȧŀŀ ƈŀīḗƞŧş ·····〗",
-      "fromDateShort": "〖Ƒřȯḿ ··〗",
-      "projectTaskTags": "〖Ƒīŀŧḗř ŧȧşķ ŧȧɠş... ········〗",
-      "ticketTags": "〖Ƒīŀŧḗř ŧīƈķḗŧ ŧȧɠş... ·········〗",
-      "toDateShort": "〖Ŧȯ ·〗"
-    },
-    "actions": {
-      "reset": "〖Řḗşḗŧ ··〗",
-      "clearClient": "〖Ƈŀḗȧř ƈŀīḗƞŧ ƒīŀŧḗř ········〗",
-      "clearDueDate": "〖Ƈŀḗȧř ḓŭḗ ḓȧŧḗ ƒīŀŧḗř ·········〗",
-      "clearCreatedDate": "〖Ƈŀḗȧř ƈřḗȧŧḗḓ ḓȧŧḗ ƒīŀŧḗř ··········〗"
+      "searchProjects": "〖Şḗȧřƈħ ƥřȯĵḗƈŧş... ········〗"
     },
     "statusClosedSuffix": "〖 (ƈŀȯşḗḓ) ····〗",
     "summary": {

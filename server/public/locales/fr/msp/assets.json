@@ -201,15 +201,13 @@
     },
     "filters": {
       "searchPlaceholder": "Rechercher par nom, étiquette, numéro de série ou identifiant source",
-      "reset": "Réinitialiser",
       "status": "Statut",
       "type": "Taper",
       "agent": "Agent",
       "columns": "Colonnes",
       "client": {
         "loading": "Chargement des clients…",
-        "placeholder": "Client",
-        "clear": "Effacer le filtre client"
+        "placeholder": "Client"
       },
       "rmmManaged": {
         "managed": "RMM géré",
@@ -234,24 +232,15 @@
         "stale": "Aucun audit depuis 90 jours"
       },
       "sourceIdPlaceholder": "Identifiant source",
-      "sourceIdLabel": "Filtrer par identifiant source",
       "holderKind": {
         "any": "Tout détenteur"
       },
       "overdue": {
-        "any": "Toute échéance",
         "overdue": "En retard"
       },
       "acceptance": {
         "any": "Toute acceptation"
       }
-    },
-    "activeFilters": {
-      "status": "Statut : {{value}}",
-      "type": "Tapez : {{value}}",
-      "client": "Client : {{value}}",
-      "agent": "Agent : {{value}}",
-      "sourceId": "Identifiant source : {{value}}"
     },
     "columns": {
       "select": "sélectionner",
@@ -1604,13 +1593,9 @@
       "allStatuses": "Tous les statuts",
       "completed": "Terminées",
       "skipped": "Ignorées",
-      "button": "Filtres",
-      "allClients": "Tous les clients",
       "allAssetTypes": "Tous les types d'actifs",
       "allPlanTypes": "Tous les types de plans",
       "due": "Échéance",
-      "clearAll": "Tout effacer",
-      "done": "Terminé",
       "clientChip": "Client",
       "status": "Statut",
       "assetType": "Type d'actif",
@@ -3131,10 +3116,8 @@
       "acceptance": "Acceptation",
       "from": "Attribué à partir du",
       "to": "Attribué jusqu'au",
-      "clear": "Effacer les filtres",
       "allItemKinds": "Tous les types d'élément",
       "allHolderKinds": "Tous les types de détenteur",
-      "allClients": "Tous les clients",
       "allStatuses": "Tous les statuts",
       "allAcceptance": "Tous les états d'acceptation"
     },

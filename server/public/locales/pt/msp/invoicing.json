@@ -14,7 +14,6 @@
       "selectAllExplanation": "Selecione grupos principais ou linhas individuais para controlar a geração de faturas.",
       "filterPlaceholder": "Filtrar por cliente",
       "dateRange": "Janela de fatura",
-      "search": "Aplicar",
       "groupedPreviewUnavailable": "A visualização oferece suporte a seleções agrupadas; direto \"Gerar a partir da visualização\" permanece apenas como seleção única.",
       "selectionHintCombined": "1 fatura se o pai for selecionado",
       "selectionHintSeparate": "Selecione os itens individualmente",
@@ -322,12 +321,10 @@
       "notYetDue": "Ainda não devido"
     },
     "filters": {
-      "title": "Filtros",
       "windowOpen": "Janela aberta",
       "charge": "Cobrar",
       "currency": "Moeda",
       "any": "Qualquer",
-      "clear": "Limpar",
       "countSummary": "Grupo(s) {{groups}} · Item(s) de linha {{obligations}}"
     },
     "lateTime": {
@@ -830,7 +827,6 @@
     "description": "As programações de faturamento do cliente definem janelas de fatura para linhas recorrentes faturadas na programação de faturamento do cliente. As linhas de aniversário de contrato podem seguir sua própria cadência e não são visualizadas aqui.",
     "searchPlaceholder": "Pesquisar clientes...",
     "dateRange": "Período do ciclo de faturamento",
-    "search": "Procurar",
     "loading": "Carregando ciclos de faturamento",
     "errors": {
       "loadFailed": "Falha ao buscar dados. Por favor, tente novamente mais tarde."

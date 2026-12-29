@@ -176,7 +176,6 @@
       "teamsMeetingGenerated": "Microsoft Teams-Besprechung erstellt"
     },
     "filters": {
-      "statusLabel": "Nach Status filtern",
       "statusOptions": {
         "all": "Alle",
         "pending": "Ausstehend",

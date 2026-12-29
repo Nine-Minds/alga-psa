@@ -176,7 +176,6 @@
       "teamsMeetingGenerated": "Microsoft Teams-vergadering aangemaakt"
     },
     "filters": {
-      "statusLabel": "Filter op status",
       "statusOptions": {
         "all": "Alle",
         "pending": "In behandeling",

@@ -657,7 +657,6 @@
       "client": "Client",
       "empty": "No co-managed clients match this search.",
       "loadError": "Could not load co-managed clients.",
-      "search": "Search clients",
       "seats": "Seats",
       "status": "Status",
       "unnamed": "Client",
@@ -1080,7 +1079,6 @@
       "direction": "Order",
       "asc": "Ascending",
       "desc": "Descending",
-      "search": "Search tickets",
       "loadError": "Unable to load tickets. Refresh to check your current access.",
       "counts_one": "{{count}} ticket · {{open}} open · {{closed}} closed",
       "counts_other": "{{count}} tickets · {{open}} open · {{closed}} closed",
@@ -1130,7 +1128,6 @@
       "searchPlaceholder": "Search by number or title",
       "mspAlsoAssigned": "MSP also assigned",
       "unavailableWorkspace": "Unavailable workspace",
-      "reset": "Reset",
       "signals": {
         "escalatedUnassigned": "Escalated, unassigned",
         "awaitingReply": "Awaiting your reply"

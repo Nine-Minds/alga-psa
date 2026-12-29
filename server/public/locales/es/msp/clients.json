@@ -1824,11 +1824,7 @@
     "feed": {
       "addInteraction": "Agregar interacción",
       "allTypes": "Todos los tipos",
-      "applyFilters": "Aplicar filtros",
       "endDate": "Fecha de fin",
-      "filter": "Filtrar",
-      "filterDialogTitle": "Filtrar interacciones",
-      "reset": "Restablecer",
       "searchPlaceholder": "Buscar interacciones",
       "startDate": "Fecha de inicio",
       "title": "Interacciones",
@@ -1837,7 +1833,6 @@
       "typesLoadFailed": "No se pudieron cargar los tipos de interacción. Inténtelo de nuevo."
     },
     "overall": {
-      "allContacts": "Todos los contactos",
       "allStatuses": "Todos los estados",
       "allUsers": "Todos los usuarios",
       "columns": {
@@ -1858,15 +1853,9 @@
       "openUser": "Abrir usuario {{name}}",
       "byUser": "Por {{name}}",
       "collapse": "Contraer interacciones recientes",
-      "contactsFromClient": "Contactos del cliente seleccionado",
-      "endTime": "Hora de finalización",
       "endTimeLabel": "Hora de finalización de la interacción",
-      "endTimePlaceholder": "Filtrar hasta esta hora de finalización",
       "expand": "Expandir interacciones recientes",
-      "startTime": "Hora de inicio",
       "startTimeLabel": "Hora de inicio de la interacción",
-      "startTimePlaceholder": "Filtrar desde esta hora de inicio",
-      "statusPlaceholder": "Estado",
       "title": "Interacciones recientes",
       "statusesLoadFailed": "No se pudieron cargar los estados de interacción. Inténtelo de nuevo."
     },
@@ -1964,7 +1953,6 @@
       },
       "drawerLoadError": "No se pueden cargar los detalles del activo en este momento. Inténtelo de nuevo.",
       "expiredSuffix": "(Vencida)",
-      "filterByType": "Filtrar por tipo",
       "inventory": {
         "subtitle": "Gestione y supervise todos los activos del cliente",
         "title": "Inventario de activos"
@@ -1991,7 +1979,6 @@
         "totalAssets": "Activos totales",
         "upcomingMaintenance": "Próximo mantenimiento"
       },
-      "typePlaceholder": "Todos los tipos de activos...",
       "types": {
         "all": "Todos los tipos de activos",
         "mobileDevice": "Dispositivo móvil",
@@ -2028,12 +2015,7 @@
     "tickets": {
       "addTicket": "Agregar ticket",
       "filters": {
-        "allAssignees": "Todos los asignados",
-        "allPriorities": "Todas las prioridades",
-        "categoryPlaceholder": "Filtrar por categoría",
-        "reset": "Restablecer",
-        "searchPlaceholder": "Buscar tickets...",
-        "statusPlaceholder": "Seleccionar estado"
+        "searchPlaceholder": "Buscar tickets..."
       },
       "loadMore": {
         "label": "Cargar más tickets",

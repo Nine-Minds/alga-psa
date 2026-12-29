@@ -91,7 +91,6 @@
       "allTypes": "Alle tipes",
       "allStatuses": "Alle statusse"
     },
-    "clearFilters": "Vee filters uit",
     "columns": {
       "name": "Naam",
       "type": "Tipe",
@@ -1188,21 +1187,11 @@
     "needsAttention": "Verg aandag ({{count}})",
     "lowPriority": "Lae prioriteit ({{count}})",
     "filters": {
-      "title": "Filtreer kennisgewings",
-      "description": "Kies die kriteria waarvolgens u kennisgewings wil filtreer.",
-      "statusLabel": "Status",
-      "unreadOnly": "Slegs ongelese kennisgewings",
-      "showRead": "Wys gelese kennisgewings",
       "categoryLabel": "Kategorie",
       "allCategories": "Alle kategorieë",
-      "categoryPlaceholder": "Kies kategorie...",
       "dateRangeLabel": "Datumreeks",
       "priorityLabel": "Prioriteit",
-      "allPriorities": "Alle prioriteite",
-      "priorityPlaceholder": "Kies prioriteit...",
-      "reset": "Stel terug",
-      "cancel": "Kanselleer",
-      "apply": "Pas filters toe"
+      "allPriorities": "Alle prioriteite"
     },
     "card": {
       "unread": "Ongelees",

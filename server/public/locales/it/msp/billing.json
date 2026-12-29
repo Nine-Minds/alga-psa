@@ -146,15 +146,12 @@
       "addUsage": "Aggiungi utilizzo",
       "updateUsage": "Aggiorna utilizzo",
       "edit": "Modifica",
-      "delete": "Elimina",
-      "resetFilters": "Reimposta"
+      "delete": "Elimina"
     },
     "filters": {
       "client": "Cliente",
       "service": "Servizio",
       "clientPlaceholder": "Filtra per cliente",
-      "servicePlaceholder": "Filtra per servizio",
-      "allClients": "Tutti i clienti",
       "allServices": "Tutti i servizi"
     },
     "table": {
@@ -215,8 +212,7 @@
     "periodReport": "Report di utilizzo del periodo",
     "periodAlreadyInvoiced": "Questo periodo è già fatturato. Correggilo tramite il processo di rettifica della fattura.",
     "periodFilter": {
-      "notice": "Visualizzazione dell'utilizzo per il periodo di servizio dal {{start}} al {{end}}",
-      "clear": "Rimuovi"
+      "notice": "Visualizzazione dell'utilizzo per il periodo di servizio dal {{start}} al {{end}}"
     }
   },
   "lineItem": {
@@ -1166,15 +1162,7 @@
       "withdrawing": "Ritiro in corso...",
       "confirmWithdraw": "Conferma ritiro",
       "filters": {
-        "all": "Tutti",
-        "upcoming": "Imminenti",
-        "processing": "In elaborazione",
-        "settled": "Regolati",
-        "failed": "Non riusciti",
-        "returned": "Stornati",
-        "disputed": "Contestati",
-        "refunded": "Rimborsati",
-        "ariaLabel": "Filtri per stato dell'incasso"
+        "all": "Tutti"
       },
       "status": {
         "upcoming": "Imminente",
@@ -1262,7 +1250,6 @@
         "open": "Aperti",
         "resolved": "Risolti",
         "all": "Tutti",
-        "ariaLabel": "Filtri per stato della coda di revisione",
         "kind": "Tipo di conflitto"
       },
       "status": {
@@ -1342,8 +1329,6 @@
     },
     "filters": {
       "searchPlaceholder": "Cerca per cliente, contratto, prodotto o elemento...",
-      "statusLabel": "Filtro per stato dell’anomalia",
-      "severityLabel": "Filtro per gravità dell’anomalia",
       "openAndAcknowledged": "Aperte e confermate",
       "openOnly": "Solo aperte",
       "acknowledgedOnly": "Solo confermate",

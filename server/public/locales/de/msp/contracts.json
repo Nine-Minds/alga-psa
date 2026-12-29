@@ -1269,7 +1269,6 @@
       "required": "Erforderlich"
     },
     "search": {
-      "ariaLabel": "Kundenverträge suchen",
       "placeholder": "Nach Kunde oder Vertrag suchen..."
     },
     "tabs": {
@@ -1308,7 +1307,6 @@
       },
       "description": "Verträge mit Verlängerungsentscheidungen, die innerhalb des ausgewählten Zeitraums fällig sind.",
       "empty": "Keine bevorstehenden Verlängerungen für den ausgewählten Zeitraum.",
-      "filterAriaLabel": "Bevorstehende Verlängerungen filtern",
       "filterPlaceholder": "Bevorstehende Verlängerungen filtern...",
       "openEnded": "unbefristet",
       "overdueDays": "{{count}} Tage überfällig",
@@ -1336,7 +1334,6 @@
         "next60": "Nächste 60 Tage",
         "next90": "Nächste 90 Tage"
       },
-      "windowPlaceholder": "Verlängerungszeitraum auswählen",
       "windowName": "Verlängerungszeitraum"
     },
     "values": {
@@ -1367,7 +1364,6 @@
     },
     "loading": "Vorlagen werden geladen...",
     "search": {
-      "ariaLabel": "Vertragsvorlagen suchen",
       "placeholder": "Vorlagen suchen..."
     },
     "status": {

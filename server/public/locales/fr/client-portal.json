@@ -91,7 +91,6 @@
       "allTypes": "Tous les types",
       "allStatuses": "Tous les statuts"
     },
-    "clearFilters": "Effacer les filtres",
     "columns": {
       "name": "Nom",
       "type": "Type",
@@ -1188,21 +1187,11 @@
     "needsAttention": "Requiert votre attention ({{count}})",
     "lowPriority": "Priorité basse ({{count}})",
     "filters": {
-      "title": "Filtrer les notifications",
-      "description": "Sélectionnez des critères pour filtrer les activités de notification.",
-      "statusLabel": "Statut",
-      "unreadOnly": "Non lues uniquement",
-      "showRead": "Afficher les notifications lues",
       "categoryLabel": "Catégorie",
       "allCategories": "Toutes les catégories",
-      "categoryPlaceholder": "Sélectionnez une catégorie...",
       "dateRangeLabel": "Plage de dates",
       "priorityLabel": "Priorité",
-      "allPriorities": "Toutes les priorités",
-      "priorityPlaceholder": "Sélectionnez une priorité...",
-      "reset": "Réinitialiser",
-      "cancel": "Annuler",
-      "apply": "Appliquer les filtres"
+      "allPriorities": "Toutes les priorités"
     },
     "card": {
       "unread": "Non lue",

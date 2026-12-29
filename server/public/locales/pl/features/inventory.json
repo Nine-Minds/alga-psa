@@ -25,7 +25,6 @@
     "runReport": "Uruchom raport",
     "running": "Uruchamianie…",
     "saveFailed": "Zapisywanie nie powiodło się",
-    "search": "Szukaj",
     "status": "Status",
     "to": "Do",
     "today": "Dzisiaj",
@@ -1092,8 +1091,6 @@
       "overdueSuffix": " · {{n}} po terminie"
     },
     "filter": {
-      "label": "Pokaż",
-      "all": "Wszystkie wypożyczenia",
       "overdue": "Tylko po terminie"
     },
     "empty": {
@@ -1419,9 +1416,6 @@
       "repaired": "Naprawione"
     },
     "ageAtVendor": "u dostawcy od {{days}} dni",
-    "filters": {
-      "statusActive": "Wyświetlanie spraw RMA ze statusem {{status}}."
-    },
     "detail": {
       "title": "RMA {{id}}",
       "reference": "Numer referencyjny RMA",
@@ -1676,8 +1670,6 @@
       "unitPriceIn": "Cena jednostkowa ({{currency}})"
     },
     "filters": {
-      "kitUsageActive": "Wyświetlanie zamówień sprzedaży używających zestawu {{kit}}.",
-      "invoiceableActive": "Wyświetlanie zamówień sprzedaży ze zrealizowanymi, niezafakturowanymi pozycjami.",
       "invoiceable": "Zrealizowane, niezafakturowane",
       "kit": "Zestaw: {{kit}}"
     },

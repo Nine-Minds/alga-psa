@@ -195,7 +195,6 @@
     "allClients": "Alle klanten",
     "unknownClient": "Onbekende klant",
     "unknownContactGroup": "Onbekende groep",
-    "allTickets": "Alle tickets",
     "sharedWithMyGroups": "Gedeeld met mijn groepen",
     "allOpen": "Alle open tickets",
     "allClosed": "Alle gesloten tickets",
@@ -242,8 +241,7 @@
     "droppedFromLink": "Sommige filters in deze link zijn ongeldig en zijn genegeerd.",
     "clearFilters": "Filters wissen",
     "location": "Locatie",
-    "requesterLocation": "Locatie van aanvrager",
-    "selectStatus": "Status selecteren"
+    "requesterLocation": "Locatie van aanvrager"
   },
   "create": {
     "title": "Supportticket aanmaken",
@@ -3071,8 +3069,7 @@
         "schedules": "Schema's"
       },
       "deleteBlocked": "In gebruik door {{count}} terugkerend(e) schema('s). Wijs ze eerst naar een andere sjabloon of archiveer ze.",
-      "allClients": "Alle klanten",
-      "clientFilter": "Alle klanten"
+      "allClients": "Alle klanten"
     },
     "status": {
       "active": "Actief",
@@ -3242,7 +3239,6 @@
       "new": "Nieuw standaardantwoord",
       "showInactive": "Inactieve tonen",
       "searchPlaceholder": "Zoek op naam, categorie of tekst…",
-      "searchLabel": "Standaardantwoorden zoeken",
       "allCategories": "Alle categorieën",
       "noResults": "Geen standaardantwoorden komen overeen met uw filters.",
       "empty": "Nog geen standaardantwoorden. Maak er een om het opnieuw te gebruiken in ticketantwoorden.",
@@ -3576,8 +3572,7 @@
       "entryType": "Type",
       "eventType": "Gebeurtenis",
       "source": "Bron",
-      "actorType": "Uitvoerder",
-      "reset": "Filters wissen"
+      "actorType": "Uitvoerder"
     },
     "columns": {
       "when": "Wanneer",

@@ -657,7 +657,6 @@
       "client": "Client",
       "empty": "Aucun client cogéré ne correspond à cette recherche.",
       "loadError": "Impossible de charger les clients cogérés.",
-      "search": "Rechercher des clients",
       "seats": "Sièges",
       "status": "Statut",
       "unnamed": "Client",
@@ -1095,7 +1094,6 @@
       "direction": "Ordre",
       "asc": "Croissant",
       "desc": "Décroissant",
-      "search": "Rechercher des tickets",
       "loadError": "Impossible de charger les tickets. Actualisez pour vérifier votre accès.",
       "counts_one": "{{count}} ticket · {{open}} ouvert · {{closed}} fermé",
       "counts_other": "{{count}} tickets · {{open}} ouverts · {{closed}} fermés",
@@ -1145,7 +1143,6 @@
       "searchPlaceholder": "Rechercher par numéro ou titre",
       "mspAlsoAssigned": "MSP également assigné",
       "unavailableWorkspace": "Espace de travail indisponible",
-      "reset": "Réinitialiser",
       "signals": {
         "escalatedUnassigned": "Escaladés, non assignés",
         "awaitingReply": "En attente de votre réponse"

@@ -176,7 +176,6 @@
       "teamsMeetingGenerated": "Reunião do Microsoft Teams criada"
     },
     "filters": {
-      "statusLabel": "Filtrar por status",
       "statusOptions": {
         "all": "Todos",
         "pending": "Pendente",

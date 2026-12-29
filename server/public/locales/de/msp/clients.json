@@ -1870,11 +1870,7 @@
     "feed": {
       "addInteraction": "Interaktion hinzufügen",
       "allTypes": "Alle Typen",
-      "applyFilters": "Filter anwenden",
       "endDate": "Enddatum",
-      "filter": "Filter",
-      "filterDialogTitle": "Interaktionen filtern",
-      "reset": "Zurücksetzen",
       "searchPlaceholder": "Interaktionen suchen",
       "startDate": "Startdatum",
       "title": "Interaktionen",
@@ -1883,7 +1879,6 @@
       "typesLoadFailed": "Interaktionstypen konnten nicht geladen werden. Versuchen Sie es erneut."
     },
     "overall": {
-      "allContacts": "Alle Kontakte",
       "allStatuses": "Alle Status",
       "allUsers": "Alle Benutzer",
       "columns": {
@@ -1904,15 +1899,9 @@
       "openUser": "Benutzer {{name}} öffnen",
       "byUser": "Von {{name}}",
       "collapse": "Letzte Interaktionen einklappen",
-      "contactsFromClient": "Kontakte des ausgewählten Kunden",
-      "endTime": "Endzeit",
       "endTimeLabel": "Endzeit der Interaktion",
-      "endTimePlaceholder": "Bis zu dieser Endzeit filtern",
       "expand": "Letzte Interaktionen ausklappen",
-      "startTime": "Startzeit",
       "startTimeLabel": "Startzeit der Interaktion",
-      "startTimePlaceholder": "Ab dieser Startzeit filtern",
-      "statusPlaceholder": "Status",
       "title": "Letzte Interaktionen",
       "statusesLoadFailed": "Interaktionsstatus konnten nicht geladen werden. Versuchen Sie es erneut."
     },
@@ -2010,7 +1999,6 @@
       },
       "drawerLoadError": "Asset-Details können derzeit nicht geladen werden. Bitte versuchen Sie es erneut.",
       "expiredSuffix": "(Abgelaufen)",
-      "filterByType": "Nach Typ filtern",
       "inventory": {
         "subtitle": "Alle Assets des Kunden verwalten und nachverfolgen",
         "title": "Asset-Inventar"
@@ -2037,7 +2025,6 @@
         "totalAssets": "Assets gesamt",
         "upcomingMaintenance": "Bevorstehende Wartung"
       },
-      "typePlaceholder": "Alle Asset-Typen...",
       "types": {
         "all": "Alle Asset-Typen",
         "mobileDevice": "Mobilgerät",
@@ -2074,12 +2061,7 @@
     "tickets": {
       "addTicket": "Ticket hinzufügen",
       "filters": {
-        "allAssignees": "Alle Zuständigen",
-        "allPriorities": "Alle Prioritäten",
-        "categoryPlaceholder": "Nach Kategorie filtern",
-        "reset": "Zurücksetzen",
-        "searchPlaceholder": "Tickets suchen...",
-        "statusPlaceholder": "Status auswählen"
+        "searchPlaceholder": "Tickets suchen..."
       },
       "loadMore": {
         "label": "Mehr Tickets laden",

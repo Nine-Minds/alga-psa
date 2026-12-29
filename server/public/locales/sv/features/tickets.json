@@ -171,7 +171,6 @@
     "allClients": "Alla kunder",
     "unknownClient": "Okänd kund",
     "unknownContactGroup": "Okänd grupp",
-    "allTickets": "Alla ärenden",
     "sharedWithMyGroups": "Delade med mina grupper",
     "allOpen": "Alla öppna ärenden",
     "allClosed": "Alla stängda ärenden",
@@ -218,8 +217,7 @@
     "droppedFromLink": "Vissa filter i den här länken är ogiltiga och ignorerades.",
     "clearFilters": "Rensa filter",
     "location": "Plats",
-    "requesterLocation": "Beställarens plats",
-    "selectStatus": "Välj status"
+    "requesterLocation": "Beställarens plats"
   },
   "create": {
     "title": "Skapa supportärende",
@@ -2933,8 +2931,7 @@
         "schedules": "Scheman"
       },
       "deleteBlocked": "Används av {{count}} återkommande schema(n). Peka dem på en annan mall eller arkivera dem först.",
-      "allClients": "Alla kunder",
-      "clientFilter": "Alla kunder"
+      "allClients": "Alla kunder"
     },
     "status": {
       "active": "Aktiv",
@@ -3104,7 +3101,6 @@
       "new": "Nytt färdigt svar",
       "showInactive": "Visa inaktiva",
       "searchPlaceholder": "Sök på namn, kategori eller text…",
-      "searchLabel": "Sök färdiga svar",
       "allCategories": "Alla kategorier",
       "noResults": "Inga färdiga svar matchar dina filter.",
       "empty": "Inga färdiga svar ännu. Skapa ett för att återanvända det i ärendesvar.",
@@ -3438,8 +3434,7 @@
       "entryType": "Typ",
       "eventType": "Händelse",
       "source": "Källa",
-      "actorType": "Aktör",
-      "reset": "Återställ filter"
+      "actorType": "Aktör"
     },
     "columns": {
       "when": "När",

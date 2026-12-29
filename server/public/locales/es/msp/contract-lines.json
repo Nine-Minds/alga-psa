@@ -519,8 +519,7 @@
     "filters": {
       "searchPlaceholder": "Buscar ajustes preestablecidos de línea de contrato",
       "type": {
-        "allTypes": "Todos los tipos",
-        "selectTypePlaceholder": "Seleccionar tipo"
+        "allTypes": "Todos los tipos"
       }
     },
     "loading": "Cargando ajustes preestablecidos de línea de contrato",

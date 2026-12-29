@@ -146,15 +146,12 @@
       "addUsage": "Voeg verbruik by",
       "updateUsage": "Werk verbruik by",
       "edit": "Wysig",
-      "delete": "Skrap",
-      "resetFilters": "Stel terug"
+      "delete": "Skrap"
     },
     "filters": {
       "client": "Kliënt",
       "service": "Diens",
       "clientPlaceholder": "Filtreer volgens kliënt",
-      "servicePlaceholder": "Filtreer volgens diens",
-      "allClients": "Alle kliënte",
       "allServices": "Alle dienste"
     },
     "table": {
@@ -215,8 +212,7 @@
     "periodReport": "Verbruiksverslag vir die tydperk",
     "periodAlreadyInvoiced": "Hierdie tydperk is reeds gefaktureer. Gebruik die proses vir faktuuraanpassings om dit reg te stel.",
     "periodFilter": {
-      "notice": "Verbruik vir die dienstydperk van {{start}} tot {{end}}",
-      "clear": "Vee uit"
+      "notice": "Verbruik vir die dienstydperk van {{start}} tot {{end}}"
     }
   },
   "lineItem": {
@@ -1166,15 +1162,7 @@
       "withdrawing": "Onttrek tans...",
       "confirmWithdraw": "Bevestig onttrekking",
       "filters": {
-        "all": "Alles",
-        "upcoming": "Komend",
-        "processing": "Verwerk tans",
-        "settled": "Vereffen",
-        "failed": "Misluk",
-        "returned": "Teruggestuur",
-        "disputed": "Betwis",
-        "refunded": "Terugbetaal",
-        "ariaLabel": "Filters vir invorderingstatus"
+        "all": "Alles"
       },
       "status": {
         "upcoming": "Komend",
@@ -1262,7 +1250,6 @@
         "open": "Oop",
         "resolved": "Opgelos",
         "all": "Alles",
-        "ariaLabel": "Statusfilters vir die hersieningsry",
         "kind": "Konfliktipe"
       },
       "status": {
@@ -1342,8 +1329,6 @@
     },
     "filters": {
       "searchPlaceholder": "Soek volgens kliënt, kontrak, produk of onderwerp...",
-      "statusLabel": "Filter volgens kwessiestatus",
-      "severityLabel": "Filter volgens erns van kwessie",
       "openAndAcknowledged": "Oop en erken",
       "openOnly": "Slegs oop",
       "acknowledgedOnly": "Slegs erken",

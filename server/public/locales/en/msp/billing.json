@@ -146,15 +146,12 @@
       "addUsage": "Add usage",
       "updateUsage": "Update usage",
       "edit": "Edit",
-      "delete": "Delete",
-      "resetFilters": "Reset"
+      "delete": "Delete"
     },
     "filters": {
       "client": "Client",
       "service": "Service",
       "clientPlaceholder": "Filter by client",
-      "servicePlaceholder": "Filter by service",
-      "allClients": "All clients",
       "allServices": "All services"
     },
     "table": {
@@ -215,8 +212,7 @@
     "periodReport": "Period usage report",
     "periodAlreadyInvoiced": "This period is already invoiced. Correct it through the invoice adjustment process.",
     "periodFilter": {
-      "notice": "Showing usage for the service period {{start}} to {{end}}",
-      "clear": "Clear"
+      "notice": "Showing usage for the service period {{start}} to {{end}}"
     }
   },
   "lineItem": {
@@ -1166,15 +1162,7 @@
       "withdrawing": "Withdrawing...",
       "confirmWithdraw": "Confirm withdrawal",
       "filters": {
-        "all": "All",
-        "upcoming": "Upcoming",
-        "processing": "Processing",
-        "settled": "Settled",
-        "failed": "Failed",
-        "returned": "Returned",
-        "disputed": "Disputed",
-        "refunded": "Refunded",
-        "ariaLabel": "Collection status filters"
+        "all": "All"
       },
       "status": {
         "upcoming": "Upcoming",
@@ -1262,7 +1250,6 @@
         "open": "Open",
         "resolved": "Resolved",
         "all": "All",
-        "ariaLabel": "Review queue status filters",
         "kind": "Conflict type"
       },
       "status": {
@@ -1342,8 +1329,6 @@
     },
     "filters": {
       "searchPlaceholder": "Search by client, contract, product, or subject...",
-      "statusLabel": "Issue status filter",
-      "severityLabel": "Issue severity filter",
       "openAndAcknowledged": "Open & acknowledged",
       "openOnly": "Open only",
       "acknowledgedOnly": "Acknowledged only",

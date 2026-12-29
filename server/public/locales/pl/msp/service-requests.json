@@ -1,7 +1,6 @@
 {
   "management": {
     "title": "Zgłoszenia serwisowe",
-    "showArchived": "Pokaż zarchiwizowane",
     "showArchivedWithCount": "Pokaż zarchiwizowane ({{count}})",
     "createBlank": "Utwórz pusty",
     "startFromExample": "Zacznij od przykładu",

@@ -176,7 +176,6 @@
       "teamsMeetingGenerated": "Microsoft Teams meeting created"
     },
     "filters": {
-      "statusLabel": "Filter by status",
       "statusOptions": {
         "all": "All",
         "pending": "Pending",

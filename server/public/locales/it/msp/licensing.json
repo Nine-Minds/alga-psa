@@ -657,7 +657,6 @@
       "client": "Cliente",
       "empty": "Nessun cliente cogestito corrisponde a questa ricerca.",
       "loadError": "Impossibile caricare i clienti cogestiti.",
-      "search": "Cerca clienti",
       "seats": "Posti",
       "status": "Stato",
       "unnamed": "Cliente",
@@ -1095,7 +1094,6 @@
       "direction": "Ordine",
       "asc": "Crescente",
       "desc": "Decrescente",
-      "search": "Cerca ticket",
       "loadError": "Impossibile caricare i ticket. Aggiorna per verificare il tuo accesso.",
       "counts_one": "{{count}} ticket · {{open}} aperto · {{closed}} chiuso",
       "counts_other": "{{count}} ticket · {{open}} aperti · {{closed}} chiusi",
@@ -1145,7 +1143,6 @@
       "searchPlaceholder": "Cerca per numero o titolo",
       "mspAlsoAssigned": "MSP assegnato anche",
       "unavailableWorkspace": "Area di lavoro non disponibile",
-      "reset": "Reimposta",
       "signals": {
         "escalatedUnassigned": "In escalation, non assegnati",
         "awaitingReply": "In attesa della tua risposta"

@@ -519,8 +519,7 @@
     "filters": {
       "searchPlaceholder": "Voorinstellingen voor contractregels zoeken",
       "type": {
-        "allTypes": "Alle soorten",
-        "selectTypePlaceholder": "Selecteer type"
+        "allTypes": "Alle soorten"
       }
     },
     "loading": "Voorinstellingen voor contractregels laden",

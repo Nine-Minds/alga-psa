@@ -146,15 +146,12 @@
       "addUsage": "Ajouter une utilisation",
       "updateUsage": "Mettre à jour l'utilisation",
       "edit": "Modifier",
-      "delete": "Supprimer",
-      "resetFilters": "Réinitialiser"
+      "delete": "Supprimer"
     },
     "filters": {
       "client": "Client",
       "service": "Service",
       "clientPlaceholder": "Filtrer par client",
-      "servicePlaceholder": "Filtrer par prestation",
-      "allClients": "Tous les clients",
       "allServices": "Tous les services"
     },
     "table": {
@@ -215,8 +212,7 @@
     "periodReport": "Rapport d'utilisation de la période",
     "periodAlreadyInvoiced": "Cette période est déjà facturée. Corrigez-la via le processus d'ajustement de facture.",
     "periodFilter": {
-      "notice": "Affichage de l'utilisation pour la période de service du {{start}} au {{end}}",
-      "clear": "Effacer"
+      "notice": "Affichage de l'utilisation pour la période de service du {{start}} au {{end}}"
     }
   },
   "lineItem": {
@@ -1166,15 +1162,7 @@
       "withdrawing": "Retrait en cours...",
       "confirmWithdraw": "Confirmer le retrait",
       "filters": {
-        "all": "Tous",
-        "upcoming": "À venir",
-        "processing": "En cours",
-        "settled": "Réglés",
-        "failed": "Échoués",
-        "returned": "Rejetés",
-        "disputed": "Contestés",
-        "refunded": "Remboursés",
-        "ariaLabel": "Filtres par statut d’encaissement"
+        "all": "Tous"
       },
       "status": {
         "upcoming": "À venir",
@@ -1262,7 +1250,6 @@
         "open": "Ouverts",
         "resolved": "Résolus",
         "all": "Tous",
-        "ariaLabel": "Filtres par statut de la file d’examen",
         "kind": "Type de conflit"
       },
       "status": {
@@ -1342,8 +1329,6 @@
     },
     "filters": {
       "searchPlaceholder": "Rechercher par client, contrat, produit ou élément...",
-      "statusLabel": "Filtre par statut d’anomalie",
-      "severityLabel": "Filtre par gravité d’anomalie",
       "openAndAcknowledged": "Ouvertes et acquittées",
       "openOnly": "Ouvertes uniquement",
       "acknowledgedOnly": "Acquittées uniquement",

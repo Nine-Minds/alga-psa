@@ -809,9 +809,7 @@
     },
     "filters": {
       "allServiceTypes": "Todos los tipos de servicios",
-      "serviceTypePlaceholder": "Filtrar por tipo de servicio...",
       "allBillingMethods": "Todos los métodos de facturación",
-      "billingMethodPlaceholder": "Filtrar por método de facturación...",
       "searchPlaceholder": "Buscar servicios por nombre, SKU o descripción..."
     },
     "fields": {
@@ -989,7 +987,6 @@
       "inactive": "Inactivo",
       "allCategories": "Todas las categorías",
       "allTypes": "Todos los tipos",
-      "loading": "Cargando...",
       "status": "Estado"
     },
     "table": {

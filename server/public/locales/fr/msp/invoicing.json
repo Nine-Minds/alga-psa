@@ -14,7 +14,6 @@
       "selectAllExplanation": "Sélectionnez des groupes parents ou des lignes individuelles pour contrôler la génération de factures.",
       "filterPlaceholder": "Filtrer les lignes prêtes à facturer",
       "dateRange": "Fenêtre de facturation",
-      "search": "Rechercher",
       "groupedPreviewUnavailable": "L'aperçu prend en charge les sélections groupées ; L'option directe \"Générer à partir de l'aperçu\" reste uniquement à sélection unique.",
       "selectionHintCombined": "1 facture si parent sélectionné",
       "selectionHintSeparate": "Sélectionner les éléments individuellement",
@@ -322,12 +321,10 @@
       "notYetDue": "Pas encore dû"
     },
     "filters": {
-      "title": "Filtres",
       "windowOpen": "Fenêtre ouverte",
       "charge": "Type",
       "currency": "Devise",
       "any": "Tout",
-      "clear": "Effacer",
       "countSummary": "{{groups}} groupe(s) · {{obligations}} élément(s)"
     },
     "lateTime": {
@@ -830,7 +827,6 @@
     "description": "Les échéanciers de facturation client définissent des fenêtres de facturation pour les lignes récurrentes facturées selon l'échéancier de facturation client. Les lignes d’anniversaire de contrat peuvent suivre leur propre cadence et ne sont pas présentées ici.",
     "searchPlaceholder": "Rechercher des clients...",
     "dateRange": "Plage de dates du cycle de facturation",
-    "search": "Rechercher",
     "loading": "Chargement des cycles de facturation",
     "errors": {
       "loadFailed": "Échec de la récupération des données. Veuillez réessayer plus tard."

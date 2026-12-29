@@ -201,15 +201,13 @@
     },
     "filters": {
       "searchPlaceholder": "Cerca per nome, tag, numero di serie o ID di origine",
-      "reset": "Reimposta",
       "status": "Stato",
       "type": "Tipo",
       "agent": "Agente",
       "columns": "Colonne",
       "client": {
         "loading": "Caricamento clienti…",
-        "placeholder": "Cliente",
-        "clear": "Cancella filtro cliente"
+        "placeholder": "Cliente"
       },
       "rmmManaged": {
         "managed": "Gestito da RMM",
@@ -234,24 +232,15 @@
         "stale": "Nessun audit negli ultimi 90 giorni"
       },
       "sourceIdPlaceholder": "ID di origine",
-      "sourceIdLabel": "Filtra per ID di origine",
       "holderKind": {
         "any": "Qualsiasi assegnatario"
       },
       "overdue": {
-        "any": "Qualsiasi scadenza",
         "overdue": "Scaduto"
       },
       "acceptance": {
         "any": "Qualsiasi accettazione"
       }
-    },
-    "activeFilters": {
-      "status": "Stato: {{value}}",
-      "type": "Tipo: {{value}}",
-      "client": "Cliente: {{value}}",
-      "agent": "Agente: {{value}}",
-      "sourceId": "ID di origine: {{value}}"
     },
     "columns": {
       "select": "selezionare",
@@ -1604,13 +1593,9 @@
       "allStatuses": "Tutti gli stati",
       "completed": "Completato",
       "skipped": "Saltato",
-      "button": "Filtri",
-      "allClients": "Tutti i clienti",
       "allAssetTypes": "Tutti i tipi di asset",
       "allPlanTypes": "Tutti i tipi di piano",
       "due": "Scadenza",
-      "clearAll": "Rimuovi tutti i filtri",
-      "done": "Fatto",
       "clientChip": "Cliente",
       "status": "Stato",
       "assetType": "Tipo di asset",
@@ -3131,10 +3116,8 @@
       "acceptance": "Accettazione",
       "from": "Assegnato dal",
       "to": "Assegnato fino al",
-      "clear": "Cancella filtri",
       "allItemKinds": "Tutti i tipi di articolo",
       "allHolderKinds": "Tutti i tipi di assegnatario",
-      "allClients": "Tutti i clienti",
       "allStatuses": "Tutti gli stati",
       "allAcceptance": "Tutti gli stati di accettazione"
     },

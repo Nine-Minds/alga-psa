@@ -37,10 +37,6 @@
     "addContact": "+ Voeg kontakpersoon by",
     "actions": "Aksies",
     "searchPlaceholder": "Soek in kontakpersone, notas en interaksies",
-    "clientFilter": {
-      "placeholder": "Alle kliënte"
-    },
-    "resetFilters": "Stel terug",
     "loadFailed": "Die kontakpersone kon nie gelaai word nie.",
     "unknownClient": "Onbekende kliënt",
     "noClient": "Geen kliënt",
@@ -652,7 +648,6 @@
       "portalInvitation": "Portaaluitnodiging"
     },
     "filter": {
-      "show": "Wys:",
       "active": "Aktiewe kontakpersone",
       "inactive": "Onaktiewe kontakpersone",
       "all": "Alle kontakpersone",
@@ -786,12 +781,7 @@
       "addTicket": "Voeg ondersteuningskaartjie by",
       "empty": "Geen ondersteuningskaartjies vir hierdie kontakpersoon gevind nie",
       "filters": {
-        "allAssignees": "Alle toegewysde persone",
-        "allPriorities": "Alle prioriteite",
-        "categoryPlaceholder": "Filtreer volgens kategorie",
-        "reset": "Stel terug",
-        "searchPlaceholder": "Soek ondersteuningskaartjies...",
-        "statusPlaceholder": "Kies status"
+        "searchPlaceholder": "Soek ondersteuningskaartjies..."
       },
       "loadMore": {
         "label": "Laai meer ondersteuningskaartjies",

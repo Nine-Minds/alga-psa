@@ -1,7 +1,6 @@
 {
   "management": {
     "title": "Tjänsteförfrågningar",
-    "showArchived": "Visa arkiverade",
     "showArchivedWithCount": "Visa arkiverade ({{count}})",
     "createBlank": "Skapa tom definition",
     "startFromExample": "Utgå från exempel",

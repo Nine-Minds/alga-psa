@@ -171,7 +171,6 @@
     "allClients": "Alle Kunden",
     "unknownClient": "Unbekannter Kunde",
     "unknownContactGroup": "Unbekannte Gruppe",
-    "allTickets": "Alle Tickets",
     "sharedWithMyGroups": "Mit meinen Gruppen geteilt",
     "allOpen": "Alle offenen Tickets",
     "allClosed": "Alle geschlossenen Tickets",
@@ -218,8 +217,7 @@
     "droppedFromLink": "Einige Filter in diesem Link sind ungültig und wurden ignoriert.",
     "clearFilters": "Filter löschen",
     "location": "Standort",
-    "requesterLocation": "Standort des Anfragenden",
-    "selectStatus": "Status auswählen"
+    "requesterLocation": "Standort des Anfragenden"
   },
   "create": {
     "title": "Support-Ticket erstellen",
@@ -2933,8 +2931,7 @@
         "schedules": "Zeitpläne"
       },
       "deleteBlocked": "Wird von {{count}} wiederkehrenden Zeitplan/Zeitplänen verwendet. Weisen Sie ihnen zuerst eine andere Vorlage zu oder archivieren Sie sie.",
-      "allClients": "Alle Kunden",
-      "clientFilter": "Alle Kunden"
+      "allClients": "Alle Kunden"
     },
     "status": {
       "active": "Aktiv",
@@ -3104,7 +3101,6 @@
       "new": "Neuer Textbaustein",
       "showInactive": "Inaktive anzeigen",
       "searchPlaceholder": "Nach Name, Kategorie oder Text suchen…",
-      "searchLabel": "Textbausteine durchsuchen",
       "allCategories": "Alle Kategorien",
       "noResults": "Keine Textbausteine entsprechen Ihren Filtern.",
       "empty": "Noch keine Textbausteine. Erstellen Sie einen, um ihn in Ticketantworten wiederzuverwenden.",
@@ -3438,8 +3434,7 @@
       "entryType": "Typ",
       "eventType": "Ereignis",
       "source": "Quelle",
-      "actorType": "Akteur",
-      "reset": "Filter zurücksetzen"
+      "actorType": "Akteur"
     },
     "columns": {
       "when": "Zeitpunkt",

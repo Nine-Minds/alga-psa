@@ -146,15 +146,12 @@
       "addUsage": "Nutzung hinzufügen",
       "updateUsage": "Nutzung aktualisieren",
       "edit": "Bearbeiten",
-      "delete": "Löschen",
-      "resetFilters": "Zurücksetzen"
+      "delete": "Löschen"
     },
     "filters": {
       "client": "Kunde",
       "service": "Dienst",
       "clientPlaceholder": "Nach Kunde filtern",
-      "servicePlaceholder": "Nach Dienst filtern",
-      "allClients": "Alle Kunden",
       "allServices": "Alle Dienstleistungen"
     },
     "table": {
@@ -215,8 +212,7 @@
     "periodReport": "Nutzungsmeldung für den Zeitraum",
     "periodAlreadyInvoiced": "Dieser Zeitraum ist bereits in Rechnung gestellt. Korrigieren Sie ihn über den Rechnungsanpassungsprozess.",
     "periodFilter": {
-      "notice": "Nutzung für den Leistungszeitraum {{start}} bis {{end}} wird angezeigt",
-      "clear": "Zurücksetzen"
+      "notice": "Nutzung für den Leistungszeitraum {{start}} bis {{end}} wird angezeigt"
     }
   },
   "lineItem": {
@@ -1166,15 +1162,7 @@
       "withdrawing": "Wird zurückgezogen...",
       "confirmWithdraw": "Rückzug bestätigen",
       "filters": {
-        "all": "Alle",
-        "upcoming": "Anstehend",
-        "processing": "In Bearbeitung",
-        "settled": "Abgerechnet",
-        "failed": "Fehlgeschlagen",
-        "returned": "Zurückgegeben",
-        "disputed": "Angefochten",
-        "refunded": "Erstattet",
-        "ariaLabel": "Filter für Einzugsstatus"
+        "all": "Alle"
       },
       "status": {
         "upcoming": "Anstehend",
@@ -1262,7 +1250,6 @@
         "open": "Offen",
         "resolved": "Gelöst",
         "all": "Alle",
-        "ariaLabel": "Statusfilter der Prüfwarteschlange",
         "kind": "Konfliktart"
       },
       "status": {
@@ -1342,8 +1329,6 @@
     },
     "filters": {
       "searchPlaceholder": "Nach Kunde, Vertrag, Produkt oder Objekt suchen...",
-      "statusLabel": "Filter nach Problemstatus",
-      "severityLabel": "Filter nach Schweregrad",
       "openAndAcknowledged": "Offen und bestätigt",
       "openOnly": "Nur offene",
       "acknowledgedOnly": "Nur bestätigte",
