@@ -1652,6 +1652,7 @@
       "downloadPermissionDenied": "Toegang geweier. U kan nie verkoopsbesteldokumente aflaai nie.",
       "emailConfirmationFailed": "Die bevestiging kon nie per e-pos gestuur word nie.",
       "emailPermissionDenied": "Toegang geweier. U kan nie verkoopsbesteldokumente per e-pos stuur nie.",
+      "emailPdfFilingFailed": "Die PDF van die bestellingsbevestiging kon nie geliasseer of geverifieer word nie. Geen e-pos is gestuur nie. Probeer asseblief weer.",
       "emailSendFailed": "Die e-posboodskap kon nie gestuur word nie.",
       "noRecipientEmail": "Geen e-posadres vir ’n ontvanger is vir hierdie kliënt aangeteken nie.",
       "notFound": "Verkoopsbestelling nie gevind nie"

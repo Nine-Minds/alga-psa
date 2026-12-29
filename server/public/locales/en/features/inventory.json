@@ -1652,6 +1652,7 @@
       "downloadPermissionDenied": "Permission denied: cannot download sales order documents",
       "emailConfirmationFailed": "Failed to email the confirmation",
       "emailPermissionDenied": "Permission denied: cannot email sales order documents",
+      "emailPdfFilingFailed": "The order confirmation PDF could not be filed or verified. No email was sent. Please try again.",
       "emailSendFailed": "Email failed to send.",
       "noRecipientEmail": "No recipient email on file for this client.",
       "notFound": "Sales order not found"

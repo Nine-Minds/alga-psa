@@ -15,10 +15,13 @@
  * Requires Puppeteer's Chromium (or `PUPPETEER_EXECUTABLE_PATH`) and `pdftotext` from poppler, as
  * provided by both CI unit lanes.
  */
+import { RENDER_DOCUMENT_CSP } from '@alga-psa/core/rendering/isolatedRendering';
+import { build } from 'esbuild';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
 import type { TemplateAst } from '@alga-psa/types';
 import {
@@ -316,6 +319,96 @@ const measureFrameLayout = async (paginatedHtml: string, paneWidthPx: number) =>
     await browserPoolService.releaseBrowser(browser);
   }
 };
+
+it('keeps a browser-executable marker inert inside the actual paginated preview frame', async () => {
+  const ast = getStandardTemplateAstByCode('standard-default')!;
+  const html = await renderHtml(ast, invoiceModel(80));
+  const preview = await paginateDocumentPreviewHtml(html, ast, { captionLocale: 'en' });
+  expect(preview.pageCount).toBeGreaterThan(1);
+
+  const marker = '<script id="execution-marker">document.body.dataset.markerRan = "yes";</script>';
+  const protectedHtml = preview.html.replace('</body>', `${marker}</body>`);
+  const noCsp = protectedHtml.replace(/<meta[^>]+http-equiv="Content-Security-Policy"[^>]*>/gi, '');
+  const bundle = await build({
+    stdin: {
+      resolveDir: path.dirname(fileURLToPath(import.meta.url)),
+      loader: 'jsx',
+      contents: `
+        import React from 'react';
+        import { createRoot } from 'react-dom/client';
+        import { PreviewSheetFrame } from '../../components/invoice-designer/preview/PreviewSheetFrame';
+        export function mount(protectedHtml, noCsp) {
+          createRoot(document.getElementById('preview')).render(<PreviewSheetFrame
+            title="Production preview" html={protectedHtml} zoomMode="fit" />);
+          createRoot(document.getElementById('sandbox')).render(<PreviewSheetFrame
+            title="Sandbox control" html={noCsp} zoomMode="fit" />);
+          document.getElementById('csp').srcdoc = protectedHtml;
+          document.getElementById('positive').srcdoc = noCsp;
+        }
+      `,
+    },
+    bundle: true,
+    write: false,
+    format: 'iife',
+    globalName: 'previewHarness',
+    define: { 'process.env.NODE_ENV': '"production"' },
+  });
+
+  const browser = await browserPoolService.getBrowser();
+  try {
+    console.info('Preview isolation browser:', await browser.version());
+    const page = await browser.newPage();
+    try {
+      await page.setContent('<div id="preview" style="width:600px"></div><div id="sandbox"></div><iframe id="csp"></iframe><iframe id="positive"></iframe>');
+      await page.addScriptTag({ content: bundle.outputFiles[0].text });
+      await page.evaluate((production, control) => {
+        const { previewHarness } = window as unknown as {
+          previewHarness: { mount: (production: string, control: string) => void };
+        };
+        previewHarness.mount(production, control);
+      }, protectedHtml, noCsp);
+
+      await page.waitForFunction((pageCount) => {
+        const frames = [...document.querySelectorAll('iframe')];
+        const frame = document.querySelector<HTMLIFrameElement>('#preview iframe');
+        return frames.length === 4 &&
+          frames.every((iframe) => iframe.contentDocument?.readyState === 'complete' &&
+            iframe.contentDocument.getElementById('execution-marker')) &&
+          frame?.contentDocument?.querySelectorAll('[data-preview-page]').length === pageCount &&
+          parseInt(frame.style.height, 10) > 640;
+      }, { timeout: 10_000 }, preview.pageCount);
+      const actual = await page.evaluate(() => {
+        const frame = document.querySelector<HTMLIFrameElement>('#preview iframe')!;
+        const doc = frame.contentDocument!;
+        return {
+          sandbox: frame.getAttribute('sandbox'),
+          csp: doc.querySelector('meta[http-equiv="Content-Security-Policy"]')?.getAttribute('content'),
+          ran: Object.fromEntries(['preview', 'sandbox', 'csp', 'positive'].map((id) => {
+            const iframe = document.querySelector<HTMLIFrameElement>(`#${id} iframe, iframe#${id}`)!;
+            return [id, iframe.contentDocument!.body.dataset.markerRan ?? null];
+          })),
+          text: doc.body.innerText,
+          pages: [...doc.querySelectorAll('[data-preview-page]')].map((sheet) => sheet.getAttribute('data-preview-page')),
+          frameHeight: parseInt(frame.style.height, 10),
+          measuredHeight: doc.body.getBoundingClientRect().height,
+          hasHorizontalOverflow: doc.documentElement.scrollWidth > doc.documentElement.clientWidth,
+        };
+      });
+      expect(actual.ran).toEqual({ preview: null, sandbox: null, csp: null, positive: 'yes' });
+      expect(actual.sandbox).toBe('allow-same-origin');
+      expect(actual.csp).toContain(RENDER_DOCUMENT_CSP);
+      expect(actual.text).toContain('INV-PREVIEW');
+      expect(actual.text).toContain('Managed endpoints batch 80');
+      expect(actual.pages).toEqual(Array.from({ length: preview.pageCount }, (_, index) => String(index + 1)));
+      expect(actual.frameHeight).toBe(Math.ceil(actual.measuredHeight) + (actual.hasHorizontalOverflow ? 18 : 0));
+      console.info('Preview isolation result:', { pages: actual.pages.length, frameHeight: actual.frameHeight, marker: actual.ran });
+    } finally {
+      await page.close();
+    }
+  } finally {
+    await browserPoolService.releaseBrowser(browser);
+  }
+}, 60_000);
 
 describe('the drawn sheets in a pane narrower than the paper', () => {
   it('shrinks the backdrop with the paper, leaving nothing to scroll sideways', async () => {

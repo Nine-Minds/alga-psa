@@ -23,7 +23,7 @@ import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { useFeatureFlag } from '@alga-psa/ui/hooks/useFeatureFlag';
 import type { AlgaPayPortalInvoiceContext } from '@alga-psa/billing/services/algapay';
 import ClientInvoicePreview from './ClientInvoicePreview';
-import { triggerInvoicePdfDownload } from './invoicePdfDownload';
+import { triggerBillingPdfDownload } from './billingPdfDownload';
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -215,7 +215,7 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
         return;
       }
 
-      if (result.success && triggerInvoicePdfDownload(result)) {
+      if (result.success && triggerBillingPdfDownload(result)) {
         toast.success(t('invoice.downloadComplete', 'PDF downloaded successfully.'));
       } else {
         toast.error(result.error || t('invoice.downloadFailed', 'Failed to download PDF. Please try again.'));

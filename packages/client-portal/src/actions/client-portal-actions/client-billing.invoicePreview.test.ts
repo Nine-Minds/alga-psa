@@ -1,7 +1,9 @@
+import { Readable } from 'node:stream';
+import type { RenderAssetLimits } from '@alga-psa/core/rendering/isolatedRendering';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const currentUser = { user_id: 'user-1', tenant: 'tenant-1', roles: [] };
-const PNG = Buffer.from([137, 80, 78, 71]);
+const PNG = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
 const PNG_URI = `data:image/png;base64,${PNG.toString('base64')}`;
 
 const mocks = vi.hoisted(() => ({
@@ -9,7 +11,8 @@ const mocks = vi.hoisted(() => ({
   getInvoiceForRendering: vi.fn(),
   getInvoiceTemplates: vi.fn(),
   getResolvedInvoiceTemplateId: vi.fn(),
-  download: vi.fn(),
+  read: vi.fn(),
+  limits: undefined as Partial<RenderAssetLimits> | undefined,
   findById: vi.fn(),
   invoiceRow: undefined as Record<string, unknown> | undefined,
   // external_files rows by id, each tagged with its owning tenant
@@ -56,9 +59,28 @@ vi.mock('@alga-psa/db', () => ({
 }));
 
 vi.mock('@alga-psa/storage', () => ({
-  StorageProviderFactory: { createProvider: async () => ({ download: mocks.download }) },
+  StorageProviderFactory: { createProvider: async () => ({ getReadStream: mocks.read }) },
   FileStoreModel: { findById: mocks.findById },
 }));
+
+vi.mock('@alga-psa/documents/lib/publicTenantLogo', () => ({
+  isPublicTenantLogoFile: async (_db: unknown, tenant: string, id: string) =>
+    tenant === 'tenant-1' && id === 'aaaa1111-0000-4000-8000-000000000001',
+}));
+vi.mock('@alga-psa/documents/actions/documentActions', () => ({
+  getAuthorizedDocumentByFileId: async (_db: unknown, tenant: string, user: typeof currentUser, id: string) =>
+    tenant === user.tenant && user.user_id === currentUser.user_id ? mocks.files.get(id) : null,
+}));
+vi.mock('@alga-psa/core/rendering/isolatedRendering', async (original) => {
+  const rendering = await original<typeof import('@alga-psa/core/rendering/isolatedRendering')>();
+  return {
+    ...rendering,
+    withRenderAssetResolver: (
+      options: Parameters<typeof rendering.withRenderAssetResolver>[0],
+      visit: Parameters<typeof rendering.withRenderAssetResolver>[1],
+    ) => rendering.withRenderAssetResolver({ ...options, limits: mocks.limits }, visit),
+  };
+});
 
 vi.mock('./clientBillingPermissions', () => ({
   getClientIdFromPortalUser: vi.fn(async () => 'client-1'),
@@ -113,7 +135,8 @@ describe('getClientInvoicePreview', () => {
       if (table === 'invoices') return chain(() => mocks.invoiceRow);
       throw new Error(`Unexpected table: ${table}`);
     });
-    mocks.download.mockResolvedValue(PNG);
+    mocks.limits = undefined;
+    mocks.read.mockImplementation(async () => Readable.from([PNG]));
     mocks.files.set('aaaa1111-0000-4000-8000-000000000001', file('aaaa1111-0000-4000-8000-000000000001'));
     mocks.files.set('bbbb2222-0000-4000-8000-000000000002', file('bbbb2222-0000-4000-8000-000000000002'));
     mocks.getInvoiceForRendering.mockResolvedValue({
@@ -140,7 +163,7 @@ describe('getClientInvoicePreview', () => {
 
     expect(result).toEqual({ actionError: 'Invoice not found or access denied', messageKey: 'client-portal:errors.billing.invoiceNotFound' });
     expect(mocks.getInvoiceForRendering).not.toHaveBeenCalled();
-    expect(mocks.download).not.toHaveBeenCalled();
+    expect(mocks.read).not.toHaveBeenCalled();
   });
 
   it('does not inline a file id that belongs to another tenant (and drops it rather than leaving a URL)', async () => {
@@ -150,7 +173,7 @@ describe('getClientInvoicePreview', () => {
 
     expect(result.invoice.tenantClient.logoUrl).toBeNull();
     expect(result.template.templateAst.layout.children[0].src.value).toBe(PNG_URI);
-    expect(mocks.download).toHaveBeenCalledTimes(1);
+    expect(mocks.read).toHaveBeenCalledTimes(1);
   });
 
   it('does not inline non-image files or files over the size cap', async () => {
@@ -161,12 +184,12 @@ describe('getClientInvoicePreview', () => {
 
     expect(result.invoice.tenantClient.logoUrl).toBeNull();
     expect(result.template.templateAst.layout.children[0].src.value).toBe('');
-    expect(mocks.download).not.toHaveBeenCalled();
+    expect(mocks.read).not.toHaveBeenCalled();
   });
 
   it('still returns the preview, without the images, when a logo file is missing or storage fails', async () => {
     mocks.files.delete('aaaa1111-0000-4000-8000-000000000001');
-    mocks.download.mockRejectedValue(new Error('object gone'));
+    mocks.read.mockRejectedValue(new Error('object gone'));
     const { getClientInvoicePreview } = await import('./client-billing');
     const result: any = await getClientInvoicePreview('inv-1');
 
@@ -190,7 +213,69 @@ describe('getClientInvoicePreview', () => {
     expect(result.invoice.items[0].description).toBe(`see ${url}`);
     expect(result.invoice.tenantClient.logoUrl).toBe(PNG_URI);
     expect(result.template.templateAst.layout.children[0].src.value).toBe(PNG_URI);
-    expect(mocks.download).toHaveBeenCalledTimes(2);
+    expect(mocks.read).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    ['count', { maxAssets: 1 }],
+    ['downloaded bytes', { maxTotalBytes: PNG.length }],
+    ['encoded bytes', { maxExpandedOutputBytes: PNG_URI.length }],
+  ] as const)('shares the %s budget between the logo and template', async (_limit, limits) => {
+    mocks.limits = limits;
+    const { getClientInvoicePreview } = await import('./client-billing');
+    const result: any = await getClientInvoicePreview('inv-1');
+
+    expect(result.invoice.tenantClient.logoUrl).toBe(PNG_URI);
+    expect(result.template.templateAst.layout.children[0].src.value).toBe('');
+    expect(mocks.read).toHaveBeenCalledOnce();
+  });
+
+  it.each([true, false])('deduplicates the logo source and charges its repeated output (fits=%s)', async (fits) => {
+    const template = templateWith('tpl-shared');
+    template.templateAst.layout.children[0].src.value = '/api/documents/view/aaaa1111-0000-4000-8000-000000000001';
+    mocks.getInvoiceTemplates.mockResolvedValue([template]);
+    mocks.limits = { maxAssets: 1, maxTotalBytes: PNG.length, maxExpandedOutputBytes: PNG_URI.length * (fits ? 2 : 1) };
+
+    const { getClientInvoicePreview } = await import('./client-billing');
+    const result: any = await getClientInvoicePreview('inv-1');
+
+    expect(result.invoice.tenantClient.logoUrl).toBe(PNG_URI);
+    expect(result.template.templateAst.layout.children[0].src.value).toBe(fits ? PNG_URI : '');
+    expect(mocks.read).toHaveBeenCalledOnce();
+  });
+
+  it.each([true, false])('uses one deadline and stops late asset reads (logo completes=%s)', async (completes) => {
+    const { getClientInvoicePreview } = await import('./client-billing');
+    mocks.limits = { totalTimeoutMs: 50, perAssetTimeoutMs: 80 };
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+    try {
+      const signals: AbortSignal[] = [];
+      let releaseLogo!: (stream: Readable) => void;
+      mocks.read.mockImplementation((_path, _range, signal: AbortSignal) => {
+        signals.push(signal);
+        if (signals.length === 1) return new Promise<Readable>((resolve) => { releaseLogo = resolve; });
+        return new Promise<Readable>(() => {});
+      });
+      const response = getClientInvoicePreview('inv-1');
+      await vi.advanceTimersByTimeAsync(30);
+      expect(mocks.read).toHaveBeenCalledOnce();
+      if (completes) releaseLogo(Readable.from([PNG]));
+      await vi.advanceTimersByTimeAsync(20);
+      const result: any = await response;
+      expect(result.invoice.tenantClient.logoUrl).toBe(completes ? PNG_URI : null);
+      expect(result.template.templateAst.layout.children[0].src.value).toBe('');
+      expect(mocks.read).toHaveBeenCalledTimes(completes ? 2 : 1);
+      expect(signals.every((signal) => signal === signals[0] && signal.aborted)).toBe(true);
+      if (!completes) {
+        const late = Readable.from([PNG]);
+        releaseLogo(late);
+        await vi.advanceTimersByTimeAsync(100);
+        expect(late.destroyed).toBe(true);
+        expect(mocks.read).toHaveBeenCalledOnce();
+      }
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   describe('template selection', () => {

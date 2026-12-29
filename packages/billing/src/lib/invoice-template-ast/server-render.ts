@@ -161,26 +161,19 @@ export async function withTemplateImageResolver<T>(
   );
 }
 
-export async function inlineDocumentImageUrl(url: unknown, options: InlineDocumentImagesOptions): Promise<string | null> {
-  if (typeof url !== 'string') return null;
-  return withTemplateImageResolver(options, (resolve) => resolve(url));
-}
-
-export async function inlineTemplateImageSources<T>(ast: T, options: InlineDocumentImagesOptions): Promise<T> {
+export async function inlineTemplateImageSources<T>(ast: T, resolve: TemplateImageResolver): Promise<T> {
   const copy = structuredClone(ast);
-  return withTemplateImageResolver(options, async (resolve) => {
-    const walk = async (value: unknown): Promise<void> => {
-      if (value === null || typeof value !== 'object') return;
-      const node = value as Record<string, unknown>;
-      if (node.type === 'image') {
-        const src = node.src as { type?: string; value?: unknown } | undefined;
-        if (src?.type === 'literal' && typeof src.value === 'string') src.value = (await resolve(src.value)) ?? '';
-      }
-      for (const child of Object.values(node)) await walk(child);
-    };
-    await walk(copy);
-    return copy;
-  });
+  const walk = async (value: unknown): Promise<void> => {
+    if (value === null || typeof value !== 'object') return;
+    const node = value as Record<string, unknown>;
+    if (node.type === 'image') {
+      const src = node.src as { type?: string; value?: unknown } | undefined;
+      if (src?.type === 'literal' && typeof src.value === 'string') src.value = (await resolve(src.value)) ?? '';
+    }
+    for (const child of Object.values(node)) await walk(child);
+  };
+  await walk(copy);
+  return copy;
 }
 
 export async function renderTemplateWithAssets(

@@ -1652,6 +1652,7 @@
       "downloadPermissionDenied": "Keine Berechtigung: Kundenauftragsdokumente können nicht heruntergeladen werden",
       "emailConfirmationFailed": "Die Bestätigung konnte nicht per E-Mail gesendet werden",
       "emailPermissionDenied": "Keine Berechtigung: Kundenauftragsdokumente können nicht per E-Mail gesendet werden",
+      "emailPdfFilingFailed": "Die PDF-Datei der Auftragsbestätigung konnte nicht abgelegt oder überprüft werden. Es wurde keine E-Mail gesendet. Bitte versuchen Sie es erneut.",
       "emailSendFailed": "E-Mail konnte nicht gesendet werden.",
       "noRecipientEmail": "Für diesen Kunden ist keine Empfänger-E-Mail hinterlegt.",
       "notFound": "Kundenauftrag nicht gefunden"

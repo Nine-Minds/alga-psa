@@ -4,10 +4,9 @@ import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import { createTenantKnex } from '@alga-psa/db';
 import { TenantEmailService } from '@alga-psa/email';
-import { StorageService } from '@alga-psa/storage/StorageService';
 import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
 
-import { createPDFGenerationService, publishGeneratedDocumentsToClient } from '../services/pdfGenerationService';
+import { createPDFGenerationService, publishGeneratedDocumentsToClient, readGeneratedPdfForDelivery } from '../services/pdfGenerationService';
 import { resolveInvoiceBillingRecipient } from '../services/invoiceBillingRecipientService';
 import {
   buildSalesOrderConfirmationEmailContent,
@@ -75,14 +74,7 @@ async function renderStoredSalesOrderPdf(
   const pdfGenerationService = createPDFGenerationService(tenant);
 
   try {
-    const stored = await pdfGenerationService.generateAndStore({
-      salesOrderId: soId,
-      salesOrderDocumentType: documentType,
-      userId,
-    });
-
-    const { buffer } = await StorageService.downloadFile(stored.file_id);
-    return Buffer.from(buffer);
+    return await fileSalesOrderPdf(tenant, soId, documentType, userId);
   } catch (error) {
     // Filing is what makes the document findable, but it is not what the caller
     // asked for: an unavailable document store must not cost them the PDF.
@@ -93,6 +85,18 @@ async function renderStoredSalesOrderPdf(
       userId,
     });
   }
+}
+
+async function fileSalesOrderPdf(
+  tenant: string,
+  salesOrderId: string,
+  salesOrderDocumentType: SalesOrderDocumentType,
+  userId: string,
+): Promise<Buffer> {
+  const stored = await createPDFGenerationService(tenant).generateAndStore({
+    salesOrderId, salesOrderDocumentType, userId,
+  });
+  return readGeneratedPdfForDelivery(stored);
 }
 
 /**
@@ -167,7 +171,20 @@ export const emailSalesOrderConfirmation = withAuth(
       };
     }
 
-    const pdfBuffer = await renderStoredSalesOrderPdf(tenant, soId, 'sales-order', user.user_id);
+    let pdfBuffer: Buffer;
+    try {
+      pdfBuffer = await fileSalesOrderPdf(tenant, soId, 'sales-order', user.user_id);
+    } catch (error) {
+      console.error('[salesOrderDocument] Could not prepare the filed confirmation for email:', error);
+      return {
+        success: false,
+        recipients,
+        error: t(
+          'salesOrders.errors.emailPdfFilingFailed',
+          'The order confirmation PDF could not be filed or verified. No email was sent. Please try again.',
+        ),
+      };
+    }
 
     const soNumber = so.so_number ?? soId;
     const tenantRow = await knex('tenants').select('client_name').where({ tenant }).first();

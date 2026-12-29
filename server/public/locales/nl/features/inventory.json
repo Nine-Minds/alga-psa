@@ -1652,6 +1652,7 @@
       "downloadPermissionDenied": "Toegang geweigerd: verkooporderdocumenten kunnen niet worden gedownload",
       "emailConfirmationFailed": "Kon de bevestiging niet e-mailen",
       "emailPermissionDenied": "Toegang geweigerd: verkooporderdocumenten kunnen niet per e-mail worden verzonden",
+      "emailPdfFilingFailed": "De pdf van de orderbevestiging kon niet worden opgeslagen of geverifieerd. Er is geen e-mail verzonden. Probeer het opnieuw.",
       "emailSendFailed": "E-mail verzenden mislukt.",
       "noRecipientEmail": "Er is geen e-mailadres van een ontvanger voor deze klant geregistreerd.",
       "notFound": "Verkooporder niet gevonden"

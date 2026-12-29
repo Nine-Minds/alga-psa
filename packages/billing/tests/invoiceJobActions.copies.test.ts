@@ -1,8 +1,10 @@
+import { createHash } from 'node:crypto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   sendEmail: vi.fn(async () => ({ success: true, queued: false })),
-  generateAndStore: vi.fn(async () => ({ file_id: 'file-invoice-1' })),
+  generateAndStore: vi.fn(async () => ({ file_id: 'file-invoice-1', document_id: 'doc-invoice-1', mime_type: 'application/pdf',
+    generation_sha256: createHash('sha256').update('%PDF-test').digest('hex'), })),
   invoiceStatus: 'finalized',
   locale: 'en',
   lookups: [] as Array<{ table: string; name: string; language_code: string }>,
@@ -48,7 +50,7 @@ vi.mock('@alga-psa/email', () => ({
   },
 }));
 vi.mock('@alga-psa/storage/StorageService', () => ({
-  StorageService: { downloadFile: vi.fn(async () => ({ buffer: Buffer.from('%PDF-test') })) },
+  StorageService: { downloadFile: vi.fn(async () => ({ buffer: Buffer.from('%PDF-test'), metadata: { mime_type: 'application/pdf' } })) },
 }));
 vi.mock('@alga-psa/notifications/notifications/emailLocaleResolver', () => ({
   resolveEmailLocale: vi.fn(async () => mocks.locale),
@@ -67,7 +69,8 @@ vi.mock('../src/services/invoiceBillingRecipientService', () => ({
     recipientEmail: mocks.recipientEmail, recipientName: 'Billing Contact', recipientSource: 'billing_email',
   })),
 }));
-vi.mock('../src/services/pdfGenerationService', () => ({
+vi.mock('../src/services/pdfGenerationService', async (original) => ({
+  ...await original<typeof import('../src/services/pdfGenerationService')>(),
   createPDFGenerationService: () => ({ generateAndStore: mocks.generateAndStore }),
   publishGeneratedDocumentsToClient: vi.fn(async () => undefined),
 }));

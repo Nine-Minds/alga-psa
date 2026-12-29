@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
@@ -46,7 +47,8 @@ vi.mock('server/src/services/job.service', () => ({
   JobService: { create: mocks.jobServiceCreate },
 }));
 
-vi.mock('@alga-psa/billing/services', () => ({
+vi.mock('@alga-psa/billing/services', async () => ({
+  readGeneratedPdfForDelivery: (await import('../../../../../packages/billing/src/services/pdfGenerationService')).readGeneratedPdfForDelivery,
   createPDFGenerationService: mocks.createPDFGenerationService,
   publishGeneratedDocumentsToClient: mocks.publishGeneratedDocumentsToClient,
   PDFGenerationService: class {},
@@ -184,7 +186,7 @@ describe('InvoiceEmailHandler', () => {
       updateJobDetailRecord: mocks.updateJobDetailRecord,
       updateJobStatus: mocks.updateJobStatus,
     });
-    mocks.createJobDetail
+    mocks.createJobDetail.mockReset()
       .mockResolvedValueOnce('pdf-detail-1')
       .mockResolvedValueOnce('email-detail-1');
     mocks.updateJobDetailRecord.mockResolvedValue(undefined);
@@ -193,10 +195,13 @@ describe('InvoiceEmailHandler', () => {
     mocks.sendInvoiceEmail.mockResolvedValue({ success: true, messageId: 'invoice-message-1' });
 
     mocks.createPDFGenerationService.mockReturnValue({ generateAndStore: mocks.generateAndStore });
-    mocks.generateAndStore.mockResolvedValue({ file_id: 'file-1', document_id: 'doc-1' });
+    mocks.generateAndStore.mockResolvedValue({
+      file_id: 'file-1', document_id: 'doc-1', mime_type: 'application/pdf',
+      generation_sha256: createHash('sha256').update('%PDF-1.4 test').digest('hex'),
+    });
     mocks.publishGeneratedDocumentsToClient.mockResolvedValue(1);
 
-    mocks.downloadFile.mockResolvedValue({ buffer: Buffer.from('%PDF-1.4 test') });
+    mocks.downloadFile.mockResolvedValue({ buffer: Buffer.from('%PDF-1.4 test'), metadata: { mime_type: 'application/pdf' } });
 
     mocks.dbRows.invoice = buildInvoice();
     mocks.dbRows.client = buildClient();
@@ -338,6 +343,7 @@ describe('InvoiceEmailHandler', () => {
         invoiceNumber: 'INV-100',
         version: 1,
         userId: 'user-1',
+        renderAsService: false,
       });
 
       // Stored PDF is downloaded and attached without a temporary path.
@@ -353,7 +359,7 @@ describe('InvoiceEmailHandler', () => {
         entityType: 'invoice',
         entityId: 'invoice-1',
       });
-      expect(emailParams.attachments[0]).toMatchObject({ filename: 'invoice_INV-100.pdf', contentType: 'application/pdf' });
+      expect(emailParams.attachments[0]).toMatchObject({ filename: 'invoice_INV-100.pdf', contentType: 'application/pdf', content: Buffer.from('%PDF-1.4 test') });
       expect(emailParams.templateProcessor.html).toContain('https://pay.example/invoice-1');
       expect(emailParams.templateProcessor.html).toContain('https://portal.example/client-portal/billing?tab=invoices&invoiceId=invoice-1');
 
@@ -381,6 +387,37 @@ describe('InvoiceEmailHandler', () => {
       const sendOrder = mocks.sendInvoiceEmail.mock.invocationCallOrder[0];
       expect(publishOrder).toBeGreaterThan(sendOrder);
     });
+
+    it.each(['changed bytes', 'non-PDF storage MIME', 'missing file', 'filing failure'])(
+      'delivers once after recovery from %s', async (failure) => {
+        if (failure === 'filing failure') {
+          mocks.generateAndStore.mockRejectedValueOnce(new Error('fixture: PDF rendered, document filing refused'));
+        } else if (failure === 'missing file') {
+          mocks.downloadFile.mockRejectedValueOnce(new Error('File not found'));
+        } else {
+          mocks.downloadFile.mockResolvedValueOnce({
+            buffer: Buffer.from(failure === 'changed bytes' ? '%PDF-replaced' : '%PDF-1.4 test'),
+            metadata: { mime_type: failure === 'non-PDF storage MIME' ? 'text/plain' : 'application/pdf' },
+          });
+        }
+        await expect(InvoiceEmailHandler.handle('pg-1', buildJobData())).rejects.toThrow(
+          failure === 'filing failure' ? 'fixture: PDF rendered, document filing refused' : 'The filed PDF could not be verified for delivery',
+        );
+        expect(mocks.sendInvoiceEmail).not.toHaveBeenCalled();
+        expect(mocks.publishGeneratedDocumentsToClient).not.toHaveBeenCalled();
+        expect(mocks.updateJobStatus).toHaveBeenCalledWith('job-service-1', JobStatus.Failed, expect.objectContaining({
+          error: expect.stringContaining('Failed to process Invoice #INV-100 for Acme Corp:'),
+        }));
+        expect(mocks.updateJobStatus).not.toHaveBeenCalledWith('job-service-1', JobStatus.Completed, expect.anything());
+
+        mocks.createJobDetail.mockResolvedValueOnce('pdf-detail-2').mockResolvedValueOnce('email-detail-2');
+        await InvoiceEmailHandler.handle('pg-2', buildJobData());
+        expect(mocks.sendInvoiceEmail).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+          attachments: [{ filename: 'invoice_INV-100.pdf', content: Buffer.from('%PDF-1.4 test'), contentType: 'application/pdf' }],
+        }));
+        expect(mocks.publishGeneratedDocumentsToClient).toHaveBeenCalledOnce();
+      },
+    );
 
     it('should leave the generated document MSP-only when the send fails', async () => {
       mocks.sendInvoiceEmail.mockResolvedValue({ success: false });

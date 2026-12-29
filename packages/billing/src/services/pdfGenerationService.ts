@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
+import { StorageService } from '@alga-psa/storage/StorageService';
 import { isProductArtifact } from '@alga-psa/storage/productArtifacts';
 import { v4 as uuidv4 } from 'uuid';
 import type { Knex } from 'knex';
@@ -260,6 +261,36 @@ interface FilingTarget {
 
 function generationKey(tenant: string, source: string, id: string, variant: string, decision: string | null): string {
   return JSON.stringify(['v1', tenant, source, id, variant, decision]);
+}
+
+const PDF_MIME_TYPE = 'application/pdf';
+const PDF_DIGEST = /^[a-f0-9]{64}$/;
+const GENERATED_UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
+
+export class GeneratedPdfIntegrityError extends Error {
+  constructor(cause?: unknown) {
+    super('The filed PDF could not be verified for delivery', { cause });
+    this.name = 'GeneratedPdfIntegrityError';
+  }
+}
+
+function verifyPdfDigest(bytes: Buffer, digest: string | null | undefined): void {
+  if (!digest || !PDF_DIGEST.test(digest) || createHash('sha256').update(bytes).digest('hex') !== digest) {
+    throw new GeneratedPdfIntegrityError();
+  }
+}
+
+/** Verify the bytes that will be attached or returned, using the digest from filing. */
+export async function readGeneratedPdfForDelivery(stored: StoredPdfResult): Promise<Buffer> {
+  if (!stored.document_id || stored.mime_type !== PDF_MIME_TYPE || !stored.generation_sha256) {
+    throw new GeneratedPdfIntegrityError();
+  }
+  const { buffer, metadata } = await StorageService.downloadFile(stored.file_id).catch((error: unknown) => {
+    throw new GeneratedPdfIntegrityError(error);
+  });
+  if (metadata.mime_type !== PDF_MIME_TYPE) throw new GeneratedPdfIntegrityError();
+  verifyPdfDigest(buffer, stored.generation_sha256);
+  return buffer;
 }
 
 interface RenderedPdf {
@@ -615,6 +646,96 @@ export class PDFGenerationService {
     throw new Error('One of invoiceId, quoteId, salesOrderId, or documentId must be provided');
   }
 
+  /**
+   * Read the issued copy for an already-authorized portal request. A failed
+   * verification throws. Only absence of an issued candidate returns null.
+   * The quote download is the sent variant, including after acceptance. The
+   * separately filed signed variant uses its decision ID and is not selected here.
+   */
+  async readIssuedPdf(
+    knex: Knex | Knex.Transaction,
+    source: 'invoice' | 'quote',
+    entityId: string,
+    legacyFileName: string,
+    legacyOriginalNames: readonly string[] = [legacyFileName],
+  ): Promise<{ documentId: string; bytes: Buffer } | null> {
+    const db = tenantDb(knex, this.tenant);
+    const key = generationKey(this.tenant, source, entityId, source === 'quote' ? 'sent' : 'invoice', null);
+    const sentPrefix = key.slice(0, -'null]'.length) + '"';
+    const storagePrefix = `pdfs/${this.tenant}/`;
+    const folder = source === 'quote' ? '/Quotes/Generated' : '/Clients/Invoices';
+    const query = db.table('document_associations as da')
+      .where({ 'da.entity_id': entityId, 'da.entity_type': source, 'd.is_client_visible': true })
+      .where((candidate) => {
+        if (source === 'invoice') candidate.where('d.generation_key', key);
+        else candidate.whereLike('d.generation_key', `${sentPrefix}%`);
+        candidate.orWhere((historical) => historical
+          .where({ 'd.document_name': legacyFileName, 'd.folder_path': folder })
+          .whereLike('d.storage_path', `${storagePrefix}%`));
+      })
+      .orderBy('da.created_at', 'desc')
+      .orderBy('d.document_id', 'desc')
+      .select<{
+        document_id: string;
+        file_id: string | null;
+        storage_path: string | null;
+        mime_type: string | null;
+        generation_key: string | null;
+        generation_sha256: string | null;
+      }[]>('d.document_id', 'd.file_id', 'd.storage_path', 'd.mime_type', 'd.generation_key', 'd.generation_sha256');
+    db.tenantJoin(query, 'documents as d', 'da.document_id', 'd.document_id');
+
+    const candidates = await query;
+    const keyed = candidates.find((candidate) => candidate.generation_key !== null);
+    const issued = keyed ?? candidates[0];
+    if (!issued) return null;
+
+    if (keyed) {
+      const storedKey = keyed.generation_key!;
+      const rightIdentity = source === 'invoice' ? storedKey === key
+        : storedKey.startsWith(sentPrefix) && storedKey.endsWith('"]') &&
+          GENERATED_UUID.test(storedKey.slice(sentPrefix.length, -2));
+      if (!rightIdentity || !PDF_DIGEST.test(issued.generation_sha256 ?? '')) {
+        throw new GeneratedPdfIntegrityError();
+      }
+    }
+
+    const file = issued.file_id && issued.mime_type === PDF_MIME_TYPE
+      ? await FileStoreModel.findById(knex, issued.file_id)
+      : null;
+    if (!file || file.tenant !== this.tenant || file.mime_type !== PDF_MIME_TYPE || isProductArtifact(file)) {
+      throw new GeneratedPdfIntegrityError();
+    }
+
+    if (!keyed) {
+      // Historical filing used this reserved object namespace. Ordinary uploads
+      // have a different namespace, even if their folder and display name match.
+      if (issued.storage_path !== file.storage_path || !file.storage_path.startsWith(storagePrefix) ||
+          !/^\d+-[a-z0-9]+\.pdf$/.test(file.storage_path.slice(storagePrefix.length)) ||
+          !legacyOriginalNames.includes(file.original_name)) {
+        throw new GeneratedPdfIntegrityError();
+      }
+      const alias = await db.table('documents')
+        .where({ file_id: file.file_id }).whereNot({ document_id: issued.document_id }).first('document_id');
+      const otherSource = await db.table('document_associations')
+        .where({ document_id: issued.document_id })
+        .whereIn('entity_type', ['invoice', 'quote', 'sales_order'])
+        .whereNot((association) => association.where({ entity_id: entityId, entity_type: source }))
+        .first('document_id');
+      if (alias || otherSource) throw new GeneratedPdfIntegrityError();
+    }
+
+    const provider = await StorageProviderFactory.createProvider();
+    const bytes = await provider.download(file.storage_path);
+    if (issued.generation_sha256 !== null) {
+      verifyPdfDigest(bytes, issued.generation_sha256);
+    } else if (bytes.subarray(0, 5).toString('ascii') !== '%PDF-') {
+      throw new GeneratedPdfIntegrityError();
+    }
+
+    return { documentId: issued.document_id, bytes };
+  }
+
   private async findStoredPdf(
     knexOrTrx: Knex | Knex.Transaction,
     target: FilingTarget,
@@ -624,7 +745,7 @@ export class PDFGenerationService {
     const existing = await db.table('documents')
       .where({ generation_key: target.generationKey, is_client_visible: clientVisible, mime_type: 'application/pdf' })
       .first('document_id', 'file_id', 'generation_sha256', 'source_template_id');
-    if (!existing?.file_id || !/^[a-f0-9]{64}$/.test(existing.generation_sha256 ?? '')) return null;
+    if (!existing?.file_id || !PDF_DIGEST.test(existing.generation_sha256 ?? '')) return null;
 
     const file = await FileStoreModel.findById(knexOrTrx, existing.file_id);
     if (!file || file.tenant !== this.tenant || file.mime_type !== 'application/pdf' || isProductArtifact(file)) return null;
@@ -716,8 +837,8 @@ export class PDFGenerationService {
         }
       }
 
-      // A corrupt or superseded artifact remains downloadable by association.
-      // Retire only its reuse identity before reserving the key for fresh bytes.
+      // Retire the reuse identity before reserving the key for fresh bytes.
+      // Keep the previous association and digest for issued downloads.
       if (target.mode === 'refresh') {
         await db.table('documents').where({ generation_key: target.generationKey })
           .update({ generation_key: null });

@@ -1652,6 +1652,7 @@
       "downloadPermissionDenied": "Autorisation refusée : impossible de télécharger les documents de commande client",
       "emailConfirmationFailed": "Impossible d'envoyer la confirmation par e-mail",
       "emailPermissionDenied": "Autorisation refusée : impossible d'envoyer les documents de commande client par e-mail",
+      "emailPdfFilingFailed": "Le PDF de confirmation de commande n’a pas pu être archivé ou vérifié. Aucun e-mail n’a été envoyé. Veuillez réessayer.",
       "emailSendFailed": "L'e-mail n'a pas pu être envoyé.",
       "noRecipientEmail": "Aucun e-mail de destinataire n'est enregistré pour ce client.",
       "notFound": "Commande client introuvable"

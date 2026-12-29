@@ -1652,6 +1652,7 @@
       "downloadPermissionDenied": "Autorizzazione negata: impossibile scaricare i documenti dell'ordine di vendita",
       "emailConfirmationFailed": "Impossibile inviare la conferma via email",
       "emailPermissionDenied": "Autorizzazione negata: impossibile inviare via email i documenti dell'ordine di vendita",
+      "emailPdfFilingFailed": "Non è stato possibile archiviare o verificare il PDF di conferma dell’ordine. Non è stata inviata alcuna e-mail. Riprova.",
       "emailSendFailed": "Invio dell'email non riuscito.",
       "noRecipientEmail": "Nessuna email destinatario registrata per questo cliente.",
       "notFound": "Ordine di vendita non trovato"

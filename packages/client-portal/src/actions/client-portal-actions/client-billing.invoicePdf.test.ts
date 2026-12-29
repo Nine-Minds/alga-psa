@@ -3,12 +3,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 let currentUser = { user_id: 'user-1', user_type: 'client', contact_id: 'contact-1', tenant: 'tenant-1', roles: [] };
 
 const getConnectionMock = vi.fn();
-const generateAndStoreMock = vi.fn();
+const readIssuedPdfMock = vi.fn();
 const getStoredInvoicePdfMock = vi.fn();
 const enqueueImmediateJobMock = vi.fn();
 const getClientIdFromPortalUserMock = vi.fn(async (): Promise<string | null> => 'client-1');
 const hasClientBillingReadPermissionMock = vi.fn(async () => true);
-let storedInvoiceDocument: { file_id: string } | undefined;
 let invoiceRow: Record<string, unknown> | undefined;
 let jobRow: Record<string, unknown> | undefined;
 
@@ -45,7 +44,7 @@ vi.mock('@alga-psa/billing/models/quote', () => ({ default: {} }));
 vi.mock('@alga-psa/billing/models/quoteActivity', () => ({ default: {} }));
 vi.mock('@alga-psa/billing/services', () => ({
   recalculateQuoteFinancials: vi.fn(),
-  createPDFGenerationService: vi.fn(() => ({ generateAndStore: generateAndStoreMock })),
+  createPDFGenerationService: vi.fn(() => ({ readIssuedPdf: readIssuedPdfMock })),
   getStoredInvoicePdf: (...args: any[]) => getStoredInvoicePdfMock(...args),
 }));
 vi.mock('@alga-psa/billing/actions/invoiceQueries', () => ({
@@ -80,9 +79,9 @@ describe('client billing actions', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     currentUser = { user_id: 'user-1', user_type: 'client', contact_id: 'contact-1', tenant: 'tenant-1', roles: [] };
+    readIssuedPdfMock.mockResolvedValue(null);
     getClientIdFromPortalUserMock.mockResolvedValue('client-1');
     hasClientBillingReadPermissionMock.mockResolvedValue(true);
-    storedInvoiceDocument = undefined;
     invoiceRow = { invoice_id: 'invoice-1', client_id: 'client-1', status: 'sent', invoice_number: 'INV-001' };
     jobRow = { job_id: 'job-1', status: 'completed', metadata: {} };
     enqueueImmediateJobMock.mockResolvedValue({ jobId: 'job-1', scheduledJobId: 'scheduled-1' });
@@ -91,7 +90,6 @@ describe('client billing actions', () => {
       if (table === 'invoices') return makeChain(invoiceRow, table);
       if (table === 'jobs') return makeChain(jobRow);
       if (table === 'job_details') return makeChain([]);
-      if (table === 'document_associations as da') return makeChain(storedInvoiceDocument);
       throw new Error(`Unexpected table: ${table}`);
     });
   });
@@ -169,17 +167,16 @@ describe('client billing actions', () => {
   });
 
   it('returns the stored PDF the client was issued instead of regenerating', async () => {
-    storedInvoiceDocument = { file_id: 'stored-invoice-file-1' };
+    readIssuedPdfMock.mockResolvedValue({ documentId: 'stored-invoice-doc-1', bytes: Buffer.from('%PDF-') });
 
     const { downloadClientInvoicePdf } = await import('./client-billing');
     const result = await downloadClientInvoicePdf('invoice-1');
 
-    expect(result).toEqual({ success: true, fileId: 'stored-invoice-file-1' });
-    expect(generateAndStoreMock).not.toHaveBeenCalled();
+    expect(result).toEqual({ success: true, documentId: 'stored-invoice-doc-1', invoiceNumber: 'INV-001', pdfData: [37, 80, 68, 70, 45] });
+    expect(getStoredInvoicePdfMock).not.toHaveBeenCalled();
   });
 
   it('returns bytes, never a file id, when no published copy exists', async () => {
-    storedInvoiceDocument = undefined;
     getStoredInvoicePdfMock.mockResolvedValue(Buffer.from([37, 80, 68, 70]));
 
     const { downloadClientInvoicePdf } = await import('./client-billing');
@@ -210,7 +207,6 @@ describe('client billing actions', () => {
   });
 
   it('surfaces a typed error instead of throwing when the render fails', async () => {
-    storedInvoiceDocument = undefined;
     getStoredInvoicePdfMock.mockRejectedValue(new Error('Failed to launch the browser process'));
 
     const { downloadClientInvoicePdf } = await import('./client-billing');
@@ -231,7 +227,7 @@ describe('client billing actions', () => {
     const result = await downloadClientInvoicePdf('invoice-other-client');
 
     expect(result).toEqual({ actionError: 'Invoice not found or access denied', messageKey: 'client-portal:errors.billing.invoiceNotFound' });
-    expect(generateAndStoreMock).not.toHaveBeenCalled();
+    expect(readIssuedPdfMock).not.toHaveBeenCalled();
     expect(getStoredInvoicePdfMock).not.toHaveBeenCalled();
   });
 });

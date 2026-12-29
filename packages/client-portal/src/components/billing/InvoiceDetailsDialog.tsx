@@ -26,7 +26,7 @@ import {
   type ResolvedBundleCell,
 } from '@alga-psa/billing/lib/invoiceBundleComponents/layoutCells';
 import { invoiceDisplayStatus, isVoidedInvoice } from '@alga-psa/shared/billingClients/invoiceDisplayStatus';
-import { triggerInvoicePdfDownload } from './invoicePdfDownload';
+import { triggerBillingPdfDownload } from './billingPdfDownload';
 import {
   LocationAddress,
   buildLocationGroups,
@@ -284,7 +284,7 @@ const InvoiceDetailsDialog: React.FC<InvoiceDetailsDialogProps> = React.memo(({
         return;
       }
 
-      if (result.success && triggerInvoicePdfDownload(result)) {
+      if (result.success && triggerBillingPdfDownload(result)) {
         toast.success(t('invoice.downloadComplete', 'PDF downloaded successfully.'));
       } else {
         toast.error(result.error || t('invoice.downloadFailed', 'Failed to download PDF. Please try again.'));

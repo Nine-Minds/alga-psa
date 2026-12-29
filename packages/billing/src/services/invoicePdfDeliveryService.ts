@@ -6,9 +6,8 @@
  * instead of re-deriving it. The two callers differ only in who is asking; the
  * rules about what bytes they get are the same, so they live here.
  */
-import { createPDFGenerationService } from './pdfGenerationService';
+import { createPDFGenerationService, readGeneratedPdfForDelivery, GeneratedPdfIntegrityError } from './pdfGenerationService';
 import type { MarketplaceInvoiceEvidenceActorBridge } from './enterpriseMarketplaceBridge';
-import { StorageService } from '@alga-psa/storage/StorageService';
 
 /**
  * The stage a delivery attempt was in when it failed. Callers use this to log
@@ -67,9 +66,9 @@ export async function getStoredInvoicePdf(options: InvoicePdfDeliveryOptions): P
         : {}),
     });
 
-    const { buffer } = await StorageService.downloadFile(stored.file_id);
-    return Buffer.from(buffer);
+    return await readGeneratedPdfForDelivery(stored);
   } catch (storeError) {
+    if (storeError instanceof GeneratedPdfIntegrityError) throw storeError;
     console.error(
       `${label} Filing the invoice PDF failed, falling back to an unfiled render ` +
         `(tenant=${options.tenant} invoice=${options.invoiceId} stage=store):`,

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const generateAndStoreMock = vi.fn();
@@ -38,7 +39,8 @@ vi.mock('@alga-psa/db', async () => {
   };
 });
 
-vi.mock('../src/services/pdfGenerationService', () => ({
+vi.mock('../src/services/pdfGenerationService', async (original) => ({
+  ...await original<typeof import('../src/services/pdfGenerationService')>(),
   createPDFGenerationService: () => ({
     generateAndStore: (...args: any[]) => generateAndStoreMock(...args),
     generatePDF: (...args: any[]) => generatePDFMock(...args),
@@ -56,8 +58,9 @@ import { downloadInvoicePDF } from '../src/actions/invoiceGeneration';
 describe('downloading an invoice PDF as an MSP biller', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    generateAndStoreMock.mockResolvedValue({ file_id: 'file-1', document_id: 'doc-1' });
-    downloadFileMock.mockResolvedValue({ buffer: Buffer.from('%PDF-stored') });
+    generateAndStoreMock.mockResolvedValue({ file_id: 'file-1', document_id: 'doc-1', mime_type: 'application/pdf',
+      generation_sha256: createHash('sha256').update('%PDF-stored').digest('hex'), });
+    downloadFileMock.mockResolvedValue({ buffer: Buffer.from('%PDF-stored'), metadata: { mime_type: 'application/pdf' } });
     generatePDFMock.mockResolvedValue(Buffer.from('%PDF-rendered'));
   });
 

@@ -32,6 +32,8 @@ export {
 export {
   PDFGenerationService,
   createPDFGenerationService,
+  readGeneratedPdfForDelivery,
+  GeneratedPdfIntegrityError,
   publishGeneratedDocumentsToClient,
   publishGeneratedDocumentsToClientWithDb,
   type StoredPdfResult,

@@ -1652,6 +1652,7 @@
       "downloadPermissionDenied": "Permissão negada: não é possível baixar documentos de pedidos de venda",
       "emailConfirmationFailed": "Não foi possível enviar a confirmação por e-mail",
       "emailPermissionDenied": "Permissão negada: não é possível enviar documentos de pedidos de venda por e-mail",
+      "emailPdfFilingFailed": "Não foi possível arquivar ou verificar o PDF de confirmação da encomenda. Nenhum e-mail foi enviado. Tente novamente.",
       "emailSendFailed": "Falha ao enviar o e-mail.",
       "noRecipientEmail": "Não há e-mail de destinatário cadastrado para este cliente.",
       "notFound": "Pedido de venda não encontrado"

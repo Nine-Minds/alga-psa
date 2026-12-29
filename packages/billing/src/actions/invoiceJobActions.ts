@@ -4,8 +4,7 @@ import logger from '@alga-psa/core/logger';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import { fetchTenantParty } from '../lib/adapters/tenantPartyAdapter';
 import { getInvoiceForRendering } from './invoiceQueries';
-import { createPDFGenerationService, publishGeneratedDocumentsToClient } from '../services/pdfGenerationService';
-import { StorageService } from '@alga-psa/storage/StorageService';
+import { createPDFGenerationService, publishGeneratedDocumentsToClient, readGeneratedPdfForDelivery } from '../services/pdfGenerationService';
 import { StaticTemplateProcessor, TenantEmailService } from '@alga-psa/email';
 import { formatCurrency, formatLocalizedCalendarDate, isValidEmail, enqueueImmediateJob } from '@alga-psa/core';
 import { resolveEmailLocale } from '@alga-psa/notifications/notifications/emailLocaleResolver';
@@ -856,14 +855,14 @@ export const sendInvoiceEmailAction = withAuth(async (
         invoiceNumber: invoice.invoice_number,
       });
 
-      const { file_id } = await pdfService.generateAndStore({
+      const filedPdf = await pdfService.generateAndStore({
         invoiceId,
         invoiceNumber: invoice.invoice_number,
         version: 1,
         userId: user.user_id,
       });
 
-      const { buffer } = await StorageService.downloadFile(file_id);
+      const buffer = await readGeneratedPdfForDelivery(filedPdf);
 
       const currencyCode = (invoice as any).currencyCode || 'USD';
       // Currency decision: amounts follow the RECIPIENT's locale (as quote emails

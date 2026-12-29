@@ -1,11 +1,10 @@
 import { JobService, JobStepResult } from 'server/src/services/job.service';
 import { runAsJobActingUser } from './jobActingUser';
-import { PDFGenerationService, createPDFGenerationService, publishGeneratedDocumentsToClient } from '@alga-psa/billing/services';
+import { createPDFGenerationService, publishGeneratedDocumentsToClient, readGeneratedPdfForDelivery } from '@alga-psa/billing/services';
 import { resolveInvoiceBillingRecipient } from '@alga-psa/billing/services';
 import type { InvoiceCopyOptions } from '@alga-psa/billing/lib/invoiceEmailJobPayload';
 import { buildInvoiceCc, resolveInvoiceCopyRecipients } from '@alga-psa/shared/billingClients/invoiceCopyRecipients';
 import { StaticTemplateProcessor, TenantEmailService } from '@alga-psa/email';
-import { StorageService } from '@alga-psa/storage/StorageService';
 import { getConnection } from 'server/src/lib/db/db';
 import { tenantDb, type AlgapayDeliveryRecordRow } from '@alga-psa/db';
 import { JobStatus } from 'server/src/types/job';
@@ -278,7 +277,7 @@ export class InvoiceEmailHandler {
           });
 
           // Generate PDF with invoice number
-          const { file_id } = await pdfService.generateAndStore({
+          const filedPdf = await pdfService.generateAndStore({
             invoiceId,
             invoiceNumber: invoice.invoice_number,
             version: 1,
@@ -286,6 +285,7 @@ export class InvoiceEmailHandler {
             renderAsService: !data.metadata?.user_id
           });
 
+          const { file_id } = filedPdf;
           const pdfCompleteDetails = {
             invoiceId,
             file_id,
@@ -477,7 +477,7 @@ export class InvoiceEmailHandler {
           }
 
           // Get the PDF content and send email
-          const { buffer } = await StorageService.downloadFile(file_id);
+          const buffer = await readGeneratedPdfForDelivery(filedPdf);
           {
             // Build the shared invoice-email link context (payment + portal
             // URLs). Link failures never fail the email; the retained error is

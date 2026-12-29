@@ -1,5 +1,7 @@
 'use client';
 
+import { triggerBillingPdfDownload } from './billingPdfDownload';
+
 import React, { useEffect, useMemo, useState } from 'react';
 import { computeQuoteTotals, isOptional, isQuoteItemIncluded } from '@alga-psa/core';
 import BackNav from '@alga-psa/ui/components/BackNav';
@@ -236,15 +238,7 @@ const QuoteDetailPage: React.FC<QuoteDetailPageProps> = ({ quoteId }) => {
         setDecisionError(getErrorMessage(result));
         return;
       }
-      if (result.success && result.fileId) {
-        const downloadUrl = `/api/documents/download/${result.fileId}`;
-        const link = document.createElement('a');
-        link.href = downloadUrl;
-        link.download = result.fileName ?? '';
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-      } else {
+      if (!result.success || !triggerBillingPdfDownload(result)) {
         setDecisionError(result.error || t('quotes.detail.downloadFailed', { defaultValue: 'Failed to download PDF.' }));
       }
     } catch (err) {

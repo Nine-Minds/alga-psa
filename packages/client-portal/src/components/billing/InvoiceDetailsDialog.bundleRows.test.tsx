@@ -43,15 +43,9 @@ const totalOnlyLayout: InvoiceBundleRowsLayout = {
   },
 };
 
-const snapshot = {
-  version: 1,
-  subtitle: 'Endpoint management and support',
-  components: [
-    { serviceId: 'ws', name: 'Workstations', quantity: 48, pricingBasis: 'unit', order: 0, servicePeriodStart: '2026-01-01', servicePeriodEnd: '2026-02-01', detailItemIds: ['d1'], previousQuantity: 46, comparison: 'compared' },
-  ],
-};
+const bundleSubtitle = 'Endpoint management and support';
 
-const invoiceWith = (layout: any, amounts?: any) => ({
+const invoiceWith = (layout: InvoiceBundleRowsLayout | null, total?: number) => ({
   invoice_id: 'inv-1', client_id: 'client-1', invoice_date: '2026-02-01', due_date: '2026-02-15',
   subtotal: 60000, tax: 0, total: 60000, total_amount: 60000, currencyCode: 'USD', currency_code: 'USD',
   status: 'sent', invoice_number: 'INV-001', finalized_at: '2026-02-01', credit_applied: 0, is_manual: false,
@@ -59,8 +53,14 @@ const invoiceWith = (layout: any, amounts?: any) => ({
   invoice_charges: [{
     item_id: 'charge-1', invoice_id: 'inv-1', description: 'Managed Workplace', quantity: 1,
     unit_price: 60000, total_price: 60000, tax_amount: 0, net_amount: 60000, is_manual: false,
-    bundle_presentation: snapshot,
-    ...(amounts ? { bundle_component_amounts: amounts } : {}),
+    bundle_components: {
+      subtitle: bundleSubtitle,
+      hasComponents: true,
+      components: [{
+        name: 'Workstations', quantity: 48, pricingBasis: 'unit', quantityChange: 2,
+        ...(total === undefined ? {} : { total }),
+      }],
+    },
   }],
 });
 
@@ -140,10 +140,7 @@ describe('InvoiceDetailsDialog bundle component rows follow the template', () =>
   });
 
   it('a total-only binding shows the component amount but not a unit price', async () => {
-    currentInvoice = invoiceWith(
-      totalOnlyLayout,
-      { d1: { item_detail_id: 'd1', allocated_amount: 60000, rate: 1250 } },
-    );
+    currentInvoice = invoiceWith(totalOnlyLayout, 60000);
     const { childCells } = await renderDialog();
     expect(childCells).toEqual(['\u2022 Workstations', '48', '', '$600.00']);
   });

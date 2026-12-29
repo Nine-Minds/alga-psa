@@ -953,12 +953,13 @@ export const getClientInvoicePreview = withAuth(async (user, { tenant }, invoice
     // An image that cannot be inlined (missing, not an image, too large) is
     // dropped rather than left as a URL: the browser would only get a 403 for
     // it and render a broken image.
-    const { inlineDocumentImageUrl, inlineTemplateImageSources } = await import('@alga-psa/billing/lib/invoice-template-ast/server-render');
-    const inlineOptions = { knex, tenant, principal: user };
-    const [logoUrl, inlinedTemplateAst] = await Promise.all([
-      inlineDocumentImageUrl(invoice.tenantClient?.logoUrl, inlineOptions),
-      template?.templateAst ? inlineTemplateImageSources(template.templateAst, inlineOptions) : Promise.resolve(null),
-    ]);
+    const { withTemplateImageResolver, inlineTemplateImageSources } = await import('@alga-psa/billing/lib/invoice-template-ast/server-render');
+    const [logoUrl, inlinedTemplateAst] = await withTemplateImageResolver({ knex, tenant, principal: user }, async (resolve) => {
+      const logo = invoice.tenantClient?.logoUrl;
+      const logoUrl = typeof logo === 'string' ? await resolve(logo) : null;
+      const ast = template?.templateAst ? await inlineTemplateImageSources(template.templateAst, resolve) : null;
+      return [logoUrl, ast] as const;
+    });
     const inlinedInvoice: InvoiceViewModel = invoice.tenantClient
       ? { ...invoice, tenantClient: { ...invoice.tenantClient, logoUrl: (logoUrl as string | null | undefined) ?? null } }
       : invoice;
@@ -977,18 +978,11 @@ export const getClientInvoicePreview = withAuth(async (user, { tenant }, invoice
   }
 });
 
-/**
- * Download invoice PDF response.
- *
- * Exactly one of `fileId` / `pdfData` is set on success: a file id when the
- * client already has a published document to fetch, raw bytes when the PDF had
- * to be rendered for this download. See downloadClientInvoicePdf for why a
- * fresh render is never handed back as a file id.
- */
+/** The bytes selected and checked by the download action. */
 export interface DownloadPdfResult {
   success: boolean;
-  fileId?: string;
   pdfData?: number[];
+  documentId?: string;
   invoiceNumber?: string;
   fileName?: string;
   error?: string;
@@ -1011,49 +1005,19 @@ export const downloadClientInvoicePdf = withAuth(async (user, { tenant }, invoic
       return accessError;
     }
 
-    // Serve the document that was issued rather than re-rendering it — the copy
-    // published to the client first, so a later MSP-side re-render cannot change
-    // what they download. Invoices generated before documents were filed fall
-    // through to the job below.
-    const scopedDb = tenantDb(knex, tenant);
-    const docQuery = scopedDb.table('document_associations as da')
-      .where({
-        'da.entity_id': invoiceId,
-        'da.entity_type': 'invoice',
-      })
-      .whereNotNull('d.file_id')
-      // Only the published copy: an MSP-side render stays hidden until the
-      // invoice is sent, and serving its file id would just 403 at download.
-      .where('d.is_client_visible', true)
-      .orderBy('da.created_at', 'desc')
-      .select('d.file_id')
-      .first<{ file_id: string } | undefined>();
-    scopedDb.tenantJoin(docQuery, 'documents as d', 'da.document_id', 'd.document_id');
-    const storedDoc = await docQuery;
-
-    if (storedDoc?.file_id) {
-      return { success: true, fileId: storedDoc.file_id };
-    }
-
-    // No published PDF yet — render one and hand back the bytes.
-    //
-    // Deliberately NOT a file id: generateAndStore files invoice documents with
-    // is_client_visible = false (they become visible when the invoice is sent),
-    // and the documents download route denies a portal user any document that is
-    // not client-visible unless they happen to own it. A brand new document is
-    // owned by whoever rendered it, but a refresh of an MSP-filed one keeps the
-    // MSP's created_by — so returning the file id would work or 404 depending on
-    // whether the MSP had rendered the invoice first. Bytes are unconditional.
-    //
-    // The alternative — publishing the render as client-visible — was rejected:
-    // it would put an unsent invoice's document into the client's Documents list
-    // as a side effect of clicking Download, changing MSP-side send semantics.
     const invoice = await tenantDb(knex, tenant).table('invoices')
       .where({ invoice_id: invoiceId })
       .first<{ invoice_number?: string | null } | undefined>('invoice_number');
     const invoiceNumber = invoice?.invoice_number ?? invoiceId;
+    const { createPDFGenerationService, getStoredInvoicePdf } = await import('@alga-psa/billing/services');
+    const issued = await createPDFGenerationService(tenant).readIssuedPdf(
+      knex, 'invoice', invoiceId, `Invoice_${invoiceNumber}.pdf`, [`${invoiceNumber}.pdf`, `${invoiceId}.pdf`],
+    );
+    if (issued) {
+      return { success: true, documentId: issued.documentId, pdfData: Array.from(issued.bytes), invoiceNumber };
+    }
 
-    const { getStoredInvoicePdf } = await import('@alga-psa/billing/services');
+    // A new render may be filed MSP-only. Return its bytes without publishing it.
     const pdfBuffer = await getStoredInvoicePdf({
       tenant,
       invoiceId,
@@ -1346,11 +1310,7 @@ export const getCurrentUsage = withAuth(async (user, { tenant }): Promise<Client
   }
 });
 
-/**
- * Download quote PDF - looks up the stored PDF file_id for the quote.
- * If no PDF exists yet (quote was created before PDF storage was added),
- * generates and stores one on the fly.
- */
+/** Download the sent quote PDF, rendering on demand if no sent copy exists. */
 export const downloadClientQuotePdf = withAuth(async (
   user,
   { tenant },
@@ -1366,32 +1326,14 @@ export const downloadClientQuotePdf = withAuth(async (
       return quote;
     }
 
-    // Look for an existing stored PDF document
-    const scopedDb = tenantDb(knex, tenant);
-    const docQuery = scopedDb.table('document_associations as da')
-      .where({
-        'da.entity_id': quoteId,
-        'da.entity_type': 'quote',
-      })
-      .whereNotNull('d.file_id')
-      .orderBy('da.created_at', 'desc')
-      .select('d.file_id', 'd.document_name')
-      .first<{ file_id: string; document_name: string } | undefined>();
-    scopedDb.tenantJoin(docQuery, 'documents as d', 'da.document_id', 'd.document_id');
-    const doc = await docQuery;
-
-    const expectedFileName = buildDocumentFileName(quote.title, `Quote_${quote.quote_number ?? quote.quote_id}`);
-    if (doc?.file_id && doc.document_name === expectedFileName) {
-      return {
-        success: true,
-        fileId: doc.file_id,
-        fileName: expectedFileName,
-      };
+    const fileName = buildDocumentFileName(quote.title, `Quote_${quote.quote_number ?? quote.quote_id}`);
+    const { createPDFGenerationService, readGeneratedPdfForDelivery } = await import('@alga-psa/billing/services');
+    const pdfService = createPDFGenerationService(tenant);
+    const issued = await pdfService.readIssuedPdf(knex, 'quote', quoteId, fileName);
+    if (issued) {
+      return { success: true, documentId: issued.documentId, pdfData: Array.from(issued.bytes), fileName };
     }
 
-    // No stored PDF yet — generate one on the fly
-    const { createPDFGenerationService } = await import('@alga-psa/billing/services');
-    const pdfService = createPDFGenerationService(tenant);
     const fileRecord = await pdfService.generateAndStore({
       quoteId: quote.quote_id,
       quoteNumber: quote.quote_number ?? undefined,
@@ -1400,8 +1342,9 @@ export const downloadClientQuotePdf = withAuth(async (
 
     return {
       success: true,
-      fileId: fileRecord.file_id,
-      fileName: expectedFileName,
+      documentId: fileRecord.document_id,
+      pdfData: Array.from(await readGeneratedPdfForDelivery(fileRecord)),
+      fileName,
     };
   } catch (error) {
     const expected = billingActionErrorFrom(error);

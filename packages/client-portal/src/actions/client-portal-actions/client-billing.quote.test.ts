@@ -13,6 +13,9 @@ let rawQuoteUpdateLog: Array<{ criteria: Record<string, unknown>; payload: Recor
 let tenantScopeLog: Array<{ tenant: string; table: string }> = [];
 
 const getConnectionMock = vi.fn();
+const readIssuedPdfMock = vi.fn();
+const generateAndStoreMock = vi.fn();
+const readGeneratedPdfMock = vi.fn();
 const withTransactionMock = vi.fn();
 const listByClientMock = vi.fn();
 const getByIdMock = vi.fn();
@@ -79,6 +82,8 @@ vi.mock('@alga-psa/billing/services', async () => ({
   // Real decision service + portal access rule; only the collaborators below are doubles.
   ...(await import('../../../../billing/src/services/quoteDecisionService')),
   recalculateQuoteFinancials: (...args: any[]) => recalculateQuoteFinancialsMock(...args),
+  createPDFGenerationService: () => ({ readIssuedPdf: readIssuedPdfMock, generateAndStore: generateAndStoreMock }),
+  readGeneratedPdfForDelivery: (...args: unknown[]) => readGeneratedPdfMock(...args),
   resolveQuoteItemTaxesIfIncluded: async () =>
     new Map([
       ['item-required', { taxAmount: 0, taxPercentage: 0 }],
@@ -644,109 +649,28 @@ describe('client quote billing actions', () => {
     expect(updateQuoteMock).not.toHaveBeenCalled();
   });
 
-  it('T136: downloadClientQuotePdf returns stored file_id when PDF exists', async () => {
-    // Add a document association query mock to the trx builder
-    const origBuildTrx = buildTrx;
-    const docAssocQuery: any = {};
-    docAssocQuery.join = vi.fn(() => docAssocQuery);
-    docAssocQuery.where = vi.fn(() => docAssocQuery);
-    docAssocQuery.whereNotNull = vi.fn(() => docAssocQuery);
-    docAssocQuery.orderBy = vi.fn(() => docAssocQuery);
-    docAssocQuery.select = vi.fn(() => docAssocQuery);
-    docAssocQuery.first = vi.fn(async () => ({ file_id: 'stored-pdf-file-1', document_name: 'Managed Services Proposal.pdf' }));
-
-    getConnectionMock.mockResolvedValue(
-      Object.assign(
-        (table: string) => {
-          if (table === 'document_associations as da') {
-            return docAssocQuery;
-          }
-          throw new Error(`Unexpected table: ${table}`);
-        },
-        { tenant: 'tenant-1' }
-      )
-    );
+  it('T136: returns the issued quote even when the display title changed', async () => {
+    readIssuedPdfMock.mockResolvedValueOnce({ documentId: 'issued-quote', bytes: Buffer.from('%PDF-') });
 
     const { downloadClientQuotePdf } = await import('./client-billing');
-    const result = await downloadClientQuotePdf('quote-1');
-
-    expect(result).toEqual({ success: true, fileId: 'stored-pdf-file-1', fileName: 'Managed Services Proposal.pdf' });
+    await expect(downloadClientQuotePdf('quote-1')).resolves.toEqual({
+      success: true, documentId: 'issued-quote', pdfData: [37, 80, 68, 70, 45], fileName: 'Managed Services Proposal.pdf',
+    });
+    expect(generateAndStoreMock).not.toHaveBeenCalled();
   });
 
-  it('regenerates a stored quote PDF after its title has changed', async () => {
-    const docAssocQuery: any = {};
-    docAssocQuery.join = vi.fn(() => docAssocQuery);
-    docAssocQuery.where = vi.fn(() => docAssocQuery);
-    docAssocQuery.whereNotNull = vi.fn(() => docAssocQuery);
-    docAssocQuery.orderBy = vi.fn(() => docAssocQuery);
-    docAssocQuery.select = vi.fn(() => docAssocQuery);
-    docAssocQuery.first = vi.fn(async () => ({ file_id: 'old-pdf-file', document_name: 'Old quote title.pdf' }));
-
-    getConnectionMock.mockResolvedValue(
-      Object.assign((table: string) => {
-        if (table === 'document_associations as da') return docAssocQuery;
-        throw new Error(`Unexpected table: ${table}`);
-      }, { tenant: 'tenant-1' })
-    );
-    const generateAndStore = vi.fn(async () => ({ file_id: 'new-pdf-file' }));
-    vi.doMock('@alga-psa/billing/services', async () => ({
-      ...(await import('../../../../billing/src/services/quoteDecisionService')),
-      recalculateQuoteFinancials: (...args: any[]) => recalculateQuoteFinancialsMock(...args),
-      resolveQuoteItemTaxesIfIncluded: async () =>
-        new Map([
-          ['item-required', { taxAmount: 0, taxPercentage: 0 }],
-          ['item-optional', { taxAmount: 0, taxPercentage: 0 }],
-        ]),
-      createPDFGenerationService: vi.fn(() => ({ generateAndStore })),
-    }));
+  it('T137: files and returns verified PDF bytes on demand when no issued copy exists', async () => {
+    const filed = { file_id: 'stored-quote', document_id: 'filed-quote' };
+    readIssuedPdfMock.mockResolvedValueOnce(null);
+    generateAndStoreMock.mockResolvedValueOnce(filed);
+    readGeneratedPdfMock.mockResolvedValueOnce(Buffer.from('%PDF-'));
 
     const { downloadClientQuotePdf } = await import('./client-billing');
-    const result = await downloadClientQuotePdf('quote-1');
-
-    expect(generateAndStore).toHaveBeenCalledWith({ quoteId: 'quote-1', quoteNumber: 'Q-0001', userId: 'portal-user-1' });
-    expect(result).toEqual({ success: true, fileId: 'new-pdf-file', fileName: 'Managed Services Proposal.pdf' });
-  });
-
-  it('T137: downloadClientQuotePdf generates PDF on the fly when none stored', async () => {
-    const docAssocQuery: any = {};
-    docAssocQuery.join = vi.fn(() => docAssocQuery);
-    docAssocQuery.where = vi.fn(() => docAssocQuery);
-    docAssocQuery.whereNotNull = vi.fn(() => docAssocQuery);
-    docAssocQuery.orderBy = vi.fn(() => docAssocQuery);
-    docAssocQuery.select = vi.fn(() => docAssocQuery);
-    docAssocQuery.first = vi.fn(async () => undefined);
-
-    getConnectionMock.mockResolvedValue(
-      Object.assign(
-        (table: string) => {
-          if (table === 'document_associations as da') {
-            return docAssocQuery;
-          }
-          throw new Error(`Unexpected table: ${table}`);
-        },
-        { tenant: 'tenant-1' }
-      )
-    );
-
-    // Mock the dynamic import of billing services — include recalculateQuoteFinancials
-    // to avoid breaking other tests that depend on the same mock
-    vi.doMock('@alga-psa/billing/services', async () => ({
-      ...(await import('../../../../billing/src/services/quoteDecisionService')),
-      recalculateQuoteFinancials: (...args: any[]) => recalculateQuoteFinancialsMock(...args),
-      resolveQuoteItemTaxesIfIncluded: async () =>
-        new Map([
-          ['item-required', { taxAmount: 0, taxPercentage: 0 }],
-          ['item-optional', { taxAmount: 0, taxPercentage: 0 }],
-        ]),
-      createPDFGenerationService: vi.fn(() => ({
-        generateAndStore: vi.fn(async () => ({ file_id: 'generated-pdf-file-1' })),
-      })),
-    }));
-
-    const { downloadClientQuotePdf } = await import('./client-billing');
-    const result = await downloadClientQuotePdf('quote-1');
-
-    expect(result).toEqual({ success: true, fileId: expect.any(String), fileName: 'Managed Services Proposal.pdf' });
+    await expect(downloadClientQuotePdf('quote-1')).resolves.toEqual({
+      success: true, documentId: 'filed-quote', pdfData: [37, 80, 68, 70, 45], fileName: 'Managed Services Proposal.pdf',
+    });
+    expect(generateAndStoreMock).toHaveBeenCalledWith({ quoteId: 'quote-1', quoteNumber: 'Q-0001', userId: 'portal-user-1' });
+    expect(readGeneratedPdfMock).toHaveBeenCalledWith(filed);
   });
 
   it('T138: downloadClientQuotePdf rejects access to other client\'s quotes', async () => {
