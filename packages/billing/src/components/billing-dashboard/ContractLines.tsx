@@ -13,7 +13,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@alga-psa/ui/components/DropdownMenu';
-import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { ContractLineDialog } from './ContractLineDialog';
 import { UnitOfMeasureInput, type UnitSelection } from '@alga-psa/ui/components/UnitOfMeasureInput';
@@ -360,13 +360,15 @@ const ContractLines: React.FC<ContractLinesProps> = ({ initialServices }) => {
       dataIndex: 'quantity',
       keep: 1,
       render: (value, record) => (
-          <Input
-            type="number"
-            value={value?.toString() || ''}
-            onChange={(e) =>
-              handleUpdatePlanService(record.service_id, Number(e.target.value), record.custom_rate ?? undefined)
-            }
-            className="w-24 px-2 py-1 border border-[rgb(var(--color-border-300))] rounded-md focus:outline-none focus:ring-2 focus:ring-primary-500"
+          <NumericInput
+            className="w-24"
+            maxDecimals={0}
+            value={value ?? undefined}
+            onChange={(quantity) => {
+              // An emptied field saves nothing; the last quantity comes back when it is left.
+              if (quantity === undefined) return;
+              handleUpdatePlanService(record.service_id, quantity, record.custom_rate ?? undefined);
+            }}
           />
       ),
     },
@@ -396,14 +398,11 @@ const ContractLines: React.FC<ContractLinesProps> = ({ initialServices }) => {
       dataIndex: 'custom_rate',
       keep: 2,
       render: (value, record) => (
-        <Input
-          type="number"
-          value={value?.toString() || ''}
-          onChange={(e) => {
-            const newValue = e.target.value === '' ? undefined : Number(e.target.value);
-            handleUpdatePlanService(record.service_id, record.quantity || 0, newValue);
-          }}
-          className="w-24 px-2 py-1 border border-[rgb(var(--color-border-300))] rounded-md focus:outline-none focus:ring-2 focus:ring-primary-500"
+        <NumericInput
+          className="w-24"
+          maxDecimals={0}
+          value={value ?? undefined}
+          onChange={(customRate) => handleUpdatePlanService(record.service_id, record.quantity || 0, customRate)}
         />
       ),
     },

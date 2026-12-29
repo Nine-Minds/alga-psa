@@ -4889,7 +4889,11 @@
             "botProfileManifest": "Wygeneruj ponownie pakiet aplikacji Teams, aby identyfikator bota odpowiadał profilowi Microsoft wybranemu dla Teams.",
             "userLinkage": "Połącz swoje konto Microsoft w ustawieniach profilu.",
             "conversationReference": "Otwórz bota AlgaPSA w Teams i wyślij mu najpierw dowolną wiadomość, a następnie spróbuj ponownie.",
-            "deliveryFailure": "Przejrzyj najnowszy błąd dostarczania Teams i spróbuj ponownie po usunięciu przyczyny."
+            "deliveryFailure": "Przejrzyj najnowszy błąd dostarczania Teams i spróbuj ponownie po usunięciu przyczyny.",
+            "transcriptAccess": "W centrum administracyjnym Teams otwórz Meetings > Meeting settings > Transcript API access i włącz \"Microsoft Graph access\".",
+            "speakerAttribution": "W centrum administracyjnym Teams otwórz Meetings > Meeting settings > Transcript API access, wybierz Configure i włącz \"Include speaker attribution\".",
+            "transcriptConsent": "Udziel zgody administratora na OnlineMeetingTranscript.Read.All w Microsoft Entra i sprawdź zasady dostępu aplikacji Teams dla organizatora spotkania.",
+            "recordingConsent": "Udziel zgody administratora na OnlineMeetingRecording.Read.All w Microsoft Entra i sprawdź zasady dostępu aplikacji Teams dla organizatora spotkania."
           },
           "channelReadiness": {
             "title": "Gotowość kanałów i testowa karta zgłoszenia",
@@ -4932,6 +4936,13 @@
               "eeUnavailable": "Integracja Microsoft Teams jest dostępna tylko w wersji Enterprise Edition.",
               "skipped": "Testowa karta zgłoszenia Teams została pominięta."
             }
+          },
+          "recordingCapture": {
+            "transcriptAccessDisabled": "Microsoft odmawia udostępnienia transkrypcji spotkań, ponieważ opcja \"Microsoft Graph access\" jest wyłączona w centrum administracyjnym Teams. Nagrania są nadal zapisywane.",
+            "speakerAttributionDisabled": "Transkrypcje spotkań są zapisywane bez nazwisk mówców, ponieważ opcja \"Include speaker attribution\" jest wyłączona w centrum administracyjnym Teams.",
+            "transcriptPermissionDenied": "Microsoft odmawia AlgaPSA dostępu do transkrypcji spotkań.",
+            "recordingPermissionDenied": "Microsoft odmawia AlgaPSA dostępu do nagrań spotkań.",
+            "affected": "Spotkania, których to dotyczy, z ostatnich 7 dni: {{total}}."
           }
         },
         "meetings": {

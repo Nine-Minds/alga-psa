@@ -372,8 +372,7 @@
           "placeholder": "Pozostaw puste, aby użyć ustawień domyślnych usługi"
         },
         "bufferAfter": {
-          "label": "Czas buforowania pomiędzy spotkaniami (minuty)",
-          "placeholder": "15"
+          "label": "Czas buforowania pomiędzy spotkaniami (minuty)"
         },
         "defaultApprover": {
           "label": "Osoby zatwierdzające",

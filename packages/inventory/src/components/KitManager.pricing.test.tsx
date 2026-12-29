@@ -32,7 +32,7 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => {
       const replacements = typeof fallback === 'object' ? fallback : values ?? {};
       return template.replace(/{{(\w+)}}/g, (_match, name) => String(replacements[name] ?? ''));
   };
-  return { useTranslation: () => ({ t }) };
+  return { useOptionalI18n: () => undefined, useTranslation: () => ({ t }) };
 });
 
 vi.mock('@alga-psa/ui/components/Button', () => ({

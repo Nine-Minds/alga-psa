@@ -12,6 +12,7 @@ import {
   ListToolbarRow,
   ListToolbarSearchInput,
 } from '@alga-psa/ui/components/ListToolbar';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import SearchableSelect from '@alga-psa/ui/components/SearchableSelect';
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
@@ -20,7 +21,7 @@ import { cn } from '@alga-psa/ui/lib/utils';
 import { SettingsPart, SettingsSection, SettingsSections } from '@alga-psa/ui/components/SettingsSection';
 import { ArrowLeft, ChevronLeft, ListFilter, Plus, UserPlus } from 'lucide-react';
 
-export function Clean({ t, dateNavigator, density, rows, columns }) {
+export function Clean({ t, dateNavigator, density, rows, columns, row, id, setHours, setName, setOpen }) {
   return (
     <>
       <BackNav href="/msp/tickets">
@@ -50,6 +51,12 @@ export function Clean({ t, dateNavigator, density, rows, columns }) {
       <Button id="reset-layout">Reset to default</Button>
       <Button id="open-rules"><ListFilter /> Rules</Button>
       <SearchableSelect placeholder="Search clients" />
+      <NumericInput id="hours" min={0} step={0.5} value={Number(row.total)} onChange={setHours} />
+      <Input id="name" type="text" value={parseInt(id, 10)} onChange={(event) => setName(event.target.value)} />
+      <Input id="code" inputMode="numeric" type={row.hidden ? 'password' : 'text'} onChange={(event) => setName(event.target.value)} />
+      <input type="range" onChange={(event) => setHours(event.target.valueAsNumber / 100)} />
+      <PolarAngleAxis type="number" />
+      <Input id="open" type="checkbox" onChange={(event) => setOpen(Number(event.target.checked))} />
       <CreateButton id="new-ticket" label={t('newTicket')} />
       <Button id="invite-user"><UserPlus /> {t('invite')}</Button>
       <DropdownMenuItem><Plus /> {t('newTicket')}</DropdownMenuItem>

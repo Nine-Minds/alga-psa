@@ -4863,7 +4863,11 @@
             "botProfileManifest": "Genereer het Teams-app-pakket opnieuw zodat de bot-ID overeenkomt met het voor Teams geselecteerde Microsoft-profiel.",
             "userLinkage": "Koppel uw Microsoft-account in uw profielinstellingen.",
             "conversationReference": "Open de AlgaPSA-bot in Teams en stuur er eerst een willekeurig bericht naartoe, en probeer het daarna opnieuw.",
-            "deliveryFailure": "Bekijk de meest recente Teams-leveringsfout en probeer het opnieuw nadat u de oorzaak heeft verholpen."
+            "deliveryFailure": "Bekijk de meest recente Teams-leveringsfout en probeer het opnieuw nadat u de oorzaak heeft verholpen.",
+            "transcriptAccess": "Open in het Teams-beheercentrum Meetings > Meeting settings > Transcript API access en schakel \"Microsoft Graph access\" in.",
+            "speakerAttribution": "Open in het Teams-beheercentrum Meetings > Meeting settings > Transcript API access, selecteer Configure en schakel \"Include speaker attribution\" in.",
+            "transcriptConsent": "Verleen in Microsoft Entra beheerderstoestemming voor OnlineMeetingTranscript.Read.All en controleer het Teams-toepassingstoegangsbeleid voor de organisator van de vergadering.",
+            "recordingConsent": "Verleen in Microsoft Entra beheerderstoestemming voor OnlineMeetingRecording.Read.All en controleer het Teams-toepassingstoegangsbeleid voor de organisator van de vergadering."
           },
           "channelReadiness": {
             "title": "Kanaalgereedheid & test-ticketkaart",
@@ -4906,6 +4910,13 @@
               "eeUnavailable": "Microsoft Teams-integratie is alleen beschikbaar in Enterprise Edition.",
               "skipped": "Teams test-ticketkaart is overgeslagen."
             }
+          },
+          "recordingCapture": {
+            "transcriptAccessDisabled": "Microsoft weigert vergadertranscripties omdat \"Microsoft Graph access\" is uitgeschakeld in het Teams-beheercentrum. Opnamen worden nog steeds opgeslagen.",
+            "speakerAttributionDisabled": "Vergadertranscripties worden zonder sprekersnamen opgeslagen omdat \"Include speaker attribution\" is uitgeschakeld in het Teams-beheercentrum.",
+            "transcriptPermissionDenied": "Microsoft weigert AlgaPSA toegang tot vergadertranscripties.",
+            "recordingPermissionDenied": "Microsoft weigert AlgaPSA toegang tot vergaderopnamen.",
+            "affected": "Getroffen vergaderingen in de afgelopen 7 dagen: {{total}}."
           }
         },
         "meetings": {

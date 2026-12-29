@@ -428,7 +428,6 @@
       },
       "weeklyCapacity": {
         "label": "Wochenkapazität (Stunden)",
-        "placeholder": "z. B. 40",
         "help": "Nur als Rückfallwert verwendet, wenn oben keine Arbeitszeiten festgelegt sind."
       },
       "lastLogin": "Letzte Anmeldung",
@@ -581,7 +580,6 @@
         },
         "initialValue": {
           "label": "Startwert",
-          "placeholder": "Wert eingeben",
           "help": "Legen Sie die Startnummer für die Sequenz fest. Dies kann nur einmal festgelegt werden."
         },
         "lastUsedNumber": {
@@ -698,7 +696,6 @@
         },
         "displayOrder": {
           "label": "Anzeigereihenfolge",
-          "placeholder": "Anzeigereihenfolge eingeben",
           "help": "Steuert die Reihenfolge, in der Boards in der Liste erscheinen"
         },
         "inactive": "Als inaktiv markieren",
@@ -1559,8 +1556,7 @@
           "placeholder": "z. B. 'Kunden-Onboarding-Anruf', 'Vertriebsdemo', 'Projektüberprüfung'"
         },
         "displayOrder": {
-          "label": "Anzeigereihenfolge:",
-          "placeholder": "z. B. 1, 2, 3..."
+          "label": "Anzeigereihenfolge:"
         },
         "icon": {
           "label": "Symbol auswählen:"
@@ -5547,7 +5543,6 @@
         "level1": "Stufe 1 (%)",
         "level2": "Stufe 2 (%)",
         "level3": "Stufe 3 (%)",
-        "minutesPlaceholder": "Minuten",
         "minutesUnit": "Minuten",
         "noTarget": "Kein Zielwert",
         "notConfigured": "Nicht konfiguriert",

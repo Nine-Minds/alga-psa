@@ -629,8 +629,7 @@
       "emptyValue": "—"
     },
     "filters": {
-      "minimumRetriesLabel": "Minimum retries",
-      "minimumRetriesPlaceholder": "3"
+      "minimumRetriesLabel": "Minimum retries"
     },
     "actions": {
       "refresh": "Refresh",
@@ -1447,7 +1446,6 @@
       "selectValue": "Select a value",
       "booleanTrue": "true",
       "booleanFalse": "false",
-      "numberPlaceholder": "Number",
       "textPlaceholder": "Value",
       "removeValue": "Remove value",
       "addValue": "Add value",

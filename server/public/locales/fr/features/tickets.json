@@ -1450,7 +1450,6 @@
       "enterCategoryName": "Saisissez le nom de la catégorie",
       "selectBoard": "Sélectionnez un tableau",
       "displayOrder": "Ordre d'affichage",
-      "enterDisplayOrder": "Saisissez l'ordre d'affichage",
       "displayOrderHelp": "Contrôle l'ordre dans lequel les catégories apparaissent dans les menus déroulants de la plateforme. Les nombres inférieurs apparaissent en premier.",
       "boardChangeWarning": "La modification du tableau pour cette catégorie parent mettra également à jour toutes ses sous-catégories vers le même tableau.",
       "importTitle": "Importer les catégories standard",

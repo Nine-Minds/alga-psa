@@ -428,7 +428,6 @@
       },
       "weeklyCapacity": {
         "label": "Veckokapacitet (timmar)",
-        "placeholder": "T.ex. 40",
         "help": "Reservvärde som endast används när inga arbetstider har angetts ovan."
       },
       "lastLogin": "Senaste inloggning",
@@ -581,7 +580,6 @@
         },
         "initialValue": {
           "label": "Startvärde",
-          "placeholder": "Ange värde",
           "help": "Ange startnumret för nummerföljden. Detta kan bara anges en gång."
         },
         "lastUsedNumber": {
@@ -698,7 +696,6 @@
         },
         "displayOrder": {
           "label": "Visningsordning",
-          "placeholder": "Ange visningsordning",
           "help": "Styr i vilken ordning tavlorna visas i listan"
         },
         "inactive": "Markera som inaktiv",
@@ -1559,8 +1556,7 @@
           "placeholder": "T.ex. ”Onboardingsamtal med kund”, ”Säljdemonstration”, ”Projektgenomgång”"
         },
         "displayOrder": {
-          "label": "Visningsordning:",
-          "placeholder": "T.ex. 1, 2, 3…"
+          "label": "Visningsordning:"
         },
         "icon": {
           "label": "Välj en ikon:"
@@ -5547,7 +5543,6 @@
         "level1": "Nivå 1 (%)",
         "level2": "Nivå 2 (%)",
         "level3": "Nivå 3 (%)",
-        "minutesPlaceholder": "Minuter",
         "minutesUnit": "minuter",
         "noTarget": "Inget mål",
         "notConfigured": "Inte konfigurerad",

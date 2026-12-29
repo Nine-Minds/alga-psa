@@ -2005,8 +2005,7 @@
     "skip": "Dit item overslaan",
     "rename": "Importeren met een andere naam",
     "newNamePlaceholder": "Voer een nieuwe naam in",
-    "reorder": "Importeren met een andere volgorde",
-    "newOrderPlaceholder": "Voer een nieuwe volgorde in"
+    "reorder": "Importeren met een andere volgorde"
   },
   "tags": {
     "editTitle": "Label bewerken",

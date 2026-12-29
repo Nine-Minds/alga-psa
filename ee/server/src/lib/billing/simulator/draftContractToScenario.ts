@@ -145,6 +145,8 @@ export async function draftContractToScenario(
     "sc.tax_rate_id",
     "sc.item_kind",
     "sc.is_license",
+    "sc.unit_code",
+    "sc.unit_of_measure",
     "sp.rate as currency_rate",
   );
   const availableServices: ScenarioCatalogService[] = catalogRows.map(
@@ -160,6 +162,8 @@ export async function draftContractToScenario(
       tax_rate_id: row.tax_rate_id ?? null,
       item_kind: row.item_kind ?? null,
       is_license: Boolean(row.is_license),
+      unit_code: row.unit_code ?? null,
+      unit_of_measure: row.unit_of_measure ?? null,
     }),
   );
   const catalogById = new Map(
@@ -196,6 +200,8 @@ export async function draftContractToScenario(
       tax_rate_id: catalog.tax_rate_id,
       item_kind: catalog.item_kind,
       is_license: catalog.is_license,
+      unit_code: catalog.unit_code,
+      unit_of_measure: catalog.unit_of_measure,
       configuration,
     };
   };

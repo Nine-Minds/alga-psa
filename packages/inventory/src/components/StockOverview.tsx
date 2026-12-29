@@ -8,7 +8,8 @@ import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { BulkActionBar } from '@alga-psa/ui/components/BulkActionBar';
 import { LabelPrintDialog } from '@alga-psa/ui/components/labels/LabelPrintDialog';
 import { useRangeSelection } from '@alga-psa/ui/hooks';
-import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
@@ -734,15 +735,14 @@ export function StockOverview({
               </p>
             </div>
           ) : (
-            <Input
+            <NumericInput
               id="receive-stock-quantity"
               label={t('common.quantity', 'Quantity')}
               required
-              type="number"
-              min="1"
-              step="1"
-              value={receiveForm.quantity}
-              onChange={(e) => setReceiveForm({ ...receiveForm, quantity: e.target.value })}
+              maxDecimals={0}
+              min={1}
+              value={textToNumber(receiveForm.quantity)}
+              onChange={(value) => setReceiveForm({ ...receiveForm, quantity: numberToText(value) })}
             />
           )}
           <CurrencyInput
