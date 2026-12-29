@@ -559,7 +559,7 @@ export const DataTable = <T extends object>(props: ExtendedDataTableProps<T>): R
   const totalPages = Math.ceil(total / currentPageSize);
   const isResizingColumn = !!columnSizingInfo.isResizingColumn;
   // The room is read before paint, so the first thing on screen is already fitted.
-  const { room, width: frameWidth, floor, inListCard, read: readCard } = useTableCard({
+  const { room, width: frameWidth, floor, surplus, read: readCard, endCard } = useTableCard({
     frameRef: tableContainerRef,
     pagingRef,
     pages: totalPages,
@@ -900,7 +900,12 @@ export const DataTable = <T extends object>(props: ExtendedDataTableProps<T>): R
 
   const tableWidth = table.getTotalSize();
 
-  // How wide the card really is, once it has taken the width asked for below.
+  // The card follows a column edge while it is dragged.
+  const frameEnd = isResizingColumn ? Math.min(room, Math.max(floor, tableWidth)) : cardWidth;
+  useLayoutEffect(() => {
+    if (room > 0) endCard(cardEnds ? frameEnd + surplus : Infinity);
+  }, [endCard, room, cardEnds, frameEnd, surplus]);
+  // How wide the card really is, once it has taken that width.
   useLayoutEffect(readCard, [readCard, cardWidth, cardEnds, isResizingColumn, pageIndex, currentPageSize, total, t]);
 
   return (
@@ -908,13 +913,8 @@ export const DataTable = <T extends object>(props: ExtendedDataTableProps<T>): R
     <div
       className="datatable-container relative isolate overflow-hidden rounded-xl border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] card-elevated"
       data-automation-id={id}
-      data-table-card={cardEnds ? (inListCard ? 'list' : 'own') : (inListCard ? 'full' : undefined)}
       ref={tableContainerRef}
     >
-        {/* The width a card that ends with its table takes. It follows a column edge while it is dragged. */}
-        {cardEnds && (
-          <div aria-hidden="true" data-table-width="" style={{ width: isResizingColumn ? Math.min(room, Math.max(floor, tableWidth)) : cardWidth }} />
-        )}
         <div role="status" aria-live="polite" className="sr-only">{columnsStatus}</div>
         {hasColumnsToggle && (
           // One pixel shorter than the header row, so the line under the row stays whole.
@@ -939,7 +939,7 @@ export const DataTable = <T extends object>(props: ExtendedDataTableProps<T>): R
             </Tooltip>
           </div>
         )}
-        <div className={cn(cardEnds && 'w-0 min-w-full', 'overflow-x-auto supports-[not_selector(::-webkit-scrollbar)]:[scrollbar-color:rgb(var(--color-border-300))_transparent] supports-[not_selector(::-webkit-scrollbar)]:[scrollbar-width:thin] [&::-webkit-scrollbar]:h-2 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[rgb(var(--color-border-300)/0.65)] [&::-webkit-scrollbar-thumb:hover]:bg-[rgb(var(--color-border-400)/0.8)]')}>
+        <div className="overflow-x-auto supports-[not_selector(::-webkit-scrollbar)]:[scrollbar-color:rgb(var(--color-border-300))_transparent] supports-[not_selector(::-webkit-scrollbar)]:[scrollbar-width:thin] [&::-webkit-scrollbar]:h-2 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[rgb(var(--color-border-300)/0.65)] [&::-webkit-scrollbar-thumb:hover]:bg-[rgb(var(--color-border-400)/0.8)]">
           <table
             ref={tableRef}
             className="table-fixed border-collapse text-[13px]"

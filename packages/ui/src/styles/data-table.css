@@ -19,31 +19,11 @@ table[data-measuring] [class*='@container'] {
   container-type: normal !important;
 }
 
-/* The card ends with its table (useTableCard). `own`: the frame is the card. `list`: it stands in a
-   ListCard, which then ends with it. `full`: in a ListCard, but the table takes all the room.
-   Print has its own widths. */
+/* The card ends with its table: useTableCard says how wide the card, or a frame that stands in none, may
+   get. Only the element that carries the width follows it, not a card inside. Print has its own widths. */
 @media screen {
-  .datatable-container[data-table-card='own'],
-  [data-list-card]:has([data-table-card='list']):not(:has([data-table-card='full'])) {
-    width: fit-content;
-    max-width: 100%;
-  }
-  /* Only the table says how wide the card is: messages, filter panels and chips wrap inside it. The
-     toolbar row and the paging row are part of the width the table asks for. A toolbar without a
-     ListToolbarRow counts at its own content. */
-  [data-list-card]:has([data-table-card='list'])
-    > :not(.datatable-container, :has(.datatable-container), [data-list-toolbar]:not(:has([data-action-row]))),
-  [data-list-card]:has([data-table-card='list'])
-    > :has(.datatable-container)
-    > :not(.datatable-container, :has(.datatable-container)),
-  [data-list-card]:has([data-table-card='list'])
-    > :has(.datatable-container)
-    > :has(.datatable-container):not(.datatable-container)
-    > :not(.datatable-container, :has(.datatable-container)) {
-    contain: inline-size;
-  }
-  [data-list-card]:not(:has(.datatable-container)) {
-    max-width: var(--list-card-width, none);
+  :is([data-list-card], [data-card], .datatable-container)[style*='--table-card-width'] {
+    max-width: var(--table-card-width);
   }
 }
 /* While a toolbar row is measured no field stretches or shrinks. */

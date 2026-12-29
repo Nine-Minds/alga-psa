@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { toast } from 'react-hot-toast';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
+import { Card } from '@alga-psa/ui/components/Card';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { EmptyState } from '@alga-psa/ui/components/EmptyState';
@@ -351,7 +352,7 @@ export function SequencesView({
 
               <div className="flex items-start gap-block">
                 {/* Enrollments */}
-                <div className="min-w-0 flex-1 rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-card">
+                <Card className="min-w-0 flex-1 p-card">
                   <div className="mb-head flex items-center">
                     <span className="text-sm font-semibold text-[rgb(var(--color-text-800))]">
                       {t('marketing.sequences.enrollments.title', 'Enrollments')}
@@ -367,7 +368,7 @@ export function SequencesView({
                   ) : (
                     <DataTable data={detail.enrollments} columns={enrollmentColumns} pagination={false} />
                   )}
-                </div>
+                </Card>
 
                 {/* Sending + performance rail */}
                 <div className="w-72 flex-shrink-0 space-y-block">

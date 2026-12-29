@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { ListDetailLayout } from '@alga-psa/ui/components/ListDetailLayout';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Card } from '@alga-psa/ui/components/Card';
+import { ListCard, ListCardBody, ListToolbarEnd, ListToolbarRow, ListToolbarSurface } from '@alga-psa/ui/components/ListToolbar';
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -478,9 +479,9 @@ const WorkflowEventList: React.FC<WorkflowEventListProps> = ({ isActive, canAdmi
       onBack={() => selectEvent(null)}
       backTo="workflowEvents"
       list={
-      <div className="flex-1 min-h-0 flex flex-col gap-3">
-        <Card className="p-3 space-y-2">
-          <div className="flex flex-wrap items-center gap-2">
+      <ListCard className="flex min-h-0 flex-col">
+        <ListToolbarSurface>
+          <ListToolbarRow>
             <SearchInput
               id="workflow-events-name"
               value={eventNameInput}
@@ -538,26 +539,26 @@ const WorkflowEventList: React.FC<WorkflowEventListProps> = ({ isActive, canAdmi
                 {t('eventList.actions.reset', { defaultValue: 'Reset' })}
               </Button>
             )}
-            <div className="ml-auto flex flex-wrap items-center gap-2">
+            <ListToolbarEnd>
               <Button id="workflow-events-export-csv" variant="outline" size="sm" onClick={() => handleExport('csv')}>
                 {t('eventList.actions.exportCsv', { defaultValue: 'Export CSV' })}
               </Button>
               <Button id="workflow-events-export-json" variant="outline" size="sm" onClick={() => handleExport('json')}>
                 {t('eventList.actions.exportJson', { defaultValue: 'Export JSON' })}
               </Button>
-            </div>
-          </div>
+            </ListToolbarEnd>
+          </ListToolbarRow>
           {summary && (
-            <div className="flex flex-wrap items-center gap-2 text-xs text-gray-500">
+            <div className="mt-head flex flex-wrap items-center gap-2 text-xs text-gray-500">
               <span>{t('eventList.summary.total', { defaultValue: 'Total' })}: {summary.total}</span>
               <Badge variant="success">{t('eventList.summary.matched', { defaultValue: 'Matched' })}: {summary.matched}</Badge>
               <Badge variant="warning">{t('eventList.summary.unmatched', { defaultValue: 'Unmatched' })}: {summary.unmatched}</Badge>
               <Badge variant="error">{t('eventList.summary.errors', { defaultValue: 'Errors' })}: {summary.error}</Badge>
             </div>
           )}
-        </Card>
+        </ListToolbarSurface>
 
-        <Card className="p-4 flex-1 min-h-0 overflow-y-auto">
+        <ListCardBody className="min-h-0 overflow-y-auto">
           {isLoading && <div className="text-sm text-gray-500 py-2">{t('eventList.states.loading', { defaultValue: 'Loading events...' })}</div>}
 
           {!isLoading && events.length === 0 && (
@@ -593,8 +594,8 @@ const WorkflowEventList: React.FC<WorkflowEventListProps> = ({ isActive, canAdmi
               }));
             }}
           />
-        </Card>
-      </div>
+        </ListCardBody>
+      </ListCard>
       }
       detail={selectedEventId ? (
         <>

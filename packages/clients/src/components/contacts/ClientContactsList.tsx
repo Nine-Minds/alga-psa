@@ -595,7 +595,7 @@ const ClientContactsList: React.FC<ClientContactsListProps> = ({ clientId, clien
 
   return (
     <div className="space-y-4">
-      <div className="flex justify-between items-center">
+      <div className="flex flex-wrap items-center justify-between gap-x-toolbar gap-y-head" data-action-row>
         <div className="flex items-center gap-2">
           <span className="text-sm text-gray-600">
             {t('clientContactsList.filter.show', { defaultValue: 'Show:' })}

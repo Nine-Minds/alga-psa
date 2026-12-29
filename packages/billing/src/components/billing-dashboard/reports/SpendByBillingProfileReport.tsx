@@ -398,7 +398,7 @@ export function SpendByBillingProfileReport({ clientId, hostedRange, initialComp
           </p>
         </div>
         )}
-        <div className="flex flex-wrap items-end gap-3">
+        <div className="flex flex-wrap items-end gap-3" data-action-row>
           {hosted ? null : (
           <>
           <div>

@@ -7,17 +7,58 @@ interface CardSize {
   width: number;
   /** What the toolbar row and the paging row need on one line, as a width of the frame. */
   floor: number;
-  /** Whether a ListCard holds the frame. If not, the frame is the card. */
-  inListCard: boolean;
+  /** What the card is wider than the room inside its table's frame: paddings, borders. */
+  surplus: number;
 }
 
-/** The ListCard around a frame. A table in the detail row of another table has none. */
-const findListCard = (frame: HTMLElement): HTMLElement | null => {
-  const holder = frame.parentElement?.closest<HTMLElement>('[data-list-card], .datatable-container');
-  return holder?.matches('[data-list-card]') ? holder : null;
+const HOLDER = '[data-list-card], [data-card], .datatable-container';
+
+/**
+ * The card a table ends: the nearest `ListCard` or `Card`, or its own frame when it stands in none. A
+ * table in the detail row of another table has none.
+ */
+const findCard = (frame: HTMLElement): HTMLElement => {
+  const holder = frame.parentElement?.closest<HTMLElement>(HOLDER);
+  return holder && !holder.classList.contains('datatable-container') ? holder : frame;
 };
 
-const TOOLBAR_ROWS = '[data-list-toolbar] [data-action-row], [data-list-card] > [data-action-row]';
+const TOOLBARS = '[data-list-toolbar]';
+const TOOLBAR_ROWS = `${TOOLBARS} [data-action-row], [data-list-card] > [data-action-row], [data-card] [data-action-row]`;
+
+/** The rows a card may not break, and the toolbars that have no such row. */
+const findToolbars = (card: HTMLElement, frame: HTMLElement) => {
+  const own = (selector: string) => (card === frame ? [] : Array.from(card.querySelectorAll<HTMLElement>(selector)))
+    .filter(element => element.closest(HOLDER) === card);
+  return {
+    rows: own(TOOLBAR_ROWS),
+    toolbars: own(TOOLBARS).filter(toolbar => !toolbar.querySelector('[data-action-row]')),
+  };
+};
+
+/** Read by styles/data-table.css. */
+const CARD_WIDTH = '--table-card-width';
+
+/** What every table asks its card for. The widest table in a card says how wide the card is. */
+const asked = new WeakMap<HTMLElement, Map<HTMLElement, number>>();
+
+const setCardWidth = (card: HTMLElement) => {
+  const widths = Array.from(asked.get(card)?.values() ?? []);
+  // While something else stands in for the table (a spinner, "no results") the card keeps its width.
+  if (widths.length === 0) return;
+  const width = Math.max(...widths);
+  if (width === Infinity) card.style.removeProperty(CARD_WIDTH);
+  else card.style.setProperty(CARD_WIDTH, `${width}px`);
+};
+
+/** The width in the layout, also in a dialog that is still scaling in. */
+const layoutWidth = (element: HTMLElement) => Number.parseFloat(getComputedStyle(element).width) || element.offsetWidth;
+
+const maxContentWidth = (element: HTMLElement) => {
+  element.style.width = 'max-content';
+  const { width } = element.getBoundingClientRect();
+  element.style.width = '';
+  return Math.ceil(width);
+};
 
 /** What a wrapping row needs to stand on one line: a field that fills the row counts at its content. */
 const oneLineWidth = (row: HTMLElement): number => {
@@ -31,8 +72,9 @@ const oneLineWidth = (row: HTMLElement): number => {
     return content;
   }).filter(width => width > 0);
   row.removeAttribute('data-measuring');
-  const gap = Number.parseFloat(getComputedStyle(row).columnGap) || 0;
-  return Math.ceil(widths.reduce((sum, width) => sum + width, 0) + gap * Math.max(widths.length - 1, 0));
+  const { columnGap, paddingLeft, paddingRight } = getComputedStyle(row);
+  const [gap, left, right] = [columnGap, paddingLeft, paddingRight].map(value => Number.parseFloat(value) || 0);
+  return Math.ceil(widths.reduce((sum, width) => sum + width, 0) + gap * Math.max(widths.length - 1, 0) + left + right);
 };
 
 // A digit of the paging text, rounded up.
@@ -41,9 +83,7 @@ const MAX_PAGE_SLOTS = 9;
 
 /** What the paging row needs on one line on its widest page, so that turning the page moves nothing. */
 const pagingWidth = (row: HTMLElement, pages: number, missingDigits: number): number => {
-  row.style.width = 'max-content';
-  let width = Math.ceil(row.getBoundingClientRect().width);
-  row.style.width = '';
+  let width = maxContentWidth(row);
   if (width === 0) return 0;
   const slots = Array.from(row.querySelector('[data-page-buttons]')?.children ?? []) as HTMLElement[];
   if (slots.length > 1) {
@@ -65,11 +105,11 @@ interface Input {
 
 /**
  * How much room a table has and how narrow its card may get. The card ends with the table
- * (styles/data-table.css), so the room is read with the card opened to its full width for a moment,
- * inside one layout effect or resize callback: it is never painted that way.
+ * (`endCard`, styles/data-table.css), so the room is read with the card opened to its full width for a
+ * moment, inside one layout effect or resize callback: it is never painted that way.
  */
 export function useTableCard({ frameRef, pagingRef, pages, missingDigits, hold }: Input) {
-  const [size, setSize] = useState<CardSize>({ room: 0, width: 0, floor: 0, inListCard: false });
+  const [size, setSize] = useState<CardSize>({ room: 0, width: 0, floor: 0, surplus: 0 });
   const input = useRef({ pages, missingDigits, hold });
   input.current = { pages, missingDigits, hold };
   const pagingFloor = useRef(0);
@@ -77,14 +117,18 @@ export function useTableCard({ frameRef, pagingRef, pages, missingDigits, hold }
   const read = useCallback(() => {
     const frame = frameRef.current;
     if (!frame || input.current.hold) return;
-    const card = findListCard(frame);
-    const ending = card ?? frame;
+    const card = findCard(frame);
     const width = frame.clientWidth;
-    ending.style.width = 'auto';
+    const cardWidth = card.style.getPropertyValue(CARD_WIDTH);
+    card.style.removeProperty(CARD_WIDTH);
     const room = frame.clientWidth;
     let floor = 0;
+    let surplus = 0;
     if (room > 0) {
-      card?.querySelectorAll<HTMLElement>(TOOLBAR_ROWS).forEach((row) => { floor = Math.max(floor, room + oneLineWidth(row) - row.clientWidth); });
+      surplus = layoutWidth(card) - layoutWidth(frame) + frame.offsetWidth - room;
+      const { rows, toolbars } = findToolbars(card, frame);
+      rows.forEach((row) => { floor = Math.max(floor, room + oneLineWidth(row) - row.clientWidth); });
+      toolbars.forEach((toolbar) => { floor = Math.max(floor, room + maxContentWidth(toolbar) - toolbar.clientWidth); });
       if (pagingRef.current) {
         pagingFloor.current = Math.max(
           pagingFloor.current,
@@ -93,12 +137,22 @@ export function useTableCard({ frameRef, pagingRef, pages, missingDigits, hold }
         floor = Math.max(floor, pagingFloor.current);
       }
     }
-    ending.style.width = '';
-    const next: CardSize = { room, width, floor, inListCard: card !== null };
+    if (cardWidth) card.style.setProperty(CARD_WIDTH, cardWidth);
+    const next: CardSize = { room, width, floor, surplus };
     setSize(previous => (
       (Object.keys(next) as (keyof CardSize)[]).every(key => previous[key] === next[key]) ? previous : next
     ));
   }, [frameRef, pagingRef]);
+
+  /** Says how wide the card needs to be for this table; `Infinity` lets it take all the room. */
+  const endCard = useCallback((width: number) => {
+    const frame = frameRef.current;
+    if (!frame) return;
+    const card = findCard(frame);
+    const widths = asked.get(card) ?? new Map<HTMLElement, number>();
+    asked.set(card, widths.set(frame, width));
+    setCardWidth(card);
+  }, [frameRef]);
 
   // Observed with ResizeObserver, so layout changes that don't fire a window resize (sidebar
   // collapse, a tab becoming visible, drawers) count too. A card that ends with its table does not
@@ -108,22 +162,24 @@ export function useTableCard({ frameRef, pagingRef, pages, missingDigits, hold }
     const frame = frameRef.current;
     if (!frame) return;
     read();
+    const card = findCard(frame);
+    let stop: () => void;
     if (typeof ResizeObserver === 'undefined') {
       window.addEventListener('resize', read);
-      return () => window.removeEventListener('resize', read);
+      stop = () => window.removeEventListener('resize', read);
+    } else {
+      const { rows, toolbars } = findToolbars(card, frame);
+      const observer = new ResizeObserver(read);
+      [frame, card.parentElement, ...rows, ...toolbars].forEach(element => element && observer.observe(element));
+      stop = () => observer.disconnect();
     }
-    const card = findListCard(frame);
-    const observer = new ResizeObserver(read);
-    [frame, (card ?? frame).parentElement, ...(card?.querySelectorAll(TOOLBAR_ROWS) ?? [])]
-      .forEach(element => element && observer.observe(element));
     return () => {
-      observer.disconnect();
-      // While something else stands in for the table (a spinner, "no results") the card keeps its width.
-      // A table that goes before it was fitted says nothing about it.
-      if (frame.dataset.tableCard === 'list') card?.style.setProperty('--list-card-width', `${card.offsetWidth}px`);
-      else if (frame.dataset.tableCard === 'full') card?.style.removeProperty('--list-card-width');
+      stop();
+      asked.get(card)?.delete(frame);
+      // When all tables of the card went in this render, the widest of them still counts.
+      queueMicrotask(() => setCardWidth(card));
     };
   }, [frameRef, read]);
 
-  return { ...size, read };
+  return { ...size, read, endCard };
 }

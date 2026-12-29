@@ -19,6 +19,7 @@ import {
 } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Badge, type BadgeVariant } from '@alga-psa/ui/components/Badge';
+import { Card } from '@alga-psa/ui/components/Card';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
@@ -700,7 +701,7 @@ export function EntraDiagnosticsDialog({
               ))}
             </div>
 
-            <div className="space-y-2 rounded border p-3" id="entra-diag-clients">
+            <Card className="space-y-2 p-3" id="entra-diag-clients">
               <div className="flex items-center justify-between">
                 <div className="text-sm font-medium">
                   {t('integrations.entra.diagnostics.clients.title', {
@@ -889,7 +890,7 @@ export function EntraDiagnosticsDialog({
                   ) : null}
                 />
               )}
-            </div>
+            </Card>
           </div>
         )}
       </DialogContent>

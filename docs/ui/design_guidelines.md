@@ -416,13 +416,18 @@ for every table, never on one screen.
   dragged width stays as it is. So do not cap a value inside its cell (`max-w-…`): the column limits it.
 - **The rest of the spare room** goes only to the kinds with a share, up to their widest.
 - **The card ends with the table.** A table that needs less room than there is never shows a blank band:
-  its frame ends with its last column, and in a `ListCard` the whole card does, toolbar included. The
-  page heading keeps the full width. `DataTable` and `ListCard` do this; a screen sets no width. A card
-  of your own around a toolbar and a table does not follow: use `ListCard`.
+  its frame ends with its last column, and the `ListCard` or `Card` around it does too, with everything
+  in it. Several tables in one card: the widest says how wide it is, and the others fill it. The page
+  heading keeps the full width. The shared components do this; a screen sets no width, and draws no card
+  of its own around a table: a box made of `rounded-lg border` or `shadow` does not follow. Do not put a
+  card around a card that holds a table. A view that takes the whole width (a calendar, groups) turns it
+  off with `data-list-card={undefined}` or `data-card={undefined}`. A `SettingsSection` keeps the width of
+  the groups around it, and only the frame ends.
 - **The floor.** The card is never narrower than its toolbar row and its paging row need on one line. The
   columns then share the rest, past their widest: by their declared percents, else by the same shares.
-  The filters stand in a `ListToolbarRow`; a toolbar without one takes `data-list-toolbar` and counts at
-  its content. Messages, chips and an open filter panel wrap inside the card.
+  The filters stand in a `ListToolbarRow`, also in a `Card`; a toolbar without one takes
+  `data-list-toolbar` and counts at its content. A heading, messages, chips and an open filter panel wrap
+  inside the card.
 - **Too little room:** text narrows to its narrowest first, then columns hide in their
   [keep order](#tables-which-columns-stay). A name goes down to 140 only on a phone, when the columns
   that never hide do not fit otherwise. A value that is cut ends in "…" and shows in full on hover.

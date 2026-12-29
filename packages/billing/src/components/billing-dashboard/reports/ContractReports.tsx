@@ -964,7 +964,7 @@ const ContractReports: React.FC<HostedReportProps> = ({ hostedRange }) => {
 
         <TabsContent value="bucket-usage" className="mt-4">
           <Card className="p-6">
-            <div className="flex items-center gap-2 mb-4">
+            <div className="flex items-center gap-2 mb-4" data-action-row>
               <Clock className="h-5 w-5 text-blue-600" />
               <h3 className="text-lg font-semibold">
                 {t('contractReports.sections.bucketUsage.title', { defaultValue: 'Bucket hours utilization' })}

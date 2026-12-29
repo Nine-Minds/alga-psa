@@ -3,8 +3,10 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Download } from 'lucide-react';
+import { Card } from '@alga-psa/ui/components/Card';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Button } from '@alga-psa/ui/components/Button';
+import { ListToolbarRow } from '@alga-psa/ui/components/ListToolbar';
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { isTileActionError } from '@alga-psa/ui/components/bento';
 import { getErrorMessage } from '@alga-psa/ui/lib/errorHandling';
@@ -200,8 +202,8 @@ export default function ClientSoftwareView({ id, clientId, getSummary, onOpenAss
   const isEmpty = !loading && !error && data !== null && data.total === 0 && !search;
 
   return (
-    <div id={id} className="bg-white p-6 rounded-lg shadow-sm space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <Card id={id} className="p-6 space-y-4">
+      <ListToolbarRow className="justify-between">
         <div className="relative w-full max-w-sm">
           <SearchInput
             id={`${id}-search`}
@@ -223,7 +225,7 @@ export default function ClientSoftwareView({ id, clientId, getSummary, onOpenAss
           <Download className="w-4 h-4 mr-1.5" aria-hidden="true" />
           {t('clientSoftware.exportCsv', { defaultValue: 'Export CSV' })}
         </Button>
-      </div>
+      </ListToolbarRow>
 
       {error && <p id={`${id}-error`} className="text-sm text-red-600 dark:text-red-400">{error}</p>}
 
@@ -273,6 +275,6 @@ export default function ClientSoftwareView({ id, clientId, getSummary, onOpenAss
           expandedRowRender={renderExpanded}
         />
       )}
-    </div>
+    </Card>
   );
 }

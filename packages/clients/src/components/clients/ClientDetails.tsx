@@ -1673,36 +1673,34 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       id: 'tickets',
       label: t('clientDetails.tickets', { defaultValue: 'Tickets' }),
       content: (
-        <div className="bg-[rgb(var(--color-card))] p-6 rounded-lg shadow-sm">
-          <ClientTicketsTabContent
-            hasOptions={ticketFormOptions !== null}
-            loadOptions={loadTicketFormOptions}
-            loadingLabel={t('clientDetails.loadingTicketFilters', { defaultValue: 'Loading ticket filters...' })}
-          >
-          {ticketFormOptions ? (
-            renderClientTickets({
-              clientId: client.client_id,
-              clientName: client.client_name,
-              initialBoards: ticketFormOptions.boardOptions,
-              initialStatuses: ticketFormOptions.statusOptions,
-              initialPriorities: ticketFormOptions.priorityOptions,
-              initialCategories: ticketFormOptions.categories,
-              initialCategoryAliases: ticketFormOptions.categoryAliases,
-              initialTags: ticketFormOptions.tags || [],
-              initialUsers: ticketFormOptions.users || [],
-            })
-          ) : null}
-          </ClientTicketsTabContent>
-        </div>
+        <ClientTicketsTabContent
+          hasOptions={ticketFormOptions !== null}
+          loadOptions={loadTicketFormOptions}
+          loadingLabel={t('clientDetails.loadingTicketFilters', { defaultValue: 'Loading ticket filters...' })}
+        >
+        {ticketFormOptions ? (
+          renderClientTickets({
+            clientId: client.client_id,
+            clientName: client.client_name,
+            initialBoards: ticketFormOptions.boardOptions,
+            initialStatuses: ticketFormOptions.statusOptions,
+            initialPriorities: ticketFormOptions.priorityOptions,
+            initialCategories: ticketFormOptions.categories,
+            initialCategoryAliases: ticketFormOptions.categoryAliases,
+            initialTags: ticketFormOptions.tags || [],
+            initialUsers: ticketFormOptions.users || [],
+          })
+        ) : null}
+        </ClientTicketsTabContent>
       )
     },
     ...(renderClientRecurringTickets ? [{
       id: 'recurring-tickets',
       label: t('clientDetails.recurringTickets', { defaultValue: 'Recurring tickets' }),
       content: (
-        <div className="bg-[rgb(var(--color-card))] p-6 rounded-lg shadow-sm">
+        <Card className="p-6">
           {renderClientRecurringTickets({ clientId: client.client_id })}
-        </div>
+        </Card>
       ),
     }] : []),
     {
@@ -1730,11 +1728,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
     ...((shouldRenderPsaOnlyClientSurfaces && renderClientAudits && clientAuditsTab.visible) ? [{
       id: 'audits',
       label: t('clientDetails.audits', { defaultValue: 'Audits' }),
-      content: (
-        <div className="bg-[rgb(var(--color-card))] p-6 rounded-lg shadow-sm">
-          {renderClientAudits({ clientId: client.client_id })}
-        </div>
-      ),
+      content: renderClientAudits({ clientId: client.client_id }),
     }] : []),
     // Service summary focus view: the client-facing report the MSP prints and
     // hands over. PSA-only, injected by the composition layer (the report lives
@@ -1791,7 +1785,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       id: 'billing-dashboard',
       label: t('clientDetails.billingDashboard', { defaultValue: 'Billing dashboard' }),
       content: (
-        <div className="bg-[rgb(var(--color-card))] p-6 rounded-lg shadow-sm space-y-6">
+        <div className="space-y-6">
           <ClientContractLineDashboard clientId={client.client_id} />
           {renderHourBlocksSection?.({
             clientId: client.client_id,
@@ -1804,23 +1798,19 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       ? [{
           id: 'marketplace-allocations',
           label: t('clientDetails.marketplaceAllocations', { defaultValue: 'Subscriptions & allocations' }),
-          content: (
-            <div className="bg-[rgb(var(--color-card))] p-6 rounded-lg shadow-sm">
-              {renderClientMarketplaceAllocations({ clientId: client.client_id })}
-            </div>
-          ),
+          content: renderClientMarketplaceAllocations({ clientId: client.client_id }),
         }]
       : []),
     {
       id: 'contacts',
       label: t('clientDetails.contacts', { defaultValue: 'Contacts' }),
       content: (
-        <div className="bg-[rgb(var(--color-card))] p-6 rounded-lg shadow-sm">
+        <Card className="p-6">
           <ClientContactsList
             clientId={client.client_id}
             client={client}
           />
-        </div>
+        </Card>
       )
     },
     {

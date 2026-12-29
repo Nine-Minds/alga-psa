@@ -1077,8 +1077,8 @@ Visible changes on every other table:
   280 px by the length of its header.
 - Spare room goes first to columns whose content is cut, also past the widest of their kind and past a
   px width, then to text columns only, up to their widest; before, every column was stretched.
-- A table that needs less room than there is ends its card: its own frame, or the whole list card with
-  the toolbar. The page heading keeps the full width. While the list loads again or finds nothing, the
+- A table that needs less room than there is ends its card: its own frame, or the whole `ListCard` or
+  `Card` around it, with what else is in it. The page heading keeps the full width. While the list loads again or finds nothing, the
   card keeps the width it had.
 - Text columns, also those with a percent width, narrow to 96 px before a column hides, so more columns
   show in a narrow window.
@@ -1106,10 +1106,14 @@ Where the card ends, in px, on 2026-12-29 (the width of the frame, or of the lis
 | Projects | 1160 / 1640 / 2280 | 1160 / 1607 / 1607 |
 | Interactions | 1160 / 1640 / 2280 | 1160 / 1640 / 1682 (full at every width before) |
 | Contacts | 1160 / 1640 / 2280 | 1160 / 1640 / 1746 (full before). At 1920 the name and the email are whole |
-| User activities | 1126 / 1606 / 2246 | 1126 / 1515 / 1515 (full before) |
+| User activities | 1160 / 1640 / 2280 | 1160 / 1549 / 1549 (full before) |
+| License, seat holders | 1160 / 1640 / 2280 | 1078 (full before) |
+| Tax regions and rates | 1160 / 1640 / 2280 | 893 (full before) |
+| Contract revenue report | 1160 / 1640 / 2280 | 1160 / 1314 / 1314 (full before) |
+| Workflow events | 1160 / 1640 / 2280 | 1160 / 1640 / 2135 (full before) |
 | Project templates | 1160 / 1640 / 2280 | Full. The description takes the room: 501 / 981 / 1254, whole at 2560 (356 / 520 / 520 before) |
 
-- A percent width no longer stretches a column. 323 columns in 93 files declare one. It counts only when
+- A percent width no longer stretches a column. 322 columns in 93 files declare one. It counts only when
   the columns do not all fit at their content, where the widths are what they were, and in a card that is
   wider than its table. A later card removes the declarations and gives these columns their kinds.
 - The client's and the contact's ticket tabs, the client's assets and spare-stock pools, the interactions
@@ -1119,9 +1123,18 @@ Where the card ends, in px, on 2026-12-29 (the width of the frame, or of the lis
 - Six cells capped a value at 220 to 320 px inside their column, in assets, boards, ghost usage, capture
   forms and workflow events. The caps are gone.
 - The asset list measures after its second load, which brings the patching and the system of a device.
-- **Not done:** a settings group (`SettingsSection`) and a plain `Card` that hold a table keep their width,
-  so the frame of a short table ends inside them. They hold more than the table, and their neighbours have
-  the full width.
+- A plain `Card` with a table ends with it too, also when it holds text or fields. So in a stack of cards
+  the one with a short table is narrower than its neighbours, as on the tax page.
+- Workflow events had one card for the filters and one for the table. It is one `ListCard` now.
+- Boxes drawn by hand around a table are a `Card` now: a license (its details too), a client's software,
+  equipment, checklists, contacts and recurring tickets, the enrollments of a sequence, and the client part
+  of the Entra diagnostics. On a client the tickets, audits, billing dashboard and marketplace
+  subscriptions lost the box around their own cards.
+- The arrow column of the tax regions declares `selection`: 48 px instead of 240.
+- **Needs a decision:** a settings group (`SettingsSection`) that holds a table keeps its width, so the
+  frame of a short table ends inside it: cost rates, 1076 px of 1274 at 1920. The groups of a settings
+  page stand under each other at one width.
+- A client's billing tab holds forms in one box, and the contracts card inside it ends with its table.
 - In a table with percent widths that is short of room nothing changed: a value can still be cut beside a
   wider column, as the email of a contact at 1440 px.
 
@@ -1336,7 +1349,7 @@ English word any more.
 | `ServiceTypeSettings` | Name | Order, Description | marked | no |
 | `TaxComponentEditor` | Name | Seq, Date range, Compound tax, Rate | id | some |
 | `TaxHolidayManager` | Start date | Status, Description, End date | id | no |
-| `TaxRegionsAndRates` | Row arrow, Region | Rates, Current rate | id | no |
+| `TaxRegionsAndRates` | Row arrow, Region | Rates, Current rate | id | some |
 | `TaxThresholdEditor` | Min amount | Max amount, Rate | id | no |
 
 **client-portal**

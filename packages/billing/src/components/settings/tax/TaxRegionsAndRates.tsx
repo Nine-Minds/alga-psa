@@ -318,7 +318,7 @@ export function TaxRegionsAndRates() {
       title: '',
       dataIndex: 'region_code',
       keep: 'always',
-      width: '3%',
+      kind: 'selection',
       render: (_, row) => {
         const expanded = expandedCodes.has(row.region_code);
         return (

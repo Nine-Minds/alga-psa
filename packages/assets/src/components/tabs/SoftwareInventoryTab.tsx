@@ -9,6 +9,7 @@ import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
+import { ListToolbarRow } from '@alga-psa/ui/components/ListToolbar';
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { useTileData } from '@alga-psa/ui/components/bento';
@@ -273,7 +274,7 @@ export const SoftwareInventoryTab: React.FC<SoftwareInventoryTabProps> = ({ asse
         )}
       </CardHeader>
       <CardContent>
-        <div className="flex items-center gap-4 mb-4">
+        <ListToolbarRow className="mb-head">
           <div className="relative flex-1">
             <SearchInput
               id="asset-software-search"
@@ -303,7 +304,7 @@ export const SoftwareInventoryTab: React.FC<SoftwareInventoryTabProps> = ({ asse
             onValueChange={(value) => { setCategory(value); setPage(1); }}
             className="w-48"
           />
-        </div>
+        </ListToolbarRow>
 
         {error && (
           <p id="asset-software-error" className="mb-4 text-sm text-red-600 dark:text-red-400">{error}</p>
