@@ -69947,7 +69947,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
                   "string",
                   "null"
                 ],
-                "description": "Repository, server or workspace, for systems whose URL template needs one."
+                "description": "Site the record lives on, e.g. the Jira host or owner/repo; part of the record identity. When blank, it is read from url if url is a recognised address of this external_id. A supplied value is kept as sent."
               },
               "url": {
                 "type": [
@@ -70280,7 +70280,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
                   "string",
                   "null"
                 ],
-                "description": "Repository, server or workspace, for systems whose URL template needs one."
+                "description": "Site the record lives on, e.g. the Jira host or owner/repo; part of the record identity. When blank, it is read from url if url is a recognised address of this external_id. A supplied value is kept as sent."
               },
               "url": {
                 "type": [
@@ -73909,7 +73909,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/tickets/{id}/external-links",
     "displayName": "Add Ticket External Link",
     "summary": "Add an external link to a ticket",
-    "description": "Creates an external-system reference for a ticket. Defaults to a ticket-level link; set entity_type to 'comment' with a comment_id to attach the reference to one of the ticket's comments. Only one origin link per entity is permitted; a duplicate external record (same system, realm and external_id) is rejected with 409 duplicate_external_link. Provide an http(s) url when the system has no URL template. Use GET /api/v1/tickets/by-external-link to find an existing ticket for the same external record before creating one.",
+    "description": "Creates an external-system reference for a ticket. Defaults to a ticket-level link; set entity_type to 'comment' with a comment_id to attach the reference to one of the ticket's comments. Only one origin link per entity is permitted; a duplicate external record (same system, realm and external_id) is rejected with 409 duplicate_external_link. Provide an http(s) url when the system has no URL template. When realm is omitted and the url is a recognised address of the same external_id, realm is read from the url. Use GET /api/v1/tickets/by-external-link to find an existing ticket for the same external record before creating one.",
     "tags": [
       "Work Management v1"
     ],
@@ -73974,7 +73974,8 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
           "type": [
             "string",
             "null"
-          ]
+          ],
+          "description": "Site the record lives on, e.g. the Jira host or owner/repo; part of the record identity. When blank, it is read from url if url is a recognised address of this external_id. A supplied value is kept as sent."
         },
         "url": {
           "type": [

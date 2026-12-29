@@ -48,6 +48,8 @@ import {
   updateTimePeriodSettingsSchema,
 } from '../../schemas/timeSheet';
 
+const EXTERNAL_LINK_REALM_DESCRIPTION = 'Site the record lives on, e.g. the Jira host or owner/repo; part of the record identity. When blank, it is read from url if url is a recognised address of this external_id. A supplied value is kept as sent.';
+
 export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
   const tag = 'Work Management v1';
 
@@ -230,7 +232,7 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
         system: zOpenApi.string().min(1).describe('Built-in system key or custom:<slug>.'),
         external_id: zOpenApi.string().min(1).describe('Identifier of the record in the external system.'),
         external_parent_id: zOpenApi.string().nullable().optional(),
-        realm: zOpenApi.string().nullable().optional().describe('Repo, server, or workspace the record lives in.'),
+        realm: zOpenApi.string().nullable().optional().describe(EXTERNAL_LINK_REALM_DESCRIPTION),
         url: zOpenApi.string().url().nullable().optional().describe('Explicit link-out; must be http(s).'),
         title: zOpenApi.string().max(500).nullable().optional().describe('Human title shown instead of the raw external id, e.g. a knowledge-base article name.'),
         relationship: zOpenApi.enum(['origin', 'mirror', 'reference']).optional(),
@@ -1239,7 +1241,7 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
       system: zOpenApi.string().min(1).describe('Built-in system key or custom:<slug>.'),
       external_id: zOpenApi.string().min(1),
       external_parent_id: zOpenApi.string().nullable().optional(),
-      realm: zOpenApi.string().nullable().optional(),
+      realm: zOpenApi.string().nullable().optional().describe(EXTERNAL_LINK_REALM_DESCRIPTION),
       url: zOpenApi.string().url().nullable().optional().describe('Optional explicit link-out; must be http(s).'),
       title: zOpenApi.string().max(500).nullable().optional().describe('Human title shown instead of the raw external id, e.g. a knowledge-base article name.'),
       relationship: zOpenApi.enum(['origin', 'mirror', 'reference']).optional(),
@@ -1554,7 +1556,7 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
   const TicketTemplateLink = zOpenApi.object({
     system: zOpenApi.string().min(1).describe("Registry key of the external system: a built-in key ('hudu', 'generic', 'github', ...) or custom:<slug>."),
     external_id: zOpenApi.string().min(1).describe('Identifier of the record in the external system, e.g. the Hudu article id.'),
-    realm: zOpenApi.string().nullable().optional().describe('Repository, server or workspace, for systems whose URL template needs one.'),
+    realm: zOpenApi.string().nullable().optional().describe(EXTERNAL_LINK_REALM_DESCRIPTION),
     url: zOpenApi.string().url().nullable().optional().describe('Absolute http(s) link-out. Required for systems with no URL template (hudu, generic). Stored as given and never re-resolved when tickets are created.'),
     title: zOpenApi.string().max(500).nullable().optional().describe('Human title shown on the ticket, e.g. the article name.'),
     metadata: zOpenApi.record(zOpenApi.string(), zOpenApi.unknown()).nullable().optional().describe('Free-form details, e.g. { hudu: { article_id, company_id } }.'),

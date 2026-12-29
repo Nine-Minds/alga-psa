@@ -912,7 +912,7 @@
       "metadata": {
         "displayName": "Add Ticket External Link",
         "summary": "Add an external link to a ticket",
-        "description": "Creates an external-system reference for a ticket. Defaults to a ticket-level link; set entity_type to 'comment' with a comment_id to attach the reference to one of the ticket's comments. Only one origin link per entity is permitted; a duplicate external record (same system, realm and external_id) is rejected with 409 duplicate_external_link. Provide an http(s) url when the system has no URL template. Use GET /api/v1/tickets/by-external-link to find an existing ticket for the same external record before creating one.",
+        "description": "Creates an external-system reference for a ticket. Defaults to a ticket-level link; set entity_type to 'comment' with a comment_id to attach the reference to one of the ticket's comments. Only one origin link per entity is permitted; a duplicate external record (same system, realm and external_id) is rejected with 409 duplicate_external_link. Provide an http(s) url when the system has no URL template. When realm is omitted and the url is a recognised address of the same external_id, realm is read from the url. Use GET /api/v1/tickets/by-external-link to find an existing ticket for the same external record before creating one.",
         "rbacResource": "ticket",
         "approvalRequired": false
       }

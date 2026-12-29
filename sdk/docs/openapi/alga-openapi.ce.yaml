@@ -22939,7 +22939,10 @@ components:
                 type:
                   - string
                   - "null"
-                description: Repo, server, or workspace the record lives in.
+                description: Site the record lives on, e.g. the Jira host or owner/repo; part of
+                  the record identity. When blank, it is read from url if url is
+                  a recognised address of this external_id. A supplied value is
+                  kept as sent.
               url:
                 type:
                   - string
@@ -25668,6 +25671,10 @@ components:
           type:
             - string
             - "null"
+          description: Site the record lives on, e.g. the Jira host or owner/repo; part of
+            the record identity. When blank, it is read from url if url is a
+            recognised address of this external_id. A supplied value is kept as
+            sent.
         url:
           type:
             - string
@@ -26352,8 +26359,10 @@ components:
                 type:
                   - string
                   - "null"
-                description: Repository, server or workspace, for systems whose URL template
-                  needs one.
+                description: Site the record lives on, e.g. the Jira host or owner/repo; part of
+                  the record identity. When blank, it is read from url if url is
+                  a recognised address of this external_id. A supplied value is
+                  kept as sent.
               url:
                 type:
                   - string
@@ -26528,8 +26537,10 @@ components:
                 type:
                   - string
                   - "null"
-                description: Repository, server or workspace, for systems whose URL template
-                  needs one.
+                description: Site the record lives on, e.g. the Jira host or owner/repo; part of
+                  the record identity. When blank, it is read from url if url is
+                  a recognised address of this external_id. A supplied value is
+                  kept as sent.
               url:
                 type:
                   - string

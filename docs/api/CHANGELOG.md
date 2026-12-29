@@ -12,6 +12,7 @@ An external record is now identified by system, `realm` (the site: Jira host, `o
 
 - **Lookup.** `GET /tickets/by-external-link` accepts `realm`, compared exactly as stored; an empty `realm=` finds links without a site. Without `realm`, a record linked to different tickets on different sites returns `409` with code `ambiguous_external_link` instead of the oldest ticket: repeat the call with `realm`.
 - **List filter.** `GET /tickets` accepts `external_realm`, matched on the same link as `external_system` and `external_id`. Unlike the lookup, an empty `external_realm=` is ignored. When the caller's policy hides link fields, these filters match nothing.
+- **Site from the URL.** A create request with a recognised `url` and no `realm` now stores and returns the realm the URL names: `https://github.com/acme/one/issues/42` with `external_id` `42` gives `acme/one`. This applies wherever a link is created, including `external_links` on ticket and comment create and links of ticket templates. The URL must match the system's URL template and carry the same `external_id`; otherwise `realm` stays `null`. A `realm` in the request is kept as sent. Existing links are not changed, so a link stored earlier without a site is not a duplicate of a new link to the same record.
 - **Conflicts.** A refused duplicate or second origin link on the external-links endpoints returns `409` with code `duplicate_external_link` or `origin_exists`; it used to be `400`.
 
 ## 2026-12-28 — The billing cycle of a billing profile is applied
