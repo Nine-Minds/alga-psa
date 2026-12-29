@@ -593,6 +593,7 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
     {
       title: t('contactsPage.table.name', { defaultValue: 'Name' }),
       dataIndex: 'full_name',
+      keep: 'always',
       width: '20%',
       render: (value, record): React.ReactNode => (
         <div className="flex min-w-0 items-center gap-2">

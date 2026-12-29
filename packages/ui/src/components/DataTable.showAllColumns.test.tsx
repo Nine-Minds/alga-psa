@@ -116,6 +116,18 @@ describe('DataTable "Show all" persistence', () => {
     expect(document.querySelector('thead th:last-child')?.className).toContain('last:pr-14');
   });
 
+  it('keeps the control under the sticky bars of the page and above pinned header cells', () => {
+    const columns = COLUMNS.map((column) => ({ ...column, headerClassName: 'sticky right-0 z-20' }));
+    render(ui({ columns: columns as never }));
+    const slot = toggle('Show all').parentElement;
+    const container = slot?.closest('.datatable-container');
+    // Its own stacking context: no z-index in the table competes with the page.
+    expect(container?.className).toMatch(/(^|\s)isolate(\s|$)/);
+    expect(container?.className).not.toMatch(/(^|\s)z-/);
+    const layer = (element?: Element | null) => Number(element?.className.match(/(?:^|\s)z-(\d+)/)?.[1]);
+    expect(layer(slot)).toBeGreaterThan(layer(document.querySelector('thead th:last-child')));
+  });
+
   it('points right to show the columns and left to fold them, on a fill that is always there', () => {
     render(ui());
     expect(toggle('Show all').querySelector('svg')?.getAttribute('class')).toContain('lucide-arrow-right');

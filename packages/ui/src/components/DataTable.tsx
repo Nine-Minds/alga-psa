@@ -868,15 +868,17 @@ export const DataTable = <T extends object>(props: ExtendedDataTableProps<T>): R
   }, [pageIndex, currentPageSize, safeData.length, totalItems, totalItemsExact, pagination, updateMetadata, columnConfig]);
 
   return (
+    // isolate: the layers inside the table never paint over a sticky bar of the page.
     <div
-      className="datatable-container relative overflow-hidden rounded-xl border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] card-elevated"
+      className="datatable-container relative isolate overflow-hidden rounded-xl border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] card-elevated"
       data-automation-id={id}
       ref={tableContainerRef}
     >
         <div role="status" aria-live="polite" className="sr-only">{columnsStatus}</div>
         {hasColumnsToggle && (
           // One pixel shorter than the header row, so the line under the row stays whole.
-          <div className="absolute right-0 top-0 z-20 flex h-[calc(2rem-1px)] w-14 items-center justify-center bg-[rgb(var(--color-table-row-alt))]">
+          // z-30: above the header cells a screen pins (z-20).
+          <div className="absolute right-0 top-0 z-30 flex h-[calc(2rem-1px)] w-14 items-center justify-center bg-[rgb(var(--color-table-row-alt))]">
             <Tooltip content={columnsToggleLabel}>
               <Button
                 id={`${id ?? generatedTableId}-columns-toggle`}

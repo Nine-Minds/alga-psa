@@ -369,6 +369,8 @@ Its tooltip and accessible name give the full sentence. A click shows every colu
 scroll, and the button reads "−6 ←". The choice is remembered per table `id`.
 Never give this notice a row of its own. In a last column under 104 px the header word gives way to
 the button and stays readable for screen readers.
+The table is its own stacking context (`isolate`), so a sticky bar of the page with any `z-*` covers
+the button on scroll. A header cell a screen pins inside the table stays at `z-20` or lower.
 
 ## View switcher
 
