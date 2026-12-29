@@ -146,6 +146,7 @@ import { createInventoryTestTenant, getInventoryTestDatabaseConnection } from '.
 import { wireLocalTestDbEnv } from '../../../../test-utils/dbConfig';
 
 const NOT_FOUND = { error: 'Asset not found' };
+const FORBIDDEN = { success: false, error: 'Forbidden', code: 'forbidden' };
 
 type ActionName = 'getAssetRmmData' | 'refreshAssetRmmData' | 'triggerRmmReboot' | 'triggerRmmScript'
   | 'getAssetRemoteControlTypes' | 'getAssetRemoteControlUrl';
@@ -562,8 +563,8 @@ describe('asset RMM actions: per-asset authorization', () => {
     secrets.setTenantSecret.mockClear();
     for (const user of [settingsReader, scopedSettings, clientScopedSettings, portalUser]) {
       holder.user = user;
-      expect(await getTacticalRmmWebhookInfo()).toEqual({ success: false, error: 'Forbidden' });
-      expect(await rotateTacticalRmmWebhookSecret()).toEqual({ success: false, error: 'Forbidden' });
+      expect(await getTacticalRmmWebhookInfo()).toEqual(FORBIDDEN);
+      expect(await rotateTacticalRmmWebhookSecret()).toEqual(FORBIDDEN);
     }
     expect(secrets.getTenantSecret).not.toHaveBeenCalled();
     expect(secrets.setTenantSecret).not.toHaveBeenCalled();
@@ -573,6 +574,33 @@ describe('asset RMM actions: per-asset authorization', () => {
     expect(rotated).toBeTruthy();
     expect((await webhook('old-test-value')).status).toBe(401);
     expect((await webhook(rotated!)).status).toBe(200);
+  });
+
+  it('T007 answers not-configured only to a caller who could manage the secret', async () => {
+    const configuredTenant = holder.tenant;
+    const row = await db().table('rmm_integrations').where({ integration_id: integrationId }).first();
+    const mappings = await db().table('rmm_organization_mappings').where({ integration_id: integrationId });
+    await db().table('rmm_organization_mappings').where({ integration_id: integrationId }).del();
+    await db().table('rmm_integrations').where({ integration_id: integrationId }).del();
+    secrets.stored.set(configuredTenant, 'leftover-test-value');
+    secrets.getTenantSecret.mockClear();
+    secrets.setTenantSecret.mockClear();
+    try {
+      for (const user of [settingsReader, scopedSettings, clientScopedSettings, portalUser]) {
+        holder.user = user;
+        expect(await getTacticalRmmWebhookInfo()).toEqual(FORBIDDEN);
+        expect(await rotateTacticalRmmWebhookSecret()).toEqual(FORBIDDEN);
+      }
+      holder.user = unrestricted;
+      const notConfigured = { success: false, error: 'Tactical RMM is not configured.', code: 'not_configured' };
+      expect(await getTacticalRmmWebhookInfo()).toEqual(notConfigured);
+      expect(await rotateTacticalRmmWebhookSecret()).toEqual(notConfigured);
+      expect(secrets.getTenantSecret).not.toHaveBeenCalled();
+      expect(secrets.setTenantSecret).not.toHaveBeenCalled();
+    } finally {
+      await db().table('rmm_integrations').insert(row);
+      await db().table('rmm_organization_mappings').insert(mappings);
+    }
   });
 
   it('T013 previews, rotates idempotently, isolates failures and invalidates through the secret provider', async () => {

@@ -3615,7 +3615,9 @@
           "rotateConfirm": "Geheim roteren",
           "rotateFailed": "Rotatie van het webhookgeheim is mislukt",
           "url": "Webhook-URL",
-          "urlCopied": "Webhook-URL naar klembord gekopieerd."
+          "urlCopied": "Webhook-URL naar klembord gekopieerd.",
+          "notConfigured": "Sla uw Tactical RMM-configuratie op om de webhook-URL en het geheim te krijgen.",
+          "loadFailed": "De webhookgegevens konden niet worden geladen. De opslag voor geheimen is mogelijk niet beschikbaar. Probeer het zo meteen opnieuw."
         },
         "mappings": {
           "org": "Tactical-organisatie",

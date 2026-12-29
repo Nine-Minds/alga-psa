@@ -3627,7 +3627,9 @@
           "rotateConfirm": "Zmień sekret",
           "rotateFailed": "Nie udało się zmienić sekretu webhooka",
           "url": "URL webhooka",
-          "urlCopied": "Skopiowano URL webhooka do schowka."
+          "urlCopied": "Skopiowano URL webhooka do schowka.",
+          "notConfigured": "Zapisz konfigurację Tactical RMM, aby uzyskać adres URL i sekret webhooka.",
+          "loadFailed": "Nie udało się wczytać informacji o webhooku. Magazyn sekretów może być niedostępny. Spróbuj ponownie za chwilę."
         },
         "mappings": {
           "org": "Organizacja Tactical",

@@ -588,7 +588,7 @@ Asset permissions also control documents and tickets linked to assets. A user wi
 | Run site audits | `asset:read` to view, `asset:update` to run | The action is refused |
 | Open a warranty claim | `asset:update`, and `warranty:create` or `inventory:create` | The button is hidden |
 | See an asset's cached RMM vitals | `asset:read`, and access rules must allow reading that asset | The asset shows as not RMM-managed |
-| Refresh RMM data, reboot, run a script, or list and open remote sessions | `asset:update`, and access rules must allow reading and updating that asset. Datto RMM devices also need `rmm:execute_command`. NinjaOne remote access, which used to need only `asset:read`, now needs `asset:update` too. | The action is refused |
+| Refresh RMM data, reboot, run a script, or list and open remote sessions | `asset:update`, and access rules must allow reading and updating that asset. Reboot, scripts and remote sessions also need `rmm:execute_command`, for every RMM provider; refresh does not. NinjaOne remote access, which used to need only `asset:read`, now needs `asset:update` too. | The action is refused |
 | Print labels | `asset:read` | The action is refused |
 | Link an asset to a ticket | `asset:update` | The change is refused |
 | Unlink an asset from a ticket | `asset:delete` | The change is refused |
@@ -634,7 +634,7 @@ A restricted password is visible only to its owner and the users and teams it is
 Two things to know:
 
 - **Only Admin can unlink assets from tickets or delete maintenance schedules by default.** Both need `asset:delete`.
-- **Datto RMM commands need `rmm:execute_command`.** Only Admin has it by default.
+- **RMM commands need `rmm:execute_command`.** This covers reboot, scripts and remote control on devices from every RMM provider. Only Admin has it by default.
 
 ## Inventory, purchasing and sales orders
 

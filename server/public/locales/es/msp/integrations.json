@@ -3615,7 +3615,9 @@
           "rotateConfirm": "Rotar el secreto",
           "rotateFailed": "No se pudo rotar el secreto del webhook",
           "url": "URL del webhook",
-          "urlCopied": "URL del webhook copiada al portapapeles."
+          "urlCopied": "URL del webhook copiada al portapapeles.",
+          "notConfigured": "Guarde la configuración de Tactical RMM para obtener la URL y el secreto del webhook.",
+          "loadFailed": "No se pudo cargar la información del webhook. Es posible que el almacén de secretos no esté disponible. Vuelva a intentarlo en unos instantes."
         },
         "mappings": {
           "org": "Organización de Tactical",

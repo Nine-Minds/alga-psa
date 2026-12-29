@@ -107,6 +107,8 @@ export function TacticalRmmIntegrationSettings({ onConnectionChange }: {
   const [clientFilterState, setClientFilterState] = React.useState<'all' | 'active' | 'inactive'>('active');
   const [clientTypeFilter, setClientTypeFilter] = React.useState<'all' | 'company' | 'individual'>('all');
   const [webhookInfo, setWebhookInfo] = React.useState<Awaited<ReturnType<typeof getTacticalRmmWebhookInfo>>['webhook'] | null>(null);
+  // Null until the first answer, so nothing claims a denial that has not happened.
+  const [webhookProblem, setWebhookProblem] = React.useState<Awaited<ReturnType<typeof getTacticalRmmWebhookInfo>>['code'] | null>(null);
   const [confirmWebhookRotation, setConfirmWebhookRotation] = React.useState(false);
   const [showWebhookSecret, setShowWebhookSecret] = React.useState(false);
   const [integrationId, setIntegrationId] = React.useState<string | null>(null);
@@ -165,28 +167,34 @@ export function TacticalRmmIntegrationSettings({ onConnectionChange }: {
     void loadOrgMappings();
   }, [loadOrgMappings]);
 
-  const loadWebhookInfo = React.useCallback(async () => {
-    const res = await getTacticalRmmWebhookInfo();
+  const showWebhookResult = React.useCallback((res?: Awaited<ReturnType<typeof getTacticalRmmWebhookInfo>>) => {
     setShowWebhookSecret(false);
-    setWebhookInfo(res.success ? res.webhook ?? null : null);
+    setWebhookInfo(res?.success ? res.webhook ?? null : null);
+    setWebhookProblem(res?.success ? null : res?.code ?? 'unavailable');
   }, []);
+
+  const loadWebhookInfo = React.useCallback(async () => {
+    try {
+      showWebhookResult(await getTacticalRmmWebhookInfo());
+    } catch {
+      showWebhookResult();
+    }
+  }, [showWebhookResult]);
 
   const rotateWebhook = async () => {
     try {
       const result = await rotateTacticalRmmWebhookSecret();
-      setShowWebhookSecret(false);
-      setWebhookInfo(result.success ? result.webhook ?? null : null);
-      if (!result.success) throw new Error(result.error);
+      showWebhookResult(result);
       setConfirmWebhookRotation(false);
+      if (result.success) return;
     } catch {
-      setShowWebhookSecret(false);
-      setWebhookInfo(null);
+      showWebhookResult();
       setConfirmWebhookRotation(false);
-      toast({
-        title: t('integrations.rmm.tactical.webhook.rotateFailed', { defaultValue: 'Webhook rotation failed' }),
-        variant: 'destructive',
-      });
     }
+    toast({
+      title: t('integrations.rmm.tactical.webhook.rotateFailed', { defaultValue: 'Webhook rotation failed' }),
+      variant: 'destructive',
+    });
   };
 
   React.useEffect(() => {
@@ -237,6 +245,7 @@ export function TacticalRmmIntegrationSettings({ onConnectionChange }: {
       setApiKey('');
       setPassword('');
       await load();
+      await loadWebhookInfo();
     } finally {
       setSaving(false);
     }
@@ -265,6 +274,7 @@ export function TacticalRmmIntegrationSettings({ onConnectionChange }: {
       setSuccess(t('integrations.rmm.tactical.success.connection', { defaultValue: 'Connection successful.' }));
       toast({ title: t('integrations.rmm.tactical.toasts.connectedTitle', { defaultValue: 'Connected' }), description: t('integrations.rmm.tactical.toasts.connectedDescription', { defaultValue: 'Tactical RMM connection verified.' }) });
       await load();
+      await loadWebhookInfo();
     } finally {
       setTesting(false);
     }
@@ -1031,9 +1041,13 @@ export function TacticalRmmIntegrationSettings({ onConnectionChange }: {
               <TextArea id="tacticalrmm-webhook-payload-template" value={webhookInfo.payloadTemplate} readOnly rows={10} />
             </SettingsField>
           </div>
-        ) : (
+        ) : webhookProblem && (
           <div className="text-sm text-muted-foreground">
-            {t('integrations.rmm.tactical.webhook.unavailable', { defaultValue: 'Webhook information requires permission to manage the Tactical integration.' })}
+            {webhookProblem === 'forbidden'
+              ? t('integrations.rmm.tactical.webhook.unavailable', { defaultValue: 'Webhook information requires permission to manage the Tactical integration.' })
+              : webhookProblem === 'not_configured'
+                ? t('integrations.rmm.tactical.webhook.notConfigured', { defaultValue: 'Save your Tactical RMM configuration to get the webhook URL and secret.' })
+                : t('integrations.rmm.tactical.webhook.loadFailed', { defaultValue: 'Webhook information could not be loaded. The secret storage may be unavailable. Try again in a moment.' })}
           </div>
         )}
       </SettingsSection>

@@ -3638,7 +3638,9 @@
           "rotateConfirm": "Rotera hemligheten",
           "rotateFailed": "Det gick inte att rotera webhook-hemligheten",
           "url": "Webhook-URL",
-          "urlCopied": "Webhook-URL:en har kopierats till urklipp."
+          "urlCopied": "Webhook-URL:en har kopierats till urklipp.",
+          "notConfigured": "Spara konfigurationen för Tactical RMM för att få webhookens URL och hemlighet.",
+          "loadFailed": "Webhookinformationen kunde inte läsas in. Lagringen av hemligheter kan vara otillgänglig. Försök igen om en stund."
         },
         "mappings": {
           "org": "Tactical-organisation",
