@@ -146,7 +146,7 @@ describe('AdminWebhooksSetup inbound UI contract', () => {
     expect(adminWebhooksSource).toContain("security.webhooks.inbound.idempotency.headerName");
     expect(adminWebhooksSource).toContain("security.webhooks.inbound.idempotency.jsonataExpression");
     expect(adminWebhooksSource).toContain('id="inbound-webhook-idempotency-window"');
-    expect(adminWebhooksSource).toContain('idempotencyWindowSeconds: Number(event.target.value)');
+    expect(adminWebhooksSource).toContain('idempotencyWindowSeconds: value || 86400');
   });
 
   it('T140: handler section switches between direct-action and workflow views', () => {

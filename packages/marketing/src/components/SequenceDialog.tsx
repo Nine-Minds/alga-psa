@@ -4,6 +4,8 @@ import React, { useEffect, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { Input } from '@alga-psa/ui/components/Input';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -194,15 +196,13 @@ export function SequenceDialog({
                   <span className="text-xs text-[rgb(var(--color-text-500))]">
                     {t('marketing.sequences.dialog.delay', 'Wait')}
                   </span>
-                  <Input
+                  <NumericInput
                     id={`marketing-sequence-step-${index}-delay`}
-                    type="number"
-                    min={0}
                     className="w-20"
-                    value={step.delayValue}
-                    onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                      updateStep(index, { delayValue: e.target.value })
-                    }
+                    maxDecimals={0}
+                    min={0}
+                    value={textToNumber(step.delayValue)}
+                    onChange={(value) => updateStep(index, { delayValue: numberToText(value) })}
                   />
                   <CustomSelect
                     id={`marketing-sequence-step-${index}-unit`}

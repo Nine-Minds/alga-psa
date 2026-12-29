@@ -8,6 +8,7 @@ const actions = vi.hoisted(() => ({
   boards: vi.fn(), projects: vi.fn(), handoff: vi.fn(), choices: vi.fn(), revokeSeat: vi.fn(),
 }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useOptionalI18n: () => undefined,
   useTranslation: () => ({ t: (_k: string, o?: any) => (o?.defaultValue ?? _k).replace(/\{\{(\w+)\}\}/g, (_m: string, k: string) => String(o?.[k])) }),
 }));
 vi.mock('@/lib/actions/coManagedSeatActions', () => ({

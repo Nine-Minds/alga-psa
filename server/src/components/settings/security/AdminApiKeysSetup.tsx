@@ -5,7 +5,7 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -190,14 +190,13 @@ export default function AdminApiKeysSetup() {
   const handleRateLimitDraftChange = useCallback((
     apiKeyId: string,
     field: keyof ApiRateLimitSettingsValue,
-    value: string,
+    value: number | undefined,
   ) => {
-    const parsed = Number.parseInt(value, 10);
     setRateLimitDrafts((previous) => ({
       ...previous,
       [apiKeyId]: {
         ...(previous[apiKeyId] ?? { maxTokens: 120, refillPerMin: 60 }),
-        [field]: Number.isFinite(parsed) ? parsed : 0,
+        [field]: value ?? 0,
       },
     }));
   }, []);
@@ -359,23 +358,19 @@ export default function AdminApiKeysSetup() {
             {isEditing ? (
               <div className="space-y-2">
                 <div className="grid grid-cols-2 gap-2">
-                  <Input
+                  <NumericInput
                     id={`api-rate-limit-max-tokens-${record.api_key_id}`}
-                    type="number"
+                    maxDecimals={0}
                     min={1}
-                    value={String(draft.maxTokens)}
-                    onChange={(event) =>
-                      handleRateLimitDraftChange(record.api_key_id, 'maxTokens', event.target.value)
-                    }
+                    value={draft.maxTokens}
+                    onChange={(value) => handleRateLimitDraftChange(record.api_key_id, 'maxTokens', value)}
                   />
-                  <Input
+                  <NumericInput
                     id={`api-rate-limit-refill-${record.api_key_id}`}
-                    type="number"
+                    maxDecimals={0}
                     min={1}
-                    value={String(draft.refillPerMin)}
-                    onChange={(event) =>
-                      handleRateLimitDraftChange(record.api_key_id, 'refillPerMin', event.target.value)
-                    }
+                    value={draft.refillPerMin}
+                    onChange={(value) => handleRateLimitDraftChange(record.api_key_id, 'refillPerMin', value)}
                   />
                 </div>
                 <div className="flex gap-2">

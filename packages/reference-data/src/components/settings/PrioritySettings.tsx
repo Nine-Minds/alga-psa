@@ -21,6 +21,7 @@ import {
 } from '@alga-psa/ui/components/DropdownMenu';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { DeleteEntityDialog } from '@alga-psa/ui';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -28,6 +29,12 @@ import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 interface PrioritySettingsProps {
   onShowConflictDialog?: (conflicts: ImportConflict[], type: 'priorities' | 'statuses', resolutions: Record<string, any>) => void;
   initialPriorityType?: string | null;
+}
+
+// The dialog reads its fields from the form, so this one only has to hold what is being typed.
+function PriorityOrderField({ initial }: { initial: number }): React.JSX.Element {
+  const [value, setValue] = useState<number | undefined>(initial);
+  return <NumericInput name="level" maxDecimals={0} min={1} max={100} required value={value} onChange={setValue} />;
 }
 
 const PrioritySettings = ({ onShowConflictDialog, initialPriorityType }: PrioritySettingsProps): React.JSX.Element => {
@@ -481,12 +488,8 @@ const PrioritySettings = ({ onShowConflictDialog, initialPriorityType }: Priorit
                 <label className="block text-sm font-medium text-gray-700 mb-1">
                   {t('ticketing.priorities.fields.orderNumber.label')}
                 </label>
-                <Input
-                  name="level"
-                  type="number"
-                  min="1"
-                  max="100"
-                  defaultValue={editingPriority?.order_number || (() => {
+                <PriorityOrderField
+                  initial={editingPriority?.order_number || (() => {
                     // Suggest next available order number
                     const prioritiesOfType = priorities.filter(p =>
                       'item_type' in p && p.item_type === selectedPriorityType
@@ -494,7 +497,6 @@ const PrioritySettings = ({ onShowConflictDialog, initialPriorityType }: Priorit
                     const maxOrder = Math.max(...prioritiesOfType.map(p => p.order_number || 0), 0);
                     return Math.min(maxOrder + 1, 100);
                   })()}
-                  required
                 />
                 <p className="text-xs text-gray-500 mt-1">
                   {t('ticketing.priorities.fields.orderNumber.help')}
