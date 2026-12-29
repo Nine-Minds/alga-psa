@@ -24,6 +24,7 @@ import {
   type ProjectReadDecision,
 } from '@alga-psa/authorization/projectReadAuthorization';
 import ProjectModel from '../models/project';
+import { projectAuthorizedRecord } from './projectReadProjection';
 
 export {
   createProjectActionDecider,
@@ -128,6 +129,39 @@ export async function assertProjectActionAllowed(
   return { project, ...await assertProjectRecordActionAllowed(conn, tenant, user, project, action, apiKeyId) };
 }
 
+/**
+ * What a mutation's response may show of the written row. This gates nothing:
+ * the write must already have passed assertProjectMutationAllowed.
+ */
+export async function decideProjectResponseProjection(
+  conn: Knex | Knex.Transaction,
+  tenant: string,
+  user: IUserWithRoles,
+  project: ProjectAuthorizationFields,
+): Promise<ProjectReadDecision> {
+  return (await createProjectReadAuthorizer(conn, tenant, user))(project);
+}
+
+/** Load and project a tenant-scoped record with the decision for this read. */
+export async function readProjectRecord(
+  conn: Knex | Knex.Transaction,
+  tenant: string,
+  user: IUserWithRoles,
+  projectId: string,
+): Promise<{ project: IProject; decision: ProjectReadDecision }> {
+  const record = await ProjectModel.getByIdRecord(conn, tenant, projectId);
+  if (!record) throw new Error('Project not found');
+  const authorize = await createProjectReadAuthorizer(conn, tenant, user);
+  const decision = await authorize(record);
+  const project = projectAuthorizedRecord(record, decision);
+  if (!project) throw new Error('Permission denied: Cannot read project');
+  return { project, decision };
+}
+
+/**
+ * Loads the project and throws unless the caller may read that record.
+ * Returns the loaded project so callers do not have to fetch it twice.
+ */
 export async function assertProjectReadAllowed(
   conn: Knex | Knex.Transaction,
   tenant: string,

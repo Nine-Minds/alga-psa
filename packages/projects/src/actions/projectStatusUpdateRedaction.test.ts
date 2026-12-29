@@ -1,0 +1,95 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const h = vi.hoisted(() => ({
+  authorize: vi.fn(),
+  readTable: vi.fn(),
+  tenant: '11111111-1111-4111-8111-111111111111',
+  project: {
+    project_id: 'project-1',
+    project_name: 'Visible project',
+    client_id: 'private-client-id',
+    client_name: 'Private client',
+    contact_full_name: 'Private contact',
+    contact_email: 'contact@example.test',
+    client_location_email: 'location@example.test',
+    budgeted_hours: 5400,
+    client_portal_config: { show_budget_hours: true, show_tasks: true, show_phases: false },
+  },
+}));
+
+vi.mock('@alga-psa/auth', () => ({
+  withAuth: (fn: Function) => (projectId: string) => fn({ user_id: 'reader' }, { tenant: h.tenant }, projectId),
+}));
+vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: async () => true }));
+vi.mock('@alga-psa/db', () => ({
+  createTenantKnex: async () => ({ knex: { raw: (sql: string) => sql } }),
+  tenantDb: (_knex: unknown, tenant: string) => ({
+    tenantJoin: vi.fn(),
+    table: (name: string) => {
+      h.readTable(tenant, name);
+      const data: Record<string, object[]> = {
+        'projects as p': [h.project],
+        'project_tasks as t': [{ total_tasks: 1, closed_tasks: 1, task_name: 'Private task', updated_at: '2026-12-25' }],
+        'time_entries as te': [{ spent_minutes: 60 }],
+      };
+      const rows = tenant === '11111111-1111-4111-8111-111111111111' ? data[name] ?? [] : [];
+      const builder = {
+        first: async () => rows[0],
+        limit: async () => rows,
+        select: () => builder,
+        orderBy: () => builder,
+        where: () => builder,
+        whereRaw: () => builder,
+      };
+      return builder;
+    },
+  }),
+}));
+vi.mock('../lib/projectReadAuthorization', () => ({ createProjectReadAuthorizer: async () => h.authorize }));
+vi.mock('@alga-psa/tenancy/server', () => ({ resolveTenantAppBase: async () => ({ source: 'default' }) }));
+vi.mock('@alga-psa/notifications/notifications/emailLocaleResolver', () => ({ resolveEmailLocale: async () => 'en' }));
+vi.mock('@alga-psa/email', () => ({
+  resolveTenantCompanyName: async () => 'Sender company',
+  TenantEmailService: {
+    getTenantEmailSettings: async () => ({}),
+    getDefaultFromAddress: () => ({ email: 'sender@example.test' }),
+  },
+}));
+
+import { getProjectStatusUpdateRecipient } from './projectStatusUpdateActions';
+
+describe('project status update preview', () => {
+  beforeEach(() => {
+    h.tenant = '11111111-1111-4111-8111-111111111111';
+    h.readTable.mockClear();
+    h.authorize.mockReset().mockResolvedValue({ allowed: true, redactedFields: [] });
+  });
+
+  it('updates the recipient, task names and hours from the current reader decision', async () => {
+    expect(await getProjectStatusUpdateRecipient('project-1')).toMatchObject({
+      clientName: 'Private client', recipientEmail: 'contact@example.test', budgetedHours: 90, spentHours: 1,
+    });
+    h.authorize.mockResolvedValue({
+      allowed: true,
+      redactedFields: ['clients.client_name', 'projects.budgeted_hours', 'project_tasks.task_name'],
+    });
+    const preview = await getProjectStatusUpdateRecipient('project-1');
+    expect(preview).toMatchObject({
+      projectName: 'Visible project', clientName: '', recipientName: '', recipientEmail: '',
+      showBudgetHours: false, recentlyCompleted: [], taskCompletionPercent: 100,
+    });
+    expect(preview).not.toHaveProperty('budgetedHours');
+    expect(preview).not.toHaveProperty('spentHours');
+    expect(JSON.stringify(preview)).not.toContain('Private');
+    expect(h.authorize).toHaveBeenCalledTimes(2);
+  });
+
+  it('refuses denied and cross-tenant reads before loading related preview data', async () => {
+    h.authorize.mockResolvedValue({ allowed: false, redactedFields: [] });
+    expect(await getProjectStatusUpdateRecipient('project-1')).toHaveProperty('permissionError');
+    expect(h.readTable.mock.calls).toEqual([['11111111-1111-4111-8111-111111111111', 'projects as p']]);
+    h.tenant = 'other-tenant';
+    expect(await getProjectStatusUpdateRecipient('project-1')).toHaveProperty('actionError');
+    expect(h.authorize).toHaveBeenCalledTimes(1);
+  });
+});

@@ -1573,7 +1573,6 @@
       "textPlaceholder": "Wert",
       "removeValue": "Wert entfernen",
       "addValue": "Wert hinzufügen",
-      "builderUnavailable": "Der Builder kann nur Bedingungen anzeigen, die aus einer Liste von Feldprüfungen bestehen, die alle mit „und“ oder alle mit „oder“ verknüpft sind.",
       "modes": {
         "builder": "Visuell",
         "expression": "Ausdruck"
