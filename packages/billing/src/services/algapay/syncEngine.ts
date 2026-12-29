@@ -423,6 +423,7 @@ export class AlgaPaySyncEngine {
         now,
         limit: batchLimit,
         leaseCutoff,
+        lastWhenTiedOperations: this.registry.listCommandOperationsByCategory('read_reconcile'),
         ...(options.operations ? { operations: options.operations } : {}),
       }),
     );
