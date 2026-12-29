@@ -1281,7 +1281,6 @@
     "ui-page-heading": 1
   },
   "server/src/app/msp/test/ui-kit/page.tsx": {
-    "ui-create-button": 2,
     "ui-page-heading": 1,
     "ui-raw-button": 1
   },
