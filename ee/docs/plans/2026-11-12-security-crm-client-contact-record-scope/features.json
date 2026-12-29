@@ -373,7 +373,7 @@
   },
   {
     "id": "F026",
-    "description": "Contact client moves reject (or transactionally detach) while the contact is referenced by client-owned records beyond tickets (interactions, projects/tasks, contracts/billing-profile contacts, assets, documents), by one documented rule. Table-driven: one case per referencing table (interactions, project/task contact references, contracts and billing-profile contacts, assets, documents), each asserting the move is rejected (or the reference transactionally detached, per the one documented rule) and that a contact with only unowned references still moves (T029).",
+    "description": "Contact client moves reject (or transactionally detach) while the contact is referenced by client-owned records beyond tickets (interactions, projects/tasks, contracts/billing-profile contacts, assets, documents), by one documented rule. Table-driven: one case per referencing table (interactions, project/task contact references, contracts and billing-profile contacts, assets, documents), each asserting the move is rejected (or the reference transactionally detached, per the one documented rule) and that a contact with only unowned references still moves (T029). The workflow actions contacts.add_to_client and contacts.move_to_client apply the same rule.",
     "implemented": true,
     "prdRefs": [
       "Requirements > Per-area fix approach"

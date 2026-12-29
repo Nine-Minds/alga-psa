@@ -227,3 +227,34 @@ MSP membership writes and `main`'s group actions use `authorizeRecordMutation`: 
 - Negative controls (run before the second merge): the new requester tests (7) failed without the fix; the client ID case regressions failed when the contact create, billing contacts and merge engine changes were reverted one at a time; the from-asset check returned 500 without the error mapping.
 - A fresh CE+EE database migrated (1654 migrations) and `tickets_contact_same_client_fk` is deferred. `validate-tenant-management.ts` passed. `generate-tenant-manifest.ts --check` still reports drift for marketplace, co-managed, email OAuth and migration attachment keys that `main`'s snapshot lacks; this branch adds only its own line.
 - Typechecks passed for server and ee/server on the merged code, and for shared and the touched packages before the second merge. Translation validation passed. The enterprise production build (`build:enterprise`) succeeded on `30f15772f2`. No application server was used and no live replay was run.
+
+### CI failures at `c8b06ee598`
+
+The pull request's checks first ran once it was mergeable. What they found, and the fix:
+
+- `contacts.add_to_client` and `contacts.move_to_client` (workflow actions) wrote `contacts.client_id` directly, so they skipped the contact move rule. They did so at `45282333c4` too. Both now lock the contact and call `assertContactCanChangeClient`; a referenced contact fails with `CONTACT_STILL_REFERENCED`.
+- A new `shared` to `tags` dependency closed a cycle. `deleteContactAs` now takes `deleteTags` from its caller.
+- Migration lint flagged `20261227220000`. The file keeps its shape and carries `migration-lint: allow` notes with the reasons. In production it takes locks: one unbatched repair while ticket writes wait, an index build while contact writes wait, and a foreign key validated in one statement (Citus) that scans `tickets` under lock.
+- Generated `yy` pseudo-locales, the authorization entry point list and pinned read coverage, a source-text test for Teams guest intake, a clients Vitest alias, and tests whose fixtures or expectations assumed behaviour this branch changes.
+
+Behaviour changes these tests exposed:
+
+- A contact with service request submissions can no longer be moved to another client. `main`'s visibility test expected the move to succeed.
+- A workflow client change that names no contact now clears the old requester.
+- The REST time entry CSV quotes only the cells that need it.
+
+`contractLineServiceMembershipAuthz` has one failing case ("keeps a client whose usage was recorded while its deletion waited") that fails the same way on `main`.
+
+### Fourth merge of `main`
+
+`server/src/lib/utils/csvParser.ts` conflicted: `main` rewrote the parser in both the server and `packages/core` copies, which are identical on `main`. The server file stays the branch's re-export of `@alga-psa/core/csvParser`, and core carries `main`'s parser with the branch's header escaping.
+
+### Results on the fourth merge (code at `9efa118e40`, `main` at `ec866f4d9e`)
+
+- PostgreSQL suites, notification suites and `server/src/test/unit/migrations`, serial, disposable database: 1700 passed, 5 skipped (193 files passed, 1 skipped).
+- Workflow client and contact action suites (`vitest.workspace-db.config.ts`): 37 passed. EE RMM and Huntress integration: 36 passed.
+- Unit files changed by this branch: server 296 passed (39 files), EE 30 passed. `server/src/test/unit/product`: 766 passed. `packages/clients`: 1250 passed (173 files).
+- Rerun of the server files that failed CI: 462 passed, 1 failed (the `contractLineServiceMembershipAuthz` case above). The two workflow suites in that list do not load under the server config and are counted in the workspace run.
+- Typechecks passed for shared, clients, portal-shared, core, tickets, microsoft-teams, server and ee/server. `build:enterprise` succeeded.
+- Artifact drift, `test:migration-lint`, `test:nx`, `test:i18n` and the circular dependency check passed.
+- The wider set of unit files referencing touched modules was last run on `66ba6619ce`, not on this commit.
