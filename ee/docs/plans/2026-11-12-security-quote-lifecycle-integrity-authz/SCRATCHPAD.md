@@ -333,3 +333,28 @@ Draft line of 10000 minor units. Client A and its site are US-NY (10%), client B
 - Follow-up: the `QuoteForm` conversion preview treats a missing amount, null or absent, as "Hidden"; a real 0 stays $0.00.
 - Conversion preview redaction (action and REST): under `margin` and `internal_cost` rules the preview served real line `unit_price`/`total_price` and discount amounts while `getQuote` hid them. `policySource` carries redaction scopes, not field dependencies, so the preview item and discount sources now include `quoteSensitiveFields`. A rule that hides a line price now also nulls the carried discount's `discount_type` and `percentage`, as `unit_price` rules already did: both are resolved from prices. Descriptions, quantities and grouping stay.
 - Evidence: a probe over 136 rule spellings found 52 that hide the line price in `getQuote`; 46 of those leaked in the preview before and none after. At `8064c04950` the eight `margin`/`internal_cost` cases of `serves no price anywhere in the conversion preview` (`restReadRedaction.test.ts`) and `hides the same prices in the conversion preview as in getQuote` (decision suite) fail; all pass with the change. Authorization 388, server projection/redaction units 531, decision and line-image database suites 151, CRM workflow database 49, `QuoteForm` suites 62. Authorization, billing and worker builds and the authorization, billing and server typechecks passed.
+
+## 2026-12-29: merge of main 7726ee141f and QuoteDetail hidden state
+
+### Merge decisions
+
+- `orderedQuoteImportService`: main's `optionPermissions` also serves `orderedQuotePermissions`, so the `billing:read` requirement for `draft_contract` and `sales_order` moved into it. `authorizeQuote` still runs before each step; the steps take main's `mapping.metadata` signatures.
+- `opportunityActions`: main's `createOpportunityInTransaction` plus this branch's `changeQuoteOpportunity`.
+- The quote migrations are now `20261229090000_require_one_live_quote_access_link` and `20261229090100_add_quote_decision_snapshots` (the old stamps collided with main's conversation migrations). The card database's two `knex_migrations` rows (ids 1629, 1630) were renamed to match.
+- Salesbuildr `applyInbound` needs no change. A `forbidden` refusal, also one after acceptance committed, parks the order as `attention/forbidden`; a retry continues the saved import. `QuoteAuthorizationRulesUnavailableError` marks the order `failed/internal`, which the next sync offers again.
+- Generated OpenAPI, registry and pseudo-locale files regenerate with no difference. Quote create and update do not offer `opportunity_id`.
+
+### QuoteDetail
+
+- Line, location subtotal, summary and conversion preview amounts that are null or absent show "Hidden" (`quoteForm.sidebar.hidden`); a real 0 is still $0.00. `ProjectedConversionPreview` is shared with `QuoteForm`.
+- Existing bug, not changed: line, location subtotal and preview amounts are minor units passed to the major-unit formatter, so they display 100x too large. Summary figures are correct.
+- Cases: `QuoteDetail amounts the user cannot read`. Six of the seven fail on the previous component.
+
+### Branch regressions found in the merge check
+
+- Four cases in `unit/api/authorizationKernel.test.ts` and `kernel.ceMigratedFlows` T028 failed at `d5653aa4bf` and pass on main. Earlier rounds did not select either file. Quote reads use `createQuoteActionAuthorizer` since `db9c2111e7`; the tests now drive it.
+
+### Test environment notes
+
+- `quoteLifecycleIntegrityMigration` is skipped unless `QUOTE_MIGRATION_TEST_URL` is set.
+- Salesbuildr integration suites need a merged CE+EE directory in `TEST_MIGRATIONS_DIR`. On this VM they also need `inventory`, `reporting`, `tenancy`, `jobs/handlers` and the emulators resolved from source, through a temporary Vitest config, because the prebuilt `dist` folders do not resolve. `unit/integrations/salesbuildr/actions.test.ts` fails the same way on origin/main with those folders.
