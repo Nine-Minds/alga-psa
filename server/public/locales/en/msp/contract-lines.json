@@ -383,7 +383,6 @@
         "roundUpToNearest": "Time entries will be rounded up to the nearest specified minute interval (e.g., 15 minutes). Set to 1 or 0 to disable rounding."
       },
       "userTypeRates": {
-        "addNewRateLabel": "Add new rate",
         "heading": "User type specific rates",
         "options": {
           "administrator": "Administrator",

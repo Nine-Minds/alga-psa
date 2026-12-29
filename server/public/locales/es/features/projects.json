@@ -1001,7 +1001,6 @@
       "reorder_failed": "Error al reordenar los estados",
       "arrange_hint": "Ordene los estados en el orden en que las tareas fluirán a través de ellos.",
       "none_selected": "No hay estados seleccionados",
-      "none_selected_hint": "Haga clic en \"Agregar estado\" para añadir estados al proyecto.",
       "selector_none_selected_hint": "Haga clic en \"Agregar existente\" para seleccionar estados disponibles o en \"Nuevo estado\" para agregar uno.",
       "add_from_library_title": "Agregar estado desde la biblioteca",
       "add_phase_from_library_title": "Agregar estado de fase desde la biblioteca",

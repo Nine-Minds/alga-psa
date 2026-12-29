@@ -727,7 +727,6 @@
     "title": "Klantlocatiemanager",
     "listTitle": "Locaties",
     "addLocation": "Locatie toevoegen",
-    "addNewLocation": "Nieuwe locatie toevoegen",
     "editLocation": "Locatie bewerken",
     "deleteLocation": "Locatie verwijderen",
     "emptyTitle": "Nog geen locaties",
@@ -1432,7 +1431,6 @@
   },
   "contractLines": {
     "title": "Contractregels",
-    "addNewPlan": "Nieuw abonnement toevoegen",
     "plan": "Plan",
     "category": "Categorie",
     "startDate": "Startdatum",

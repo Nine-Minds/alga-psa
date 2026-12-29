@@ -727,7 +727,6 @@
     "title": "Gerente de locais de clientes",
     "listTitle": "Locais",
     "addLocation": "Adicionar local",
-    "addNewLocation": "Adicionar novo local",
     "editLocation": "Editar local",
     "deleteLocation": "Excluir local",
     "emptyTitle": "Ainda não há locais",
@@ -1423,7 +1422,6 @@
   },
   "contractLines": {
     "title": "Linhas de contrato",
-    "addNewPlan": "Adicionar novo plano",
     "plan": "Plano",
     "category": "Categoria",
     "startDate": "Data de início",

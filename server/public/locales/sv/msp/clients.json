@@ -727,7 +727,6 @@
     "title": "Hantera kundplatser",
     "listTitle": "Platser",
     "addLocation": "Lägg till plats",
-    "addNewLocation": "Lägg till ny plats",
     "editLocation": "Redigera plats",
     "deleteLocation": "Radera plats",
     "emptyTitle": "Inga platser ännu",
@@ -1423,7 +1422,6 @@
   },
   "contractLines": {
     "title": "Avtalsrader",
-    "addNewPlan": "Lägg till ny avtalsrad",
     "plan": "Avtalsrad",
     "category": "Kategori",
     "startDate": "Startdatum",

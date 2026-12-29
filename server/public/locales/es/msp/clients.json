@@ -727,7 +727,6 @@
     "title": "Administrador de ubicaciones de clientes",
     "listTitle": "Ubicaciones",
     "addLocation": "Agregar ubicación",
-    "addNewLocation": "Agregar nueva ubicación",
     "editLocation": "Editar ubicación",
     "deleteLocation": "Eliminar ubicación",
     "emptyTitle": "Aún no hay ubicaciones",
@@ -1423,7 +1422,6 @@
   },
   "contractLines": {
     "title": "Líneas de contrato",
-    "addNewPlan": "Agregar nuevo plan",
     "plan": "Plan",
     "category": "Categoría",
     "startDate": "Fecha de inicio",

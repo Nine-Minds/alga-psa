@@ -727,7 +727,6 @@
     "title": "Kundenstandortmanager",
     "listTitle": "Standorte",
     "addLocation": "Standort hinzufügen",
-    "addNewLocation": "Neuen Standort hinzufügen",
     "editLocation": "Standort bearbeiten",
     "deleteLocation": "Standort löschen",
     "emptyTitle": "Noch keine Standorte",
@@ -1432,7 +1431,6 @@
   },
   "contractLines": {
     "title": "Vertragslinien",
-    "addNewPlan": "Neuen Plan hinzufügen",
     "plan": "Plan",
     "category": "Kategorie",
     "startDate": "Startdatum",

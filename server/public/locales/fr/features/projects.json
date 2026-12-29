@@ -1001,7 +1001,6 @@
       "reorder_failed": "Échec du réordonnancement des statuts",
       "arrange_hint": "Organisez les statuts dans l'ordre dans lequel les tâches les traverseront.",
       "none_selected": "Aucun statut sélectionné",
-      "none_selected_hint": "Cliquez sur \"Ajouter un statut\" pour ajouter des statuts à votre projet.",
       "selector_none_selected_hint": "Cliquez sur \"Ajouter un existant\" pour sélectionner un statut disponible, ou sur \"Nouveau statut\" pour en créer un.",
       "add_from_library_title": "Ajouter un statut depuis la bibliothèque",
       "add_phase_from_library_title": "Ajouter un statut de phase depuis la bibliothèque",

@@ -1001,7 +1001,6 @@
       "reorder_failed": "Failed to reorder statuses",
       "arrange_hint": "Arrange statuses in the order tasks will flow through them.",
       "none_selected": "No statuses selected",
-      "none_selected_hint": "Click \"Add status\" to add statuses to your project.",
       "selector_none_selected_hint": "Click \"Add existing\" to select from available statuses, or \"New status\" to add a new status.",
       "add_from_library_title": "Add status from library",
       "add_phase_from_library_title": "Add phase status from library",

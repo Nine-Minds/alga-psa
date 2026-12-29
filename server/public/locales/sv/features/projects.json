@@ -1001,7 +1001,6 @@
       "reorder_failed": "Det gick inte att ändra ordningen på statusarna",
       "arrange_hint": "Ordna statusarna i den ordning uppgifterna ska gå igenom dem.",
       "none_selected": "Inga statusar valda",
-      "none_selected_hint": "Klicka på ”Lägg till status” för att lägga till statusar i projektet.",
       "selector_none_selected_hint": "Klicka på ”Lägg till befintlig” för att välja bland tillgängliga statusar eller på ”Ny status” för att lägga till en ny status.",
       "add_from_library_title": "Lägg till status från bibliotek",
       "add_phase_from_library_title": "Lägg till fasstatus från bibliotek",

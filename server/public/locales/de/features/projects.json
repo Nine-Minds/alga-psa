@@ -1001,7 +1001,6 @@
       "reorder_failed": "Status konnten nicht neu angeordnet werden",
       "arrange_hint": "Ordnen Sie die Status in der Reihenfolge an, in der Aufgaben durch sie fließen sollen.",
       "none_selected": "Keine Status ausgewählt",
-      "none_selected_hint": "Klicken Sie auf \"Status hinzufügen\", um Ihrem Projekt Status hinzuzufügen.",
       "selector_none_selected_hint": "Klicken Sie auf \"Vorhandenen hinzufügen\", um verfügbare Status auszuwählen, oder auf \"Neuer Status\", um einen hinzuzufügen.",
       "add_from_library_title": "Status aus Bibliothek hinzufügen",
       "add_phase_from_library_title": "Phasenstatus aus Bibliothek hinzufügen",

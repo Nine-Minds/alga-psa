@@ -383,7 +383,6 @@
         "roundUpToNearest": "Wpisy czasu będą zaokrąglane w górę do najbliższego określonego przedziału minutowego (np. 15 minut). Ustaw na 1 lub 0, aby wyłączyć zaokrąglanie."
       },
       "userTypeRates": {
-        "addNewRateLabel": "Dodaj nową stawkę",
         "heading": "Stawki specyficzne dla typu użytkownika",
         "options": {
           "administrator": "Administrator",

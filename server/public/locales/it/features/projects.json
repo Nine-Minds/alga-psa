@@ -1001,7 +1001,6 @@
       "reorder_failed": "Impossibile riordinare gli stati",
       "arrange_hint": "Organizza gli stati nell'ordine in cui le attività li attraverseranno.",
       "none_selected": "Nessuno stato selezionato",
-      "none_selected_hint": "Fai clic su \"Aggiungi stato\" per aggiungere stati al progetto.",
       "selector_none_selected_hint": "Fai clic su \"Aggiungi esistente\" per selezionare stati disponibili o su \"Nuovo stato\" per aggiungerne uno.",
       "add_from_library_title": "Aggiungi stato dalla libreria",
       "add_phase_from_library_title": "Aggiungi stato fase dalla libreria",

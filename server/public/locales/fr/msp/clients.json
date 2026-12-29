@@ -727,7 +727,6 @@
     "title": "Gestionnaire des emplacements clients",
     "listTitle": "Emplacements",
     "addLocation": "Ajouter un emplacement",
-    "addNewLocation": "Ajouter un nouvel emplacement",
     "editLocation": "Modifier l'emplacement",
     "deleteLocation": "Supprimer l'emplacement",
     "emptyTitle": "Aucun emplacement pour l'instant",
@@ -1423,7 +1422,6 @@
   },
   "contractLines": {
     "title": "Lignes de contrat",
-    "addNewPlan": "Ajouter un nouveau forfait",
     "plan": "Forfait",
     "category": "Catégorie",
     "startDate": "Date de début",

@@ -1001,7 +1001,6 @@
       "reorder_failed": "Die volgorde van die statusse kon nie verander word nie.",
       "arrange_hint": "Rangskik die statusse in die volgorde waarin take van een status na die volgende beweeg.",
       "none_selected": "Geen statusse gekies nie",
-      "none_selected_hint": "Klik op “Voeg status by” om statusse by u projek te voeg.",
       "selector_none_selected_hint": "Klik op “Voeg bestaande status by” om uit die beskikbare statusse te kies of op “Nuwe status” om ’n nuwe status by te voeg.",
       "add_from_library_title": "Voeg status uit biblioteek by",
       "add_phase_from_library_title": "Voeg fasestatus uit biblioteek by",

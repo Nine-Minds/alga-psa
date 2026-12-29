@@ -383,7 +383,6 @@
         "roundUpToNearest": "Las entradas de tiempo se redondearán al intervalo de minutos especificado más cercano (por ejemplo, 15 minutos). Establezca en 1 o 0 para desactivar el redondeo."
       },
       "userTypeRates": {
-        "addNewRateLabel": "Agregar nueva tarifa",
         "heading": "Tarifas específicas por tipo de usuario",
         "options": {
           "administrator": "Administrador",

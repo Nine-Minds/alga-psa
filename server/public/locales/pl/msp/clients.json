@@ -785,7 +785,6 @@
     "title": "Menedżer lokalizacji klientów",
     "listTitle": "Lokalizacje",
     "addLocation": "Dodaj lokalizację",
-    "addNewLocation": "Dodaj nową lokalizację",
     "editLocation": "Edytuj lokalizację",
     "deleteLocation": "Usuń lokalizację",
     "emptyTitle": "Nie ma jeszcze lokalizacji",
@@ -1483,7 +1482,6 @@
   },
   "contractLines": {
     "title": "Pozycje umowy",
-    "addNewPlan": "Dodaj nowy plan",
     "plan": "Plan usługi",
     "category": "Kategoria",
     "startDate": "Data rozpoczęcia",

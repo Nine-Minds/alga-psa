@@ -727,7 +727,6 @@
     "title": "Bestuur kliëntliggings",
     "listTitle": "Liggings",
     "addLocation": "Voeg ligging by",
-    "addNewLocation": "Voeg nuwe ligging by",
     "editLocation": "Wysig ligging",
     "deleteLocation": "Skrap ligging",
     "emptyTitle": "Nog geen liggings nie",
@@ -1432,7 +1431,6 @@
   },
   "contractLines": {
     "title": "Kontrakreëls",
-    "addNewPlan": "Voeg nuwe plan by",
     "plan": "Plan",
     "category": "Kategorie",
     "startDate": "Begindatum",

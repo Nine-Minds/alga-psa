@@ -1001,7 +1001,6 @@
       "reorder_failed": "Kon statussen niet herordenen",
       "arrange_hint": "Zet statussen in de volgorde waarin taken er doorheen lopen.",
       "none_selected": "Geen statussen geselecteerd",
-      "none_selected_hint": "Klik op \"Status toevoegen\" om statussen aan uw project toe te voegen.",
       "selector_none_selected_hint": "Klik op \"Bestaande toevoegen\" om uit de beschikbare statussen te selecteren, of op \"Nieuwe status\" om een ​​nieuwe status toe te voegen.",
       "add_from_library_title": "Status toevoegen vanuit bibliotheek",
       "add_phase_from_library_title": "Fasestatus toevoegen vanuit bibliotheek",

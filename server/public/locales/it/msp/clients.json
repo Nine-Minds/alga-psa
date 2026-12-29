@@ -727,7 +727,6 @@
     "title": "Responsabile delle sedi dei clienti",
     "listTitle": "Posizioni",
     "addLocation": "Aggiungi posizione",
-    "addNewLocation": "Aggiungi nuova posizione",
     "editLocation": "Modifica posizione",
     "deleteLocation": "Elimina posizione",
     "emptyTitle": "Nessuna posizione ancora",
@@ -1423,7 +1422,6 @@
   },
   "contractLines": {
     "title": "Righe contratto",
-    "addNewPlan": "Aggiungi nuovo piano",
     "plan": "Piano",
     "category": "Categoria",
     "startDate": "Data di inizio",

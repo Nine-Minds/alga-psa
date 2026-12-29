@@ -383,7 +383,6 @@
         "roundUpToNearest": "As entradas de tempo serão arredondadas para o intervalo de minutos especificado mais próximo (por exemplo, 15 minutos). Defina como 1 ou 0 para desativar o arredondamento."
       },
       "userTypeRates": {
-        "addNewRateLabel": "Adicionar nova taxa",
         "heading": "Taxas específicas de tipo de usuário",
         "options": {
           "administrator": "Administrador",

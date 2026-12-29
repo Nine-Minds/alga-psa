@@ -727,7 +727,6 @@
     "title": "Client locations manager",
     "listTitle": "Locations",
     "addLocation": "Add location",
-    "addNewLocation": "Add new location",
     "editLocation": "Edit location",
     "deleteLocation": "Delete location",
     "emptyTitle": "No locations yet",
@@ -1432,7 +1431,6 @@
   },
   "contractLines": {
     "title": "Contract lines",
-    "addNewPlan": "Add new plan",
     "plan": "Plan",
     "category": "Category",
     "startDate": "Start date",

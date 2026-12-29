@@ -383,7 +383,6 @@
         "roundUpToNearest": "Zeiteinträge werden auf das nächste angegebene Minutenintervall (z. B. 15 Minuten) aufgerundet. Legen Sie den Wert 1 oder 0 fest, um die Rundung zu deaktivieren."
       },
       "userTypeRates": {
-        "addNewRateLabel": "Neuen Tarif hinzufügen",
         "heading": "Benutzertypspezifische Tarife",
         "options": {
           "administrator": "Administrator",

@@ -383,7 +383,6 @@
         "roundUpToNearest": "Tijdinvoer wordt naar boven afgerond op het dichtstbijzijnde gespecificeerde minuutinterval (bijvoorbeeld 15 minuten). Stel in op 1 of 0 om afronding uit te schakelen."
       },
       "userTypeRates": {
-        "addNewRateLabel": "Nieuw tarief toevoegen",
         "heading": "Gebruikerstypespecifieke tarieven",
         "options": {
           "administrator": "Beheerder",

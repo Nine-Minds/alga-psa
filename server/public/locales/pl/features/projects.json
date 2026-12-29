@@ -1001,7 +1001,6 @@
       "reorder_failed": "Nie udało się zmienić kolejności statusów",
       "arrange_hint": "Ułóż statusy w kolejności, w jakiej zadania będą przez nie przechodzić.",
       "none_selected": "Nie wybrano żadnych statusów",
-      "none_selected_hint": "Kliknij „Dodaj status”, aby dodać statusy do swojego projektu.",
       "selector_none_selected_hint": "Kliknij „Dodaj istniejący”, aby wybrać jeden z dostępnych statusów, lub „Nowy status”, aby dodać nowy status.",
       "add_from_library_title": "Dodaj status z biblioteki",
       "add_phase_from_library_title": "Dodaj stan fazy z biblioteki",
