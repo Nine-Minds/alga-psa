@@ -340,7 +340,7 @@ Draft line of 10000 minor units. Client A and its site are US-NY (10%), client B
 
 - `orderedQuoteImportService`: main's `optionPermissions` also serves `orderedQuotePermissions`, so the `billing:read` requirement for `draft_contract` and `sales_order` moved into it. `authorizeQuote` still runs before each step; the steps take main's `mapping.metadata` signatures.
 - `opportunityActions`: main's `createOpportunityInTransaction` plus this branch's `changeQuoteOpportunity`.
-- The quote migrations are now `20261229090000_require_one_live_quote_access_link` and `20261229090100_add_quote_decision_snapshots` (the old stamps collided with main's conversation migrations). The card database's two `knex_migrations` rows (ids 1629, 1630) were renamed to match.
+- The quote migrations are now `20261229000000_require_one_live_quote_access_link` and `20261229000100_add_quote_decision_snapshots` (the old stamps collided with main's conversation migrations; a first choice of 09:00 was later than the CI clock, which the ESLint migration rule rejects). The card database's two `knex_migrations` rows (ids 1629, 1630) were renamed to match.
 - Salesbuildr `applyInbound` needs no change. A `forbidden` refusal, also one after acceptance committed, parks the order as `attention/forbidden`; a retry continues the saved import. `QuoteAuthorizationRulesUnavailableError` marks the order `failed/internal`, which the next sync offers again.
 - Generated OpenAPI, registry and pseudo-locale files regenerate with no difference. Quote create and update do not offer `opportunity_id`.
 

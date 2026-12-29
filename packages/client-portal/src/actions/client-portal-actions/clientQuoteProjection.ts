@@ -1,4 +1,5 @@
 import type { IQuote, IQuoteItem, QuoteViewModel } from '@alga-psa/types';
+// eslint-disable-next-line custom-rules/no-feature-to-feature-imports -- Type only: the portal serves the signed quote view that billing builds.
 import type { PublicQuoteView } from '@alga-psa/billing/services';
 
 /**

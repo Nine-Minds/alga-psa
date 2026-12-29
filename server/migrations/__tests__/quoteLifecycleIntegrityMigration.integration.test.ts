@@ -4,8 +4,8 @@ import { randomUUID } from 'node:crypto';
 import { knex } from 'knex';
 
 const require = createRequire(import.meta.url);
-const linkMigration = require('../20261229090000_require_one_live_quote_access_link.cjs');
-const snapshotMigration = require('../20261229090100_add_quote_decision_snapshots.cjs');
+const linkMigration = require('../20261229000000_require_one_live_quote_access_link.cjs');
+const snapshotMigration = require('../20261229000100_add_quote_decision_snapshots.cjs');
 
 // Run against a disposable Postgres or Citus database. The random schema contains only
 // the tables under test and keeps these migrations away from existing application rows.
