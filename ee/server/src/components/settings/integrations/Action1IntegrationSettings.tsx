@@ -152,7 +152,7 @@ export default function Action1IntegrationSettings({ onConnectionChange }: { onC
     },
     {
       title: t('integrations.rmm.action1.clientColumn', { defaultValue: 'Alga client' }),
-      dataIndex: 'client_id', minWidth: '250px', sortable: false,
+      dataIndex: 'client_id', keep: 1, minWidth: '250px', sortable: false,
       render: (_value, mapping) => <ClientPicker id={`action1-client-${mapping.mapping_id}`} searchClients={searchClientsForPicker}
         selectedClientId={mapping.client_id} disabled={busy} fitContent triggerVariant="outline" triggerSize="sm" className="w-full"
         placeholder={t('integrations.rmm.action1.selectClient', { defaultValue: 'Select client' })}
@@ -164,7 +164,7 @@ export default function Action1IntegrationSettings({ onConnectionChange }: { onC
     },
     {
       title: t('integrations.rmm.action1.userColumn', { defaultValue: 'Match user to contact' }),
-      dataIndex: 'contact_assignment_mode', minWidth: '130px', sortable: false,
+      dataIndex: 'contact_assignment_mode', keep: 2, minWidth: '130px', sortable: false,
       render: (_value, mapping) => <Switch id={`action1-user-${mapping.mapping_id}`}
         checked={mapping.contact_assignment_mode === 'auto'} disabled={busy || !mapping.client_id}
         onCheckedChange={checked => void saveMapping(mapping, mapping.client_id, checked)}
@@ -172,7 +172,7 @@ export default function Action1IntegrationSettings({ onConnectionChange }: { onC
     },
     {
       title: t('integrations.rmm.action1.lastSync', { defaultValue: 'Last sync' }),
-      dataIndex: 'last_synced_at', minWidth: '150px',
+      dataIndex: 'last_synced_at', keep: 3, minWidth: '150px',
       render: value => value ? new Date(String(value)).toLocaleString() : t('integrations.rmm.action1.never', { defaultValue: 'Never' }),
     },
   ];

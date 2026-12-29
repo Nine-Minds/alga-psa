@@ -293,15 +293,18 @@ const FixedContractLinePresetServicesList: React.FC<FixedContractLinePresetServi
     {
       title: t('presetServices.table.category', { defaultValue: 'Category' }),
       dataIndex: 'service_type_name',
+      keep: 4,
     },
     {
       title: t('presetServices.table.billingMethod', { defaultValue: 'Billing method' }),
       dataIndex: 'billing_method',
+      keep: 5,
       render: (value) => getBillingMethodLabel(value),
     },
     {
       title: t('presetServices.table.quantity', { defaultValue: 'Quantity' }),
       dataIndex: 'quantity',
+      keep: 1,
       render: (value, record) => (
         <Input
           id={`preset-service-quantity-${record.service_id}`}
@@ -324,6 +327,7 @@ const FixedContractLinePresetServicesList: React.FC<FixedContractLinePresetServi
     {
       title: t('presetServices.table.pricing', { defaultValue: 'Pricing' }),
       dataIndex: 'pricing_basis',
+      keep: 3,
       render: (_value, record) => (
         <div className="space-y-2 min-w-[12rem]" onClick={(e) => e.stopPropagation()}>
           {record.item_kind === 'product' ? (
@@ -375,11 +379,13 @@ const FixedContractLinePresetServicesList: React.FC<FixedContractLinePresetServi
         </Tooltip>
       ),
       dataIndex: 'default_rate',
+      keep: 2,
       render: (value) => value != null ? money(Number(value)) : t('common.notAvailable', { defaultValue: 'N/A' }),
     },
     {
       title: t('presetServices.table.actions', { defaultValue: 'Actions' }),
       dataIndex: 'service_id',
+      keep: 'always',
       render: (value) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>

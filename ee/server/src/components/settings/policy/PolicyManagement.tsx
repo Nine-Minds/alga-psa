@@ -966,6 +966,7 @@ export default function PolicyManagement() {
     {
       title: t('policyManagement.library.columns.status'),
       dataIndex: 'status',
+      keep: 1,
       width: '12%',
       minWidth: '100px',
       render: (_, entry) => {
@@ -982,6 +983,7 @@ export default function PolicyManagement() {
     {
       title: t('policyManagement.library.columns.type'),
       dataIndex: 'isSystem',
+      keep: 4,
       width: '12%',
       minWidth: '110px',
       render: (_, entry) => (
@@ -993,12 +995,14 @@ export default function PolicyManagement() {
     {
       title: t('policyManagement.library.columns.assignments'),
       dataIndex: 'assignmentCount',
+      keep: 2,
       width: '12%',
       minWidth: '120px',
     },
     {
       title: t('policyManagement.library.columns.updated'),
       dataIndex: 'updatedAt',
+      keep: 3,
       width: '20%',
       minWidth: '150px',
       render: (value) => formatDate(value as string),
@@ -1006,6 +1010,7 @@ export default function PolicyManagement() {
     {
       title: t('policyManagement.library.columns.actions'),
       dataIndex: 'bundleId',
+      keep: 'always',
       width: '8%',
       minWidth: '80px',
       headerClassName: 'text-right',

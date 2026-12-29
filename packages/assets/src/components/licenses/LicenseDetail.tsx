@@ -133,6 +133,7 @@ export function LicenseDetail({ licenseId }: { licenseId: string }) {
     {
       title: t('licenses.seatTable.checkedOut', { defaultValue: 'Checked out' }),
       dataIndex: 'checked_out_at',
+      keep: 2,
       render: (_v: unknown, seat: SoftwareLicenseSeat) => (
         <div className="text-sm">
           <div>{formatInstant(seat.checked_out_at) ?? '—'}</div>
@@ -145,11 +146,13 @@ export function LicenseDetail({ licenseId }: { licenseId: string }) {
     {
       title: t('licenses.seatTable.expectedCheckin', { defaultValue: 'Expected check-in' }),
       dataIndex: 'expected_checkin_at',
+      keep: 1,
       render: (_v: unknown, seat: SoftwareLicenseSeat) => formatLicenseDate(seat.expected_checkin_at) ?? '—',
     },
     {
       title: t('licenses.seatTable.note', { defaultValue: 'Note' }),
       dataIndex: 'checkout_note',
+      keep: 3,
       render: (_v: unknown, seat: SoftwareLicenseSeat) => seat.checkout_note || '—',
     },
   ];
@@ -157,6 +160,7 @@ export function LicenseDetail({ licenseId }: { licenseId: string }) {
     columns.push({
       title: t('licenses.seatTable.actions', { defaultValue: 'Actions' }),
       dataIndex: 'checkout_id',
+      keep: 'always',
       headerClassName: 'text-right',
       render: (_v: unknown, seat: SoftwareLicenseSeat) => (
         <div className="flex justify-end">

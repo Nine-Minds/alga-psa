@@ -685,6 +685,7 @@ export function TicketActivityTimeline({ ticketId, refreshKey = 0 }: TicketActiv
       {
         title: tTickets('activityTimeline.columns.when', { defaultValue: 'When' }),
         dataIndex: 'occurredAt',
+        keep: 1,
         ...ACTIVITY_TIMELINE_COLUMN_SIZES.when,
         render: (value: unknown) => (
           <time
@@ -699,6 +700,7 @@ export function TicketActivityTimeline({ ticketId, refreshKey = 0 }: TicketActiv
       {
         title: tTickets('activityTimeline.columns.event', { defaultValue: 'Event' }),
         dataIndex: 'title',
+        keep: 'always',
         ...ACTIVITY_TIMELINE_COLUMN_SIZES.event,
         render: (_value: unknown, record: FormattedEntry) => (
           <div className="flex items-start gap-2">
@@ -724,6 +726,7 @@ export function TicketActivityTimeline({ ticketId, refreshKey = 0 }: TicketActiv
       {
         title: tTickets('activityTimeline.columns.source', { defaultValue: 'Source' }),
         dataIndex: 'source',
+        keep: 3,
         ...ACTIVITY_TIMELINE_COLUMN_SIZES.source,
         render: (value: unknown) => {
           const badge = sourceBadge(String(value ?? ''), tTickets);
@@ -739,6 +742,7 @@ export function TicketActivityTimeline({ ticketId, refreshKey = 0 }: TicketActiv
       {
         title: tTickets('activityTimeline.columns.actor', { defaultValue: 'Actor' }),
         dataIndex: 'actor',
+        keep: 2,
         ...ACTIVITY_TIMELINE_COLUMN_SIZES.actor,
         render: (value: unknown, record: FormattedEntry) => (
           <span className="inline-flex items-center gap-1 text-xs text-[rgb(var(--color-text-700))]">
@@ -751,6 +755,7 @@ export function TicketActivityTimeline({ ticketId, refreshKey = 0 }: TicketActiv
       {
         title: '',
         dataIndex: 'key',
+        keep: 'always',
         ...ACTIVITY_TIMELINE_COLUMN_SIZES.details,
         render: (_value: unknown, record: FormattedEntry) => {
           if (!record.rawActivity) return null;

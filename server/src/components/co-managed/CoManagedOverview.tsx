@@ -86,16 +86,16 @@ export default function CoManagedOverview({ initialClientId, purchasePool, archi
           className="font-semibold text-[rgb(var(--color-primary-700))] hover:underline" href={hrefFor(row)}>
           {row.clientName ?? t('coManaged.overview.unnamed', { defaultValue: 'Client' })}</Link>
         : <span className="font-semibold">{row.clientName ?? t('coManaged.overview.unnamed', { defaultValue: 'Client' })}</span> },
-    { title: t('coManaged.overview.workspace', { defaultValue: 'Workspace' }), dataIndex: 'workspaceName', sortable: false,
+    { title: t('coManaged.overview.workspace', { defaultValue: 'Workspace' }), dataIndex: 'workspaceName', keep: 3, sortable: false,
       render: (value) => value ?? '—' },
-    { title: t('coManaged.overview.status', { defaultValue: 'Status' }), dataIndex: 'state', sortable: false,
+    { title: t('coManaged.overview.status', { defaultValue: 'Status' }), dataIndex: 'state', keep: 1, sortable: false,
       render: (_value, row) => <div>
         <span>{t(`coManaged.provisioning.states.${row.state}`, { defaultValue: row.state })}</span>
         {row.invitationExpired && <p className="text-muted-foreground">{t('coManaged.provisioning.invitationExpired')}</p>}
         {row.deliveryFailed && <p className="text-muted-foreground">{t('coManaged.provisioning.deliveryFailed')}</p>}
         {row.cleanupFailed && <p className="text-muted-foreground">{t('coManaged.provisioning.cleanupFailed')}</p>}
       </div> },
-    { title: t('coManaged.overview.seats', { defaultValue: 'Seats' }), dataIndex: 'seats', sortable: false,
+    { title: t('coManaged.overview.seats', { defaultValue: 'Seats' }), dataIndex: 'seats', keep: 2, sortable: false,
       render: (_value, row) => row.ended || row.state === 'cancelled'
         ? t('coManaged.client.seatsReleased', { defaultValue: 'Seats released' })
         : row.usedSeats != null

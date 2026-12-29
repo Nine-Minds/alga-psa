@@ -118,10 +118,12 @@ export default function AllowedDownloadHostsCard() {
     {
       title: t('mcpServer.downloadHosts.table.used', { defaultValue: 'Used for' }),
       dataIndex: 'label',
+      keep: 1,
     },
     {
       title: t('mcpServer.downloadHosts.table.allowed', { defaultValue: 'Allowed' }),
       dataIndex: 'enabled',
+      keep: 'always',
       render: (_v, r) => (
         <Switch
           id={`download-host-builtin-${r.pattern}`}
@@ -144,16 +146,19 @@ export default function AllowedDownloadHostsCard() {
     {
       title: t('mcpServer.downloadHosts.table.note', { defaultValue: 'Note' }),
       dataIndex: 'note',
+      keep: 1,
       render: (_v, r) => r.note ?? '',
     },
     {
       title: t('mcpServer.downloadHosts.table.addedBy', { defaultValue: 'Added by' }),
       dataIndex: 'addedBy',
+      keep: 3,
       render: (_v, r) => r.addedBy ?? '',
     },
     {
       title: t('mcpServer.downloadHosts.table.addedOn', { defaultValue: 'Added on' }),
       dataIndex: 'addedAt',
+      keep: 2,
       render: (_v, r) => new Date(r.addedAt).toLocaleDateString(),
     },
     ...(canManage
@@ -161,6 +166,7 @@ export default function AllowedDownloadHostsCard() {
           {
             title: '',
             dataIndex: 'entryId',
+            keep: 'always',
             render: (_v: unknown, r: CustomHostView) => (
               <Button
                 id={`download-host-remove-${r.hostPattern}`}

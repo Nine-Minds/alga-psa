@@ -101,12 +101,14 @@ export function RecurringHistorySection({ definitionId, clients, timeZone, refre
     {
       title: t('recurring.history.columns.client', 'Client'),
       dataIndex: 'client_name',
+      keep: 1,
       sortable: false,
       render: (value) => value ?? '—',
     },
     {
       title: t('recurring.history.columns.status', 'Status'),
       dataIndex: 'status',
+      keep: 2,
       sortable: false,
       render: (value: RecurringOccurrenceListItem['status']) => (
         <Badge variant={STATUS_BADGE[value]}>{t(`recurring.history.status.${value}`, value)}</Badge>
@@ -115,6 +117,7 @@ export function RecurringHistorySection({ definitionId, clients, timeZone, refre
     {
       title: t('recurring.history.columns.ticket', 'Ticket'),
       dataIndex: 'ticket_id',
+      keep: 3,
       sortable: false,
       render: (_value, row) => (row.ticket_id ? (
         <Link
@@ -130,6 +133,7 @@ export function RecurringHistorySection({ definitionId, clients, timeZone, refre
     {
       title: t('recurring.history.columns.reason', 'Reason'),
       dataIndex: 'reason',
+      keep: 4,
       sortable: false,
       render: (value) => describeOccurrenceReason(value, t) || '—',
     },

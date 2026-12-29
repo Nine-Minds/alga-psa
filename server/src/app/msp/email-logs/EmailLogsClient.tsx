@@ -126,11 +126,13 @@ export default function EmailLogsClient({ title, initialMetrics, initialLogs }: 
       {
         title: t('emailLogs.table.ticket'),
         dataIndex: 'ticket_number',
+        keep: 4,
         render: (value) => String(value || '—'),
       },
       {
         title: t('emailLogs.table.recipient'),
         dataIndex: 'to_addresses',
+        keep: 1,
         render: (value) => {
           const list = parseEmailList(value);
           return list[0] || '—';
@@ -139,11 +141,13 @@ export default function EmailLogsClient({ title, initialMetrics, initialLogs }: 
       {
         title: t('emailLogs.table.subject'),
         dataIndex: 'subject',
+        keep: 3,
         render: (value) => String(value || '—'),
       },
       {
         title: t('emailLogs.table.status'),
         dataIndex: 'status',
+        keep: 2,
         render: (value) => {
           const v = String(value || '').toLowerCase();
           const isFailed = v === 'failed';

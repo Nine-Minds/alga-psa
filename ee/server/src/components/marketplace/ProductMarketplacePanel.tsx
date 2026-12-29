@@ -438,11 +438,13 @@ export default function ProductMarketplacePanel({
       {
         title: t('marketplace.product.offers.vendor', { defaultValue: 'Vendor' }),
         dataIndex: 'vendorName',
+        keep: 3,
         render: (val: string | null) => val || '—',
       },
       {
         title: t('marketplace.product.offers.offer', { defaultValue: 'Offer / SKU' }),
         dataIndex: 'offerName',
+        keep: 'always',
         render: (_: unknown, row) => (
           <div>
             <div className="font-medium text-[rgb(var(--color-text-900))]">{row.offerName}</div>
@@ -457,12 +459,14 @@ export default function ProductMarketplacePanel({
       {
         title: t('marketplace.product.offers.term', { defaultValue: 'Term' }),
         dataIndex: 'commitmentTerm',
+        keep: 2,
         render: (_: unknown, row) =>
           [row.commitmentTerm, row.billingTerm].filter(Boolean).join(' / ') || '—',
       },
       {
         title: t('marketplace.product.offers.effectiveCost', { defaultValue: 'Effective wholesale cost' }),
         dataIndex: 'effectiveUnitCost',
+        keep: 1,
         render: (_: unknown, row) => (
           <div className="space-y-1">
             {row.effectiveCostStatus === 'resolved' ? (
@@ -509,6 +513,7 @@ export default function ProductMarketplacePanel({
       {
         title: t('marketplace.product.offers.authorityPolicy', { defaultValue: 'Source of authority' }),
         dataIndex: 'costAuthorityPolicy',
+        keep: 4,
         sortable: false,
         render: (_: unknown, row) => (
           <CustomSelect
@@ -529,6 +534,7 @@ export default function ProductMarketplacePanel({
       {
         title: '',
         dataIndex: 'offerKey',
+        keep: 'always',
         id: 'offer-actions',
         sortable: false,
         render: (_: unknown, row) => (

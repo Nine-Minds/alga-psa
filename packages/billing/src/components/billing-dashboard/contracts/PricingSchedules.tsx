@@ -194,6 +194,7 @@ const PricingSchedules: React.FC<PricingSchedulesProps> = ({ contractId, currenc
     {
       title: t('pricingSchedules.list.columns.endDate', { defaultValue: 'End date' }),
       dataIndex: 'end_date',
+      keep: 3,
       render: (value) => value
         ? toPlainDate(value as string).toLocaleString(locale)
         : t('pricingSchedules.list.values.ongoing', { defaultValue: 'Ongoing' })
@@ -201,11 +202,13 @@ const PricingSchedules: React.FC<PricingSchedulesProps> = ({ contractId, currenc
     {
       title: t('pricingSchedules.list.columns.appliesTo', { defaultValue: 'Applies to' }),
       dataIndex: 'contract_line_id',
+      keep: 2,
       render: (_value, record) => renderTimelineScope(record)
     },
     {
       title: t('pricingSchedules.list.columns.customRate', { defaultValue: 'Custom rate' }),
       dataIndex: 'custom_rate',
+      keep: 1,
       render: (value) => value !== undefined && value !== null
         ? formatCustomRate(value as number)
         : (
@@ -217,11 +220,13 @@ const PricingSchedules: React.FC<PricingSchedulesProps> = ({ contractId, currenc
     {
       title: t('pricingSchedules.list.columns.notes', { defaultValue: 'Notes' }),
       dataIndex: 'notes',
+      keep: 4,
       render: (value) => value || <span className="text-muted-foreground">{t('common.notAvailable', { defaultValue: '-' })}</span>
     },
     {
       title: t('pricingSchedules.list.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'schedule_id',
+      keep: 'always',
       render: (value, record) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>

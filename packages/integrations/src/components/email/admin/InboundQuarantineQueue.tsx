@@ -132,11 +132,12 @@ export function InboundQuarantineQueue() {
 
   // The minimum widths keep all eight columns on screen in a 1440 px window.
   const columns = useMemo((): ColumnDefinition<InboundQuarantineRow>[] => [
-    { title: t('quarantine.columns.mailbox', { defaultValue: 'Mailbox' }), dataIndex: 'mailbox', sortable: false, width: '180px', minWidth: '130px' },
-    { title: t('quarantine.columns.sender', { defaultValue: 'Sender' }), dataIndex: 'sender', sortable: false, width: '190px', minWidth: '140px' },
+    { title: t('quarantine.columns.mailbox', { defaultValue: 'Mailbox' }), dataIndex: 'mailbox', keep: 5, sortable: false, width: '180px', minWidth: '130px' },
+    { title: t('quarantine.columns.sender', { defaultValue: 'Sender' }), dataIndex: 'sender', keep: 1, sortable: false, width: '190px', minWidth: '140px' },
     {
       title: t('quarantine.columns.subject', { defaultValue: 'Subject' }),
       dataIndex: 'subject',
+      keep: 'always',
       sortable: false,
       width: '220px',
       minWidth: '150px',
@@ -145,6 +146,7 @@ export function InboundQuarantineQueue() {
     {
       title: t('quarantine.columns.reason', { defaultValue: 'Reason' }),
       dataIndex: 'reason',
+      keep: 2,
       sortable: false,
       width: '220px',
       minWidth: '150px',
@@ -153,6 +155,7 @@ export function InboundQuarantineQueue() {
     {
       title: t('quarantine.columns.ticket', { defaultValue: 'Ticket' }),
       dataIndex: 'ticketNumber',
+      keep: 6,
       sortable: false,
       width: '100px',
       minWidth: '90px',
@@ -163,6 +166,7 @@ export function InboundQuarantineQueue() {
     {
       title: t('quarantine.columns.received', { defaultValue: 'Received' }),
       dataIndex: 'receivedAt',
+      keep: 3,
       sortable: false,
       width: '180px',
       minWidth: '175px',
@@ -171,6 +175,7 @@ export function InboundQuarantineQueue() {
     {
       title: t('quarantine.columns.status', { defaultValue: 'Status' }),
       dataIndex: 'status',
+      keep: 4,
       sortable: false,
       width: '110px',
       minWidth: '100px',
@@ -181,6 +186,7 @@ export function InboundQuarantineQueue() {
     {
       title: t('quarantine.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'id',
+      keep: 'always',
       sortable: false,
       width: '130px',
       minWidth: '120px',

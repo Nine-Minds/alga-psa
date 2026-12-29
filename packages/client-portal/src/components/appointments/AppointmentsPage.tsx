@@ -191,6 +191,7 @@ export default function AppointmentsPage() {
     {
       title: t('table.dateTime'),
       dataIndex: 'requested_date',
+      keep: 1,
       width: '20%',
       render: (value: unknown, record: AppointmentRequest) => {
         const dt = toBrowserDate(value, record.requested_time, record.requester_timezone);
@@ -218,12 +219,14 @@ export default function AppointmentsPage() {
     {
       title: t('table.status'),
       dataIndex: 'status',
+      keep: 2,
       width: '15%',
       render: (value: AppointmentRequest['status']) => getStatusBadge(value)
     },
     {
       title: t('table.technician'),
       dataIndex: 'preferred_assigned_user_name',
+      keep: 3,
       width: '20%',
       render: (value: string) => (
         <div className="text-sm">
@@ -234,6 +237,7 @@ export default function AppointmentsPage() {
     {
       title: t('table.actions'),
       dataIndex: 'appointment_request_id',
+      keep: 'always',
       width: '10%',
       render: (value: string, record: AppointmentRequest) => (
         <DropdownMenu>

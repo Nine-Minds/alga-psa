@@ -351,6 +351,7 @@ export default function SsoBulkAssignmentForm({ providerOptions }: SsoBulkAssign
         />
       ),
       dataIndex: "checkbox",
+      keep: 'always',
       width: "5%",
       minWidth: "48px",
       sortable: false,
@@ -379,6 +380,7 @@ export default function SsoBulkAssignmentForm({ providerOptions }: SsoBulkAssign
     {
       title: t("ssoBulk.form.table.email"),
       dataIndex: "email",
+      keep: 'always',
       width: "30%",
       minWidth: "200px",
       render: (email: string | null, record: SsoAssignableUser) => (
@@ -391,6 +393,7 @@ export default function SsoBulkAssignmentForm({ providerOptions }: SsoBulkAssign
     {
       title: t("ssoBulk.form.table.name"),
       dataIndex: "displayName",
+      keep: 2,
       width: "20%",
       minWidth: "120px",
       render: (displayName: string | null) => displayName || "—",
@@ -398,6 +401,7 @@ export default function SsoBulkAssignmentForm({ providerOptions }: SsoBulkAssign
     {
       title: t("ssoBulk.form.table.status"),
       dataIndex: "inactive",
+      keep: 3,
       width: "12%",
       minWidth: "96px",
       render: (inactive: boolean) => (
@@ -413,6 +417,7 @@ export default function SsoBulkAssignmentForm({ providerOptions }: SsoBulkAssign
     {
       title: t("ssoBulk.form.table.linkedProviders"),
       dataIndex: "linkedProviders",
+      keep: 1,
       width: "18%",
       minWidth: "130px",
       sortable: false,
@@ -434,6 +439,7 @@ export default function SsoBulkAssignmentForm({ providerOptions }: SsoBulkAssign
     {
       title: t("ssoBulk.form.table.lastLogin"),
       dataIndex: "lastLoginAt",
+      keep: 4,
       width: "15%",
       minWidth: "120px",
       render: (lastLoginAt: string | null) => formatDate(lastLoginAt),

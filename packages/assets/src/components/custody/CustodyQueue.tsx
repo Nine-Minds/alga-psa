@@ -135,10 +135,11 @@ export function CustodyQueue() {
           </div>
         ),
       },
-      { title: t('custody.queue.columns.client', { defaultValue: 'Client' }), dataIndex: 'client_name', render: (v: unknown) => (v as string) || '-' },
+      { title: t('custody.queue.columns.client', { defaultValue: 'Client' }), dataIndex: 'client_name', keep: 2, render: (v: unknown) => (v as string) || '-' },
       {
         title: t('custody.queue.columns.location', { defaultValue: 'Location' }),
         dataIndex: 'location_name',
+        keep: 7,
         render: (_v: unknown, row: ICustodyQueueRow) =>
           row.state === 'with_vendor' ? (
             withVendor
@@ -151,16 +152,19 @@ export function CustodyQueue() {
       {
         title: t('custody.queue.columns.holder', { defaultValue: 'Holder' }),
         dataIndex: 'holder_name',
+        keep: 3,
         render: (_v: unknown, row: ICustodyQueueRow) => (row.state === 'with_vendor' ? '-' : row.holder_name || '-'),
       },
       {
         title: t('custody.queue.columns.purpose', { defaultValue: 'Purpose' }),
         dataIndex: 'purpose',
+        keep: 8,
         render: (v: unknown) => purposes.find((p) => p.value === v)?.label ?? String(v ?? ''),
       },
       {
         title: t('custody.queue.columns.nextAction', { defaultValue: 'Next action' }),
         dataIndex: 'next_action_party',
+        keep: 1,
         render: (_v: unknown, row: ICustodyQueueRow) => (
           <div className="min-w-0">
             <div>{parties[row.next_action_party]}</div>
@@ -171,6 +175,7 @@ export function CustodyQueue() {
       {
         title: t('custody.queue.columns.followUp', { defaultValue: 'Follow up' }),
         dataIndex: 'follow_up_on',
+        keep: 4,
         render: (_v: unknown, row: ICustodyQueueRow) =>
           row.follow_up_on ? (
             <span className={isFollowUpOverdue(row.follow_up_on, today) ? 'text-red-600 dark:text-red-400' : undefined}>
@@ -180,10 +185,11 @@ export function CustodyQueue() {
             '-'
           ),
       },
-      { title: t('custody.queue.columns.daysHeld', { defaultValue: 'Days held' }), dataIndex: 'days_held', render: (v: unknown) => String(v ?? 0) },
+      { title: t('custody.queue.columns.daysHeld', { defaultValue: 'Days held' }), dataIndex: 'days_held', keep: 5, render: (v: unknown) => String(v ?? 0) },
       {
         title: t('custody.queue.columns.ticket', { defaultValue: 'Ticket' }),
         dataIndex: 'ticket_number',
+        keep: 6,
         render: (_v: unknown, row: ICustodyQueueRow) =>
           row.ticket_id ? (
             <button
@@ -206,6 +212,7 @@ export function CustodyQueue() {
             {
               title: t('custody.queue.columns.actions', { defaultValue: 'Actions' }),
               dataIndex: 'custody_id',
+              keep: 'always',
               sortable: false,
               width: '4%',
               render: (_v: unknown, row: ICustodyQueueRow) => (

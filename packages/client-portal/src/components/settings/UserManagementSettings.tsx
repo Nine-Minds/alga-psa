@@ -418,18 +418,21 @@ export function UserManagementSettings() {
     {
       title: tProfile('clientSettings.users.lastName'),
       dataIndex: 'last_name',
+      keep: 1,
       width: '15%',
       minWidth: '130px',
     },
     {
       title: tProfile('clientSettings.users.email'),
       dataIndex: 'email',
+      keep: 2,
       width: '20%',
       minWidth: '210px',
     },
     {
       title: tProfile('clientSettings.users.phone'),
       dataIndex: 'phone',
+      keep: 6,
       width: '12%',
       minWidth: '140px',
       render: (value, record) => (
@@ -439,6 +442,7 @@ export function UserManagementSettings() {
     {
       title: tProfile('clientSettings.users.roles'),
       dataIndex: 'user_id',
+      keep: 4,
       width: '13%',
       minWidth: '140px',
       render: (userId) => {
@@ -455,6 +459,7 @@ export function UserManagementSettings() {
     {
       title: tProfile('clientSettings.users.lastLogin', 'Last login'),
       dataIndex: 'last_login_at',
+      keep: 5,
       width: '15%',
       minWidth: '130px',
       render: (lastLoginAt: string | null, record: IUser) => {
@@ -479,6 +484,7 @@ export function UserManagementSettings() {
     {
       title: tProfile('clientSettings.users.status'),
       dataIndex: 'is_inactive',
+      keep: 3,
       width: '10%',
       minWidth: '100px',
       render: (value, record) => (

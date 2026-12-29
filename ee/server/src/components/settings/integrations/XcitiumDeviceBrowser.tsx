@@ -90,11 +90,11 @@ export default function XcitiumDeviceBrowser({ mapping, onClose, onImported }: {
       <span className="font-medium">{device.name}</span>
       {!device.uuid && <div className="text-xs text-muted-foreground">{label('identityMissing', 'Device identity unavailable')}</div>}
     </div> },
-    { title: label('os', 'Operating system'), dataIndex: 'os', render: value => value || label('unknown', 'Unknown') },
-    { title: label('status', 'Status'), dataIndex: 'online', render: (_value, device) => device.deleted ? label('deleted', 'Deleted')
+    { title: label('os', 'Operating system'), dataIndex: 'os', keep: 3, render: value => value || label('unknown', 'Unknown') },
+    { title: label('status', 'Status'), dataIndex: 'online', keep: 1, render: (_value, device) => device.deleted ? label('deleted', 'Deleted')
       : device.online === null ? label('unknown', 'Unknown') : device.online ? label('online', 'Online') : label('offline', 'Offline') },
-    { title: label('owner', 'Enrollment owner'), dataIndex: 'ownerEmail' },
-    { title: label('asset', 'Alga asset'), dataIndex: 'assetId', render: (_value, device) => device.assetId
+    { title: label('owner', 'Enrollment owner'), dataIndex: 'ownerEmail', keep: 4 },
+    { title: label('asset', 'Alga asset'), dataIndex: 'assetId', keep: 2, render: (_value, device) => device.assetId
       ? <div><Link href={`/msp/assets/${device.assetId}`} className="text-primary underline" target="_blank" rel="noopener noreferrer">{label('viewAsset', 'View asset')}</Link>
         {device.differentClient && <div className="text-xs text-muted-foreground">{label('differentClient', 'Mapped to another client')}</div>}</div>
       : label('notImported', 'Not imported') },

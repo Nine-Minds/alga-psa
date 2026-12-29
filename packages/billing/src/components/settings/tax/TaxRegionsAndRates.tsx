@@ -318,6 +318,7 @@ export function TaxRegionsAndRates() {
     {
       title: '',
       dataIndex: 'region_code',
+      keep: 'always',
       width: '3%',
       render: (_, row) => {
         const expanded = expandedCodes.has(row.region_code);
@@ -333,6 +334,7 @@ export function TaxRegionsAndRates() {
     {
       title: t('tax.regions.columns.region', { defaultValue: 'Region' }),
       dataIndex: 'region_name',
+      keep: 'always',
       render: (_, row) => (
         <div className="min-w-0">
           <div className="flex items-center gap-2">
@@ -352,12 +354,14 @@ export function TaxRegionsAndRates() {
     {
       title: t('tax.regions.columns.currentRate', { defaultValue: 'Current rate' }),
       dataIndex: 'effectivePercentage',
+      keep: 1,
       width: '22%',
       render: (_, row) => renderCurrentRate(row),
     },
     {
       title: t('tax.regions.columns.rates', { defaultValue: 'Rates' }),
       dataIndex: 'summary',
+      keep: 2,
       width: '10%',
       render: (_, row) => <span className="tabular-nums">{row.summary?.rates.length ?? 0}</span>,
     },

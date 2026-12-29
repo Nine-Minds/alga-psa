@@ -83,11 +83,13 @@ function createColumns(
     {
       title: t('columns.description', { defaultValue: 'Description' }),
       dataIndex: 'transaction_description',
+      keep: 4,
       render: (value: string | undefined) => value || t('status.na', { defaultValue: 'N/A' }),
     },
     {
       title: t('columns.balance', { defaultValue: 'Balance' }),
       dataIndex: 'remaining_amount',
+      keep: 1,
       headerClassName: 'text-right',
       cellClassName: 'text-right tabular-nums',
       render: (value: number, record) => {
@@ -107,6 +109,7 @@ function createColumns(
     {
       title: t('columns.expires', { defaultValue: 'Expires' }),
       dataIndex: 'expiration_date',
+      keep: 2,
       render: (value: string | undefined) => {
         if (!value) {
           return <span className="text-muted-foreground">{t('status.never', { defaultValue: 'Never' })}</span>;
@@ -118,11 +121,13 @@ function createColumns(
     {
       title: t('columns.status', { defaultValue: 'Status' }),
       dataIndex: 'is_expired',
+      keep: 3,
       render: (_value: boolean, record) => getStatusLabel(t, record),
     },
     {
       title: t('columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'credit_id',
+      keep: 'always',
       cellClassName: 'whitespace-nowrap',
       render: (value: string, record) => {
         const isExpired = record.is_expired;

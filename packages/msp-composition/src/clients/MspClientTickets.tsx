@@ -230,8 +230,8 @@ const MspClientTickets: React.FC<ClientTicketsProps> = ({
   // list keeps the triage set (number/title/status/priority/SLA/assignee/due)
   // and drops board/category/created/created-by, which stay available on the
   // main tickets screen. Explicit widths keep the whole set admitted at
-  // drawer width (computeColumnFit prioritizes width-bearing columns) and
-  // stop Title's 320px natural width from crowding out assignee and due date.
+  // drawer width and stop Title's 320px natural width from crowding out
+  // assignee and due date.
   const clientDisplaySettings = useMemo(() => displaySettings ? ({
     ...displaySettings,
     list: {
@@ -247,9 +247,6 @@ const MspClientTickets: React.FC<ClientTicketsProps> = ({
     },
   }) : undefined, [displaySettings]);
 
-  // SLA deliberately carries no width: width-bearing columns are admitted
-  // first, so when space runs out SLA yields before assignee and due date —
-  // the two facts a dispatcher can't triage without.
   const CLIENT_LIST_COLUMN_WIDTHS: Record<string, string> = {
     ticket_number: '100px',
     title: '220px',
@@ -274,12 +271,6 @@ const MspClientTickets: React.FC<ClientTicketsProps> = ({
       dateFormat,
     }).map((column) => {
       const columnId = Array.isArray(column.dataIndex) ? column.dataIndex.join('_') : column.dataIndex;
-      // Every shared ticket column declares a percent width, which makes them
-      // all equal priority — so SLA's width is stripped (not just left alone)
-      // to actually demote it below assignee/due date.
-      if (columnId === 'sla_policy_id') {
-        return { ...column, width: undefined };
-      }
       const width = CLIENT_LIST_COLUMN_WIDTHS[columnId];
       return width ? { ...column, width } : column;
     }), [initialCategories, initialCategoryAliases, initialBoards, clientDisplaySettings, handleTicketClick, handleTagsChange, translateTicket, locale, dateFormat]);

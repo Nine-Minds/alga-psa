@@ -280,6 +280,7 @@ const BillingCycles: React.FC = () => {
     {
       title: t('billingCycles.columns.contract', { defaultValue: 'Contract' }),
       dataIndex: 'client_id',
+      keep: 3,
       render: (value: string) => {
         const assignments = clientContracts[value] ?? [];
         if (assignments.length === 0) {
@@ -320,6 +321,7 @@ const BillingCycles: React.FC = () => {
       }),
       id: 'current_billing_cycle',
       dataIndex: 'client_id',
+      keep: 1,
       sortable: false,
       render: (value: string) => {
         const cycle = billingSchedules[value]?.billingCycle ?? billingCycles[value];
@@ -334,6 +336,7 @@ const BillingCycles: React.FC = () => {
       title: t('billingCycles.columns.anchor', { defaultValue: 'Anchor' }),
       id: 'billing_anchor',
       dataIndex: 'client_id',
+      keep: 2,
       sortable: false,
       render: (value: string) => formatAnchorSummary(value),
     },
@@ -341,6 +344,7 @@ const BillingCycles: React.FC = () => {
       title: t('billingCycles.columns.actions', { defaultValue: 'Actions' }),
       id: 'client_billing_link',
       dataIndex: 'client_id',
+      keep: 'always',
       sortable: false,
       render: (value: string) => (
         <div className="flex items-center gap-2">

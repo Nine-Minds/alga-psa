@@ -378,6 +378,7 @@ function EmailTemplatesContent() {
     {
       title: t('notifications.emailTemplatesUi.fields.language', 'Language'),
       dataIndex: 'language',
+      keep: 2,
       width: '100px',
       minWidth: '90px',
       render: (value: string, record: EmailTemplateRow) => {
@@ -388,6 +389,7 @@ function EmailTemplatesContent() {
     {
       title: t('notifications.emailTemplatesUi.fields.subject', 'Subject'),
       dataIndex: 'subject',
+      keep: 1,
       minWidth: '160px',
       render: (value: string, record: EmailTemplateRow) => {
         if (record.type === 'category') return null;
@@ -397,6 +399,7 @@ function EmailTemplatesContent() {
     {
       title: t('notifications.emailTemplatesUi.columns.actions', 'Actions'),
       dataIndex: 'id',
+      keep: 'always',
       minWidth: '190px',
       render: (value: string, record: EmailTemplateRow) => {
         if (record.type === 'category') {

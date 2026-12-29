@@ -206,6 +206,15 @@ function SizesSample() {
             <Button id={`${id}-remove`} variant="destructive">Remove</Button>
           </SettingsRow>
         </SettingsSection>
+        <SettingsSection
+          wide
+          title="Table in a narrow box"
+          description="The button at the right end of the header row shows the hidden columns. Ignore is marked as never hidden; Status leaves first, then Target."
+        >
+          <div className="max-w-md">
+            <DataTable id={`${id}-narrow-table`} data={narrowRows} columns={narrowColumns} pagination={false} />
+          </div>
+        </SettingsSection>
       </SettingsSections>
       <BentoTile id={`${id}-tile`} title="Tile" icon={<Package className="h-4 w-4" />}>
         <p className="text-sm">Tile content</p>
@@ -347,14 +356,37 @@ const demoRows: DemoRow[] = [
 
 const demoColumns: ColumnDefinition<DemoRow>[] = [
   { title: 'Ticket', dataIndex: 'id', width: '20%' },
-  { title: 'Title', dataIndex: 'title' },
-  { title: 'Client', dataIndex: 'client', width: '22%' },
+  { title: 'Title', dataIndex: 'title', keep: 1 },
+  { title: 'Client', dataIndex: 'client', keep: 3, width: '22%' },
   {
     title: 'Status',
     dataIndex: 'status',
+    keep: 2,
     width: '16%',
     render: (value: string) => <Badge variant="default">{value}</Badge>,
   },
+];
+
+const narrowRows = [
+  { service: 'Managed IT', kind: 'Account', target: '200 - Sales', ignored: false, status: 'Pending' },
+  { service: 'Backup', kind: 'Item', target: 'BKP-01', ignored: true, status: 'Ignored' },
+];
+
+const narrowColumns: ColumnDefinition<(typeof narrowRows)[number]>[] = [
+  { title: 'Service', dataIndex: 'service' },
+  { title: 'Kind', dataIndex: 'kind', keep: 1 },
+  { title: 'Target', dataIndex: 'target', keep: 2 },
+  {
+    title: 'Ignore',
+    dataIndex: 'ignored',
+    keep: 'always',
+    width: '72px',
+    minWidth: '72px',
+    render: (value: boolean, row) => (
+      <Checkbox id={`sizes-ignore-${row.service}`} checked={value} onChange={() => {}} aria-label={`Ignore ${row.service}`} />
+    ),
+  },
+  { title: 'Status', dataIndex: 'status', keep: 3 },
 ];
 
 const sidebarItems = [

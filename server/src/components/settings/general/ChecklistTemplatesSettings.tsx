@@ -609,6 +609,7 @@ const ChecklistTemplatesSettings: React.FC = () => {
     {
       title: t('ticketing.checklistTemplates.table.description'),
       dataIndex: 'description',
+      keep: 4,
       width: '25%',
       minWidth: '170px',
       render: (value: string | null) => (
@@ -618,6 +619,7 @@ const ChecklistTemplatesSettings: React.FC = () => {
     {
       title: t('ticketing.checklistTemplates.table.scope'),
       dataIndex: 'client_id',
+      keep: 3,
       width: '12%',
       minWidth: '110px',
       render: (_value: string | null, record: IChecklistTemplate) => (
@@ -631,6 +633,7 @@ const ChecklistTemplatesSettings: React.FC = () => {
     {
       title: t('ticketing.checklistTemplates.table.items'),
       dataIndex: 'items',
+      keep: 2,
       width: '12%',
       minWidth: '90px',
       render: (value: IChecklistTemplateItem[] | undefined) => (
@@ -640,6 +643,7 @@ const ChecklistTemplatesSettings: React.FC = () => {
     {
       title: t('ticketing.checklistTemplates.table.status'),
       dataIndex: 'is_active',
+      keep: 1,
       width: '15%',
       minWidth: '140px',
       render: (value: boolean, record: IChecklistTemplate) => (
@@ -669,6 +673,7 @@ const ChecklistTemplatesSettings: React.FC = () => {
     {
       title: t('ticketing.checklistTemplates.table.actions'),
       dataIndex: 'template_id',
+      keep: 'always',
       width: '8%',
       minWidth: '90px',
       render: (value: string, record: IChecklistTemplate) => (

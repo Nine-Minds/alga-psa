@@ -303,6 +303,7 @@ export default function Schedules({
     {
       title: t('schedules.table.columns.workflow', { defaultValue: 'Workflow' }),
       dataIndex: 'workflow_name',
+      keep: 3,
       render: (_value, record) => (
         <span className="text-sm text-[rgb(var(--color-text-700))]">
           {record.workflow_name ?? t('schedules.states.unknownWorkflow', { defaultValue: 'Unknown workflow' })}
@@ -312,6 +313,7 @@ export default function Schedules({
     {
       title: t('schedules.table.columns.triggerType', { defaultValue: 'Trigger type' }),
       dataIndex: 'trigger_type',
+      keep: 4,
       render: (_value, record) => (
         <div className="flex items-center gap-2 text-sm text-[rgb(var(--color-text-700))]">
           {record.trigger_type === 'schedule' ? (
@@ -330,6 +332,7 @@ export default function Schedules({
     {
       title: t('schedules.table.columns.nextFire', { defaultValue: 'Next fire / run at' }),
       dataIndex: 'next_fire_at',
+      keep: 2,
       render: (_value, record) => (
         <div className="flex flex-col gap-1 text-sm text-[rgb(var(--color-text-700))]">
           <span>{getNextFireDisplayText(record, formatDate, t)}</span>
@@ -349,6 +352,7 @@ export default function Schedules({
     {
       title: t('schedules.table.columns.lastFire', { defaultValue: 'Last fire' }),
       dataIndex: 'last_fire_at',
+      keep: 5,
       render: (_value, record) => (
         <span className="text-sm text-[rgb(var(--color-text-700))]">
           {formatRelativeTimestamp(record.last_fire_at, formatRelativeTime, t)}
@@ -358,6 +362,7 @@ export default function Schedules({
     {
       title: t('schedules.table.columns.status', { defaultValue: 'Status' }),
       dataIndex: 'status',
+      keep: 1,
       render: (_value, record) => (
         <Badge variant={getScheduleStatusVariant(record)}>{getScheduleStatusLabel(record, t)}</Badge>
       )
@@ -365,6 +370,7 @@ export default function Schedules({
     {
       title: t('schedules.table.columns.lastError', { defaultValue: 'Last error' }),
       dataIndex: 'last_error',
+      keep: 6,
       render: (_value, record) => (
         <div className="max-w-[280px] text-sm text-[rgb(var(--color-text-600))]">
           {record.last_error ? (
@@ -380,6 +386,7 @@ export default function Schedules({
     {
       title: t('schedules.table.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'id',
+      keep: 'always',
       width: '72px',
       render: (_value, record) => (
         <div className="flex items-center justify-end" onClick={(event) => event.stopPropagation()}>

@@ -169,31 +169,37 @@ const QuoteApprovalDashboard: React.FC<QuoteApprovalDashboardProps> = ({ embedde
     {
       title: t('common.columns.client', { defaultValue: 'Client' }),
       dataIndex: 'client_name' as const,
+      keep: 1,
       render: (value, record) => <ClientNameCell clientName={value as string | null | undefined} clientId={record.client_id} logoUrl={record.logoUrl ?? null} />,
     },
     {
       title: t('common.columns.title', { defaultValue: 'Title' }),
       dataIndex: 'title' as const,
+      keep: 3,
       render: (value: string | null | undefined) => value || '—',
     },
     {
       title: t('common.columns.amount', { defaultValue: 'Amount' }),
       dataIndex: 'total_amount',
+      keep: 2,
       render: (value: number, record) => formatCurrency(Number(value ?? 0) / 100, record.currency_code || 'USD'),
     },
     {
       title: t('common.columns.status', { defaultValue: 'Status' }),
       dataIndex: 'status',
+      keep: 4,
       render: (value: string | null | undefined) => <QuoteStatusBadge status={(value || 'draft') as QuoteStatus} />,
     },
     {
       title: t('common.columns.quoteDate', { defaultValue: 'Quote date' }),
       dataIndex: 'quote_date',
+      keep: 6,
       render: (value: string | null | undefined) => value ? formatCalendarDate(value) : '—',
     },
     {
       title: t('common.columns.validUntil', { defaultValue: 'Valid until' }),
       dataIndex: 'valid_until',
+      keep: 5,
       render: (value: string | null | undefined) => value ? formatCalendarDate(value) : '—',
     },
   ]), [formatCurrency, formatCalendarDate, t]);

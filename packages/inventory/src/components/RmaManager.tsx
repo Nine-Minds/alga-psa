@@ -462,19 +462,21 @@ export function RmaManager({
       dataIndex: 'rma_reference',
       render: (_: any, rec: IRmaCase) => rec.rma_number || rec.rma_reference || t('common.emptyValue', '—'),
     },
-    { title: t('rma.columns.type', 'Type'), dataIndex: 'rma_type', render: (v: any) => typeLabel(v) },
+    { title: t('rma.columns.type', 'Type'), dataIndex: 'rma_type', keep: 7, render: (v: any) => typeLabel(v) },
     {
       title: t('common.status', 'Status'),
       dataIndex: 'status',
+      keep: 1,
       render: (v: any, rec: IRmaCase) => <Badge variant={STATUS_VARIANT[v] ?? 'secondary'} size="sm">{caseStatusLabel(rec)}</Badge>,
     },
-    { title: t('rma.columns.vendor', 'Vendor'), dataIndex: 'vendor_name', render: (_: any, rec: IRmaCase) => rec.vendor_name || t('common.emptyValue', '—') },
-    { title: t('rma.columns.returnedUnit', 'Returned unit'), dataIndex: 'returned_unit_id', render: (_: any, rec: IRmaCase) => unitLabel(rec) },
-    { title: t('rma.columns.client', 'Client'), dataIndex: 'client_name', render: (_: any, rec: IRmaCase) => rec.client_name || t('common.emptyValue', '—') },
-    { title: t('rma.columns.ticket', 'Ticket'), dataIndex: 'ticket_number', render: (_: any, rec: IRmaCase) => rec.ticket_number || t('common.emptyValue', '—') },
+    { title: t('rma.columns.vendor', 'Vendor'), dataIndex: 'vendor_name', keep: 4, render: (_: any, rec: IRmaCase) => rec.vendor_name || t('common.emptyValue', '—') },
+    { title: t('rma.columns.returnedUnit', 'Returned unit'), dataIndex: 'returned_unit_id', keep: 5, render: (_: any, rec: IRmaCase) => unitLabel(rec) },
+    { title: t('rma.columns.client', 'Client'), dataIndex: 'client_name', keep: 2, render: (_: any, rec: IRmaCase) => rec.client_name || t('common.emptyValue', '—') },
+    { title: t('rma.columns.ticket', 'Ticket'), dataIndex: 'ticket_number', keep: 8, render: (_: any, rec: IRmaCase) => rec.ticket_number || t('common.emptyValue', '—') },
     {
       title: t('rma.columns.returnBy', 'Return by'),
       dataIndex: 'return_by',
+      keep: 3,
       render: (_: any, rec: IRmaCase) => {
         if (!rec.return_by) return t('common.emptyValue', '—');
         const day = fromYmd(calendarYmd(rec.return_by as string | Date | null));
@@ -484,6 +486,7 @@ export function RmaManager({
     {
       title: t('rma.columns.creditAtStake', 'Credit at stake'),
       dataIndex: 'returned_unit_cost',
+      keep: 6,
       headerClassName: 'text-right',
       cellClassName: 'text-right tabular-nums',
       render: (_: any, rec: IRmaCase) =>
@@ -503,6 +506,7 @@ export function RmaManager({
     {
       title: t('common.actions', 'Actions'),
       dataIndex: 'rma_id',
+      keep: 'always',
       width: '230px',
       render: (_: any, rec: IRmaCase) => isAssetTracked(rec) ? (
         <div className="flex gap-2">
@@ -546,12 +550,13 @@ export function RmaManager({
       dataIndex: 'rma_reference',
       render: (_: any, rec: DeadUnitOwedRow) => rec.rma_number || rec.rma_reference || t('common.emptyValue', '—'),
     },
-    { title: t('rma.columns.returnedUnit', 'Returned unit'), dataIndex: 'returned_unit_id', render: (_: any, rec: DeadUnitOwedRow) => unitLabel(rec) },
-    { title: t('rma.columns.client', 'Client'), dataIndex: 'client_name', render: (_: any, rec: DeadUnitOwedRow) => rec.client_name || t('common.emptyValue', '—') },
-    { title: t('rma.columns.vendor', 'Vendor'), dataIndex: 'vendor_name', render: (_: any, rec: DeadUnitOwedRow) => rec.vendor_name || t('common.emptyValue', '—') },
+    { title: t('rma.columns.returnedUnit', 'Returned unit'), dataIndex: 'returned_unit_id', keep: 5, render: (_: any, rec: DeadUnitOwedRow) => unitLabel(rec) },
+    { title: t('rma.columns.client', 'Client'), dataIndex: 'client_name', keep: 6, render: (_: any, rec: DeadUnitOwedRow) => rec.client_name || t('common.emptyValue', '—') },
+    { title: t('rma.columns.vendor', 'Vendor'), dataIndex: 'vendor_name', keep: 1, render: (_: any, rec: DeadUnitOwedRow) => rec.vendor_name || t('common.emptyValue', '—') },
     {
       title: t('rma.columns.creditAtStake', 'Credit at stake'),
       dataIndex: 'returned_unit_cost',
+      keep: 2,
       headerClassName: 'text-right',
       cellClassName: 'text-right tabular-nums',
       render: (_: any, rec: DeadUnitOwedRow) => money(rec.returned_unit_cost, rec.returned_unit_cost_currency),
@@ -559,11 +564,13 @@ export function RmaManager({
     {
       title: t('rma.columns.dueDate', 'Due date'),
       dataIndex: 'dead_unit_due_date',
+      keep: 3,
       render: (v: any) => (v ? new Date(v).toLocaleDateString() : t('common.emptyValue', '—')),
     },
     {
       title: t('rma.columns.daysRemaining', 'Days remaining'),
       dataIndex: 'days_remaining',
+      keep: 4,
       headerClassName: 'text-right',
       cellClassName: 'text-right tabular-nums',
       render: (v: any) => (v === null || v === undefined ? t('common.emptyValue', '—') : v),

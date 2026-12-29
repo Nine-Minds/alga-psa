@@ -236,18 +236,21 @@ const UserList: React.FC<UserListProps> = ({ users, onDeleteSuccess, onUpdate, s
     {
       title: t('users.table.lastName'),
       dataIndex: 'last_name',
+      keep: 1,
       width: '15%',
       minWidth: '120px'
     },
     {
       title: t('users.table.email'),
       dataIndex: 'email',
+      keep: 2,
       width: '18%'
     },
     ...(hasClientUsers
       ? [{
           title: t('users.table.client'),
           dataIndex: 'client',
+          keep: 5,
           width: '15%',
           minWidth: '130px',
           render: (_: any, record: IUser) => {
@@ -276,6 +279,7 @@ const UserList: React.FC<UserListProps> = ({ users, onDeleteSuccess, onUpdate, s
     {
       title: t('users.table.role'),
       dataIndex: 'roles',
+      keep: 3,
       width: '12%',
       render: (roles: any[], record: IUser) => {
         if (!roles || roles.length === 0) {
@@ -293,6 +297,7 @@ const UserList: React.FC<UserListProps> = ({ users, onDeleteSuccess, onUpdate, s
     {
       title: t('users.table.lastLogin'),
       dataIndex: 'last_login_at',
+      keep: 4,
       width: '17%',
       minWidth: '130px',
       render: (lastLoginAt: string | null, record: IUser) => {
@@ -318,6 +323,7 @@ const UserList: React.FC<UserListProps> = ({ users, onDeleteSuccess, onUpdate, s
     {
       title: t('users.table.actions'),
       dataIndex: 'user_id',
+      keep: 'always' as const,
       width: '10%',
       render: (_: string, record: IUser) => (
         <DropdownMenu>

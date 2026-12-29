@@ -605,6 +605,7 @@ export default function PermissionsMatrix() {
     {
       title: t('permissions.columns.create', { defaultValue: 'Create' }),
       dataIndex: 'create',
+      keep: 2,
       width: '10%',
       minWidth: '84px',
       render: (value: IPermission | undefined) => (
@@ -616,6 +617,7 @@ export default function PermissionsMatrix() {
     {
       title: t('permissions.columns.read', { defaultValue: 'Read' }),
       dataIndex: 'read',
+      keep: 1,
       width: '10%',
       minWidth: '84px',
       render: (value: IPermission | undefined) => (
@@ -627,6 +629,7 @@ export default function PermissionsMatrix() {
     {
       title: t('permissions.columns.update', { defaultValue: 'Update' }),
       dataIndex: 'update',
+      keep: 3,
       width: '10%',
       minWidth: '84px',
       render: (value: IPermission | undefined) => (
@@ -638,6 +641,7 @@ export default function PermissionsMatrix() {
     {
       title: t('permissions.columns.delete', { defaultValue: 'Delete' }),
       dataIndex: 'delete',
+      keep: 4,
       width: '10%',
       minWidth: '84px',
       render: (value: IPermission | undefined) => (
@@ -649,6 +653,7 @@ export default function PermissionsMatrix() {
     {
       title: t('permissions.columns.specialActions', { defaultValue: 'Special actions' }),
       dataIndex: 'specialActions',
+      keep: 5,
       width: '30%',
       minWidth: '160px',
       render: (value: IPermission[], record: PermissionRow) => {
@@ -704,6 +709,7 @@ export default function PermissionsMatrix() {
     {
       title: t('permissions.columns.create', { defaultValue: 'Create' }),
       dataIndex: 'create',
+      keep: 2,
       width: '10%',
       minWidth: '84px',
       render: (value: IPermission | undefined, record: RolePermissionRow) => (
@@ -715,6 +721,7 @@ export default function PermissionsMatrix() {
     {
       title: t('permissions.columns.read', { defaultValue: 'Read' }),
       dataIndex: 'read',
+      keep: 1,
       width: '10%',
       minWidth: '84px',
       render: (value: IPermission | undefined, record: RolePermissionRow) => (
@@ -726,6 +733,7 @@ export default function PermissionsMatrix() {
     {
       title: t('permissions.columns.update', { defaultValue: 'Update' }),
       dataIndex: 'update',
+      keep: 3,
       width: '10%',
       minWidth: '84px',
       render: (value: IPermission | undefined, record: RolePermissionRow) => (
@@ -737,6 +745,7 @@ export default function PermissionsMatrix() {
     {
       title: t('permissions.columns.delete', { defaultValue: 'Delete' }),
       dataIndex: 'delete',
+      keep: 4,
       width: '10%',
       minWidth: '84px',
       render: (value: IPermission | undefined, record: RolePermissionRow) => (
@@ -748,6 +757,7 @@ export default function PermissionsMatrix() {
     {
       title: t('permissions.columns.specialActions', { defaultValue: 'Special actions' }),
       dataIndex: 'specialActions',
+      keep: 5,
       width: '30%',
       minWidth: '160px',
       render: (value: IPermission[], record: RolePermissionRow) => {

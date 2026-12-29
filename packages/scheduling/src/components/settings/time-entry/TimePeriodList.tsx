@@ -124,12 +124,14 @@ const TimePeriodList: React.FC<TimePeriodListProps> = ({ permissions }) => {
     {
       title: t('timeEntry.periods.columns.endDate'),
       dataIndex: 'end_date',
+      keep: 1,
       // Show the last inclusive day (end_date is exclusive - the day AFTER the period)
       render: (value) => formatPeriodLastDay(value)
     },
     ...(canEdit ? [{
       title: t('timeEntry.periods.columns.actions'),
       dataIndex: 'period_id' as const,
+      keep: 'always' as const,
       render: (_: unknown, record: ITimePeriodView) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>

@@ -400,11 +400,13 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
     {
       title: t('invoice.date'),
       dataIndex: 'invoice_date',
+      keep: 3,
       render: (value) => formatDate(value)
     },
     {
       title: t('invoice.amount'),
       dataIndex: 'total',
+      keep: 1,
       render: (value, record) => {
         // Convert cents to dollars and handle potential null/undefined
         const amount = typeof value === 'number' ? value : 0;
@@ -414,6 +416,7 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
     {
       title: t('invoice.status'),
       dataIndex: 'finalized_at',
+      keep: 2,
       render: (_value, record) => {
         const displayStatus = invoiceDisplayStatus(record);
         return (
@@ -430,6 +433,7 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
     {
       title: tCommon('common.actions'),
       dataIndex: 'invoice_id',
+      keep: 'always',
       render: (value: string, record: InvoiceViewModel) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>

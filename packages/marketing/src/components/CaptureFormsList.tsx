@@ -54,6 +54,7 @@ export function CaptureFormsList({
     {
       title: t('marketing.forms.columns.slug', 'Slug'),
       dataIndex: 'slug',
+      keep: 4,
       render: (value: string) => (
         <code className="rounded bg-[rgb(var(--color-border-100))] px-1.5 py-0.5 text-xs text-[rgb(var(--color-text-700))]">
           {value}
@@ -63,11 +64,13 @@ export function CaptureFormsList({
     {
       title: t('marketing.forms.columns.campaign', 'Campaign'),
       dataIndex: 'campaign_id',
+      keep: 3,
       render: (value: string | null) => campaignName(value),
     },
     {
       title: t('marketing.forms.columns.status', 'Status'),
       dataIndex: 'is_active',
+      keep: 1,
       sortable: false,
       render: (value: boolean, record: IMarketingCaptureForm) => (
         <div className="flex items-center gap-1.5">
@@ -85,6 +88,7 @@ export function CaptureFormsList({
     {
       title: t('marketing.forms.columns.captureUrl', 'Capture URL'),
       dataIndex: 'form_id',
+      keep: 2,
       sortable: false,
       render: (_value: string, record: IMarketingCaptureForm) => (
         <div className="flex items-center gap-1.5">
@@ -106,6 +110,7 @@ export function CaptureFormsList({
     {
       title: t('marketing.forms.columns.actions', 'Actions'),
       dataIndex: 'updated_at',
+      keep: 'always',
       sortable: false,
       render: (_value: string, record: IMarketingCaptureForm) => (
         <Button

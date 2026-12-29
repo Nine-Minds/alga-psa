@@ -255,6 +255,7 @@ const InteractionStatusSettings = (): React.JSX.Element => {
     {
       title: t('interactions.statuses.table.status'),
       dataIndex: 'is_closed',
+      keep: 1,
       width: '35%',
       minWidth: '240px',
       render: (value, record) => (
@@ -279,6 +280,7 @@ const InteractionStatusSettings = (): React.JSX.Element => {
     {
       title: t('interactions.statuses.table.default'),
       dataIndex: 'is_default',
+      keep: 2,
       width: '20%',
       minWidth: '190px',
       render: (_, record) => (
@@ -301,6 +303,7 @@ const InteractionStatusSettings = (): React.JSX.Element => {
     {
       title: t('interactions.statuses.table.order'),
       dataIndex: 'order_number',
+      keep: 3,
       width: '10%',
       minWidth: '110px',
       render: (value) => value || 0,

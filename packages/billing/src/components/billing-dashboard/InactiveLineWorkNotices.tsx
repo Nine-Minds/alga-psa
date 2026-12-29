@@ -44,27 +44,32 @@ export function InactiveLineWorkNotices({ notices }: InactiveLineWorkNoticesProp
                 {
                   title: t('automaticInvoices.inactiveLineWork.columns.contractLine', { defaultValue: 'Contract line' }),
                   dataIndex: 'contractLineName',
+                  keep: 1,
                   render: (value) => (value as string | null) ?? '',
                 },
                 {
                   title: t('automaticInvoices.lateTime.columns.service', { defaultValue: 'Service' }),
                   dataIndex: 'serviceName',
+                  keep: 4,
                   render: (value, record: IInactiveLineWorkNotice) =>
                     [value as string | null, record.workItemLabel].filter(Boolean).join(' · '),
                 },
                 {
                   title: t('automaticInvoices.lateTime.columns.technician', { defaultValue: 'Technician' }),
                   dataIndex: 'technicianName',
+                  keep: 5,
                   render: (value) => (value as string | null) ?? '',
                 },
                 {
                   title: t('automaticInvoices.lateTime.columns.workDate', { defaultValue: 'Work date' }),
                   dataIndex: 'workDate',
+                  keep: 3,
                   render: (value) => formatDate(value as string, { timeZone: 'UTC', year: 'numeric', month: 'short', day: 'numeric' }),
                 },
                 {
                   title: t('automaticInvoices.inactiveLineWork.columns.quantity', { defaultValue: 'Quantity' }),
                   dataIndex: 'quantity',
+                  keep: 2,
                   render: (value, record: IInactiveLineWorkNotice) => record.kind === 'time'
                     ? t('automaticInvoices.inactiveLineWork.hours', { defaultValue: '{{hours}} h', hours: formatNumber(Number(value) / 60, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) })
                     : [formatNumber(Number(value)), record.unitOfMeasure].filter(Boolean).join(' '),

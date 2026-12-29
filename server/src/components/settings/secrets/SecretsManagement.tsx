@@ -143,6 +143,7 @@ export default function SecretsManagement() {
     {
       title: t('secrets.list.table.description'),
       dataIndex: 'description',
+      keep: 3,
       width: '30%',
       render: (value: string | undefined) => (
         <span className="text-gray-600">{value || t('secrets.list.table.empty')}</span>
@@ -151,12 +152,14 @@ export default function SecretsManagement() {
     {
       title: t('secrets.list.table.lastUpdated'),
       dataIndex: 'updatedAt',
+      keep: 1,
       width: '20%',
       render: (value: string) => new Date(value).toLocaleString(),
     },
     {
       title: t('secrets.list.table.lastAccessed'),
       dataIndex: 'lastAccessedAt',
+      keep: 2,
       width: '15%',
       render: (value: string | undefined) => value ? new Date(value).toLocaleString() : t('secrets.list.table.never'),
     },

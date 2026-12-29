@@ -418,7 +418,9 @@ const FinalizedTab: React.FC<FinalizedTabProps> = ({
         </div>
       ),
       dataIndex: 'invoice_id',
+      keep: 'always',
       width: '50px',
+      minWidth: '50px',
       render: (_, record) => (
         <div className="flex items-center" onClick={(e) => e.stopPropagation()}>
           <Checkbox
@@ -440,14 +442,17 @@ const FinalizedTab: React.FC<FinalizedTabProps> = ({
     {
       title: t('finalizedTab.columns.invoiceNumber', { defaultValue: 'Invoice number' }),
       dataIndex: 'invoice_number',
+      keep: 'always',
     },
     {
       title: t('finalizedTab.columns.client', { defaultValue: 'Client' }),
       dataIndex: ['client', 'name'],
+      keep: 1,
     },
 	    {
 	      title: t('finalizedTab.columns.amount', { defaultValue: 'Amount' }),
 	      dataIndex: 'total_amount',
+	      keep: 2,
 	      // Minor units formatted with the currency's own exponent, so this column
 	      // matches the invoice as rendered (JPY 200 is ¥200, not ¥2.00).
 	      render: (value, record) => formatCurrencyFromMinorUnits(Number(value), locale, record.currencyCode || 'USD'),
@@ -455,12 +460,14 @@ const FinalizedTab: React.FC<FinalizedTabProps> = ({
     {
       title: t('finalizedTab.columns.finalizedDate', { defaultValue: 'Finalized date' }),
       dataIndex: 'finalized_at',
+      keep: 4,
       render: (value) => value ? formatDate(toPlainDate(value).toString()) : '',
     },
     {
       title: t('finalizedTab.columns.status', { defaultValue: 'Status' }),
       id: 'finalized_status',
       dataIndex: 'status',
+      keep: 3,
       sortable: false,
       render: (_: unknown, record: DbInvoiceViewModel) => (
         invoiceDisplayStatus(record) === 'voided' ? (
@@ -482,6 +489,7 @@ const FinalizedTab: React.FC<FinalizedTabProps> = ({
     {
       title: t('finalizedTab.columns.autopay', { defaultValue: 'Auto-pay' }),
       dataIndex: FINALIZED_AUTOPAY_DATA_INDEX,
+      keep: 6,
       width: '150px',
       render: (_: unknown, record: DbInvoiceViewModel) => {
         const attempt = autopayStatuses[record.invoice_id];
@@ -492,6 +500,7 @@ const FinalizedTab: React.FC<FinalizedTabProps> = ({
       title: <InvoiceSyncColumnHeader statuses={syncStatuses} tab="finalizedTab" />,
       id: 'quickbooks_sync',
       dataIndex: 'invoice_id' as const,
+      keep: 5,
       sortable: false,
       render: (_: unknown, record: DbInvoiceViewModel) => {
         const syncStatus = syncStatuses[record.invoice_id];
@@ -503,6 +512,7 @@ const FinalizedTab: React.FC<FinalizedTabProps> = ({
       title: t('finalizedTab.columns.actions', { defaultValue: 'Actions' }),
       id: 'actions',
       dataIndex: 'invoice_id',
+      keep: 'always',
       sortable: false,
       width: '5%',
       render: (_, record) => (

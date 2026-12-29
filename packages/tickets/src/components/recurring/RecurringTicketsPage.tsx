@@ -91,18 +91,21 @@ export function RecurringTicketsPage() {
       {
         title: t('recurring.list.columns.schedule', 'Schedule'),
         dataIndex: 'recurrence',
+        keep: 2,
         sortable: false,
         render: (_value, row) => describeRule(row.recurrence, describeT),
       },
-      { title: t('recurring.list.columns.clients', 'Clients'), dataIndex: 'client_count' },
+      { title: t('recurring.list.columns.clients', 'Clients'), dataIndex: 'client_count', keep: 4 },
       {
         title: t('recurring.list.columns.nextDue', 'Next due'),
         dataIndex: 'next_due_at',
+        keep: 1,
         render: (value, row) => formatInstant(value, i18n.language, row.time_zone) || '—',
       },
       {
         title: t('recurring.list.columns.status', 'Status'),
         dataIndex: 'status',
+        keep: 3,
         render: (value: RecurringDefinitionListItem['status']) => (
           <Badge variant={STATUS_BADGE[value]}>{t(`recurring.status.${value}`, value)}</Badge>
         ),

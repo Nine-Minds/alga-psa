@@ -338,6 +338,7 @@ const AssetTypesManager: React.FC = () => {
     {
       title: t('settings.assetTypes.table.slug', { defaultValue: 'Identifier' }),
       dataIndex: 'slug',
+      keep: 1,
       minWidth: '170px',
       render: (value: string) => <span className="text-gray-600 font-mono text-sm">{value}</span>,
     },
@@ -347,6 +348,7 @@ const AssetTypesManager: React.FC = () => {
       // sort indicator tracks the displayed count instead of the raw array reference.
       title: t('settings.assetTypes.table.fieldCount', { defaultValue: 'Fields' }),
       dataIndex: ['fields_schema', 'length'],
+      keep: 2,
       width: '10%',
       minWidth: '100px',
       render: (_value: number, record: AssetTypeRegistryEntry) => (
@@ -356,6 +358,7 @@ const AssetTypesManager: React.FC = () => {
     {
       title: t('settings.assetTypes.table.order', { defaultValue: 'Order' }),
       dataIndex: 'display_order',
+      keep: 3,
       width: '10%',
       minWidth: '110px',
       render: (value: number) => <span className="text-gray-600">{value || 0}</span>,

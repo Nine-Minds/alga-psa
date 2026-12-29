@@ -82,6 +82,7 @@ const ServiceCatalog: React.FC<ServiceCatalogProps> = ({
         {
             title: t('serviceCatalog.defaultRate', { defaultValue: 'Default rate' }),
             dataIndex: 'default_rate',
+            keep: 1,
             render: (value) => (
                 <span className="text-[rgb(var(--color-text-700))]">
                     {money(Math.round(Number(value) * 100))}
@@ -91,6 +92,7 @@ const ServiceCatalog: React.FC<ServiceCatalogProps> = ({
         {
             title: t('serviceCatalog.unitOfMeasure', { defaultValue: 'Unit of measure' }),
             dataIndex: 'unit_of_measure',
+            keep: 3,
             render: (value) => (
                 <span className="text-[rgb(var(--color-text-700))] capitalize">
                     {value}
@@ -100,6 +102,7 @@ const ServiceCatalog: React.FC<ServiceCatalogProps> = ({
         {
             title: t('serviceCatalog.category', { defaultValue: 'Category' }),
             dataIndex: 'category_id',
+            keep: 2,
             render: (value, record) => (
                 <span className="text-[rgb(var(--color-text-700))]">
                     {serviceCategories.find(cat => cat.category_id === value)?.category_name}
@@ -109,6 +112,7 @@ const ServiceCatalog: React.FC<ServiceCatalogProps> = ({
         {
             title: t('serviceCatalog.actions', { defaultValue: 'Actions' }),
             dataIndex: 'service_id',
+            keep: 'always',
             width: '10%',
             render: (value, record) => (
                 <div className="flex items-center space-x-2">

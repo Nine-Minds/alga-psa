@@ -197,6 +197,7 @@ const InteractionTypesSettings: React.FC = () => {
     {
       title: t('interactions.types.table.order'),
       dataIndex: 'display_order',
+      keep: 1,
       width: '10%',
       minWidth: '110px',
       render: (value: number) => (
@@ -206,6 +207,7 @@ const InteractionTypesSettings: React.FC = () => {
     {
       title: t('interactions.types.table.actions'),
       dataIndex: 'type_id',
+      keep: 'always',
       width: '10%',
       minWidth: '90px',
       render: (_: any, record: IInteractionType) => (

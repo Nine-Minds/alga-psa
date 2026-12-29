@@ -564,12 +564,14 @@ export function StockUnitsManager({
     {
       title: t('stockUnits.columns.product', 'Product'),
       dataIndex: 'product_name',
+      keep: 1,
       render: (_value: unknown, record: IStockUnit) =>
         record.product_name ? <span>{record.product_name}</span> : emptyCell,
     },
     {
       title: t('stockUnits.columns.macAddress', 'MAC address'),
       dataIndex: 'mac_address',
+      keep: 7,
       render: (value: string | null | undefined) => {
         const mac = fmtMac(value);
         return mac ? <span className="font-mono">{mac}</span> : emptyCell;
@@ -578,6 +580,7 @@ export function StockUnitsManager({
     {
       title: t('common.status', 'Status'),
       dataIndex: 'status',
+      keep: 2,
       render: (v: any, record: IStockUnit) => (
         <div className="flex flex-col items-start gap-0.5">
           <Badge variant={statusVariant(v)} size="sm">
@@ -596,12 +599,14 @@ export function StockUnitsManager({
     {
       title: t('stockUnits.columns.location', 'Location'),
       dataIndex: 'location_id',
+      keep: 3,
       render: (_value: unknown, record: IStockUnit) =>
         record.location_name ? <span>{record.location_name}</span> : emptyCell,
     },
     {
       title: t('stockUnits.columns.client', 'Client'),
       dataIndex: 'client_id',
+      keep: 4,
       render: (_value: unknown, record: IStockUnit) => (
         <ClientNameCell clientId={record.client_id} clientName={record.client_name} />
       ),
@@ -609,6 +614,7 @@ export function StockUnitsManager({
     {
       title: t('stockUnits.columns.warrantyExpires', 'Warranty expires'),
       dataIndex: 'warranty_expires_at',
+      keep: 5,
       render: (value: string | Date | null | undefined) => {
         const d = fmtDate(value);
         return d ? <span>{d}</span> : emptyCell;
@@ -617,6 +623,7 @@ export function StockUnitsManager({
     {
       title: t('stockUnits.columns.unitCost', 'Unit cost'),
       dataIndex: 'unit_cost',
+      keep: 6,
       headerClassName: 'text-right',
       cellClassName: 'text-right tabular-nums',
       render: (value: number | string | null | undefined, record: IStockUnit) => {
@@ -627,6 +634,7 @@ export function StockUnitsManager({
     {
       title: t('common.actions', 'Actions'),
       dataIndex: 'unit_id',
+      keep: 'always',
       width: '300px',
       headerClassName: 'text-right',
       sortable: false,

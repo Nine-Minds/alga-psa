@@ -214,18 +214,21 @@ export const SoftwareInventoryTab: React.FC<SoftwareInventoryTabProps> = ({ asse
       {
         title: t('softwareInventoryTab.table.version', { defaultValue: 'Version' }),
         dataIndex: 'version',
+        keep: 1,
         sortable: false,
         render: (value: string | null) => <span className="text-gray-500">{value || unknownValue}</span>,
       },
       {
         title: t('softwareInventoryTab.table.publisher', { defaultValue: 'Publisher' }),
         dataIndex: 'publisher',
+        keep: 2,
         sortable: false,
         render: (value: string | null) => <span className="text-gray-500">{value || unknownValue}</span>,
       },
       {
         title: t('softwareInventoryTab.table.installDate', { defaultValue: 'Install date' }),
         dataIndex: 'install_date',
+        keep: 3,
         sortable: false,
         // A DATE column has no time of day: format the calendar day itself, so
         // it never shifts a day for a viewer west of UTC. The value reaches the
@@ -240,6 +243,7 @@ export const SoftwareInventoryTab: React.FC<SoftwareInventoryTabProps> = ({ asse
     return [...base, {
       title: t('softwareInventoryTab.table.actions', { defaultValue: 'Actions' }),
       dataIndex: 'software_id',
+      keep: 'always',
       sortable: false,
       render: (_value: string, record: Row) => (
         <div className="flex items-center gap-2">

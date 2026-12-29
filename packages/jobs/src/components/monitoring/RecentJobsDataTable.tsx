@@ -150,11 +150,13 @@ export default function RecentJobsDataTable({ title, initialData = [] }: RecentJ
     {
       title: t('recentTable.columns.status', { defaultValue: 'Status' }),
       dataIndex: 'status',
+      keep: 1,
       render: (status: string) => <StatusBadge status={status} label={getStatusLabel(status)} />,
     },
     {
       title: t('recentTable.columns.duration', { defaultValue: 'Duration' }),
       dataIndex: 'processed_at',
+      keep: 4,
       render: (processedAt: Date | undefined, record: JobRecord) => {
         const duration = formatDuration(processedAt, record.updated_at);
         return (
@@ -168,6 +170,7 @@ export default function RecentJobsDataTable({ title, initialData = [] }: RecentJ
       title: t('recentTable.columns.started', { defaultValue: 'Started' }),
       id: 'started',
       dataIndex: 'processed_at',
+      keep: 2,
       render: (value?: Date) => (
         <span className="text-sm text-[rgb(var(--color-text-700))]">
           {formatRelativeTime(value)}
@@ -177,6 +180,7 @@ export default function RecentJobsDataTable({ title, initialData = [] }: RecentJ
     {
       title: t('recentTable.columns.completed', { defaultValue: 'Ended' }),
       dataIndex: 'updated_at',
+      keep: 3,
       render: (value?: Date, record?: JobRecord) => {
         if (record?.status === 'processing' || record?.status === 'pending') {
           return <span className="text-sm text-[rgb(var(--color-text-400))]">{t('shared.fallbacks.empty', { defaultValue: '-' })}</span>;

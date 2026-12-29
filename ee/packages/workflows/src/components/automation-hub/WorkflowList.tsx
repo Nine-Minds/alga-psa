@@ -517,6 +517,7 @@ export default function WorkflowList({
         </button>
       ) as unknown as string,
       dataIndex: 'workflow_id',
+      keep: 'always',
       sortable: false,
       width: '40px',
       render: (value: unknown, record: WorkflowDefinitionListItem) => (
@@ -538,6 +539,7 @@ export default function WorkflowList({
     {
       title: t('automation.workflowList.columns.name', { defaultValue: 'Name' }),
       dataIndex: 'name',
+      keep: 'always',
       sortable: true,
       render: (value: unknown, record: WorkflowDefinitionListItem) => (
         <Link
@@ -570,6 +572,7 @@ export default function WorkflowList({
     {
       title: t('automation.workflowList.columns.status', { defaultValue: 'Status' }),
       dataIndex: 'status',
+      keep: 1,
       sortable: true,
       width: '120px',
       render: (value: unknown, record: WorkflowDefinitionListItem) => (
@@ -596,6 +599,7 @@ export default function WorkflowList({
     {
       title: t('automation.workflowList.columns.version', { defaultValue: 'Version' }),
       dataIndex: 'draft_version',
+      keep: 4,
       sortable: false,
       width: '100px',
       render: (value: unknown, record: WorkflowDefinitionListItem) => (
@@ -621,6 +625,7 @@ export default function WorkflowList({
     {
       title: t('automation.workflowList.columns.trigger', { defaultValue: 'Trigger' }),
       dataIndex: 'trigger',
+      keep: 2,
       sortable: false,
       width: '120px',
       render: (value: unknown, record: WorkflowDefinitionListItem) => (
@@ -635,6 +640,7 @@ export default function WorkflowList({
     {
       title: t('automation.workflowList.columns.lastModified', { defaultValue: 'Last modified' }),
       dataIndex: 'updated_at',
+      keep: 3,
       sortable: true,
       width: '150px',
       render: (value: unknown, record: WorkflowDefinitionListItem) => (
