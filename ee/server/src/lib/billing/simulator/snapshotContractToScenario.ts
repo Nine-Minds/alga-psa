@@ -88,6 +88,8 @@ interface CatalogRateRow {
   currency_rate: number | string | null;
   item_kind: string | null;
   is_license: boolean | null;
+  unit_code: string | null;
+  unit_of_measure: string | null;
 }
 
 interface ContractLineServiceRow {
@@ -522,6 +524,8 @@ export async function snapshotContractToScenario(
     "sp.rate as currency_rate",
     "sc.item_kind",
     "sc.is_license",
+    "sc.unit_code",
+    "sc.unit_of_measure",
   )) as CatalogRateRow[];
   for (const row of catalogRows) {
     catalogByServiceId.set(row.service_id, row);
@@ -631,6 +635,8 @@ export async function snapshotContractToScenario(
       tax_rate_id: catalog.tax_rate_id ?? null,
       item_kind: catalog.item_kind ?? null,
       is_license: Boolean(catalog.is_license),
+      unit_code: catalog.unit_code ?? null,
+      unit_of_measure: catalog.unit_of_measure ?? null,
     })),
     lines,
     pricing_schedules: pricingSchedules,
@@ -717,6 +723,8 @@ async function buildScenarioLine(
         tax_rate_id: catalog.tax_rate_id ?? null,
         item_kind: catalog.item_kind ?? null,
         is_license: Boolean(catalog.is_license),
+        unit_code: catalog.unit_code ?? null,
+        unit_of_measure: catalog.unit_of_measure ?? null,
         configuration: await buildScenarioServiceConfig(configDetails, {
           db,
           tenant,
@@ -907,6 +915,8 @@ function buildTemplateScenarioLine(
       tax_rate_id: catalog.tax_rate_id ?? null,
       item_kind: catalog.item_kind ?? null,
       is_license: Boolean(catalog.is_license),
+      unit_code: catalog.unit_code ?? null,
+      unit_of_measure: catalog.unit_of_measure ?? null,
       configuration,
     };
 

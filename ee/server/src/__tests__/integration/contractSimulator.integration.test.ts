@@ -354,6 +354,46 @@ describe("Contract simulator – migrated-schema integration", () => {
     );
   });
 
+  it("carries the catalog unit of a saved contract through to a unit-priced line", async () => {
+    await context.db("service_catalog")
+      .where({ tenant: context.tenantId, service_id: fixture.services.fixed })
+      .update({ unit_code: "C62", unit_of_measure: "User" });
+    const configIds = context.db("contract_line_service_configuration")
+      .where({
+        tenant: context.tenantId,
+        contract_line_id: fixture.lines.fixed,
+        service_id: fixture.services.fixed,
+      })
+      .select("config_id");
+    await context.db("contract_line_service_configuration")
+      .where({ tenant: context.tenantId })
+      .whereIn("config_id", configIds)
+      .update({ quantity: 20 });
+    const updated = await context.db("contract_line_service_fixed_config")
+      .where({ tenant: context.tenantId })
+      .whereIn("config_id", configIds)
+      .update({ pricing_basis: "unit", base_rate: 500, base_rate_basis: "per_unit" });
+    expect(updated).toBe(1);
+
+    const scenario = await snapshotContractToScenario(context.db, context.tenantId, {
+      contractId: fixture.contractId,
+      clientContractId: fixture.clientContractId,
+    });
+    expect(
+      scenario.lines.find((line) => line.key === fixture.lines.fixed)?.services[0],
+    ).toMatchObject({ unit_code: "C62", unit_of_measure: "User" });
+    expect(scenario.available_services).toEqual(expect.arrayContaining([
+      expect.objectContaining({ service_id: fixture.services.fixed, unit_of_measure: "User" }),
+    ]));
+
+    const result = await simulateContractScenario(context.db, context.tenantId, scenario);
+    const line = result.periods
+      .flatMap((period) => period.lines)
+      .find((candidate) => candidate.service_id === fixture.services.fixed);
+    expect(line).toMatchObject({ quantity: 20, quantity_label: "20 users" });
+    expect(line).not.toHaveProperty("quantity_period");
+  });
+
   it("carries the live billing identity on a live scenario, and still simulates old JSON without it", async () => {
     const scenario = fixture.scenario;
 
@@ -374,6 +414,9 @@ describe("Contract simulator – migrated-schema integration", () => {
   it("snapshots and simulates a customer-shaped contract template for profile and client contexts", async () => {
     const { templateId, hourlyLineId, hourlyServices } =
       await seedCustomerShapedTemplate(context, fixture);
+    await context.db("service_catalog")
+      .where({ tenant: context.tenantId, service_id: fixture.services.fixed })
+      .update({ unit_code: "C62", unit_of_measure: "Device" });
 
     for (const binding of [
       { forceProfile: true },
@@ -386,6 +429,15 @@ describe("Contract simulator – migrated-schema integration", () => {
       );
       expect(scenario.contract_id).toBe(templateId);
       expect(scenario.lines).toHaveLength(2);
+      expect(
+        scenario.lines.flatMap((line) => line.services),
+      ).toEqual(expect.arrayContaining([
+        expect.objectContaining({
+          service_id: fixture.services.fixed,
+          unit_code: "C62",
+          unit_of_measure: "Device",
+        }),
+      ]));
       expect(
         scenario.lines.find((line) => line.key === hourlyLineId)?.services,
       ).toHaveLength(3);

@@ -111,6 +111,46 @@ describe("Draft contract simulation – per-seat fixed services", () => {
     expect(total).toBe(390_000);
   });
 
+  it("labels unit members with their count and unit, and bundle members with the period", async () => {
+    for (const [serviceId, unitOfMeasure] of [[user, "User"], [endpoint, "Endpoint"]] as const) {
+      await context.db("service_catalog")
+        .where({ tenant: context.tenantId, service_id: serviceId })
+        .update({ unit_code: "C62", unit_of_measure: unitOfMeasure });
+    }
+    const scenario = await draftContractToScenario(
+      context.db,
+      context.tenantId,
+      draft(
+        [
+          { service_id: flat, quantity: 1, pricing_basis: "bundle" },
+          unit(user, 20, 9_000),
+          unit(endpoint, 30, null),
+        ],
+        { fixed_base_rate: 25_000 },
+      ),
+    );
+    expect(scenario.lines[0].services).toEqual(expect.arrayContaining([
+      expect.objectContaining({ service_id: endpoint, unit_code: "C62", unit_of_measure: "Endpoint" }),
+    ]));
+    expect(scenario.available_services).toEqual(expect.arrayContaining([
+      expect.objectContaining({ service_id: user, unit_code: "C62", unit_of_measure: "User" }),
+    ]));
+
+    const result = await simulateContractScenario(context.db, context.tenantId, scenario);
+    const period = result.periods.find((p) => p.lines.some((l) => l.charge_type === "fixed"))!;
+    const byService = new Map(period.lines.map((line) => [line.service_id, line]));
+    expect(byService.get(user)?.quantity_label).toBe("20 users");
+    expect(byService.get(user)).not.toHaveProperty("quantity_period");
+    expect(byService.get(endpoint)?.quantity_label).toBe("30 Endpoint");
+    expect(byService.get(flat)).toMatchObject({
+      quantity_label: "1 month",
+      quantity_period: { unit: "month", count: 1 },
+    });
+    expect(period.invoice_view_model.items).toEqual(expect.arrayContaining([
+      expect.objectContaining({ description: "Managed Endpoint", quantity: 30, unit_code: "C62", unit_label: "Endpoint" }),
+    ]));
+  });
+
   it("splits the line base rate across allocation members only on a mixed line", async () => {
     const items: FixedItem[] = [
       { service_id: flat, quantity: 1, pricing_basis: "bundle" },
