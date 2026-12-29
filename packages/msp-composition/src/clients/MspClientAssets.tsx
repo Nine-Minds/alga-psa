@@ -14,6 +14,8 @@ import { AlertTriangle } from 'lucide-react';
 import CustomSelect, { SelectOption } from '@alga-psa/ui/components/CustomSelect';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
+import ViewSwitcher from '@alga-psa/ui/components/ViewSwitcher';
 import { QuickAddAsset } from '@alga-psa/assets/components/QuickAddAsset';
 import { StartAuditDialog } from '@alga-psa/assets/components/audits/StartAuditDialog';
 import { useAssetAuditCapability } from '@alga-psa/assets/components/audits/auditClient';
@@ -264,6 +266,7 @@ const ClientAssets: React.FC<ClientAssetsProps> = ({ clientId }) => {
     {
       title: t('clientTabs.assets.groups.columns.kind', { defaultValue: 'Kind' }),
       dataIndex: 'kind',
+      keep: 1,
       render: (value: string) => (
         <span className="text-sm text-gray-600 dark:text-[rgb(var(--color-text-600))]">
           {t(`clientTabs.assets.groups.kinds.${value}`, { defaultValue: value })}
@@ -273,6 +276,7 @@ const ClientAssets: React.FC<ClientAssetsProps> = ({ clientId }) => {
     {
       title: t('clientTabs.assets.groups.columns.location', { defaultValue: 'Location' }),
       dataIndex: 'location_name',
+      keep: 4,
       render: (value: string | null) => (
         <span className="text-sm text-gray-600 dark:text-[rgb(var(--color-text-600))]">{value || '—'}</span>
       )
@@ -280,6 +284,7 @@ const ClientAssets: React.FC<ClientAssetsProps> = ({ clientId }) => {
     {
       title: t('clientTabs.assets.groups.columns.members', { defaultValue: 'Members' }),
       dataIndex: 'member_count',
+      keep: 2,
       render: (value: number | undefined) => (
         <span className="text-sm text-gray-600 dark:text-[rgb(var(--color-text-600))]">{value ?? 0}</span>
       )
@@ -287,6 +292,7 @@ const ClientAssets: React.FC<ClientAssetsProps> = ({ clientId }) => {
     {
       title: t('clientTabs.assets.groups.columns.people', { defaultValue: 'People' }),
       dataIndex: 'people_count',
+      keep: 3,
       render: (value: number | undefined) => (
         <span className="text-sm text-gray-600 dark:text-[rgb(var(--color-text-600))]">{value ?? 0}</span>
       )
@@ -307,21 +313,21 @@ const ClientAssets: React.FC<ClientAssetsProps> = ({ clientId }) => {
     {
       title: t('clientTabs.assets.columns.agent', { defaultValue: 'Agent' }),
       dataIndex: 'agent_status',
+      keep: 1,
       render: (_: unknown, record: Asset) => <AssetAgentCell asset={record} now={Date.now()} />
     },
     {
       title: t('clientTabs.assets.columns.patching', { defaultValue: 'Patching' }),
       dataIndex: 'patching',
+      keep: 4,
       render: (_: unknown, record: Asset) => <AssetPatchingCell asset={record} now={Date.now()} />
     },
-        // Column order is admission priority at narrow widths (computeColumnFit):
-    // Status and Warranty End — what a tech or refresh pitch opens this view
-    // for — outrank Serial/Location/Purchase Date. The old "Details" column
-    // rendered "No details available" for most rows and is gone; specs live in
-    // the asset drawer.
+    // The old "Details" column rendered "No details available" for most rows and
+    // is gone; specs live in the asset drawer.
         {
       title: t('clientTabs.assets.columns.coverage', { defaultValue: 'Coverage' }),
       dataIndex: 'warranty_end_date',
+      keep: 3,
       render: (_: unknown, record: Asset) => (
         <AssetCoverageCell asset={record} now={Date.now()} statuses={assetStatuses} />
       )
@@ -334,6 +340,7 @@ const ClientAssets: React.FC<ClientAssetsProps> = ({ clientId }) => {
         ? t('clientTabs.assets.columns.heldBy', { defaultValue: 'Held by' })
         : t('clientTabs.assets.columns.assignedTo', { defaultValue: 'Assigned to' }),
       dataIndex: 'contact_name',
+      keep: 2,
       render: (value: string | null, record: Asset) =>
         assetCheckoutFlag && record.holder_kind && record.holder_id ? (
           // The chip is itself a link/drawer trigger; keep it from also opening the row's asset drawer.
@@ -355,6 +362,7 @@ const ClientAssets: React.FC<ClientAssetsProps> = ({ clientId }) => {
         {
       title: t('clientTabs.assets.columns.location', { defaultValue: 'Location' }),
       dataIndex: 'location',
+      keep: 5,
       render: (value: string | null) => (
         <span className="text-sm text-gray-600 dark:text-[rgb(var(--color-text-600))]">{value || '—'}</span>
       )
@@ -473,27 +481,30 @@ const ClientAssets: React.FC<ClientAssetsProps> = ({ clientId }) => {
           <h2 className="text-lg font-semibold text-gray-900 dark:text-[rgb(var(--color-text-900))]">{t('clientTabs.assets.inventory.title', { defaultValue: 'Assets' })}</h2>
           {/* F074: Assets | Groups. Groups are a different unit of the same
               inventory, not a filter over it, so they get their own view. */}
-          <div id="client-assets-view-toggle" className="flex items-center gap-1">
-            <Button
-              id="client-assets-view-assets"
-              variant={view === 'assets' ? 'default' : 'ghost'}
-              size="sm"
-              onClick={() => setView('assets')}
-            >
-              {t('clientTabs.assets.views.assets', { defaultValue: 'Assets' })}
-            </Button>
-            <Button
-              id="client-assets-view-groups"
-              variant={view === 'groups' ? 'default' : 'ghost'}
-              size="sm"
-              onClick={() => setView('groups')}
-            >
-              {t('clientTabs.assets.views.groups', { defaultValue: 'Groups' })}
-            </Button>
+          <div id="client-assets-view-toggle" className="flex items-center gap-2">
+            <ViewSwitcher
+              currentView={view}
+              onChange={setView}
+              options={[
+                {
+                  value: 'assets',
+                  label: t('clientTabs.assets.views.assets', { defaultValue: 'Assets' }),
+                  id: 'client-assets-view-assets',
+                },
+                {
+                  value: 'groups',
+                  label: t('clientTabs.assets.views.groups', { defaultValue: 'Groups' }),
+                  id: 'client-assets-view-groups',
+                },
+              ]}
+            />
             {view === 'groups' ? (
-              <Button id="client-assets-new-group" size="sm" onClick={() => setIsNewGroupOpen(true)}>
-                {t('clientTabs.assets.groups.newGroup', { defaultValue: 'New group' })}
-              </Button>
+              <CreateButton
+                id="client-assets-new-group"
+                size="sm"
+                onClick={() => setIsNewGroupOpen(true)}
+                label={t('clientTabs.assets.groups.addGroup', { defaultValue: 'Add group' })}
+              />
             ) : null}
           </div>
         </div>

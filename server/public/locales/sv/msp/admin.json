@@ -127,8 +127,7 @@
         "placeholder": "smtp.example.com"
       },
       "port": {
-        "label": "Port",
-        "placeholder": "587"
+        "label": "Port"
       },
       "username": {
         "label": "Användarnamn",
@@ -321,7 +320,7 @@
       "description": "Konfigurera standardvärden för ärenden som skapas från e-post"
     },
     "actions": {
-      "addDefaults": "Lägg till standardinställningar"
+      "addDefaults": "Nya standardinställningar"
     },
     "form": {
       "editTitle": "Redigera standardinställningar för ärenden",
@@ -383,7 +382,8 @@
       "clientPortfolio": "poster för säkerhetsobjektets kundportfölj",
       "selectedClients": "poster för valda kunder",
       "sameTeam": "poster som ägs av samma team",
-      "selectedBoards": "poster på valda tavlor"
+      "selectedBoards": "poster på valda tavlor",
+      "sameVisibilityGroup": "poster för kontakter som delar en kontaktgrupp med den aktuella användaren"
     },
     "constraintSummaries": {
       "notSelfApprover": "blockerar självgodkännande",
@@ -645,6 +645,7 @@
         "unsupportedAction": "Simulatorn stöder kontroller för Läs, Skapa, Uppdatera, Ta bort och Godkänn. Välj en av dessa åtgärder och försök igen.",
         "unsupportedResource": "Den här posttypen är ännu inte tillgänglig i simulatorn. Välj en posttyp som stöds och försök igen.",
         "clientTicketNotSupported": "Ärendekontroller för kundanvändare är ännu inte tillgängliga i simulatorn eftersom ärendetavlornas synlighet inte ingår. Prova med en intern användare eller kontrollera kundens ärendeåtkomst i appen.",
+        "serviceRequestNotSupported": "Kontroller av tjänsteförfrågningar är ännu inte tillgängliga i simulatorn eftersom kontaktgrupper och rapporteringsvägar inte ingår. Kontrollera åtkomsten i kundportalen.",
         "syntheticRecordRequired": "Den här posttypen har inga lagrade poster att välja. Använd ett syntetiskt postscenario och försök igen."
       },
       "saveBaseline": "Det gick inte att ändra om paketet är stängt."
@@ -660,7 +661,8 @@
       "client": "Kunder",
       "contact": "Kontakter",
       "interaction": "Interaktioner",
-      "schedule_entry": "Schemaposter"
+      "schedule_entry": "Schemaposter",
+      "service_request_submission": "Tjänsteförfrågningar"
     },
     "actions": {
       "read": "Läs",

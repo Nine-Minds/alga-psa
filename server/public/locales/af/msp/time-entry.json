@@ -14,7 +14,6 @@
       "select": "Kies",
       "getStarted": "Begin",
       "addItem": "Voeg item by",
-      "addEntry": "Inskrywing",
       "addComment": "Voeg opmerking by",
       "adding": "Voeg tans by…",
       "approve": "Keur goed",
@@ -165,7 +164,7 @@
   },
   "workItemPicker": {
     "actions": {
-      "createAdHocEntry": "Skep ad hoc-inskrywing"
+      "createAdHocEntry": "Voeg ad hoc-inskrywing by"
     },
     "placeholders": {
       "search": "Soek werkitems…",

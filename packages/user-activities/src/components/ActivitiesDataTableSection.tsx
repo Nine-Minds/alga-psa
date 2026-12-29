@@ -10,6 +10,7 @@ import {
 } from '@alga-psa/types';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { usePrintAction } from '@alga-psa/ui/components/PrintButton';
 import {
@@ -28,7 +29,6 @@ import {
   type ActivityGroup,
 } from '@alga-psa/user-activities/actions';
 import { Input } from '@alga-psa/ui/components/Input';
-import { Plus } from 'lucide-react';
 import { ActivitiesDataTable } from './ActivitiesDataTable';
 import { GroupedActivitiesView } from './GroupedActivitiesView';
 import { PrintableActivitiesView } from './PrintableActivitiesView';
@@ -665,9 +665,9 @@ function formatActivityPrintDate(dateString?: string): string {
   return (
     <>
     <Card id={id} className="ua-print-hide">
-      <CardHeader className="flex flex-row items-center justify-between pb-2">
+      <CardHeader className="flex flex-row items-center justify-between pb-head">
         <CardTitle>{effectiveTitle}</CardTitle>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-toolbar">
           <ViewSwitcher<ListViewMode>
             options={LIST_VIEW_OPTIONS}
             currentView={listViewMode}
@@ -715,7 +715,7 @@ function formatActivityPrintDate(dateString?: string): string {
       <CardContent>
         <ActivityGroupMenuScope enabled={!viewingOther}>
         {(canViewOthers || !viewingOther) && (
-          <div className="mb-4 flex flex-wrap items-center gap-2">
+          <div className="mb-head flex flex-wrap items-center gap-toolbar">
             {!viewingOther && (
               <>
                 <Input
@@ -729,25 +729,23 @@ function formatActivityPrintDate(dateString?: string): string {
                     }
                   }}
                   placeholder={t('table.adHoc.addPlaceholder', { defaultValue: 'Add activity' })}
-                  className="h-9 max-w-sm text-sm"
+                  className="max-w-sm text-sm"
                   disabled={isAddingAdHoc}
                 />
-                <Button
+                <CreateButton
                   id={`${id}-add-adhoc-button`}
                   variant="default"
                   size="sm"
                   onClick={() => void handleAddAdHoc()}
                   disabled={isAddingAdHoc || adHocTitle.trim().length === 0}
-                >
-                  <Plus className="h-4 w-4 mr-1" />
-                  {t('table.adHoc.addButton', { defaultValue: 'Add' })}
-                </Button>
+                  label={t('table.adHoc.addButton', { defaultValue: 'Add activity' })}
+                />
               </>
             )}
             {canViewOthers && (
               <ViewingUserPicker
                 id={`${id}-viewing-user`}
-                className="ml-auto flex items-center gap-2"
+                className="ml-auto flex items-center gap-toolbar"
                 value={targetUserId}
                 onChange={handleTargetUserChange}
                 users={viewableUsers}
@@ -756,8 +754,8 @@ function formatActivityPrintDate(dateString?: string): string {
           </div>
         )}
         {focusAlert && (
-          <Alert id={`${id}-deep-link-alert`} variant="info" className="mb-4">
-            <AlertDescription className="flex flex-wrap items-center gap-3">
+          <Alert id={`${id}-deep-link-alert`} variant="info" className="mb-block">
+            <AlertDescription className="flex flex-wrap items-center gap-block">
               <span>
                 {focusAlert === 'notInView'
                   ? t('deepLink.notInView', { defaultValue: "This item isn't in your current view." })
@@ -826,7 +824,7 @@ function formatActivityPrintDate(dateString?: string): string {
         )}
         {(scheduleHasMore || adHocHasMore || scheduleContinuation || adHocContinuation ||
           (scheduleBaseLoaded && activities.length < totalItems)) && (
-          <div className="flex justify-center py-3">
+          <div className="flex justify-center pt-block">
             <Button id={`${id}-load-more-schedule`} variant="outline" onClick={loadMoreScheduleActivities} disabled={loadingScheduleContinuation}>
               {loadingScheduleContinuation ? t('table.actions.loadingMore', { defaultValue: 'Loading…' }) : t('table.actions.loadMoreSchedule', { defaultValue: 'Load more schedule activities' })}
             </Button>

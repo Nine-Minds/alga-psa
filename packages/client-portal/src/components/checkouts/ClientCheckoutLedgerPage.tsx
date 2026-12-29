@@ -7,7 +7,6 @@
 
 import { useEffect, useRef, useState } from 'react';
 import type { ColumnDefinition } from '@alga-psa/types';
-import { Card, CardContent } from '@alga-psa/ui/components/Card';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
@@ -21,6 +20,14 @@ import {
 } from '@alga-psa/client-portal/actions';
 import { useTranslation, useFormatters } from '@alga-psa/ui/lib/i18n/client';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
+import {
+  ListCard,
+  ListCardBody,
+  ListPage,
+  ListPageHeading,
+  ListToolbarRow,
+  ListToolbarSurface,
+} from '@alga-psa/ui/components/ListToolbar';
 import { useSetClientPortalHeader } from '../layout/ClientPortalPageContext';
 
 type TranslateFn = ReturnType<typeof useTranslation>['t'];
@@ -122,12 +129,14 @@ export function ClientCheckoutLedgerPage() {
     {
       title: t('checkouts.columns.kind', 'Type'),
       dataIndex: 'item_kind',
+      keep: 5,
       sortable: false,
       render: (_: unknown, row) => itemKindLabel(row.item_kind, t),
     },
     {
       title: t('checkouts.columns.quantity', 'Qty'),
       dataIndex: 'quantity',
+      keep: 4,
       width: '72px',
       minWidth: '64px',
       sortable: false,
@@ -135,30 +144,35 @@ export function ClientCheckoutLedgerPage() {
     {
       title: t('checkouts.columns.heldBy', 'Held by'),
       dataIndex: 'holder_name',
+      keep: 3,
       sortable: false,
       render: (_: unknown, row) => holderLabel(row, t),
     },
     {
       title: t('checkouts.columns.checkedOut', 'Checked out'),
       dataIndex: 'checked_out_at',
+      keep: 6,
       sortable: false,
       render: (value: string | null) => formatDay(value),
     },
     {
       title: t('checkouts.columns.expectedBack', 'Expected back'),
       dataIndex: 'expected_checkin_at',
+      keep: 2,
       sortable: false,
       render: (value: string | null) => formatDay(value),
     },
     {
       title: t('checkouts.columns.checkedIn', 'Returned'),
       dataIndex: 'checked_in_at',
+      keep: 7,
       sortable: false,
       render: (value: string | null) => formatDay(value),
     },
     {
       title: t('checkouts.columns.status', 'Status'),
       dataIndex: 'state',
+      keep: 1,
       // Room for the state badge and the acceptance badge side by side; the table does not wrap cells.
       width: '240px',
       minWidth: '220px',
@@ -186,10 +200,13 @@ export function ClientCheckoutLedgerPage() {
   const showEmptyState = !loading && !error && rows.length === 0;
 
   return (
-    <div className="space-y-4" id="client-checkout-ledger">
-      <Card>
-        <CardContent className="p-4">
-          <div className="mb-4 flex flex-wrap items-center gap-3">
+    <ListPage edge="shell" id="client-checkout-ledger">
+      <ListPageHeading
+        title={t('nav.checkouts', { defaultValue: 'Checkouts' })}
+      />
+      <ListCard>
+        <ListToolbarSurface>
+          <ListToolbarRow>
             <CustomSelect
               id="checkouts-status-filter"
               data-automation-id="checkouts-status-filter"
@@ -220,27 +237,28 @@ export function ClientCheckoutLedgerPage() {
                 { value: 'product', label: t('checkouts.itemKinds.product', 'Product') },
               ]}
             />
-          </div>
-
+          </ListToolbarRow>
+        </ListToolbarSurface>
+        <ListCardBody>
           {error ? (
-            <div className="p-8 text-center text-sm text-[rgb(var(--color-text-600))]" role="alert">
+            <div className="p-card text-center text-sm text-[rgb(var(--color-text-600))]" role="alert">
               {error}
             </div>
           ) : loading && !response ? (
-            <div className="space-y-2" data-automation-id="checkouts-loading">
+            <div className="space-y-head" data-automation-id="checkouts-loading">
               {Array.from({ length: 5 }).map((_, i) => (
                 <Skeleton key={i} className="h-10 w-full" />
               ))}
             </div>
           ) : showEmptyState ? (
-            <div className="p-8 text-center" data-automation-id="checkouts-empty">
-              <ClipboardList className="mx-auto mb-3 h-12 w-12 text-[rgb(var(--color-text-400))]" />
+            <div className="p-card text-center" data-automation-id="checkouts-empty">
+              <ClipboardList className="mx-auto mb-head h-12 w-12 text-[rgb(var(--color-text-400))]" />
               <div className="text-base font-medium text-[rgb(var(--color-text-900))]">
                 {filtered
                   ? t('checkouts.empty.filteredTitle', 'No checkouts match these filters')
                   : t('checkouts.empty.title', 'No checkouts yet')}
               </div>
-              <p className="mt-1 text-sm text-[rgb(var(--color-text-600))]">
+              <p className="mt-label text-sm text-[rgb(var(--color-text-600))]">
                 {t('checkouts.empty.body', 'Equipment, licenses and products lent to your organization will appear here.')}
               </p>
             </div>
@@ -261,9 +279,9 @@ export function ClientCheckoutLedgerPage() {
               manualSorting={true}
             />
           )}
-        </CardContent>
-      </Card>
-    </div>
+        </ListCardBody>
+      </ListCard>
+    </ListPage>
   );
 }
 

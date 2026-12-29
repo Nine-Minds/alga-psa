@@ -2,7 +2,11 @@
 
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { Input } from '@alga-psa/ui/components/Input';
 import { UnitOfMeasureInput, type UnitSelection } from '@alga-psa/ui/components/UnitOfMeasureInput';
 import { listTenantUnitsOfMeasure, registerTenantUnitOfMeasure } from '@alga-psa/billing/actions/unitOfMeasureActions';
@@ -40,7 +44,6 @@ import {
 } from '@alga-psa/ui/lib/errorHandling';
 // Import ITaxRate interface
 import { ITaxRate } from '@alga-psa/types'; // Corrected import path if needed
-import { Card, CardContent, CardHeader } from '@alga-psa/ui/components/Card';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
@@ -57,6 +60,15 @@ import {
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
 import { useTranslation, useFormatters } from '@alga-psa/ui/lib/i18n/client';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
+import {
+  ListCard,
+  ListCardBody,
+  ListPage,
+  ListPageActions,
+  ListToolbarRow,
+  ListToolbarSurface,
+} from '@alga-psa/ui/components/ListToolbar';
+import { PageHeaderActions } from '@alga-psa/ui/components/PageHeaderActions';
 
 const BILLING_METHOD_OPTION_VALUES = ['fixed', 'hourly', 'usage'] as const;
 
@@ -866,7 +878,8 @@ const ServiceCatalogManager: React.FC = () => {
       },
       {
         title: t('serviceCatalog.table.serviceType', { defaultValue: 'Service type' }),
-        dataIndex: 'service_type_name', // Use the service_type_name field that comes from the join
+        dataIndex: 'service_type_name',
+        keep: 3, // Use the service_type_name field that comes from the join
         // Rendered from the client-side service-type lookup; see SORTABLE_COLUMN_IDS.
         sortable: false,
         render: (value, record) => {
@@ -877,6 +890,7 @@ const ServiceCatalogManager: React.FC = () => {
       {
         title: t('common.columns.billingMethod', { defaultValue: 'Billing method' }),
         dataIndex: 'billing_method',
+        keep: 2,
         render: (value) => {
           if (value === 'fixed') {
             return t('common.billingMethod.fixedFee', { defaultValue: 'Fixed fee' });
@@ -893,6 +907,7 @@ const ServiceCatalogManager: React.FC = () => {
       {
         title: t('serviceCatalog.table.pricing', { defaultValue: 'Pricing' }),
         dataIndex: 'prices',
+        keep: 1,
         // Multi-currency: the displayed primary rate is not one orderable column.
         sortable: false,
         render: (prices: IServicePrice[] | undefined, record) => {
@@ -940,6 +955,7 @@ const ServiceCatalogManager: React.FC = () => {
       {
         title: t('serviceCatalog.table.unit', { defaultValue: 'Unit' }),
         dataIndex: 'unit_of_measure',
+        keep: 4,
         sortable: false,
         render: (value, record) =>
           record.billing_method === 'usage'
@@ -949,7 +965,8 @@ const ServiceCatalogManager: React.FC = () => {
       // Updated Tax Column
       {
         title: t('serviceCatalog.table.taxRate', { defaultValue: 'Tax rate' }),
-        dataIndex: 'tax_rate_id', // Use the new field from the DB
+        dataIndex: 'tax_rate_id',
+        keep: 5, // Use the new field from the DB
         sortable: false,
         render: (tax_rate_id) => {
           if (!tax_rate_id) return t('serviceCatalog.table.nonTaxable', { defaultValue: 'Non-taxable' });
@@ -972,6 +989,7 @@ const ServiceCatalogManager: React.FC = () => {
       {
         title: t('serviceCatalog.table.contractUsage', { defaultValue: 'Contracts' }),
         dataIndex: 'contract_usage',
+        keep: 6,
         sortable: false,
         render: (_value, record, index) => {
           const serviceId = record.service_id;
@@ -1021,6 +1039,7 @@ const ServiceCatalogManager: React.FC = () => {
     baseColumns.push({
       title: t('common.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'service_id',
+      keep: 'always',
       width: '5%',
       sortable: false,
       render: (_, record) => (
@@ -1078,161 +1097,155 @@ const ServiceCatalogManager: React.FC = () => {
   const columns = getColumns();
 
   return (
-    <>
-      <Card>
-        <CardHeader>
-          <div className="flex items-center justify-between gap-2">
-            <h3 className="text-lg font-semibold">
-              {t('serviceCatalog.title', { defaultValue: 'Service catalog management' })}
-            </h3>
-            {/* First-class entry point into rate review (plan §3.3). Legacy
-                `unreviewed` lines need a route to reclassification that does
-                not depend on making a price change first. */}
-            <Button
-              id="open-rate-review"
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setIsRateReviewOpen(true)}
-            >
-              {t('priceChangeRollout.reviewRates', { defaultValue: 'Review rates' })}
-            </Button>
-          </div>
-        </CardHeader>
-        <CardContent>
-          {error && <div className="text-red-500 mb-4">{error}</div>}
-          {errorTaxRates && <div className="text-red-500 mb-4">{errorTaxRates}</div>} {/* Show tax rate error */}
-          <div className="space-y-4">
-            <div className="flex justify-between items-center">
-              <div className="flex flex-wrap gap-2">
-                <SearchInput
-                  id="service-catalog-search"
-                  value={searchInputValue}
-                  onInput={(event) => setSearchInputValue(event.currentTarget.value)}
-                  onChange={(event) => setSearchTerm(event.target.value)}
-                  debounceMs={300}
-                  onClear={() => {
-                    setSearchInputValue('');
-                    setSearchTerm('');
-                  }}
-                  placeholder={t('serviceCatalog.filters.searchPlaceholder', {
-                    defaultValue: 'Search services by name, SKU, or description...',
-                  })}
-                  className="w-[280px]"
-                  loading={isLoading && hasLoadedOnce}
-                />
-                {/* Service Type filter */}
-                <CustomSelect
-                  id="service-catalog-service-type-filter"
-                  options={[
-                    { value: 'all', label: t('serviceCatalog.filters.allServiceTypes', { defaultValue: 'All service types' }) },
-                    ...allServiceTypes.map(type => ({
-                      value: type.id,
-                      label: type.name
-                    }))
-                  ]}
-                  value={selectedServiceType}
-                  onValueChange={setSelectedServiceType}
-                  placeholder={t('serviceCatalog.filters.serviceTypePlaceholder', {
-                    defaultValue: 'Filter by service type...'
-                  })}
-                  className="w-[200px]"
-                />
-                <CustomSelect
-                  id="service-catalog-billing-method-filter"
-                  options={[{
-                    value: 'all',
-                    label: t('serviceCatalog.filters.allBillingMethods', { defaultValue: 'All billing methods' })
-                  }, ...billingMethodOptions]}
-                  value={selectedBillingMethod}
-                  onValueChange={setSelectedBillingMethod}
-                  placeholder={t('serviceCatalog.filters.billingMethodPlaceholder', {
-                    defaultValue: 'Filter by billing method...'
-                  })}
-                  className="w-[200px]"
-                />
-              </div>
-              <QuickAddService
-                onServiceAdded={fetchServices}
-                allServiceTypes={allServiceTypes}
-                onServiceTypesChange={fetchAllServiceTypes}
-              /> {/* Pass prop */}
-            </div>
-            {isLoading && services.length === 0 && !hasLoadedOnce ? (
-              <LoadingIndicator
-                layout="stacked"
-                className="py-10 text-muted-foreground"
-                spinnerProps={{ size: 'md' }}
-                text={t('serviceCatalog.loading', { defaultValue: 'Loading services' })}
-              />
-            ) : totalCount === 0 && (searchTerm.trim() || selectedServiceType !== 'all' || selectedBillingMethod !== 'all') ? (
-              <div className="flex flex-col items-center gap-3 py-10 text-center">
-                <p>{t('serviceCatalog.emptySearch', { defaultValue: 'No services match your search.' })}</p>
-                <Button
-                  id="service-catalog-clear-filters-button"
-                  type="button"
-                  variant="outline"
-                  onClick={() => {
-                    setSearchInputValue('');
-                    setSearchTerm('');
-                    setSelectedServiceType('all');
-                    setSelectedBillingMethod('all');
-                  }}
-                >
-                  {t('serviceCatalog.clearFilters', { defaultValue: 'Clear filters' })}
-                </Button>
-              </div>
-            ) : (
-              <DataTable
-                id="service-catalog-manager-table"
-                data={memoizedFilteredServices}
-                columns={columns}
-                pagination={true} // Keep this to enable pagination UI
-                currentPage={currentPage}
-                pageSize={pageSize}
-                totalItems={totalCount} // Pass total count for server-side pagination
-                onPageChange={handlePageChange}
-                onItemsPerPageChange={handlePageSizeChange}
-                manualSorting={true}
-                sortBy={sortBy}
-                sortDirection={sortDirection}
-                onSortChange={handleSortChange}
-                rowClassName={(record: IService) =>
-                  record.service_id && selectedServiceIds.has(record.service_id)
-                    ? 'bg-table-selected'
-                    : ''
-                }
-                onRowClick={(record: IService) => { // Use updated IService
-                  // Store the current page before opening the dialog
-                  const currentPageBeforeDialog = currentPage;
-
-                  // Add optional UI fields if needed when setting state
-                  setEditingService({
-                    ...record,
-                    // sku: record.sku || '', // Example if sku was fetched
-                  });
-                  originalPriceCentsRef.current = Math.round(
-                    Number(record.prices?.[0]?.rate ?? record.default_rate ?? 0),
-                  );
-                  // Initialize editingPrices from service prices or create default entry with tenant currency
-                  const prices = record.prices && record.prices.length > 0
-                    ? record.prices.map(p => ({ currency_code: p.currency_code, rate: p.rate }))
-                    : [{ currency_code: defaultCurrency, rate: record.default_rate ?? 0 }];
-                  setEditingPrices(prices);
-                  // Set rate input for the first/primary price
-                  const primaryRate = prices.length > 0 ? prices[0].rate : record.default_rate;
-                  setRateInput(minorUnitsToRateText(Number(primaryRate ?? 0), prices[0]?.currency_code ?? defaultCurrency));
-                  setIsEditDialogOpen(true);
-
-                  // Ensure the current page is preserved
-                  setCurrentPage(currentPageBeforeDialog);
+    <ListPage edge="shell">
+      <PageHeaderActions>
+        <ListPageActions
+          id="service-catalog"
+          // First-class entry point into rate review (plan §3.3). Legacy
+          // `unreviewed` lines need a route to reclassification that does
+          // not depend on making a price change first.
+          secondary={[{
+            id: 'open-rate-review',
+            label: t('priceChangeRollout.reviewRates', { defaultValue: 'Review rates' }),
+            onSelect: () => setIsRateReviewOpen(true),
+          }]}
+          primary={
+            <QuickAddService
+              onServiceAdded={fetchServices}
+              allServiceTypes={allServiceTypes}
+              onServiceTypesChange={fetchAllServiceTypes}
+            />
+          }
+        />
+      </PageHeaderActions>
+      {error && <div className="text-red-500 mb-block">{error}</div>}
+      {errorTaxRates && <div className="text-red-500 mb-block">{errorTaxRates}</div>} {/* Show tax rate error */}
+      <ListCard>
+        <ListToolbarSurface>
+          <ListToolbarRow>
+            <SearchInput
+              id="service-catalog-search"
+              value={searchInputValue}
+              onInput={(event) => setSearchInputValue(event.currentTarget.value)}
+              onChange={(event) => setSearchTerm(event.target.value)}
+              debounceMs={300}
+              onClear={() => {
+                setSearchInputValue('');
+                setSearchTerm('');
+              }}
+              placeholder={t('serviceCatalog.filters.searchPlaceholder', {
+                defaultValue: 'Search services by name, SKU, or description...',
+              })}
+              className="w-[280px]"
+              loading={isLoading && hasLoadedOnce}
+            />
+            {/* Service Type filter */}
+            <CustomSelect
+              id="service-catalog-service-type-filter"
+              options={[
+                { value: 'all', label: t('serviceCatalog.filters.allServiceTypes', { defaultValue: 'All service types' }) },
+                ...allServiceTypes.map(type => ({
+                  value: type.id,
+                  label: type.name
+                }))
+              ]}
+              value={selectedServiceType}
+              onValueChange={setSelectedServiceType}
+              placeholder={t('serviceCatalog.filters.serviceTypePlaceholder', {
+                defaultValue: 'Filter by service type...'
+              })}
+              className="w-[200px]"
+            />
+            <CustomSelect
+              id="service-catalog-billing-method-filter"
+              options={[{
+                value: 'all',
+                label: t('serviceCatalog.filters.allBillingMethods', { defaultValue: 'All billing methods' })
+              }, ...billingMethodOptions]}
+              value={selectedBillingMethod}
+              onValueChange={setSelectedBillingMethod}
+              placeholder={t('serviceCatalog.filters.billingMethodPlaceholder', {
+                defaultValue: 'Filter by billing method...'
+              })}
+              className="w-[200px]"
+            />
+          </ListToolbarRow>
+        </ListToolbarSurface>
+        <ListCardBody>
+          {isLoading && services.length === 0 && !hasLoadedOnce ? (
+            <LoadingIndicator
+              layout="stacked"
+              className="text-muted-foreground"
+              spinnerProps={{ size: 'md' }}
+              text={t('serviceCatalog.loading', { defaultValue: 'Loading services' })}
+            />
+          ) : totalCount === 0 && (searchTerm.trim() || selectedServiceType !== 'all' || selectedBillingMethod !== 'all') ? (
+            <div className="flex flex-col items-center gap-block p-card text-center">
+              <p>{t('serviceCatalog.emptySearch', { defaultValue: 'No services match your search.' })}</p>
+              <Button
+                id="service-catalog-clear-filters-button"
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setSearchInputValue('');
+                  setSearchTerm('');
+                  setSelectedServiceType('all');
+                  setSelectedBillingMethod('all');
                 }}
-                key={`service-catalog-table-${currentPage}`} // Include currentPage in the key to force proper re-rendering
-              />
-            )}
-          </div>
-        </CardContent>
-      </Card>
+              >
+                {t('serviceCatalog.clearFilters', { defaultValue: 'Clear filters' })}
+              </Button>
+            </div>
+          ) : (
+            <DataTable
+              id="service-catalog-manager-table"
+              data={memoizedFilteredServices}
+              columns={columns}
+              pagination={true} // Keep this to enable pagination UI
+              currentPage={currentPage}
+              pageSize={pageSize}
+              totalItems={totalCount} // Pass total count for server-side pagination
+              onPageChange={handlePageChange}
+              onItemsPerPageChange={handlePageSizeChange}
+              manualSorting={true}
+              sortBy={sortBy}
+              sortDirection={sortDirection}
+              onSortChange={handleSortChange}
+              rowClassName={(record: IService) =>
+                record.service_id && selectedServiceIds.has(record.service_id)
+                  ? 'bg-table-selected'
+                  : ''
+              }
+              onRowClick={(record: IService) => { // Use updated IService
+                // Store the current page before opening the dialog
+                const currentPageBeforeDialog = currentPage;
+
+                // Add optional UI fields if needed when setting state
+                setEditingService({
+                  ...record,
+                  // sku: record.sku || '', // Example if sku was fetched
+                });
+                originalPriceCentsRef.current = Math.round(
+                  Number(record.prices?.[0]?.rate ?? record.default_rate ?? 0),
+                );
+                // Initialize editingPrices from service prices or create default entry with tenant currency
+                const prices = record.prices && record.prices.length > 0
+                  ? record.prices.map(p => ({ currency_code: p.currency_code, rate: p.rate }))
+                  : [{ currency_code: defaultCurrency, rate: record.default_rate ?? 0 }];
+                setEditingPrices(prices);
+                // Set rate input for the first/primary price
+                const primaryRate = prices.length > 0 ? prices[0].rate : record.default_rate;
+                setRateInput(minorUnitsToRateText(Number(primaryRate ?? 0), prices[0]?.currency_code ?? defaultCurrency));
+                setIsEditDialogOpen(true);
+
+                // Ensure the current page is preserved
+                setCurrentPage(currentPageBeforeDialog);
+              }}
+              key={`service-catalog-table-${currentPage}`} // Include currentPage in the key to force proper re-rendering
+            />
+          )}
+        </ListCardBody>
+      </ListCard>
       <BulkActionBar
         idPrefix="service-catalog-bulk-action-bar"
         count={selectedServiceIds.size}
@@ -1421,7 +1434,7 @@ const ServiceCatalogManager: React.FC = () => {
                     )
                   </span>
                 </label>
-                <Button
+                <CreateButton
                   id="add-currency-btn"
                   type="button"
                   variant="outline"
@@ -1435,9 +1448,8 @@ const ServiceCatalogManager: React.FC = () => {
                     }
                   }}
                   disabled={editingPrices.length >= CURRENCY_OPTIONS.length}
-                >
-                  {t('serviceCatalog.actions.addCurrency', { defaultValue: '+ Add currency' })}
-                </Button>
+                  label={t('serviceCatalog.actions.addCurrency', { defaultValue: 'Add currency' })}
+                />
               </div>
 
               {editingService?.scheduled_prices && editingService.scheduled_prices.length > 0 && (
@@ -1487,49 +1499,39 @@ const ServiceCatalogManager: React.FC = () => {
                         })}
                       />
                     </div>
-                    <div className="relative flex-1">
-                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">
-                        {getCurrencySymbol(price.currency_code)}
-                      </span>
-                      <Input
-                        id={`edit-price-rate-${index}`}
-                        type="text"
-                        inputMode="decimal"
-                        value={index === 0 ? rateInput : minorUnitsToRateText(price.rate, price.currency_code)}
-                        onChange={(e) => {
-                          const value = e.target.value.replace(/[^0-9.]/g, '');
-                          const decimalCount = (value.match(/\./g) || []).length;
-                          if (decimalCount <= 1) {
-                            if (index === 0) {
-                              setRateInput(value);
-                            } else {
-                              // For non-primary prices, update directly
-                              const newPrices = [...editingPrices];
-                              newPrices[index] = {
-                                ...newPrices[index],
-                                rate: rateTextToMinorUnits(value, price.currency_code),
-                              };
-                              setEditingPrices(newPrices);
-                            }
+                    <CurrencyInput
+                      id={`edit-price-rate-${index}`}
+                      containerClassName="flex-1"
+                      currencyCode={price.currency_code}
+                      min={0}
+                      onBlur={() => {
+                        if (index === 0) {
+                          // Primary price - update both editingPrices and default_rate
+                          const minorUnits = rateTextToMinorUnits(rateInput, price.currency_code);
+                          const newPrices = [...editingPrices];
+                          newPrices[0] = { ...newPrices[0], rate: minorUnits };
+                          setEditingPrices(newPrices);
+                          if (editingService) {
+                            setEditingService({ ...editingService, default_rate: minorUnits });
                           }
-                        }}
-                        onBlur={() => {
-                          if (index === 0) {
-                            // Primary price - update both editingPrices and default_rate
-                            const minorUnits = rateTextToMinorUnits(rateInput, price.currency_code);
-                            const newPrices = [...editingPrices];
-                            newPrices[0] = { ...newPrices[0], rate: minorUnits };
-                            setEditingPrices(newPrices);
-                            if (editingService) {
-                              setEditingService({ ...editingService, default_rate: minorUnits });
-                            }
-                            setRateInput(minorUnitsToRateText(minorUnits, price.currency_code));
-                          }
-                        }}
-                        placeholder={t('serviceCatalog.fields.pricing.placeholders.rate', { defaultValue: '0.00' })}
-                        className="pl-10"
-                      />
-                    </div>
+                          setRateInput(minorUnitsToRateText(minorUnits, price.currency_code));
+                        }
+                      }}
+                      value={textToNumber(index === 0 ? rateInput : minorUnitsToRateText(price.rate, price.currency_code))}
+                      onChange={(rate) => {
+                        if (index === 0) {
+                          setRateInput(numberToText(rate));
+                          return;
+                        }
+                        // For non-primary prices, update directly
+                        const newPrices = [...editingPrices];
+                        newPrices[index] = {
+                          ...newPrices[index],
+                          rate: rateTextToMinorUnits(rate ?? 0, price.currency_code),
+                        };
+                        setEditingPrices(newPrices);
+                      }}
+                    />
                     {editingPrices.length > 1 && (
                       <Button
                         id={`remove-price-${index}`}
@@ -1649,19 +1651,13 @@ const ServiceCatalogManager: React.FC = () => {
                   <label htmlFor="inventory-count" className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
                     {t('serviceCatalog.fields.inventoryCount.label', { defaultValue: 'Inventory count' })}
                   </label>
-                  <Input
+                  <NumericInput
                     id="inventory-count"
-                    type="number"
-                    placeholder={t('serviceCatalog.fields.inventoryCount.placeholder', {
-                      defaultValue: 'Inventory count'
-                    })}
-                    value={editingService?.inventory_count ?? ''} // Use ?? for 0
-                    onChange={(e) => {
+                    maxDecimals={0}
+                    value={editingService?.inventory_count}
+                    onChange={(count) => {
                       if (editingService) {
-                        setEditingService({
-                          ...editingService,
-                          inventory_count: parseInt(e.target.value) || 0
-                        });
+                        setEditingService({ ...editingService, inventory_count: count ?? 0 });
                       }
                     }}
                   />
@@ -1675,19 +1671,13 @@ const ServiceCatalogManager: React.FC = () => {
                   <label htmlFor="seat-limit" className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
                     {t('serviceCatalog.fields.seatLimit.label', { defaultValue: 'Seat limit' })}
                   </label>
-                  <Input
+                  <NumericInput
                     id="seat-limit"
-                    type="number"
-                    placeholder={t('serviceCatalog.fields.seatLimit.placeholder', {
-                      defaultValue: 'Seat limit'
-                    })}
-                    value={editingService?.seat_limit ?? ''} // Use ?? for 0
-                    onChange={(e) => {
+                    maxDecimals={0}
+                    value={editingService?.seat_limit}
+                    onChange={(count) => {
                       if (editingService) {
-                        setEditingService({
-                          ...editingService,
-                          seat_limit: parseInt(e.target.value) || 0
-                        });
+                        setEditingService({ ...editingService, seat_limit: count ?? 0 });
                       }
                     }}
                   />
@@ -1768,7 +1758,7 @@ const ServiceCatalogManager: React.FC = () => {
         isOpen={isRateReviewOpen}
         onClose={() => setIsRateReviewOpen(false)}
       />
-    </>
+    </ListPage>
   );
 };
 

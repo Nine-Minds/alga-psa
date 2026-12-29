@@ -325,8 +325,8 @@
       "emptyValue": "—"
     },
     "actions": {
-      "addField": "Añadir campo",
-      "addItem": "Añadir elemento",
+      "addField": "Agregar campo",
+      "addItem": "Agregar elemento",
       "cloneLatestRun": "Clonar última ejecución",
       "close": "Cerrar",
       "copyPayload": "Copiar carga útil",
@@ -629,8 +629,7 @@
       "emptyValue": "—"
     },
     "filters": {
-      "minimumRetriesLabel": "Reintentos mínimos",
-      "minimumRetriesPlaceholder": "3"
+      "minimumRetriesLabel": "Reintentos mínimos"
     },
     "actions": {
       "refresh": "Actualizar",
@@ -694,11 +693,9 @@
   "designer": {
     "page": {
       "controlPanelTitle": "Panel de control de flujos de trabajo",
-      "controlPanelDescription": "Gestione programaciones, ejecuciones, eventos y el catálogo de eventos.",
       "designerTitle": "Diseñador de flujos de trabajo",
       "designerDescription": "Cree y mantenga automatizaciones de flujos de trabajo.",
-      "editorTitle": "Editor de flujos de trabajo",
-      "editorDescription": "Elija un flujo de trabajo para editar o cree uno nuevo."
+      "editorTitle": "Editor de flujos de trabajo"
     },
     "controlPanel": {
       "tabs": {
@@ -709,17 +706,14 @@
         "deadLetter": "Carta muerta"
       },
       "quota": {
-        "consumedLabel": "Consumidas",
         "consumedUnit": "consumidas",
         "loading": "Cargando...",
         "planLimit": "Límite de {{limit}}",
-        "remainingLabel": "Restantes",
         "remainingUnit": "restantes",
         "resetsOn": "Se restablece el {{date}}",
         "title": "Acciones del flujo de trabajo",
         "unavailable": "No disponible",
         "unlimitedPlan": "Plan ilimitado",
-        "unlimitedRemaining": "Ilimitado",
         "unlimited": "Ilimitado"
       }
     },
@@ -856,7 +850,7 @@
       "selectEvent": "Seleccionar evento",
       "correlationKey": "Expresión de clave de correlación",
       "payloadFilters": "Filtros de carga útil",
-      "addFilter": "Añadir filtro",
+      "addFilter": "Agregar filtro",
       "noFiltersConfigured": "No hay filtros configurados.",
       "loadingEventSchema": "Cargando campos del esquema del evento...",
       "timeoutMs": "Tiempo de espera (ms)",
@@ -1574,11 +1568,9 @@
       "selectValue": "Seleccione un valor",
       "booleanTrue": "verdadero",
       "booleanFalse": "falso",
-      "numberPlaceholder": "Número",
       "textPlaceholder": "Valor",
       "removeValue": "Quitar valor",
-      "addValue": "Añadir valor",
-      "builderUnavailable": "El generador solo puede mostrar condiciones que sean una lista de comprobaciones de campos unidas todas con “y” o todas con “o”.",
+      "addValue": "Agregar valor",
       "modes": {
         "builder": "Generador",
         "expression": "Expresión"
@@ -1594,7 +1586,7 @@
       "removeCondition": "Quitar condición",
       "emptyHint": "Añada una condición para elegir cuándo se ejecuta la rama Then. De lo contrario, se ejecuta la rama Else.",
       "noFieldsHint": "Aún no hay campos disponibles. Elija un disparador o añada antes de este un paso que guarde su salida.",
-      "addCondition": "Añadir condición",
+      "addCondition": "Agregar condición",
       "operators": {
         "equals": "es",
         "not_equals": "no es",
@@ -1760,6 +1752,9 @@
     "dependencyHints": {
       "contact": {
         "client_id": "Elija primero un cliente fijo para cargar las opciones de contacto."
+      },
+      "contact-group": {
+        "client_id": "Elija primero un cliente fijo para cargar las opciones de grupo de contactos."
       },
       "client-location": {
         "client_id": "Elija primero un cliente fijo para cargar las opciones de ubicación."
@@ -2004,8 +1999,8 @@
     "headingDescription": "Elija qué debe incluir la respuesta de la IA para los siguientes pasos.",
     "modeSimple": "Simple",
     "modeAdvanced": "Avanzado",
-    "addField": "Añadir campo",
-    "addNested": "Añadir campo anidado",
+    "addField": "Agregar campo",
+    "addNested": "Agregar campo anidado",
     "remove": "Eliminar",
     "nameLabel": "Nombre",
     "answerType": "Tipo de respuesta",
@@ -2026,7 +2021,7 @@
   "composeText": {
     "heading": "Salidas de texto compuesto",
     "headingDescription": "Cree una o más salidas en markdown con claves de referencia estables.",
-    "addOutput": "Añadir salida",
+    "addOutput": "Agregar salida",
     "untitled": "Salida sin título",
     "outputFallback": "salida {{index}}",
     "moveUpAria": "Mover {{label}} hacia arriba",
@@ -2864,7 +2859,7 @@
     "objectFields": "Campos de objeto",
     "itemTitle": "Elemento {{index}}",
     "reset": "Restablecer",
-    "addItem": "Añadir elemento",
+    "addItem": "Agregar elemento",
     "fill": "Rellenar",
     "clearValues": "Borrar valores",
     "askAi": {
@@ -3295,9 +3290,7 @@
       "entityName": "programación"
     },
     "heading": {
-      "reflectionLabel": "Programaciones de flujo de trabajo",
-      "title": "Programaciones",
-      "description": "Gestione programaciones reutilizables y sus cargas útiles guardadas."
+      "reflectionLabel": "Programaciones de flujo de trabajo"
     },
     "actions": {
       "new": "Nueva programación",
@@ -3446,7 +3439,7 @@
           "json": "Modo JSON"
         },
         "actions": {
-          "addItem": "Añadir elemento",
+          "addItem": "Agregar elemento",
           "removeItem": "Eliminar"
         },
         "states": {
@@ -3661,7 +3654,6 @@
       "actions": {
         "eventCatalog": "Catálogo de eventos",
         "newWorkflow": "Nuevo flujo de trabajo",
-        "createFirst": "Cree su primer flujo de trabajo",
         "retry": "Reintentar",
         "resetFilters": "Restablecer"
       },
@@ -3936,7 +3928,7 @@
         },
         "form": {
           "remove": "Quitar",
-          "addItem": "Añadir elemento",
+          "addItem": "Agregar elemento",
           "rootLabel": "Carga útil",
           "payloadJsonLabel": "Carga útil (JSON)",
           "true": "Verdadero",

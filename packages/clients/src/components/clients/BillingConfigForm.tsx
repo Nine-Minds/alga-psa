@@ -7,10 +7,12 @@ import { IContact } from '@alga-psa/types';
 import { ITaxRegion } from '@alga-psa/types'; // Added
 import { FileText, Settings } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { isValidEmail } from '@alga-psa/core';
 import { ContactPicker } from '@alga-psa/ui/components/ContactPicker';
 import QuickAddContact from '../contacts/QuickAddContact';
 import InvoiceCopyRecipientsField from './InvoiceCopyRecipientsField';
 import type { InvoiceCopyRecipientsState } from '../../actions/invoiceCopyRecipientActions';
+import type { InvoiceCopyGroup } from './loadInvoiceCopyGroups';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
     paymentMethodOptions,
@@ -42,6 +44,8 @@ interface BillingConfigFormProps {
     initialTaxRegions?: Pick<ITaxRegion, 'region_code' | 'region_name'>[];
     /** "Also send invoices to"; not shown until the list has loaded. */
     copyRecipients?: InvoiceCopyRecipientsState | null;
+    /** Contact groups that list can be filled from. */
+    copyGroups?: InvoiceCopyGroup[];
     onCopyRecipientsChange?: (recipients: InvoiceCopyRecipientsState['recipients']) => void;
 }
 
@@ -55,6 +59,7 @@ const BillingConfigForm: React.FC<BillingConfigFormProps> = ({
     initialDefaultTemplate,
     initialTaxRegions,
     copyRecipients,
+    copyGroups,
     onCopyRecipientsChange,
 }) => {
     const { t } = useTranslation('msp/clients');
@@ -174,6 +179,19 @@ const BillingConfigForm: React.FC<BillingConfigFormProps> = ({
        label: region.region_name
     }));
 
+    // A contact added on this form a moment ago is not in the loaded candidates yet.
+    const copyCandidates = copyRecipients ? [
+        ...copyRecipients.candidates,
+        ...billingContacts.filter((contact) => !contact.is_inactive
+            && !copyRecipients.candidates.some((known) => known.contact_name_id === contact.contact_name_id)),
+    ] : [];
+    // From the values on the form, saved or not. Only an active contact of this client counts.
+    const billingContact = copyCandidates.find((contact) => contact.client_id === clientId
+        && contact.contact_name_id === billingConfig.billing_contact_id);
+    const hasMainRecipient = isValidEmail(billingContact?.email)
+        || isValidEmail(billingConfig.billing_email)
+        || Boolean(copyRecipients?.hasOtherMainRecipient);
+
     return (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="col-span-2">
@@ -244,12 +262,9 @@ const BillingConfigForm: React.FC<BillingConfigFormProps> = ({
                             id="client-invoice-copies"
                             clientId={clientId}
                             recipients={copyRecipients.recipients}
-                            // A contact added on this form a moment ago is not in the loaded candidates yet.
-                            candidates={[
-                                ...copyRecipients.candidates,
-                                ...billingContacts.filter((contact) => !contact.is_inactive
-                                    && !copyRecipients.candidates.some((known) => known.contact_name_id === contact.contact_name_id)),
-                            ]}
+                            candidates={copyCandidates}
+                            groups={copyGroups}
+                            noMainRecipient={!hasMainRecipient}
                             onChange={onCopyRecipientsChange}
                         />
                     </div>

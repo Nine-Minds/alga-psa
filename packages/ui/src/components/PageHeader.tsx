@@ -27,9 +27,9 @@ export interface PageHeaderProps {
 
 /**
  * The one page header, in one row: back control, title with its subtitle, then
- * the actions on the right. The actions drop under the title when the row is too
- * narrow for both; the back control stays beside the title. It owns no strings
- * and uses no hooks, so server components can render it. Its title also names
+ * the actions on the right. When the row is too narrow for both, a `CreateButton`
+ * gives up its text first, then the actions drop under the title; the back control
+ * stays beside the title. It owns no strings and uses no hooks, so server components can render it. Its title also names
  * the page in the top bar's breadcrumb, through the small `PageHeaderCrumb`.
  *
  * A `<div>`, not a `<header>`: globals.css paints every dark-theme `<header>` as
@@ -43,21 +43,21 @@ export function PageHeader({ back, title, crumb, crumbUnder, badges, subtitle, a
         under={crumbUnder}
         title={crumb !== false && typeof title === 'string' ? title : null}
       />
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-toolbar gap-y-head" data-action-row>
         {/* The basis keeps a long title or subtitle from pushing the actions to the next line. */}
-        <div className="flex min-w-0 flex-[1_1_16rem] items-start gap-3">
+        <div className="flex min-w-0 flex-[1_1_16rem] items-start gap-block">
           {back}
           <div className="min-w-0 flex-1">
-            <div className="flex min-h-control flex-wrap items-center gap-x-3 gap-y-1">
+            <div className="flex min-h-control flex-wrap items-center gap-x-block gap-y-label">
               <h1 id={titleId} className="min-w-0 break-words text-2xl font-bold text-[rgb(var(--color-text-900))]">
                 {title}
               </h1>
               {badges}
             </div>
-            {subtitle ? <p className="mt-1 break-words text-sm text-[rgb(var(--color-text-500))]">{subtitle}</p> : null}
+            {subtitle ? <p className="mt-label break-words text-sm text-[rgb(var(--color-text-500))]">{subtitle}</p> : null}
           </div>
         </div>
-        {actions ? <div className="flex flex-wrap items-center gap-3">{actions}</div> : null}
+        {actions ? <div className="flex flex-wrap items-center justify-end gap-toolbar">{actions}</div> : null}
       </div>
     </div>
   );

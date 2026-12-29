@@ -38,6 +38,7 @@ import { withAuth } from '@alga-psa/auth';
 import { buildInvoiceEmailJobPayload } from '@alga-psa/billing/lib/invoiceEmailJobPayload';
 import { isClientUserType, JobStatus } from '@alga-psa/types';
 import { normalizeLiveRecurringStorage } from '@alga-psa/shared/billingClients/recurrenceStorageModel';
+import { loadLineCycleOverrides } from '@alga-psa/shared/billingClients/billingProfileCadence';
 import { queryClientHourBlockBalances } from '@alga-psa/shared/billingClients/hourBlockReadQueries';
 import { blockOwnerAtDate, computeRemainingBlockValueMinor } from '@alga-psa/shared/billingClients/hourBlockService';
 import { getAvailableCredit } from '@alga-psa/billing/lib/creditBalance';
@@ -267,7 +268,13 @@ export const getClientContractLine = withAuth(async (user, { tenant }): Promise<
       return plan;
     }
 
-    return plan ? normalizeLiveRecurringStorage(plan as any) as IClientContractLine : null;
+    if (!plan) return null;
+    // A billing profile with its own cycle bills the line on that one.
+    const cycleOverrides = await loadLineCycleOverrides(knex, tenant, { contractLineIds: [plan.contract_line_id] });
+    return normalizeLiveRecurringStorage({
+      ...(plan as any),
+      client_billing_cycle: cycleOverrides.get(plan.contract_line_id) ?? (plan as any).client_billing_cycle,
+    }) as IClientContractLine;
   } catch (error) {
     const expected = billingActionErrorFrom(error);
     if (expected) {
@@ -1283,9 +1290,21 @@ export const getClientJobStatus = withAuth(async (user, { tenant }, jobId: strin
   }
 });
 
+const currentUsageServiceFields = [
+  'tenant', 'service_id', 'service_name', 'description',
+  'default_rate', 'unit_of_measure', 'category_id', 'billing_method',
+  'custom_service_type_id', 'tax_rate_id', 'item_kind', 'is_active',
+  'sku', 'vendor', 'manufacturer', 'product_category',
+  'is_license', 'license_term', 'license_billing_cadence', 'barcode',
+  'unit_code', 'available_from_price_book_id', 'available_from', 'available_requested_active',
+  'created_at',
+] as const;
+
+export type CurrentUsageService = Pick<IService, Extract<(typeof currentUsageServiceFields)[number], keyof IService>>;
+
 export const getCurrentUsage = withAuth(async (user, { tenant }): Promise<ClientBillingActionResult<{
   bucketUsage: IBucketUsage | null;
-  services: IService[];
+  services: CurrentUsageService[];
 }>> => {
   const knex = await getConnection(tenant);
 
@@ -1317,7 +1336,7 @@ export const getCurrentUsage = withAuth(async (user, { tenant }): Promise<Client
 
       // Get all services associated with the client's plan
       const servicesQuery = scopedDb.table('service_catalog')
-        .select('service_catalog.*')
+        .select(currentUsageServiceFields.map((field) => `service_catalog.${field}`))
         .where({
           'cc.client_id': clientId,
           'cc.is_active': true,
@@ -1330,7 +1349,7 @@ export const getCurrentUsage = withAuth(async (user, { tenant }): Promise<Client
 
       return {
         bucketUsage: (bucketUsage ?? null) as IBucketUsage | null,
-        services: services as unknown as IService[]
+        services: services as unknown as CurrentUsageService[]
       };
     });
 

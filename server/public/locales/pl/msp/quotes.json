@@ -333,7 +333,7 @@
       "mixBoth": "cykliczny i jednorazowy",
       "mixRecurring": "cykliczny",
       "mixOneTime": "jednorazowy",
-      "addLocation": "+ Dodaj lokalizację",
+      "addLocation": "Dodaj lokalizację",
       "fromTemplate": "+ Z szablonu"
     },
     "locations": {
@@ -648,7 +648,7 @@
       "quoteWideHint": "Rabaty obowiązują w całej ofercie, więc nie są powiązane z lokalizacją.",
       "removeGroup": "Usuń lokalizację",
       "subtotal": "Suma częściowa lokalizacji",
-      "addLocationButton": "+ Dodaj lokalizację",
+      "addLocationButton": "Dodaj lokalizację",
       "needMoreLocations": "Ten klient ma tylko jedną aktywną lokalizację. Dodaj drugą lokalizację w ustawieniach klienta, aby włączyć oferty wielolokalizacyjne.",
       "allLocationsInUse": "Każda aktywna lokalizacja tego klienta ma już grupę w tej ofercie.",
       "emptyGroup": "Brak pozycji dla tej lokalizacji."
@@ -768,7 +768,6 @@
   },
   "quoteApproval": {
     "title": "Akceptacje wycen",
-    "description": "Przejrzyj oferty oczekujące na zatwierdzenie przez menedżera, zanim będą mogły zostać wysłane do klientów.",
     "settings": {
       "label": "Wymagana akceptacja przed wysłaniem",
       "enabled": "Projekty ofert muszą zostać zatwierdzone przed wysłaniem.",
@@ -812,7 +811,7 @@
       "description": "Użyj opcji Zapisz jako szablon z wyceny, aby utworzyć swój pierwszy szablon wielokrotnego użytku."
     },
     "actions": {
-      "createQuoteFromTemplate": "Utwórz wycenę z szablonu",
+      "createQuoteFromTemplate": "Nowa wycena z szablonu",
       "delete": "Usuwać",
       "editTemplate": "Edytuj szablon",
       "templateActions": "Działania szablonowe"
@@ -935,12 +934,8 @@
   },
   "templatesPage": {
     "title": "Układy wyceny",
-    "description": "Zaprojektuj układy używane do renderowania plików PDF z ofertami i podglądów.",
     "actions": {
       "openMenu": "Otwórz menu"
-    },
-    "cards": {
-      "availableLayouts": "Dostępne układy"
     },
     "dialogs": {
       "deleteConfirm": "Czy na pewno chcesz usunąć „{{name}}”?"

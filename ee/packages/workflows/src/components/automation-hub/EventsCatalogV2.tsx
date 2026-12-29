@@ -6,6 +6,8 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Card } from '@alga-psa/ui/components/Card';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { DateTimePicker } from '@alga-psa/ui/components/DateTimePicker';
@@ -17,6 +19,7 @@ import { TextArea } from '@alga-psa/ui/components/TextArea';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import SearchableSelect from '@alga-psa/ui/components/SearchableSelect';
+import ViewSwitcher from '@alga-psa/ui/components/ViewSwitcher';
 import { toast } from 'react-hot-toast';
 import { handleError } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -663,7 +666,7 @@ const SchemaForm: React.FC<{
               </Button>
             </div>
           ))}
-          <Button
+          <CreateButton
             id={`simulate-form-array-add-${fieldPath || 'root'}`}
             variant="outline"
             size="sm"
@@ -671,9 +674,8 @@ const SchemaForm: React.FC<{
               const next = [...items, buildDefaultValueFromSchema(resolved.items ?? {}, rootSchema)];
               onChange(setDeepValue(value, path, next) as Record<string, unknown>);
             }}
-          >
-            {t('automation.eventsCatalog.simulateDialog.form.addItem', { defaultValue: 'Add item' })}
-          </Button>
+            label={t('automation.eventsCatalog.simulateDialog.form.addItem', { defaultValue: 'Add item' })}
+          />
         </div>
       );
     }
@@ -779,16 +781,20 @@ const SchemaForm: React.FC<{
     return (
       <div className="rounded border border-gray-200 bg-white p-3 space-y-1">
         {commonHeader}
-        <Input
-          id={`simulate-form-${fieldPath}`}
-          type={isNumeric ? 'number' : 'text'}
-          value={currentValue == null ? '' : String(currentValue)}
-          onChange={(e) => {
-            const raw = e.target.value;
-            const parsed = raw === '' ? null : (isNumeric ? Number(raw) : raw);
-            onChange(setDeepValue(value, path, parsed) as Record<string, unknown>);
-          }}
-        />
+        {isNumeric ? (
+          <NumericInput
+            id={`simulate-form-${fieldPath}`}
+            maxDecimals={type === 'integer' ? 0 : 20}
+            value={currentValue == null ? undefined : Number(currentValue)}
+            onChange={(next) => onChange(setDeepValue(value, path, next ?? null) as Record<string, unknown>)}
+          />
+        ) : (
+          <Input
+            id={`simulate-form-${fieldPath}`}
+            value={currentValue == null ? '' : String(currentValue)}
+            onChange={(e) => onChange(setDeepValue(value, path, e.target.value === '' ? null : e.target.value) as Record<string, unknown>)}
+          />
+        )}
         {resolved.description && <div className="text-[11px] text-gray-500">{resolved.description}</div>}
         {fieldErrors.map((err) => (
           <div key={`${fieldPath}-${err.message}`} className="text-xs text-destructive">{err.message}</div>
@@ -1277,24 +1283,24 @@ export default function EventsCatalogV2({ pickerActions }: { pickerActions: Work
             <Button id="workflow-event-catalog-clear" variant="ghost" size="sm" onClick={clearFilters}>
               {t('automation.eventsCatalog.filters.clear', { defaultValue: 'Clear' })}
             </Button>
-            <Button
-              id="workflow-event-catalog-view-grid"
-              variant={viewMode === 'grid' ? 'default' : 'outline'}
-              size="sm"
-              onClick={() => setViewMode('grid')}
-              title={t('automation.eventsCatalog.filters.viewGrid', { defaultValue: 'Grid view' })}
-            >
-              <Grid3X3 className="h-4 w-4" />
-            </Button>
-            <Button
-              id="workflow-event-catalog-view-list"
-              variant={viewMode === 'list' ? 'default' : 'outline'}
-              size="sm"
-              onClick={() => setViewMode('list')}
-              title={t('automation.eventsCatalog.filters.viewList', { defaultValue: 'List view' })}
-            >
-              <List className="h-4 w-4" />
-            </Button>
+            <ViewSwitcher<ViewMode>
+              currentView={viewMode}
+              onChange={setViewMode}
+              options={[
+                {
+                  value: 'grid',
+                  label: t('automation.eventsCatalog.filters.viewGrid', { defaultValue: 'Grid view' }),
+                  icon: Grid3X3,
+                  id: 'workflow-event-catalog-view-grid',
+                },
+                {
+                  value: 'list',
+                  label: t('automation.eventsCatalog.filters.viewList', { defaultValue: 'List view' }),
+                  icon: List,
+                  id: 'workflow-event-catalog-view-list',
+                },
+              ]}
+            />
           </div>
         </div>
       </Card>
@@ -1984,12 +1990,23 @@ const SimulateDialog: React.FC<{
           </div>
 
           <div className="flex items-center gap-2">
-            <Button id="workflow-event-simulate-mode-form" variant={mode === 'form' ? 'default' : 'outline'} size="sm" onClick={() => setMode('form')} disabled={!schema}>
-              {t('automation.eventsCatalog.simulateDialog.modes.form', { defaultValue: 'Form' })}
-            </Button>
-            <Button id="workflow-event-simulate-mode-json" variant={mode === 'json' ? 'default' : 'outline'} size="sm" onClick={() => setMode('json')}>
-              {t('automation.eventsCatalog.simulateDialog.modes.json', { defaultValue: 'JSON' })}
-            </Button>
+            <ViewSwitcher<'form' | 'json'>
+              currentView={mode}
+              onChange={setMode}
+              options={[
+                {
+                  value: 'form',
+                  label: t('automation.eventsCatalog.simulateDialog.modes.form', { defaultValue: 'Form' }),
+                  id: 'workflow-event-simulate-mode-form',
+                  disabled: !schema,
+                },
+                {
+                  value: 'json',
+                  label: t('automation.eventsCatalog.simulateDialog.modes.json', { defaultValue: 'JSON' }),
+                  id: 'workflow-event-simulate-mode-json',
+                },
+              ]}
+            />
             {!schema && (
               <div className="text-xs text-warning">{t('automation.eventsCatalog.simulateDialog.modes.noSchema', { defaultValue: 'No schema available; form mode disabled.' })}</div>
             )}

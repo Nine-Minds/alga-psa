@@ -142,6 +142,7 @@
     "printOptions": "Options d’impression",
     "resetPrintOptions": "Réinitialiser les options d’impression",
     "share": "Partager",
+    "moreActions": "Plus d'actions",
     "done": "Terminé",
     "continue": "Continuer",
     "printSelected": "Imprimer la sélection ({{count}})",
@@ -591,7 +592,7 @@
     "delete": "Supprimer",
     "deletePermanently": "Supprimer définitivement",
     "previewUnavailable": "Aperçu non disponible",
-    "newDocument": "Nouveau document",
+    "newDocument": "Ajouter un document",
     "uploadFile": "Téléverser un fichier",
     "deleteTitle": "Supprimer définitivement le document",
     "deleteMessage": "Voulez-vous vraiment supprimer définitivement \"{{name}}\" du système ?\\n\\nCela supprimera complètement le fichier et il ne sera plus disponible nulle part. Cette action est irréversible.",
@@ -1572,13 +1573,12 @@
     "showingOfTotal": "Affichage de {{shown}} sur {{total}} — saisissez pour affiner",
     "selected": "Sélectionné",
     "selectedOption": "{{label}} sélectionné",
-    "useCustomValue": "Utiliser \"{{value}}\"",
-    "addNew": "Ajouter un nouveau"
+    "useCustomValue": "Utiliser \"{{value}}\""
   },
   "pickers": {
-    "addNewClient": "Ajouter un nouveau client",
+    "addNewClient": "Nouveau client",
     "clientsSelectedCount": "{{count}} clients",
-    "addNewContact": "Ajouter un nouveau contact",
+    "addNewContact": "Nouveau contact",
     "loadingUsers": "Chargement des utilisateurs...",
     "errorLoadingUsers": "Erreur lors du chargement des utilisateurs",
     "searchUsers": "Rechercher des utilisateurs...",
@@ -1630,7 +1630,7 @@
   "serviceTypeSelect": {
     "placeholder": "Sélectionner un type de service...",
     "newNamePlaceholder": "Nom du nouveau type de service...",
-    "addNew": "Ajouter un type de service",
+    "addNew": "Nouveau type de service",
     "deleteTitle": "Supprimer le type de service",
     "deleteConfirm": "Voulez-vous vraiment supprimer ce type de service ? Cette action est irréversible.",
     "errors": {
@@ -1791,7 +1791,6 @@
       "returnLink": "Revenir dans AlgaPSA"
     },
     "descriptions": {
-      "emailLogs": "Consultez l'activité des e-mails sortants et dépannez la livraison des notifications.",
       "accountManagement": "Gérez votre forfait, vos licences, vos modules complémentaires et vos informations de paiement."
     }
   },
@@ -2006,8 +2005,7 @@
     "skip": "Ignorer cet élément",
     "rename": "Importer sous un autre nom",
     "newNamePlaceholder": "Saisissez le nouveau nom",
-    "reorder": "Importer avec un ordre différent",
-    "newOrderPlaceholder": "Saisissez le nouvel ordre"
+    "reorder": "Importer avec un ordre différent"
   },
   "tags": {
     "editTitle": "Modifier l'étiquette",
@@ -2073,6 +2071,7 @@
     },
     "actions": {
       "removeTag": "Retirer l’étiquette {{tag}}",
+      "addTag": "Ajouter une étiquette",
       "saving": "..."
     },
     "errors": {
@@ -2148,6 +2147,11 @@
     "empty": "Aucune catégorie de notification e-mail disponible."
   },
   "listViews": {
+    "columnChooser": {
+      "title": "Colonnes",
+      "moveUp": "Monter la colonne {{column}}",
+      "moveDown": "Descendre la colonne {{column}}"
+    },
     "defaultView": "Vue par défaut",
     "unsavedChanges": "Cette vue comporte des modifications non enregistrées",
     "searchPlaceholder": "Rechercher des vues",
@@ -2675,7 +2679,10 @@
     "workflow": "Retour au workflow",
     "workflowEvents": "Retour aux événements",
     "deadLetter": "Retour aux messages en échec",
-    "tasks": "Retour aux tâches"
+    "tasks": "Retour aux tâches",
+    "accountingIntegrations": "Retour aux intégrations comptables",
+    "telephonyProviders": "Retour aux fournisseurs de téléphonie",
+    "integrationProviders": "Retour à Google et Microsoft"
   },
   "treeSelect": {
     "includeCategory": "Inclure la catégorie",

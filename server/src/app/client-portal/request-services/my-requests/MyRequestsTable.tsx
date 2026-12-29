@@ -11,15 +11,16 @@ import { getSubmissionStatusPresentation } from '../submissionStatusPresentation
 
 export interface MyRequestsTableRow {
   submission_id: string;
-  request_name: string;
-  execution_status: 'pending' | 'succeeded' | 'failed' | 'cancelled';
-  submitted_at: string;
+  request_name?: string;
+  execution_status?: 'pending' | 'succeeded' | 'failed' | 'cancelled';
+  submitted_at?: string;
   created_ticket_id?: string | null;
   ticket_number?: string | null;
 }
 
 interface MyRequestsTableLabels {
   request: string;
+  unnamedRequest: string;
   submitted: string;
   status: string;
   ticket: string;
@@ -62,28 +63,31 @@ export function MyRequestsTable({ rows, labels }: MyRequestsTableProps) {
       {
         title: labels.request,
         dataIndex: 'request_name',
-        render: (value) => (value as string) ?? '-',
+        render: (_value, row) => row.request_name ?? labels.unnamedRequest,
       },
       {
         title: labels.submitted,
         dataIndex: 'submitted_at',
-        render: (value) => formatDateTime(value as string, locale, labels.unknownDate),
+        keep: 2,
+        render: (value) => typeof value === 'string' ? formatDateTime(value, locale, labels.unknownDate) : null,
       },
       {
         title: labels.status,
         dataIndex: 'execution_status',
+        keep: 1,
         render: (value) => {
-          const status = value as MyRequestsTableRow['execution_status'];
-          const { tone, label } = getSubmissionStatusPresentation(status, labels.statuses);
-          return <Badge variant={tone}>{label}</Badge>;
+          const status = getSubmissionStatusPresentation(value as MyRequestsTableRow['execution_status'], labels.statuses);
+          return status ? <Badge variant={status.tone}>{status.label}</Badge> : null;
         },
       },
       {
         title: labels.ticket,
         dataIndex: 'created_ticket_id',
+        keep: 3,
         sortable: false,
         render: (_value, row) => {
-          if (!row.created_ticket_id) {
+          if (row.created_ticket_id === undefined) return null;
+          if (row.created_ticket_id === null) {
             return <span className="text-[rgb(var(--color-text-500))]">{labels.noTicket}</span>;
           }
           return (
@@ -98,6 +102,7 @@ export function MyRequestsTable({ rows, labels }: MyRequestsTableProps) {
       {
         title: labels.details,
         dataIndex: 'submission_id',
+        keep: 'always',
         sortable: false,
         render: (_value, row) => (
           <Link

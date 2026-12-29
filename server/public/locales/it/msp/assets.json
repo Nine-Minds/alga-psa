@@ -83,7 +83,7 @@
     },
     "actions": {
       "createAsset": {
-        "label": "Crea asset",
+        "label": "Nuovo asset",
         "description": "Apri l'aggiunta rapida per registrare un nuovo asset"
       },
       "refreshData": {
@@ -116,7 +116,6 @@
   },
   "assetDashboardClient": {
     "title": "Area di lavoro degli asset",
-    "description": "Lavora su larga scala con filtri, viste salvate e azioni collettive.",
     "reflection": {
       "label": "Dashboard degli asset"
     },
@@ -144,7 +143,7 @@
       "openActionsForAsset": "Apri le azioni per l'asset {{name}}",
       "viewDetails": "Visualizza i dettagli",
       "editAsset": "Modifica asset",
-      "createTicket": "Crea ticket",
+      "createTicket": "Aggiungi ticket",
       "refreshData": "Aggiorna i dati",
       "fullAdd": "Aggiunta completa"
     },
@@ -509,7 +508,7 @@
     "description": "Intestazione per i dettagli degli asset, comprensiva di identità, badge e azioni di aggiornamento",
     "assetTag": "Tag asset: {{tag}}",
     "actions": {
-      "createTicket": "Crea ticket",
+      "createTicket": "Aggiungi ticket",
       "menu": "Azioni",
       "refreshing": "Aggiornamento in corso...",
       "refreshData": "Aggiorna dati",
@@ -683,7 +682,7 @@
     "actions": {
       "viewClient": "Visualizza cliente",
       "manageClientLocations": "Gestisci le posizioni dei clienti",
-      "createVendor": "Crea fornitore",
+      "createVendor": "Nuovo fornitore",
       "clearHolder": "Rimuovi titolare"
     },
     "alerts": {
@@ -757,7 +756,6 @@
       "selectContact": "Seleziona un contatto",
       "noVendor": "Nessun fornitore",
       "selectVendor": "Seleziona un fornitore",
-      "purchaseCost": "0,00",
       "clientDefaultProfile": "Predefinito del cliente",
       "loadingOwnCompany": "Caricamento della tua azienda…"
     },
@@ -1039,7 +1037,7 @@
     },
     "defaultTitle": "Problema con {{name}}",
     "actions": {
-      "open": "Crea ticket",
+      "open": "Aggiungi ticket",
       "create": "Crea ticket",
       "creating": "Creazione..."
     },
@@ -1091,7 +1089,7 @@
     "title": "Aggiunta rapida di asset",
     "description": "Flusso di creazione rapida con i campi essenziali per aggiungere un nuovo record asset",
     "actions": {
-      "addAsset": "Aggiungi asset",
+      "addAsset": "Nuovo asset",
       "creating": "Creazione...",
       "createAsset": "Crea asset"
     },
@@ -1156,7 +1154,6 @@
       "modelName": "es. ThinkPad T14",
       "noVendor": "Nessun fornitore",
       "selectVendor": "Seleziona fornitore",
-      "purchaseCost": "0,00",
       "orderNumber": "Inserisci il numero d'ordine"
     },
     "sections": {
@@ -1375,7 +1372,6 @@
       "description": "Descrizione facoltativa...",
       "maintenanceType": "Seleziona il tipo di manutenzione",
       "frequency": "Seleziona la frequenza",
-      "interval": "1",
       "nextMaintenanceDate": "Seleziona la data"
     },
     "frequencyOptions": {
@@ -1522,7 +1518,6 @@
   },
   "maintenanceCommandCenter": {
     "title": "Centro di controllo manutenzione",
-    "description": "La prossima scadenza viene calcolata dalla data effettiva di completamento.",
     "assetsLink": "Asset",
     "notRecorded": "Non registrato",
     "system": "Sistema",
@@ -1571,7 +1566,7 @@
       "skip": "Salta",
       "skipTooltip": "Salta indicando un motivo obbligatorio — il piano passa all'occorrenza successiva",
       "complete": "Completa manutenzione",
-      "createTicket": "Crea ticket",
+      "createTicket": "Aggiungi ticket",
       "openTicket": "Apri ticket ↗",
       "pausePlan": "Metti in pausa il piano"
     },
@@ -1775,7 +1770,7 @@
     "title": "Cronologia del servizio",
     "description": "Scheda Cronologia servizi che riepiloga la manutenzione e l'attività dei ticket per l'asset",
     "actions": {
-      "createTicket": "Crea ticket"
+      "createTicket": "Aggiungi ticket"
     },
     "table": {
       "ticketId": "Identificativo del ticket",
@@ -2237,7 +2232,7 @@
       "kind": "Ciclo di vita"
     },
     "actions": {
-      "add": "Aggiungi stato",
+      "add": "Nuovo stato",
       "rename": "Rinomina",
       "archive": "Archivia",
       "openMenu": "Apri menu",
@@ -2600,7 +2595,7 @@
       "empty": "Nessun asset in questa vista.",
       "markPresent": "Contrassegna come presente",
       "undoMark": "Annulla contrassegno",
-      "createTicket": "Crea ticket",
+      "createTicket": "Aggiungi ticket",
       "ticketTitle": "Mancante durante l’audit di sede: {{asset}}",
       "ticketDescription": "Non trovato durante l’audit di sede avviato il {{date}}."
     },
@@ -2913,7 +2908,7 @@
       "expiringSoon": "In scadenza"
     },
     "actions": {
-      "create": "Crea licenza",
+      "create": "Nuova licenza",
       "edit": "Modifica",
       "delete": "Elimina",
       "cancel": "Annulla",
@@ -3121,7 +3116,6 @@
   },
   "checkoutLedger": {
     "title": "Assegnazioni",
-    "description": "Tutte le assegnazioni di asset, licenze e scorte: chi detiene cosa, quando è prevista la riconsegna e se è stata accettata.",
     "filters": {
       "itemKind": "Tipo di articolo",
       "holderKind": "Tipo di assegnatario",

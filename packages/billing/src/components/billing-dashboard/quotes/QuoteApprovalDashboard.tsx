@@ -1,17 +1,23 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Card } from '@alga-psa/ui/components/Card';
 import { Alert, AlertDescription, AlertTitle } from '@alga-psa/ui/components/Alert';
 import BackNav from '@alga-psa/ui/components/BackNav';
 import { Switch } from '@alga-psa/ui/components/Switch';
-import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import ClientNameCell from '@alga-psa/ui/components/ClientNameCell';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
-import { PageHeader } from '@alga-psa/ui/components/PageHeader';
+import {
+  ListCard,
+  ListCardBody,
+  ListPage,
+  ListPageHeading,
+  ListToolbarRow,
+  ListToolbarSurface,
+} from '@alga-psa/ui/components/ListToolbar';
 import type { ColumnDefinition, IQuoteListItem, QuoteStatus } from '@alga-psa/types';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
@@ -45,7 +51,8 @@ const QuoteApprovalDashboard: React.FC<QuoteApprovalDashboardProps> = ({ embedde
   const [emailLinkReviewEnabled, setEmailLinkReviewEnabled] = useState(true);
   // Saved lifetime (null = default) and the text currently in the input.
   const [savedLifetimeHours, setSavedLifetimeHours] = useState<number | null>(null);
-  const [lifetimeInput, setLifetimeInput] = useState('');
+  const [lifetimeHours, setLifetimeHours] = useState<number | null>(null);
+  const lifetimeHoursRef = useRef<number | null>(null);
 
   useEffect(() => {
     void loadQuotes(statusFilter);
@@ -88,13 +95,11 @@ const QuoteApprovalDashboard: React.FC<QuoteApprovalDashboardProps> = ({ embedde
       setIsSoleApprover(result.currentUserIsSoleApprover === true);
       setEmailLinkReviewEnabled(result.emailLinkReview?.enabled !== false);
       setSavedLifetimeHours(result.emailLinkReview?.linkLifetimeHours ?? null);
-      setLifetimeInput(result.emailLinkReview?.linkLifetimeHours?.toString() ?? '');
+      setLifetimeHours(result.emailLinkReview?.linkLifetimeHours ?? null);
     }
   };
 
-  const saveEmailLinkReview = async (enabled: boolean, lifetimeText: string) => {
-    const trimmed = lifetimeText.trim();
-    const hours = trimmed === '' ? null : Number(trimmed);
+  const saveEmailLinkReview = async (enabled: boolean, hours: number | null) => {
     try {
       setIsSavingSettings(true);
       const result = await updateQuoteEmailLinkReviewSettings({ enabled, linkLifetimeHours: hours });
@@ -103,11 +108,11 @@ const QuoteApprovalDashboard: React.FC<QuoteApprovalDashboardProps> = ({ embedde
       }
       setEmailLinkReviewEnabled(result.enabled);
       setSavedLifetimeHours(result.linkLifetimeHours);
-      setLifetimeInput(result.linkLifetimeHours?.toString() ?? '');
+      setLifetimeHours(result.linkLifetimeHours);
       setError(null);
     } catch (settingsError) {
       // Roll the inputs back to what is saved.
-      setLifetimeInput(savedLifetimeHours?.toString() ?? '');
+      setLifetimeHours(savedLifetimeHours);
       setError(settingsError instanceof Error ? settingsError.message : t('quoteApproval.errors.settings', {
         defaultValue: 'Failed to update quote approval settings',
       }));
@@ -145,31 +150,37 @@ const QuoteApprovalDashboard: React.FC<QuoteApprovalDashboardProps> = ({ embedde
     {
       title: t('common.columns.client', { defaultValue: 'Client' }),
       dataIndex: 'client_name' as const,
+      keep: 1,
       render: (value, record) => <ClientNameCell clientName={value as string | null | undefined} clientId={record.client_id} logoUrl={record.logoUrl ?? null} />,
     },
     {
       title: t('common.columns.title', { defaultValue: 'Title' }),
       dataIndex: 'title' as const,
+      keep: 3,
       render: (value: string | null | undefined) => value || '—',
     },
     {
       title: t('common.columns.amount', { defaultValue: 'Amount' }),
       dataIndex: 'total_amount',
+      keep: 2,
       render: (value: number, record) => formatCurrency(Number(value ?? 0) / 100, record.currency_code || 'USD'),
     },
     {
       title: t('common.columns.status', { defaultValue: 'Status' }),
       dataIndex: 'status',
+      keep: 4,
       render: (value: string | null | undefined) => <QuoteStatusBadge status={(value || 'draft') as QuoteStatus} />,
     },
     {
       title: t('common.columns.quoteDate', { defaultValue: 'Quote date' }),
       dataIndex: 'quote_date',
+      keep: 6,
       render: (value: string | null | undefined) => value ? formatCalendarDate(value) : '—',
     },
     {
       title: t('common.columns.validUntil', { defaultValue: 'Valid until' }),
       dataIndex: 'valid_until',
+      keep: 5,
       render: (value: string | null | undefined) => value ? formatCalendarDate(value) : '—',
     },
   ]), [formatCurrency, formatCalendarDate, t]);
@@ -193,16 +204,13 @@ const QuoteApprovalDashboard: React.FC<QuoteApprovalDashboardProps> = ({ embedde
     }
   };
 
-  const description = t('quoteApproval.description', {
-    defaultValue: 'Review quotes waiting for manager approval before they can be sent to clients.',
-  });
   const approvalControls = (
-    <div className="flex flex-wrap items-end gap-4">
-      <div className="space-y-1">
+    <ListToolbarRow className="items-end gap-x-block">
+      <div className="space-y-label">
         <div className="text-sm font-medium text-foreground">
           {t('quoteApproval.settings.label', { defaultValue: 'Approval required before sending' })}
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-toolbar">
           <Switch
             checked={approvalRequired}
             onCheckedChange={handleApprovalRequiredChange}
@@ -219,12 +227,12 @@ const QuoteApprovalDashboard: React.FC<QuoteApprovalDashboardProps> = ({ embedde
           </span>
         </div>
       </div>
-      <div className="space-y-1">
-        <div className="flex items-center gap-3">
+      <div className="space-y-label">
+        <div className="flex items-center gap-toolbar">
           <Switch
             id="quote-email-link-review-switch"
             checked={emailLinkReviewEnabled}
-            onCheckedChange={(checked) => void saveEmailLinkReview(checked, lifetimeInput)}
+            onCheckedChange={(checked) => void saveEmailLinkReview(checked, lifetimeHours)}
             disabled={isSavingSettings}
           />
           <label htmlFor="quote-email-link-review-switch" className="text-sm font-medium text-foreground">
@@ -235,26 +243,29 @@ const QuoteApprovalDashboard: React.FC<QuoteApprovalDashboardProps> = ({ embedde
         </div>
         {emailLinkReviewEnabled && (
           <div className="max-w-[260px]">
-            <Input
+            <NumericInput
               id="quote-email-link-review-lifetime"
-              type="number"
-              min={24}
-              max={2160}
-              step={1}
               label={t('quoteApproval.emailLinkReview.lifetimeLabel', { defaultValue: 'Link lifetime (hours)' })}
               placeholder={t('quoteApproval.emailLinkReview.lifetimePlaceholder', {
                 defaultValue: 'Default: until the quote expires',
               })}
-              value={lifetimeInput}
               disabled={isSavingSettings}
-              onChange={(event) => setLifetimeInput(event.target.value)}
               onBlur={() => {
-                if (lifetimeInput.trim() !== (savedLifetimeHours?.toString() ?? '')) {
-                  void saveEmailLinkReview(emailLinkReviewEnabled, lifetimeInput);
+                // The ref already has the bounds the field applied as it was left.
+                if (lifetimeHoursRef.current !== savedLifetimeHours) {
+                  void saveEmailLinkReview(emailLinkReviewEnabled, lifetimeHoursRef.current);
                 }
               }}
+              maxDecimals={0}
+              min={24}
+              max={2160}
+              value={lifetimeHours ?? undefined}
+              onChange={(hours) => {
+                lifetimeHoursRef.current = hours ?? null;
+                setLifetimeHours(hours ?? null);
+              }}
             />
-            <p className="mt-1 text-xs text-muted-foreground">
+            <p className="mt-label text-xs text-muted-foreground">
               {t('quoteApproval.emailLinkReview.lifetimeHelp', {
                 defaultValue: 'Between 24 and 2160 hours. Leave empty to use the quote expiry date (30 days when it has none).',
               })}
@@ -262,7 +273,7 @@ const QuoteApprovalDashboard: React.FC<QuoteApprovalDashboardProps> = ({ embedde
           </div>
         )}
       </div>
-      <div className="flex flex-col gap-1 text-sm font-medium text-foreground">
+      <div className="flex flex-col gap-label text-sm font-medium text-foreground">
         <label htmlFor="quote-approvals-status-filter">
           {t('quoteApproval.filters.status', { defaultValue: 'Status' })}
         </label>
@@ -284,77 +295,68 @@ const QuoteApprovalDashboard: React.FC<QuoteApprovalDashboardProps> = ({ embedde
           />
         </div>
       </div>
-    </div>
+    </ListToolbarRow>
   );
 
-  const content = (
-    <div className="space-y-4">
-      {embedded ? (
-        <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
-          <p className="text-sm text-muted-foreground">{description}</p>
-          {approvalControls}
-        </div>
-      ) : (
-        <PageHeader
-          back={<BackNav id="quote-approvals-back-billing" href="/msp/billing?tab=quotes" backTo="quotes" />}
-          title={t('quoteApproval.title', { defaultValue: 'Quote approvals' })}
-          subtitle={description}
-          actions={approvalControls}
-        />
-      )}
+  const list = (
+    <ListCard>
+      <ListToolbarSurface>{approvalControls}</ListToolbarSurface>
+      <ListCardBody>
+        {approvalRequired && isSoleApprover && (
+          <QuoteSoleApproverNotice id="quote-approvals-sole-approver-notice" context="settings" />
+        )}
 
-      {approvalRequired && isSoleApprover && (
-        <QuoteSoleApproverNotice id="quote-approvals-sole-approver-notice" context="settings" />
-      )}
-
-      {error ? (
-        <Alert variant="destructive">
-          <AlertTitle>{t('quoteApproval.title', { defaultValue: 'Quote approvals' })}</AlertTitle>
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      ) : isLoading ? (
-        <LoadingIndicator
-          className="py-12 text-muted-foreground"
-          layout="stacked"
-          spinnerProps={{ size: 'md' }}
-          text={t('quoteApproval.loading', { defaultValue: 'Loading approval queue...' })}
-          textClassName="text-muted-foreground"
-        />
-      ) : quotes.length === 0 ? (
-        <Alert>
-          <AlertTitle>{t('quoteApproval.empty.title', { defaultValue: 'No quotes found' })}</AlertTitle>
-          <AlertDescription>
-            {statusFilter === 'pending_approval'
-              ? t('quoteApproval.empty.pendingApproval', {
-                defaultValue: 'There are no quotes in the pending approval queue right now.',
-              })
-              : t('quoteApproval.empty.approved', {
-                defaultValue: 'There are no quotes in the approved queue right now.',
-              })}
-          </AlertDescription>
-        </Alert>
-      ) : (
-        <DataTable id="quote-approvals-table"
-          data={quotes}
-          columns={columns}
-          pagination
-          onRowClick={handleRowClickNavigation}
-          rowClassName={() => 'cursor-pointer'}
-        />
-      )}
-    </div>
+        {error ? (
+          <Alert variant="destructive">
+            <AlertTitle>{t('quoteApproval.title', { defaultValue: 'Quote approvals' })}</AlertTitle>
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        ) : isLoading ? (
+          <LoadingIndicator
+            className="p-card text-muted-foreground"
+            layout="stacked"
+            spinnerProps={{ size: 'md' }}
+            text={t('quoteApproval.loading', { defaultValue: 'Loading approval queue...' })}
+            textClassName="text-muted-foreground"
+          />
+        ) : quotes.length === 0 ? (
+          <Alert>
+            <AlertTitle>{t('quoteApproval.empty.title', { defaultValue: 'No quotes found' })}</AlertTitle>
+            <AlertDescription>
+              {statusFilter === 'pending_approval'
+                ? t('quoteApproval.empty.pendingApproval', {
+                  defaultValue: 'There are no quotes in the pending approval queue right now.',
+                })
+                : t('quoteApproval.empty.approved', {
+                  defaultValue: 'There are no quotes in the approved queue right now.',
+                })}
+            </AlertDescription>
+          </Alert>
+        ) : (
+          <DataTable id="quote-approvals-table"
+            data={quotes}
+            columns={columns}
+            pagination
+            onRowClick={handleRowClickNavigation}
+            rowClassName={() => 'cursor-pointer'}
+          />
+        )}
+      </ListCardBody>
+    </ListCard>
   );
 
   if (embedded) {
-    return content;
+    return list;
   }
 
   return (
-    <Card>
-      <div className="p-4">
-        {content}
-      </div>
-    </Card>
+    <ListPage>
+      <ListPageHeading
+        back={<BackNav id="quote-approvals-back-billing" href="/msp/billing?tab=quotes" backTo="quotes" />}
+        title={t('quoteApproval.title', { defaultValue: 'Quote approvals' })}
+      />
+      {list}
+    </ListPage>
   );
 };
 

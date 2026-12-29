@@ -3,14 +3,11 @@
 // BillingCycles.tsx
 import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
-import { Card, CardHeader, CardContent } from '@alga-psa/ui/components/Card';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import ClientNameCell from '@alga-psa/ui/components/ClientNameCell';
-import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import { Button } from '@alga-psa/ui/components/Button';
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
-import { Info } from 'lucide-react';
 import {
   getAllBillingCycles
 } from '@alga-psa/billing/actions/billingCycleActions';
@@ -34,6 +31,13 @@ import {
   isActionMessageError,
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
+import {
+  ListCard,
+  ListCardBody,
+  ListPage,
+  ListToolbarRow,
+  ListToolbarSurface,
+} from '@alga-psa/ui/components/ListToolbar';
 
 const isReturnedActionError = (value: unknown) =>
   isActionMessageError(value) || isActionPermissionError(value);
@@ -304,6 +308,7 @@ const BillingCycles: React.FC = () => {
     {
       title: t('billingCycles.columns.contract', { defaultValue: 'Contract' }),
       dataIndex: 'client_id',
+      keep: 3,
       render: (value: string) => {
         const assignments = clientContracts[value] ?? [];
         if (assignments.length === 0) {
@@ -344,6 +349,7 @@ const BillingCycles: React.FC = () => {
       }),
       id: 'current_billing_cycle',
       dataIndex: 'client_id',
+      keep: 1,
       sortable: false,
       render: (value: string) => {
         const cycle = billingSchedules[value]?.billingCycle ?? billingCycles[value];
@@ -358,6 +364,7 @@ const BillingCycles: React.FC = () => {
       title: t('billingCycles.columns.anchor', { defaultValue: 'Anchor' }),
       id: 'billing_anchor',
       dataIndex: 'client_id',
+      keep: 2,
       sortable: false,
       render: (value: string) => formatAnchorSummary(value),
     },
@@ -365,6 +372,7 @@ const BillingCycles: React.FC = () => {
       title: t('billingCycles.columns.actions', { defaultValue: 'Actions' }),
       id: 'client_billing_link',
       dataIndex: 'client_id',
+      keep: 'always',
       sortable: false,
       render: (value: string) => (
         <div className="flex items-center gap-2">
@@ -391,30 +399,15 @@ const BillingCycles: React.FC = () => {
   }, []);
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <h2 className="text-2xl font-bold">
-            {t('billingCycles.title', { defaultValue: 'Billing cycles' })}
-          </h2>
-          <Tooltip
-            content={t('billingCycles.tooltip', {
-              defaultValue: 'Configure client billing schedules and preview the invoice windows they create for client-cadence recurring services.',
-            })}
-          >
-            <Info className="h-4 w-4 text-muted-foreground" />
-          </Tooltip>
-        </div>
-      </div>
-
-      <Card>
-        <CardHeader className="flex flex-col gap-4">
-          <div className="text-sm text-muted-foreground">
-            {t('billingCycles.description', {
-              defaultValue: 'Client billing schedules define invoice windows for recurring lines that invoice on the client billing schedule. Contract-anniversary lines can follow their own cadence and are not previewed here.',
-            })}
-          </div>
-          <div className="flex flex-wrap items-end gap-4">
+    <ListPage edge="shell">
+      <p className="mb-head text-sm text-muted-foreground">
+        {t('billingCycles.description', {
+          defaultValue: 'Client billing schedules define invoice windows for recurring lines that invoice on the client billing schedule. A billing profile can set its own cycle; this list shows the one the client\'s default profile bills on. Contract-anniversary lines can follow their own cadence and are not previewed here.',
+        })}
+      </p>
+      <ListCard>
+        <ListToolbarSurface>
+          <ListToolbarRow className="items-end">
             <div className="relative flex-1 min-w-[240px] max-w-md">
               <SearchInput
                 placeholder={t('billingCycles.searchPlaceholder', {
@@ -429,7 +422,7 @@ const BillingCycles: React.FC = () => {
                   setSearchTerm('');
                   setCurrentPage(1);
                 }}
-                className="w-full h-9 text-sm"
+                className="w-full text-sm"
               />
             </div>
             <DateRangePicker
@@ -452,18 +445,18 @@ const BillingCycles: React.FC = () => {
             >
               {t('billingCycles.search', { defaultValue: 'Search' })}
             </Button>
-          </div>
-        </CardHeader>
-        <CardContent>
+          </ListToolbarRow>
+        </ListToolbarSurface>
+        <ListCardBody>
           {error && (
-            <Alert variant="destructive" className="mb-4">
+            <Alert variant="destructive">
               <AlertDescription>{error}</AlertDescription>
             </Alert>
           )}
           {loading ? (
             <LoadingIndicator
               layout="stacked"
-              className="py-10 text-muted-foreground"
+              className="text-muted-foreground"
               spinnerProps={{ size: 'md' }}
               text={t('billingCycles.loading', {
                 defaultValue: 'Loading billing cycles',
@@ -486,9 +479,9 @@ const BillingCycles: React.FC = () => {
               onSortChange={handleSortChange}
             />
           )}
-        </CardContent>
-      </Card>
-    </div>
+        </ListCardBody>
+      </ListCard>
+    </ListPage>
   );
 };
 

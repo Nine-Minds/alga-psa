@@ -333,7 +333,7 @@
       "mixBoth": "récurrent et ponctuel",
       "mixRecurring": "récurrent",
       "mixOneTime": "ponctuel",
-      "addLocation": "+ Ajouter un emplacement",
+      "addLocation": "Ajouter un emplacement",
       "fromTemplate": "+ À partir du modèle"
     },
     "locations": {
@@ -642,7 +642,7 @@
       "quoteWideHint": "Les remises s’appliquent à l’ensemble du devis ; elles ne sont donc liées à aucun site.",
       "removeGroup": "Supprimer l'emplacement",
       "subtotal": "Sous-total par emplacement",
-      "addLocationButton": "+ Ajouter un emplacement",
+      "addLocationButton": "Ajouter un emplacement",
       "needMoreLocations": "Ce client n'a qu'un seul emplacement actif. Ajoutez un deuxième emplacement dans les paramètres du client pour activer les devis multi-sites.",
       "allLocationsInUse": "Chaque emplacement actif de ce client a déjà un groupe sur ce devis.",
       "emptyGroup": "Aucun élément pour cet emplacement pour le moment."
@@ -762,7 +762,6 @@
   },
   "quoteApproval": {
     "title": "Approbations de devis",
-    "description": "Examinez les devis en attente de l'approbation du responsable avant de pouvoir être envoyés aux clients.",
     "settings": {
       "label": "Approbation requise avant l’envoi",
       "enabled": "Les projets de devis doivent être approuvés avant envoi.",
@@ -806,7 +805,7 @@
       "description": "Utilisez Enregistrer comme modèle à partir d'un devis pour créer votre premier modèle réutilisable."
     },
     "actions": {
-      "createQuoteFromTemplate": "Créer un devis à partir d'un modèle",
+      "createQuoteFromTemplate": "Nouveau devis à partir d'un modèle",
       "delete": "Supprimer",
       "editTemplate": "Modifier le modèle",
       "templateActions": "Actions du modèle"
@@ -929,12 +928,8 @@
   },
   "templatesPage": {
     "title": "Mises en page des devis",
-    "description": "Concevez les mises en page utilisées pour afficher les PDF et les aperçus des devis.",
     "actions": {
       "openMenu": "Ouvrir le menu"
-    },
-    "cards": {
-      "availableLayouts": "Dispositions disponibles"
     },
     "dialogs": {
       "deleteConfirm": "Etes-vous sûr de vouloir supprimer « {{name}} » ?"

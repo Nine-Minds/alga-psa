@@ -16,13 +16,9 @@ import { groupContactTags, matchesContactListText } from '../../lib/contactListQ
 import { useContactsListPage } from '../../hooks/useContactsListPage';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Badge } from '@alga-psa/ui/components/Badge';
-import { Tooltip } from '@alga-psa/ui/components/Tooltip';
-import {
-  DropdownMenuContent as StyledDropdownMenuContent,
-  DropdownMenuItem as StyledDropdownMenuItem,
-  DropdownMenuSeparator as StyledDropdownMenuSeparator,
-} from '@alga-psa/ui/components/DropdownMenu';
+import { ShareActionsMenu } from '@alga-psa/ui/components/ShareActionsMenu';
 import { usePrintAction } from '@alga-psa/ui/components/PrintButton';
 import {
   PrintOptionsDialog,
@@ -33,7 +29,7 @@ import { PrintableTable } from '@alga-psa/ui/components/PrintableTable';
 import { AsyncClientPicker } from '@alga-psa/ui/components/AsyncClientPicker';
 import { useClientPickerSearch } from '@alga-psa/ui/context';
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
-import { Pen, Eye, CloudDownload, MoreVertical, Upload, Trash2, XCircle, ExternalLink, Power, RotateCcw, Printer, Settings2, Share2 } from 'lucide-react';
+import { Pen, Eye, CloudDownload, MoreVertical, Upload, Trash2, XCircle, ExternalLink, Power, RotateCcw, Printer, Settings2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import {
   handleError,
@@ -66,9 +62,20 @@ import { useUserPreference } from '@alga-psa/user-composition/hooks';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { ShortcutActiveRegion, usePageCreateShortcut } from '@alga-psa/ui/keyboard-shortcuts';
 import { PhoneText } from '@alga-psa/ui/components/PhoneText';
-import { PageHeader } from '@alga-psa/ui/components/PageHeader';
+import {
+  ListCard,
+  ListCardBody,
+  ListPage,
+  ListPageActions,
+  ListPageHeading,
+  ListToolbarEnd,
+  ListToolbarRow,
+  ListToolbarSurface,
+} from '@alga-psa/ui/components/ListToolbar';
 import { useListViews } from '@alga-psa/list-views/hooks';
 import { ListViewPicker } from '@alga-psa/list-views/components';
+import { ListColumnChooser } from '../ListColumnChooser';
+import { CONTACT_LIST_COLUMNS, normalizeListColumns } from '../../lib/clientListColumns';
 import {
   createContactListViewAdapter,
   type ContactListLiveState,
@@ -494,13 +501,15 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
 
   // ── Named list views ──────────────────────────────────────────────────────
   const [columnSizing, setColumnSizing] = useState<Record<string, number> | undefined>(initialPage?.live.columnSizing);
+  const [tableColumns, setTableColumns] = useState(() => normalizeListColumns(CONTACT_LIST_COLUMNS, initialPage?.live));
 
   const listViewLive = useMemo<ContactListLiveState>(() => ({
     filters: { status: filterStatus, tags: selectedTags, clientIds: selectedClientIds },
     sort: { by: sortBy, direction: sortDirection },
     pageSize: pageSize ?? DEFAULT_CONTACTS_PAGE_SIZE,
     columnSizing,
-  }), [filterStatus, selectedTags, selectedClientIds, sortBy, sortDirection, pageSize, columnSizing]);
+    ...tableColumns,
+  }), [filterStatus, selectedTags, selectedClientIds, sortBy, sortDirection, pageSize, columnSizing, tableColumns]);
 
   const { searchClients } = useClientPickerSearch();
   /** Undefined until checked: nothing is dropped. */
@@ -528,6 +537,7 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
     setSortDirection(next.sort.direction);
     setPageSize(paginated ? Math.min(next.pageSize, 100) : next.pageSize);
     setColumnSizing(next.columnSizing);
+    setTableColumns(normalizeListColumns(CONTACT_LIST_COLUMNS, next));
     setCurrentPage(1);
   }, [paginated, setPageSize]);
 
@@ -583,6 +593,7 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
     {
       title: t('contactsPage.table.name', { defaultValue: 'Name' }),
       dataIndex: 'full_name',
+      keep: 'always',
       width: '20%',
       render: (value, record): React.ReactNode => (
         <div className="flex min-w-0 items-center gap-2">
@@ -612,6 +623,7 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
     {
       title: t('contactsPage.table.created', { defaultValue: 'Created' }),
       dataIndex: 'created_at',
+      keep: 6,
       width: '12%',
       render: (value, record): React.ReactNode => {
         if (!record.created_at) {
@@ -623,6 +635,7 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
     {
       title: t('contactsPage.table.email', { defaultValue: 'Email' }),
       dataIndex: 'email',
+      keep: 2,
       width: '18%',
       render: (value, record): React.ReactNode =>
         record.email || t('common.states.na', { defaultValue: 'N/A' }),
@@ -630,6 +643,7 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
     {
       title: t('contactsPage.table.phoneNumber', { defaultValue: 'Phone number' }),
       dataIndex: 'default_phone_number',
+      keep: 3,
       sortable: false,
       width: '15%',
       render: (value, record): React.ReactNode => {
@@ -646,6 +660,7 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
     {
       title: t('contactsPage.table.location', { defaultValue: 'Location' }),
       dataIndex: 'primaryLocation',
+      keep: 4,
       width: '12%',
       render: (value, record): React.ReactNode => {
         const cell = contactLocationCell(record);
@@ -670,6 +685,7 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
     {
       title: t('contactsPage.table.client', { defaultValue: 'Client' }),
       dataIndex: 'client_name',
+      keep: 1,
       width: '13%',
       render: (value, record): React.ReactNode => {
         const clientId = record.client_id;
@@ -716,6 +732,7 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
     {
       title: t('contactsPage.table.tags', { defaultValue: 'Tags' }),
       dataIndex: 'tags',
+      keep: 5,
       sortable: false,
       width: '15%',
       render: (value, record): React.ReactNode => {
@@ -954,71 +971,58 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
   }
 
   return (
-    <div className="p-6">
-        <PageHeader
-          className="mb-4"
+    <ListPage>
+        <ListPageHeading
           title={t('contactsPage.heading', { defaultValue: 'Contacts' })}
           actions={
-            <>
-              <DropdownMenu.Root>
-                <Tooltip content={t('contactsPage.shareTooltip', { defaultValue: 'Print, import and export' })}>
-                  <DropdownMenu.Trigger asChild>
-                    <Button
-                      id="contacts-actions-button"
-                      variant="outline"
-                      size="default"
-                      className="w-10 px-0"
-                      aria-label={t('contactsPage.shareTooltip', { defaultValue: 'Print, import and export' })}
-                    >
-                      <Share2 className="h-4 w-4" />
-                    </Button>
-                  </DropdownMenu.Trigger>
-                </Tooltip>
-                <StyledDropdownMenuContent align="end" className="w-56">
-                  <StyledDropdownMenuItem
-                    onSelect={(event) => { event.preventDefault(); void triggerPrintContacts(); }}
-                    disabled={isPreparingContactPrint}
-                    className="gap-2"
-                  >
-                    <Printer className="h-4 w-4 text-[rgb(var(--color-text-500))]" />
-                    <span className="flex-1">{t('actions.print', { defaultValue: 'Print' })}</span>
-                  </StyledDropdownMenuItem>
-                  <StyledDropdownMenuItem
-                    onSelect={(event) => { event.preventDefault(); setIsPrintOptionsOpen(true); }}
-                    className="gap-2"
-                  >
-                    <Settings2 className="h-4 w-4 text-[rgb(var(--color-text-500))]" />
-                    <span className="flex-1">{t('actions.printOptions', { defaultValue: 'Print options' })}</span>
-                  </StyledDropdownMenuItem>
-                  <StyledDropdownMenuSeparator />
-                  <StyledDropdownMenuItem
-                    onSelect={() => setIsImportDialogOpen(true)}
-                    className="gap-2"
-                  >
-                    <Upload className="h-4 w-4 text-[rgb(var(--color-text-500))]" />
-                    <span className="flex-1">{t('common.actions.uploadCsv', { defaultValue: 'Upload CSV' })}</span>
-                  </StyledDropdownMenuItem>
-                  <StyledDropdownMenuItem
-                    onSelect={() => void handleExportToCSV()}
-                    className="gap-2"
-                  >
-                    <CloudDownload className="h-4 w-4 text-[rgb(var(--color-text-500))]" />
-                    <span className="flex-1">{t('common.actions.downloadCsv', { defaultValue: 'Download CSV' })}</span>
-                  </StyledDropdownMenuItem>
-                </StyledDropdownMenuContent>
-              </DropdownMenu.Root>
-              <Button
+            <ListPageActions id="contacts-page" controls={
+              <ShareActionsMenu
+                id="contacts-actions-button"
+                aria-label={t('contactsPage.shareTooltip', { defaultValue: 'Print, import and export' })}
+                actions={[
+                  {
+                    id: 'contacts-actions-print',
+                    icon: Printer,
+                    label: t('actions.print', { defaultValue: 'Print' }),
+                    disabled: isPreparingContactPrint,
+                    onSelect: () => { void triggerPrintContacts(); },
+                  },
+                  {
+                    id: 'contacts-actions-print-options',
+                    icon: Settings2,
+                    label: t('actions.printOptions', { defaultValue: 'Print options' }),
+                    onSelect: () => setIsPrintOptionsOpen(true),
+                  },
+                  {
+                    id: 'contacts-actions-upload-csv',
+                    icon: Upload,
+                    label: t('common.actions.uploadCsv', { defaultValue: 'Upload CSV' }),
+                    separator: true,
+                    closeOnSelect: true,
+                    onSelect: () => setIsImportDialogOpen(true),
+                  },
+                  {
+                    id: 'contacts-actions-download-csv',
+                    icon: CloudDownload,
+                    label: t('common.actions.downloadCsv', { defaultValue: 'Download CSV' }),
+                    closeOnSelect: true,
+                    onSelect: () => { void handleExportToCSV(); },
+                  },
+                ]}
+              />
+            } primary={
+              <CreateButton
                 id="new-contact-dialog-button"
                 onClick={openQuickAddContact}
-              >
-                {t('contactsPage.addContact', { defaultValue: '+ Add contact' })}
-              </Button>
-            </>
+                label={t('contactsPage.addContact', { defaultValue: 'New contact' })}
+              />
+            } />
           }
         />
-        <div className="bg-white shadow rounded-lg p-4">
+        <ListCard>
+          <ListToolbarSurface>
           <ReflectionContainer id='filters'>
-            <div className="flex items-center mb-4 gap-4">
+            <ListToolbarRow>
                 <SearchInput
                   id='filter-contacts'
                   placeholder={t('contactsPage.searchPlaceholder', {
@@ -1079,11 +1083,20 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
                   <XCircle className="h-4 w-4" />
                   {t('contactsPage.resetFilters', { defaultValue: 'Reset' })}
                 </Button>
-                <div className="ml-auto shrink-0">
+                <ListToolbarEnd>
+                  <ListColumnChooser
+                    id="contacts-column-chooser"
+                    namespace="msp/contacts"
+                    catalog={CONTACT_LIST_COLUMNS}
+                    columns={tableColumns}
+                    onChange={setTableColumns}
+                  />
                   <ListViewPicker id="contacts-view-picker" controller={listViews} />
-                </div>
-            </div>
+                </ListToolbarEnd>
+            </ListToolbarRow>
           </ReflectionContainer>
+          </ListToolbarSurface>
+          <ListCardBody>
           {loadError && (
             <Alert id="contacts-load-error" variant="destructive">
               <AlertDescription>
@@ -1111,6 +1124,7 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
                 manualSorting={true}
                 columnSizing={columnSizing}
                 onColumnSizingChange={setColumnSizing}
+                {...tableColumns}
               />
             </div>
           </ShortcutActiveRegion>
@@ -1142,7 +1156,8 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
             onPrint={() => triggerPrintContacts()}
             isPrinting={isPreparingContactPrint}
           />
-        </div>
+          </ListCardBody>
+        </ListCard>
         <Suspense fallback={null}>
           {isQuickAddOpen && (
             <QuickAddContact
@@ -1200,7 +1215,7 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clien
           })}
           cancelLabel={t('common.actions.cancel', { defaultValue: 'Cancel' })}
         />
-      </div>
+    </ListPage>
   );
 };
 

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import type { ColumnDefinition, DeletionValidationResult } from '@alga-psa/types';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Badge, BadgeVariant } from '@alga-psa/ui/components/Badge';
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -13,7 +14,15 @@ import { DeleteEntityDialog } from '@alga-psa/ui';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
-  Plus,
+  ListCard,
+  ListCardBody,
+  ListPage,
+  ListPageActions,
+  ListPageHeading,
+  ListToolbarRow,
+  ListToolbarSurface,
+} from '@alga-psa/ui/components/ListToolbar';
+import {
   Play,
   Pause,
   Trash2,
@@ -39,55 +48,21 @@ import {
 import { formatDistanceToNow } from 'date-fns';
 import { useRouter, useSearchParams } from 'next/navigation';
 
-// Skeleton loading component
-function WorkflowListSkeleton() {
+/** Stands in for the table while it loads; the heading and the filters above it stay in place. */
+function WorkflowTableSkeleton() {
   return (
-    <div className="animate-pulse">
-      {/* Header */}
-      <div className="flex items-center justify-between mb-4">
-        <div className="flex items-center gap-3">
-          <div className="h-7 w-24 bg-[rgb(var(--color-border-200))] rounded" />
-          <div className="h-5 w-48 bg-[rgb(var(--color-border-200))] rounded" />
+    <div id="workflow-list-loading" className="animate-pulse rounded-lg border border-[rgb(var(--color-border-200))]">
+      {[...Array(6)].map((_, i) => (
+        <div
+          key={i}
+          className="flex items-center gap-block px-list-x py-list-y border-b border-[rgb(var(--color-border-100))] last:border-b-0"
+        >
+          <div className="h-4 w-40 bg-[rgb(var(--color-border-200))] rounded" />
+          <div className="h-4 w-16 bg-[rgb(var(--color-border-200))] rounded" />
+          <div className="h-4 w-16 bg-[rgb(var(--color-border-200))] rounded" />
+          <div className="h-4 w-24 bg-[rgb(var(--color-border-200))] rounded" />
         </div>
-        <div className="h-10 w-36 bg-[rgb(var(--color-border-200))] rounded" />
-      </div>
-
-      {/* Filters */}
-      <div className="flex items-center gap-3 mb-4">
-        <div className="h-10 w-64 bg-[rgb(var(--color-border-200))] rounded" />
-        <div className="h-10 w-40 bg-[rgb(var(--color-border-200))] rounded" />
-        <div className="h-10 w-40 bg-[rgb(var(--color-border-200))] rounded" />
-      </div>
-
-      {/* Table */}
-      <div className="bg-white rounded-lg border border-[rgb(var(--color-border-200))]">
-        {/* Table header */}
-        <div className="h-12 bg-[rgb(var(--color-border-50))] border-b border-[rgb(var(--color-border-200))] px-6 flex items-center gap-8">
-          <div className="h-4 w-32 bg-[rgb(var(--color-border-200))] rounded" />
-          <div className="h-4 w-20 bg-[rgb(var(--color-border-200))] rounded" />
-          <div className="h-4 w-20 bg-[rgb(var(--color-border-200))] rounded" />
-          <div className="h-4 w-20 bg-[rgb(var(--color-border-200))] rounded" />
-          <div className="h-4 w-28 bg-[rgb(var(--color-border-200))] rounded" />
-        </div>
-        {/* Table rows */}
-        {[...Array(5)].map((_, i) => (
-          <div
-            key={i}
-            className={`h-16 px-6 flex items-center gap-8 border-b border-[rgb(var(--color-border-100))] ${
-              i % 2 === 0 ? 'bg-[rgb(var(--color-border-50))]' : 'bg-white'
-            }`}
-          >
-            <div className="flex flex-col gap-1.5">
-              <div className="h-4 w-40 bg-[rgb(var(--color-border-200))] rounded" />
-              <div className="h-3 w-56 bg-[rgb(var(--color-border-100))] rounded" />
-            </div>
-            <div className="h-6 w-16 bg-[rgb(var(--color-border-200))] rounded-full" />
-            <div className="h-4 w-12 bg-[rgb(var(--color-border-200))] rounded" />
-            <div className="h-4 w-16 bg-[rgb(var(--color-border-200))] rounded" />
-            <div className="h-4 w-24 bg-[rgb(var(--color-border-200))] rounded" />
-          </div>
-        ))}
-      </div>
+      ))}
     </div>
   );
 }
@@ -115,6 +90,10 @@ type WorkflowCounts = { total: number; active: number; draft: number; paused: nu
 type SortableColumnId = 'name' | 'status' | 'updated_at' | 'created_at';
 
 interface WorkflowListProps {
+  /** The page heading; "Workflows" when the host has no name of its own. */
+  title?: React.ReactNode;
+  /** A line of the host beside the counts in the heading. */
+  headingSummary?: React.ReactNode;
   onSelectWorkflow?: (workflowId: string) => void;
   onCreateNew?: () => void;
   onOpenEventCatalog?: () => void;
@@ -197,13 +176,14 @@ export default function WorkflowList({
   onCreateNew,
   onOpenEventCatalog,
   onRunWorkflow,
+  title,
+  headingSummary,
   editorBasePath = '/msp/workflow-editor',
   controlPanelBasePath = '/msp/workflow-control'
 }: WorkflowListProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { t } = useTranslation('msp/workflows');
-  const didUnmount = useRef(false);
   const searchDebounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Initialize state from URL params
@@ -279,7 +259,8 @@ export default function WorkflowList({
 
   // Server-side paging + sorting + filtering
   useEffect(() => {
-    didUnmount.current = false;
+    // The filters stay usable while a list loads, so an older answer must not replace a newer one.
+    let cancelled = false;
     const run = async () => {
       setIsLoading(true);
       setError(null);
@@ -294,7 +275,7 @@ export default function WorkflowList({
           sortDirection
         });
 
-        if (didUnmount.current) return;
+        if (cancelled) return;
         const nextItems = Array.isArray((result as any)?.items)
           ? ((result as any).items as WorkflowDefinitionListItem[])
           : [];
@@ -323,20 +304,20 @@ export default function WorkflowList({
                 from: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString()
               })
             : {};
-          if (!didUnmount.current) setLaunchSkipCounts(skipCounts);
+          if (!cancelled) setLaunchSkipCounts(skipCounts);
         } catch (skipError) {
           console.error('Failed to fetch workflow launch skip counts:', skipError);
-          if (!didUnmount.current) setLaunchSkipCounts({});
+          if (!cancelled) setLaunchSkipCounts({});
         }
       } catch (err) {
         console.error('Failed to fetch workflows:', err);
-        if (!didUnmount.current) {
+        if (!cancelled) {
           setError(t('automation.workflowList.states.errorFallback', { defaultValue: 'Failed to fetch workflows' }));
           setWorkflows([]);
           setTotalItems(0);
         }
       } finally {
-        if (!didUnmount.current) {
+        if (!cancelled) {
           setIsLoading(false);
         }
       }
@@ -344,7 +325,7 @@ export default function WorkflowList({
 
     void run();
     return () => {
-      didUnmount.current = true;
+      cancelled = true;
     };
   }, [currentPage, debouncedSearchTerm, pageSize, refreshKey, sortBy, sortDirection, statusFilter, triggerFilter]);
 
@@ -576,6 +557,7 @@ export default function WorkflowList({
         </button>
       ) as unknown as string,
       dataIndex: 'workflow_id',
+      keep: 'always',
       sortable: false,
       width: '40px',
       render: (value: unknown, record: WorkflowDefinitionListItem) => (
@@ -597,6 +579,7 @@ export default function WorkflowList({
     {
       title: t('automation.workflowList.columns.name', { defaultValue: 'Name' }),
       dataIndex: 'name',
+      keep: 'always',
       sortable: true,
       render: (value: unknown, record: WorkflowDefinitionListItem) => (
         <Link
@@ -629,6 +612,7 @@ export default function WorkflowList({
     {
       title: t('automation.workflowList.columns.status', { defaultValue: 'Status' }),
       dataIndex: 'status',
+      keep: 1,
       sortable: true,
       width: '120px',
       render: (value: unknown, record: WorkflowDefinitionListItem) => (
@@ -655,6 +639,7 @@ export default function WorkflowList({
     {
       title: t('automation.workflowList.columns.version', { defaultValue: 'Version' }),
       dataIndex: 'draft_version',
+      keep: 4,
       sortable: false,
       width: '100px',
       render: (value: unknown, record: WorkflowDefinitionListItem) => (
@@ -680,6 +665,7 @@ export default function WorkflowList({
     {
       title: t('automation.workflowList.columns.trigger', { defaultValue: 'Trigger' }),
       dataIndex: 'trigger',
+      keep: 2,
       sortable: false,
       width: '120px',
       render: (value: unknown, record: WorkflowDefinitionListItem) => (
@@ -694,6 +680,7 @@ export default function WorkflowList({
     {
       title: t('automation.workflowList.columns.lastModified', { defaultValue: 'Last modified' }),
       dataIndex: 'updated_at',
+      keep: 3,
       sortable: true,
       width: '150px',
       render: (value: unknown, record: WorkflowDefinitionListItem) => (
@@ -808,15 +795,6 @@ export default function WorkflowList({
     }
   ];
 
-  // Loading state
-  if (isLoading) {
-    return (
-      <ReflectionContainer id="workflow-list-loading" label="Workflow List Loading">
-        <WorkflowListSkeleton />
-      </ReflectionContainer>
-    );
-  }
-
   if (error) {
     return (
       <ReflectionContainer id="workflow-list-error" label="Workflow List Error State">
@@ -834,16 +812,14 @@ export default function WorkflowList({
             <Button id="workflow-list-retry-btn" variant="outline" onClick={() => setRefreshKey((v) => v + 1)}>
               {t('automation.workflowList.actions.retry', { defaultValue: 'Retry' })}
             </Button>
-            <Button
+            <CreateButton
               id="workflow-list-create-btn"
               onClick={() => {
                 clearSearchDebounce();
                 onCreateNew?.();
               }}
-            >
-              <Plus className="w-4 h-4 mr-2" />
-              {t('automation.workflowList.actions.newWorkflow', { defaultValue: 'New workflow' })}
-            </Button>
+              label={t('automation.workflowList.actions.newWorkflow', { defaultValue: 'New workflow' })}
+            />
           </div>
         </div>
       </ReflectionContainer>
@@ -852,41 +828,64 @@ export default function WorkflowList({
 
   const hasAnyWorkflows = counts.total > 0;
 
+  const heading = title ?? t('automation.workflowList.header', { defaultValue: 'Workflows' });
+  // Before the first answer the counts take their place unseen, so the rows below do not move.
+  const countsPending = isLoading && !hasAnyWorkflows;
+  const summary = (
+    <span className="inline-flex flex-wrap items-center gap-x-toolbar">
+      <span className={countsPending ? 'invisible contents' : 'contents'}>
+        <span>{t('automation.workflowList.stats.total', { defaultValue: '{{count}} total', count: counts.total })}</span>
+        <span className="text-[rgb(var(--color-border-300))]">•</span>
+        <span className="text-success">{t('automation.workflowList.stats.active', { defaultValue: '{{count}} active', count: counts.active })}</span>
+        <span className="text-[rgb(var(--color-border-300))]">•</span>
+        <span className="text-[rgb(var(--color-secondary-600))]">{t('automation.workflowList.stats.draft', { defaultValue: '{{count}} draft', count: counts.draft })}</span>
+        {counts.paused > 0 && (
+          <>
+            <span className="text-[rgb(var(--color-border-300))]">•</span>
+            <span className="text-amber-600">{t('automation.workflowList.stats.paused', { defaultValue: '{{count}} paused', count: counts.paused })}</span>
+          </>
+        )}
+      </span>
+      {headingSummary}
+    </span>
+  );
+
   // Empty state (no workflows exist for this tenant / visibility scope)
-  if (!hasAnyWorkflows) {
+  if (!isLoading && !hasAnyWorkflows) {
     return (
       <ReflectionContainer id="workflow-list-empty" label="Workflow List Empty State">
-        <div className="flex flex-col items-center justify-center py-16 px-4">
-          <div className="w-16 h-16 rounded-full bg-[rgb(var(--color-primary-50))] flex items-center justify-center mb-4">
-            <FileText className="w-8 h-8 text-[rgb(var(--color-primary-500))]" />
+        <ListPage>
+          <ListPageHeading title={heading} summary={headingSummary} />
+          <div className="flex flex-col items-center justify-center p-card">
+            <div className="w-16 h-16 rounded-full bg-[rgb(var(--color-primary-50))] flex items-center justify-center mb-block">
+              <FileText className="w-8 h-8 text-[rgb(var(--color-primary-500))]" />
+            </div>
+            <h3 className="text-lg font-semibold text-[rgb(var(--color-text-900))] mb-label">
+              {t('automation.workflowList.states.emptyTitle', { defaultValue: 'No workflows yet' })}
+            </h3>
+            <p className="text-sm text-[rgb(var(--color-text-500))] text-center max-w-md mb-block">
+              {t('automation.workflowList.states.emptyDescription', { defaultValue: 'Create your first workflow to automate tasks, respond to events, and streamline your processes.' })}
+            </p>
+            <div className="flex items-center gap-toolbar">
+              <Button
+                id="open-event-catalog-empty-btn"
+                variant="outline"
+                onClick={handleOpenEventCatalog}
+              >
+                <Zap className="w-4 h-4 mr-2" />
+                {t('automation.workflowList.actions.eventCatalog', { defaultValue: 'Event catalog' })}
+              </Button>
+              <CreateButton
+                id="create-first-workflow-btn"
+                onClick={() => {
+                  clearSearchDebounce();
+                  onCreateNew?.();
+                }}
+                label={t('automation.workflowList.actions.newWorkflow', { defaultValue: 'New workflow' })}
+              />
+            </div>
           </div>
-          <h3 className="text-lg font-semibold text-[rgb(var(--color-text-900))] mb-2">
-            {t('automation.workflowList.states.emptyTitle', { defaultValue: 'No workflows yet' })}
-          </h3>
-          <p className="text-sm text-[rgb(var(--color-text-500))] text-center max-w-md mb-6">
-            {t('automation.workflowList.states.emptyDescription', { defaultValue: 'Create your first workflow to automate tasks, respond to events, and streamline your processes.' })}
-          </p>
-          <div className="flex items-center gap-2">
-            <Button
-              id="open-event-catalog-empty-btn"
-              variant="outline"
-              onClick={handleOpenEventCatalog}
-            >
-              <Zap className="w-4 h-4 mr-2" />
-              {t('automation.workflowList.actions.eventCatalog', { defaultValue: 'Event catalog' })}
-            </Button>
-            <Button
-              id="create-first-workflow-btn"
-              onClick={() => {
-                clearSearchDebounce();
-                onCreateNew?.();
-              }}
-            >
-              <Plus className="w-4 h-4 mr-2" />
-              {t('automation.workflowList.actions.createFirst', { defaultValue: 'Create your first workflow' })}
-            </Button>
-          </div>
-        </div>
+        </ListPage>
       </ReflectionContainer>
     );
   }
@@ -905,174 +904,165 @@ export default function WorkflowList({
 
   return (
     <ReflectionContainer id="workflow-list" label="Workflow List" className="h-full min-h-0">
-      <div className="flex flex-col h-full min-h-0">
-        {/* Header */}
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center gap-3">
-            <h2 className="text-lg font-semibold text-[rgb(var(--color-text-900))]">{t('automation.workflowList.header', { defaultValue: 'Workflows' })}</h2>
-            <div className="flex items-center gap-2 text-sm text-[rgb(var(--color-text-500))]">
-              <span>{t('automation.workflowList.stats.total', { defaultValue: '{{count}} total', count: counts.total })}</span>
-              <span className="text-[rgb(var(--color-border-300))]">•</span>
-              <span className="text-success">{t('automation.workflowList.stats.active', { defaultValue: '{{count}} active', count: counts.active })}</span>
-              <span className="text-[rgb(var(--color-border-300))]">•</span>
-              <span className="text-[rgb(var(--color-secondary-600))]">{t('automation.workflowList.stats.draft', { defaultValue: '{{count}} draft', count: counts.draft })}</span>
-              {counts.paused > 0 && (
-                <>
-                  <span className="text-[rgb(var(--color-border-300))]">•</span>
-                  <span className="text-amber-600">{t('automation.workflowList.stats.paused', { defaultValue: '{{count}} paused', count: counts.paused })}</span>
-                </>
-              )}
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
-            <Button
-              id="workflow-list-open-event-catalog-btn"
-              variant="outline"
-              onClick={handleOpenEventCatalog}
-            >
-              <Zap className="w-4 h-4 mr-2" />
-              {t('automation.workflowList.actions.eventCatalog', { defaultValue: 'Event catalog' })}
-            </Button>
-            <Button
-              id="create-workflow-btn"
-              onClick={() => {
-                clearSearchDebounce();
-                onCreateNew?.();
-              }}
-            >
-              <Plus className="w-4 h-4 mr-2" />
-              {t('automation.workflowList.actions.newWorkflow', { defaultValue: 'New workflow' })}
-            </Button>
-          </div>
-        </div>
+      <ListPage className="h-full min-h-0">
+        <ListPageHeading
+          title={heading}
+          summary={summary}
+          actions={
+            <ListPageActions
+              id="workflow-list"
+              secondary={[{
+                id: 'workflow-list-open-event-catalog-btn',
+                label: t('automation.workflowList.actions.eventCatalog', { defaultValue: 'Event catalog' }),
+                icon: Zap,
+                onSelect: handleOpenEventCatalog,
+              }]}
+              primary={
+                <CreateButton
+                  id="create-workflow-btn"
+                  onClick={() => {
+                    clearSearchDebounce();
+                    onCreateNew?.();
+                  }}
+                  label={t('automation.workflowList.actions.newWorkflow', { defaultValue: 'New workflow' })}
+                />
+              }
+            />
+          }
+        />
 
-        {/* Filters */}
-        <div className="flex items-center gap-3 mb-4">
-          <div className="flex-1 max-w-xs">
-            <SearchInput
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder={t('automation.workflowList.searchPlaceholder', { defaultValue: 'Search workflows...' })}
-              className="w-full"
-            />
-          </div>
-          <div className="w-40">
-            <CustomSelect
-              value={statusFilter}
-              onValueChange={(value) => {
-                setStatusFilter(value as StatusFilter);
-                setCurrentPage(1);
-                updateUrlParams({ status: value });
-              }}
-              options={statusOptions}
-            />
-          </div>
-          <div className="w-40">
-            <CustomSelect
-              value={triggerFilter}
-              onValueChange={(value) => {
-                setTriggerFilter(value as TriggerFilter);
-                setCurrentPage(1);
-                updateUrlParams({ trigger: value });
-              }}
-              options={triggerOptions}
-            />
-          </div>
-        </div>
+        <ListCard className="flex min-h-0 flex-col">
+          <ListToolbarSurface>
+            <ListToolbarRow>
+              <div className="flex-1 max-w-xs">
+                <SearchInput
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  placeholder={t('automation.workflowList.searchPlaceholder', { defaultValue: 'Search workflows...' })}
+                  className="w-full"
+                />
+              </div>
+              <div className="w-40">
+                <CustomSelect
+                  value={statusFilter}
+                  onValueChange={(value) => {
+                    setStatusFilter(value as StatusFilter);
+                    setCurrentPage(1);
+                    updateUrlParams({ status: value });
+                  }}
+                  options={statusOptions}
+                />
+              </div>
+              <div className="w-40">
+                <CustomSelect
+                  value={triggerFilter}
+                  onValueChange={(value) => {
+                    setTriggerFilter(value as TriggerFilter);
+                    setCurrentPage(1);
+                    updateUrlParams({ trigger: value });
+                  }}
+                  options={triggerOptions}
+                />
+              </div>
+            </ListToolbarRow>
+          </ListToolbarSurface>
+          <ListCardBody className="flex min-h-0 flex-col">
+            {/* Bulk action bar */}
+            {!isLoading && selectedWorkflows.size > 0 && (
+              <div className="p-tile bg-[rgb(var(--color-primary-50))] border border-[rgb(var(--color-primary-200))] rounded-lg flex items-center justify-between">
+                <span className="text-sm text-[rgb(var(--color-primary-700))]">
+                  {selectedWorkflows.size === 1
+                    ? t('automation.workflowList.bulk.selectedSingular', { defaultValue: '{{count}} workflow selected', count: selectedWorkflows.size })
+                    : t('automation.workflowList.bulk.selectedPlural', { defaultValue: '{{count}} workflows selected', count: selectedWorkflows.size })}
+                </span>
+                <div className="flex items-center gap-toolbar">
+                  <Button
+                    id="bulk-pause-btn"
+                    variant="outline"
+                    size="sm"
+                    onClick={handleBulkPause}
+                  >
+                    <Pause className="w-3.5 h-3.5 mr-1.5" />
+                    {t('automation.workflowList.bulk.pause', { defaultValue: 'Pause' })}
+                  </Button>
+                  <Button
+                    id="bulk-resume-btn"
+                    variant="outline"
+                    size="sm"
+                    onClick={handleBulkResume}
+                  >
+                    <Play className="w-3.5 h-3.5 mr-1.5" />
+                    {t('automation.workflowList.bulk.resume', { defaultValue: 'Resume' })}
+                  </Button>
+                  <Button
+                    id="bulk-delete-btn"
+                    variant="outline"
+                    size="sm"
+                    onClick={handleBulkDelete}
+                    className="text-[rgb(var(--color-destructive))] border-destructive/30 hover:bg-destructive/10"
+                  >
+                    <Trash2 className="w-3.5 h-3.5 mr-1.5" />
+                    {t('automation.workflowList.bulk.delete', { defaultValue: 'Delete' })}
+                  </Button>
+                  <button
+                    className="ms-label text-sm text-[rgb(var(--color-text-500))] hover:text-[rgb(var(--color-text-700))]"
+                    onClick={() => setSelectedWorkflows(new Set())}
+                  >
+                    {t('automation.workflowList.bulk.clearSelection', { defaultValue: 'Clear selection' })}
+                  </button>
+                </div>
+              </div>
+            )}
 
-        {/* Bulk action bar */}
-        {selectedWorkflows.size > 0 && (
-          <div className="mb-4 p-3 bg-[rgb(var(--color-primary-50))] border border-[rgb(var(--color-primary-200))] rounded-lg flex items-center justify-between">
-            <span className="text-sm text-[rgb(var(--color-primary-700))]">
-              {selectedWorkflows.size === 1
-                ? t('automation.workflowList.bulk.selectedSingular', { defaultValue: '{{count}} workflow selected', count: selectedWorkflows.size })
-                : t('automation.workflowList.bulk.selectedPlural', { defaultValue: '{{count}} workflows selected', count: selectedWorkflows.size })}
-            </span>
-            <div className="flex items-center gap-2">
-              <Button
-                id="bulk-pause-btn"
-                variant="outline"
-                size="sm"
-                onClick={handleBulkPause}
-              >
-                <Pause className="w-3.5 h-3.5 mr-1.5" />
-                {t('automation.workflowList.bulk.pause', { defaultValue: 'Pause' })}
-              </Button>
-              <Button
-                id="bulk-resume-btn"
-                variant="outline"
-                size="sm"
-                onClick={handleBulkResume}
-              >
-                <Play className="w-3.5 h-3.5 mr-1.5" />
-                {t('automation.workflowList.bulk.resume', { defaultValue: 'Resume' })}
-              </Button>
-              <Button
-                id="bulk-delete-btn"
-                variant="outline"
-                size="sm"
-                onClick={handleBulkDelete}
-                className="text-[rgb(var(--color-destructive))] border-destructive/30 hover:bg-destructive/10"
-              >
-                <Trash2 className="w-3.5 h-3.5 mr-1.5" />
-                {t('automation.workflowList.bulk.delete', { defaultValue: 'Delete' })}
-              </Button>
-              <button
-                className="ml-2 text-sm text-[rgb(var(--color-text-500))] hover:text-[rgb(var(--color-text-700))]"
-                onClick={() => setSelectedWorkflows(new Set())}
-              >
-                {t('automation.workflowList.bulk.clearSelection', { defaultValue: 'Clear selection' })}
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* No results */}
-        {showNoResults ? (
-          <div className="flex flex-col items-center justify-center py-12 px-4 bg-white rounded-lg border border-[rgb(var(--color-border-200))]">
-            <div className="w-12 h-12 rounded-full bg-[rgb(var(--color-border-100))] flex items-center justify-center mb-3">
-              <FileText className="w-6 h-6 text-[rgb(var(--color-text-400))]" />
-            </div>
-            <h3 className="text-base font-medium text-[rgb(var(--color-text-700))] mb-1">
-              {t('automation.workflowList.states.noResultsTitle', { defaultValue: 'No workflows found' })}
-            </h3>
-            <p className="text-sm text-[rgb(var(--color-text-500))] text-center max-w-sm">
-              {t('automation.workflowList.states.noResultsDescription', { defaultValue: "Try adjusting your search or filters to find what you're looking for." })}
-            </p>
-            <button
-              className="mt-4 text-sm text-[rgb(var(--color-primary-500))] hover:text-[rgb(var(--color-primary-600))] font-medium"
-              onClick={() => {
-                setSearchTerm('');
-                setDebouncedSearchTerm('');
-                setStatusFilter('all');
-                setTriggerFilter('all');
-                setCurrentPage(1);
-                updateUrlParams({ search: null, status: null, trigger: null });
-              }}
-            >
-              {t('automation.workflowList.actions.resetFilters', { defaultValue: 'Reset' })}
-            </button>
-          </div>
-        ) : (
-          /* Table */
-          <div className="flex-1 min-h-0 overflow-y-auto">
-            <DataTable
-              id="workflow-list-table"
-              data={workflows}
-              columns={columns}
-              pagination={true}
-              currentPage={currentPage}
-              onPageChange={setCurrentPage}
-              pageSize={pageSize}
-              totalItems={totalItems}
-              onRowClick={handleRowClick}
-              manualSorting={true}
-              sortBy={sortBy}
-              sortDirection={sortDirection}
-              onSortChange={handleSortChange}
-            />
-          </div>
-        )}
+            {isLoading ? (
+              <WorkflowTableSkeleton />
+            ) : showNoResults ? (
+              <div className="flex flex-col items-center justify-center p-card">
+                <div className="w-12 h-12 rounded-full bg-[rgb(var(--color-border-100))] flex items-center justify-center mb-head">
+                  <FileText className="w-6 h-6 text-[rgb(var(--color-text-400))]" />
+                </div>
+                <h3 className="text-base font-medium text-[rgb(var(--color-text-700))] mb-label">
+                  {t('automation.workflowList.states.noResultsTitle', { defaultValue: 'No workflows found' })}
+                </h3>
+                <p className="text-sm text-[rgb(var(--color-text-500))] text-center max-w-sm">
+                  {t('automation.workflowList.states.noResultsDescription', { defaultValue: "Try adjusting your search or filters to find what you're looking for." })}
+                </p>
+                <button
+                  className="mt-block text-sm text-[rgb(var(--color-primary-500))] hover:text-[rgb(var(--color-primary-600))] font-medium"
+                  onClick={() => {
+                    setSearchTerm('');
+                    setDebouncedSearchTerm('');
+                    setStatusFilter('all');
+                    setTriggerFilter('all');
+                    setCurrentPage(1);
+                    updateUrlParams({ search: null, status: null, trigger: null });
+                  }}
+                >
+                  {t('automation.workflowList.actions.resetFilters', { defaultValue: 'Reset' })}
+                </button>
+              </div>
+            ) : (
+              /* Table */
+              <div className="min-h-0 overflow-y-auto">
+                <DataTable
+                  id="workflow-list-table"
+                  data={workflows}
+                  columns={columns}
+                  pagination={true}
+                  currentPage={currentPage}
+                  onPageChange={setCurrentPage}
+                  pageSize={pageSize}
+                  totalItems={totalItems}
+                  onRowClick={handleRowClick}
+                  manualSorting={true}
+                  sortBy={sortBy}
+                  sortDirection={sortDirection}
+                  onSortChange={handleSortChange}
+                />
+              </div>
+            )}
+          </ListCardBody>
+        </ListCard>
 
         <DeleteEntityDialog
           id={workflowToDelete ? `delete-workflow-${workflowToDelete.workflow_id}` : 'delete-workflow-dialog'}
@@ -1129,7 +1119,7 @@ export default function WorkflowList({
             </div>
           )}
         />
-      </div>
+      </ListPage>
     </ReflectionContainer>
   );
 }

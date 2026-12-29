@@ -682,7 +682,6 @@
     }
   },
   "recurringServicePeriods": {
-    "title": "Återkommande tjänsteperioder",
     "description": "Granska täckningsperioder för återkommande fakturor för en kundavtalsrad, felsök varför arbete ska eller inte ska faktureras och granska faktureringshistorik länkad till fakturans detaljrader.",
     "fields": {
       "scheduleSelect": "Välj schema",
@@ -828,9 +827,7 @@
     }
   },
   "billingCycles": {
-    "title": "Faktureringscykler",
-    "tooltip": "Konfigurera kundernas faktureringsscheman och förhandsgranska de faktureringsperioder som de skapar för återkommande tjänster som följer kundens intervall.",
-    "description": "Kundernas faktureringsscheman definierar faktureringsperioder för återkommande rader som faktureras enligt kundens faktureringsschema. Rader som följer avtalets årsdag kan ha egna intervall och förhandsgranskas inte här.",
+    "description": "Kundernas faktureringsscheman definierar faktureringsperioder för återkommande rader som faktureras enligt kundens faktureringsschema. En faktureringsprofil kan ha en egen cykel; listan visar den som kundens standardprofil faktureras enligt. Rader som följer avtalets årsdag kan ha egna intervall och förhandsgranskas inte här.",
     "searchPlaceholder": "Sök kunder…",
     "dateRange": "Faktureringscykelns datumintervall",
     "search": "Sök",
@@ -1150,7 +1147,6 @@
     }
   },
   "templates": {
-    "title": "Fakturalayouter",
     "columns": {
       "templateName": "Mallnamn",
       "type": "Typ",
@@ -1168,7 +1164,7 @@
       "setDefault": "Ange som standard",
       "delete": "Radera",
       "openMenu": "Öppna meny",
-      "create": "Skapa ny layout"
+      "create": "Ny layout"
     },
     "loading": "Läser in fakturalayouter",
     "values": {
@@ -1327,7 +1323,9 @@
       "notConfigured": "Ingen e-postadress har konfigurerats för den här kunden.",
       "billingProfile": "Faktureringsprofil",
       "billingProfileNamed": "Faktureringsprofil: {{name}}",
-      "billingProfileDefault": "kundens standardprofil"
+      "billingProfileDefault": "kundens standardprofil",
+      "onlyCopies_one": "Ingen huvudmottagare. {{count}} person ska få en kopia, men fakturan behöver först en faktureringskontakt eller en e-postadress för fakturering.",
+      "onlyCopies_other": "Ingen huvudmottagare. {{count}} personer ska få kopior, men fakturan behöver först en faktureringskontakt eller en e-postadress för fakturering."
     },
     "fields": {
       "due": "Förfaller",
@@ -1442,7 +1440,6 @@
       "descriptionOptional": "Beskrivning (valfri)"
     },
     "placeholders": {
-      "amount": "Ange belopp",
       "prepaymentDescription": "Förskottsbetalning för framtida tjänster"
     },
     "errors": {
@@ -1472,7 +1469,6 @@
     }
   },
   "hub": {
-    "title": "Fakturor",
     "tabs": {
       "generate": "Skapa",
       "drafts": "Utkast",
@@ -1969,7 +1965,7 @@
         "defaultLabel": "Bilaga",
         "title": "Titel",
         "items": "Poster",
-        "add": "Lägg till",
+        "add": "Lägg till bilaga",
         "empty": "Inga bilagor definierade."
       },
       "media": {
@@ -3426,10 +3422,10 @@
       "pipeline": {
         "title": "Transformeringspipeline",
         "description": "Åtgärder körs uppifrån och ned.",
-        "addFilter": "+ Filter",
-        "addSort": "+ Sortering",
-        "addGroup": "+ Gruppering",
-        "addAggregate": "+ Aggregering",
+        "addFilter": "Lägg till filter",
+        "addSort": "Lägg till sortering",
+        "addGroup": "Lägg till grupp",
+        "addAggregate": "Lägg till aggregering",
         "empty": "Lägg till åtgärder för att bygga transformeringspipelinen.",
         "moveUp": "Flytta {{operation}} uppåt",
         "moveDown": "Flytta {{operation}} nedåt",
@@ -3448,13 +3444,13 @@
         "sortKey": "Sorteringsnyckel {{index}}",
         "remove": "Ta bort",
         "direction": "Riktning",
-        "addSortKey": "+ Sorteringsnyckel",
+        "addSortKey": "Lägg till sorteringsnyckel",
         "groupField": "Grupperingsfält",
         "groupLabel": "Etikett (valfri)",
         "aggregation": "Aggregering {{index}}",
         "outputId": "Utdata-ID",
         "operation": "Åtgärd",
-        "addAggregation": "+ Aggregering"
+        "addAggregation": "Lägg till aggregering"
       },
       "output": {
         "title": "Förhandsgranskning av utdata",
@@ -3564,7 +3560,7 @@
       },
       "columns": {
         "title": "Tabellkolumner",
-        "add": "+ Kolumn",
+        "add": "Lägg till kolumn",
         "quickAdd": "Snabbtillägg:",
         "newColumnHeader": "Ny kolumn",
         "empty": "Inga kolumner har definierats. Lägg till minst en kolumn.",
@@ -3578,13 +3574,13 @@
         "type": "Typ",
         "width": "Bredd",
         "stackedLines": "Staplade rader",
-        "addLine": "+ Rad",
+        "addLine": "Lägg till rad",
         "clearLines": "En rad",
         "stackedLinesHint": "Varje ifylld rad visas på en egen rad. När alla rader är tomma visas kolumnens bindningsnyckel ovan.",
         "removeLine": "Ta bort rad {{index}}",
         "valueLabels": "Ordalydelse för värden",
-        "addKnownValues": "+ Kända värden",
-        "addValueLabel": "+ Värde",
+        "addKnownValues": "Lägg till kända värden",
+        "addValueLabel": "Lägg till värde",
         "valueLabelsHint": "Välj vilka ord som skrivs ut för ett värde, till exempel true → Ingår. En tom etikett skriver inte ut något.",
         "valueLabelKey": "Värde",
         "valueLabelKeyPlaceholder": "true",
@@ -3688,7 +3684,6 @@
   "documentTemplates": {
     "defaultTypeLabel": "Dokument",
     "title": "Layouter: {{type}}",
-    "description": "Utforma layouterna som används för PDF-filer och förhandsgranskningar av dokumenttypen {{type}}.",
     "availableLayouts": "Tillgängliga layouter",
     "actions": {
       "newLayout": "Ny layout",

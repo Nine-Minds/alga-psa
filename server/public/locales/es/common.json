@@ -142,6 +142,7 @@
     "printOptions": "Opciones de impresión",
     "resetPrintOptions": "Restablecer opciones de impresión",
     "share": "Compartir",
+    "moreActions": "Más acciones",
     "done": "Listo",
     "continue": "Continuar",
     "printSelected": "Imprimir seleccionados ({{count}})",
@@ -739,7 +740,7 @@
     "delete": "Eliminar",
     "deletePermanently": "Eliminar permanentemente",
     "previewUnavailable": "Vista previa no disponible",
-    "newDocument": "Nuevo documento",
+    "newDocument": "Agregar documento",
     "uploadFile": "Subir archivo",
     "deleteTitle": "Eliminar documento permanentemente",
     "deleteMessage": "¿Seguro que deseas eliminar permanentemente \"{{name}}\" del sistema?\\n\\nEsto eliminará el archivo por completo y ya no estará disponible en ningún lugar. Esta acción no se puede deshacer.",
@@ -1572,13 +1573,12 @@
     "showingOfTotal": "Mostrando {{shown}} de {{total}} — escriba para acotar",
     "selected": "Seleccionado",
     "selectedOption": "{{label}} seleccionado",
-    "useCustomValue": "Usar \"{{value}}\"",
-    "addNew": "Agregar nuevo"
+    "useCustomValue": "Usar \"{{value}}\""
   },
   "pickers": {
-    "addNewClient": "Agregar nuevo cliente",
+    "addNewClient": "Nuevo cliente",
     "clientsSelectedCount": "{{count}} clientes",
-    "addNewContact": "Añadir nuevo contacto",
+    "addNewContact": "Nuevo contacto",
     "loadingUsers": "Cargando usuarios...",
     "errorLoadingUsers": "Error al cargar usuarios",
     "searchUsers": "Buscar usuarios...",
@@ -1630,7 +1630,7 @@
   "serviceTypeSelect": {
     "placeholder": "Seleccione un tipo de servicio...",
     "newNamePlaceholder": "Nombre del nuevo tipo de servicio...",
-    "addNew": "Agregar nuevo tipo de servicio",
+    "addNew": "Nuevo tipo de servicio",
     "deleteTitle": "Eliminar tipo de servicio",
     "deleteConfirm": "¿Seguro que desea eliminar este tipo de servicio? Esta acción no se puede deshacer.",
     "errors": {
@@ -1791,7 +1791,6 @@
       "returnLink": "Volver a AlgaPSA"
     },
     "descriptions": {
-      "emailLogs": "Revise la actividad de correo electrónico saliente y solucione problemas de entrega de notificaciones.",
       "accountManagement": "Administre su plan, licencias, complementos y datos de pago."
     }
   },
@@ -2006,8 +2005,7 @@
     "skip": "Omitir este elemento",
     "rename": "Importar con un nombre diferente",
     "newNamePlaceholder": "Introduzca el nuevo nombre",
-    "reorder": "Importar con un orden diferente",
-    "newOrderPlaceholder": "Introduzca el nuevo orden"
+    "reorder": "Importar con un orden diferente"
   },
   "tags": {
     "editTitle": "Editar etiqueta",
@@ -2073,6 +2071,7 @@
     },
     "actions": {
       "removeTag": "Quitar etiqueta {{tag}}",
+      "addTag": "Agregar etiqueta",
       "saving": "..."
     },
     "errors": {
@@ -2148,6 +2147,11 @@
     "empty": "No hay categorías de notificaciones por correo disponibles."
   },
   "listViews": {
+    "columnChooser": {
+      "title": "Columnas",
+      "moveUp": "Mover {{column}} hacia arriba",
+      "moveDown": "Mover {{column}} hacia abajo"
+    },
     "defaultView": "Vista predeterminada",
     "unsavedChanges": "Esta vista tiene cambios sin guardar",
     "searchPlaceholder": "Buscar vistas",
@@ -2675,7 +2679,10 @@
     "workflow": "Volver al flujo de trabajo",
     "workflowEvents": "Volver a eventos",
     "deadLetter": "Volver a mensajes fallidos",
-    "tasks": "Volver a las tareas"
+    "tasks": "Volver a las tareas",
+    "accountingIntegrations": "Volver a integraciones contables",
+    "telephonyProviders": "Volver a proveedores de telefonía",
+    "integrationProviders": "Volver a Google y Microsoft"
   },
   "treeSelect": {
     "includeCategory": "Incluir categoría",

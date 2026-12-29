@@ -5,7 +5,7 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -190,14 +190,13 @@ export default function AdminApiKeysSetup() {
   const handleRateLimitDraftChange = useCallback((
     apiKeyId: string,
     field: keyof ApiRateLimitSettingsValue,
-    value: string,
+    value: number | undefined,
   ) => {
-    const parsed = Number.parseInt(value, 10);
     setRateLimitDrafts((previous) => ({
       ...previous,
       [apiKeyId]: {
         ...(previous[apiKeyId] ?? { maxTokens: 120, refillPerMin: 60 }),
-        [field]: Number.isFinite(parsed) ? parsed : 0,
+        [field]: value ?? 0,
       },
     }));
   }, []);
@@ -295,12 +294,14 @@ export default function AdminApiKeysSetup() {
     {
       title: t('security.apiKeys.list.columns.description'),
       dataIndex: 'description',
+      keep: 1,
       width: '20%',
       minWidth: '140px',
     },
     {
       title: t('security.apiKeys.list.columns.created'),
       dataIndex: 'created_at',
+      keep: 6,
       width: '15%',
       minWidth: '110px',
       render: (value: Date) => formatDate(new Date(value), { dateStyle: 'medium', timeStyle: 'short' }),
@@ -308,6 +309,7 @@ export default function AdminApiKeysSetup() {
     {
       title: t('security.apiKeys.list.columns.lastUsed'),
       dataIndex: 'last_used_at',
+      keep: 4,
       width: '15%',
       minWidth: '110px',
       render: (value: Date | null) => value ? formatDate(new Date(value), { dateStyle: 'medium', timeStyle: 'short' }) : t('security.apiKeys.list.never'),
@@ -315,6 +317,7 @@ export default function AdminApiKeysSetup() {
     {
       title: t('security.apiKeys.list.columns.expires'),
       dataIndex: 'expires_at',
+      keep: 3,
       width: '15%',
       minWidth: '110px',
       render: (value: Date | null) => value ? formatDate(new Date(value), { dateStyle: 'medium', timeStyle: 'short' }) : t('security.apiKeys.list.never'),
@@ -322,6 +325,7 @@ export default function AdminApiKeysSetup() {
     {
       title: t('security.apiKeys.rateLimit.columnTitle'),
       dataIndex: 'api_key_id',
+      keep: 5,
       width: '25%',
       minWidth: '230px',
       render: (_: string, record: AdminApiKey) => {
@@ -359,23 +363,19 @@ export default function AdminApiKeysSetup() {
             {isEditing ? (
               <div className="space-y-2">
                 <div className="grid grid-cols-2 gap-2">
-                  <Input
+                  <NumericInput
                     id={`api-rate-limit-max-tokens-${record.api_key_id}`}
-                    type="number"
+                    maxDecimals={0}
                     min={1}
-                    value={String(draft.maxTokens)}
-                    onChange={(event) =>
-                      handleRateLimitDraftChange(record.api_key_id, 'maxTokens', event.target.value)
-                    }
+                    value={draft.maxTokens}
+                    onChange={(value) => handleRateLimitDraftChange(record.api_key_id, 'maxTokens', value)}
                   />
-                  <Input
+                  <NumericInput
                     id={`api-rate-limit-refill-${record.api_key_id}`}
-                    type="number"
+                    maxDecimals={0}
                     min={1}
-                    value={String(draft.refillPerMin)}
-                    onChange={(event) =>
-                      handleRateLimitDraftChange(record.api_key_id, 'refillPerMin', event.target.value)
-                    }
+                    value={draft.refillPerMin}
+                    onChange={(value) => handleRateLimitDraftChange(record.api_key_id, 'refillPerMin', value)}
                   />
                 </div>
                 <div className="flex gap-2">
@@ -441,6 +441,7 @@ export default function AdminApiKeysSetup() {
     {
       title: t('security.apiKeys.list.columns.status'),
       dataIndex: 'active',
+      keep: 2,
       width: '10%',
       minWidth: '96px',
       render: (value: boolean) => (

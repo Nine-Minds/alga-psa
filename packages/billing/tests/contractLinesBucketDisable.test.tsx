@@ -455,7 +455,7 @@ describe('contract line number inputs ignore the mouse wheel', () => {
     actionMocks.getServices.mockResolvedValue({ services: [], totalCount: 0 });
   });
 
-  it('blurs the rate and rounding fields instead of stepping their values', async () => {
+  it('does not step the rate and rounding fields', async () => {
     renderContractLines();
 
     fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
@@ -477,7 +477,6 @@ describe('contract line number inputs ignore the mouse wheel', () => {
 
       fireEvent.wheel(field, { deltaY: -100 });
 
-      expect(document.activeElement).not.toBe(field);
       expect(field.value).toBe(before);
     }
 

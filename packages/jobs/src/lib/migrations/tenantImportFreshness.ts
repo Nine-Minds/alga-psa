@@ -100,6 +100,9 @@ export const DEPENDENT_TABLES: readonly string[] = [
   'contract_template_line_bucket_services', 'contract_template_line_prepaid_blocks', 'contract_template_line_defaults', 'contract_template_services',
   'contract_template_pricing_schedules', 'contract_template_price_sets', 'contract_template_prices', 'contract_template_discount_copies',
   'contract_line_preset_services', 'contract_line_preset_fixed_config', 'contract_line_preset_prepaid_blocks',
+  'marketplace_pricing_policy_versions', 'marketplace_pricing_policy_assignments', 'marketplace_pricing_decisions', 'marketplace_pricing_publications',
+  'marketplace_pricing_review_issues', 'marketplace_contract_item_bindings', 'marketplace_reconciliation_issues', 'marketplace_reconciliation_issue_history',
+  'marketplace_invoice_evidence_snapshots', 'marketplace_invoice_evidence_snapshot_segments', 'marketplace_renewal_window_rules',
   'tag_mappings',
 ];
 
@@ -128,8 +131,12 @@ export const SETUP_TABLES: readonly string[] = [
   'billing_profile_contacts', 'client_portal_user_billing_profiles',
   // What the first contracts will be made from.
   'contract_templates', 'contract_line_presets',
+  // Pricing policies prepared before the first contract, and price lists of a supplier that is not connected.
+  'marketplace_pricing_policies', 'marketplace_supplier_offers', 'marketplace_offer_costs',
   // Tags prepared before the first record that has one, and fields added to invoices.
   'tag_definitions', 'tag_display_rules', 'tag_references', 'custom_fields', 'attribute_definitions',
+  // Creating the tenant is itself recorded.
+  'audit_logs',
 ];
 
 const SAMPLE_NAMES = 5;
@@ -204,8 +211,8 @@ const IDENTITIES: Readonly<Record<string, readonly string[]>> = {
     [mapping.table, 'identity' in mapping ? [...mapping.identity] : [mapping.key]])),
   clients: ['client_id'], contacts: ['contact_name_id'], tickets: ['ticket_id'], assets: ['asset_id'],
 };
-/** Never matched against and not listed to anyone: a surrounding table names them. */
-const NOT_IN_BASELINE: ReadonlySet<string> = new Set(['tenants', 'sla_settings', ...DEPENDENT_TABLES]);
+/** Never matched against and not listed to anyone: a surrounding table names them, or nobody would know them by name. */
+const NOT_IN_BASELINE: ReadonlySet<string> = new Set(['tenants', 'sla_settings', 'audit_logs', ...DEPENDENT_TABLES]);
 
 export async function readBaselineRows(knex: Knex, tenant: string): Promise<TenantBaseline> {
   const baseline: Record<string, string[]> = {};
@@ -235,6 +242,7 @@ const LISTED: ReadonlyArray<{ table: string; area: string; name: string }> = [
   { table: 'discounts', area: 'discounts', name: 'discount_name' },
   { table: 'contract_templates', area: 'contract_templates', name: 'template_name' },
   { table: 'contract_line_presets', area: 'contract_line_presets', name: 'preset_name' },
+  { table: 'marketplace_pricing_policies', area: 'marketplace_pricing_policies', name: 'policy_name' },
 ];
 
 /** Ids this job restored or matched, whatever they were in the package. */

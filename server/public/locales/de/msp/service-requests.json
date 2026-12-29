@@ -1,10 +1,9 @@
 {
   "management": {
     "title": "Serviceanfragen",
-    "description": "Entwürfe, veröffentlichte und archivierte Serviceanfragen-Definitionen verwalten.",
     "showArchived": "Archivierte anzeigen",
     "showArchivedWithCount": "Archivierte anzeigen ({{count}})",
-    "createBlank": "Leere erstellen",
+    "createBlank": "Neue Serviceanfrage",
     "startFromExample": "Mit Beispiel beginnen",
     "loading": "Serviceanfragen werden geladen…",
     "columns": {
@@ -274,10 +273,10 @@
           "noClients": "Noch keine Kunden ausgewählt.",
           "selectedClients": "Ausgewählte Kunden",
           "removeClient": "{{name}} entfernen",
-          "groupsOf": "Kundenbenutzergruppen von {{name}}",
+          "groupsOf": "Kontaktgruppen von {{name}}",
           "groupLabel": "{{group}} ({{client}})",
           "loadingGroups": "Gruppen werden geladen...",
-          "noGroups": "Dieser Kunde hat keine Kundenbenutzergruppen.",
+          "noGroups": "Dieser Kunde hat keine Kontaktgruppen.",
           "groupsHelp": "Jeder Kunde gilt entweder für alle seine Benutzer oder nur für die Mitglieder ausgewählter Gruppen. Eine Gruppe gewährt nur Mitgliedern des eigenen Kunden Zugriff. Ein Kunde kann nicht für alle Benutzer freigegeben sein und zugleich ausgewählte Gruppen haben.",
           "emptyWarning": "Niemand sieht dieses Formular, bis Sie eine Zielgruppe hinzufügen.",
           "save": "Zielgruppe speichern",

@@ -333,7 +333,7 @@
       "mixBoth": "ricorrente e una tantum",
       "mixRecurring": "ricorrente",
       "mixOneTime": "una tantum",
-      "addLocation": "+ Aggiungi sede",
+      "addLocation": "Aggiungi sede",
       "fromTemplate": "+ Da modello"
     },
     "locations": {
@@ -642,7 +642,7 @@
       "quoteWideHint": "Gli sconti si applicano all’intero preventivo, quindi non sono legati a una sede.",
       "removeGroup": "Rimuovi sede",
       "subtotal": "Subtotale sede",
-      "addLocationButton": "+ Aggiungi sede",
+      "addLocationButton": "Aggiungi sede",
       "needMoreLocations": "Questo cliente ha una sola sede attiva. Aggiungi una seconda sede nelle impostazioni cliente per abilitare i preventivi multi-sede.",
       "allLocationsInUse": "Ogni sede attiva di questo cliente ha già un gruppo in questo preventivo.",
       "emptyGroup": "Ancora nessuna voce per questa sede."
@@ -762,7 +762,6 @@
   },
   "quoteApproval": {
     "title": "Approvazioni preventivi",
-    "description": "Esamina i preventivi in ​​attesa dell'approvazione del manager prima che possano essere inviati ai clienti.",
     "settings": {
       "label": "Approvazione richiesta prima dell'invio",
       "enabled": "Le bozze dei preventivi devono essere approvate prima dell'invio.",
@@ -806,7 +805,7 @@
       "description": "Utilizza Salva come modello da un preventivo per creare il tuo primo modello riutilizzabile."
     },
     "actions": {
-      "createQuoteFromTemplate": "Crea preventivo da modello",
+      "createQuoteFromTemplate": "Nuovo preventivo da modello",
       "delete": "Eliminare",
       "editTemplate": "Modifica modello",
       "templateActions": "Azioni del modello"
@@ -929,12 +928,8 @@
   },
   "templatesPage": {
     "title": "Layout preventivo",
-    "description": "Progetta i layout utilizzati per il rendering dei PDF e delle anteprime dei preventivi.",
     "actions": {
       "openMenu": "Apri il menu"
-    },
-    "cards": {
-      "availableLayouts": "Layout disponibili"
     },
     "dialogs": {
       "deleteConfirm": "Sei sicuro di voler eliminare \"{{name}}\"?"

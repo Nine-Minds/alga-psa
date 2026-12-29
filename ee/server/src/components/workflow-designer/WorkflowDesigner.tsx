@@ -6,7 +6,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { toast } from 'react-hot-toast';
 import { createPortal } from 'react-dom';
 import {
-  Plus, ChevronRight, ChevronDown, AlertTriangle, Copy, Info, HelpCircle,
+  ChevronRight, ChevronDown, AlertTriangle, Copy, Info, HelpCircle,
   Check, Play, Trash2,
   // Dense palette icons
   GitBranch, Repeat, Shield, CornerDownRight, ArrowRight, Clock, User, Settings,
@@ -32,8 +32,11 @@ import {
 
 import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { Input } from '@alga-psa/ui/components/Input';
 import ViewSwitcher from '@alga-psa/ui/components/ViewSwitcher';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
@@ -75,6 +78,8 @@ import { getCurrentUser, getCurrentUserPermissions } from '@alga-psa/user-compos
 import { useDesignerFocusPreference } from '@alga-psa/user-composition/hooks/useDesignerFocusPreference';
 import { DesignerFocusSurface, DesignerFocusToggle } from '@alga-psa/ui/components/designer';
 import { PageHeader } from '@alga-psa/ui/components/PageHeader';
+import { PageHeaderActionsOutlet, PageHeaderActionsScope } from '@alga-psa/ui/components/PageHeaderActions';
+import { ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
 import {
   useWorkflowCanvasViewOptions,
   useWorkflowOnErrorOptions,
@@ -241,8 +246,6 @@ import {
   composeTimeWaitDurationMs,
   decomposeTimeWaitDurationMs,
   formatTimeWaitDuration,
-  formatTimeWaitDurationPart,
-  parseTimeWaitDurationPart,
 } from './timeWaitDuration';
 import { useRouter, useSearchParams } from 'next/navigation';
 
@@ -296,6 +299,14 @@ type WorkflowStepQuotaSummary = {
   remaining: number | null;
   tier: string;
   limitSource: string;
+};
+
+/** Figures of the usual length, for the width of the quota line before the real ones are loaded. */
+const WORKFLOW_QUOTA_PLACEHOLDER: Pick<WorkflowStepQuotaSummary, 'periodEnd' | 'effectiveLimit' | 'usedCount' | 'remaining'> = {
+  periodEnd: '2026-12-28T12:00:00.000Z',
+  effectiveLimit: 750,
+  usedCount: 375,
+  remaining: 375,
 };
 
 type NodeRegistryItem = {
@@ -4275,15 +4286,14 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                   }
                   label={t('designer.propsPanel.paused')}
                 />
-                <Input
+                <NumericInput
                   id="workflow-settings-concurrency"
                   label={t('designer.propsPanel.concurrencyLimit')}
-                  type="number"
-                  value={metadataDraft.concurrencyLimit}
-                  onChange={(event) =>
-                    setMetadataDraft((prev) => (prev ? { ...prev, concurrencyLimit: event.target.value } : prev))
-                  }
                   placeholder={t('designer.propsPanel.unlimited')}
+                  maxDecimals={0}
+                  min={0}
+                  value={textToNumber(metadataDraft.concurrencyLimit)}
+                  onChange={(value) => setMetadataDraft((prev) => (prev ? { ...prev, concurrencyLimit: numberToText(value) } : prev))}
                 />
                 <Switch
                   id="workflow-settings-auto-pause"
@@ -4293,27 +4303,25 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                   }
                   label={t('designer.propsPanel.autoPauseFailureRate')}
                 />
-                <Input
+                <NumericInput
                   id="workflow-settings-failure-threshold"
                   label={t('designer.propsPanel.failureRateThreshold')}
-                  type="number"
-                  value={metadataDraft.failureRateThreshold}
                   disabled={!metadataDraft.autoPauseOnFailure}
-                  onChange={(event) =>
-                    setMetadataDraft((prev) => (prev ? { ...prev, failureRateThreshold: event.target.value } : prev))
-                  }
-                  placeholder="0.5"
+                  maxDecimals={20}
+                  min={0}
+                  max={1}
+                  step={0.1}
+                  value={textToNumber(metadataDraft.failureRateThreshold)}
+                  onChange={(value) => setMetadataDraft((prev) => (prev ? { ...prev, failureRateThreshold: numberToText(value) } : prev))}
                 />
-                <Input
+                <NumericInput
                   id="workflow-settings-failure-min"
                   label={t('designer.propsPanel.minRunsBeforeAutoPause')}
-                  type="number"
-                  value={metadataDraft.failureRateMinRuns}
                   disabled={!metadataDraft.autoPauseOnFailure}
-                  onChange={(event) =>
-                    setMetadataDraft((prev) => (prev ? { ...prev, failureRateMinRuns: event.target.value } : prev))
-                  }
-                  placeholder="10"
+                  maxDecimals={0}
+                  min={0}
+                  value={textToNumber(metadataDraft.failureRateMinRuns)}
+                  onChange={(value) => setMetadataDraft((prev) => (prev ? { ...prev, failureRateMinRuns: numberToText(value) } : prev))}
                 />
                 <Button
                   id="workflow-settings-save"
@@ -4474,13 +4482,13 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                       value={activeDefinition?.name ?? ''}
                       onChange={(event) => handleDefinitionChange({ name: event.target.value })}
                     />
-                    <Input
+                    <NumericInput
                       id="workflow-designer-version"
                       label={t('designer.form.nextVersionLabel', { defaultValue: 'Next version to publish' })}
-                      type="number"
+                      maxDecimals={0}
                       min={1}
                       value={activeDefinition?.version ?? 1}
-                      onChange={(event) => handleDefinitionChange({ version: Number(event.target.value) })}
+                      onChange={(version) => handleDefinitionChange({ version: version ?? 1 })}
                     />
                     <div
                       id="workflow-designer-published-version"
@@ -4815,13 +4823,19 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                                   {getDateTriggerSourceDefinition(dateTrigger.source)?.usesOffset !== false && (<>
                                   <div>
                                     <label htmlFor="workflow-date-offset" className="mb-1 block text-sm font-medium">{t('designer.form.dateOffset', { defaultValue: 'Days' })}</label>
-                                    <Input id="workflow-date-offset" type="number" min={0} max={365} value={Math.abs(dateTrigger.offsetDays)} disabled={!canManage} onChange={(event) => {
-                                      const amount = Math.min(365, Math.max(0, Number(event.target.value) || 0));
+                                    <NumericInput id="workflow-date-offset" disabled={!canManage}
+                                      maxDecimals={0}
+                                      min={0}
+                                      max={365}
+                                      value={Math.abs(dateTrigger.offsetDays)}
+                                      onChange={(days) => {
+                                      const amount = Math.min(365, Math.max(0, days ?? 0));
                                       const direction = amount === 0 ? 'on' : dateOffsetDirection === 'on' ? 'after' : dateOffsetDirection;
                                       if (direction !== dateOffsetDirection) setDateOffsetDirection(direction);
                                       const sign = direction === 'before' ? -1 : direction === 'after' ? 1 : 0;
                                       handleDefinitionChange({ trigger: { ...dateTrigger, offsetDays: sign * amount } });
-                                    }} />
+                                    }}
+                                    />
                                   </div>
                                   <div>
                                     <label htmlFor="workflow-date-direction" className="mb-1 block text-sm font-medium">{t('designer.form.dateDirection', { defaultValue: 'Timing' })}</label>
@@ -5777,8 +5791,90 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
     />
   );
 
+  const eventCatalogContent = (
+    <div className="h-full min-h-0 overflow-y-auto pb-page-edge">
+      <EventsCatalogV2 pickerActions={workflowPickerActions} />
+    </div>
+  );
+  const schedulesContent = <WorkflowSchedules />;
+  const isControlPanelMode = mode === 'control-panel';
+  const isEditorDesignerMode = mode === 'editor-designer';
+
+  const controlPanelTabs = [
+    { id: 'schedules', label: t('designer.controlPanel.tabs.schedules', { defaultValue: 'Schedules' }), content: schedulesContent },
+    { id: 'runs', label: t('designer.controlPanel.tabs.runs', { defaultValue: 'Runs' }), content: runListContent },
+    { id: 'events', label: t('designer.controlPanel.tabs.events', { defaultValue: 'Events' }), content: eventListContent },
+    { id: 'event-catalog', label: t('designer.controlPanel.tabs.eventCatalog', { defaultValue: 'Event catalog' }), content: eventCatalogContent },
+    ...(canAdmin ? [{ id: 'dead-letter', label: t('designer.controlPanel.tabs.deadLetter', { defaultValue: 'Dead letter' }), content: deadLetterContent }] : [])
+  ];
+
+  // While the quota loads, figures of the usual length take its place unseen, so the page does not move.
+  const workflowStepQuotaPending = workflowStepQuotaStatus === 'loading' || workflowStepQuotaStatus === 'idle';
+  const shownWorkflowStepQuota = workflowStepQuotaPending
+    ? workflowStepQuotaSummary ?? WORKFLOW_QUOTA_PLACEHOLDER
+    : workflowStepQuotaSummary;
+  const workflowStepQuotaUsed = shownWorkflowStepQuota?.usedCount ?? null;
+  const workflowStepQuotaLimit = shownWorkflowStepQuota?.effectiveLimit ?? null;
+  const workflowStepQuotaRemaining = shownWorkflowStepQuota?.remaining ?? null;
+  const workflowStepQuotaReset = formatWorkflowQuotaReset(shownWorkflowStepQuota?.periodEnd);
+  const workflowStepQuotaPercent =
+    workflowStepQuotaLimit != null && workflowStepQuotaLimit > 0 && workflowStepQuotaUsed != null
+      ? Math.min(100, Math.max(0, (workflowStepQuotaUsed / workflowStepQuotaLimit) * 100))
+      : null;
+
+  // Where the heading row is narrow the limit (used and remaining add up to it) and the bar give way,
+  // so the line keeps clear of the width at which it would break with the next digit.
+  const workflowStepQuotaLine = (
+    <span
+      id="workflow-control-quota-summary"
+      className="inline-flex flex-wrap items-center gap-x-toolbar"
+    >
+      <Zap className="h-4 w-4 text-primary-600" aria-hidden="true" />
+      <span>{t('designer.controlPanel.quota.title', { defaultValue: 'Workflow actions' })}</span>
+      {workflowStepQuotaPending && (
+        <span className="sr-only">{t('designer.controlPanel.quota.loading', { defaultValue: 'Loading...' })}</span>
+      )}
+      {workflowStepQuotaStatus === 'error' ? (
+        <span className="text-red-600 dark:text-red-400">
+          {t('designer.controlPanel.quota.unavailable', { defaultValue: 'Unavailable' })}
+        </span>
+      ) : (
+        <span className={workflowStepQuotaPending ? 'invisible contents' : 'contents'}>
+          <span className="font-medium text-[rgb(var(--color-text-900))]">
+            {`${formatWorkflowQuotaNumber(workflowStepQuotaUsed, t)} ${t('designer.controlPanel.quota.consumedUnit', { defaultValue: 'consumed' })}`}
+          </span>
+          {workflowStepQuotaLimit != null && (
+            <span className="font-medium text-[rgb(var(--color-text-900))]">
+              {`${formatWorkflowQuotaNumber(workflowStepQuotaRemaining, t)} ${t('designer.controlPanel.quota.remainingUnit', { defaultValue: 'remaining' })}`}
+            </span>
+          )}
+          <span className={workflowStepQuotaLimit == null ? undefined : 'hidden @3xl:inline'}>
+            {workflowStepQuotaLimit == null
+              ? t('designer.controlPanel.quota.unlimitedPlan', { defaultValue: 'Unlimited plan' })
+              : t('designer.controlPanel.quota.planLimit', {
+                  defaultValue: '{{limit}} limit',
+                  limit: formatWorkflowQuotaNumber(workflowStepQuotaLimit, t),
+                })}
+          </span>
+          {workflowStepQuotaReset && (
+            <span>
+              {t('designer.controlPanel.quota.resetsOn', { defaultValue: 'Resets {{date}}', date: workflowStepQuotaReset })}
+            </span>
+          )}
+        </span>
+      )}
+      {workflowStepQuotaPercent != null && (
+        <span className={`${workflowStepQuotaPending ? 'invisible ' : ''}hidden h-1.5 w-24 overflow-hidden rounded-full bg-gray-200 dark:bg-[rgb(var(--color-border-100))] @7xl:block`} aria-hidden="true">
+          <span className="block h-full rounded-full bg-primary-600" style={{ width: `${workflowStepQuotaPercent}%` }} />
+        </span>
+      )}
+    </span>
+  );
+
   const workflowListContent = (
     <WorkflowListV2
+      title={t('designer.page.editorTitle', { defaultValue: 'Workflow editor' })}
+      headingSummary={workflowStepQuotaLine}
       onSelectWorkflow={(workflowId) => {
         router.push(`/msp/workflow-editor/${encodeURIComponent(workflowId)}`);
       }}
@@ -5794,123 +5890,6 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
         router.push(`/msp/workflow-editor/${encodeURIComponent(workflowId)}?run=1`);
       }}
     />
-  );
-
-  const eventCatalogContent = (
-    <div className="h-full min-h-0 overflow-y-auto px-6 py-4">
-      <EventsCatalogV2 pickerActions={workflowPickerActions} />
-    </div>
-  );
-  const schedulesContent = (
-    <div className="h-full min-h-0 overflow-y-auto px-6 py-4">
-      <WorkflowSchedules />
-    </div>
-  );
-  const isControlPanelMode = mode === 'control-panel';
-  const isEditorDesignerMode = mode === 'editor-designer';
-  const isEditorListMode = mode === 'editor-list';
-
-  const controlPanelTabs = [
-    { id: 'schedules', label: t('designer.controlPanel.tabs.schedules', { defaultValue: 'Schedules' }), content: schedulesContent },
-    { id: 'runs', label: t('designer.controlPanel.tabs.runs', { defaultValue: 'Runs' }), content: runListContent },
-    { id: 'events', label: t('designer.controlPanel.tabs.events', { defaultValue: 'Events' }), content: eventListContent },
-    { id: 'event-catalog', label: t('designer.controlPanel.tabs.eventCatalog', { defaultValue: 'Event catalog' }), content: eventCatalogContent },
-    ...(canAdmin ? [{ id: 'dead-letter', label: t('designer.controlPanel.tabs.deadLetter', { defaultValue: 'Dead letter' }), content: deadLetterContent }] : [])
-  ];
-
-  const pageTitle =
-    isControlPanelMode
-      ? t('designer.page.controlPanelTitle', { defaultValue: 'Workflow control panel' })
-      : isEditorDesignerMode
-        ? t('designer.page.designerTitle', { defaultValue: 'Workflow designer' })
-        : t('designer.page.editorTitle', { defaultValue: 'Workflow editor' });
-
-  const pageDescription =
-    isControlPanelMode
-      ? t('designer.page.controlPanelDescription', { defaultValue: 'Manage schedules, runs, events, and the event catalog.' })
-      : isEditorDesignerMode
-        ? t('designer.page.designerDescription', { defaultValue: 'Build and maintain workflow automations.' })
-        : t('designer.page.editorDescription', { defaultValue: 'Choose a workflow to edit or create a new workflow.' });
-
-  const workflowStepQuotaUsed = workflowStepQuotaSummary?.usedCount ?? null;
-  const workflowStepQuotaLimit = workflowStepQuotaSummary?.effectiveLimit ?? null;
-  const workflowStepQuotaRemaining = workflowStepQuotaSummary?.remaining ?? null;
-  const workflowStepQuotaReset = formatWorkflowQuotaReset(workflowStepQuotaSummary?.periodEnd);
-  const workflowStepQuotaPercent =
-    workflowStepQuotaLimit != null && workflowStepQuotaLimit > 0 && workflowStepQuotaUsed != null
-      ? Math.min(100, Math.max(0, (workflowStepQuotaUsed / workflowStepQuotaLimit) * 100))
-      : null;
-
-  const workflowStepQuotaCard = (
-    <div
-      id="workflow-control-quota-summary"
-      className="w-full max-w-sm rounded-md border border-gray-200 bg-gray-50 px-4 py-3 text-sm card-elevated dark:border-[rgb(var(--color-border-200))] dark:bg-[rgb(var(--color-card))]"
-    >
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2 font-medium text-gray-900 dark:text-gray-100">
-          <Zap className="h-4 w-4 text-primary-600" aria-hidden="true" />
-          <span>{t('designer.controlPanel.quota.title', { defaultValue: 'Workflow actions' })}</span>
-        </div>
-        {workflowStepQuotaStatus === 'loading' || workflowStepQuotaStatus === 'idle' ? (
-          <span className="text-xs text-gray-500 dark:text-gray-400">
-            {t('designer.controlPanel.quota.loading', { defaultValue: 'Loading...' })}
-          </span>
-        ) : workflowStepQuotaStatus === 'error' ? (
-          <span className="text-xs text-red-600 dark:text-red-400">
-            {t('designer.controlPanel.quota.unavailable', { defaultValue: 'Unavailable' })}
-          </span>
-        ) : (
-          <span className="text-xs text-gray-500 dark:text-gray-400">
-            {workflowStepQuotaLimit == null
-              ? t('designer.controlPanel.quota.unlimitedPlan', { defaultValue: 'Unlimited plan' })
-              : t('designer.controlPanel.quota.planLimit', {
-                  defaultValue: '{{limit}} limit',
-                  limit: formatWorkflowQuotaNumber(workflowStepQuotaLimit, t),
-                })}
-          </span>
-        )}
-      </div>
-      <div className="mt-3 grid grid-cols-2 gap-3">
-        <div>
-          <div className="text-[11px] uppercase tracking-normal text-gray-500 dark:text-gray-400">
-            {t('designer.controlPanel.quota.consumedLabel', { defaultValue: 'Consumed' })}
-          </div>
-          <div className="text-lg font-semibold leading-6 text-gray-900 dark:text-gray-100">
-            {workflowStepQuotaStatus === 'loaded'
-              ? `${formatWorkflowQuotaNumber(workflowStepQuotaUsed, t)} ${t('designer.controlPanel.quota.consumedUnit', { defaultValue: 'consumed' })}`
-              : '--'}
-          </div>
-        </div>
-        <div>
-          <div className="text-[11px] uppercase tracking-normal text-gray-500 dark:text-gray-400">
-            {t('designer.controlPanel.quota.remainingLabel', { defaultValue: 'Remaining' })}
-          </div>
-          <div className="text-lg font-semibold leading-6 text-gray-900 dark:text-gray-100">
-            {workflowStepQuotaStatus === 'loaded'
-              ? workflowStepQuotaLimit == null
-                ? t('designer.controlPanel.quota.unlimitedRemaining', { defaultValue: 'Unlimited' })
-                : `${formatWorkflowQuotaNumber(workflowStepQuotaRemaining, t)} ${t('designer.controlPanel.quota.remainingUnit', { defaultValue: 'remaining' })}`
-              : '--'}
-          </div>
-        </div>
-      </div>
-      {workflowStepQuotaPercent != null && (
-        <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-gray-200 dark:bg-[rgb(var(--color-border-100))]">
-          <div
-            className="h-full rounded-full bg-primary-600"
-            style={{ width: `${workflowStepQuotaPercent}%` }}
-          />
-        </div>
-      )}
-      {workflowStepQuotaStatus === 'loaded' && workflowStepQuotaReset && (
-        <div className="mt-2 text-xs text-gray-500 dark:text-gray-400">
-          {t('designer.controlPanel.quota.resetsOn', {
-            defaultValue: 'Resets {{date}}',
-            date: workflowStepQuotaReset,
-          })}
-        </div>
-      )}
-    </div>
   );
 
   // Starting another new workflow from the designer. When this designer is still mounted on the
@@ -5952,22 +5931,20 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
       focusable={isEditorDesignerMode}
       className="h-full min-h-0 flex flex-col"
     >
-      <div ref={designerHeaderRef} className="border-b bg-white dark:bg-[rgb(var(--color-card))] px-6 py-4 shrink-0">
-        <PageHeader
-          back={isEditorDesignerMode && (
-            <BackNav
-              id="workflow-designer-back-to-list"
-              onBack={handleBackToWorkflowList}
-              backTo="workflows"
-            />
-          )}
-          title={pageTitle}
-          crumb={isEditorDesignerMode ? activeWorkflowRecord?.name : null}
-          subtitle={pageDescription}
-          actions={
-            isControlPanelMode ? (
-              workflowStepQuotaCard
-            ) : isEditorDesignerMode ? (
+      {isEditorDesignerMode && (
+        <div ref={designerHeaderRef} className="border-b bg-white dark:bg-[rgb(var(--color-card))] px-6 py-4 shrink-0">
+          <PageHeader
+            back={
+              <BackNav
+                id="workflow-designer-back-to-list"
+                onBack={handleBackToWorkflowList}
+                backTo="workflows"
+              />
+            }
+            title={t('designer.page.designerTitle', { defaultValue: 'Workflow designer' })}
+            crumb={activeWorkflowRecord?.name}
+            subtitle={t('designer.page.designerDescription', { defaultValue: 'Build and maintain workflow automations.' })}
+            actions={
               <div className="flex flex-wrap items-center gap-2">
                 {activeWorkflowRecord && (
                   <span
@@ -6045,7 +6022,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                 {canManage && (
                   // Starting another workflow isn't an action on this one: a quiet "+ New workflow"
                   // set apart from Save and Publish, saying what it does.
-                  <Button
+                  <CreateButton
                     id="workflow-designer-create"
                     variant="ghost"
                     size="sm"
@@ -6054,10 +6031,8 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                       defaultValue: 'Start a new, empty workflow. This one stays as it was last saved.',
                     })}
                     onClick={() => requestDiscardChangesConfirmation(startNewWorkflow)}
-                  >
-                    <Plus className="mr-1 h-3.5 w-3.5" />
-                    {t('designer.toolbar.newWorkflowShort', { defaultValue: 'New workflow' })}
-                  </Button>
+                    label={t('designer.toolbar.newWorkflowShort', { defaultValue: 'New workflow' })}
+                  />
                 )}
                 <DesignerFocusToggle id="workflow-designer-focus-toggle" />
                 {canManage && <WorkflowSaveStatus state={saveState} />}
@@ -6108,18 +6083,16 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                   </Button>
                 )}
               </div>
-            ) : isEditorListMode ? (
-              workflowStepQuotaCard
-            ) : null
-          }
-        />
-        {isEditorDesignerMode && activeWorkflowId && (
-          <WorkflowLaunchSkipBanner
-            workflowId={activeWorkflowId}
-            isPublished={hasPublishedVersion}
+            }
           />
-        )}
-      </div>
+          {activeWorkflowId && (
+            <WorkflowLaunchSkipBanner
+              workflowId={activeWorkflowId}
+              isPublished={hasPublishedVersion}
+            />
+          )}
+        </div>
+      )}
 
       <WorkflowRunDialog
         isOpen={showRunDialog}
@@ -6227,17 +6200,26 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
 
       <div className="flex-1 min-h-0 overflow-hidden">
         {isControlPanelMode ? (
-          <CustomTabs
-            idPrefix="workflow-control-tabs"
-            value={activeTab}
-            onTabChange={handleControlPanelTabChange}
-            tabs={controlPanelTabs}
-            tabStyles={{
-              root: 'h-full min-h-0 flex flex-col',
-              content: 'flex-1 min-h-0 overflow-hidden',
-              list: 'px-6 bg-white dark:bg-[rgb(var(--color-card))] border-b border-gray-200 dark:border-[rgb(var(--color-border-200))] mb-0'
-            }}
-          />
+          <PageHeaderActionsScope>
+            <div className="flex h-full min-h-0 flex-col">
+              <ListPageHeading
+                title={t('designer.page.controlPanelTitle', { defaultValue: 'Workflow control panel' })}
+                summary={workflowStepQuotaLine}
+                actions={<PageHeaderActionsOutlet />}
+              />
+              <CustomTabs
+                idPrefix="workflow-control-tabs"
+                value={activeTab}
+                onTabChange={handleControlPanelTabChange}
+                tabs={controlPanelTabs}
+                tabStyles={{
+                  root: 'min-h-0 flex-1 flex flex-col',
+                  content: 'flex-1 min-h-0 overflow-hidden',
+                  list: 'shrink-0 mb-head'
+                }}
+              />
+            </div>
+          </PageHeaderActionsScope>
         ) : isEditorDesignerMode ? (
           <React.Fragment key={designerContentKey}>{designerContent}</React.Fragment>
         ) : (
@@ -7310,14 +7292,14 @@ export const StepConfigPanel: React.FC<{
     });
   }, [onChange, removeInvalidWaitConfigFields, step]);
 
-  const updateTimeWaitDurationPart = useCallback((unit: 'days' | 'hours' | 'minutes' | 'seconds', raw: string) => {
+  const updateTimeWaitDurationPart = useCallback((unit: 'days' | 'hours' | 'minutes' | 'seconds', value: number | undefined) => {
     if (!timeWaitConfig) {
       return;
     }
 
     const nextDurationMs = composeTimeWaitDurationMs({
       ...timeWaitDurationParts,
-      [unit]: parseTimeWaitDurationPart(raw)
+      [unit]: value ?? 0
     });
 
     updateWaitNodeConfig({
@@ -7565,12 +7547,13 @@ export const StepConfigPanel: React.FC<{
               value={feStep.itemVar}
               onChange={(event) => onChange({ ...feStep, itemVar: event.target.value })}
             />
-            <Input
+            <NumericInput
               id={`foreach-concurrency-${step.id}`}
               label={t('designer.stepConfig.concurrency')}
-              type="number"
+              maxDecimals={0}
+              min={1}
               value={feStep.concurrency ?? 1}
-              onChange={(event) => onChange({ ...feStep, concurrency: Number(event.target.value) })}
+              onChange={(concurrency) => onChange({ ...feStep, concurrency: concurrency ?? 1 })}
             />
             <CustomSelect
               id={`foreach-onitemerror-${step.id}`}
@@ -7608,12 +7591,13 @@ export const StepConfigPanel: React.FC<{
               value={cwStep.workflowId}
               onChange={(event) => onChange({ ...cwStep, workflowId: event.target.value })}
             />
-            <Input
+            <NumericInput
               id={`call-workflow-version-${step.id}`}
               label={t('designer.stepConfig.workflowVersion')}
-              type="number"
+              maxDecimals={0}
+              min={1}
               value={cwStep.workflowVersion}
-              onChange={(event) => onChange({ ...cwStep, workflowVersion: Number(event.target.value) })}
+              onChange={(workflowVersion) => onChange({ ...cwStep, workflowVersion: workflowVersion ?? 1 })}
             />
             <MappingExprEditor
               idPrefix={`call-workflow-input-${step.id}`}
@@ -7676,15 +7660,14 @@ export const StepConfigPanel: React.FC<{
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <Label>{t('designer.stepConfig.payloadFilters', { defaultValue: 'Payload filters' })}</Label>
-              <Button
+              <CreateButton
                 id={`event-wait-filter-add-${step.id}`}
                 variant="outline"
                 size="sm"
                 onClick={addEventFilterClause}
                 disabled={!editable}
-              >
-                {t('designer.stepConfig.addFilter', { defaultValue: 'Add filter' })}
-              </Button>
+                label={t('designer.stepConfig.addFilter', { defaultValue: 'Add filter' })}
+              />
             </div>
             {eventWaitPayloadSchemaStatus === 'loading' && (
               <div className="text-xs text-gray-500">
@@ -7805,13 +7788,13 @@ export const StepConfigPanel: React.FC<{
                           disabled={!editable}
                         />
                       ) : fieldMeta?.type === 'number' && !expectsArray ? (
-                        <Input
+                        <NumericInput
                           id={`event-wait-filter-value-${step.id}-${index}`}
                           label={t('designer.stepConfig.value')}
-                          type="number"
-                          value={valueAsString}
                           disabled={!editable}
-                          onChange={(event) => updateEventFilterClause(index, { value: Number(event.target.value) })}
+                          maxDecimals={20}
+                          value={textToNumber(valueAsString)}
+                          onChange={(value) => updateEventFilterClause(index, { value: value ?? '' })}
                         />
                       ) : (
                         <Input
@@ -7842,19 +7825,14 @@ export const StepConfigPanel: React.FC<{
             })}
           </div>
 
-          <Input
+          <NumericInput
             id={`event-wait-timeout-${step.id}`}
             label={t('designer.stepConfig.timeoutMs', { defaultValue: 'Timeout (ms)' })}
-            type="number"
-            value={typeof eventWaitConfig.timeoutMs === 'number' ? eventWaitConfig.timeoutMs : ''}
             disabled={!editable}
-            onChange={(event) => {
-              const raw = event.target.value.trim();
-              updateWaitNodeConfig({
-                ...eventWaitConfig,
-                timeoutMs: raw ? Number(raw) : undefined
-              });
-            }}
+            maxDecimals={0}
+            min={1}
+            value={typeof eventWaitConfig.timeoutMs === 'number' ? eventWaitConfig.timeoutMs : undefined}
+            onChange={(timeoutMs) => updateWaitNodeConfig({ ...eventWaitConfig, timeoutMs })}
           />
 
           <MappingExprEditor
@@ -7897,37 +7875,41 @@ export const StepConfigPanel: React.FC<{
               <div className="space-y-2">
                 <Label>{t('designer.stepConfig.duration', { defaultValue: 'Duration' })}</Label>
                 <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-                  <Input
+                  <NumericInput
                     id={`time-wait-duration-days-${step.id}`}
                     label={t('designer.stepConfig.days')}
-                    type="number"
-                    value={formatTimeWaitDurationPart(timeWaitDurationParts.days)}
                     disabled={!editable}
-                    onChange={(event) => updateTimeWaitDurationPart('days', event.target.value)}
+                    maxDecimals={0}
+                    min={0}
+                    value={timeWaitDurationParts.days || undefined}
+                    onChange={(value) => updateTimeWaitDurationPart('days', value)}
                   />
-                  <Input
+                  <NumericInput
                     id={`time-wait-duration-hours-${step.id}`}
                     label={t('designer.stepConfig.hours')}
-                    type="number"
-                    value={formatTimeWaitDurationPart(timeWaitDurationParts.hours)}
                     disabled={!editable}
-                    onChange={(event) => updateTimeWaitDurationPart('hours', event.target.value)}
+                    maxDecimals={0}
+                    min={0}
+                    value={timeWaitDurationParts.hours || undefined}
+                    onChange={(value) => updateTimeWaitDurationPart('hours', value)}
                   />
-                  <Input
+                  <NumericInput
                     id={`time-wait-duration-minutes-${step.id}`}
                     label={t('designer.stepConfig.minutes')}
-                    type="number"
-                    value={formatTimeWaitDurationPart(timeWaitDurationParts.minutes)}
                     disabled={!editable}
-                    onChange={(event) => updateTimeWaitDurationPart('minutes', event.target.value)}
+                    maxDecimals={0}
+                    min={0}
+                    value={timeWaitDurationParts.minutes || undefined}
+                    onChange={(value) => updateTimeWaitDurationPart('minutes', value)}
                   />
-                  <Input
+                  <NumericInput
                     id={`time-wait-duration-seconds-${step.id}`}
                     label={t('designer.stepConfig.seconds')}
-                    type="number"
-                    value={formatTimeWaitDurationPart(timeWaitDurationParts.seconds)}
                     disabled={!editable}
-                    onChange={(event) => updateTimeWaitDurationPart('seconds', event.target.value)}
+                    maxDecimals={0}
+                    min={0}
+                    value={timeWaitDurationParts.seconds || undefined}
+                    onChange={(value) => updateTimeWaitDurationPart('seconds', value)}
                   />
                 </div>
                 <p className="text-xs text-[rgb(var(--color-text-500))]">
@@ -8299,13 +8281,13 @@ const SchemaForm: React.FC<{
     if (propType === 'number' || propType === 'integer') {
       return (
         <div key={key}>
-          <Input
+          <NumericInput
             id={`config-${stepId}-${key}`}
             label={meta.label}
-            type="number"
-            value={(configValue[key] as number) ?? 0}
             disabled={disabled}
-            onChange={(event) => updateValue(key, Number(event.target.value))}
+            maxDecimals={propType === 'integer' ? 0 : 20}
+            value={(configValue[key] ?? undefined) as number | undefined}
+            onChange={(next) => updateValue(key, next ?? resolvedProp.default)}
           />
           {fieldDescription && <div className="text-xs text-gray-500 mt-1">{fieldDescription}</div>}
         </div>

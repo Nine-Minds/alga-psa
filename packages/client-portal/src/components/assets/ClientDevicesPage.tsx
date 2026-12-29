@@ -16,7 +16,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@alga-psa/ui/components/DropdownMenu';
-import { Laptop, Server, Smartphone, Printer, Network, HardDrive, CheckCircle2, AlertTriangle, MoreVertical, PlusCircle } from 'lucide-react';
+import { Laptop, Server, Smartphone, Printer, Network, HardDrive, CheckCircle2, AlertTriangle, MoreVertical, Plus } from 'lucide-react';
 import {
   listClientAssets,
   type ClientAssetType,
@@ -26,6 +26,14 @@ import {
 } from '@alga-psa/client-portal/actions';
 import { useTranslation, useFormatters } from '@alga-psa/ui/lib/i18n/client';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
+import {
+  ListCard,
+  ListCardBody,
+  ListPage,
+  ListPageHeading,
+  ListToolbarRow,
+  ListToolbarSurface,
+} from '@alga-psa/ui/components/ListToolbar';
 import { useSetClientPortalHeader } from '../layout/ClientPortalPageContext';
 import { AssetDetails } from './AssetDetails';
 import { ClientAddTicket } from '../tickets/ClientAddTicket';
@@ -191,11 +199,13 @@ export function ClientDevicesPage() {
     {
       title: t('devices.columns.type', 'Type'),
       dataIndex: 'asset_type',
+      keep: 3,
       render: (value: Asset['asset_type']) => labelForType(value, t),
     },
     {
       title: t('devices.columns.status', 'Status'),
       dataIndex: 'status',
+      keep: 1,
       // F021: the column said "Active" for every slug that was not `inactive`,
       // so a device the MSP put in a custom status contradicted its own
       // details panel. Both read the slug through the same helper now, and the
@@ -212,6 +222,7 @@ export function ClientDevicesPage() {
       // AssetDetails, which says the same thing about the same row.
       title: t('assets.columns.assignedTo', 'Assigned to'),
       dataIndex: 'contact_name',
+      keep: 2,
       sortable: false,
       render: (value: string | null | undefined, record: Asset) =>
         record.group?.kind === 'shared_workspace'
@@ -224,11 +235,13 @@ export function ClientDevicesPage() {
     {
       title: t('devices.columns.location', 'Location'),
       dataIndex: 'location',
+      keep: 4,
       render: (value?: string) => value || t('devices.notAvailable', 'N/A'),
     },
     {
       title: t('devices.columns.updated', 'Updated'),
       dataIndex: 'updated_at',
+      keep: 5,
       render: (value: string) => {
         try {
           const d = new Date(value);
@@ -245,6 +258,7 @@ export function ClientDevicesPage() {
     {
       title: t('devices.columns.actions', 'Actions'),
       dataIndex: 'asset_id',
+      keep: 'always',
       sortable: false,
       render: (_value: string, record: Asset) => (
         <DropdownMenu>
@@ -265,8 +279,8 @@ export function ClientDevicesPage() {
               id={`devices-create-ticket-${record.asset_id}`}
               onSelect={() => setTicketAsset(record)}
             >
-              <PlusCircle className="mr-2 h-4 w-4" />
-              {t('devices.createTicket', 'Create ticket')}
+              <Plus className="mr-2 h-4 w-4" />
+              {t('devices.createTicket', 'Add ticket')}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -292,11 +306,14 @@ export function ClientDevicesPage() {
   const showEmptyState = !loading && total === 0 && !debouncedSearch && typeFilter === 'all' && statusFilter === 'all';
 
   return (
-    <div className="space-y-6">
+    <ListPage edge="shell">
+      <ListPageHeading
+        title={t('nav.myDevices', { defaultValue: 'My devices' })}
+      />
       {/* Status banner */}
       {response && deviceCount > 0 && (
         allActive ? (
-          <div className="flex items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3">
+          <div className="mb-block flex items-center gap-toolbar rounded-xl border border-emerald-200 bg-emerald-50 p-tile">
             <CheckCircle2 className="h-5 w-5 text-emerald-600" />
             <div className="min-w-0">
               <div className="text-sm font-medium text-emerald-900">
@@ -308,7 +325,7 @@ export function ClientDevicesPage() {
             </div>
           </div>
         ) : (
-          <div className="flex items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
+          <div className="mb-block flex items-center gap-toolbar rounded-xl border border-amber-200 bg-amber-50 p-tile">
             <AlertTriangle className="h-5 w-5 text-amber-600" />
             <div className="min-w-0">
               <div className="text-sm font-medium text-amber-900">
@@ -339,19 +356,19 @@ export function ClientDevicesPage() {
 
       {/* Summary tiles (current page) */}
       {summaryTiles.length > 0 && (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+        <div className="mb-block grid grid-cols-2 gap-block sm:grid-cols-3 lg:grid-cols-6">
           {summaryTiles.map(({ type, count }) => {
             const Icon = iconForType(type);
             return (
               <div
                 key={type}
-                className="rounded-xl border border-[rgb(var(--color-border-100))] bg-[rgb(var(--color-card))] px-4 py-3"
+                className="rounded-xl border border-[rgb(var(--color-border-100))] bg-[rgb(var(--color-card))] p-tile"
               >
-                <div className="flex items-center gap-2 text-[rgb(var(--color-text-600))]">
+                <div className="flex items-center gap-toolbar text-[rgb(var(--color-text-600))]">
                   <Icon className="h-4 w-4" />
                   <span className="text-xs">{labelForType(type, t)}</span>
                 </div>
-                <div className="mt-1 text-2xl font-semibold text-[rgb(var(--color-text-900))]">
+                <div className="mt-label text-2xl font-semibold text-[rgb(var(--color-text-900))]">
                   {count}
                 </div>
               </div>
@@ -360,10 +377,9 @@ export function ClientDevicesPage() {
         </div>
       )}
 
-      {/* Filters */}
-      <Card>
-        <CardContent className="p-4">
-          <div className="mb-4 flex flex-wrap items-center gap-3">
+      <ListCard>
+        <ListToolbarSurface>
+          <ListToolbarRow>
             <div className="relative w-full max-w-xs">
               <SearchInput
                 id="devices-search"
@@ -371,7 +387,7 @@ export function ClientDevicesPage() {
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 onClear={() => setSearch('')}
-                className="w-full h-9 text-sm"
+                className="w-full text-sm"
               />
             </div>
             <CustomSelect
@@ -406,7 +422,6 @@ export function ClientDevicesPage() {
               <Button
                 id="devices-clear-filters"
                 variant="ghost"
-                size="sm"
                 onClick={() => {
                   setSearch('');
                   setTypeFilter('all');
@@ -416,20 +431,21 @@ export function ClientDevicesPage() {
                 {t('devices.clearFilters', 'Clear filters')}
               </Button>
             )}
-          </div>
-
+          </ListToolbarRow>
+        </ListToolbarSurface>
+        <ListCardBody>
           {showEmptyState ? (
-            <div className="p-8 text-center">
-              <HardDrive className="mx-auto mb-3 h-12 w-12 text-[rgb(var(--color-text-400))]" />
+            <div className="p-card text-center">
+              <HardDrive className="mx-auto mb-head h-12 w-12 text-[rgb(var(--color-text-400))]" />
               <div className="text-base font-medium text-[rgb(var(--color-text-900))]">
                 {t('devices.empty.title', 'No devices yet')}
               </div>
-              <p className="mt-1 text-sm text-[rgb(var(--color-text-600))]">
+              <p className="mt-label text-sm text-[rgb(var(--color-text-600))]">
                 {t('devices.empty.body', 'Devices your provider manages will appear here.')}
               </p>
             </div>
           ) : loading && !response ? (
-            <div className="space-y-2">
+            <div className="space-y-head">
               {Array.from({ length: 5 }).map((_, i) => (
                 <Skeleton key={i} className="h-10 w-full" />
               ))}
@@ -460,8 +476,8 @@ export function ClientDevicesPage() {
               onRowClick={(asset) => setSelectedAsset(asset as Asset)}
             />
           )}
-        </CardContent>
-      </Card>
+        </ListCardBody>
+      </ListCard>
 
       <Dialog
         isOpen={!!selectedAsset}
@@ -489,7 +505,7 @@ export function ClientDevicesPage() {
         assetId={ticketAsset?.asset_id}
         assetName={ticketAsset?.name}
       />
-    </div>
+    </ListPage>
   );
 }
 

@@ -196,6 +196,7 @@ describe('billing details of a full transfer', () => {
     expect(job.state, job.error).toBe('completed');
     for (const entity of AMP_BILLING_TABLES) {
       const { table } = WORKSPACE_MAPPING[entity];
+      if (!await db.schema.hasTable(table)) continue; // Enterprise schema only
       const rowsOf = (tenant: string) => ownRows(tenantDb(db, tenant), table);
       expect(await rowsOf(target), table).toHaveLength((await rowsOf(source)).length);
     }
@@ -494,9 +495,16 @@ describe('billing details of a full transfer', () => {
       // An identity this build cannot place inside a document.
       ['quote_activities', () => db('quote_activities').where({ tenant: source }).update({ metadata: { shipment: randomUUID() } }), () => db('quote_activities').where({ tenant: source }).update({ metadata: {} })],
     ];
-    // Enterprise schema only.
-    if (await db.schema.hasTable('marketplace_pricing_policies')) {
-      unsupported.push(['marketplace_pricing_policies', () => add('marketplace_pricing_policies', { policy_key: 'margin', policy_name: 'Margin' }), () => db('marketplace_pricing_policies').where({ tenant: source }).delete(), 'marketplace_pricing']);
+    // Enterprise schema only: a quantity a provider reported.
+    if (await db.schema.hasTable('marketplace_quantity_applications')) {
+      const link = randomUUID(), item = { client_contract_id: id.assignment, contract_line_id: id.line, service_id: id.service, config_id: id.config };
+      unsupported.push(['marketplace_quantity_updates', async () => {
+        await add('marketplace_contract_item_bindings', { binding_id: link, ...item, quantity_authority: 'contracted', measure: 'seats', unit_of_measure: 'seat', effective_start: '2026-09-01T00:00:00Z' });
+        await add('marketplace_quantity_applications', { application_fingerprint: link, binding_id: link, ...item, quantity_authority: 'procured', proration_mode: 'boundary_only', period_start: '2026-09-01', period_end: '2026-10-01',
+          effective_period_start: '2026-09-01', baseline_quantity: 1, standing_quantity: 2, preserved_price_policy: 'override' });
+      }, async () => {
+        for (const table of ['marketplace_quantity_applications', 'marketplace_contract_item_bindings']) await db(table).where({ tenant: source }).delete();
+      }, 'marketplace_quantity_updates']);
     }
     for (const [entity, put, take, named] of unsupported) {
       await put();
@@ -511,7 +519,7 @@ describe('billing details of a full transfer', () => {
       expect(await db('tenants').where({ tenant: target }).first()).toBeUndefined();
       await take();
     }
-    // Schedules and lead times are declared, and cost nobody a balance.
+    // Schedules are declared, and cost nobody a balance; renewal rules travel.
     const renewalRules = await db.schema.hasTable('marketplace_renewal_window_rules');
     if (renewalRules) await add('marketplace_renewal_window_rules', { scope_kind: 'tenant', lead_days: 30 });
     await add('report_schedules', { report_id: 'billing', name: 'Weekly', recurrence: { frequency: 'weekly', weekday: 1 }, owner_user_id: id.user, created_by: id.user });
@@ -528,8 +536,9 @@ describe('billing details of a full transfer', () => {
     try {
       expect(reader.allRows('ticket_comments').map(row => row.source_record_id)).toEqual([comment]);
       expect(reader.allRows('time_records').map(row => row.source_record_id)).toContain(id.time);
+      expect(reader.allRows('marketplace_renewal_rules')).toHaveLength(renewalRules ? 1 : 0);
     } finally { reader.close(); }
-    expect(notes.some(note => note.code === 'RECORDS_NOT_CARRIED' && note.entity === 'marketplace_renewals')).toBe(renewalRules);
+    expect(notes.some(note => note.entity?.startsWith('marketplace_'))).toBe(false);
     expect((await preflightWorkspaceTransfer(db, path, randomUUID())).issues.map(issue => issue.code)).not.toContain('TRANSFER_EXCLUSIONS');
   }, 180_000);
 

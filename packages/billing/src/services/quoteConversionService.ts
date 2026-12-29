@@ -20,7 +20,7 @@ import { getEffectiveTaxSourceForClient } from '@alga-psa/shared/billingClients/
 import { resolveQuoteConversionTax, type ResolvedRowTax } from '@alga-psa/shared/billingClients/quoteRowTax';
 import { ManualInvoiceError } from '../errors/manualInvoiceErrors';
 import { resolveConvertedRecurringLineCadence } from '@alga-psa/shared/billingClients/convertedRecurringLineCadence';
-import { getClientBillingCycle } from '@alga-psa/shared/billingClients/clientCadenceLineFrequency';
+import { getClientLineBillingCycle } from '@alga-psa/shared/billingClients/clientCadenceLineFrequency';
 import { invoiceTermSnapshot } from '@alga-psa/shared/billingClients/invoiceTermSnapshot';
 import { resolveInvoiceBillingTerms } from '../lib/billing/invoiceDueDate';
 import {
@@ -539,7 +539,7 @@ async function convertQuoteToDraftContractRecords(
 
   // Resolve every item before the first write, including hourly and usage items.
   // A divergent item must not move matching siblings off the client's schedule.
-  const clientBillingCycle = await getClientBillingCycle(knexOrTrx, tenant, quote.client_id);
+  const clientBillingCycle = await getClientLineBillingCycle(knexOrTrx, tenant, quote.client_id);
   const convertedCadences = recurringItems.map((item) => resolveConvertedRecurringLineCadence({
     clientBillingCycle,
     quotedBillingFrequency: item.billing_frequency || billingFrequency,

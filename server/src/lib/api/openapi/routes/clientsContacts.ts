@@ -1,10 +1,12 @@
 import { createContactSchema, updateContactSchema } from '../../schemas/contact';
+import { BILLING_CYCLES } from '@alga-psa/shared/billingClients/clientCadenceFrequencyRule';
 import { ApiOpenApiRegistry, zOpenApi } from '../registry';
 import {
   clientLocationResponseSchema,
   clientResponseSchema,
   clientStatsResponseSchema,
 } from '../../schemas/client';
+import { LINE_BILLING_PROFILE_DESCRIPTION } from '../../schemas/contractLineSchemas';
 import {
   registerArrayEnvelope,
   registerPaginatedEnvelope,
@@ -134,6 +136,7 @@ export function registerClientContactRoutes(registry: ApiOpenApiRegistry) {
       fax: zOpenApi.string().optional(),
       email: zOpenApi.string().email().optional(),
       notes: zOpenApi.string().optional(),
+      default_billing_profile_id: zOpenApi.string().guid().nullable().optional().describe('Billing profile pre-filled on new tickets and assets at this location. It does not move contract charges: assign the contract or the contract line for that. Must be an active profile of the client in the path; null clears it.'),
       is_active: zOpenApi.boolean().optional(),
     }),
   );
@@ -225,6 +228,7 @@ export function registerClientContactRoutes(registry: ApiOpenApiRegistry) {
       is_active: zOpenApi.boolean().optional(),
       custom_rate: zOpenApi.number().min(0).optional(),
       client_contract_id: zOpenApi.string().guid().optional(),
+      billing_profile_id: zOpenApi.string().guid().nullable().optional().describe(LINE_BILLING_PROFILE_DESCRIPTION),
       // The assignment clones a template line onto the client's contract. A
       // client-cadence line bills once per CLIENT billing period at its full
       // rate, so a template frequency the client's cycle does not match needs an
@@ -263,6 +267,15 @@ export function registerClientContactRoutes(registry: ApiOpenApiRegistry) {
       postal_code: zOpenApi.string().nullable().optional(),
       country_code: zOpenApi.string().nullable().optional(),
       country_name: zOpenApi.string().nullable().optional(),
+    }),
+  );
+
+  const ContactGroupLink = registry.registerSchema(
+    'ContactGroupLink',
+    zOpenApi.object({
+      group_id: zOpenApi.string().guid(),
+      name: zOpenApi.string(),
+      limits_portal_visibility: zOpenApi.boolean(),
     }),
   );
 
@@ -313,6 +326,12 @@ export function registerClientContactRoutes(registry: ApiOpenApiRegistry) {
       notes: zOpenApi.string().nullable().optional(),
       work_arrangement: zOpenApi.enum(['on_site', 'hybrid', 'remote']).nullable().optional(),
       locations: zOpenApi.array(ContactLocationLink).optional(),
+      contact_groups: zOpenApi.array(ContactGroupLink).optional().describe(
+        'Contact groups the contact is in. Read-only here: change them through /api/v1/contacts/{id}/contact-groups.',
+      ),
+      removedGroups: zOpenApi.array(zOpenApi.object({ group_id: zOpenApi.string().guid(), name: zOpenApi.string() })).optional().describe(
+        'On an update that changes client_id: the groups of the previous client the contact was taken out of.',
+      ),
       avatarUrl: zOpenApi.string().nullable().optional(),
       tags: zOpenApi.array(zOpenApi.string()).optional(),
       client_name: zOpenApi.string().nullable().optional(),
@@ -515,7 +534,7 @@ export function registerClientContactRoutes(registry: ApiOpenApiRegistry) {
     method: 'get',
     path: '/api/v1/clients/{id}/contacts',
     summary: 'List contacts for client',
-    description: 'Returns paginated contacts filtered by client_id after client existence check. Each row carries work_arrangement and locations[]; accepts the same location_id and work_arrangement filters as /api/v1/contacts (a client_id in the query is ignored — the path wins).',
+    description: 'Returns paginated contacts filtered by client_id after client existence check. Each row carries work_arrangement, locations[] and contact_groups[]; accepts the same location_id and work_arrangement filters as /api/v1/contacts (a client_id in the query is ignored — the path wins).',
     tags: [clientTag],
     security: [{ ApiKeyAuth: [] }],
     request: { params: ClientIdParam, query: ContactListQuery },
@@ -609,6 +628,19 @@ export function registerClientContactRoutes(registry: ApiOpenApiRegistry) {
         suggestedChoice: zOpenApi.enum(['original', 'cutover']),
         suggestedCutoverDate: zOpenApi.string(),
       })),
+      billingCycleChanges: zOpenApi.array(zOpenApi.object({
+        previousBillingCycle: zOpenApi.enum(BILLING_CYCLES),
+        billingCycle: zOpenApi.enum(BILLING_CYCLES),
+        linesAffected: zOpenApi.number().describe('Active contract lines that move from the one cycle to the other.'),
+        clientCadenceLineCount: zOpenApi.number()
+          .describe('Those among them with a rate per period. The rate is not converted: each charges its full amount once per new period.'),
+        shortFirstPeriod: zOpenApi.object({
+          lineCount: zOpenApi.number(),
+          start: zOpenApi.string(),
+          end: zOpenApi.string().describe('Exclusive.'),
+        }).nullable()
+          .describe('The earliest first period cut short by service already billed. It still charges the full rate. Worked out for contracts that keep their original dates.'),
+      })).describe('Contract lines of the source client that bill on another cycle after the merge. A moved profile is no longer the default, so its billing cycle applies only if it bills separately; otherwise its lines follow the default profile of this client. Empty when nothing changes.'),
       assets: zOpenApi.object({
         total: zOpenApi.number().describe('Assets that would move to the destination client.'),
         byRmmOrganization: zOpenApi.array(zOpenApi.object({
@@ -721,7 +753,7 @@ export function registerClientContactRoutes(registry: ApiOpenApiRegistry) {
     path: '/api/v1/clients/{id}/merge/preview',
     summary: 'Preview a client merge',
     description:
-      'Dry run of absorbing source_client_id into this client as a billing profile. Writes nothing; returns the profiles that would move, per-entity row counts, the contacts and contracts needing a decision, the portal users whose billing-segment access would widen, the accounting mappings that would need re-pointing, and any blockers.',
+      'Dry run of absorbing source_client_id into this client as a billing profile. Writes nothing; returns the profiles that would move, per-entity row counts, the contacts and contracts needing a decision, the contract lines whose billing cycle would change and with it what they charge, the portal users whose billing-segment access would widen, the accounting mappings that would need re-pointing, and any blockers.',
     tags: [clientTag],
     security: [{ ApiKeyAuth: [] }],
     request: { params: ClientMergeIdParams, body: { schema: ClientMergePreviewBody } },
@@ -742,7 +774,7 @@ export function registerClientContactRoutes(registry: ApiOpenApiRegistry) {
     path: '/api/v1/clients/{id}/merge',
     summary: 'Merge a client into this one',
     description:
-      'Absorbs source_client_id into this client as a billing profile. The source\'s billing profiles are re-parented keeping their ids, so invoices, billing cycles, payment methods, credits and tax settings follow them; tickets, contacts, projects, assets, contracts, locations and portal visibility groups move to this client. The source client is archived with a forwarding marker. Irreversible. Requires client update and delete.',
+      'Absorbs source_client_id into this client as a billing profile. The source\'s billing profiles are re-parented keeping their ids, so invoices, billing cycles, payment methods, credits and tax settings follow them; tickets, contacts, projects, assets, contracts, locations and portal visibility groups move to this client. Contract lines that bill on another cycle afterwards keep their rate per period, and their unbilled periods are rebuilt; the merge preview lists them in billingCycleChanges. The source client is archived with a forwarding marker. Irreversible. Requires client update and delete.',
     tags: [clientTag],
     security: [{ ApiKeyAuth: [] }],
     request: { params: ClientMergeIdParams, body: { schema: ClientMergeBody } },
@@ -929,7 +961,7 @@ export function registerClientContactRoutes(registry: ApiOpenApiRegistry) {
     method: 'get',
     path: '/api/v1/contacts',
     summary: 'List contacts',
-    description: 'Inherited ApiBaseController list route for contacts. Each row carries work_arrangement (on_site | hybrid | remote) and locations[] — the client locations the person works at, primary first, with the address fields read through from the client. Filterable by location_id (contacts linked to that location in any role) and work_arrangement.',
+    description: 'Inherited ApiBaseController list route for contacts. Each row carries work_arrangement (on_site | hybrid | remote), contact_groups[] and locations[] — the client locations the person works at, primary first, with the address fields read through from the client. Filterable by location_id (contacts linked to that location in any role) and work_arrangement.',
     tags: [contactTag],
     security: [{ ApiKeyAuth: [] }],
     request: { query: ContactListQuery },
@@ -967,7 +999,7 @@ export function registerClientContactRoutes(registry: ApiOpenApiRegistry) {
     method: 'get',
     path: '/api/v1/contacts/{id}',
     summary: 'Get contact',
-    description: 'Inherited ApiBaseController get route for one contact_name_id. Carries work_arrangement and locations[] (location_id, location_name, is_primary, is_active and the address fields); an unlinked contact returns an empty array.',
+    description: 'Inherited ApiBaseController get route for one contact_name_id. Carries work_arrangement, contact_groups[] and locations[] (location_id, location_name, is_primary, is_active and the address fields); an unlinked contact returns an empty array.',
     tags: [contactTag],
     security: [{ ApiKeyAuth: [] }],
     request: { params: ContactIdParam },
@@ -987,7 +1019,7 @@ export function registerClientContactRoutes(registry: ApiOpenApiRegistry) {
     method: 'put',
     path: '/api/v1/contacts/{id}',
     summary: 'Update contact',
-    description: 'Inherited ApiBaseController update route for one contact_name_id. work_arrangement and locations[] behave as on create; locations omitted leaves the links untouched, an empty array removes them all, and changing client_id removes them (a location never crosses clients). A different email replaces the primary address and drops the old one unless it is re-sent in additional_email_addresses (sending one of the contact\'s own additional addresses with no additional_email_addresses in the body promotes it and keeps the old primary as an additional row, leaving the contact\'s other addresses alone); an address already used by another contact is refused.',
+    description: 'Inherited ApiBaseController update route for one contact_name_id. work_arrangement and locations[] behave as on create; locations omitted leaves the links untouched, an empty array removes them all, and changing client_id removes them (a location never crosses clients). Changing client_id also takes the contact out of its contact groups; removedGroups names them. A different email replaces the primary address and drops the old one unless it is re-sent in additional_email_addresses (sending one of the contact\'s own additional addresses with no additional_email_addresses in the body promotes it and keeps the old primary as an additional row, leaving the contact\'s other addresses alone); an address already used by another contact is refused.',
     tags: [contactTag],
     security: [{ ApiKeyAuth: [] }],
     request: { params: ContactIdParam, body: { schema: ContactUpdateBody } },
@@ -1075,7 +1107,7 @@ export function registerClientContactRoutes(registry: ApiOpenApiRegistry) {
     method: 'get',
     path: '/api/v1/contacts/search',
     summary: 'Search contacts',
-    description: 'Runs advanced contact search with explicit API-key auth and contact:read permission check. Rows carry work_arrangement and locations[] like the list response.',
+    description: 'Runs advanced contact search with explicit API-key auth and contact:read permission check. Rows carry work_arrangement, locations[] and contact_groups[] like the list response.',
     tags: [contactTag],
     security: [{ ApiKeyAuth: [] }],
     request: { query: ContactSearchQuery },
@@ -1152,7 +1184,7 @@ export function registerClientContactRoutes(registry: ApiOpenApiRegistry) {
     method: 'post',
     path: '/api/v1/client-contract-lines',
     summary: 'Assign contract line to client',
-    description: 'Assigns one contract line to a client by cloning a template line into the client contract, using createClientContractLineSchema validation. A template line that invoices on the client billing schedule at a frequency other than the client billing cycle requires divergent_frequency_resolution; without it the request is refused (400) and nothing is written. Authenticated and tenant-scoped via withApiKeyRouteAuth. Requires billing:create.',
+    description: 'Assigns one contract line to a client by cloning a template line into the client contract, using createClientContractLineSchema validation. A template line that invoices on the client billing schedule at a frequency other than the billing cycle it would bill on requires divergent_frequency_resolution; without it the request is refused (400) and nothing is written. Authenticated and tenant-scoped via withApiKeyRouteAuth. Requires billing:create.',
     tags: [contractTag],
     security: [{ ApiKeyAuth: [] }],
     request: { body: { schema: ClientContractLineBody } },

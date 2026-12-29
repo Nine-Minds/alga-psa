@@ -54,14 +54,23 @@ function makeTable(name: string, transactionState: any = null) {
     Object.assign(p, extra);
     return p;
   };
+  let providerIds: string[] | undefined;
   const chain: any = {
+    whereIn: (_column: string, ids: string[]) => {
+      providerIds = ids;
+      return chain;
+    },
     where: (values: any) => {
       if (values && typeof values === 'object') Object.assign(filters, values);
       return chain;
     },
     forUpdate: () => { chain.requiresRowLock = true; return chain; },
     orderBy: () => chain,
-    select: () => thenable(() => seed().rows ?? [], { first: async () => seed().first }),
+    select: () => thenable(() => {
+      if (!providerIds) return seed().rows ?? [];
+      const row = seed().first;
+      return row && providerIds.includes(row.email_provider_id) ? [row] : [];
+    }, { first: async () => seed().first }),
     first: async () => {
       if (chain.requiresRowLock && transactionState) {
         const providerId = String(filters.email_provider_id ?? '');

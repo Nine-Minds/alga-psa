@@ -333,7 +333,7 @@
       "mixBoth": "wiederkehrend und einmalig",
       "mixRecurring": "wiederkehrend",
       "mixOneTime": "einmalig",
-      "addLocation": "+ Standort hinzufügen",
+      "addLocation": "Standort hinzufügen",
       "fromTemplate": "+ Aus Vorlage"
     },
     "locations": {
@@ -642,7 +642,7 @@
       "quoteWideHint": "Rabatte gelten für das gesamte Angebot und sind daher keinem Standort zugeordnet.",
       "removeGroup": "Standort entfernen",
       "subtotal": "Standort-Zwischensumme",
-      "addLocationButton": "+ Standort hinzufügen",
+      "addLocationButton": "Standort hinzufügen",
       "needMoreLocations": "Dieser Kunde hat nur einen aktiven Standort. Fügen Sie in den Kundeneinstellungen einen zweiten Standort hinzu, um Multi-Site-Angebote zu aktivieren.",
       "allLocationsInUse": "Jeder aktive Standort dieses Kunden hat auf diesem Angebot bereits eine Gruppe.",
       "emptyGroup": "Noch keine Positionen für diesen Standort."
@@ -762,7 +762,6 @@
   },
   "quoteApproval": {
     "title": "Angebotsfreigaben",
-    "description": "Überprüfen Sie Angebote, die auf die Genehmigung durch den Manager warten, bevor sie an Kunden gesendet werden können.",
     "settings": {
       "label": "Vor dem Versand ist eine Genehmigung erforderlich",
       "enabled": "Angebotsentwürfe müssen vor dem Absenden genehmigt werden.",
@@ -806,7 +805,7 @@
       "description": "Verwenden Sie „Als Vorlage speichern“ aus einem Angebot, um Ihre erste wiederverwendbare Vorlage zu erstellen."
     },
     "actions": {
-      "createQuoteFromTemplate": "Angebot aus Vorlage erstellen",
+      "createQuoteFromTemplate": "Neues Angebot aus Vorlage",
       "delete": "Löschen",
       "editTemplate": "Vorlage bearbeiten",
       "templateActions": "Vorlagenaktionen"
@@ -929,12 +928,8 @@
   },
   "templatesPage": {
     "title": "Angebotslayouts",
-    "description": "Entwerfen Sie die Layouts, die zum Rendern von Angebots-PDFs und Vorschauen verwendet werden.",
     "actions": {
       "openMenu": "Menü öffnen"
-    },
-    "cards": {
-      "availableLayouts": "Verfügbare Layouts"
     },
     "dialogs": {
       "deleteConfirm": "Sind Sie sicher, dass Sie „{{name}}“ löschen möchten?"

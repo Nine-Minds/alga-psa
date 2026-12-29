@@ -32,6 +32,8 @@ export interface AlgapayAdjustmentRow extends AdjustmentAmounts {
   currency_code: string;
   mode: AlgapayAdjustmentMode;
   reason: string;
+  staff_notes?: string | null;
+  client_safe_text?: string | null;
   actor_user_id: string;
   cash_minor: MinorUnits;
   credit_minor: MinorUnits;

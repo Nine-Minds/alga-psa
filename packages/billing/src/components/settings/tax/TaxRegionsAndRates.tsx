@@ -10,10 +10,11 @@ import {
   Layers,
   MapPin,
   MoreVertical,
-  PlusCircle,
   Settings,
+  Plus,
 } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Card, CardHeader, CardTitle, CardContent } from '@alga-psa/ui/components/Card';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Badge } from '@alga-psa/ui/components/Badge';
@@ -316,6 +317,7 @@ export function TaxRegionsAndRates() {
     {
       title: '',
       dataIndex: 'region_code',
+      keep: 'always',
       width: '3%',
       render: (_, row) => {
         const expanded = expandedCodes.has(row.region_code);
@@ -331,6 +333,7 @@ export function TaxRegionsAndRates() {
     {
       title: t('tax.regions.columns.region', { defaultValue: 'Region' }),
       dataIndex: 'region_name',
+      keep: 'always',
       render: (_, row) => (
         <div className="min-w-0">
           <div className="flex items-center gap-2">
@@ -350,12 +353,14 @@ export function TaxRegionsAndRates() {
     {
       title: t('tax.regions.columns.currentRate', { defaultValue: 'Current rate' }),
       dataIndex: 'effectivePercentage',
+      keep: 1,
       width: '22%',
       render: (_, row) => renderCurrentRate(row),
     },
     {
       title: t('tax.regions.columns.rates', { defaultValue: 'Rates' }),
       dataIndex: 'summary',
+      keep: 2,
       width: '10%',
       render: (_, row) => <span className="tabular-nums">{row.summary?.rates.length ?? 0}</span>,
     },
@@ -387,6 +392,7 @@ export function TaxRegionsAndRates() {
               }}
               disabled={!permissions.canCreate}
             >
+              <Plus className="h-4 w-4 mr-2" />
               {t('tax.regions.rates.actions.add', { defaultValue: 'Add rate' })}
             </DropdownMenuItem>
             <DropdownMenuItem
@@ -424,7 +430,7 @@ export function TaxRegionsAndRates() {
     const regionRates = [...(row.summary?.rates ?? [])].sort((a, b) =>
       Temporal.PlainDate.compare(toPlainDate(b.start_date), toPlainDate(a.start_date)));
     const addButton = (
-      <Button
+      <CreateButton
         id={`add-tax-rate-button-${row.region_code}`}
         size="sm"
         variant="outline"
@@ -433,10 +439,8 @@ export function TaxRegionsAndRates() {
           openRateEditor(row, null);
         }}
         disabled={!permissions.canCreate}
-      >
-        <PlusCircle className="mr-2 h-4 w-4" />
-        {t('tax.regions.rates.actions.add', { defaultValue: 'Add rate' })}
-      </Button>
+        label={t('tax.regions.rates.actions.add', { defaultValue: 'Add rate' })}
+      />
     );
 
     if (regionRates.length === 0) {
@@ -584,10 +588,12 @@ export function TaxRegionsAndRates() {
   }
 
   const addRegionButton = (
-    <Button id="add-tax-region-button" size="sm" onClick={() => setRegionDialog({ open: true, region: null })}>
-      <PlusCircle className="mr-2 h-4 w-4" />
-      {t('tax.regions.actions.add', { defaultValue: 'Add tax region' })}
-    </Button>
+    <CreateButton
+      id="add-tax-region-button"
+      size="sm"
+      onClick={() => setRegionDialog({ open: true, region: null })}
+      label={t('tax.regions.actions.add', { defaultValue: 'New tax region' })}
+    />
   );
 
   return (

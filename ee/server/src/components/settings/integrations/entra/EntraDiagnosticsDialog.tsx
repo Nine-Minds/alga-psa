@@ -44,6 +44,8 @@ interface EntraDiagnosticsDialogProps {
   isOpen: boolean;
   onClose: () => void;
   onNavigate?: (tab: string) => void;
+  /** Destinations supported by the host surface. The console supports all tabs. */
+  navigationDestinations?: readonly string[];
 }
 
 const CONFIRM_THRESHOLD = 20;
@@ -114,6 +116,7 @@ export function EntraDiagnosticsDialog({
   isOpen,
   onClose,
   onNavigate,
+  navigationDestinations,
 }: EntraDiagnosticsDialogProps) {
   const { t } = useTranslation('msp/admin');
   const { t: tCommon } = useTranslation('common');
@@ -156,6 +159,10 @@ export function EntraDiagnosticsDialog({
     },
     [t]
   );
+
+  const canShowAction = (action: DiagnosticsRecommendation['action']) =>
+    action && (action.kind !== 'navigate'
+      || (onNavigate && (!navigationDestinations || navigationDestinations.includes(action.payload))));
 
   const stepTitle = React.useCallback(
     (step: EntraDiagnosticsStep) =>
@@ -403,6 +410,7 @@ export function EntraDiagnosticsDialog({
     {
       title: t('integrations.entra.diagnostics.clients.columns.tenant', { defaultValue: 'Tenant' }),
       dataIndex: 'entraTenantDisplayName',
+      keep: 3,
       width: '160px',
       cellClassName: 'whitespace-normal',
       render: (_v, record) =>
@@ -412,6 +420,7 @@ export function EntraDiagnosticsDialog({
     {
       title: t('integrations.entra.diagnostics.clients.columns.status', { defaultValue: 'Status' }),
       dataIndex: 'overallStatus',
+      keep: 1,
       width: '92px',
       render: (value, record) => (
         <span className="flex flex-col gap-1">
@@ -423,6 +432,7 @@ export function EntraDiagnosticsDialog({
     {
       title: t('integrations.entra.diagnostics.clients.columns.remedy', { defaultValue: 'Remedy' }),
       dataIndex: 'remedy',
+      keep: 2,
       width: '230px',
       cellClassName: 'whitespace-normal',
       render: (value) => <span className="text-sm text-muted-foreground">{value || ''}</span>,
@@ -430,6 +440,7 @@ export function EntraDiagnosticsDialog({
     {
       title: t('integrations.entra.diagnostics.clients.columns.details', { defaultValue: 'Details' }),
       dataIndex: 'clientId',
+      keep: 'always',
       width: '80px',
       render: (_value, record) => (
         <Button id={`entra-diag-expand-${record.clientId}`} variant="ghost" size="sm"
@@ -580,7 +591,7 @@ export function EntraDiagnosticsDialog({
                         </Badge>{' '}
                         {remedyText(rec)}
                       </span>
-                      {rec.action && (
+                      {rec.action && canShowAction(rec.action) && (
                         <Button
                           id={`entra-diag-rec-${rec.code}`}
                           type="button"
@@ -822,7 +833,7 @@ export function EntraDiagnosticsDialog({
                   {clientRecommendations.map((rec, index) => (
                     <li key={`${rec.code}-${index}`}>
                       {remedyText(rec)}{' '}
-                      {rec.action && (
+                      {rec.action && canShowAction(rec.action) && (
                         <span className="inline-flex gap-1">
                         <Button id={`entra-diag-client-rec-${index}`} size="sm" variant="outline"
                           onClick={() => {

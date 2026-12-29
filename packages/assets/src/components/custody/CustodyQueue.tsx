@@ -19,7 +19,14 @@ import { CustomTabs } from '@alga-psa/ui/components/CustomTabs';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@alga-psa/ui/components/DropdownMenu';
 import UserPicker from '@alga-psa/ui/components/UserPicker';
-import { PageHeader } from '@alga-psa/ui/components/PageHeader';
+import {
+  ListCard,
+  ListCardBody,
+  ListPage,
+  ListPageHeading,
+  ListToolbarRow,
+  ListToolbarSurface,
+} from '@alga-psa/ui/components/ListToolbar';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { formatCalendarDate, getCurrentDateInUserTimeZone } from '@alga-psa/core';
 import { listCustodyQueue } from '../../actions/assetCustodyActions';
@@ -117,10 +124,11 @@ export function CustodyQueue() {
           </div>
         ),
       },
-      { title: t('custody.queue.columns.client', { defaultValue: 'Client' }), dataIndex: 'client_name', render: (v: unknown) => (v as string) || '-' },
+      { title: t('custody.queue.columns.client', { defaultValue: 'Client' }), dataIndex: 'client_name', keep: 2, render: (v: unknown) => (v as string) || '-' },
       {
         title: t('custody.queue.columns.location', { defaultValue: 'Location' }),
         dataIndex: 'location_name',
+        keep: 7,
         render: (_v: unknown, row: ICustodyQueueRow) =>
           row.state === 'with_vendor' ? (
             withVendor
@@ -133,16 +141,19 @@ export function CustodyQueue() {
       {
         title: t('custody.queue.columns.holder', { defaultValue: 'Holder' }),
         dataIndex: 'holder_name',
+        keep: 3,
         render: (_v: unknown, row: ICustodyQueueRow) => (row.state === 'with_vendor' ? '-' : row.holder_name || '-'),
       },
       {
         title: t('custody.queue.columns.purpose', { defaultValue: 'Purpose' }),
         dataIndex: 'purpose',
+        keep: 8,
         render: (v: unknown) => purposes.find((p) => p.value === v)?.label ?? String(v ?? ''),
       },
       {
         title: t('custody.queue.columns.nextAction', { defaultValue: 'Next action' }),
         dataIndex: 'next_action_party',
+        keep: 1,
         render: (_v: unknown, row: ICustodyQueueRow) => (
           <div className="min-w-0">
             <div>{parties[row.next_action_party]}</div>
@@ -153,6 +164,7 @@ export function CustodyQueue() {
       {
         title: t('custody.queue.columns.followUp', { defaultValue: 'Follow up' }),
         dataIndex: 'follow_up_on',
+        keep: 4,
         render: (_v: unknown, row: ICustodyQueueRow) =>
           row.follow_up_on ? (
             <span className={isFollowUpOverdue(row.follow_up_on, today) ? 'text-red-600 dark:text-red-400' : undefined}>
@@ -162,10 +174,11 @@ export function CustodyQueue() {
             '-'
           ),
       },
-      { title: t('custody.queue.columns.daysHeld', { defaultValue: 'Days held' }), dataIndex: 'days_held', render: (v: unknown) => String(v ?? 0) },
+      { title: t('custody.queue.columns.daysHeld', { defaultValue: 'Days held' }), dataIndex: 'days_held', keep: 5, render: (v: unknown) => String(v ?? 0) },
       {
         title: t('custody.queue.columns.ticket', { defaultValue: 'Ticket' }),
         dataIndex: 'ticket_number',
+        keep: 6,
         render: (_v: unknown, row: ICustodyQueueRow) =>
           row.ticket_id ? (
             <button
@@ -188,6 +201,7 @@ export function CustodyQueue() {
             {
               title: t('custody.queue.columns.actions', { defaultValue: 'Actions' }),
               dataIndex: 'custody_id',
+              keep: 'always',
               sortable: false,
               width: '4%',
               render: (_v: unknown, row: ICustodyQueueRow) => (
@@ -247,8 +261,8 @@ export function CustodyQueue() {
   }));
 
   return (
-    <div id="custody-queue" className="space-y-4 p-6">
-      <PageHeader title={t('custody.queue.title', { defaultValue: 'Equipment in custody' })} />
+    <ListPage id="custody-queue">
+      <ListPageHeading title={t('custody.queue.title', { defaultValue: 'Equipment in custody' })} />
 
       <CustomTabs
         idPrefix="custody-queue-tabs"
@@ -260,89 +274,94 @@ export function CustodyQueue() {
         }}
       />
 
-      <div className="flex flex-wrap items-center gap-2">
-        <ClientPicker
-          id="custody-client-filter"
-          selectedClientId={clientId}
-          onSelect={(id) => {
-            setClientId(id);
-            setPage(1);
-          }}
-          filterState={clientFilterState}
-          onFilterStateChange={setClientFilterState}
-          clientTypeFilter={clientTypeFilter}
-          onClientTypeFilterChange={setClientTypeFilter}
-          placeholder={t('custody.queue.filters.client', { defaultValue: 'Client' })}
-          fitContent
-          triggerVariant="ghost"
-          triggerSize="sm"
-        />
-        <CustomSelect
-          id="custody-location-filter"
-          value={locationId}
-          onValueChange={resetPage(setLocationId)}
-          options={[
-            { value: '', label: t('custody.queue.filters.allLocations', { defaultValue: 'All locations' }) },
-            ...locations.map((l) => ({ value: l.location_id, label: l.name })),
-          ]}
-          className="min-w-[160px]"
-        />
-        <UserPicker
-          id="custody-holder-filter"
-          users={users}
-          value={holderId}
-          onValueChange={resetPage(setHolderId)}
-          placeholder={t('custody.queue.filters.holder', { defaultValue: 'Holder' })}
-          size="sm"
-        />
-        <CustomSelect
-          id="custody-purpose-filter"
-          value={purpose}
-          onValueChange={resetPage((v: string) => setPurpose(v as CustodyPurpose | ''))}
-          options={[
-            { value: '', label: t('custody.queue.filters.allPurposes', { defaultValue: 'All purposes' }) },
-            ...purposes,
-          ]}
-          className="min-w-[160px]"
-        />
-        <Checkbox
-          id="custody-mine-filter"
-          label={t('custody.queue.filters.mine', { defaultValue: 'Mine' })}
-          checked={mine}
-          onChange={(e) => {
-            setMine(e.target.checked);
-            setPage(1);
-          }}
-        />
-      </div>
+      <ListCard>
+        <ListToolbarSurface>
+          <ListToolbarRow>
+            <ClientPicker
+              id="custody-client-filter"
+              selectedClientId={clientId}
+              onSelect={(id) => {
+                setClientId(id);
+                setPage(1);
+              }}
+              filterState={clientFilterState}
+              onFilterStateChange={setClientFilterState}
+              clientTypeFilter={clientTypeFilter}
+              onClientTypeFilterChange={setClientTypeFilter}
+              placeholder={t('custody.queue.filters.client', { defaultValue: 'Client' })}
+              fitContent
+              triggerVariant="ghost"
+              triggerSize="sm"
+            />
+            <CustomSelect
+              id="custody-location-filter"
+              value={locationId}
+              onValueChange={resetPage(setLocationId)}
+              options={[
+                { value: '', label: t('custody.queue.filters.allLocations', { defaultValue: 'All locations' }) },
+                ...locations.map((l) => ({ value: l.location_id, label: l.name })),
+              ]}
+              className="min-w-[160px]"
+            />
+            <UserPicker
+              id="custody-holder-filter"
+              users={users}
+              value={holderId}
+              onValueChange={resetPage(setHolderId)}
+              placeholder={t('custody.queue.filters.holder', { defaultValue: 'Holder' })}
+              size="sm"
+            />
+            <CustomSelect
+              id="custody-purpose-filter"
+              value={purpose}
+              onValueChange={resetPage((v: string) => setPurpose(v as CustodyPurpose | ''))}
+              options={[
+                { value: '', label: t('custody.queue.filters.allPurposes', { defaultValue: 'All purposes' }) },
+                ...purposes,
+              ]}
+              className="min-w-[160px]"
+            />
+            <Checkbox
+              id="custody-mine-filter"
+              label={t('custody.queue.filters.mine', { defaultValue: 'Mine' })}
+              checked={mine}
+              onChange={(e) => {
+                setMine(e.target.checked);
+                setPage(1);
+              }}
+            />
+          </ListToolbarRow>
+        </ListToolbarSurface>
+        <ListCardBody>
+          {error ? (
+            <div id="custody-queue-error" role="alert" className="rounded-md border border-red-300 bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">
+              {error instanceof Error ? error.message : String(error)}
+            </div>
+          ) : null}
 
-      {error ? (
-        <div id="custody-queue-error" role="alert" className="rounded-md border border-red-300 bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">
-          {error instanceof Error ? error.message : String(error)}
-        </div>
-      ) : null}
-
-      <DataTable
-        id="custody-queue-table"
-        data={data?.rows ?? []}
-        columns={columns}
-        pagination
-        currentPage={page}
-        pageSize={pageSize}
-        totalItems={data?.total ?? 0}
-        onPageChange={setPage}
-        onItemsPerPageChange={(size) => {
-          setPageSize(size);
-          setPage(1);
-        }}
-        onRowClick={openAsset}
-        manualSorting={false}
-      />
-      {isLoading ? null : (data?.rows?.length ?? 0) === 0 && !error ? (
-        <p id="custody-queue-empty" className="text-sm text-[rgb(var(--color-text-400))]">
-          {t('custody.queue.empty', { defaultValue: 'No equipment is in custody for this view.' })}
-        </p>
-      ) : null}
+          <DataTable
+            id="custody-queue-table"
+            data={data?.rows ?? []}
+            columns={columns}
+            pagination
+            currentPage={page}
+            pageSize={pageSize}
+            totalItems={data?.total ?? 0}
+            onPageChange={setPage}
+            onItemsPerPageChange={(size) => {
+              setPageSize(size);
+              setPage(1);
+            }}
+            onRowClick={openAsset}
+            manualSorting={false}
+          />
+          {isLoading ? null : (data?.rows?.length ?? 0) === 0 && !error ? (
+            <p id="custody-queue-empty" className="text-sm text-[rgb(var(--color-text-400))]">
+              {t('custody.queue.empty', { defaultValue: 'No equipment is in custody for this view.' })}
+            </p>
+          ) : null}
+        </ListCardBody>
+      </ListCard>
 
       {action ? (
         <CustodyStepDialog
@@ -355,7 +374,7 @@ export function CustodyQueue() {
           }}
         />
       ) : null}
-    </div>
+    </ListPage>
   );
 }
 

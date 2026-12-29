@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Plus, MoreVertical, CornerDownRight } from "lucide-react";
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
+import { MoreVertical, CornerDownRight } from "lucide-react";
 import type { ITicketCategory, DeletionValidationResult } from '@alga-psa/types';
 import {
   getAllCategories,
@@ -26,6 +27,7 @@ import {
 } from '@alga-psa/ui/lib/errorHandling';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { Label } from '@alga-psa/ui/components/Label';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
@@ -407,6 +409,7 @@ const CategoriesSettings = (): React.JSX.Element => {
     {
       title: t('fields.board', 'Board'),
       dataIndex: 'board_id',
+      keep: 1,
       minWidth: '150px',
       render: (value: string) => {
         const board = boards.find(ch => ch.board_id === value);
@@ -416,6 +419,7 @@ const CategoriesSettings = (): React.JSX.Element => {
     {
       title: t('settings.categories.orderColumn', 'Order'),
       dataIndex: 'display_order',
+      keep: 2,
       minWidth: '110px',
       render: (value: number, record: ITicketCategory) => {
         if (!record.parent_category) {
@@ -443,6 +447,7 @@ const CategoriesSettings = (): React.JSX.Element => {
     {
       title: t('settings.display.columns.actions', 'Actions'),
       dataIndex: 'category_id',
+      keep: 'always',
       width: '10%',
       minWidth: '90px',
       render: (value: string, record: ITicketCategory) => (
@@ -519,7 +524,7 @@ const CategoriesSettings = (): React.JSX.Element => {
           </Alert>
         )}
         <SettingsRow>
-          <Button
+          <CreateButton
             id="add-category-button"
             disabled={selectedBoardIsItil}
             onClick={() => {
@@ -529,9 +534,8 @@ const CategoriesSettings = (): React.JSX.Element => {
               setShowAddEditDialog(true);
               setError(null);
             }}
-          >
-            <Plus className="h-4 w-4 mr-2" /> {t('settings.categories.addCategory', 'Add category')}
-          </Button>
+            label={t('settings.categories.newCategory', 'New category')}
+          />
           <Button 
             id="import-categories-button"
             variant="outline"
@@ -704,12 +708,11 @@ const CategoriesSettings = (): React.JSX.Element => {
               )}
               <div>
                 <Label htmlFor="display_order">{t('settings.categories.displayOrder', 'Display order')}</Label>
-                <Input
+                <NumericInput
                   id="display_order"
-                  type="number"
+                  maxDecimals={0}
                   value={formData.display_order}
-                  onChange={(e) => setFormData({ ...formData, display_order: parseInt(e.target.value) || 0 })}
-                  placeholder={t('settings.categories.enterDisplayOrder', 'Enter display order')}
+                  onChange={(value) => setFormData({ ...formData, display_order: value ?? 0 })}
                 />
                 <p className="text-xs text-muted-foreground mt-1">
                   {t('settings.categories.displayOrderHelp', 'Controls the order in which categories appear in dropdown menus throughout the platform. Lower numbers appear first.')}

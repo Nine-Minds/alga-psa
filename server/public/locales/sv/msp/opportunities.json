@@ -77,7 +77,7 @@
       "viewAllDocuments": "Visa alla {{count}}",
       "confidence": "Din sannolikhetsbedömning",
       "confidenceNote": "Sannolikheten bedöms av den ansvariga. Stadiet grundas på underlag. De visas sida vid sida och slås aldrig ihop.",
-      "createQuote": "Skapa offert",
+      "createQuote": "Lägg till offert",
       "draftFollowUp": "Skriv utkast till uppföljning",
       "due": "klart senast {{date}}",
       "expectedClose": "Förväntat avslut",
@@ -204,6 +204,7 @@
       "title": "Genomgång av säljpipeline"
     },
     "new": "Ny affärsmöjlighet",
+    "add": "Lägg till affärsmöjlighet",
     "onePager": {
       "average": "Månadsgenomsnitt",
       "billed": "Fakturerat",
@@ -364,8 +365,7 @@
       "won": "Vunnen"
     },
     "steps": {
-      "add": "Lägg till ett steg",
-      "addHere": "Lägg till ett steg här",
+      "add": "Lägg till steg",
       "addTitle": "Lägg till ett steg",
       "applyTemplate_one": "Lägg till {{count}} föreslaget steg",
       "applyTemplate_other": "Lägg till {{count}} föreslagna steg",

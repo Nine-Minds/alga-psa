@@ -55,10 +55,11 @@ const ID_SUFFIX = /:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
 const displayJobType = (type: string): string => type.replace(ID_SUFFIX, '');
 
 interface RecentJobsDataTableProps {
+  title: React.ReactNode;
   initialData?: JobRecord[];
 }
 
-export default function RecentJobsDataTable({ initialData = [] }: RecentJobsDataTableProps) {
+export default function RecentJobsDataTable({ title, initialData = [] }: RecentJobsDataTableProps) {
   const { t } = useTranslation('msp/jobs');
   const [selectedJobId, setSelectedJobId] = React.useState<string | null>(null);
   const [data, setData] = React.useState<JobRecord[]>(initialData);
@@ -160,11 +161,13 @@ export default function RecentJobsDataTable({ initialData = [] }: RecentJobsData
     {
       title: t('recentTable.columns.status', { defaultValue: 'Status' }),
       dataIndex: 'status',
+      keep: 1,
       render: (status: string) => <StatusBadge status={status} label={getStatusLabel(status)} />,
     },
     {
       title: t('recentTable.columns.duration', { defaultValue: 'Duration' }),
       dataIndex: 'processed_at',
+      keep: 4,
       render: (processedAt: Date | undefined, record: JobRecord) => {
         const duration = formatDuration(processedAt, record.updated_at);
         return (
@@ -178,6 +181,7 @@ export default function RecentJobsDataTable({ initialData = [] }: RecentJobsData
       title: t('recentTable.columns.started', { defaultValue: 'Started' }),
       id: 'started',
       dataIndex: 'processed_at',
+      keep: 2,
       render: (value?: Date) => (
         <span className="text-sm text-[rgb(var(--color-text-700))]">
           {formatRelativeTime(value)}
@@ -187,6 +191,7 @@ export default function RecentJobsDataTable({ initialData = [] }: RecentJobsData
     {
       title: t('recentTable.columns.completed', { defaultValue: 'Ended' }),
       dataIndex: 'updated_at',
+      keep: 3,
       render: (value?: Date, record?: JobRecord) => {
         if (record?.status === 'processing' || record?.status === 'pending') {
           return <span className="text-sm text-[rgb(var(--color-text-400))]">{t('shared.fallbacks.empty', { defaultValue: '-' })}</span>;
@@ -297,7 +302,8 @@ export default function RecentJobsDataTable({ initialData = [] }: RecentJobsData
 
   return (
     <div className="w-full">
-      <div className="mb-3 flex justify-end">
+      <div className="mb-head flex items-center justify-between gap-toolbar">
+        <h2 className="text-xl font-semibold text-[rgb(var(--color-text-900))]">{title}</h2>
         <ShareActionsMenu
           id="recent-jobs-share-actions"
           triggerSize="sm"

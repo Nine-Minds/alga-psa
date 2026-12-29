@@ -9,6 +9,7 @@ import { Alert, AlertDescription, AlertTitle } from '@alga-psa/ui/components/Ale
 import BackNav, { type BackToKey } from '@alga-psa/ui/components/BackNav';
 import { useRecordCrumb } from '@alga-psa/ui/components/RecordCrumb';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
@@ -2130,16 +2131,15 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
                 {!isReadOnly && (
                   <div className="flex flex-wrap items-center gap-2">
                     {!isTemplate && clientLocations.length >= 2 && !showLocationGroups && (
-                      <Button
+                      <CreateButton
                         id="quote-form-add-location"
                         type="button"
                         variant="outline"
                         size="sm"
                         onClick={handleAddLocationGroup}
                         disabled={isSaving}
-                      >
-                        {t('quoteForm.lineItems.addLocation', { defaultValue: '+ Add location' })}
-                      </Button>
+                        label={t('quoteForm.lineItems.addLocation', { defaultValue: 'Add location' })}
+                      />
                     )}
                     {!isEditMode && businessTemplates.length > 0 && (
                       <CustomSelect

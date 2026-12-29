@@ -4,7 +4,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
-import { Input } from '@alga-psa/ui/components/Input';
+import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import { UnitOfMeasureInput, type UnitSelection } from '@alga-psa/ui/components/UnitOfMeasureInput';
 import { listTenantUnitsOfMeasure, registerTenantUnitOfMeasure } from '@alga-psa/billing/actions/unitOfMeasureActions';
 import { Plus, MoreVertical, Trash2, Save } from 'lucide-react';
@@ -62,7 +62,7 @@ interface PresetServiceWithBucket extends IContractLinePresetService {
 
 const UsageContractLinePresetServicesList: React.FC<UsageContractLinePresetServicesListProps> = ({ presetId, onServiceAdded }) => {
   const { t } = useTranslation('msp/contract-lines');
-  const { money, symbol } = useCurrencyFormat();
+  const { money } = useCurrencyFormat();
   const [presetServices, setPresetServices] = useState<PresetServiceWithBucket[]>([]);
   const [originalServices, setOriginalServices] = useState<PresetServiceWithBucket[]>([]);
   const [availableServices, setAvailableServices] = useState<IService[]>([]);
@@ -408,18 +408,12 @@ const UsageContractLinePresetServicesList: React.FC<UsageContractLinePresetServi
                         <label className="text-sm font-medium">
                           {t('services.usagePreset.ratePerUnitLabel', { defaultValue: 'Rate per unit:' })}
                         </label>
-                        <span className="text-muted-foreground">{symbol()}</span>
-                      <Input
-                        type="text"
-                        inputMode="decimal"
-                        value={service.custom_rate != null ? (service.custom_rate / 100).toFixed(2) : ''}
-                        onChange={(e) => {
-                          const dollars = parseFloat(e.target.value) || 0;
-                          const cents = Math.round(dollars * 100);
-                          handleRateChange(service.service_id, cents);
-                        }}
-                          className="w-24"
-                        />
+                      <CurrencyInput
+                        className="w-32"
+                        min={0}
+                        value={service.custom_rate != null ? service.custom_rate / 100 : undefined}
+                        onChange={(rate) => handleRateChange(service.service_id, Math.round((rate ?? 0) * 100))}
+                      />
                       </div>
                       <div className="flex items-center gap-2">
                         <label className="text-sm font-medium">

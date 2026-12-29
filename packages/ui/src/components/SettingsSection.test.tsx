@@ -7,8 +7,10 @@ import type { IUser } from '@alga-psa/types';
 import postcss, { type Rule } from 'postcss';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { CurrencyInput } from './CurrencyInput';
 import CustomSelect from './CustomSelect';
 import { Input } from './Input';
+import { NumericInput } from './NumericInput';
 import { usePageCrumb } from './RecordCrumb';
 import { SettingsPageFrame } from './SettingsPageFrame';
 import { SettingsFact, SettingsFacts, SettingsPart, SettingsRow, SettingsSection, SettingsSwitchField } from './SettingsSection';
@@ -74,6 +76,21 @@ describe('SettingsSection', () => {
   });
 });
 
+describe('the badges of a group', () => {
+  it('stand beside the title, outside the heading and the fold button', () => {
+    const { rerender } = render(<SettingsSection title="PBX API" badges={<span>Connected</span>}><input /></SettingsSection>);
+    const heading = screen.getByRole('heading', { name: 'PBX API' });
+    expect(heading.parentElement).toContainElement(screen.getByText('Connected'));
+    expect(heading.parentElement).toHaveClass('flex-wrap');
+    rerender(
+      <SettingsSection title="PBX API" badges={<span>Connected</span>} collapse={{ id: 'fold', collapsed: false, onToggle: vi.fn() }}>
+        <input />
+      </SettingsSection>,
+    );
+    expect(document.getElementById('fold')).not.toContainElement(screen.getByText('Connected'));
+  });
+});
+
 describe('SettingsRow', () => {
   it('stands its controls on the toolbar step and wraps', () => {
     render(<SettingsRow><input /><button>Add client</button></SettingsRow>);
@@ -120,7 +137,8 @@ describe('the width of a short control', () => {
       <>
         <SettingsSection title="Invitations">
           {dropdown('validity')}
-          <Input id="days" type="number" />
+          <NumericInput id="days" />
+          <CurrencyInput id="amount" currencyCode="USD" />
           <Input id="name" />
         </SettingsSection>
         {dropdown('outside')}
@@ -134,6 +152,7 @@ describe('the width of a short control', () => {
       'vertical-align': 'top',
     });
     expect(style('days')).toEqual({ 'max-width': 'var(--ui-short-control-width)' });
+    expect(style('amount')).toEqual({ 'max-width': 'var(--ui-short-control-width)' });
     expect(style('name')).toEqual({});
     expect(style('outside')).toEqual({});
   });

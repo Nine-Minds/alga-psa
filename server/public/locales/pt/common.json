@@ -142,6 +142,7 @@
     "printOptions": "Opções de impressão",
     "resetPrintOptions": "Redefinir opções de impressão",
     "share": "Compartilhar",
+    "moreActions": "Mais ações",
     "done": "Feito",
     "continue": "Continuar",
     "printSelected": "Imprimir selecionado ({{count}})",
@@ -175,13 +176,12 @@
     "showingOfTotal": "Mostrando {{shown}} de {{total}} — digite para refinar",
     "selected": "Selecionado",
     "selectedOption": "{{label}} selecionado",
-    "useCustomValue": "Usar \"{{value}}\"",
-    "addNew": "Adicionar novo"
+    "useCustomValue": "Usar \"{{value}}\""
   },
   "pickers": {
-    "addNewClient": "Adicionar novo cliente",
+    "addNewClient": "Novo cliente",
     "clientsSelectedCount": "{{count}} clientes",
-    "addNewContact": "Adicionar novo contato",
+    "addNewContact": "Novo contato",
     "loadingUsers": "Carregando usuários...",
     "errorLoadingUsers": "Erro ao carregar usuários",
     "searchUsers": "Pesquisar usuários...",
@@ -233,7 +233,7 @@
   "serviceTypeSelect": {
     "placeholder": "Selecione um tipo de serviço...",
     "newNamePlaceholder": "Nome do novo tipo de serviço...",
-    "addNew": "Adicionar novo tipo de serviço",
+    "addNew": "Novo tipo de serviço",
     "deleteTitle": "Excluir tipo de serviço",
     "deleteConfirm": "Tem certeza de que deseja excluir este tipo de serviço? Esta ação não pode ser desfeita.",
     "errors": {
@@ -821,7 +821,7 @@
     "delete": "Excluir",
     "deletePermanently": "Excluir permanentemente",
     "previewUnavailable": "Visualização indisponível",
-    "newDocument": "Novo documento",
+    "newDocument": "Adicionar documento",
     "uploadFile": "Carregar arquivo",
     "deleteTitle": "Excluir documento permanentemente",
     "deleteMessage": "Tem certeza de que deseja excluir permanentemente \"{{name}}\" do sistema?\\n\\nIsso removerá o arquivo completamente e ele não estará mais disponível em nenhum lugar. Esta ação não pode ser desfeita.",
@@ -1791,7 +1791,6 @@
       "returnLink": "Voltar ao AlgaPSA"
     },
     "descriptions": {
-      "emailLogs": "Revise a atividade de e-mail enviado e solucione problemas de entrega de notificações.",
       "accountManagement": "Gerencie seu plano, licenças, complementos e dados de pagamento."
     }
   },
@@ -2006,8 +2005,7 @@
     "skip": "Ignorar este item",
     "rename": "Importar com um nome diferente",
     "newNamePlaceholder": "Informe o novo nome",
-    "reorder": "Importar com uma ordem diferente",
-    "newOrderPlaceholder": "Informe a nova ordem"
+    "reorder": "Importar com uma ordem diferente"
   },
   "tags": {
     "editTitle": "Editar tag",
@@ -2073,6 +2071,7 @@
     },
     "actions": {
       "removeTag": "Remover tag {{tag}}",
+      "addTag": "Adicionar tag",
       "saving": "..."
     },
     "errors": {
@@ -2148,6 +2147,11 @@
     "empty": "Nenhuma categoria de notificação por e-mail disponível."
   },
   "listViews": {
+    "columnChooser": {
+      "title": "Colunas",
+      "moveUp": "Mover {{column}} para cima",
+      "moveDown": "Mover {{column}} para baixo"
+    },
     "defaultView": "Visualização padrão",
     "unsavedChanges": "Esta visualização tem alterações não salvas",
     "searchPlaceholder": "Pesquisar visualizações",
@@ -2675,7 +2679,10 @@
     "workflow": "Voltar para o fluxo de trabalho",
     "workflowEvents": "Voltar para eventos",
     "deadLetter": "Voltar para mensagens com falha",
-    "tasks": "Voltar para tarefas"
+    "tasks": "Voltar para tarefas",
+    "accountingIntegrations": "Voltar para integrações contábeis",
+    "telephonyProviders": "Voltar para provedores de telefonia",
+    "integrationProviders": "Voltar para Google e Microsoft"
   },
   "treeSelect": {
     "includeCategory": "Incluir categoria",

@@ -629,8 +629,7 @@
       "emptyValue": "-"
     },
     "filters": {
-      "minimumRetriesLabel": "Tentativas mínimas",
-      "minimumRetriesPlaceholder": "3"
+      "minimumRetriesLabel": "Tentativas mínimas"
     },
     "actions": {
       "refresh": "Atualizar",
@@ -694,11 +693,9 @@
   "designer": {
     "page": {
       "controlPanelTitle": "Painel de controle do fluxo de trabalho",
-      "controlPanelDescription": "Gerencie programações, execuções, eventos e o catálogo de eventos.",
       "designerTitle": "Designer de fluxo de trabalho",
       "designerDescription": "Crie e mantenha automações de fluxo de trabalho.",
-      "editorTitle": "Editor de fluxo de trabalho",
-      "editorDescription": "Escolha um fluxo de trabalho para editar ou crie um novo fluxo de trabalho."
+      "editorTitle": "Editor de fluxo de trabalho"
     },
     "controlPanel": {
       "tabs": {
@@ -709,17 +706,14 @@
         "deadLetter": "Carta morta"
       },
       "quota": {
-        "consumedLabel": "Consumido",
         "consumedUnit": "consumido",
         "loading": "Carregando...",
         "planLimit": "Limite {{limit}}",
-        "remainingLabel": "Restante",
         "remainingUnit": "restante",
         "resetsOn": "Reinicia {{date}}",
         "title": "Ações de fluxo de trabalho",
         "unavailable": "Indisponível",
         "unlimitedPlan": "Plano ilimitado",
-        "unlimitedRemaining": "Ilimitado",
         "unlimited": "Ilimitado"
       }
     },
@@ -1452,11 +1446,9 @@
       "selectValue": "Selecione um valor",
       "booleanTrue": "verdadeiro",
       "booleanFalse": "falso",
-      "numberPlaceholder": "Número",
       "textPlaceholder": "Valor",
       "removeValue": "Remover valor",
       "addValue": "Adicionar valor",
-      "builderUnavailable": "O construtor só consegue mostrar condições que sejam uma lista de verificações de campo unidas por \"and\" ou por \"or\", sem misturar.",
       "modes": {
         "builder": "Construtor",
         "expression": "Expressão"
@@ -1638,6 +1630,9 @@
     "dependencyHints": {
       "contact": {
         "client_id": "Escolha primeiro um cliente fixo para carregar as opções de contato."
+      },
+      "contact-group": {
+        "client_id": "Escolha primeiro um cliente fixo para carregar as opções de grupo de contatos."
       },
       "client-location": {
         "client_id": "Escolha primeiro um cliente fixo para carregar as opções de localização."
@@ -3173,9 +3168,7 @@
       "entityName": "agendar"
     },
     "heading": {
-      "reflectionLabel": "Cronogramas de fluxo de trabalho",
-      "title": "Horários",
-      "description": "Gerencie agendas de fluxo de trabalho reutilizáveis ​​e suas cargas salvas."
+      "reflectionLabel": "Cronogramas de fluxo de trabalho"
     },
     "actions": {
       "new": "Nova programação",
@@ -3539,7 +3532,6 @@
       "actions": {
         "eventCatalog": "Catálogo de eventos",
         "newWorkflow": "Novo fluxo de trabalho",
-        "createFirst": "Crie seu primeiro fluxo de trabalho",
         "retry": "Tentar novamente",
         "resetFilters": "Reiniciar"
       },

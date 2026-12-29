@@ -66,6 +66,7 @@ const translate = (_key: string, options?: Record<string, unknown>) => {
 };
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useOptionalI18n: () => undefined,
   useTranslation: () => ({ t: translate }),
 }));
 
@@ -204,9 +205,9 @@ const eligibleLines = [
   },
 ];
 
-/** Opens the Add usage dialog and fills client + service so the form is submittable. */
+/** Opens the new usage dialog and fills client + service so the form is submittable. */
 async function openAndFillAddDialog() {
-  fireEvent.click(await screen.findByRole('button', { name: /Add usage/i }));
+  fireEvent.click(await screen.findByRole('button', { name: /New usage record/i }));
   await screen.findByRole('dialog');
   fireEvent.click(screen.getByTestId('pick-client'));
   fireEvent.click(screen.getByTestId('option-service-select-svc-1'));
@@ -384,7 +385,7 @@ describe('UsageTracking contextual period reporting', () => {
     actionMocks.getUsagePeriodEntryContext.mockResolvedValue({measurement_mode: 'period_total', total});
     render(<UsageTracking initialServices={initialServices} initialClientId="client-1" initialServiceId="svc-1"
       initialContractLineId="line-a" initialConfigId="config-a" initialPeriodStart="2026-08-01" initialPeriodEnd="2026-09-01" returnToPreview />);
-    const input = await screen.findByRole('spinbutton', {name: 'Period count for Managed Seats'});
+    const input = await screen.findByRole('textbox', {name: 'Period count for Managed Seats'});
     expect((input as HTMLInputElement).value).toBe(total ? '10' : '');
     // For the null case the expected value is '' both before and after the
     // context load, so the assertion above cannot tell "loaded" from "still

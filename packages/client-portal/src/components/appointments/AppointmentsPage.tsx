@@ -4,7 +4,6 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useTranslation, useFormatters } from '@alga-psa/ui/lib/i18n/client';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Badge } from '@alga-psa/ui/components/Badge';
-import { Card, CardContent } from '@alga-psa/ui/components/Card';
 import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { RequestAppointmentModal } from './RequestAppointmentModal';
 import Spinner from '@alga-psa/ui/components/Spinner';
@@ -22,6 +21,7 @@ import { AppointmentsCalendar } from './AppointmentsCalendar';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import toast from 'react-hot-toast';
 import { handleError } from '@alga-psa/ui/lib/errorHandling';
+import { ListCard, ListCardBody, ListPage, ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
 import { getMyAppointmentRequests, cancelAppointmentRequest } from '@alga-psa/client-portal/actions';
 import { toBrowserDate } from './dateUtils';
 import type { AppointmentRequest, AppointmentStatus } from './types';
@@ -30,6 +30,7 @@ type FilterStatus = 'all' | AppointmentStatus;
 
 export default function AppointmentsPage() {
   const { t } = useTranslation('features/appointments');
+  const { t: tPortal } = useTranslation('client-portal');
   const { t: tCommon } = useTranslation('common');
   // A hardcoded 'en-US' ignored the client's country entirely, so a German
   // client still read US order and a 12-hour clock.
@@ -182,6 +183,7 @@ export default function AppointmentsPage() {
     {
       title: t('table.dateTime'),
       dataIndex: 'requested_date',
+      keep: 1,
       width: '20%',
       render: (value: unknown, record: AppointmentRequest) => {
         const dt = toBrowserDate(value, record.requested_time, record.requester_timezone);
@@ -209,12 +211,14 @@ export default function AppointmentsPage() {
     {
       title: t('table.status'),
       dataIndex: 'status',
+      keep: 2,
       width: '15%',
       render: (value: AppointmentRequest['status']) => getStatusBadge(value)
     },
     {
       title: t('table.technician'),
       dataIndex: 'preferred_assigned_user_name',
+      keep: 3,
       width: '20%',
       render: (value: string) => (
         <div className="text-sm">
@@ -225,6 +229,7 @@ export default function AppointmentsPage() {
     {
       title: t('table.actions'),
       dataIndex: 'appointment_request_id',
+      keep: 'always',
       width: '10%',
       render: (value: string, record: AppointmentRequest) => (
         <DropdownMenu>
@@ -286,121 +291,118 @@ export default function AppointmentsPage() {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex justify-end">
-        <Button
-          id="request-appointment-button"
-          variant="default"
-          onClick={() => setIsRequestModalOpen(true)}
-        >
-          {t('page.requestButton')}
-        </Button>
-      </div>
-
-      {/* Appointments with Filter Tabs + View Switcher */}
-      <Card>
-        <CardContent className="p-0">
-          <div className="flex items-center justify-between gap-4 border-b border-gray-200 px-6 pt-4">
-            {/* Filter Tabs */}
-            <div className="flex gap-2">
-              {(['all', 'pending', 'approved', 'declined'] as FilterStatus[]).map((status) => (
-                <button
-                  key={status}
-                  id={`filter-${status}-button`}
-                  onClick={() => setFilterStatus(status)}
-                  className={`
-                    px-4 py-2 text-sm font-medium border-b-2 transition-colors
-                    ${filterStatus === status
-                      ? 'border-[rgb(var(--color-primary-500))] text-[rgb(var(--color-primary-600))]'
-                      : 'border-transparent text-gray-600 hover:text-gray-900 hover:border-gray-300'
-                    }
-                  `}
-                >
-                  {t(`filters.${status}`)}
-                  {status !== 'all' && (
-                    <span className="ml-2 px-2 py-0.5 rounded-full bg-gray-100 text-xs">
-                      {appointments.filter(apt => apt.status === status).length}
-                    </span>
-                  )}
-                </button>
-              ))}
-            </div>
-
-            {/* View Switcher */}
-            <div className="pb-2">
-              <ViewSwitcher
-                aria-label={t('views.label', 'Switch view')}
-                currentView={viewMode}
-                onChange={setViewMode}
-                options={[
-                  {
-                    value: 'list',
-                    label: t('views.list', 'List'),
-                    icon: List,
-                    id: 'appointments-view-list',
-                  },
-                  {
-                    value: 'calendar',
-                    label: t('views.calendar', 'Calendar'),
-                    icon: LayoutGrid,
-                    id: 'appointments-view-calendar',
-                  },
-                ]}
-              />
-            </div>
-          </div>
-
-          {/* Content */}
-          {viewMode === 'calendar' ? (
-            <AppointmentsCalendar
-              appointments={filteredAppointments}
-              onSelect={(apt) => {
-                const full = appointments.find(
-                  (a) => a.appointment_request_id === apt.appointment_request_id,
-                );
-                if (full) setSelectedAppointment(full);
-              }}
-              onCreateOnDate={(date) => {
-                setRequestInitialDate(date);
-                setIsRequestModalOpen(true);
-              }}
+    <ListPage edge="shell">
+      <ListPageHeading
+        title={tPortal('nav.appointments', { defaultValue: 'Appointments' })}
+        actions={
+          <>
+            <ViewSwitcher
+              aria-label={t('views.label', 'Switch view')}
+              currentView={viewMode}
+              onChange={setViewMode}
+              options={[
+                {
+                  value: 'list',
+                  label: t('views.list', 'List'),
+                  icon: List,
+                  id: 'appointments-view-list',
+                },
+                {
+                  value: 'calendar',
+                  label: t('views.calendar', 'Calendar'),
+                  icon: LayoutGrid,
+                  id: 'appointments-view-calendar',
+                },
+              ]}
             />
-          ) : (
-            <div className="p-6">
-              {filteredAppointments.length === 0 ? (
-                <div className="text-center py-12">
-                  <Calendar className="h-12 w-12 text-gray-400 mx-auto mb-4" />
-                  <h3 className="text-lg font-medium text-gray-900 mb-2">
-                    {t('page.noAppointments')}
-                  </h3>
-                  <p className="text-sm text-gray-600 mb-4">
-                    {t('page.noAppointmentsDescription')}
-                  </p>
-                  <Button
-                    id="request-first-appointment-button"
-                    variant="default"
-                    onClick={() => setIsRequestModalOpen(true)}
-                  >
-                    {t('page.requestButton')}
-                  </Button>
-                </div>
-              ) : (
-                <DataTable
-                  id="appointments-table"
-                  data={filteredAppointments}
-                  columns={columns}
-                  pagination={true}
-                  currentPage={currentPage}
-                  onPageChange={setCurrentPage}
-                  pageSize={pageSize}
-                  onItemsPerPageChange={setPageSize}
-                  rowClassName={() => ""}
-                />
-              )}
-            </div>
-          )}
-        </CardContent>
-      </Card>
+            <Button
+              id="request-appointment-button"
+              variant="default"
+              onClick={() => setIsRequestModalOpen(true)}
+            >
+              {t('page.requestButton')}
+            </Button>
+          </>
+        }
+      />
+      <ListCard>
+        <div className="border-b border-gray-200 px-list-x pt-list-y">
+          {/* Filter Tabs */}
+          <div className="flex gap-toolbar">
+            {(['all', 'pending', 'approved', 'declined'] as FilterStatus[]).map((status) => (
+              <button
+                key={status}
+                id={`filter-${status}-button`}
+                onClick={() => setFilterStatus(status)}
+                className={`
+                  px-4 py-2 text-sm font-medium border-b-2 transition-colors
+                  ${filterStatus === status
+                    ? 'border-[rgb(var(--color-primary-500))] text-[rgb(var(--color-primary-600))]'
+                    : 'border-transparent text-gray-600 hover:text-gray-900 hover:border-gray-300'
+                  }
+                `}
+              >
+                {t(`filters.${status}`)}
+                {status !== 'all' && (
+                  <span className="ms-label px-2 py-0.5 rounded-full bg-gray-100 text-xs">
+                    {appointments.filter(apt => apt.status === status).length}
+                  </span>
+                )}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Content */}
+        {viewMode === 'calendar' ? (
+          <AppointmentsCalendar
+            appointments={filteredAppointments}
+            onSelect={(apt) => {
+              const full = appointments.find(
+                (a) => a.appointment_request_id === apt.appointment_request_id,
+              );
+              if (full) setSelectedAppointment(full);
+            }}
+            onCreateOnDate={(date) => {
+              setRequestInitialDate(date);
+              setIsRequestModalOpen(true);
+            }}
+          />
+        ) : (
+          <ListCardBody className="pt-list-y">
+            {filteredAppointments.length === 0 ? (
+              <div className="p-card text-center">
+                <Calendar className="h-12 w-12 text-gray-400 mx-auto mb-block" />
+                <h3 className="text-lg font-medium text-gray-900 mb-head">
+                  {t('page.noAppointments')}
+                </h3>
+                <p className="text-sm text-gray-600 mb-block">
+                  {t('page.noAppointmentsDescription')}
+                </p>
+                <Button
+                  id="request-first-appointment-button"
+                  variant="default"
+                  onClick={() => setIsRequestModalOpen(true)}
+                >
+                  {t('page.requestButton')}
+                </Button>
+              </div>
+            ) : (
+              <DataTable
+                id="appointments-table"
+                data={filteredAppointments}
+                columns={columns}
+                pagination={true}
+                currentPage={currentPage}
+                onPageChange={setCurrentPage}
+                pageSize={pageSize}
+                onItemsPerPageChange={setPageSize}
+                rowClassName={() => ""}
+              />
+            )}
+          </ListCardBody>
+        )}
+      </ListCard>
 
       {/* Request Appointment Modal */}
       <RequestAppointmentModal
@@ -633,6 +635,6 @@ export default function AppointmentsPage() {
         confirmLabel={t('cancel.confirm')}
         cancelLabel={tCommon('common.cancel')}
       />
-    </div>
+    </ListPage>
   );
 }

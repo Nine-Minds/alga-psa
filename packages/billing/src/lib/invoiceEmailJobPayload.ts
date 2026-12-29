@@ -11,6 +11,15 @@ import type { InvoiceCopyOverrides } from '@alga-psa/shared/billingClients/invoi
  * imported (and tested) without pulling in the billing action layer.
  */
 export type InvoiceEmailDeliveryMode = 'automatic' | 'local' | 'delegated' | 'nonpayment';
+export type InvoiceEmailCommunicationKind = 'original' | 'revision' | 'reminder' | 'receipt';
+
+export function isInvoicePaidReceipt(
+  status: string | null | undefined,
+  kind?: InvoiceEmailCommunicationKind,
+  enforceCollectionSuppression = false,
+): boolean {
+  return status?.toLowerCase() === 'paid' && !(kind === 'reminder' && enforceCollectionSuppression);
+}
 
 /** What the sender changed about the copies, per invoice id. */
 export type InvoiceCopyOptions = Record<string, InvoiceCopyOverrides>;
@@ -21,6 +30,7 @@ export type InvoiceEmailJobPayload = {
   user_id: string;
   senderId?: string;
   deliveryMode?: InvoiceEmailDeliveryMode;
+  communicationKind?: InvoiceEmailCommunicationKind;
   isResend?: boolean;
   copyOverrides?: InvoiceCopyOptions;
   /** False: only the main recipient gets the email. Absent means the client's copy recipients get it too. */
@@ -39,13 +49,14 @@ export function buildInvoiceEmailJobPayload(options: {
   invoiceIds: string[];
   senderId?: string;
   deliveryMode?: InvoiceEmailDeliveryMode;
+  communicationKind?: InvoiceEmailCommunicationKind;
   isResend?: boolean;
   copyOverrides?: InvoiceCopyOptions;
   includeCopies?: boolean;
   /** Human-readable invoice label used in step names; defaults to the invoice id. */
   labelFor?: (invoiceId: string) => string;
 }): InvoiceEmailJobPayload {
-  const { tenant, userId, invoiceIds, senderId, deliveryMode, isResend, copyOverrides, includeCopies, labelFor } = options;
+  const { tenant, userId, invoiceIds, senderId, deliveryMode, communicationKind, isResend, copyOverrides, includeCopies, labelFor } = options;
   const steps: InvoiceEmailJobPayload['steps'] = invoiceIds.flatMap((invoiceId) => {
     const label = labelFor ? labelFor(invoiceId) : `Invoice ${invoiceId}`;
     return [
@@ -68,6 +79,7 @@ export function buildInvoiceEmailJobPayload(options: {
     user_id: userId,
     ...(senderId ? { senderId } : {}),
     ...(deliveryMode ? { deliveryMode } : {}),
+    ...(communicationKind ? { communicationKind } : {}),
     ...(isResend ? { isResend: true } : {}),
     ...(copyOverrides && Object.keys(copyOverrides).length > 0 ? { copyOverrides } : {}),
     ...(includeCopies === false ? { includeCopies: false } : {}),

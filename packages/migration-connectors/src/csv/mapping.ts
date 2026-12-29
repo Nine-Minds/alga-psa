@@ -284,7 +284,7 @@ function normalizeHeader(header: string): string {
  * `first_name`, and `first-name` all resolve to the same target.
  */
 export async function inferSpreadsheetMapping(path: string, entityType: AmpEntityType): Promise<Record<string, string>> {
-  const { headers, rows } = await streamSpreadsheet(path);
+  const { headers, rows } = await streamSpreadsheet(path, {}, 'spreadsheet');
   // Validate row widths without retaining the source rows.
   for await (const _row of rows) { /* parser checks each row */ }
   return inferSpreadsheetMappingFromHeaders(headers, entityType);

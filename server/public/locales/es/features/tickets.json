@@ -186,7 +186,7 @@
     }
   },
   "createNew": "Crear nuevo ticket",
-  "createButton": "Crear ticket de soporte",
+  "createButton": "Nuevo ticket de soporte",
   "viewAll": "Ver todos los tickets",
   "myTickets": "Mis tickets",
   "resetFilters": "Reiniciar",
@@ -194,6 +194,9 @@
     "allStatuses": "Todos los estados",
     "allClients": "Todos los clientes",
     "unknownClient": "Cliente desconocido",
+    "unknownContactGroup": "Grupo desconocido",
+    "allTickets": "Todos los tickets",
+    "sharedWithMyGroups": "Compartidos con mis grupos",
     "allOpen": "Todos los tickets abiertos",
     "allClosed": "Todos los tickets cerrados",
     "allPriorities": "Todas las prioridades",
@@ -298,6 +301,7 @@
     "requester": "Solicitante",
     "client": "Empresa",
     "contact": "Contacto",
+    "contactGroup": "Grupo de contactos",
     "dueDate": "Fecha de vencimiento",
     "resolution": "Resolución",
     "timeSpent": "Tiempo invertido",
@@ -339,6 +343,7 @@
     "tags": "Etiquetas",
     "sla": "SLA",
     "updated": "Actualizado",
+    "sharedWith": "Compartido con",
     "updatedAtBy": "Actualizado {{time}} por {{name}}",
     "byName": "por {{name}}",
     "openInNewTab": "Abrir en nueva pestaña",
@@ -383,8 +388,8 @@
     "rowActions": "Acciones",
     "openMenu": "Abrir menú",
     "moreActions": "Más acciones",
-    "createTemplate": "Crear plantilla desde el ticket",
-    "createWorkflowFromTicket": "Crear flujo de trabajo desde el ticket",
+    "createTemplate": "Nueva plantilla desde el ticket",
+    "createWorkflowFromTicket": "Nuevo flujo de trabajo desde el ticket",
     "printWorkTag": "Imprimir etiqueta de trabajo",
     "retry": "Reintentar",
     "duplicateMultiple": "Duplicar varias veces…",
@@ -466,6 +471,8 @@
     "updateContactFailed": "Error al actualizar el contacto",
     "updateClientFailed": "Error al actualizar el cliente",
     "updateLocationFailed": "Error al actualizar la ubicación",
+    "contactGroupUpdated": "Grupo de contactos actualizado",
+    "updateContactGroupFailed": "No se pudo actualizar el grupo de contactos",
     "deleteCommentFailed": "Error al eliminar el comentario",
     "pastedImagesDeleted_one": "Se eliminó {{count}} imagen pegada.",
     "pastedImagesDeleted_other": "Se eliminaron {{count}} imágenes pegadas.",
@@ -675,7 +682,7 @@
   },
   "dashboard": {
     "title": "Panel de tickets",
-    "addTicket": "Agregar ticket",
+    "addTicket": "Nuevo ticket",
     "shareTooltip": "Imprimir, importar y exportar",
     "exportCsv": "Exportar CSV",
     "bundledToggle": "Agrupado",
@@ -1202,7 +1209,7 @@
     },
     "attachments": {
       "heading": "Archivos adjuntos",
-      "add": "Añadir archivos",
+      "add": "Agregar archivos",
       "remove": "Quitar {{name}}"
     },
     "watchers": {
@@ -1361,6 +1368,7 @@
     "changeContactTitle": "¿Cambiar el contacto del ticket?",
     "removeContactTitle": "¿Quitar el contacto del ticket?",
     "changeContactPrompt": "El contacto, el asignado y los observadores recibirán aviso de este cambio, salvo que desactive sus notificaciones.",
+    "changeContactPromptWithGroup": "El contacto, el grupo de contactos, el asignado y los observadores recibirán aviso de este cambio, salvo que desactive sus notificaciones.",
     "changeContact": "Cambiar contacto",
     "removeContact": "Quitar contacto"
   },
@@ -1428,6 +1436,7 @@
       "allBoards": "Todos los foros",
       "filterByBoard": "Filtrar por tablero",
       "addCategory": "Agregar categoría",
+      "newCategory": "Nueva categoría",
       "importStandardCategories": "Importar desde categorías estándar",
       "copyToBoard": "Copiar categorías a otro tablero",
       "copyTitle": "Copiar categorías a otro tablero",
@@ -1441,7 +1450,6 @@
       "enterCategoryName": "Ingresar nombre de categoría",
       "selectBoard": "Seleccione un tablero",
       "displayOrder": "Orden de visualización",
-      "enterDisplayOrder": "Ingresar orden de visualización",
       "displayOrderHelp": "Controla el orden en que aparecen las categorías en los menús desplegables en toda la plataforma. Los números más bajos aparecen primero.",
       "boardChangeWarning": "Cambiar el tablero para esta categoría principal también actualizará todas sus subcategorías al mismo tablero.",
       "importTitle": "Importar categorías estándar",
@@ -1719,7 +1727,7 @@
     "placeholder": "Seleccione categorías...",
     "searchPlaceholder": "Buscar categorías...",
     "noCategory": "Sin categoría",
-    "addNew": "Agregar nueva categoría",
+    "addNew": "Nueva categoría",
     "itilBadge": "ITIL",
     "categoriesCount_one": "{{count}} categoría",
     "categoriesCount_other": "{{count}} categorías",
@@ -1837,6 +1845,7 @@
       "ticketResourceNotFound": "Recurso del ticket no encontrado. Actualice la página e inténtelo de nuevo.",
       "agentAlreadyAssigned": "Este usuario ya está asignado como agente adicional.",
       "teamNotFound": "Equipo no encontrado. Es posible que se haya eliminado. Actualice la página e inténtelo de nuevo.",
+      "contactGroupUnavailable": "Este grupo de contactos no está disponible para el cliente del ticket. Elija otro grupo.",
       "teamLeadNotFound": "El equipo seleccionado no tiene responsable. Elija otro equipo o asigne un responsable primero.",
       "commentNotFound": "Comentario no encontrado. Es posible que se haya eliminado. Actualice la página e inténtelo de nuevo.",
       "boardNotFound": "Tablero no encontrado. Es posible que se haya eliminado. Actualice la página e inténtelo de nuevo.",
@@ -2175,7 +2184,7 @@
   },
   "checklist": {
     "addFailed": "Error al agregar el elemento de la lista de verificación",
-    "addItem": "Agregar",
+    "addItem": "Agregar elemento",
     "addItemPlaceholder": "Agregar un elemento a la lista de verificación",
     "applyTemplate": "Aplicar plantilla",
     "applyTemplateFailed": "Error al aplicar la plantilla de lista de verificación",
@@ -2407,7 +2416,7 @@
       "documents": "Documentos",
       "addOrManageDocuments": "Agregar o gestionar documentos",
       "clientVisible": "Visible para el cliente",
-      "addDocument": "Agregar un documento",
+      "addDocument": "Agregar documento",
       "timeLoggedPerDay": "Tiempo registrado por día: {{details}}",
       "team": "Equipo",
       "billable": "Facturable",
@@ -2461,6 +2470,7 @@
         "client": "cliente",
         "contact_name": "contacto",
         "contact": "contacto",
+        "contact_group": "grupo de contactos",
         "due_date": "fecha de vencimiento",
         "response_state": "estado de respuesta",
         "closed_at": "fecha de cierre",
@@ -2838,6 +2848,7 @@
         "clients": "Clientes"
       },
       "new": "Nuevo ticket recurrente",
+      "add": "Agregar ticket recurrente",
       "hasFailure": "La última ejecución falló. Ábrala para ver el motivo.",
       "title": "Tickets recurrentes",
       "empty": "Aún no hay tickets recurrentes aquí.",
@@ -3047,7 +3058,7 @@
     "list": {
       "title": "Plantillas de tickets",
       "new": "Nueva plantilla",
-      "empty": "Aún no hay plantillas de tickets. Abra un ticket y elija \"Crear plantilla desde el ticket\", o cree una desde cero.",
+      "empty": "Aún no hay plantillas de tickets. Abra un ticket y elija \"Nueva plantilla desde el ticket\", o cree una desde cero.",
       "showInactive": "Mostrar inactivas",
       "deleted": "Plantilla eliminada",
       "deleteTitle": "Eliminar plantilla",
@@ -3106,14 +3117,14 @@
       "moveUp": "Subir",
       "moveDown": "Bajar",
       "remove": "Quitar elemento",
-      "add": "Añadir elemento"
+      "add": "Agregar elemento"
     },
     "customFields": {
       "empty": "Sin valores de campos personalizados.",
       "name": "Nombre del campo",
       "value": "Valor",
       "remove": "Quitar campo",
-      "add": "Añadir campo"
+      "add": "Agregar campo"
     },
     "editor": {
       "newTitle": "Nueva plantilla de ticket",
@@ -3336,7 +3347,7 @@
     "replace": "Sustituir",
     "contactsLabel": "Contactos",
     "contactsPlaceholder": "Seleccionar contactos…",
-    "addBlankRow": "Añadir copia sin contacto",
+    "addBlankRow": "Agregar copia sin contacto",
     "count": "{{count}} de {{max}}",
     "capReached": "Máximo de {{max}} copias por lote.",
     "columns": {
@@ -3441,6 +3452,7 @@
       "subcategory": "subcategoría",
       "client": "cliente",
       "contact": "contacto",
+      "contactGroup": "grupo de contactos",
       "dueDate": "fecha de vencimiento",
       "responseState": "estado de respuesta",
       "closedAt": "fecha de cierre",
@@ -3495,7 +3507,16 @@
       "externalLinkAdded": "{{actor}} vinculó {{reference}}",
       "externalLinkUpdated": "{{actor}} actualizó el vínculo de {{reference}}",
       "externalLinkRemoved": "{{actor}} desvinculó {{reference}}",
-      "fallback": "{{actor}} • {{eventType}}"
+      "fallback": "{{actor}} • {{eventType}}",
+      "contactGroupNotified_one": "Grupo de contactos {{group}} notificado: {{count}} miembro",
+      "contactGroupNotified_few": "Grupo de contactos {{group}} notificado: {{count}} miembros",
+      "contactGroupNotified_many": "Grupo de contactos {{group}} notificado: {{count}} miembros",
+      "contactGroupNotified_other": "Grupo de contactos {{group}} notificado: {{count}} miembros",
+      "contactGroupNotifiedPartly_one": "Grupo de contactos {{group}} notificado: {{notified}} de {{count}} miembro",
+      "contactGroupNotifiedPartly_few": "Grupo de contactos {{group}} notificado: {{notified}} de {{count}} miembros",
+      "contactGroupNotifiedPartly_many": "Grupo de contactos {{group}} notificado: {{notified}} de {{count}} miembros",
+      "contactGroupNotifiedPartly_other": "Grupo de contactos {{group}} notificado: {{notified}} de {{count}} miembros",
+      "contactGroupNotifiedNobody": "No se notificó a nadie del grupo de contactos {{group}}: ningún miembro activo tiene una dirección de correo electrónico"
     },
     "comment": {
       "added": "Comentario agregado",
@@ -3530,7 +3551,8 @@
         "duplicatedFrom": "Duplicado de",
         "duplicatedTo": "Duplicado como",
         "bundleReopened": "Agrupación reabierta",
-        "bundleStatusPropagated": "Estado de la agrupación propagado"
+        "bundleStatusPropagated": "Estado de la agrupación propagado",
+        "contactGroupNotified": "Grupo de contactos notificado"
       },
       "sources": {
         "all": "Todos los orígenes",
@@ -3611,7 +3633,7 @@
   },
   "fixedFeeServices": {
     "title": "Servicios",
-    "add": "Añadir servicio",
+    "add": "Agregar servicio",
     "service": "Servicio",
     "selectService": "Buscar servicios",
     "currency": "Moneda",
@@ -3677,6 +3699,19 @@
       "codeEmailBody": "Su código para descargar el archivo adjunto es {{code}}. Vence en diez minutos. Si no lo solicitó, ignore este correo electrónico."
     }
   },
+  "contactGroup": {
+    "none": "Ninguno",
+    "sharedWithGroup": "Compartido con {{group}}",
+    "optionWithCount_one": "{{name}} ({{count}} miembro)",
+    "optionWithCount_few": "{{name}} ({{count}} miembros)",
+    "optionWithCount_many": "{{name}} ({{count}} miembros)",
+    "optionWithCount_other": "{{name}} ({{count}} miembros)",
+    "nobodyNotified": "No se notificará a nadie",
+    "portalBlocked_one": "{{count}} miembro no puede abrir este ticket en el portal",
+    "portalBlocked_few": "{{count}} miembros no pueden abrir este ticket en el portal",
+    "portalBlocked_many": "{{count}} miembros no pueden abrir este ticket en el portal",
+    "portalBlocked_other": "{{count}} miembros no pueden abrir este ticket en el portal"
+  },
   "assetTypes": {
     "workstation": "Estación de trabajo",
     "server": "Servidor",
@@ -3684,5 +3719,45 @@
     "mobileDevice": "Dispositivo móvil",
     "printer": "Impresora",
     "unknown": "Otro"
+  },
+  "navigator": {
+    "unread_one": "{{count}} sin leer",
+    "unread_other": "{{count}} sin leer",
+    "draft": "Borrador",
+    "done": "Finalizada",
+    "follow": "Seguir",
+    "unfollow": "Dejar de seguir",
+    "markDone": "Marcar como finalizada",
+    "reopen": "Reabrir",
+    "attentionFailed": "No se pudo actualizar la conversación. Inténtalo de nuevo.",
+    "openEmailWarning_one": "{{count}} conversación por correo sigue abierta en este ticket.",
+    "openEmailWarning_other": "{{count}} conversaciones por correo siguen abiertas en este ticket.",
+    "unread_many": "{{count}} sin leer",
+    "openEmailWarning_many": "{{count}} conversaciones por correo siguen abiertas en este ticket.",
+    "label": "Conversaciones",
+    "ticket": "Ticket",
+    "newConversation": "Nueva conversación",
+    "name": "Nombre",
+    "audience": "Audiencia",
+    "privateAudience": "Su organización",
+    "sharedAudience": "Su organización y el equipo de TI del cliente",
+    "kind": {
+      "internal": "Interna",
+      "email": "Correo electrónico",
+      "other": "Otro tipo"
+    },
+    "create": "Crear",
+    "creating": "Creando…",
+    "invalidName": "Introduce un nombre de 1 a {{max}} caracteres.",
+    "createFailed": "No se pudo crear la conversación. Inténtalo de nuevo.",
+    "loading": "Cargando conversaciones…",
+    "listFailed": "No se pudieron cargar las conversaciones.",
+    "retry": "Reintentar",
+    "audiencesFailed": "No se pudieron cargar las audiencias disponibles.",
+    "loadingMessages": "Cargando mensajes…",
+    "noMessages": "Todavía no hay mensajes.",
+    "readFailed": "Esta conversación no está disponible.",
+    "choice": "{{name}} · {{kind}} · {{audience}}",
+    "metadata": "{{kind}} · {{audience}}"
   }
 }

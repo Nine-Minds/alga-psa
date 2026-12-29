@@ -629,8 +629,7 @@
       "emptyValue": "—"
     },
     "filters": {
-      "minimumRetriesLabel": "Minsta antal omförsök",
-      "minimumRetriesPlaceholder": "3"
+      "minimumRetriesLabel": "Minsta antal omförsök"
     },
     "actions": {
       "refresh": "Uppdatera",
@@ -694,11 +693,9 @@
   "designer": {
     "page": {
       "controlPanelTitle": "Kontrollpanel för arbetsflöden",
-      "controlPanelDescription": "Hantera scheman, körningar, händelser och händelsekatalogen.",
       "designerTitle": "Arbetsflödesdesigner",
       "designerDescription": "Skapa och underhåll automatiserade arbetsflöden.",
-      "editorTitle": "Arbetsflödesredigerare",
-      "editorDescription": "Välj ett arbetsflöde att redigera eller skapa ett nytt."
+      "editorTitle": "Arbetsflödesredigerare"
     },
     "controlPanel": {
       "tabs": {
@@ -709,17 +706,14 @@
         "deadLetter": "Felkö"
       },
       "quota": {
-        "consumedLabel": "Förbrukat",
         "consumedUnit": "förbrukade",
         "loading": "Läser in…",
         "planLimit": "Gräns: {{limit}}",
-        "remainingLabel": "Återstående",
         "remainingUnit": "återstående",
         "resetsOn": "Återställs {{date}}",
         "title": "Arbetsflödesåtgärder",
         "unavailable": "Inte tillgängligt",
         "unlimitedPlan": "Obegränsat abonnemang",
-        "unlimitedRemaining": "Obegränsat",
         "unlimited": "Obegränsat"
       }
     },
@@ -1452,11 +1446,9 @@
       "selectValue": "Välj ett värde",
       "booleanTrue": "sant",
       "booleanFalse": "falskt",
-      "numberPlaceholder": "Tal",
       "textPlaceholder": "Värde",
       "removeValue": "Ta bort värde",
       "addValue": "Lägg till värde",
-      "builderUnavailable": "Byggaren kan bara visa villkor som är en lista med fältkontroller som sammanfogas helt med \"and\" eller helt med \"or\".",
       "modes": {
         "builder": "Byggare",
         "expression": "Uttryck"
@@ -1638,6 +1630,9 @@
     "dependencyHints": {
       "contact": {
         "client_id": "Välj först en fast kund för att läsa in kontaktalternativ."
+      },
+      "contact-group": {
+        "client_id": "Välj först en fast kund för att läsa in kontaktgruppsalternativ."
       },
       "client-location": {
         "client_id": "Välj först en fast kund för att läsa in platsalternativ."
@@ -3173,9 +3168,7 @@
       "entityName": "schema"
     },
     "heading": {
-      "reflectionLabel": "Arbetsflödesscheman",
-      "title": "Scheman",
-      "description": "Hantera återanvändbara arbetsflödesscheman och deras sparade nyttolaster."
+      "reflectionLabel": "Arbetsflödesscheman"
     },
     "actions": {
       "new": "Nytt schema",
@@ -3539,7 +3532,6 @@
       "actions": {
         "eventCatalog": "Händelsekatalog",
         "newWorkflow": "Nytt arbetsflöde",
-        "createFirst": "Skapa ditt första arbetsflöde",
         "retry": "Försök igen",
         "resetFilters": "Återställ"
       },

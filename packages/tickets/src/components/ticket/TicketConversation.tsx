@@ -49,6 +49,7 @@ import type { ITicketExternalLinkView } from '../../actions/externalLinks/extern
 import CustomTabs from '@alga-psa/ui/components/CustomTabs';
 import styles from './TicketDetails.module.css';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { DateTimePicker } from '@alga-psa/ui/components/DateTimePicker';
 import { dateToWallTimeString, getUserTimeZone, zonedWallTimeToUtc } from '@alga-psa/core';
 import { useDialogSubmitShortcut, usePageCreateShortcut } from '@alga-psa/ui/keyboard-shortcuts';
@@ -455,6 +456,11 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
     setEditorPlacement(placement);
     setShowEditor(true);
   };
+  const submitBlocked = composeUploadSession.isUploading
+    || !scheduleIsValid
+    || audienceMissing
+    || timeLog.blocksSubmit
+    || (showEmailRecipients && !isInternalToggle && emailRecipients.hasErrors);
   const handleSubmitComment = async () => {
     if (composeUploadSession.isUploading || isSubmittingFromParent || submitInFlightRef.current) return;
     // Fail closed: a co-managed comment with no audience is never sent.
@@ -1136,20 +1142,23 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
           />
         </Suspense>
         <div className="flex justify-end space-x-2 mt-1">
-          <Button
-            id={`${compId}-add-comment-btn`}
-            onClick={handleSubmitComment}
-            disabled={
-              isSubmitting
-              || composeUploadSession.isUploading
-              || !scheduleIsValid
-              || audienceMissing
-              || timeLog.blocksSubmit
-              || (showEmailRecipients && !isInternalToggle && emailRecipients.hasErrors)
-            }
-          >
-            {isSubmitting ? tCore('common.loading', 'Loading...') : isScheduleToggle ? t('conversation.schedule', 'Schedule') : t('conversation.addComment', 'Add comment')}
-          </Button>
+          {isScheduleToggle ? (
+            <Button
+              id={`${compId}-add-comment-btn`}
+              onClick={handleSubmitComment}
+              disabled={isSubmitting || submitBlocked}
+            >
+              {isSubmitting ? tCore('common.loading', 'Loading...') : t('conversation.schedule', 'Schedule')}
+            </Button>
+          ) : (
+            <CreateButton
+              id={`${compId}-add-comment-btn`}
+              onClick={handleSubmitComment}
+              disabled={submitBlocked}
+              busy={isSubmitting}
+              label={t('conversation.addComment', 'Add comment')}
+            />
+          )}
           <Button
             id={`${compId}-cancel-comment-btn`}
             onClick={handleCancelComment}
@@ -1169,12 +1178,11 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
         <div ref={headerAnchorRef} className="flex justify-between items-center mb-4">
           <h2 className="text-xl font-bold">{t('conversation.comments', 'Comments')}</h2>
           {!showEditor && !readOnly && (
-            <Button
+            <CreateButton
               id={`${compId}-show-comment-editor-btn`}
               onClick={() => handleAddCommentClick('top')}
-            >
-              {t('conversation.addComment', 'Add comment')}
-            </Button>
+              label={t('conversation.addComment', 'Add comment')}
+            />
           )}
         </div>
         <StickyComposerDock

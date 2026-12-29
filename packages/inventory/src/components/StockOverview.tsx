@@ -8,7 +8,8 @@ import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { BulkActionBar } from '@alga-psa/ui/components/BulkActionBar';
 import { LabelPrintDialog } from '@alga-psa/ui/components/labels/LabelPrintDialog';
 import { useRangeSelection } from '@alga-psa/ui/hooks';
-import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
@@ -16,7 +17,15 @@ import { Badge } from '@alga-psa/ui/components/Badge';
 import { EmptyState } from '@alga-psa/ui/components/EmptyState';
 import { SearchableSelect } from '@alga-psa/ui/components/SearchableSelect';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
-import { PageHeader } from '@alga-psa/ui/components/PageHeader';
+import {
+  ListCard,
+  ListCardBody,
+  ListPage,
+  ListPageActions,
+  ListPageHeading,
+  ListToolbarRow,
+  ListToolbarSurface,
+} from '@alga-psa/ui/components/ListToolbar';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { usePageCreateShortcut, useDialogSubmitShortcut } from '@alga-psa/ui/keyboard-shortcuts';
 import {
@@ -121,6 +130,7 @@ export function StockOverview({
   const [locations, setLocations] = useState<IStockLocation[]>([]);
 
   const [search, setSearch] = useState('');
+  const [importOpen, setImportOpen] = useState(false);
   const [lowOnly, setLowOnly] = useState(attentionFilter);
 
   const [receiveOpen, setReceiveOpen] = useState(false);
@@ -451,12 +461,13 @@ export function StockOverview({
         );
       },
     },
-    { title: t('stock.columns.sku', 'SKU'), dataIndex: 'sku', render: (v: any) => v || t('common.emptyValue', '—') },
+    { title: t('stock.columns.sku', 'SKU'), dataIndex: 'sku', keep: 3, render: (v: any) => v || t('common.emptyValue', '—') },
     {
       // Lead with Available — the sellable number every judgment (status pill,
       // filter, reorder) is computed from. Physical on-hand lives in the levels dialog.
       title: t('stock.columns.available', 'Available'),
       dataIndex: 'available',
+      keep: 1,
       headerClassName: NUM_HEADER,
       cellClassName: `${NUM_CELL} font-semibold text-gray-900`,
       render: (v: any) => Number(v ?? 0).toLocaleString(),
@@ -464,6 +475,7 @@ export function StockOverview({
     {
       title: t('common.status', 'Status'),
       dataIndex: 'any_out',
+      keep: 2,
       sortable: false,
       render: (_: any, rec: InventoryProduct) => {
         const s = stockStatus(rec);
@@ -478,6 +490,7 @@ export function StockOverview({
     {
       title: t('common.actions', 'Actions'),
       dataIndex: 'service_id',
+      keep: 'always',
       headerClassName: 'text-right',
       render: (_: any, rec: InventoryProduct) => (
         <div className="flex justify-end gap-2">
@@ -513,10 +526,11 @@ export function StockOverview({
   // granular allocation detail, not a peer column here.
   const levelColumns: ColumnDefinition<StockLevelRow>[] = [
     { title: t('stock.columns.location', 'Location'), dataIndex: 'location_name', render: (v: any) => v || t('common.emptyValue', '—') },
-    { title: t('stock.columns.onHand', 'On hand'), dataIndex: 'quantity_on_hand', headerClassName: NUM_HEADER, cellClassName: NUM_CELL },
+    { title: t('stock.columns.onHand', 'On hand'), dataIndex: 'quantity_on_hand', keep: 2, headerClassName: NUM_HEADER, cellClassName: NUM_CELL },
     {
       title: t('stock.columns.available', 'Available'),
       dataIndex: 'available',
+      keep: 1,
       headerClassName: NUM_HEADER,
       cellClassName: `${NUM_CELL} font-semibold text-gray-900`,
     },
@@ -526,10 +540,10 @@ export function StockOverview({
   const lowCount = products.filter((p) => stockStatus(p) === 'low').length;
 
   return (
-    <div className="p-6 space-y-4" id="stock-overview-page">
-      <PageHeader
+    <ListPage edge="shell" id="stock-overview-page">
+      <ListPageHeading
         title={t('stock.title', 'Stock')}
-        subtitle={
+        summary={
           <>
             {products.length === 1
               ? t('stock.summary.productOne', '{{n}} product', { n: products.length })
@@ -539,84 +553,99 @@ export function StockOverview({
           </>
         }
         actions={
-          <>
-            {/* Day-one migration path (Sam review P1): opening balances from CSV as real receipts. */}
-            <ImportOpeningBalances onApplied={reload} defaultCurrencyCode={defaultCurrencyCode} />
-            {/* Repair path for cache drift (F028): recompute on-hand + reserved/held from
-                the ledger, unit statuses, and open SO reservations. */}
-            <Button
-              id="stock-overview-rebuild-button"
-              variant="outline"
-              disabled={rebuilding}
-              onClick={rebuildCaches}
-            >
-              {rebuilding ? t('stock.rebuild.inProgress', 'Rebuilding…') : t('stock.rebuild.button', 'Rebuild stock caches')}
-            </Button>
-            <Button id="stock-overview-add-button" onClick={() => openReceive()}>
-              {t('stock.receiveStock', 'Receive stock')}
-            </Button>
-          </>
+          <ListPageActions
+            id="stock-overview"
+            secondary={[
+              // Day-one migration path (Sam review P1): opening balances from CSV as real receipts.
+              { id: 'import-opening-button', label: t('import_.openButton', 'Import opening balances'), onSelect: () => setImportOpen(true) },
+              // Repair path for cache drift (F028): recompute on-hand + reserved/held from
+              // the ledger, unit statuses, and open SO reservations.
+              {
+                id: 'stock-overview-rebuild-button',
+                label: rebuilding ? t('stock.rebuild.inProgress', 'Rebuilding…') : t('stock.rebuild.button', 'Rebuild stock caches'),
+                onSelect: rebuildCaches,
+                disabled: rebuilding,
+              },
+            ]}
+            primary={
+              <Button id="stock-overview-add-button" onClick={() => openReceive()}>
+                {t('stock.receiveStock', 'Receive stock')}
+              </Button>
+            }
+          />
         }
       />
 
-      {products.length > 0 && (
-        <div className="flex items-center gap-3">
-          <div className="w-72">
-            <SearchInput
-              id="stock-overview-search"
-              placeholder={t('stock.searchPlaceholder', 'Search products or SKU')}
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              onClear={() => setSearch('')}
-              className="w-full h-9 text-sm"
+      <ListCard>
+        {products.length > 0 && (
+          <ListToolbarSurface>
+            <ListToolbarRow>
+              <div className="w-72">
+                <SearchInput
+                  id="stock-overview-search"
+                  placeholder={t('stock.searchPlaceholder', 'Search products or SKU')}
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  onClear={() => setSearch('')}
+                  className="w-full text-sm"
+                />
+              </div>
+              {/* "Needs attention" (not "low only"): the predicate keeps both low AND out. */}
+              <Button
+                id="stock-overview-low-filter"
+                variant={lowOnly ? 'soft' : 'outline'}
+                onClick={() => setNeedsAttentionFilter(!lowOnly)}
+              >
+                {t('stock.needsAttention', 'Needs attention')}
+              </Button>
+              {(q || lowOnly) && (
+                <span className="text-sm text-gray-500">
+                  {t('stock.filteredCount', '{{shown}} of {{total}} products', { shown: filtered.length, total: products.length })}
+                </span>
+              )}
+            </ListToolbarRow>
+          </ListToolbarSurface>
+        )}
+        <ListCardBody className={products.length === 0 ? 'pt-list-y' : undefined}>
+          {products.length === 0 ? (
+            <EmptyState
+              title={t('stock.empty.noProductsTitle', 'No products track stock yet')}
+              description={t('stock.empty.noProductsDescription', 'Turn on inventory tracking for a product in Billing → Products, then receive stock.')}
             />
-          </div>
-          {/* "Needs attention" (not "low only"): the predicate keeps both low AND out. */}
-          <Button
-            id="stock-overview-low-filter"
-            variant={lowOnly ? 'soft' : 'outline'}
-            onClick={() => setNeedsAttentionFilter(!lowOnly)}
-          >
-            {t('stock.needsAttention', 'Needs attention')}
-          </Button>
-          {(q || lowOnly) && (
-            <span className="text-sm text-gray-500">
-              {t('stock.filteredCount', '{{shown}} of {{total}} products', { shown: filtered.length, total: products.length })}
-            </span>
+          ) : filtered.length === 0 ? (
+            <EmptyState
+              title={t('stock.empty.noMatchTitle', 'No products match')}
+              action={
+                <Button
+                  id="stock-clear-filters"
+                  variant="link"
+                  onClick={() => {
+                    setSearch('');
+                    setNeedsAttentionFilter(false);
+                  }}
+                >
+                  {t('stock.clearFilters', 'Clear filters')}
+                </Button>
+              }
+            />
+          ) : (
+            <DataTable
+              id="stock-overview-table"
+              data={filtered}
+              columns={columns}
+              onRowClick={openLevels}
+              rowClassName={(rec) => (selectedProductIds.has(rec.service_id) ? 'bg-table-selected' : '')}
+            />
           )}
-        </div>
-      )}
+        </ListCardBody>
+      </ListCard>
 
-      {products.length === 0 ? (
-        <EmptyState
-          title={t('stock.empty.noProductsTitle', 'No products track stock yet')}
-          description={t('stock.empty.noProductsDescription', 'Turn on inventory tracking for a product in Billing → Products, then receive stock.')}
-        />
-      ) : filtered.length === 0 ? (
-        <EmptyState
-          title={t('stock.empty.noMatchTitle', 'No products match')}
-          action={
-            <Button
-              id="stock-clear-filters"
-              variant="link"
-              onClick={() => {
-                setSearch('');
-                setNeedsAttentionFilter(false);
-              }}
-            >
-              {t('stock.clearFilters', 'Clear filters')}
-            </Button>
-          }
-        />
-      ) : (
-        <DataTable
-          id="stock-overview-table"
-          data={filtered}
-          columns={columns}
-          onRowClick={openLevels}
-          rowClassName={(rec) => (selectedProductIds.has(rec.service_id) ? 'bg-table-selected' : '')}
-        />
-      )}
+      <ImportOpeningBalances
+        isOpen={importOpen}
+        onClose={() => setImportOpen(false)}
+        onApplied={reload}
+        defaultCurrencyCode={defaultCurrencyCode}
+      />
 
       <BulkActionBar
         idPrefix="stock-bulk-action-bar"
@@ -706,15 +735,14 @@ export function StockOverview({
               </p>
             </div>
           ) : (
-            <Input
+            <NumericInput
               id="receive-stock-quantity"
               label={t('common.quantity', 'Quantity')}
               required
-              type="number"
-              min="1"
-              step="1"
-              value={receiveForm.quantity}
-              onChange={(e) => setReceiveForm({ ...receiveForm, quantity: e.target.value })}
+              maxDecimals={0}
+              min={1}
+              value={textToNumber(receiveForm.quantity)}
+              onChange={(value) => setReceiveForm({ ...receiveForm, quantity: numberToText(value) })}
             />
           )}
           <CurrencyInput
@@ -789,6 +817,6 @@ export function StockOverview({
           </div>
         </div>
       </Dialog>
-    </div>
+    </ListPage>
   );
 }

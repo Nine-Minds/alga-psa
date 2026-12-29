@@ -13,12 +13,14 @@ import {
   type ActionMessageError,
   type ActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
-import { MoreVertical, PlusCircle, Info, AlertTriangle } from 'lucide-react';
+import { MoreVertical, Info, AlertTriangle } from 'lucide-react';
 
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
-import { Input } from '@alga-psa/ui/components/Input';
+import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Label } from '@alga-psa/ui/components/Label';
 import GenericDialog from '@alga-psa/ui/components/GenericDialog';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
@@ -321,12 +323,14 @@ export function TaxThresholdEditor({ taxRateId, currency, isReadOnly = false }: 
     {
       title: t('tax.thresholds.table.maxAmount', { defaultValue: 'Max amount' }),
       dataIndex: 'max_amount',
+      keep: 2,
       render: (value: number | null | undefined) =>
         value ? formatCurrency(value) : t('tax.thresholds.noLimit', { defaultValue: 'No limit' }),
     },
     {
       title: t('common.columns.rate', { defaultValue: 'Rate' }),
       dataIndex: 'rate',
+      keep: 1,
       render: (value: number) => `${value}%`,
     },
     {
@@ -393,15 +397,13 @@ export function TaxThresholdEditor({ taxRateId, currency, isReadOnly = false }: 
           </Tooltip>
         </div>
         {!isReadOnly && (
-          <Button
+          <CreateButton
             size="sm"
             onClick={() => handleOpenDialog()}
             id="add-tax-threshold-button"
             disabled={isSubmitting}
-          >
-            <PlusCircle className="mr-2 h-4 w-4" />
-            {t('tax.thresholds.actions.add', { defaultValue: 'Add bracket' })}
-          </Button>
+            label={t('tax.thresholds.actions.add', { defaultValue: 'Add bracket' })}
+          />
         )}
       </div>
 
@@ -459,12 +461,13 @@ export function TaxThresholdEditor({ taxRateId, currency, isReadOnly = false }: 
                 <Label htmlFor="preview-amount" className="text-sm">
                   {t('tax.thresholds.preview.amount', { defaultValue: 'Amount:' })}
                 </Label>
-                <Input
+                <CurrencyInput
                   id="preview-amount"
-                  type="number"
                   className="w-32"
+                  currencyCode={currency}
+                  min={0}
                   value={previewAmount}
-                  onChange={(e) => setPreviewAmount(parseFloat(e.target.value) || 0)}
+                  onChange={(amount) => setPreviewAmount(amount ?? 0)}
                 />
               </div>
             </div>
@@ -522,18 +525,14 @@ export function TaxThresholdEditor({ taxRateId, currency, isReadOnly = false }: 
                 name="min_amount"
                 control={form.control}
                 render={({ field }) => (
-                  <Input
+                  <NumericInput
                     id="tax-threshold-min-field"
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    placeholder={t('tax.thresholds.fields.minAmount.placeholder', {
-                      defaultValue: 'e.g., 0'
-                    })}
-                    value={field.value}
-                    onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
                     disabled={isSubmitting}
                     aria-invalid={form.formState.errors.min_amount ? "true" : "false"}
+                    maxDecimals={0}
+                    min={0}
+                    value={field.value}
+                    onChange={(amount) => field.onChange(amount ?? 0)}
                   />
                 )}
               />
@@ -554,21 +553,15 @@ export function TaxThresholdEditor({ taxRateId, currency, isReadOnly = false }: 
                 name="max_amount"
                 control={form.control}
                 render={({ field }) => (
-                  <Input
+                  <NumericInput
                     id="tax-threshold-max-field"
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    placeholder={t('tax.thresholds.fields.maxAmount.placeholder', {
-                      defaultValue: 'e.g., 10000 or empty'
-                    })}
-                    value={field.value ?? ''}
-                    onChange={(e) => {
-                      const value = e.target.value;
-                      field.onChange(value === '' ? null : parseFloat(value));
-                    }}
                     disabled={isSubmitting}
                     aria-invalid={form.formState.errors.max_amount ? "true" : "false"}
+                    maxDecimals={0}
+                    min={0}
+                    placeholder={t('tax.thresholds.noLimit', { defaultValue: 'No limit' })}
+                    value={field.value}
+                    onChange={(amount) => field.onChange(amount ?? null)}
                   />
                 )}
               />
@@ -588,19 +581,15 @@ export function TaxThresholdEditor({ taxRateId, currency, isReadOnly = false }: 
               name="rate"
               control={form.control}
               render={({ field }) => (
-                <Input
+                <NumericInput
                   id="tax-threshold-rate-field"
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  max="100"
-                  placeholder={t('tax.thresholds.fields.rate.placeholder', {
-                    defaultValue: 'e.g., 10'
-                  })}
-                  value={field.value}
-                  onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
                   disabled={isSubmitting}
                   aria-invalid={form.formState.errors.rate ? "true" : "false"}
+                  maxDecimals={0}
+                  min={0}
+                  max={100}
+                  value={field.value}
+                  onChange={(rate) => field.onChange(rate ?? 0)}
                 />
               )}
             />

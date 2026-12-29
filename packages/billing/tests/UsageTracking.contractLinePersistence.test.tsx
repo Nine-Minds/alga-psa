@@ -51,6 +51,7 @@ const translate = (_key: string, options?: Record<string, unknown>) => {
 };
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useOptionalI18n: () => undefined,
   useTranslation: () => ({ t: translate }),
 }));
 
@@ -218,7 +219,7 @@ describe('UsageTracking add-usage: contract-line persistence and default date', 
     render(<UsageTracking initialServices={initialServices} />);
 
     // Open the Add Usage dialog.
-    fireEvent.click(await screen.findByRole('button', { name: /Add usage/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /New usage record/i }));
     const dialog = await screen.findByRole('dialog');
 
     // Choose client + service so eligible contract lines load.

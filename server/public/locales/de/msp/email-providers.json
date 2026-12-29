@@ -981,7 +981,7 @@
   },
   "inboundRules": {
     "actions": {
-      "addRule": "Regel hinzufügen",
+      "addRule": "Neue Regel",
       "aiClassify": "Mit KI klassifizieren",
       "aiClassifyUpsell": "Erfordert das KI-Assistent-Add-on",
       "extractAssign": "Kunden aus extrahiertem Text zuweisen",
@@ -1238,6 +1238,7 @@
       "unauthorized_thread_header_sender": "Absender gehört nicht zum Ticket",
       "reply_outside_sender_audience": "Antwort außerhalb der Benachrichtigungszielgruppe",
       "reply_to_named_conversation": "Antwort auf eine benannte Konversation",
+      "conversation_reply_unserved": "Verarbeitung von Konversationsantworten nicht verfügbar",
       "co_managed_token_refused": "Co-Managed-Antwortlink abgelehnt",
       "co_managed_token_unserved": "Co-Managed-Thread hier nicht akzeptiert",
       "co_managed_sender_unauthenticated": "Co-Managed-Absender nicht verifiziert"

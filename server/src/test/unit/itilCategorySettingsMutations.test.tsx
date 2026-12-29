@@ -17,6 +17,7 @@ let permitted = true;
 const spanish = createInstance();
 const translations = new Map<string, ReturnType<typeof spanish.getFixedT>>();
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useOptionalI18n: () => null,
   useTranslation: (namespace: string) => ({ t: translations.get(namespace) }),
 }));
 vi.mock('@alga-psa/ui/lib/i18n/serverOnly', () => ({

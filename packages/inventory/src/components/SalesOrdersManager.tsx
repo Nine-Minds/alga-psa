@@ -4,7 +4,10 @@ import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { Input } from '@alga-psa/ui/components/Input';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { Label } from '@alga-psa/ui/components/Label';
@@ -24,7 +27,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@alga-psa/ui/components/DropdownMenu';
-import { PageHeader } from '@alga-psa/ui/components/PageHeader';
+import { ListPage, ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
 import { ChevronDown, MoreHorizontal, RotateCcw, Trash2 } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { usePageCreateShortcut, useDialogSubmitShortcut } from '@alga-psa/ui/keyboard-shortcuts';
@@ -596,11 +599,13 @@ export function SalesOrdersManager({
     {
       title: t('salesOrders.columns.client', 'Client'),
       dataIndex: 'client_name',
+      keep: 1,
       render: (_: any, rec: ISalesOrder) => rec.client_name?.trim() || rec.client_id,
     },
     {
       title: t('salesOrders.columns.amount', 'Amount'),
       dataIndex: 'total_amount',
+      keep: 3,
       headerClassName: NUM_HEADER,
       cellClassName: `${NUM_CELL} font-medium text-gray-900`,
       render: (_: any, rec: ISalesOrder) => money(rec.total_amount, rec.currency_code),
@@ -608,6 +613,7 @@ export function SalesOrdersManager({
     {
       title: t('salesOrders.columns.fulfillment', 'Fulfillment'),
       dataIndex: 'quantity_fulfilled_total',
+      keep: 4,
       headerClassName: NUM_HEADER,
       cellClassName: NUM_CELL,
       render: (_: any, rec: ISalesOrder) => {
@@ -629,6 +635,7 @@ export function SalesOrdersManager({
     {
       title: t('salesOrders.columns.invoiceable', 'Invoiceable'),
       dataIndex: 'invoiceable_amount',
+      keep: 5,
       headerClassName: NUM_HEADER,
       cellClassName: NUM_CELL,
       render: (_: any, rec: ISalesOrder) => {
@@ -647,6 +654,7 @@ export function SalesOrdersManager({
     {
       title: t('common.status', 'Status'),
       dataIndex: 'status',
+      keep: 2,
       render: (value: any) => {
         const variant = STATUS_VARIANTS[value] ?? ('secondary' as BadgeVariant);
         return (
@@ -656,11 +664,12 @@ export function SalesOrdersManager({
         );
       },
     },
-    { title: t('salesOrders.columns.invoiceMode', 'Invoice mode'), dataIndex: 'invoice_mode' },
-    { title: t('salesOrders.columns.currency', 'Currency'), dataIndex: 'currency_code' },
+    { title: t('salesOrders.columns.invoiceMode', 'Invoice mode'), dataIndex: 'invoice_mode', keep: 6 },
+    { title: t('salesOrders.columns.currency', 'Currency'), dataIndex: 'currency_code', keep: 7 },
     {
       title: t('common.actions', 'Actions'),
       dataIndex: 'so_id',
+      keep: 'always',
       width: '300px',
       render: (_: any, rec: ISalesOrder) => (
         <div className="flex gap-2">
@@ -746,18 +755,16 @@ export function SalesOrdersManager({
   ];
 
   return (
-    <div className="p-6 space-y-4" id="sales-orders-page">
-      <PageHeader
+    <ListPage edge="shell" id="sales-orders-page">
+      <ListPageHeading
         title={t('salesOrders.title', 'Sales orders')}
         actions={
-          <Button id="sales-orders-add-button" onClick={openCreate}>
-            {t('salesOrders.addSalesOrder', 'Add sales order')}
-          </Button>
+          <CreateButton id="sales-orders-add-button" onClick={openCreate} label={t('salesOrders.newSalesOrder', 'New sales order')} />
         }
       />
 
       {showInvoiceableOnly && (
-        <div className="flex items-center gap-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2">
+        <div className="mb-block flex items-center gap-toolbar rounded-md border border-amber-200 bg-amber-50 p-tile">
           <span className="text-sm text-amber-900">
             {t('salesOrders.filters.invoiceableActive', 'Showing sales orders with fulfilled, uninvoiced items.')}
           </span>
@@ -768,7 +775,7 @@ export function SalesOrdersManager({
       )}
 
       {requestedServiceId && !createRequested && (
-        <div className="flex items-center gap-3 rounded-md border border-[rgb(var(--color-primary-200))] bg-[rgb(var(--color-primary-50))] px-3 py-2">
+        <div className="mb-block flex items-center gap-toolbar rounded-md border border-[rgb(var(--color-primary-200))] bg-[rgb(var(--color-primary-50))] p-tile">
           <span className="text-sm text-[rgb(var(--color-text-800))]">
             {t('salesOrders.filters.kitUsageActive', 'Showing sales orders using {{kit}}.', {
               kit: requestedService?.service_name || requestedServiceId,
@@ -843,9 +850,7 @@ export function SalesOrdersManager({
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <label className="block text-sm font-medium">{t('salesOrders.fields.items', 'Items')}</label>
-              <Button id="sales-order-add-line" variant="outline" size="sm" onClick={addLine}>
-                {t('salesOrders.actions.addLine', 'Add line')}
-              </Button>
+              <CreateButton id="sales-order-add-line" variant="outline" size="sm" onClick={addLine} label={t('salesOrders.actions.addLine', 'Add line')} />
             </div>
             {/* Column headers once, so each row carries inputs only. */}
             <div className="flex gap-2 items-center text-xs font-medium text-gray-600">
@@ -893,14 +898,13 @@ export function SalesOrdersManager({
                       />
                     </div>
                     <div className="w-20">
-                      <Input
+                      <NumericInput
                         id={`sales-order-line-qty-${idx}`}
-                        type="number"
-                        min="1"
-                        step="1"
                         className="text-right tabular-nums"
-                        value={line.quantity_ordered}
-                        onChange={(e) => setLine(idx, { quantity_ordered: e.target.value })}
+                        maxDecimals={0}
+                        min={1}
+                        value={textToNumber(line.quantity_ordered)}
+                        onChange={(value) => setLine(idx, { quantity_ordered: numberToText(value) })}
                       />
                       {badQty && (
                         <p className="mt-1 text-xs text-[rgb(var(--color-accent-500))]">
@@ -1103,6 +1107,6 @@ export function SalesOrdersManager({
         cancelLabel={t('common.cancel', 'Cancel')}
         isConfirming={emailing}
       />
-    </div>
+    </ListPage>
   );
 }

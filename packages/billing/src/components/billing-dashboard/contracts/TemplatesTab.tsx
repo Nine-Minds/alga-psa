@@ -4,9 +4,10 @@ import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Card } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
-import { MoreVertical, Sparkles } from 'lucide-react';
+import { MoreVertical } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -30,6 +31,14 @@ import {
   isActionMessageError,
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
+import {
+  ListCard,
+  ListCardBody,
+  ListPage,
+  ListToolbarRow,
+  ListToolbarSurface,
+} from '@alga-psa/ui/components/ListToolbar';
+import { PageHeaderActions } from '@alga-psa/ui/components/PageHeaderActions';
 
 const isReturnedActionError = (value: unknown) =>
   isActionMessageError(value) || isActionPermissionError(value);
@@ -118,6 +127,7 @@ const TemplatesTab: React.FC<TemplatesTabProps> = ({ onRefreshNeeded, refreshTri
     {
       title: t('templatesTab.columns.description', { defaultValue: 'Description' }),
       dataIndex: 'contract_description',
+      keep: 2,
       render: (value: string | null) =>
         typeof value === 'string' && value.trim().length > 0
           ? value
@@ -126,11 +136,13 @@ const TemplatesTab: React.FC<TemplatesTabProps> = ({ onRefreshNeeded, refreshTri
     {
       title: t('templatesTab.columns.status', { defaultValue: 'Status' }),
       dataIndex: 'status',
+      keep: 1,
       render: renderStatusBadge,
     },
     {
       title: t('templatesTab.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'contract_id',
+      keep: 'always',
       render: (value, record) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -188,9 +200,9 @@ const TemplatesTab: React.FC<TemplatesTabProps> = ({ onRefreshNeeded, refreshTri
   if (isLoading) {
     return (
       <Card>
-        <div className="p-4">
+        <div className="p-card">
           <LoadingIndicator
-            className="py-12 text-muted-foreground"
+            className="text-muted-foreground"
             layout="stacked"
             spinnerProps={{ size: 'md' }}
             text={t('templatesTab.loading', { defaultValue: 'Loading templates...' })}
@@ -204,7 +216,7 @@ const TemplatesTab: React.FC<TemplatesTabProps> = ({ onRefreshNeeded, refreshTri
   if (error) {
     return (
       <Card>
-        <div className="p-4">
+        <div className="p-card">
           <Alert variant="destructive">
             <AlertDescription>{error}</AlertDescription>
           </Alert>
@@ -214,40 +226,38 @@ const TemplatesTab: React.FC<TemplatesTabProps> = ({ onRefreshNeeded, refreshTri
   }
 
   return (
-    <>
-      <Card>
-        <div className="p-4">
-          <div className="mb-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+    <ListPage edge="shell">
+      <PageHeaderActions>
+        <CreateButton
+          id="create-template-button"
+          onClick={() => setShowTemplateWizard(true)}
+          label={t('templatesTab.actions.createTemplate', { defaultValue: 'New template' })}
+        />
+      </PageHeaderActions>
+      <ListCard>
+        <ListToolbarSurface>
+          <ListToolbarRow>
             <div className="relative max-w-md w-full">
               <SearchInput
                 placeholder={t('templatesTab.search.placeholder', { defaultValue: 'Search templates...' })}
                 value={templateSearchTerm}
                 onChange={(event) => setTemplateSearchTerm(event.target.value)}
                 onClear={() => setTemplateSearchTerm('')}
-                className="w-full h-9 text-sm"
+                className="w-full text-sm"
                 aria-label={t('templatesTab.search.ariaLabel', { defaultValue: 'Search contract templates' })}
               />
             </div>
-            <div className="flex flex-wrap gap-2">
-              <Button
-                id="create-template-button"
-                onClick={() => setShowTemplateWizard(true)}
-                className="inline-flex items-center gap-2"
-              >
-                <Sparkles className="h-4 w-4" />
-                {t('templatesTab.actions.createTemplate', { defaultValue: 'Create template' })}
-              </Button>
-            </div>
-          </div>
-
+          </ListToolbarRow>
+        </ListToolbarSurface>
+        <ListCardBody>
           {filteredTemplateContracts.length === 0 ? (
-            <div className="rounded-md border border-dashed border-[rgb(var(--color-border-300))] py-10 text-center">
+            <div className="rounded-md border border-dashed border-[rgb(var(--color-border-300))] p-card text-center">
               <p className="text-sm font-medium text-muted-foreground">
                 {templateSearchTerm
                   ? t('templatesTab.empty.noSearchMatches', { defaultValue: 'No templates match your search' })
                   : t('templatesTab.empty.noTemplates', { defaultValue: 'No templates yet' })}
               </p>
-              <p className="mt-1 text-xs text-muted-foreground">
+              <p className="mt-label text-xs text-muted-foreground">
                 {templateSearchTerm
                   ? t('templatesTab.empty.tryDifferentSearch', { defaultValue: 'Try a different search term.' })
                   : t('templatesTab.empty.createFirstTemplate', { defaultValue: 'Create your first template to get started.' })}
@@ -262,8 +272,8 @@ const TemplatesTab: React.FC<TemplatesTabProps> = ({ onRefreshNeeded, refreshTri
               rowClassName={() => 'cursor-pointer'}
             />
           )}
-        </div>
-      </Card>
+        </ListCardBody>
+      </ListCard>
       <TemplateWizard
         open={showTemplateWizard}
         onOpenChange={setShowTemplateWizard}
@@ -273,7 +283,7 @@ const TemplatesTab: React.FC<TemplatesTabProps> = ({ onRefreshNeeded, refreshTri
           onRefreshNeeded?.();
         }}
       />
-    </>
+    </ListPage>
   );
 };
 

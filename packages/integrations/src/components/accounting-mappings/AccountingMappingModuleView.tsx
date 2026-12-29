@@ -4,6 +4,8 @@ import { paymentTermsLabels } from '@alga-psa/shared/billingClients/paymentPrefe
 import { MoreVertical } from 'lucide-react';
 
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
+import { SettingsRow } from '@alga-psa/ui/components/SettingsSection';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import {
   DropdownMenu,
@@ -286,12 +288,15 @@ export function AccountingMappingModuleView({
       {
         title: module.labels.algaColumn,
         dataIndex: 'algaName',
+        minWidth: '160px',
         render: (_value: unknown, record: DisplayMapping) =>
           record.algaName ?? record.alga_entity_id ?? t('integrations.accounting.moduleView.notAvailable', { defaultValue: 'N/A' })
       },
       {
         title: module.labels.externalColumn,
         dataIndex: 'externalName',
+        keep: 1,
+        minWidth: '160px',
         render: (_value: unknown, record: DisplayMapping) => {
           const name =
             record.externalName ?? record.external_entity_id ??
@@ -318,6 +323,8 @@ export function AccountingMappingModuleView({
       ...(module.metadata?.fields ?? []).map((field) => ({
         title: field.columnLabel ?? field.label,
         dataIndex: `metadata.${field.key}`,
+        keep: 2,
+        minWidth: '140px',
         render: (_value: unknown, record: DisplayMapping) => {
           const value = (record.metadata as Record<string, unknown> | null | undefined)?.[field.key];
           return typeof value === 'string' && value.trim()
@@ -328,8 +335,10 @@ export function AccountingMappingModuleView({
       {
         title: t('integrations.accounting.moduleView.actionsColumn', { defaultValue: 'Actions' }),
         dataIndex: 'id',
+        keep: 'always',
         sortable: false,
         width: '1%',
+        minWidth: '80px',
         render: (_value: unknown, record: DisplayMapping) => {
           const editMenuId = module.elements?.editMenuPrefix
             ? `${module.elements.editMenuPrefix}${record.id}`
@@ -406,7 +415,7 @@ export function AccountingMappingModuleView({
       {module.labels.description && (
         <p className="text-sm text-muted-foreground">{module.labels.description}</p>
       )}
-      <div className="flex justify-end gap-2">
+      <SettingsRow className="justify-end">
         <Button
           id={bulkButtonId}
           variant="outline"
@@ -416,16 +425,15 @@ export function AccountingMappingModuleView({
             ? t('integrations.accounting.bulk.exit', { defaultValue: 'Back to mappings' })
             : t('integrations.accounting.bulk.button', { defaultValue: 'Bulk map' })}
         </Button>
-        <Button
+        <CreateButton
           id={addButtonId}
           onClick={() => {
             setEditingMapping(null);
             setDialogOpen(true);
           }}
-        >
-          {module.labels.addButton}
-        </Button>
-      </div>
+          label={module.labels.addButton}
+        />
+      </SettingsRow>
 
       {bulkMode && algaSearch && bulkLoadError ? (
         <div className="text-destructive">{bulkLoadError}</div>

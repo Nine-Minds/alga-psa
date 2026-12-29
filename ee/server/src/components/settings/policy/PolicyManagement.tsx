@@ -6,6 +6,7 @@ import { Archive, FlaskConical, Layers3, type LucideIcon, MoreVertical, Sparkles
 import { Badge } from '@alga-psa/ui/components/Badge';
 import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { SettingsRow, SettingsSection, SettingsSections } from '@alga-psa/ui/components/SettingsSection';
 import ViewSwitcher, { type ViewSwitcherOption } from '@alga-psa/ui/components/ViewSwitcher';
 import { Input } from '@alga-psa/ui/components/Input';
@@ -88,6 +89,7 @@ const TEMPLATE_SUMMARY_KEYS: Record<string, string> = {
   selected_clients: 'policyManagement.templateSummaries.selectedClients',
   same_team: 'policyManagement.templateSummaries.sameTeam',
   selected_boards: 'policyManagement.templateSummaries.selectedBoards',
+  same_visibility_group: 'policyManagement.templateSummaries.sameVisibilityGroup',
 };
 
 const CONSTRAINT_SUMMARY_KEYS: Record<string, string> = {
@@ -842,7 +844,8 @@ export default function PolicyManagement() {
       return;
     }
 
-    if (!useSyntheticRecord && !simulatorRecordId) {
+    // Service requests have no record to pick and cannot be simulated; the action says so.
+    if (!useSyntheticRecord && !simulatorRecordId && simulatorResourceType !== 'service_request_submission') {
       setError(t('policyManagement.errors.selectRecord'));
       return;
     }
@@ -875,6 +878,8 @@ export default function PolicyManagement() {
           synthetic_record_required: 'policyManagement.errors.simulator.syntheticRecordRequired',
           unsupported_ticket_client_principal_simulation:
             'policyManagement.errors.simulator.clientTicketNotSupported',
+          unsupported_service_request_simulation:
+            'policyManagement.errors.simulator.serviceRequestNotSupported',
         };
         const translationKey = simulatorErrorKey[result.error.code];
         setError(translationKey ? t(translationKey) : result.error.message);
@@ -965,6 +970,7 @@ export default function PolicyManagement() {
     {
       title: t('policyManagement.library.columns.status'),
       dataIndex: 'status',
+      keep: 1,
       width: '12%',
       minWidth: '100px',
       render: (_, entry) => {
@@ -981,6 +987,7 @@ export default function PolicyManagement() {
     {
       title: t('policyManagement.library.columns.type'),
       dataIndex: 'isSystem',
+      keep: 4,
       width: '12%',
       minWidth: '110px',
       render: (_, entry) => (
@@ -992,12 +999,14 @@ export default function PolicyManagement() {
     {
       title: t('policyManagement.library.columns.assignments'),
       dataIndex: 'assignmentCount',
+      keep: 2,
       width: '12%',
       minWidth: '120px',
     },
     {
       title: t('policyManagement.library.columns.updated'),
       dataIndex: 'updatedAt',
+      keep: 3,
       width: '20%',
       minWidth: '150px',
       render: (value) => formatDate(value as string),
@@ -1005,6 +1014,7 @@ export default function PolicyManagement() {
     {
       title: t('policyManagement.library.columns.actions'),
       dataIndex: 'bundleId',
+      keep: 'always',
       width: '8%',
       minWidth: '80px',
       headerClassName: 'text-right',
@@ -1181,9 +1191,7 @@ export default function PolicyManagement() {
               />
             )}
             <SettingsRow>
-              <Button id="authorization-bundle-create-button" onClick={() => setIsCreateDialogOpen(true)}>
-                {t('policyManagement.hero.newBundle')}
-              </Button>
+              <CreateButton id="authorization-bundle-create-button" onClick={() => setIsCreateDialogOpen(true)} label={t('policyManagement.hero.newBundle')} />
               <Button
                 id="authorization-bundle-seed-starters-button"
                 variant="outline"
@@ -1560,7 +1568,7 @@ export default function PolicyManagement() {
                                   placeholder={t('policyManagement.editor.scopes.selectClient')}
                                   className="w-full"
                                 />
-                                <Button
+                                <CreateButton
                                   id={`authorization-bundle-add-client-scope-${section.resourceType}`}
                                   variant="outline"
                                   onClick={() => {
@@ -1572,9 +1580,8 @@ export default function PolicyManagement() {
                                       pendingClientId: '',
                                     });
                                   }}
-                                >
-                                  {t('policyManagement.editor.scopes.addClientScope')}
-                                </Button>
+                                  label={t('policyManagement.editor.scopes.addClientScope')}
+                                />
                               </SettingsRow>
                               <div className="flex flex-wrap gap-2">
                                 {draft.selectedClientIds.length === 0 ? (
@@ -1616,7 +1623,7 @@ export default function PolicyManagement() {
                                   onValueChange={(value) => updateRuleDraft(section.resourceType, { pendingBoardId: value })}
                                   placeholder={t('policyManagement.editor.scopes.selectBoard')}
                                 />
-                                <Button
+                                <CreateButton
                                   id={`authorization-bundle-add-board-scope-${section.resourceType}`}
                                   variant="outline"
                                   onClick={() => {
@@ -1628,9 +1635,8 @@ export default function PolicyManagement() {
                                       pendingBoardId: '',
                                     });
                                   }}
-                                >
-                                  {t('policyManagement.editor.scopes.addBoardScope')}
-                                </Button>
+                                  label={t('policyManagement.editor.scopes.addBoardScope')}
+                                />
                               </SettingsRow>
                               <div className="flex flex-wrap gap-2">
                                 {draft.selectedBoardIds.length === 0 ? (

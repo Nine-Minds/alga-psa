@@ -83,7 +83,7 @@
     },
     "actions": {
       "createAsset": {
-        "label": "Utwórz zasób",
+        "label": "Nowy zasób",
         "description": "Otwórz szybkie dodawanie, aby zarejestrować nowy zasób"
       },
       "refreshData": {
@@ -116,7 +116,6 @@
   },
   "assetDashboardClient": {
     "title": "Obszar roboczy zasobów",
-    "description": "Pracuj na dużą skalę dzięki filtrom, zapisanym widokom i działaniom zbiorczym.",
     "reflection": {
       "label": "Panel zasobów"
     },
@@ -144,7 +143,7 @@
       "openActionsForAsset": "Otwórz działania dla zasobu {{name}}",
       "viewDetails": "Zobacz szczegóły",
       "editAsset": "Edytuj zasób",
-      "createTicket": "Utwórz zgłoszenie",
+      "createTicket": "Dodaj zgłoszenie",
       "refreshData": "Odśwież dane",
       "fullAdd": "Pełne dodawanie"
     },
@@ -509,7 +508,7 @@
     "description": "Chrome nagłówka, aby wyświetlić szczegółowe informacje o zasobach, w tym tożsamość, plakietki i akcje odświeżania",
     "assetTag": "Etykieta zasobu: {{tag}}",
     "actions": {
-      "createTicket": "Utwórz zgłoszenie",
+      "createTicket": "Dodaj zgłoszenie",
       "menu": "Działania",
       "refreshing": "Odświeżanie...",
       "refreshData": "Odśwież dane",
@@ -683,7 +682,7 @@
     "actions": {
       "viewClient": "Zobacz klienta",
       "manageClientLocations": "Zarządzaj lokalizacjami klientów",
-      "createVendor": "Utwórz dostawcę",
+      "createVendor": "Nowy dostawca",
       "clearHolder": "Wyczyść posiadacza"
     },
     "alerts": {
@@ -757,7 +756,6 @@
       "selectContact": "Wybierz kontakt",
       "noVendor": "Brak dostawcy",
       "selectVendor": "Wybierz dostawcę",
-      "purchaseCost": "0,00",
       "clientDefaultProfile": "Domyślny klienta",
       "loadingOwnCompany": "Wczytywanie Twojej firmy…"
     },
@@ -1039,7 +1037,7 @@
     },
     "defaultTitle": "Problem z {{name}}",
     "actions": {
-      "open": "Utwórz zgłoszenie",
+      "open": "Dodaj zgłoszenie",
       "create": "Utwórz zgłoszenie",
       "creating": "Tworzenie..."
     },
@@ -1091,7 +1089,7 @@
     "title": "Szybkie dodawanie zasobu",
     "description": "Szybko twórz przepływ zasobów za pomocą niezbędnych pól do dodawania nowego rekordu zasobów",
     "actions": {
-      "addAsset": "Dodaj zasób",
+      "addAsset": "Nowy zasób",
       "creating": "Tworzenie...",
       "createAsset": "Utwórz zasób"
     },
@@ -1156,7 +1154,6 @@
       "modelName": "np. ThinkPad T14",
       "noVendor": "Brak dostawcy",
       "selectVendor": "Wybierz dostawcę",
-      "purchaseCost": "0,00",
       "orderNumber": "Wpisz numer zamówienia"
     },
     "sections": {
@@ -1375,7 +1372,6 @@
       "description": "Opcjonalny opis...",
       "maintenanceType": "Wybierz rodzaj konserwacji",
       "frequency": "Wybierz częstotliwość",
-      "interval": "1",
       "nextMaintenanceDate": "Wybierz datę"
     },
     "frequencyOptions": {
@@ -1522,7 +1518,6 @@
   },
   "maintenanceCommandCenter": {
     "title": "Centrum zarządzania konserwacją",
-    "description": "Następny termin jest obliczany na podstawie rzeczywistej daty ukończenia.",
     "assetsLink": "Zasoby",
     "notRecorded": "Nie odnotowano",
     "system": "System",
@@ -1571,7 +1566,7 @@
       "skip": "Pomiń",
       "skipTooltip": "Pomiń, podając wymagany powód — plan przejdzie do następnego wystąpienia",
       "complete": "Zakończ konserwację",
-      "createTicket": "Utwórz zgłoszenie",
+      "createTicket": "Dodaj zgłoszenie",
       "openTicket": "Otwórz zgłoszenie ↗",
       "pausePlan": "Wstrzymaj plan"
     },
@@ -1777,7 +1772,7 @@
     "title": "Historia serwisowa",
     "description": "Karta historii usług podsumowująca czynności konserwacyjne i zgłoszenia dotyczące zasobu",
     "actions": {
-      "createTicket": "Utwórz zgłoszenie"
+      "createTicket": "Dodaj zgłoszenie"
     },
     "table": {
       "ticketId": "Identyfikator zgłoszenia",
@@ -2239,7 +2234,7 @@
       "kind": "Cykl życia"
     },
     "actions": {
-      "add": "Dodaj status",
+      "add": "Nowy status",
       "rename": "Zmień nazwę",
       "archive": "Archiwizuj",
       "openMenu": "Otwórz menu",
@@ -2608,7 +2603,7 @@
       "empty": "Brak zasobów w tym widoku.",
       "markPresent": "Oznacz jako obecny",
       "undoMark": "Cofnij",
-      "createTicket": "Utwórz zgłoszenie",
+      "createTicket": "Dodaj zgłoszenie",
       "ticketTitle": "Brak podczas audytu lokalizacji: {{asset}}",
       "ticketDescription": "Nie znaleziono podczas audytu lokalizacji rozpoczętego {{date}}."
     },
@@ -2921,7 +2916,7 @@
       "expiringSoon": "Wkrótce wygasa"
     },
     "actions": {
-      "create": "Utwórz licencję",
+      "create": "Nowa licencja",
       "edit": "Edytuj",
       "delete": "Usuń",
       "cancel": "Anuluj",
@@ -3129,7 +3124,6 @@
   },
   "checkoutLedger": {
     "title": "Wydania",
-    "description": "Wszystkie wydania zasobów, licencji i zapasów: kto co posiada, kiedy mija termin zwrotu i czy wydanie zaakceptowano.",
     "filters": {
       "itemKind": "Rodzaj pozycji",
       "holderKind": "Rodzaj posiadacza",

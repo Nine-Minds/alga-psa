@@ -629,8 +629,7 @@
       "emptyValue": "—"
     },
     "filters": {
-      "minimumRetriesLabel": "Minimum aantal herpogings",
-      "minimumRetriesPlaceholder": "3"
+      "minimumRetriesLabel": "Minimum aantal herpogings"
     },
     "actions": {
       "refresh": "Verfris",
@@ -694,11 +693,9 @@
   "designer": {
     "page": {
       "controlPanelTitle": "Beheerpaneel vir werkvloeie",
-      "controlPanelDescription": "Bestuur skedules, uitvoerings, gebeurtenisse en die gebeurteniskatalogus.",
       "designerTitle": "Werkvloeiontwerper",
       "designerDescription": "Bou en onderhou werkvloei-outomatiserings.",
-      "editorTitle": "Werkvloeiredigeerder",
-      "editorDescription": "Kies ’n werkvloei om te wysig of skep ’n nuwe werkvloei."
+      "editorTitle": "Werkvloeiredigeerder"
     },
     "controlPanel": {
       "tabs": {
@@ -709,17 +706,14 @@
         "deadLetter": "Mislukte uitvoerings"
       },
       "quota": {
-        "consumedLabel": "Verbruik",
         "consumedUnit": "verbruik",
         "loading": "Laai tans...",
         "planLimit": "Limiet van {{limit}}",
-        "remainingLabel": "Oorblywend",
         "remainingUnit": "oorblywend",
         "resetsOn": "Word op {{date}} teruggestel",
         "title": "Werkvloeiaksies",
         "unavailable": "Onbeskikbaar",
         "unlimitedPlan": "Onbeperkte plan",
-        "unlimitedRemaining": "Onbeperk",
         "unlimited": "Onbeperk"
       }
     },
@@ -1452,11 +1446,9 @@
       "selectValue": "Kies ’n waarde",
       "booleanTrue": "waar",
       "booleanFalse": "onwaar",
-      "numberPlaceholder": "Getal",
       "textPlaceholder": "Waarde",
       "removeValue": "Verwyder waarde",
       "addValue": "Voeg waarde by",
-      "builderUnavailable": "Die bouer kan net voorwaardes wys wat uit ’n lys veldkontroles bestaan wat óf almal met “en” óf almal met “of” verbind is.",
       "modes": {
         "builder": "Bouer",
         "expression": "Uitdrukking"
@@ -1638,6 +1630,9 @@
     "dependencyHints": {
       "contact": {
         "client_id": "Kies eers ’n vaste kliënt om die opsies vir kontakpersone te laai."
+      },
+      "contact-group": {
+        "client_id": "Kies eers ’n vaste kliënt om die opsies vir kontakgroepe te laai."
       },
       "client-location": {
         "client_id": "Kies eers ’n vaste kliënt om die liggingsopsies te laai."
@@ -3173,9 +3168,7 @@
       "entityName": "skedule"
     },
     "heading": {
-      "reflectionLabel": "Werkvloeiskedules",
-      "title": "Skedules",
-      "description": "Bestuur herbruikbare werkvloeiskedules en hul gestoorde dataladings."
+      "reflectionLabel": "Werkvloeiskedules"
     },
     "actions": {
       "new": "Nuwe skedule",
@@ -3539,7 +3532,6 @@
       "actions": {
         "eventCatalog": "Gebeurteniskatalogus",
         "newWorkflow": "Nuwe werkvloei",
-        "createFirst": "Skep u eerste werkvloei",
         "retry": "Probeer weer",
         "resetFilters": "Stel terug"
       },

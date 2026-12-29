@@ -81,6 +81,7 @@ import {
   resolveResumedContractBillingTiming,
   resolveResumedLineBillingTiming,
 } from '../lib/contractWizardBillingTiming';
+import { getClientLineBillingCycle } from '@alga-psa/shared/billingClients/clientCadenceLineFrequency';
 import { getContractMonthlyFixedValuesByContract } from '@alga-psa/shared/billingClients/contractMonthlyValue';
 import {
   CadenceOwner,
@@ -580,7 +581,8 @@ export type ClientTemplateLinesView = {
   /** The client's contract currency the rates below are resolved in. */
   currency_code: string;
   /**
-   * `clients.billing_cycle` of the client the contract is being created for.
+   * The billing cycle the new contract's client-cadence lines bill on: the
+   * client's, or the one of the billing profile chosen for the contract.
    * Client-cadence template lines bill once per THIS period whatever their own
    * frequency says, so the step names it and asks when the two differ. Null when
    * no client is selected yet.
@@ -1602,9 +1604,10 @@ async function runClientContractWizardSave(
     };
 
     // Under client cadence the engine derives every service period from the
-    // client's billing cycle and never reads a frequency, so the client's cycle
-    // is what the lines and the header below are recorded with.
-    const clientBillingCycle = await readScopedClientBillingCycle(trx, tenant, user, submission.client_id);
+    // client's billing cycle, or the one of the billing profile that invoices
+    // the contract, and never reads a frequency: that cycle is what the lines
+    // and the header below are recorded with.
+    const clientBillingCycle = await readScopedLineBillingCycle(trx, tenant, user, submission.client_id, submission.billing_profile_id);
     // The contract's own stored frequency IS the client's cycle when the
     // contract follows the client schedule — the wizard states that instead of
     // offering a choice, and a template's default frequency (copied onto the
@@ -2521,7 +2524,8 @@ async function runClientContractWizardSave(
     // assignment, so a refused assignment rolls the lines back with the header.
     const presetLineInputs = !templateId && Array.isArray(submission.preset_lines) ? submission.preset_lines : [];
     createdContractLineIds.push(
-      ...await copyPresetLinesInTransaction(trx, user, tenant, contractId, presetLineInputs, copiedLineAnalytics),
+      ...await copyPresetLinesInTransaction(trx, user, tenant, contractId, presetLineInputs, copiedLineAnalytics,
+        { contractProfileId: submission.billing_profile_id ?? null }),
     );
 
     // Guard (existing drafts only): the rebuilt contract must bill what the saved one did, unless the
@@ -2941,6 +2945,7 @@ export const saveQuickAddContract = withAuth(async (
 
       const createdContractLineIds = await copyPresetLinesInTransaction(
         trx, user, tenant, editingContractId, presetLines, copiedLineAnalytics,
+        { contractProfileId: submission.billing_profile_id ?? null },
       );
 
       const assignment = await createClientContractAssignment(trx, tenant, {
@@ -3148,7 +3153,8 @@ export const getContractTemplateLinesForClientWizard = withAuth(async (
   user,
   { tenant },
   templateId: string,
-  clientId?: string
+  clientId?: string,
+  billingProfileId?: string | null
 ): Promise<ClientTemplateLinesView | ContractWizardActionError> => {
   if (!await hasPermission(user, 'billing', 'read')) {
     return permissionError('Permission denied: Cannot view contract template snapshot', 'msp/contracts:errors.wizard.permissions.viewSnapshot');
@@ -3179,7 +3185,7 @@ export const getContractTemplateLinesForClientWizard = withAuth(async (
   // client id comes from the caller, so the cycle is read through the client
   // read scope: a client outside this user's scope reads as no cycle instead of
   // handing over its billing schedule.
-  const clientBillingCycle = await readScopedClientBillingCycle(knex, tenant, user, clientId);
+  const clientBillingCycle = await readScopedLineBillingCycle(knex, tenant, user, clientId, billingProfileId);
 
   return {
     template_id: templateId,
@@ -3198,8 +3204,9 @@ export const getContractTemplateLinesForClientWizard = withAuth(async (
 export type DraftContractWizardData = {
   client_id: string;
   /**
-   * `clients.billing_cycle` of the draft's client. Carried on resume so the
-   * wizard knows, before any step renders, what a client-cadence line will
+   * The billing cycle the draft's client-cadence lines bill on: the client's, or
+   * the one of the contract's billing profile. Carried on resume so the wizard
+   * knows, before any step renders, what a client-cadence line will
    * actually bill per period — and so it can ask about a stored frequency that
    * is not that cycle instead of letting the save be refused.
    */
@@ -3283,16 +3290,17 @@ function templateDraftLineRemovedError(): ContractWizardActionError {
 }
 
 /**
- * The owning client's billing cycle for a resumed draft, read through the
+ * The billing cycle a line of the client's contract bills on, read through the
  * client read scope: a client this user may not read reads as not found, so the
  * wizard never learns the cycle of a client outside their scope. A bare
  * `clients` read from an action would also miss the read-authorization gate.
  */
-async function readScopedClientBillingCycle(
+async function readScopedLineBillingCycle(
   knex: Knex,
   tenant: string,
   user: Parameters<typeof createClientScopeContext>[2],
   clientId: string | null | undefined,
+  contractProfileId?: string | null,
 ): Promise<string | null> {
   if (!clientId) return null;
   const db = tenantDb(knex, tenant);
@@ -3300,8 +3308,8 @@ async function readScopedClientBillingCycle(
   (await (await createClientScopeContext(knex, tenant, user)).narrowing('client', 'c')).apply(query);
   const row = (await query
     .where('c.client_id', clientId)
-    .first({ billing_cycle: 'c.billing_cycle' })) as { billing_cycle?: string | null } | undefined;
-  return row?.billing_cycle ?? null;
+    .first({ client_id: 'c.client_id' })) as { client_id: string } | undefined;
+  return getClientLineBillingCycle(knex, tenant, row?.client_id, { contractProfileId });
 }
 
 export const getDraftContractForResume = withAuth(async (
@@ -3828,7 +3836,9 @@ export const getDraftContractForResume = withAuth(async (
     }
   }
 
-  const resumedClientCycle = await readScopedClientBillingCycle(knex, tenant, user, clientContract.client_id);
+  const resumedClientCycle = await readScopedLineBillingCycle(
+    knex, tenant, user, clientContract.client_id, clientContract.billing_profile_id,
+  );
   const resumed: DraftContractWizardData = {
     client_id: clientContract.client_id,
     client_billing_cycle: resumedClientCycle,

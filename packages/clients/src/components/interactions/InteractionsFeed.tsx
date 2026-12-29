@@ -1,7 +1,7 @@
 'use client'
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { Card, CardContent, CardHeader } from '@alga-psa/ui/components/Card';
-import { Filter, Plus, XCircle } from 'lucide-react';
+import { Filter, XCircle } from 'lucide-react';
 import InteractionIcon from '@alga-psa/ui/components/InteractionIcon';
 import { IInteraction, IInteractionType } from '@alga-psa/types';
 import { QuickAddInteraction } from './QuickAddInteraction';
@@ -15,6 +15,7 @@ import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { useAutomationIdAndRegister } from '@alga-psa/ui/ui-reflection/useAutomationIdAndRegister';
 import { ReflectionContainer } from '@alga-psa/ui/ui-reflection/ReflectionContainer';
@@ -266,15 +267,13 @@ const InteractionsFeed: React.FC<InteractionsFeedProps> = ({
             <h2 {...titleProps} className="text-2xl font-bold">
               {t('interactions.feed.title', { defaultValue: 'Interactions' })}
             </h2>
-            <Button 
+            <CreateButton
               {...addButtonProps}
               onClick={openQuickAddInteraction} 
               size="default"
               variant="default"
-            >
-              <Plus className="mr-2 h-4 w-4" />
-              {t('interactions.feed.addInteraction', { defaultValue: 'Add interaction' })}
-            </Button>
+              label={t('interactions.feed.addInteraction', { defaultValue: 'Add interaction' })}
+            />
           </div>
           <div className="flex flex-wrap gap-4 mb-4">
             <SearchInput

@@ -262,6 +262,35 @@ describe('TeamsIntegrationSettings diagnostics panel', () => {
     ).toBeGreaterThan(0);
   });
 
+  it('renders a transcript refusal from its reason, not from the server text', async () => {
+    const user = userEvent.setup();
+    const recommendation =
+      'In the Teams admin center, open Meetings > Meeting settings > Transcript API access and turn on "Microsoft Graph access".';
+    runTeamsDiagnosticsMock.mockResolvedValue(
+      diagnosticsReport({
+        recommendations: [recommendation],
+        steps: [
+          {
+            id: 'recording_permissions',
+            title: 'Teams recording and transcript permissions',
+            status: 'warn',
+            detail: 'server text',
+            durationMs: 1,
+            data: { reason: 'transcript_access_disabled', affectedMeetings: 51 },
+          },
+        ],
+      })
+    );
+    await renderSettings();
+
+    await user.click(screen.getByRole('button', { name: /Run diagnostics/i }));
+
+    expect(await screen.findByText(/"Microsoft Graph access" is turned off in the Teams admin center/)).toBeInTheDocument();
+    expect(screen.getByText(/Meetings affected in the last 7 days: 51/)).toBeInTheDocument();
+    expect(screen.queryByText('server text')).not.toBeInTheDocument();
+    expect(screen.getByText(recommendation)).toBeInTheDocument();
+  });
+
   it('renders recent delivery summary from diagnostics data', async () => {
     const user = userEvent.setup();
     await renderSettings();

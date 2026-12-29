@@ -16,6 +16,7 @@ import {
   TICKET_COLUMNS,
   resolveTicketColumnOrder,
   resolveTicketColumnVisibility,
+  ticketColumnKeep,
   type TicketListColumnKey,
 } from './ticketColumnCatalog';
 import { formatTicketDateTime } from './ticketDateTimeFormat';
@@ -530,6 +531,20 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
     });
   }
 
+  if (columnVisibility.contact_group) {
+    columns.push({
+      key: 'contact_group',
+      col: {
+        title: t('fields.contactGroup', 'Contact group'),
+        dataIndex: 'contact_group_name',
+        width: '10%',
+        render: (value: string | null) => (
+          <span className="text-[rgb(var(--color-text-700))] truncate">{value || ''}</span>
+        ),
+      },
+    });
+  }
+
   // Assigned To
   if (columnVisibility.assigned_to) {
     columns.push({
@@ -752,5 +767,5 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
     });
   }
 
-  return columns.map(c => c.col);
+  return columns.map(({ key, col }) => ({ ...col, keep: ticketColumnKeep(key, columnOrder) }));
 }

@@ -12,7 +12,7 @@ import Link from 'next/link';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
-import { PageHeader } from '@alga-psa/ui/components/PageHeader';
+import { ListPage, ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
 import { CheckCircle, Users } from 'lucide-react';
 import {
   fetchTimeSheetsForApproval,
@@ -179,16 +179,16 @@ export default function ManagerApprovalDashboard({ currentUser }: ManagerApprova
 
   if (!isManager) {
     return (
-      <div className="p-6 flex items-center justify-center">
-        <Card className="max-w-xl w-full p-6">
-          <CardHeader className="flex flex-row items-center gap-3 p-0 mb-4">
+      <ListPage className="items-center justify-center">
+        <Card className="max-w-xl w-full p-card">
+          <CardHeader className="flex flex-row items-center gap-block p-0 mb-block">
             <Users className="h-6 w-6 text-[rgb(var(--color-primary-500))]" />
             <CardTitle className="text-xl">
               {t('managerDashboard.access.title', { defaultValue: 'Team lead access required' })}
             </CardTitle>
           </CardHeader>
           <CardContent className="p-0">
-            <p className="text-[rgb(var(--color-text-700))] mb-4">
+            <p className="text-[rgb(var(--color-text-700))] mb-block">
               {t('managerDashboard.access.description', {
                 defaultValue: 'To approve time sheets for your team members, you need to be a team lead.'
               })}
@@ -200,14 +200,13 @@ export default function ManagerApprovalDashboard({ currentUser }: ManagerApprova
             </Button>
           </CardContent>
         </Card>
-      </div>
+      </ListPage>
     );
   }
 
   return (
-    <div className="p-6">
-      <PageHeader
-        className="mb-6"
+    <ListPage>
+      <ListPageHeading
         title={t('managerDashboard.title', { defaultValue: 'Time sheet approvals' })}
         actions={
           <Button
@@ -283,6 +282,7 @@ export default function ManagerApprovalDashboard({ currentUser }: ManagerApprova
             // parses ISO-8601 date strings for accurate chronological sorting.
             // The render function displays both start and end dates from the full record.
             dataIndex: 'time_period.start_date',
+            keep: 1,
             width: '25%',
             render: (_, record) => (
               <>
@@ -294,6 +294,7 @@ export default function ManagerApprovalDashboard({ currentUser }: ManagerApprova
           {
             title: t('managerDashboard.columns.status', { defaultValue: 'Status' }),
             dataIndex: 'approval_status',
+            keep: 2,
             width: '20%',
             // Badge variants align with TimeSheetApproval.tsx statusConfig
             render: (status) => {
@@ -373,6 +374,6 @@ export default function ManagerApprovalDashboard({ currentUser }: ManagerApprova
         confirmLabel={t('common.actions.reverseApproval', { defaultValue: 'Reverse approval' })}
         cancelLabel={t('common:actions.cancel', { defaultValue: 'Cancel' })}
       />
-    </div>
+    </ListPage>
   );
 }

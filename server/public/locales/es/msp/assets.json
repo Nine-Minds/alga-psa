@@ -83,7 +83,7 @@
     },
     "actions": {
       "createAsset": {
-        "label": "Crear activo",
+        "label": "Nuevo activo",
         "description": "Abra el complemento rápido para registrar un nuevo activo"
       },
       "refreshData": {
@@ -116,7 +116,6 @@
   },
   "assetDashboardClient": {
     "title": "Espacio de trabajo de activos",
-    "description": "Trabaje a gran escala con filtros, vistas guardadas y acciones masivas.",
     "reflection": {
       "label": "Panel de activos"
     },
@@ -144,7 +143,7 @@
       "openActionsForAsset": "Acciones abiertas para el activo {{name}}",
       "viewDetails": "Ver detalles",
       "editAsset": "Editar activo",
-      "createTicket": "Crear ticket",
+      "createTicket": "Agregar ticket",
       "refreshData": "Actualizar datos",
       "fullAdd": "Alta completa"
     },
@@ -509,7 +508,7 @@
     "description": "Encabezado cromado para la experiencia detallada de los activos, incluidas identidades, insignias y acciones de actualización",
     "assetTag": "Etiqueta de activo: {{tag}}",
     "actions": {
-      "createTicket": "Crear ticket",
+      "createTicket": "Agregar ticket",
       "menu": "Acciones",
       "refreshing": "Actualizando...",
       "refreshData": "Actualizar datos",
@@ -683,7 +682,7 @@
     "actions": {
       "viewClient": "Ver cliente",
       "manageClientLocations": "Administrar ubicaciones de clientes",
-      "createVendor": "Crear proveedor",
+      "createVendor": "Nuevo proveedor",
       "clearHolder": "Quitar titular"
     },
     "alerts": {
@@ -757,7 +756,6 @@
       "selectContact": "Seleccione un contacto",
       "noVendor": "Sin proveedor",
       "selectVendor": "Seleccione un proveedor",
-      "purchaseCost": "0,00",
       "clientDefaultProfile": "Predeterminado del cliente",
       "loadingOwnCompany": "Cargando su empresa…"
     },
@@ -1039,7 +1037,7 @@
     },
     "defaultTitle": "Problema con {{name}}",
     "actions": {
-      "open": "Crear ticket",
+      "open": "Agregar ticket",
       "create": "Crear ticket",
       "creating": "Creando..."
     },
@@ -1091,7 +1089,7 @@
     "title": "Agregar recurso rápidamente",
     "description": "Flujo de activos de creación rápida con campos esenciales para agregar un nuevo registro de activos",
     "actions": {
-      "addAsset": "Agregar activo",
+      "addAsset": "Nuevo activo",
       "creating": "Creando...",
       "createAsset": "Crear activo"
     },
@@ -1156,7 +1154,6 @@
       "modelName": "p. ej., ThinkPad T14",
       "noVendor": "Sin proveedor",
       "selectVendor": "Seleccione proveedor",
-      "purchaseCost": "0,00",
       "orderNumber": "Introduzca el número de pedido"
     },
     "sections": {
@@ -1375,7 +1372,6 @@
       "description": "Descripción opcional...",
       "maintenanceType": "Seleccione el tipo de mantenimiento",
       "frequency": "Seleccionar frecuencia",
-      "interval": "1",
       "nextMaintenanceDate": "Seleccionar fecha"
     },
     "frequencyOptions": {
@@ -1522,7 +1518,6 @@
   },
   "maintenanceCommandCenter": {
     "title": "Centro de control de mantenimiento",
-    "description": "La próxima fecha de vencimiento se calcula a partir de la fecha de finalización real.",
     "assetsLink": "Activos",
     "notRecorded": "Sin registrar",
     "system": "Sistema",
@@ -1571,7 +1566,7 @@
       "skip": "Omitir",
       "skipTooltip": "Omitir con un motivo obligatorio — el plan avanza a su próxima ocurrencia",
       "complete": "Completar mantenimiento",
-      "createTicket": "Crear ticket",
+      "createTicket": "Agregar ticket",
       "openTicket": "Abrir ticket ↗",
       "pausePlan": "Pausar plan"
     },
@@ -1775,7 +1770,7 @@
     "title": "Historial de servicio",
     "description": "Pestaña de historial de servicio que resume la actividad de mantenimiento y tickets del activo",
     "actions": {
-      "createTicket": "Crear ticket"
+      "createTicket": "Agregar ticket"
     },
     "table": {
       "ticketId": "ID del ticket",
@@ -2237,7 +2232,7 @@
       "kind": "Ciclo de vida"
     },
     "actions": {
-      "add": "Añadir estado",
+      "add": "Nuevo estado",
       "rename": "Renombrar",
       "archive": "Archivar",
       "openMenu": "Abrir menú",
@@ -2334,7 +2329,7 @@
       "accessoryPlaceholder": "p. ej., Adaptador de corriente",
       "accessoryQuantity": "Cantidad",
       "removeAccessory": "Quitar accesorio",
-      "addAccessory": "Añadir accesorio",
+      "addAccessory": "Agregar accesorio",
       "note": "Nota (opcional)"
     },
     "errors": {
@@ -2600,7 +2595,7 @@
       "empty": "No hay activos en esta vista.",
       "markPresent": "Marcar como presente",
       "undoMark": "Deshacer",
-      "createTicket": "Crear ticket",
+      "createTicket": "Agregar ticket",
       "ticketTitle": "Faltante en la auditoría de sitio: {{asset}}",
       "ticketDescription": "No se encontró durante la auditoría de sitio iniciada el {{date}}."
     },
@@ -2913,7 +2908,7 @@
       "expiringSoon": "Caduca pronto"
     },
     "actions": {
-      "create": "Crear licencia",
+      "create": "Nueva licencia",
       "edit": "Editar",
       "delete": "Eliminar",
       "cancel": "Cancelar",
@@ -3121,7 +3116,6 @@
   },
   "checkoutLedger": {
     "title": "Entregas",
-    "description": "Todas las entregas de activos, licencias y existencias: quién tiene qué, cuándo vence y si se ha aceptado.",
     "filters": {
       "itemKind": "Tipo de elemento",
       "holderKind": "Tipo de titular",

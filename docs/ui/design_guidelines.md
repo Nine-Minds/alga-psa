@@ -51,8 +51,8 @@ controls is square: `h-control w-control p-0`. A loading placeholder of a contro
 same step as the control.
 
 **No label is cut.** A button's height is a minimum: a label that wraps makes it taller.
-A row of tabs (`CustomTabs`) and the options of a `ViewSwitcher` go to a second line in a
-narrow window.
+A row of tabs (`CustomTabs`) goes to a second line in a narrow window. The options of a
+`ViewSwitcher` stand all under each other when their row does not fit.
 Let a row of buttons wrap (`flex-wrap`), so that a narrow window or a longer language
 moves a button to the next line before its label breaks.
 
@@ -97,7 +97,9 @@ field and the collapsed menu follow the entry height.
 portal. The MSP shells give the sides and the top; a page there ends with `pb-page-edge`. A
 page adds no other edge of its own. Pages that
 replace the main menu with their own (settings, billing, inventory, extensions) bring the edge
-themselves, with `px-page-edge pt-page-top pb-page-edge`.
+themselves, with `px-page-edge pt-page-top pb-page-edge`. Settings pages get it from
+`SettingsPageFrame`. In the other areas `SectionPageEdge` in the area's `layout.tsx` gives it once
+for every page.
 
 **Side menus.** The MSP app and the client portal have the same side menu measures: entry
 height and padding, the x an entry starts at, icon gap, section labels and dividers, logo
@@ -152,7 +154,8 @@ subject inside a section, under a line; directly at the top of a section it has 
   filters, the buttons of a group. It sets the `toolbar` step and one bottom line. Never put two
   controls side by side without it.
 - **Width of a control.** A dropdown, a picker, a date and a number field have one width in every
-  group (`--ui-short-control-width`). `styles/settings-section.css` sets it, so a screen gives such
+  group (`--ui-short-control-width`). `styles/settings-section.css` sets it (it finds the shared
+  number controls by their `data-number-field` mark), so a screen gives such
   a control no width class. A dropdown is wider only when its chosen text is longer, so that no
   language is cut. In a `SettingsRow` a dropdown is as wide as its text, from 8rem up: short values
   such as "High" and "Low" keep one width, and the dropdown does not push its neighbours to a
@@ -166,6 +169,17 @@ subject inside a section, under a line; directly at the top of a section it has 
 - **Narrow windows.** A group is never wider than a 390 px window. A `grid` names its columns at
   every width (`grid-cols-1 sm:grid-cols-2`), because a grid without them is as wide as its
   longest label. A plain `Table` stands in an `overflow-x-auto` block; `DataTable` does this itself.
+- **`badges`** puts the state of a group ("Connected", "Default") beside its title.
+- **A place to choose a provider** (accounting, RMM, telephony) is a list on the page, not a group:
+  `ProviderList` and `ProviderListRow` from `@alga-psa/ui/components/ProviderList`, one row per
+  provider with its `ProviderMark`, name, one sentence, its `ProviderState` and one button. The
+  mark is a round colour with letters or an icon; in a long list it is found faster than a name.
+  Never give each provider a `SettingsSection`. Two providers that will stay two stand side by side
+  with `layout="cards"`. An opened provider replaces the list: `ProviderHeader` shows the way back,
+  the mark, the name and the state, each once, and the provider's groups follow. Its first group is
+  titled "Overview" or "Connection", never with the name again.
+- **Every group has a description**, also while it loads: what the group is for, or what a change
+  in it does.
 - **`SettingsFacts` and `SettingsFact`** show a read-only label and value.
 - **`tone="danger"`** marks a group that deletes or disconnects something.
 
@@ -212,7 +226,7 @@ Header = icon + title + optional right-edge action slot (`ml-auto`), `mb-tile-he
 
 **Header action slot.** Exactly one compact control: a count chip, a
 `h-6 w-6 p-0` ghost icon button (`＋`), or a "View all" text link. Full-size
-buttons ("New Document", "Upload File") never live in a tile header — put the
+buttons ("Add document", "Upload file") never live in a tile header — put the
 rich management UI in a `Dialog` opened from the slot (see
 `DocumentsTile.tsx`).
 
@@ -247,6 +261,154 @@ read `useContentCardVariant()` (`'default' | 'bento'`) from
 `ContentCardVariantProvider` rather than taking ad-hoc size props. When a
 component can't reasonably compress (e.g. the documents manager), build a
 compact tile representation and open the full component in a `Dialog`.
+
+### List pages
+
+A list page is a page whose main content is a list of records: tickets, clients, invoices,
+stock. Every one has the same top, in this order: heading row, filter row, list. The pieces
+are in `@alga-psa/ui/components/ListToolbar`.
+
+```tsx
+<ListPage>
+  <ListPageHeading
+    title={t('campaigns.title')}
+    summary={t('campaigns.count', { count })}
+    actions={
+      <ListPageActions
+        id="campaigns"
+        controls={<ViewSwitcher … />}
+        secondary={[{ id: 'import-campaigns', label: t('campaigns.import'), icon: Upload, onSelect: openImport }]}
+        primary={<CreateButton id="new-campaign" label={t('campaigns.new')} onClick={openDialog} />}
+      />
+    }
+  />
+  <ListCard>
+    <ListToolbarSurface>
+      <ListToolbarRow>…filters…</ListToolbarRow>
+    </ListToolbarSurface>
+    <ListCardBody><DataTable … /></ListCardBody>
+  </ListCard>
+</ListPage>
+```
+
+- **Frame.** `ListPage` gives the bottom edge on a page of the MSP main menu. Pass `edge="shell"`
+  where the layout gives the whole edge: client portal, billing, inventory. The page adds no
+  margin of its own.
+- **Heading row.** One row on every list: heading left, actions right. The heading is the page's
+  menu name, so a new list needs no new text. No second title under it.
+- **Actions**, in order: view switch and share menu (`controls`), secondary buttons, primary button
+  last. Where the row is under 768 px wide, the secondary buttons go into a "More actions" menu
+  beside the primary button. `controls` and the primary button never fold. A menu item can't own a
+  dialog, so the page holds the dialog's open state. A second create action takes `create: true`
+  and stays out of the menu, see [Create buttons](#create-buttons).
+- **Live line.** A count, a total or a rule in force ("Credits expire after 90 days") is the
+  `summary`. It stands beside the heading and costs no height.
+- **Sentence under the heading.** Keep it (`subtitle`) only when it says something the page doesn't
+  show elsewhere, such as what a number includes. Drop it when it repeats the heading.
+- **Filter row of a table** stands in the card with the table, as in the example. A table without
+  filters needs no card.
+- **Filter row of a card list** stands on the page: a `ListToolbarRow` with `className="mb-head"`.
+- **Select all.** A list of cards has `ListToolbarSelectAll` as the first child of the filter row. A
+  table has the checkbox in the header of its checkbox column. Neither gets a row of its own.
+- **Tabs with one frame** (billing): the page renders one heading, the open tab's name. The tab
+  puts its buttons in that row with `PageHeaderActions`
+  (`@alga-psa/ui/components/PageHeaderActions`).
+- **Density.** The ticket list has a density setting and passes its preset to `ListToolbarSurface`
+  and `ListFilterRow`. Every other list leaves `density` out. The density setting of a project's
+  task list is separate and stays as it is.
+- **Loading.** The heading row, actions and filter row stand in place while the records load; only
+  the list under them is a skeleton. A live line with figures keeps its place unseen until they
+  arrive, so nothing below it moves.
+- **Narrow windows.** A filter row wraps whole controls. Lists have no layout of their own for
+  phones: the mobile app covers those.
+
+| Relation on a list page | Step |
+|---|---|
+| Heading row to what it heads | `page-head` (set by `ListPageHeading`) |
+| Tabs to the filter row or list, filter row to the list | `head` |
+| Control to control | `toolbar` |
+| Notice or tiles to the filter row, card to card, list to the pager | `block` |
+| Filter row and table to the edge of their card | `list-x`, `list-y` (set by `ListToolbarSurface` and `ListCardBody`) |
+
+Heading, live line, sentence, density and phone rules were decided with the operator on
+2026-12-27.
+
+### Tables: which columns stay
+
+When a `DataTable` is too narrow for all its columns, it hides some. `keep` in the column
+definition says which.
+
+```tsx
+const columns: ColumnDefinition<Invoice>[] = [
+  { title: t('number'), dataIndex: 'invoice_number' },               // first data column: never hidden
+  { title: t('date'), dataIndex: 'invoice_date', keep: 3 },          // leaves first
+  { title: t('status'), dataIndex: 'status', keep: 2 },
+  { title: t('amount'), dataIndex: 'total_amount', keep: 1 },        // stays longest
+  { title: t('actions'), dataIndex: 'invoice_id', keep: 'always', render: … },
+];
+```
+
+- **Never hidden:** `keep: 'always'`. Mark the column that names the record when it isn't the first
+  one, the row actions, and any other column a person works in: a checkbox, a switch, a "Details"
+  button. Also mark the only column that reports a failed action.
+- **Order of the rest:** a number, 1 stays longest. Ask what the table is opened for. The answer to
+  that question gets 1, and what the record page also shows leaves first. Position and width play
+  no part.
+- **Every new table** with two or more columns that can hide gives them numbers.
+- **Without a mark**, the checkbox column (`selection`, `checkbox` or `select`), the first data
+  column and a last column of row actions stay. The others leave from the right. Row actions are
+  recognised by the id `actions` or `action`, or by the word "Actions" in the current language. A
+  title that is an icon, empty or worded differently is not, so mark that column.
+- **An order a person chose** wins over the numbers. The ticket list drops them when the columns
+  were arranged in the View menu, so the rightmost leaves first.
+- **Too narrow even for those that never hide:** they shrink to their minimum, then the table
+  scrolls sideways. A px width on the last column is kept, because its buttons need the room.
+
+**The hidden-columns button** ("+6 →") stands at the right end of the header row, and only while
+columns do not fit. It is a `soft` button: the pale purple fill is always there, not only on hover.
+Its tooltip and accessible name give the full sentence. A click shows every column with a sideways
+scroll, and the button reads "−6 ←". The choice is remembered per table `id`.
+Never give this notice a row of its own. In a last column under 104 px the header word gives way to
+the button and stays readable for screen readers.
+The table is its own stacking context (`isolate`), so a sticky bar of the page with any `z-*` covers
+the button on scroll. A header cell a screen pins inside the table stays at `z-20` or lower.
+
+## View switcher
+
+`ViewSwitcher` offers two to four ways to see the same content in the same place: Grid /
+List, Month / Week / Day, Form / JSON. One option is always chosen. The change shows at
+once and saves no data.
+
+| You need | Use |
+|---|---|
+| Another view of the same content | `ViewSwitcher` |
+| Separate sections of a page, more than four items, or a section kept in the address | `CustomTabs` |
+| A shorter list | A filter |
+| Something on or off | A toggle button or a `Switch` |
+| A value that a form saves or sends | A form control |
+
+It has one look on every screen: the chosen option is tinted (`soft`), the others are plain
+(`ghost`), inside one thin frame. It is never filled, because a filled button is the page's
+primary action.
+
+- `size` changes the height, the text size and the icon size, never the look. Use `sm`
+  inside a record body or a dense toolbar.
+- It has two layouts: all options in one row, or all under each other at equal width. It
+  stacks by itself when the row does not fit the space it has, and goes back to a row when it
+  fits again. It needs no prop, and the window width plays no part. A stack is as wide as the
+  space it gets, not as narrow as its longest label.
+- Long text beside it takes the space first and forces a stack. Give the text a basis
+  (`flex-[1_1_16rem]`), so that the text wraps before the switcher stacks.
+- Never stop it from getting narrower: no `shrink-0`, `flex-none` or fixed width on the
+  switcher or on a wrapper around it. In a row that wraps (`flex-wrap`), it goes to its own
+  line first and stacks only if it still does not fit.
+- Callers pass no colour, border, height or text size class. `className` is for layout only:
+  `ml-auto`, `self-end`.
+- If the tint is too weak somewhere, change the shared control, not the screen.
+- Inside a calendar toolbar the calendar library's button styles win over utility classes, so
+  `CalendarStyleProvider` restates the same look there. Change both together.
+- Extensions use the `ViewSwitcher` of `packages/ui-kit`, which has the same look and the
+  same two layouts.
 
 ## Page chrome
 
@@ -331,7 +493,8 @@ only `<h1>`, in one size on every screen.
 | `actions` | Buttons and view controls, in reading order: destructive action, controls, secondary buttons, primary button. |
 | `id`, `titleId`, `className` | Stable ids for the header and the `<h1>`, and spacing. The look is not configurable. |
 
-`ListPageHeading` is a `PageHeader` with the spacing of the ticket list.
+A list page uses `ListPageHeading`, a `PageHeader` with the spacing of a list and a `summary`.
+See [List pages](#list-pages).
 
 **Save actions.** "Save" when creating an entry, "Save changes" when editing one,
 "Saving…" (the single ellipsis character) while pending. Cancel
@@ -372,6 +535,50 @@ takes the labels from `common:actions.*`.
   pending text is still `common:actions.saving`.
 - **A row `FormActions` cannot hold** (icons, a "\*" for unsaved changes, more than one
   primary action) keeps its own buttons and uses `common:actions.*` for the labels.
+
+<a id="create-buttons"></a>
+**Create buttons.** A button that starts something new says "New <thing>" or "Add <thing>"
+and carries a plus in front. The first line that fits gives the word:
+
+1. You are inside a record (its page, tab, drawer, editor or wizard) and the new thing belongs
+   to it: **Add**. "Add line" on an invoice, "Add ticket" on a client.
+2. The thing exists elsewhere and is brought in: a domain, a mailbox provider, a calendar, a
+   connection, a key: **Add**. "Add domain".
+3. Otherwise it is a record with its own page or its own row in the list on screen, settings
+   lists included: **New**. "New ticket", "New priority".
+
+- "Create" is not used on a button that opens a form. It stays where the click acts at once
+  ("Create type from layout") and on the button that confirms a form (see "Save actions").
+- No "new" after "Add", no article, no typed "+": "Add contact", not "Add new contact", "Add a
+  contact" or "+ Add contact".
+- An empty state uses the same translation key as the page's button.
+- Other verbs keep their own text and icon: Import, Upload, Invite, Generate, Assign.
+
+Use `CreateButton` from `@alga-psa/ui/components/CreateButton`.
+
+```tsx
+<CreateButton id="new-ticket" label={t('tickets.new')} onClick={openDialog} />
+```
+
+| Prop | Meaning |
+|---|---|
+| `label` | The full translated text. Never put it together from "New" and a name. |
+| `href` | Where it leads, for a create form with a page of its own. |
+| `collapse` | `auto` (default) shows the plus alone where the row has no room. `always` shows the plus alone, for tile headers and board columns. |
+| `busy` | A spinner in place of the plus while the form is on its way. The button is disabled. |
+| `variant`, `size`, `disabled`, `className` | As on `Button`. `variant="link"` is the small text link of a tile or a panel. |
+
+**Narrow rows.** Where the row has no room for the text, only the plus is left. The text becomes
+the accessible name and the tooltip. Create buttons of one row collapse together. The room of
+the row decides, not the width of the window. `PageHeader`, `ListToolbarRow`, `PageHeaderActions`
+and `SettingsSection` mark their row with `data-action-row`; in any other flex row the button
+finds its row by itself. A button whose text would stick out of the card or panel around it
+collapses too. Add the attribute where a row must collapse and does not.
+
+A create action never goes into "More actions" while it can stand as an icon. In
+`ListPageActions`, give a second one as `{ id, label, create: true, onSelect }`: it is drawn
+with the plus, beside the primary button. An `ActionTrigger` that starts something new gets
+`create` too, instead of an icon.
 
 **Breadcrumbs.** The last crumb is the page you are on, as bold text. On a record
 page it is the record: Home > Tickets > All tickets > **#TIC001047**. Every crumb
@@ -423,22 +630,29 @@ only the last crumb is left. The full text of a cut crumb shows on hover.
 
 ### How the rules are enforced
 
-Four ratchets run in the required check "Run ext-v2 guard and ESLint". Each holds
-today's count as a ceiling that may fall but never rise. The same check runs the
-ratchets' own tests.
+These checks run in the required check "Run ext-v2 guard and ESLint". A check with a
+baseline is a ratchet: it holds today's count as a ceiling that may fall but never rise.
+The same check runs the rules' own tests.
 
 | Check | Counts | Use instead | Baseline |
 |---|---|---|---|
 | `custom-rules/ui-back-nav` | A button or link holding an `ArrowLeft` icon, a typed "←", a `common:backTo.*` label, or a `ChevronLeft` whose text or id says "back"; any `<BackButton>` | `BackNav` | per file, `eslint-plugin-custom-rules/ui-chrome-baseline.json` |
 | `custom-rules/ui-page-heading` | `<h1>` | `PageHeader` | same file |
 | `custom-rules/ui-raw-button` | `<button>` | `Button` | same file |
-| `custom-rules/ui-settings-group` | On settings, profile and account screens: `CardHeader`, `CardTitle`, `CardDescription`, `<h2>`, `<h3>` | `SettingsSection` and `SettingsPart` | same file |
+| `custom-rules/ui-raw-number-field` | `<Input>` or `<input>` with `type="number"` or `inputMode="decimal"`, also as one side of a condition; `event.target.value` turned into a number with `Number`, `parseInt` or `parseFloat` | `NumericInput` or `CurrencyInput`, see [Number fields](#number-fields) | none: every occurrence is an error |
+| `custom-rules/ui-settings-group` | On settings, profile and account screens, and in any file that uses `SettingsSection` or another part of the settings layout ("Settings pages" above): `CardHeader`, `CardTitle`, `CardDescription`, `<h2>` to `<h6>`, and a `SettingsSection` without a `description`. `<h4>` to `<h6>` inside a dialog, drawer or alert are not judged here; they belong to the dialogs and forms rules | `SettingsSection` with a `description`, and `SettingsPart` for a sub-heading | same file |
+| `custom-rules/ui-view-switcher-class` | A `<ViewSwitcher>` whose `className` sets a colour, border, height or text size | The shared look; see [View switcher](#view-switcher) | same file, no entries |
+| `custom-rules/ui-list-spacing` | In a file that renders `<ListPage>`: margin, padding and gap classes with a number, and control heights with a number (`h-7` to `h-12`) | The named steps, see [List pages](#list-pages) | same file |
+| `custom-rules/ui-create-button` | A button holding a plain plus icon (`Plus`, `PlusCircle`, …) or text that starts with "+ ". Icons like `UserPlus` don't count | `CreateButton`, see [Create buttons](#create-buttons) | same file |
 | `tools/i18n/check-chrome-labels.cjs` | English values outside `common.json` that read "Save", "Save changes", "Saving…" or "Cancel", start with the word "Back", or contain "←" (any letter case) | `common:actions.*` | per namespace, `tools/i18n/chrome-labels-baseline.json` |
+| Same script, `common.json` included | English values that start with "+ ", "Add new", "Create new" or "Create a" | "New <thing>" or "Add <thing>" | same file |
 | `tools/i18n/sentence-case.cjs --check` | Title case in supported languages except German, and code fallbacks that differ from their English labels | See [Capitalisation](#capitalisation) | zero findings in every namespace |
 | `tools/i18n/find-untranslated-ui.cjs --fail-on-high` | English page text or a label written in a component instead of a translation key; runs in "Validate translations" | A key in `server/public/locales/en`, or an `i18n-literal` comment with the reason | none |
 
 For checks with a baseline, unlisted files and namespaces have a ceiling of zero. The lint
-rules skip `packages/ui`, `packages/ui-kit`, tests and stories.
+rules skip `packages/ui`, `packages/ui-kit`, tests and stories. They read one file at a time:
+`ui-settings-group` misses a heading in a child component from another file, unless that file is in
+a settings folder or uses the settings layout itself.
 
 - **You removed one.** If a check asks for a lower ceiling, run
   `npm run lint:ui-chrome:baseline` or
@@ -449,6 +663,78 @@ rules skip `packages/ui`, `packages/ui-kit`, tests and stories.
   title. Raise that file's ceiling with the same command and say why in the pull
   request, where the reviewer sees it. Comments that switch these rules off are
   rejected by `npm run lint:ui-chrome:check`.
+
+## Number fields
+
+Every number is entered through one of two shared controls: `NumericInput`
+(`@alga-psa/ui/components/NumericInput`), or `CurrencyInput` for money. Both keep the text
+the user types. Neither uses `type="number"`, which cannot hold "1,5" or a half-typed number.
+
+**A number field can always be emptied.** While the user types, nothing is put back,
+rounded or rewritten. The text is tidied when the field is left (Enter counts as leaving):
+"01.50" becomes "1.5", a number outside the bounds becomes the nearest bound, and a
+whole-number field cuts a fraction ("1.5" becomes 1, never 15). A whole-number field never
+ends up with decimals, whether the number is typed, pasted or stepped with the arrow keys.
+
+**Scrolling never changes a number**, whether the field is focused or not: the page scrolls
+as it does anywhere else. The controls see to it. Do not add a wheel handler, a blur on
+wheel, or CSS that hides browser arrows to a screen.
+
+**An empty field has one of three outcomes.** Choose one per field. Never save a 0 that
+the user did not type and cannot see.
+
+| Outcome | When | In code | Examples |
+|---|---|---|---|
+| It stays empty | The value is optional | State is `number \| undefined`; "nothing" is not 0 | Estimated hours, budgeted hours, max appointments per day |
+| Saving asks for a value | The value is required and has no obvious default | Same state; the form's usual required message, or Save is off | Quantity to reserve, day of the month |
+| The default, or the last value, comes back when the field is left | There is one sensible value | `onChange={(value) => setDays(value ?? 1)}`; ignoring `undefined` keeps the last number typed | Quantity 1 on a material, display order 0, recurrence interval |
+
+**A value that overrides another one is removed when its field is emptied**, so that the original
+applies and shows again. Do not ignore `undefined` there: `onChange` runs on every key, so 120
+backspaced to empty would leave the override at 1. For the same reason, a condition that shows or
+hides the field must not depend only on the number in it: the field would vanish while it is typed.
+
+Estimated hours on a project task are optional but stored as 0 minutes: an empty field
+saves 0, and a stored 0 shows as an empty field.
+
+**One way to show each kind.**
+
+| Kind | Control | Decimals |
+|---|---|---|
+| Hours | `NumericInput` | Up to 2, not padded: 1.5, not 1.50 |
+| Minutes, days, quantities, counts, order | `NumericInput` with `maxDecimals={0}` | None |
+| Percent | `NumericInput` | Up to 2, not padded |
+| Money | `CurrencyInput` with the row's `currencyCode`; without it, the tenant's currency | The currency's own, padded: 1.50 |
+
+**Decimals follow what is stored.** If the column keeps more decimals than the table says,
+the field accepts as many, so a stored number is never shown rounded: `maxDecimals={4}` on a
+tax rate, `{3}` on a multiplier. If it keeps none, use `maxDecimals={0}`. A field whose
+number has no fixed scale, such as a workflow input, takes `maxDecimals={20}`.
+
+**Converting units is the screen's job.** The controls hold the number the user reads: hours,
+or 12.50 in the currency's major unit. A screen that stores minutes or cents converts in its
+own `value` and `onChange`, and keeps doing it the way its save path expects.
+
+- **Decimal sign.** The field shows the one of the user's language and reads both: "1,5"
+  typed in English is 1.5. Only a separator that groups thousands is skipped, so "1,500" in
+  English and "1.500" in German are 1500. `CurrencyInput` reads the language's own sign only.
+- **Thousands** are not grouped in `NumericInput`. `CurrencyInput` groups them.
+- **Alignment.** Left in a form, right in a table column of numbers.
+- **Width in a table.** A table cell shrinks to its content, and an input has none to hold it
+  open: give the field a smallest width, `containerClassName="min-w-32"` for money and
+  `"min-w-20"` for a quantity. The currency sign and the padding alone take 46 px.
+  When a click turns a cell into a field, bring the field into view: the wider table may
+  scroll sideways, and `select()` does not scroll to it.
+- **Unit.** Say it once: in the label ("Duration (days)") or beside the field with `unit`.
+- **Placeholder.** A field without a value shows a grey 0, which the control draws itself.
+  Pass words only when empty does not mean zero: "No limit", "No start date".
+- **Bounds and step** go to the control as `min`, `max` and `step`, not into `onChange`.
+  In billing, give the control a limit only where saving already refuses a number outside it:
+  otherwise the field would change an amount that is valid today.
+  With `min` at 0 or above, the field does not take a minus sign.
+- **No arrows in the field.** The up and down arrow keys of the keyboard change the number by
+  `step` (1 unless set). `CurrencyInput` has no step. Separate − and + buttons beside a
+  quantity are fine.
 
 ## Capitalisation
 
@@ -510,7 +796,7 @@ node tools/i18n/sentence-case.cjs --check
 - Sentence case everywhere: "Customer feedback", "Team and watchers",
   "Time logged". See [Capitalisation](#capitalisation).
 - Empty states are short human sentences with a next step: "Nothing scheduled"
-  + "Schedule a visit"; "No documents yet" + "Add a document"; "Nothing yet.
+  + "Schedule a visit"; "No documents yet" + "Add document"; "Nothing yet.
   The ticket was opened {date}."
 - Prefer product terms over cleverness: "Documents" not "Files",
   "Waiting on us" / "Waiting on client" for response state.

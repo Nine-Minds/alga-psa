@@ -21,7 +21,7 @@ The emulator comes up holding a usable MSP dataset with **no control call**:
 
 - four organizations — *Northwind Traders*, *Emerald City Dental*,
   *Tin Man Manufacturing* and *Rabbit Hole Logistics*. The last one is left
-  there on purpose so a tester can map it through **Add new client**;
+  there on purpose so a tester can map it through **New client**;
 - 25 endpoints across them on all four platforms (Windows, Windows Server,
   macOS, Linux), some `Disconnected` with a `last_seen` five days old, some
   `reboot_required: Yes`, some with critical missing updates and critical

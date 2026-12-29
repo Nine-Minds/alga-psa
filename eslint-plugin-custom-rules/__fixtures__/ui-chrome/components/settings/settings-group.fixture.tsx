@@ -1,4 +1,7 @@
-export function SettingsGroupVariants() {
+import { SettingsPart, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
+
+// Ten counted: five hand-made group parts, three sub-headings, two groups without a description.
+export function SettingsGroupVariants({ groupProps }) {
   return (
     <>
       <Card>
@@ -11,10 +14,20 @@ export function SettingsGroupVariants() {
         </CardContent>
       </Card>
       <h2>Numbering</h2>
-      <h4>Not a group title</h4>
-      <SettingsSection title="Payments">
+      <SettingsSection title="Payments" description="How clients pay.">
+        <h4>Methods</h4>
+        <h5>Cards</h5>
+        <h6>Limits</h6>
         <SettingsPart title="Reminders" />
       </SettingsSection>
+      <SettingsSection title="No description" />
+      <SettingsSection title="Empty description" description="" />
+      <SettingsSection {...groupProps} />
+      <Dialog title="Categories">
+        <DialogContent><h4>Hardware</h4></DialogContent>
+      </Dialog>
+      <Drawer><h4>Assigned users</h4></Drawer>
+      <Alert><h4>Before you start</h4></Alert>
     </>
   );
 }

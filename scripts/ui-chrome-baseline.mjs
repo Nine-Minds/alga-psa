@@ -14,20 +14,21 @@ import { BASELINE_FILE } from '../eslint-plugin-custom-rules/ui-chrome-ratchet.j
 import {
   UI_CHROME_EXEMPT,
   UI_CHROME_FILES,
+  UI_CHROME_RATCHETS,
   UI_CHROME_RULES,
 } from '../eslint-plugin-custom-rules/ui-chrome-scope.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // The .tsx part of the `npm run lint` glob.
 const LINT_ROOTS = ['server', 'ee/server', 'ee/packages', 'shared', 'services', 'packages'];
-const RULE_IDS = new Map(UI_CHROME_RULES.map((rule) => [`custom-rules/${rule}`, rule]));
+const RATCHET_IDS = new Map(UI_CHROME_RATCHETS.map((rule) => [`custom-rules/${rule}`, rule]));
 
 /** Returns the next baseline, or the raises that stop it from being written. */
 export function nextBaseline(current, counts, { allowRaise = false } = {}) {
   const raises = [];
   const baseline = {};
   for (const file of Object.keys(counts).sort()) {
-    for (const rule of UI_CHROME_RULES) {
+    for (const rule of UI_CHROME_RATCHETS) {
       const count = counts[file][rule] ?? 0;
       if (count === 0) continue;
       const ceiling = current[file]?.[rule] ?? 0;
@@ -57,7 +58,7 @@ export function disablingComments(source) {
     const start = match.index + match[0].length;
     const end = source.indexOf(opener === '*' ? '*/' : '\n', start);
     const rules = source.slice(start, end === -1 ? undefined : end).split(/\s-{2,}\s/)[0].trim();
-    const namesRule = [...RULE_IDS.keys()].some((id) => rules.includes(id));
+    const namesRule = UI_CHROME_RULES.some((rule) => rules.includes(`custom-rules/${rule}`));
     if (namesRule || (disable && rules === '')) {
       offending.push(source.slice(0, match.index).split('\n').length);
     }
@@ -71,7 +72,7 @@ export function checkTree({ root, baseline, inScopeFiles }) {
   );
   for (const file of inScopeFiles) {
     for (const line of disablingComments(fs.readFileSync(path.join(root, file), 'utf8'))) {
-      problems.push(`${file}:${line}: comment switches a page-chrome rule off. Raise the file's ceiling instead, where a reviewer sees it.`);
+      problems.push(`${file}:${line}: comment switches a page-chrome rule off. Use the shared control, or raise the file's ceiling where the rule has one.`);
     }
   }
   return problems;
@@ -97,11 +98,11 @@ async function listInScopeFiles() {
 async function countOccurrences() {
   const eslint = new ESLint({
     cwd: ROOT,
-    ruleFilter: ({ ruleId }) => RULE_IDS.has(ruleId),
+    ruleFilter: ({ ruleId }) => RATCHET_IDS.has(ruleId),
     overrideConfig: [{
       files: UI_CHROME_FILES,
       ignores: UI_CHROME_EXEMPT,
-      rules: Object.fromEntries([...RULE_IDS.keys()].map((id) => [id, ['error', { collect: true }]])),
+      rules: Object.fromEntries([...RATCHET_IDS.keys()].map((id) => [id, ['error', { collect: true }]])),
     }],
   });
   const counts = {};
@@ -111,7 +112,7 @@ async function countOccurrences() {
     if (fatal) throw new Error(`${file}:${fatal.line}: ${fatal.message}`);
     // The rules count nodes a disable comment hides, so count them here too.
     for (const { ruleId } of [...result.messages, ...result.suppressedMessages]) {
-      const rule = RULE_IDS.get(ruleId);
+      const rule = RATCHET_IDS.get(ruleId);
       if (!rule) continue;
       counts[file] ??= {};
       counts[file][rule] = (counts[file][rule] ?? 0) + 1;
@@ -146,7 +147,7 @@ async function main(args) {
     return 1;
   }
   fs.writeFileSync(BASELINE_FILE, `${JSON.stringify(baseline, null, 2)}\n`);
-  const totals = UI_CHROME_RULES.map(
+  const totals = UI_CHROME_RATCHETS.map(
     (rule) => `${rule} ${Object.values(baseline).reduce((sum, entry) => sum + (entry[rule] ?? 0), 0)}`,
   );
   console.log(`Wrote ${Object.keys(baseline).length} files (${totals.join(', ')}).`);
