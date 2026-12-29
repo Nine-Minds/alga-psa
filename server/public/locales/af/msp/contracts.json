@@ -686,7 +686,7 @@
       "inline": "Laai tans..."
     },
     "location": {
-      "addLocation": "+ Voeg ligging by",
+      "addLocation": "Voeg ligging by",
       "fallback": "Ligging",
       "label": "Ligging",
       "lineCountPlural": "{{count}} reëls",
@@ -2750,7 +2750,7 @@
       "advancedSummary": "Skedules: {{schedules}} · Afslagbedrae: {{discounts}} · Aanpassings: {{adjustments}}",
       "addBucket": "Voeg ingeslote ure by",
       "addCatalogService": "Voeg katalogusdiens by",
-      "addCatalogServiceOption": "+ Voeg katalogusdiens by…",
+      "addCatalogServiceOption": "Voeg katalogusdiens by…",
       "addDiscount": "Voeg afslag by",
       "addIncludedHours": "Voeg ingeslote ure by",
       "addIncludedUnits": "Voeg ingeslote eenhede by",

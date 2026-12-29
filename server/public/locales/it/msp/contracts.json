@@ -686,7 +686,7 @@
       "inline": "Caricamento..."
     },
     "location": {
-      "addLocation": "+ Aggiungi posizione",
+      "addLocation": "Aggiungi posizione",
       "fallback": "Posizione",
       "label": "Posizione",
       "lineCountPlural": "{{count}} linee",
@@ -2748,7 +2748,7 @@
       "addAdjustment": "Aggiungi rettifica",
       "addBucket": "Aggiungi ore incluse",
       "addCatalogService": "Aggiungi servizio dal catalogo",
-      "addCatalogServiceOption": "+ Aggiungi servizio dal catalogo…",
+      "addCatalogServiceOption": "Aggiungi servizio dal catalogo…",
       "addDiscount": "Aggiungi sconto",
       "addIncludedHours": "Aggiungi ore incluse",
       "addIncludedUnits": "Aggiungi unità incluse",

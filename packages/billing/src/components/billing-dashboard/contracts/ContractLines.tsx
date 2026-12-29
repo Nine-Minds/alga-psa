@@ -30,6 +30,12 @@ import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@alga-psa/ui/components/DropdownMenu';
 import { ChevronDown, ChevronUp, Trash2, Package, Edit, Check, X, Loader2, MapPin, RotateCcw } from 'lucide-react';
 import { IContract, IContractLineServiceRateTier } from '@alga-psa/types';
 import { UsageServiceConfigPanel } from '../service-configurations/UsageServiceConfigPanel';
@@ -552,6 +558,15 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
           : (loc.address_line1 ?? t('contractLines.location.unnamed', { defaultValue: 'Location' })),
       }));
   }, [clientLocations, t]);
+
+  // Locations that don't have a group on this contract yet.
+  const unusedLocationOptions = useMemo(() => {
+    const usedIds = new Set<string | null | undefined>([
+      ...contractLines.map((line) => line.location_id),
+      ...pendingLocationIds,
+    ]);
+    return locationSelectOptions.filter((opt) => !usedIds.has(opt.value));
+  }, [contractLines, locationSelectOptions, pendingLocationIds]);
 
   const fetchData = async () => {
     if (!contract.contract_id) return;
@@ -1396,28 +1411,27 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
           </div>
           <div className="flex items-center gap-2">
             {clientId && locationSelectOptions.length > 0 && (
-              <CustomSelect
-                id="add-location-group-select"
-                value=""
-                placeholder={t('contractLines.location.addLocation', { defaultValue: '+ Add location' })}
-                options={locationSelectOptions.filter((opt) => {
-                  // Only offer locations that aren't already represented as a group.
-                  const usedIds = new Set<string | null>(
-                    contractLines.map((line) => line.location_id ?? null),
-                  );
-                  for (const pending of pendingLocationIds) {
-                    usedIds.add(pending);
-                  }
-                  return !usedIds.has(opt.value);
-                })}
-                onValueChange={(value) => {
-                  if (value && !pendingLocationIds.includes(value)) {
-                    setPendingLocationIds((prev) => [...prev, value]);
-                  }
-                }}
-                disabled={isReadOnly}
-                className="w-[220px]"
-              />
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <CreateButton
+                    id="add-location-group-select"
+                    variant="outline"
+                    disabled={isReadOnly || unusedLocationOptions.length === 0}
+                    label={t('contractLines.location.addLocation', { defaultValue: 'Add location' })}
+                  />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="max-h-72 overflow-y-auto">
+                  {unusedLocationOptions.map((opt) => (
+                    <DropdownMenuItem
+                      key={opt.value}
+                      id={`add-location-group-${opt.value}`}
+                      onSelect={() => setPendingLocationIds((prev) => [...prev, opt.value])}
+                    >
+                      {opt.label}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
             )}
             <CreateButton
               id="add-contract-line-from-preset-btn"

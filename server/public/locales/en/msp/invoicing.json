@@ -1966,7 +1966,7 @@
         "defaultLabel": "Attachment",
         "title": "Title",
         "items": "Items",
-        "add": "Add",
+        "add": "Add attachment",
         "empty": "No attachments defined."
       },
       "media": {

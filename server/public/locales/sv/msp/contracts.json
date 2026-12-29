@@ -686,7 +686,7 @@
       "inline": "Läser in…"
     },
     "location": {
-      "addLocation": "+ Lägg till plats",
+      "addLocation": "Lägg till plats",
       "fallback": "Plats",
       "label": "Plats",
       "lineCountPlural": "{{count}} rader",
@@ -2750,7 +2750,7 @@
       "advancedSummary": "{{schedules}} scheman · {{discounts}} rabatter · {{adjustments}} justeringar",
       "addBucket": "Lägg till ingående timmar",
       "addCatalogService": "Lägg till katalogtjänst",
-      "addCatalogServiceOption": "+ Lägg till katalogtjänst…",
+      "addCatalogServiceOption": "Lägg till katalogtjänst…",
       "addDiscount": "Lägg till rabatt",
       "addIncludedHours": "Lägg till ingående timmar",
       "addIncludedUnits": "Lägg till ingående enheter",

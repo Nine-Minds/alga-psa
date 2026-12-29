@@ -686,7 +686,7 @@
       "inline": "Loading..."
     },
     "location": {
-      "addLocation": "+ Add location",
+      "addLocation": "Add location",
       "fallback": "Location",
       "label": "Location",
       "lineCountPlural": "{{count}} lines",
@@ -2750,7 +2750,7 @@
       "advancedSummary": "{{schedules}} schedules · {{discounts}} discounts · {{adjustments}} adjustments",
       "addBucket": "Add included hours",
       "addCatalogService": "Add catalog service",
-      "addCatalogServiceOption": "+ Add catalog service…",
+      "addCatalogServiceOption": "Add catalog service…",
       "addDiscount": "Add discount",
       "addIncludedHours": "Add included hours",
       "addIncludedUnits": "Add included units",

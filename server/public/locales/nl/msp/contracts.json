@@ -686,7 +686,7 @@
       "inline": "Bezig met laden..."
     },
     "location": {
-      "addLocation": "+ Locatie toevoegen",
+      "addLocation": "Locatie toevoegen",
       "fallback": "Locatie",
       "label": "Locatie",
       "lineCountPlural": "{{count}} regels",
@@ -2748,7 +2748,7 @@
       "addAdjustment": "Correctie toevoegen",
       "addBucket": "Inbegrepen uren toevoegen",
       "addCatalogService": "Catalogusservice toevoegen",
-      "addCatalogServiceOption": "+ Catalogusservice toevoegen…",
+      "addCatalogServiceOption": "Catalogusservice toevoegen…",
       "addDiscount": "Korting toevoegen",
       "addIncludedHours": "Inbegrepen uren toevoegen",
       "addIncludedUnits": "Inbegrepen eenheden toevoegen",

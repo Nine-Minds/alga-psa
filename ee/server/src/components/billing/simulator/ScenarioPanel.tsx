@@ -1664,7 +1664,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                   >
                     <option value="">
                       {t("contractSimulator.scenario.addCatalogServiceOption", {
-                        defaultValue: "+ Add catalog service…",
+                        defaultValue: "Add catalog service…",
                       })}
                     </option>
                     {availableServices.map((service) => (

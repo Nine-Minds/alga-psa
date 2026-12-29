@@ -686,7 +686,7 @@
       "inline": "⟦Ŀȯȧḓīƞɠ...⟧"
     },
     "location": {
-      "addLocation": "⟦+ Ȧḓḓ ŀȯƈȧŧīȯƞ⟧",
+      "addLocation": "⟦Ȧḓḓ ŀȯƈȧŧīȯƞ⟧",
       "fallback": "⟦Ŀȯƈȧŧīȯƞ⟧",
       "label": "⟦Ŀȯƈȧŧīȯƞ⟧",
       "lineCountPlural": "⟦{{count}} ŀīƞḗş⟧",
@@ -2750,7 +2750,7 @@
       "advancedSummary": "⟦{{schedules}} şƈħḗḓŭŀḗş · {{discounts}} ḓīşƈȯŭƞŧş · {{adjustments}} ȧḓĵŭşŧḿḗƞŧş⟧",
       "addBucket": "⟦Ȧḓḓ īƞƈŀŭḓḗḓ ħȯŭřş⟧",
       "addCatalogService": "⟦Ȧḓḓ ƈȧŧȧŀȯɠ şḗřṽīƈḗ⟧",
-      "addCatalogServiceOption": "⟦+ Ȧḓḓ ƈȧŧȧŀȯɠ şḗřṽīƈḗ…⟧",
+      "addCatalogServiceOption": "⟦Ȧḓḓ ƈȧŧȧŀȯɠ şḗřṽīƈḗ…⟧",
       "addDiscount": "⟦Ȧḓḓ ḓīşƈȯŭƞŧ⟧",
       "addIncludedHours": "⟦Ȧḓḓ īƞƈŀŭḓḗḓ ħȯŭřş⟧",
       "addIncludedUnits": "⟦Ȧḓḓ īƞƈŀŭḓḗḓ ŭƞīŧş⟧",
