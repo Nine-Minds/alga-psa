@@ -21,7 +21,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@alga-psa/ui/components/DropdownMenu';
-import { PageHeader } from '@alga-psa/ui/components/PageHeader';
+import { ListPage, ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
 import type { ColumnDefinition } from '@alga-psa/types';
 import { FileTextIcon, Settings, MoreVertical, CheckCircle2 } from 'lucide-react';
 import {
@@ -363,16 +363,10 @@ const DocumentTemplatesPage: React.FC<DocumentTemplatesPageProps> = ({ documentT
     );
   }
 
-  // Page chrome matches the other Inventory list pages (Sales Orders, RMA): p-6 page margin,
-  // h1 title with the primary action on the right, and the DataTable as the only card.
   return (
-    <div className="p-6 space-y-4" id="document-templates-page">
-      <PageHeader
+    <ListPage edge="shell" id="document-templates-page">
+      <ListPageHeading
         title={t('documentTemplates.title', { defaultValue: '{{type}} layouts', type: typeLabel })}
-        subtitle={t('documentTemplates.description', {
-          defaultValue: 'Design the layouts used to render {{type}} PDFs and previews.',
-          type: typeLabel,
-        })}
         actions={
           <Button id="document-templates-new" onClick={openNewTemplate} disabled={!registryEntry}>
             {t('documentTemplates.actions.newLayout', { defaultValue: 'New layout' })}
@@ -381,7 +375,7 @@ const DocumentTemplatesPage: React.FC<DocumentTemplatesPageProps> = ({ documentT
       />
 
       <Tabs value={documentType} onValueChange={handleDocumentTypeChange}>
-        <TabsList>
+        <TabsList className="mb-head">
           {documentTypeOptions.map((option) => (
             <TabsTrigger
               key={option.type}
@@ -395,7 +389,7 @@ const DocumentTemplatesPage: React.FC<DocumentTemplatesPageProps> = ({ documentT
       </Tabs>
 
       {error ? (
-        <Alert variant="destructive">
+        <Alert variant="destructive" className="mb-block">
           <AlertTitle>{t('documentTemplates.title', { defaultValue: '{{type}} layouts', type: typeLabel })}</AlertTitle>
           <AlertDescription>{error}</AlertDescription>
         </Alert>
@@ -429,7 +423,7 @@ const DocumentTemplatesPage: React.FC<DocumentTemplatesPageProps> = ({ documentT
         }
         confirmLabel={t('templates.actions.delete', { defaultValue: 'Delete' })}
       />
-    </div>
+    </ListPage>
   );
 };
 

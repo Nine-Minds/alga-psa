@@ -694,11 +694,9 @@
   "designer": {
     "page": {
       "controlPanelTitle": "Workflow-configuratiescherm",
-      "controlPanelDescription": "Beheer planningen, uitvoeringen, gebeurtenissen en de gebeurteniscatalogus.",
       "designerTitle": "Workflowontwerper",
       "designerDescription": "Bouw en onderhoud workflowautomatiseringen.",
-      "editorTitle": "Workfloweditor",
-      "editorDescription": "Kies een workflow om te bewerken of maak een nieuwe workflow aan."
+      "editorTitle": "Workfloweditor"
     },
     "controlPanel": {
       "tabs": {
@@ -709,17 +707,14 @@
         "deadLetter": "Dead letter"
       },
       "quota": {
-        "consumedLabel": "Verbruikt",
         "consumedUnit": "verbruikt",
         "loading": "Laden...",
         "planLimit": "Limiet: {{limit}}",
-        "remainingLabel": "Resterend",
         "remainingUnit": "resterend",
         "resetsOn": "Reset op {{date}}",
         "title": "Workflowacties",
         "unavailable": "Niet beschikbaar",
         "unlimitedPlan": "Onbeperkt abonnement",
-        "unlimitedRemaining": "Onbeperkt",
         "unlimited": "Onbeperkt"
       }
     },
@@ -1578,7 +1573,6 @@
       "textPlaceholder": "Waarde",
       "removeValue": "Waarde verwijderen",
       "addValue": "Waarde toevoegen",
-      "builderUnavailable": "De builder kan alleen condities tonen die een lijst van veldcontroles zijn, allemaal verbonden door \"and\" of allemaal door \"or\".",
       "modes": {
         "builder": "Visueel",
         "expression": "Expressie"
@@ -1760,6 +1754,9 @@
     "dependencyHints": {
       "contact": {
         "client_id": "Kies eerst een vaste klant om contactopties te laden."
+      },
+      "contact-group": {
+        "client_id": "Kies eerst een vaste klant om contactgroepopties te laden."
       },
       "client-location": {
         "client_id": "Kies eerst een vaste klant om locatieopties te laden."
@@ -3295,9 +3292,7 @@
       "entityName": "planning"
     },
     "heading": {
-      "reflectionLabel": "Workflowplanningen",
-      "title": "Planningen",
-      "description": "Beheer herbruikbare workflowplanningen en hun opgeslagen payloads."
+      "reflectionLabel": "Workflowplanningen"
     },
     "actions": {
       "new": "Nieuwe planning",

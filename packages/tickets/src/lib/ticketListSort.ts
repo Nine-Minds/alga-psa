@@ -21,6 +21,7 @@ export const TICKET_LIST_SORT_KEYS = [
   'category_name',
   'client_name',
   'contact_name',
+  'contact_group_name',
   'entered_at',
   'entered_by_name',
   'due_date',

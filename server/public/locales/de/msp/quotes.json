@@ -757,7 +757,6 @@
   },
   "quoteApproval": {
     "title": "Angebotsfreigaben",
-    "description": "Überprüfen Sie Angebote, die auf die Genehmigung durch den Manager warten, bevor sie an Kunden gesendet werden können.",
     "settings": {
       "label": "Vor dem Versand ist eine Genehmigung erforderlich",
       "enabled": "Angebotsentwürfe müssen vor dem Absenden genehmigt werden.",
@@ -924,12 +923,8 @@
   },
   "templatesPage": {
     "title": "Angebotslayouts",
-    "description": "Entwerfen Sie die Layouts, die zum Rendern von Angebots-PDFs und Vorschauen verwendet werden.",
     "actions": {
       "openMenu": "Menü öffnen"
-    },
-    "cards": {
-      "availableLayouts": "Verfügbare Layouts"
     },
     "dialogs": {
       "deleteConfirm": "Sind Sie sicher, dass Sie „{{name}}“ löschen möchten?"

@@ -7,13 +7,13 @@ import type { SalesbuildrEntity } from '@alga-psa/ee-salesbuildr/lib/contracts';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge, type BadgeVariant } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { CustomTabs } from '@alga-psa/ui/components/CustomTabs';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
+import { SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   confirmSalesbuildrMatches,
@@ -22,28 +22,32 @@ import {
   searchSalesbuildrRecords,
   type SalesbuildrStatus,
 } from '../../../../lib/actions/integrations/salesbuildrActions';
+import { SalesbuildrOpportunityConflictDialog } from './SalesbuildrOpportunityConflictDialog';
 
-const ENTITIES: SalesbuildrEntity[] = ['client', 'contact', 'service'];
+const ENTITIES: SalesbuildrEntity[] = ['client', 'contact', 'service', 'opportunity'];
 const FILTERS: RecordFilter[] = ['all', 'review', 'pending', 'linked', 'attention', 'excluded'];
 const PAGE_SIZE = 25;
 
 const STATUS_VARIANT: Record<SalesbuildrRecordRow['status'], BadgeVariant> = {
-  proposed: 'warning', create: 'secondary', confirmed: 'secondary', excluded: 'outline', synced: 'success', error: 'error', inactive: 'outline',
+  proposed: 'warning', create: 'secondary', confirmed: 'secondary', excluded: 'outline', synced: 'success', error: 'error', inactive: 'outline', conflict: 'warning',
 };
 
 interface Props {
   counts: SalesbuildrStatus['counts'];
+  showOpportunities: boolean;
   /** Changes when a run finishes, so the open page is read again. */
   refreshKey: string;
   describeError: (result: { error: string; detail?: string }) => string;
   formatTime: (value: string) => string;
   onChanged: () => Promise<void>;
+  /** A decision that starts a run at once; the page then follows it. */
+  onRunRequested: () => Promise<void>;
 }
 
-export function SalesbuildrMappingManager({ counts, ...props }: Props): React.JSX.Element {
+export function SalesbuildrMappingManager({ counts, showOpportunities, ...props }: Props): React.JSX.Element {
   const { t } = useTranslation('msp/integrations');
   const [entity, setEntity] = useState<SalesbuildrEntity>('client');
-  const tabs = ENTITIES.map((id) => ({
+  const tabs = ENTITIES.filter((id) => id !== 'opportunity' || showOpportunities).map((id) => ({
     id,
     label: (
       <span className="flex items-center gap-2">
@@ -55,23 +59,22 @@ export function SalesbuildrMappingManager({ counts, ...props }: Props): React.JS
     content: id === entity ? <RecordsTable key={id} entity={id} counts={counts?.[id] ?? null} {...props} /> : null,
   }));
   return (
-    <Card id="salesbuildr-mapping-card">
-      <CardHeader>
-        <CardTitle>{t('integrations.salesbuildr.records.title')}</CardTitle>
-        <CardDescription>{t('integrations.salesbuildr.records.description')}</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <CustomTabs idPrefix="salesbuildr-mapping" tabs={tabs} value={entity} onTabChange={(value) => setEntity(value as SalesbuildrEntity)} />
-      </CardContent>
-    </Card>
+    <SettingsSection
+      id="salesbuildr-mapping-card"
+      title={t('integrations.salesbuildr.records.title')}
+      description={t('integrations.salesbuildr.records.description')}
+    >
+      <CustomTabs idPrefix="salesbuildr-mapping" tabs={tabs} value={entity} onTabChange={(value) => setEntity(value as SalesbuildrEntity)} />
+    </SettingsSection>
   );
 }
 
-function RecordsTable({ entity, counts, refreshKey, describeError, formatTime, onChanged }: Omit<Props, 'counts'> & {
+function RecordsTable({ entity, counts, refreshKey, describeError, formatTime, onChanged, onRunRequested }: Omit<Props, 'counts' | 'showOpportunities'> & {
   entity: SalesbuildrEntity;
   counts: NonNullable<SalesbuildrStatus['counts']>[SalesbuildrEntity] | null;
 }): React.JSX.Element {
   const { t } = useTranslation('msp/integrations');
+  const { t: tOpportunity } = useTranslation('msp/opportunities');
   const [filter, setFilter] = useState<RecordFilter>('all');
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
@@ -81,6 +84,7 @@ function RecordsTable({ entity, counts, refreshKey, describeError, formatTime, o
   const [busy, setBusy] = useState(false);
   const [relink, setRelink] = useState<SalesbuildrRecordRow | null>(null);
   const [reload, setReload] = useState(0);
+  const [review, setReview] = useState<SalesbuildrRecordRow | null>(null);
 
   useEffect(() => {
     let current = true;
@@ -152,18 +156,22 @@ function RecordsTable({ entity, counts, refreshKey, describeError, formatTime, o
     return null;
   };
 
+  // A closed deal may be the same one, finished on one side only, or an earlier one of the same name.
+  const outcomeBadge = (outcome: SalesbuildrRecordRow['outcome']) => outcome
+    && <Badge variant="outline" size="sm" className="ml-2">{tOpportunity(`opportunities.status.${outcome}`)}</Badge>;
+
   const columns: ColumnDefinition<SalesbuildrRecordRow>[] = [
     {
-      title: t('integrations.salesbuildr.records.columns.name'), dataIndex: 'name', sortable: false,
+      title: t('integrations.salesbuildr.records.columns.name'), dataIndex: 'name', minWidth: '170px', sortable: false,
       render: (_value, row) => (
         <div>
-          <div className="font-medium">{row.name}</div>
+          <div className="font-medium">{row.name}{outcomeBadge(row.outcome)}</div>
           {row.detail && <div className="text-xs text-muted-foreground">{row.detail}</div>}
         </div>
       ),
     },
     {
-      title: t('integrations.salesbuildr.records.columns.match'), dataIndex: 'externalId', sortable: false,
+      title: t('integrations.salesbuildr.records.columns.match'), dataIndex: 'externalId', minWidth: '200px', sortable: false,
       render: (_value, row) => {
         if (row.status === 'proposed') {
           return (
@@ -172,6 +180,7 @@ function RecordsTable({ entity, counts, refreshKey, describeError, formatTime, o
                 <div key={candidate.id} className="flex items-center justify-between gap-2">
                   <span>
                     {candidate.name}
+                    {outcomeBadge(candidate.outcome)}
                     {candidate.detail && <span className="ml-1 text-xs text-muted-foreground">{candidate.detail}</span>}
                   </span>
                   <Button
@@ -191,21 +200,33 @@ function RecordsTable({ entity, counts, refreshKey, describeError, formatTime, o
       },
     },
     {
-      title: t('integrations.salesbuildr.records.columns.status'), dataIndex: 'status', sortable: false,
+      title: t('integrations.salesbuildr.records.columns.status'), dataIndex: 'status', minWidth: '170px', sortable: false,
       render: (_value, row) => {
         const reason = problem(row);
         return (
           <div className="space-y-1">
             <Badge variant={STATUS_VARIANT[row.status]}>{t(`integrations.salesbuildr.records.statuses.${row.status}`)}</Badge>
+            {row.conflict && (
+              <div id={`salesbuildr-conflict-state-${row.linkId}`} className="text-xs text-muted-foreground">
+                {row.conflict.applying
+                  ? t('integrations.salesbuildr.records.applying')
+                  : row.conflict.items.map((item) => t(`integrations.salesbuildr.conflict.items.${item}`)).join(', ')}
+              </div>
+            )}
             {reason && <div id={`salesbuildr-problem-${row.algaId}`} className="text-xs text-destructive">{reason}</div>}
           </div>
         );
       },
     },
     {
-      title: t('integrations.salesbuildr.records.columns.actions'), dataIndex: 'algaId', sortable: false,
+      title: t('integrations.salesbuildr.records.columns.actions'), dataIndex: 'algaId', minWidth: '210px', sortable: false,
       render: (_value, row) => (
         <div className="flex flex-wrap gap-1">
+          {row.conflict && !row.conflict.applying && (
+            <Button id={`salesbuildr-opportunity-review-${row.linkId}`} size="xs" disabled={busy} onClick={() => setReview(row)}>
+              {t('integrations.salesbuildr.records.actions.review')}
+            </Button>
+          )}
           {row.status === 'error' && (
             <Button id={`salesbuildr-retry-${row.algaId}`} size="xs" variant="outline" disabled={busy} onClick={() => void decide(row, { type: 'retry' })}>
               {t('integrations.salesbuildr.records.actions.retry')}
@@ -221,7 +242,7 @@ function RecordsTable({ entity, counts, refreshKey, describeError, formatTime, o
           )}
           {(row.status === 'proposed' || (row.status === 'excluded' && !row.externalId)) && (
             <Button id={`salesbuildr-create-${row.algaId}`} size="xs" variant="outline" disabled={busy} onClick={() => void decide(row, { type: 'create' })}>
-              {t('integrations.salesbuildr.records.actions.create')}
+              {t(`integrations.salesbuildr.records.actions.${row.outcome ? 'separate' : 'create'}`)}
             </Button>
           )}
           <Button id={`salesbuildr-relink-${row.algaId}`} size="xs" variant="outline" disabled={busy} onClick={() => setRelink(row)}>
@@ -246,7 +267,7 @@ function RecordsTable({ entity, counts, refreshKey, describeError, formatTime, o
           {t('integrations.salesbuildr.records.counts', counts)}
         </p>
       )}
-      <div className="flex flex-wrap items-center gap-3">
+      <SettingsRow>
         <SearchInput
           id={`salesbuildr-search-${entity}`}
           value={search}
@@ -265,7 +286,7 @@ function RecordsTable({ entity, counts, refreshKey, describeError, formatTime, o
             {t('integrations.salesbuildr.records.confirmAll')}
           </Button>
         )}
-      </div>
+      </SettingsRow>
       {entity === 'client' && <p className="text-xs text-muted-foreground">{t('integrations.salesbuildr.records.companyNumberNote')}</p>}
       {data && data.rows.length === 0 ? (
         <p className="py-6 text-center text-sm text-muted-foreground">{t('integrations.salesbuildr.records.empty')}</p>
@@ -279,6 +300,22 @@ function RecordsTable({ entity, counts, refreshKey, describeError, formatTime, o
           pageSize={PAGE_SIZE}
           totalItems={data.total}
           onPageChange={setPage}
+        />
+      )}
+      {review && (
+        <SalesbuildrOpportunityConflictDialog
+          linkId={review.linkId}
+          name={review.name}
+          describeError={describeError}
+          formatTime={formatTime}
+          onClose={() => setReview(null)}
+          onResolved={async () => {
+            setReview(null);
+            setError(null);
+            setMessage(t('integrations.salesbuildr.conflict.saved'));
+            setReload((value) => value + 1);
+            await onRunRequested();
+          }}
         />
       )}
       {relink && (

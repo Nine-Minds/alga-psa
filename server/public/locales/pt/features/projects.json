@@ -212,9 +212,6 @@
       "increase": "Aumentar o espaçamento da lista",
       "reset": "Redefinir o espaçamento da lista"
     },
-    "taskList": "Lista de tarefas",
-    "kanbanBoard": "Quadro Kanban",
-    "kanbanBoardWithPhase": "Quadro Kanban: {{phaseName}}",
     "selectPhaseToViewKanban": "Selecione ou crie uma fase para visualizar o quadro Kanban.",
     "selectPhaseToAddCard": "Selecione uma fase antes de adicionar um cartão.",
     "selectPhaseToAddTask": "Selecione uma fase antes de adicionar uma tarefa.",
@@ -310,7 +307,6 @@
     "moveTasksTitle": "Mover tarefas",
     "confirmMoveTasksMessage": "Tem certeza de que deseja mover as tarefas selecionadas de {{count}} para a fase \"{{targetPhase}}\"?",
     "taskTypeFallback": "Tarefa",
-    "timeline": "Linha do tempo",
     "loadingTimeline": "Carregando linha do tempo...",
     "bulkTagsSuccess_few": "Tags adicionadas às tarefas {{count}}",
     "bulkTagsSuccess_many": "Tags adicionadas às tarefas {{count}}",
@@ -946,7 +942,6 @@
   },
   "settings": {
     "page": {
-      "title": "Configurações do projeto",
       "tabs": {
         "projectNumbering": "Numeração do projeto",
         "projectStatuses": "Status do projeto",
@@ -2334,6 +2329,7 @@
   "allOpenProjects": "Todos os projetos abertos",
   "allClosedProjects": "Todos os projetos encerrados",
   "taskList": {
+    "hiddenName": "Nome da tarefa oculto",
     "clickToEdit": "Clique para editar"
   },
   "taskCompletionHelp": "Mostra a porcentagem de tarefas concluídas em todo o projeto"

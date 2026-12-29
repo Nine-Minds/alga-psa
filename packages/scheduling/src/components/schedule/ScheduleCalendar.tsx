@@ -1246,7 +1246,6 @@ const ScheduleCalendar: React.FC<ScheduleCalendarProps> = ({ headerActionsSlot, 
             { value: 'week', label: t('calendar.toolbar.views.week', { defaultValue: 'Week' }) },
             { value: 'day', label: t('calendar.toolbar.views.day', { defaultValue: 'Day' }) }
           ]}
-          className="border-[rgb(var(--color-border-200))]"
         />
       </div>
     );

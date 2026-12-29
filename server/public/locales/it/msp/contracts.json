@@ -801,6 +801,7 @@
       "subtitleLabel": "Sottotitolo della fattura"
     },
     "frequencyMismatch": "Impostata su {{frequency}} — fattura per ogni periodo {{cycle}}",
+    "inactive": "Inattiva",
     "marketplaceBinding": {
       "openPanel": "Collegamento marketplace, regole di prezzo e anteprima impatto"
     }
@@ -1325,7 +1326,6 @@
         "renewing": "In rinnovo",
         "snoozed": "Rinviato"
       },
-      "title": "Rinnovi imminenti",
       "type": {
         "evergreen": "Sempreverde",
         "fixedTerm": "A termine fisso"
@@ -1831,7 +1831,7 @@
       "noticePeriodPlaceholder": "es. 30",
       "termLabel": "Termine di rinnovo (mesi)",
       "termPlaceholder": "es. 12",
-      "useTenantDefaultsDescription": "Applica le impostazioni di rinnovo a livello organizzativo salvo quando esplicitamente sovrascritte.",
+      "useTenantDefaultsDescription": "Le impostazioni predefinite del tenant si applicano finché questa opzione è attiva. La modifica della modalità di rinnovo o del periodo di preavviso la disattiva per questo contratto.",
       "useTenantDefaultsLabel": "Utilizza le impostazioni predefinite di rinnovo del tenant"
     },
     "summary": {
@@ -1879,7 +1879,8 @@
       "hint": "Gli addebiti di questo contratto vengono fatturati a questo profilo, salvo override di una riga."
     },
     "billingTiming": {
-      "label": "Tempistica di fatturazione"
+      "label": "Tempistica di fatturazione",
+      "templateHelp": "Ogni riga mantiene la tempistica di fatturazione impostata nel modello. Puoi verificarla in «{{templateLines}}» e «{{reviewCreate}}»."
     }
   },
   "wizardFixed": {
@@ -2987,7 +2988,8 @@
       "invalidTemplateCurrency": "«{{currency}}» non è un codice valuta ISO 4217 valido",
       "templateCurrencyHasPriceSet": "Questo modello ha già un listino in {{currency}}. Lo elimini prima di rendere {{currency}} la valuta di base.",
       "standingTerms": "Questa bozza contiene condizioni di sconto ricorrenti. Modifica le schede Righe e Sconti per conservarle.",
-      "renewalDraftNotResumable": "Questa bozza di rinnovo è stata copiata dal contratto che rinnova, quindi la procedura guidata di configurazione non può modificarla senza ricostruirne le linee contrattuali. Esaminarla e attivarla dalla pagina del contratto."
+      "renewalDraftNotResumable": "Questa bozza di rinnovo è stata copiata dal contratto che rinnova, quindi la procedura guidata di configurazione non può modificarla senza ricostruirne le linee contrattuali. Esaminarla e attivarla dalla pagina del contratto.",
+      "templateDraftLineRemoved": "Da questa bozza è stata rimossa una linea contrattuale. La procedura guidata di configurazione ricostruisce la bozza dal relativo modello di contratto e aggiungerebbe di nuovo quella linea. Esaminare la bozza e attivarla dalla pagina del contratto."
     },
     "pricingSchedule": {
       "endAfterEffective": "La data di fine deve essere successiva alla data di decorrenza",

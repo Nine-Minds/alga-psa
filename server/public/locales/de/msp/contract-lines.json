@@ -523,7 +523,6 @@
         "selectTypePlaceholder": "Typ auswählen"
       }
     },
-    "heading": "Voreinstellungen für Vertragszeilen",
     "loading": "Voreinstellungen für Vertragszeilen werden geladen",
     "toast": {
       "contractLinePresetDeletedSuccessfully": "Vertragszeilenvoreinstellung erfolgreich gelöscht"

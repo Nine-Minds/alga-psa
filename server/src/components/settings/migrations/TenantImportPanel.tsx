@@ -261,6 +261,8 @@ const TenantImportPanel = ({ details, onStateChanged }: TenantImportPanelProps):
           <Money report={report} />
           <Commerce report={report} />
           <ContractUsage report={report} />
+          <ContractTemplates report={report} />
+          <MarketplacePricing report={report} />
           <GapList gaps={report.gaps} title={t('importExport.tenantImport.confirm.gaps', { defaultValue: 'What did not come across as it was' })}
             text={view.started ? t('importExport.tenantImport.confirm.acceptedBy', { defaultValue: 'Accepted by {{name}} on {{date}}.', name: view.started.by, date: when(view.started.at) }) : undefined} />
           <Adjustments report={report} />
@@ -333,15 +335,18 @@ const Replacements = ({ replaces: { records, codes } }: { replaces: TenantImport
   const { t, i18n } = useTranslation('msp/settings');
   const count = (list: readonly unknown[]) => formatMigrationCount(list.length, i18n.language);
   const of = (entity: TenantImportReplacements['records'][number]['entity']) => records.filter(record => record.entity === entity);
-  const [products, vendors, locations] = [of('services'), of('suppliers'), of('inventory_locations')];
+  const [products, vendors, locations, offers] = [of('services'), of('suppliers'), of('inventory_locations'), of('marketplace_supplier_offers')];
+  const priced = products.filter(product => product.pricing);
   const becomes = ({ name: here, incoming, code, value }: TenantImportReplacements['records'][number]) =>
     code === 'sku' ? t('importExport.tenantImport.review.replaces.bySku', { defaultValue: '“{{here}}” becomes “{{incoming}}” (same SKU: {{value}})', here, incoming, value })
       : code === 'barcode' ? t('importExport.tenantImport.review.replaces.byBarcode', { defaultValue: '“{{here}}” becomes “{{incoming}}” (same barcode: {{value}})', here, incoming, value })
         : t('importExport.tenantImport.review.replaces.byName', { defaultValue: '“{{here}}” becomes “{{incoming}}”', here, incoming });
   const groups: Array<[string, string[]]> = [
     [t('importExport.tenantImport.review.replaces.products', { defaultValue: 'Products: {{number}}. Their prices, vendor prices, stock settings and kit components are replaced too.', number: count(products) }), products.map(becomes)],
+    [t('importExport.tenantImport.review.replaces.pricing', { defaultValue: 'Products that also take the marketplace pricing of the package: {{number}}. Their own pricing rules are switched off and their own supplier offers unlinked.', number: count(priced) }), priced.map(({ name }) => name)],
     [t('importExport.tenantImport.review.replaces.vendors', { defaultValue: 'Vendors: {{number}}. Their contact details, payment terms, account number and notes are replaced.', number: count(vendors) }), vendors.map(becomes)],
     [t('importExport.tenantImport.review.replaces.locations', { defaultValue: 'Stock locations: {{number}}. Their type, address and assignment are replaced, and whether they are active or the default.', number: count(locations) }), locations.map(becomes)],
+    [t('importExport.tenantImport.review.replaces.offers', { defaultValue: 'Marketplace supplier offers: {{number}}. The package has the same ones, so these take over its values, product and costs. Other costs entered here no longer count. An offer from a price list cannot be kept as it is.', number: count(offers) }), offers.map(becomes)],
     [t('importExport.tenantImport.review.replaces.codes', { defaultValue: 'Products that only lose a SKU or barcode: {{number}}. A product in the package has the same one. Nothing else about them changes.', number: count(codes) }), codes.map(({ name: here, incoming, code, value }) => code === 'sku'
       ? t('importExport.tenantImport.review.replaces.losesSku', { defaultValue: '“{{here}}” loses the SKU {{value}} to “{{incoming}}”', here, incoming, value })
       : t('importExport.tenantImport.review.replaces.losesBarcode', { defaultValue: '“{{here}}” loses the barcode {{value}} to “{{incoming}}”', here, incoming, value }))],
@@ -363,7 +368,7 @@ const Replacements = ({ replaces: { records, codes } }: { replaces: TenantImport
           </div>
         </AlertDescription>
       </Alert>
-      <p className="text-sm text-muted-foreground">{t('importExport.tenantImport.review.replaces.keep', { defaultValue: 'To keep a record as it is, rename the vendor or stock location, or change the SKU and barcode of the product or delete it. Then select “Check again”. Deactivating a record is not enough.' })}</p>
+      {(records.length > offers.length || codes.length > 0) && <p className="text-sm text-muted-foreground">{t('importExport.tenantImport.review.replaces.keep', { defaultValue: 'To keep a record as it is, rename the vendor or stock location, or change the SKU and barcode of the product or delete it. Then select “Check again”. Deactivating a record is not enough.' })}</p>}
     </Section>
   );
 };
@@ -609,11 +614,67 @@ const ContractUsage = ({ report }: { report: TenantImportReport }): React.JSX.El
   );
 };
 
+/** What new contracts can be made from. What is incomplete came that way, and is said because it stops a new contract. */
+const ContractTemplates = ({ report }: { report: TenantImportReport }): React.JSX.Element | null => {
+  const { t, i18n } = useTranslation('msp/settings');
+  if (!report.contractTemplates) return null;
+  const { templates, presets, contracts, incompleteCurrencies, brokenDiscounts } = report.contractTemplates;
+  const count = (value = 0) => formatMigrationCount(value, i18n.language);
+  const total = Object.values(templates).reduce((sum, number) => sum + number, 0);
+  return (
+    <Section title={t('importExport.tenantImport.contractTemplates.title', { defaultValue: 'Contract templates and presets' })}>
+      {total > 0 && (
+        <p className="text-sm">{t('importExport.tenantImport.contractTemplates.templates', { defaultValue: 'Contract templates: {{total}} ({{published}} published, {{draft}} draft, {{archived}} archived).',
+          total: count(total), published: count(templates.published), draft: count(templates.draft), archived: count(templates.archived) })}</p>
+      )}
+      {presets > 0 && <p className="text-sm">{t('importExport.tenantImport.contractTemplates.presets', { defaultValue: 'Contract line presets: {{number}}.', number: count(presets) })}</p>}
+      {contracts > 0 && (
+        <p className="text-sm">{t('importExport.tenantImport.contractTemplates.contracts', { defaultValue: 'Client contracts linked to the template they were made from: {{number}}.', number: count(contracts) })}</p>
+      )}
+      {incompleteCurrencies > 0 && (
+        <p className="text-sm">{t('importExport.tenantImport.contractTemplates.currencies', {
+          defaultValue: 'Further currencies of templates that lack an amount a new contract needs, as in the exported workspace: {{number}}. Complete the prices in the template before you use that currency.',
+          number: count(incompleteCurrencies) })}</p>
+      )}
+      {brokenDiscounts > 0 && (
+        <p className="text-sm">{t('importExport.tenantImport.contractTemplates.discounts', {
+          defaultValue: 'Default discounts for a line or service that was deleted in the exported workspace: {{number}}. Correct them in the template before you make a contract from it.',
+          number: count(brokenDiscounts) })}</p>
+      )}
+    </Section>
+  );
+};
+
+/** Pricing rules of the marketplace. The ones that need a provider wait for it, and are named so that an admin can set them again. */
+const MarketplacePricing = ({ report }: { report: TenantImportReport }): React.JSX.Element | null => {
+  const { t, i18n } = useTranslation('msp/settings');
+  if (!report.marketplacePricing) return null;
+  const { policies, assignments, quantityLinks, waitsFor, calculations, publications, invoices, disagreements } = report.marketplacePricing;
+  const count = (value = 0) => formatMigrationCount(value, i18n.language);
+  const lines = [
+    (policies.active || policies.archived) && t('importExport.tenantImport.marketplacePricing.policies', { defaultValue: 'Pricing policies: {{active}} active, {{archived}} archived.', active: count(policies.active), archived: count(policies.archived) }),
+    (assignments.on || assignments.held) && t('importExport.tenantImport.marketplacePricing.assignments', { defaultValue: 'Pricing rules of products and contracts: {{on}} active, {{held}} waiting for a provider.', on: count(assignments.on), held: count(assignments.held) }),
+    (quantityLinks.on || quantityLinks.held) && t('importExport.tenantImport.marketplacePricing.quantityLinks', { defaultValue: 'Quantity links of contracts: {{on}} active, {{held}} waiting for a provider.', on: count(quantityLinks.on), held: count(quantityLinks.held) }),
+    waitsFor.count && t('importExport.tenantImport.marketplacePricing.waitsFor', {
+      defaultValue: 'Rules that wait for a provider arrived switched off, because they need its offers or subscriptions: {{names}}. After you connect the provider here, set the offer or subscription again on the product or contract item.',
+      names: `${waitsFor.names.join(', ')}${waitsFor.names.length < waitsFor.count ? ', …' : ''}` }),
+    (calculations || publications || invoices) && t('importExport.tenantImport.marketplacePricing.history', { defaultValue: 'Price calculations: {{calculations}}. Published prices: {{publications}}. Invoices with their costs and margins: {{invoices}}.',
+      calculations: count(calculations), publications: count(publications), invoices: count(invoices) }),
+    disagreements && t('importExport.tenantImport.marketplacePricing.disagreements', { defaultValue: 'Marketplace records that contradicted each other in the exported workspace: {{number}}. They were copied as they were.', number: count(disagreements) }),
+  ].filter((line): line is string => typeof line === 'string');
+  if (!lines.length) return null;
+  return (
+    <Section title={t('importExport.tenantImport.marketplacePricing.title', { defaultValue: 'Marketplace pricing' })}>
+      {lines.map(line => <p key={line} className="text-sm">{line}</p>)}
+    </Section>
+  );
+};
+
 /** What the import had to change to fit beside what was here. */
 const Adjustments = ({ report }: { report: TenantImportReport }): React.JSX.Element | null => {
   const { t } = useTranslation('msp/settings');
-  const { CLIENT_RENAMED = [], CONTACT_EMAIL_TAKEN = [], TICKET_RENUMBERED = [], PROJECT_RENUMBERED = [], ASSET_PREFIX_TAKEN = [], FOLDER_LEFT_OUT = [], TIME_SHEET_KEPT = [], SET_ASIDE = [] } = report.adjustments;
-  if (![CLIENT_RENAMED, CONTACT_EMAIL_TAKEN, TICKET_RENUMBERED, PROJECT_RENUMBERED, ASSET_PREFIX_TAKEN, FOLDER_LEFT_OUT, TIME_SHEET_KEPT, SET_ASIDE].some(list => list.length)) return null;
+  const { CLIENT_RENAMED = [], CONTACT_EMAIL_TAKEN = [], TICKET_RENUMBERED = [], PROJECT_RENUMBERED = [], ASSET_PREFIX_TAKEN = [], FOLDER_LEFT_OUT = [], TIME_SHEET_KEPT = [], PRODUCT_PRICING_REPLACED = [], OFFER_COSTS_REPLACED = [], SET_ASIDE = [] } = report.adjustments;
+  if (![CLIENT_RENAMED, CONTACT_EMAIL_TAKEN, TICKET_RENUMBERED, PROJECT_RENUMBERED, ASSET_PREFIX_TAKEN, FOLDER_LEFT_OUT, TIME_SHEET_KEPT, PRODUCT_PRICING_REPLACED, OFFER_COSTS_REPLACED, SET_ASIDE].some(list => list.length)) return null;
   const versions = SET_ASIDE.filter(subject => subject === 'workflow_versions').length, rates = SET_ASIDE.filter(subject => subject === 'labor_cost_rates').length;
   const access = SET_ASIDE.length - versions - rates;
   return (
@@ -639,6 +700,12 @@ const Adjustments = ({ report }: { report: TenantImportReport }): React.JSX.Elem
         )}
         {TIME_SHEET_KEPT.length > 0 && (
           <li>{t('importExport.tenantImport.adjustments.timeSheets', { defaultValue: 'Time sheets that were here already keep their own status, which differs from the one in the package: {{names}}.', names: TIME_SHEET_KEPT.join(', ') })}</li>
+        )}
+        {PRODUCT_PRICING_REPLACED.length > 0 && (
+          <li>{t('importExport.tenantImport.adjustments.productPricing', { defaultValue: 'Products that were here already take the marketplace pricing of the package. Their own pricing rules were switched off and their own supplier offers unlinked: {{names}}.', names: [...new Set(PRODUCT_PRICING_REPLACED)].join(', ') })}</li>
+        )}
+        {OFFER_COSTS_REPLACED.length > 0 && (
+          <li>{t('importExport.tenantImport.adjustments.offerCosts', { defaultValue: 'Supplier offers that were here already take the costs of the package. Other costs entered here no longer count: {{names}}.', names: [...new Set(OFFER_COSTS_REPLACED)].join(', ') })}</li>
         )}
         {access > 0 && (
           <li>{t('importExport.tenantImport.adjustments.access', { defaultValue: 'Permissions and role assignments that do not apply here, or would have changed an existing account, were not taken over: {{number}}.', number: access })}</li>

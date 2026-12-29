@@ -6,7 +6,7 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Input } from '@alga-psa/ui/components/Input';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
-import { updateContact, getContactsByClient, getContactLocationCount, listInboundTicketDestinationOptions, getAllCountries, getTenantDefaultCountry, type ICountry, listContactPhoneTypeSuggestions, getCustomPhoneTypeUsageCount, deleteOrphanedPhoneTypes } from '@alga-psa/clients/actions';
+import { updateContact, getContactsByClient, getContactClientChangeImpact, listInboundTicketDestinationOptions, getAllCountries, getTenantDefaultCountry, type ICountry, listContactPhoneTypeSuggestions, getCustomPhoneTypeUsageCount, deleteOrphanedPhoneTypes } from '@alga-psa/clients/actions';
 import { findTagsByEntityIds, isTagActionError } from '@alga-psa/tags/actions';
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
 import { ContactPicker } from '@alga-psa/ui/components/ContactPicker';
@@ -31,6 +31,7 @@ import ContactEmailAddressesEditor, {
   validateContactEmailAddresses,
 } from './ContactEmailAddressesEditor';
 import ContactLocationsEditor from './ContactLocationsEditor';
+import { ClientChangeImpactMessage } from './ClientChangeImpactMessage';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { collectReportContactIds } from '../../lib/managerSubtree';
@@ -100,6 +101,7 @@ const ContactDetailsEdit: React.FC<ContactDetailsEditProps> = ({
   // removes them all. The count is stated before the save, never discovered after it.
   const [pendingClientChange, setPendingClientChange] = useState<string | null>(null);
   const [pendingLinkCount, setPendingLinkCount] = useState(0);
+  const [pendingGroupNames, setPendingGroupNames] = useState<string[]>([]);
 
   useEffect(() => {
     let cancelled = false;
@@ -238,20 +240,24 @@ const ContactDetailsEdit: React.FC<ContactDetailsEditProps> = ({
       applyClientSelect(clientId);
       return;
     }
-    // What the save would drop: the selection on screen, or — when this contact was opened without
-    // its links loaded — the stored count, so nothing disappears unannounced.
+    // What the save would drop: the location selection on screen, or — when this contact was opened
+    // without its links loaded — the stored count, and its contact groups.
     let count = locationLinks.length;
-    // The stored links only still stand while the form is on the contact's stored client; after a
-    // confirmed change away they are already slated to go, so a second change must not re-ask.
-    if (count === 0 && initialContact.contact_name_id && contact.client_id === initialContact.client_id) {
+    let groupNames: string[] = [];
+    // The stored links and groups only still stand while the form is on the contact's stored client;
+    // after a confirmed change away they are already slated to go, so a second change must not re-ask.
+    if (initialContact.contact_name_id && contact.client_id === initialContact.client_id) {
       try {
-        count = await getContactLocationCount(initialContact.contact_name_id);
-      } catch {
-        count = 0;
+        const impact = await getContactClientChangeImpact(initialContact.contact_name_id);
+        if (count === 0) count = impact.locationCount;
+        groupNames = impact.groups.map((group) => group.name);
+      } catch (impactError) {
+        console.error('Failed to read what a client change removes:', impactError);
       }
     }
-    if (count > 0) {
+    if (count > 0 || groupNames.length > 0) {
       setPendingLinkCount(count);
+      setPendingGroupNames(groupNames);
       setPendingClientChange(clientId ?? '');
       return;
     }
@@ -514,7 +520,7 @@ const ContactDetailsEdit: React.FC<ContactDetailsEditProps> = ({
                 </div>
                 <span className="text-xs text-[rgb(var(--color-text-500))] mt-1 block">
                   {t('contactDetailsEdit.fields.reportsToHelp', {
-                    defaultValue: 'Must be someone at the same client. Used for portal "my staff" visibility of tickets, devices and projects.'
+                    defaultValue: 'Must be someone at the same client. In the portal, this person can see the service requests of everyone who reports to them, directly or indirectly, including the answers. This applies even without a contact group. Also used for portal "my staff" visibility of tickets, devices and projects.'
                   })}
                 </span>
               </td>
@@ -600,10 +606,7 @@ const ContactDetailsEdit: React.FC<ContactDetailsEditProps> = ({
             applyClientSelect(next === '' ? null : next);
           }}
           title={t('contactLocations.clientChange.title', { defaultValue: 'Change client?' })}
-          message={t('contactLocations.clientChange.message', {
-            defaultValue: 'This removes {{count}} location link(s). Locations belong to a client, so they cannot follow the contact.',
-            count: pendingLinkCount,
-          })}
+          message={<ClientChangeImpactMessage locationCount={pendingLinkCount} groupNames={pendingGroupNames} />}
           confirmLabel={t('contactLocations.clientChange.confirm', { defaultValue: 'Change client' })}
           cancelLabel={t('common.actions.cancel', { defaultValue: 'Cancel' })}
         />

@@ -212,9 +212,6 @@
       "increase": "Afstand lijst vergroten",
       "reset": "Afstand lijst herstellen"
     },
-    "taskList": "Takenlijst",
-    "kanbanBoard": "Kanban-bord",
-    "kanbanBoardWithPhase": "Kanbanbord: {{phaseName}}",
     "selectPhaseToViewKanban": "Selecteer of maak een fase om het Kanban-bord te bekijken.",
     "selectPhaseToAddCard": "Selecteer een fase voordat u een kaart toevoegt.",
     "selectPhaseToAddTask": "Selecteer een fase voordat u een taak toevoegt.",
@@ -310,7 +307,6 @@
     "bulkTagsPartial": "Labels konden niet aan sommige taken worden toegevoegd",
     "bulkTagsFailure": "Labels konden niet aan de geselecteerde taken worden toegevoegd",
     "taskTypeFallback": "Taak",
-    "timeline": "Tijdlijn",
     "loadingTimeline": "Tijdlijn laden...",
     "bulkTagsSuccess_few": "Labels toegevoegd aan {{count}} taken",
     "bulkTagsSuccess_many": "Labels toegevoegd aan {{count}} taken",
@@ -946,7 +942,6 @@
   },
   "settings": {
     "page": {
-      "title": "Projectinstellingen",
       "tabs": {
         "projectNumbering": "Projectnummering",
         "projectStatuses": "Projectstatussen",
@@ -2334,6 +2329,7 @@
   "allOpenProjects": "Alle open projecten",
   "allClosedProjects": "Alle gesloten projecten",
   "taskList": {
+    "hiddenName": "Taaknaam verborgen",
     "clickToEdit": "Klik om te bewerken"
   },
   "taskCompletionHelp": "Toont het percentage voltooide taken in het hele project"

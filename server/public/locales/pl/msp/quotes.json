@@ -763,7 +763,6 @@
   },
   "quoteApproval": {
     "title": "Akceptacje wycen",
-    "description": "Przejrzyj oferty oczekujące na zatwierdzenie przez menedżera, zanim będą mogły zostać wysłane do klientów.",
     "settings": {
       "label": "Wymagana akceptacja przed wysłaniem",
       "enabled": "Projekty ofert muszą zostać zatwierdzone przed wysłaniem.",
@@ -930,12 +929,8 @@
   },
   "templatesPage": {
     "title": "Układy wyceny",
-    "description": "Zaprojektuj układy używane do renderowania plików PDF z ofertami i podglądów.",
     "actions": {
       "openMenu": "Otwórz menu"
-    },
-    "cards": {
-      "availableLayouts": "Dostępne układy"
     },
     "dialogs": {
       "deleteConfirm": "Czy na pewno chcesz usunąć „{{name}}”?"

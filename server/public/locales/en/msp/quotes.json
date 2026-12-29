@@ -757,7 +757,6 @@
   },
   "quoteApproval": {
     "title": "Quote approvals",
-    "description": "Review quotes waiting for manager approval before they can be sent to clients.",
     "settings": {
       "label": "Approval required before sending",
       "enabled": "Draft quotes must be approved before sending.",
@@ -924,12 +923,8 @@
   },
   "templatesPage": {
     "title": "Quote layouts",
-    "description": "Design the layouts used to render quote PDFs and previews.",
     "actions": {
       "openMenu": "Open menu"
-    },
-    "cards": {
-      "availableLayouts": "Available layouts"
     },
     "dialogs": {
       "deleteConfirm": "Are you sure you want to delete \"{{name}}\"?"

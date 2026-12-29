@@ -212,9 +212,6 @@
       "increase": "Abstand in der Liste vergrößern",
       "reset": "Abstand in der Liste zurücksetzen"
     },
-    "taskList": "Aufgabenliste",
-    "kanbanBoard": "Kanban-Board",
-    "kanbanBoardWithPhase": "Kanban-Board: {{phaseName}}",
     "selectPhaseToViewKanban": "Bitte wählen oder erstellen Sie eine Phase, um das Kanban-Board anzuzeigen.",
     "selectPhaseToAddCard": "Bitte wählen Sie eine Phase, bevor Sie eine Karte hinzufügen.",
     "selectPhaseToAddTask": "Bitte wählen Sie eine Phase, bevor Sie eine Aufgabe hinzufügen.",
@@ -310,7 +307,6 @@
     "bulkTagsPartial": "Tags konnten zu einigen Aufgaben nicht hinzugefügt werden",
     "bulkTagsFailure": "Tags konnten nicht zu den ausgewählten Aufgaben hinzugefügt werden",
     "taskTypeFallback": "Aufgabe",
-    "timeline": "Zeitplan",
     "loadingTimeline": "Zeitplan wird geladen...",
     "bulkTagsSuccess_few": "Tags zu {{count}} Aufgaben hinzugefügt",
     "bulkTagsSuccess_many": "Tags zu {{count}} Aufgaben hinzugefügt",
@@ -946,7 +942,6 @@
   },
   "settings": {
     "page": {
-      "title": "Projekteinstellungen",
       "tabs": {
         "projectNumbering": "Projektnummerierung",
         "projectStatuses": "Projektstatus",
@@ -2334,6 +2329,7 @@
   "allOpenProjects": "Alle offenen Projekte",
   "allClosedProjects": "Alle abgeschlossenen Projekte",
   "taskList": {
+    "hiddenName": "Aufgabenname ausgeblendet",
     "clickToEdit": "Klicken Sie zum Bearbeiten"
   },
   "taskCompletionHelp": "Zeigt den Prozentsatz der abgeschlossenen Aufgaben im gesamten Projekt"

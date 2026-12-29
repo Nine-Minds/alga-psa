@@ -757,7 +757,6 @@
   },
   "quoteApproval": {
     "title": "Aprovações de cotação",
-    "description": "Revise as cotações que aguardam a aprovação do gerente antes de serem enviadas aos clientes.",
     "settings": {
       "label": "Aprovação necessária antes do envio",
       "enabled": "Os rascunhos de cotações devem ser aprovados antes do envio.",
@@ -924,12 +923,8 @@
   },
   "templatesPage": {
     "title": "Layouts de cotação",
-    "description": "Projete os layouts usados ​​para renderizar PDFs de cotação e visualizações.",
     "actions": {
       "openMenu": "Abrir menu"
-    },
-    "cards": {
-      "availableLayouts": "Layouts disponíveis"
     },
     "dialogs": {
       "deleteConfirm": "Tem certeza de que deseja excluir \"{{name}}\"?"

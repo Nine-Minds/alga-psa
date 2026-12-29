@@ -60,6 +60,10 @@ vi.mock('@alga-psa/search/query', () => ({
   decodeSearchCursor: mocks.decodeSearchCursor,
 }));
 
+vi.mock('@alga-psa/ui/lib/i18n/serverOnly', () => ({
+  getServerTranslation: async (_locale: unknown, namespace: string) => ({ t: (key: string) => `${namespace}:${key}` }),
+}));
+
 import {
   searchAppAction,
   searchAppTypeaheadAction,
@@ -290,6 +294,28 @@ describe('search actions', () => {
     });
     expect(result.groups.client).toBe(1);
     expect(result.groups.ticket).toBe(1);
+  });
+
+  it('translates a title that a field policy hides, and leaves a request with the same name alone', async () => {
+    const hit = (id: string) => ({
+      type: 'service_request_submission', id, title: 'Service request', url: `/msp/service-requests/${id}`,
+      score: 1, updatedAt: new Date('2026-05-13T12:00:00.000Z'), metadata: {},
+    });
+    const hits = [{ ...hit('hidden'), titleHidden: true }, hit('named')];
+    mocks.createTenantKnex.mockResolvedValue({ knex: { tenant: 'knex' }, tenant: 'tenant-1' });
+    mocks.resolveSearchAclPrincipal.mockResolvedValue({
+      userId: 'user-hidden-title', tenant: 'tenant-1', permissions: ['service_request:read'],
+      isInternal: true, clientAccess: { mode: 'all' },
+    });
+    mocks.runSearchQuery.mockResolvedValue(hits);
+    mocks.verifyResultVisibility.mockResolvedValue(hits);
+    const user = { user_id: 'user-hidden-title', tenant: 'tenant-1', user_type: 'client', clientId: 'client-1' };
+
+    for (const action of [searchAppAction, searchAppTypeaheadAction]) {
+      const { results } = await action(user, { tenant: 'tenant-1' }, { query: 'answer' });
+      expect(results.map(row => row.title)).toEqual(['msp/core:search.unnamedRequest', 'Service request']);
+      expect(results[0]).not.toHaveProperty('titleHidden');
+    }
   });
 
   it('T106 resolves the user permission set exactly once per full search action call', async () => {

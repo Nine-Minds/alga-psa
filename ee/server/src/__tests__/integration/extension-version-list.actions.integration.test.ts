@@ -19,6 +19,8 @@ vi.mock('@/lib/db', () => ({
 
 import { fetchExtensionVersions } from '@ee/lib/actions/extensionVersionActions';
 
+const EXTENSION_ID = '11111111-1111-4111-8111-111111111111';
+
 type VersionRow = {
   id: string;
   registry_id: string;
@@ -36,10 +38,22 @@ function createKnexStub(input: {
   versions: VersionRow[];
   bundles: BundleRow[];
   installVersionId?: string | null;
+  ownerTenantId?: string;
 }) {
-  const { versions, bundles, installVersionId = null } = input;
+  const { versions, bundles, installVersionId = null, ownerTenantId = authState.tenant } = input;
 
   return (table: string) => {
+    if (table === 'extension_registry') {
+      return {
+        where() {
+          return this;
+        },
+        first() {
+          return Promise.resolve({ owner_tenant_id: ownerTenantId });
+        },
+      };
+    }
+
     if (table === 'extension_version') {
       const state: { registryId?: string } = {};
       return {
@@ -110,25 +124,25 @@ describe('Extension versions list action', () => {
   it('T011: returns all versions for extension sorted newest first', async () => {
     knexStub = createKnexStub({
       versions: [
-        { id: 'v1', registry_id: 'ext-1', version: '1.0.0', created_at: new Date('2026-01-01T00:00:00.000Z') },
-        { id: 'v2', registry_id: 'ext-1', version: '1.1.0', created_at: new Date('2026-01-02T00:00:00.000Z') },
-        { id: 'v3', registry_id: 'ext-1', version: '2.0.0', created_at: new Date('2026-01-03T00:00:00.000Z') },
+        { id: 'v1', registry_id: EXTENSION_ID, version: '1.0.0', created_at: new Date('2026-01-01T00:00:00.000Z') },
+        { id: 'v2', registry_id: EXTENSION_ID, version: '1.1.0', created_at: new Date('2026-01-02T00:00:00.000Z') },
+        { id: 'v3', registry_id: EXTENSION_ID, version: '2.0.0', created_at: new Date('2026-01-03T00:00:00.000Z') },
       ],
       bundles: [],
     });
 
-    const rows = await fetchExtensionVersions('ext-1');
+    const rows = await fetchExtensionVersions(EXTENSION_ID);
 
     expect(rows.map((row) => row.version)).toEqual(['2.0.0', '1.1.0', '1.0.0']);
   });
 
   it('T012: includes version string and publish timestamp fields', async () => {
     knexStub = createKnexStub({
-      versions: [{ id: 'v1', registry_id: 'ext-1', version: '1.2.3', created_at: new Date('2026-01-04T00:00:00.000Z') }],
+      versions: [{ id: 'v1', registry_id: EXTENSION_ID, version: '1.2.3', created_at: new Date('2026-01-04T00:00:00.000Z') }],
       bundles: [],
     });
 
-    const [row] = await fetchExtensionVersions('ext-1');
+    const [row] = await fetchExtensionVersions(EXTENSION_ID);
 
     expect(typeof row.version).toBe('string');
     expect(row.version).toBe('1.2.3');
@@ -138,7 +152,7 @@ describe('Extension versions list action', () => {
 
   it('T013: includes deterministic latest content hash metadata per version', async () => {
     knexStub = createKnexStub({
-      versions: [{ id: 'v1', registry_id: 'ext-1', version: '1.0.0', created_at: new Date('2026-01-01T00:00:00.000Z') }],
+      versions: [{ id: 'v1', registry_id: EXTENSION_ID, version: '1.0.0', created_at: new Date('2026-01-01T00:00:00.000Z') }],
       bundles: [
         {
           version_id: 'v1',
@@ -153,7 +167,7 @@ describe('Extension versions list action', () => {
       ],
     });
 
-    const [row] = await fetchExtensionVersions('ext-1');
+    const [row] = await fetchExtensionVersions(EXTENSION_ID);
 
     expect(row.contentHash).toBe('sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb');
   });
@@ -161,14 +175,14 @@ describe('Extension versions list action', () => {
   it('T014: marks installed=true only for row matching tenant_extension_install.version_id', async () => {
     knexStub = createKnexStub({
       versions: [
-        { id: 'v1', registry_id: 'ext-1', version: '1.0.0', created_at: new Date('2026-01-01T00:00:00.000Z') },
-        { id: 'v2', registry_id: 'ext-1', version: '2.0.0', created_at: new Date('2026-01-02T00:00:00.000Z') },
+        { id: 'v1', registry_id: EXTENSION_ID, version: '1.0.0', created_at: new Date('2026-01-01T00:00:00.000Z') },
+        { id: 'v2', registry_id: EXTENSION_ID, version: '2.0.0', created_at: new Date('2026-01-02T00:00:00.000Z') },
       ],
       bundles: [],
       installVersionId: 'v2',
     });
 
-    const rows = await fetchExtensionVersions('ext-1');
+    const rows = await fetchExtensionVersions(EXTENSION_ID);
 
     const byVersion = new Map(rows.map((row) => [row.version, row.installed]));
     expect(byVersion.get('2.0.0')).toBe(true);
@@ -179,14 +193,14 @@ describe('Extension versions list action', () => {
   it('T015: without install row, all rows are installed=false', async () => {
     knexStub = createKnexStub({
       versions: [
-        { id: 'v1', registry_id: 'ext-1', version: '1.0.0', created_at: new Date('2026-01-01T00:00:00.000Z') },
-        { id: 'v2', registry_id: 'ext-1', version: '1.1.0', created_at: new Date('2026-01-02T00:00:00.000Z') },
+        { id: 'v1', registry_id: EXTENSION_ID, version: '1.0.0', created_at: new Date('2026-01-01T00:00:00.000Z') },
+        { id: 'v2', registry_id: EXTENSION_ID, version: '1.1.0', created_at: new Date('2026-01-02T00:00:00.000Z') },
       ],
       bundles: [],
       installVersionId: null,
     });
 
-    const rows = await fetchExtensionVersions('ext-1');
+    const rows = await fetchExtensionVersions(EXTENSION_ID);
 
     expect(rows.length).toBe(2);
     expect(rows.every((row) => row.installed === false)).toBe(true);
@@ -194,7 +208,7 @@ describe('Extension versions list action', () => {
 
   it('T016: legacy one-version multi-bundle data returns one deterministic viewer row', async () => {
     knexStub = createKnexStub({
-      versions: [{ id: 'v3', registry_id: 'ext-1', version: '3.0.0', created_at: new Date('2026-01-01T00:00:00.000Z') }],
+      versions: [{ id: 'v3', registry_id: EXTENSION_ID, version: '3.0.0', created_at: new Date('2026-01-01T00:00:00.000Z') }],
       bundles: [
         {
           version_id: 'v3',
@@ -209,7 +223,7 @@ describe('Extension versions list action', () => {
       ],
     });
 
-    const rows = await fetchExtensionVersions('ext-1');
+    const rows = await fetchExtensionVersions(EXTENSION_ID);
 
     expect(rows).toHaveLength(1);
     expect(rows[0].version).toBe('3.0.0');
@@ -218,25 +232,35 @@ describe('Extension versions list action', () => {
 
   it('T021: unauthorized caller cannot access version-list action without extension read permission', async () => {
     knexStub = createKnexStub({
-      versions: [{ id: 'v1', registry_id: 'ext-1', version: '1.0.0', created_at: new Date('2026-01-01T00:00:00.000Z') }],
+      versions: [{ id: 'v1', registry_id: EXTENSION_ID, version: '1.0.0', created_at: new Date('2026-01-01T00:00:00.000Z') }],
       bundles: [],
     });
 
     authState.hasPermission.mockResolvedValue(false);
 
-    await expect(fetchExtensionVersions('ext-1')).rejects.toThrow('Insufficient permissions');
+    await expect(fetchExtensionVersions(EXTENSION_ID)).rejects.toThrow('Insufficient permissions');
   });
 
   it('T022: authorized extension-read caller can access version-list action', async () => {
     knexStub = createKnexStub({
-      versions: [{ id: 'v1', registry_id: 'ext-1', version: '1.0.0', created_at: new Date('2026-01-01T00:00:00.000Z') }],
+      versions: [{ id: 'v1', registry_id: EXTENSION_ID, version: '1.0.0', created_at: new Date('2026-01-01T00:00:00.000Z') }],
       bundles: [],
     });
 
     authState.hasPermission.mockResolvedValue(true);
 
-    const rows = await fetchExtensionVersions('ext-1');
+    const rows = await fetchExtensionVersions(EXTENSION_ID);
     expect(rows).toHaveLength(1);
     expect(rows[0].version).toBe('1.0.0');
+  });
+
+  it('lists nothing for an extension that belongs to another tenant', async () => {
+    knexStub = createKnexStub({
+      versions: [{ id: 'v1', registry_id: EXTENSION_ID, version: '1.0.0', created_at: new Date('2026-01-01T00:00:00.000Z') }],
+      bundles: [],
+      ownerTenantId: 'tenant-other',
+    });
+
+    expect(await fetchExtensionVersions(EXTENSION_ID)).toEqual([]);
   });
 });

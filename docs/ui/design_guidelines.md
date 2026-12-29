@@ -51,6 +51,8 @@ controls is square: `h-control w-control p-0`. A loading placeholder of a contro
 same step as the control.
 
 **No label is cut.** A button's height is a minimum: a label that wraps makes it taller.
+A row of tabs (`CustomTabs`) goes to a second line in a narrow window. The options of a
+`ViewSwitcher` stand all under each other when their row does not fit.
 Let a row of buttons wrap (`flex-wrap`), so that a narrow window or a longer language
 moves a button to the next line before its label breaks.
 
@@ -90,10 +92,14 @@ The side menu values were set on 2026-12-24, the top bar and control heights on
 have the same top bar height, and the logo row is as tall as the bar beside it. The search
 field and the collapsed menu follow the entry height.
 
-**Page edge.** The shell gives it: `DefaultLayout` and `AlgaDeskMspShell` around every page of
-the main menu, `ClientPortalLayout` in the portal. A page adds no edge of its own. Pages that
+**Page edge.** The shell gives it: `DefaultLayout`, `AlgaDeskMspShell` and
+`CoManagedCustomerShell` around every page of the main menu, `ClientPortalLayout` in the
+portal. The MSP shells give the sides and the top; a page there ends with `pb-page-edge`. A
+page adds no other edge of its own. Pages that
 replace the main menu with their own (settings, billing, inventory, extensions) bring the edge
-themselves, with `px-page-edge pt-page-top pb-page-edge`.
+themselves, with `px-page-edge pt-page-top pb-page-edge`. Settings pages get it from
+`SettingsPageFrame`. In the other areas `SectionPageEdge` in the area's `layout.tsx` gives it once
+for every page.
 
 **Side menus.** The MSP app and the client portal have the same side menu measures: entry
 height and padding, the x an entry starts at, icon gap, section labels and dividers, logo
@@ -125,8 +131,56 @@ at the right, stacked when the card is under 900 px wide.
 ```
 
 `SettingsSwitchField` puts a switch beside its label. `SettingsPart` starts a second
-subject inside a section, under a line. A table stands at the right like any other
-control, with its "Add" button under it.
+subject inside a section, under a line; directly at the top of a section it has none.
+
+- **Frame.** `SettingsPageFrame` (`@alga-psa/ui/components/SettingsPageFrame`) holds the
+  scroll area with the page edge, the page title and the sentence under it. Tabs come next, then
+  the sections, directly on the page: never a card around them, and never a second title.
+  A page of the MSP main menu (Profile, Security, Account, Add-ons, License) passes
+  `edge="bottom"`, and a client portal page `edge="shell"`: the layout already gives the rest of
+  the edge and the scroll area.
+  `SettingsTab` and `SettingsPage` render it with the `headingKey` and `descriptionKey` of the
+  tab in `settingsTabsRegistry.ts`. A screen whose header changes with its view (Users,
+  Notifications) renders the frame itself and passes `ownFrame`.
+- **Page title.** "Billing settings", "Team management", "Email configuration": what the screen
+  is, not the menu label. A new screen reads "\<Name\> settings". The menu, the breadcrumb and
+  the browser tab keep the menu label.
+- **Tables** stand at the right like any other control, with their "Add" button under them.
+  Give every column a `minWidth`, so that all of them show in a 1440 px window (the right column
+  is about 790 px there).
+- **`wide`** puts the title and description above the content, in the same card. Use it only
+  when a table still hides a column at 1440 px, or for two panes side by side.
+- **`SettingsRow`** holds controls that stand beside each other: a picker and its button,
+  filters, the buttons of a group. It sets the `toolbar` step and one bottom line. Never put two
+  controls side by side without it.
+- **Width of a control.** A dropdown, a picker, a date and a number field have one width in every
+  group (`--ui-short-control-width`). `styles/settings-section.css` sets it, so a screen gives such
+  a control no width class. A dropdown is wider only when its chosen text is longer, so that no
+  language is cut. In a `SettingsRow` a dropdown is as wide as its text, from 8rem up: short values
+  such as "High" and "Low" keep one width, and the dropdown does not push its neighbours to a
+  second line while the row has room. Free text (a name, an address, a domain, a key) fills the
+  column, and so does the time zone picker: its value names the zone and its current time, and its
+  list opens in place. A text field for a short value, such as "30, 7, 1", takes `w-short-control`;
+  a narrow group shrinks it.
+- **Saving.** A group's own Save stands at the right, under its fields: `FormActions` with
+  `className="justify-start"`, or a `SettingsRow` when the button has its own label.
+- **`actions`** puts a control for the whole group, such as "Refresh", beside its title.
+- **Narrow windows.** A group is never wider than a 390 px window. A `grid` names its columns at
+  every width (`grid-cols-1 sm:grid-cols-2`), because a grid without them is as wide as its
+  longest label. A plain `Table` stands in an `overflow-x-auto` block; `DataTable` does this itself.
+- **`badges`** puts the state of a group ("Connected", "Default") beside its title.
+- **A place to choose a provider** (accounting, RMM, telephony) is a list on the page, not a group:
+  `ProviderList` and `ProviderListRow` from `@alga-psa/ui/components/ProviderList`, one row per
+  provider with its `ProviderMark`, name, one sentence, its `ProviderState` and one button. The
+  mark is a round colour with letters or an icon; in a long list it is found faster than a name.
+  Never give each provider a `SettingsSection`. Two providers that will stay two stand side by side
+  with `layout="cards"`. An opened provider replaces the list: `ProviderHeader` shows the way back,
+  the mark, the name and the state, each once, and the provider's groups follow. Its first group is
+  titled "Overview" or "Connection", never with the name again.
+- **Every group has a description**, also while it loads: what the group is for, or what a change
+  in it does.
+- **`SettingsFacts` and `SettingsFact`** show a read-only label and value.
+- **`tone="danger"`** marks a group that deletes or disconnects something.
 
 **Cards of different heights** stand in `CardColumns` (`@alga-psa/ui/components/CardColumns`),
 not in a grid, so a short card leaves no hole under it. It gives 1 to 4 columns by window
@@ -206,6 +260,113 @@ read `useContentCardVariant()` (`'default' | 'bento'`) from
 `ContentCardVariantProvider` rather than taking ad-hoc size props. When a
 component can't reasonably compress (e.g. the documents manager), build a
 compact tile representation and open the full component in a `Dialog`.
+
+### List pages
+
+A list page is a page whose main content is a list of records: tickets, clients, invoices,
+stock. Every one has the same top, in this order: heading row, filter row, list. The pieces
+are in `@alga-psa/ui/components/ListToolbar`.
+
+```tsx
+<ListPage>
+  <ListPageHeading
+    title={t('campaigns.title')}
+    summary={t('campaigns.count', { count })}
+    actions={
+      <ListPageActions
+        id="campaigns"
+        controls={<ViewSwitcher … />}
+        secondary={[{ id: 'import-campaigns', label: t('campaigns.import'), icon: Upload, onSelect: openImport }]}
+        primary={<Button id="add-campaign">{t('campaigns.add')}</Button>}
+      />
+    }
+  />
+  <ListCard>
+    <ListToolbarSurface>
+      <ListToolbarRow>…filters…</ListToolbarRow>
+    </ListToolbarSurface>
+    <ListCardBody><DataTable … /></ListCardBody>
+  </ListCard>
+</ListPage>
+```
+
+- **Frame.** `ListPage` gives the bottom edge on a page of the MSP main menu. Pass `edge="shell"`
+  where the layout gives the whole edge: client portal, billing, inventory. The page adds no
+  margin of its own.
+- **Heading row.** One row on every list: heading left, actions right. The heading is the page's
+  menu name, so a new list needs no new text. No second title under it.
+- **Actions**, in order: view switch and share menu (`controls`), secondary buttons, primary button
+  last. Where the row is under 768 px wide, the secondary buttons go into a "More actions" menu
+  beside the primary button. `controls` and the primary button never fold. A menu item can't own a
+  dialog, so the page holds the dialog's open state.
+- **Live line.** A count, a total or a rule in force ("Credits expire after 90 days") is the
+  `summary`. It stands beside the heading and costs no height.
+- **Sentence under the heading.** Keep it (`subtitle`) only when it says something the page doesn't
+  show elsewhere, such as what a number includes. Drop it when it repeats the heading.
+- **Filter row of a table** stands in the card with the table, as in the example. A table without
+  filters needs no card.
+- **Filter row of a card list** stands on the page: a `ListToolbarRow` with `className="mb-head"`.
+- **Select all.** A list of cards has `ListToolbarSelectAll` as the first child of the filter row. A
+  table has the checkbox in the header of its checkbox column. Neither gets a row of its own.
+- **Tabs with one frame** (billing): the page renders one heading, the open tab's name. The tab
+  puts its buttons in that row with `PageHeaderActions`
+  (`@alga-psa/ui/components/PageHeaderActions`).
+- **Density.** The ticket list has a density setting and passes its preset to `ListToolbarSurface`
+  and `ListFilterRow`. Every other list leaves `density` out. The density setting of a project's
+  task list is separate and stays as it is.
+- **Loading.** The heading row, actions and filter row stand in place while the records load; only
+  the list under them is a skeleton. A live line with figures keeps its place unseen until they
+  arrive, so nothing below it moves.
+- **Narrow windows.** A filter row wraps whole controls. Lists have no layout of their own for
+  phones: the mobile app covers those.
+
+| Relation on a list page | Step |
+|---|---|
+| Heading row to what it heads | `page-head` (set by `ListPageHeading`) |
+| Tabs to the filter row or list, filter row to the list | `head` |
+| Control to control | `toolbar` |
+| Notice or tiles to the filter row, card to card, list to the pager | `block` |
+| Filter row and table to the edge of their card | `list-x`, `list-y` (set by `ListToolbarSurface` and `ListCardBody`) |
+
+Heading, live line, sentence, density and phone rules were decided with the operator on
+2026-12-27.
+
+## View switcher
+
+`ViewSwitcher` offers two to four ways to see the same content in the same place: Grid /
+List, Month / Week / Day, Form / JSON. One option is always chosen. The change shows at
+once and saves no data.
+
+| You need | Use |
+|---|---|
+| Another view of the same content | `ViewSwitcher` |
+| Separate sections of a page, more than four items, or a section kept in the address | `CustomTabs` |
+| A shorter list | A filter |
+| Something on or off | A toggle button or a `Switch` |
+| A value that a form saves or sends | A form control |
+
+It has one look on every screen: the chosen option is tinted (`soft`), the others are plain
+(`ghost`), inside one thin frame. It is never filled, because a filled button is the page's
+primary action.
+
+- `size` changes the height, the text size and the icon size, never the look. Use `sm`
+  inside a record body or a dense toolbar.
+- It has two layouts: all options in one row, or all under each other at equal width. It
+  stacks by itself when the row does not fit the space it has, and goes back to a row when it
+  fits again. It needs no prop, and the window width plays no part. A stack is as wide as the
+  space it gets, not as narrow as its longest label.
+- Long text beside it takes the space first and forces a stack. Give the text a basis
+  (`flex-[1_1_16rem]`), so that the text wraps before the switcher stacks.
+- Never stop it from getting narrower: no `shrink-0`, `flex-none` or fixed width on the
+  switcher or on a wrapper around it. In a row that wraps (`flex-wrap`), it goes to its own
+  line first and stacks only if it still does not fit.
+- Callers pass no colour, border, height or text size class. `className` is for layout only:
+  `ml-auto`, `self-end`.
+- If the tint is too weak somewhere, change the shared control, not the screen.
+- Inside a calendar toolbar the calendar library's button styles win over utility classes, so
+  `CalendarStyleProvider` restates the same look there. Change both together.
+- Extensions use the `ViewSwitcher` of `packages/ui-kit`, which has the same look and the
+  same two layouts.
 
 ## Page chrome
 
@@ -290,7 +451,8 @@ only `<h1>`, in one size on every screen.
 | `actions` | Buttons and view controls, in reading order: destructive action, controls, secondary buttons, primary button. |
 | `id`, `titleId`, `className` | Stable ids for the header and the `<h1>`, and spacing. The look is not configurable. |
 
-`ListPageHeading` is a `PageHeader` with the spacing of the ticket list.
+A list page uses `ListPageHeading`, a `PageHeader` with the spacing of a list and a `summary`.
+See [List pages](#list-pages).
 
 **Save actions.** "Save" when creating an entry, "Save changes" when editing one,
 "Saving…" (the single ellipsis character) while pending. Cancel
@@ -382,7 +544,7 @@ only the last crumb is left. The full text of a cut crumb shows on hover.
 
 ### How the rules are enforced
 
-Three ratchets run in the required check "Run ext-v2 guard and ESLint". Each holds
+Five ratchets run in the required check "Run ext-v2 guard and ESLint". Each holds
 today's count as a ceiling that may fall but never rise. The same check runs the
 ratchets' own tests.
 
@@ -391,12 +553,17 @@ ratchets' own tests.
 | `custom-rules/ui-back-nav` | A button or link holding an `ArrowLeft` icon, a typed "←", a `common:backTo.*` label, or a `ChevronLeft` whose text or id says "back"; any `<BackButton>` | `BackNav` | per file, `eslint-plugin-custom-rules/ui-chrome-baseline.json` |
 | `custom-rules/ui-page-heading` | `<h1>` | `PageHeader` | same file |
 | `custom-rules/ui-raw-button` | `<button>` | `Button` | same file |
+| `custom-rules/ui-settings-group` | On settings, profile and account screens, and in any file that uses `SettingsSection` or another part of the settings layout ("Settings pages" above): `CardHeader`, `CardTitle`, `CardDescription`, `<h2>` to `<h6>`, and a `SettingsSection` without a `description`. `<h4>` to `<h6>` inside a dialog, drawer or alert are not judged here; they belong to the dialogs and forms rules | `SettingsSection` with a `description`, and `SettingsPart` for a sub-heading | same file |
+| `custom-rules/ui-view-switcher-class` | A `<ViewSwitcher>` whose `className` sets a colour, border, height or text size | The shared look; see [View switcher](#view-switcher) | same file, no entries |
+| `custom-rules/ui-list-spacing` | In a file that renders `<ListPage>`: margin, padding and gap classes with a number, and control heights with a number (`h-7` to `h-12`) | The named steps, see [List pages](#list-pages) | same file |
 | `tools/i18n/check-chrome-labels.cjs` | English values outside `common.json` that read "Save", "Save changes", "Saving…" or "Cancel", start with the word "Back", or contain "←" (any letter case) | `common:actions.*` | per namespace, `tools/i18n/chrome-labels-baseline.json` |
 | `tools/i18n/sentence-case.cjs --check` | Title case in supported languages except German, and code fallbacks that differ from their English labels | See [Capitalisation](#capitalisation) | zero findings in every namespace |
 | `tools/i18n/find-untranslated-ui.cjs --fail-on-high` | English page text or a label written in a component instead of a translation key; runs in "Validate translations" | A key in `server/public/locales/en`, or an `i18n-literal` comment with the reason | none |
 
 For checks with a baseline, unlisted files and namespaces have a ceiling of zero. The lint
-rules skip `packages/ui`, `packages/ui-kit`, tests and stories.
+rules skip `packages/ui`, `packages/ui-kit`, tests and stories. They read one file at a time:
+`ui-settings-group` misses a heading in a child component from another file, unless that file is in
+a settings folder or uses the settings layout itself.
 
 - **You removed one.** If a check asks for a lower ceiling, run
   `npm run lint:ui-chrome:baseline` or

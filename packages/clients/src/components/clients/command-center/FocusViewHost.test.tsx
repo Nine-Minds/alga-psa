@@ -55,4 +55,22 @@ describe('FocusViewHost navigation context', () => {
     );
     expect(screen.getByText('no-assets')).toBeInTheDocument();
   });
+
+  it('lists contact groups with contacts under Records, not under More', () => {
+    render(
+      <FocusViewHost
+        idPrefix="cc"
+        tabs={[
+          { id: 'contacts', label: 'Contacts', content: <div /> },
+          { id: 'contact-groups', label: 'Contact groups', content: <div /> },
+        ]}
+        activeTabId="contacts"
+        onSelectTab={vi.fn()}
+        onClose={vi.fn()}
+        t={t}
+      />,
+    );
+    expect(screen.getByText('Records').parentElement).toContainElement(document.getElementById('cc-focus-rail-contact-groups'));
+    expect(screen.queryByText('More')).toBeNull();
+  });
 });

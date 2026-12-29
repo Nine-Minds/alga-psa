@@ -757,7 +757,6 @@
   },
   "quoteApproval": {
     "title": "Approvazioni preventivi",
-    "description": "Esamina i preventivi in ​​attesa dell'approvazione del manager prima che possano essere inviati ai clienti.",
     "settings": {
       "label": "Approvazione richiesta prima dell'invio",
       "enabled": "Le bozze dei preventivi devono essere approvate prima dell'invio.",
@@ -924,12 +923,8 @@
   },
   "templatesPage": {
     "title": "Layout preventivo",
-    "description": "Progetta i layout utilizzati per il rendering dei PDF e delle anteprime dei preventivi.",
     "actions": {
       "openMenu": "Apri il menu"
-    },
-    "cards": {
-      "availableLayouts": "Layout disponibili"
     },
     "dialogs": {
       "deleteConfirm": "Sei sicuro di voler eliminare \"{{name}}\"?"

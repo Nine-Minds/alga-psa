@@ -757,7 +757,6 @@
   },
   "quoteApproval": {
     "title": "Aprobaciones de cotizaciones",
-    "description": "Revise las cotizaciones en espera de la aprobación del gerente antes de poder enviarlas a los clientes.",
     "settings": {
       "label": "Se requiere aprobación antes de enviar",
       "enabled": "Los borradores de cotizaciones deben ser aprobados antes de enviarlos.",
@@ -924,12 +923,8 @@
   },
   "templatesPage": {
     "title": "Diseños de cotización",
-    "description": "Diseñe los diseños utilizados para representar los archivos PDF de cotizaciones y las vistas previas.",
     "actions": {
       "openMenu": "abrir menú"
-    },
-    "cards": {
-      "availableLayouts": "Diseños disponibles"
     },
     "dialogs": {
       "deleteConfirm": "¿Está seguro de que desea eliminar \"{{name}}\"?"

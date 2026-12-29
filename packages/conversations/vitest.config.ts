@@ -13,6 +13,7 @@ export default defineConfig({
   resolve: {
     alias: [
       { find: /^@alga-psa\/db$/, replacement: pkg('db') },
+      { find: /^@alga-psa\/db\/writeOrigin$/, replacement: pkg('db', 'src/lib/writeOrigin.ts') },
       { find: /^@alga-psa\/db\/(.*)$/, replacement: path.resolve(__dirname, '../db/src/$1') },
       { find: /^@alga-psa\/storage\/(.*)$/, replacement: path.resolve(__dirname, '../storage/src/$1') },
       { find: /^@alga-psa\/conversations$/, replacement: pkg('conversations') },

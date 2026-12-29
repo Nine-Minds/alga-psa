@@ -91,6 +91,7 @@ vi.mock('@alga-psa/db', () => ({
   withAdminTransaction: (callback: (trx: any) => Promise<any>) =>
     withAdminTransactionMock(callback),
   tenantDb: (conn: any, tenant: string) => ({
+    tenantJoin: (builder: any) => builder,
     table: (table: string) => conn(table).where({ tenant }),
   }),
 }));
@@ -112,7 +113,10 @@ vi.mock('../../../workflow/actions/emailWorkflowActions', () => ({
   findInboundEmailDomainMapping: (...args: any[]) => findInboundEmailDomainMappingMock(...args),
   createContactForInboundSender: (...args: any[]) => createContactForInboundSenderMock(...args),
   findValidClientPrimaryContactId: (...args: any[]) => findValidClientPrimaryContactIdMock(...args),
-  findEmailProviderMailboxAddress: (...args: any[]) => findEmailProviderMailboxAddressMock(...args),
+  findInboundEmailProviderMailbox: async (...args: any[]) => ({
+    address: await findEmailProviderMailboxAddressMock(...args),
+    conversationReplyAcceptedAt: null,
+  }),
   upsertTicketWatchListRecipients: (...args: any[]) => upsertTicketWatchListRecipientsMock(...args),
   createTicketFromEmail: (...args: any[]) => createTicketFromEmailMock(...args),
   createCommentFromEmail: (...args: any[]) => createCommentFromEmailMock(...args),
@@ -262,6 +266,18 @@ describe('processInboundEmailInApp', () => {
 
   const ticketArgs = () => createTicketFromEmailMock.mock.calls[0][0];
   const watcherEmails = (watchList: any[] | undefined) => (watchList ?? []).map((w) => w.email);
+
+  it('files the ticket with the mailbox as the origin of the change', async () => {
+    const { getWriteOrigin } = await import('@alga-psa/db/writeOrigin');
+    let seen: unknown;
+    createTicketFromEmailMock.mockImplementation(async () => {
+      seen = getWriteOrigin();
+      return { ticket_id: 'ticket-1', ticket_number: 'T-1' };
+    });
+    await run({}, undefined);
+    expect(seen).toEqual({ kind: 'inbound_email', id: 'provider-1' });
+    expect(getWriteOrigin()).toBeUndefined();
+  });
 
   describe('trusted inbound gateway attribution', () => {
     beforeEach(() => {
