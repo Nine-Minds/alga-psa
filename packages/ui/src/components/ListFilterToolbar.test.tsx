@@ -9,6 +9,7 @@ import { ListFilterToolbar } from './ListFilterToolbar';
 import {
   clientFilter,
   dateFilter,
+  dateRangeFilter,
   isListFilterActive,
   linkFilter,
   ListFilterCell,
@@ -88,6 +89,23 @@ describe('listFiltersFit', () => {
 });
 
 describe('ListFilterToolbar', () => {
+  it('gives the search field a second use and counts the button beside it', () => {
+    const search = { placeholder: 'Search items', draft: 'vpn', setDraft: vi.fn(), flush: vi.fn(), onEnter: vi.fn(), onEscape: vi.fn() };
+    render(
+      <ListFilterToolbar
+        controller={{ id: 'list', search, filters: [], isFiltered: true, reset: vi.fn() }}
+        afterSearch={<button>Smart search</button>}
+      />,
+    );
+    const field = screen.getByPlaceholderText('Search items');
+    fireEvent.keyDown(field, { key: 'Enter' });
+    expect(search.flush).toHaveBeenCalled();
+    expect(search.onEnter).toHaveBeenCalledWith('vpn');
+    fireEvent.keyDown(field, { key: 'Escape' });
+    expect(search.onEscape).toHaveBeenCalled();
+    expect(field.compareDocumentPosition(screen.getByText('Smart search')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it('shows every filter in the row while all of them fit, without a button or chips', () => {
     rowWidth = 900;
     renderToolbar([bind(status, 'open'), bind(since, '')]);
@@ -289,6 +307,22 @@ describe('filter controls', () => {
       fireEvent.click(toggle()!);
       expect(field()).toHaveValue('1002');
     });
+  });
+
+  it('take a period in one control', () => {
+    const period = dateRangeFilter({ key: 'period', name: 'Period' });
+    expect(period.parse(['2026-01-05', '2026-02-10'])).toEqual({ from: '2026-01-05', to: '2026-02-10' });
+    expect(period.parse(['', '2026-02-10'])).toEqual({ from: '', to: '2026-02-10' });
+    expect(period.parse(['2026-02-31', ''])).toBeUndefined();
+    expect(isListFilterActive(period, { from: '', to: '' })).toBe(false);
+    const filter = bind(period, { from: '2026-01-05', to: '' });
+    renderToolbar([filter]);
+    const control = screen.getByRole('button', { name: /2026/ });
+    expect(control).toHaveTextContent(/2026 –$/);
+    fireEvent.click(control);
+    fireEvent.change(screen.getByPlaceholderText('To date'), { target: { value: '02/10/2026' } });
+    fireEvent.blur(screen.getByPlaceholderText('To date'));
+    expect(filter.onChange).toHaveBeenLastCalledWith({ from: '2026-01-05', to: '2026-02-10' });
   });
 
   it('turn on and off with a switch that stands beside its name', () => {

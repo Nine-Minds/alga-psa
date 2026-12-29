@@ -1,21 +1,25 @@
 'use client';
 
 import * as React from 'react';
-import { Check, ChevronDown } from 'lucide-react';
-import type { ITag } from '@alga-psa/types';
+import { CalendarRange, Check, ChevronDown } from 'lucide-react';
+import type { IContact, ITag, IUser } from '@alga-psa/types';
 import { choiceParam, dateParam, flagParam, sameListValue, textListParam, textParam, type ListParam } from '../lib/listAddress';
 import { dateFromString, dateToString } from '../lib/dateInput';
+import { useFormatters, useTranslation } from '../lib/i18n/client';
 import { cn } from '../lib/utils';
 import { Button } from './Button';
 import { ClientPicker } from './ClientPicker';
+import { ContactPicker } from './ContactPicker';
 import CustomSelect from './CustomSelect';
 import { DatePicker } from './DatePicker';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './DropdownMenu';
 import { Input } from './Input';
 import { Label } from './Label';
 import { useDebouncedSearchField } from './ListToolbar';
+import { Popover, PopoverContent, PopoverTrigger } from './Popover';
 import { Switch } from './Switch';
 import { TagFilter } from './tags/TagFilter';
+import UserPicker, { type GetUserAvatarUrlsBatch } from './UserPicker';
 
 /**
  * The filters of a list. A screen describes each one once, with a builder below, and gives them to
@@ -139,6 +143,83 @@ export function dateFilter<const K extends string>({ key, name }: { key: K; name
         onChange={(date) => onChange(dateToString(date))}
       />
     ),
+  };
+}
+
+export interface ListDateRange {
+  /** `yyyy-MM-dd`; empty for an open end. */
+  from: string;
+  to: string;
+}
+
+const NO_DATES: ListDateRange = { from: '', to: '' };
+
+const dateRangeParam: ListParam<ListDateRange> = {
+  parse: ([from, to = '']) => {
+    const range = { from: dateParam.parse([from]), to: dateParam.parse([to]) };
+    return range.from === undefined || range.to === undefined ? undefined : range as ListDateRange;
+  },
+  serialize: ({ from, to }) => [from, to],
+};
+
+function DateRangeFilterControl({ id, name, value, onChange }: ListFilterControlProps<ListDateRange>) {
+  const { t } = useTranslation('common');
+  const { formatDate } = useFormatters();
+  const text = rangeText(value, formatDate);
+  const fromLabel = t('form.fromDate', { defaultValue: 'From date' });
+  const toLabel = t('form.toDate', { defaultValue: 'To date' });
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button id={id} variant="outline" className="w-full justify-between gap-2 px-3" title={text ? `${name}: ${text}` : undefined}>
+          <span className="min-w-0 truncate">{text || name}</span>
+          <CalendarRange className="h-4 w-4 shrink-0 text-[rgb(var(--color-text-500))]" />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-64 space-y-toolbar" aria-label={name}>
+        <DatePicker
+          id={`${id}-from`}
+          label={fromLabel}
+          placeholder={fromLabel}
+          clearable
+          value={dateFromString(value.from)}
+          maxDate={dateFromString(value.to)}
+          onChange={(date) => onChange({ ...value, from: dateToString(date) })}
+        />
+        <DatePicker
+          id={`${id}-to`}
+          label={toLabel}
+          placeholder={toLabel}
+          clearable
+          value={dateFromString(value.to)}
+          minDate={dateFromString(value.from)}
+          onChange={(date) => onChange({ ...value, to: dateToString(date) })}
+        />
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+function rangeText({ from, to }: ListDateRange, formatDate: ListFilterText['formatDate']): string {
+  if (!from && !to) return '';
+  const day = (value: string) => (value ? formatDate(dateFromString(value)!, { dateStyle: 'medium' }) : '');
+  return from === to ? day(from) : `${day(from)} – ${day(to)}`.trim();
+}
+
+/** A period: two days, either of which may stay open. One control and one name for both. */
+export function dateRangeFilter<const K extends string>({ key, name, defaultValue = NO_DATES }: {
+  key: K;
+  name: string;
+  defaultValue?: ListDateRange;
+}): ListFilter<K, ListDateRange> {
+  return {
+    ...dateRangeParam,
+    key,
+    name,
+    defaultValue,
+    valueText: (value, { formatDate }) => rangeText(value, formatDate),
+    texts: [name, '00 000 0000 – 00 000 0000'],
+    render: (control) => <DateRangeFilterControl {...control} />,
   };
 }
 
@@ -303,6 +384,75 @@ export function clientFilter<const K extends string>({ key, name }: { key: K; na
         selectedClientId={value || null}
         onSelect={(clientId) => onChange(clientId ?? '')}
         placeholder={name}
+      />
+    ),
+  };
+}
+
+/** One user. `anyone` is the option that filters nothing; internal users only, unless `userType` says otherwise. */
+export function userFilter<const K extends string>({ key, name, anyone, users, userType = 'internal', getUserAvatarUrlsBatch }: {
+  key: K;
+  name: string;
+  anyone: string;
+  users: IUser[];
+  /** Null for users of every type. */
+  userType?: string | string[] | null;
+  getUserAvatarUrlsBatch?: GetUserAvatarUrlsBatch;
+}): ListFilter<K, string> {
+  return {
+    ...textParam,
+    key,
+    name,
+    defaultValue: '',
+    valueText: (value) => {
+      const user = users.find((candidate) => candidate.user_id === value);
+      return user ? `${user.first_name ?? ''} ${user.last_name ?? ''}`.trim() || user.email : '…';
+    },
+    // The name of a user can have any length: room for a usual one, with the avatar.
+    texts: [name, '00000000000000000000'],
+    render: ({ id, value, onChange }) => (
+      <UserPicker
+        id={id}
+        value={value}
+        onValueChange={onChange}
+        users={users}
+        getUserAvatarUrlsBatch={getUserAvatarUrlsBatch}
+        userTypeFilter={userType}
+        labelStyle="none"
+        buttonWidth="full"
+        placeholder={name}
+        unassignedLabel={anyone}
+      />
+    ),
+  };
+}
+
+/** One contact, of `clientId` only while a client is chosen. */
+export function contactFilter<const K extends string>({ key, name, contacts, clientId, onAddNew }: {
+  key: K;
+  name: string;
+  contacts: IContact[];
+  clientId?: string;
+  onAddNew?: () => void;
+}): ListFilter<K, string> {
+  return {
+    ...textParam,
+    key,
+    name,
+    defaultValue: '',
+    valueText: (value) => contacts.find((contact) => contact.contact_name_id === value)?.full_name ?? '…',
+    texts: [name, '00000000000000000000'],
+    render: ({ id, value, onChange }) => (
+      <ContactPicker
+        id={id}
+        contacts={contacts}
+        value={value}
+        onValueChange={onChange}
+        clientId={clientId || undefined}
+        placeholder={name}
+        labelStyle="none"
+        buttonWidth="full"
+        onAddNew={onAddNew}
       />
     ),
   };

@@ -492,7 +492,7 @@ export const ContactPicker = ({
               ${disabled ? 'cursor-not-allowed' : ''}
             `}
           >
-            <div className="flex items-center gap-2 flex-1">
+            <div className="flex min-w-0 items-center gap-2 flex-1">
               {selectedContact && (
                 <ContactAvatar
                   contactId={selectedContact.contact_name_id}
@@ -501,7 +501,7 @@ export const ContactPicker = ({
                   size="xs"
                 />
               )}
-              <span className={!selectedContact ? 'text-gray-400' : ''}>{selectedContact ? selectedContact.full_name : placeholder}</span>
+              <span className={`truncate ${!selectedContact ? 'text-gray-400' : ''}`}>{selectedContact ? selectedContact.full_name : placeholder}</span>
               {selectedContact && <EntityTagBadges tags={selectedContact.displayTags} maxBadges={2} />}
               {selectedContact && contactLocationHint(selectedContact, remoteLabel) ? (
                 <span className="text-xs text-gray-500" data-contact-location-selected>

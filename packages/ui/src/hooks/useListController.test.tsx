@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react';
+import { useRef, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DataTable } from '../components/DataTable';
 import { dateFilter, selectFilter, tagsFilter, toggleFilter } from '../components/ListFilters';
@@ -224,6 +225,69 @@ describe('lists of another shape', () => {
     expect(window.location.search).toBe('?board=b2');
     const { filter, value } = result.current.filters[0];
     expect(filter.valueText(value, { formatDate: String, clientName: String })).toBe('Projects');
+  });
+});
+
+describe('filters that are kept elsewhere', () => {
+  const start = () => ({ search: '', values: { status: 'active' as Status, since: '', tags: [] as string[] } });
+  function useKept(saved = start()) {
+    const [selection, setSelection] = useState(saved);
+    const onAddress = useRef(vi.fn((next: typeof saved | null) => setSelection(next ?? start())));
+    const list = useListController({ ...base(), kept: { ...selection, onChange: setSelection, onAddress: onAddress.current } });
+    return { list, selection, setSelection, onAddress: onAddress.current };
+  }
+
+  it('shows them, hands every change over and writes both to the address', () => {
+    const { result } = renderHook(() => useKept({ ...start(), values: { ...start().values, status: 'inactive' } }));
+    expect(result.current.list.query.values.status).toBe('inactive');
+    expect(window.location.search).toBe('?status=inactive');
+    act(() => result.current.list.setPage(3));
+    act(() => {
+      result.current.list.setFilter('since', '2026-01-02');
+      result.current.list.setFilter('tags', ['vip']);
+    });
+    expect(result.current.selection.values).toEqual({ status: 'inactive', since: '2026-01-02', tags: ['vip'] });
+    expect(result.current.list.query.page).toBe(1);
+    act(() => result.current.list.reset());
+    expect(result.current.selection).toEqual(start());
+    expect(window.location.search).toBe('');
+  });
+
+  it('tells when a link or the browser changes the address', () => {
+    const { result } = renderHook(() => useKept());
+    act(() => goTo('/msp/items?status=all&search=lan'));
+    expect(result.current.onAddress).toHaveBeenLastCalledWith({ search: 'lan', values: { status: 'all', since: '', tags: [] } });
+    act(() => goTo('/msp/items'));
+    expect(result.current.onAddress).toHaveBeenLastCalledWith(null);
+  });
+});
+
+describe('links and filters that depend on each other', () => {
+  it('takes the parameters of an older link and writes the current ones', () => {
+    goTo('/msp/items?tab=all&query=router&state=inactive');
+    const upgrade = (address: URLSearchParams) => {
+      for (const [older, current] of [['query', 'search'], ['state', 'status']]) {
+        const value = address.get(older);
+        if (value === null) continue;
+        address.delete(older);
+        address.set(current, value);
+      }
+    };
+    const { result } = renderHook(() => useListController({ ...base(), address: { upgrade } }));
+    expect(result.current.query).toMatchObject({ search: 'router', values: { status: 'inactive' } });
+    expect(window.location.search).toBe('?tab=all&search=router&status=inactive');
+  });
+
+  it('lets one filter change another', () => {
+    const { result } = renderHook(() => useListController({
+      ...base(),
+      adjust: (next, previous) => (next.status === previous.status ? next : { ...next, tags: [] }),
+    }));
+    act(() => result.current.setFilter('tags', ['vip']));
+    act(() => result.current.setFilter('since', '2026-01-02'));
+    expect(result.current.query.values.tags).toEqual(['vip']);
+    act(() => result.current.setFilter('status', 'all'));
+    expect(result.current.query.values).toEqual({ status: 'all', since: '2026-01-02', tags: [] });
   });
 });
 

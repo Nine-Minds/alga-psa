@@ -6,7 +6,7 @@ import React, { useState, useEffect } from 'react';
 import { SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Badge } from '@alga-psa/ui/components/Badge';
-import { dateFilter, selectFilter } from '@alga-psa/ui/components/ListFilters';
+import { dateFilter, selectFilter, userFilter } from '@alga-psa/ui/components/ListFilters';
 import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
 import { useListController } from '@alga-psa/ui/hooks/useListController';
 import { dateFromString } from '@alga-psa/ui/lib/dateInput';
@@ -21,7 +21,7 @@ import { getAllUsers } from '@alga-psa/user-composition/actions/userQueryActions
 import type { IUserWithRoles } from '@alga-psa/types';
 import { Monitor, Smartphone, Tablet, Globe, MapPin, Clock, LogOut, AlertTriangle, User, Mail } from 'lucide-react';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { sessionUserFilter } from './sessionUserFilter';
+import { getUserAvatarUrlsBatchAction } from '@alga-psa/user-composition/actions/avatarActions';
 
 export default function AdminSessionManagement() {
   const { t } = useTranslation('msp/profile');
@@ -69,7 +69,15 @@ export default function AdminSessionManagement() {
     id: 'sessions',
     search: { placeholder: t('security.sessions.filters.searchPlaceholder') },
     filters: [
-      sessionUserFilter({ name: t('security.sessions.filters.user'), allUsers: t('security.sessions.filters.allUsers'), users }),
+      // Users of any type, also inactive ones that still hold a session.
+      userFilter({
+        key: 'user',
+        name: t('security.sessions.filters.user'),
+        anyone: t('security.sessions.filters.allUsers'),
+        users,
+        userType: null,
+        getUserAvatarUrlsBatch: getUserAvatarUrlsBatchAction,
+      }),
       selectFilter({
         key: 'loginMethod',
         name: t('security.sessions.filters.loginMethod'),

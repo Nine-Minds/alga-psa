@@ -33,7 +33,7 @@ import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 // SettingsSection
 import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
-import { dateFilter, multiSelectFilter, selectFilter, textFilter, toggleFilter } from '@alga-psa/ui/components/ListFilters';
+import { dateFilter, dateRangeFilter, multiSelectFilter, selectFilter, textFilter, toggleFilter } from '@alga-psa/ui/components/ListFilters';
 import { useListController } from '@alga-psa/ui/hooks/useListController';
 import { SettingsFact, SettingsFacts, SettingsField, SettingsRow, SettingsSection, SettingsSections, SettingsSwitchField } from '@alga-psa/ui/components/SettingsSection';
 // Tabs
@@ -113,10 +113,16 @@ function ListFilterSample() {
     ],
     address: false,
   });
-  return <ListFilterToolbar controller={list} end={<Button id="showcase-list-columns" variant="outline">Columns</Button>} />;
+  return (
+    <ListFilterToolbar
+      controller={list}
+      afterSearch={<Button id="showcase-list-smart-search" variant="outline" disabled={!list.search?.draft}>Smart search</Button>}
+      end={<Button id="showcase-list-columns" variant="outline">Columns</Button>}
+    />
+  );
 }
 
-/** A list without a search field, with a filter for several values and a switch. */
+/** A list without a search field, with a filter for several values, a period and a switch. */
 function ListFilterSampleWithoutSearch() {
   const list = useListController({
     id: 'showcase-list-plain',
@@ -130,6 +136,7 @@ function ListFilterSampleWithoutSearch() {
           { value: 'fr', label: 'French' },
         ],
       }),
+      dateRangeFilter({ key: 'period', name: 'Period' }),
       toggleFilter({ key: 'archived', name: 'Show archived' }),
     ],
     address: false,

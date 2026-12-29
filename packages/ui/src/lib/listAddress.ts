@@ -34,6 +34,11 @@ export interface ListAddressOptions {
   pageSize?: boolean;
   /** False for a list without a search field. */
   search?: boolean;
+  /**
+   * Renames the parameters of older links to the current ones, in the address it is given. The list
+   * then writes the new address in place of the old one.
+   */
+  upgrade?: (address: URLSearchParams) => void;
 }
 
 export function choiceParam<const V extends string>(choices: readonly V[]): ListParam<V> {
@@ -88,6 +93,14 @@ function listAddressKeys(params: object, { prefix = '', pageSize = true, search 
   return [...(search ? [SEARCH] : []), ...Object.keys(params), SORT, DIRECTION, PAGE, ...(pageSize ? [PAGE_SIZE] : [])].map((key) => prefix + key);
 }
 
+/** The address with current parameters; the same object when there was nothing to rename. */
+export function upgradeListAddress(address: URLSearchParams, { upgrade }: Pick<ListAddressOptions, 'upgrade'>): URLSearchParams {
+  if (!upgrade) return address;
+  const current = new URLSearchParams(address);
+  upgrade(current);
+  return current.toString() === address.toString() ? address : current;
+}
+
 /** The part of an address that belongs to the list. */
 export function pickListAddress(address: URLSearchParams, params: object, options: ListAddressOptions = {}): string {
   const own = new URLSearchParams();
@@ -99,11 +112,12 @@ export function pickListAddress(address: URLSearchParams, params: object, option
 
 /** The state an address describes. What it leaves out, or states wrongly, comes from `baseline`. */
 export function readListAddress<V extends object>(
-  address: URLSearchParams,
+  given: URLSearchParams,
   params: ListParams<V>,
   baseline: ListState<V>,
-  { prefix = '', pageSize = true, search = true }: ListAddressOptions = {},
+  { prefix = '', pageSize = true, search = true, upgrade }: ListAddressOptions = {},
 ): ListState<V> {
+  const address = upgradeListAddress(given, { upgrade });
   const values = { ...baseline.values };
   for (const key of Object.keys(params) as Array<keyof V & string>) {
     const raw = address.getAll(prefix + key);

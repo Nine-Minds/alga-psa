@@ -24,10 +24,12 @@ import {
  * button, with a count on the button and a chip for each active one. The screen decides neither.
  * A filter that only a link sets has no control and always gets its chip.
  */
-export function ListFilterToolbar({ controller, start, end, className }: {
+export function ListFilterToolbar({ controller, start, afterSearch, end, className }: {
   controller: ListToolbarController;
   /** Before search: select-all of a list of cards. */
   start?: React.ReactNode;
+  /** Beside the search field: a button that uses its text, such as smart search. */
+  afterSearch?: React.ReactNode;
   /** At the right edge: the controls that change the look of the list, not its rows. */
   end?: React.ReactNode;
   className?: string;
@@ -45,6 +47,7 @@ export function ListFilterToolbar({ controller, start, end, className }: {
   const placed = React.useRef({ inRow, rowWidth: 0 });
   const rowRef = React.useRef<HTMLDivElement>(null);
   const startRef = React.useRef<HTMLDivElement>(null);
+  const afterSearchRef = React.useRef<HTMLDivElement>(null);
   const filtersRef = React.useRef<HTMLDivElement>(null);
   const resetRef = React.useRef<HTMLDivElement>(null);
   const endRef = React.useRef<HTMLDivElement>(null);
@@ -60,7 +63,7 @@ export function ListFilterToolbar({ controller, start, end, className }: {
       rowWidth,
       searchWidth: !hasSearch ? 0 : searchGivesWay ? LIST_SEARCH_MIN_WIDTH : LIST_SEARCH_WIDTH,
       gap: parseFloat(getComputedStyle(row).columnGap) || 0,
-      parts: [startRef, filtersRef, resetRef, endRef].map((part) => part.current?.offsetWidth ?? 0),
+      parts: [startRef, afterSearchRef, filtersRef, resetRef, endRef].map((part) => part.current?.offsetWidth ?? 0),
     });
     placed.current = { inRow: fits, rowWidth };
     setInRow(fits);
@@ -70,7 +73,7 @@ export function ListFilterToolbar({ controller, start, end, className }: {
     measure();
     if (typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver(measure);
-    for (const part of [rowRef, startRef, filtersRef, resetRef, endRef]) {
+    for (const part of [rowRef, startRef, afterSearchRef, filtersRef, resetRef, endRef]) {
       if (part.current) observer.observe(part.current);
     }
     return () => observer.disconnect();
@@ -99,9 +102,17 @@ export function ListFilterToolbar({ controller, start, end, className }: {
             aria-label={search.placeholder}
             value={search.draft}
             onChange={(event) => search.setDraft(event.target.value)}
-            onKeyDown={(event) => { if (event.key === 'Enter') search.flush(); }}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') {
+                search.flush();
+                search.onEnter?.(search.draft);
+              } else if (event.key === 'Escape') {
+                search.onEscape?.();
+              }
+            }}
           />
         )}
+        <div ref={afterSearchRef} className="shrink-0 empty:hidden">{afterSearch}</div>
         {behindButton ? (
           <ListToolbarFiltersToggle
             id={`${id}-filters-toggle`}

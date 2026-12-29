@@ -8,6 +8,7 @@ import { handleError } from '../lib/errorHandling';
 import {
   pickListAddress,
   readListAddress,
+  upgradeListAddress,
   writeListAddress,
   type ListAddressOptions,
   type ListParams,
@@ -33,16 +34,26 @@ export type ListQuery<F extends readonly ListFilter[]> = ListState<ListFilterVal
 /** The state a list opens with instead of its defaults, e.g. from a saved view. */
 export type ListPreset<F extends readonly ListFilter[]> = Partial<Pick<ListQuery<F>, 'values' | 'sort'>>;
 
-export interface ListAddress extends Pick<ListAddressOptions, 'prefix'> {
+export interface ListAddress extends Pick<ListAddressOptions, 'prefix' | 'upgrade'> {
   /** Other parameters of the page that belong to the list, e.g. `view`: a link to a record takes them along. */
   keep?: readonly string[];
+}
+
+/** The search and the filters alone, for a list that keeps them outside the controller. */
+export type ListSelection<F extends readonly ListFilter[]> = Pick<ListQuery<F>, 'search' | 'values'>;
+
+/** A second use of the search field, beside the search that applies as you type. */
+interface ListSearchKeys {
+  /** Enter was pressed; the text is applied already. */
+  onEnter?: (text: string) => void;
+  onEscape?: () => void;
 }
 
 interface ListOptions<F extends readonly ListFilter[]> {
   /** Prefix of every control id of the toolbar. */
   id: string;
   /** Left out for a list without a search field. */
-  search?: { placeholder: string };
+  search?: { placeholder: string } & ListSearchKeys;
   /**
    * Each filter once, in the order they stand in the row. A list with two views may leave a filter
    * out in one of them; the filter keeps its value until it is back.
@@ -54,6 +65,21 @@ interface ListOptions<F extends readonly ListFilter[]> {
   onPageSizeChange?: (pageSize: number) => void;
   /** Read once, on mount. */
   preset?: ListPreset<F>;
+  /**
+   * What one filter does to another, e.g. a new board clears the status of the old one. Gets the
+   * values after and before the change and returns the ones to use.
+   */
+  adjust?: (next: ListFilterValues<F>, previous: ListFilterValues<F>) => ListFilterValues<F>;
+  /**
+   * Given when the search and the filters are kept elsewhere, e.g. remembered for the user. They are
+   * then the current ones and the screen takes every change. The address holds them as well. A
+   * screen that opens with filters in its address starts from those, and does not remember them.
+   */
+  kept?: ListSelection<F> & {
+    onChange: (next: ListSelection<F>) => void;
+    /** The address was changed from outside, by a link or the browser. Null: it says nothing now. */
+    onAddress: (next: ListSelection<F> | null) => void;
+  };
   /** False in a dialog or a drawer: such a list starts clean and leaves the address alone. */
   address?: false | ListAddress;
 }
@@ -81,7 +107,7 @@ interface FetchedRows<F extends readonly ListFilter[], Row> {
 export interface ListToolbarController {
   id: string;
   /** Undefined for a list without a search field. */
-  search?: { placeholder: string; draft: string; setDraft: (value: string) => void; flush: () => void };
+  search?: { placeholder: string; draft: string; setDraft: (value: string) => void; flush: () => void } & ListSearchKeys;
   filters: BoundListFilter[];
   /** A search or a filter is active. */
   isFiltered: boolean;
@@ -159,9 +185,14 @@ export function useListController<const F extends readonly ListFilter[], Row ext
   type Values = ListFilterValues<F>;
   type State = ListState<Values>;
 
-  const { id, search, filters, rows, match, fetch, initial, onPageSizeChange, address = {} } = options;
+  const { id, search, filters, rows, match, fetch, initial, onPageSizeChange, adjust, kept, address = {} } = options;
   const keepsPageSize = !onPageSizeChange;
-  const addressOptions: ListAddressOptions = { prefix: address ? address.prefix : undefined, pageSize: keepsPageSize, search: Boolean(search) };
+  const addressOptions: ListAddressOptions = {
+    prefix: address ? address.prefix : undefined,
+    upgrade: address ? address.upgrade : undefined,
+    pageSize: keepsPageSize,
+    search: Boolean(search),
+  };
   const params = Object.fromEntries(filters.map((filter) => [filter.key, filter])) as unknown as ListParams<Values>;
   const defaultValues = Object.fromEntries(filters.map((filter) => [filter.key, filter.defaultValue])) as Values;
 
@@ -180,8 +211,27 @@ export function useListController<const F extends readonly ListFilter[], Row ext
   const searchParams = useSearchParams();
   const addressText = searchParams?.toString() ?? '';
   const [baseline, setBaseline] = useState(() => presetState(options.preset));
-  const [state, setState] = useState(() =>
+  const [ownState, setOwnState] = useState(() =>
     address ? readListAddress(new URLSearchParams(addressText), params, baseline, addressOptions) : baseline);
+  const state = kept ? { ...ownState, search: kept.search, values: kept.values } : ownState;
+
+  // The latest of everything an effect or a callback reads. Filters are described anew on every
+  // render, because their texts are translated, so they must not be a dependency.
+  const latest = useRef({ params, addressOptions, fetch, baseline, state, complete, adjust, kept });
+  latest.current = { params, addressOptions, fetch, baseline, state, complete, adjust, kept };
+
+  const setState = useCallback((update: (previous: State) => State) => {
+    const { kept: keeper, state: before } = latest.current;
+    if (!keeper) {
+      setOwnState(update);
+      return;
+    }
+    const next = update(before);
+    // Several changes in one step build on each other.
+    latest.current = { ...latest.current, state: next };
+    setOwnState(next);
+    if (next.search !== before.search || next.values !== before.values) keeper.onChange({ search: next.search, values: next.values });
+  }, []);
 
   const [resetCount, setResetCount] = useState(0);
 
@@ -190,26 +240,26 @@ export function useListController<const F extends readonly ListFilter[], Row ext
   const change = useCallback((update: (previous: State) => Partial<State>) => {
     leaving.current = false;
     setState((previous) => ({ ...previous, ...update(previous), page: 1 }));
-  }, []);
+  }, [setState]);
   const setValue = useCallback((key: keyof Values, value: Values[keyof Values]) =>
-    change((previous) => ({ values: { ...previous.values, [key]: value } })), [change]);
+    change((previous) => {
+      const values = { ...previous.values, [key]: value };
+      return { values: latest.current.adjust?.(values, previous.values) ?? values };
+    }), [change]);
 
   const setPage = useCallback((page: number) =>
-    setState((previous) => (previous.page === page ? previous : { ...previous, page })), []);
+    setState((previous) => (previous.page === page ? previous : { ...previous, page })), [setState]);
 
   const { draft, setDraft, flush } = useDebouncedSearchField(state.search, (value) =>
     setState((previous) => ({ ...previous, search: value, page: 1 })), rows ? 0 : undefined);
-
-  // The latest of everything an effect or a callback reads. Filters are described anew on every
-  // render, because their texts are translated, so they must not be a dependency.
-  const latest = useRef({ params, addressOptions, fetch, baseline, state, complete });
-  latest.current = { params, addressOptions, fetch, baseline, state, complete };
 
   // ── Page address ──────────────────────────────────────────────────────────
   const pathname = useRef<string | null>(null);
   const written = useRef('');
   const pendingParams = useRef<Record<string, string | null>>({});
   const onAddress = Boolean(address);
+  // With `kept` the search and the values are not in the state, so both are named here.
+  const { search: shownSearch, values: shownValues } = state;
   const filterKeys = filters.map((filter) => filter.key).join();
   const writtenKeys = useRef<string[]>([]);
 
@@ -218,8 +268,9 @@ export function useListController<const F extends readonly ListFilter[], Row ext
     pathname.current ??= window.location.pathname;
     if (leaving.current || window.location.pathname !== pathname.current) return;
     const { params: known, addressOptions: names, baseline: base } = latest.current;
-    const current = new URLSearchParams(window.location.search);
-    const next = writeListAddress(current, known, latest.current.complete(state), latest.current.complete(base), names);
+    const raw = new URLSearchParams(window.location.search);
+    const current = upgradeListAddress(raw, names);
+    const next = writeListAddress(current, known, latest.current.complete(latest.current.state), latest.current.complete(base), names);
     // A filter that left with its view takes its parameter along.
     const gone = writtenKeys.current.filter((key) => !(key in known)).map((key) => `${names.prefix ?? ''}${key}`);
     writtenKeys.current = Object.keys(known);
@@ -234,23 +285,25 @@ export function useListController<const F extends readonly ListFilter[], Row ext
     pendingParams.current = {};
     written.current = pickListAddress(next, known, names);
     // The order of the parameters alone is no reason to write.
-    if (written.current === pickListAddress(current, known, names)
+    if (current === raw && written.current === pickListAddress(current, known, names)
       && extra.every(([key]) => next.get(key) === current.get(key))) return;
     // The state of the router stays out of it: with `null` Next.js takes the new address as its own.
     const query = next.toString();
     window.history.replaceState(null, '', `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`);
-  }, [onAddress, state, filterKeys]);
+  }, [onAddress, ownState, shownSearch, shownValues, filterKeys]);
 
   // The browser's own steps, and links to this page with other filters. `useSearchParams` only says
   // that something changed; the address bar is what counts, also while writes are still on their way.
   useEffect(() => {
     if (!onAddress || window.location.pathname !== pathname.current) return;
     const { params: known, addressOptions: names, baseline: base, state: shown } = latest.current;
-    const current = new URLSearchParams(window.location.search);
+    const current = upgradeListAddress(new URLSearchParams(window.location.search), names);
     const own = pickListAddress(current, known, names);
     if (own === written.current) return;
     written.current = own;
-    setState({ ...readListAddress(current, known, latest.current.complete(base), names), ...(names.pageSize ? {} : { pageSize: shown.pageSize }) });
+    const next = { ...readListAddress(current, known, latest.current.complete(base), names), ...(names.pageSize ? {} : { pageSize: shown.pageSize }) };
+    setOwnState(next);
+    latest.current.kept?.onAddress(own === '' ? null : { search: next.search, values: next.values });
   }, [onAddress, addressText]);
 
   const returnQuery = useMemo(() => {
@@ -264,7 +317,7 @@ export function useListController<const F extends readonly ListFilter[], Row ext
     return writeListAddress(kept, params, complete(state), complete(baseline), addressOptions).toString();
     // Params and options only change with the texts and the shape of the screen.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [onAddress, addressText, state, baseline, filterKeys]);
+  }, [onAddress, addressText, ownState, shownSearch, shownValues, baseline, filterKeys]);
   const recordHref = useCallback((href: string) => {
     if (!returnQuery) return href;
     // Encoded twice, as the ticket list does: the way back is itself a query inside a query.
@@ -328,7 +381,7 @@ export function useListController<const F extends readonly ListFilter[], Row ext
       .catch((error) => { if (!request.signal.aborted) handleError(error); })
       .finally(() => { if (!request.signal.aborted) setLoading(false); });
     return () => request.abort();
-  }, [fetches, query, queryKey, refreshCount]);
+  }, [fetches, query, queryKey, refreshCount, setState]);
 
   // ── What the screen gets ──────────────────────────────────────────────────
   const bound = filters.map((filter): BoundListFilter => {
@@ -357,7 +410,7 @@ export function useListController<const F extends readonly ListFilter[], Row ext
 
   const controller: ListController<F> = {
     id,
-    search: search && { placeholder: search.placeholder, draft, setDraft, flush },
+    search: search && { ...search, draft, setDraft, flush },
     filters: bound,
     isFiltered: state.search !== '' || bound.some((filter) => filter.active),
     reset: () => {
