@@ -36,6 +36,8 @@ export interface DraftState {
   uploading: number;
   /** A server error code, or `unknown` when no answer arrived. */
   error: string | null;
+  /** Files the last attach left out. Saving does not clear them. */
+  uploadErrors: ReadonlyArray<{ fileName: string; code: string }>;
   /** Text was typed while the post was in flight, so it was kept. */
   notice: 'keptNewText' | 'keptAllText' | null;
   /** Changes when the editor must be remounted with `content`. */
@@ -82,7 +84,8 @@ function parseBlocks(content: string): PartialBlock[] | null {
 export class DraftSession {
   private state: DraftState = {
     phase: 'loading', content: '', parentCommentId: null, fileIds: [], files: new Map(), conflict: null,
-    saveFailed: false, posting: false, discarding: false, uploading: 0, error: null, notice: null, editorVersion: 0,
+    saveFailed: false, posting: false, discarding: false, uploading: 0, error: null, uploadErrors: [], notice: null,
+    editorVersion: 0,
   };
   private extensionFields: Local['extensionFields'] = {};
   private revision = 0;
@@ -147,31 +150,37 @@ export class DraftSession {
     });
   }
 
+  // While a discard is in flight the draft takes no changes: it would be erased with the rest.
   setContent(blocks: PartialBlock[]) {
+    if (this.state.discarding) return;
     const content = hasEditorContent(blocks) ? JSON.stringify(blocks) : '';
     if (content === this.state.content) return;
     this.edit({ content });
   }
 
   setReplyTarget(parentCommentId: string | null) {
-    if (this.state.phase === 'ready') this.edit({ parentCommentId });
+    if (this.state.phase === 'ready' && !this.state.discarding) this.edit({ parentCommentId });
   }
 
   removeFile(fileId: string) {
+    if (this.state.discarding) return;
     this.edit({ fileIds: this.state.fileIds.filter((id) => id !== fileId) });
     void this.flush();
   }
 
   async addFiles(files: File[], maxBytes: number) {
-    this.update({ error: null });
+    if (this.state.discarding) return;
+    this.update({ uploadErrors: [] });
+    const leftOut = (fileName: string, code: string) =>
+      this.update({ uploadErrors: [...this.state.uploadErrors, { fileName, code }] });
     for (const file of files) {
       if (file.size > maxBytes) {
-        this.update({ error: 'fileTooLarge' });
+        leftOut(file.name, 'fileTooLarge');
         continue;
       }
       if (this.state.fileIds.length + this.state.uploading >= MAX_DRAFT_FILES) {
-        this.update({ error: 'FILE_LIMIT_EXCEEDED' });
-        break;
+        leftOut(file.name, 'FILE_LIMIT_EXCEEDED');
+        continue;
       }
       this.update({ uploading: this.state.uploading + 1 });
       try {
@@ -185,10 +194,10 @@ export class DraftSession {
           this.update({ files: new Map(this.state.files).set(response.file.fileId, { fileName, size }) });
           this.edit({ fileIds: [...this.state.fileIds, response.file.fileId] });
         } else {
-          this.update({ error: response.code });
+          leftOut(file.name, response.code);
         }
       } catch {
-        this.update({ error: 'uploadFailed' });
+        leftOut(file.name, 'uploadFailed');
       } finally {
         this.update({ uploading: this.state.uploading - 1 });
       }
@@ -207,7 +216,7 @@ export class DraftSession {
     const { phase, posting, discarding, uploading, conflict } = this.state;
     if (phase !== 'ready' || posting || discarding || uploading > 0 || conflict) return Promise.resolve();
     this.clearTimer();
-    this.update({ posting: true, error: null, notice: null });
+    this.update({ posting: true, error: null, uploadErrors: [], notice: null });
     return this.enqueue(async () => {
       try {
         await this.publish();
@@ -218,10 +227,11 @@ export class DraftSession {
   }
 
   discard(): Promise<void> {
-    const { phase, posting, discarding } = this.state;
-    if (phase !== 'ready' || posting || discarding) return Promise.resolve();
+    const { phase, posting, discarding, uploading } = this.state;
+    // An upload finishing afterwards would put its file back.
+    if (phase !== 'ready' || posting || discarding || uploading > 0) return Promise.resolve();
     this.clearTimer();
-    this.update({ discarding: true, error: null, notice: null });
+    this.update({ discarding: true, error: null, uploadErrors: [], notice: null });
     return this.enqueue(async () => {
       try {
         // An unconfirmed save may have created the row, so only a clean, unstored draft skips the server.
@@ -240,6 +250,8 @@ export class DraftSession {
         this.update({ error: 'unknown' });
       } finally {
         this.update({ discarding: false });
+        // A failed discard leaves text whose pending save was cancelled above.
+        if (serialize(this.local()) !== this.saved) this.scheduleSave();
       }
     });
   }
@@ -268,6 +280,17 @@ export class DraftSession {
   private local(): Local {
     const { content, parentCommentId, fileIds } = this.state;
     return { content, parentCommentId, fileIds, extensionFields: this.extensionFields };
+  }
+
+  /** What the server holds at `revision`. */
+  private savedLocal(): Local {
+    const [content, parentCommentId, fileIds, extensionFields] = JSON.parse(this.saved);
+    return { content, parentCommentId, fileIds, extensionFields };
+  }
+
+  /** A save went through. Only its own failure is cleared; other errors are still unanswered. */
+  private saveSucceeded() {
+    this.update({ saveFailed: false, error: this.state.saveFailed ? null : this.state.error });
   }
 
   private async adopt(draft: ConversationDraft, phase: DraftState['phase']) {
@@ -307,7 +330,8 @@ export class DraftSession {
   }
 
   private edit(change: Partial<Local>) {
-    this.update({ ...change, notice: null });
+    // Changing the draft answers a refused post; a failed save stays until a save goes through.
+    this.update({ ...change, notice: null, error: this.state.saveFailed ? this.state.error : null });
     this.scheduleSave();
   }
 
@@ -341,7 +365,7 @@ export class DraftSession {
     const local = this.local();
     const snapshot = serialize(local);
     if (snapshot === this.saved) {
-      if (this.state.saveFailed) this.update({ saveFailed: false, error: null });
+      if (this.state.saveFailed) this.saveSucceeded();
       return;
     }
     try {
@@ -365,7 +389,7 @@ export class DraftSession {
         // `NO_TEXT` is stored for an empty editor; the editor still counts as empty.
         this.saved = snapshot;
         this.setStored(!empty);
-        this.update({ saveFailed: false, error: null });
+        this.saveSucceeded();
       } else if (response.code === 'CONVERSATION_DRAFT_CONFLICT') {
         await this.reconcile(local, empty);
       } else {
@@ -394,7 +418,7 @@ export class DraftSession {
       this.revision = remote.revision;
       this.saved = serialize(attempted);
       this.setStored(remote.payload !== null);
-      this.update({ saveFailed: false, error: null });
+      this.saveSucceeded();
       return;
     }
     this.clearTimer();
@@ -404,12 +428,10 @@ export class DraftSession {
   }
 
   private async publish() {
-    // The author may still be typing while the first save travels.
-    for (let attempt = 0; attempt < 3 && serialize(this.local()) !== this.saved; attempt += 1) {
-      await this.save();
-      if (this.state.saveFailed || this.state.conflict) return;
-    }
-    const posted = this.local();
+    await this.save();
+    if (this.state.saveFailed || this.state.conflict) return;
+    // Exactly what that revision holds. Anything typed since the save began is not being posted.
+    const posted = this.savedLocal();
     if (!this.stored || isEmpty(posted)) return;
     const revision = this.revision;
     if (this.operation?.revision !== revision) this.operation = { revision, operationId: generateUUID() };

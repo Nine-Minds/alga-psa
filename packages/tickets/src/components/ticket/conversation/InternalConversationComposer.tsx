@@ -85,7 +85,8 @@ export const InternalConversationComposer = forwardRef<ConversationComposerHandl
                 ? t('navigator.composer.replyingTo', { name: parent.authorName || t('navigator.messages.unknownAuthor') })
                 : t('navigator.composer.replyTargetMissing')}
             </p>
-            <Button id={`${id}-remove-reply`} type="button" variant="ghost" size="sm" onClick={() => session.setReplyTarget(null)}>
+            <Button id={`${id}-remove-reply`} type="button" variant="ghost" size="sm"
+              disabled={state.discarding} onClick={() => session.setReplyTarget(null)}>
               {t('navigator.composer.removeReply')}
             </Button>
           </div>
@@ -100,6 +101,7 @@ export const InternalConversationComposer = forwardRef<ConversationComposerHandl
           allowEveryoneMention={false}
           placeholder={t('navigator.composer.placeholder')}
           maxHeight="45vh"
+          editable={!state.discarding}
         />
 
         {state.fileIds.length > 0 && (
@@ -117,7 +119,7 @@ export const InternalConversationComposer = forwardRef<ConversationComposerHandl
                   )}
                   <Button id={`${id}-remove-file-${index}`} type="button" variant="ghost" size="sm"
                     aria-label={t('navigator.composer.removeFileNamed', { name: file?.fileName ?? index + 1 })}
-                    disabled={state.posting} onClick={() => session.removeFile(fileId)}>
+                    disabled={state.posting || state.discarding} onClick={() => session.removeFile(fileId)}>
                     {t('navigator.composer.removeFile')}
                   </Button>
                 </li>
@@ -130,10 +132,10 @@ export const InternalConversationComposer = forwardRef<ConversationComposerHandl
           <div role="alert" className="space-y-line">
             <p className="text-sm text-destructive">{t('navigator.composer.conflict')}</p>
             <div className="flex flex-wrap gap-toolbar">
-              <Button id={`${id}-keep-mine`} type="button" variant="outline" onClick={() => void session.keepMine()}>
+              <Button id={`${id}-keep-mine`} type="button" variant="outline" disabled={state.discarding} onClick={() => void session.keepMine()}>
                 {t('navigator.composer.keepMine')}
               </Button>
-              <Button id={`${id}-use-saved`} type="button" variant="outline" onClick={() => void session.useSaved()}>
+              <Button id={`${id}-use-saved`} type="button" variant="outline" disabled={state.discarding} onClick={() => void session.useSaved()}>
                 {t(state.conflict.payload ? 'navigator.composer.useSaved' : 'navigator.composer.clearMine')}
               </Button>
             </div>
@@ -143,6 +145,13 @@ export const InternalConversationComposer = forwardRef<ConversationComposerHandl
           <p role="alert" className="text-sm text-destructive">
             {t(state.saveFailed && state.error === 'unknown' ? 'navigator.composer.saveFailed' : conversationErrorKey(state.error))}
           </p>
+        )}
+        {state.uploadErrors.length > 0 && (
+          <ul role="alert" className="space-y-line text-sm text-destructive">
+            {state.uploadErrors.map((failure, index) => (
+              <li key={index} className="break-words">{failure.fileName}: {t(conversationErrorKey(failure.code))}</li>
+            ))}
+          </ul>
         )}
         {state.saveFailed && (
           <Button id={`${id}-retry-save`} type="button" variant="outline" onClick={() => void session.flush()}>
@@ -170,12 +179,12 @@ export const InternalConversationComposer = forwardRef<ConversationComposerHandl
               if (files.length) void session.addFiles(files, maxFileBytes);
             }}
           />
-          <Button id={`${id}-attach`} type="button" variant="outline" disabled={state.uploading > 0 || state.posting}
+          <Button id={`${id}-attach`} type="button" variant="outline" disabled={state.uploading > 0 || state.posting || state.discarding}
             onClick={() => fileInput.current?.click()}>
             {t(state.uploading > 0 ? 'navigator.composer.uploading' : 'navigator.composer.attach')}
           </Button>
           <Button id={`${id}-discard`} type="button" variant="ghost"
-            disabled={!hasDraft || state.posting || state.discarding} onClick={() => setConfirmingDiscard(true)}>
+            disabled={!hasDraft || state.posting || state.discarding || state.uploading > 0} onClick={() => setConfirmingDiscard(true)}>
             {t('navigator.composer.discard')}
           </Button>
         </div>

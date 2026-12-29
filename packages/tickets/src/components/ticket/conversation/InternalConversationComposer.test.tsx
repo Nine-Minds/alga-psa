@@ -32,8 +32,8 @@ vi.mock('../../../actions/ticketConversationComposerActions', () => ({
 
 // A plain textarea in place of BlockNote: one paragraph block per line.
 vi.mock('@alga-psa/ui/editor', () => ({
-  TextEditor: ({ id, initialContent, onContentChange, allowEveryoneMention }: {
-    id: string; initialContent?: string; allowEveryoneMention?: boolean;
+  TextEditor: ({ id, initialContent, onContentChange, allowEveryoneMention, editable = true }: {
+    id: string; initialContent?: string; allowEveryoneMention?: boolean; editable?: boolean;
     onContentChange: (blocks: unknown[]) => void;
   }) => {
     const text = initialContent
@@ -41,7 +41,7 @@ vi.mock('@alga-psa/ui/editor', () => ({
         .map((block) => block.content.map((item) => item.text).join('')).join('\n')
       : '';
     return (
-      <textarea id={id} aria-label="Message" data-everyone={String(allowEveryoneMention ?? true)} defaultValue={text}
+      <textarea id={id} aria-label="Message" data-everyone={String(allowEveryoneMention ?? true)} defaultValue={text} readOnly={!editable}
         onChange={(event) => onContentChange(event.target.value.split('\n').map((line) => ({
           type: 'paragraph', content: line ? [{ type: 'text', text: line }] : [],
         })))} />
@@ -340,6 +340,49 @@ describe('posting', () => {
     expect(screen.queryByText(/somewhere else/)).toBeNull();
   });
 
+  it('publishes only what was saved, keeping what was typed during every save', async () => {
+    render(view());
+    await choose('Escalation');
+    await editor();
+    const box = () => screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Message' });
+    const typed = ['typed 0'];
+    const stored = save.getMockImplementation()!;
+    save.mockImplementation(async (...args) => {
+      const result = await stored(...args);
+      if (published.size === 0) {
+        typed.push(`typed ${typed.length}`);
+        fireEvent.change(box(), { target: { value: `${box().value}\n${typed.at(-1)}` } });
+      }
+      return result;
+    });
+    await type(typed[0]);
+    fireEvent.click(postButton());
+    await waitFor(() => expect(published.size).toBe(1));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Post' })).toBeEnabled());
+
+    const [message] = [...published.values()];
+    const sent = (JSON.parse(message.content) as Array<{ content: Array<{ text: string }> }>)
+      .map((block) => block.content[0].text);
+    expect(typed.length).toBeGreaterThan(1);
+    expect([...sent, ...box().value.split('\n')]).toEqual(typed);
+    await waitFor(() => expect(textOf(rows[0].conversationId)).toContain(typed.at(-1)!), { timeout: 3000 });
+  });
+
+  it('posts a draft that is only a file', async () => {
+    vi.mocked(composerActions.uploadTicketConversationFile).mockResolvedValue(
+      { ok: true, file: { fileId: 'file-a', fileName: 'log.txt', size: 4 } });
+    render(view());
+    await choose('Escalation');
+    await editor();
+    fireEvent.change(document.getElementById('navigator-composer-file-input')!,
+      { target: { files: [new File(['logs'], 'log.txt')] } });
+    await waitFor(() => expect(postButton()).toBeEnabled());
+    fireEvent.click(postButton());
+    await waitFor(() => expect(published.size).toBe(1));
+    await waitFor(() => expect(screen.queryByText(/log\.txt/)).toBeNull());
+    expect(await editor()).toHaveValue('');
+  });
+
   it.each([
     ['CONVERSATION_PARENT_NOT_FOUND', 'Remove the reply'],
     ['CONVERSATION_MENTION_NOT_ALLOWED', 'cannot read this conversation'],
@@ -372,7 +415,66 @@ describe('posting', () => {
   });
 });
 
+describe('discarding', () => {
+  it('takes no changes while in flight, and is usable again when it fails', async () => {
+    published.set('earlier', { commentId: 'message-earlier', content: 'Question' });
+    const gate = deferred<void>();
+    const stored = discard.getMockImplementation()!;
+    discard.mockImplementationOnce(async () => { await gate.promise; return { ok: false, code: 'CONVERSATION_FORBIDDEN' }; });
+    render(view());
+    await choose('Escalation');
+    await type('Old text');
+    await waitFor(() => expect(save).toHaveBeenCalled(), { timeout: 3000 });
+    const confirm = async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Discard draft' }));
+      fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Discard draft' }));
+    };
+
+    await confirm();
+    await waitFor(() => expect(discard).toHaveBeenCalled());
+    expect(await editor()).toHaveAttribute('readonly');
+    expect(screen.getByRole('button', { name: /^Attach/ })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Reply' }));
+    expect(screen.queryByText('Replying to Terry Tech')).toBeNull();
+    await act(async () => gate.resolve());
+    expect(await screen.findByRole('alert')).toHaveTextContent('no longer have permission');
+    expect(await editor()).not.toHaveAttribute('readonly');
+    expect(await editor()).toHaveValue('Old text');
+
+    discard.mockImplementation(stored);
+    await confirm();
+    await waitFor(async () => expect(await editor()).toHaveValue(''));
+    expect(await editor()).not.toHaveAttribute('readonly');
+  });
+});
+
 describe('files', () => {
+  it('keeps saying which files were left out after the others are saved', async () => {
+    const upload = vi.mocked(composerActions.uploadTicketConversationFile);
+    upload.mockResolvedValueOnce({ ok: false, code: 'INVALID_FILE' })
+      .mockRejectedValueOnce(new Error('connection lost'))
+      .mockResolvedValue({ ok: true, file: { fileId: 'file-a', fileName: 'log.txt', size: 4 } });
+    render(view());
+    await choose('Escalation');
+    await editor();
+    const input = document.getElementById('navigator-composer-file-input')!;
+    fireEvent.change(input, { target: { files: [
+      new File(['x'.repeat(2048)], 'big.bin'), new File(['a'], 'bad.exe'), new File(['b'], 'lost.txt'),
+      new File(['logs'], 'log.txt'),
+    ] } });
+    await waitFor(() => expect(store.get(rows[0].conversationId)?.payload?.selectedFileIds).toEqual(['file-a']));
+    await type('Still here after another save');
+    await waitFor(() => expect(textOf(rows[0].conversationId)).toContain('Still here'), { timeout: 3000 });
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent('big.bin: That file is too large');
+    expect(alert).toHaveTextContent('bad.exe: That file could not be attached');
+    expect(alert).toHaveTextContent('lost.txt: The file upload failed');
+
+    // The next attempt starts clean.
+    fireEvent.change(input, { target: { files: [new File(['logs'], 'again.txt')] } });
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+  });
+
   it('uploads, restores names with a draft, marks a missing file and refuses an oversized one', async () => {
     vi.mocked(composerActions.uploadTicketConversationFile).mockResolvedValue(
       { ok: true, file: { fileId: 'file-a', fileName: 'log.txt', size: 4 } });
