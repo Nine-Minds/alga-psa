@@ -732,7 +732,7 @@ export function ClientBillingSchedule(props: {
           <div className="pt-2 border-t">
             <div className="text-sm font-medium mb-2">{cadenceContext.previewHeading}</div>
             {profileCycleNote ? (
-              <div className="mb-2 text-sm text-gray-600" data-automation-id="client-billing-preview-profile-cycles">
+              <div className="mb-2 text-sm text-[rgb(var(--color-text-600))]" data-automation-id="client-billing-preview-profile-cycles">
                 {profileCycleNote}
               </div>
             ) : null}
