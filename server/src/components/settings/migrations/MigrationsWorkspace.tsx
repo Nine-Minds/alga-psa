@@ -51,6 +51,10 @@ const MigrationsWorkspace = (): React.JSX.Element => {
       if (value) params.set(key, value);
       else params.delete(key);
     }
+    // The filters over the results of one job mean nothing to the next one.
+    for (const key of [...params.keys()]) {
+      if (key.startsWith('results.')) params.delete(key);
+    }
     const query = params.toString();
     window.history.pushState(null, '', query ? `${window.location.pathname}?${query}` : window.location.pathname);
   }, []);
