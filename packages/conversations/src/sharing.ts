@@ -23,6 +23,43 @@ export interface PrepareConversationShareInput {
   selectedFileIds?: readonly string[];
 }
 
+const blockNoteTypes = new Set([
+  'paragraph', 'heading', 'table', 'numberedListItem', 'bulletListItem', 'checkListItem',
+  'quote', 'toggleListItem', 'codeBlock', 'image', 'video', 'audio', 'file',
+]);
+
+function isRichTextNodeList(value: unknown): boolean {
+  return Array.isArray(value) && value.every(node =>
+    node && typeof node === 'object' && !Array.isArray(node) && typeof node.type === 'string');
+}
+
+function isBlockNoteBlock(value: unknown): boolean {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const { type, content, props, children } = value as Record<string, unknown>;
+  return typeof type === 'string' && blockNoteTypes.has(type) &&
+    (isRichTextNodeList(content) || isRichTextNodeList(children) ||
+      (type === 'table' && Array.isArray((content as { rows?: unknown } | null)?.rows)) ||
+      (['image', 'video', 'audio', 'file'].includes(type) && typeof (props as { url?: unknown } | null)?.url === 'string'));
+}
+
+function visibleShareText(note: string): string {
+  if (/^\s*[\[{]/.test(note)) {
+    try {
+      const parsed: unknown = JSON.parse(note);
+      const doc = parsed as { type?: unknown; content?: unknown } | null;
+      const richText = Array.isArray(parsed)
+        ? parsed.length > 0 && parsed.every(isBlockNoteBlock)
+        : (doc?.type === 'doc' && isRichTextNodeList(doc.content)) || isBlockNoteBlock(parsed);
+      return richText ? flattenBlockContentToPlainText(parsed) : note;
+    } catch (error) {
+      if (!(error instanceof SyntaxError)) throw error;
+      // A leading bracket is also valid in an ordinary message.
+    }
+  }
+  const html = /<!--|<!doctype\s+html\b|<\/?(?:a|article|b|blockquote|br|code|del|div|em|h[1-6]|hr|i|img|li|mark|ol|p|pre|s|script|section|span|strong|style|sub|sup|table|tbody|td|th|tr|u|ul)(?=[\s/>])[^>]*>/i;
+  return html.test(note) ? htmlToVisibleText(note) : note;
+}
+
 /** Starts a separate, editable draft. Only the final CAS can replace an existing revision. */
 export async function prepareConversationShare(db: Knex, actor: ConversationActor, owner: ConversationOwnerRef,
   input: PrepareConversationShareInput, storage?: ConversationFileStorage): Promise<number> {
@@ -46,11 +83,11 @@ export async function prepareConversationShare(db: Knex, actor: ConversationActo
     throw new ConversationError('CONVERSATION_DRAFT_CONFLICT');
   }
   const note = source.note ?? '';
-  const plainText = /^\s*<(?:[a-z][\w:-]*\b|!--)/i.test(note) ? htmlToVisibleText(note)
-    : /^\s*[\[{]/.test(note) ? flattenBlockContentToPlainText(note) : note;
-  // Legacy text can contain literal upload links or data URIs. Selected files take a separate path.
-  const content = plainText.replace(/(?:https?:\/\/[^\s<>"']+)?\/api\/(?:documents\/(?:view|download)|conversation-files)\/[^\s<>"')]+/gi, '')
-    .replace(/\bdata:[^\s<>"']+/gi, '').trim();
+  // Upload links and data URLs are transport details. Selected files take a separate path.
+  const content = visibleShareText(note)
+    .replace(/(?:https?:\/\/[^\s<>"']+)?\/api\/(?:documents\/(?:view|download)|conversation-files)\/[^\s<>"')]+/gi, '')
+    .replace(/\bdata:(?:[\w!#$&.+^_-]+\/[\w!#$&.+^_-]+)?(?:;[\w!#$&.+^_-]+=[^;,\s<>"']+)*(?:;base64)?,[^\s<>"']*/gi, '')
+    .trim();
   const origin: ConversationShareProvenance = {
     kind: 'conversation-share-v1', sourceCommentId: source.comment_id, sourceConversationId: source.conversation_id,
     sourceRevision: new Date(source.revision).toISOString(), sourceContentHash: sha256Hex(note), fileOperationId: null,
@@ -62,8 +99,7 @@ export async function prepareConversationShare(db: Knex, actor: ConversationActo
     // Validate every file before reserving or uploading any destination copy.
     const snapshots = new Map<string, ConversationFileSnapshot>();
     for (const id of ids) snapshots.set(id, await snapshotShareFile(db, actor, owner, source, id, fileStorage));
-    // A transport retry before the CAS uses the same reservations. Competing preparations with
-    // different inputs use different receipts, so a loser cannot abandon a winner's copies.
+    // Matching attempts share a reservation. Expired reservations advance to a new operation ID.
     const operationId = uuidv5(JSON.stringify([actor.userId, owner.ownerId, destination, expectedRevision, origin,
       [...snapshots].map(([id, file]) => [id, file.contentHash, file.fileName, file.mimeType])]), owner.tenant);
     const receipt = await prepareSharedFilePublication(db, actor, shareFileOwner(owner, destination), operationId, snapshots, fileStorage);

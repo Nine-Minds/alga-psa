@@ -38,7 +38,8 @@ import {
   type SaveConversationDraftInput, type ConversationActor, type ConversationOwnerRef, type CreateConversationInput,
 } from '@alga-psa/conversations/server';
 import {
-  prepareConversationFilePublication, readConversationFile, uploadConversationFile, type ConversationFileStorage,
+  cleanupConversationFiles, CONVERSATION_FILE_RETENTION_DAYS, prepareConversationFilePublication, readConversationFile,
+  uploadConversationFile, type ConversationFileStorage,
 } from '@alga-psa/conversations/files';
 import { deleteConversationFileRows, removeDeletedConversationFiles } from '@alga-psa/conversations/files/ownerDeletion';
 import { createConversationFileDownloadHandler } from '@alga-psa/conversations/files/download';
@@ -2677,6 +2678,32 @@ const documentRows = (tenant: string) => Promise.all(documentTables.map((table) 
 describe('T020: sharing into a private prepared draft', () => {
   const lineage = (tenant: string) => db('conversation_lineage').where({ tenant });
 
+  it('preserves ordinary JSON and prose while extracting text from rich messages', async () => {
+    const { owner, tech } = await world();
+    const conversation = await storeRow(owner);
+    const cases = [
+      ['{"error":"timeout","code":504}', '{"error":"timeout","code":504}'],
+      ['[1,2,3]', '[1,2,3]'],
+      ['{"type":"event","content":"<b>literal</b>"}', '{"type":"event","content":"<b>literal</b>"}'],
+      ['{"type":"paragraph","content":[1,2,3]}', '{"type":"paragraph","content":[1,2,3]}'],
+      ['[]', '[]'],
+      ['Diagnostic data:12345', 'Diagnostic data:12345'],
+      ['Before <strong>bold</strong><br>After', 'Before bold\nAfter'],
+      ['Report data:text/plain;charset=utf-8,secret', 'Report'],
+      ['Report data:;base64,AAAA', 'Report'],
+      ['{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Rich text"}]}]}', 'Rich text'],
+    ];
+    let revision = 0;
+    for (const [note, expected] of cases) {
+      const source = await publishConversationMessage(appDb, tech, owner, conversation, messageInput(note), null);
+      revision = await prepareConversationShare(appDb, tech, owner, {
+        sourceCommentId: source.commentId, destinationConversationId: null,
+        expectedRevision: revision, confirmedReplacementRevision: revision,
+      });
+      expect((await getConversationDraft(appDb, tech, owner, null)).payload?.content).toBe(expected);
+    }
+  });
+
   it('prepares a named reply in the main stream and records only its edited native publication', async () => {
     const { tenant, owner, tech } = await world();
     const sourceConversation = await storeRow(owner);
@@ -2804,14 +2831,43 @@ describe('T020: sharing into a private prepared draft', () => {
     const before = await documentRows(tenant);
 
     const prepare = { sourceCommentId: commentId, destinationConversationId: destination, expectedRevision: 0, selectedFileIds: [fileId] };
-    const interrupted = { ...memory, upload: async () => { throw new Error('Storage interrupted'); } };
+    const interrupted: ConversationFileStorage = { ...memory, async upload(path, content, mimeType) {
+      await memory.upload(path, content, mimeType);
+      throw new Error('Storage interrupted');
+    } };
     await expect(prepareConversationShare(appDb, tech, owner, prepare, interrupted)).rejects.toThrow('Storage interrupted');
     expect(await getConversationDraft(appDb, tech, owner, destination)).toEqual({ revision: 0, payload: null });
     expect(await lineage(tenant)).toEqual([]);
-    await prepareConversationShare(appDb, tech, owner, prepare, memory);
+    const [[expired], [oldFile]] = await fileState(tenant);
+    expect(objects.has(oldFile.storage_path)).toBe(true);
+    await expect(prepareConversationShare(appDb, tech, owner, prepare, interrupted)).rejects.toThrow('Storage interrupted');
     expect((await fileState(tenant)).map(rows => rows.length)).toEqual([1, 1]);
+
+    const afterRetention = new Date(Date.now() + (CONVERSATION_FILE_RETENTION_DAYS + 1) * 86_400_000);
+    expect(await cleanupConversationFiles(appDb, tenant, memory.delete, 100, afterRetention))
+      .toMatchObject({ abandonedReceipts: 1, purgedFiles: 1, completedReceipts: 1 });
+    expect(objects.has(oldFile.storage_path)).toBe(false);
+    expect(await getConversationDraft(appDb, tech, owner, destination)).toEqual({ revision: 0, payload: null });
+
+    const attempts = await Promise.allSettled([
+      prepareConversationShare(appDb, tech, owner, prepare, memory),
+      prepareConversationShare(appDb, tech, owner, prepare, memory),
+    ]);
+    expect(attempts.filter(attempt => attempt.status === 'fulfilled')).toEqual([{ status: 'fulfilled', value: 1 }]);
+    expect(attempts.find(attempt => attempt.status === 'rejected')).toMatchObject({ reason: draftConflict });
+    expect((await fileState(tenant)).map(rows => rows.length)).toEqual([2, 2]);
     const [namedFile] = (await getConversationDraft(appDb, tech, owner, destination)).payload!.selectedFileIds;
-    const named = await publishConversationDraft(appDb, tech, owner, destination, { revision: 1, operationId: randomUUID() });
+    expect(namedFile).not.toBe(oldFile.file_id);
+    const operation = { revision: 1, operationId: randomUUID() };
+    const named = await publishConversationDraft(appDb, tech, owner, destination, operation);
+    expect(await publishConversationDraft(appDb, tech, owner, destination, operation)).toEqual(named);
+    const [receipts, copies] = await fileState(tenant);
+    const published = receipts.filter(receipt => receipt.status === 'published');
+    expect(published).toHaveLength(1);
+    expect(published[0].operation_id).not.toBe(expired.operation_id);
+    expect(copies.filter(copy => copy.publication_operation_id === published[0].operation_id))
+      .toEqual([expect.objectContaining({ file_id: namedFile, purged_at: null })]);
+    expect(await lineage(tenant)).toHaveLength(1);
 
     await prepareConversationShare(appDb, tech, owner, {
       sourceCommentId: named.commentId, destinationConversationId: null, expectedRevision: 0, selectedFileIds: [namedFile],

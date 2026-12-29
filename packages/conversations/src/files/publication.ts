@@ -58,8 +58,8 @@ async function preparePublication(db: Knex, actorInput: ConversationFileActor, d
   if (sourceFileIds.length > CONVERSATION_FILE_MAX_COUNT) throw new ConversationFileError('FILE_LIMIT_EXCEEDED');
   const sources = sourceFileIds.map(id => id.toLowerCase());
   if (sources.length === 0 || new Set(sources).size !== sources.length) throw new ConversationFileError('INVALID_FILE');
-  const op = operationId.toLowerCase(), ownerId = destination.ownerId.toLowerCase(), conversationId = destination.conversationId?.toLowerCase() ?? null;
-  const requestHash = sha256Hex(JSON.stringify({ actor, destination: { ownerType: destination.ownerType, ownerId, conversationId }, operationId: op, sources,
+  const initialOp = operationId.toLowerCase(), ownerId = destination.ownerId.toLowerCase(), conversationId = destination.conversationId?.toLowerCase() ?? null;
+  const requestHash = sha256Hex(JSON.stringify({ actor, destination: { ownerType: destination.ownerType, ownerId, conversationId }, operationId: initialOp, sources,
     ...(snapshots && { sharedSnapshots: [...snapshots.values()].map(({ fileName, mimeType, size, contentHash }) => ({ fileName, mimeType, size, contentHash })) }),
   }));
 
@@ -69,31 +69,38 @@ async function preparePublication(db: Knex, actorInput: ConversationFileActor, d
       return notFound();
     }
     const owner = tenantDb(trx, actor.tenant);
-    const existing = await owner.table(PUBLICATIONS).where('operation_id', op).forUpdate().first();
-    if (existing) {
-      if (existing.request_hash !== requestHash || existing.actor_user_id !== actor.userId || existing.status === 'abandoned') return conflict();
-      return receiptOf(existing);
+    let op = initialOp;
+    for (;;) {
+      const existing = await owner.table(PUBLICATIONS).where('operation_id', op).forUpdate().first();
+      const row = existing ?? await reserve(op);
+      if (row.request_hash !== requestHash || row.actor_user_id !== actor.userId) return conflict();
+      if (row.status !== 'abandoned') return receiptOf(row);
+      if (!snapshots) return conflict();
+      // Keep the abandoned receipt and its storage paths fenced off. Concurrent retries
+      // derive the same successor and arbitrate through the existing tenant/operation key.
+      op = uuidv5('share-retry', op);
     }
-    const manifest: PublicationManifestEntry[] = [];
-    for (const sourceId of sources) {
-      const snapshot = snapshots?.get(sourceId);
-      if (snapshot) {
-        manifest.push({ fileId: publicationCopyId(actor.tenant, sourceId, op), sourceFileId: sourceId,
-          fileName: snapshot.fileName, contentHash: snapshot.contentHash, size: snapshot.size, sharedSnapshot: true });
-        continue;
+
+    async function reserve(op: string) {
+      const manifest: PublicationManifestEntry[] = [];
+      for (const sourceId of sources) {
+        const snapshot = snapshots?.get(sourceId);
+        if (snapshot) {
+          manifest.push({ fileId: publicationCopyId(actor.tenant, sourceId, op), sourceFileId: sourceId,
+            fileName: snapshot.fileName, contentHash: snapshot.contentHash, size: snapshot.size, sharedSnapshot: true });
+          continue;
+        }
+        const source = await resolveReadableFile(trx, actor, sourceId);
+        assertPublishableSource({ ownerType: destination.ownerType, ownerId }, source);
+        manifest.push({ fileId: publicationCopyId(actor.tenant, sourceId, op), sourceFileId: sourceId, fileName: source.file_name, contentHash: source.content_hash, size: Number(source.file_size) });
       }
-      const source = await resolveReadableFile(trx, actor, sourceId);
-      assertPublishableSource({ ownerType: destination.ownerType, ownerId }, source);
-      manifest.push({ fileId: publicationCopyId(actor.tenant, sourceId, op), sourceFileId: sourceId, fileName: source.file_name, contentHash: source.content_hash, size: Number(source.file_size) });
+      const now = new Date();
+      await owner.table(PUBLICATIONS).insert({
+        tenant: actor.tenant, operation_id: op, owner_type: destination.ownerType, owner_id: ownerId, conversation_id: conversationId, actor_user_id: actor.userId,
+        request_hash: requestHash, status: 'prepared', prepared_at: now, last_activity_at: now, manifest: JSON.stringify(manifest),
+      }).onConflict(['tenant', 'operation_id']).ignore();
+      return owner.table(PUBLICATIONS).where('operation_id', op).forUpdate().first();
     }
-    const now = new Date();
-    await owner.table(PUBLICATIONS).insert({
-      tenant: actor.tenant, operation_id: op, owner_type: destination.ownerType, owner_id: ownerId, conversation_id: conversationId, actor_user_id: actor.userId,
-      request_hash: requestHash, status: 'prepared', prepared_at: now, last_activity_at: now, manifest: JSON.stringify(manifest),
-    }).onConflict(['tenant', 'operation_id']).ignore();
-    const row = await owner.table(PUBLICATIONS).where('operation_id', op).forUpdate().first();
-    if (row.request_hash !== requestHash || row.actor_user_id !== actor.userId || row.status === 'abandoned') return conflict();
-    return receiptOf(row);
   });
   if (receipt.status === 'published') return receipt;
 
@@ -113,7 +120,7 @@ async function preparePublication(db: Knex, actorInput: ConversationFileActor, d
       { fileId: entry.fileId, ...upload }, storage,
       { publicationOperationId: receipt.operationId, sourceFileId: entry.sourceFileId });
   }
-  await db.transaction(trx => tenantDb(trx, actor.tenant).table(PUBLICATIONS).where('operation_id', op).where('status', 'prepared').update({ last_activity_at: new Date() }));
+  await db.transaction(trx => tenantDb(trx, actor.tenant).table(PUBLICATIONS).where('operation_id', receipt.operationId).where('status', 'prepared').update({ last_activity_at: new Date() }));
   return receipt;
 }
 
