@@ -91,7 +91,8 @@ function createColumns(
     {
       title: t('columns.balance', { defaultValue: 'Balance' }),
       dataIndex: 'remaining_amount',
-      kind: 'number',
+      // Two amounts ("$8,750.00 of $12,500.00") need more than a number gets.
+      kind: 'status',
       keep: 1,
       headerClassName: 'text-right',
       cellClassName: 'text-right tabular-nums',
@@ -125,6 +126,7 @@ function createColumns(
     {
       title: t('columns.status', { defaultValue: 'Status' }),
       dataIndex: 'is_expired',
+      kind: 'status',
       keep: 3,
       render: (_value: boolean, record) => getStatusLabel(t, record),
     },

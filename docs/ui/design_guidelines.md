@@ -395,7 +395,7 @@ const columns: ColumnDefinition<Invoice>[] = [
 | `control` | A picker or field edited in the row. Not measured: it starts at 200 | 140 | 320 | 1 |
 | `person` | A person or a company with a picture | 120 | 220 | – |
 | `identifier` | A number or code: ticket number, SKU, phone | 88 | 200 | – |
-| `status` | A status, a priority, a badge, also an amount with a badge | 80 | 200 | – |
+| `status` | A status, a priority, a badge, also an amount with a badge or with its total | 80 | 200 | – |
 | `date` | A date or a time | 96 | 200 | – |
 | `number` | An amount or a count | 72 | 160 | – |
 | `tags` | Tags | 96 | 280 | – |

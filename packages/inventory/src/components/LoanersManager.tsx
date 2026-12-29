@@ -389,7 +389,8 @@ export function LoanersManager({
     {
       title: t('loaners.columns.serial', 'Serial'),
       dataIndex: 'serial_number',
-      kind: 'identifier',
+      // The serial and the SKU name the row together: wider than an identifier gets.
+      kind: 'name',
       render: (_: any, rec: LoanerOutRow) => (
         <div className="leading-tight">
           <div>

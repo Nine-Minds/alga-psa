@@ -554,4 +554,31 @@ describe('hide order of the proof screens', () => {
     expect(widths.serial_number).toBe(126);
     expect(visibleColumnIds).toEqual(expect.arrayContaining(['serial_number', 'product_name', 'unit_id']));
   });
+
+  // Same order, kinds, marks and minimum as CreditsTable.
+  const credits: ColumnDefinition<any>[] = [
+    ...build([
+      ['client_name', 'Client', 'name', undefined],
+      ['transaction_description', 'Description', undefined, 4],
+      ['remaining_amount', 'Balance', 'status', 1],
+      ['expiration_date', 'Expires', 'date', 2],
+      ['is_expired', 'Status', 'status', 3],
+    ]),
+    { dataIndex: 'credit_id', title: 'Actions', render: () => null, keep: 'always', minWidth: '380px' },
+  ];
+
+  it.each([
+    [786, ['client_name', 'remaining_amount', 'credit_id']],
+    [966, ['client_name', 'remaining_amount', 'expiration_date', 'credit_id']],
+    [1046, ['client_name', 'remaining_amount', 'expiration_date', 'is_expired', 'credit_id']],
+    [1126, ['client_name', 'remaining_amount', 'expiration_date', 'is_expired', 'credit_id']],
+    [1286, ['client_name', 'transaction_description', 'remaining_amount', 'expiration_date', 'is_expired', 'credit_id']],
+  ])('credits: the balance and the badge are whole or hidden at %ipx', (width, expected) => {
+    // Browser measurements for "$8,750.00 of $12,500.00" and "Expires in 5 days".
+    const measured = { client_name: 328, transaction_description: 387, remaining_amount: 184, expiration_date: 102, is_expired: 146 };
+    const { widths, visibleColumnIds } = computeColumnFit(credits, width, getColumnLayout(credits, width), { measured });
+    expect(visibleColumnIds).toEqual(expected);
+    expect(widths.remaining_amount).toBe(184);
+    if (visibleColumnIds.includes('is_expired')) expect(widths.is_expired).toBe(146);
+  });
 });
