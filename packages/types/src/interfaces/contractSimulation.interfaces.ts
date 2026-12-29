@@ -125,6 +125,9 @@ export interface ScenarioLineService {
   tax_rate_id: string | null;
   item_kind: string | null;
   is_license: boolean;
+  /** Catalog unit of measure (Rec 20 code and display label); presentation only. */
+  unit_code?: string | null;
+  unit_of_measure?: string | null;
   configuration: ScenarioServiceConfig;
   /**
    * Saved effective-dated unit pricing for a unit-priced Fixed service or a
@@ -184,6 +187,8 @@ export interface ScenarioCatalogService {
   tax_rate_id: string | null;
   item_kind: string | null;
   is_license: boolean;
+  unit_code?: string | null;
+  unit_of_measure?: string | null;
 }
 
 /**
