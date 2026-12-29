@@ -651,6 +651,9 @@ export class ContractLineService extends BaseService<IContractLine> {
         // Prepare update data
         const updateData = await this.addUpdateAuditFields(trx, data, context);
         await assertProtectedContractLineCadenceUnchanged(trx, context.tenant, id, existingPlan, data);
+        delete (updateData as any).billing_profile_id;
+        await this.applyLineBillingProfile(trx, context, id, (data as any).billing_profile_id);
+        const frequency = await this.readFrequencyAfterProfile(trx, context, data, existingPlan);
         const recurringAuthoringPolicy = resolveRecurringAuthoringPolicy({
           lineType: (data as any).contract_line_type ?? existingPlan.contract_line_type ?? null,
           cadenceOwner: data.cadence_owner,
@@ -658,12 +661,12 @@ export class ContractLineService extends BaseService<IContractLine> {
           billingTiming: (data as { billing_timing?: 'arrears' | 'advance' }).billing_timing,
           fallbackBillingTiming: existingPlan.billing_timing,
           billingFrequency: (data as any).billing_frequency,
-          fallbackBillingFrequency: existingPlan.billing_frequency,
+          fallbackBillingFrequency: frequency.fallback,
           clientBillingCycle: await this.resolveLineBillingCycle(trx, context, data, existingPlan),
         });
         updateData.cadence_owner = recurringAuthoringPolicy.cadenceOwner;
         updateData.billing_timing = recurringAuthoringPolicy.billingTiming;
-        this.applyResolvedBillingFrequency(updateData, recurringAuthoringPolicy, existingPlan);
+        this.applyResolvedBillingFrequency(updateData, recurringAuthoringPolicy, frequency.stored);
 
         // Handle plan type specific logic
         if (existingPlan.contract_line_type === 'Hourly') {
@@ -673,9 +676,6 @@ export class ContractLineService extends BaseService<IContractLine> {
           // computation, so the update must carry them through.
           delete updateData.hourly_rate;
         }
-
-        delete (updateData as any).billing_profile_id;
-        await this.applyLineBillingProfile(trx, context, id, (data as any).billing_profile_id);
 
         // prepaid_block is an overlay table, never a contract_lines column.
         const prepaidBlockInput = (data as any).prepaid_block as Record<string, unknown> | null | undefined;
@@ -736,6 +736,9 @@ export class ContractLineService extends BaseService<IContractLine> {
         // Prepare update data
         const updateData = await this.addUpdateAuditFields(trx, data, context);
         await assertProtectedContractLineCadenceUnchanged(trx, context.tenant, id, existingPlan, data);
+        delete (updateData as any).billing_profile_id;
+        await this.applyLineBillingProfile(trx, context, id, (data as any).billing_profile_id);
+        const frequency = await this.readFrequencyAfterProfile(trx, context, data, existingPlan);
         const recurringAuthoringPolicy = resolveRecurringAuthoringPolicy({
           lineType: (data as any).contract_line_type ?? existingPlan.contract_line_type ?? null,
           cadenceOwner: data.cadence_owner,
@@ -743,12 +746,12 @@ export class ContractLineService extends BaseService<IContractLine> {
           billingTiming: data.billing_timing,
           fallbackBillingTiming: existingPlan.billing_timing,
           billingFrequency: (data as any).billing_frequency,
-          fallbackBillingFrequency: existingPlan.billing_frequency,
+          fallbackBillingFrequency: frequency.fallback,
           clientBillingCycle: await this.resolveLineBillingCycle(trx, context, data, existingPlan),
         });
         updateData.cadence_owner = recurringAuthoringPolicy.cadenceOwner;
         updateData.billing_timing = recurringAuthoringPolicy.billingTiming;
-        this.applyResolvedBillingFrequency(updateData, recurringAuthoringPolicy, existingPlan);
+        this.applyResolvedBillingFrequency(updateData, recurringAuthoringPolicy, frequency.stored);
         
         // Handle plan type specific logic
         if (existingPlan.contract_line_type === 'Hourly') {
@@ -759,9 +762,6 @@ export class ContractLineService extends BaseService<IContractLine> {
           delete updateData.hourly_rate;
         }
         
-        delete (updateData as any).billing_profile_id;
-        await this.applyLineBillingProfile(trx, context, id, (data as any).billing_profile_id);
-
         // prepaid_block is an overlay table, never a contract_lines column.
         const prepaidBlockInput = (data as any).prepaid_block as Record<string, unknown> | null | undefined;
         delete (updateData as any).prepaid_block;
@@ -3240,6 +3240,28 @@ export class ContractLineService extends BaseService<IContractLine> {
   }
 
   /**
+   * A new billing profile can move a line that follows the client's schedule to
+   * another cycle, and its stored frequency with it. `stored` is the column as it
+   * is now. `fallback` is the frequency the line keeps when the request names
+   * none: on the contract's own schedule that is the one its rate was entered
+   * for, not the cycle of a profile the line no longer bills on.
+   */
+  private async readFrequencyAfterProfile(
+    trx: Knex.Transaction,
+    context: ServiceContext,
+    data: { billing_profile_id?: string | null; cadence_owner?: IContractLine['cadence_owner'] },
+    existingPlan: IContractLine,
+  ): Promise<{ stored: string | undefined; fallback: string | undefined }> {
+    const before = existingPlan.billing_frequency;
+    if (data.billing_profile_id === undefined) return { stored: before, fallback: before };
+    const line = await tenantDb(trx, context.tenant).table('contract_lines')
+      .where('contract_line_id', existingPlan.contract_line_id)
+      .first('billing_frequency');
+    const onOwnSchedule = resolveCadenceOwner(data.cadence_owner ?? existingPlan.cadence_owner) === 'contract';
+    return { stored: line?.billing_frequency, fallback: onOwnSchedule ? before : line?.billing_frequency };
+  }
+
+  /**
    * Writes the resolved frequency only when it actually differs from what is
    * stored: a PATCH that repeats the stored frequency of a legacy mismatched
    * line must leave that column byte-identical.
@@ -3247,9 +3269,9 @@ export class ContractLineService extends BaseService<IContractLine> {
   private applyResolvedBillingFrequency(
     updateData: Record<string, unknown>,
     policy: RecurringAuthoringPolicy,
-    existingPlan: IContractLine,
+    storedFrequency: string | null | undefined,
   ): void {
-    if (policy.billingFrequency !== null && policy.billingFrequency !== existingPlan.billing_frequency) {
+    if (policy.billingFrequency !== null && policy.billingFrequency !== storedFrequency) {
       updateData.billing_frequency = policy.billingFrequency;
     } else {
       delete updateData.billing_frequency;

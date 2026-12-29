@@ -191,6 +191,82 @@ describe('billing profile of a contract line over REST (real DB)', () => {
     expect([await stored(lineId), await stored(second)]).toEqual([north, north]);
   });
 
+  describe('together with the schedule, when the profile bills on another cycle', () => {
+    const row = (id: string) => fx.table('contract_lines').where({ contract_line_id: id })
+      .first('billing_profile_id', 'cadence_owner', 'billing_frequency');
+    const firstPeriods = async (id: string) => (await fx.table('recurring_service_periods')
+      .where({ obligation_id: id }).whereNot('lifecycle_state', 'superseded').orderBy('service_period_start').limit(2)
+      .select(db.raw(`to_char(service_period_start, 'YYYY-MM-DD') as start, to_char(service_period_end, 'YYYY-MM-DD') as "end"`)))
+      .map((period: { start: string; end: string }) => [period.start, period.end]);
+    const viaBulk = async (id: string, data: Record<string, unknown>) => {
+      const { status, data: lines, error } = await call(bulkUpdateLines, 'PUT', { body: { plans: [{ contract_line_id: id, data }] } });
+      return { status, data: lines?.[0], error };
+    };
+    const viaService = async (id: string, data: Record<string, unknown>) => ({
+      status: 200,
+      data: await runWithTenant(fx.tenant, () => new ContractLineService().update(
+        id, data as any, { tenant: fx.tenant, userId: uuidv4(), user: { user_id: uuidv4() } } as any)),
+    });
+    const MONTHLY = [['2026-01-01', '2026-02-01'], ['2026-02-01', '2026-03-01']];
+    const QUARTERLY = [['2026-01-01', '2026-04-01'], ['2026-04-01', '2026-07-01']];
+    let quarterlyProfile: string;
+    let quarterlyLine: string;
+
+    beforeEach(async () => {
+      quarterlyProfile = await profile(clientId, { billing_cycle: 'quarterly' });
+      quarterlyLine = await fx.line(contractId);
+      const moved = await put(quarterlyLine, { billing_profile_id: quarterlyProfile });
+      expect(moved.data).toMatchObject({ cadence_owner: 'client', billing_frequency: 'quarterly' });
+    });
+
+    it.each([['PUT', put], ['bulk update', viaBulk], ['service update', viaService]] as const)(
+      '%s stores and bills the frequency sent for the contract schedule', async (_label, write) => {
+        const leaving = { billing_profile_id: null, cadence_owner: 'contract', billing_frequency: 'quarterly' };
+        const left = await write(quarterlyLine, leaving);
+        expect(left.status).toBe(200);
+        expect(left.data).toMatchObject(leaving);
+        expect(await row(quarterlyLine)).toEqual(leaving);
+        expect(await firstPeriods(quarterlyLine)).toEqual(QUARTERLY);
+
+        const joining = { billing_profile_id: quarterlyProfile, cadence_owner: 'contract', billing_frequency: 'monthly' };
+        const joined = await write(lineId, joining);
+        expect(joined.status).toBe(200);
+        expect(joined.data).toMatchObject(joining);
+        expect(await row(lineId)).toEqual(joining);
+        expect(await firstPeriods(lineId)).toEqual(MONTHLY);
+      },
+    );
+
+    it('keeps the frequency the rate was entered for when only the schedule and profile are sent', async () => {
+      const { data } = await put(quarterlyLine, { billing_profile_id: null, cadence_owner: 'contract' });
+      expect(data).toMatchObject({ cadence_owner: 'contract', billing_frequency: 'quarterly' });
+      expect(await firstPeriods(quarterlyLine)).toEqual(QUARTERLY);
+    });
+
+    it("refuses the old cycle on the client's schedule, and follows the new one when it is sent or left out", async () => {
+      const refused = await put(quarterlyLine, { billing_profile_id: null, billing_frequency: 'quarterly' });
+      expect(refused.status).toBe(400);
+      expect(refused.error.code).toBe('CLIENT_CADENCE_FREQUENCY_NOT_ALLOWED');
+      expect(await row(quarterlyLine)).toMatchObject({ billing_profile_id: quarterlyProfile, billing_frequency: 'quarterly' });
+
+      expect((await put(quarterlyLine, { billing_profile_id: null })).data.billing_frequency).toBe('monthly');
+      expect(await firstPeriods(quarterlyLine)).toEqual(MONTHLY);
+      expect((await put(quarterlyLine, { billing_profile_id: quarterlyProfile, billing_frequency: 'quarterly' })).data)
+        .toMatchObject({ billing_profile_id: quarterlyProfile, billing_frequency: 'quarterly' });
+      expect(await firstPeriods(quarterlyLine)).toEqual(QUARTERLY);
+    });
+
+    it("takes the new profile's cycle when the line moves to the client's schedule with it", async () => {
+      await put(lineId, { cadence_owner: 'contract' });
+      const { status, data } = await put(lineId, {
+        billing_profile_id: quarterlyProfile, cadence_owner: 'client', billing_frequency: 'quarterly',
+      });
+      expect(status).toBe(200);
+      expect(data).toMatchObject({ cadence_owner: 'client', billing_frequency: 'quarterly' });
+      expect(await firstPeriods(lineId)).toEqual(QUARTERLY);
+    });
+  });
+
   it('copies the profile with the line unless the request names another or none', async () => {
     const south = await profile(clientId);
     await put(lineId, { billing_profile_id: north });

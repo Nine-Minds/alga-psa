@@ -472,6 +472,9 @@ export function registerContractLineRoutes(registry: ApiOpenApiRegistry) {
       + 'divergent line, or that changes unrelated fields, still succeeds and leaves billing_frequency untouched. '
       + 'Sending billing_profile_id assigns the line to a billing profile and null clears the assignment; the caller '
       + 'needs access to the client that owns the contract. '
+      + 'If the new profile bills on another cycle, the stored billing_frequency of a client-cadence line follows it; '
+      + 'a different billing_frequency in the same request is refused with the same 400. With `cadence_owner: contract` '
+      + 'in the same request, the line keeps the billing_frequency sent, or its stored one when none is sent. '
       + 'Changing is_active updates the invoicing schedule, and can be refused (409), the same way as PUT /api/v1/contract-lines/{id}/activation. Requires billing:update.',
     tags: [tag],
     security: [{ ApiKeyAuth: [] }],
