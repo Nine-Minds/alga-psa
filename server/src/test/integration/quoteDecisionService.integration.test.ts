@@ -1474,6 +1474,52 @@ describe('decideQuote (alga-2026-0002820 1/6)', () => {
     expect(await quoteRow(tenantId, quoteId)).toMatchObject({ opportunity_id: opportunityId });
   });
 
+  it('creates a quote from an opportunity only for a user who may also link it', async () => {
+    const { createQuoteForOpportunity } = await import('@alga-psa/billing/actions/quoteActions');
+    const tenantId = await createTenantFixture();
+    const clientId = await addClient(tenantId);
+    const seller = await addUser(tenantId, { permissions: [['billing', 'create'], ['billing', 'read']] });
+    const linker = await addUser(tenantId, {
+      permissions: [['billing', 'create'], ['billing', 'read'], ['billing', 'update'], ['opportunities', 'update']],
+    });
+    const opportunityId = uuidv4();
+    await tt(tenantId, 'opportunities').insert({
+      tenant: tenantId, opportunity_id: opportunityId, opportunity_number: 'O-NEW', client_id: clientId, title: 'Deal',
+      opportunity_type: 'new_logo', owner_id: seller.user_id, created_by: seller.user_id,
+      currency_code: 'USD', last_activity_at: new Date(),
+    });
+    const input = { client_id: clientId, title: 'From the deal', quote_date: '2026-12-01', valid_until: '2027-01-31' } as any;
+
+    mockCurrentUser = seller;
+    expect(await createQuoteForOpportunity(opportunityId, input)).toHaveProperty('permissionError');
+    expect(await tt(tenantId, 'quotes').where({ client_id: clientId })).toHaveLength(0);
+
+    mockCurrentUser = linker;
+    const created: any = await createQuoteForOpportunity(opportunityId, input);
+    expect(await quoteRow(tenantId, created.quote_id)).toMatchObject({ client_id: clientId, opportunity_id: opportunityId });
+  });
+
+  it('refuses to revise a quote whose line is sited at another client', async () => {
+    const { createQuoteRevision } = await import('@alga-psa/billing/actions/quoteActions');
+    const tenantId = await createTenantFixture();
+    const clientId = await addClient(tenantId);
+    const otherClientId = await addClient(tenantId);
+    const { quoteId, required } = await addQuote(tenantId, clientId, 'sent');
+    mockCurrentUser = await addUser(tenantId, { permissions: [['billing', 'read'], ['billing', 'update']] });
+    const [foreign] = await tt(tenantId, 'client_locations').insert({
+      tenant: tenantId, client_id: otherClientId, location_id: uuidv4(), city: 'Test city',
+      country_code: 'US', country_name: 'United States', location_name: 'Other office', address_line1: 'Street',
+    }).returning('location_id');
+    await tt(tenantId, 'quote_items').where({ quote_item_id: required }).update({ location_id: foreign.location_id });
+
+    expect(await createQuoteRevision(quoteId))
+      .toMatchObject({ actionError: 'Quote item location_id must belong to the quote client' });
+    expect(await quoteRow(tenantId, quoteId)).toMatchObject({ status: 'sent' });
+
+    await tt(tenantId, 'quote_items').where({ quote_item_id: required }).update({ location_id: null });
+    expect(await createQuoteRevision(quoteId)).toMatchObject({ status: 'draft', version: 2 });
+  });
+
   it('T016 rejects a decision or provenance patch through generic update', async () => {
     const { updateQuote, createQuote } = await import('@alga-psa/billing/actions/quoteActions');
     const tenantId = await createTenantFixture();
