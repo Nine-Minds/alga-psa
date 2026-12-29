@@ -24,7 +24,7 @@ function loadBaseline(file) {
  * `visitors(context, add)` returns AST visitors that call `add(node)` for each
  * occurrence; adding the same node twice counts once.
  */
-export function createRatchetRule({ name, description, pattern, sharedControl, docsAnchor = "page-chrome", visitors }) {
+export function createRatchetRule({ name, description, pattern, sharedControl, section = "page-chrome", visitors }) {
   return {
     meta: {
       type: "problem",
@@ -45,7 +45,7 @@ export function createRatchetRule({ name, description, pattern, sharedControl, d
         found: `${pattern} found.`,
         overCeiling:
           `${pattern}: {{count}} found, baseline allows {{ceiling}}. Use ${sharedControl} instead. ` +
-          `See docs/ui/design_guidelines.md#${docsAnchor}. If you moved or renamed this file, ` +
+          `See docs/ui/design_guidelines.md#${section}. If you moved or renamed this file, ` +
           "run `npm run lint:ui-chrome:baseline -- --allow-raise`.",
         staleBaseline:
           `${pattern}: baseline says {{ceiling}}, file now has {{count}}. ` +

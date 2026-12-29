@@ -88,7 +88,8 @@ export default function ProjectInfo({
   const { selectedTaskIds } = useTaskSelection();
   const selectedTaskCount = selectedTaskIds.size;
 
-  const [currentProject, setCurrentProject] = useState(project);
+  const [savedProject, setSavedProject] = useState<{ base: IProject; value: IProject } | null>(null);
+  const currentProject = savedProject?.base === project ? savedProject.value : project;
   useRecordCrumb(currentProject.project_name);
   const [showTemplateDialog, setShowTemplateDialog] = useState(false);
   const [showExportDialog, setShowExportDialog] = useState(false);
@@ -131,6 +132,7 @@ export default function ProjectInfo({
           remainingHours: metrics.remainingHours || 0
         });
       } else {
+        setProjectMetrics(null);
         console.error('Error fetching project metrics:', metricsResult.reason);
       }
 
@@ -156,18 +158,14 @@ export default function ProjectInfo({
 
     fetchProjectMetrics();
     return () => { stale = true; };
-  }, [project.project_id, billingIntegration, sharedMode]);
-
-  useEffect(() => {
-    setCurrentProject(project);
-  }, [project]);
+  }, [project.project_id, project.budgeted_hours, billingIntegration, sharedMode]);
 
   const handleEditClick = () => {
     openDrawer(
       <ProjectDetailsEdit
         initialProject={currentProject}
         onSave={(updatedProject) => {
-          setCurrentProject(updatedProject);
+          setSavedProject({ base: project, value: updatedProject });
           if (onProjectUpdate) {
             onProjectUpdate(updatedProject);
           }
@@ -318,7 +316,7 @@ export default function ProjectInfo({
         </div>
         
         {/* Project Budget Section - takes remaining space */}
-        {projectMetrics && (
+        {Object.hasOwn(project, 'budgeted_hours') && projectMetrics && (
           <div className="flex items-center space-x-2 flex-1">
             <h5 className="font-bold text-gray-800 dark:text-gray-200">{t('projectInfo.budget', 'Budget:')}</h5>
             <div className="flex items-center space-x-3 flex-1">

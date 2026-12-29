@@ -11,7 +11,7 @@ import { getErrorMessage, isActionMessageError, isActionPermissionError } from '
 import { useTranslation } from 'react-i18next';
 import { Loader2 } from 'lucide-react';
 import { createProjectStagingBox, updateProjectStagingBox } from '../../actions/stagingActions';
-import type { StagingContainerView, StagingLocationOption, StagingTaskOption } from './stagingTypes';
+import { stagingTaskLabel, type StagingContainerView, type StagingLocationOption, type StagingTaskOption } from './stagingTypes';
 
 const NONE = '__none__';
 
@@ -100,7 +100,7 @@ export default function BoxFormDialog({ isOpen, onClose, onSaved, projectId, box
             id="staging-box-task"
             options={[
               { value: NONE, label: st('noTask', 'No task') },
-              ...tasks.map((task) => ({ value: task.task_id, label: `${task.phase_name}: ${task.task_name}` })),
+              ...tasks.map((task) => ({ value: task.task_id, label: stagingTaskLabel(task, t('taskList.hiddenName', 'Task name hidden')) })),
             ]}
             value={taskId}
             onValueChange={setTaskId}

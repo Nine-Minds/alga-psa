@@ -13,7 +13,7 @@ import { getErrorMessage, isActionMessageError, isActionPermissionError } from '
 import { useTranslation } from 'react-i18next';
 import { Loader2 } from 'lucide-react';
 import { addProjectClientItems, listProjectClientAssets } from '../../actions/stagingActions';
-import type { StagingTaskOption } from './stagingTypes';
+import { stagingTaskLabel, type StagingTaskOption } from './stagingTypes';
 
 const NO_TASK = '__none__';
 
@@ -164,7 +164,7 @@ export default function AddClientItemsDialog({ isOpen, onClose, onAdded, project
             id="staging-client-items-task"
             options={[
               { value: NO_TASK, label: st('noTask', 'No task') },
-              ...tasks.map((task) => ({ value: task.task_id, label: `${task.phase_name}: ${task.task_name}` })),
+              ...tasks.map((task) => ({ value: task.task_id, label: stagingTaskLabel(task, t('taskList.hiddenName', 'Task name hidden')) })),
             ]}
             value={taskId}
             onValueChange={setTaskId}

@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, it } from 'node:test';
@@ -10,6 +11,7 @@ import uiPageHeading from './ui-page-heading.js';
 import uiRawButton from './ui-raw-button.js';
 import uiRawNumberField from './ui-raw-number-field.js';
 import uiSettingsGroup from './ui-settings-group.js';
+import uiViewSwitcherClass from './ui-view-switcher-class.js';
 
 RuleTester.describe = describe;
 RuleTester.it = it;
@@ -33,6 +35,7 @@ for (const { name, rule, fixture, count, occurrence, dir = '.' } of [
   { name: 'ui-settings-group', rule: uiSettingsGroup, fixture: 'settings-group', count: 10, occurrence: '<h2>Extra</h2>', dir: 'components/settings' },
   { name: 'ui-settings-group by SettingsSection', rule: uiSettingsGroup, fixture: 'uses-settings-section', count: 3, occurrence: '<h4>Extra</h4>', dir: 'elsewhere' },
   { name: 'ui-settings-group by SettingsPart', rule: uiSettingsGroup, fixture: 'uses-settings-part', count: 1, occurrence: '<h4>Extra</h4>', dir: 'elsewhere' },
+  { name: 'ui-view-switcher-class', rule: uiViewSwitcherClass, fixture: 'view-switcher-class', count: 10, occurrence: '<ViewSwitcher className="bg-white" />' },
 ]) {
   const filename = path.join(FIXTURES, dir, `${fixture}.fixture.tsx`);
   const code = fs.readFileSync(filename, 'utf8');
@@ -132,4 +135,10 @@ ruleTester.run('ui-settings-group scope, sub-headings and descriptions', uiSetti
     })),
     { name: 'a sub-heading inside a provider named after a drawer', code: 'const a = <DrawerProvider><h4>A</h4></DrawerProvider>;', filename: settingsFile, errors: surplus(1) },
   ].map((test) => ({ ...test, options })),
+});
+
+it('the failure message links to the guideline section of the rule', () => {
+  const link = (rule) => rule.meta.messages.overCeiling.match(/design_guidelines\.md#[\w-]+/)[0];
+  assert.equal(link(uiRawButton), 'design_guidelines.md#page-chrome');
+  assert.equal(link(uiViewSwitcherClass), 'design_guidelines.md#view-switcher');
 });

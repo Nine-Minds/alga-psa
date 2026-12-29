@@ -23,7 +23,7 @@ export default createRatchetRule({
   pattern: 'Hand-made number field (type="number", or typed text turned into a number)',
   sharedControl:
     "`NumericInput` from @alga-psa/ui/components/NumericInput, or `CurrencyInput` for money,",
-  docsAnchor: "number-fields",
+  section: "number-fields",
   visitors: (_context, add) => ({
     "JSXOpeningElement[name.name=/^[Ii]nput$/]"(node) {
       if (node.attributes.some(isTypeNumber)) add(node);

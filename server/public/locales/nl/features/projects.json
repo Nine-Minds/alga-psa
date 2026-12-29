@@ -2329,6 +2329,7 @@
   "allOpenProjects": "Alle open projecten",
   "allClosedProjects": "Alle gesloten projecten",
   "taskList": {
+    "hiddenName": "Taaknaam verborgen",
     "clickToEdit": "Klik om te bewerken"
   },
   "taskCompletionHelp": "Toont het percentage voltooide taken in het hele project"
