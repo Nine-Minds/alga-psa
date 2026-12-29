@@ -1128,6 +1128,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                     const fixedServiceRateIsOverridden =
                       service.item_kind !== "product" &&
                       config.configuration_type === "Fixed" &&
+                      config.pricing_basis !== "unit" &&
                       line.contract_line_type === "Fixed" &&
                       line.custom_rate !== null;
                     const effective = shownUnitPricing(service, currencyCode);
