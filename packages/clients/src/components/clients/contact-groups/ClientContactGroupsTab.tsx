@@ -121,7 +121,7 @@ export default function ClientContactGroupsTab({ clientId, revision = 0, onChang
     const icon = (
       <Star
         aria-hidden="true"
-        className={`h-4 w-4 ${group.is_client_default ? 'fill-current text-yellow-500' : 'text-muted-foreground'}`}
+        className={`h-4 w-4 ${group.is_client_default ? 'fill-current text-warning' : 'text-muted-foreground'}`}
       />
     );
     return (

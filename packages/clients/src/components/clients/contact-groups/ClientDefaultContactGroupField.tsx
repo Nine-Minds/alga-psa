@@ -90,7 +90,7 @@ export default function ClientDefaultContactGroupField({
       >
         {t('clientDetails.defaultContactGroup.label')}
       </label>
-      {error && <p className="text-xs text-red-600">{error}</p>}
+      {error && <p className="text-xs text-destructive">{error}</p>}
       {current && (
         <ContactGroupSelect
           id="client-default-contact-group-select"
