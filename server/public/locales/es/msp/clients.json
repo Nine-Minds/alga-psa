@@ -2151,7 +2151,12 @@
     "tenantDefaultValue": "Predeterminado del inquilino: {{value}}",
     "usingClientCopyList": "Se usa la lista del cliente. Agregue a alguien aquí para usar una lista propia de este perfil.",
     "noInvoiceCopies": "No enviar copias para este perfil",
-    "noInvoiceCopiesHint": "Las facturas de este perfil se envían solo a su destinatario principal. Al guardar se vacía la lista de este perfil."
+    "noInvoiceCopiesHint": "Las facturas de este perfil se envían solo a su destinatario principal. Al guardar se vacía la lista de este perfil.",
+    "cadenceImpact": {
+      "lines": "{{count}} línea(s) de contrato cambiarán de ciclo de facturación: antes {{previousCycle}}, ahora {{cycle}}.",
+      "perPeriodRates": "{{count}} de ellas cobran una tarifa por período. Su tarifa no se prorratea: cada una cobrará ahora su importe completo en cada período {{cycle}}.",
+      "shortFirstPeriod": "{{count}} línea(s) de contrato tendrán un primer período más corto con la tarifa completa. El primero es {{start}} – {{end}}."
+    }
   },
   "invoiceCopyRecipients": {
     "label": "Enviar también las facturas a",

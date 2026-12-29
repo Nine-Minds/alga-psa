@@ -2151,7 +2151,12 @@
     "tenantDefaultValue": "Valeur par défaut du locataire : {{value}}",
     "usingClientCopyList": "La liste du client est utilisée. Ajoutez quelqu’un ici pour utiliser une liste propre à ce profil.",
     "noInvoiceCopies": "Ne pas envoyer de copies pour ce profil",
-    "noInvoiceCopiesHint": "Les factures de ce profil sont envoyées uniquement à leur destinataire principal. L’enregistrement vide la liste de ce profil."
+    "noInvoiceCopiesHint": "Les factures de ce profil sont envoyées uniquement à leur destinataire principal. L’enregistrement vide la liste de ce profil.",
+    "cadenceImpact": {
+      "lines": "{{count}} ligne(s) de contrat changeront de cycle de facturation : avant {{previousCycle}}, désormais {{cycle}}.",
+      "perPeriodRates": "{{count}} d’entre elles appliquent un tarif par période. Leur tarif n’est pas proportionné : chacune facturera désormais son montant complet à chaque période {{cycle}}.",
+      "shortFirstPeriod": "{{count}} ligne(s) de contrat auront une première période plus courte au tarif complet. La première est {{start}} – {{end}}."
+    }
   },
   "invoiceCopyRecipients": {
     "label": "Envoyer aussi les factures à",

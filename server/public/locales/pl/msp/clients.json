@@ -2213,7 +2213,12 @@
     "tenantDefaultValue": "Domyślne dla organizacji: {{value}}",
     "usingClientCopyList": "Używana jest lista klienta. Dodaj tu kogoś, aby ten profil miał własną listę.",
     "noInvoiceCopies": "Nie wysyłaj kopii dla tego profilu",
-    "noInvoiceCopiesHint": "Faktury z tego profilu trafiają tylko do głównego odbiorcy. Zapisanie czyści listę tego profilu."
+    "noInvoiceCopiesHint": "Faktury z tego profilu trafiają tylko do głównego odbiorcy. Zapisanie czyści listę tego profilu.",
+    "cadenceImpact": {
+      "lines": "Zmiana cyklu rozliczeniowego dotyczy pozycji umowy: {{count}}. Dotychczasowy cykl: {{previousCycle}}, nowy cykl: {{cycle}}.",
+      "perPeriodRates": "Liczba pozycji ze stawką za okres: {{count}}. Stawka nie jest przeliczana: każda pozycja będzie teraz naliczać pełną kwotę w każdym okresie {{cycle}}.",
+      "shortFirstPeriod": "Liczba pozycji umowy z krótszym pierwszym okresem w pełnej stawce: {{count}}. Pierwszy z nich to {{start}} – {{end}}."
+    }
   },
   "invoiceCopyRecipients": {
     "label": "Wysyłaj faktury także do",

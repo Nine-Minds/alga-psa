@@ -18,7 +18,11 @@ import {
   BillingProfileAssignmentError,
   setContractLineBillingProfile,
 } from '@alga-psa/shared/billingClients/billingProfileAssignment';
-import { withProfileCadenceSync } from '@alga-psa/shared/billingClients/billingProfileCadenceSync';
+import {
+  previewProfileCadenceChange,
+  withProfileCadenceSync,
+  type ProfileCadenceChangePreview,
+} from '@alga-psa/shared/billingClients/billingProfileCadenceSync';
 import {
   resolveEffectiveBillingIdentity,
   type EffectiveBillingIdentity,
@@ -520,6 +524,31 @@ export const updateClientBillingProfileSettings = withAuth(async (
   runProfileWrite(user, tenant, input.clientId, async (trx) => {
     await updateBillingProfile(trx, tenant, { ...input, actorUserId: user.user_id });
     return { success: true as const };
+  }));
+
+/**
+ * What saving these settings would do to the billing cycle of the client's
+ * contract lines, for a confirmation before the save. Null when no line moves.
+ */
+export const previewClientBillingProfileCadenceChange = withAuth(async (
+  user,
+  { tenant },
+  input: {
+    clientId: string;
+    billingProfileId: string;
+    settings: Pick<ClientBillingProfileSettingsInput, 'billing_cycle' | 'bills_separately'>;
+  },
+): Promise<ProfileCadenceChangePreview | null | ClientBillingProfileActionError> =>
+  runProfileWrite(user, tenant, input.clientId, async (trx) => {
+    const profile = await tenantDb(trx, tenant).table('client_billing_profiles')
+      .where({ billing_profile_id: input.billingProfileId, client_id: input.clientId })
+      .first('billing_profile_id');
+    if (!profile) throw new BillingProfileRuleError('notThisClient');
+    const { clientId, billingProfileId, settings } = input;
+    const impact = await previewProfileCadenceChange(trx, tenant, { clientId, billingProfileId, settings });
+    // The amount is a contract rate, which client permissions alone do not open.
+    if (!impact || await hasMspPermission(user, 'billing', 'read')) return impact;
+    return { ...impact, exampleLinePeriodCents: null };
   }));
 
 /** The saved card a billing profile would be charged with, for display only. */

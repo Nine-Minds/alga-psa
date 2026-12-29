@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { isValidEmail } from '@alga-psa/core';
+import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
@@ -9,12 +10,15 @@ import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { Skeleton } from '@alga-psa/ui/components/Skeleton';
 import { toast } from 'react-hot-toast';
-import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { useFormatYmd } from '@alga-psa/ui/lib/i18n/useFormatYmd';
 import {
   getErrorMessage,
   handleError,
   isActionMessageError,
   isActionPermissionError,
+  type ActionMessageError,
+  type ActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
 import { BILLING_CYCLES, profileBillingCycle } from '@alga-psa/shared/billingClients/clientCadenceFrequencyRule';
 import { paymentTermIdSchema } from '@alga-psa/shared/billingClients/paymentTermRules';
@@ -25,6 +29,7 @@ import {
 import {
   getClientBillingProfileCardOnFile,
   getClientBillingProfileSettings,
+  previewClientBillingProfileCadenceChange,
   updateClientBillingProfileSettings,
   type ClientBillingProfileCardOnFile,
   type ClientBillingProfileInheritedValues,
@@ -70,6 +75,11 @@ interface ClientBillingProfileSettingsProps {
   onSaved?: () => void;
 }
 
+type CadenceImpact = NonNullable<Exclude<
+  Awaited<ReturnType<typeof previewClientBillingProfileCadenceChange>>,
+  ActionMessageError | ActionPermissionError
+>>;
+
 type Draft = Record<string, string | boolean | null>;
 
 /** Select value standing for "store NULL and inherit the client's value". */
@@ -100,6 +110,12 @@ export function ClientBillingProfileSettings({
   const [copyRecipientsChanged, setCopyRecipientsChanged] = useState(false);
   const [copyGroups, setCopyGroups] = useState<InvoiceCopyGroup[]>([]);
   const [storedNoCopies, setStoredNoCopies] = useState(false);
+  /** What decides the billing cycle of the client's lines, as stored. */
+  const [storedCadence, setStoredCadence] = useState<{ billingCycle: string | null; billsSeparately: boolean }>();
+  /** Set while the change of what those lines are charged waits for a confirmation. */
+  const [cadenceImpact, setCadenceImpact] = useState<CadenceImpact | null>(null);
+  const formatYmd = useFormatYmd();
+  const { formatNumber } = useFormatters();
 
   const cardLoadError = t('clientBillingProfileSettings.cardLoadError', { defaultValue: 'Could not load the saved card.' });
   const settingsLoadError = t('common:messages.loadError', { defaultValue: 'Failed to load data' });
@@ -131,6 +147,7 @@ export function ClientBillingProfileSettings({
       const storedCycle = result.stored.billing_cycle?.trim() || null;
       const billingCycle = profileBillingCycle(storedCycle);
       setLegacyBillingCycle(billingCycle ? null : storedCycle);
+      setStoredCadence({ billingCycle, billsSeparately: Boolean(result.stored.bills_separately) });
       setDraft({
         ...(result.stored as Draft),
         billing_cycle: billingCycle,
@@ -174,6 +191,39 @@ export function ClientBillingProfileSettings({
     setDraft((prev) => ({ ...prev, [field]: value }));
 
   const noCopies = Boolean(draft.no_invoice_copies);
+
+  // The rate of a line does not scale with its cycle, so a change of cycle
+  // changes what the client pays. It is confirmed first, like a change of the
+  // client's own schedule, and only when a line is really affected.
+  const reviewAndSave = async () => {
+    const settings = {
+      billing_cycle: draft.billing_cycle as string | null,
+      bills_separately: Boolean(draft.bills_separately),
+    };
+    if (
+      storedCadence?.billingCycle !== settings.billing_cycle
+      || storedCadence?.billsSeparately !== settings.bills_separately
+    ) {
+      setIsSaving(true);
+      try {
+        const impact = await previewClientBillingProfileCadenceChange({ clientId, billingProfileId, settings });
+        if (isReturnedActionError(impact)) {
+          toast.error(getErrorMessage(impact));
+          return;
+        }
+        if (impact) {
+          setCadenceImpact(impact as CadenceImpact);
+          return;
+        }
+      } catch (error) {
+        handleError(error, t('clientBillingSchedule.reviewError', { defaultValue: 'Failed to check the impact of this change' }));
+        return;
+      } finally {
+        setIsSaving(false);
+      }
+    }
+    await save();
+  };
 
   const save = async () => {
     setIsSaving(true);
@@ -280,6 +330,12 @@ export function ClientBillingProfileSettings({
 
   const cycleLabel = (cycle: string) =>
     t(`clientBillingSchedule.cycleOptions.${cycle}`, { defaultValue: cycle });
+  const cycleInText = (cycle: string) => cycleLabel(cycle).toLowerCase();
+  const lastDayOf = (endExclusive: string) => {
+    const day = new Date(`${endExclusive.slice(0, 10)}T00:00:00Z`);
+    day.setUTCDate(day.getUTCDate() - 1);
+    return day.toISOString().slice(0, 10);
+  };
   const methodLabels = paymentMethodLabels(tBilling);
   const termsLabels = paymentTermsLabels(tBilling, clientValues.terms);
 
@@ -502,9 +558,68 @@ export function ClientBillingProfileSettings({
           saveId="save-billing-profile-settings"
           mode="edit"
           isSaving={isSaving}
-          onSave={() => void save()}
+          onSave={() => void reviewAndSave()}
         />
       </div>
+
+      <ConfirmationDialog
+        id="billing-profile-cadence-impact"
+        isOpen={cadenceImpact !== null}
+        onClose={() => setCadenceImpact(null)}
+        onConfirm={async () => {
+          setCadenceImpact(null);
+          await save();
+        }}
+        title={t('clientBillingSchedule.impact.title', { defaultValue: 'Review before you apply' })}
+        confirmLabel={t('clientBillingSchedule.confirmSave', { defaultValue: 'Confirm & save' })}
+        message={cadenceImpact ? (
+          <ul className="list-disc space-y-1 pl-5">
+            <li>
+              {t('clientBillingProfileSettings.cadenceImpact.lines', {
+                count: cadenceImpact.linesAffected,
+                cycle: cycleInText(cadenceImpact.billingCycle),
+                previousCycle: cycleInText(cadenceImpact.previousBillingCycle),
+                defaultValue: '{{count}} contract line(s) will change their billing cycle from {{previousCycle}} to {{cycle}}.',
+              })}
+            </li>
+            {cadenceImpact.clientCadenceLineCount > 0 ? (
+              <li>
+                {t('clientBillingProfileSettings.cadenceImpact.perPeriodRates', {
+                  count: cadenceImpact.clientCadenceLineCount,
+                  cycle: cycleInText(cadenceImpact.billingCycle),
+                  defaultValue:
+                    '{{count}} of them charge a rate per period. Their rate does not scale: each will now bill its full amount every {{cycle}} period.',
+                })}
+                {cadenceImpact.exampleLinePeriodCents != null
+                  ? ' ' + t('clientBillingSchedule.impact.perPeriodExample', {
+                      amount: formatNumber(cadenceImpact.exampleLinePeriodCents / 100, {
+                        minimumFractionDigits: 2, maximumFractionDigits: 2,
+                      }),
+                      cycle: cycleInText(cadenceImpact.billingCycle),
+                      defaultValue: 'For example, a {{amount}} line will bill {{amount}} every {{cycle}} period.',
+                    })
+                  : null}
+              </li>
+            ) : null}
+            {cadenceImpact.shortFirstPeriod ? (
+              <li>
+                {t('clientBillingProfileSettings.cadenceImpact.shortFirstPeriod', {
+                  count: cadenceImpact.shortFirstPeriod.lineCount,
+                  start: formatYmd(cadenceImpact.shortFirstPeriod.start.slice(0, 10)),
+                  end: formatYmd(lastDayOf(cadenceImpact.shortFirstPeriod.end)),
+                  defaultValue:
+                    '{{count}} contract line(s) get a shorter first period at the full rate. The first one is {{start}} – {{end}}.',
+                })}
+              </li>
+            ) : null}
+            <li>
+              {t('clientBillingSchedule.impact.billedPreserved', {
+                defaultValue: 'Charges that were already invoiced are preserved and will not change.',
+              })}
+            </li>
+          </ul>
+        ) : ''}
+      />
 
       <BillingProfileContacts billingProfileId={billingProfileId} />
 

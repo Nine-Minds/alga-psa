@@ -101,6 +101,7 @@ import { ContractLineService } from '@/lib/api/services/ContractLineService';
 import { InvoiceService } from '@/lib/api/services/InvoiceService';
 import { GET as getBillingTrace } from '@/app/api/v1/contracts/[contractId]/billing-trace/route';
 import { updateBillingProfile, type UpdateBillingProfileInput } from '@alga-psa/shared/billingClients/billingProfileMutations';
+import { previewProfileCadenceChange } from '@alga-psa/shared/billingClients/billingProfileCadenceSync';
 import { createClientContractLineCycles } from '@alga-psa/shared/billingClients/createBillingCycles';
 
 const { beforeAll: setupContext, beforeEach: resetContext, afterEach: rollbackContext, afterAll: cleanupContext } =
@@ -434,6 +435,49 @@ describe('several invoices from one contract over REST', () => {
 
       await updateProfile(defaultProfile, { settings: { billing_cycle: null } });
       expect(await unbilledPeriods(defaultLine, 100)).toEqual(siblingPeriods);
+    }, 180_000);
+
+    it('previews what a cycle change does to the price, for the lines it moves only', async () => {
+      await prepareClient(context.clientId);
+      const defaultProfile = await ensureDefaultBillingProfile(context, context.clientId);
+      const site = await createSeparateProfile('Site');
+      const unused = await createSeparateProfile('Unused');
+      const lines = await startContract(site);
+      await generate((await invoiceWindows(site))[0]);
+      const stored = () => Promise.all([
+        ...lines.map((line) => unbilledPeriods(line, 100)),
+        context.db('client_billing_profiles').where({ tenant: context.tenantId, client_id: context.clientId })
+          .orderBy('billing_profile_id').select('billing_profile_id', 'billing_cycle', 'bills_separately'),
+      ]);
+      const before = await stored();
+      const preview = (billingProfileId: string, settings: Record<string, unknown>) =>
+        context.db.transaction((trx) => previewProfileCadenceChange(trx, context.tenantId, {
+          clientId: context.clientId, billingProfileId, settings,
+        }));
+
+      // April is invoiced, so the first quarterly period is May and June, at the full 20.00.
+      expect(await preview(site, { billing_cycle: 'quarterly' })).toEqual({
+        linesAffected: 1, clientCadenceLineCount: 1, exampleLinePeriodCents: 2000,
+        shortFirstPeriod: { lineCount: 1, start: '2026-05-01', end: '2026-07-01' },
+        previousBillingCycle: 'monthly', billingCycle: 'quarterly',
+      });
+      // The other profile has its own invoices, so only the default profile's line moves with it.
+      expect(await preview(defaultProfile, { billing_cycle: 'quarterly' })).toMatchObject({
+        linesAffected: 1, exampleLinePeriodCents: 1000, billingCycle: 'quarterly',
+      });
+      for (const [profileId, settings] of [
+        [site, { billing_cycle: null }], [site, { billing_cycle: 'monthly' }], [site, { bills_separately: false }],
+        [unused, { billing_cycle: 'quarterly' }],
+      ] as const) {
+        expect(await preview(profileId, settings)).toBeNull();
+      }
+      expect(await stored()).toEqual(before);
+
+      // Without its own invoices the site's line goes back to the cycle of the default profile.
+      await updateProfile(site, { settings: { billing_cycle: 'quarterly' } });
+      expect(await preview(site, { bills_separately: false })).toMatchObject({
+        linesAffected: 1, exampleLinePeriodCents: 2000, previousBillingCycle: 'quarterly', billingCycle: 'monthly',
+      });
     }, 180_000);
 
     describe('work outside a contract', () => {

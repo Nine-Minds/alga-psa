@@ -47,7 +47,7 @@ vi.mock('react-hot-toast', () => {
 vi.mock('@alga-psa/ui/lib/i18n/client', () => {
   const t = (key: string, options?: string | { defaultValue?: string }) =>
     (typeof options === 'string' ? options : options?.defaultValue) ?? key;
-  return { useTranslation: () => ({ t }) };
+  return { useTranslation: () => ({ t }), useFormatters: () => ({}) };
 });
 vi.mock('@alga-psa/ui/hooks/useFeatureFlag', () => ({ useFeatureFlag: () => ({ enabled: false }) }));
 vi.mock('@alga-psa/ui/components/CustomSelect', () => ({ default: () => null }));

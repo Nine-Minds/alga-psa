@@ -2197,7 +2197,12 @@
     "tenantDefaultValue": "Mandantenstandard: {{value}}",
     "usingClientCopyList": "Es gilt die Liste des Kunden. Fügen Sie hier jemanden hinzu, um für dieses Profil eine eigene Liste zu verwenden.",
     "noInvoiceCopies": "Für dieses Profil keine Kopien senden",
-    "noInvoiceCopiesHint": "Rechnungen dieses Profils gehen nur an den Hauptempfänger. Beim Speichern wird die Liste dieses Profils geleert."
+    "noInvoiceCopiesHint": "Rechnungen dieses Profils gehen nur an den Hauptempfänger. Beim Speichern wird die Liste dieses Profils geleert.",
+    "cadenceImpact": {
+      "lines": "Abrechnungszyklus wechselt bei {{count}} Vertragsposition(en): bisher {{previousCycle}}, künftig {{cycle}}.",
+      "perPeriodRates": "Davon berechnen {{count}} einen Satz pro Zeitraum. Der Satz wird nicht umgerechnet: Jede berechnet künftig ihren vollen Betrag in jedem {{cycle}} Zeitraum.",
+      "shortFirstPeriod": "{{count}} Vertragsposition(en) erhalten einen kürzeren ersten Zeitraum zum vollen Satz. Der erste ist {{start}} – {{end}}."
+    }
   },
   "invoiceCopyRecipients": {
     "label": "Rechnungen auch senden an",

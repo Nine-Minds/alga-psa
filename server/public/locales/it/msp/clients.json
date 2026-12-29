@@ -2151,7 +2151,12 @@
     "tenantDefaultValue": "Predefinito del tenant: {{value}}",
     "usingClientCopyList": "Viene usato l'elenco del cliente. Aggiungi qualcuno qui per usare un elenco separato per questo profilo.",
     "noInvoiceCopies": "Non inviare copie per questo profilo",
-    "noInvoiceCopiesHint": "Le fatture di questo profilo vanno solo al destinatario principale. Il salvataggio svuota l'elenco di questo profilo."
+    "noInvoiceCopiesHint": "Le fatture di questo profilo vanno solo al destinatario principale. Il salvataggio svuota l'elenco di questo profilo.",
+    "cadenceImpact": {
+      "lines": "{{count}} riga/righe di contratto cambieranno ciclo di fatturazione: prima {{previousCycle}}, ora {{cycle}}.",
+      "perPeriodRates": "{{count}} di queste addebitano una tariffa per periodo. La tariffa non viene riproporzionata: ciascuna addebiterà ora l'importo completo in ogni periodo {{cycle}}.",
+      "shortFirstPeriod": "{{count}} riga/righe di contratto avranno un primo periodo più breve a tariffa piena. Il primo è {{start}} – {{end}}."
+    }
   },
   "invoiceCopyRecipients": {
     "label": "Invia le fatture anche a",

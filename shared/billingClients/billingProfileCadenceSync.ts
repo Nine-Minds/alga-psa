@@ -10,7 +10,11 @@ import {
 } from './billingProfileCadence';
 import { relabelLineFrequencies } from './clientCadenceLineFrequency';
 import { getClientBillingCycleAnchor, retireUninvoicedBillingCycles } from './billingSchedule';
-import { regenerateClientCadenceServicePeriodsForScheduleChange } from './clientCadenceScheduleRegeneration';
+import {
+  previewLineCadenceMove,
+  regenerateClientCadenceServicePeriodsForScheduleChange,
+  type LineCadenceMovePreview,
+} from './clientCadenceScheduleRegeneration';
 
 interface ClientProfileCadence {
   /** Cycles that differ from the client's, by the profile whose invoice they drive. */
@@ -80,4 +84,49 @@ export async function withProfileCadenceSync<T>(
     await regenerateClientCadenceServicePeriodsForScheduleChange(trx, { tenant, clientId, billingCycle, anchor });
   }
   return result;
+}
+
+export type ProfileCadenceChangePreview = LineCadenceMovePreview & {
+  previousBillingCycle: BillingCycleType;
+  billingCycle: BillingCycleType;
+};
+
+/**
+ * What `withProfileCadenceSync` would do to the client's lines if a profile got
+ * these settings. Null when no live line changes its billing cycle: either
+ * nothing the lines bill on changes, or no line follows this profile.
+ */
+export async function previewProfileCadenceChange(
+  trx: Knex.Transaction,
+  tenant: string,
+  input: {
+    clientId: string;
+    billingProfileId: string;
+    settings: { billing_cycle?: string | null; bills_separately?: boolean };
+  },
+): Promise<ProfileCadenceChangePreview | null> {
+  const { clientId, billingProfileId, settings } = input;
+  const before = await loadLineCycleOverrides(trx, tenant, { clientIds: [clientId] });
+  const after = await loadLineCycleOverrides(trx, tenant, {
+    clientIds: [clientId],
+    assumedProfile: {
+      billing_profile_id: billingProfileId,
+      ...(settings.billing_cycle === undefined ? {} : { billing_cycle: settings.billing_cycle }),
+      ...(settings.bills_separately === undefined ? {} : { bills_separately: settings.bills_separately }),
+    },
+  });
+  const movedLineIds = changedKeys(before, after);
+  if (movedLineIds.length === 0) return null;
+
+  const impact = await previewLineCadenceMove(trx, {
+    tenant, clientId, contractLineIds: new Set(movedLineIds), cycleOverrides: after,
+  });
+  if (impact.linesAffected === 0) return null;
+  // One profile changed, so every moved line goes from the same cycle to the same cycle.
+  const clientCycle = (await getClientBillingCycleAnchor(trx, tenant, clientId)).billingCycle;
+  return {
+    ...impact,
+    previousBillingCycle: before.get(movedLineIds[0]) ?? clientCycle,
+    billingCycle: after.get(movedLineIds[0]) ?? clientCycle,
+  };
 }

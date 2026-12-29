@@ -2188,7 +2188,12 @@
     "tenantDefaultValue": "Hyresgästens standard: {{value}}",
     "usingClientCopyList": "Kundens lista används. Lägg till någon här om profilen ska ha en egen lista.",
     "noInvoiceCopies": "Skicka inga kopior för den här profilen",
-    "noInvoiceCopiesHint": "Fakturor på den här profilen går bara till huvudmottagaren. När du sparar töms profilens lista."
+    "noInvoiceCopiesHint": "Fakturor på den här profilen går bara till huvudmottagaren. När du sparar töms profilens lista.",
+    "cadenceImpact": {
+      "lines": "Faktureringscykeln ändras för {{count}} avtalsrad(er): tidigare {{previousCycle}}, nu {{cycle}}.",
+      "perPeriodRates": "{{count}} av dem debiterar ett pris per period. Priset räknas inte om: varje rad debiterar nu hela beloppet varje {{cycle}} period.",
+      "shortFirstPeriod": "{{count}} avtalsrad(er) får en kortare första period till fullt pris. Den första är {{start}} – {{end}}."
+    }
   },
   "invoiceCopyRecipients": {
     "label": "Skicka även fakturor till",

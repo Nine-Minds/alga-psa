@@ -111,6 +111,9 @@ Administrators can manage billing cycles through the client contract line settin
 The billing cycle affects how invoices are generated:
 
 1. Invoice periods are determined based on the client's billing cycle. A billing profile can set its own cycle for the client-cadence lines on its invoice: a separately billing profile for its own lines, the default profile for all others. Anchors always come from the client (`shared/billingClients/billingProfileCadence.ts`).
+   - A line charges its rate once per period of that cycle, unscaled. Everything that reads or checks a per-period rate uses the line's cycle, not `clients.billing_cycle`: the frequency check, first-invoice dates, the contract simulator and monthly revenue. In TypeScript use `getContractLineBillingCycle` or `loadLineCycleOverrides`; in SQL, `lineBillingCycleSql`.
+   - Changing a profile's cycle in the client's billing settings first shows how many lines it moves, an example amount and whether a shorter first period at the full rate is created. The same price effect follows, without that preview, from archiving, restoring or making a profile the default, from assigning a line or contract to another profile, and from the REST API.
+   - Approved time and usage without a contract line are due in the window of the profile that invoices them.
 2. Proration is applied according to the billing cycle when services are added or removed mid-cycle.
 3. Time entries are billed based on the approval status and the current billing cycle.
 4. Unapproved time entries are rolled over to the next billing cycle.

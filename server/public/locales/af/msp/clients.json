@@ -2197,7 +2197,12 @@
     "tenantDefaultValue": "Huurderverstek: {{value}}",
     "usingClientCopyList": "Die kliënt se lys word gebruik. Voeg iemand hier by om ’n aparte lys vir hierdie profiel te gebruik.",
     "noInvoiceCopies": "Moenie afskrifte vir hierdie profiel stuur nie",
-    "noInvoiceCopiesHint": "Fakture op hierdie profiel gaan slegs na die hoofontvanger. Wanneer u stoor, word hierdie profiel se lys leeggemaak."
+    "noInvoiceCopiesHint": "Fakture op hierdie profiel gaan slegs na die hoofontvanger. Wanneer u stoor, word hierdie profiel se lys leeggemaak.",
+    "cadenceImpact": {
+      "lines": "Aantal kontrakreëls waarvan die faktureringsiklus verander: {{count}}. Die siklus was {{previousCycle}} en word nou {{cycle}}.",
+      "perPeriodRates": "Aantal van hierdie reëls met ’n tarief per tydperk: {{count}}. Die tarief bly dieselfde. Die volle bedrag vir elke reël word nou {{cycle}} gehef.",
+      "shortFirstPeriod": "Aantal kontrakreëls met ’n korter eerste tydperk teen die volle tarief: {{count}}. Die eerste tydperk is {{start}} – {{end}}."
+    }
   },
   "invoiceCopyRecipients": {
     "label": "Stuur fakture ook aan",

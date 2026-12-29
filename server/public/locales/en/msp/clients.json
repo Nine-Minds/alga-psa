@@ -2197,7 +2197,12 @@
     "tenantDefaultValue": "Tenant default: {{value}}",
     "usingClientCopyList": "Using the client's list. Add someone here to use a separate list for this profile.",
     "noInvoiceCopies": "Do not send copies for this profile",
-    "noInvoiceCopiesHint": "Invoices on this profile go only to their main recipient. Saving clears the list for this profile."
+    "noInvoiceCopiesHint": "Invoices on this profile go only to their main recipient. Saving clears the list for this profile.",
+    "cadenceImpact": {
+      "lines": "{{count}} contract line(s) will change their billing cycle from {{previousCycle}} to {{cycle}}.",
+      "perPeriodRates": "{{count}} of them charge a rate per period. Their rate does not scale: each will now bill its full amount every {{cycle}} period.",
+      "shortFirstPeriod": "{{count}} contract line(s) get a shorter first period at the full rate. The first one is {{start}} – {{end}}."
+    }
   },
   "invoiceCopyRecipients": {
     "label": "Also send invoices to",

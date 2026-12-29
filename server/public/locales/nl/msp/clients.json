@@ -2197,7 +2197,12 @@
     "tenantDefaultValue": "Standaard van de tenant: {{value}}",
     "usingClientCopyList": "De lijst van de klant wordt gebruikt. Voeg hier iemand toe om voor dit profiel een aparte lijst te gebruiken.",
     "noInvoiceCopies": "Geen kopieën sturen voor dit profiel",
-    "noInvoiceCopiesHint": "Facturen van dit profiel gaan alleen naar de hoofdontvanger. Bij het opslaan wordt de lijst van dit profiel leeggemaakt."
+    "noInvoiceCopiesHint": "Facturen van dit profiel gaan alleen naar de hoofdontvanger. Bij het opslaan wordt de lijst van dit profiel leeggemaakt.",
+    "cadenceImpact": {
+      "lines": "Facturatiecyclus wijzigt voor {{count}} contractregel(s): was {{previousCycle}}, wordt {{cycle}}.",
+      "perPeriodRates": "Daarvan rekenen er {{count}} een tarief per periode. Het tarief wordt niet herrekend: elke regel brengt voortaan het volledige bedrag per {{cycle}} periode in rekening.",
+      "shortFirstPeriod": "{{count}} contractregel(s) krijgen een kortere eerste periode tegen het volledige tarief. De eerste is {{start}} – {{end}}."
+    }
   },
   "invoiceCopyRecipients": {
     "label": "Facturen ook sturen naar",
