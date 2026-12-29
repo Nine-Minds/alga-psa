@@ -109,7 +109,9 @@ checked by reading the save path.
   refuses a number outside them.
 - **Left empty**: **E** it stays empty, **R** the field is required and saving asks for a value,
   **D (n)** the default n comes back, visibly. With E, saving does what it did before with an
-  empty field: it saves nothing, null or 0, or its own check asks for a value.
+  empty field: it saves nothing, null or 0, or its own check asks for a value. "The last number typed
+  stays" is said of fields that ignore an emptied value: 365 backspaced to empty shows 3 again. They
+  stored every key before as well.
 - **Saved when empty**: "same", or what was saved before → what is saved now. The 18 changes are
   all faults of the old field.
 - **†** the old check could not see this field.
@@ -126,6 +128,7 @@ checked by reading the save path.
 | Contract quantity, minutes, notice days, months, priority, usage tiers; tax components and thresholds | a decimal was refused by the integer column | the fraction is cut |
 | Included pool hours, discount percent | any number of decimals | 2 decimals |
 | Invoice line quantity | the browser refused 0 | 0 is accepted |
+| Template amount with more decimals than the currency has: 1.999 typed over 5.00 | 5.00 came back | the last amount that fits stays, visibly: 1.99 |
 
 ### Visible differences
 
@@ -135,8 +138,9 @@ checked by reading the save path.
 - Money shows its currency sign and thousands separators.
 - A number outside the limits moves to the nearest limit when the field is left.
 - The raw inputs of the contract simulator and the document designer look like other fields.
-- Letters can no longer be typed into a money field, so the "decimal separator" message of the tax
-  cap no longer appears for "5 dollars".
+- Letters in a money field are not read: "5 dollars" is 5, so the "decimal separator" message of the
+  tax cap no longer appears for it.
+- In a settings group a money field has the one width of short controls, like every number field.
 
 ### Removed per-screen handling
 
@@ -223,21 +227,21 @@ checked by reading the save path.
 | `billing/billing-dashboard/ContractLineDialog.tsx`:666 | quantity-${index} | 0 | isUnitFixedService(serv… to – | `quantity` integer | D (0) | same |
 | `billing/billing-dashboard/ContractLineDialog.tsx`:780 | minimum-billable-time | 0 | 0 to – | minutes, integer | E | same |
 | `billing/billing-dashboard/ContractLineDialog.tsx`:803 | round-up-to-nearest | 0 | 0 to – | minutes, integer | E | same |
-| `billing/billing-dashboard/ContractLineDialog.tsx`:864 † | hourly-rate-${index} | money | 0 to – | minutes, integer | D (0) | same |
-| `billing/billing-dashboard/ContractLineDialog.tsx`:1068 † | unit-rate-${index} | money | 0 to – | minutes, integer | D (0) | same |
-| `billing/billing-dashboard/ContractLineDialog.tsx`:1448 † | base-rate | money | 0 to – | minutes, integer | E | same |
-| `billing/billing-dashboard/ContractLines.tsx`:357 | value ?? undefined | 0 | – | `quantity` integer | the last value comes back | **0 → nothing is saved** |
-| `billing/billing-dashboard/ContractLines.tsx`:393 | value ?? undefined | 0 | – | `quantity` integer | D (0) | same |
+| `billing/billing-dashboard/ContractLineDialog.tsx`:864 † | hourly-rate-${index} | money | 0 to – | rate, decimal(10,2), in minor units | D (0) | same |
+| `billing/billing-dashboard/ContractLineDialog.tsx`:1068 † | unit-rate-${index} | money | 0 to – | rate, decimal(10,2), in minor units | D (0) | same |
+| `billing/billing-dashboard/ContractLineDialog.tsx`:1448 † | base-rate | money | 0 to – | `base_rate` decimal(10,2), in minor units | E | same |
+| `billing/billing-dashboard/ContractLines.tsx`:357 | value ?? undefined | 0 | – | `quantity` integer | the last number typed stays, and shows again | **0 → nothing is saved** |
+| `billing/billing-dashboard/ContractLines.tsx`:393 | value ?? undefined | 0 | – | `custom_rate`, whole minor units | E | same |
 | `billing/billing-dashboard/CreditApplicationUI.tsx`:316 | amount-input | protectedListing ? 0 : 2 | – to maxAmount | amount, minor units | E | same |
 | `billing/billing-dashboard/EditContractLineServiceQuantityDialog.tsx`:136 | quantity-input | 0 | 1 to – | `quantity` integer | E | same |
 | `billing/billing-dashboard/FixedContractLinePresetServicesList.tsx`:295 | preset-service-quantity-${record.service_id} | 0 | isUnitFixedService(reco… to – | `quantity` integer | D (0) | same |
-| `billing/billing-dashboard/FixedContractLinePresetServicesList.tsx`:327 † | preset-service-unit-rate-${record.service_id} | money | 0 to – | minutes, integer | E | same |
+| `billing/billing-dashboard/FixedContractLinePresetServicesList.tsx`:327 † | preset-service-unit-rate-${record.service_id} | money | 0 to – | `contract_line_preset_services.custom_rate` bigint, minor units | E | same |
 | `billing/billing-dashboard/FixedContractLineServicesList.tsx`:584 † | fixed-add-product-rate-${service.service_id} | money | 0 to – | rate, decimal(10,2), in minor units | E | same |
 | `billing/billing-dashboard/LineItem.tsx`:504 | quantity-input | 2 | 0 to – | `invoice_charges.quantity` numeric(14,6); the field takes 2 decimals (decision 2) | D (0) | same |
 | `billing/billing-dashboard/LineItem.tsx`:522 | quantity-input | 2 | 0 to – | `invoice_charges.quantity` numeric(14,6); the field takes 2 decimals (decision 2) | D (0) | same |
 | `billing/billing-dashboard/LineItem.tsx`:539 | credit-unit-input | money | 0 to – | `invoice_charges.unit_price`, minor units | D (0) | same |
-| `billing/billing-dashboard/LineItem.tsx`:577 † | discount-value-input | 4 | 0 to 100 | `invoice_items.discount_percentage` decimal(10,4) or `rate` in minor units | D (0) | same |
-| `billing/billing-dashboard/LineItem.tsx`:591 | discount-value-input | money | 0 to – | `invoice_charges.quantity` numeric(14,6); the field takes 2 decimals (decision 2) | D (0) | same |
+| `billing/billing-dashboard/LineItem.tsx`:577 † | discount-value-input | 4 | 0 to 100 | `invoice_items.discount_percentage` decimal(10,4) | D (0) | same |
+| `billing/billing-dashboard/LineItem.tsx`:591 | discount-value-input | money | 0 to – | `rate`, minor units | D (0) | same |
 | `billing/billing-dashboard/LineItem.tsx`:669 | rate-input | money | – | `invoice_charges.unit_price`, minor units | D (0) | same |
 | `billing/billing-dashboard/ManualInvoices.tsx`:2092 | partial-period-units-input | 2 | 0 to – | `invoice_charges.quantity` numeric(14,6); the field takes 2 decimals (decision 2) | R | same |
 | `billing/billing-dashboard/PrepaymentInvoices.tsx`:127 | prepayment-amount-input | money | – | amount, minor units | E | same |
@@ -248,22 +252,22 @@ checked by reading the save path.
 | `billing/billing-dashboard/UsageTracking.tsx`:843 | quantity-input | 6 | – | `usage_tracking.quantity` decimal(10,2) | E, grey 0 | same |
 | `billing/billing-dashboard/contract-lines/EditContractLineServiceQuantityDialog.tsx`:85 | service-quantity-input | 0 | 1 to – | `quantity` integer | E | same |
 | `billing/billing-dashboard/contract-lines/EditContractLineServiceQuantityDialog.tsx`:100 † | service-rate-input | money | 0 to – | rate, decimal(10,2), in minor units | E | same |
-| `billing/billing-dashboard/contract-lines/FixedContractLineConfiguration.tsx`:556 † | base-rate | money | 0 to – | minutes, integer | E | same |
-| `billing/billing-dashboard/contract-lines/FixedContractLinePresetConfiguration.tsx`:354 † | base-rate | money | 0 to – | minutes, integer | E | same |
+| `billing/billing-dashboard/contract-lines/FixedContractLineConfiguration.tsx`:556 † | base-rate | money | 0 to – | `base_rate` decimal(10,2), in minor units | E | same |
+| `billing/billing-dashboard/contract-lines/FixedContractLinePresetConfiguration.tsx`:354 † | base-rate | money | 0 to – | `base_rate` decimal(10,2), in minor units | E | same |
 | `billing/billing-dashboard/contract-lines/GenericContractLineServicesList.tsx`:595 † | textToNumber(customRates[service.service_id!]) | money | 0 to – | rate, decimal(10,2), in minor units | E | same |
 | `billing/billing-dashboard/contract-lines/HourlyContractLinePresetConfiguration.tsx`:325 | minimum-billable-time | 0 | 0 to – | minutes, integer | E | same |
 | `billing/billing-dashboard/contract-lines/HourlyContractLinePresetConfiguration.tsx`:348 | round-up-to-nearest | 0 | 0 to – | minutes, integer | E | same |
-| `billing/billing-dashboard/contract-lines/HourlyContractLinePresetServicesList.tsx`:398 † | service.custom_rate != null ? service.custom_rate /… | money | 0 to – | minutes, integer | D (0) | same |
+| `billing/billing-dashboard/contract-lines/HourlyContractLinePresetServicesList.tsx`:398 † | service.custom_rate != null ? service.custom_rate /… | money | 0 to – | `contract_line_preset_services.custom_rate` bigint, minor units | D (0) | same |
 | `billing/billing-dashboard/contract-lines/ServiceBucketConfigForm.tsx`:85 | total-${unitNamePluralLower}-input-${serviceId} | 2 | 0 to – | `total_minutes` integer; hours × 60 | E | same |
 | `billing/billing-dashboard/contract-lines/ServiceBucketConfigForm.tsx`:120 | overage-rate-${unitNameSingularLower}-input-${servi… | money | 0 to – | rate, decimal(10,2), in minor units | E | same |
 | `billing/billing-dashboard/contract-lines/ServiceTierEditor.tsx`:156 | tier-${serviceId}-${tier.id}-from | 0 | 0 to – | tier quantity, integer | D (0) | same |
 | `billing/billing-dashboard/contract-lines/ServiceTierEditor.tsx`:170 | tier-${serviceId}-${tier.id}-to | 0 | tier.fromAmount to – | tier quantity, integer | E | same |
-| `billing/billing-dashboard/contract-lines/ServiceTierEditor.tsx`:188 | tier-${serviceId}-${tier.id}-rate | 2 | 0 to – | rate, decimal(10,2), in minor units | D (0) | same |
-| `billing/billing-dashboard/contract-lines/ServiceUsageConfigForm.tsx`:86 † | usage-contract-line-base-rate-${serviceId} | money | 0 to – | minutes, integer | E | same |
-| `billing/billing-dashboard/contract-lines/ServiceUsageConfigForm.tsx`:129 | minimum-usage-${serviceId} | 0 | 0 to – | minutes, integer | E | same |
-| `billing/billing-dashboard/contract-lines/UsageContractLinePresetServicesList.tsx`:411 † | service.custom_rate != null ? service.custom_rate /… | money | 0 to – | minutes, integer | D (0) | same |
+| `billing/billing-dashboard/contract-lines/ServiceTierEditor.tsx`:188 | tier-${serviceId}-${tier.id}-rate | 2 | 0 to – | tier rate, decimal(10,2) | D (0) | same |
+| `billing/billing-dashboard/contract-lines/ServiceUsageConfigForm.tsx`:86 † | usage-contract-line-base-rate-${serviceId} | money | 0 to – | `base_rate` decimal(10,2), in minor units | E | same |
+| `billing/billing-dashboard/contract-lines/ServiceUsageConfigForm.tsx`:129 | minimum-usage-${serviceId} | 0 | 0 to – | `minimum_usage` integer | E | same |
+| `billing/billing-dashboard/contract-lines/UsageContractLinePresetServicesList.tsx`:411 † | service.custom_rate != null ? service.custom_rate /… | money | 0 to – | `contract_line_preset_services.custom_rate` bigint, minor units | D (0) | same |
 | `billing/billing-dashboard/contracts/BucketOverlayFields.tsx`:105 | automationId ? '${automationId}-included' : undefin… | mode === 'hours' ? 2 : 0 | 0 to – | `total_minutes` integer; hours × 60 | E | same |
-| `billing/billing-dashboard/contracts/BucketOverlayFields.tsx`:141 † | automationId ? '${automationId}-overage' : undefined | money | 0 to – | minutes, integer | D (0) | same |
+| `billing/billing-dashboard/contracts/BucketOverlayFields.tsx`:141 † | automationId ? '${automationId}-overage' : undefined | money | 0 to – | `overage_rate`, minor units | D (0) | same |
 | `billing/billing-dashboard/contracts/BucketPoolEditor.tsx`:393 | hours | 2 | 0 to – | `total_minutes` integer; hours × 60 | E | same |
 | `billing/billing-dashboard/contracts/BucketPoolEditor.tsx`:402 | rate | money | 0 to – | rate, decimal(10,2), in minor units | E | same |
 | `billing/billing-dashboard/contracts/BucketPoolEditor.tsx`:441 | ruleMultiplier | 3 | 0.001 to – | `after_hours_multiplier` decimal(6,3) | E | same |
@@ -274,43 +278,43 @@ checked by reading the save path.
 | `billing/billing-dashboard/contracts/BucketPoolEditor.tsx`:729 | afterHoursMultiplier | 3 | 0.001 to – | `after_hours_multiplier` decimal(6,3) | E | same |
 | `billing/billing-dashboard/contracts/ContractDetail.tsx`:2335 | assignment-notice-period-${assignment.client_contra… | 0 | 0 to – | integer | E | same |
 | `billing/billing-dashboard/contracts/ContractDetail.tsx`:2355 | assignment-renewal-term-${assignment.client_contrac… | 0 | 1 to – | integer | E | same |
-| `billing/billing-dashboard/contracts/ContractDetail.tsx`:2549 † | editData.po_amount == null ? undefined : Number(edi… | money | 0 to – | minutes, integer | E | same |
+| `billing/billing-dashboard/contracts/ContractDetail.tsx`:2549 † | editData.po_amount == null ? undefined : Number(edi… | money | 0 to – | `po_amount` bigint, minor units | E | same |
 | `billing/billing-dashboard/contracts/ContractDialog.tsx`:638 | quick-add-notice-period-days | 0 | 0 to – | integer | E | same |
 | `billing/billing-dashboard/contracts/ContractDialog.tsx`:653 | quick-add-renewal-term-months | 0 | 1 to – | integer | E | same |
-| `billing/billing-dashboard/contracts/ContractDialog.tsx`:796 † | po_amount | money | 0 to – | minutes, integer | E | same |
+| `billing/billing-dashboard/contracts/ContractDialog.tsx`:796 † | po_amount | money | 0 to – | `po_amount` bigint, minor units | E | same |
 | `billing/billing-dashboard/contracts/ContractDiscounts.tsx`:452 † | contract-discount-value | 2 | 0 to 100 | `discounts.value` decimal(10,4): percent as a fraction, or an amount | E | same |
 | `billing/billing-dashboard/contracts/ContractDiscounts.tsx`:460 | contract-discount-value | money | 0 to – | `discounts.value` decimal(10,4): percent as a fraction, or an amount | E | same |
 | `billing/billing-dashboard/contracts/ContractDiscounts.tsx`:539 | contract-discount-priority | 0 | – | integer | E | same |
 | `billing/billing-dashboard/contracts/ContractLineEditDialog.tsx`:144 † | contract-line-rate | money | 0 to – | rate, decimal(10,2), in minor units | D (0) | same |
-| `billing/billing-dashboard/contracts/ContractLinePresetPicker.tsx`:268 † | rate-override-${presetId} | money | 0 to – | rate, decimal(10,2), in minor units | E | same |
+| `billing/billing-dashboard/contracts/ContractLinePresetPicker.tsx`:268 † | rate-override-${presetId} | money | 0 to – | rate, decimal(10,2), in minor units | the preset's rate comes back | same |
 | `billing/billing-dashboard/contracts/ContractLinePresetPicker.tsx`:306 | min-billable-${presetId} | 0 | 0 to – | minutes, integer | E, grey 0 | same |
 | `billing/billing-dashboard/contracts/ContractLinePresetPicker.tsx`:319 | round-up-${presetId} | 0 | 0 to – | minutes, integer | E, grey 0 | same |
-| `billing/billing-dashboard/contracts/ContractLinePresetPicker.tsx`:387 † | hourly-rate-${presetId}-${service.service_id} | money | 0 to – | rate, decimal(10,2), in minor units | E | same |
-| `billing/billing-dashboard/contracts/ContractLinePresetPicker.tsx`:425 † | rate-${presetId}-${service.service_id} | money | 0 to – | rate, decimal(10,2), in minor units | E | same |
+| `billing/billing-dashboard/contracts/ContractLinePresetPicker.tsx`:387 † | hourly-rate-${presetId}-${service.service_id} | money | 0 to – | rate, decimal(10,2), in minor units | the preset's rate comes back | same |
+| `billing/billing-dashboard/contracts/ContractLinePresetPicker.tsx`:425 † | rate-${presetId}-${service.service_id} | money | 0 to – | rate, decimal(10,2), in minor units | the preset's rate comes back | same |
 | `billing/billing-dashboard/contracts/ContractLineRateDialog.tsx`:88 | custom-rate | money | 0 to – | rate, decimal(10,2), in minor units | D (0) | same |
 | `billing/billing-dashboard/contracts/ContractLines.tsx`:2173 | min-billable-${line.contract_line_id} | 0 | 0 to – | minutes, integer | E | same |
 | `billing/billing-dashboard/contracts/ContractLines.tsx`:2204 | round-up-${line.contract_line_id} | 0 | 0 to – | minutes, integer | E | same |
 | `billing/billing-dashboard/contracts/ContractLines.tsx`:2385 | quantity-${serviceConfig.configuration.config_id} | 0 | isUnitPriced ? 0 : 1 to – | `quantity` integer | E | same |
-| `billing/billing-dashboard/contracts/ContractLines.tsx`:2422 | rate-${serviceConfig.configuration.config_id} | money | 0 to – | minutes, integer | E | same |
+| `billing/billing-dashboard/contracts/ContractLines.tsx`:2422 | rate-${serviceConfig.configuration.config_id} | money | 0 to – | rate, decimal(10,2), in minor units | E | same |
 | `billing/billing-dashboard/contracts/ContractPlanRateDialog.tsx`:84 | custom-rate | money | 0 to – | rate, decimal(10,2), in minor units | D (0) | same |
 | `billing/billing-dashboard/contracts/CreateCustomContractLineDialog.tsx`:506 | quantity-${index} | 0 | 0 to – | `quantity` integer | D (0) | same |
 | `billing/billing-dashboard/contracts/CreateCustomContractLineDialog.tsx`:620 | minimum-billable-time | 0 | 0 to – | minutes, integer | E | same |
 | `billing/billing-dashboard/contracts/CreateCustomContractLineDialog.tsx`:638 | round-up-to-nearest | 0 | 0 to – | minutes, integer | E | same |
-| `billing/billing-dashboard/contracts/CreateCustomContractLineDialog.tsx`:702 † | hourly-rate-${index} | money | 0 to – | minutes, integer | D (0) | same |
-| `billing/billing-dashboard/contracts/CreateCustomContractLineDialog.tsx`:891 † | unit-rate-${index} | money | 0 to – | minutes, integer | D (0) | same |
-| `billing/billing-dashboard/contracts/CreateCustomContractLineDialog.tsx`:1322 † | base-rate | money | 0 to – | minutes, integer | E | same |
+| `billing/billing-dashboard/contracts/CreateCustomContractLineDialog.tsx`:702 † | hourly-rate-${index} | money | 0 to – | rate, decimal(10,2), in minor units | D (0) | same |
+| `billing/billing-dashboard/contracts/CreateCustomContractLineDialog.tsx`:891 † | unit-rate-${index} | money | 0 to – | rate, decimal(10,2), in minor units | D (0) | same |
+| `billing/billing-dashboard/contracts/CreateCustomContractLineDialog.tsx`:1322 † | base-rate | money | 0 to – | `base_rate` decimal(10,2), in minor units | E | same |
 | `billing/billing-dashboard/contracts/PrepaidBlockConfigFields.tsx`:95 † | ${idPrefix}-hours | 6 | 0 to – | `total_minutes` integer; hours × 60 | E | same |
 | `billing/billing-dashboard/contracts/PrepaidBlockConfigFields.tsx`:222 | ${idPrefix}-expiry-months | 0 | 1 to 120 | integer | E | same |
 | `billing/billing-dashboard/contracts/PrepaidBlockConfigFields.tsx`:248 | ${idPrefix}-threshold | 0 | 1 to 99 | integer | E | same |
 | `billing/billing-dashboard/contracts/PricingScheduleDialog.tsx`:396 | duration-value | 0 | 1 to – | integer | E | same |
 | `billing/billing-dashboard/contracts/PricingScheduleDialog.tsx`:498 | custom-rate | money | 0 to – | `contract_pricing_schedules.custom_rate` integer, minor units | E | same |
 | `billing/billing-dashboard/contracts/RecurringUnitSchedulePanel.tsx`:596 | recurring-quantity-${configId} | 0 | 0 to – | `quantity` integer | E | same |
-| `billing/billing-dashboard/contracts/RecurringUnitSchedulePanel.tsx`:645 | recurring-rate-${configId} | money | 0 to – | rate, decimal(10,2), in minor units | E | same |
+| `billing/billing-dashboard/contracts/RecurringUnitSchedulePanel.tsx`:645 | recurring-rate-${configId} | money | 0 to – | `unit_rate_cents` bigint | E | same |
 | `billing/billing-dashboard/contracts/TemplateDefaultDiscountsPanel.tsx`:144 | template-default-discount-value | 2 | 0 to 100 | `discounts.value` decimal(10,4): percent as a fraction, or an amount | E | same |
 | `billing/billing-dashboard/contracts/TemplateDefaultDiscountsPanel.tsx`:153 | template-default-discount-value | money | 0 to – | `discounts.value` decimal(10,4): percent as a fraction, or an amount | E | same |
-| `billing/billing-dashboard/contracts/TemplatePricingSection.tsx`:193 † | template-pricing-${currency}-${slot.slot_key} | money | 0 to – | minutes, integer | the last value comes back | same |
+| `billing/billing-dashboard/contracts/TemplatePricingSection.tsx`:193 † | template-pricing-${currency}-${slot.slot_key} | money | 0 to – | `contract_template_prices.rate` integer, minor units | E: the price set has no amount there | same |
 | `billing/billing-dashboard/contracts/template-wizard/TemplateServicePreviewSection.tsx`:145 | preview-quantity-${service.id} | 0 | service.recurringUnits … to – | `quantity` integer | D (0) | same |
-| `billing/billing-dashboard/contracts/template-wizard/steps/TemplateFixedFeeServicesStep.tsx`:393 † | template-fixed-quantity-${index} | 0 | isUnitFixedService(serv… to – | `quantity` integer | the last value comes back | same |
+| `billing/billing-dashboard/contracts/template-wizard/steps/TemplateFixedFeeServicesStep.tsx`:393 † | template-fixed-quantity-${index} | 0 | isUnitFixedService(serv… to – | `quantity` integer | the last number typed stays, and shows again | same |
 | `billing/billing-dashboard/contracts/template-wizard/steps/TemplateHourlyServicesStep.tsx`:173 | template-min-time | 0 | 0 to – | minutes, integer | E | same |
 | `billing/billing-dashboard/contracts/template-wizard/steps/TemplateHourlyServicesStep.tsx`:193 | template-round-up | 0 | 0 to – | minutes, integer | E | same |
 | `billing/billing-dashboard/contracts/template-wizard/steps/TemplateProductsStep.tsx`:143 | template-product-quantity-${index} | 0 | 1 to – | `quantity` integer | D (1) | same |
@@ -318,20 +322,20 @@ checked by reading the save path.
 | `billing/billing-dashboard/contracts/wizard-steps/ContractBasicsStep.tsx`:604 | renewal-term-fixed | 0 | 1 to – | integer | E | same |
 | `billing/billing-dashboard/contracts/wizard-steps/ContractBasicsStep.tsx`:674 | notice-period-evergreen | 0 | 0 to – | integer | E | same |
 | `billing/billing-dashboard/contracts/wizard-steps/ContractBasicsStep.tsx`:689 | renewal-term-evergreen | 0 | 1 to – | integer | E | same |
-| `billing/billing-dashboard/contracts/wizard-steps/ContractBasicsStep.tsx`:786 † | po_amount | money | 0 to – | minutes, integer | E | same |
+| `billing/billing-dashboard/contracts/wizard-steps/ContractBasicsStep.tsx`:786 † | po_amount | money | 0 to – | `po_amount` bigint, minor units | E | same |
 | `billing/billing-dashboard/contracts/wizard-steps/ContractDiscountsPanel.tsx`:184 † | wizard-discount-value | 2 | 0 to 100 | `discounts.value` decimal(10,4): percent as a fraction, or an amount | E | same |
 | `billing/billing-dashboard/contracts/wizard-steps/ContractDiscountsPanel.tsx`:193 | wizard-discount-value | money | 0 to – | `discounts.value` decimal(10,4): percent as a fraction, or an amount | E | same |
-| `billing/billing-dashboard/contracts/wizard-steps/FixedLineEditor.tsx`:363 † | ${idPrefix}-base-rate | money | 0 to – | minutes, integer | E | same |
-| `billing/billing-dashboard/contracts/wizard-steps/FixedLineEditor.tsx`:456 † | ${idPrefix}-quantity-${serviceIndex} | 0 | isUnitFixedService(serv… to – | `quantity` integer | the last value comes back | same |
+| `billing/billing-dashboard/contracts/wizard-steps/FixedLineEditor.tsx`:365 † | ${idPrefix}-base-rate | money | 0 to – | `base_rate` decimal(10,2), in minor units | E | same |
+| `billing/billing-dashboard/contracts/wizard-steps/FixedLineEditor.tsx`:460 † | ${idPrefix}-quantity-${serviceIndex} | 0 | isUnitFixedService(serv… to – | `quantity` integer | the last number typed stays, and shows again | same |
 | `billing/billing-dashboard/contracts/wizard-steps/HourlyServicesStep.tsx`:177 | minimum-billable-time | 0 | 0 to – | minutes, integer | E | same |
 | `billing/billing-dashboard/contracts/wizard-steps/HourlyServicesStep.tsx`:195 | round-up-to | 0 | 0 to – | minutes, integer | E | same |
-| `billing/billing-dashboard/contracts/wizard-steps/HourlyServicesStep.tsx`:255 † | hourly-rate-${index} | money | 0 to – | minutes, integer | D (0) | same |
+| `billing/billing-dashboard/contracts/wizard-steps/HourlyServicesStep.tsx`:255 † | hourly-rate-${index} | money | 0 to – | rate, decimal(10,2), in minor units | D (0) | same |
 | `billing/billing-dashboard/contracts/wizard-steps/ProductsStep.tsx`:180 | product-quantity-${index} | 0 | 1 to – | `quantity` integer | D (1) | same |
-| `billing/billing-dashboard/contracts/wizard-steps/TemplateLinesStep.tsx`:203 † | tpl-amount-${idSuffix} | money | 0 to – | minutes, integer | the last value comes back | same |
+| `billing/billing-dashboard/contracts/wizard-steps/TemplateLinesStep.tsx`:203 † | tpl-amount-${idSuffix} | money | 0 to – | rate, decimal(10,2), in minor units | E: the template's amount applies; without one, a required amount is asked for | same |
 | `billing/billing-dashboard/contracts/wizard-steps/TemplateLinesStep.tsx`:506 | tpl-line-min-${lineId} | 0 | 0 to – | minutes, integer | E | same |
 | `billing/billing-dashboard/contracts/wizard-steps/TemplateLinesStep.tsx`:524 | tpl-line-round-${lineId} | 0 | 0 to – | minutes, integer | E | same |
 | `billing/billing-dashboard/contracts/wizard-steps/TemplateLinesStep.tsx`:575 | tpl-qty-${lineId}-${service.service_id} | 0 | 0 to – | `quantity` integer | D (0) | same |
-| `billing/billing-dashboard/contracts/wizard-steps/UsageBasedServicesStep.tsx`:216 † | unit-rate-${index} | money | 0 to – | minutes, integer | D (0) | same |
+| `billing/billing-dashboard/contracts/wizard-steps/UsageBasedServicesStep.tsx`:216 † | unit-rate-${index} | money | 0 to – | rate, decimal(10,2), in minor units | D (0) | same |
 | `billing/billing-dashboard/documents/DocumentTemplateEditor.tsx`:517 | document-template-version-input | 0 | 1 to – | template version, integer | D (1) | same |
 | `billing/billing-dashboard/payments/AlgaPayRefundDialog.tsx`:278 † | ${idPrefix}-amount-input | money | 0 to – | amount, minor units | R | same |
 | `billing/billing-dashboard/quotes/QuoteApprovalDashboard.tsx`:240 | quote-email-link-review-lifetime | 0 | 24 to 2160 | whole hours or days | E | same |
@@ -345,12 +349,12 @@ checked by reading the save path.
 | `billing/billing-dashboard/service-config/ServiceRateTiers.tsx`:357 | rate-${tier.id} | money | 0 to – | rate, decimal(10,2), in minor units | D (0) | same |
 | `billing/billing-dashboard/service-configurations/BaseServiceConfigPanel.tsx`:168 | service-quantity | 0 | 0 to – | `quantity` integer | E | same |
 | `billing/billing-dashboard/service-configurations/BaseServiceConfigPanel.tsx`:195 | service-custom-rate | money | 0 to – | rate, decimal(10,2), in minor units | E | same |
-| `billing/billing-dashboard/service-configurations/BucketServiceConfigPanel.tsx`:105 | bucket-total-minutes | 0 | 1 to – | `total_minutes` integer; hours × 60 | E | same |
+| `billing/billing-dashboard/service-configurations/BucketServiceConfigPanel.tsx`:105 | bucket-total-minutes | 0 | 1 to – | `total_minutes` integer | E | same |
 | `billing/billing-dashboard/service-configurations/BucketServiceConfigPanel.tsx`:167 | bucket-overage-rate | money | 0 to – | rate, decimal(10,2), in minor units | E | same |
-| `billing/billing-dashboard/service-configurations/FixedServiceConfigPanel.tsx`:161 † | ${idPrefix}fixed-service-unit-rate | money | 0 to – | minutes, integer | E | same |
+| `billing/billing-dashboard/service-configurations/FixedServiceConfigPanel.tsx`:161 † | ${idPrefix}fixed-service-unit-rate | money | 0 to – | rate, decimal(10,2), in minor units | E | same |
 | `billing/billing-dashboard/service-configurations/HourlyServiceConfigPanel.tsx`:179 | minimum-billable-time | 0 | 0 to – | minutes, integer | E | same |
 | `billing/billing-dashboard/service-configurations/HourlyServiceConfigPanel.tsx`:204 | round-up-to-nearest | 0 | 0 to – | minutes, integer | E | same |
-| `billing/billing-dashboard/service-configurations/HourlyServiceConfigPanel.tsx`:293 | new-user-type-rate | money | 0 to – | minutes, integer | E | same |
+| `billing/billing-dashboard/service-configurations/HourlyServiceConfigPanel.tsx`:293 | new-user-type-rate | money | 0 to – | `user_type_rates.rate` decimal(10,2), in minor units | E | same |
 | `billing/billing-dashboard/service-configurations/UsageServiceConfigPanel.tsx`:363 | ${idPrefix}minimum-usage | 0 | 0 to – | `minimum_usage` integer | E | same |
 | `billing/billing-dashboard/service-configurations/UsageServiceConfigPanel.tsx`:446 | ${idPrefix}tier-${tier.id}-from | 0 | 0 to – | tier quantity, integer | D (0) | same |
 | `billing/billing-dashboard/service-configurations/UsageServiceConfigPanel.tsx`:462 | ${idPrefix}tier-${tier.id}-to | 0 | 0 to – | tier quantity, integer | E | same |
@@ -358,17 +362,17 @@ checked by reading the save path.
 | `billing/credits/AddCreditButton.tsx`:142 | add-credit-amount | money | – | amount, minor units | R | same |
 | `billing/hour-blocks/AdjustHourBlockDialog.tsx`:85 | hb-adjust-delta | 2 | – | `total_minutes` integer; hours × 60 | E | same |
 | `billing/hour-blocks/GrantHourBlockDialog.tsx`:224 | hb-grant-hours | 2 | 0 to – | `total_minutes` integer; hours × 60 | E | same |
-| `billing/hour-blocks/GrantHourBlockDialog.tsx`:234 | hb-grant-rate | money | 0 to – | rate, decimal(10,2), in minor units | E | same |
+| `billing/hour-blocks/GrantHourBlockDialog.tsx`:234 | hb-grant-rate | money | 0 to – | `hourly_rate` integer, minor units | E | same |
 | `billing/hour-blocks/SellHourBlockDialog.tsx`:239 | hb-hours | 1 | – | `total_minutes` integer; hours × 60 | E | same |
 | `billing/invoice-designer/DesignerShell.tsx`:685 | designer-custom-width-input | 2 | 0 to – | document template (JSON), px, mm or % | E | same |
 | `billing/invoice-designer/DesignerShell.tsx`:698 | designer-custom-height-input | 2 | 0 to – | document template (JSON), px, mm or % | E | same |
-| `billing/invoice-designer/DesignerShell.tsx`:1746 † | currentFlexGrow | 2 | 0 to – | document template (JSON), px, mm or % | E | same |
-| `billing/invoice-designer/DesignerShell.tsx`:1756 † | currentFlexShrink | 2 | 0 to – | document template (JSON), px, mm or % | E | same |
+| `billing/invoice-designer/DesignerShell.tsx`:1746 † | currentFlexGrow | 2 | 0 to – | document template (JSON), plain number | E | same |
+| `billing/invoice-designer/DesignerShell.tsx`:1756 † | currentFlexShrink | 2 | 0 to – | document template (JSON), plain number | E | same |
 | `billing/invoice-designer/DesignerShell.tsx`:2853 | designer-margin-mm-input | 2 | 0 to 50 | document template (JSON), px, mm or % | E | same |
 | `billing/invoice-designer/inspector/DesignerSchemaInspector.tsx`:494 | domId | 4 | – | document template (JSON), px, mm or % | E | same |
 | `billing/invoice-designer/inspector/DesignerSchemaInspector.tsx`:585 | ${domId}-${key} | 4 | – | document template (JSON), px, mm or % | D (0) | same |
 | `billing/invoice-designer/inspector/DesignerSchemaInspector.tsx`:869 | domId | 4 | 0 to – | document template (JSON), px, mm or % | E | same |
-| `billing/invoice-designer/toolbar/DesignerToolbar.tsx`:70 | gridSize | 0 | 2 to 64 | not stored (editor grid) | the last value comes back | same |
+| `billing/invoice-designer/toolbar/DesignerToolbar.tsx`:70 | gridSize | 0 | 2 to 64 | not stored (editor grid) | the last number typed stays, and shows again | same |
 | `billing/project-billing/BillingSetupWizard.tsx`:186 | billing-setup-total | money | 0 to – | bigint, minor units | E | same |
 | `billing/project-billing/BillingSetupWizard.tsx`:211 | billing-setup-cap | money | 0 to – | bigint, minor units | E | same |
 | `billing/project-billing/CapPanel.tsx`:123 | billing-cap-amount | money | 0 to – | bigint, minor units | E | same |
@@ -377,8 +381,8 @@ checked by reading the save path.
 | `billing/project-billing/ScheduleEntryDialog.tsx`:247 | billing-entry-amount | money | 0 to – | bigint, minor units | E | same |
 | `billing/project-billing/ScheduleEntryDialog.tsx`:277 | billing-entry-percentage | 4 | 0 to 100 | `project_billing_schedule_entries.percentage` decimal(7,4) | E | same |
 | `billing/settings/billing/CostRatesSettings.tsx`:494 | cost-rate-amount | money | 0 to – | `user_cost_rates.cost_rate` bigint, minor units | E | same |
-| `billing/settings/billing/CreditExpirationSettings.tsx`:141 | expiration-days | 0 | 0 to – | whole hours or days | E | same |
-| `billing/settings/billing/PaymentTermEditor.tsx`:137 | payment-term-days | 0 | calendar ? 1 : 0 to calendar ? 31 : 3650 | whole hours or days | E | same |
+| `billing/settings/billing/CreditExpirationSettings.tsx`:141 | expiration-days | 0 | 0 to – | `credit_expiration_days` integer | the last number typed stays, and shows again | same |
+| `billing/settings/billing/PaymentTermEditor.tsx`:137 | payment-term-days | 0 | calendar ? 1 : 0 to calendar ? 31 : 3650 | days, integer | E | same |
 | `billing/settings/billing/QuickAddProduct.tsx`:734 † | quick-add-product-price-rate-${index} | money | 0 to – | price or cost, minor units | D (0) | same |
 | `billing/settings/billing/QuickAddProduct.tsx`:965 † | quick-add-product-cost | money | 0 to – | price or cost, minor units | E | same |
 | `billing/settings/billing/QuickAddProduct.tsx`:1325 | quick-add-product-reorder-point | 0 | 0 to – | integer | E | same |
@@ -386,7 +390,7 @@ checked by reading the save path.
 | `billing/settings/billing/QuickAddService.tsx`:631 † | price-rate-${index} | money | 0 to – | price or cost, minor units | D (0) | same |
 | `billing/settings/billing/QuickAddService.tsx`:786 | inventoryCount | 0 | – | integer | E, grey 0 | **NaN → 0** |
 | `billing/settings/billing/QuickAddService.tsx`:803 | seatLimit | 0 | – | integer | E, grey 0 | **NaN → 0** |
-| `billing/settings/billing/QuoteSettings.tsx`:75 | default-quote-validity-days | 0 | MIN_QUOTE_VALIDITY_DAYS to MAX_QUOTE_VALIDITY_DAYS | whole hours or days | E | same |
+| `billing/settings/billing/QuoteSettings.tsx`:75 | default-quote-validity-days | 0 | MIN_QUOTE_VALIDITY_DAYS to MAX_QUOTE_VALIDITY_DAYS | `default_quote_validity_days` integer | E | same |
 | `billing/settings/billing/ServiceCatalogManager.tsx`:1495 † | edit-price-rate-${index} | money | 0 to – | price or cost, minor units | D (0) | same |
 | `billing/settings/billing/ServiceCatalogManager.tsx`:1647 | inventory-count | 0 | – | integer | D (0) | same |
 | `billing/settings/billing/ServiceCatalogManager.tsx`:1667 | seat-limit | 0 | – | integer | D (0) | same |
@@ -426,7 +430,7 @@ checked by reading the save path.
 | `clients/clients/AlgaPayBillingProfileAutopay.tsx`:327 | msp-algapay-notice-${billingProfileId} | 0 | 0 to 30 | whole days | E | same |
 | `clients/clients/ClientContractDialog.tsx`:327 | client-contract-notice-period-days | 0 | 0 to – | integer | E | same |
 | `clients/clients/ClientContractDialog.tsx`:340 | client-contract-renewal-term-months | 0 | 1 to – | integer | E | same |
-| `clients/clients/ClientCreditExpirationSettings.tsx`:217 | expiration-days | 0 | 0 to – | whole hours or days | E | same |
+| `clients/clients/ClientCreditExpirationSettings.tsx`:217 | expiration-days | 0 | 0 to – | `credit_expiration_days` integer | the last number typed stays, and shows again | same |
 | `clients/clients/ClientPrepaidBalanceAlertSettings.tsx`:458 | prepaid-credit-threshold | money | 0 to – | minor units | E | same |
 | `clients/clients/ClientPrepaidBalanceAlertSettings.tsx`:520 | prepaid-bucket-percent | 0 | 1 to 100 | integer | E | same |
 | `clients/clients/ClientPrepaidBalanceAlertSettings.tsx`:568 | prepaid-replenishment-amount | money | 0 to – | minor units | E | same |
@@ -481,17 +485,17 @@ checked by reading the save path.
 | `jobs/monitoring/ClearJobHistoryButton.tsx`:142 | clear-job-history-days | 0 | 1 to – | not stored (whole days) | E | same |
 | `marketing/SequenceDialog.tsx`:199 | marketing-sequence-step-${index}-delay | 0 | 0 to – | whole hours or days | E | same |
 | `onboarding/steps/BillingSetupStep.tsx`:384 | displayOrder | 0 | 0 to – | `display_order` integer | E | same |
-| `onboarding/steps/TicketingConfigStep.tsx`:1451 | ticketPaddingLength | 0 | 0 to 10 | `next_number`, integer | D (0) | same |
-| `onboarding/steps/TicketingConfigStep.tsx`:1471 | ticketStartNumber | 0 | 1 to – | `next_number`, integer | D (1) | same |
+| `onboarding/steps/TicketingConfigStep.tsx`:1451 | ticketPaddingLength | 0 | 0 to 10 | `next_number.padding_length` integer | D (0) | same |
+| `onboarding/steps/TicketingConfigStep.tsx`:1471 | ticketStartNumber | 0 | 1 to – | `next_number.initial_value` bigint | D (1) | same |
 | `onboarding/steps/TicketingConfigStep.tsx`:1626 | new-board-order | 0 | 0 to – | `order_number` or `display_order`, integer | E | same |
 | `onboarding/steps/TicketingConfigStep.tsx`:2228 | new-category-order | 0 | 0 to – | `order_number` or `display_order`, integer | E | same |
 | `onboarding/steps/TicketingConfigStep.tsx`:2795 | new-status-order | 0 | 0 to – | `order_number` or `display_order`, integer | E | same |
 | `onboarding/steps/TicketingConfigStep.tsx`:3341 | new-priority-order | 0 | 0 to – | `order_number` or `display_order`, integer | E | same |
 | `reference-data/dialogs/ConflictResolutionDialog.tsx`:198 | resolution.newOrder \|\| existingOrder + 1 | 0 | – | `order_number` or `display_order`, integer | D (existingOrder + 1) | **0 → the number shown** |
 | `reference-data/dialogs/StatusDialog.tsx`:199 | status-order | 0 | 1 to 100 | `order_number` or `display_order`, integer | R | **0 → a number is asked for** |
-| `reference-data/settings/NumberingSettings.tsx`:240 | ${entityId}-padding-length-input | 0 | 0 to 10 | `next_number`, integer | D (0) | same |
-| `reference-data/settings/NumberingSettings.tsx`:260 | ${entityId}-initial-value-input | 0 | 1 to – | `next_number`, integer | E | **0 sent and refused → not sent** |
-| `reference-data/settings/NumberingSettings.tsx`:279 | ${entityId}-last-number-input | 0 | settings?.initial_value… to – | `next_number`, integer | E | same |
+| `reference-data/settings/NumberingSettings.tsx`:240 | ${entityId}-padding-length-input | 0 | 0 to 10 | `next_number.padding_length` integer | D (0) | same |
+| `reference-data/settings/NumberingSettings.tsx`:260 | ${entityId}-initial-value-input | 0 | 1 to – | `next_number.initial_value` bigint | E | **0 sent and refused → not sent** |
+| `reference-data/settings/NumberingSettings.tsx`:279 | ${entityId}-last-number-input | 0 | settings?.initial_value… to – | `next_number.last_number` bigint | E | same |
 | `reference-data/settings/PrioritySettings.tsx`:37 | level | 0 | 1 to 100 | `order_number` or `display_order`, integer | R | same |
 | `sla/SlaPolicyForm.tsx`:931 | sla-target-response-custom-${target.priority_id} | 0 | 1 to – | integer | E | same |
 | `sla/SlaPolicyForm.tsx`:965 | sla-target-resolution-custom-${target.priority_id} | 0 | 1 to – | integer | E | same |
@@ -514,9 +518,9 @@ checked by reading the save path.
 | `server/forms/builder/FormBuilderInspector.tsx`:704 | service-request-form-builder-rule-${rule} | 20 | – | definition or connection (JSON) | E | same |
 | `server/forms/builder/FormBuilderVisibilityRules.tsx`:164 | ${idBase}-value | 20 | – | definition or connection (JSON) | E | same |
 | `server/settings/general/QuickAddInteractionType.tsx`:192 | display-order | 0 | 0 to – | `display_order` integer | D (0) | same |
-| `server/settings/general/TicketNumberingSettings.tsx`:209 | ticket-padding-length-input | 0 | 0 to 10 | `next_number`, integer | D (0) | same |
-| `server/settings/general/TicketNumberingSettings.tsx`:232 | ticket-initial-value-input | 0 | 1 to – | `next_number`, integer | E | **0 sent and refused → not sent** |
-| `server/settings/general/TicketNumberingSettings.tsx`:254 | ticket-last-number-input | 0 | settings.initial_value … to – | `next_number`, integer | E | same |
+| `server/settings/general/TicketNumberingSettings.tsx`:209 | ticket-padding-length-input | 0 | 0 to 10 | `next_number.padding_length` integer | D (0) | same |
+| `server/settings/general/TicketNumberingSettings.tsx`:232 | ticket-initial-value-input | 0 | 1 to – | `next_number.initial_value` bigint | E | **0 sent and refused → not sent** |
+| `server/settings/general/TicketNumberingSettings.tsx`:254 | ticket-last-number-input | 0 | settings.initial_value … to – | `next_number.last_number` bigint | E | same |
 | `server/settings/general/UserDetails.tsx`:614 | user-weekly-capacity | 0 | 0 to – | `resources.max_weekly_capacity` integer | E | same |
 | `server/settings/migrations/MigrationConnectForm.tsx`:205 † | id | 0 | – | definition or connection (JSON) | E | same |
 | `server/settings/security/AdminApiKeysSetup.tsx`:361 | api-rate-limit-max-tokens-${record.api_key_id} | 0 | 1 to – | rate limit, whole | E | same |

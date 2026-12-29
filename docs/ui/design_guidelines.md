@@ -154,7 +154,8 @@ subject inside a section, under a line; directly at the top of a section it has 
   filters, the buttons of a group. It sets the `toolbar` step and one bottom line. Never put two
   controls side by side without it.
 - **Width of a control.** A dropdown, a picker, a date and a number field have one width in every
-  group (`--ui-short-control-width`). `styles/settings-section.css` sets it, so a screen gives such
+  group (`--ui-short-control-width`). `styles/settings-section.css` sets it (it finds the shared
+  number controls by their `data-number-field` mark), so a screen gives such
   a control no width class. A dropdown is wider only when its chosen text is longer, so that no
   language is cut. In a `SettingsRow` a dropdown is as wide as its text, from 8rem up: short values
   such as "High" and "Low" keep one width, and the dropdown does not push its neighbours to a
@@ -596,7 +597,12 @@ the user did not type and cannot see.
 |---|---|---|---|
 | It stays empty | The value is optional | State is `number \| undefined`; "nothing" is not 0 | Estimated hours, budgeted hours, max appointments per day |
 | Saving asks for a value | The value is required and has no obvious default | Same state; the form's usual required message, or Save is off | Quantity to reserve, day of the month |
-| The default, or the last value, comes back when the field is left | There is one sensible value | `onChange={(value) => setDays(value ?? 1)}`, or ignore `undefined` | Quantity 1 on a material, display order 0, recurrence interval |
+| The default, or the last value, comes back when the field is left | There is one sensible value | `onChange={(value) => setDays(value ?? 1)}`; ignoring `undefined` keeps the last number typed | Quantity 1 on a material, display order 0, recurrence interval |
+
+**A value that overrides another one is removed when its field is emptied**, so that the original
+applies and shows again. Do not ignore `undefined` there: `onChange` runs on every key, so 120
+backspaced to empty would leave the override at 1. For the same reason, a condition that shows or
+hides the field must not depend only on the number in it: the field would vanish while it is typed.
 
 Estimated hours on a project task are optional but stored as 0 minutes: an empty field
 saves 0, and a stored 0 shows as an empty field.
