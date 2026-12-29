@@ -115,4 +115,12 @@ describe('CreateButton', () => {
     render(<CreateButton id="add-comment" label="Add comment" busy />);
     expect((screen.getByRole('button', { name: /Add comment/ }) as HTMLButtonElement).disabled).toBe(true);
   });
+
+  it.each([
+    [undefined, 'white'],
+    ['outline', ''],
+  ] as const)('spins in a colour that shows on the fill of variant %s', (variant, colour) => {
+    render(<CreateButton id="add-comment" label="Add comment" variant={variant} busy />);
+    expect(screen.getByRole('status').style.borderTopColor).toBe(colour);
+  });
 });

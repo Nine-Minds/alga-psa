@@ -19,6 +19,9 @@ const COLLAPSED_WIDTH = {
   icon: '',
 } as const;
 
+/** The variants with white text on a solid fill, which need the white spinner. */
+const SOLID = ['default', 'destructive', 'accent', 'secondary'];
+
 /** `variant="link"`: a small text link inside a tile or a panel, in the text size around it. */
 const LINK = 'min-h-0 gap-1 rounded-none p-0 [&_svg]:h-3 [&_svg]:w-3';
 
@@ -64,7 +67,7 @@ export function CreateButton({
 
   const content = (
     <>
-      {busy ? <Spinner size="button" /> : <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />}
+      {busy ? <Spinner size="button" variant={SOLID.includes(variant ?? 'default') ? 'inverted' : 'default'} /> : <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />}
       <span className="whitespace-nowrap group-data-[create-collapsed]:sr-only">{label}</span>
     </>
   );
