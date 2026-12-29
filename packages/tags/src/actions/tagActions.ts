@@ -814,9 +814,15 @@ export const getAllTags = withOptionalAuth(async (user: IUserWithRoles | null, c
           'td.background_color',
           'td.text_color',
           'tm.tenant'
-        ) as ITag[];
+        ) as Array<ITag & { tagged_id: string }>;
 
-      return tags;
+      // Task mappings also follow their project's record decision and the tag relation's visibility.
+      const taskTags = tags.filter((tag) => tag.tagged_type === 'project_task');
+      if (taskTags.length === 0) return tags;
+      return [
+        ...tags.filter((tag) => tag.tagged_type !== 'project_task'),
+        ...await visibleProjectTaskTagRows(trx, projectTaskTagPrincipal(trx, tenant, user), taskTags),
+      ];
     });
   } catch (error) {
     console.error('Error getting all tags:', error);

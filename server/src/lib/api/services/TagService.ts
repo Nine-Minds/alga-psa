@@ -233,6 +233,20 @@ export class TagService extends BaseService {
     return [...decisions].flatMap(([taskId, decision]) => decision.access === 'readable' ? [taskId] : []);
   }
 
+  /** Removes from each task row the fields its project's decision hides; rows of other types pass through. */
+  private async projectTaskTagRowFields<T extends { tagged_id: string; tagged_type: string }>(
+    conn: Knex | Knex.Transaction, context: ServiceContext, rows: T[],
+  ): Promise<T[]> {
+    const principal = this.taskTagPrincipal(conn, context);
+    const taskIds = rows.filter((row) => row.tagged_type === 'project_task').map((row) => row.tagged_id);
+    if (!principal || taskIds.length === 0) return rows;
+    const decisions = await decideProjectTaskTagReads(conn, principal, taskIds);
+    return rows.map((row) => {
+      const decision = row.tagged_type === 'project_task' ? decisions.get(row.tagged_id.toLowerCase()) : undefined;
+      return decision ? projectTaskRelationRows([row], decision.redactedFields, 'tag_mappings')[0] : row;
+    });
+  }
+
   protected override buildBaseQuery(conn: Knex | Knex.Transaction, context: TagListContext): Knex.QueryBuilder {
     const query = super.buildBaseQuery(conn, context);
     return context.visibleTaskIds ? limitToVisibleTasks(query, this.tableName, context.visibleTaskIds) : query;
@@ -243,7 +257,8 @@ export class TagService extends BaseService {
     const { knex } = await this.getKnex();
     const visibleTaskIds = await this.visibleTaggedTaskIds(knex, context);
     const scoped: TagListContext = visibleTaskIds ? { ...context, visibleTaskIds } : context;
-    return super.list(options, scoped);
+    const result = await super.list(options, scoped);
+    return { ...result, data: await this.projectTaskTagRowFields(knex, context, result.data as any[]) };
   }
 
   override async create(data: Partial<any>, context: ServiceContext): Promise<any> {
@@ -1153,15 +1168,7 @@ export class TagService extends BaseService {
         'tm.created_at'
       ) as Array<Record<string, any> & { tagged_id: string; tagged_type: string }>;
 
-      const principal = this.taskTagPrincipal(trx, context);
-      const taskRows = tags.filter(tag => tag.tagged_type === 'project_task');
-      const decisions = principal
-        ? await decideProjectTaskTagReads(trx, principal, taskRows.map(tag => tag.tagged_id))
-        : null;
-      const projected = tags.map(tag => {
-        const decision = tag.tagged_type === 'project_task' ? decisions?.get(tag.tagged_id.toLowerCase()) : undefined;
-        return decision ? projectTaskRelationRows([tag], decision.redactedFields, 'tag_mappings')[0] : tag;
-      });
+      const projected = await this.projectTaskTagRowFields(trx, context, tags);
 
       // Calculate relevance and sort
       const tagsWithRelevance = projected.map(tag => ({

@@ -3640,6 +3640,45 @@ describe('project authorization acceptance against persisted records', () => {
       });
     });
 
+    const listedTexts = async (f: TagFixture) =>
+      texts(await tags.getAllTags()).filter(text => text.endsWith(f.suffix));
+
+    it.each(restrictions)('%s: the all-tags list omits task mappings the caller may not see', async restriction => {
+      const f = await tagFixture(`all ${restriction}`, restriction);
+      const expected = restriction === 'hidden' ? [f.ticket.text]
+        : restriction === 'read-only' ? [f.closed.text, f.open.text, f.ticket.text]
+          : [f.open.text, f.ticket.text];
+      expect(await listedTexts(f)).toEqual(expected.sort());
+    });
+
+    it('the all-tags list gives an unrestricted caller everything (control)', async () => {
+      const f = await tagFixture('all unrestricted');
+      expect(await listedTexts(f)).toEqual([f.closed.text, f.open.text, f.ticket.text].sort());
+    });
+
+    it('the all-tags list propagates a rule lookup fault', async () => {
+      const f = await tagFixture('all fault');
+      setResponseMask(f.userId, () => { throw new Error('lookup unavailable'); });
+      await expect(tags.getAllTags()).rejects.toThrow('lookup unavailable');
+    });
+
+    it.each(['list', 'search'] as const)('REST %s removes a hidden tag field from task rows only', async route => {
+      const f = await tagFixture(`field ${route}`);
+      await assignProjectRule(f.userId, ['tag_mappings.created_by'], [f.clientId, f.foreignClientId], 'read');
+      const response = route === 'list'
+        ? await f.tagController.list()(api(f, '?limit=100'))
+        : await f.tagController.search()(api(f, `/search?search_term=${f.suffix}&limit=100`));
+      const body = await response.json();
+      expect(response.status, JSON.stringify(body)).toBe(200);
+      const row = (mappingId: string) => body.data.find((item: Record<string, unknown>) =>
+        (item.mapping_id ?? item.tag_id) === mappingId);
+      for (const tag of [f.open, f.closed]) {
+        expect(row(tag.mappingId)).toMatchObject({ tagged_type: 'project_task' });
+        expect(row(tag.mappingId)).not.toHaveProperty('created_by');
+      }
+      expect(row(f.ticket.mappingId)).toHaveProperty('created_by', f.userId);
+    });
+
     it.each(['app', 'REST'] as const)('a %s write waiting on the project lock is refused when the task moves out of scope', async surface => {
       const f = await tagFixture(`lock ${surface}`);
       await assignProjectRule(f.userId, [], [f.clientId]);

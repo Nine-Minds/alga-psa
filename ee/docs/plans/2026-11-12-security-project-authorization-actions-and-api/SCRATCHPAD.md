@@ -816,7 +816,7 @@ Started at `d95b9e708c`. Before this, the tag actions and `/api/v1/tags` checked
 | `GET /tags/entity/{type}/{id}` | fixed: 404; hidden is 200 with an empty list |
 | `POST`, `PUT /tags/entity/{type}/{id}` | fixed: decides on the body's entity, which is what is written; 404 / 403 |
 | `DELETE /tags/entity/{type}/{id}` | fixed: decides on each stored mapping and the claimed task; 404 / 403 |
-| `GET /tags` | fixed: only visible rows are listed and counted |
+| `GET /tags` | fixed: only visible rows are listed and counted, and hidden tag fields are removed |
 | `GET /tags/search` | fixed: same, and hidden tag fields are removed |
 | `POST /tags` | guarded (404 / 403). The route cannot write for anyone: it inserts `tag_text` into `tag_mappings` and answers 500 (not fixed) |
 | `GET /tags/{id}` | fixed: 404; hidden is 403 |
@@ -838,7 +838,8 @@ The four task tag functions are registered in `AUTHORIZATION_ENTRY_POINTS` (the 
 
 #### Verification
 
-- Mutation suite 569 (459 before). With the tag writers, `bulkAddTagsToTasks` and REST sources reverted, 85 of the 110 new cases fail; the other 25 are permitted callers and controls.
+- Mutation suite 576 (459 before). With the tag writers, `bulkAddTagsToTasks` and REST sources reverted, 85 of the first 110 new cases fail; the other 25 are permitted callers and controls.
+- Follow-up for `getAllTags` and REST list field projection: 7 more cases. With `tagActions.ts` and `TagService.ts` reverted to 9be860b59d, 4 fail (hidden and unreadable all-tags list, its lookup fault, REST list); the read-only and unrestricted all-tags cases and REST search are controls.
 - Co-managed seat tags, seat bulk handoff and staging DB suites 35; twelve tag, records-import and tag-scope integration files 132.
 - Package suites: authorization 598, projects 1,291, tags 75, clients 1,242. `test:nx` 19.
 - Typecheck: authorization, tags, projects, server. Build: authorization, tags, projects.
@@ -847,7 +848,7 @@ The four task tag functions are registered in `AUTHORIZATION_ENTRY_POINTS` (the 
 #### Found while checking, not fixed
 
 - **Tags on projects (`tagged_type: 'project'`) have the same gap.** A probe with a read-only and with an unreadable project: `findTagsByEntityId` returned the tags, `createTag` and `deleteTag` succeeded, and REST entity `GET` answered 200 and `POST` 201.
-- `getAllTags` returns every mapping with its `tagged_id`, including those of tasks the caller cannot open (confirmed by the same probe). `findAllTagsByType` returns their tag texts.
+- `findAllTagsByType` returns definitions without task IDs, so it still offers the tag texts used only on tasks the caller cannot open.
 - Not inspected for behaviour, but none go through this check: tag analytics and cloud, My Activities tag filters, workflow-runtime tagging (`shared/services/tags/applyTagChanges.ts`) and the inbound webhook tag action.
 
 #### Open gaps
