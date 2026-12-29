@@ -6,6 +6,7 @@ import { tenantDb, withTransaction } from '@alga-psa/db';
 import { Knex } from 'knex';
 import { createTenantKnex } from '@alga-psa/db';
 import Invoice from '@alga-psa/billing/models/invoice'; // Assuming Invoice model has template methods
+import { resolveClientInvoiceTemplate } from '../lib/resolveClientInvoiceTemplate';
 import {
     IInvoiceTemplate,
     ICustomField,
@@ -165,6 +166,25 @@ export const getInvoiceTemplates = withAuth(async (
         // No parsing needed; runtime rendering consumes templateAst.
         return templates;
     });
+});
+
+/**
+ * The template that would render this client's invoices; `null` client id (a
+ * hypothetical client) resolves to the tenant default. Takes an arbitrary client
+ * id, so client-portal users are refused outright.
+ */
+export const getClientInvoiceTemplate = withAuth(async (
+    user,
+    { tenant },
+    clientId: string | null
+): Promise<IInvoiceTemplate | null | ActionPermissionError> => {
+    if (isClientUserType(user.user_type) || !await hasPermission(user, 'billing', 'read')) {
+        return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
+    }
+
+    const { knex } = await createTenantKnex();
+    const { templateId, templates } = await resolveClientInvoiceTemplate(knex, tenant, clientId);
+    return templates.find((template) => template.template_id === templateId) ?? null;
 });
 
 type SetDefaultTemplatePayload =
