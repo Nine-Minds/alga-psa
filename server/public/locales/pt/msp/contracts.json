@@ -1831,7 +1831,7 @@
       "noticePeriodPlaceholder": "por exemplo, 30",
       "termLabel": "Prazo de renovação (meses)",
       "termPlaceholder": "por exemplo, 12",
-      "useTenantDefaultsDescription": "Aplicar configurações de renovação no nível da organização, a menos que sejam explicitamente substituídas.",
+      "useTenantDefaultsDescription": "Os padrões do locatário se aplicam enquanto esta opção estiver ativada. Alterar o modo de renovação ou o período de aviso a desativa para este contrato.",
       "useTenantDefaultsLabel": "Usar padrões de renovação de locatário"
     },
     "summary": {
