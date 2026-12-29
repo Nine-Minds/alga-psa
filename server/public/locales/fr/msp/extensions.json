@@ -294,6 +294,9 @@
     "dialogStatus": "Statut :"
   },
   "installer": {
+    "signatureLabel": "Signature Ed25519 détachée (base64)",
+    "signatureVerified": "Signature du paquet vérifiée",
+    "signatureUnverified": "Signature du paquet non vérifiée",
     "title": "Installer une extension",
     "description": "Choisissez un package signé et installez-le.",
     "bundleLabel": "Package d'extension (.tar.zst)",
@@ -393,13 +396,11 @@
   },
   "debug": {
     "scopeToOneInstall": "Limiter à une installation",
-    "overrideTenantContext": "Remplacer le contexte tenant",
     "matchRequestId": "Faire correspondre x-request-id / context.request_id",
     "title": "Console de débogage des extensions",
-    "description": "Sortie stdout/stderr en direct et journaux structurés diffusés par l’exécuteur pour cette extension. Utilisez les filtres ci-dessous pour cibler un locataire, une installation ou un flux de requête précis.",
+    "description": "Sortie stdout/stderr en direct et journaux structurés diffusés par l’exécuteur pour cette extension. Utilisez les filtres ci-dessous pour cibler une installation ou un flux de requête précis.",
     "extensionId": "ID de l'extension",
     "installIdLabel": "ID d’installation (facultatif, filtre côté client)",
-    "tenantIdLabel": "ID du locataire (facultatif, remplacement par l’administrateur)",
     "requestIdLabel": "ID de requête (facultatif, filtre côté client)",
     "stop": "Arrêter",
     "clear": "Effacer",

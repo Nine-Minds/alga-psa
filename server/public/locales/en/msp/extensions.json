@@ -294,6 +294,9 @@
     "dialogStatus": "Status:"
   },
   "installer": {
+    "signatureLabel": "Detached Ed25519 signature (base64)",
+    "signatureVerified": "Bundle signature verified",
+    "signatureUnverified": "Bundle signature unverified",
     "title": "Install extension",
     "description": "Choose a signed bundle and install it.",
     "bundleLabel": "Extension bundle (.tar.zst)",
@@ -393,13 +396,11 @@
   },
   "debug": {
     "scopeToOneInstall": "Scope to one install",
-    "overrideTenantContext": "Override tenant context",
     "matchRequestId": "Match x-request-id / context.request_id",
     "title": "Extension debug console",
-    "description": "Live stdout/stderr and structured logs streamed from the runner for this extension. Use filters below to scope by tenant, install, or a specific request flow.",
+    "description": "Live stdout/stderr and structured logs streamed from the runner for this extension. Use filters below to scope by install or a specific request flow.",
     "extensionId": "Extension ID",
     "installIdLabel": "Install ID (optional, client-side filter)",
-    "tenantIdLabel": "Tenant ID (optional, admin override)",
     "requestIdLabel": "Request ID (optional, client-side filter)",
     "stop": "Stop",
     "clear": "Clear",

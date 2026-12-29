@@ -294,6 +294,9 @@
     "dialogStatus": "Status:"
   },
   "installer": {
+    "signatureLabel": "Separate Ed25519-Signatur (Base64)",
+    "signatureVerified": "Bundle-Signatur verifiziert",
+    "signatureUnverified": "Bundle-Signatur nicht verifiziert",
     "title": "Erweiterung installieren",
     "description": "Wählen Sie ein signiertes Bundle aus und installieren Sie es.",
     "bundleLabel": "Erweiterungs-Bundle (.tar.zst)",
@@ -393,13 +396,11 @@
   },
   "debug": {
     "scopeToOneInstall": "Auf eine Installation einschränken",
-    "overrideTenantContext": "Mandantenkontext überschreiben",
     "matchRequestId": "x-request-id / context.request_id abgleichen",
     "title": "Debug-Konsole für Erweiterungen",
-    "description": "Live-Ausgabe von stdout/stderr und strukturierte Protokolle, die vom Runner für diese Erweiterung gestreamt werden. Verwenden Sie die folgenden Filter, um nach Mandant, Installation oder einem bestimmten Anfrageablauf einzugrenzen.",
+    "description": "Live-Ausgabe von stdout/stderr und strukturierte Protokolle, die vom Runner für diese Erweiterung gestreamt werden. Verwenden Sie die folgenden Filter, um nach Installation oder einem bestimmten Anfrageablauf einzugrenzen.",
     "extensionId": "Erweiterungs-ID",
     "installIdLabel": "Installations-ID (optional, clientseitiger Filter)",
-    "tenantIdLabel": "Mandanten-ID (optional, Administratorüberschreibung)",
     "requestIdLabel": "Anfrage-ID (optional, clientseitiger Filter)",
     "stop": "Beenden",
     "clear": "Leeren",

@@ -294,6 +294,9 @@
     "dialogStatus": "Status:"
   },
   "installer": {
+    "signatureLabel": "Losse Ed25519-handtekening (base64)",
+    "signatureVerified": "Handtekening van bundel geverifieerd",
+    "signatureUnverified": "Handtekening van bundel niet geverifieerd",
     "title": "Extensie installeren",
     "description": "Kies een ondertekende bundel en installeer deze.",
     "bundleLabel": "Extensiebundel (.tar.zst)",
@@ -393,13 +396,11 @@
   },
   "debug": {
     "scopeToOneInstall": "Beperken tot één installatie",
-    "overrideTenantContext": "Tenantcontext overschrijven",
     "matchRequestId": "x-request-id / context.request_id matchen",
     "title": "Foutopsporingsconsole voor extensies",
-    "description": "Live stdout/stderr en gestructureerde logboeken die de runner voor deze extensie streamt. Gebruik de onderstaande filters om te beperken tot een tenant, installatie of specifieke aanvraagstroom.",
+    "description": "Live stdout/stderr en gestructureerde logboeken die de runner voor deze extensie streamt. Gebruik de onderstaande filters om te beperken tot een installatie of specifieke aanvraagstroom.",
     "extensionId": "Extensie-ID",
     "installIdLabel": "Installatie-ID (optioneel, filter aan clientzijde)",
-    "tenantIdLabel": "Tenant-ID (optioneel, overschrijving door beheerder)",
     "requestIdLabel": "Aanvraag-ID (optioneel, filter aan clientzijde)",
     "stop": "Stoppen",
     "clear": "Wissen",

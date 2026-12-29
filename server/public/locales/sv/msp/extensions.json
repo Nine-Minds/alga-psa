@@ -294,6 +294,9 @@
     "dialogStatus": "Status:"
   },
   "installer": {
+    "signatureLabel": "Fristående Ed25519-signatur (base64)",
+    "signatureVerified": "Paketets signatur har verifierats",
+    "signatureUnverified": "Paketets signatur har inte verifierats",
     "title": "Installera tillägg",
     "description": "Välj ett signerat paket och installera det.",
     "bundleLabel": "Tilläggspaket (.tar.zst)",
@@ -393,13 +396,11 @@
   },
   "debug": {
     "scopeToOneInstall": "Begränsa till en installation",
-    "overrideTenantContext": "Åsidosätt organisationskontext",
     "matchRequestId": "Matcha x-request-id / context.request_id",
     "title": "Felsökningskonsol för tillägg",
-    "description": "Direktsänd stdout/stderr och strukturerade loggar som strömmas från körmiljön för det här tillägget. Använd filtren nedan för att avgränsa till en organisation, en installation eller ett visst anropsflöde.",
+    "description": "Direktsänd stdout/stderr och strukturerade loggar som strömmas från körmiljön för det här tillägget. Använd filtren nedan för att avgränsa till en installation eller ett visst anropsflöde.",
     "extensionId": "Tilläggs-ID",
     "installIdLabel": "Installations-ID (valfritt, filter på klientsidan)",
-    "tenantIdLabel": "Organisations-ID (valfritt, åsidosättning av administratör)",
     "requestIdLabel": "Anrops-ID (valfritt, filter på klientsidan)",
     "stop": "Stoppa",
     "clear": "Rensa",

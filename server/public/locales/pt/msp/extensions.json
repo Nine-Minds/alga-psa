@@ -294,6 +294,9 @@
     "dialogStatus": "Status:"
   },
   "installer": {
+    "signatureLabel": "Assinatura Ed25519 separada (base64)",
+    "signatureVerified": "Assinatura do pacote verificada",
+    "signatureUnverified": "Assinatura do pacote não verificada",
     "title": "Instalar extensão",
     "description": "Escolha um pacote assinado e instale-o.",
     "bundleLabel": "Pacote de extensão (.tar.zst)",
@@ -393,13 +396,11 @@
   },
   "debug": {
     "scopeToOneInstall": "Escopo para uma instalação",
-    "overrideTenantContext": "Substituir o contexto do locatário",
     "matchRequestId": "Corresponder x-request-id / context.request_id",
     "title": "Console de depuração de extensões",
-    "description": "Saída stdout/stderr ao vivo e logs estruturados transmitidos pelo executor desta extensão. Use os filtros abaixo para restringir por tenant, instalação ou um fluxo de solicitação específico.",
+    "description": "Saída stdout/stderr ao vivo e logs estruturados transmitidos pelo executor desta extensão. Use os filtros abaixo para restringir por instalação ou um fluxo de solicitação específico.",
     "extensionId": "ID da extensão",
     "installIdLabel": "ID da instalação (opcional, filtro no lado do cliente)",
-    "tenantIdLabel": "ID do tenant (opcional, substituição do administrador)",
     "requestIdLabel": "ID da solicitação (opcional, filtro no lado do cliente)",
     "stop": "Interromper",
     "clear": "Limpar",
