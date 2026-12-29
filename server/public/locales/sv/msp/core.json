@@ -1,6 +1,7 @@
 {
   "nav": {
     "home": "Hem",
+    "dashboard": "Översikt",
     "userActivities": "Användaraktiviteter",
     "tickets": "Ärenden",
     "serviceRequests": "Tjänsteförfrågningar",

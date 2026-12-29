@@ -454,6 +454,7 @@ export const TENANT_TABLE_FOREIGN_KEYS: readonly TenantTableForeignKey[] = [
   { child: 'credit_tracking', parent: 'clients', column: 'client_id', deleteRule: 'CASCADE', name: 'credit_tracking_client_id_foreign' },
   { child: 'credit_tracking', parent: 'transactions', column: 'transaction_id', deleteRule: 'NO ACTION', name: 'credit_tracking_tenant_transaction_id_foreign' },
   { child: 'custom_task_types', parent: 'tenants', column: '', deleteRule: 'NO ACTION', name: 'custom_task_types_tenant_foreign' },
+  { child: 'dashboard_views', parent: 'users', column: 'owner_id', deleteRule: 'CASCADE', name: 'dashboard_views_owner_fk' },
   { child: 'date_trigger_emissions', parent: 'tenants', column: '', deleteRule: 'NO ACTION', name: 'date_trigger_emissions_tenant_fkey' },
   { child: 'default_billing_settings', parent: 'tenants', column: '', deleteRule: 'NO ACTION', name: 'default_billing_settings_tenant_foreign' },
   { child: 'discounts', parent: 'tenants', column: '', deleteRule: 'CASCADE', name: 'discounts_tenant_foreign' },

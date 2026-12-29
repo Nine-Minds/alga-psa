@@ -1,6 +1,7 @@
 {
   "nav": {
     "home": "Tuis",
+    "dashboard": "Kontrolepaneel",
     "userActivities": "Gebruikersaktiwiteite",
     "tickets": "Ondersteuningskaartjies",
     "serviceRequests": "Diensversoeke",

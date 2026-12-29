@@ -1,6 +1,7 @@
 {
   "nav": {
     "home": "Strona główna",
+    "dashboard": "Panel",
     "userActivities": "Aktywności użytkowników",
     "tickets": "Zgłoszenia",
     "serviceRequests": "Zgłoszenia usług",

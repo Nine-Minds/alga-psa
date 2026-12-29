@@ -40,6 +40,11 @@ export { PRODUCT_CAPABILITIES } from '@alga-psa/types';
 
 export const MSP_ROUTE_RULES: readonly RouteRule[] = [
   {
+    group: 'msp_operations',
+    staticPrefixes: ['/msp/operations'],
+    behaviorByProduct: { psa: 'allowed', algadesk: 'not_found', co_managed: 'not_found' },
+  },
+  {
     group: 'msp_dashboard',
     staticPrefixes: ['/msp/dashboard'],
     behaviorByProduct: { psa: 'allowed', algadesk: 'allowed', co_managed: 'allowed' },

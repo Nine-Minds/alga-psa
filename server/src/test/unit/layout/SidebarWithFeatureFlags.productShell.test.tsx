@@ -143,6 +143,7 @@ describe('SidebarWithFeatureFlags product shell composition', () => {
 
     const names = latestProps.menuSections.flatMap((section) => section.items.map((item) => item.name));
     expect(names).toContain('Home');
+    expect(names).not.toContain('Dashboard');
     expect(names).toContain('Tickets');
     expect(names).toContain('Clients');
     expect(names).toContain('Contacts');
@@ -167,6 +168,7 @@ describe('SidebarWithFeatureFlags product shell composition', () => {
     };
 
     const names = latestProps.menuSections.flatMap((section) => section.items.map((item) => item.name));
+    expect(names.slice(0, 2)).toEqual(['Home', 'Dashboard']);
     expect(names).toContain('Billing');
     expect(names).toContain('Projects');
     expect(names).toContain('Assets');

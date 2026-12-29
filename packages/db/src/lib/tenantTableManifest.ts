@@ -666,6 +666,7 @@ export const TENANT_TABLE_MANIFEST: readonly TenantTableEntry[] = [
   { table: 'user_activity_groups', deletion: 'ordered' },
   { table: 'user_notification_preferences', deletion: 'ordered' },
   { table: 'user_internal_notification_preferences', deletion: 'ordered' },
+  { table: 'dashboard_views', deletion: 'ordered', citus: 'distributed' },
   { table: 'user_preferences', deletion: 'ordered' },
   { table: 'user_client_portfolios', deletion: 'ordered', clientKeyed: { by: 'column', column: 'client_id' } },
   { table: 'managed_role_reconciliation_findings', deletion: 'ordered' },

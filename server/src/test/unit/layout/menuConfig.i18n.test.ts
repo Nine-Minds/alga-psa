@@ -41,6 +41,7 @@ describe('menuConfig i18n metadata', () => {
   it('T003: all top-level main navigation items have the expected nav.* translation keys', () => {
     const expectedKeys = [
       'nav.home',
+      'nav.dashboard',
       'nav.userActivities',
       'nav.tickets',
       'nav.serviceRequests',

@@ -35,6 +35,7 @@ import {
   KeyRound,
   FileKey,
   Layers3,
+  LayoutDashboard,
   LayoutTemplate,
   MessageSquareText,
   ListTodo,
@@ -119,6 +120,12 @@ export const navigationSections: NavigationSection[] = [
         translationKey: 'nav.home',
         icon: Home,
         href: '/msp/dashboard'
+      },
+      {
+        name: 'Dashboard',
+        translationKey: 'nav.dashboard',
+        icon: LayoutDashboard,
+        href: '/msp/operations'
       },
       {
         name: 'User activities',
