@@ -13,7 +13,7 @@ const ENV_KEYS = ['RUNNER_BACKEND', 'RUNNER_BASE_URL', 'RUNNER_SERVICE_TOKEN', '
 function stubRunnerEnv(): void {
   process.env.RUNNER_BACKEND = 'knative';
   process.env.RUNNER_BASE_URL = 'http://runner.test';
-  delete process.env.RUNNER_SERVICE_TOKEN;
+  process.env.RUNNER_SERVICE_TOKEN = 'fixture-token';
   delete process.env.RUNNER_PUBLIC_BASE;
 }
 
@@ -61,6 +61,19 @@ describe('extension runner backend log hygiene', () => {
 
     logSpy.mockRestore();
     errorSpy.mockRestore();
+  });
+
+  it('refuses to execute without a runner credential and sends nothing', async () => {
+    const fetchSpy = vi.fn();
+    vi.stubGlobal('fetch', fetchSpy);
+    stubRunnerEnv();
+    delete process.env.RUNNER_SERVICE_TOKEN;
+
+    const { getRunnerBackend } = await import('../runner-backend');
+
+    await expect(getRunnerBackend().execute({} as any, { requestId: 'req-3', timeoutMs: 1000 }))
+      .rejects.toMatchObject({ name: 'RunnerConfigError' });
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 
   it('does not embed the invalid-JSON body in the parse error message', async () => {
