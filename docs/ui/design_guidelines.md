@@ -582,7 +582,12 @@ the user types. Neither uses `type="number"`, which cannot hold "1,5" or a half-
 **A number field can always be emptied.** While the user types, nothing is put back,
 rounded or rewritten. The text is tidied when the field is left (Enter counts as leaving):
 "01.50" becomes "1.5", a number outside the bounds becomes the nearest bound, and a
-whole-number field cuts a fraction ("1.5" becomes 1, never 15).
+whole-number field cuts a fraction ("1.5" becomes 1, never 15). A whole-number field never
+ends up with decimals, whether the number is typed, pasted or stepped with the arrow keys.
+
+**Scrolling never changes a number**, whether the field is focused or not: the page scrolls
+as it does anywhere else. The controls see to it. Do not add a wheel handler, a blur on
+wheel, or CSS that hides browser arrows to a screen.
 
 **An empty field has one of three outcomes.** Choose one per field. Never save a 0 that
 the user did not type and cannot see.
@@ -605,6 +610,15 @@ saves 0, and a stored 0 shows as an empty field.
 | Percent | `NumericInput` | Up to 2, not padded |
 | Money | `CurrencyInput` with `currencyCode` | The currency's own, padded: 1.50 |
 
+**Decimals follow what is stored.** If the column keeps more decimals than the table says,
+the field accepts as many, so a stored number is never shown rounded: `maxDecimals={4}` on a
+tax rate, `{3}` on a multiplier. If it keeps none, use `maxDecimals={0}`. A field whose
+number has no fixed scale, such as a workflow input, takes `maxDecimals={20}`.
+
+**Converting units is the screen's job.** The controls hold the number the user reads: hours,
+or 12.50 in the currency's major unit. A screen that stores minutes or cents converts in its
+own `value` and `onChange`, and keeps doing it the way its save path expects.
+
 - **Decimal sign.** The field shows the one of the user's language and reads both: "1,5"
   typed in English is 1.5. Only a separator that groups thousands is skipped, so "1,500" in
   English and "1.500" in German are 1500. `CurrencyInput` reads the language's own sign only.
@@ -614,6 +628,8 @@ saves 0, and a stored 0 shows as an empty field.
 - **Placeholder.** A field without a value shows a grey 0, which the control draws itself.
   Pass words only when empty does not mean zero: "No limit", "No start date".
 - **Bounds and step** go to the control as `min`, `max` and `step`, not into `onChange`.
+  In billing, give the control a limit only where saving already refuses a number outside it:
+  otherwise the field would change an amount that is valid today.
   With `min` at 0 or above, the field does not take a minus sign.
 - **No arrows in the field.** The up and down arrow keys of the keyboard change the number by
   `step` (1 unless set). `CurrencyInput` has no step. Separate − and + buttons beside a

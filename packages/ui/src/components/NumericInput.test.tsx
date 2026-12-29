@@ -223,6 +223,55 @@ describe('NumericInput', () => {
     expect(held()).toBe('0');
   });
 
+  it.each([['.'], [',']])('never leaves a fraction in a whole-number field through the arrow keys (%s)', (sign) => {
+    render(<Harness min={0} maxDecimals={0} step={0.5} />);
+    type(`1${sign}5`);
+    fireEvent.keyDown(field(), { key: 'ArrowUp' });
+    expect(field().value).toMatch(/^\d+$/);
+    expect(Number.isInteger(Number(held()))).toBe(true);
+  });
+
+  it.each([
+    [{ initial: 5, maxDecimals: 0 }, '5'],
+    [{ initial: 1.25, step: 0.01 }, '1.25'],
+  ])('ignores the mouse wheel, focused or not', (props, shown) => {
+    const onValue = vi.fn();
+    render(<Harness {...props} onValue={onValue} />);
+    // Not prevented: the page scrolls as usual.
+    expect(fireEvent.wheel(field(), { deltaY: -100 })).toBe(true);
+    field().focus();
+    expect(fireEvent.wheel(field(), { deltaY: 100 })).toBe(true);
+    expect(document.activeElement).toBe(field());
+    expect(field().type).toBe('text');
+    expect(field().value).toBe(shown);
+    expect(onValue).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['en', 3, '0.001', 0.001],
+    ['en', 4, '8.875', 8.875],
+    ['en', 6, '0.000001', 0.000001],
+    ['en', 6, '123456.789012', 123456.789012],
+    ['en', 20, '0.001', 0.001],
+    ['en', 20, '8.875', 8.875],
+    ['en', 20, '0.000001', 0.000001],
+    ['en', 20, '123456.789012', 123456.789012],
+    ['de', 3, '0,001', 0.001],
+    ['de', 4, '8,875', 8.875],
+    ['de', 6, '0,000001', 0.000001],
+    ['de', 6, '123456,789012', 123456.789012],
+    ['de', 20, '0,001', 0.001],
+    ['de', 20, '123456,789012', 123456.789012],
+  ])('keeps every stored decimal (%s, %i decimals, %s)', (locale, maxDecimals, text, number) => {
+    mockLocale = locale;
+    render(<Harness maxDecimals={maxDecimals} />);
+    typeKeys(text);
+    expect(field().value).toBe(text);
+    leave();
+    expect(field().value).toBe(text);
+    expect(held()).toBe(String(number));
+  });
+
   it('steps with the arrow keys', () => {
     render(<Harness min={0} max={1.5} step={0.5} />);
     fireEvent.keyDown(field(), { key: 'ArrowDown' });

@@ -244,6 +244,52 @@ describe('CurrencyInput with a controlled parent', () => {
     expect(input.value).toBe('5');
   });
 
+  it('applies the upper bound when left or on Enter, not while typing', () => {
+    const onChange = vi.fn();
+    render(<CurrencyInput id="c" value={null} max={100} onChange={onChange} />);
+    const input = screen.getByRole('textbox') as HTMLInputElement;
+    expect(input.value).toBe('');
+
+    fireEvent.change(input, { target: { value: '150' } });
+    expect(onChange).toHaveBeenLastCalledWith(150);
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(onChange).toHaveBeenLastCalledWith(100);
+    expect(input.value).toBe('100.00');
+
+    fireEvent.change(input, { target: { value: '101' } });
+    fireEvent.blur(input);
+    expect(input.value).toBe('100.00');
+  });
+
+  it('passes the other input props on and calls the caller’s handlers', () => {
+    const onBlur = vi.fn();
+    const onKeyDown = vi.fn();
+    const ref = React.createRef<HTMLInputElement>();
+    render(<CurrencyInput aria-label="Rate" name="rate" error="Enter a rate" ref={ref} onBlur={onBlur} onKeyDown={onKeyDown} />);
+    const input = screen.getByRole('textbox', { name: 'Rate' }) as HTMLInputElement;
+    expect(ref.current).toBe(input);
+    expect(input.name).toBe('rate');
+    expect(screen.getByText('Enter a rate')).toBeTruthy();
+    fireEvent.keyDown(input, { key: 'Escape' });
+    fireEvent.blur(input);
+    expect(onKeyDown).toHaveBeenCalledTimes(1);
+    expect(onBlur).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignores the mouse wheel, focused or not', () => {
+    const onValueChange = vi.fn();
+    render(<ControlledHarness initialValue={10} onValueChange={onValueChange} />);
+    const input = screen.getByRole('textbox') as HTMLInputElement;
+    // Not prevented: the page scrolls as usual.
+    expect(fireEvent.wheel(input, { deltaY: -100 })).toBe(true);
+    input.focus();
+    expect(fireEvent.wheel(input, { deltaY: 100 })).toBe(true);
+    expect(document.activeElement).toBe(input);
+    expect(input.type).toBe('text');
+    expect(input.value).toBe('10.00');
+    expect(onValueChange).not.toHaveBeenCalled();
+  });
+
   it('still picks up external value changes (form reset)', () => {
     render(<ControlledHarness initialValue={10} externalValue={99.5} />);
     const input = screen.getByRole('textbox') as HTMLInputElement;

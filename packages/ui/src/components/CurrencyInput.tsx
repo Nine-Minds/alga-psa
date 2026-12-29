@@ -8,20 +8,15 @@ import { currencyFractionDigits } from '@alga-psa/core/formatters';
 import { useCurrencyFormat } from '../lib/currency/useCurrencyFormat';
 import { useNumberText } from '../lib/useNumberText';
 
-interface CurrencyInputProps {
-  id?: string;
-  label?: string;
-  value?: number;
+type CurrencyInputProps = Omit<React.ComponentProps<typeof Input>, 'value' | 'onChange' | 'type' | 'min' | 'max' | 'step' | 'leadingAdornment'> & {
+  value?: number | null;
+  /** `undefined` while the field is empty. */
   onChange?: (value: number | undefined) => void;
   currencyCode?: string;
   /** Applied when the field is left; from 0 up, a minus sign is not accepted. */
   min?: number;
-  disabled?: boolean;
-  required?: boolean;
-  placeholder?: string;
-  className?: string;
-  containerClassName?: string;
-}
+  max?: number;
+};
 
 export function getNumberSeparators(locale: string): { group: string; decimal: string } {
   const parts = new Intl.NumberFormat(locale).formatToParts(12345.6);
@@ -58,18 +53,20 @@ export function parseCurrencyValue(raw: string, locale: string): number {
   return parseFloat(normalized);
 }
 
+/**
+ * The shared money field. Rules: docs/ui/design_guidelines.md#number-fields.
+ */
 export function CurrencyInput({
-  id,
-  label,
   value,
   onChange,
   currencyCode = 'USD',
   min,
-  disabled = false,
-  required,
+  max,
   placeholder,
   className = '',
-  containerClassName,
+  onBlur,
+  onKeyDown,
+  ...props
 }: CurrencyInputProps) {
   const i18n = useOptionalI18n();
   const locale = i18n?.locale ?? LOCALE_CONFIG.defaultLocale;
@@ -81,21 +78,27 @@ export function CurrencyInput({
     format: (amount) => formatCurrencyValue(amount, locale, currencyCode),
     sanitize: min !== undefined && min >= 0 ? (raw) => raw.replace(/-/g, '') : undefined,
     min,
+    max,
   });
 
   return (
     <Input
-      id={id}
-      label={label}
+      {...props}
       type="text"
+      inputMode="decimal"
+      className={className}
+      placeholder={placeholder ?? formatCurrencyValue(0, locale, currencyCode)}
       value={text}
       onChange={(event) => edit(event.target.value)}
-      onBlur={commit}
-      placeholder={placeholder ?? formatCurrencyValue(0, locale, currencyCode)}
-      disabled={disabled}
-      required={required}
-      className={className}
-      containerClassName={containerClassName}
+      onBlur={(event) => {
+        commit();
+        onBlur?.(event);
+      }}
+      onKeyDown={(event) => {
+        // Enter submits a form without leaving the field.
+        if (event.key === 'Enter') commit();
+        onKeyDown?.(event);
+      }}
       leadingAdornment={symbol(currencyCode)}
     />
   );
