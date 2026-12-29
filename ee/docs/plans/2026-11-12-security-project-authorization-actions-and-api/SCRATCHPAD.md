@@ -593,3 +593,28 @@ The first CI run after the merge failed `Check for new circular dependencies` an
 ### Still outstanding
 
 Prepare Human Review owns the table of observed outcomes for the shipped Project Delivery Team bundle and the narrower-edit fixture. Nothing in this round observed them.
+
+## CI repair and second merge of main
+
+The results above are for `4e186b425b`. CI on that commit then failed both server unit shards (8 files) and all three integration shards (4 files). All 12 pass on `main`, so the branch or the first merge caused them. The checks run for that round did not include these files.
+
+- One was a product defect on the branch: `bulkUpdateProjects` parsed its patch with a schema that accepts only a status UUID or six fixed words, so a bulk status change by status name failed. It accepts names again, as `update()` does.
+- The API-key bridge now looks up the tenant's product. Asset and inbound-webhook route fixtures stub that lookup.
+- `ProjectService` makes the record decision itself. Integration fixtures that call it as a user with no roles now grant the matching project permissions. Its only product caller is `ApiProjectController`.
+- The checklist route test stubs `updateChecklistItemWithDecisions`.
+- `createSearchableTaskCommentRelation` is listed as a project-task comment reader. `comment_threads_conversation_ticket_check` keeps those threads out of conversations.
+- Three permission-coverage pins for status actions were removed because the branch added the checks.
+
+`origin/main` then moved to `f72ce10551`, which includes project read redactions across detail responses.
+
+- `readProjectDetail` and `readProjectRecord` from main are kept, and the branch's two detail helpers are removed.
+- `updateProject` projects its response under the union of the updated, prior and candidate row redactions.
+- The post-write read decision is `decideProjectResponseProjection`. It gates nothing, and the contract test still refuses a read authorizer inside a mutation.
+
+On the merge commit `d1a4f0406a`:
+
+- Six PostgreSQL suites 362, projects 1,287, authorization 598, nine-file server shard 418.
+- The five integration files touched or covering these changes passed 58.
+- The unit files that failed in CI, plus the permission and read coverage contracts, passed 294.
+- Typecheck and build for authorization and projects, the server typecheck, `test:nx` (19) and the cycle check passed.
+- The full server unit and integration suites were left to CI.
