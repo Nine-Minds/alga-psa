@@ -330,7 +330,8 @@
     "tasksReorderFailed": "Impossibile riordinare le attività",
     "taskDuplicateLoadFailed": "Impossibile caricare i dettagli dell'attività da duplicare.",
     "taskDuplicateFailed": "Impossibile duplicare l'attività.",
-    "taskDeleteFailed": "Impossibile eliminare l'attività."
+    "taskDeleteFailed": "Impossibile eliminare l'attività.",
+    "primaryAssigneeFilter": "Solo assegnatario principale"
   },
   "taskForm": {
     "addTitle": "Aggiungi attività",

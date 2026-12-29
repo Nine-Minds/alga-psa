@@ -330,7 +330,8 @@
     "tasksReorderFailed": "Kan de volgorde van taken niet wijzigen",
     "taskDuplicateLoadFailed": "Kan de taakdetails voor het dupliceren niet laden.",
     "taskDuplicateFailed": "Kon taak niet dupliceren.",
-    "taskDeleteFailed": "Kan taak niet verwijderen."
+    "taskDeleteFailed": "Kan taak niet verwijderen.",
+    "primaryAssigneeFilter": "Alleen primaire toegewezen persoon"
   },
   "taskForm": {
     "addTitle": "Nieuwe taak toevoegen",

@@ -330,7 +330,8 @@
     "tasksReorderFailed": "Die taakvolgorde kon nie verander word nie.",
     "taskDuplicateLoadFailed": "Die taakbesonderhede vir die duplikaat kon nie gelaai word nie.",
     "taskDuplicateFailed": "Die taak kon nie gedupliseer word nie.",
-    "taskDeleteFailed": "Die taak kon nie geskrap word nie."
+    "taskDeleteFailed": "Die taak kon nie geskrap word nie.",
+    "primaryAssigneeFilter": "Slegs primêre toegewysde persoon"
   },
   "taskForm": {
     "addTitle": "Voeg nuwe taak by",

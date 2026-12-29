@@ -55,9 +55,10 @@ interface ListOptions<F extends readonly ListFilter[]> {
   id: string;
   /**
    * Left out for a list without a search field. `initial` is a text to open with that the address of
-   * the list does not hold, e.g. in a drawer that a link opened.
+   * the list does not hold, e.g. in a drawer that a link opened. `onEveryKey` is for a screen that
+   * filters loaded rows itself, e.g. in three views at once: like `rows`, it does not wait.
    */
-  search?: { placeholder: string; initial?: string } & ListSearchKeys;
+  search?: { placeholder: string; initial?: string; onEveryKey?: boolean } & ListSearchKeys;
   /**
    * Each filter once, in the order they stand in the row. A list with two views may leave a filter
    * out in one of them; the filter keeps its value until it is back.
@@ -263,7 +264,7 @@ export function useListController<const F extends readonly ListFilter[], Row ext
     setState((previous) => (previous.page === page ? previous : { ...previous, page })), [setState]);
 
   const { draft, setDraft, flush } = useDebouncedSearchField(state.search, (value) =>
-    setState((previous) => ({ ...previous, search: value, page: 1 })), rows ? 0 : undefined);
+    setState((previous) => ({ ...previous, search: value, page: 1 })), rows || search?.onEveryKey ? 0 : undefined);
 
   // ── Page address ──────────────────────────────────────────────────────────
   const pathname = useRef<string | null>(null);

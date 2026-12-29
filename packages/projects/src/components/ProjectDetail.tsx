@@ -7,8 +7,7 @@ import { IPriority, IStandardPriority } from '@alga-psa/types';
 import { ITag } from '@alga-psa/types';
 import { ITaskResource } from '@alga-psa/types';
 import { useDrawer } from "@alga-psa/ui";
-import { filterTasks, type TaskFilterCriteria } from '../lib/taskFilters';
-import { useTaskTypeLabel } from '../lib/useTaskTypeLabel';
+import { filterTasks } from '../lib/taskFilters';
 import {
   projectKanbanHiddenStatusesKey,
   getKanbanStatusIdentity,
@@ -18,12 +17,10 @@ import {
 import { getAllPriorities } from '@alga-psa/reference-data/actions';
 import { findTagsByEntityId, findTagsByEntityIds, isTagActionError } from '@alga-psa/tags/actions';
 import { useDocumentsCrossFeature } from '@alga-psa/core/context/DocumentsCrossFeatureContext';
-import { TagFilter } from '@alga-psa/ui/components';
 import { TagManager } from '@alga-psa/tags/components';
 import { useTags } from '@alga-psa/tags/context';
 import { useTagPermissions } from '@alga-psa/tags/hooks';
-import CustomSelect from '@alga-psa/ui/components/CustomSelect';
-import MultiUserAndTeamPicker from '@alga-psa/ui/components/MultiUserAndTeamPicker';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CollapseToggleButton } from '@alga-psa/ui/components/CollapseToggleButton';
 import TaskQuickAdd from './TaskQuickAdd';
@@ -31,6 +28,7 @@ import TaskEdit from './TaskEdit';
 import PhaseQuickAdd from './PhaseQuickAdd';
 import TaskListView from './TaskListView';
 import { useDependencyGuard } from './useDependencyGuard';
+import { useProjectTaskFilters } from './useProjectTaskFilters';
 import { useUrlTaskOpenGuard } from './useUrlTaskOpenGuard';
 import { addDependencyToMap, removeDependencyFromMap } from '../lib/taskDependencyMap';
 import ProjectGanttView, { DEFAULT_GANTT_SETTINGS, type GanttSettings } from './ProjectGanttView';
@@ -69,7 +67,7 @@ import ViewDensityControl from '@alga-psa/ui/components/ViewDensityControl';
 import DonutChart from './DonutChart';
 import { calculateProjectCompletion } from '@alga-psa/projects/lib/projectUtils';
 import { projectScreenOffers } from '../lib/projectSurface';
-import { HelpCircle, LayoutGrid, List, Search, Pin, X, XCircle, ClipboardList, Bug, Sparkles, TrendingUp, Flag, BookOpen, Columns3, Plus, EyeOff, Eye, Receipt, GanttChart } from 'lucide-react';
+import { HelpCircle, LayoutGrid, List, Pin, Columns3, Plus, EyeOff, Eye, Receipt, GanttChart } from 'lucide-react';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { Popover, PopoverTrigger, PopoverContent } from '@alga-psa/ui/components/Popover';
@@ -146,16 +144,6 @@ const STATUS_FALLBACK_BACKGROUNDS = ['#f3f4f6', '#e0e7ff', '#dcfce7', '#fef9c3']
 const STATUS_FALLBACK_BADGES = ['#e5e7eb', '#c7d2fe', '#bbf7d0', '#fef08a'];
 const STATUS_FALLBACK_BORDERS = ['#d1d5db', '#a5b4fc', '#86efac', '#fde047'];
 type TaskLayoutSnapshot = Map<string, { left: number; top: number }>;
-
-// Task type icons for the filter dropdown
-const taskTypeIcons: Record<string, React.ComponentType<any>> = {
-  task: ClipboardList,
-  bug: Bug,
-  feature: Sparkles,
-  improvement: TrendingUp,
-  epic: Flag,
-  story: BookOpen
-};
 
 // Auto-scroll configuration for drag operations
 const SCROLL_THRESHOLD = 100; // Pixels from edge to start scrolling
@@ -263,7 +251,6 @@ export default function ProjectDetail({
   const createHidden = writesLocked || screen.hideCreate;
   const phaseMovesHidden = writesLocked || screen.hidePhaseMoves;
   const dragHidden = screen.readOnly || screen.hideKanbanDrag;
-  const taskTypeLabel = useTaskTypeLabel();
   const { money } = useCurrencyFormat();
   // Billing surfaces are injected from the composition layer (billing package
   // implements them); null when no provider is mounted → billing UI hidden.
@@ -561,24 +548,6 @@ export default function ProjectDetail({
   const [taskToDelete, setTaskToDelete] = useState<IProjectTask | null>(null);
   const [priorities, setPriorities] = useState<(IPriority | IStandardPriority)[]>([]);
   const [taskTypes, setTaskTypes] = useState<ITaskType[]>([]);
-  const [selectedPriorityFilter, setSelectedPriorityFilter] = useState<string>('all');
-  const [selectedTaskTypeFilter, setSelectedTaskTypeFilter] = useState<string>('all');
-  const [selectedTaskTags, setSelectedTaskTags] = useState<string[]>([]);
-  const [selectedAgentFilter, setSelectedAgentFilter] = useState<string[]>([]);
-  const [selectedTeamFilter, setSelectedTeamFilter] = useState<string[]>([]);
-  const [includeUnassignedAgents, setIncludeUnassignedAgents] = useState<boolean>(false);
-  const [primaryAgentOnly, setPrimaryAgentOnly] = useState<boolean>(false);
-
-  // Reset primaryAgentOnly when agent selection changes away from exactly one agent
-  const handleAgentFilterChange = (newValues: string[]) => {
-    setSelectedAgentFilter(newValues);
-    if (newValues.length !== 1) {
-      setPrimaryAgentOnly(false);
-    }
-  };
-  const [searchQuery, setSearchQuery] = useState<string>('');
-  const [searchWholeWord, setSearchWholeWord] = useState<boolean>(false);
-  const [searchCaseSensitive, setSearchCaseSensitive] = useState<boolean>(false);
   const [taskTags, setTaskTags] = useState<Record<string, ITag[]>>({});
   const [allTaskTags, setAllTaskTags] = useState<ITag[]>([]);
   const [taskDocumentCounts, setTaskDocumentCounts] = useState<Map<string, number>>(new Map());
@@ -586,7 +555,14 @@ export default function ProjectDetail({
 
   // One criteria object drives the list, board, Gantt and every derived count
   // through the shared predicate in lib/taskFilters.
-  const taskFilterCriteria = useMemo<TaskFilterCriteria>(() => ({
+  const { list: taskFilterList, criteria: taskFilterCriteria } = useProjectTaskFilters({
+    tags: allTaskTags,
+    users,
+    teams,
+    priorities,
+    taskTypes,
+  });
+  const {
     searchQuery,
     searchWholeWord,
     searchCaseSensitive,
@@ -597,7 +573,7 @@ export default function ProjectDetail({
     teamIds: selectedTeamFilter,
     includeUnassigned: includeUnassignedAgents,
     primaryAgentOnly,
-  }), [searchQuery, searchWholeWord, searchCaseSensitive, selectedPriorityFilter, selectedTaskTypeFilter, selectedTaskTags, selectedAgentFilter, selectedTeamFilter, includeUnassignedAgents, primaryAgentOnly]);
+  } = taskFilterCriteria;
 
   const filteredTasks = useMemo(() => {
     if (!selectedPhase) return [];
@@ -3663,166 +3639,7 @@ export default function ProjectDetail({
           </div>
         </div>
 
-        {/* Search + Filters */}
-        <div className="flex items-center gap-3 flex-wrap">
-          {/* Search Input with Options */}
-          <div className="flex items-center gap-1">
-            <div className="relative">
-              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-              <input
-                id={`task-search-${idSuffix}`}
-                type="text"
-                placeholder={t('projectDetail.searchTasksPlaceholder', 'Search tasks...')}
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-8 pr-8 h-control text-sm border border-gray-300 dark:border-[rgb(var(--color-border-200))] rounded-md w-64 bg-background text-foreground focus:outline-none focus:ring-1 focus:ring-primary-500 focus:border-primary-500"
-              />
-              {searchQuery && (
-                <Button
-                  id="clear-search"
-                  variant="ghost"
-                  size="sm"
-                  className="absolute right-1 top-1/2 -translate-y-1/2 p-1 h-auto w-auto text-gray-400 hover:text-gray-600"
-                  onClick={() => setSearchQuery('')}
-                  aria-label={t('projectDetail.clearSearch', 'Clear search')}
-                >
-                  <X className="h-4 w-4" />
-                </Button>
-              )}
-            </div>
-            <Button
-              id={`search-whole-word-${idSuffix}`}
-              variant={searchWholeWord ? 'soft' : 'outline'}
-              size="xs"
-              onClick={() => setSearchWholeWord(!searchWholeWord)}
-              title={t('projectDetail.wholeWord', 'Whole word')}
-            >
-              {t('projectDetail.wholeWordShort', 'Word')}
-            </Button>
-            <Button
-              id={`search-case-sensitive-${idSuffix}`}
-              variant={searchCaseSensitive ? 'soft' : 'outline'}
-              size="xs"
-              onClick={() => setSearchCaseSensitive(!searchCaseSensitive)}
-              title={t('projectDetail.caseSensitive', 'Case sensitive')}
-            >
-              {t('common:colorPicker.textSample', 'Aa')}
-            </Button>
-          </div>
-
-          {/* Tag Filter */}
-          <TagFilter
-            tags={allTaskTags}
-            selectedTags={selectedTaskTags}
-            onToggleTag={(tag) => {
-              setSelectedTaskTags(prev =>
-                prev.includes(tag)
-                  ? prev.filter(t => t !== tag)
-                  : [...prev, tag]
-              );
-            }}
-            onClearTags={() => setSelectedTaskTags([])}
-          />
-
-          {/* Agent Filter */}
-          <div className="flex items-center gap-2">
-            <div className="[&_button]:bg-background [&_button]:dark:bg-[rgb(var(--color-card))] [&_button>span]:!text-gray-700 [&_button>span]:dark:!text-gray-300">
-              <MultiUserAndTeamPicker
-                id={`task-agent-filter-${idSuffix}`}
-                values={selectedAgentFilter}
-                onValuesChange={handleAgentFilterChange}
-                users={users}
-                teams={teams}
-                teamValues={selectedTeamFilter}
-                onTeamValuesChange={setSelectedTeamFilter}
-                getUserAvatarUrlsBatch={getUserAvatarUrlsBatchAction}
-                getTeamAvatarUrlsBatch={getTeamAvatarUrlsBatchAction}
-                filterMode={true}
-                includeUnassigned={includeUnassignedAgents}
-                onUnassignedChange={setIncludeUnassignedAgents}
-                compactDisplay={true}
-                placeholder={t('projectDetail.allAgents', 'All agents')}
-              />
-            </div>
-            {selectedAgentFilter.length === 1 && (
-              <Button
-                id={`primary-agent-only-${idSuffix}`}
-                variant={primaryAgentOnly ? 'soft' : 'outline'}
-                size="xs"
-                onClick={() => setPrimaryAgentOnly(!primaryAgentOnly)}
-                title={t('projectDetail.primaryAssigneeOnly', 'Only show tasks where selected agent is the primary assignee')}
-              >
-                {t('projectDetail.primaryShort', 'Primary')}
-              </Button>
-            )}
-          </div>
-
-          {/* Priority Filter */}
-          <CustomSelect
-            value={selectedPriorityFilter}
-            onValueChange={setSelectedPriorityFilter}
-            options={[
-              { value: 'all', label: t('taskTicketLinks.allPriorities', 'All priorities') },
-              ...priorities.map(p => ({
-                value: p.priority_id,
-                label: p.priority_name,
-                color: p.color
-              }))
-            ]}
-            className="w-40"
-            placeholder={t('projectDetail.priority', 'Priority')}
-          />
-
-          {/* Task Type Filter */}
-          <CustomSelect
-            value={selectedTaskTypeFilter}
-            onValueChange={setSelectedTaskTypeFilter}
-            options={[
-              { value: 'all', label: t('projectDetail.allTypes', 'All types') },
-              ...taskTypes.map(taskType => {
-                const Icon = taskTypeIcons[taskType.type_key] || ClipboardList;
-                return {
-                  value: taskType.type_key,
-                  label: (
-                    <div className="flex items-center gap-2">
-                      <Icon
-                        className="w-4 h-4"
-                        style={{ color: taskType.color || '#6B7280' }}
-                      />
-                      <span>{taskTypeLabel(taskType)}</span>
-                    </div>
-                  )
-                };
-              })
-            ]}
-            className="w-40"
-            placeholder={t('projectDetail.taskType', 'Task type')}
-          />
-
-          {/* Reset filters button */}
-          <Button
-            id={`clear-task-filters-${idSuffix}`}
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              setSearchQuery('');
-              setSearchWholeWord(false);
-              setSearchCaseSensitive(false);
-              setSelectedTaskTags([]);
-              setSelectedAgentFilter([]);
-              setSelectedTeamFilter([]);
-              setIncludeUnassignedAgents(false);
-              setPrimaryAgentOnly(false);
-              setSelectedPriorityFilter('all');
-              setSelectedTaskTypeFilter('all');
-            }}
-            className={`shrink-0 flex items-center gap-1 ${(searchQuery || searchWholeWord || searchCaseSensitive || selectedTaskTags.length > 0 || selectedAgentFilter.length > 0 || selectedTeamFilter.length > 0 || includeUnassignedAgents || primaryAgentOnly || selectedPriorityFilter !== 'all' || selectedTaskTypeFilter !== 'all') ? 'text-gray-500 hover:text-gray-700' : 'invisible'}`}
-            disabled={!(searchQuery || searchWholeWord || searchCaseSensitive || selectedTaskTags.length > 0 || selectedAgentFilter.length > 0 || selectedTeamFilter.length > 0 || includeUnassignedAgents || primaryAgentOnly || selectedPriorityFilter !== 'all' || selectedTaskTypeFilter !== 'all')}
-          >
-            <XCircle className="h-4 w-4" />
-            {t('common:actions.reset', 'Reset')}
-          </Button>
-        </div>
+        <ListFilterToolbar controller={taskFilterList} />
 
         {/* Kanban only: the selected phase, above its board */}
         {viewMode === 'kanban' && (

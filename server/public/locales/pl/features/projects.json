@@ -330,7 +330,8 @@
     "taskDuplicateFailed": "Nie udało się zduplikować zadania.",
     "taskDeleteFailed": "Nie udało się usunąć zadania.",
     "taskTypeFallback": "Zadanie",
-    "loadingTimeline": "Ładowanie harmonogramu..."
+    "loadingTimeline": "Ładowanie harmonogramu...",
+    "primaryAssigneeFilter": "Tylko główny przypisany"
   },
   "taskForm": {
     "addTitle": "Dodaj nowe zadanie",

@@ -330,7 +330,8 @@
     "tasksReorderFailed": "Échec du réordonnancement des tâches",
     "taskDuplicateLoadFailed": "Échec du chargement des détails de la tâche à dupliquer.",
     "taskDuplicateFailed": "Échec de la duplication de la tâche.",
-    "taskDeleteFailed": "Échec de la suppression de la tâche."
+    "taskDeleteFailed": "Échec de la suppression de la tâche.",
+    "primaryAssigneeFilter": "Assigné principal uniquement"
   },
   "taskForm": {
     "addTitle": "Ajouter une tâche",

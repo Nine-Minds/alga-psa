@@ -330,7 +330,8 @@
     "tasksReorderFailed": "Falha ao reordenar as tarefas",
     "taskDuplicateLoadFailed": "Falha ao carregar os detalhes da tarefa para duplicação.",
     "taskDuplicateFailed": "Falha ao duplicar a tarefa.",
-    "taskDeleteFailed": "Falha ao excluir a tarefa."
+    "taskDeleteFailed": "Falha ao excluir a tarefa.",
+    "primaryAssigneeFilter": "Apenas responsável principal"
   },
   "taskForm": {
     "addTitle": "Adicionar nova tarefa",

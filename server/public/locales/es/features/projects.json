@@ -330,7 +330,8 @@
     "tasksReorderFailed": "No se pudieron reordenar las tareas",
     "taskDuplicateLoadFailed": "No se pudieron cargar los detalles de la tarea para duplicarla.",
     "taskDuplicateFailed": "Error al duplicar la tarea.",
-    "taskDeleteFailed": "No se pudo eliminar la tarea."
+    "taskDeleteFailed": "No se pudo eliminar la tarea.",
+    "primaryAssigneeFilter": "Solo asignado principal"
   },
   "taskForm": {
     "addTitle": "Agregar tarea",

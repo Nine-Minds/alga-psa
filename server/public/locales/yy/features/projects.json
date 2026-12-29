@@ -330,7 +330,8 @@
     "tasksReorderFailed": "〖Ƒȧīŀḗḓ ŧȯ řḗȯřḓḗř ŧȧşķş ··········〗",
     "taskDuplicateLoadFailed": "〖Ƒȧīŀḗḓ ŧȯ ŀȯȧḓ ŧȧşķ ḓḗŧȧīŀş ƒȯř ḓŭƥŀīƈȧŧīȯƞ. ··················〗",
     "taskDuplicateFailed": "〖Ƒȧīŀḗḓ ŧȯ ḓŭƥŀīƈȧŧḗ ŧȧşķ. ··········〗",
-    "taskDeleteFailed": "〖Ƒȧīŀḗḓ ŧȯ ḓḗŀḗŧḗ ŧȧşķ. ·········〗"
+    "taskDeleteFailed": "〖Ƒȧīŀḗḓ ŧȯ ḓḗŀḗŧḗ ŧȧşķ. ·········〗",
+    "primaryAssigneeFilter": "〖Ƥřīḿȧřẏ ȧşşīɠƞḗḗ ȯƞŀẏ ·········〗"
   },
   "taskForm": {
     "addTitle": "〖Ȧḓḓ ƞḗẇ ŧȧşķ ·····〗",

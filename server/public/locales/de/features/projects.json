@@ -330,7 +330,8 @@
     "tasksReorderFailed": "Aufgaben konnten nicht neu angeordnet werden",
     "taskDuplicateLoadFailed": "Aufgabendetails für die Duplizierung konnten nicht geladen werden.",
     "taskDuplicateFailed": "Aufgabe konnte nicht dupliziert werden.",
-    "taskDeleteFailed": "Aufgabe konnte nicht gelöscht werden."
+    "taskDeleteFailed": "Aufgabe konnte nicht gelöscht werden.",
+    "primaryAssigneeFilter": "Nur Hauptverantwortliche"
   },
   "taskForm": {
     "addTitle": "Aufgabe hinzufügen",

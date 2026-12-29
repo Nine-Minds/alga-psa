@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import { CalendarRange, Check, ChevronDown } from 'lucide-react';
-import type { IContact, ITag, IUser } from '@alga-psa/types';
+import type { IContact, ITag, ITeam, IUser } from '@alga-psa/types';
 import { choiceParam, dateParam, flagParam, sameListValue, textListParam, textParam, type ListParam } from '../lib/listAddress';
 import { dateFromString, dateToString } from '../lib/dateInput';
 import { useFormatters, useTranslation } from '../lib/i18n/client';
@@ -17,6 +17,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Input } from './Input';
 import { Label } from './Label';
 import { useDebouncedSearchField } from './ListToolbar';
+import MultiUserAndTeamPicker, { type GetTeamAvatarUrlsBatch, type MultiUserAndTeamPickerUser } from './MultiUserAndTeamPicker';
 import { Popover, PopoverContent, PopoverTrigger } from './Popover';
 import { Switch } from './Switch';
 import { TagFilter } from './tags/TagFilter';
@@ -103,8 +104,8 @@ export function isListFilterActive<V>(filter: ListFilter<string, V>, value: V): 
 export function selectFilter<const K extends string, const V extends string>({ key, name, options, optionsLoadLater, missing, ...start }: {
   key: K;
   name: string;
-  /** `color` puts a dot before the label, e.g. for a priority. */
-  options: ReadonlyArray<{ value: V; label: string; color?: string }>;
+  /** `color` puts a dot before the label, e.g. for a priority; `icon` stands in its place. */
+  options: ReadonlyArray<{ value: V; label: string; color?: string; icon?: React.ReactNode }>;
   optionsLoadLater?: boolean;
   /** What to call a value without an option; undefined while the options are still to come. */
   missing?: (value: V) => string | undefined;
@@ -112,7 +113,7 @@ export function selectFilter<const K extends string, const V extends string>({ k
   const unset = start.all;
   const chosen = (value: V) => {
     const label = missing?.(value);
-    return options.find((option) => option.value === value) ?? (label === undefined ? undefined : { value, label, color: undefined });
+    return options.find((option) => option.value === value) ?? (label === undefined ? undefined : { value, label, color: undefined, icon: undefined });
   };
   return {
     ...(optionsLoadLater ? textParam as unknown as ListParam<V> : choiceParam(options.map((option) => option.value))),
@@ -126,12 +127,12 @@ export function selectFilter<const K extends string, const V extends string>({ k
       return (
         <CustomSelect
           id={id}
-          options={(option && !options.includes(option) ? [...options, option] : options).map(({ color, ...shown }) => (color ? {
+          options={(option && !options.includes(option) ? [...options, option] : options).map(({ color, icon, ...shown }) => (color || icon ? {
             ...shown,
             textValue: shown.label,
             label: (
               <span className="flex items-center gap-2">
-                <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: color }} />
+                {icon ?? <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: color }} />}
                 {shown.label}
               </span>
             ),
@@ -448,9 +449,15 @@ export function multiSelectFilter<const K extends string>({ key, name, options, 
 
 /**
  * On or off, as a switch. The one filter whose name stands beside its control. A switch that starts
- * on gives `offText`, what its chip says once it is off.
+ * on gives `offText`, what its chip says once it is off. `usable` says when the other filters give
+ * it a meaning; clear it with `adjust` when they no longer do.
  */
-export function toggleFilter<const K extends string>({ key, name, offText }: { key: K; name: string; offText?: string }): ListFilter<K, boolean> {
+export function toggleFilter<const K extends string>({ key, name, offText, usable }: {
+  key: K;
+  name: string;
+  offText?: string;
+  usable?: (values: Readonly<Record<string, unknown>>) => boolean;
+}): ListFilter<K, boolean> {
   return {
     ...flagParam,
     key,
@@ -460,10 +467,10 @@ export function toggleFilter<const K extends string>({ key, name, offText }: { k
     chipText: () => offText ?? name,
     texts: [name],
     wholeText: true,
-    render: ({ id, value, onChange }) => (
+    render: ({ id, value, onChange, values = {} }) => (
       // A filter row gives each button in it the height of a field. The track of a switch keeps its own.
       <div className="flex h-control items-center gap-2 [--ui-list-control-height:25px]">
-        <Switch id={id} checked={value} onCheckedChange={onChange} className="shrink-0" />
+        <Switch id={id} checked={value} onCheckedChange={onChange} disabled={!value && usable?.(values) === false} className="shrink-0" />
         <Label htmlFor={id} className="cursor-pointer whitespace-nowrap text-[13px]">{name}</Label>
       </div>
     ),
@@ -527,6 +534,80 @@ export function userFilter<const K extends string>({ key, name, anyone, users, u
         unassignedLabel={anyone}
       />
     ),
+  };
+}
+
+const UNASSIGNED = 'unassigned';
+const TEAM = 'team:';
+
+/** What the value of an `assigneeFilter` holds. */
+export function splitAssignees(value: readonly string[]): { userIds: string[]; teamIds: string[]; unassigned: boolean } {
+  return {
+    userIds: value.filter((one) => one !== UNASSIGNED && !one.startsWith(TEAM)),
+    teamIds: value.filter((one) => one.startsWith(TEAM)).map((one) => one.slice(TEAM.length)),
+    unassigned: value.includes(UNASSIGNED),
+  };
+}
+
+interface AssigneeFilterSource {
+  users: MultiUserAndTeamPickerUser[];
+  teams: ITeam[];
+  getUserAvatarUrlsBatch?: GetUserAvatarUrlsBatch;
+  getTeamAvatarUrlsBatch?: GetTeamAvatarUrlsBatch;
+}
+
+function AssigneeFilterControl({ id, name, value, onChange, ...source }: ListFilterControlProps<string[]> & AssigneeFilterSource) {
+  // The picker reports users, teams and "unassigned" one after the other, also when it clears all.
+  const latest = React.useRef(value);
+  latest.current = value;
+  const change = (part: Partial<ReturnType<typeof splitAssignees>>) => {
+    const next = { ...splitAssignees(latest.current), ...part };
+    latest.current = [...next.userIds, ...next.teamIds.map((teamId) => `${TEAM}${teamId}`), ...(next.unassigned ? [UNASSIGNED] : [])];
+    onChange(latest.current);
+  };
+  const { userIds, teamIds, unassigned } = splitAssignees(value);
+  return (
+    <MultiUserAndTeamPicker
+      id={id}
+      {...source}
+      values={userIds}
+      onValuesChange={(next) => change({ userIds: next })}
+      teamValues={teamIds}
+      onTeamValuesChange={(next) => change({ teamIds: next })}
+      filterMode
+      includeUnassigned={unassigned}
+      onUnassignedChange={(next) => change({ unassigned: next })}
+      compactDisplay
+      placeholder={name}
+    />
+  );
+}
+
+/** Any of several users and teams, and what nobody has. `splitAssignees` takes the value apart. */
+export function assigneeFilter<const K extends string>({ key, name, unassigned, ...source }: {
+  key: K;
+  name: string;
+  /** What the chip calls the choice of "nobody". */
+  unassigned: string;
+} & AssigneeFilterSource): ListFilter<K, string[]> {
+  return {
+    ...textListParam,
+    key,
+    name,
+    defaultValue: [],
+    valueText: (value) => {
+      const chosen = splitAssignees(value);
+      return [
+        ...chosen.userIds.map((userId) => {
+          const user = source.users.find((candidate) => candidate.user_id === userId);
+          return user ? `${user.first_name ?? ''} ${user.last_name ?? ''}`.trim() : '…';
+        }),
+        ...chosen.teamIds.map((teamId) => source.teams.find((team) => team.team_id === teamId)?.team_name ?? '…'),
+        ...(chosen.unassigned ? [unassigned] : []),
+      ].join(', ');
+    },
+    texts: [name, '00000000000000000000'],
+    render: (control) => <AssigneeFilterControl {...control} {...source} />,
   };
 }
 

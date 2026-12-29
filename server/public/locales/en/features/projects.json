@@ -330,7 +330,8 @@
     "tasksReorderFailed": "Failed to reorder tasks",
     "taskDuplicateLoadFailed": "Failed to load task details for duplication.",
     "taskDuplicateFailed": "Failed to duplicate task.",
-    "taskDeleteFailed": "Failed to delete task."
+    "taskDeleteFailed": "Failed to delete task.",
+    "primaryAssigneeFilter": "Primary assignee only"
   },
   "taskForm": {
     "addTitle": "Add new task",
