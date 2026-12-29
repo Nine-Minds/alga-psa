@@ -14,6 +14,10 @@ import { Label } from '@alga-psa/ui/components/Label';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { ListPage, ListPageActions, ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { clientFilter, dateRangeFilter, selectFilter } from '@alga-psa/ui/components/ListFilters';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
+import { dateToString } from '@alga-psa/ui/lib/dateInput';
 import { useFormatters, useTranslation, translate } from '@alga-psa/ui/lib/i18n/client';
 import { interpolateFallback } from '@alga-psa/ui/lib/i18n/interpolateFallback';
 import { useAssetCrossFeature } from '../context/AssetCrossFeatureContext';
@@ -201,9 +205,6 @@ export function MaintenanceCommandCenter() {
   const dateLabel = useDateLabel();
   const queueEmptyMessage = t('maintenanceCommandCenter.queue.emptyFiltered', { defaultValue: 'No maintenance occurrences match these filters. Clear a filter or widen the due-date range.' });
   const [tab, setTab] = useState<View>('queue'); const [mode, setMode] = useState<QueueMode>('list');
-  const [search, setSearch] = useState(''); const [status, setStatus] = useState<AssetMaintenanceOccurrenceStatus | 'all'>('open');
-  const [clientId, setClientId] = useState(''); const [assetType, setAssetType] = useState(''); const [maintenanceType, setMaintenanceType] = useState('');
-  const [dueFrom, setDueFrom] = useState(''); const [dueTo, setDueTo] = useState(''); const [dueOpen, setDueOpen] = useState(false);
   const [selected, setSelected] = useState<AssetMaintenanceOccurrence | null>(null);
   const [ticketTarget, setTicketTarget] = useState<AssetMaintenanceOccurrence | null>(null);
   const [completeTarget, setCompleteTarget] = useState<AssetMaintenanceOccurrence | null>(null);
@@ -212,19 +213,61 @@ export function MaintenanceCommandCenter() {
   const [newPlanOpen, setNewPlanOpen] = useState(false);
   const [newPlanAssetId, setNewPlanAssetId] = useState<string | null>(null);
   const { renderQuickAddTicket } = useAssetCrossFeature();
+  // The options of the filters and the counts on the tabs come from every occurrence, also while the filters narrow the queue.
+  const { data: countsData, mutate: mutateCounts } = useSWR('maintenance-occurrence-counts', () => listMaintenanceOccurrences({ limit: 1000 }).then(unwrapAssetActionResult));
+  const allOccurrences = countsData?.occurrences ?? [];
+  const assetTypeLabel = useAssetTypeLabel(allOccurrences.map((item) => item.asset_type));
+  const assetTypeOptions = Array.from(new Set(allOccurrences.map((item) => item.asset_type).filter(Boolean))) as string[];
+  const maintenanceTypeOptions = Array.from(new Set(allOccurrences.map((item) => item.maintenance_type).filter(Boolean))) as string[];
+  const list = useListController({
+    id: 'maintenance',
+    search: { placeholder: t('maintenanceCommandCenter.filters.searchPlaceholder', { defaultValue: 'Search plans, assets, or clients' }) },
+    filters: [
+      selectFilter({
+        key: 'status',
+        name: t('maintenanceCommandCenter.filters.status', { defaultValue: 'Status' }),
+        options: [
+          { value: 'open', label: t('maintenanceCommandCenter.filters.actionable', { defaultValue: 'Actionable' }) },
+          { value: 'all', label: t('maintenanceCommandCenter.filters.allStatuses', { defaultValue: 'All statuses' }) },
+          { value: 'completed', label: t('maintenanceCommandCenter.filters.completed', { defaultValue: 'Completed' }) },
+          { value: 'skipped', label: t('maintenanceCommandCenter.filters.skipped', { defaultValue: 'Skipped' }) },
+        ],
+        defaultValue: 'open',
+      }),
+      clientFilter({ key: 'clientId', name: t('maintenanceCommandCenter.filters.clientChip', { defaultValue: 'Client' }) }),
+      selectFilter({
+        key: 'assetType',
+        name: t('maintenanceCommandCenter.filters.assetType', { defaultValue: 'Asset type' }),
+        options: [
+          { value: '', label: t('maintenanceCommandCenter.filters.allAssetTypes', { defaultValue: 'All asset types' }) },
+          ...assetTypeOptions.map((item) => ({ value: item, label: assetTypeLabel(item) })),
+        ],
+        optionsLoadLater: true,
+        all: '',
+      }),
+      selectFilter({
+        key: 'planType',
+        name: t('maintenanceCommandCenter.filters.planType', { defaultValue: 'Plan type' }),
+        options: [
+          { value: '', label: t('maintenanceCommandCenter.filters.allPlanTypes', { defaultValue: 'All plan types' }) },
+          ...maintenanceTypeOptions.map((item) => ({ value: item, label: maintenanceTypeLabel(item, t) })),
+        ],
+        optionsLoadLater: true,
+        all: '',
+      }),
+      dateRangeFilter({ key: 'due', name: t('maintenanceCommandCenter.filters.due', { defaultValue: 'Due' }) }),
+    ],
+  });
+  const { search, values: { status, clientId, assetType, planType, due } } = list.query;
   // Queue filters are intentionally scoped to the work queue. Plans and History do
   // not expose those controls, so their data must never be silently narrowed by them.
-  const filters = useMemo<MaintenanceOccurrenceFilters>(() => tab === 'queue'
-    ? { status: status === 'all' ? undefined : [status], search: search || undefined, client_id: clientId || undefined, asset_type: assetType || undefined, maintenance_type: maintenanceType as MaintenanceOccurrenceFilters['maintenance_type'] || undefined, due_from: dueFrom || undefined, due_to: dueTo || undefined, limit: 100 }
-    : { limit: 100 }, [assetType, clientId, dueFrom, dueTo, maintenanceType, search, status, tab]);
+  const filters: MaintenanceOccurrenceFilters = tab === 'queue'
+    ? { status: status === 'all' ? undefined : [status], search: search || undefined, client_id: clientId || undefined, asset_type: assetType || undefined, maintenance_type: planType as MaintenanceOccurrenceFilters['maintenance_type'] || undefined, due_from: due.from || undefined, due_to: due.to || undefined, limit: 100 }
+    : { limit: 100 };
   const { data, mutate, isLoading } = useSWR(['maintenance-occurrences', filters], () => listMaintenanceOccurrences(filters).then(unwrapAssetActionResult));
   const { data: aggregates, mutate: mutateAggregates } = useSWR('maintenance-aggregates', () => getMaintenanceAggregates().then(unwrapAssetActionResult));
   const { data: assignableUsers } = useSWR('maintenance-assignable-users', () => listMaintenanceAssignableUsers().then(unwrapAssetActionResult));
   const occurrences = data?.occurrences ?? [];
-  const clientOptions = Array.from(new Map(occurrences.filter((item) => item.client_id && item.client_name).map((item) => [item.client_id!, item.client_name!])).entries());
-  const assetTypeLabel = useAssetTypeLabel(occurrences.map((item) => item.asset_type));
-  const assetTypeOptions = Array.from(new Set(occurrences.map((item) => item.asset_type).filter(Boolean))) as string[];
-  const maintenanceTypeOptions = Array.from(new Set(occurrences.map((item) => item.maintenance_type).filter(Boolean))) as string[];
   const refresh = async () => { await Promise.all([mutate(), mutateAggregates(), mutateCounts()]); setSelected(null); };
   const complete = async ({ performedDate, notes, maintenanceData }: MaintenanceCompletionValues) => { if (!completeTarget) return; await unwrapAssetActionResult(await completeOccurrence({ occurrence_id: completeTarget.occurrence_id, asset_id: completeTarget.asset_id, performed_at: performedDate, notes, maintenance_data: maintenanceData })); setCompleteTarget(null); await refresh(); };
   const skip = async () => { if (!skipTarget || !skipReason.trim()) return; await unwrapAssetActionResult(await skipOccurrence(skipTarget.occurrence_id, skipReason)); setSkipTarget(null); setSkipReason(''); await refresh(); };
@@ -235,20 +278,17 @@ export function MaintenanceCommandCenter() {
     if (!selected && shown.length) setSelected(shown[0]);
     if (selected && !shown.some((o) => o.occurrence_id === selected.occurrence_id)) setSelected(shown[0] ?? null);
   }, [selected, shown]);
-  const localIso = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
   const applyKpiFilter = (win:'overdue' | 'today' | 'week' | null) => {
-    setTab('queue'); setStatus('open');
+    setTab('queue'); list.setFilter('status', 'open');
     const today = startOfDay(new Date());
     const yesterday = new Date(today.getTime() - 86_400_000);
     const weekOut = new Date(today.getTime() + 7 * 86_400_000);
-    setDueFrom(win === 'week' || win === 'today' ? localIso(today) : '');
-    setDueTo(win === 'overdue' ? localIso(yesterday) : win === 'today' ? localIso(today) : win === 'week' ? localIso(weekOut) : '');
+    list.setFilter('due', {
+      from: win === 'week' || win === 'today' ? dateToString(today) : '',
+      to: win === 'overdue' ? dateToString(yesterday) : win === 'today' ? dateToString(today) : win === 'week' ? dateToString(weekOut) : '',
+    });
   };
-  const pill = (active: boolean, isSelect = true) => `h-control cursor-pointer rounded-md border text-sm transition-colors ${isSelect ? 'py-0 pl-3 pr-2' : 'px-3'} ${active ? 'chip-primary font-medium' : 'border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] text-[rgb(var(--color-text-700))]'}`;
   const compliance = aggregates?.compliance_90d ?? 0;
-  // Tab counts come from an unfiltered fetch so the badges stay truthful while queue filters narrow the list.
-  const { data: countsData, mutate: mutateCounts } = useSWR('maintenance-occurrence-counts', () => listMaintenanceOccurrences({ limit: 1000 }).then(unwrapAssetActionResult));
-  const allOccurrences = countsData?.occurrences ?? [];
   const openCount = allOccurrences.filter((o) => o.status === 'open').length;
   const closedCount = allOccurrences.filter((o) => o.status === 'completed' || o.status === 'skipped').length;
   return <ListPage data-automation-id="maintenance-command-center">
@@ -277,14 +317,9 @@ export function MaintenanceCommandCenter() {
     ]).map(({ key, label, value, accent, num, hint, win }) => <button key={key} id={`maintenance-kpi-${key}`} onClick={() => win && applyKpiFilter(win)} className={`rounded-lg border ${accent} bg-[rgb(var(--color-card))] p-tile text-left shadow-sm transition-shadow ${win ? 'cursor-pointer hover:shadow-md' : 'cursor-default'}`}><div className={`text-3xl font-bold leading-tight ${num}`}>{value}</div><div className="text-xs font-medium text-[rgb(var(--color-text-600))]">{label}</div><div className="text-[11px] text-[rgb(var(--color-text-400))]">{hint}</div></button>)}</div>
     <div className="mb-head flex flex-wrap gap-label border-b border-[rgb(var(--color-border-200))]">{(['queue', 'plans', 'history'] as View[]).map((item) => { const count = item === 'history' ? closedCount : openCount; return <button key={item} id={`maintenance-view-${item}`} onClick={() => setTab(item)} className={`-mb-px border-b-2 px-4 pb-2.5 pt-2 text-sm font-medium transition-colors ${tab === item ? 'border-[rgb(var(--color-primary-500))] text-[rgb(var(--color-primary-600))]' : 'border-transparent text-[rgb(var(--color-text-600))] hover:text-[rgb(var(--color-text-900))]'}`}>{item === 'queue' ? t('maintenanceCommandCenter.tabs.queue', { defaultValue: 'Work queue' }) : item === 'plans' ? t('maintenanceCommandCenter.tabs.plans', { defaultValue: 'Plan queue' }) : t('maintenanceCommandCenter.tabs.history', { defaultValue: 'History' })}
       <span className="ml-1.5 rounded-full bg-[rgb(var(--color-border-100))] px-2 py-0.5 text-[11px] text-[rgb(var(--color-text-500))]">{count}</span></button>; })}</div>
-    {tab === 'queue' && (() => { const activeAdvanced = [clientId, assetType, maintenanceType, dueFrom || dueTo].filter(Boolean).length; return <div className="relative mb-head flex flex-wrap items-center gap-toolbar"><div className="relative min-w-[220px] flex-1"><SearchInput id="maintenance-search" className="w-full text-sm" placeholder={t('maintenanceCommandCenter.filters.searchPlaceholder', { defaultValue: 'Search plans, assets, or clients' })} value={search} onChange={(event) => setSearch(event.target.value)}
-      onClear={() => setSearch('')} /></div><select id="maintenance-status-filter" value={status} onChange={(event) => setStatus(event.target.value as AssetMaintenanceOccurrenceStatus | 'all')} className={pill(status !== 'open')}><option value="open">{t('maintenanceCommandCenter.filters.actionable', { defaultValue: 'Actionable' })}</option><option value="all">{t('maintenanceCommandCenter.filters.allStatuses', { defaultValue: 'All statuses' })}</option><option value="completed">{t('maintenanceCommandCenter.filters.completed', { defaultValue: 'Completed' })}</option><option value="skipped">{t('maintenanceCommandCenter.filters.skipped', { defaultValue: 'Skipped' })}</option></select><button id="maintenance-filters-toggle" onClick={() => setDueOpen((value) => !value)} className={pill(activeAdvanced > 0, false)}>{t('maintenanceCommandCenter.filters.button', { defaultValue: 'Filters' })}{activeAdvanced > 0 ? ` · ${activeAdvanced}` : ''} <span className="text-[10px] text-[rgb(var(--color-text-400))]">▾</span></button>
-    {dueOpen && <div id="maintenance-filters-popover" className="absolute left-0 top-[calc(100%+6px)] z-40 flex w-[560px] max-w-full flex-wrap items-center gap-toolbar rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-3 shadow-lg"><select id="maintenance-client-filter" value={clientId} onChange={(event) => setClientId(event.target.value)} className={pill(Boolean(clientId))}><option value="">{t('maintenanceCommandCenter.filters.allClients', { defaultValue: 'All clients' })}</option>{clientOptions.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select><select id="maintenance-asset-type-filter" value={assetType} onChange={(event) => setAssetType(event.target.value)} className={pill(Boolean(assetType))}><option value="">{t('maintenanceCommandCenter.filters.allAssetTypes', { defaultValue: 'All asset types' })}</option>{assetTypeOptions.map((item) => <option key={item} value={item}>{assetTypeLabel(item)}</option>)}</select><select id="maintenance-plan-type-filter" value={maintenanceType} onChange={(event) => setMaintenanceType(event.target.value)} className={pill(Boolean(maintenanceType))}><option value="">{t('maintenanceCommandCenter.filters.allPlanTypes', { defaultValue: 'All plan types' })}</option>{maintenanceTypeOptions.map((item) => <option key={item} value={item}>{maintenanceTypeLabel(item, t)}</option>)}</select><span className="flex items-center gap-1 text-sm text-[rgb(var(--color-text-500))]">{t('maintenanceCommandCenter.filters.due', { defaultValue: 'Due' })} <input id="maintenance-due-from-filter" type="date" value={dueFrom} onChange={(event) => setDueFrom(event.target.value)} className="rounded-md border border-[rgb(var(--color-border-200))] px-2 h-control text-sm text-[rgb(var(--color-text-700))]" /> – <input id="maintenance-due-to-filter" type="date" value={dueTo} onChange={(event) => setDueTo(event.target.value)} className="rounded-md border border-[rgb(var(--color-border-200))] px-2 h-control text-sm text-[rgb(var(--color-text-700))]" /></span><button id="maintenance-filters-clear" onClick={() => { setClientId(''); setAssetType(''); setMaintenanceType(''); setDueFrom(''); setDueTo(''); }} className="text-xs font-medium text-[rgb(var(--color-primary-600))]">{t('maintenanceCommandCenter.filters.clearAll', { defaultValue: 'Clear all' })}</button><button id="maintenance-filters-done" onClick={() => setDueOpen(false)} className="text-xs font-medium text-[rgb(var(--color-text-600))]">{t('maintenanceCommandCenter.filters.done', { defaultValue: 'Done' })}</button></div>}
-    {clientId && <button id="maintenance-chip-client" onClick={() => setClientId('')} className="inline-flex h-7 items-center gap-1 rounded-full chip-primary px-2.5 text-xs font-medium">{clientOptions.find(([id]) => id === clientId)?.[1] ?? t('maintenanceCommandCenter.filters.clientChip', { defaultValue: 'Client' })} ×</button>}
-    {assetType && <button id="maintenance-chip-asset-type" onClick={() => setAssetType('')} className="inline-flex h-7 items-center gap-1 rounded-full chip-primary px-2.5 text-xs font-medium">{assetTypeLabel(assetType)} ×</button>}
-    {maintenanceType && <button id="maintenance-chip-plan-type" onClick={() => setMaintenanceType('')} className="inline-flex h-7 items-center gap-1 rounded-full chip-primary px-2.5 text-xs font-medium">{maintenanceTypeLabel(maintenanceType, t)} ×</button>}
-    {(dueFrom || dueTo) && <button id="maintenance-chip-due" onClick={() => { setDueFrom(''); setDueTo(''); }} className="inline-flex h-7 items-center gap-1 rounded-full chip-primary px-2.5 text-xs font-medium">{t('maintenanceCommandCenter.filters.due', { defaultValue: 'Due' })} {dueFrom ? dateLabel(dueFrom) : '…'} – {dueTo ? dateLabel(dueTo) : '…'} ×</button>}
-    <div className="ml-auto inline-flex h-control items-center rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-100))] p-0.5">{([['list', t('maintenanceCommandCenter.viewMode.list', { defaultValue: 'List' }), List], ['calendar', t('maintenanceCommandCenter.viewMode.calendar', { defaultValue: 'Calendar' }), CalendarDays]] as const).map(([value, label, Icon]) => <button key={value} id={`maintenance-${value}-toggle`} onClick={() => setMode(value)} className={`inline-flex items-center rounded px-3 py-1 text-sm font-medium transition-colors ${mode === value ? 'bg-[rgb(var(--color-card))] text-[rgb(var(--color-text-900))] shadow-sm' : 'text-[rgb(var(--color-text-500))] hover:text-[rgb(var(--color-text-700))]'}`}><Icon className="mr-1 h-4 w-4" />{label}</button>)}</div></div>; })()}
+    {tab === 'queue' && <ListFilterToolbar controller={list} className="mb-head" end={
+      <div className="inline-flex h-control items-center rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-100))] p-0.5">{([['list', t('maintenanceCommandCenter.viewMode.list', { defaultValue: 'List' }), List], ['calendar', t('maintenanceCommandCenter.viewMode.calendar', { defaultValue: 'Calendar' }), CalendarDays]] as const).map(([value, label, Icon]) => <button key={value} id={`maintenance-${value}-toggle`} onClick={() => setMode(value)} className={`inline-flex items-center rounded px-3 py-1 text-sm font-medium transition-colors ${mode === value ? 'bg-[rgb(var(--color-card))] text-[rgb(var(--color-text-900))] shadow-sm' : 'text-[rgb(var(--color-text-500))] hover:text-[rgb(var(--color-text-700))]'}`}><Icon className="mr-1 h-4 w-4" />{label}</button>)}</div>
+    } />}
     <div className={`grid items-start gap-block ${tab === 'queue' && mode === 'calendar' ?'xl:grid-cols-[minmax(0,58%)_minmax(0,1fr)]' : 'xl:grid-cols-[minmax(0,44%)_minmax(0,1fr)]'}`}><Card className="flex flex-col">{!(tab === 'queue' && mode === 'calendar') && <CardHeader><CardTitle className="text-base">{tab === 'queue' ? t('maintenanceCommandCenter.queue.actionableTitle', { defaultValue: 'Actionable occurrences' }) : tab === 'plans' ? t('maintenanceCommandCenter.queue.plansTitle', { defaultValue: 'Active plan queue (occurrence-backed)' }) : t('maintenanceCommandCenter.tabs.history', { defaultValue: 'History' })}</CardTitle></CardHeader>}<CardContent className="flex min-h-0 flex-1 flex-col overflow-auto">{isLoading ? <p className="text-sm text-[rgb(var(--color-text-500))]">{t('maintenanceCommandCenter.queue.loading', { defaultValue: 'Loading maintenance…' })}</p> : mode === 'calendar' && tab === 'queue' ? shown.length ? <Calendar occurrences={shown} selectedId={selected?.occurrence_id} onSelect={setSelected} /> : <EmptyOccurrenceState message={queueEmptyMessage} /> :<OccurrenceList occurrences={shown} selectedId={selected?.occurrence_id} onSelect={setSelected} emptyMessage={tab === 'history' ? t('maintenanceCommandCenter.queue.emptyHistory', { defaultValue: 'Completed and skipped occurrences will appear here once maintenance is closed out.' }) : tab === 'plans' ? t('maintenanceCommandCenter.queue.emptyPlans', { defaultValue: 'Open plan occurrences will appear here as schedules generate work.' }) : queueEmptyMessage} />}{!isLoading && tab === 'queue' && mode === 'list' && shown.length > 0 && shown.length <= 6 && <p className="mt-3 text-xs text-[rgb(var(--color-text-400))]">{t('maintenanceCommandCenter.queue.clearBeyond', { defaultValue: 'Queue is clear beyond these {{count}} — widen the due range or check the plan queue.', count: shown.length })}</p>}
     {!isLoading && tab === 'queue' && mode === 'list' && shown.length > 0 && <MiniMonth occurrences={shown} onSelect={setSelected} />}
     {!isLoading && shown.length > 0 && <div id="maintenance-queue-summary" className="mt-auto pt-4"><div className="border-t border-[rgb(var(--color-border-200))] pt-3 text-xs text-[rgb(var(--color-text-500))]">{aggregates && !aggregates.overdue && !aggregates.due_today ? <span className="mr-2 font-medium text-[rgb(var(--badge-success-text))]">{t('maintenanceCommandCenter.queue.allCaughtUp', { defaultValue: 'All caught up' })}{(() => { const next = shown.filter((o) => o.status === 'open').map((o) => dueDaysDelta(o)).filter((delta): delta is number => delta !== null && delta > 0).sort((a, b) => a - b)[0]; return next ? ` ${t('maintenanceCommandCenter.queue.nextDueIn', { defaultValue: '— next due in {{count}}d', count: next })}` : ''; })()}.</span> : null}{t('maintenanceCommandCenter.queue.shownCount', { defaultValue: '{{shown}} shown · {{open}} open ·', shown: shown.length, open: openCount })} <button className="font-medium text-[rgb(var(--color-primary-600))] hover:underline" onClick={() => setTab('history')}>{t('maintenanceCommandCenter.queue.inHistory', { defaultValue: '{{count}} in history', count: closedCount })}</button></div></div>}</CardContent></Card><Card><CardContent className="pt-6">{selected ? <Detail occurrence={selected} assignableUsers={assignableUsers ?? []} onAssign={async (userId) => {

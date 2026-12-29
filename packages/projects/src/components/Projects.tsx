@@ -3,7 +3,6 @@
 import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { parse } from 'date-fns';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
 import dynamic from 'next/dynamic';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import ClientNameCell from '@alga-psa/ui/components/ClientNameCell';
@@ -26,7 +25,6 @@ import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuIte
 import { useDrawer, useClientDrawer } from "@alga-psa/ui";
 import { useCapability } from '@alga-psa/ui/hooks/useCapability';
 import { useListController } from '@alga-psa/ui/hooks/useListController';
-import { pickListAddress, upgradeListAddress } from '@alga-psa/ui/lib/listAddress';
 import ProjectDetailsEdit from './ProjectDetailsEdit';
 import { handleError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import type { SmartSearchResultsProps } from '@alga-psa/ui/components/SmartSearchResults';
@@ -54,12 +52,10 @@ import {
   keepSavedViewsInAddress,
   LIST_VIEW_URL_PARAM,
   listViewParam,
-  listViewsAtAddress,
-  NO_LIST_VIEW,
   type LoadedListViews,
   type ProjectListViewFilters,
 } from '@alga-psa/list-views';
-import { useListViews, writeViewParam } from '@alga-psa/list-views/hooks';
+import { useListViews, useOpenedListViews } from '@alga-psa/list-views/hooks';
 import { ListViewPicker } from '@alga-psa/list-views/components';
 import {
   collectViewClientIds,
@@ -179,11 +175,7 @@ export default function Projects({ initialProjects, initialListViews, initialPro
   const [isQuickViewOpen, setIsQuickViewOpen] = useState(false);
 
   // ── Named list views ──────────────────────────────────────────────────────
-  // Both read once: later the list and the picker have moved on.
-  const searchParams = useSearchParams();
-  const [openedAddress] = useState(() => upgradeListAddress(new URLSearchParams(searchParams?.toString()), PROJECT_LIST_ADDRESS));
-  const [loadedViews] = useState(() => initialListViews
-    && listViewsAtAddress(initialListViews, openedAddress, PROJECT_LIST_PARAMS, PROJECT_LIST_ADDRESS));
+  const { views: loadedViews, hasFilters: openedWithFilters } = useOpenedListViews(initialListViews, PROJECT_LIST_PARAMS, PROJECT_LIST_ADDRESS);
 
   // Saved views are checked against only the clients they reference (never the whole
   // client table). Until that lookup has run for the loaded views, every client counts as
@@ -331,18 +323,12 @@ export default function Projects({ initialProjects, initialListViews, initialPro
       setColumnSizing(next.columnSizing);
       setViewApplyToken((token) => token + 1);
     },
-    urlHasExplicitState: pickListAddress(openedAddress, PROJECT_LIST_PARAMS, PROJECT_LIST_ADDRESS) !== '',
+    urlHasExplicitState: openedWithFilters,
     // The list writes the address, `?view=` included, so a view and its filters go there in one step.
     ownsUrl: true,
     ready: savedViewClientsChecked,
     initial: loadedViews,
   });
-  // Opened by a link with filters: once they are cleared, the default must not return in their place.
-  const withoutDefault = Boolean(loadedViews?.collection.defaultViewId && !loadedViews.view && !loadedViews.invalidView);
-  useEffect(() => {
-    if (withoutDefault) writeViewParam(NO_LIST_VIEW);
-  }, [withoutDefault]);
-
   const savedViews = listViews.views;
   const savedViewsLoading = listViews.isLoading;
   useEffect(() => {

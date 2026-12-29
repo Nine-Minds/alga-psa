@@ -1611,7 +1611,10 @@
       "due": "Fällig",
       "clearAll": "Alle zurücksetzen",
       "done": "Fertig",
-      "clientChip": "Kunde"
+      "clientChip": "Kunde",
+      "status": "Status",
+      "assetType": "Asset-Typ",
+      "planType": "Plantyp"
     },
     "viewMode": {
       "list": "Liste",
@@ -2443,7 +2446,8 @@
         "allLocations": "Alle Standorte",
         "holder": "Verwalter",
         "allPurposes": "Alle Zwecke",
-        "mine": "Meine"
+        "mine": "Meine",
+        "anyHolder": "Alle Verwalter"
       },
       "empty": "In dieser Ansicht befindet sich kein Equipment in Verwahrung."
     },

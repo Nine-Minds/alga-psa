@@ -1611,7 +1611,10 @@
       "due": "Termin",
       "clearAll": "Wyczyść wszystko",
       "done": "Gotowe",
-      "clientChip": "Klient"
+      "clientChip": "Klient",
+      "status": "Status",
+      "assetType": "Typ zasobu",
+      "planType": "Typ planu"
     },
     "viewMode": {
       "list": "Lista",
@@ -2447,7 +2450,8 @@
         "allLocations": "Wszystkie lokalizacje",
         "holder": "Opiekun",
         "allPurposes": "Wszystkie cele",
-        "mine": "Moje"
+        "mine": "Moje",
+        "anyHolder": "Dowolny opiekun"
       },
       "empty": "Brak sprzętu w przechowaniu w tym widoku."
     },

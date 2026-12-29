@@ -75,6 +75,14 @@ describe('state and address', () => {
     expect(window.location.search).toBe('?status=inactive');
   });
 
+  it('opens with a text that its address does not hold', () => {
+    const { result } = renderHook(() => useListController({ ...base(), search: { placeholder: 'Search items', initial: 'chrome' }, address: false }));
+    expect(result.current.query.search).toBe('chrome');
+    expect(result.current.search!.draft).toBe('chrome');
+    act(() => result.current.reset());
+    expect(result.current.query.search).toBe('');
+  });
+
   const useList = () => useListController(base());
 
   it('waits for the search to rest, then goes to page 1', () => {

@@ -1611,7 +1611,10 @@
       "due": "Scadenza",
       "clearAll": "Rimuovi tutti i filtri",
       "done": "Fatto",
-      "clientChip": "Cliente"
+      "clientChip": "Cliente",
+      "status": "Stato",
+      "assetType": "Tipo di asset",
+      "planType": "Tipo di piano"
     },
     "viewMode": {
       "list": "Elenco",
@@ -2443,7 +2446,8 @@
         "allLocations": "Tutte le posizioni",
         "holder": "Responsabile",
         "allPurposes": "Tutti gli scopi",
-        "mine": "Miei"
+        "mine": "Miei",
+        "anyHolder": "Qualsiasi responsabile"
       },
       "empty": "Nessuna apparecchiatura in custodia per questa vista."
     },

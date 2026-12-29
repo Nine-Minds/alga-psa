@@ -1611,7 +1611,10 @@
       "due": "Échéance",
       "clearAll": "Tout effacer",
       "done": "Terminé",
-      "clientChip": "Client"
+      "clientChip": "Client",
+      "status": "Statut",
+      "assetType": "Type d'actif",
+      "planType": "Type de plan"
     },
     "viewMode": {
       "list": "Liste",
@@ -2443,7 +2446,8 @@
         "allLocations": "Tous les emplacements",
         "holder": "Responsable",
         "allPurposes": "Tous les objets",
-        "mine": "Les miens"
+        "mine": "Les miens",
+        "anyHolder": "Tous les responsables"
       },
       "empty": "Aucun matériel sous garde pour cette vue."
     },

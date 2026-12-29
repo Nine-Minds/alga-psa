@@ -1611,7 +1611,10 @@
       "due": "Vencimento",
       "clearAll": "Limpar tudo",
       "done": "Feito",
-      "clientChip": "Cliente"
+      "clientChip": "Cliente",
+      "status": "Status",
+      "assetType": "Tipo de ativo",
+      "planType": "Tipo de plano"
     },
     "viewMode": {
       "list": "Lista",
@@ -2443,7 +2446,8 @@
         "allLocations": "Todas as localizações",
         "holder": "Responsável",
         "allPurposes": "Todas as finalidades",
-        "mine": "Meus"
+        "mine": "Meus",
+        "anyHolder": "Qualquer responsável"
       },
       "empty": "Não há equipamento sob custódia nesta vista."
     },

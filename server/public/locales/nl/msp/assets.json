@@ -1611,7 +1611,10 @@
       "due": "Onderhoudsdatum",
       "clearAll": "Alles wissen",
       "done": "Klaar",
-      "clientChip": "Klant"
+      "clientChip": "Klant",
+      "status": "Status",
+      "assetType": "Assettype",
+      "planType": "Plantype"
     },
     "viewMode": {
       "list": "Lijst",
@@ -2443,7 +2446,8 @@
         "allLocations": "Alle locaties",
         "holder": "Houder",
         "allPurposes": "Alle doelen",
-        "mine": "Van mij"
+        "mine": "Van mij",
+        "anyHolder": "Elke houder"
       },
       "empty": "Er is geen apparatuur in bewaring voor deze weergave."
     },

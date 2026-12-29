@@ -131,7 +131,7 @@ const ClientAssets: React.FC<ClientAssetsProps> = ({ clientId }) => {
     filters: [
       selectFilter({
         key: 'type',
-        name: t('clientTabs.assets.types.all', { defaultValue: 'All asset types' }),
+        name: t('clientTabs.assets.columns.type', { defaultValue: 'Type' }),
         options: typeFilterOptions,
         optionsLoadLater: true,
         all: 'all',

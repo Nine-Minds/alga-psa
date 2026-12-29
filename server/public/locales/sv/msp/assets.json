@@ -1611,7 +1611,10 @@
       "due": "Måldatum",
       "clearAll": "Rensa alla",
       "done": "Klar",
-      "clientChip": "Kund"
+      "clientChip": "Kund",
+      "status": "Status",
+      "assetType": "Tillgångstyp",
+      "planType": "Plantyp"
     },
     "viewMode": {
       "list": "Lista",
@@ -2443,7 +2446,8 @@
         "allLocations": "Alla platser",
         "holder": "Innehavare",
         "allPurposes": "Alla syften",
-        "mine": "Mina"
+        "mine": "Mina",
+        "anyHolder": "Alla innehavare"
       },
       "empty": "Ingen utrustning är i förvar i den här vyn."
     },

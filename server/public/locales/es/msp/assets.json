@@ -1611,7 +1611,10 @@
       "due": "Vencimiento",
       "clearAll": "Limpiar todo",
       "done": "Listo",
-      "clientChip": "Cliente"
+      "clientChip": "Cliente",
+      "status": "Estado",
+      "assetType": "Tipo de activo",
+      "planType": "Tipo de plan"
     },
     "viewMode": {
       "list": "Lista",
@@ -2443,7 +2446,8 @@
         "allLocations": "Todas las ubicaciones",
         "holder": "Responsable",
         "allPurposes": "Todas las finalidades",
-        "mine": "Míos"
+        "mine": "Míos",
+        "anyHolder": "Cualquier responsable"
       },
       "empty": "No hay equipos en custodia en esta vista."
     },

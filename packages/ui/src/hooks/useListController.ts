@@ -53,8 +53,11 @@ interface ListSearchKeys {
 interface ListOptions<F extends readonly ListFilter[]> {
   /** Prefix of every control id of the toolbar. */
   id: string;
-  /** Left out for a list without a search field. */
-  search?: { placeholder: string } & ListSearchKeys;
+  /**
+   * Left out for a list without a search field. `initial` is a text to open with that the address of
+   * the list does not hold, e.g. in a drawer that a link opened.
+   */
+  search?: { placeholder: string; initial?: string } & ListSearchKeys;
   /**
    * Each filter once, in the order they stand in the row. A list with two views may leave a filter
    * out in one of them; the filter keeps its value until it is back.
@@ -217,8 +220,10 @@ export function useListController<const F extends readonly ListFilter[], Row ext
   const searchParams = useSearchParams();
   const addressText = searchParams?.toString() ?? '';
   const [baseline, setBaseline] = useState(() => presetState(options.preset));
-  const [ownState, setOwnState] = useState(() =>
-    address ? readListAddress(new URLSearchParams(addressText), params, baseline, addressOptions) : baseline);
+  const [ownState, setOwnState] = useState(() => {
+    const opened = address ? readListAddress(new URLSearchParams(addressText), params, baseline, addressOptions) : baseline;
+    return search?.initial && !opened.search ? { ...opened, search: search.initial } : opened;
+  });
   const state = kept ? { ...ownState, search: kept.search, values: kept.values } : ownState;
 
   // The latest of everything an effect or a callback reads. Filters are described anew on every

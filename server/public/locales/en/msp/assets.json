@@ -1611,7 +1611,10 @@
       "due": "Due",
       "clearAll": "Clear all",
       "done": "Done",
-      "clientChip": "Client"
+      "clientChip": "Client",
+      "status": "Status",
+      "assetType": "Asset type",
+      "planType": "Plan type"
     },
     "viewMode": {
       "list": "List",
@@ -2443,7 +2446,8 @@
         "allLocations": "All locations",
         "holder": "Holder",
         "allPurposes": "All purposes",
-        "mine": "Mine"
+        "mine": "Mine",
+        "anyHolder": "Any holder"
       },
       "empty": "No equipment is in custody for this view."
     },
