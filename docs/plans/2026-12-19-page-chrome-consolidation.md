@@ -1017,7 +1017,7 @@ way to keep the filters. The rules are in
 |---|---|---|
 | 1 | Audit, written rules and the lint rule `ui-list-filter`. | Implemented |
 | 2 | A shared list controller (filters, search delay, page reset, page address), and `DataTable` owns client-side paging. Proven on `ApiKeysSetup`, `EmailLogsClient` and `Clients`. | Implemented |
-| 3 | Settings lists. | Not started |
+| 3 | Settings lists: the screens under [Settings lists](#settings-lists-card-3). | Implemented |
 | 4 | Entity lists. | Not started |
 | 5 | The ticket list: one description per filter, from which the count, the chips and the clear actions follow. Every list on the controller has this from card 2. | Not started |
 
@@ -1028,6 +1028,11 @@ Decided by the operator for every list, 2026-12-28:
 - All filters stand in the row, or all of them behind the Filters button. A row that kept
   some would have to guess which ones matter most.
 - A filter's name stands inside its control and gives way to the chosen value.
+- An on/off filter is a switch in the filter row.
+- A group of buttons that filters becomes a dropdown. Counts stand in the texts of its options.
+- A search over rows that are already loaded filters on each key.
+- A filter that a link sets, such as the ticket in the quarantine queue, shows as a chip that can
+  be removed.
 
 The ticket list stays as it is in card 2. It has about 16 filters, which never fit on one
 line, so the first rule gives what it shows today: search in the row and every filter
@@ -1082,6 +1087,18 @@ The rule does not see every list. These are in the audit with a count of 0:
 - 32 screens whose filters are in another file than the table, or that show cards or a
   plain table instead of a `DataTable`.
 
+### Totals after the settings lists
+
+Recorded on 2026-12-28 with `npm run lint:ui-chrome:baseline`.
+
+| `ui-list-filter` | Occurrences | Files |
+|---|---|---|
+| Before card 3 | 54 | 42 |
+| After card 3 | 39 | 29 |
+
+`EntraClientsTab` keeps one: the "Clear filters" button of its empty state, which now calls the
+reset of the shared controller.
+
 ### What the audit found
 
 113 screens have filters and do not use the shared toolbar.
@@ -1111,37 +1128,53 @@ press; "–" means none. "Reset" says when a reset shows. "Count" is the number 
 
 #### Settings lists (card 3)
 
-| Screen | Route | Filters | Position | Filtering | State kept in | Debounce, ms | Reset | Count |
-|---|---|---|---|---|---|---|---|---|
-| `UserManagement` | `/msp/settings/users` | search, status, client (portal users) | search first, actions right; table in `UserList` | client | nowhere | – | none | 0 |
-| `ApiKeysSetup` | `/msp/profile`, API keys | search, status, last used, expires | shared toolbar (card 2) | client | page address | 500 | active | 0 |
-| `AdminApiKeysSetup` | `/msp/security-settings`, API keys | search, status, last used, expires | search first | client | nowhere | 300 | active | 2 |
-| `AdminSessionManagement` | `/msp/security-settings`, sessions | search, user, login method, user type, two dates | labelled grid in a panel, search first; not a `DataTable` | client | nowhere | – | active | 0 |
-| `UserRoleAssignment` | `/msp/security-settings`, user roles | show inactive (toggle) | card header, right | client | nowhere | – | none | 0 |
-| `AdminWebhooksSetup` | `/msp/security-settings`, webhooks | owner (outbound), status (deliveries) | header row, right | server | owner scope read from the URL, never written | – | none | 0 |
-| `PermissionsMatrix` | `/msp/security-settings`, permissions | role, resource | own row, left | client; role loads from the server | nowhere | – | none | 0 |
-| `PolicyManagement` | `/msp/security-settings`, policies | search, show archived (toggle) | card header, right | server | nowhere | 250 | none | 1 |
-| `SsoBulkAssignmentForm` | `/msp/security-settings`, single sign-on | search | above the table, left | server | nowhere | 350 | none | 1 |
-| `SecretsManagement` | `/msp/settings/secrets` | search | own row, left | client | nowhere | – | none | 1 |
-| `AssetTypesManager` | `/msp/settings/assets` | search | own row, left | client | nowhere | – | none | 1 |
-| `BoardsSettings` | `/msp/settings?tab=ticketing`, boards | search | own row, left | client | nowhere | – | none | 1 |
-| `CategoriesSettings` | `/msp/settings?tab=ticketing`, categories | board | title row, right | client | nowhere | – | none | 0 |
-| `ChecklistTemplatesSettings` | `/msp/settings?tab=ticketing`, checklist templates | client | own row, left | client | nowhere | – | active | 1 |
-| `EmailTemplates` | `/msp/settings?tab=notifications` | languages (checkbox menu) | title row, right | client | nowhere | – | inside the menu | 0 |
-| `InboundQuarantineQueue` | `/msp/settings/email/quarantine` | mailbox, reason, status, ticket (from a link) | own row, left | server | nowhere | – | ticket only, active | 1 |
-| `EmailProviderList` | `/msp/settings/email` | search, provider | own row; cards, not a `DataTable` | client | nowhere | – | none | 0 |
-| `AccountingMappingBulkGrid` | `/msp/settings/integrations`, accounting mappings | search, mapping status | search first | client | nowhere | – | none | 1 |
-| `Action1IntegrationSettings` | `/msp/settings/integrations`, Action1 | search, mapping status | search first | client | nowhere | – | none | 1 |
-| `XcitiumIntegrationSettings` | `/msp/settings/integrations`, Xcitium | search, mapping status | search first | client | nowhere | – | none | 1 |
-| `XcitiumDeviceBrowser` | same, device dialog | search, import status | search first, in a dialog | client | nowhere | – | none | 1 |
-| `SalesbuildrMappingManager` | `/msp/settings/integrations`, Salesbuildr | search, mapping status | search first | server | nowhere | 300 | none | 1 |
-| `EntraClientsTab` | `/msp/settings/integrations`, Entra clients | search, sync state (button group) | search first | client | nowhere | – | empty state only | 2 |
-| `EntraHistoryTab` | `/msp/settings/integrations`, Entra history | trigger (button group), two toggles | own row, left | client | nowhere | – | none | 0 |
-| `TeamsAuditLogViewer` | `/msp/settings/integrations`, Teams audit log | surface, action (text) | own row; not a `DataTable` | server | nowhere | – | none | 0 |
-| `TeamsDeliveryLogViewer` | `/msp/settings/integrations`, Teams deliveries | status, category | own row; not a `DataTable` | server | nowhere | – | none | 0 |
-| `MarketplacePricingPoliciesPanel` | `/msp/settings/billing` | show archived (toggle) | own row, left | server | nowhere | – | none | 0 |
-| `MigrationResultsPanel` | `/msp/settings/import-export` | entity, action | above the results; not a `DataTable` | server | nowhere | – | none | 0 |
-| `AiUsageSection` | `/msp/account` | feature | card header, right; not a `DataTable` | server | nowhere | – | none | 0 |
+The table shows the screens as the audit found them, and "Status" says what became of them. A
+moved screen uses `ListFilterToolbar` and `useListController`, with the filters it had and the
+same starting values. The filters are in the page address, except in dialogs and in the delivery
+logs of inbound webhooks. A list inside a settings section uses `wide`.
+
+Differences from the usual pattern:
+
+- `MigrationResultsPanel`, `AiUsageSection` and the two Teams logs keep their plain tables, and
+  `AiUsageSection` its "Load more".
+- `SalesbuildrMappingManager` has an address prefix per tab, so each tab keeps its own filters.
+- `EmailTemplates` still starts with the default language of the workspace, and Reset returns to it.
+- The columns are unchanged. `DataTable` has no way yet to declare which columns stay, which hide
+  first and what kind each one is, so there was nothing to declare.
+- The delivery logs of inbound webhooks still show no page after the first ten rows, because the
+  table is not told how many rows there are. This was so before.
+
+| Screen | Route | Filters | Position | Filtering | State kept in | Debounce, ms | Reset | Count | Status |
+|---|---|---|---|---|---|---|---|---|---|
+| `UserManagement` | `/msp/settings/users` | search, status, client (portal users) | search first, actions right; table in `UserList` | client | nowhere | – | none | 0 | moved |
+| `ApiKeysSetup` | `/msp/profile`, API keys | search, status, last used, expires | shared toolbar (card 2) | client | page address | 500 | active | 0 | card 2 |
+| `AdminApiKeysSetup` | `/msp/security-settings`, API keys | search, status, last used, expires | search first | client | nowhere | 300 | active | 2 | moved |
+| `AdminSessionManagement` | `/msp/security-settings`, sessions | search, user, login method, user type, two dates | labelled grid in a panel, search first; not a `DataTable` | client | nowhere | – | active | 0 | moved |
+| `UserRoleAssignment` | `/msp/security-settings`, user roles | show inactive (toggle) | card header, right | client | nowhere | – | none | 0 | moved |
+| `AdminWebhooksSetup` | `/msp/security-settings`, webhooks | owner (outbound), status (deliveries) | header row, right | server | owner scope read from the URL, never written | – | none | 0 | moved |
+| `PermissionsMatrix` | `/msp/security-settings`, permissions | role, resource | own row, left | client; role loads from the server | nowhere | – | none | 0 | moved |
+| `PolicyManagement` | `/msp/security-settings`, policies | search, show archived (toggle) | card header, right | server | nowhere | 250 | none | 1 | moved |
+| `SsoBulkAssignmentForm` | `/msp/security-settings`, single sign-on | search | above the table, left | server | nowhere | 350 | none | 1 | moved |
+| `SecretsManagement` | `/msp/settings/secrets` | search | own row, left | client | nowhere | – | none | 1 | moved |
+| `AssetTypesManager` | `/msp/settings/assets` | search | own row, left | client | nowhere | – | none | 1 | moved |
+| `BoardsSettings` | `/msp/settings?tab=ticketing`, boards | search | own row, left | client | nowhere | – | none | 1 | moved |
+| `CategoriesSettings` | `/msp/settings?tab=ticketing`, categories | board | title row, right | client | nowhere | – | none | 0 | moved |
+| `ChecklistTemplatesSettings` | `/msp/settings?tab=ticketing`, checklist templates | client | own row, left | client | nowhere | – | active | 1 | moved |
+| `EmailTemplates` | `/msp/settings?tab=notifications` | languages (checkbox menu) | title row, right | client | nowhere | – | inside the menu | 0 | moved |
+| `InboundQuarantineQueue` | `/msp/settings/email/quarantine` | mailbox, reason, status, ticket (from a link) | own row, left | server | nowhere | – | ticket only, active | 1 | moved |
+| `EmailProviderList` | `/msp/settings/email` | search, provider | own row; cards, not a `DataTable` | client | nowhere | – | none | 0 | moved |
+| `AccountingMappingBulkGrid` | `/msp/settings/integrations`, accounting mappings | search, mapping status | search first | client | nowhere | – | none | 1 | moved |
+| `Action1IntegrationSettings` | `/msp/settings/integrations`, Action1 | search, mapping status | search first | client | nowhere | – | none | 1 | moved |
+| `XcitiumIntegrationSettings` | `/msp/settings/integrations`, Xcitium | search, mapping status | search first | client | nowhere | – | none | 1 | moved |
+| `XcitiumDeviceBrowser` | same, device dialog | search, import status | search first, in a dialog | client | nowhere | – | none | 1 | moved |
+| `SalesbuildrMappingManager` | `/msp/settings/integrations`, Salesbuildr | search, mapping status | search first | server | nowhere | 300 | none | 1 | moved |
+| `EntraClientsTab` | `/msp/settings/integrations`, Entra clients | search, sync state (button group) | search first | client | nowhere | – | empty state only | 2 | moved |
+| `EntraHistoryTab` | `/msp/settings/integrations`, Entra history | trigger (button group), two toggles | own row, left | client | nowhere | – | none | 0 | moved |
+| `TeamsAuditLogViewer` | `/msp/settings/integrations`, Teams audit log | surface, action (text) | own row; not a `DataTable` | server | nowhere | – | none | 0 | moved |
+| `TeamsDeliveryLogViewer` | `/msp/settings/integrations`, Teams deliveries | status, category | own row; not a `DataTable` | server | nowhere | – | none | 0 | moved |
+| `MarketplacePricingPoliciesPanel` | `/msp/settings/billing` | show archived (toggle) | own row, left | server | nowhere | – | none | 0 | moved |
+| `MigrationResultsPanel` | `/msp/settings/import-export` | entity, action | above the results; not a `DataTable` | server | nowhere | – | none | 0 | moved |
+| `AiUsageSection` | `/msp/account` | feature | card header, right; not a `DataTable` | server | nowhere | – | none | 0 | moved |
 
 #### Entity lists (card 4)
 

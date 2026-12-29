@@ -94,15 +94,11 @@ Inline markers are the per-site ledger; `grep -rn "LEVERAGE:"` is the count.
   change, and either a client-side `filteredX` `useMemo` or a server fetch state machine.
 - **Where (strong instances, marked):**
   - `packages/tickets/src/components/TicketingDashboard.tsx` (**largest instance** — full server list-query: filter state + 500ms search debounce + reset-page + manual fetch + URL sync; added 2026-06-19 during the ticket-list redesign)
-  - `server/src/components/settings/security/AdminApiKeysSetup.tsx` (near-identical to what ApiKeysSetup was)
 - **Lighter / partial instances (not marked — different/smaller shape):**
-  - `SecretsManagement.tsx` (search-only `filteredSecrets`, no debounce, no page reset)
   - `ServiceRequestsManagementPage.tsx` (`showArchived` toggle → `visibleDefinitions`)
-  - `UserList.tsx` (`selectedClientId` → `visibleUsers`)
-  - `AdminWebhooksSetup.tsx` inbound deliveries (server paging + `inboundDeliveryStatusFilter`)
 - **Full list:** the `ui-list-filter` entries in `eslint-plugin-custom-rules/ui-chrome-baseline.json`
-  (95 controls in 62 files on 2026-12-26) and the audit under "List filters" in
-  `docs/plans/2026-12-19-page-chrome-consolidation.md`, which also has the lists the rule cannot see.
+  (95 controls in 62 files on 2026-12-26, 39 in 29 after the settings lists) and the audit under
+  "List filters" in `docs/plans/2026-12-19-page-chrome-consolidation.md`, which also has the lists the rule cannot see.
 - **Gate:** frequency strong; cost medium (debounce + page-reset coordination is easy to get
   subtly wrong); leverage high. Missing layer, not a wrong one → **extract** a `useListController`
   / `useFilteredTable` hook (filters + paging + sort + debounce + reset, client or server).
@@ -110,8 +106,9 @@ Inline markers are the per-site ledger; `grep -rn "LEVERAGE:"` is the count.
   incrementally), but coordinating with the `datatable-client-paging` engine revision argues for a
   single plan.
 - **Status:** extracting. `useListController` with `ListFilterToolbar` is the layer (2026-12-28), proven
-  on `ApiKeysSetup`, `EmailLogsClient` and `Clients`. The other lists migrate in cards 3 and 4 of the
-  list filters series; the ticket list is described under "List filters" in
+  on `ApiKeysSetup`, `EmailLogsClient` and `Clients`. The settings lists use it since card 3 of the
+  list filters series (2026-12-28). The entity lists follow in card 4; the ticket list
+  is described under "List filters" in
   `docs/plans/2026-12-19-page-chrome-consolidation.md`.
 
 ---

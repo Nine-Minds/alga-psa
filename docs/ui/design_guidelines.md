@@ -148,11 +148,13 @@ subject inside a section, under a line; directly at the top of a section it has 
 - **Tables** stand at the right like any other control, with their "Add" button under them.
   Give every column a `minWidth`, so that all of them show in a 1440 px window (the right column
   is about 790 px there).
-- **`wide`** puts the title and description above the content, in the same card. Use it only
-  when a table still hides a column at 1440 px, or for two panes side by side.
-- **`SettingsRow`** holds controls that stand beside each other: a picker and its button,
-  filters, the buttons of a group. It sets the `toolbar` step and one bottom line. Never put two
-  controls side by side without it.
+- **`wide`** puts the title and description above the content, in the same card. Use it for a
+  list with search or [filters](#list-filters), so that the filters have room to stand in the
+  row. Otherwise use it only when a table still hides a column at 1440 px, or for two panes side
+  by side.
+- **`SettingsRow`** holds controls that stand beside each other: a picker and its button, the
+  buttons of a group. It sets the `toolbar` step and one bottom line. Never put two controls side
+  by side without it, except the filters of a list: those stand in a `ListFilterToolbar`.
 - **Width of a control.** A dropdown, a picker, a date and a number field have one width in every
   group (`--ui-short-control-width`). `styles/settings-section.css` sets it, so a screen gives such
   a control no width class. A dropdown is wider only when its chosen text is longer, so that no
@@ -542,8 +544,11 @@ Search and filters look and behave the same above every list. A screen describes
 filters once and gives them to `useListController`; `ListFilterToolbar` draws them and
 `DataTable` shows the rows.
 
-**Search** is the first field, on the left of the toolbar. It applies itself as you type.
-A `textFilter` does too, and at once when the user leaves the field or its panel closes.
+**Search** is the first field, on the left of the toolbar. It applies itself as you type: on
+each key when the browser already has the rows, and after a short rest in the typing when the
+server searches. A `textFilter` waits like a server search, and applies at once when the user
+leaves the field or its panel closes. A list that is short, or has nothing to search in, has no
+search: leave out `search`, and the filters start the row.
 
 **Filters** all stand in the row, next to search, or all behind a Filters button. As long
 as search, every filter and the view controls fit on one line, the filters stand in the
@@ -556,7 +561,8 @@ The toolbar measures itself and decides. Do not choose in a screen which filters
 the button, and do not set a width at which they do.
 
 **A filter's name** stands inside its control, as the placeholder. The chosen value
-replaces it. There is no label above a filter. A list that starts filtered, such as
+replaces it. There is no label above a filter. Only a switch has its
+name beside it. A list that starts filtered, such as
 "Active clients", shows that value from the start, so write options that say what they
 filter. A control is as wide as its longest text, up to a limit, so choosing a value moves
 nothing. The name stays available on hover and to a screen reader.
@@ -566,7 +572,9 @@ and keeps its place while hidden, so the toolbar does not jump.
 
 **Chips.** While the filters are behind the button, one chip under the row stands for each
 active filter, with its own clear, because a closed panel hides what is set. A filter in
-the row shows its own value and gets no chip, and neither does the search text.
+the row shows its own value and gets no chip, and neither does the search text. A filter
+that only a link sets, such as the quarantined emails of one ticket, has no control in the
+row. It always has its chip, which says what is shown and takes the filter off.
 
 **Paging.** Every change of search, filter, sort or page size leads to page 1. A table
 that has all its rows needs no paging state: leave out `currentPage`, and `DataTable`
@@ -602,14 +610,20 @@ The rows come from one of three places:
   reads the same address with `readListAddress` and passes them as `initial`
   (`EmailLogsClient`).
 - Neither: the screen has its own loader and reads `list.query` (`Clients`, which also has
-  saved views and a page size kept as a preference).
+  saved views and a page size kept as a preference). Spread `list.paging` instead of
+  `list.table` where the server returns the rows in a fixed order: the table then sorts the
+  page it shows.
 
 | Part | Use |
 |---|---|
 | `useListController` | Search, filters, sort, page and page address of one list. Give `address.prefix` when the page has other tabs or lists. |
-| `selectFilter`, `dateFilter`, `textFilter`, `tagsFilter` | One filter each. For a select, `all` names the option that filters nothing; `defaultValue` is for a list that starts filtered. |
+| `selectFilter` | One value from a few, also instead of a group of buttons. `all` names the option that filters nothing; `defaultValue` is for a list that starts filtered. Options that load after the list need `optionsLoadLater`. |
+| `multiSelectFilter`, `tagsFilter` | Several values. The control shows its name and how many are chosen. |
+| `toggleFilter` | On or off, as a switch. One that starts on needs `offText`, what its chip says once it is off. |
+| `dateFilter`, `textFilter`, `clientFilter` | A day, a second text to look for, a client. |
+| `linkFilter` | A filter that only a link to the page sets. |
 | `customFilter` | Any other picker. It fills the width it is given and shows the name while nothing is chosen. |
-| `ListFilterToolbar` | The row, the button, the panel and the chips. `start` is for select-all of a card list, `end` for view controls. |
+| `ListFilterToolbar` | The row, the button, the panel and the chips. `start` is for select-all of a card list, `end` for view controls and for actions on the rows shown. |
 | `ListToolbarSurface` | The band above a table in a `ListCard`. Not needed in a settings section. |
 
 The ticket list has too many filters to ever fit in a row and arranges the parts of
