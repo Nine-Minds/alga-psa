@@ -44,8 +44,6 @@
     "all": "Alle lewensiklusfases"
   },
   "clientsPage": {
-    "filterByLifecycle": "Filtreer volgens lewensiklus",
-    "lifecycleFilterLabel": "Lewensiklusfilter",
     "title": "Kliëntebladsy",
     "description": "Hoofbladsy vir kliëntebestuur met ’n soekfunksie, filters en ’n rooster- of lysaansig van kliënte",
     "searchPlaceholder": "Deursoek kliënte, notas, dokumente en interaksies",
@@ -58,8 +56,6 @@
     "individuals": "Individue",
     "filterByStatus": "Filtreer volgens status",
     "filterByType": "Filtreer volgens tipe",
-    "statusFilterLabel": "Statusfilter",
-    "clientTypeFilterLabel": "Kliënttipefilter",
     "cardsView": "Kaarte",
     "tableView": "Tabel",
     "loadingClients": "Laai tans kliënte...",
@@ -69,7 +65,6 @@
     "deleteSelectedClients": "Skrap geselekteerde kliënte",
     "markAsInactive": "Merk as onaktief",
     "markShort": "Merk",
-    "reset": "Stel terug",
     "deleteResults": "Resultate van skrapping",
     "associatedRecords": "Gekoppelde rekords",
     "deleteBlockedSingle": "Die volgende gekoppelde rekords verhinder dat hierdie kliënt geskrap word:",
@@ -976,10 +971,8 @@
     "endDateAfterStart": "Die einddatum moet ná die begindatum wees.",
     "endDateRequired": "’n Einddatum word vereis as die toewysing nie deurlopend is nie.",
     "noticePeriodInvalid": "Die aantal dae in die kennisgewingstydperk moet ’n heelgetal van nul of meer wees.",
-    "noticePeriodPlaceholder": "bv. 30",
     "renewalMode": "Hernuwingsmetode",
     "renewalTermInvalid": "Vir kontrakte wat outomaties hernu word, moet die aantal maande in die hernuwingstermyn ’n positiewe heelgetal wees.",
-    "renewalTermPlaceholder": "bv. 12",
     "startDate": "Begindatum",
     "startDateRequired": "’n Begindatum word vereis.",
     "updateAssignment": "Werk toewysing by",
@@ -1485,7 +1478,6 @@
     "loadingRegions": "Laai tans streke...",
     "loadTaxRegionsError": "Die belastingstreke kon nie gelaai word nie.",
     "percentageLabel": "Persentasie (%) *",
-    "percentagePlaceholder": "bv. 8,25 *",
     "regionLabel": "Belastingstreek *",
     "selectRegion": "Kies belastingstreek *",
     "startDateLabel": "Begindatum *",
@@ -1737,7 +1729,9 @@
         "cancelled": "Gekanselleer",
         "failed": "Opname nie beskikbaar nie",
         "recordingPending": "Opname hangende"
-      }
+      },
+      "transcriptAccessDisabled": "Transkripsies is in Microsoft Teams afgeskakel. Vra u Teams-administrateur om dit aan te skakel.",
+      "transcriptPermissionDenied": "Microsoft het toegang tot die transkripsie geweier. Vra u Teams-administrateur om die toestemmings na te gaan."
     },
     "quickAdd": {
       "clientRequired": "Kies ’n kliënt vir hierdie interaksie",
@@ -1884,11 +1878,7 @@
       "addInteraction": "Voeg interaksie by",
       "newInteraction": "Nuwe interaksie",
       "allTypes": "Alle tipes",
-      "applyFilters": "Pas filters toe",
       "endDate": "Einddatum",
-      "filter": "Filters",
-      "filterDialogTitle": "Filtreer interaksies",
-      "reset": "Stel terug",
       "searchPlaceholder": "Soek interaksies",
       "startDate": "Begindatum",
       "title": "Interaksies",
@@ -1897,7 +1887,6 @@
       "typesLoadFailed": "Die interaksietipes kon nie gelaai word nie. Probeer weer."
     },
     "overall": {
-      "allContacts": "Alle kontakpersone",
       "allStatuses": "Alle statusse",
       "allUsers": "Alle gebruikers",
       "columns": {
@@ -1918,15 +1907,9 @@
       "openUser": "Maak gebruiker {{name}} oop",
       "byUser": "Deur {{name}}",
       "collapse": "Vou onlangse interaksies in",
-      "contactsFromClient": "Kontakpersone van die gekose kliënt",
-      "endTime": "Eindtyd",
       "endTimeLabel": "Eindtyd van interaksie",
-      "endTimePlaceholder": "Filtreer tot hierdie eindtyd",
       "expand": "Vou onlangse interaksies uit",
-      "startTime": "Begintyd",
       "startTimeLabel": "Begintyd van interaksie",
-      "startTimePlaceholder": "Filtreer vanaf hierdie begintyd",
-      "statusPlaceholder": "Status",
       "title": "Onlangse interaksies",
       "statusesLoadFailed": "Die interaksiestatusse kon nie gelaai word nie. Probeer weer."
     },
@@ -2024,7 +2007,6 @@
       },
       "drawerLoadError": "Die batebesonderhede kan nie nou gelaai word nie. Probeer weer.",
       "expiredSuffix": "(Verval)",
-      "filterByType": "Filtreer volgens tipe",
       "inventory": {
         "subtitle": "Bestuur en volg alle kliëntbates",
         "title": "Bates"
@@ -2051,7 +2033,6 @@
         "totalAssets": "Totale aantal bates",
         "upcomingMaintenance": "Komende onderhoud"
       },
-      "typePlaceholder": "Alle batetipes...",
       "types": {
         "all": "Alle batetipes",
         "mobileDevice": "Mobiele toestel",
@@ -2089,12 +2070,7 @@
     "tickets": {
       "addTicket": "Voeg ondersteuningskaartjie by",
       "filters": {
-        "allAssignees": "Alle toegewysde persone",
-        "allPriorities": "Alle prioriteite",
-        "categoryPlaceholder": "Alle kategorieë",
-        "reset": "Stel terug",
-        "searchPlaceholder": "Soek ondersteuningskaartjies...",
-        "statusPlaceholder": "Kies status"
+        "searchPlaceholder": "Soek ondersteuningskaartjies..."
       },
       "loadMore": {
         "label": "Laai meer ondersteuningskaartjies",
@@ -2272,14 +2248,12 @@
     "creditSwitch": "Waarskuwings oor vooruitbetaalde krediet",
     "creditSwitchHelp": "Waarsku wanneer beskikbare vooruitbetaalde krediet tot onder die ingestelde drempel daal",
     "creditThreshold": "Kredietdrempel",
-    "creditThresholdPlaceholder": "bv. 500,00",
     "creditThresholdHelp": "Oorblywende vooruitbetaalde krediet wat ’n waarskuwing aktiveer",
     "creditCurrency": "Geldeenheid",
     "creditAmountError": "Voer ’n positiewe kredietdrempel in.",
     "bucketSwitch": "Waarskuwings oor urepoelverbruik",
     "bucketSwitchHelp": "Waarsku wanneer die verbruik van ’n vooruitbetaalde urepoel die ingestelde vlak bereik",
     "bucketPercent": "Verbruiksdrempel (%)",
-    "bucketPercentPlaceholder": "bv. 80",
     "bucketPercentHelp": "Persentasie van die urepoel se kapasiteit wat ’n waarskuwing aktiveer",
     "percentRangeError": "Voer ’n heelgetal van 1 tot 100 in.",
     "notifyClient": "Stuur ook ’n e-posboodskap aan die kliënt se faktuurontvanger",

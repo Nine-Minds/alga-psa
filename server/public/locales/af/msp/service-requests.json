@@ -1,7 +1,6 @@
 {
   "management": {
     "title": "Diensversoeke",
-    "showArchived": "Wys geargiveerde definisies",
     "showArchivedWithCount": "Wys geargiveerde definisies ({{count}})",
     "createBlank": "Nuwe diensversoek",
     "startFromExample": "Begin met ’n voorbeeld",

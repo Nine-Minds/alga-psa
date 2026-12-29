@@ -148,13 +148,16 @@ subject inside a section, under a line; directly at the top of a section it has 
 - **Tables** stand at the right like any other control, with their "Add" button under them.
   Give every column a `minWidth`, so that all of them show in a 1440 px window (the right column
   is about 790 px there).
-- **`wide`** puts the title and description above the content, in the same card. Use it only
-  when a table still hides a column at 1440 px, or for two panes side by side.
-- **`SettingsRow`** holds controls that stand beside each other: a picker and its button,
-  filters, the buttons of a group. It sets the `toolbar` step and one bottom line. Never put two
-  controls side by side without it.
+- **`wide`** puts the title and description above the content, in the same card. Use it for a
+  list with search or [filters](#list-filters), so that the filters have room to stand in the
+  row. Otherwise use it only when a table still hides a column at 1440 px, or for two panes side
+  by side.
+- **`SettingsRow`** holds controls that stand beside each other: a picker and its button, the
+  buttons of a group. It sets the `toolbar` step and one bottom line. Never put two controls side
+  by side without it, except the filters of a list: those stand in a `ListFilterToolbar`.
 - **Width of a control.** A dropdown, a picker, a date and a number field have one width in every
-  group (`--ui-short-control-width`). `styles/settings-section.css` sets it, so a screen gives such
+  group (`--ui-short-control-width`). `styles/settings-section.css` sets it (it finds the shared
+  number controls by their `data-number-field` mark), so a screen gives such
   a control no width class. A dropdown is wider only when its chosen text is longer, so that no
   language is cut. In a `SettingsRow` a dropdown is as wide as its text, from 8rem up: short values
   such as "High" and "Low" keep one width, and the dropdown does not push its neighbours to a
@@ -283,7 +286,7 @@ are in `@alga-psa/ui/components/ListToolbar`.
   />
   <ListCard>
     <ListToolbarSurface>
-      <ListToolbarRow>…filters…</ListToolbarRow>
+      <ListFilterToolbar controller={list} />
     </ListToolbarSurface>
     <ListCardBody><DataTable … /></ListCardBody>
   </ListCard>
@@ -306,8 +309,8 @@ are in `@alga-psa/ui/components/ListToolbar`.
   show elsewhere, such as what a number includes. Drop it when it repeats the heading.
 - **Filter row of a table** stands in the card with the table, as in the example. A table without
   filters needs no card.
-- **Filter row of a card list** stands on the page: a `ListToolbarRow` with `className="mb-head"`.
-- **Select all.** A list of cards has `ListToolbarSelectAll` as the first child of the filter row. A
+- **Filter row of a card list** stands on the page: a `ListFilterToolbar` with `className="mb-head"`.
+- **Select all.** A list of cards has `ListToolbarSelectAll` as the `start` of its filter row. A
   table has the checkbox in the header of its checkbox column. Neither gets a row of its own.
 - **Tabs with one frame** (billing): the page renders one heading, the open tab's name. The tab
   puts its buttons in that row with `PageHeaderActions`
@@ -629,15 +632,17 @@ only the last crumb is left. The full text of a cut crumb shows on hover.
 
 ### How the rules are enforced
 
-Six lint ratchets and the label check run in the required check "Run ext-v2 guard and
-ESLint". Each holds today's count as a ceiling that may fall but never rise. The same
-check runs the ratchets' own tests.
+The lint checks and the label check run in the required check "Run ext-v2 guard and
+ESLint". A check with a baseline is a ratchet: it holds today's count as a ceiling that may
+fall but never rise. The same check runs the rules' own tests.
 
 | Check | Counts | Use instead | Baseline |
 |---|---|---|---|
 | `custom-rules/ui-back-nav` | A button or link holding an `ArrowLeft` icon, a typed "←", a `common:backTo.*` label, or a `ChevronLeft` whose text or id says "back"; any `<BackButton>` | `BackNav` | per file, `eslint-plugin-custom-rules/ui-chrome-baseline.json` |
 | `custom-rules/ui-page-heading` | `<h1>` | `PageHeader` | same file |
 | `custom-rules/ui-raw-button` | `<button>` | `Button` | same file |
+| `custom-rules/ui-list-filter` | In a file that renders a `DataTable`: a search field, or a button that clears or resets the search or filters. A button that calls the reset, or empties the search, of a `useListController` in the same file is not counted | [`ListFilterToolbar`](#list-filters) with `useListController` | same file |
+| `custom-rules/ui-raw-number-field` | `<Input>` or `<input>` with `type="number"` or `inputMode="decimal"`, also as one side of a condition; `event.target.value` turned into a number with `Number`, `parseInt` or `parseFloat` | `NumericInput` or `CurrencyInput`, see [Number fields](#number-fields) | none: every occurrence is an error |
 | `custom-rules/ui-settings-group` | On settings, profile and account screens, and in any file that uses `SettingsSection` or another part of the settings layout ("Settings pages" above): `CardHeader`, `CardTitle`, `CardDescription`, `<h2>` to `<h6>`, and a `SettingsSection` without a `description`. `<h4>` to `<h6>` inside a dialog, drawer or alert are not judged here; they belong to the dialogs and forms rules | `SettingsSection` with a `description`, and `SettingsPart` for a sub-heading | same file |
 | `custom-rules/ui-view-switcher-class` | A `<ViewSwitcher>` whose `className` sets a colour, border, height or text size | The shared look; see [View switcher](#view-switcher) | same file, no entries |
 | `custom-rules/ui-list-spacing` | In a file that renders `<ListPage>`: margin, padding and gap classes with a number, and control heights with a number (`h-7` to `h-12`) | The named steps, see [List pages](#list-pages) | same file |
@@ -661,6 +666,214 @@ a settings folder or uses the settings layout itself.
   title. Raise that file's ceiling with the same command and say why in the pull
   request, where the reviewer sees it. Comments that switch these rules off are
   rejected by `npm run lint:ui-chrome:check`.
+
+## List filters
+
+Search and filters look and behave the same above every list. A screen describes its
+filters once and gives them to `useListController`; `ListFilterToolbar` draws them and
+`DataTable` shows the rows.
+
+**Search** is the first field, on the left of the toolbar. It applies itself as you type: on
+each key when the browser already has the rows, and after a short rest in the typing when the
+server searches. A `textFilter` waits like a server search, and applies at once when the user
+leaves the field or its panel closes. A list that is short, or has nothing to search in, has no
+search: leave out `search`, and the filters start the row.
+
+**Filters** all stand in the row, next to search, or all behind a Filters button. As long
+as search, every filter and the view controls fit on one line, the filters stand in the
+row. When one of them does not fit, all of them go behind the button: nobody has to guess
+which filters matter most. The button shows how many of them are active and opens a panel
+under the row. The row never takes a second line of filters. Search is not one of the
+filters, in this rule or in that number.
+
+In a narrow window Reset and the view controls go onto a line under search, also on a list
+without filters. Nothing in the row stands outside the window.
+
+The toolbar measures itself and decides. Do not choose in a screen which filters go behind
+the button, and do not set a width at which they do.
+
+**A filter's name** stands inside its control, as the placeholder. The chosen value
+replaces it. There is no label above a filter. Only a switch has its
+name beside it. A list that starts filtered, such as
+"Active clients", shows that value from the start, so write options that say what they
+filter. A control is as wide as its longest text, up to a limit, so choosing a value moves
+nothing. The name stays available on hover and to a screen reader.
+
+**Reset** clears the search and every filter. It shows only while one of them is active,
+and keeps its place while hidden, so the toolbar does not jump.
+
+**Chips.** While the filters are behind the button, one chip under the row stands for each
+active filter, with its own clear, because a closed panel hides what is set. A filter in
+the row shows its own value and gets no chip, and neither does the search text. A filter
+that only a link sets, such as the quarantined emails of one ticket, has no control in the
+row. It always has its chip, which says what is shown and takes the filter off. A list with
+nothing but such filters shows the chips and no empty row. A filter with several values that
+people take off one at a time can give one chip per value; the button still counts it once.
+
+The count, the chips and what each of them clears follow from the description of the filter.
+Do not write any of them in a screen.
+
+**Paging.** Every change of search, filter, sort or page size leads to page 1. A table
+that has all its rows needs no paging state: leave out `currentPage`, and `DataTable`
+keeps the page itself. Pass `currentPage` only when the server pages.
+
+**Filters survive opening a record.** The controller keeps them in the page address, with
+the sort and the page, so coming back shows the same list and a copied link opens it for
+someone else. The address holds only what differs from the state the list opens with. For
+a record with a `BackNav`, build links with `recordHref` and open the record with
+`openRecord`; its back control then returns to the same list. A list inside a dialog or a
+drawer starts clean each time and leaves the address alone. The controller sees that by
+itself; a component that renders the drawer around its own list says `address: false`.
+Code that writes other parameters of the page, such as the open task, changes only those
+and keeps the rest.
+
+**No Apply button.** A filter applies as it is chosen, and a text once the typing rests. A
+control with several fields, such as a period with two times, is still one filter.
+
+A screen that switches between two lists, such as staff and client portal users, keeps the
+open one in the address too, with `useAddressView`. Otherwise a reload applies the filters to
+the wrong list.
+
+```tsx
+const list = useListController({
+  id: 'api-keys',
+  search: { placeholder: t('apiKeys.search') },
+  filters: [
+    selectFilter({ key: 'status', name: t('apiKeys.status'), options: statusOptions, defaultValue: 'active' }),
+    dateFilter({ key: 'expiresBefore', name: t('apiKeys.expiresBefore') }),
+  ],
+  rows: apiKeys,
+  match: (key, { search, values }) => matches(key, search, values),
+});
+
+<ListFilterToolbar controller={list} />
+<DataTable id="api-keys-table" columns={columns} pagination {...list.table} />
+```
+
+The rows come from one of three places:
+
+- `rows` and `match`: the rows are loaded and the browser filters them (`ApiKeysSetup`).
+- `fetch`: the server filters, sorts and pages. A page that loads the first rows itself
+  reads the same address with `readListAddress` and passes them as `initial`
+  (`EmailLogsClient`).
+- Neither: the screen has its own loader and reads `list.query` (`Clients`, which also has
+  saved views and a page size kept as a preference). Spread `list.paging` instead of
+  `list.table` where the server returns the rows in a fixed order: the table then sorts the
+  page it shows.
+
+| Part | Use |
+|---|---|
+| `useListController` | Search, filters, sort, page and page address of one list. Give `address.prefix` when the page has other tabs or lists, or when the list stands inside a record. |
+| `selectFilter` | One value from a few, also instead of a group of buttons; counts go into the option texts. `all` is the value of the option that filters nothing; `defaultValue` is for a list that starts filtered. Options that load after the list need `optionsLoadLater`. `missing` names a chosen value without an option, such as a retired record. An option can have a `color` (a dot) or an `icon`. |
+| `multiSelectFilter`, `tagsFilter` | Several values. The control shows its name and how many are chosen. A list that starts with some gives `defaultValue`, and in `none` what the chip says without any. |
+| `toggleFilter` | On or off, as a switch. One that starts on needs `offText`, what its chip says once it is off. `usable` turns it off while the other filters give it no meaning. |
+| `dateFilter`, `dateRangeFilter` | A day, a period. A period can have times (`time`) and usual periods to choose with one click (`presets`, such as "Last 24h"). |
+| `textFilter` | A second text to look for, or a whole number (`number`, with `min`). `placeholder` says what an empty field means where that is not "anything". |
+| `clientFilter`, `contactFilter`, `userFilter` | One client, contact or user. The client picker opens with active clients; `offers: 'all'` is for records that outlive a client, such as credits. With `clientKey`, a contact filter offers the contacts of the client chosen in that filter. |
+| `assigneeFilter` | Several users, teams if the list gives any, and "Unassigned". `splitAssignees` takes the value apart. |
+| `ticketCategoryFilter` | Ticket categories to include and to exclude, from `@alga-psa/tickets`. |
+| `linkFilter` | A filter that only a link to the page sets. |
+| `customFilter` | Any other picker. It fills the width it is given and shows the name while nothing is chosen. |
+| `ListFilterToolbar` | The row, the button, the panel and the chips. `start` is for select-all of a card list, `end` for view controls and for actions on the rows shown. |
+| `ListToolbarSurface` | The band above a table in a `ListCard`. Not needed in a settings section. |
+
+Less common needs also have an option on the controller. Do not build around it:
+
+| Need | Option |
+|---|---|
+| One filter changes another, such as a new board that clears the status | `adjust` |
+| Older links use other parameter names | `address.upgrade`; `address.searchKey` for the search |
+| Filters are remembered for the user | `kept`: the preference is the source, and a link wins for one visit (`ActivitiesTableFilters`) |
+| Page size is a preference | `pageSize` with `onPageSizeChange` |
+| Enter or Escape in the search field does more, or a button uses its text | `search.onEnter`, `search.onEscape`, `afterSearch` on the toolbar (`Projects`, smart search) |
+| A drawer opens with a search text | `search.initial` |
+| Enter does something else with the text and must not search | `search.enterApplies: false` (`TicketingDashboard`, smart search) |
+| The screen filters loaded rows itself, for several views at once | `search.onEveryKey` (`useProjectTaskFilters`) |
+| One chip per chosen value | `chips` on the filter (`ticketListFilters`) |
+| The list has a density setting | `density` on `ListFilterToolbar` |
+| Saved views | `applyView` and `viewSaved`. `useOpenedListViews`, `loadInitialListView`, `listViewParam` and `keepSavedViewsInAddress` in `@alga-psa/list-views` read and write the view in the address (`Contacts`, `Projects`) |
+
+The ticket list uses the same toolbar and definitions, but keeps its own page address and
+loading. Do not copy that part for a new list.
+
+The lint rule `ui-list-filter` counts hand-made search fields and clear buttons in files
+that render a `DataTable`. It cannot see a dropdown that filters, or a filter bar in
+another file than its table, so check those in review. The
+[enforcement table](#how-the-rules-are-enforced) covers ceilings and exceptions, and the
+[tracking document](../plans/2026-12-19-page-chrome-consolidation.md#list-filters) lists
+the screens still to migrate.
+
+## Number fields
+
+Every number is entered through one of two shared controls: `NumericInput`
+(`@alga-psa/ui/components/NumericInput`), or `CurrencyInput` for money. Both keep the text
+the user types. Neither uses `type="number"`, which cannot hold "1,5" or a half-typed number.
+
+**A number field can always be emptied.** While the user types, nothing is put back,
+rounded or rewritten. The text is tidied when the field is left (Enter counts as leaving):
+"01.50" becomes "1.5", a number outside the bounds becomes the nearest bound, and a
+whole-number field cuts a fraction ("1.5" becomes 1, never 15). A whole-number field never
+ends up with decimals, whether the number is typed, pasted or stepped with the arrow keys.
+
+**Scrolling never changes a number**, whether the field is focused or not: the page scrolls
+as it does anywhere else. The controls see to it. Do not add a wheel handler, a blur on
+wheel, or CSS that hides browser arrows to a screen.
+
+**An empty field has one of three outcomes.** Choose one per field. Never save a 0 that
+the user did not type and cannot see.
+
+| Outcome | When | In code | Examples |
+|---|---|---|---|
+| It stays empty | The value is optional | State is `number \| undefined`; "nothing" is not 0 | Estimated hours, budgeted hours, max appointments per day |
+| Saving asks for a value | The value is required and has no obvious default | Same state; the form's usual required message, or Save is off | Quantity to reserve, day of the month |
+| The default, or the last value, comes back when the field is left | There is one sensible value | `onChange={(value) => setDays(value ?? 1)}`; ignoring `undefined` keeps the last number typed | Quantity 1 on a material, display order 0, recurrence interval |
+
+**A value that overrides another one is removed when its field is emptied**, so that the original
+applies and shows again. Do not ignore `undefined` there: `onChange` runs on every key, so 120
+backspaced to empty would leave the override at 1. For the same reason, a condition that shows or
+hides the field must not depend only on the number in it: the field would vanish while it is typed.
+
+Estimated hours on a project task are optional but stored as 0 minutes: an empty field
+saves 0, and a stored 0 shows as an empty field.
+
+**One way to show each kind.**
+
+| Kind | Control | Decimals |
+|---|---|---|
+| Hours | `NumericInput` | Up to 2, not padded: 1.5, not 1.50 |
+| Minutes, days, quantities, counts, order | `NumericInput` with `maxDecimals={0}` | None |
+| Percent | `NumericInput` | Up to 2, not padded |
+| Money | `CurrencyInput` with the row's `currencyCode`; without it, the tenant's currency | The currency's own, padded: 1.50 |
+
+**Decimals follow what is stored.** If the column keeps more decimals than the table says,
+the field accepts as many, so a stored number is never shown rounded: `maxDecimals={4}` on a
+tax rate, `{3}` on a multiplier. If it keeps none, use `maxDecimals={0}`. A field whose
+number has no fixed scale, such as a workflow input, takes `maxDecimals={20}`.
+
+**Converting units is the screen's job.** The controls hold the number the user reads: hours,
+or 12.50 in the currency's major unit. A screen that stores minutes or cents converts in its
+own `value` and `onChange`, and keeps doing it the way its save path expects.
+
+- **Decimal sign.** The field shows the one of the user's language and reads both: "1,5"
+  typed in English is 1.5. Only a separator that groups thousands is skipped, so "1,500" in
+  English and "1.500" in German are 1500. `CurrencyInput` reads the language's own sign only.
+- **Thousands** are not grouped in `NumericInput`. `CurrencyInput` groups them.
+- **Alignment.** Left in a form, right in a table column of numbers.
+- **Width in a table.** A table cell shrinks to its content, and an input has none to hold it
+  open: give the field a smallest width, `containerClassName="min-w-32"` for money and
+  `"min-w-20"` for a quantity. The currency sign and the padding alone take 46 px.
+  When a click turns a cell into a field, bring the field into view: the wider table may
+  scroll sideways, and `select()` does not scroll to it.
+- **Unit.** Say it once: in the label ("Duration (days)") or beside the field with `unit`.
+- **Placeholder.** A field without a value shows a grey 0, which the control draws itself.
+  Pass words only when empty does not mean zero: "No limit", "No start date".
+- **Bounds and step** go to the control as `min`, `max` and `step`, not into `onChange`.
+  In billing, give the control a limit only where saving already refuses a number outside it:
+  otherwise the field would change an amount that is valid today.
+  With `min` at 0 or above, the field does not take a minus sign.
+- **No arrows in the field.** The up and down arrow keys of the keyboard change the number by
+  `step` (1 unless set). `CurrencyInput` has no step. Separate − and + buttons beside a
+  quantity are fine.
 
 ## Capitalisation
 

@@ -189,23 +189,19 @@
   "createButton": "New support ticket",
   "viewAll": "View all tickets",
   "myTickets": "My tickets",
-  "resetFilters": "Reset",
   "filters": {
     "allStatuses": "All statuses",
     "allClients": "All clients",
     "unknownClient": "Unknown client",
     "unknownContactGroup": "Unknown group",
-    "allTickets": "All tickets",
     "sharedWithMyGroups": "Shared with my groups",
     "allOpen": "All open tickets",
     "allClosed": "All closed tickets",
     "allPriorities": "All priorities",
     "search": "Search tickets and comments...",
-    "button": "Filters",
     "unassigned": "Unassigned",
     "me": "Me",
     "category": "Filter by category",
-    "removeFilterChip": "Remove filter: {{label}}",
     "assignee": "Assignee",
     "allAssignees": "All assignees",
     "responseState": "Response state",
@@ -242,8 +238,7 @@
     "droppedFromLink": "Some filters in this link are not valid and were ignored.",
     "clearFilters": "Clear filters",
     "location": "Location",
-    "requesterLocation": "Requester location",
-    "selectStatus": "Select status"
+    "requesterLocation": "Requester location"
   },
   "create": {
     "title": "Create support ticket",
@@ -1434,7 +1429,6 @@
       "title": "Categories",
       "sectionDescription": "Sort the tickets of a board by subject. Each category belongs to one board and can have subcategories.",
       "allBoards": "All boards",
-      "filterByBoard": "Filter by board",
       "addCategory": "Add category",
       "newCategory": "New category",
       "importStandardCategories": "Import from standard categories",
@@ -1450,7 +1444,6 @@
       "enterCategoryName": "Enter category name",
       "selectBoard": "Select a board",
       "displayOrder": "Display order",
-      "enterDisplayOrder": "Enter display order",
       "displayOrderHelp": "Controls the order in which categories appear in dropdown menus throughout the platform. Lower numbers appear first.",
       "boardChangeWarning": "Changing the board for this parent category will also update all its subcategories to the same board.",
       "importTitle": "Import standard categories",
@@ -3074,8 +3067,7 @@
         "schedules": "Schedules"
       },
       "deleteBlocked": "Used by {{count}} recurring schedule(s). Point them at another template or archive them first.",
-      "allClients": "All clients",
-      "clientFilter": "All clients"
+      "allClients": "All clients"
     },
     "status": {
       "active": "Active",
@@ -3245,7 +3237,6 @@
       "new": "New canned response",
       "showInactive": "Show inactive",
       "searchPlaceholder": "Search name, category or text…",
-      "searchLabel": "Search canned responses",
       "allCategories": "All categories",
       "noResults": "No canned responses match your filters.",
       "empty": "No canned responses yet. Create one to reuse it in ticket replies.",
@@ -3579,8 +3570,7 @@
       "entryType": "Type",
       "eventType": "Event",
       "source": "Source",
-      "actorType": "Actor",
-      "reset": "Reset filters"
+      "actorType": "Actor"
     },
     "columns": {
       "when": "When",

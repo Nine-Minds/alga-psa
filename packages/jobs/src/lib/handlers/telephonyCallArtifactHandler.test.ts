@@ -7,7 +7,8 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
  * recordings are always stored (the PBX URL is useless without a bearer).
  */
 const mocks = vi.hoisted(() => ({
-  fetchTeams: vi.fn(async () => []),
+  warn: vi.fn(),
+  fetchTeams: vi.fn(async () => ({ artifacts: [] as unknown[], failures: [] as unknown[] })),
   downloadTeams: vi.fn(async () => ({ buffer: Buffer.from('mp4'), contentType: 'video/mp4' })),
   findRecording: vi.fn(),
   downloadRecording: vi.fn(async () => new Uint8Array([1, 2, 3])),
@@ -16,7 +17,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('@alga-psa/core/logger', () => ({
-  default: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
+  default: { info: vi.fn(), warn: mocks.warn, error: vi.fn(), debug: vi.fn() },
 }));
 
 vi.mock('@alga-psa/db', () => ({
@@ -179,6 +180,29 @@ describe('buildTelephonyCallArtifactDeps (3cx)', () => {
     expect(mocks.downloadTeams).toHaveBeenCalledWith({ tenantId: 'tenant-1', contentUrl: 'https://graph/rec' });
     expect(mocks.downloadRecording).not.toHaveBeenCalled();
     expect(mocks.uploadFile).toHaveBeenCalledWith('tenant-1', expect.anything(), 'call-graph-1-rec-1.mp4', expect.objectContaining({ mime_type: 'video/mp4' }));
+  });
+});
+
+describe('buildTelephonyCallArtifactDeps (teams-phone)', () => {
+  it('keeps polling after a refused transcript and logs the reason once for all calls', async () => {
+    vi.clearAllMocks();
+    const recording = { artifactType: 'recording', providerArtifactId: 'rec-1', contentUrl: 'https://graph/rec', createdDateTime: null };
+    mocks.fetchTeams.mockResolvedValue({
+      artifacts: [recording],
+      failures: [{ artifactType: 'transcript', code: 'transcript_access_disabled', permanent: true, message: 'refused' }],
+    });
+    const deps = await buildTelephonyCallArtifactDeps();
+
+    for (const providerCallId of ['call-1', 'call-2']) {
+      await expect(deps.fetchArtifacts({ tenantId: 'tenant-1', providerCallId, organizerUserId: 'agent' }))
+        .resolves.toEqual({ artifacts: [recording], complete: false });
+    }
+    expect(mocks.warn).toHaveBeenCalledTimes(1);
+    expect(mocks.warn).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ reason: 'transcript_access_disabled' }));
+
+    mocks.fetchTeams.mockResolvedValue({ artifacts: [recording], failures: [] });
+    await expect(deps.fetchArtifacts({ tenantId: 'tenant-1', providerCallId: 'call-3', organizerUserId: 'agent' }))
+      .resolves.toEqual({ artifacts: [recording], complete: true });
   });
 });
 

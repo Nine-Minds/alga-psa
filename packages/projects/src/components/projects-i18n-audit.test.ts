@@ -238,7 +238,7 @@ describe('T010: /msp/projects list page i18n coverage', () => {
     const source = read('./DeadlineFilter.tsx');
     expect(source).toContain("useTranslation");
     expect(source).toContain("features/projects");
-    expect(getLeaf(pseudo, 'filters.deadline.placeholder')).toMatch(pseudoPattern('xx'));
+    expect(getLeaf(pseudo, 'filters.deadline.filterTypeLabel')).toMatch(pseudoPattern('xx'));
   });
 });
 

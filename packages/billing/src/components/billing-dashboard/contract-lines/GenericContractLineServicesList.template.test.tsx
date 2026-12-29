@@ -364,7 +364,7 @@ describe('GenericContractLineServicesList template mode', () => {
     expect(input('add-generic-service-rate-free').value).toBe('0.00');
   };
 
-  it.each(['0.00', '0', '0.001', '.'])('refuses a whole selection holding a per-unit add at "%s"', async (rate) => {
+  it.each(['0.00', '0', '0.001'])('refuses a whole selection holding a per-unit add at "%s"', async (rate) => {
     await selectZeroCatalogAdd();
     type('add-generic-service-rate-free', rate);
     click('add-generic-plan-services-button');
@@ -373,7 +373,8 @@ describe('GenericContractLineServicesList template mode', () => {
     expect(actions.addServiceToContractLine).not.toHaveBeenCalled();
   });
 
-  it.each([['', undefined], ['12.50', 1250]])('adds a $0-catalog service per-unit with a price of "%s"', async (rate, cents) => {
+  // The shared money field reads an unfinished entry such as "." as blank.
+  it.each([['', undefined], ['.', undefined], ['12.50', 1250]])('adds a $0-catalog service per-unit with a price of "%s"', async (rate, cents) => {
     await selectZeroCatalogAdd();
     type('add-generic-service-rate-free', rate as string);
     click('add-generic-plan-services-button');

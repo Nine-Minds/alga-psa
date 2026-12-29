@@ -12,6 +12,7 @@ import type { PartialBlock } from '@blocknote/core';
 import { searchUsersForMentions } from '@alga-psa/user-composition/actions';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
@@ -30,7 +31,6 @@ import { IService } from '@alga-psa/types';
 import { getEffectiveTemplateStatusMappings } from '../../../lib/templateStatusMappingUtils';
 import { useTranslation } from 'react-i18next';
 import { useTaskTypeLabel } from '../../../lib/useTaskTypeLabel';
-import { formatStartOffsetDays, parseStartOffsetDays } from '../../../lib/templateTaskDates';
 
 interface TemplateTasksStepProps {
   data: TemplateWizardData;
@@ -325,52 +325,33 @@ export function TemplateTasksStep({
                         <div className="grid grid-cols-3 gap-3">
                           <div>
                             <Label>{t('templates.wizard.tasks.estimatedHours', 'Estimated hours')}</Label>
-                            <Input
-                              type="number"
-                              min="0"
-                              step="0.5"
-                              value={task.estimated_hours || ''}
-                              onChange={(e) =>
-                                updateTask(task.temp_id, {
-                                  estimated_hours: e.target.value
-                                    ? parseFloat(e.target.value)
-                                    : undefined,
-                                })
-                              }
-                              placeholder={t('templates.wizard.phases.optionalPlaceholder', 'Optional')}
+                            <NumericInput
+                              min={0}
+                              step={0.5}
+                              value={task.estimated_hours}
+                              onChange={(estimated_hours) => updateTask(task.temp_id, { estimated_hours })}
                             />
                           </div>
 
                           <div>
                             <Label>{t('templates.wizard.tasks.startOffset', 'Start offset (days)')}</Label>
-                            <Input
+                            <NumericInput
                               id={`template-task-start-offset-${task.temp_id}`}
-                              type="number"
-                              min="0"
-                              value={formatStartOffsetDays(task.start_offset_days)}
-                              onChange={(e) =>
-                                updateTask(task.temp_id, {
-                                  start_offset_days: parseStartOffsetDays(e.target.value) ?? undefined,
-                                })
-                              }
-                              placeholder={t('templates.wizard.phases.optionalPlaceholder', 'Optional')}
+                              maxDecimals={0}
+                              min={0}
+                              value={task.start_offset_days}
+                              onChange={(start_offset_days) => updateTask(task.temp_id, { start_offset_days })}
+                              placeholder={t('templates.taskForm.startOffsetPlaceholder', 'No start date')}
                             />
                           </div>
 
                           <div>
                             <Label>{t('templates.wizard.tasks.duration', 'Duration (days)')}</Label>
-                            <Input
-                              type="number"
-                              min="0"
-                              value={task.duration_days || ''}
-                              onChange={(e) =>
-                                updateTask(task.temp_id, {
-                                  duration_days: e.target.value
-                                    ? parseInt(e.target.value)
-                                    : undefined,
-                                })
-                              }
-                              placeholder={t('templates.wizard.phases.optionalPlaceholder', 'Optional')}
+                            <NumericInput
+                              maxDecimals={0}
+                              min={0}
+                              value={task.duration_days}
+                              onChange={(duration_days) => updateTask(task.temp_id, { duration_days })}
                             />
                           </div>
                         </div>

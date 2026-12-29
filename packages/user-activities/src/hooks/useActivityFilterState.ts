@@ -1,17 +1,15 @@
 'use client';
 
 import { useCallback, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import type { ActivityFilters } from '@alga-psa/types';
 import { useUserPreference } from '@alga-psa/user-composition/hooks';
-import { DEFAULT_TABLE_TYPES } from '../components/constants';
+import { activityFiltersFromAddress, DEFAULT_ACTIVITY_FILTERS } from '../lib/activityFilterValues';
 
-export const DEFAULT_ACTIVITY_FILTERS: ActivityFilters = {
-  types: DEFAULT_TABLE_TYPES,
-  isClosed: false,
-};
+export { DEFAULT_ACTIVITY_FILTERS };
 
 export interface ActivityFilterState {
-  /** Effective filters (override ?? user/saved). */
+  /** Effective filters (override ?? address ?? user/saved). */
   filters: ActivityFilters;
   /**
    * The authoritative saved prefs have resolved, the user has edited, or an override is active.
@@ -26,6 +24,11 @@ export interface ActivityFilterState {
   /** This visit only, never persisted (View All, deep-link "Clear filters"). */
   setOverrideFilters(filters: ActivityFilters): void;
   clearOverride(): void;
+  /**
+   * The page address was changed from outside: its filters are used, not persisted. Null when it has
+   * none any more: the saved ones are back.
+   */
+  setAddressFilters(filters: ActivityFilters | null): void;
   /** '' = myself; in memory only. */
   targetUserId: string;
   setTargetUserId(id: string): void;
@@ -42,6 +45,9 @@ export interface ActivityFilterState {
  * filters. Reading it directly keeps the two in step and still picks up the late server value,
  * instead of latching the initial default and silently dropping saved filters (due/created
  * dates, client, tags…) on reload.
+ *
+ * A page address with filters comes before the saved ones, for that visit: a link shows what it
+ * says. They are persisted with the first edit, like any other.
  */
 export function useActivityFilterState(
   opts: { initialOverride?: ActivityFilters } = {}
@@ -58,6 +64,9 @@ export function useActivityFilterState(
 
   const [userFilters, setUserFilters] = useState<ActivityFilters>(DEFAULT_ACTIVITY_FILTERS);
   const [override, setOverride] = useState<ActivityFilters | null>(opts.initialOverride ?? null);
+  const searchParams = useSearchParams();
+  const [addressFilters, setAddressFilters] = useState(() =>
+    activityFiltersFromAddress(new URLSearchParams(searchParams?.toString())));
   const [userEdited, setUserEdited] = useState(false);
   const [targetUserId, setTargetUserId] = useState('');
 
@@ -65,6 +74,7 @@ export function useActivityFilterState(
     setUserEdited(true);
     setUserFilters(next);
     setOverride(null);
+    setAddressFilters(null);
     setSavedFilters(next);
   }, [setSavedFilters]);
 
@@ -72,12 +82,13 @@ export function useActivityFilterState(
   const clearOverride = useCallback(() => setOverride(null), []);
 
   return {
-    filters: override ?? (userEdited ? userFilters : savedFilters),
-    isReady: override !== null || filtersResolved || userEdited,
+    filters: override ?? addressFilters ?? (userEdited ? userFilters : savedFilters),
+    isReady: override !== null || addressFilters !== null || filtersResolved || userEdited,
     hasOverride: override !== null,
     setFilters,
     setOverrideFilters,
     clearOverride,
+    setAddressFilters,
     targetUserId,
     setTargetUserId,
   };

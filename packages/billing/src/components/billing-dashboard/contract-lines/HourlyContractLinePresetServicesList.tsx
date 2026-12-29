@@ -4,7 +4,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
-import { Input } from '@alga-psa/ui/components/Input';
+import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import { Plus, MoreVertical, Trash2, Save } from 'lucide-react';
 import {
   DropdownMenu,
@@ -60,7 +60,7 @@ interface PresetServiceWithBucket extends IContractLinePresetService {
 
 const HourlyContractLinePresetServicesList: React.FC<HourlyContractLinePresetServicesListProps> = ({ presetId, onServiceAdded }) => {
   const { t } = useTranslation('msp/contract-lines');
-  const { money, symbol } = useCurrencyFormat();
+  const { money } = useCurrencyFormat();
   const [presetServices, setPresetServices] = useState<PresetServiceWithBucket[]>([]);
   const [originalServices, setOriginalServices] = useState<PresetServiceWithBucket[]>([]);
   const [availableServices, setAvailableServices] = useState<IService[]>([]);
@@ -395,17 +395,11 @@ const HourlyContractLinePresetServicesList: React.FC<HourlyContractLinePresetSer
                       <label className="text-sm font-medium w-24">
                         {t('services.hourlyPreset.hourlyRateLabel', { defaultValue: 'Hourly rate:' })}
                       </label>
-                      <span className="text-muted-foreground">{symbol()}</span>
-                      <Input
-                        type="text"
-                        inputMode="decimal"
-                        value={service.custom_rate != null ? (service.custom_rate / 100).toFixed(2) : ''}
-                        onChange={(e) => {
-                          const dollars = parseFloat(e.target.value) || 0;
-                          const cents = Math.round(dollars * 100);
-                          handleRateChange(service.service_id, cents);
-                        }}
+                      <CurrencyInput
                         className="w-32"
+                        min={0}
+                        value={service.custom_rate != null ? service.custom_rate / 100 : undefined}
+                        onChange={(rate) => handleRateChange(service.service_id, Math.round((rate ?? 0) * 100))}
                       />
                     </div>
 

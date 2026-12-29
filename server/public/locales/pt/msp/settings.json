@@ -214,8 +214,7 @@
     "filter": {
       "all": "Todos os usuários",
       "active": "Usuários ativos",
-      "inactive": "Usuários inativos",
-      "selectStatus": "Selecione o status"
+      "inactive": "Usuários inativos"
     },
     "tabs": {
       "list": "Lista",
@@ -428,7 +427,6 @@
       },
       "weeklyCapacity": {
         "label": "Capacidade semanal (horas)",
-        "placeholder": "ex.: 40",
         "help": "Usado apenas quando nenhum horário de trabalho é definido acima."
       },
       "lastLogin": "Último login",
@@ -581,7 +579,6 @@
         },
         "initialValue": {
           "label": "Valor inicial",
-          "placeholder": "Insira o valor",
           "help": "Defina o número inicial da sequência. Isso só pode ser definido uma vez."
         },
         "lastUsedNumber": {
@@ -698,7 +695,6 @@
         },
         "displayOrder": {
           "label": "Ordem de exibição",
-          "placeholder": "Insira a ordem de exibição",
           "help": "Controla os quadros de pedidos que aparecem na lista"
         },
         "inactive": "Marcar como inativo",
@@ -1348,9 +1344,7 @@
         "unknownClient": "Cliente desconhecido"
       },
       "filter": {
-        "client": "Cliente",
-        "allClients": "Todos os clientes",
-        "clear": "Limpar filtro"
+        "client": "Cliente"
       },
       "predicate": {
         "fields": {
@@ -1559,8 +1553,7 @@
           "placeholder": "por exemplo, 'Chamada de onboarding do cliente', 'Demonstração de vendas', 'Revisão do projeto'"
         },
         "displayOrder": {
-          "label": "Ordem de exibição:",
-          "placeholder": "por exemplo, 1, 2, 3..."
+          "label": "Ordem de exibição:"
         },
         "icon": {
           "label": "Escolha um ícone:"
@@ -2128,8 +2121,7 @@
       },
       "description": "Cada tipo de evento tem um modelo padrão que pode ser personalizado. Você pode usar o modelo padrão ou criar uma versão personalizada.",
       "filter": {
-        "languages": "Idiomas",
-        "reset": "Redefinir"
+        "languages": "Idiomas"
       },
       "test": {
         "sentTo": "E-mail de teste enviado para {{recipient}}",
@@ -4801,7 +4793,6 @@
       "unlinkSelected": "Desvincular usuários selecionados",
       "actionPlaceholder": "Selecione a ação em massa de SSO",
       "actionDescription": "A vinculação adiciona o provedor a cada usuário selecionado. A desvinculação remove o provedor para que o usuário retorne ao login de senha/TOTP até que ele se vincule novamente.",
-      "searchLabel": "Encontre usuários internos",
       "searchPlaceholder": "Pesquise por e-mail ou nome",
       "noneSelected": "Nenhum usuário selecionado ainda.",
       "selected_one": "Usuário {{count}} selecionado.",
@@ -5335,9 +5326,7 @@
     },
     "filters": {
       "allResources": "Todos os recursos",
-      "allRoles": "Todas as funções",
-      "selectRole": "Selecione uma função",
-      "filterByResource": "Filtrar por recurso"
+      "allRoles": "Todas as funções"
     },
     "columns": {
       "resource": "Recurso",
@@ -5547,7 +5536,6 @@
         "level1": "Nível 1 (%)",
         "level2": "Nível 2 (%)",
         "level3": "Nível 3 (%)",
-        "minutesPlaceholder": "Minutos",
         "minutesUnit": "minutos",
         "noTarget": "Sem meta",
         "notConfigured": "Não configurado",

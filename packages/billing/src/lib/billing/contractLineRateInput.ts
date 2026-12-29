@@ -13,25 +13,6 @@ export function rateInputValue(cents: number | null | undefined): string {
 }
 
 /**
- * Parse a recurring product override rate input string into minor units (cents).
- * - Empty or whitespace-only string -> `null` (no override; use catalog price).
- * - Valid non-negative number (including `'0'` and `'0.00'`) -> integer minor units.
- * - Invalid or negative text -> `null`.
- */
-export function parseProductRateInput(raw: string): number | null {
-  const trimmed = raw.trim();
-  if (trimmed === '') {
-    return null;
-  }
-  const parsed = Number(trimmed);
-  if (!Number.isFinite(parsed) || parsed < 0) {
-    return null;
-  }
-  const cents = Math.round(parsed * 100);
-  return cents === 0 ? 0 : cents;
-}
-
-/**
  * Initial override rate (minor units) for a recurring product member in Contract
  * Lines edit mode, matching the invoice engine and effective-boundary policy:
  * - Effective boundary with `price_policy === 'catalog'` -> `null` (no override).

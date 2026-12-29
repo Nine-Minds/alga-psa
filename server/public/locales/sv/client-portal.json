@@ -92,7 +92,6 @@
       "allTypes": "Alla typer",
       "allStatuses": "Alla statusar"
     },
-    "clearFilters": "Rensa filter",
     "columns": {
       "name": "Namn",
       "type": "Typ",
@@ -1207,21 +1206,11 @@
     "needsAttention": "Kräver åtgärd ({{count}})",
     "lowPriority": "Låg prioritet ({{count}})",
     "filters": {
-      "title": "Filtrera aviseringar",
-      "description": "Välj kriterier för att filtrera aviseringsaktiviteter.",
-      "statusLabel": "Status",
-      "unreadOnly": "Endast olästa",
-      "showRead": "Visa lästa",
       "categoryLabel": "Kategori",
       "allCategories": "Alla kategorier",
-      "categoryPlaceholder": "Välj kategori…",
       "dateRangeLabel": "Datumintervall",
       "priorityLabel": "Prioritet",
-      "allPriorities": "Alla prioriteter",
-      "priorityPlaceholder": "Välj prioritet…",
-      "reset": "Återställ",
-      "cancel": "Avbryt",
-      "apply": "Tillämpa filter"
+      "allPriorities": "Alla prioriteter"
     },
     "card": {
       "unread": "Oläst",

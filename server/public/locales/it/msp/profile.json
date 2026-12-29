@@ -171,7 +171,6 @@
       "title": "Tutte le sessioni utente",
       "description": "Tutte le persone che hanno effettuato l'accesso in questo momento: i tuoi utenti e quelli del portale clienti. Revocando una sessione, la persona viene disconnessa su quel dispositivo.",
       "filters": {
-        "search": "Cerca",
         "searchPlaceholder": "Cerca per nome, email, dispositivo o IP...",
         "user": "Utente",
         "allUsers": "Tutti gli utenti",
@@ -180,9 +179,7 @@
         "userType": "Tipo di utente",
         "allTypes": "Tutti i tipi",
         "from": "Da",
-        "to": "A",
-        "selectDate": "Seleziona data",
-        "reset": "Reimposta"
+        "to": "A"
       },
       "loginMethods": {
         "password": "Password",
@@ -790,8 +787,7 @@
           "active": "Attiva",
           "inactive": "Inattiva",
           "lastUsedAfter": "Ultimo utilizzo dopo",
-          "expiresBefore": "Scade prima del",
-          "reset": "Reimposta"
+          "expiresBefore": "Scade prima del"
         },
         "columns": {
           "description": "Descrizione",

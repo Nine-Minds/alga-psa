@@ -297,6 +297,26 @@ function getDiagnosticsStepTitle(step: TeamsDiagnosticsStep, t: TranslateFn): st
   }
 }
 
+function getDiagnosticsStepDetail(step: TeamsDiagnosticsStep, t: TranslateFn): string {
+  const count = step.data?.affectedMeetings;
+  if (step.id !== 'recording_permissions' || typeof count !== 'number') {
+    return step.detail;
+  }
+  const affected = t('integrations.teams.settings.diagnostics.recordingCapture.affected', { defaultValue: 'Meetings affected in the last 7 days: {{total}}.', total: count });
+  switch (step.data?.reason) {
+    case 'transcript_access_disabled':
+      return `${t('integrations.teams.settings.diagnostics.recordingCapture.transcriptAccessDisabled', { defaultValue: 'Microsoft refuses meeting transcripts because "Microsoft Graph access" is turned off in the Teams admin center. Recordings are still saved.' })} ${affected}`;
+    case 'speaker_attribution_disabled':
+      return `${t('integrations.teams.settings.diagnostics.recordingCapture.speakerAttributionDisabled', { defaultValue: 'Meeting transcripts are saved without speaker names because "Include speaker attribution" is turned off in the Teams admin center.' })} ${affected}`;
+    case 'transcript_permission_denied':
+      return `${t('integrations.teams.settings.diagnostics.recordingCapture.transcriptPermissionDenied', { defaultValue: 'Microsoft denies AlgaPSA access to meeting transcripts.' })} ${affected}`;
+    case 'recording_permission_denied':
+      return `${t('integrations.teams.settings.diagnostics.recordingCapture.recordingPermissionDenied', { defaultValue: 'Microsoft denies AlgaPSA access to meeting recordings.' })} ${affected}`;
+    default:
+      return step.detail;
+  }
+}
+
 function getDiagnosticsRecommendationText(recommendation: string, t: TranslateFn): string {
   switch (recommendation) {
     case 'Activate the Teams integration in settings.':
@@ -313,6 +333,14 @@ function getDiagnosticsRecommendationText(recommendation: string, t: TranslateFn
       return t('integrations.teams.settings.diagnostics.recommendation.meetingOrganizer', { defaultValue: recommendation });
     case 'Save the default Teams meeting organizer again so AlgaPSA can resolve its Microsoft Entra object id.':
       return t('integrations.teams.settings.diagnostics.recommendation.meetingOrganizerObjectId', { defaultValue: recommendation });
+    case 'In the Teams admin center, open Meetings > Meeting settings > Transcript API access and turn on "Microsoft Graph access".':
+      return t('integrations.teams.settings.diagnostics.recommendation.transcriptAccess', { defaultValue: recommendation });
+    case 'In the Teams admin center, open Meetings > Meeting settings > Transcript API access, select Configure and turn on "Include speaker attribution".':
+      return t('integrations.teams.settings.diagnostics.recommendation.speakerAttribution', { defaultValue: recommendation });
+    case 'Grant admin consent for OnlineMeetingTranscript.Read.All in Microsoft Entra and check the Teams application access policy for the meeting organizer.':
+      return t('integrations.teams.settings.diagnostics.recommendation.transcriptConsent', { defaultValue: recommendation });
+    case 'Grant admin consent for OnlineMeetingRecording.Read.All in Microsoft Entra and check the Teams application access policy for the meeting organizer.':
+      return t('integrations.teams.settings.diagnostics.recommendation.recordingConsent', { defaultValue: recommendation });
     case 'Generate the Teams app package before running end-to-end validation.':
       return t('integrations.teams.settings.diagnostics.recommendation.package', { defaultValue: recommendation });
     case 'Regenerate the Teams package with a reachable base URL.':
@@ -1643,7 +1671,7 @@ export function TeamsIntegrationSettings() {
                   <div key={step.id} className="flex items-start justify-between gap-4">
                     <div>
                       <div className="text-sm font-medium">{getDiagnosticsStepTitle(step, t)}</div>
-                      <div className="text-sm text-muted-foreground">{step.detail}</div>
+                      <div className="text-sm text-muted-foreground">{getDiagnosticsStepDetail(step, t)}</div>
                     </div>
                     <Badge variant={badge.variant}>{badge.label}</Badge>
                   </div>

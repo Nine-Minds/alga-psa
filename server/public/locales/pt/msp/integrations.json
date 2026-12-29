@@ -860,7 +860,8 @@
             "scheduled": "Agendadas"
           },
           "title": "Histórico de sincronização",
-          "description": "Cada execução de sincronização e o que ela alterou. Filtre a lista e exporte-a como CSV."
+          "description": "Cada execução de sincronização e o que ela alterou. Filtre a lista e exporte-a como CSV.",
+          "previewsHidden": "Prévias ocultas"
         },
         "lastRun": {
           "columns": {
@@ -4886,7 +4887,11 @@
             "botProfileManifest": "Gere novamente o pacote do aplicativo Teams para que o ID do bot corresponda ao perfil da Microsoft selecionado para o Teams.",
             "userLinkage": "Vincule sua conta da Microsoft nas configurações do seu perfil.",
             "conversationReference": "Abra o bot AlgaPSA no Teams e envie qualquer mensagem primeiro e depois tente novamente.",
-            "deliveryFailure": "Revise a falha de entrega mais recente do Teams e tente novamente após corrigir a causa."
+            "deliveryFailure": "Revise a falha de entrega mais recente do Teams e tente novamente após corrigir a causa.",
+            "transcriptAccess": "No centro de administração do Teams, abra Meetings > Meeting settings > Transcript API access e ative \"Microsoft Graph access\".",
+            "speakerAttribution": "No centro de administração do Teams, abra Meetings > Meeting settings > Transcript API access, selecione Configure e ative \"Include speaker attribution\".",
+            "transcriptConsent": "Conceda o consentimento do administrador para OnlineMeetingTranscript.Read.All no Microsoft Entra e verifique a política de acesso a aplicativos do Teams para o organizador da reunião.",
+            "recordingConsent": "Conceda o consentimento do administrador para OnlineMeetingRecording.Read.All no Microsoft Entra e verifique a política de acesso a aplicativos do Teams para o organizador da reunião."
           },
           "channelReadiness": {
             "title": "Prontidão de canais e cartão de chamado de teste",
@@ -4929,6 +4934,13 @@
               "eeUnavailable": "A integração com o Microsoft Teams está disponível apenas na Enterprise Edition.",
               "skipped": "O cartão de chamado de teste do Teams foi ignorado."
             }
+          },
+          "recordingCapture": {
+            "transcriptAccessDisabled": "A Microsoft recusa as transcrições de reuniões porque \"Microsoft Graph access\" está desativado no centro de administração do Teams. As gravações continuam sendo salvas.",
+            "speakerAttributionDisabled": "As transcrições de reuniões são salvas sem os nomes dos participantes porque \"Include speaker attribution\" está desativado no centro de administração do Teams.",
+            "transcriptPermissionDenied": "A Microsoft nega ao AlgaPSA o acesso às transcrições de reuniões.",
+            "recordingPermissionDenied": "A Microsoft nega ao AlgaPSA o acesso às gravações de reuniões.",
+            "affected": "Reuniões afetadas nos últimos 7 dias: {{total}}."
           }
         },
         "meetings": {
@@ -5067,8 +5079,7 @@
           "filter": {
             "surfaceLabel": "Superfície",
             "surfaceAll": "Todas as superfícies",
-            "actionLabel": "ID da ação",
-            "actionPlaceholder": "ex.: assign_ticket"
+            "actionLabel": "ID da ação"
           },
           "surface": {
             "bot": "Bot",

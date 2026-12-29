@@ -6,6 +6,8 @@ import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { Input } from '@alga-psa/ui/components/Input';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { Label } from '@alga-psa/ui/components/Label';
@@ -61,6 +63,9 @@ import {
   type FulfillAndInvoiceFn,
   type GenerateInvoiceFn,
 } from './SalesOrderDetail';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { linkFilter } from '@alga-psa/ui/components/ListFilters';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 
 /**
  * The Sales Order document types a user can download. All three render from the same SO data;
@@ -232,8 +237,6 @@ export function SalesOrdersManager({
   const searchParams = useSearchParams();
   const { t } = useTranslation('features/inventory');
   const { renderQuickAddClient } = useQuickAddClient();
-  const attentionFilter = searchParams?.get('attention');
-  const showInvoiceableOnly = attentionFilter === 'invoiceable';
   const requestedServiceId = searchParams?.get('service_id') || null;
   const createRequested = searchParams?.get('create') === '1';
   const INVOICE_MODE_OPTIONS: { value: SalesOrderInvoiceMode; label: string }[] = [
@@ -300,9 +303,27 @@ export function SalesOrdersManager({
   // every action button disables while any mutation is pending.
   const [busy, setBusy] = useState<string | null>(null);
 
+  // Both filters are set by links alone. With `create` the service is what the new order starts with.
+  const list = useListController({
+    id: 'sales-orders',
+    filters: [
+      {
+        ...linkFilter({ key: 'attention', text: t('salesOrders.filters.invoiceable', 'Fulfilled, not invoiced') }),
+        parse: ([raw]) => (raw === 'invoiceable' ? raw : undefined),
+      },
+      ...(createRequested ? [] : [linkFilter({
+        key: 'service_id',
+        text: t('salesOrders.filters.kit', 'Kit: {{kit}}', { kit: requestedService?.service_name || requestedServiceId }),
+      })]),
+    ],
+    rows: sos,
+    match: (so, { values }) => !values.attention || asNumber(so.invoiceable_amount) > 0,
+  });
+  const listedServiceId = list.query.values.service_id || undefined;
+
   const reload = useCallback(async () => {
     try {
-      const result = await listSalesOrders({});
+      const result = await listSalesOrders({ serviceId: listedServiceId });
       if (isReturnedActionError(result)) {
         toast.error(getErrorMessage(result));
         return;
@@ -312,7 +333,15 @@ export function SalesOrdersManager({
       console.error(e);
       toast.error(t('salesOrders.loadError', 'Failed to load sales orders'));
     }
-  }, [t]);
+  }, [t, listedServiceId]);
+
+  // The page came with the orders of the service in its address.
+  const loadedServiceId = useRef(listedServiceId);
+  useEffect(() => {
+    if (loadedServiceId.current === listedServiceId) return;
+    loadedServiceId.current = listedServiceId;
+    void reload();
+  }, [listedServiceId, reload]);
 
   useEffect(() => {
     if (loadErrorMessage) {
@@ -570,15 +599,6 @@ export function SalesOrdersManager({
     }
   };
 
-  const visibleSos = React.useMemo(
-    () => sos.filter((so) => !showInvoiceableOnly || asNumber(so.invoiceable_amount) > 0),
-    [sos, showInvoiceableOnly],
-  );
-
-  const clearAttentionFilter = () => {
-    router.push('/msp/inventory/sales-orders');
-  };
-
   const columns: ColumnDefinition<ISalesOrder>[] = [
     {
       title: t('salesOrders.columns.soNumber', 'SO number'),
@@ -761,31 +781,9 @@ export function SalesOrdersManager({
         }
       />
 
-      {showInvoiceableOnly && (
-        <div className="mb-block flex items-center gap-toolbar rounded-md border border-amber-200 bg-amber-50 p-tile">
-          <span className="text-sm text-amber-900">
-            {t('salesOrders.filters.invoiceableActive', 'Showing sales orders with fulfilled, uninvoiced items.')}
-          </span>
-          <Button id="sales-orders-clear-attention-filter" variant="link" size="sm" onClick={clearAttentionFilter}>
-            {t('common.clear', 'Clear')}
-          </Button>
-        </div>
-      )}
+      {list.isFiltered && <ListFilterToolbar controller={list} className="mb-block" />}
 
-      {requestedServiceId && !createRequested && (
-        <div className="mb-block flex items-center gap-toolbar rounded-md border border-[rgb(var(--color-primary-200))] bg-[rgb(var(--color-primary-50))] p-tile">
-          <span className="text-sm text-[rgb(var(--color-text-800))]">
-            {t('salesOrders.filters.kitUsageActive', 'Showing sales orders using {{kit}}.', {
-              kit: requestedService?.service_name || requestedServiceId,
-            })}
-          </span>
-          <Button id="sales-orders-clear-service-filter" variant="link" size="sm" onClick={clearAttentionFilter}>
-            {t('common.clear', 'Clear')}
-          </Button>
-        </div>
-      )}
-
-      <DataTable id="sales-orders-table" data={visibleSos} columns={columns} />
+      <DataTable id="sales-orders-table" data={list.rows} columns={columns} {...list.paging} />
 
       <Dialog
         isOpen={dialogOpen}
@@ -896,14 +894,13 @@ export function SalesOrdersManager({
                       />
                     </div>
                     <div className="w-20">
-                      <Input
+                      <NumericInput
                         id={`sales-order-line-qty-${idx}`}
-                        type="number"
-                        min="1"
-                        step="1"
                         className="text-right tabular-nums"
-                        value={line.quantity_ordered}
-                        onChange={(e) => setLine(idx, { quantity_ordered: e.target.value })}
+                        maxDecimals={0}
+                        min={1}
+                        value={textToNumber(line.quantity_ordered)}
+                        onChange={(value) => setLine(idx, { quantity_ordered: numberToText(value) })}
                       />
                       {badQty && (
                         <p className="mt-1 text-xs text-[rgb(var(--color-accent-500))]">

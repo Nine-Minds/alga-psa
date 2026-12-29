@@ -76,7 +76,6 @@
       "allTypes": "Todos os tipos",
       "allStatuses": "Todos os status"
     },
-    "clearFilters": "Limpar filtros",
     "columns": {
       "name": "Nome",
       "type": "Tipo",
@@ -1191,21 +1190,11 @@
     "needsAttention": "Requer atenção ({{count}})",
     "lowPriority": "Prioridade baixa ({{count}})",
     "filters": {
-      "title": "Filtrar notificações",
-      "description": "Selecione critérios para filtrar as atividades de notificação.",
-      "statusLabel": "Status",
-      "unreadOnly": "Somente não lidas",
-      "showRead": "Mostrar lidas",
       "categoryLabel": "Categoria",
       "allCategories": "Todas as categorias",
-      "categoryPlaceholder": "Selecione uma categoria...",
       "dateRangeLabel": "Intervalo de datas",
       "priorityLabel": "Prioridade",
-      "allPriorities": "Todas as prioridades",
-      "priorityPlaceholder": "Selecione uma prioridade...",
-      "reset": "Redefinir",
-      "cancel": "Cancelar",
-      "apply": "Aplicar filtros"
+      "allPriorities": "Todas as prioridades"
     },
     "card": {
       "unread": "Não lida",

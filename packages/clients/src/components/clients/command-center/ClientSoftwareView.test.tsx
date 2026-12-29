@@ -7,6 +7,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import ClientSoftwareView, { assetSoftwareHref } from './ClientSoftwareView';
 import { FocusViewNavigationContext } from './FocusViewNavigation';
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
+
 const t = (key: string, options?: Record<string, unknown>) =>
   String(options?.defaultValue ?? key).replace(/\{\{(\w+)\}\}/g, (_m, n) => String(options?.[n] ?? ''));
 
@@ -19,6 +24,9 @@ const chrome = {
   assets: [{ asset_id: 'a1', name: 'PC-1' }, { asset_id: 'a2', name: 'PC-2' }],
   last_seen: '2026-01-02T00:00:00.000Z',
 };
+
+// A list keeps its filters in the page address, so no test may see those of the one before.
+beforeEach(() => window.history.replaceState(null, '', '/'));
 
 describe('ClientSoftwareView', () => {
   const getSummary = vi.fn();
@@ -79,7 +87,7 @@ describe('ClientSoftwareView', () => {
       getSummary.mockClear();
       fireEvent.change(document.getElementById('sw-search')!, { target: { value: 'chr' } });
       expect(getSummary).not.toHaveBeenCalled();
-      await act(async () => { vi.advanceTimersByTime(350); });
+      await act(async () => { vi.advanceTimersByTime(550); });
       await waitFor(() => expect(getSummary).toHaveBeenCalledWith(
         expect.objectContaining({ clientId: 'c1', search: 'chr', page: 1 }),
       ));

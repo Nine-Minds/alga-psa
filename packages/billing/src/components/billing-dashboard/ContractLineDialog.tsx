@@ -7,6 +7,8 @@ import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Label } from '@alga-psa/ui/components/Label';
+import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import { UnitOfMeasureInput } from '@alga-psa/ui/components/UnitOfMeasureInput';
 import { listTenantUnitsOfMeasure, registerTenantUnitOfMeasure } from '@alga-psa/billing/actions/unitOfMeasureActions';
@@ -36,7 +38,6 @@ import {
   hasBundleFixedService,
   isUnitFixedService,
 } from '../../lib/fixedServiceBasis';
-import { reindexRateInputs } from '../../lib/serviceRateInputs';
 import { DEFAULT_HOURLY_MINUTES } from '../../constants/billing';
 import { wholeMinutes } from '../../lib/billing/compute/hourlyTerms';
 import { resolveBillingCycleAlignmentForCompatibility } from '@alga-psa/shared/billingClients/billingCycleAlignmentCompatibility';
@@ -76,7 +77,7 @@ interface ContractLineDialogProps {
 
 export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerButton }: ContractLineDialogProps) {
   const { t } = useTranslation('msp/contract-lines');
-  const { symbol, money } = useCurrencyFormat();
+  const { money } = useCurrencyFormat();
   const billingFrequencyOptions = useBillingFrequencyOptions();
   const [open, setOpen] = useState(false);
   const [planName, setPlanName] = useState('');
@@ -86,7 +87,6 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
 
   // Fixed plan state
   const [baseRate, setBaseRate] = useState<number | undefined>(undefined);
-  const [baseRateInput, setBaseRateInput] = useState<string>('');
   const [enableProration, setEnableProration] = useState<boolean>(false);
   const [billingCycleAlignment, setBillingCycleAlignment] = useState<'start' | 'end' | 'prorated'>('start');
 
@@ -108,7 +108,6 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
     hourly_rate: number | undefined;
     bucket_overlay?: BucketOverlayInput | null;
   }>>([]);
-  const [hourlyServiceRateInputs, setHourlyServiceRateInputs] = useState<Record<number, string>>({});
   const [usageServices, setUsageServices] = useState<Array<{
     service_id: string;
     service_name: string;
@@ -116,7 +115,6 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
     unit_of_measure: string;
     bucket_overlay?: BucketOverlayInput | null;
   }>>([]);
-  const [usageServiceRateInputs, setUsageServiceRateInputs] = useState<Record<number, string>>({});
 
   // Hourly plan state: prefilled with the default a line is created with, so the
   // preset never stores a value the user was not shown.
@@ -198,7 +196,7 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
                 })
               );
             } else if (editingPlan.contract_line_type === 'Hourly') {
-              const next = resolved.map(({ preset, serviceName }) => ({
+              setHourlyServices(resolved.map(({ preset, serviceName }) => ({
                 service_id: preset.service_id,
                 service_name: serviceName,
                 hourly_rate: preset.custom_rate ?? undefined,
@@ -213,16 +211,9 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
                         billing_period: editingPlan.billing_frequency as 'weekly' | 'monthly',
                       }
                     : null,
-              }));
-              setHourlyServices(next);
-              setHourlyServiceRateInputs(
-                next.reduce<Record<number, string>>((acc, s, idx) => {
-                  if (s.hourly_rate) acc[idx] = (s.hourly_rate / 100).toFixed(2);
-                  return acc;
-                }, {})
-              );
+              })));
             } else if (editingPlan.contract_line_type === 'Usage') {
-              const next = resolved.map(({ preset, serviceName }) => ({
+              setUsageServices(resolved.map(({ preset, serviceName }) => ({
                 service_id: preset.service_id,
                 service_name: serviceName,
                 unit_rate: preset.custom_rate ?? undefined,
@@ -238,14 +229,7 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
                         billing_period: editingPlan.billing_frequency as 'weekly' | 'monthly',
                       }
                     : null,
-              }));
-              setUsageServices(next);
-              setUsageServiceRateInputs(
-                next.reduce<Record<number, string>>((acc, s, idx) => {
-                  if (s.unit_rate) acc[idx] = (s.unit_rate / 100).toFixed(2);
-                  return acc;
-                }, {})
-              );
+              })));
             }
           })
           .catch(() => {});
@@ -543,16 +527,13 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
     setBillingFrequency('monthly');
     setBillingTiming('arrears');
     setBaseRate(undefined);
-    setBaseRateInput('');
     setEnableProration(false);
     setBillingCycleAlignment('start');
     setMinimumBillableTime(DEFAULT_HOURLY_MINUTES);
     setRoundUpToNearest(DEFAULT_HOURLY_MINUTES);
     setFixedServices([]);
     setHourlyServices([]);
-    setHourlyServiceRateInputs({});
     setUsageServices([]);
-    setUsageServiceRateInputs({});
     setValidationErrors([]);
     setHasAttemptedSubmit(false);
     setIsDirty(false);
@@ -683,21 +664,15 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
                       ? t('dialog.fixed.recurringQuantity', { defaultValue: 'Recurring quantity' })
                       : t('dialog.common.quantity', { defaultValue: 'Quantity' })}
                   </Label>
-                  <Input
+                  <NumericInput
                     id={`quantity-${index}`}
-                    type="number"
-                    step="1"
-                    value={service.quantity}
-                    onChange={(e) => {
-                      const parsed = parseInt(e.target.value);
-                      handleQuantityChange(
-                        index,
-                        isUnitFixedService(service) ? (Number.isNaN(parsed) ? 0 : Math.max(0, parsed)) : parsed || 1,
-                      );
-                    }}
-                    min={isUnitFixedService(service) ? '0' : '1'}
-                    onWheel={(e) => (e.target as HTMLInputElement).blur()}
                     className="w-24"
+                    maxDecimals={0}
+                    min={isUnitFixedService(service) ? 0 : 1}
+                    value={service.quantity}
+                    onChange={(quantity) =>
+                      handleQuantityChange(index, isUnitFixedService(service) ? quantity ?? 0 : quantity || 1)
+                    }
                   />
                   {isUnitFixedService(service) && (
                     <p className="text-xs text-muted-foreground" id={`fixed-unit-help-${index}`}>
@@ -766,7 +741,6 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
     const handleRemoveHourlyService = (index: number) => {
       const newServices = hourlyServices.filter((_, i) => i !== index);
       setHourlyServices(newServices);
-      setHourlyServiceRateInputs((prev) => reindexRateInputs(prev, index));
       markDirty();
     };
 
@@ -802,16 +776,14 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
                   defaultValue: 'Minimum billable time (minutes)',
                 })}
               </Label>
-              <Input
+              <NumericInput
                 id="minimum-billable-time"
-                type="number"
-                value={minimumBillableTime}
-                onChange={(e) => setMinimumBillableTime(wholeMinutes(e.target.value))}
-                placeholder={t('dialog.hourly.minutesPlaceholder', { defaultValue: '15' })}
-                min="0"
-                step="15"
-                onWheel={(e) => (e.target as HTMLInputElement).blur()}
                 className="w-32"
+                maxDecimals={0}
+                min={0}
+                step={15}
+                value={minimumBillableTime || undefined}
+                onChange={(minutes) => setMinimumBillableTime(wholeMinutes(minutes))}
               />
               <p className="text-xs text-muted-foreground">
                 {t('dialog.hourly.minimumBillableTimeHelp', {
@@ -827,16 +799,14 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
                   defaultValue: 'Round up to nearest (minutes)',
                 })}
               </Label>
-              <Input
+              <NumericInput
                 id="round-up-to-nearest"
-                type="number"
-                value={roundUpToNearest}
-                onChange={(e) => setRoundUpToNearest(wholeMinutes(e.target.value))}
-                placeholder={t('dialog.hourly.minutesPlaceholder', { defaultValue: '15' })}
-                min="0"
-                step="15"
-                onWheel={(e) => (e.target as HTMLInputElement).blur()}
                 className="w-32"
+                maxDecimals={0}
+                min={0}
+                step={15}
+                value={roundUpToNearest || undefined}
+                onChange={(minutes) => setRoundUpToNearest(wholeMinutes(minutes))}
               />
               <p className="text-xs text-muted-foreground">
                 {t('dialog.hourly.roundUpToNearestHelp', {
@@ -875,12 +845,6 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
                         hourly_rate: item.default_rate || undefined
                       };
                       setHourlyServices(next);
-                      if (item.default_rate) {
-                        setHourlyServiceRateInputs((prev) => ({
-                          ...prev,
-                          [index]: (item.default_rate / 100).toFixed(2)
-                        }));
-                      }
                       markDirty();
                     }}
                     itemKinds={['service']}
@@ -896,36 +860,12 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
                     <Coins className="h-3 w-3" />
                     {t('dialog.hourly.hourlyRateLabel', { defaultValue: 'Hourly rate' })}
                   </Label>
-                  <div className="relative">
-                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">{symbol()}</span>
-                    <Input
-                      id={`hourly-rate-${index}`}
-                      type="text"
-                      inputMode="decimal"
-                      value={hourlyServiceRateInputs[index] || ''}
-                      onChange={(e) => {
-                        const value = e.target.value.replace(/[^0-9.]/g, '');
-                        const decimalCount = (value.match(/\./g) || []).length;
-                        if (decimalCount <= 1) {
-                          setHourlyServiceRateInputs(prev => ({ ...prev, [index]: value }));
-                        }
-                      }}
-                      onBlur={() => {
-                        const inputValue = hourlyServiceRateInputs[index] || '';
-                        if (inputValue.trim() === '' || inputValue === '.') {
-                          setHourlyServiceRateInputs(prev => ({ ...prev, [index]: '' }));
-                          handleHourlyRateChange(index, 0);
-                        } else {
-                          const dollars = parseFloat(inputValue) || 0;
-                          const cents = Math.round(dollars * 100);
-                          handleHourlyRateChange(index, cents);
-                          setHourlyServiceRateInputs(prev => ({ ...prev, [index]: (cents / 100).toFixed(2) }));
-                        }
-                      }}
-                      placeholder={t('dialog.common.moneyPlaceholder', { defaultValue: '0.00' })}
-                      className="pl-10"
-                    />
-                  </div>
+                  <CurrencyInput
+                    id={`hourly-rate-${index}`}
+                    min={0}
+                    value={service.hourly_rate ? service.hourly_rate / 100 : undefined}
+                    onChange={(rate) => handleHourlyRateChange(index, Math.round((rate ?? 0) * 100))}
+                  />
                   <p className="text-xs text-muted-foreground">
                     {service.hourly_rate
                       ? t('dialog.hourly.hourlyRateSummary', {
@@ -1033,7 +973,6 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
     const handleRemoveUsageService = (index: number) => {
       const newServices = usageServices.filter((_, i) => i !== index);
       setUsageServices(newServices);
-      setUsageServiceRateInputs((prev) => reindexRateInputs(prev, index));
       markDirty();
     };
 
@@ -1047,10 +986,6 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
         unit_of_measure: item.unit_of_measure || resolveUnitOfMeasure({ fallback: 'C62' }).label
       };
       setUsageServices(newServices);
-
-      if (item.default_rate) {
-        setUsageServiceRateInputs(prev => ({ ...prev, [index]: (item.default_rate / 100).toFixed(2) }));
-      }
       markDirty();
     };
 
@@ -1127,36 +1062,12 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
                       <Coins className="h-3 w-3" />
                       {t('dialog.usage.ratePerUnitLabel', { defaultValue: 'Rate per unit' })}
                     </Label>
-                    <div className="relative">
-                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">{symbol()}</span>
-                      <Input
-                        id={`unit-rate-${index}`}
-                        type="text"
-                        inputMode="decimal"
-                        value={usageServiceRateInputs[index] || ''}
-                        onChange={(e) => {
-                          const value = e.target.value.replace(/[^0-9.]/g, '');
-                          const decimalCount = (value.match(/\./g) || []).length;
-                          if (decimalCount <= 1) {
-                            setUsageServiceRateInputs(prev => ({ ...prev, [index]: value }));
-                          }
-                        }}
-                        onBlur={() => {
-                          const inputValue = usageServiceRateInputs[index] || '';
-                          if (inputValue.trim() === '' || inputValue === '.') {
-                            setUsageServiceRateInputs(prev => ({ ...prev, [index]: '' }));
-                            handleUsageRateChange(index, 0);
-                          } else {
-                            const dollars = parseFloat(inputValue) || 0;
-                            const cents = Math.round(dollars * 100);
-                            handleUsageRateChange(index, cents);
-                            setUsageServiceRateInputs(prev => ({ ...prev, [index]: (cents / 100).toFixed(2) }));
-                          }
-                        }}
-                        placeholder={t('dialog.common.moneyPlaceholder', { defaultValue: '0.00' })}
-                        className="pl-10"
-                      />
-                    </div>
+                    <CurrencyInput
+                      id={`unit-rate-${index}`}
+                      min={0}
+                      value={service.unit_rate ? service.unit_rate / 100 : undefined}
+                      onChange={(rate) => handleUsageRateChange(index, Math.round((rate ?? 0) * 100))}
+                    />
                     <p className="text-xs text-muted-foreground">
                       {service.unit_rate
                         ? t('dialog.usage.rateSummary', {
@@ -1529,36 +1440,15 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
                           defaultValue: 'Recurring base rate (optional)',
                         })}
                       </Label>
-                      <div className="relative">
-                        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">{symbol()}</span>
-                        <Input
-                          id="base-rate"
-                          type="text"
-                          inputMode="decimal"
-                          value={baseRateInput}
-                          onChange={(e) => {
-                            const value = e.target.value.replace(/[^0-9.]/g, '');
-                            const decimalCount = (value.match(/\./g) || []).length;
-                            if (decimalCount <= 1) {
-                              setBaseRateInput(value);
-                              markDirty();
-                            }
-                          }}
-                          onBlur={() => {
-                            if (baseRateInput.trim() === '' || baseRateInput === '.') {
-                              setBaseRateInput('');
-                              setBaseRate(undefined);
-                            } else {
-                              const dollars = parseFloat(baseRateInput) || 0;
-                              const cents = Math.round(dollars * 100);
-                              setBaseRate(cents);
-                              setBaseRateInput((cents / 100).toFixed(2));
-                            }
-                          }}
-                          placeholder={t('dialog.common.moneyPlaceholder', { defaultValue: '0.00' })}
-                          className="pl-10"
-                        />
-                      </div>
+                      <CurrencyInput
+                        id="base-rate"
+                        min={0}
+                        value={baseRate === undefined ? undefined : baseRate / 100}
+                        onChange={(rate) => {
+                          setBaseRate(rate === undefined ? undefined : Math.round(rate * 100));
+                          markDirty();
+                        }}
+                      />
                       <p className="text-xs text-muted-foreground">
                         {t('dialog.fixed.baseRateHelp', {
                           defaultValue:

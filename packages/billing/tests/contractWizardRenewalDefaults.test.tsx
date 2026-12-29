@@ -216,7 +216,7 @@ describe('ContractWizard renewal settings', () => {
   const expectShown = (card: Card, mode: keyof typeof MODE_LABELS, notice: number, usingDefaults: boolean) => {
     expect(defaultsSwitch(card)).toHaveAttribute('aria-checked', String(usingDefaults));
     expect(modeSelect(card)).toHaveTextContent(MODE_LABELS[mode]);
-    expect(noticeInput(card)).toHaveValue(notice);
+    expect(noticeInput(card)).toHaveValue(String(notice));
     expect(summaryRow('Renewal mode:')).toContain(MODE_LABELS[mode]);
     expect(summaryRow('Notice period:')).toContain(`${notice} day`);
   };

@@ -44,8 +44,6 @@
     "all": "Todas las etapas del ciclo de vida"
   },
   "clientsPage": {
-    "filterByLifecycle": "Filtrar por ciclo de vida",
-    "lifecycleFilterLabel": "Filtro de ciclo de vida",
     "title": "Página de clientes",
     "description": "Página principal de administración de clientes con búsqueda, filtros y vista de lista/cuadrícula de clientes",
     "searchPlaceholder": "Buscar clientes, notas, documentos e interacciones",
@@ -58,8 +56,6 @@
     "individuals": "Individuos",
     "filterByStatus": "Filtrar por estado",
     "filterByType": "Filtrar por tipo",
-    "statusFilterLabel": "Filtro de estado",
-    "clientTypeFilterLabel": "Filtro de tipo de cliente",
     "cardsView": "Tarjetas",
     "tableView": "Tabla",
     "loadingClients": "Cargando clientes...",
@@ -69,7 +65,6 @@
     "deleteSelectedClients": "Eliminar clientes seleccionados",
     "markAsInactive": "Marcar como inactivo",
     "markShort": "Marcar",
-    "reset": "Reiniciar",
     "deleteResults": "Eliminar resultados",
     "associatedRecords": "Registros asociados",
     "deleteBlockedSingle": "No se puede eliminar este cliente debido a los siguientes registros asociados:",
@@ -976,10 +971,8 @@
     "endDateAfterStart": "La fecha de finalización debe ser posterior a la fecha de inicio.",
     "endDateRequired": "Se requiere fecha de finalización cuando no está en curso",
     "noticePeriodInvalid": "Los días del período de notificación deben ser un número entero no negativo",
-    "noticePeriodPlaceholder": "por ejemplo, 30",
     "renewalMode": "Modo de renovación",
     "renewalTermInvalid": "Los meses del plazo de renovación deben ser un número entero positivo para los contratos de renovación automática",
-    "renewalTermPlaceholder": "por ejemplo, 12",
     "startDate": "Fecha de inicio",
     "startDateRequired": "Se requiere fecha de inicio",
     "updateAssignment": "Actualizar asignación",
@@ -1476,7 +1469,6 @@
     "loadingRegions": "Cargando regiones...",
     "loadTaxRegionsError": "No se pudieron cargar las regiones fiscales.",
     "percentageLabel": "Porcentaje (%) *",
-    "percentagePlaceholder": "por ejemplo, 8,25 *",
     "regionLabel": "Región fiscal *",
     "selectRegion": "Seleccionar región fiscal *",
     "startDateLabel": "Fecha de inicio *",
@@ -1687,7 +1679,9 @@
         "cancelled": "Reunión cancelada",
         "failed": "Grabación no disponible",
         "recordingPending": "Grabación pendiente"
-      }
+      },
+      "transcriptAccessDisabled": "Las transcripciones están desactivadas en Microsoft Teams. Pida a su administrador de Teams que las active.",
+      "transcriptPermissionDenied": "Microsoft denegó el acceso a la transcripción. Pida a su administrador de Teams que revise los permisos."
     },
     "quickAdd": {
       "clientRequired": "Seleccione un cliente para esta interacción",
@@ -1834,11 +1828,7 @@
       "addInteraction": "Agregar interacción",
       "newInteraction": "Nueva interacción",
       "allTypes": "Todos los tipos",
-      "applyFilters": "Aplicar filtros",
       "endDate": "Fecha de fin",
-      "filter": "Filtrar",
-      "filterDialogTitle": "Filtrar interacciones",
-      "reset": "Restablecer",
       "searchPlaceholder": "Buscar interacciones",
       "startDate": "Fecha de inicio",
       "title": "Interacciones",
@@ -1847,7 +1837,6 @@
       "typesLoadFailed": "No se pudieron cargar los tipos de interacción. Inténtelo de nuevo."
     },
     "overall": {
-      "allContacts": "Todos los contactos",
       "allStatuses": "Todos los estados",
       "allUsers": "Todos los usuarios",
       "columns": {
@@ -1868,15 +1857,9 @@
       "openUser": "Abrir usuario {{name}}",
       "byUser": "Por {{name}}",
       "collapse": "Contraer interacciones recientes",
-      "contactsFromClient": "Contactos del cliente seleccionado",
-      "endTime": "Hora de finalización",
       "endTimeLabel": "Hora de finalización de la interacción",
-      "endTimePlaceholder": "Filtrar hasta esta hora de finalización",
       "expand": "Expandir interacciones recientes",
-      "startTime": "Hora de inicio",
       "startTimeLabel": "Hora de inicio de la interacción",
-      "startTimePlaceholder": "Filtrar desde esta hora de inicio",
-      "statusPlaceholder": "Estado",
       "title": "Interacciones recientes",
       "statusesLoadFailed": "No se pudieron cargar los estados de interacción. Inténtelo de nuevo."
     },
@@ -1974,7 +1957,6 @@
       },
       "drawerLoadError": "No se pueden cargar los detalles del activo en este momento. Inténtelo de nuevo.",
       "expiredSuffix": "(Vencida)",
-      "filterByType": "Filtrar por tipo",
       "inventory": {
         "subtitle": "Gestione y supervise todos los activos del cliente",
         "title": "Inventario de activos"
@@ -2001,7 +1983,6 @@
         "totalAssets": "Activos totales",
         "upcomingMaintenance": "Próximo mantenimiento"
       },
-      "typePlaceholder": "Todos los tipos de activos...",
       "types": {
         "all": "Todos los tipos de activos",
         "mobileDevice": "Dispositivo móvil",
@@ -2039,12 +2020,7 @@
     "tickets": {
       "addTicket": "Agregar ticket",
       "filters": {
-        "allAssignees": "Todos los asignados",
-        "allPriorities": "Todas las prioridades",
-        "categoryPlaceholder": "Filtrar por categoría",
-        "reset": "Restablecer",
-        "searchPlaceholder": "Buscar tickets...",
-        "statusPlaceholder": "Seleccionar estado"
+        "searchPlaceholder": "Buscar tickets..."
       },
       "loadMore": {
         "label": "Cargar más tickets",
@@ -2222,14 +2198,12 @@
     "creditSwitch": "Alertas de crédito prepagado",
     "creditSwitchHelp": "Avisar cuando el crédito prepagado disponible baje del umbral configurado",
     "creditThreshold": "Umbral de crédito",
-    "creditThresholdPlaceholder": "p. ej., 500,00",
     "creditThresholdHelp": "Crédito prepagado restante que activa una alerta",
     "creditCurrency": "Moneda",
     "creditAmountError": "Introduzca un umbral de crédito positivo",
     "bucketSwitch": "Alertas de uso de paquetes",
     "bucketSwitchHelp": "Avisar cuando un paquete de horas prepagado alcance el consumo configurado",
     "bucketPercent": "Umbral de consumo (%)",
-    "bucketPercentPlaceholder": "p. ej., 80",
     "bucketPercentHelp": "Porcentaje de capacidad del paquete que activa una alerta",
     "percentRangeError": "Introduzca un número entero del 1 al 100",
     "notifyClient": "Enviar también un correo al destinatario de facturación del cliente",

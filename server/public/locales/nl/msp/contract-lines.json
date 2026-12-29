@@ -253,7 +253,6 @@
       }
     },
     "common": {
-      "moneyPlaceholder": "0,00",
       "quantity": "Hoeveelheid"
     },
     "errors": {
@@ -289,7 +288,6 @@
       "hourlyRateSummary": "{{rate}}/uur",
       "minimumBillableTimeHelp": "bijvoorbeeld 15 minuten: elke tijd die korter is dan dit tijdstip wordt naar boven afgerond",
       "minimumBillableTimeLabel": "Minimale factureerbare tijd (minuten)",
-      "minutesPlaceholder": "15",
       "recommendBucketLabel": "Beveel uren aan",
       "roundUpToNearestHelp": "bijvoorbeeld 15 minuten - de tijdinvoer wordt naar boven afgerond op het dichtstbijzijnde interval",
       "roundUpToNearestLabel": "Naar boven afronden naar dichtstbijzijnde (minuten)",
@@ -342,10 +340,6 @@
         "allowRollover": "Laat ongebruikte {{units}} omrollen",
         "overageRatePerUnit": "Overschrijdingspercentage per {{unit}}",
         "totalInBucket": "Totaal aantal {{units}} in de urenbundel"
-      },
-      "placeholders": {
-        "overageRate": "Voer het overschrijdingstarief in",
-        "totalHours": "Voer het totaal aantal uren in"
       },
       "tooltips": {
         "allowRollover": "Indien aangevinkt, kan de ongebruikte {{units}} uit de ene periode in de volgende worden gebruikt.",
@@ -444,7 +438,6 @@
         "unitOfMeasure": "Maateenheid"
       },
       "placeholders": {
-        "minimumUsage": "0",
         "selectUnit": "Selecteer eenheid"
       },
       "requiredFieldHint": "Geeft een verplicht veld aan.",
@@ -525,8 +518,7 @@
     "filters": {
       "searchPlaceholder": "Voorinstellingen voor contractregels zoeken",
       "type": {
-        "allTypes": "Alle soorten",
-        "selectTypePlaceholder": "Selecteer type"
+        "allTypes": "Alle soorten"
       }
     },
     "loading": "Voorinstellingen voor contractregels laden",
@@ -595,7 +587,6 @@
         "heading": "Basisprincipes van voorinstellingen voor contractregels",
         "minimumBillableTimeHelp": "bijvoorbeeld 15 minuten: elke tijd die korter is dan dit tijdstip wordt naar boven afgerond",
         "minimumBillableTimeLabel": "Minimale factureerbare tijd (minuten)",
-        "minutesPlaceholder": "bijvoorbeeld 15",
         "nameLabel": "Vooraf ingestelde naam contractregel *",
         "namePlaceholder": "bijv. Ondersteuning van tijd en materialen",
         "roundUpToNearestHelp": "bijvoorbeeld 15 minuten - de tijdinvoer wordt naar boven afgerond op het dichtstbijzijnde interval",
@@ -731,7 +722,6 @@
       },
       "loadingServices": "Diensten laden...",
       "serviceToAdd": {
-        "enterRatePlaceholder": "Voer tarief in",
         "metadata": "Servicetype: {{type}} | Methode: {{method}}",
         "noCurrencyPrice": "Geen {{currency}}-prijs",
         "rateDetail": "Tarief: {{symbol}}{{amount}}",

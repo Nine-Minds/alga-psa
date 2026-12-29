@@ -5,6 +5,7 @@ import { useSWRConfig } from 'swr';
 import { matchEntityAssetsCacheKeys } from '@alga-psa/core/assetCacheKeys';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Label } from '@alga-psa/ui/components/Label';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Trash2, Package, Loader2, Pencil } from 'lucide-react';
@@ -479,15 +480,15 @@ export default function TicketMaterialsCard({
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor={`${id}-quantity`}>{t('materials.quantity', 'Quantity')}</Label>
-                <Input
+                <NumericInput
                   {...withDataAutomationId({ id: `${id}-quantity` })}
                   id={`${id}-quantity`}
-                  type="number"
+                  maxDecimals={0}
                   min={1}
                   max={serializedProduct ? 1 : undefined}
                   disabled={serializedProduct}
                   value={serializedProduct ? 1 : quantity}
-                  onChange={(e) => setQuantity(Math.max(1, parseInt(e.target.value) || 1))}
+                  onChange={(value) => setQuantity(value ?? 1)}
                 />
               </div>
               <div className="space-y-2">

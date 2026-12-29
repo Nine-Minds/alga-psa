@@ -860,7 +860,8 @@
             "scheduled": "Programadas"
           },
           "title": "Historial de sincronización",
-          "description": "Cada ejecución de sincronización y lo que cambió. Filtre la lista y expórtela como CSV."
+          "description": "Cada ejecución de sincronización y lo que cambió. Filtre la lista y expórtela como CSV.",
+          "previewsHidden": "Previsualizaciones ocultas"
         },
         "lastRun": {
           "columns": {
@@ -4863,7 +4864,11 @@
             "botProfileManifest": "Vuelva a generar el paquete de la aplicación de Teams para que su ID de bot coincida con el perfil de Microsoft seleccionado para Teams.",
             "userLinkage": "Vincule su cuenta de Microsoft en la configuración de su perfil.",
             "conversationReference": "Abra el bot de AlgaPSA en Teams y envíele primero cualquier mensaje, luego vuelva a intentarlo.",
-            "deliveryFailure": "Revise el error de entrega de Teams más reciente y vuelva a intentarlo después de corregir la causa."
+            "deliveryFailure": "Revise el error de entrega de Teams más reciente y vuelva a intentarlo después de corregir la causa.",
+            "transcriptAccess": "En el centro de administración de Teams, abra Meetings > Meeting settings > Transcript API access y active \"Microsoft Graph access\".",
+            "speakerAttribution": "En el centro de administración de Teams, abra Meetings > Meeting settings > Transcript API access, seleccione Configure y active \"Include speaker attribution\".",
+            "transcriptConsent": "Conceda el consentimiento de administrador para OnlineMeetingTranscript.Read.All en Microsoft Entra y revise la directiva de acceso a aplicaciones de Teams del organizador de la reunión.",
+            "recordingConsent": "Conceda el consentimiento de administrador para OnlineMeetingRecording.Read.All en Microsoft Entra y revise la directiva de acceso a aplicaciones de Teams del organizador de la reunión."
           },
           "channelReadiness": {
             "title": "Preparación de canales y tarjeta de ticket de prueba",
@@ -4906,6 +4911,13 @@
               "eeUnavailable": "La integración de Microsoft Teams solo está disponible en Enterprise Edition.",
               "skipped": "Se omitió la tarjeta de ticket de prueba de Teams."
             }
+          },
+          "recordingCapture": {
+            "transcriptAccessDisabled": "Microsoft rechaza las transcripciones de reuniones porque \"Microsoft Graph access\" está desactivado en el centro de administración de Teams. Las grabaciones se siguen guardando.",
+            "speakerAttributionDisabled": "Las transcripciones de reuniones se guardan sin los nombres de los participantes porque \"Include speaker attribution\" está desactivado en el centro de administración de Teams.",
+            "transcriptPermissionDenied": "Microsoft deniega a AlgaPSA el acceso a las transcripciones de reuniones.",
+            "recordingPermissionDenied": "Microsoft deniega a AlgaPSA el acceso a las grabaciones de reuniones.",
+            "affected": "Reuniones afectadas en los últimos 7 días: {{total}}."
           }
         },
         "meetings": {
@@ -5044,8 +5056,7 @@
           "filter": {
             "surfaceLabel": "Superficie",
             "surfaceAll": "Todas las superficies",
-            "actionLabel": "Id. de acción",
-            "actionPlaceholder": "p. ej. assign_ticket"
+            "actionLabel": "Id. de acción"
           },
           "surface": {
             "bot": "Bot",

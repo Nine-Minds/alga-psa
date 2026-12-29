@@ -6,6 +6,7 @@ import { Trash2 } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import { SettingsPart, SettingsRow } from '@alga-psa/ui/components/SettingsSection';
@@ -138,18 +139,16 @@ export default function OpportunityStepTemplatesSettings() {
                           setRows(stage, rows.map((entry, i) => (i === index ? { ...entry, title: e.target.value } : entry)))
                         }
                       />
-                      <Input
+                      <NumericInput
                         id={`opportunity-step-template-${stage}-offset-${index}`}
-                        type="number"
-                        value={String(row.due_offset_days)}
                         containerClassName="w-32"
-                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
-                          const value = Number(e.target.value);
-                          if (!Number.isFinite(value) || value < 0) return;
-                          setRows(stage, rows.map((entry, i) => (
-                            i === index ? { ...entry, due_offset_days: Math.floor(value) } : entry
-                          )));
-                        }}
+                        maxDecimals={0}
+                        min={0}
+                        max={365}
+                        value={row.due_offset_days}
+                        onChange={(value) =>
+                          setRows(stage, rows.map((entry, i) => (i === index ? { ...entry, due_offset_days: value ?? 0 } : entry)))
+                        }
                       />
                       <Button
                         id={`opportunity-step-template-${stage}-remove-${index}`}

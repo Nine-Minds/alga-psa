@@ -398,6 +398,12 @@ export interface SeedPreset {
   savedAt: string;
 }
 
+/** Tenant-wide transcript switches, named after `Set-CsTeamsMeetingConfiguration`. */
+export interface TeamsMeetingConfiguration {
+  enableGraphTranscriptAccess: boolean;
+  enableAttributedTranscripts: boolean;
+}
+
 export interface OperationFault {
   status: number;
   body: unknown;
@@ -488,6 +494,21 @@ const DEFAULT_SIGNED_IN_USER: SignedInUser = {
   mail: 'support@example.test',
 };
 
+/** Real tenants start with both off; on here so seeded transcripts are readable. */
+const DEFAULT_TEAMS_MEETING_CONFIGURATION: TeamsMeetingConfiguration = {
+  enableGraphTranscriptAccess: true,
+  enableAttributedTranscripts: true,
+};
+
+export const UNATTRIBUTED_TRANSCRIPT_TYPE = 'application/vnd.microsoft.graph.transcript+text';
+
+/** Render a VTT transcript as Graph's format without speaker names. */
+export function unattributedTranscript(vtt: string): string {
+  return vtt
+    .replace(/^WEBVTT[^\n]*\n+/, '')
+    .replace(/<\/?v(\s[^>]*)?>/g, '');
+}
+
 const DEFAULT_BOT_CONFIG: BotConfig = {
   targetUrl: 'http://localhost:3000/api/teams/bot/messages',
   serviceUrl: 'http://localhost:4010',
@@ -554,6 +575,7 @@ export class MsGraphCore implements EmulatorCore {
   accessTokenTtlSeconds = 3600;
   rotateRefreshTokens = true;
   botConfig: BotConfig = { ...DEFAULT_BOT_CONFIG };
+  teamsMeetingConfiguration: TeamsMeetingConfiguration = { ...DEFAULT_TEAMS_MEETING_CONFIGURATION };
   private idCounter = 0;
   /** Optional delegation policies keyed by mailbox and OAuth client (the emulator's delegate identity). */
   private readonly mailboxFolderPermissions = new Map<string, { fullAccess: boolean; folders: Set<string> }>();
@@ -612,6 +634,7 @@ export class MsGraphCore implements EmulatorCore {
     // caches the discovered JWKS, so a reset between tests must not invalidate
     // tokens it has already learned how to verify.
     this.botConfig = { ...DEFAULT_BOT_CONFIG };
+    this.teamsMeetingConfiguration = { ...DEFAULT_TEAMS_MEETING_CONFIGURATION };
   }
 
   private newId(prefix: string): string {
@@ -1833,6 +1856,7 @@ export class MsGraphCore implements EmulatorCore {
       accessTokenTtlSeconds: this.accessTokenTtlSeconds,
       rotateRefreshTokens: this.rotateRefreshTokens,
       botConfig: this.botConfig,
+      teamsMeetingConfiguration: this.teamsMeetingConfiguration,
       idCounter: this.idCounter,
     };
   }
@@ -1885,6 +1909,7 @@ export class MsGraphCore implements EmulatorCore {
     if (typeof snapshot.accessTokenTtlSeconds === 'number') this.accessTokenTtlSeconds = snapshot.accessTokenTtlSeconds;
     if (typeof snapshot.rotateRefreshTokens === 'boolean') this.rotateRefreshTokens = snapshot.rotateRefreshTokens;
     if (snapshot.botConfig) this.botConfig = { ...this.botConfig, ...snapshot.botConfig };
+    this.teamsMeetingConfiguration = { ...DEFAULT_TEAMS_MEETING_CONFIGURATION, ...(snapshot.teamsMeetingConfiguration ?? {}) };
     // Keep minting ids past the restored high-water mark so a restored run
     // cannot collide with what the previous run already handed to the app.
     if (typeof snapshot.idCounter === 'number') this.idCounter = snapshot.idCounter;

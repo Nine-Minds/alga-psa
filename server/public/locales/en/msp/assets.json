@@ -201,15 +201,13 @@
     },
     "filters": {
       "searchPlaceholder": "Search by name, tag, serial number, or source ID",
-      "reset": "Reset",
       "status": "Status",
       "type": "Type",
       "agent": "Agent",
       "columns": "Columns",
       "client": {
         "loading": "Loading clients…",
-        "placeholder": "Client",
-        "clear": "Clear client filter"
+        "placeholder": "Client"
       },
       "rmmManaged": {
         "managed": "RMM managed",
@@ -234,24 +232,15 @@
         "stale": "Not audited in 90 days"
       },
       "sourceIdPlaceholder": "Source ID",
-      "sourceIdLabel": "Filter by source ID",
       "holderKind": {
         "any": "Any holder"
       },
       "overdue": {
-        "any": "Any due date",
         "overdue": "Overdue"
       },
       "acceptance": {
         "any": "Any acceptance"
       }
-    },
-    "activeFilters": {
-      "status": "Status: {{value}}",
-      "type": "Type: {{value}}",
-      "client": "Client: {{value}}",
-      "agent": "Agent: {{value}}",
-      "sourceId": "Source ID: {{value}}"
     },
     "columns": {
       "select": "select",
@@ -756,7 +745,6 @@
       "selectContact": "Select a contact",
       "noVendor": "No vendor",
       "selectVendor": "Select a vendor",
-      "purchaseCost": "0.00",
       "clientDefaultProfile": "Client default",
       "loadingOwnCompany": "Loading your company…"
     },
@@ -1155,7 +1143,6 @@
       "modelName": "e.g., ThinkPad T14",
       "noVendor": "No vendor",
       "selectVendor": "Select vendor",
-      "purchaseCost": "0.00",
       "orderNumber": "Enter order number"
     },
     "sections": {
@@ -1374,7 +1361,6 @@
       "description": "Optional description...",
       "maintenanceType": "Select maintenance type",
       "frequency": "Select frequency",
-      "interval": "1",
       "nextMaintenanceDate": "Select date"
     },
     "frequencyOptions": {
@@ -1604,14 +1590,13 @@
       "allStatuses": "All statuses",
       "completed": "Completed",
       "skipped": "Skipped",
-      "button": "Filters",
-      "allClients": "All clients",
       "allAssetTypes": "All asset types",
       "allPlanTypes": "All plan types",
       "due": "Due",
-      "clearAll": "Clear all",
-      "done": "Done",
-      "clientChip": "Client"
+      "clientChip": "Client",
+      "status": "Status",
+      "assetType": "Asset type",
+      "planType": "Plan type"
     },
     "viewMode": {
       "list": "List",
@@ -2443,7 +2428,8 @@
         "allLocations": "All locations",
         "holder": "Holder",
         "allPurposes": "All purposes",
-        "mine": "Mine"
+        "mine": "Mine",
+        "anyHolder": "Any holder"
       },
       "empty": "No equipment is in custody for this view."
     },
@@ -3127,10 +3113,8 @@
       "acceptance": "Acceptance",
       "from": "Checked out from",
       "to": "Checked out to",
-      "clear": "Clear filters",
       "allItemKinds": "All item kinds",
       "allHolderKinds": "All holder kinds",
-      "allClients": "All clients",
       "allStatuses": "All statuses",
       "allAcceptance": "All acceptance states"
     },

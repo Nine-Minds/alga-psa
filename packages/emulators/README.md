@@ -486,6 +486,37 @@ meetings created through the app get both automatically; a hand-planted row
 needs them set. On success the meeting advances to `recording_ready`, with
 recordings stored as files and transcripts as documents.
 
+Microsoft has two tenant-wide transcript settings, and a real tenant starts with
+both off. The emulator starts with both on; `teams-meeting-configuration` changes
+them, with the names `Set-CsTeamsMeetingConfiguration` uses. `reset` turns them
+on again:
+
+```bash
+# Microsoft refuses every transcript; recordings still arrive:
+algasim action msgraph teams-meeting-configuration -p '{"enableGraphTranscriptAccess":false}'
+# Run the sweep (locally on pg-boss):
+#   INSERT INTO pgboss.job (name, data) VALUES
+#     ('sweep-teams-online-meetings', '{"tenantId":"<tenant>"}');
+# The recording is saved, the meeting stays `recording_pending` with
+# error_code `transcript_access_disabled`, and Teams diagnostics names the setting.
+
+# Turn it on and sweep again after the backoff, or press "Refresh recordings":
+algasim action msgraph teams-meeting-configuration -p '{"enableGraphTranscriptAccess":true}'
+
+# Transcripts without speaker names:
+algasim action msgraph teams-meeting-configuration -p '{"enableAttributedTranscripts":false}'
+
+algasim state msgraph teams-meeting-configuration
+```
+
+With access off, the transcript list, item and content requests answer 403
+`GraphAccessToTranscriptsDisabled`, for meetings and for Teams Phone calls. With
+speaker names off, only `text/vtt` content answers 403
+`SpeakerAttributionNotAllowed`, and `Accept:
+application/vnd.microsoft.graph.transcript+text` returns the text without names.
+Asking for that type through `$format` answers 400; Microsoft documents only that
+`$format` does not select it, so the status is an assumption.
+
 ### Teams Phone call records
 
 The same msgraph emulator serves the telephony surface: a

@@ -15,12 +15,11 @@
  * and the unified client Passwords tab (`clientId` scopes it).
  */
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Badge } from '@alga-psa/ui/components/Badge';
-import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import {
@@ -38,13 +37,11 @@ import {
   Unlink,
   Pencil,
   Users,
-  X,
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { FeatureUpgradeNotice } from '@alga-psa/ui/components/tier-gating/FeatureUpgradeNotice';
 import { searchClientsForPicker } from '@alga-psa/clients/actions/clientPickerActions';
-import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
 import { useClientNames } from '@alga-psa/ui/hooks/useClientNames';
 import { FEATURE_MINIMUM_TIER, TIER_FEATURES } from '@alga-psa/types';
 import {
@@ -70,9 +67,11 @@ import {
   ListPage,
   ListPageActions,
   ListPageHeading,
-  ListToolbarRow,
   ListToolbarSurface,
 } from '@alga-psa/ui/components/ListToolbar';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { clientFilter, selectFilter } from '@alga-psa/ui/components/ListFilters';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 import { TotpCountdown } from './TotpCountdown';
 import { useCredentialsList, type RevealErrorKey } from './useCredentialsList';
 
@@ -98,6 +97,8 @@ export interface CredentialsScreenProps {
    */
   readOnly?: boolean;
 }
+
+const NO_CREDENTIALS: CredentialSummary[] = [];
 
 export function CredentialsScreen({
   clientId,
@@ -129,10 +130,6 @@ export function CredentialsScreen({
     copyOtp: handleCopyOtp,
   } = useCredentialsList({ enabled: true, clientId, entityType, entityId });
 
-  const [search, setSearch] = useState('');
-  const [clientFilter, setClientFilter] = useState<string>('all');
-  const [sourceFilter, setSourceFilter] = useState<string>('all');
-
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<CredentialSummary | null>(null);
   const [restrictTarget, setRestrictTarget] = useState<CredentialSummary | null>(null);
@@ -147,24 +144,42 @@ export function CredentialsScreen({
     credential: CredentialSummary;
   } | null>(null);
 
-  const applyFilters = useCallback(
-    (items: CredentialSummary[]) => {
+  const huduConnected = context?.huduConnected === true;
+  const list = useListController({
+    id: 'credentials-screen',
+    search: { placeholder: t('credentials.screen.searchPlaceholder') },
+    filters: [
+      // The client's own tab holds the rows of that client only.
+      ...(clientId ? [] : [clientFilter({ key: 'clientId', name: t('credentials.screen.client') })]),
+      selectFilter({
+        key: 'source',
+        name: t('credentials.screen.source'),
+        all: 'all',
+        // Whether Hudu is connected is not known when the list opens.
+        optionsLoadLater: true,
+        options: [
+          { value: 'all', label: t('credentials.screen.allSources') },
+          { value: 'alga', label: t('credentials.screen.sourceAlga') },
+          ...(huduConnected ? [{ value: 'hudu' as const, label: t('credentials.screen.sourceHudu') }] : []),
+        ],
+      }),
+    ],
+    // The few passwords of a record have no filter row.
+    address: entityScoped ? false : { prefix: clientId ? 'passwords.' : undefined },
+    rows: credentials ?? NO_CREDENTIALS,
+    match: (item, { search, values }) => {
+      if (values.clientId && item.clientId !== values.clientId) return false;
+      if (values.source !== 'all' && item.source !== values.source) return false;
       const term = search.trim().toLowerCase();
-      return items.filter((item) => {
-        if (clientFilter !== 'all' && item.clientId !== clientFilter) return false;
-        if (sourceFilter !== 'all' && item.source !== sourceFilter) return false;
-        if (term) {
-          const haystack = [item.name, item.username, item.url].filter(Boolean).join(' ').toLowerCase();
-          if (!haystack.includes(term)) return false;
-        }
-        return true;
-      });
+      return !term || [item.name, item.username, item.url].filter(Boolean).join(' ').toLowerCase().includes(term);
     },
-    [search, clientFilter, sourceFilter]
-  );
+  });
+  const { setFilter } = list;
+  const visibleRows = list.rows;
+  const sourceFilter = list.query.values.source;
   useEffect(() => {
-    if (context?.huduConnected !== true && sourceFilter === 'hudu') setSourceFilter('all');
-  }, [context?.huduConnected, sourceFilter]);
+    if (context && !huduConnected && sourceFilter === 'hudu') setFilter('source', 'all');
+  }, [context, huduConnected, sourceFilter, setFilter]);
 
   const handleFormSubmit = async (value: CredentialFormValue) => {
     let result: CredentialSaveResult;
@@ -246,11 +261,6 @@ export function CredentialsScreen({
     noAccess: t('credentials.table.revealNoAccess'),
     notFound: t('credentials.table.revealNotFound'),
   };
-
-  const visibleRows = useMemo(
-    () => (credentials ? applyFilters(credentials) : []),
-    [credentials, applyFilters]
-  );
 
   // Row labels for credentials that do not carry a client name come from a by-id lookup of just the
   // clients on screen; the tenant's client list is never loaded.
@@ -346,7 +356,7 @@ export function CredentialsScreen({
         <p id="credentials-screen-empty" className="text-sm text-[rgb(var(--color-text-500))]">
           {entityScoped
             ? t('credentials.section.empty')
-            : search || clientFilter !== 'all' || sourceFilter !== 'all'
+            : list.isFiltered
               ? t('credentials.screen.empty')
               : t('credentials.screen.emptyNoFilters')}
         </p>
@@ -578,50 +588,7 @@ export function CredentialsScreen({
       {entityScoped ? results : (
         <ListCard>
           <ListToolbarSurface>
-            <ListToolbarRow>
-              <SearchInput
-                id="credentials-screen-search"
-                className="max-w-xs w-full text-sm"
-                placeholder={t('credentials.screen.searchPlaceholder')}
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                onClear={() => setSearch('')}
-              />
-              {!clientId && (
-                <div className="flex items-center gap-label">
-                  <ClientPicker
-                    id="credentials-screen-client-filter"
-                    searchClients={searchClientsForPicker}
-                    selectedClientId={clientFilter === 'all' ? null : clientFilter}
-                    onSelect={(id) => setClientFilter(id ?? 'all')}
-                    placeholder={t('credentials.screen.allClients')}
-                    fitContent
-                  />
-                  {clientFilter !== 'all' && (
-                    <Button
-                      id="credentials-screen-client-filter-clear"
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setClientFilter('all')}
-                      aria-label={t('credentials.screen.allClients')}
-                    >
-                      <X className="h-4 w-4" />
-                    </Button>
-                  )}
-                </div>
-              )}
-              <select
-                id="credentials-screen-source-filter"
-                className="h-control rounded-md border border-[rgb(var(--color-border-200))] px-2 text-sm"
-                value={sourceFilter}
-                onChange={(event) => setSourceFilter(event.target.value)}
-              >
-                <option value="all">{t('credentials.screen.allSources')}</option>
-                <option value="alga">{t('credentials.screen.sourceAlga')}</option>
-                {context?.huduConnected === true && <option value="hudu">{t('credentials.screen.sourceHudu')}</option>}
-              </select>
-            </ListToolbarRow>
+            <ListFilterToolbar controller={list} />
           </ListToolbarSurface>
           <ListCardBody>{results}</ListCardBody>
         </ListCard>

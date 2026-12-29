@@ -145,7 +145,6 @@
     "projectManagerLabel": "Project manager",
     "projectManagerPlaceholder": "Select assignee",
     "budgetedHoursLabel": "Budgeted hours",
-    "budgetedHoursPlaceholder": "Enter budgeted hours",
     "serviceLabel": "Default service (for time entries)",
     "noService": "No service",
     "servicePlaceholder": "Select default service",
@@ -175,7 +174,6 @@
     "contactLabel": "Contact",
     "contactPlaceholder": "Select contact",
     "budgetedHoursLabel": "Budgeted hours",
-    "budgetedHoursPlaceholder": "Enter budgeted hours",
     "tagsLabel": "Tags",
     "startDatePlaceholder": "Select start date",
     "endDatePlaceholder": "Select end date",
@@ -196,15 +194,11 @@
   },
   "projectDetail": {
     "permissionDenied": "You do not have permission to view this project.",
-    "allAgents": "All agents",
-    "primaryAssigneeOnly": "Only show tasks where selected agent is the primary assignee",
     "taskType": "Task type",
     "priority": "Priority",
     "searchTasksPlaceholder": "Search tasks...",
     "caseSensitive": "Case sensitive",
     "wholeWord": "Whole word",
-    "wholeWordShort": "Word",
-    "clearSearch": "Clear search",
     "spacing": {
       "compact": "Compact",
       "spacious": "Spacious",
@@ -244,7 +238,6 @@
     "taskNotFound": "Task not found",
     "taskPhaseNotFound": "Task phase not found",
     "allTypes": "All types",
-    "primaryShort": "Primary",
     "deletePhaseTitle": "Delete phase",
     "deletePhaseMessage": "Are you sure you want to delete phase \"{{phaseName}}\"? This will also delete all tasks and their checklists in this phase.",
     "deleteTaskTitle": "Delete task",
@@ -330,7 +323,8 @@
     "tasksReorderFailed": "Failed to reorder tasks",
     "taskDuplicateLoadFailed": "Failed to load task details for duplication.",
     "taskDuplicateFailed": "Failed to duplicate task.",
-    "taskDeleteFailed": "Failed to delete task."
+    "taskDeleteFailed": "Failed to delete task.",
+    "primaryAssigneeFilter": "Primary assignee only"
   },
   "taskForm": {
     "addTitle": "Add new task",
@@ -922,9 +916,7 @@
   },
   "filters": {
     "deadline": {
-      "placeholder": "Filter by deadline",
       "filterTypeLabel": "Filter type",
-      "selectFilterType": "Select filter type",
       "before": "Before",
       "after": "After",
       "on": "On",
@@ -933,7 +925,6 @@
       "startDate": "Start date",
       "endDate": "End date",
       "clear": "Clear",
-      "apply": "Apply filter",
       "beforeDate": "Before {{date}}",
       "afterDate": "After {{date}}",
       "onDate": "On {{date}}",
@@ -1115,7 +1106,6 @@
     "list": {
       "title": "Project templates",
       "searchPlaceholder": "Search templates...",
-      "categoryPlaceholder": "Filter by category",
       "loading": "Loading...",
       "loadFailed": "Failed to load templates",
       "deletedSuccess": "Template deleted successfully",
@@ -1251,7 +1241,6 @@
       "phaseDescription": "Phase description",
       "phaseDescriptionPlaceholder": "Description (optional)",
       "duration": "Duration",
-      "daysPlaceholder": "Days",
       "startOffset": "Start offset",
       "statusColumnsTooltip": "Status columns: {{value}}",
       "customStatusesCount": "Custom ({{count}} statuses)",
@@ -1369,7 +1358,6 @@
         "description": "Description",
         "descriptionPlaceholder": "Describe what happens in this phase...",
         "duration": "Duration (days)",
-        "optionalPlaceholder": "Optional",
         "startOffset": "Start offset (days)",
         "daysAfterProjectStart": "Days after project start",
         "durationSummary": "Duration: {{days}} days",

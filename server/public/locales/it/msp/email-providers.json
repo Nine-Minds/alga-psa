@@ -62,7 +62,8 @@
     },
     "filters": {
       "searchPlaceholder": "Cerca provider...",
-      "allProviders": "Tutti i fornitori"
+      "allProviders": "Tutti i fornitori",
+      "providerType": "Tipo di provider"
     },
     "actions": {
       "refresh": "Aggiorna"
@@ -1217,8 +1218,7 @@
       "allMailboxes": "Tutte le caselle",
       "allReasons": "Tutti i motivi",
       "allStatuses": "Tutti gli stati",
-      "ticket": "Filtrato su un ticket",
-      "clearTicket": "Mostra tutti i ticket"
+      "ticket": "Filtrato su un ticket"
     },
     "status": {
       "open": "Aperto",

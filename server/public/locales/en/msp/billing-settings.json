@@ -449,16 +449,13 @@
       },
       "fields": {
         "minAmount": {
-          "label": "Min amount *",
-          "placeholder": "e.g., 0"
+          "label": "Min amount *"
         },
         "maxAmount": {
-          "label": "Max amount (leave empty for no limit)",
-          "placeholder": "e.g., 10000 or empty"
+          "label": "Max amount (leave empty for no limit)"
         },
         "rate": {
-          "label": "Rate (%) *",
-          "placeholder": "e.g., 10"
+          "label": "Rate (%) *"
         }
       },
       "actions": {
@@ -512,12 +509,10 @@
           "placeholder": "e.g., Federal tax, State tax"
         },
         "rate": {
-          "label": "Rate (%) *",
-          "placeholder": "e.g., 10"
+          "label": "Rate (%) *"
         },
         "sequence": {
-          "label": "Sequence *",
-          "placeholder": "e.g., 1"
+          "label": "Sequence *"
         },
         "compound": {
           "label": "Compound tax",
@@ -685,7 +680,6 @@
       },
       "displayOrder": {
         "label": "Display order",
-        "placeholder": "Enter display order",
         "help": "Controls the order in which service categories appear in dropdown menus throughout the platform. Lower numbers appear first."
       }
     },
@@ -753,7 +747,6 @@
       },
       "displayOrder": {
         "label": "Display order *",
-        "placeholder": "e.g., 1, 2, 3...",
         "help": "Controls the order in which service types appear in dropdown menus throughout the platform. Lower numbers appear first.",
         "usedOrders": "Used orders: {{orders}}"
       }
@@ -809,9 +802,7 @@
     },
     "filters": {
       "allServiceTypes": "All service types",
-      "serviceTypePlaceholder": "Filter by service type...",
       "allBillingMethods": "All billing methods",
-      "billingMethodPlaceholder": "Filter by billing method...",
       "searchPlaceholder": "Search services by name, SKU, or description..."
     },
     "fields": {
@@ -836,8 +827,7 @@
         "primaryRateHelp": "The first currency is the primary rate.",
         "multiCurrencyHelp": "Add prices in multiple currencies. The first currency is the primary rate.",
         "placeholders": {
-          "currency": "Currency",
-          "rate": "0.00"
+          "currency": "Currency"
         },
         "rateType": {
           "monthly": "Monthly",
@@ -861,12 +851,10 @@
         "placeholder": "SKU"
       },
       "inventoryCount": {
-        "label": "Inventory count",
-        "placeholder": "Inventory count"
+        "label": "Inventory count"
       },
       "seatLimit": {
-        "label": "Seat limit",
-        "placeholder": "Seat limit"
+        "label": "Seat limit"
       },
       "licenseTerm": {
         "label": "License term",
@@ -989,7 +977,7 @@
       "inactive": "Inactive",
       "allCategories": "All categories",
       "allTypes": "All types",
-      "loading": "Loading..."
+      "status": "Status"
     },
     "table": {
       "product": "Product",
@@ -1053,8 +1041,7 @@
         "label": "Pricing *",
         "help": "Add prices in multiple currencies. The first currency is the primary rate.",
         "placeholders": {
-          "currency": "Currency",
-          "rate": "0.00"
+          "currency": "Currency"
         },
         "rateType": {
           "monthly": "Monthly",
@@ -1081,12 +1068,10 @@
         "placeholder": "SKU"
       },
       "inventoryCount": {
-        "label": "Inventory count",
-        "placeholder": "Inventory count"
+        "label": "Inventory count"
       },
       "seatLimit": {
-        "label": "Seat limit",
-        "placeholder": "Seat limit"
+        "label": "Seat limit"
       },
       "licenseTerm": {
         "label": "License term",
@@ -1150,8 +1135,7 @@
         "label": "Manufacturer"
       },
       "cost": {
-        "label": "Cost",
-        "placeholder": "0.00"
+        "label": "Cost"
       },
       "billingMethod": {
         "label": "Billing method"
@@ -1163,8 +1147,7 @@
           "rate": "Rate"
         },
         "placeholders": {
-          "currency": "Currency",
-          "rate": "0.00"
+          "currency": "Currency"
         }
       },
       "taxRate": {
@@ -1494,8 +1477,7 @@
       },
       "initialValue": {
         "label": "Initial value",
-        "help": "Set the starting number for the sequence. This can only be set once.",
-        "placeholder": "Enter value"
+        "help": "Set the starting number for the sequence. This can only be set once."
       },
       "lastUsedNumber": {
         "label": "Last used number",

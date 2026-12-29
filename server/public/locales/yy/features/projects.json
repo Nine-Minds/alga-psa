@@ -145,7 +145,6 @@
     "projectManagerLabel": "〖Ƥřȯĵḗƈŧ ḿȧƞȧɠḗř ······〗",
     "projectManagerPlaceholder": "〖Şḗŀḗƈŧ ȧşşīɠƞḗḗ ······〗",
     "budgetedHoursLabel": "〖Ɓŭḓɠḗŧḗḓ ħȯŭřş ······〗",
-    "budgetedHoursPlaceholder": "〖Ḗƞŧḗř ƀŭḓɠḗŧḗḓ ħȯŭřş ········〗",
     "serviceLabel": "〖Ḓḗƒȧŭŀŧ şḗřṽīƈḗ (ƒȯř ŧīḿḗ ḗƞŧřīḗş) ··············〗",
     "noService": "〖Ƞȯ şḗřṽīƈḗ ····〗",
     "servicePlaceholder": "〖Şḗŀḗƈŧ ḓḗƒȧŭŀŧ şḗřṽīƈḗ ·········〗",
@@ -175,7 +174,6 @@
     "contactLabel": "〖Ƈȯƞŧȧƈŧ ···〗",
     "contactPlaceholder": "〖Şḗŀḗƈŧ ƈȯƞŧȧƈŧ ······〗",
     "budgetedHoursLabel": "〖Ɓŭḓɠḗŧḗḓ ħȯŭřş ······〗",
-    "budgetedHoursPlaceholder": "〖Ḗƞŧḗř ƀŭḓɠḗŧḗḓ ħȯŭřş ········〗",
     "tagsLabel": "〖Ŧȧɠş ··〗",
     "startDatePlaceholder": "〖Şḗŀḗƈŧ şŧȧřŧ ḓȧŧḗ ·······〗",
     "endDatePlaceholder": "〖Şḗŀḗƈŧ ḗƞḓ ḓȧŧḗ ······〗",
@@ -196,15 +194,11 @@
   },
   "projectDetail": {
     "permissionDenied": "〖Ẏȯŭ ḓȯ ƞȯŧ ħȧṽḗ ƥḗřḿīşşīȯƞ ŧȯ ṽīḗẇ ŧħīş ƥřȯĵḗƈŧ. ····················〗",
-    "allAgents": "〖Ȧŀŀ ȧɠḗƞŧş ····〗",
-    "primaryAssigneeOnly": "〖Ȯƞŀẏ şħȯẇ ŧȧşķş ẇħḗřḗ şḗŀḗƈŧḗḓ ȧɠḗƞŧ īş ŧħḗ ƥřīḿȧřẏ ȧşşīɠƞḗḗ ························〗",
     "taskType": "〖Ŧȧşķ ŧẏƥḗ ····〗",
     "priority": "〖Ƥřīȯřīŧẏ ····〗",
     "searchTasksPlaceholder": "〖Şḗȧřƈħ ŧȧşķş... ······〗",
     "caseSensitive": "〖Ƈȧşḗ şḗƞşīŧīṽḗ ······〗",
     "wholeWord": "〖Ẇħȯŀḗ ẇȯřḓ ····〗",
-    "wholeWordShort": "〖Ẇȯřḓ ··〗",
-    "clearSearch": "〖Ƈŀḗȧř şḗȧřƈħ ·····〗",
     "spacing": {
       "compact": "〖Ƈȯḿƥȧƈŧ ···〗",
       "spacious": "〖Şƥȧƈīȯŭş ····〗",
@@ -244,7 +238,6 @@
     "taskNotFound": "〖Ŧȧşķ ƞȯŧ ƒȯŭƞḓ ······〗",
     "taskPhaseNotFound": "〖Ŧȧşķ ƥħȧşḗ ƞȯŧ ƒȯŭƞḓ ········〗",
     "allTypes": "〖Ȧŀŀ ŧẏƥḗş ····〗",
-    "primaryShort": "〖Ƥřīḿȧřẏ ···〗",
     "deletePhaseTitle": "〖Ḓḗŀḗŧḗ ƥħȧşḗ ·····〗",
     "deletePhaseMessage": "〖Ȧřḗ ẏȯŭ şŭřḗ ẏȯŭ ẇȧƞŧ ŧȯ ḓḗŀḗŧḗ ƥħȧşḗ \"{{phaseName}}\"? Ŧħīş ẇīŀŀ ȧŀşȯ ḓḗŀḗŧḗ ȧŀŀ ŧȧşķş ȧƞḓ ŧħḗīř ƈħḗƈķŀīşŧş īƞ ŧħīş ƥħȧşḗ. ·················································〗",
     "deleteTaskTitle": "〖Ḓḗŀḗŧḗ ŧȧşķ ·····〗",
@@ -330,7 +323,8 @@
     "tasksReorderFailed": "〖Ƒȧīŀḗḓ ŧȯ řḗȯřḓḗř ŧȧşķş ··········〗",
     "taskDuplicateLoadFailed": "〖Ƒȧīŀḗḓ ŧȯ ŀȯȧḓ ŧȧşķ ḓḗŧȧīŀş ƒȯř ḓŭƥŀīƈȧŧīȯƞ. ··················〗",
     "taskDuplicateFailed": "〖Ƒȧīŀḗḓ ŧȯ ḓŭƥŀīƈȧŧḗ ŧȧşķ. ··········〗",
-    "taskDeleteFailed": "〖Ƒȧīŀḗḓ ŧȯ ḓḗŀḗŧḗ ŧȧşķ. ·········〗"
+    "taskDeleteFailed": "〖Ƒȧīŀḗḓ ŧȯ ḓḗŀḗŧḗ ŧȧşķ. ·········〗",
+    "primaryAssigneeFilter": "〖Ƥřīḿȧřẏ ȧşşīɠƞḗḗ ȯƞŀẏ ·········〗"
   },
   "taskForm": {
     "addTitle": "〖Ȧḓḓ ƞḗẇ ŧȧşķ ·····〗",
@@ -922,9 +916,7 @@
   },
   "filters": {
     "deadline": {
-      "placeholder": "〖Ƒīŀŧḗř ƀẏ ḓḗȧḓŀīƞḗ ········〗",
       "filterTypeLabel": "〖Ƒīŀŧḗř ŧẏƥḗ ·····〗",
-      "selectFilterType": "〖Şḗŀḗƈŧ ƒīŀŧḗř ŧẏƥḗ ········〗",
       "before": "〖Ɓḗƒȯřḗ ···〗",
       "after": "〖Ȧƒŧḗř ··〗",
       "on": "〖Ȯƞ ·〗",
@@ -933,7 +925,6 @@
       "startDate": "〖Şŧȧřŧ ḓȧŧḗ ····〗",
       "endDate": "〖Ḗƞḓ ḓȧŧḗ ····〗",
       "clear": "〖Ƈŀḗȧř ··〗",
-      "apply": "〖Ȧƥƥŀẏ ƒīŀŧḗř ·····〗",
       "beforeDate": "〖Ɓḗƒȯřḗ {{date}} ······〗",
       "afterDate": "〖Ȧƒŧḗř {{date}} ······〗",
       "onDate": "〖Ȯƞ {{date}} ·····〗",
@@ -1115,7 +1106,6 @@
     "list": {
       "title": "〖Ƥřȯĵḗƈŧ ŧḗḿƥŀȧŧḗş ·······〗",
       "searchPlaceholder": "〖Şḗȧřƈħ ŧḗḿƥŀȧŧḗş... ········〗",
-      "categoryPlaceholder": "〖Ƒīŀŧḗř ƀẏ ƈȧŧḗɠȯřẏ ········〗",
       "loading": "〖Ŀȯȧḓīƞɠ... ····〗",
       "loadFailed": "〖Ƒȧīŀḗḓ ŧȯ ŀȯȧḓ ŧḗḿƥŀȧŧḗş ··········〗",
       "deletedSuccess": "〖Ŧḗḿƥŀȧŧḗ ḓḗŀḗŧḗḓ şŭƈƈḗşşƒŭŀŀẏ ············〗",
@@ -1251,7 +1241,6 @@
       "phaseDescription": "〖Ƥħȧşḗ ḓḗşƈřīƥŧīȯƞ ·······〗",
       "phaseDescriptionPlaceholder": "〖Ḓḗşƈřīƥŧīȯƞ (ȯƥŧīȯƞȧŀ) ·········〗",
       "duration": "〖Ḓŭřȧŧīȯƞ ····〗",
-      "daysPlaceholder": "〖Ḓȧẏş ··〗",
       "startOffset": "〖Şŧȧřŧ ȯƒƒşḗŧ ·····〗",
       "statusColumnsTooltip": "〖Şŧȧŧŭş ƈȯŀŭḿƞş: {{value}} ··········〗",
       "customStatusesCount": "〖Ƈŭşŧȯḿ ({{count}} şŧȧŧŭşḗş) ···········〗",
@@ -1369,7 +1358,6 @@
         "description": "〖Ḓḗşƈřīƥŧīȯƞ ·····〗",
         "descriptionPlaceholder": "〖Ḓḗşƈřīƀḗ ẇħȧŧ ħȧƥƥḗƞş īƞ ŧħīş ƥħȧşḗ... ················〗",
         "duration": "〖Ḓŭřȧŧīȯƞ (ḓȧẏş) ······〗",
-        "optionalPlaceholder": "〖Ȯƥŧīȯƞȧŀ ····〗",
         "startOffset": "〖Şŧȧřŧ ȯƒƒşḗŧ (ḓȧẏş) ········〗",
         "daysAfterProjectStart": "〖Ḓȧẏş ȧƒŧḗř ƥřȯĵḗƈŧ şŧȧřŧ ··········〗",
         "durationSummary": "〖Ḓŭřȧŧīȯƞ: {{days}} ḓȧẏş ··········〗",

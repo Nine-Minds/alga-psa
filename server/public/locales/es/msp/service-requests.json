@@ -1,7 +1,6 @@
 {
   "management": {
     "title": "Solicitudes de servicio",
-    "showArchived": "Mostrar archivadas",
     "showArchivedWithCount": "Mostrar archivadas ({{count}})",
     "createBlank": "Nueva solicitud de servicio",
     "startFromExample": "Empezar desde un ejemplo",

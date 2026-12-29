@@ -214,8 +214,7 @@
     "filter": {
       "all": "Alle Benutzer",
       "active": "Aktive Benutzer",
-      "inactive": "Inaktive Benutzer",
-      "selectStatus": "Status auswählen"
+      "inactive": "Inaktive Benutzer"
     },
     "tabs": {
       "list": "Liste",
@@ -428,7 +427,6 @@
       },
       "weeklyCapacity": {
         "label": "Wochenkapazität (Stunden)",
-        "placeholder": "z. B. 40",
         "help": "Nur als Rückfallwert verwendet, wenn oben keine Arbeitszeiten festgelegt sind."
       },
       "lastLogin": "Letzte Anmeldung",
@@ -581,7 +579,6 @@
         },
         "initialValue": {
           "label": "Startwert",
-          "placeholder": "Wert eingeben",
           "help": "Legen Sie die Startnummer für die Sequenz fest. Dies kann nur einmal festgelegt werden."
         },
         "lastUsedNumber": {
@@ -698,7 +695,6 @@
         },
         "displayOrder": {
           "label": "Anzeigereihenfolge",
-          "placeholder": "Anzeigereihenfolge eingeben",
           "help": "Steuert die Reihenfolge, in der Boards in der Liste erscheinen"
         },
         "inactive": "Als inaktiv markieren",
@@ -1348,9 +1344,7 @@
         "unknownClient": "Unbekannter Kunde"
       },
       "filter": {
-        "client": "Kunde",
-        "allClients": "Alle Kunden",
-        "clear": "Filter zurücksetzen"
+        "client": "Kunde"
       },
       "predicate": {
         "fields": {
@@ -1559,8 +1553,7 @@
           "placeholder": "z. B. 'Kunden-Onboarding-Anruf', 'Vertriebsdemo', 'Projektüberprüfung'"
         },
         "displayOrder": {
-          "label": "Anzeigereihenfolge:",
-          "placeholder": "z. B. 1, 2, 3..."
+          "label": "Anzeigereihenfolge:"
         },
         "icon": {
           "label": "Symbol auswählen:"
@@ -2128,8 +2121,7 @@
       },
       "description": "Jeder Ereignistyp verfügt über eine Standardvorlage, die angepasst werden kann. Sie können die Standardvorlage verwenden oder eine benutzerdefinierte Version erstellen.",
       "filter": {
-        "languages": "Sprachen",
-        "reset": "Zurücksetzen"
+        "languages": "Sprachen"
       },
       "test": {
         "sentTo": "Test-E-Mail gesendet an {{recipient}}",
@@ -4801,7 +4793,6 @@
       "unlinkSelected": "Verknüpfung ausgewählter Benutzer aufheben",
       "actionPlaceholder": "SSO-Massenaktion auswählen",
       "actionDescription": "Beim Verknüpfen wird der Anbieter zu jedem ausgewählten Benutzer hinzugefügt. Beim Aufheben der Verknüpfung wird der Anbieter entfernt, sodass der Benutzer wieder zur Passwort-/TOTP-Anmeldung zurückkehrt, bis er erneut verknüpft.",
-      "searchLabel": "Interne Benutzer suchen",
       "searchPlaceholder": "Nach E-Mail oder Name suchen",
       "noneSelected": "Noch keine Benutzer ausgewählt.",
       "selected_one": "{{count}} Benutzer ausgewählt.",
@@ -5335,9 +5326,7 @@
     },
     "filters": {
       "allResources": "Alle Ressourcen",
-      "allRoles": "Alle Rollen",
-      "selectRole": "Rolle auswählen",
-      "filterByResource": "Nach Ressource filtern"
+      "allRoles": "Alle Rollen"
     },
     "columns": {
       "resource": "Ressource",
@@ -5547,7 +5536,6 @@
         "level1": "Stufe 1 (%)",
         "level2": "Stufe 2 (%)",
         "level3": "Stufe 3 (%)",
-        "minutesPlaceholder": "Minuten",
         "minutesUnit": "Minuten",
         "noTarget": "Kein Zielwert",
         "notConfigured": "Nicht konfiguriert",

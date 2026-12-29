@@ -171,7 +171,6 @@
       "title": "Alle Benutzersitzungen",
       "description": "Alle, die gerade angemeldet sind: Ihre eigenen Benutzer und die Benutzer des Kundenportals. Wenn Sie eine Sitzung widerrufen, wird die Person auf diesem Gerät abgemeldet.",
       "filters": {
-        "search": "Suche",
         "searchPlaceholder": "Nach Name, E-Mail, Gerät oder IP suchen...",
         "user": "Benutzer",
         "allUsers": "Alle Benutzer",
@@ -180,9 +179,7 @@
         "userType": "Benutzertyp",
         "allTypes": "Alle Typen",
         "from": "Von",
-        "to": "Bis",
-        "selectDate": "Datum auswählen",
-        "reset": "Zurücksetzen"
+        "to": "Bis"
       },
       "loginMethods": {
         "password": "Passwort",
@@ -790,8 +787,7 @@
           "active": "Aktiv",
           "inactive": "Inaktiv",
           "lastUsedAfter": "Zuletzt verwendet nach",
-          "expiresBefore": "Läuft ab vor",
-          "reset": "Zurücksetzen"
+          "expiresBefore": "Läuft ab vor"
         },
         "columns": {
           "description": "Beschreibung",

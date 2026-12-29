@@ -69,13 +69,13 @@ describe('Teams production-readiness admin experience (E6/E7) contracts', () => 
 
     const delivery = readRepoFile(`${TEAMS_DIR}/TeamsDeliveryLogViewer.tsx`);
     expect(delivery).toContain('id="teams-delivery-log-viewer"');
-    expect(delivery).toContain('id="teams-delivery-status-filter"');
-    expect(delivery).toContain('id="teams-delivery-category-filter"');
+    expect(delivery).toContain("key: 'status'");
+    expect(delivery).toContain("key: 'category'");
 
     const audit = readRepoFile(`${TEAMS_DIR}/TeamsAuditLogViewer.tsx`);
     expect(audit).toContain('id="teams-audit-log-viewer"');
-    expect(audit).toContain('id="teams-audit-surface-filter"');
-    expect(audit).toContain('id="teams-audit-action-filter"');
+    expect(audit).toContain("key: 'surface'");
+    expect(audit).toContain("key: 'action'");
   });
 
   it('F062: troubleshooting panel covers the full delivery error-code union', () => {

@@ -16,6 +16,7 @@ import {
   SettingsSwitchField,
 } from '@alga-psa/ui/components/SettingsSection';
 import { Button } from '@alga-psa/ui/components/Button';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Alert, AlertDescription, AlertTitle } from '@alga-psa/ui/components/Alert';
@@ -657,12 +658,13 @@ export const ManagedEmailSettings: React.FC<EmailSettingsProps> = () => {
                     label={t('managed.outbound.smtp.portLabel')}
                     htmlFor="smtp-port"
                   >
-                    <Input
+                    <NumericInput
                       id="smtp-port"
-                      type="number"
+                      maxDecimals={0}
+                      min={1}
+                      max={65535}
                       value={smtpConfig?.config.port || 587}
-                      placeholder="587"
-                      onChange={(e) => updateSmtpField('port', parseInt(e.target.value) || 587)}
+                      onChange={(value) => updateSmtpField('port', value ?? 587)}
                     />
                   </SettingsField>
                 </div>

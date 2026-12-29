@@ -2005,8 +2005,7 @@
     "skip": "Skip this item",
     "rename": "Import with a different name",
     "newNamePlaceholder": "Enter new name",
-    "reorder": "Import with a different order",
-    "newOrderPlaceholder": "Enter new order"
+    "reorder": "Import with a different order"
   },
   "tags": {
     "editTitle": "Edit tag",
@@ -2146,6 +2145,10 @@
     "disabledByAdmin": "Disabled by administrator",
     "mixed": "Partially enabled",
     "empty": "No email notification categories available."
+  },
+  "listToolbar": {
+    "filters": "Filters",
+    "removeFilter": "Remove filter: {{label}}"
   },
   "listViews": {
     "columnChooser": {

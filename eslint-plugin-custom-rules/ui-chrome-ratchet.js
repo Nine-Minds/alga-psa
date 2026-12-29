@@ -22,7 +22,8 @@ function loadBaseline(file) {
  * lower its ceiling, or the slack would let the pattern back in.
  *
  * `visitors(context, add)` returns AST visitors that call `add(node)` for each
- * occurrence; adding the same node twice counts once.
+ * occurrence; adding the same node twice counts once. `section` is the heading anchor in
+ * docs/ui/design_guidelines.md that the message points to.
  */
 export function createRatchetRule({ name, description, pattern, sharedControl, section = "page-chrome", visitors }) {
   return {

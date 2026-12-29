@@ -25,6 +25,8 @@ import { translateManualInvoiceFailure } from './manualInvoiceErrorTranslation';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { Input } from '@alga-psa/ui/components/Input';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
@@ -2088,15 +2090,13 @@ const ManualInvoicesContent: React.FC<ManualInvoicesProps> = ({
                         options={partialPeriodSources}
                         placeholder={t('manualInvoices.partialPeriod.source', { defaultValue: 'Select billed service' })}
                       />
-                      <Input
+                      <NumericInput
                         id="partial-period-units-input"
                         label={t('manualInvoices.partialPeriod.units', { defaultValue: 'Units' })}
-                        type="number"
-                        min="0"
                         required
-                        step="0.01"
-                        value={partialUnits}
-                        onChange={(event) => setPartialUnits(event.target.value)}
+                        min={0}
+                        value={textToNumber(partialUnits)}
+                        onChange={(value) => setPartialUnits(numberToText(value))}
                       />
                       <Input id="partial-period-effective-date" label={t('manualInvoices.partialPeriod.effectiveDate', { defaultValue: 'Effective date' })} type="date" value={partialEffectiveDate} onChange={(event) => setPartialEffectiveDate(event.target.value)} required />
                     </div>

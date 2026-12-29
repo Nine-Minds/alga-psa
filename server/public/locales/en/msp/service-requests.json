@@ -1,7 +1,6 @@
 {
   "management": {
     "title": "Service requests",
-    "showArchived": "Show archived",
     "showArchivedWithCount": "Show archived ({{count}})",
     "createBlank": "New service request",
     "startFromExample": "Start from example",

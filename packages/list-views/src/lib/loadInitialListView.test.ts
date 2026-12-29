@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({ list: vi.fn(), get: vi.fn() }));
-vi.mock('@alga-psa/list-views/actions', () => ({ listListViews: mocks.list, getListView: mocks.get }));
+vi.mock('../actions', () => ({ listListViews: mocks.list, getListView: mocks.get }));
 import { loadInitialListView } from './loadInitialListView';
 
 const known = '11111111-2222-4333-8444-555555555555';
@@ -34,6 +34,12 @@ describe('loadInitialListView', () => {
     const afterError = await loadInitialListView('clients', absent);
     expect(afterError.view?.view_id).toBe(absent);
     expect(mocks.get).toHaveBeenCalledTimes(2);
+  });
+
+  it('opens with the personal default, unless the address says what to show', async () => {
+    mocks.list.mockResolvedValue({ ...collection, defaultViewId: known });
+    expect((await loadInitialListView('clients')).view?.view_id).toBe(known);
+    expect(await loadInitialListView('clients', undefined, false)).toMatchObject({ view: null, invalidView: false });
   });
 
   it('rejects a looked-up view that belongs to another list', async () => {
