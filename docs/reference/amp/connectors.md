@@ -1,10 +1,9 @@
 # AMP connectors
 
 A connector converts a source system's export into canonical AMP records and
-packages them with the shared builder. Connectors live in
-`packages/migration-connectors` and are deliberately pure: they depend only on
-`@alga-psa/migration-spec` and `@alga-psa/migration-sdk`, can produce a package
-file, and can never read or mutate an Alga tenant.
+packages them with the shared builder. Connectors in
+`packages/migration-connectors` use the AMP spec, SDK and shared CSV utilities.
+They produce package files without access to Alga tenant data.
 
 ## The connector contract
 
@@ -40,9 +39,10 @@ than reimplementing parsing: it maps source headers to canonical columns,
 captures unmapped columns into bounded `extension_json`, rewrites
 source-id references to `package_record_id`s, collects skip/truncation
 diagnostics (mirrored into `package_diagnostics`, capped at 500 rows), and
-validates the finished package. A connector never emits a record it knows is
-broken, and never stops at the first bad row — problems become diagnostics
-with source row numbers. `produce` throws if its own output fails validation.
+validates the finished package. A connector skips records it cannot use and
+includes the source row numbers in its diagnostics. Structural errors, such as
+a CSV row with the wrong number of columns, stop the conversion.
+`produce` throws if its own output fails validation.
 
 ## Conformance
 
@@ -101,6 +101,37 @@ conversion. The adapter records skipped rows and truncations as diagnostics
 with source row numbers, validates the finished package, and returns the
 validation outcome with per-entity counts — an invalid result is returned,
 never silently discarded. See [cli.md](cli.md) for exit codes.
+
+#### CSV format and parse errors
+
+The spreadsheet converter reads UTF-8 with or without a byte-order mark. It
+reads UTF-16LE and UTF-16BE with a mark and detects them without a mark when
+the leading bytes alternate with NULs. It assumes Windows-1252 when the file fails strict UTF-8 decoding.
+`CSV_ENCODING_ASSUMED` identifies the inferred encoding in the conversion
+diagnostics. Save as UTF-8 if the imported characters look wrong.
+
+Use commas, semicolons, tabs or pipes to separate AMP columns. Single-column
+files are also accepted. Put the column names in the first row and keep the same
+number of columns in each data row. Quote values containing the separator and
+double any literal quotation mark inside a quoted value. Records with only
+separators are skipped, above the header and between data rows, but still count
+in row numbers.
+
+| Parse code | Meaning |
+| --- | --- |
+| `ROW_WIDTH` | The data row has `actual` columns and the header has `expected`. `row` identifies the affected spreadsheet row. |
+| `MALFORMED_QUOTES` | The CSV has invalid or unclosed quotations at `row`. |
+| `NO_HEADER` | The CSV or first worksheet has no column names. |
+| `UNDETECTABLE_DELIMITER` | The CSV uses an unsupported separator. |
+| `UNREADABLE_WORKBOOK` | The XLSX workbook cannot be opened. |
+| `NO_WORKSHEET` | The XLSX workbook contains no worksheet. |
+
+The spreadsheet inspection API prefixes these codes with `AMP_SPREADSHEET_`
+and returns applicable row and column counts as integer parameters. The job
+detail shows the corresponding message if background preparation fails.
+When all records are skipped, the job detail shows up to five distinct
+conversion warnings. Rows are numbered from 1. Blank lines count, and a
+quoted value with a line break stays in one row.
 
 ### Choosing record types
 

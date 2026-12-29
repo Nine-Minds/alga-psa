@@ -1831,7 +1831,7 @@
       "noticePeriodPlaceholder": "z. B. 30",
       "termLabel": "Verlängerungszeitraum (Monate)",
       "termPlaceholder": "z. B. 12",
-      "useTenantDefaultsDescription": "Verlängerungseinstellungen auf Organisationsebene anwenden, sofern nicht ausdrücklich überschrieben.",
+      "useTenantDefaultsDescription": "Solange dies aktiviert ist, gelten die Mandantenstandards. Wenn Sie den Verlängerungsmodus oder die Kündigungsfrist ändern, wird die Option für diesen Vertrag deaktiviert.",
       "useTenantDefaultsLabel": "Mandanten-Verlängerungsstandards verwenden"
     },
     "summary": {

@@ -80,7 +80,48 @@ describe('spreadsheet inspection endpoint', () => {
     expect(await (await inspect('Firma;Ort\n')).json()).toMatchObject({ error: 'AMP_CSV_EMPTY' });
     const damaged = await inspect('this is no workbook', { name: 'kunden.xlsx' });
     expect(damaged.status).toBe(400);
-    expect(await damaged.json()).toEqual({ error: 'AMP_SPREADSHEET_INVALID' });
+    expect(await damaged.json()).toEqual({ error: 'AMP_SPREADSHEET_UNREADABLE_WORKBOOK', params: {} });
+  });
+
+  it.each([
+    ['Name,Email\n' + 'Ada,ada@example.com\n'.repeat(12) + 'Missing email\n', 'ROW_WIDTH', { row: 14, expected: 2, actual: 1 }],
+    ['Name,Email\n"Open,ada@example.com', 'MALFORMED_QUOTES', { row: 2 }],
+    ['\uFEFF \n', 'NO_HEADER', {}],
+    [';;\n;;\n', 'NO_HEADER', {}],
+    ['Name\x1fEmail\nAda\x1fada@example.com\n', 'UNDETECTABLE_DELIMITER', {}],
+  ])('refuses malformed input at inspection and cleans its temporary file', async (body, code, params) => {
+    const before = await leftovers();
+    const response = await inspect(body);
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: `AMP_SPREADSHEET_${code}`, params });
+    expect(mocks.database).not.toHaveBeenCalled();
+    expect(await leftovers()).toEqual(before);
+  });
+
+  it.each([
+    Buffer.concat([Buffer.from('\uFEFFName;Email\nAda;ada@example.com\n'), Buffer.from([0xc3])]),
+    Buffer.from('\uFEFFName;Email\nAda;ada@example.com', 'utf16le').subarray(0, -1),
+  ])('returns the existing encoding error for malformed Unicode', async (bytes) => {
+    const before = await leftovers();
+    const response = await inspect(bytes);
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: 'AMP_CSV_ENCODING' });
+    expect(mocks.database).not.toHaveBeenCalled();
+    expect(await leftovers()).toEqual(before);
+  });
+
+  it('logs unexpected errors without returning the original message', async () => {
+    const error = new Error('engine cannot open /tmp/private/spreadsheet.csv');
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    mocks.database.mockRejectedValueOnce(error);
+    try {
+      const response = await inspect('Name,Email\nAda,ada@example.com\n');
+      expect(response.status).toBe(400);
+      expect(await response.json()).toEqual({ error: 'AMP_SPREADSHEET_FAILED' });
+      expect(log).toHaveBeenCalledWith(expect.stringContaining('/api/migrations/jobs/inspect failed for tenant tenant-1'), error);
+    } finally {
+      log.mockRestore();
+    }
   });
 
   it('stops reading a file over the limit', async () => {

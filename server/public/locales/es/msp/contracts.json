@@ -1831,7 +1831,7 @@
       "noticePeriodPlaceholder": "p. ej., 30",
       "termLabel": "Plazo de renovación (meses)",
       "termPlaceholder": "p. ej., 12",
-      "useTenantDefaultsDescription": "Aplicar la configuración de renovación a nivel de organización a menos que se anule explícitamente.",
+      "useTenantDefaultsDescription": "Los valores predeterminados del inquilino se aplican mientras esta opción esté activada. Al cambiar el modo de renovación o el período de aviso, se desactiva para este contrato.",
       "useTenantDefaultsLabel": "Usar los valores predeterminados de renovación del inquilino"
     },
     "summary": {
