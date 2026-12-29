@@ -1,7 +1,8 @@
 /**
  * The contract simulator asks which layout a client is invoiced with. The action
  * takes an arbitrary client id, so it must apply the production precedence for
- * MSP users and refuse client-portal users before any lookup.
+ * MSP users, refuse client-portal users before any lookup, and hide clients outside
+ * the caller's read scope.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -12,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   assignments: {} as Record<string, string | null>,
   clientWhere: vi.fn(),
   getAllTemplates: vi.fn(),
+  permits: vi.fn(async (..._args: unknown[]) => true),
 }));
 
 vi.mock('@alga-psa/auth', () => ({
@@ -21,6 +23,9 @@ vi.mock('@alga-psa/auth', () => ({
   AuthenticationError: class AuthenticationError extends Error {},
 }));
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: mocks.hasPermission }));
+vi.mock('@alga-psa/authorization/clientScopeAuthorization', () => ({
+  createClientScopeContext: async () => ({ permits: mocks.permits }),
+}));
 vi.mock('@alga-psa/db', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@alga-psa/db')>()),
   createTenantKnex: mocks.createTenantKnex,
@@ -52,6 +57,7 @@ describe('getClientInvoiceTemplate', () => {
     vi.clearAllMocks();
     mocks.currentUser = { user_id: 'u', user_type: 'internal' };
     mocks.hasPermission.mockResolvedValue(true);
+    mocks.permits.mockResolvedValue(true);
     mocks.assignments = { 'client-override': 'by-location' };
     mocks.getAllTemplates.mockResolvedValue(templates);
   });
@@ -81,6 +87,14 @@ describe('getClientInvoiceTemplate', () => {
     mocks.currentUser = { user_id: 'u', user_type: 'client' };
     await expect(getClientInvoiceTemplate('client-override')).resolves.toHaveProperty('permissionError');
     expect(mocks.createTenantKnex).not.toHaveBeenCalled();
+    expect(mocks.getAllTemplates).not.toHaveBeenCalled();
+  });
+
+  it("returns nothing for a client outside the caller's read scope, without looking it up", async () => {
+    mocks.permits.mockResolvedValue(false);
+    await expect(getClientInvoiceTemplate('client-override')).resolves.toBeNull();
+    expect(mocks.permits).toHaveBeenCalledWith('client', 'client-override');
+    expect(mocks.clientWhere).not.toHaveBeenCalled();
     expect(mocks.getAllTemplates).not.toHaveBeenCalled();
   });
 

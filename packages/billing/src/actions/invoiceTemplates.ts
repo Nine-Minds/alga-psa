@@ -21,6 +21,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { withAuth } from '@alga-psa/auth';
 import { withSerializableAuth } from './serializableAuth';
 import { hasPermission } from '@alga-psa/auth/rbac';
+import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import {
     actionError,
     permissionError,
@@ -171,7 +172,8 @@ export const getInvoiceTemplates = withAuth(async (
 /**
  * The template that would render this client's invoices; `null` client id (a
  * hypothetical client) resolves to the tenant default. Takes an arbitrary client
- * id, so client-portal users are refused outright.
+ * id, so client-portal users are refused outright and a client outside the
+ * caller's read scope returns `null`.
  */
 export const getClientInvoiceTemplate = withAuth(async (
     user,
@@ -183,6 +185,10 @@ export const getClientInvoiceTemplate = withAuth(async (
     }
 
     const { knex } = await createTenantKnex();
+    if (clientId) {
+        const scope = await createClientScopeContext(knex, tenant, user);
+        if (!await scope.permits('client', clientId)) return null;
+    }
     const { templateId, templates } = await resolveClientInvoiceTemplate(knex, tenant, clientId);
     return templates.find((template) => template.template_id === templateId) ?? null;
 });
