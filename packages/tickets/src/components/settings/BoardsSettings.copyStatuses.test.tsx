@@ -5,6 +5,7 @@ import React from 'react';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import BoardsSettings from './BoardsSettings';
+import { TICKET_COLUMNS } from '../../lib/ticketColumnCatalog';
 import { toast } from 'react-hot-toast';
 
 const getAllBoardsMock = vi.fn();
@@ -176,7 +177,7 @@ vi.mock('@alga-psa/ui/lib/errorHandling', () => ({
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   useTranslation: () => ({
-    t: (key: string) => key,
+    t: (key: string, options?: { columns?: number }) => (options?.columns === undefined ? key : `${key}:${options.columns}`),
   }),
 }));
 
@@ -445,6 +446,23 @@ describe('BoardsSettings ticket status copy flow', () => {
     fireEvent.click(setting);
     fireEvent.click(screen.getByTestId('save-board-button'));
     await waitFor(() => expect(createBoardMock).toHaveBeenCalledWith(expect.objectContaining({ use_client_default_contact_group: false })));
+  });
+
+  it('counts a saved view without the contact group column that an older one still stores', async () => {
+    getAllBoardsMock.mockResolvedValue([
+      {
+        board_id: 'board-source',
+        board_name: 'Support',
+        display_order: 10,
+        is_inactive: false,
+        list_view_settings: { columnVisibility: { contact_group: true } },
+      },
+    ]);
+    renderBoardsSettings();
+    await waitFor(() => expect(document.querySelector('[id^="board-row-"]')).toBeTruthy());
+    fireEvent.click(document.getElementById('board-row-board-source') as HTMLElement);
+    const shown = TICKET_COLUMNS.filter((column) => column.kind !== 'folded' && column.defaultVisible).length;
+    expect(await screen.findByText(`ticketing.boards.appearance.summary.columns:${shown}`)).toBeTruthy();
   });
 
   it('replaces copied draft statuses when the source board selection changes', async () => {

@@ -309,7 +309,9 @@ function describeBoardSavedView(
   }
   if (view.columnVisibility) {
     const stored = view.columnVisibility as Partial<Record<TicketListColumnKey, boolean>>;
-    const visible = Object.values(resolveTicketColumnVisibility(stored)).filter(Boolean).length;
+    const visibility = resolveTicketColumnVisibility(stored);
+    // A folded column shows inside another cell, whatever an older view stored for it.
+    const visible = TICKET_COLUMNS.filter((column) => column.kind !== 'folded' && visibility[column.key]).length;
     parts.push(
       // `columns`, not `count`: `count` is reserved by i18next for plural
       // resolution, and we have declared no plural forms for this key.
