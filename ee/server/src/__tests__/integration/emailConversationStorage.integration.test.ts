@@ -522,13 +522,15 @@ describe('T022 S22 synchronous email review and confirmation', () => {
     expect(await f.table('comment_threads')).toMatchObject([
       { thread_id: one.threadId, conversation_id: f.conversationId, collaboration_audience: 'organization_private', is_internal: true },
     ]);
-    expect(await f.table('conversation_message_publications')).toMatchObject([
+    const receipts = await f.table('conversation_message_publications');
+    expect(receipts).toMatchObject([
       { operation_id: review.operationId, comment_id: one.commentId, thread_id: one.threadId, draft_revision: 1 },
     ]);
     expect(await f.table('conversation_message_events')).toMatchObject([{ comment_id: one.commentId }]);
     const consumedDraft = await f.getDraft();
     expect(consumedDraft).toEqual({ revision: 2, payload: null });
-    expect(await operation().first()).toMatchObject({ state: 'pending', comment_id: one.commentId, thread_id: one.threadId });
+    const pending = await operation().first();
+    expect(pending).toMatchObject({ state: 'pending', comment_id: one.commentId, thread_id: one.threadId });
     expect(await f.storage.download(conversationFilePath(f.tenant, copyId))).toEqual(Buffer.from('reviewed bytes'));
     expect((await readConversationFile(app, f.actor, copyId, f.storage)).file)
       .toMatchObject({ ...attachment, fileId: copyId });
@@ -545,7 +547,8 @@ describe('T022 S22 synchronous email review and confirmation', () => {
     const nativeTables = ['tickets', 'sla_audit_log', 'sla_notifications_sent', 'ticket_bundle_settings',
       'ticket_bundle_mirrors', 'ticket_bundle_status_propagations', 'ticket_comment_email_deliveries', 'main stream threads'];
     reviewEvidence('prepare and ticket isolation', {
-      review, prepared, consumedDraft, confirmation: one, smtpMessageCount: smtp.messages.length,
+      review, prepared, consumedDraft, confirmation: one, duplicate: two, pending, receipts,
+      smtpMessageCount: smtp.messages.length,
       transportCalls: sendEmail.mock.calls.length, eventTypes: harness.publishWorkflow.mock.calls.map(([event]) => event.eventType),
       nativeBefore: Object.fromEntries(nativeTables.map((name, i) => [name, before[i]])),
       nativeAfter: Object.fromEntries(nativeTables.map((name, i) => [name, after[i]])),
@@ -607,8 +610,11 @@ describe('T022 S22 synchronous email review and confirmation', () => {
 
     await f.table('role_permissions').where({ role_id: f.roleId }).whereIn('permission_id',
       f.table('permissions').where({ resource: 'ticket', action: 'update' }).select('permission_id')).delete();
-    await expect(f.confirm(review)).rejects.toMatchObject({ code: 'CONVERSATION_FORBIDDEN' });
-    expect(await f.table('conversation_message_publications')).toHaveLength(1);
+    const refusal = await f.confirm(review).then(() => null, (error: { code: string }) => error.code);
+    const receipts = await f.table('conversation_message_publications');
+    expect(refusal).toBe('CONVERSATION_FORBIDDEN');
+    expect(receipts).toHaveLength(1);
+    reviewEvidence('revoked authority on replay', { refusal, receipts });
   });
 
   it('permanently supersedes an unverified changed sender address with no matching receiver', async () => {
@@ -658,6 +664,63 @@ describe('T022 S22 synchronous email review and confirmation', () => {
     });
   });
 
+  it('permanently supersedes a changed subject during receiver disconnection', async () => {
+    const f = await sendFixture();
+    await f.upload();
+    await f.save();
+    const review = await f.prepare();
+    const channel = () => f.table(channels).where({ conversation_id: f.conversationId });
+    const receiver = () => f.table('email_providers').where({ id: f.sender.providerId });
+    const operation = () => f.table(operations).where({ operation_id: review.operationId });
+    const publications = () => f.table('conversation_message_publications');
+    const snapshot = async () => ({
+      channel: await channel().first('subject'),
+      receiver: await receiver().first('status'),
+      draft: await f.getDraft(),
+      operation: await operation().first(),
+      publicationCount: (await publications()).length,
+    });
+    const before = await snapshot();
+    const originalSubject = review.envelope.subject;
+    expect(before).toMatchObject({
+      channel: { subject: originalSubject }, receiver: { status: 'connected' },
+      operation: { state: 'reviewed', comment_id: null, thread_id: null }, publicationCount: 0,
+    });
+
+    await channel().update({ subject: 'Changed during disconnection' });
+    await receiver().update({ status: 'disconnected' });
+    const changed = await f.confirm(review);
+    const afterChange = await snapshot();
+    expect(changed).toEqual({ status: 'new_review_required' });
+    expect(afterChange).toMatchObject({
+      channel: { subject: 'Changed during disconnection' }, receiver: { status: 'disconnected' },
+      operation: { state: 'superseded', comment_id: null, thread_id: null }, publicationCount: 0,
+    });
+    expect(afterChange.draft).toEqual(before.draft);
+    expect(await f.table('comments')).toEqual([]);
+
+    await channel().update({ subject: originalSubject });
+    await receiver().update({ status: 'connected' });
+    const restored = await f.confirm(review);
+    const afterRestore = await snapshot();
+    expect(restored).toEqual({ status: 'new_review_required' });
+    expect(afterRestore).toEqual({ ...afterChange, channel: before.channel, receiver: before.receiver });
+    expect(await f.table('comments')).toEqual([]);
+
+    const fresh = await f.prepare();
+    expect(fresh.operationId).not.toBe(review.operationId);
+    expect(fresh.envelopeHash).toBe(review.envelopeHash);
+    const freshResult = await f.confirm(fresh);
+    const freshOperation = await f.table(operations).where({ operation_id: fresh.operationId }).first();
+    const receipts = await publications();
+    expect(freshResult).toMatchObject({ status: 'confirmed' });
+    expect(freshOperation).toMatchObject({ state: 'pending' });
+    expect(receipts).toMatchObject([{ operation_id: fresh.operationId }]);
+    reviewEvidence('changed subject during disconnection and restoration', {
+      before, changed, afterChange, restored, afterRestore, freshResult, freshOperation, receipts,
+    });
+  });
+
   it('preserves a review during a temporary disconnection and confirms it once reconnected', async () => {
     const f = await sendFixture();
     await f.save();
@@ -666,19 +729,23 @@ describe('T022 S22 synchronous email review and confirmation', () => {
     const before = await f.table(operations).first();
     const draft = await f.getDraft();
     await receiver().update({ status: 'disconnected' });
-    await expect(f.confirm(review)).rejects.toMatchObject({ code: 'EMAIL_MAILBOX_CANNOT_RECEIVE' });
+    const refusal = await f.confirm(review).then(() => null, (error: { code: string }) => error.code);
     const after = await f.table(operations).first();
     const draftAfter = await f.getDraft();
+    const receiptsDuringOutage = await f.table('conversation_message_publications');
+    expect(refusal).toBe('EMAIL_MAILBOX_CANNOT_RECEIVE');
     expect(after).toEqual(before);
     expect(draftAfter).toEqual(draft);
-    expect(await f.table('conversation_message_publications')).toEqual([]);
+    expect(receiptsDuringOutage).toEqual([]);
 
     await receiver().update({ status: 'connected' });
     const recovered = await f.confirm(review);
     expect(recovered).toMatchObject({ status: 'confirmed' });
     const receipts = await f.table('conversation_message_publications');
     expect(receipts).toMatchObject([{ operation_id: review.operationId }]);
-    reviewEvidence('temporary outage and recovery', { before, after, draftBefore: draft, draftAfter, recovered, receipts });
+    reviewEvidence('temporary outage and recovery', {
+      refusal, before, after, draftBefore: draft, draftAfter, receiptsDuringOutage, recovered, receipts,
+    });
   });
 
   it.each(['bcc', 'replyTo'])('rejects hidden or unsupported recipient input (%s)', async (field) => {
@@ -833,10 +900,15 @@ describe('T022 S22 synchronous email review and confirmation', () => {
       tier: 'CONVERSATION_KIND_UNAVAILABLE', 'kill switch': 'CONVERSATION_UNAVAILABLE',
       'transport config': 'EMAIL_MAILBOX_CANNOT_SEND', 'sender verification': 'EMAIL_MAILBOX_CANNOT_SEND',
     }[field];
-    await expect(f.confirm(review)).rejects.toMatchObject({ code });
-    expect(await f.table(operations)).toMatchObject([{ state: 'reviewed', comment_id: null }]);
-    expect(await f.draft().first()).toMatchObject({ revision: 1, content: f.payload.content });
-    expect(await f.table('comments')).toEqual([]);
+    const refusal = await f.confirm(review).then(() => null, (error: { code: string }) => error.code);
+    const rows = await f.table(operations);
+    const draft = await f.draft().first();
+    const comments = await f.table('comments');
+    expect(refusal).toBe(code);
+    expect(rows).toMatchObject([{ state: 'reviewed', comment_id: null }]);
+    expect(draft).toMatchObject({ revision: 1, content: f.payload.content });
+    expect(comments).toEqual([]);
+    reviewEvidence(`confirmation refused (${field})`, { refusal, operations: rows, draft, comments });
   });
 
   it('isolates operations by tenant and author and refuses a seat technician who can read the shared conversation', async () => {
@@ -864,11 +936,16 @@ describe('T022 S22 synchronous email review and confirmation', () => {
         assignment_id: randomUUID(), state: 'active',
       });
     });
-    await expect(getConversation(app, f.actor, f.owner, f.conversationId)).resolves.toMatchObject({ audience: 'shared_it', canPost: true });
-    await expect(f.prepare()).rejects.toMatchObject({ code: 'CONVERSATION_FORBIDDEN' });
-    await expect(confirmEmailConversationSend(app, f.actor, { operationId, envelopeHash }, f.storage))
-      .rejects.toMatchObject({ code: 'CONVERSATION_FORBIDDEN' });
-    expect(await f.table('comments')).toEqual([]);
+    const { audience, canPost } = await getConversation(app, f.actor, f.owner, f.conversationId);
+    expect({ audience, canPost }).toEqual({ audience: 'shared_it', canPost: true });
+    const prepareRefusal = await f.prepare().then(() => null, (error: { code: string }) => error.code);
+    const confirmRefusal = await confirmEmailConversationSend(app, f.actor, { operationId, envelopeHash }, f.storage)
+      .then(() => null, (error: { code: string }) => error.code);
+    const comments = await f.table('comments');
+    expect(prepareRefusal).toBe('CONVERSATION_FORBIDDEN');
+    expect(confirmRefusal).toBe('CONVERSATION_FORBIDDEN');
+    expect(comments).toEqual([]);
+    reviewEvidence('seat technician refused', { audience, canPost, prepareRefusal, confirmRefusal, comments });
   });
 
   it('rolls back the message, attention, file publication and draft consumption if setting pending fails', async () => {

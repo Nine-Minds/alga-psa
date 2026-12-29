@@ -280,8 +280,8 @@ export async function confirmEmailConversationSend(
     const channel = await resolveChannel(trx, actor.tenant, conversationId);
     const sender = await resolveMailboxSender(trx, actor.tenant, channel.mailboxId);
     const reviewed = current.reviewed_envelope;
-    if (channel.mailboxId !== reviewed.mailboxId || sender.from.email !== reviewed.from.email ||
-        sender.from.name !== reviewed.from.name) return supersede();
+    if (channel.mailboxId !== reviewed.mailboxId || channel.subject !== reviewed.subject ||
+        sender.from.email !== reviewed.from.email || sender.from.name !== reviewed.from.name) return supersede();
 
     const mailbox = await validateMailboxReadiness(trx, actor.tenant, sender, 'configuration');
     let draft: Awaited<ReturnType<typeof lockConversationDraftRevision>>;
