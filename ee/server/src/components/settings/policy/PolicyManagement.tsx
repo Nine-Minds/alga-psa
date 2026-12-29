@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Archive, FlaskConical, Layers3, type LucideIcon, MoreVertical, Sparkles, Users } from 'lucide-react';
 import { Badge } from '@alga-psa/ui/components/Badge';
@@ -402,6 +402,7 @@ export default function PolicyManagement() {
         ? 'simulator'
         : null;
 
+  const latestLoad = useRef(0);
   const fetchEntries = useCallback(async () => {
     if (!hasBundleLibrary) {
       setEntries([]);
@@ -409,6 +410,7 @@ export default function PolicyManagement() {
       return;
     }
 
+    const load = ++latestLoad.current;
     setLoading(true);
     setError(null);
     try {
@@ -416,11 +418,14 @@ export default function PolicyManagement() {
         search: search.trim() || undefined,
         includeArchived,
       });
+      // The search or the switch changed meanwhile; the newer load fills the list.
+      if (load !== latestLoad.current) return;
       setEntries(nextEntries);
     } catch (fetchError) {
+      if (load !== latestLoad.current) return;
       setError(fetchError instanceof Error ? fetchError.message : t('policyManagement.errors.loadBundles'));
     } finally {
-      setLoading(false);
+      if (load === latestLoad.current) setLoading(false);
     }
   }, [hasBundleLibrary, search, includeArchived, t]);
 
@@ -475,11 +480,7 @@ export default function PolicyManagement() {
   }, []);
 
   useEffect(() => {
-    const timeout = window.setTimeout(() => {
-      void fetchEntries();
-    }, 250);
-
-    return () => window.clearTimeout(timeout);
+    void fetchEntries();
   }, [fetchEntries]);
 
   useEffect(() => {
