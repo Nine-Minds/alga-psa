@@ -37,9 +37,10 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => {
       return template.replace(/{{(\w+)}}/g, (_match, name) => String(replacements[name] ?? ''));
   };
   return {
-  useFormatters: () => ({ formatDate: (date: Date) => date.toISOString().slice(0, 10), formatNumber: String, formatCurrency: String }),
-  useOptionalI18n: () => null,
-  useTranslation: () => ({ t }) };
+    useFormatters: () => ({ formatDate: (date: Date) => date.toISOString().slice(0, 10), formatNumber: String, formatCurrency: String }),
+    useOptionalI18n: () => null,
+    useTranslation: () => ({ t }),
+  };
 });
 
 vi.mock('@alga-psa/ui/components/Button', () => ({

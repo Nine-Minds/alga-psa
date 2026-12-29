@@ -461,7 +461,7 @@ describe('filter controls', () => {
 
   it('take a number, and say what an empty field means', () => {
     renderToolbar([bind(textFilter({ key: 'retries', name: 'Minimum retries', number: true, placeholder: 'Minimum retries: 3' }), '')]);
-    const field = screen.getByRole('spinbutton', { name: 'Minimum retries' });
+    const field = screen.getByRole('textbox', { name: 'Minimum retries' });
     expect(field).toHaveAttribute('placeholder', 'Minimum retries: 3');
   });
 

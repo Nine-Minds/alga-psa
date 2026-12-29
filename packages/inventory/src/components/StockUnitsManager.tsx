@@ -6,7 +6,8 @@ import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
-import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { ClientNameCell } from '@alga-psa/ui/components/ClientNameCell';
@@ -812,13 +813,13 @@ export function StockUnitsManager({
                   options={(locations || []).map((loc) => ({ value: loc.location_id, label: loc.name }))}
                   onValueChange={(v) => setRestockLocationId(v)}
                 />
-                <Input
+                <NumericInput
                   id="restock-quantity"
                   label={t('stockUnits.restock.quantity', 'Quantity')}
-                  type="number"
+                  maxDecimals={0}
                   min={1}
-                  value={restockQuantity}
-                  onChange={(e) => setRestockQuantity(e.target.value)}
+                  value={textToNumber(restockQuantity)}
+                  onChange={(value) => setRestockQuantity(numberToText(value))}
                 />
               </>
             )}

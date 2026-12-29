@@ -1436,7 +1436,6 @@
       "descriptionOptional": "Description (optional)"
     },
     "placeholders": {
-      "amount": "Enter amount",
       "prepaymentDescription": "Prepayment for future services"
     },
     "errors": {

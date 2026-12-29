@@ -253,7 +253,6 @@
       }
     },
     "common": {
-      "moneyPlaceholder": "0,00",
       "quantity": "Antal"
     },
     "errors": {
@@ -289,7 +288,6 @@
       "hourlyRateSummary": "{{rate}}/timme",
       "minimumBillableTimeHelp": "T.ex. 15 minuter – kortare tidposter avrundas uppåt till denna tid",
       "minimumBillableTimeLabel": "Minsta debiterbara tid (minuter)",
-      "minutesPlaceholder": "15",
       "recommendBucketLabel": "Rekommendera timpott",
       "roundUpToNearestHelp": "T.ex. 15 minuter – tidposter avrundas uppåt till närmaste intervall",
       "roundUpToNearestLabel": "Avrunda uppåt till närmaste (minuter)",
@@ -342,10 +340,6 @@
         "allowRollover": "Tillåt att oanvända {{units}} förs över till nästa period",
         "overageRatePerUnit": "Taxa för överförbrukning per {{unit}}",
         "totalInBucket": "Totalt antal {{units}} i potten"
-      },
-      "placeholders": {
-        "overageRate": "Ange taxa för överförbrukning",
-        "totalHours": "Ange totalt antal timmar"
       },
       "tooltips": {
         "allowRollover": "Om detta är markerat kan oanvända {{units}} från en period användas i nästa.",
@@ -444,7 +438,6 @@
         "unitOfMeasure": "Måttenhet"
       },
       "placeholders": {
-        "minimumUsage": "0",
         "selectUnit": "Välj enhet"
       },
       "requiredFieldHint": "Anger ett obligatoriskt fält.",
@@ -594,7 +587,6 @@
         "heading": "Grunduppgifter för avtalsradsförinställning",
         "minimumBillableTimeHelp": "T.ex. 15 minuter – kortare tidposter avrundas uppåt till denna tid",
         "minimumBillableTimeLabel": "Minsta debiterbara tid (minuter)",
-        "minutesPlaceholder": "T.ex. 15",
         "nameLabel": "Namn på avtalsradsförinställning *",
         "namePlaceholder": "T.ex. support på löpande räkning",
         "roundUpToNearestHelp": "T.ex. 15 minuter – tidposter avrundas uppåt till närmaste intervall",
@@ -730,7 +722,6 @@
       },
       "loadingServices": "Läser in tjänster…",
       "serviceToAdd": {
-        "enterRatePlaceholder": "Ange taxa",
         "metadata": "Tjänstetyp: {{type}} | Metod: {{method}}",
         "noCurrencyPrice": "Inget pris i {{currency}}",
         "rateDetail": "Taxa: {{amount}} {{symbol}}",

@@ -745,7 +745,6 @@
       "selectContact": "〖Şḗŀḗƈŧ ȧ ƈȯƞŧȧƈŧ ·······〗",
       "noVendor": "〖Ƞȯ ṽḗƞḓȯř ····〗",
       "selectVendor": "〖Şḗŀḗƈŧ ȧ ṽḗƞḓȯř ······〗",
-      "purchaseCost": "〖0.00 ··〗",
       "clientDefaultProfile": "〖Ƈŀīḗƞŧ ḓḗƒȧŭŀŧ ······〗",
       "loadingOwnCompany": "〖Ŀȯȧḓīƞɠ ẏȯŭř ƈȯḿƥȧƞẏ… ·········〗"
     },
@@ -1144,7 +1143,6 @@
       "modelName": "〖ḗ.ɠ., ŦħīƞķƤȧḓ Ŧ14 ········〗",
       "noVendor": "〖Ƞȯ ṽḗƞḓȯř ····〗",
       "selectVendor": "〖Şḗŀḗƈŧ ṽḗƞḓȯř ······〗",
-      "purchaseCost": "〖0.00 ··〗",
       "orderNumber": "〖Ḗƞŧḗř ȯřḓḗř ƞŭḿƀḗř ········〗"
     },
     "sections": {
@@ -1363,7 +1361,6 @@
       "description": "〖Ȯƥŧīȯƞȧŀ ḓḗşƈřīƥŧīȯƞ... ··········〗",
       "maintenanceType": "〖Şḗŀḗƈŧ ḿȧīƞŧḗƞȧƞƈḗ ŧẏƥḗ ··········〗",
       "frequency": "〖Şḗŀḗƈŧ ƒřḗʠŭḗƞƈẏ ·······〗",
-      "interval": "〖1 ·〗",
       "nextMaintenanceDate": "〖Şḗŀḗƈŧ ḓȧŧḗ ·····〗"
     },
     "frequencyOptions": {

@@ -6,11 +6,12 @@
 'use client';
 
 import React, { useRef, useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { PROVIDER_SETUP_ENTRY_PATH } from '@alga-psa/types';
 import { Button } from '@alga-psa/ui/components/Button';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Switch } from '@alga-psa/ui/components/Switch';
@@ -836,12 +837,20 @@ export function MicrosoftProviderForm({
 
             <div className="space-y-2">
               <Label htmlFor="maxEmailsPerSync">{t('forms.microsoft.advanced.maxEmailsPerSync', { defaultValue: 'Max emails per sync' })}</Label>
-              <Input
-                id="maxEmailsPerSync"
-                type="number"
-                {...form.register('maxEmailsPerSync', { valueAsNumber: true })}
-                min="1"
-                max="1000"
+              <Controller
+                control={form.control}
+                name="maxEmailsPerSync"
+                render={({ field }) => (
+                  <NumericInput
+                    id="maxEmailsPerSync"
+                    maxDecimals={0}
+                    min={1}
+                    max={1000}
+                    {...field}
+                    // Not undefined: the form library reads that as "back to the default".
+                    onChange={(value) => field.onChange(value ?? null)}
+                  />
+                )}
               />
             </div>
           </div>

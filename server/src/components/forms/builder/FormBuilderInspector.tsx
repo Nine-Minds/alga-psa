@@ -8,6 +8,7 @@
 import React from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
@@ -699,25 +700,16 @@ export function FormBuilderInspector({
         >
           {validationRules.map((rule) =>
             NUMERIC_RULES.includes(rule) ? (
-              <Input
+              <NumericInput
                 key={rule}
                 id={`service-request-form-builder-rule-${rule}`}
-                type="number"
                 label={t(`formBuilder.inspector.rules.${element.type}.${rule}`, {
                   defaultValue: t(`formBuilder.inspector.rules.default.${rule}`),
                 })}
                 containerClassName="mb-0"
-                value={
-                  validation[rule] === undefined || validation[rule] === null
-                    ? ''
-                    : String(validation[rule])
-                }
-                onChange={(event) =>
-                  setValidation(
-                    { [rule]: event.target.value === '' ? undefined : Number(event.target.value) },
-                    `rule.${element.key}.${rule}`
-                  )
-                }
+                maxDecimals={20}
+                value={validation[rule] as number | undefined}
+                onChange={(value) => setValidation({ [rule]: value }, `rule.${element.key}.${rule}`)}
               />
             ) : (
               <Input

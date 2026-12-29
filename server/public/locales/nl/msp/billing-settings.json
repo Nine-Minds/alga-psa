@@ -449,16 +449,13 @@
       },
       "fields": {
         "minAmount": {
-          "label": "Min. bedrag *",
-          "placeholder": "bijvoorbeeld 0"
+          "label": "Min. bedrag *"
         },
         "maxAmount": {
-          "label": "Max. bedrag (leeg laten voor geen limiet)",
-          "placeholder": "bijvoorbeeld 10000 of leeg"
+          "label": "Max. bedrag (leeg laten voor geen limiet)"
         },
         "rate": {
-          "label": "Tarief (%) *",
-          "placeholder": "bijvoorbeeld 10"
+          "label": "Tarief (%) *"
         }
       },
       "actions": {
@@ -512,12 +509,10 @@
           "placeholder": "bijvoorbeeld federale belasting, staatsbelasting"
         },
         "rate": {
-          "label": "Tarief (%) *",
-          "placeholder": "bijvoorbeeld 10"
+          "label": "Tarief (%) *"
         },
         "sequence": {
-          "label": "Reeks *",
-          "placeholder": "bijvoorbeeld 1"
+          "label": "Reeks *"
         },
         "compound": {
           "label": "Samengestelde belasting",
@@ -685,7 +680,6 @@
       },
       "displayOrder": {
         "label": "Weergavevolgorde",
-        "placeholder": "Geef de weergavevolgorde in",
         "help": "Bepaalt de volgorde waarin servicecategorieën verschijnen in vervolgkeuzemenu's op het hele platform. Lagere cijfers verschijnen eerst."
       }
     },
@@ -753,7 +747,6 @@
       },
       "displayOrder": {
         "label": "Weergavevolgorde *",
-        "placeholder": "bijvoorbeeld 1, 2, 3...",
         "help": "Bepaalt de volgorde waarin servicetypen verschijnen in vervolgkeuzemenu's op het hele platform. Lagere cijfers verschijnen eerst.",
         "usedOrders": "Gebruikte bestellingen: {{orders}}"
       }
@@ -834,8 +827,7 @@
         "primaryRateHelp": "De eerste valuta is de primaire koers.",
         "multiCurrencyHelp": "Voeg prijzen toe in meerdere valuta's. De eerste valuta is de primaire koers.",
         "placeholders": {
-          "currency": "Munteenheid",
-          "rate": "0,00"
+          "currency": "Munteenheid"
         },
         "rateType": {
           "monthly": "Maandelijks",
@@ -859,12 +851,10 @@
         "placeholder": "SKU"
       },
       "inventoryCount": {
-        "label": "Voorraadtelling",
-        "placeholder": "Voorraadtelling"
+        "label": "Voorraadtelling"
       },
       "seatLimit": {
-        "label": "Zitlimiet",
-        "placeholder": "Zitlimiet"
+        "label": "Zitlimiet"
       },
       "licenseTerm": {
         "label": "Licentietermijn",
@@ -1051,8 +1041,7 @@
         "label": "Prijzen *",
         "help": "Voeg prijzen toe in meerdere valuta's. De eerste valuta is de primaire koers.",
         "placeholders": {
-          "currency": "Munteenheid",
-          "rate": "0,00"
+          "currency": "Munteenheid"
         },
         "rateType": {
           "monthly": "Maandelijks",
@@ -1079,12 +1068,10 @@
         "placeholder": "SKU"
       },
       "inventoryCount": {
-        "label": "Voorraadtelling",
-        "placeholder": "Voorraadtelling"
+        "label": "Voorraadtelling"
       },
       "seatLimit": {
-        "label": "Zitlimiet",
-        "placeholder": "Zitlimiet"
+        "label": "Zitlimiet"
       },
       "licenseTerm": {
         "label": "Licentietermijn",
@@ -1148,8 +1135,7 @@
         "label": "Fabrikant"
       },
       "cost": {
-        "label": "Kosten",
-        "placeholder": "0,00"
+        "label": "Kosten"
       },
       "billingMethod": {
         "label": "Factureringsmethode"
@@ -1161,8 +1147,7 @@
           "rate": "Tarief"
         },
         "placeholders": {
-          "currency": "Munteenheid",
-          "rate": "0,00"
+          "currency": "Munteenheid"
         }
       },
       "taxRate": {
@@ -1492,8 +1477,7 @@
       },
       "initialValue": {
         "label": "Beginwaarde",
-        "help": "Stel het beginnummer van de reeks in. Dit kan slechts één keer worden ingesteld.",
-        "placeholder": "Waarde invoeren"
+        "help": "Stel het beginnummer van de reeks in. Dit kan slechts één keer worden ingesteld."
       },
       "lastUsedNumber": {
         "label": "Laatst gebruikte nummer",

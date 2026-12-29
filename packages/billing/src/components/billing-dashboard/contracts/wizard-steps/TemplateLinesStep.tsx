@@ -2,6 +2,8 @@
 
 import React, { useEffect, useRef } from 'react';
 import { Label } from '@alga-psa/ui/components/Label';
+import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -29,7 +31,6 @@ import {
   unsupportedContractCadenceTemplateFrequency,
 } from './templateLineFrequency';
 import { useTemplateMoney } from '../useTemplateMoney';
-import { TemplateAmountInput } from '../TemplateAmountInput';
 import {
   describeTemplateAmountField,
   editedAmount,
@@ -47,6 +48,7 @@ import {
   resolveLineHourlyMinutes,
   wholeMinutes,
 } from '@alga-psa/billing/lib/billing/compute/hourlyTerms';
+import { minorUnitsToTypedAmount, typedAmountToMinorUnits } from '../../../../lib/typedAmount';
 
 interface TemplateLinesStepProps {
   view: ClientTemplateLinesView | null;
@@ -199,16 +201,21 @@ function TemplateLinesBody({
         <Label htmlFor={`tpl-amount-${idSuffix}`} className="text-xs">
           {label}
         </Label>
-        <TemplateAmountInput
+        <CurrencyInput
           id={`tpl-amount-${idSuffix}`}
-          currency={view.currency_code}
-          valueCents={edited ?? undefined}
+          currencyCode={view.currency_code}
+          min={0}
+          value={minorUnitsToTypedAmount(edited, view.currency_code)}
           placeholder={
             resolvedPlaceholder != null && field.amount != null
               ? templateMoney(resolvedPlaceholder).replace(/^\D+/, '')
-              : ''
+              : undefined
           }
-          onCommit={(cents) => onChange(withAmountEdit(edits, ref, cents))}
+          onChange={(amount) => {
+            const minor = amount === undefined ? undefined : typedAmountToMinorUnits(amount, view.currency_code);
+            // More decimals than the currency has: not taken, never rounded.
+            if (amount === undefined || minor !== undefined) onChange(withAmountEdit(edits, ref, minor));
+          }}
         />
         {showReference && (
           <p className="text-xs text-muted-foreground">
@@ -503,40 +510,36 @@ function TemplateLinesBody({
                     <Label htmlFor={`tpl-line-min-${lineId}`}>
                       {t('wizardTemplateLines.minimumBillableTime', { defaultValue: 'Minimum billable time (minutes)' })}
                     </Label>
-                    <Input
+                    <NumericInput
                       id={`tpl-line-min-${lineId}`}
-                      type="number"
-                      min="0"
-                      value={
-                        (edit.minimum_billable_time !== undefined
-                          ? edit.minimum_billable_time
-                          : effectiveTemplateMinutes(line, 'minimum_billable_time')) ?? ''
+                      maxDecimals={0}
+                      min={0}
+                      placeholder={edit.minimum_billable_time === undefined && effectiveTemplateMinutes(line, 'minimum_billable_time') === null
+                        ? t('addLines.hourlyConfig.summaryVariesByService', { defaultValue: 'Varies by service' })
+                        : undefined}
+                      value={(edit.minimum_billable_time !== undefined
+                        ? edit.minimum_billable_time
+                        : effectiveTemplateMinutes(line, 'minimum_billable_time')) || undefined
                       }
-                      onChange={(event) =>
-                        patchLine(lineId, {
-                          minimum_billable_time: wholeMinutes(event.target.value),
-                        })
-                      }
+                      onChange={(minutes) => patchLine(lineId, { minimum_billable_time: wholeMinutes(minutes) })}
                     />
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor={`tpl-line-round-${lineId}`}>
                       {t('wizardTemplateLines.roundUpToNearest', { defaultValue: 'Round up to nearest (minutes)' })}
                     </Label>
-                    <Input
+                    <NumericInput
                       id={`tpl-line-round-${lineId}`}
-                      type="number"
-                      min="0"
-                      value={
-                        (edit.round_up_to_nearest !== undefined
-                          ? edit.round_up_to_nearest
-                          : effectiveTemplateMinutes(line, 'round_up_to_nearest')) ?? ''
+                      maxDecimals={0}
+                      min={0}
+                      placeholder={edit.round_up_to_nearest === undefined && effectiveTemplateMinutes(line, 'round_up_to_nearest') === null
+                        ? t('addLines.hourlyConfig.summaryVariesByService', { defaultValue: 'Varies by service' })
+                        : undefined}
+                      value={(edit.round_up_to_nearest !== undefined
+                        ? edit.round_up_to_nearest
+                        : effectiveTemplateMinutes(line, 'round_up_to_nearest')) || undefined
                       }
-                      onChange={(event) =>
-                        patchLine(lineId, {
-                          round_up_to_nearest: wholeMinutes(event.target.value),
-                        })
-                      }
+                      onChange={(minutes) => patchLine(lineId, { round_up_to_nearest: wholeMinutes(minutes) })}
                     />
                   </div>
                 </div>
@@ -576,20 +579,12 @@ function TemplateLinesBody({
                         <Label htmlFor={`tpl-qty-${lineId}-${service.service_id}`} className="text-xs">
                           {t('wizardTemplateLines.quantity', { defaultValue: 'Quantity' })}
                         </Label>
-                        <Input
+                        <NumericInput
                           id={`tpl-qty-${lineId}-${service.service_id}`}
-                          type="number"
-                          min="0"
-                          value={
-                            (memberEdit?.quantity !== undefined ? memberEdit.quantity : service.quantity) ?? ''
-                          }
-                          onChange={(event) =>
-                            patchServiceQuantity(
-                              lineId,
-                              service.service_id,
-                              Math.max(0, Number(event.target.value) || 0),
-                            )
-                          }
+                          maxDecimals={0}
+                          min={0}
+                          value={memberEdit?.quantity !== undefined ? memberEdit.quantity : service.quantity}
+                          onChange={(quantity) => patchServiceQuantity(lineId, service.service_id, quantity ?? 0)}
                         />
                       </div>
                       <div>

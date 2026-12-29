@@ -253,7 +253,6 @@
       }
     },
     "common": {
-      "moneyPlaceholder": "0.00",
       "quantity": "Cantidad"
     },
     "errors": {
@@ -289,7 +288,6 @@
       "hourlyRateSummary": "{{rate}}/hora",
       "minimumBillableTimeHelp": "por ejemplo, 15 minutos: cualquier entrada de tiempo inferior a este se redondeará hacia arriba.",
       "minimumBillableTimeLabel": "Tiempo mínimo facturable (minutos)",
-      "minutesPlaceholder": "15",
       "recommendBucketLabel": "Recomendar bolsa de horas",
       "roundUpToNearestHelp": "por ejemplo, 15 minutos: las entradas de tiempo se redondearán al intervalo más cercano",
       "roundUpToNearestLabel": "Redondear al más cercano (minutos)",
@@ -342,10 +340,6 @@
         "allowRollover": "Permitir que el {{units}} no utilizado se reinvierta",
         "overageRatePerUnit": "Tarifa excedente por {{unit}}",
         "totalInBucket": "Total {{units}} en el depósito"
-      },
-      "placeholders": {
-        "overageRate": "Introduzca la tasa de excedente",
-        "totalHours": "Ingrese el total de horas"
       },
       "tooltips": {
         "allowRollover": "Si está marcado, el {{units}} no utilizado de un período se puede utilizar en el siguiente.",
@@ -444,7 +438,6 @@
         "unitOfMeasure": "Unidad de medida"
       },
       "placeholders": {
-        "minimumUsage": "0",
         "selectUnit": "Seleccionar unidad"
       },
       "requiredFieldHint": "Indica un campo obligatorio.",
@@ -594,7 +587,6 @@
         "heading": "Conceptos básicos de la línea de contrato preestablecida",
         "minimumBillableTimeHelp": "por ejemplo, 15 minutos: cualquier entrada de tiempo inferior a este se redondeará hacia arriba.",
         "minimumBillableTimeLabel": "Tiempo mínimo facturable (minutos)",
-        "minutesPlaceholder": "por ejemplo, 15",
         "nameLabel": "Nombre preestablecido de línea de contrato *",
         "namePlaceholder": "p.ej. Soporte de tiempo y materiales",
         "roundUpToNearestHelp": "por ejemplo, 15 minutos: las entradas de tiempo se redondearán al intervalo más cercano",
@@ -730,7 +722,6 @@
       },
       "loadingServices": "Cargando servicios...",
       "serviceToAdd": {
-        "enterRatePlaceholder": "Introducir tarifa",
         "metadata": "Tipo de servicio: {{type}} | Método: {{method}}",
         "noCurrencyPrice": "Sin precio {{currency}}",
         "rateDetail": "Tarifa: {{symbol}}{{amount}}",

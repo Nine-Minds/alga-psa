@@ -427,7 +427,6 @@
       },
       "weeklyCapacity": {
         "label": "Veckokapacitet (timmar)",
-        "placeholder": "T.ex. 40",
         "help": "Reservvärde som endast används när inga arbetstider har angetts ovan."
       },
       "lastLogin": "Senaste inloggning",
@@ -580,7 +579,6 @@
         },
         "initialValue": {
           "label": "Startvärde",
-          "placeholder": "Ange värde",
           "help": "Ange startnumret för nummerföljden. Detta kan bara anges en gång."
         },
         "lastUsedNumber": {
@@ -697,7 +695,6 @@
         },
         "displayOrder": {
           "label": "Visningsordning",
-          "placeholder": "Ange visningsordning",
           "help": "Styr i vilken ordning tavlorna visas i listan"
         },
         "inactive": "Markera som inaktiv",
@@ -1556,8 +1553,7 @@
           "placeholder": "T.ex. ”Onboardingsamtal med kund”, ”Säljdemonstration”, ”Projektgenomgång”"
         },
         "displayOrder": {
-          "label": "Visningsordning:",
-          "placeholder": "T.ex. 1, 2, 3…"
+          "label": "Visningsordning:"
         },
         "icon": {
           "label": "Välj en ikon:"
@@ -2810,6 +2806,7 @@
         "CONVERSATION_FILE_PRIVATE": "En konversationsbilaga som är privat för den förvaltande MSP:n utelämnades.",
         "CONVERSATION_FILE_UNLINKED": "En konversationsbilaga vars meddelande inte finns i den här exporten utelämnades.",
         "CONVERSATION_FILE_UNREADABLE": "En konversationsbilaga kunde inte läsas eller överskred en storleksgräns.",
+        "PROTECTED_FILES_HELD_BACK": "{{count}} fil(er) från namngivna ärendekonversationer: paketet innehåller dem, och en import håller tillbaka dem eftersom konversationerna inte följer med.",
         "DOMAIN_NOT_PROVISIONED": "{{entity}}: den här installationen har inte den posttypen.",
         "FINANCIAL_HISTORY_UNSUPPORTED": "{{entity}}: formatet omfattar inte dessa faktureringsposter. De finns kvar i den exporterade arbetsytan.",
         "FIELDS_NOT_PROVISIONED": "{{entity}}: den här installationen lagrar inte vissa uppgifter för den här posttypen, så de har utelämnats.",
@@ -2884,6 +2881,7 @@
         "ticket_followers": "Bevakare, länkar och buntar för ärenden",
         "comment_time": "Länkar mellan ärendekommentarer och tidposter",
         "ticket_conversations": "Namngivna ärendekonversationer",
+        "ticket_conversation_files": "Filer i namngivna ärendekonversationer",
         "board_rules": "Regler för stängning, avisering och eskalering av ärenden",
         "canned_responses": "Standardsvar",
         "surveys": "Enkäter och svar",
@@ -3843,6 +3841,7 @@
         "package_diagnostics": "Paketanteckningar",
         "attachments": "Bilagor",
         "exclusions": "Undantag",
+        "protected_files": "Filer från namngivna konversationer",
         "billing_profiles": "Faktureringsprofiler",
         "invoice_payments": "Fakturabetalningar",
         "financial_transactions": "Finansiella transaktioner",
@@ -4029,6 +4028,7 @@
         "ASSET_CUSTOM_FIELD_REQUIRED_MISSING": "Tillgångsposter som saknar obligatoriska anpassade fält: {{count}}. Fyll i fälten när tillgångarna redigeras.",
         "CATALOG_PRICES_DEFERRED": "Hämta priserna och importera dem via prislistorna för att granska startdatumet. Den här migreringen hoppar över prisändringar.",
         "ATTACHMENT_FILES_EXCLUDED": "Ärendebilagor är inte tillgängliga. Hämta undantagslistan för filnamn, storlekar och ärenden.",
+        "PROTECTED_FILES_HELD_BACK": "Filer från namngivna ärendekonversationer hålls tillbaka. Konversationerna ingår inte i paketet, så filerna importeras inte.",
         "AMP_23_REQUIRED": "Den här tabellen kräver AMP 2.3.0 eller senare.",
         "AMP_27_REQUIRED": "Den här tabellen kräver AMP 2.7.0 eller senare.",
         "AMP_28_REQUIRED": "Den här tabellen kräver AMP 2.8.0 eller senare.",
@@ -4037,6 +4037,7 @@
         "AMP_211_REQUIRED": "Den här tabellen kräver AMP 2.11.0 eller senare.",
         "AMP_212_REQUIRED": "Den här tabellen kräver AMP 2.12.0 eller senare.",
         "AMP_213_REQUIRED": "Den här tabellen kräver AMP 2.13.0 eller senare.",
+        "AMP_214_REQUIRED": "Den här tabellen kräver AMP 2.14.0 eller senare.",
         "CONTRACT_DATE_INVALID": "Använd giltiga avtalsdatum i formatet YYYY-MM-DD.",
         "CONTRACT_DATE_ORDER": "Avtalet löper ut innan det börjar gälla.",
         "TIME_ENTRY_DURATION_INVALID": "Tidpostens längd måste vara ett helt antal minuter mellan 0 och 2147483647.",
@@ -5535,7 +5536,6 @@
         "level1": "Nivå 1 (%)",
         "level2": "Nivå 2 (%)",
         "level3": "Nivå 3 (%)",
-        "minutesPlaceholder": "Minuter",
         "minutesUnit": "minuter",
         "noTarget": "Inget mål",
         "notConfigured": "Inte konfigurerad",

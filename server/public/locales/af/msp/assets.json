@@ -746,7 +746,6 @@
       "selectContact": "Kies kontakpersoon",
       "noVendor": "Geen verskaffer",
       "selectVendor": "Kies verskaffer",
-      "purchaseCost": "0,00",
       "clientDefaultProfile": "Kliëntverstek"
     },
     "statusOptions": {
@@ -1144,7 +1143,6 @@
       "modelName": "Bv. ThinkPad T14",
       "noVendor": "Geen verskaffer",
       "selectVendor": "Kies verskaffer",
-      "purchaseCost": "0,00",
       "orderNumber": "Voer bestelnommer in"
     },
     "sections": {
@@ -1363,7 +1361,6 @@
       "description": "Opsionele beskrywing...",
       "maintenanceType": "Kies onderhoudstipe",
       "frequency": "Kies frekwensie",
-      "interval": "1",
       "nextMaintenanceDate": "Kies datum"
     },
     "frequencyOptions": {

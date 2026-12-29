@@ -4864,7 +4864,11 @@
             "botProfileManifest": "Régénérez le package de l'application Teams afin que son ID de bot corresponde au profil Microsoft sélectionné pour Teams.",
             "userLinkage": "Liez votre compte Microsoft dans les paramètres de votre profil.",
             "conversationReference": "Ouvrez le bot AlgaPSA dans Teams et envoyez-lui d'abord un message, puis réessayez.",
-            "deliveryFailure": "Examinez le dernier échec de distribution Teams et réessayez après avoir corrigé la cause."
+            "deliveryFailure": "Examinez le dernier échec de distribution Teams et réessayez après avoir corrigé la cause.",
+            "transcriptAccess": "Dans le centre d'administration Teams, ouvrez Meetings > Meeting settings > Transcript API access et activez \"Microsoft Graph access\".",
+            "speakerAttribution": "Dans le centre d'administration Teams, ouvrez Meetings > Meeting settings > Transcript API access, sélectionnez Configure et activez \"Include speaker attribution\".",
+            "transcriptConsent": "Accordez le consentement administrateur pour OnlineMeetingTranscript.Read.All dans Microsoft Entra et vérifiez la stratégie d'accès aux applications Teams de l'organisateur de la réunion.",
+            "recordingConsent": "Accordez le consentement administrateur pour OnlineMeetingRecording.Read.All dans Microsoft Entra et vérifiez la stratégie d'accès aux applications Teams de l'organisateur de la réunion."
           },
           "channelReadiness": {
             "title": "Préparation des canaux et carte de ticket de test",
@@ -4907,6 +4911,13 @@
               "eeUnavailable": "L’intégration Microsoft Teams est disponible uniquement dans Enterprise Edition.",
               "skipped": "La carte de ticket de test Teams a été ignorée."
             }
+          },
+          "recordingCapture": {
+            "transcriptAccessDisabled": "Microsoft refuse les transcriptions de réunion, car \"Microsoft Graph access\" est désactivé dans le centre d'administration Teams. Les enregistrements sont toujours sauvegardés.",
+            "speakerAttributionDisabled": "Les transcriptions de réunion sont enregistrées sans le nom des intervenants, car \"Include speaker attribution\" est désactivé dans le centre d'administration Teams.",
+            "transcriptPermissionDenied": "Microsoft refuse à AlgaPSA l'accès aux transcriptions de réunion.",
+            "recordingPermissionDenied": "Microsoft refuse à AlgaPSA l'accès aux enregistrements de réunion.",
+            "affected": "Réunions concernées au cours des 7 derniers jours : {{total}}."
           }
         },
         "meetings": {

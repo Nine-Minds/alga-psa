@@ -244,6 +244,7 @@ const WorkflowRunList: React.FC<WorkflowRunListProps> = ({
         key: 'workflowVersion',
         name: t('runList.filters.versionLabel', { defaultValue: 'Workflow version' }),
         number: true,
+        min: 1,
       }),
       dateRangeFilter({
         key: 'started',

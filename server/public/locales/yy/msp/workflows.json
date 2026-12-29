@@ -613,8 +613,7 @@
       "emptyValue": "〖— ·〗"
     },
     "filters": {
-      "minimumRetriesLabel": "〖Ḿīƞīḿŭḿ řḗŧřīḗş ······〗",
-      "minimumRetriesPlaceholder": "〖3 ·〗"
+      "minimumRetriesLabel": "〖Ḿīƞīḿŭḿ řḗŧřīḗş ······〗"
     },
     "actions": {
       "refresh": "〖Řḗƒřḗşħ ···〗",
@@ -1431,7 +1430,6 @@
       "selectValue": "〖Şḗŀḗƈŧ ȧ ṽȧŀŭḗ ······〗",
       "booleanTrue": "〖ŧřŭḗ ··〗",
       "booleanFalse": "〖ƒȧŀşḗ ··〗",
-      "numberPlaceholder": "〖Ƞŭḿƀḗř ···〗",
       "textPlaceholder": "〖Ṽȧŀŭḗ ··〗",
       "removeValue": "〖Řḗḿȯṽḗ ṽȧŀŭḗ ·····〗",
       "addValue": "〖Ȧḓḓ ṽȧŀŭḗ ····〗",

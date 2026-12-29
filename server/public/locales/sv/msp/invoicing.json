@@ -1436,7 +1436,6 @@
       "descriptionOptional": "Beskrivning (valfri)"
     },
     "placeholders": {
-      "amount": "Ange belopp",
       "prepaymentDescription": "Förskottsbetalning för framtida tjänster"
     },
     "errors": {

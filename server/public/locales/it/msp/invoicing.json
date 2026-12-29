@@ -1436,7 +1436,6 @@
       "descriptionOptional": "Descrizione (optional)"
     },
     "placeholders": {
-      "amount": "Inserisci l'importo",
       "prepaymentDescription": "Pagamento anticipato per servizi futuri"
     },
     "errors": {

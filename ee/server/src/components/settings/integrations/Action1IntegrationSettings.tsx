@@ -5,6 +5,7 @@ import { Eye, EyeOff, RefreshCw, Save, Unlink } from 'lucide-react';
 import type { ColumnDefinition, IClient } from '@alga-psa/types';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Switch } from '@alga-psa/ui/components/Switch';
@@ -305,12 +306,16 @@ export default function Action1IntegrationSettings({ onConnectionChange }: { onC
               <Label htmlFor={`action1-grace-${signal.id}`} className="whitespace-nowrap text-sm text-muted-foreground">
                 {t('integrations.rmm.action1.graceMinutes', { defaultValue: 'Grace (minutes)' })}
               </Label>
-              <Input id={`action1-grace-${signal.id}`} type="number" min={0} max={10080}
-                value={String(value.graceMinutes)} disabled={busy || !alertDraft || !value.enabled}
-                onChange={event => {
-                  const minutes = Math.max(0, Math.min(10080, Math.round(Number(event.target.value) || 0)));
-                  setAlertDraft(draft => draft && ({ ...draft, [signal.id]: { ...value, graceMinutes: minutes } }));
-                }} />
+              <NumericInput id={`action1-grace-${signal.id}`} disabled={busy || !alertDraft || !value.enabled}
+                maxDecimals={0}
+                min={0}
+                max={10080}
+                value={value.graceMinutes}
+                onChange={minutes => setAlertDraft(draft => draft && ({
+                  ...draft,
+                  [signal.id]: { ...value, graceMinutes: Math.max(0, Math.min(10080, minutes ?? 0)) },
+                }))}
+              />
             </div>
           </div>;
         })}

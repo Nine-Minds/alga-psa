@@ -10,6 +10,10 @@ import { isConversationUuid, resolveConversationAccess } from './access';
 import { recordConversationMessageAttention } from './attention';
 import { assertConversationPostable } from './conversations';
 import { ConversationError } from './errors';
+import { ConversationFileError } from './files/errors';
+import { CONVERSATION_FILE_OWNER_TYPE } from './files/owners';
+import { publishConversationFilePublication } from './files/publication';
+import { CONVERSATION_FILE_MAX_COUNT } from './limits';
 import { dispatchConversationMessageEvent } from './messageWorkflowDelivery';
 import type {
   Conversation, ConversationActor, ConversationMessagePublication, ConversationOwnerRef, PostConversationMessageInput,
@@ -56,6 +60,20 @@ export async function assertMentionsReadable(trx: Knex.Transaction, conversation
   }
 }
 
+/** Publishes the copies prepared under the message's operation id, in the message transaction. */
+async function publishMessageFiles(trx: Knex.Transaction, conversation: Conversation, authorId: string,
+  operationId: string, fileIds: readonly string[]) {
+  // Refuses a missing receipt and another author's.
+  const publication = await publishConversationFilePublication(trx, { tenant: conversation.tenant, userId: authorId }, operationId);
+  if (publication.ownerType !== CONVERSATION_FILE_OWNER_TYPE || publication.ownerId !== conversation.conversationId) {
+    throw new ConversationFileError('FILE_NOT_FOUND');
+  }
+  const prepared = publication.manifest.map((entry) => entry.sourceFileId);
+  if (prepared.length !== fileIds.length || prepared.some((fileId, index) => fileId !== fileIds[index])) {
+    throw new ConversationFileError('FILE_OPERATION_CONFLICT');
+  }
+}
+
 type ConversationTransaction = Knex.Transaction & { parentTransaction?: ConversationTransaction };
 
 /** Kick committed delivery promptly. The recurring recovery job also picks up the intent. */
@@ -85,8 +103,9 @@ function queueConversationMessageEvent(
 }
 
 /** The direct internal publisher. Its transaction (or savepoint) owns the operation claim,
- * named thread, message and workflow intent. The draft engine supplies its already-locked
- * revision; direct posts omit it. It bypasses native ticket comment processing. */
+ * named thread, message, the message's files and workflow intent. Files are copied beforehand with
+ * `prepareConversationMessageFiles`. The draft engine supplies its already-locked revision; direct
+ * posts omit it. It bypasses native ticket comment processing. */
 export async function publishConversationMessage(
   db: Knex | Knex.Transaction, actor: ConversationActor, owner: ConversationOwnerRef, conversationId: string,
   input: PostConversationMessageInput, parentCommentId: string | null, draftRevision: number | null = null,
@@ -94,6 +113,14 @@ export async function publishConversationMessage(
   const { operationId, content } = input ?? {};
   if (!isConversationUuid(operationId) || typeof content !== 'string' || !content.trim() ||
       content.includes('\0') || /\p{Surrogate}/u.test(content)) {
+    throw new ConversationError('INVALID_CONVERSATION_MESSAGE');
+  }
+  const named: unknown = input.fileIds ?? [];
+  if (!Array.isArray(named) || named.length > CONVERSATION_FILE_MAX_COUNT || !named.every(isConversationUuid)) {
+    throw new ConversationError('INVALID_CONVERSATION_MESSAGE');
+  }
+  const fileIds = named.map((id: string) => id.toLowerCase());
+  if (new Set(fileIds).size !== fileIds.length) {
     throw new ConversationError('INVALID_CONVERSATION_MESSAGE');
   }
   if (parentCommentId !== null && !isConversationUuid(parentCommentId)) {
@@ -120,6 +147,8 @@ export async function publishConversationMessage(
     const parentId = parentCommentId?.toLowerCase() ?? null;
     const requestHash = createHash('sha256').update(JSON.stringify([
       tenant, authorId, ownerType, ownerId, conversation.conversationId, conversation.kind, audience, parentId, content,
+      // Appended only when present, so receipts of messages without files still replay.
+      ...(fileIds.length ? [fileIds] : []),
     ])).digest('hex');
 
     const scoped = tenantDb(trx, tenant);
@@ -148,6 +177,7 @@ export async function publishConversationMessage(
 
     const threadId = parentId === null ? randomUUID() : await resolveReplyThread(trx, conversation, parentId);
     await assertMentionsReadable(trx, conversation, content);
+    if (fileIds.length) await publishMessageFiles(trx, conversation, authorId, operationId, fileIds);
 
     if (parentId === null) {
       await scoped.table('comment_threads').insert({

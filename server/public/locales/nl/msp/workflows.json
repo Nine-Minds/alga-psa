@@ -613,8 +613,7 @@
       "emptyValue": "—"
     },
     "filters": {
-      "minimumRetriesLabel": "Minimale pogingen",
-      "minimumRetriesPlaceholder": "3"
+      "minimumRetriesLabel": "Minimale pogingen"
     },
     "actions": {
       "refresh": "Vernieuwen",
@@ -1553,7 +1552,6 @@
       "selectValue": "Selecteer een waarde",
       "booleanTrue": "waar",
       "booleanFalse": "onwaar",
-      "numberPlaceholder": "Getal",
       "textPlaceholder": "Waarde",
       "removeValue": "Waarde verwijderen",
       "addValue": "Waarde toevoegen",

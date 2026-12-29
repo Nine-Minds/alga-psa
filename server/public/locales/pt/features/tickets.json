@@ -1444,7 +1444,6 @@
       "enterCategoryName": "Digite o nome da categoria",
       "selectBoard": "Selecione um quadro",
       "displayOrder": "Ordem de exibição",
-      "enterDisplayOrder": "Insira a ordem de exibição",
       "displayOrderHelp": "Controla a ordem em que as categorias aparecem nos menus suspensos em toda a plataforma. Os números mais baixos aparecem primeiro.",
       "boardChangeWarning": "Alterar o quadro desta categoria pai também atualizará todas as suas subcategorias para o mesmo quadro.",
       "importTitle": "Importar categorias padrão",

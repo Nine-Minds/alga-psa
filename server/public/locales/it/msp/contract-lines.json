@@ -253,7 +253,6 @@
       }
     },
     "common": {
-      "moneyPlaceholder": "0,00",
       "quantity": "Quantità"
     },
     "errors": {
@@ -289,7 +288,6 @@
       "hourlyRateSummary": "{{rate}}/ora",
       "minimumBillableTimeHelp": "ad esempio, 15 minuti: qualsiasi tempo inserito inferiore a questo verrà arrotondato per eccesso",
       "minimumBillableTimeLabel": "Tempo minimo fatturabile (minuti)",
-      "minutesPlaceholder": "15",
       "recommendBucketLabel": "Consiglia un sacco di ore",
       "roundUpToNearestHelp": "ad esempio, 15 minuti: i tempi immessi verranno arrotondati all'intervallo più vicino",
       "roundUpToNearestLabel": "Arrotonda per eccesso al più vicino (minuti)",
@@ -342,10 +340,6 @@
         "allowRollover": "Consentire il rollover di {{units}} non utilizzato",
         "overageRatePerUnit": "Tasso di eccedenza per {{unit}}",
         "totalInBucket": "{{units}} totali nel pacchetto ore"
-      },
-      "placeholders": {
-        "overageRate": "Inserisci la tariffa eccedente",
-        "totalHours": "Inserisci le ore totali"
       },
       "tooltips": {
         "allowRollover": "Se selezionato, {{units}} non utilizzato da un periodo può essere utilizzato in quello successivo.",
@@ -444,7 +438,6 @@
         "unitOfMeasure": "Unità di misura"
       },
       "placeholders": {
-        "minimumUsage": "0",
         "selectUnit": "Seleziona unità"
       },
       "requiredFieldHint": "Indica un campo obbligatorio.",
@@ -594,7 +587,6 @@
         "heading": "Nozioni di base sulla preimpostazione della linea di contratto",
         "minimumBillableTimeHelp": "ad esempio, 15 minuti: qualsiasi tempo inserito inferiore a questo verrà arrotondato per eccesso",
         "minimumBillableTimeLabel": "Tempo minimo fatturabile (minuti)",
-        "minutesPlaceholder": "ad esempio, 15",
         "nameLabel": "Nome preimpostato linea contratto *",
         "namePlaceholder": "per esempio. Supporto in termini di tempo e materiali",
         "roundUpToNearestHelp": "ad esempio, 15 minuti: i tempi immessi verranno arrotondati all'intervallo più vicino",
@@ -730,7 +722,6 @@
       },
       "loadingServices": "Caricamento servizi...",
       "serviceToAdd": {
-        "enterRatePlaceholder": "Inserisci la tariffa",
         "metadata": "Tipo di servizio: {{type}} | Metodo: {{method}}",
         "noCurrencyPrice": "Nessun prezzo {{currency}}",
         "rateDetail": "Tariffa: {{symbol}}{{amount}}",

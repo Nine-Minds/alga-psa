@@ -1436,7 +1436,6 @@
       "descriptionOptional": "Beschreibung (optional)"
     },
     "placeholders": {
-      "amount": "Betrag eingeben",
       "prepaymentDescription": "Vorauszahlung für zukünftige Dienstleistungen"
     },
     "errors": {

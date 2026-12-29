@@ -4,6 +4,9 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { AlertTriangle, Boxes, CheckCircle2, DollarSign, ExternalLink, RefreshCw, ShoppingCart } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { UnitOfMeasureInput } from '@alga-psa/ui/components/UnitOfMeasureInput';
@@ -603,15 +606,14 @@ export function KitManager({ initialKits, serviceTypes, componentCandidates: ini
                       }))}
                       onValueChange={setComponentServiceId}
                     />
-                    <Input
+                    <NumericInput
                       id="kit-component-quantity"
                       label={t('kits.bom.qtyPerKit', { defaultValue: 'Qty per kit' })}
                       required
-                      type="number"
+                      maxDecimals={0}
                       min={1}
-                      step={1}
-                      value={quantity}
-                      onChange={(event) => setQuantity(event.target.value)}
+                      value={textToNumber(quantity)}
+                      onChange={(value) => setQuantity(numberToText(value))}
                     />
                     <Button id="kit-add-component-button" onClick={handleAddComponent} disabled={savingComponent || !detail}>
                       {savingComponent
@@ -710,13 +712,14 @@ export function KitManager({ initialKits, serviceTypes, componentCandidates: ini
                         </p>
                       </div>
                     ) : (
-                      <Input
+                      <CurrencyInput
                         id="kit-fixed-price"
                         label={t('kits.pricing.kitPriceWithCurrency', { defaultValue: 'Kit price ({{currency}})', currency })}
-                        value={fixedPriceInput}
-                        inputMode="decimal"
-                        onChange={(event) => setFixedPriceInput(event.target.value.replace(/[^0-9.]/g, ''))}
                         required
+                        currencyCode={currency}
+                        min={0}
+                        value={textToNumber(fixedPriceInput)}
+                        onChange={(value) => setFixedPriceInput(numberToText(value))}
                       />
                     )}
                     <div className="rounded-md bg-[rgb(var(--color-border-50))] p-tile text-sm">
@@ -789,14 +792,13 @@ export function KitManager({ initialKits, serviceTypes, componentCandidates: ini
                         {t('kits.salesOrder.preview', { defaultValue: 'Sales-order preview' })}
                       </p>
                       <div className="w-28">
-                        <Input
+                        <NumericInput
                           id="kit-sales-order-preview-quantity"
                           label={t('kits.salesOrder.previewQuantity', { defaultValue: 'Kit quantity' })}
-                          type="number"
+                          maxDecimals={0}
                           min={1}
-                          step={1}
-                          value={previewQuantity}
-                          onChange={(event) => setPreviewQuantity(event.target.value)}
+                          value={textToNumber(previewQuantity)}
+                          onChange={(value) => setPreviewQuantity(numberToText(value))}
                         />
                       </div>
                     </div>
@@ -911,13 +913,14 @@ export function KitManager({ initialKits, serviceTypes, componentCandidates: ini
               ]}
             />
             {createDraft.kit_pricing_mode === 'fixed' ? (
-              <Input
+              <CurrencyInput
                 id="kit-create-fixed-price"
                 label={t('kits.pricing.kitPriceWithCurrency', { defaultValue: 'Kit price ({{currency}})', currency: createDraft.currency_code || 'USD' })}
-                value={createDraft.fixed_price}
-                inputMode="decimal"
-                onChange={(event) => setCreateDraft((prev) => ({ ...prev, fixed_price: event.target.value.replace(/[^0-9.]/g, '') }))}
                 required
+                currencyCode={createDraft.currency_code || 'USD'}
+                min={0}
+                value={textToNumber(createDraft.fixed_price)}
+                onChange={(value) => setCreateDraft((prev) => ({ ...prev, fixed_price: numberToText(value) }))}
               />
             ) : (
               <div className="rounded-md bg-[rgb(var(--color-border-50))] p-3 text-sm text-[rgb(var(--color-text-600))]">

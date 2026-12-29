@@ -372,8 +372,7 @@
           "placeholder": "Laat leeg om de servicestandaard te gebruiken"
         },
         "bufferAfter": {
-          "label": "Buffertijd tussen afspraken (minuten)",
-          "placeholder": "15"
+          "label": "Buffertijd tussen afspraken (minuten)"
         },
         "defaultApprover": {
           "label": "Goedkeurders",

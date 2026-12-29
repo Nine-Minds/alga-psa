@@ -613,8 +613,7 @@
       "emptyValue": "—"
     },
     "filters": {
-      "minimumRetriesLabel": "Minsta antal omförsök",
-      "minimumRetriesPlaceholder": "3"
+      "minimumRetriesLabel": "Minsta antal omförsök"
     },
     "actions": {
       "refresh": "Uppdatera",
@@ -1431,7 +1430,6 @@
       "selectValue": "Välj ett värde",
       "booleanTrue": "sant",
       "booleanFalse": "falskt",
-      "numberPlaceholder": "Tal",
       "textPlaceholder": "Värde",
       "removeValue": "Ta bort värde",
       "addValue": "Lägg till värde",

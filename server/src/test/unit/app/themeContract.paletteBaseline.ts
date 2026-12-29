@@ -199,7 +199,7 @@ export const PALETTE_BASELINE = new Map<string, number>([
   ['packages/billing/src/components/invoice-designer/inspector/widgets/TotalsRowsEditorWidget.tsx', 40],
   ['packages/billing/src/components/invoice-designer/palette/ComponentPalette.tsx', 117],
   ['packages/billing/src/components/invoice-designer/palette/OutlineView.tsx', 6],
-  ['packages/billing/src/components/invoice-designer/toolbar/DesignerToolbar.tsx', 14],
+  ['packages/billing/src/components/invoice-designer/toolbar/DesignerToolbar.tsx', 11],
   ['packages/billing/src/components/invoice-designer/transforms/TransformsWorkspace.tsx', 130],
   ['packages/billing/src/components/invoices/ExternalTaxBatchImportDashboard.tsx', 10],
   ['packages/billing/src/components/invoices/ExternalTaxImportPanel.tsx', 10],

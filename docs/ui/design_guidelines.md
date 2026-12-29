@@ -156,7 +156,8 @@ subject inside a section, under a line; directly at the top of a section it has 
   buttons of a group. It sets the `toolbar` step and one bottom line. Never put two controls side
   by side without it, except the filters of a list: those stand in a `ListFilterToolbar`.
 - **Width of a control.** A dropdown, a picker, a date and a number field have one width in every
-  group (`--ui-short-control-width`). `styles/settings-section.css` sets it, so a screen gives such
+  group (`--ui-short-control-width`). `styles/settings-section.css` sets it (it finds the shared
+  number controls by their `data-number-field` mark), so a screen gives such
   a control no width class. A dropdown is wider only when its chosen text is longer, so that no
   language is cut. In a `SettingsRow` a dropdown is as wide as its text, from 8rem up: short values
   such as "High" and "Low" keep one width, and the dropdown does not push its neighbours to a
@@ -631,9 +632,9 @@ only the last crumb is left. The full text of a cut crumb shows on hover.
 
 ### How the rules are enforced
 
-The lint ratchets and the label check run in the required check "Run ext-v2 guard and
-ESLint". Each holds today's count as a ceiling that may fall but never rise. The same
-check runs the ratchets' own tests.
+The lint checks and the label check run in the required check "Run ext-v2 guard and
+ESLint". A check with a baseline is a ratchet: it holds today's count as a ceiling that may
+fall but never rise. The same check runs the rules' own tests.
 
 | Check | Counts | Use instead | Baseline |
 |---|---|---|---|
@@ -641,6 +642,7 @@ check runs the ratchets' own tests.
 | `custom-rules/ui-page-heading` | `<h1>` | `PageHeader` | same file |
 | `custom-rules/ui-raw-button` | `<button>` | `Button` | same file |
 | `custom-rules/ui-list-filter` | In a file that renders a `DataTable`: a search field, or a button that clears or resets the search or filters. A button that calls the reset, or empties the search, of a `useListController` in the same file is not counted | [`ListFilterToolbar`](#list-filters) with `useListController` | same file |
+| `custom-rules/ui-raw-number-field` | `<Input>` or `<input>` with `type="number"` or `inputMode="decimal"`, also as one side of a condition; `event.target.value` turned into a number with `Number`, `parseInt` or `parseFloat` | `NumericInput` or `CurrencyInput`, see [Number fields](#number-fields) | none: every occurrence is an error |
 | `custom-rules/ui-settings-group` | On settings, profile and account screens, and in any file that uses `SettingsSection` or another part of the settings layout ("Settings pages" above): `CardHeader`, `CardTitle`, `CardDescription`, `<h2>` to `<h6>`, and a `SettingsSection` without a `description`. `<h4>` to `<h6>` inside a dialog, drawer or alert are not judged here; they belong to the dialogs and forms rules | `SettingsSection` with a `description`, and `SettingsPart` for a sub-heading | same file |
 | `custom-rules/ui-view-switcher-class` | A `<ViewSwitcher>` whose `className` sets a colour, border, height or text size | The shared look; see [View switcher](#view-switcher) | same file, no entries |
 | `custom-rules/ui-list-spacing` | In a file that renders `<ListPage>`: margin, padding and gap classes with a number, and control heights with a number (`h-7` to `h-12`) | The named steps, see [List pages](#list-pages) | same file |
@@ -766,7 +768,7 @@ The rows come from one of three places:
 | `multiSelectFilter`, `tagsFilter` | Several values. The control shows its name and how many are chosen. A list that starts with some gives `defaultValue`, and in `none` what the chip says without any. |
 | `toggleFilter` | On or off, as a switch. One that starts on needs `offText`, what its chip says once it is off. `usable` turns it off while the other filters give it no meaning. |
 | `dateFilter`, `dateRangeFilter` | A day, a period. A period can have times (`time`) and usual periods to choose with one click (`presets`, such as "Last 24h"). |
-| `textFilter` | A second text to look for, or a number (`number`). `placeholder` says what an empty field means where that is not "anything". |
+| `textFilter` | A second text to look for, or a whole number (`number`, with `min`). `placeholder` says what an empty field means where that is not "anything". |
 | `clientFilter`, `contactFilter`, `userFilter` | One client, contact or user. The client picker opens with active clients; `offers: 'all'` is for records that outlive a client, such as credits. With `clientKey`, a contact filter offers the contacts of the client chosen in that filter. |
 | `assigneeFilter` | Several users, teams if the list gives any, and "Unassigned". `splitAssignees` takes the value apart. |
 | `ticketCategoryFilter` | Ticket categories to include and to exclude, from `@alga-psa/tickets`. |
@@ -800,6 +802,78 @@ another file than its table, so check those in review. The
 [enforcement table](#how-the-rules-are-enforced) covers ceilings and exceptions, and the
 [tracking document](../plans/2026-12-19-page-chrome-consolidation.md#list-filters) lists
 the screens still to migrate.
+
+## Number fields
+
+Every number is entered through one of two shared controls: `NumericInput`
+(`@alga-psa/ui/components/NumericInput`), or `CurrencyInput` for money. Both keep the text
+the user types. Neither uses `type="number"`, which cannot hold "1,5" or a half-typed number.
+
+**A number field can always be emptied.** While the user types, nothing is put back,
+rounded or rewritten. The text is tidied when the field is left (Enter counts as leaving):
+"01.50" becomes "1.5", a number outside the bounds becomes the nearest bound, and a
+whole-number field cuts a fraction ("1.5" becomes 1, never 15). A whole-number field never
+ends up with decimals, whether the number is typed, pasted or stepped with the arrow keys.
+
+**Scrolling never changes a number**, whether the field is focused or not: the page scrolls
+as it does anywhere else. The controls see to it. Do not add a wheel handler, a blur on
+wheel, or CSS that hides browser arrows to a screen.
+
+**An empty field has one of three outcomes.** Choose one per field. Never save a 0 that
+the user did not type and cannot see.
+
+| Outcome | When | In code | Examples |
+|---|---|---|---|
+| It stays empty | The value is optional | State is `number \| undefined`; "nothing" is not 0 | Estimated hours, budgeted hours, max appointments per day |
+| Saving asks for a value | The value is required and has no obvious default | Same state; the form's usual required message, or Save is off | Quantity to reserve, day of the month |
+| The default, or the last value, comes back when the field is left | There is one sensible value | `onChange={(value) => setDays(value ?? 1)}`; ignoring `undefined` keeps the last number typed | Quantity 1 on a material, display order 0, recurrence interval |
+
+**A value that overrides another one is removed when its field is emptied**, so that the original
+applies and shows again. Do not ignore `undefined` there: `onChange` runs on every key, so 120
+backspaced to empty would leave the override at 1. For the same reason, a condition that shows or
+hides the field must not depend only on the number in it: the field would vanish while it is typed.
+
+Estimated hours on a project task are optional but stored as 0 minutes: an empty field
+saves 0, and a stored 0 shows as an empty field.
+
+**One way to show each kind.**
+
+| Kind | Control | Decimals |
+|---|---|---|
+| Hours | `NumericInput` | Up to 2, not padded: 1.5, not 1.50 |
+| Minutes, days, quantities, counts, order | `NumericInput` with `maxDecimals={0}` | None |
+| Percent | `NumericInput` | Up to 2, not padded |
+| Money | `CurrencyInput` with the row's `currencyCode`; without it, the tenant's currency | The currency's own, padded: 1.50 |
+
+**Decimals follow what is stored.** If the column keeps more decimals than the table says,
+the field accepts as many, so a stored number is never shown rounded: `maxDecimals={4}` on a
+tax rate, `{3}` on a multiplier. If it keeps none, use `maxDecimals={0}`. A field whose
+number has no fixed scale, such as a workflow input, takes `maxDecimals={20}`.
+
+**Converting units is the screen's job.** The controls hold the number the user reads: hours,
+or 12.50 in the currency's major unit. A screen that stores minutes or cents converts in its
+own `value` and `onChange`, and keeps doing it the way its save path expects.
+
+- **Decimal sign.** The field shows the one of the user's language and reads both: "1,5"
+  typed in English is 1.5. Only a separator that groups thousands is skipped, so "1,500" in
+  English and "1.500" in German are 1500. `CurrencyInput` reads the language's own sign only.
+- **Thousands** are not grouped in `NumericInput`. `CurrencyInput` groups them.
+- **Alignment.** Left in a form, right in a table column of numbers.
+- **Width in a table.** A table cell shrinks to its content, and an input has none to hold it
+  open: give the field a smallest width, `containerClassName="min-w-32"` for money and
+  `"min-w-20"` for a quantity. The currency sign and the padding alone take 46 px.
+  When a click turns a cell into a field, bring the field into view: the wider table may
+  scroll sideways, and `select()` does not scroll to it.
+- **Unit.** Say it once: in the label ("Duration (days)") or beside the field with `unit`.
+- **Placeholder.** A field without a value shows a grey 0, which the control draws itself.
+  Pass words only when empty does not mean zero: "No limit", "No start date".
+- **Bounds and step** go to the control as `min`, `max` and `step`, not into `onChange`.
+  In billing, give the control a limit only where saving already refuses a number outside it:
+  otherwise the field would change an amount that is valid today.
+  With `min` at 0 or above, the field does not take a minus sign.
+- **No arrows in the field.** The up and down arrow keys of the keyboard change the number by
+  `step` (1 unless set). `CurrencyInput` has no step. Separate − and + buttons beside a
+  quantity are fine.
 
 ## Capitalisation
 

@@ -127,11 +127,9 @@
       "loadingStatuses": "Laai statusse...",
       "notRequired": "Nie vereis nie",
       "noticePeriodDays": "Kennisgewingstydperk (dae)",
-      "noticePeriodPlaceholder": "bv. 30",
       "noticePrefix": "Kennisgewing:",
       "renewalHandling": "Hantering van hernuwing",
       "renewalTermMonths": "Hernuwingstermyn (maande)",
-      "renewalTermPlaceholder": "bv. 12",
       "renewalTicketBoard": "Bord vir ondersteuningskaartjies oor hernuwing",
       "renewalTicketStatus": "Status van ondersteuningskaartjie oor hernuwing",
       "required": "Vereis",
@@ -489,12 +487,10 @@
       "endDateHint": "Laat leeg vir deurlopende kontrakte sonder ’n vaste einddatum.",
       "endDateLabel": "Einddatum (opsioneel)",
       "noticePeriodLabel": "Kennisgewingstydperk (dae)",
-      "noticePeriodPlaceholder": "bv. 30",
       "renewalModePlaceholder": "Kies hernuwingsmetode",
       "renewalSettingsDescription": "Stel hernuwing vir hierdie kliëntkontraktoewysing op.",
       "renewalSettingsTitle": "Hernuwingsinstellings",
       "renewalTermLabel": "Hernuwingstermyn (maande)",
-      "renewalTermPlaceholder": "bv. 12",
       "selectClientFirst": "Kies eers ’n kliënt",
       "startDateLabel": "Begindatum *",
       "useTenantDefaultsDescription": "Pas die organisasie se instellings vir die hernuwingsmetode en kennisgewingstydperk toe.",
@@ -506,7 +502,6 @@
     },
     "po": {
       "amountLabel": "Aankoopbestelbedrag (opsioneel)",
-      "amountPlaceholder": "0,00",
       "numberLabel": "Aankoopbestelnommer *",
       "numberPlaceholder": "bv. PO-2024-12345",
       "requirePurchaseOrder": "Vereis aankoopbestelling",
@@ -831,9 +826,6 @@
       "arrears": "Agterna (aan die einde van die faktureringstydperk)"
     },
     "title": "Wysig kontrakreël: {{name}}",
-    "validation": {
-      "validRateRequired": "Voer ’n geldige tarief van nul of meer in."
-    },
     "values": {
       "unnamedLine": "Reël sonder naam"
     }
@@ -973,7 +965,6 @@
     "hourlyServicesLabel": "Dienste per uur",
     "hourlyServicesTitle": "Dienste per uur",
     "itemLabel": "Item {{index}}",
-    "moneyPlaceholder": "0,00",
     "minimumBillableTimeLabel": "Minimum faktureerbare tyd (minute)",
     "noFixedItems": "Nog geen items teen ’n vaste fooi bygevoeg nie. Klik hierbo op “Voeg item by” om te begin.",
     "noHourlyServices": "Nog geen dienste per uur bygevoeg nie. Klik hierbo op “Voeg diens per uur by” om te begin.",
@@ -1087,7 +1078,6 @@
       "fields": {
         "customRatePlaceholder": "0,00",
         "duration": "Tydsduur",
-        "durationPlaceholder": "bv. 6",
         "effectiveDate": "Ingangsdatum",
         "endDate": "Einddatum",
         "hasEndDate": "Het ’n einddatum",
@@ -1616,8 +1606,6 @@
   },
   "bucketOverlay": {
     "includedLabel": "Ingeslote {{units}}",
-    "includedPlaceholderHours": "bv. 40",
-    "includedPlaceholderUnits": "bv. 1 000",
     "includedTooltip": "Aantal {{units}} wat elke faktureringstydperk ingesluit is voordat oorskrydingskoste geld.",
     "overageRateLabel": "Oorskrydingstarief",
     "overageRateTooltip": "Bedrag wat gehef word vir elke {{unit}} bo die ingeslote hoeveelheid.",
@@ -1823,9 +1811,7 @@
       },
       "modePlaceholder": "Kies hernuwingsmetode",
       "noticePeriodLabel": "Kennisgewingstydperk (dae)",
-      "noticePeriodPlaceholder": "bv. 30",
       "termLabel": "Hernuwingstermyn (maande)",
-      "termPlaceholder": "bv. 12",
       "useTenantDefaultsDescription": "Die huurder se verstekinstellings geld solank dit aan is. Deur die hernuwingsmetode of kennisgewingstydperk te verander, word dit vir hierdie kontrak afgeskakel.",
       "useTenantDefaultsLabel": "Gebruik die huurder se verstekinstellings vir hernuwing"
     },
@@ -1883,7 +1869,6 @@
     "baseRate": {
       "hint": "Totale herhalende bedrag vir alle dienste teen ’n vaste fooi.",
       "label": "Herhalende basistarief",
-      "placeholder": "0,00",
       "hintWithUnits": "Totale herhalende fooi vir die bondeldienste. Herhalende gebruikersplekke/eenhede word afsonderlik teen die hoeveelheid × eenheidstarief gefaktureer en is nie by hierdie tarief ingesluit nie."
     },
     "description": "Stel dienste op wat elke faktureringsiklus teen ’n vaste tarief gefaktureer word. U kan steeds tyd aanteken, maar die vaste bedrag bepaal die faktuurbedrag.",
@@ -1968,7 +1953,6 @@
       "enterHourlyRate": "Voer die uurtarief in",
       "hourlyRate": "Uurtarief",
       "hourlyRatePerHour": "{{rate}}/uur",
-      "hourlyRatePlaceholder": "0,00",
       "hourlyServices": "Dienste per uur",
       "selectServicePlaceholder": "Kies ’n diens",
       "serviceItem": "Diens {{index}}",
@@ -1979,13 +1963,11 @@
     },
     "minimumBillableTime": {
       "hint": "bv. 15 minute – korter tydinskrywings word tot hierdie minimum opgerond",
-      "label": "Minimum faktureerbare tyd (minute)",
-      "placeholder": "15"
+      "label": "Minimum faktureerbare tyd (minute)"
     },
     "roundUpToNearest": {
       "hint": "bv. 15 minute – tydinskrywings word tot die volgende veelvoud van die interval opgerond",
-      "label": "Interval vir afronding na bo (minute)",
-      "placeholder": "15"
+      "label": "Interval vir afronding na bo (minute)"
     },
     "summary": {
       "labels": {
@@ -2028,7 +2010,6 @@
     "labels": {
       "enterUnitRate": "Voer die eenheidstarief in",
       "ratePerUnit": "Tarief per eenheid",
-      "ratePerUnitPlaceholder": "0,00",
       "ratePerUnitValue": "{{rate}}/{{unit}}",
       "selectServicePlaceholder": "Kies ’n diens",
       "serviceItem": "Diens {{index}}",
@@ -2408,8 +2389,7 @@
       "minimumBillableTime": "Minimum faktureerbare tyd (minute)",
       "minimumBillableTimeHelp": "Voorbeeld: 15 minute. Korter tydinskrywings word tot hierdie minimum opgerond.",
       "roundUpToNearest": "Interval vir afronding na bo (minute)",
-      "roundUpToNearestHelp": "Voorbeeld: 15 minute. Tydinskrywings word tot die volgende veelvoud van die interval opgerond.",
-      "defaultIntervalPlaceholder": "15"
+      "roundUpToNearestHelp": "Voorbeeld: 15 minute. Tydinskrywings word tot die volgende veelvoud van die interval opgerond."
     },
     "fields": {
       "services": "Dienste",
@@ -2825,12 +2805,7 @@
       "oneTime": "eenmalig",
       "overtime": "oortyd",
       "placeholders": {
-        "fromServiceTerms": "uit dienste",
-        "minimum": "minimum",
-        "minimumMinutes": "minimumtyd in minute",
-        "overtimeRate": "oortydtarief per uur",
-        "roundMinutes": "afrondingsinterval in minute",
-        "thresholdHours": "drempel in ure"
+        "fromServiceTerms": "uit dienste"
       },
       "pricingSchedules": "Prysskedules",
       "productUnitPrice": "Eenheidsprys",

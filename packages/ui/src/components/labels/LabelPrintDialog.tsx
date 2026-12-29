@@ -13,6 +13,7 @@ import {
 import { Dialog, DialogContent } from '../Dialog';
 import { Button } from '../Button';
 import { Input } from '../Input';
+import { NumericInput } from '../NumericInput';
 import { Checkbox } from '../Checkbox';
 import CustomSelect from '../CustomSelect';
 import { Alert, AlertDescription } from '../Alert';
@@ -465,17 +466,14 @@ export function LabelPrintDialog({
                   ? t('labels.dialog.quantityPerProduct', { defaultValue: 'Labels per product' })
                   : t('labels.dialog.copiesPerAsset', { defaultValue: 'Copies per asset' })}
               </label>
-              <Input
+              <NumericInput
                 id={`${idPrefix}-copies-per-asset`}
-                type="number"
+                maxDecimals={0}
                 min={1}
                 max={isProduct ? MAX_LABEL_QUANTITY : 10}
                 value={quantityForAll}
-                onChange={(event) => {
-                  const next = isProduct
-                    ? clampQuantity(Number(event.target.value))
-                    : Math.max(1, Math.min(10, Number(event.target.value) || 1));
-                  setQuantityForAll(next);
+                onChange={(copies = 1) => {
+                  setQuantityForAll(isProduct ? clampQuantity(copies) : Math.max(1, Math.min(10, copies)));
                   // The same-for-all count replaces every per-row override, so it always means what it says.
                   if (isProduct) setQuantities({});
                 }}
@@ -498,14 +496,14 @@ export function LabelPrintDialog({
                   <div key={recordId} className="flex items-center gap-2">
                     <span className="min-w-0 flex-1 truncate text-sm">{recordLabels?.[recordId] ?? recordId}</span>
                     <div className="w-24">
-                      <Input
+                      <NumericInput
                         id={`${idPrefix}-quantity-${recordId}`}
-                        type="number"
+                        maxDecimals={0}
                         min={1}
                         max={MAX_LABEL_QUANTITY}
                         value={quantityOf(recordId)}
-                        onChange={(event) =>
-                          setQuantities((current) => ({ ...current, [recordId]: clampQuantity(Number(event.target.value)) }))
+                        onChange={(quantity = 1) =>
+                          setQuantities((current) => ({ ...current, [recordId]: clampQuantity(quantity) }))
                         }
                       />
                     </div>

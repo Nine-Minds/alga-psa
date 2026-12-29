@@ -3,6 +3,8 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
@@ -889,14 +891,14 @@ export function SalesOrderDetail({
               </div>
             ) : (
               <div className="space-y-3">
-                <Input
+                <NumericInput
                   id="so-fulfill-quantity"
                   label={t('common.quantity', 'Quantity')}
-                  type="number"
+                  maxDecimals={0}
                   min={1}
                   max={remainingOf(fulfillLine)}
-                  value={fulfillQty}
-                  onChange={(e) => setFulfillQty(e.target.value)}
+                  value={textToNumber(fulfillQty)}
+                  onChange={(value) => setFulfillQty(numberToText(value))}
                 />
                 {fulfillLine.track_stock ? (
                   <>

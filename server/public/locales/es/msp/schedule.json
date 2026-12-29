@@ -372,8 +372,7 @@
           "placeholder": "Déjelo vacío para usar el servicio predeterminado"
         },
         "bufferAfter": {
-          "label": "Tiempo de reserva entre citas (minutos)",
-          "placeholder": "15"
+          "label": "Tiempo de reserva entre citas (minutos)"
         },
         "defaultApprover": {
           "label": "Aprobadores",

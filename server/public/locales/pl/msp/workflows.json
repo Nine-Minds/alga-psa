@@ -613,8 +613,7 @@
       "emptyValue": "—"
     },
     "filters": {
-      "minimumRetriesLabel": "Minimalna liczba prób",
-      "minimumRetriesPlaceholder": "3"
+      "minimumRetriesLabel": "Minimalna liczba prób"
     },
     "actions": {
       "refresh": "Odśwież",
@@ -1553,7 +1552,6 @@
       "selectValue": "Wybierz wartość",
       "booleanTrue": "prawda",
       "booleanFalse": "fałsz",
-      "numberPlaceholder": "Liczba",
       "textPlaceholder": "Wartość",
       "removeValue": "Usuń wartość",
       "addValue": "Dodaj wartość",

@@ -5,6 +5,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 
 const actions = vi.hoisted(() => ({ state: vi.fn(), preview: vi.fn(), purchase: vi.fn(), announce: vi.fn() }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useOptionalI18n: () => undefined,
   useTranslation: () => ({ t: (k: string, o?: any) => (o?.defaultValue ?? (o ? `${k} ${Object.values(o).join(' ')}` : k)).replace(/\{\{(\w+)\}\}/g, (_m: string, key: string) => String(o?.[key])) }),
   useFormatters: () => ({ formatCurrency: (n: number, c: string) => `${c} ${n.toFixed(2)}`, formatDate: (d: Date) => d.toISOString() }),
 }));
@@ -40,11 +41,12 @@ describe('pool editor: first co-managed purchase', () => {
   it('zero seats: offers Buy co-managed seats at a minimum of one, and the review prices the configured currency', async () => {
     render(<CoManagedPoolEditor showTotals />);
     const input = await screen.findByLabelText('coManaged.howMany');
-    expect(input).toHaveAttribute('min', '1');
     expect(screen.queryAllByTestId(/stat-/)).toHaveLength(0);
     const buy = screen.getByRole('button', { name: 'coManaged.reviewPurchase' });
     fireEvent.change(input, { target: { value: '0' } });
     expect(buy).toBeDisabled();
+    fireEvent.blur(input);
+    expect(input).toHaveValue('1');
     fireEvent.change(input, { target: { value: '3' } });
     expect(buy).toBeEnabled();
     fireEvent.click(buy);
@@ -140,9 +142,12 @@ describe('pool editor: first co-managed purchase', () => {
   it('an existing pool keeps its own minimum (allocated seats) and labels the total', async () => {
     actions.state.mockResolvedValue(pool({ capacity: 6, allocated: 4, available: 2 }, { minimumQuantity: 4 }));
     render(<CoManagedPoolEditor showTotals />);
-    expect(await screen.findByLabelText('coManaged.quantity')).toHaveAttribute('min', '4');
+    const input = await screen.findByLabelText('coManaged.quantity');
+    fireEvent.change(input, { target: { value: '2' } });
     expect(screen.queryByRole('button', { name: 'coManaged.reviewPurchase' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'coManaged.reviewChange' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'coManaged.reviewChange' })).toBeDisabled();
+    fireEvent.change(input, { target: { value: '4' } });
+    expect(screen.getByRole('button', { name: 'coManaged.reviewChange' })).toBeEnabled();
   });
 
   it('in flight: recovers the original quantity through the same operation', async () => {

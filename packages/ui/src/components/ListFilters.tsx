@@ -5,6 +5,7 @@ import { CalendarRange, Check, ChevronDown } from 'lucide-react';
 import type { IContact, ITag, ITeam, IUser } from '@alga-psa/types';
 import { choiceParam, dateParam, flagParam, sameListValue, textListParam, textParam, type ListParam } from '../lib/listAddress';
 import { dateFromString, dateToString } from '../lib/dateInput';
+import { numberToText, textToNumber } from '../lib/numberText';
 import { useFormatters, useTranslation } from '../lib/i18n/client';
 import { cn } from '../lib/utils';
 import type { ClientPickerStatusFilter } from './AsyncClientPicker';
@@ -19,6 +20,7 @@ import { Input } from './Input';
 import { Label } from './Label';
 import { useDebouncedSearchField } from './ListToolbar';
 import MultiUserAndTeamPicker, { type GetTeamAvatarUrlsBatch, type MultiUserAndTeamPickerPinnedOption, type MultiUserAndTeamPickerUser } from './MultiUserAndTeamPicker';
+import { NumericInput } from './NumericInput';
 import { Popover, PopoverContent, PopoverTrigger } from './Popover';
 import { Switch } from './Switch';
 import { TagFilter } from './tags/TagFilter';
@@ -312,8 +314,9 @@ export function dateRangeFilter<const K extends string>({ key, name, defaultValu
   };
 }
 
-function TextFilterControl({ id, name, value, onChange, resetCount, number, placeholder = name }: ListFilterControlProps<string> & {
+function TextFilterControl({ id, name, value, onChange, resetCount, number, min, placeholder = name }: ListFilterControlProps<string> & {
   number?: boolean;
+  min?: number;
   placeholder?: string;
 }) {
   const { draft, setDraft, flush } = useDebouncedSearchField(value, onChange);
@@ -330,20 +333,24 @@ function TextFilterControl({ id, name, value, onChange, resetCount, number, plac
   latestFlush.current = flush;
   React.useEffect(() => () => latestFlush.current(), []);
 
-  return (
-    <Input
-      id={id}
-      type={number ? 'number' : 'text'}
-      placeholder={placeholder}
-      aria-label={name}
-      value={draft}
-      onChange={(event) => setDraft(event.target.value)}
-      onKeyDown={(event) => { if (event.key === 'Enter') flush(); }}
-      onBlur={flush}
-      // Scrolling the page must not change a number that has the focus.
-      onWheel={number ? (event) => event.currentTarget.blur() : undefined}
-      className="w-full min-w-0"
+  const field = {
+    id,
+    placeholder,
+    'aria-label': name,
+    onKeyDown: (event: React.KeyboardEvent) => { if (event.key === 'Enter') flush(); },
+    onBlur: flush,
+    className: 'w-full min-w-0',
+  };
+  return number ? (
+    <NumericInput
+      {...field}
+      maxDecimals={0}
+      min={min}
+      value={textToNumber(draft)}
+      onChange={(next) => setDraft(numberToText(next))}
     />
+  ) : (
+    <Input {...field} type="text" value={draft} onChange={(event) => setDraft(event.target.value)} />
   );
 }
 
@@ -351,10 +358,12 @@ function TextFilterControl({ id, name, value, onChange, resetCount, number, plac
  * A second text to look for, beside the search field. It applies as you type, like the search.
  * `placeholder` may say what an empty field means, where that is not "anything".
  */
-export function textFilter<const K extends string>({ key, name, number, placeholder }: {
+export function textFilter<const K extends string>({ key, name, number, min, placeholder }: {
   key: K;
   name: string;
+  /** A whole number, with `min` as its lowest. */
   number?: boolean;
+  min?: number;
   placeholder?: string;
 }): ListFilter<K, string> {
   return {
@@ -364,7 +373,7 @@ export function textFilter<const K extends string>({ key, name, number, placehol
     defaultValue: '',
     valueText: (value) => value,
     texts: [placeholder ?? name],
-    render: (control) => <TextFilterControl {...control} number={number} placeholder={placeholder} />,
+    render: (control) => <TextFilterControl {...control} number={number} min={min} placeholder={placeholder} />,
   };
 }
 

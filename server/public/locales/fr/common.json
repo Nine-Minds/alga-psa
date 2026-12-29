@@ -2005,8 +2005,7 @@
     "skip": "Ignorer cet élément",
     "rename": "Importer sous un autre nom",
     "newNamePlaceholder": "Saisissez le nouveau nom",
-    "reorder": "Importer avec un ordre différent",
-    "newOrderPlaceholder": "Saisissez le nouvel ordre"
+    "reorder": "Importer avec un ordre différent"
   },
   "tags": {
     "editTitle": "Modifier l'étiquette",

@@ -78,6 +78,7 @@ const WorkflowDeadLetterQueue: React.FC<WorkflowDeadLetterQueueProps> = ({ isAct
         key: 'minRetries',
         name: minimumRetries,
         number: true,
+        min: 0,
         // An empty field means the usual number.
         placeholder: `${minimumRetries}: ${t('deadLetter.filters.minimumRetriesPlaceholder', { defaultValue: '3' })}`,
       }),

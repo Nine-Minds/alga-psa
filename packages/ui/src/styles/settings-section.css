@@ -24,7 +24,8 @@
 [data-settings-group] [data-settings-row] > :has(.w-short-control) {
   min-width: 0;
 }
-[data-settings-group] :is(input[type='number'], .dtf-fields) {
+/* NumericInput and CurrencyInput mark their input: its type is text. */
+[data-settings-group] :is(input[data-number-field], .dtf-fields) {
   max-width: var(--ui-short-control-width);
 }
 

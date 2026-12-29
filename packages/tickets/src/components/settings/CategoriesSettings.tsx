@@ -27,6 +27,7 @@ import {
 } from '@alga-psa/ui/lib/errorHandling';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { Label } from '@alga-psa/ui/components/Label';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
@@ -703,12 +704,11 @@ const CategoriesSettings = (): React.JSX.Element => {
               )}
               <div>
                 <Label htmlFor="display_order">{t('settings.categories.displayOrder', 'Display order')}</Label>
-                <Input
+                <NumericInput
                   id="display_order"
-                  type="number"
+                  maxDecimals={0}
                   value={formData.display_order}
-                  onChange={(e) => setFormData({ ...formData, display_order: parseInt(e.target.value) || 0 })}
-                  placeholder={t('settings.categories.enterDisplayOrder', 'Enter display order')}
+                  onChange={(value) => setFormData({ ...formData, display_order: value ?? 0 })}
                 />
                 <p className="text-xs text-muted-foreground mt-1">
                   {t('settings.categories.displayOrderHelp', 'Controls the order in which categories appear in dropdown menus throughout the platform. Lower numbers appear first.')}

@@ -1492,7 +1492,6 @@
       "descriptionOptional": "Opis (optional)"
     },
     "placeholders": {
-      "amount": "Wpisz kwotę",
       "prepaymentDescription": "Przedpłata na przyszłe usługi"
     },
     "errors": {

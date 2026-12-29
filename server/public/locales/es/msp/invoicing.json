@@ -1473,7 +1473,6 @@
       "descriptionOptional": "Descripción (optional)"
     },
     "placeholders": {
-      "amount": "Ingrese la cantidad",
       "prepaymentDescription": "Pago anticipado de servicios futuros"
     },
     "errors": {

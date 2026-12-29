@@ -45,6 +45,7 @@ const stableTranslation = { t: stableT };
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   useFormatters: () => ({ formatDate: String }),
+  useOptionalI18n: () => undefined,
   useTranslation: () => stableTranslation,
 }));
 

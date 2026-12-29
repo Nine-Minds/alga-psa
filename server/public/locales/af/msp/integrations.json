@@ -4887,7 +4887,11 @@
             "botProfileManifest": "Genereer die Teams-toepassingspakket opnuut sodat die bot-ID ooreenstem met die Microsoft-profiel wat vir Teams gekies is.",
             "userLinkage": "Koppel u Microsoft-rekening in u profielinstellings.",
             "conversationReference": "Maak die AlgaPSA-bot in Teams oop en stuur eers enige boodskap aan die bot. Probeer dan weer.",
-            "deliveryFailure": "Gaan die mees onlangse mislukte Teams-aflewering na, stel die oorsaak reg en probeer weer."
+            "deliveryFailure": "Gaan die mees onlangse mislukte Teams-aflewering na, stel die oorsaak reg en probeer weer.",
+            "transcriptAccess": "Maak Meetings > Meeting settings > Transcript API access in die Teams-administrasiesentrum oop en skakel \"Microsoft Graph access\" aan.",
+            "speakerAttribution": "Maak Meetings > Meeting settings > Transcript API access in die Teams-administrasiesentrum oop, kies Configure en skakel \"Include speaker attribution\" aan.",
+            "transcriptConsent": "Gee administrateurtoestemming vir OnlineMeetingTranscript.Read.All in Microsoft Entra en gaan die Teams-toepassingstoegangsbeleid vir die vergaderingorganiseerder na.",
+            "recordingConsent": "Gee administrateurtoestemming vir OnlineMeetingRecording.Read.All in Microsoft Entra en gaan die Teams-toepassingstoegangsbeleid vir die vergaderingorganiseerder na."
           },
           "channelReadiness": {
             "title": "Kanaalgereedheid en toetskaart vir ondersteuningskaartjies",
@@ -4930,6 +4934,13 @@
               "eeUnavailable": "Microsoft Teams-integrasie is slegs in Enterprise Edition beskikbaar.",
               "skipped": "Die toetskaart vir die ondersteuningskaartjie in Teams is oorgeslaan."
             }
+          },
+          "recordingCapture": {
+            "transcriptAccessDisabled": "Microsoft weier vergaderingtranskripsies omdat \"Microsoft Graph access\" in die Teams-administrasiesentrum afgeskakel is. Opnames word steeds gestoor.",
+            "speakerAttributionDisabled": "Vergaderingtranskripsies word sonder sprekersname gestoor omdat \"Include speaker attribution\" in die Teams-administrasiesentrum afgeskakel is.",
+            "transcriptPermissionDenied": "Microsoft weier AlgaPSA toegang tot vergaderingtranskripsies.",
+            "recordingPermissionDenied": "Microsoft weier AlgaPSA toegang tot vergaderingopnames.",
+            "affected": "Vergaderings geraak in die afgelope 7 dae: {{total}}."
           }
         },
         "meetings": {

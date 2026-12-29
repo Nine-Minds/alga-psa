@@ -125,7 +125,58 @@ export interface ScenarioLineService {
   tax_rate_id: string | null;
   item_kind: string | null;
   is_license: boolean;
+  /** Catalog unit of measure (Rec 20 code and display label); presentation only. */
+  unit_code?: string | null;
+  unit_of_measure?: string | null;
   configuration: ScenarioServiceConfig;
+  /**
+   * Saved effective-dated unit pricing for a unit-priced Fixed service or a
+   * product/license. The fields above stay the baseline for periods no revision
+   * covers. Absent on drafts, templates and services without revisions.
+   */
+  unit_pricing?: ScenarioUnitPricing;
+}
+
+/** A persisted unit-pricing revision (line-wide or assignment-scoped). */
+export interface ScenarioUnitPricingRevision {
+  revision_id: string;
+  client_contract_id: string | null;
+  service_id: string;
+  config_id: string;
+  quantity: number;
+  unit_rate_cents: number | null;
+  price_policy: "override" | "catalog";
+  version: number;
+  /** YYYY-MM-DD service-period boundary. */
+  effective_period_start: string;
+  created_at: string | null;
+}
+
+/** A `service_prices` row, for revisions that follow the catalog. */
+export interface ScenarioCatalogPrice {
+  price_id: string;
+  service_id: string;
+  currency_code: string;
+  rate: number;
+  effective_date: string | null;
+  created_at: string | null;
+  display_order: number | null;
+  is_retired: boolean;
+}
+
+export interface ScenarioUnitPricing {
+  revisions: ScenarioUnitPricingRevision[];
+  /** The assignment being simulated; null sees line-wide revisions only. */
+  client_contract_id: string | null;
+  catalog_prices: ScenarioCatalogPrice[];
+  tenant_default_currency: string;
+  legacy_catalog_rate_eligible: boolean;
+  /** Date whose terms the scenario editor shows. */
+  display_date: string;
+  /** The user's what-if rate replaces every saved revision's rate. */
+  rate_edited?: boolean;
+  /** The user's what-if quantity replaces every saved revision's quantity. */
+  quantity_edited?: boolean;
 }
 
 export interface ScenarioCatalogService {
@@ -136,6 +187,8 @@ export interface ScenarioCatalogService {
   tax_rate_id: string | null;
   item_kind: string | null;
   is_license: boolean;
+  unit_code?: string | null;
+  unit_of_measure?: string | null;
 }
 
 /**

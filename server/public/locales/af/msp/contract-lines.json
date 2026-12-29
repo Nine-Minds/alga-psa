@@ -253,7 +253,6 @@
       }
     },
     "common": {
-      "moneyPlaceholder": "0,00",
       "quantity": "Hoeveelheid"
     },
     "errors": {
@@ -289,7 +288,6 @@
       "hourlyRateSummary": "{{rate}}/uur",
       "minimumBillableTimeHelp": "Met ’n minimum van byvoorbeeld 15 minute word alle korter tydinskrywings tot 15 minute na bo afgerond.",
       "minimumBillableTimeLabel": "Minimum faktureerbare tyd (minute)",
-      "minutesPlaceholder": "15",
       "recommendBucketLabel": "Beveel ’n urepoel aan",
       "roundUpToNearestHelp": "Met ’n interval van byvoorbeeld 15 minute word tydinskrywings tot die volgende kwartier na bo afgerond.",
       "roundUpToNearestLabel": "Interval vir afronding na bo (minute)",
@@ -342,10 +340,6 @@
         "allowRollover": "Laat toe dat ongebruikte {{units}} oorgedra word",
         "overageRatePerUnit": "Oorskrydingstarief per {{unit}}",
         "totalInBucket": "Totale aantal {{units}} in die poel"
-      },
-      "placeholders": {
-        "overageRate": "Voer oorskrydingstarief in",
-        "totalHours": "Voer totale aantal ure in"
       },
       "tooltips": {
         "allowRollover": "As u dit kies, kan ongebruikte {{units}} uit een tydperk in die volgende tydperk gebruik word.",
@@ -444,7 +438,6 @@
         "unitOfMeasure": "Maateenheid"
       },
       "placeholders": {
-        "minimumUsage": "0",
         "selectUnit": "Kies eenheid"
       },
       "requiredFieldHint": "Dui ’n verpligte veld aan.",
@@ -594,7 +587,6 @@
         "heading": "Basiese besonderhede van die voorafinstelling",
         "minimumBillableTimeHelp": "Met ’n minimum van byvoorbeeld 15 minute word alle korter tydinskrywings tot 15 minute na bo afgerond.",
         "minimumBillableTimeLabel": "Minimum faktureerbare tyd (minute)",
-        "minutesPlaceholder": "bv. 15",
         "nameLabel": "Naam van die voorafinstelling *",
         "namePlaceholder": "bv. Ondersteuning volgens tyd en materiaal",
         "roundUpToNearestHelp": "Met ’n interval van byvoorbeeld 15 minute word tydinskrywings tot die volgende kwartier na bo afgerond.",
@@ -730,7 +722,6 @@
       },
       "loadingServices": "Laai dienste...",
       "serviceToAdd": {
-        "enterRatePlaceholder": "Voer tarief in",
         "metadata": "Dienstipe: {{type}} | Metode: {{method}}",
         "noCurrencyPrice": "Geen prys in {{currency}} nie",
         "rateDetail": "Tarief: {{symbol}}{{amount}}",

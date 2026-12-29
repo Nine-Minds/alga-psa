@@ -1444,7 +1444,6 @@
       "enterCategoryName": "Ingresar nombre de categoría",
       "selectBoard": "Seleccione un tablero",
       "displayOrder": "Orden de visualización",
-      "enterDisplayOrder": "Ingresar orden de visualización",
       "displayOrderHelp": "Controla el orden en que aparecen las categorías en los menús desplegables en toda la plataforma. Los números más bajos aparecen primero.",
       "boardChangeWarning": "Cambiar el tablero para esta categoría principal también actualizará todas sus subcategorías al mismo tablero.",
       "importTitle": "Importar categorías estándar",

@@ -93,6 +93,7 @@ function Harness({
   initialDiscounts = [],
   onDiscounts,
   currencyCode = 'USD',
+  catalogUnit = {},
 }: {
   clientBillingCycle?: string | null;
   onLines?: (lines: ScenarioLine[]) => void;
@@ -102,6 +103,7 @@ function Harness({
   initialDiscounts?: ScenarioDiscount[];
   onDiscounts?: (discounts: ScenarioDiscount[]) => void;
   currencyCode?: string;
+  catalogUnit?: { unit_code?: string; unit_of_measure?: string };
 } = {}) {
   const pristine = useMemo(() => structuredClone(initialLines), []);
   const [lines, setLines] = useState(() => structuredClone(pristine));
@@ -160,6 +162,7 @@ function Harness({
           tax_rate_id: null,
           item_kind: "product",
           is_license: true,
+          ...catalogUnit,
         },
       ]}
       pricingSchedules={schedules}
@@ -191,6 +194,24 @@ function Harness({
 }
 
 describe("contract simulator ScenarioPanel", () => {
+  it("carries the catalog unit onto a service added in the simulator", () => {
+    let lines: ScenarioLine[] = [];
+    render(
+      <Harness
+        catalogUnit={{ unit_code: "C62", unit_of_measure: "Endpoint" }}
+        onLines={(next) => { lines = next; }}
+      />,
+    );
+    fireEvent.click(screen.getByText("Edit rules"));
+    fireEvent.change(screen.getByLabelText("Add catalog service"), {
+      target: { value: "product-1" },
+    });
+    expect(lines[0].services.find((service) => service.service_id === "product-1")).toMatchObject({
+      unit_code: "C62",
+      unit_of_measure: "Endpoint",
+    });
+  });
+
   it.each([
     { minimum: null, rounding: null },
     { minimum: 0, rounding: null },
@@ -452,29 +473,28 @@ function scheduleState() {
 describe('simulator schedule line selection', () => {
   // The first “Applies to” picker adds a schedule. The remaining pickers edit the rows in order.
   it.each([
-    ['JPY', 900, '950', 950, '1'],
-    ['KWD', 0.9, '0.951', 951, '0.001'],
-    ['USD', 9, '9.51', 951, '0.01'],
-  ])('round-trips schedule edits in %s minor units', (currencyCode, displayed, edited, stored, step) => {
+    ['JPY', '900', '950', 950],
+    ['KWD', '0.900', '0.951', 951],
+    ['USD', '9.00', '9.51', 951],
+  ])('round-trips schedule edits in %s minor units', (currencyCode, displayed, edited, stored) => {
     render(<Harness currencyCode={currencyCode} initialLines={[fixedLine('line-a'), fixedLine('line-b')]} initialSchedules={[
       { effective_date: '2026-06-01', end_date: null, custom_rate: 900 },
     ]} />);
     const input = screen.getByLabelText('Schedule rate');
     expect(input).toHaveValue(displayed);
-    expect(input).toHaveAttribute('step', step);
     fireEvent.change(input, { target: { value: edited } });
     expect(scheduleState()[0]).toEqual({ effective_date: '2026-06-01', end_date: null, custom_rate: stored });
-    expect(input).toHaveValue(Number(edited));
+    expect(input).toHaveValue(edited);
     fireEvent.change(input, { target: { value: '' } });
     expect(scheduleState()[0].custom_rate).toBeNull();
-    expect(input).toHaveValue(null);
+    expect(input).toHaveValue('');
     fireEvent.change(input, { target: { value: '0' } });
     expect(scheduleState()[0].custom_rate).toBe(0);
-    expect(input).toHaveValue(0);
+    expect(input).toHaveValue('0');
     fireEvent.change(screen.getAllByLabelText('Applies to')[1], { target: { value: 'line-a' } });
     fireEvent.change(input, { target: { value: edited } });
     expect(scheduleState()[0]).toEqual({ effective_date: '2026-06-01', end_date: null, custom_rate: stored, contract_line_key: 'line-a' });
-    expect(input).toHaveValue(Number(edited));
+    expect(input).toHaveValue(edited);
   });
 
   it('preselects a non-product fallback service and excludes ineligible lines', () => {
@@ -598,7 +618,7 @@ describe('simulator schedule line selection', () => {
     expect(screen.getByRole('status')).toHaveTextContent('fallback fee of $900.00');
     expect(screen.getByRole('status')).toHaveTextContent('Line-specific schedules take precedence.');
     expect(screen.getByRole('status')).not.toHaveTextContent('each of the 2 fixed-fee lines bills');
-    expect(screen.getAllByLabelText('Schedule rate')[1]).toHaveValue(700);
+    expect(screen.getAllByLabelText('Schedule rate')[1]).toHaveValue('700.00');
     expect(scheduleState()[0].contract_line_key).toBeUndefined();
   });
 

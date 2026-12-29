@@ -372,8 +372,7 @@
           "placeholder": "Lascia vuoto per utilizzare l'impostazione predefinita del servizio"
         },
         "bufferAfter": {
-          "label": "Tempo buffer tra gli appuntamenti (minuti)",
-          "placeholder": "15"
+          "label": "Tempo buffer tra gli appuntamenti (minuti)"
         },
         "defaultApprover": {
           "label": "Approvatori",

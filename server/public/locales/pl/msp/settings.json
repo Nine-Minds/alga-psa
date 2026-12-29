@@ -433,7 +433,6 @@
       },
       "weeklyCapacity": {
         "label": "Tygodniowa wydajność (godziny)",
-        "placeholder": "np. 40",
         "help": "Używane tylko wtedy, gdy powyżej nie ustawiono godzin pracy."
       },
       "lastLogin": "Ostatnie logowanie",
@@ -586,7 +585,6 @@
         },
         "initialValue": {
           "label": "Wartość początkowa",
-          "placeholder": "Wprowadź wartość",
           "help": "Ustaw numer początkowy dla sekwencji. Można go ustawić tylko raz."
         },
         "lastUsedNumber": {
@@ -703,7 +701,6 @@
         },
         "displayOrder": {
           "label": "Kolejność wyświetlania",
-          "placeholder": "Wprowadź kolejność wyświetlania",
           "help": "Kontroluje kolejność wyświetlania tablic na liście"
         },
         "inactive": "Oznacz jako nieaktywną",
@@ -1562,8 +1559,7 @@
           "placeholder": "np. 'Rozmowa wdrożeniowa z klientem', 'Prezentacja sprzedażowa', 'Przegląd projektu'"
         },
         "displayOrder": {
-          "label": "Kolejność wyświetlania:",
-          "placeholder": "np. 1, 2, 3..."
+          "label": "Kolejność wyświetlania:"
         },
         "icon": {
           "label": "Wybierz ikonę:"
@@ -2816,6 +2812,7 @@
         "CONVERSATION_FILE_PRIVATE": "Pominięto załącznik rozmowy prywatny dla obsługującego MSP.",
         "CONVERSATION_FILE_UNLINKED": "Pominięto załącznik rozmowy, którego wiadomości nie ma w tym eksporcie.",
         "CONVERSATION_FILE_UNREADABLE": "Nie udało się odczytać załącznika rozmowy albo przekroczył on limit rozmiaru.",
+        "PROTECTED_FILES_HELD_BACK": "Pliki z nazwanych konwersacji w zgłoszeniach ({{count}}): pakiet je zawiera, a import je wstrzymuje, ponieważ konwersacje nie są przenoszone.",
         "DOMAIN_NOT_PROVISIONED": "{{entity}}: ta instalacja nie ma tego typu rekordu.",
         "FINANCIAL_HISTORY_UNSUPPORTED": "{{entity}}: format nie obejmuje tych rekordów rozliczeniowych. Pozostają w wyeksportowanym obszarze roboczym.",
         "FIELDS_NOT_PROVISIONED": "{{entity}}: ta instalacja nie przechowuje niektórych szczegółów tego typu rekordów, więc zostały pominięte.",
@@ -2890,6 +2887,7 @@
         "ticket_followers": "Obserwatorzy, powiązania i grupy zgłoszeń",
         "comment_time": "Powiązania komentarzy do zgłoszeń z wpisami czasu",
         "ticket_conversations": "Nazwane konwersacje w zgłoszeniach",
+        "ticket_conversation_files": "Pliki w nazwanych konwersacjach w zgłoszeniach",
         "board_rules": "Reguły zamykania, powiadamiania i eskalacji zgłoszeń",
         "canned_responses": "Gotowe odpowiedzi",
         "surveys": "Ankiety i odpowiedzi",
@@ -3857,6 +3855,7 @@
         "package_diagnostics": "Uwagi do paczki",
         "attachments": "Załączniki",
         "exclusions": "Wykluczenia",
+        "protected_files": "Pliki z nazwanych konwersacji",
         "billing_profiles": "Profile rozliczeniowe",
         "invoice_payments": "Płatności faktur",
         "financial_transactions": "Transakcje finansowe",
@@ -4043,6 +4042,7 @@
         "ASSET_CUSTOM_FIELD_REQUIRED_MISSING": "Rekordy zasobów bez wymaganych pól niestandardowych: {{count}}. Uzupełnij te pola podczas edycji zasobów.",
         "CATALOG_PRICES_DEFERRED": "Pobierz przygotowane ceny i zaimportuj je w cennikach, aby sprawdzić ich datę wejścia w życie. Ta migracja pomija zmiany cen.",
         "ATTACHMENT_FILES_EXCLUDED": "Pliki załączników do zgłoszeń są niedostępne. Pobierz listę wykluczeń z nazwami plików, rozmiarami i zgłoszeniami.",
+        "PROTECTED_FILES_HELD_BACK": "Pliki z nazwanych konwersacji w zgłoszeniach są wstrzymywane. Konwersacje nie są częścią pakietu, więc pliki nie są importowane.",
         "AMP_23_REQUIRED": "Ta tabela wymaga AMP w wersji 2.3.0 lub nowszej.",
         "AMP_27_REQUIRED": "Ta tabela wymaga AMP w wersji 2.7.0 lub nowszej.",
         "AMP_28_REQUIRED": "Ta tabela wymaga AMP w wersji 2.8.0 lub nowszej.",
@@ -4051,6 +4051,7 @@
         "AMP_211_REQUIRED": "Ta tabela wymaga AMP w wersji 2.11.0 lub nowszej.",
         "AMP_212_REQUIRED": "Ta tabela wymaga AMP w wersji 2.12.0 lub nowszej.",
         "AMP_213_REQUIRED": "Ta tabela wymaga AMP w wersji 2.13.0 lub nowszej.",
+        "AMP_214_REQUIRED": "Ta tabela wymaga AMP 2.14.0 lub nowszego.",
         "CONTRACT_DATE_INVALID": "Użyj prawidłowych dat umowy w formacie YYYY-MM-DD.",
         "CONTRACT_DATE_ORDER": "Data zakończenia umowy jest wcześniejsza niż data jej rozpoczęcia.",
         "TIME_ENTRY_DURATION_INVALID": "Czas trwania wpisu musi być całkowitą liczbą minut od 0 do 2147483647.",
@@ -5565,7 +5566,6 @@
         "level1": "Poziom 1 (%)",
         "level2": "Poziom 2 (%)",
         "level3": "Poziom 3 (%)",
-        "minutesPlaceholder": "Minuty",
         "minutesUnit": "minuty",
         "noTarget": "Brak celu",
         "notConfigured": "Nie skonfigurowano",

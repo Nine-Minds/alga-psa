@@ -449,16 +449,13 @@
       },
       "fields": {
         "minAmount": {
-          "label": "Mindestbetrag *",
-          "placeholder": "z.B. 0"
+          "label": "Mindestbetrag *"
         },
         "maxAmount": {
-          "label": "Maximaler Betrag (leer lassen für keine Begrenzung)",
-          "placeholder": "z. B. 10000 oder leer"
+          "label": "Maximaler Betrag (leer lassen für keine Begrenzung)"
         },
         "rate": {
-          "label": "Satz (%) *",
-          "placeholder": "z.B. 10"
+          "label": "Satz (%) *"
         }
       },
       "actions": {
@@ -512,12 +509,10 @@
           "placeholder": "z. B. Bundessteuer, Staatssteuer"
         },
         "rate": {
-          "label": "Satz (%) *",
-          "placeholder": "z.B. 10"
+          "label": "Satz (%) *"
         },
         "sequence": {
-          "label": "Reihenfolge *",
-          "placeholder": "z.B. 1"
+          "label": "Reihenfolge *"
         },
         "compound": {
           "label": "Zusammengesetzte Steuer",
@@ -685,7 +680,6 @@
       },
       "displayOrder": {
         "label": "Anzeigereihenfolge",
-        "placeholder": "Geben Sie die Anzeigereihenfolge ein",
         "help": "Steuert die Reihenfolge, in der Servicekategorien in Dropdown-Menüs auf der gesamten Plattform angezeigt werden. Niedrigere Zahlen erscheinen zuerst."
       }
     },
@@ -753,7 +747,6 @@
       },
       "displayOrder": {
         "label": "Anzeigereihenfolge *",
-        "placeholder": "z.B. 1, 2, 3...",
         "help": "Steuert die Reihenfolge, in der Diensttypen in Dropdown-Menüs auf der gesamten Plattform angezeigt werden. Niedrigere Zahlen erscheinen zuerst.",
         "usedOrders": "Belegte Reihenfolgennummern: {{orders}}"
       }
@@ -834,8 +827,7 @@
         "primaryRateHelp": "Die erste Währung ist der Primärkurs.",
         "multiCurrencyHelp": "Fügen Sie Preise in mehreren Währungen hinzu. Die erste Währung ist der Primärkurs.",
         "placeholders": {
-          "currency": "Währung",
-          "rate": "0,00"
+          "currency": "Währung"
         },
         "rateType": {
           "monthly": "Monatlich",
@@ -859,12 +851,10 @@
         "placeholder": "Artikelnummer"
       },
       "inventoryCount": {
-        "label": "Bestandszählung",
-        "placeholder": "Bestandszählung"
+        "label": "Bestandszählung"
       },
       "seatLimit": {
-        "label": "Sitzplatzbegrenzung",
-        "placeholder": "Sitzplatzbegrenzung"
+        "label": "Sitzplatzbegrenzung"
       },
       "licenseTerm": {
         "label": "Lizenzlaufzeit",
@@ -1051,8 +1041,7 @@
         "label": "Preise *",
         "help": "Fügen Sie Preise in mehreren Währungen hinzu. Die erste Währung ist der Primärkurs.",
         "placeholders": {
-          "currency": "Währung",
-          "rate": "0,00"
+          "currency": "Währung"
         },
         "rateType": {
           "monthly": "Monatlich",
@@ -1079,12 +1068,10 @@
         "placeholder": "Artikelnummer"
       },
       "inventoryCount": {
-        "label": "Bestandszählung",
-        "placeholder": "Bestandszählung"
+        "label": "Bestandszählung"
       },
       "seatLimit": {
-        "label": "Sitzplatzbegrenzung",
-        "placeholder": "Sitzplatzbegrenzung"
+        "label": "Sitzplatzbegrenzung"
       },
       "licenseTerm": {
         "label": "Lizenzlaufzeit",
@@ -1148,8 +1135,7 @@
         "label": "Hersteller"
       },
       "cost": {
-        "label": "Kosten",
-        "placeholder": "0,00"
+        "label": "Kosten"
       },
       "billingMethod": {
         "label": "Abrechnungsmethode"
@@ -1161,8 +1147,7 @@
           "rate": "Satz"
         },
         "placeholders": {
-          "currency": "Währung",
-          "rate": "0,00"
+          "currency": "Währung"
         }
       },
       "taxRate": {
@@ -1492,8 +1477,7 @@
       },
       "initialValue": {
         "label": "Startwert",
-        "help": "Legen Sie die Anfangsnummer der Sequenz fest. Dies kann nur einmal festgelegt werden.",
-        "placeholder": "Wert eingeben"
+        "help": "Legen Sie die Anfangsnummer der Sequenz fest. Dies kann nur einmal festgelegt werden."
       },
       "lastUsedNumber": {
         "label": "Zuletzt verwendete Nummer",

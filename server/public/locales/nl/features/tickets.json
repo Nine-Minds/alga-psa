@@ -1444,7 +1444,6 @@
       "enterCategoryName": "Categorienaam invoeren",
       "selectBoard": "Kies een bord",
       "displayOrder": "Weergavevolgorde",
-      "enterDisplayOrder": "Weergavevolgorde invoeren",
       "displayOrderHelp": "Bepaalt de volgorde waarin categorieën in dropdownmenu's in het platform verschijnen. Lagere nummers komen eerst.",
       "boardChangeWarning": "Als u het bord voor deze hoofdcategorie wijzigt, worden ook alle subcategorieën naar hetzelfde bord bijgewerkt.",
       "importTitle": "Standaardcategorieën importeren",

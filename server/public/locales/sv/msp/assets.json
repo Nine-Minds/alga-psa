@@ -746,7 +746,6 @@
       "selectContact": "Välj en kontakt",
       "noVendor": "Ingen leverantör",
       "selectVendor": "Välj en leverantör",
-      "purchaseCost": "0,00",
       "clientDefaultProfile": "Kundens standard",
       "loadingOwnCompany": "Läser in ditt företag…"
     },
@@ -1144,7 +1143,6 @@
       "modelName": "t.ex. ThinkPad T14",
       "noVendor": "Ingen leverantör",
       "selectVendor": "Välj leverantör",
-      "purchaseCost": "0,00",
       "orderNumber": "Ange ordernummer"
     },
     "sections": {
@@ -1363,7 +1361,6 @@
       "description": "Valfri beskrivning…",
       "maintenanceType": "Välj underhållstyp",
       "frequency": "Välj frekvens",
-      "interval": "1",
       "nextMaintenanceDate": "Välj datum"
     },
     "frequencyOptions": {

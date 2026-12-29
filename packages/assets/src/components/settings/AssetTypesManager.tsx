@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { MoreVertical } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { Button } from '@alga-psa/ui/components/Button';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
@@ -512,13 +513,13 @@ const AssetTypesManager: React.FC = () => {
               <Label htmlFor="assets-types-display-order-input" className="text-sm font-medium">
                 {t('settings.assetTypes.dialog.displayOrderLabel', { defaultValue: 'Display order' })}
               </Label>
-              <Input
+              <NumericInput
                 id="assets-types-display-order-input"
-                type="number"
-                min="0"
-                value={displayOrder}
-                onChange={(e) => setDisplayOrder(parseInt(e.target.value, 10) || 0)}
                 className="w-full"
+                maxDecimals={0}
+                min={0}
+                value={displayOrder}
+                onChange={(value) => setDisplayOrder(value ?? 0)}
               />
             </div>
           )}

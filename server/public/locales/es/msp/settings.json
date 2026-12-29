@@ -427,7 +427,6 @@
       },
       "weeklyCapacity": {
         "label": "Capacidad semanal (horas)",
-        "placeholder": "p. ej., 40",
         "help": "Solo se usa como alternativa cuando no hay horario laboral definido arriba."
       },
       "lastLogin": "Último inicio de sesión",
@@ -580,7 +579,6 @@
         },
         "initialValue": {
           "label": "Valor inicial",
-          "placeholder": "Ingrese el valor",
           "help": "Establezca el número inicial de la secuencia. Solo se puede establecer una vez."
         },
         "lastUsedNumber": {
@@ -697,7 +695,6 @@
         },
         "displayOrder": {
           "label": "Orden de visualización",
-          "placeholder": "Ingrese el orden de visualización",
           "help": "Controla el orden en que aparecen los tableros en la lista"
         },
         "inactive": "Marcar como inactivo",
@@ -1556,8 +1553,7 @@
           "placeholder": "p. ej., 'Llamada de incorporación de cliente', 'Demo de ventas', 'Revisión de proyecto'"
         },
         "displayOrder": {
-          "label": "Orden de visualización:",
-          "placeholder": "p. ej., 1, 2, 3..."
+          "label": "Orden de visualización:"
         },
         "icon": {
           "label": "Elija un icono:"
@@ -2810,6 +2806,7 @@
         "CONVERSATION_FILE_PRIVATE": "Se omitió un adjunto de conversación privado del MSP que gestiona este inquilino.",
         "CONVERSATION_FILE_UNLINKED": "Se omitió un adjunto de conversación cuyo mensaje no está en esta exportación.",
         "CONVERSATION_FILE_UNREADABLE": "No se pudo leer un adjunto de conversación o superaba un límite de tamaño.",
+        "PROTECTED_FILES_HELD_BACK": "{{count}} archivo(s) de conversaciones con nombre de tickets: el paquete los incluye, y una importación los retiene porque sus conversaciones no se transfieren.",
         "DOMAIN_NOT_PROVISIONED": "{{entity}}: esta instalación no dispone de este tipo de registro.",
         "FINANCIAL_HISTORY_UNSUPPORTED": "{{entity}}: el formato no transporta estos registros de facturación. Permanecen en el espacio de trabajo exportado.",
         "FIELDS_NOT_PROVISIONED": "{{entity}}: esta instalación no guarda algunos detalles de este tipo de registro, por lo que se omitieron.",
@@ -2884,6 +2881,7 @@
         "ticket_followers": "Observadores, vínculos y agrupaciones de tickets",
         "comment_time": "Vínculos entre comentarios de tickets y entradas de tiempo",
         "ticket_conversations": "Conversaciones de tickets con nombre",
+        "ticket_conversation_files": "Archivos en conversaciones de tickets con nombre",
         "board_rules": "Reglas de cierre, notificación y escalamiento de tickets",
         "canned_responses": "Respuestas predefinidas",
         "surveys": "Encuestas y respuestas",
@@ -3843,6 +3841,7 @@
         "package_diagnostics": "Notas del paquete",
         "attachments": "Adjuntos",
         "exclusions": "Exclusiones",
+        "protected_files": "Archivos de conversaciones con nombre",
         "billing_profiles": "Perfiles de facturación",
         "invoice_payments": "Pagos de facturas",
         "financial_transactions": "Transacciones financieras",
@@ -4029,6 +4028,7 @@
         "ASSET_CUSTOM_FIELD_REQUIRED_MISSING": "Registros de activos sin campos personalizados obligatorios: {{count}}. Complete estos campos al editar los activos.",
         "CATALOG_PRICES_DEFERRED": "Descargue los precios e impórtelos mediante Libros de precios para revisar la fecha de vigencia. Esta migración omite los cambios de precios.",
         "ATTACHMENT_FILES_EXCLUDED": "Los archivos adjuntos de los tickets no están disponibles. Descargue la lista de exclusiones para consultar los nombres, tamaños y tickets.",
+        "PROTECTED_FILES_HELD_BACK": "Los archivos de conversaciones con nombre de tickets quedan retenidos. Sus conversaciones no forman parte del paquete, por lo que no se importan.",
         "AMP_23_REQUIRED": "Esta tabla requiere AMP 2.3.0 o una versión posterior.",
         "AMP_27_REQUIRED": "Esta tabla requiere AMP 2.7.0 o una versión posterior.",
         "AMP_28_REQUIRED": "Esta tabla requiere AMP 2.8.0 o una versión posterior.",
@@ -4037,6 +4037,7 @@
         "AMP_211_REQUIRED": "Esta tabla requiere AMP 2.11.0 o una versión posterior.",
         "AMP_212_REQUIRED": "Esta tabla requiere AMP 2.12.0 o una versión posterior.",
         "AMP_213_REQUIRED": "Esta tabla requiere AMP 2.13.0 o una versión posterior.",
+        "AMP_214_REQUIRED": "Esta tabla requiere AMP 2.14.0 o posterior.",
         "CONTRACT_DATE_INVALID": "Utilice fechas de contrato válidas con el formato YYYY-MM-DD.",
         "CONTRACT_DATE_ORDER": "El contrato finaliza antes de su fecha de inicio.",
         "TIME_ENTRY_DURATION_INVALID": "La duración de la entrada de tiempo debe ser un número entero de minutos entre 0 y 2147483647.",
@@ -5535,7 +5536,6 @@
         "level1": "Nivel 1 (%)",
         "level2": "Nivel 2 (%)",
         "level3": "Nivel 3 (%)",
-        "minutesPlaceholder": "Minutos",
         "minutesUnit": "minutos",
         "noTarget": "Sin objetivo",
         "notConfigured": "Sin configurar",

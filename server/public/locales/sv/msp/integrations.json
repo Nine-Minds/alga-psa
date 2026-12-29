@@ -4887,7 +4887,11 @@
             "botProfileManifest": "Generera om Teams-appens paket så att dess robot-ID matchar den Microsoft-profil som har valts för Teams.",
             "userLinkage": "Länka ditt Microsoft-konto i dina profilinställningar.",
             "conversationReference": "Öppna AlgaPSA-roboten i Teams och skicka ett meddelande först. Försök sedan igen.",
-            "deliveryFailure": "Granska det senaste Teams-leveransfelet och försök igen när orsaken har åtgärdats."
+            "deliveryFailure": "Granska det senaste Teams-leveransfelet och försök igen när orsaken har åtgärdats.",
+            "transcriptAccess": "Öppna Meetings > Meeting settings > Transcript API access i administrationscentret för Teams och aktivera \"Microsoft Graph access\".",
+            "speakerAttribution": "Öppna Meetings > Meeting settings > Transcript API access i administrationscentret för Teams, välj Configure och aktivera \"Include speaker attribution\".",
+            "transcriptConsent": "Ge administratörssamtycke för OnlineMeetingTranscript.Read.All i Microsoft Entra och kontrollera Teams-principen för programåtkomst för mötesorganisatören.",
+            "recordingConsent": "Ge administratörssamtycke för OnlineMeetingRecording.Read.All i Microsoft Entra och kontrollera Teams-principen för programåtkomst för mötesorganisatören."
           },
           "channelReadiness": {
             "title": "Kanalberedskap och testärendekort",
@@ -4930,6 +4934,13 @@
               "eeUnavailable": "Microsoft Teams-integrationen är endast tillgänglig i Enterprise Edition.",
               "skipped": "Teams testärendekort hoppades över."
             }
+          },
+          "recordingCapture": {
+            "transcriptAccessDisabled": "Microsoft nekar mötestranskriptioner eftersom \"Microsoft Graph access\" är avstängt i administrationscentret för Teams. Inspelningar sparas fortfarande.",
+            "speakerAttributionDisabled": "Mötestranskriptioner sparas utan talarnas namn eftersom \"Include speaker attribution\" är avstängt i administrationscentret för Teams.",
+            "transcriptPermissionDenied": "Microsoft nekar AlgaPSA åtkomst till mötestranskriptioner.",
+            "recordingPermissionDenied": "Microsoft nekar AlgaPSA åtkomst till mötesinspelningar.",
+            "affected": "Berörda möten de senaste 7 dagarna: {{total}}."
           }
         },
         "meetings": {

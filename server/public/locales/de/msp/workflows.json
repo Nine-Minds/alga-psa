@@ -613,8 +613,7 @@
       "emptyValue": "—"
     },
     "filters": {
-      "minimumRetriesLabel": "Mindestwiederholungen",
-      "minimumRetriesPlaceholder": "3"
+      "minimumRetriesLabel": "Mindestwiederholungen"
     },
     "actions": {
       "refresh": "Aktualisieren",
@@ -1553,7 +1552,6 @@
       "selectValue": "Wert auswählen",
       "booleanTrue": "wahr",
       "booleanFalse": "falsch",
-      "numberPlaceholder": "Zahl",
       "textPlaceholder": "Wert",
       "removeValue": "Wert entfernen",
       "addValue": "Wert hinzufügen",

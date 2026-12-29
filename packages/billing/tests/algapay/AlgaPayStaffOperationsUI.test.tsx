@@ -54,6 +54,7 @@ vi.mock('../../src/actions/algapayOperationsActions', () => opsActionsMock);
 vi.mock('../../src/actions/algapayDelegationActions', () => delegationActionsMock);
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useOptionalI18n: () => undefined,
   useTranslation: () => ({
     t: (_key: string, opts?: Record<string, unknown> | string) => {
       const template =

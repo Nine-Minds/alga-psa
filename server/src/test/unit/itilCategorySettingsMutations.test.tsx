@@ -19,6 +19,7 @@ const translations = new Map<string, ReturnType<typeof spanish.getFixedT>>();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }), useSearchParams: () => new URLSearchParams(window.location.search) }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   useFormatters: () => ({ formatDate: String }),
+  useOptionalI18n: () => null,
   useTranslation: (namespace: string) => ({ t: translations.get(namespace) }),
 }));
 vi.mock('@alga-psa/ui/lib/i18n/serverOnly', () => ({

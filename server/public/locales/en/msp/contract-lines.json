@@ -253,7 +253,6 @@
       }
     },
     "common": {
-      "moneyPlaceholder": "0.00",
       "quantity": "Quantity"
     },
     "errors": {
@@ -289,7 +288,6 @@
       "hourlyRateSummary": "{{rate}}/hour",
       "minimumBillableTimeHelp": "e.g., 15 minutes - any time entry less than this will be rounded up",
       "minimumBillableTimeLabel": "Minimum billable time (minutes)",
-      "minutesPlaceholder": "15",
       "recommendBucketLabel": "Recommend bucket of hours",
       "roundUpToNearestHelp": "e.g., 15 minutes - time entries will be rounded up to the nearest interval",
       "roundUpToNearestLabel": "Round up to nearest (minutes)",
@@ -342,10 +340,6 @@
         "allowRollover": "Allow unused {{units}} to roll over",
         "overageRatePerUnit": "Overage rate per {{unit}}",
         "totalInBucket": "Total {{units}} in bucket"
-      },
-      "placeholders": {
-        "overageRate": "Enter overage rate",
-        "totalHours": "Enter total hours"
       },
       "tooltips": {
         "allowRollover": "If checked, unused {{units}} from one period can be used in the next.",
@@ -444,7 +438,6 @@
         "unitOfMeasure": "Unit of measure"
       },
       "placeholders": {
-        "minimumUsage": "0",
         "selectUnit": "Select unit"
       },
       "requiredFieldHint": "Indicates a required field.",
@@ -594,7 +587,6 @@
         "heading": "Contract line preset basics",
         "minimumBillableTimeHelp": "e.g., 15 minutes - any time entry less than this will be rounded up",
         "minimumBillableTimeLabel": "Minimum billable time (minutes)",
-        "minutesPlaceholder": "e.g., 15",
         "nameLabel": "Contract line preset name *",
         "namePlaceholder": "e.g. Time & materials support",
         "roundUpToNearestHelp": "e.g., 15 minutes - time entries will be rounded up to the nearest interval",
@@ -730,7 +722,6 @@
       },
       "loadingServices": "Loading services...",
       "serviceToAdd": {
-        "enterRatePlaceholder": "Enter rate",
         "metadata": "Service type: {{type}} | Method: {{method}}",
         "noCurrencyPrice": "No {{currency}} price",
         "rateDetail": "Rate: {{symbol}}{{amount}}",

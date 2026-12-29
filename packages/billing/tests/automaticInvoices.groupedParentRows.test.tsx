@@ -1299,10 +1299,10 @@ describe('AutomaticInvoices grouped parent rows', () => {
       params: {periodStart: '2026-02-01', periodEnd: '2026-02-28'}, usageServicePeriodStatuses: [usageStatus]} as any);
     mockUpsertUsagePeriodTotal.mockResolvedValueOnce({total: {quantity: 12, revision: 1}});
     await openSelectedPreview();
-    const quantity = await screen.findByRole('spinbutton', {name: 'Period count for Reported seats'});
+    const quantity = await screen.findByRole('textbox', {name: 'Period count for Reported seats'});
     await user.clear(quantity);
     await user.type(quantity, '12');
-    expect(quantity).toHaveValue(12);
+    expect(quantity).toHaveValue('12');
     await user.click(screen.getByRole('button', {name: 'common:actions.save'}));
     await waitFor(() => expect(mockUpsertUsagePeriodTotal).toHaveBeenCalledWith(expect.objectContaining({
       client_id: 'client-1', client_contract_line_id: 'line-1', config_id: 'config-1', quantity: 12, request_id: expect.any(String),
@@ -1316,7 +1316,7 @@ describe('AutomaticInvoices grouped parent rows', () => {
       usageServicePeriodStatuses: [{...usageStatus, status: 'calculation_error', quantity: 4}]} as any);
     await openSelectedPreview();
     expect(await screen.findByTestId('preview-calculation-diagnostics')).toHaveTextContent('Reported seats: 2026-02-01 to 2026-02-28');
-    expect(screen.queryByRole('spinbutton')).not.toBeInTheDocument();
+    expect(screen.queryByRole('textbox', {name: /Period count/})).not.toBeInTheDocument();
     expect(screen.getByRole('button', {name: 'Generate invoice'})).toBeDisabled();
   });
   it.each(['billable', 'explicit_zero', 'minimum_raised_zero'])('corrects a reported %s total with the displayed revision and re-previews', async status => {
@@ -1328,10 +1328,10 @@ describe('AutomaticInvoices grouped parent rows', () => {
     });
     mockUpsertUsagePeriodTotal.mockResolvedValueOnce({total: {quantity: 7, revision: 4}});
     await openSelectedPreview();
-    const quantity = await screen.findByRole('spinbutton', {name: 'Period count for Reported seats'});
+    const quantity = await screen.findByRole('textbox', {name: 'Period count for Reported seats'});
     await user.clear(quantity);
     await user.type(quantity, '7');
-    expect(quantity).toHaveValue(7);
+    expect(quantity).toHaveValue('7');
     await user.click(screen.getByRole('button', {name: 'Save correction'}));
     await waitFor(() => expect(mockUpsertUsagePeriodTotal).toHaveBeenCalledWith(expect.objectContaining({quantity: 7, expected_revision: 3, request_id: expect.any(String)})));
     expect(mockUpsertUsagePeriodTotal).toHaveBeenCalledTimes(1);
