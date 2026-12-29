@@ -474,7 +474,7 @@ Baseline `1261a9ff6b`. The rule refused any detected type that differed from the
 
 ### Rule (`resolveUploadMime`)
 
-Detected non-textual type (container families and the UTF-16LE text read as `audio/mpeg` are handled as before):
+Detected non-textual type (container families are handled as before; the UTF-16LE false detection is described below):
 
 1. The detected type must be allowlisted.
 2. A type in the executable set is refused if the label claims another format. A claim is a label file-type can detect, any `image/*`, any textual type or `application/json`. The same type, `application/octet-stream` and labels outside that definition are accepted.
@@ -483,7 +483,18 @@ Detected non-textual type (container families and the UTF-16LE text read as `aud
 
 Executable set, by file-type's names: `application/x-msdownload`, `application/x-elf`, `application/x-mach-binary`, `application/java-vm`, `application/wasm`, `application/x-shockwave-flash`, `application/x.ms.shortcut`. Archives and documents are left out.
 
-Nothing detected: unchanged, except that an `image/*` label file-type has no signature for is now accepted when the bytes are not text. `origin/main` accepts EMF and WMF (`image/x-emf`, `image/x-wmf`); the branch refused them. This was not a review finding.
+Nothing detected: unchanged, except that an `image/*` label file-type has no signature for is now accepted when the bytes are not text and do not open as markup. `origin/main` accepts EMF and WMF (`image/x-emf`, `image/x-wmf`); the branch refused them. This was not a review finding.
+
+UTF-16LE read as `audio/mpeg` (file-type takes the BOM `FF FE` for an MPEG frame):
+
+- Under `text/plain`, `text/csv` and `image/*` (SVG included), the detection is ignored when the head has the BOM and decodes cleanly as text.
+- Under `image/*` it is also ignored when the bytes open as markup, so a NUL character or an odd byte count does not get HTML through.
+- Other labels keep the detection: `text/html` and `application/vnd.ms-excel` are stored as `audio/mpeg` where allowlisted, and `application/json` is refused.
+- Real MP3 bytes under an image label are stored as `audio/mpeg` where allowlisted.
+
+"Opens as markup" means: an optional BOM, any whitespace or NULs, then `<`, any NULs, and a letter, `!`, `?` or `/`. NULs after `<` are skipped to catch UTF-16LE without a BOM.
+
+The first version of this change (`f06af33642`) lacked both checks and accepted HTML that `1261a9ff6b` refused: UTF-16LE with a BOM under an image label, and markup with a NUL or control byte under an unknown image label.
 
 The QuickTime and raster-image exemptions are gone. The entity-image branch passes no bytes to the rule, so a text label on a raster logo stays refused there.
 
@@ -531,12 +542,13 @@ Found by running both rules over every file-type type, the labels above and samp
 5. `image/svg+xml` content with no SVG root: not an SVG, not UTF-8, over the entity caps, or no root within 5 MiB.
 6. Text content under an image label file-type has no signature for, including the text formats XPM, XBM and ASCII PNM.
 7. Undetected bytes under `image/jpg`, `image/pjpeg`, `image/vnd.microsoft.icon`, or a detectable type carrying parameters (`application/pdf; x=1`).
-8. Entity images only: `text/plain`, `text/csv` or `application/json` labels on raster bytes; raster bytes declared as SVG or named `.svg`; non-UTF-8 SVG.
+8. UTF-16LE with a BOM under an image label, when it decodes cleanly or opens as markup. `origin/main` stored it as `audio/mpeg`.
+9. Content that opens as markup under an image label file-type has no signature for, even with NUL or control bytes.
+10. Entity images only: `text/plain`, `text/csv` or `application/json` labels on raster bytes; raster bytes declared as SVG or named `.svg`; non-UTF-8 SVG.
 
 ### Accepted, worth knowing
 
-- UTF-16LE HTML labelled as an image is read by file-type as `audio/mpeg`. An image allowlist refuses it. Under `*/*` it is stored as `audio/mpeg`, as on `origin/main`.
-- Under an unknown image label, "not text" is one NUL or control byte, so markup carrying one is accepted and stored under that image type.
+- Under an unknown image label, only the opening of the sniffed prefix is tested for markup. Bytes that carry a NUL or control byte and do not open as markup are accepted and stored under that image type.
 - An executable under a label file-type cannot detect and that is not image, text or JSON (`application/msword`, `audio/mp3`, `video/avi`) is stored as the executable type if that type is allowlisted. The branch already did this.
 - An ASCII-only PDF or RTF labelled `text/plain` is text, and is stored as PDF or RTF.
 - Existing limit, widened: a resumable S3 upload opens with the declared Content-Type and the file row records the detected type. Previously that differed for raster-to-raster, QuickTime and labels file-type does not know; it now differs for any accepted mismatch. The label must still pass the allowlist, and `getInternalReadUrl` is server-side only.
@@ -545,13 +557,14 @@ Found by running both rules over every file-type type, the labels above and samp
 
 | Check | Result |
 | --- | --- |
-| New `streamIngest.test.ts` cases against the `1261a9ff6b` rule | 8 of 13 acceptance cases failed, RTF and M4A among them. |
+| Alias acceptance cases in `streamIngest.test.ts` against the `1261a9ff6b` rule | 8 of 13 failed, RTF and M4A among them. |
+| UTF-16LE and markup cases against the `f06af33642` rule | 11 failed. |
 | New document-action and resumable cases against the `1261a9ff6b` rule | 16 failed (RTF and M4A, both paths, both providers, both allowlists). |
-| `npm -w @alga-psa/storage test` | 188 passed. |
+| `npm -w @alga-psa/storage test` | 196 passed. |
 | `npm -w @alga-psa/documents test` | 290 passed. |
 | Five upload unit suites plus `artifactMimePin.test.ts`; `attachDocument.realIngest.test.ts` | 34 passed; 9 passed. |
 | `documentUploadSessions.integration.test.ts` and the memory suite, disposable PostgreSQL and MinIO | 155 passed. |
 | Storage and documents build and typecheck, server `tsc`, focused test-type project | Passed. |
 | ESLint on the three changed TypeScript files | 0 errors, warnings only. |
 
-Three assertions encoded the old rule and changed, all in `streamIngest.test.ts`: the "every other mismatch is still refused" loop, and the `text/html` and `image/svg+xml` rows of the `audio/mpeg` exception test. No browser or running-application check was made.
+Two assertions encoded the old rule and changed, both in `streamIngest.test.ts`: the "every other mismatch is still refused" loop, and the `text/html` row of the `audio/mpeg` exception test. No browser or running-application check was made.

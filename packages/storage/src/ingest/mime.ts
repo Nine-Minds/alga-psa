@@ -96,6 +96,15 @@ function isRasterImageMime(mime: string): boolean {
   return mime.startsWith('image/') && mime !== 'image/svg+xml';
 }
 
+/**
+ * Whether the bytes open like HTML or XML. A stray NUL or control byte makes markup fail the text
+ * check, so image labels with no signature need this as well. NULs are skipped so that UTF-16
+ * without a mark is caught.
+ */
+function startsAsMarkup(bytes: Buffer): boolean {
+  return /^(?:\xef\xbb\xbf|\xff\xfe|\xfe\xff)?[\s\0]*<\0*[a-z!?/]/i.test(bytes.toString('latin1'));
+}
+
 async function hasSvgRootBeyondPrefix(head: Buffer, readRemainder: () => AsyncIterable<Buffer>): Promise<boolean> {
   const check = svgRootCheck();
   const headResult = check.push(head);
@@ -123,14 +132,17 @@ export interface ResolvedUploadMime {
  *     label claiming another format, and non-text bytes labelled text/plain, text/csv or
  *     application/json.
  *  2. Nothing matched, or only a textual type: reject recognizable binary claims. Image labels
- *     file-type has no signature for (EMF, WMF) need bytes that are not text, so HTML and scripts
- *     are refused. Text claims with a supported detector use the bounded prefix. Other allowlisted
- *     formats without a reliable signature, such as message/rfc822, retain their declared type.
+ *     file-type has no signature for (EMF, WMF) need bytes that are neither text nor open as
+ *     markup, so HTML and scripts are refused. Text claims with a supported detector use the bounded
+ *     prefix. Other allowlisted formats without a reliable signature, such as message/rfc822, retain
+ *     their declared type.
  *
  * Declared text/plain and text/csv need not be UTF-8: UTF-16 with a BOM must decode cleanly,
  * other bytes must contain no NUL or disallowed control character (so BOM-less UTF-16 is
  * rejected). application/json must be UTF-8. file-type reports the UTF-16LE BOM as audio/mpeg,
- * so for the two plain text types alone, cleanly decoding UTF-16LE skips rule 1.
+ * so under text/plain, text/csv and image labels, cleanly decoding UTF-16LE skips rule 1: text is
+ * kept as text, and markup claiming to be an image meets the checks of rule 2. Under image labels,
+ * UTF-16LE that opens as markup skips rule 1 even if it does not decode cleanly.
  *
  * A caller that passes no `head` (the entity-image raster check) cannot show the content fits, so
  * a text label on a detected type and an image label file-type does not know are both refused.
@@ -157,8 +169,10 @@ export function resolveUploadMime(
 
   const plainText = declared === 'text/plain' || declared === 'text/csv';
   // FF FE also looks like an MPEG frame sync to file-type.
-  const utf16LeSniffedAsMpeg = detected === 'audio/mpeg' && plainText && head !== undefined &&
-    utf16BomEncoding(head) === 'utf-16le' && isPlainTextContent(head, prefix);
+  const utf16LeSniffedAsMpeg = detected === 'audio/mpeg' && (plainText || declared.startsWith('image/')) &&
+    head !== undefined && utf16BomEncoding(head) === 'utf-16le' &&
+    // Under an image label, markup counts even if a NUL or a stray byte stops it decoding.
+    (isPlainTextContent(head, prefix) || (!plainText && startsAsMarkup(head)));
 
   if (detected && !isTextual(detected) && !utf16LeSniffedAsMpeg) {
     const family = CONTAINER_FAMILIES[detected];
@@ -193,7 +207,8 @@ export function resolveUploadMime(
       throw reject(`File content does not match the declared type ${declaredMime}`);
     }
   }
-  const unprovenImage = isRasterImageMime(declared) && (!head || isPlainTextContent(head, prefix));
+  const unprovenImage = isRasterImageMime(declared) &&
+    (!head || isPlainTextContent(head, prefix) || startsAsMarkup(head));
   if (isDetectableDeclaredType(declared) || unprovenImage) {
     throw reject(`File content does not match the declared type ${declaredMime}`);
   }

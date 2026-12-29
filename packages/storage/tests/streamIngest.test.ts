@@ -585,10 +585,12 @@ describe('resource consumption plan', () => {
         await expect(upload(body, 'fake.txt', mime)).rejects.toSatisfy(isUploadContentTypeError);
       }
     }
-    await expect(upload(utf16('{}', 'le'), 'fake.bin', 'application/json')).rejects.toSatisfy(isUploadContentTypeError);
+    for (const mime of ['application/json', 'image/svg+xml']) {
+      await expect(upload(utf16('{}', 'le'), 'fake.bin', mime)).rejects.toSatisfy(isUploadContentTypeError);
+    }
     await expectNothingStored();
-    // Other labels make no text claim this exception covers: stored as detected, never as declared.
-    for (const [i, mime] of ['text/html', 'image/svg+xml'].entries()) {
+    // The exception does not cover other labels: stored as detected, never as declared.
+    for (const [i, mime] of ['text/html', 'application/vnd.ms-excel'].entries()) {
       await expect(upload(utf16('{}', 'le'), `other${i}.bin`, mime)).resolves.toMatchObject({ mime_type: 'audio/mpeg' });
     }
   });
@@ -933,15 +935,41 @@ describe('T004: a permitted content type is stored whatever the label calls it',
     await refuse(body, declared);
   });
 
+  const html = '<!doctype html><script>alert(1)</script>';
+
   it.each([
-    'image/png', 'image/x-emf', 'image/x-wmf',
+    'image/png', 'image/x-emf', 'image/x-wmf', 'image/svg+xml',
   ])('refuses HTML declared as %s', async (mime) => {
     allowOnly(['*/*']);
-    const html = '<!doctype html><script>alert(1)</script>';
     await refuse(Buffer.from(html), mime);
-    // file-type reads the UTF-16LE mark as audio/mpeg, which an image allowlist refuses.
-    allowOnly(['image/*']);
+    // file-type reads the UTF-16LE mark as audio/mpeg.
     await refuse(Buffer.from(`\uFEFF${html}`, 'utf16le'), mime);
+    await refuse(Buffer.from(`\uFEFF${html}`, 'utf16le').swap16(), mime);
+    // Neither of these decodes cleanly.
+    await refuse(Buffer.from(`\uFEFF${html}\0`, 'utf16le'), mime);
+    await refuse(Buffer.concat([Buffer.from(`\uFEFF${html}`, 'utf16le'), Buffer.from(' ')]), mime);
+  });
+
+  it.each([
+    ['an embedded NUL', Buffer.from('<!doctype html>\0<script>alert(1)</script>')],
+    ['a control byte', Buffer.from('<script>\x01alert(1)</script>')],
+    ['a UTF-8 mark, whitespace and NULs first', Buffer.from('\uFEFF \r\n\0\0<html>\0')],
+    ['UTF-16LE without a mark', Buffer.from(html, 'utf16le')],
+    ['an XML declaration and a NUL', Buffer.from('<?xml version="1.0"?>\0<svg/>')],
+    ['a closing tag and a NUL', Buffer.from('</p>\0')],
+  ])('refuses markup with %s under an unknown image label', async (_kind, body) => {
+    allowOnly(['*/*']);
+    await refuse(body, 'image/x-emf');
+  });
+
+  it('stores real MP3 bytes declared as an image as audio/mpeg', async () => {
+    const mp3 = readFileSync(new URL('./fixtures/silence.mp3', import.meta.url));
+    for (const [i, mime] of ['image/png', 'image/x-emf'].entries()) {
+      allowOnly(['*/*']);
+      const file = await upload(mp3, `sound${i}.bin`, mime);
+      expect(file.mime_type).toBe('audio/mpeg');
+      expect(await provider.download(file.storage_path)).toEqual(mp3);
+    }
   });
 
   const executables: [string, Buffer, string][] = [
