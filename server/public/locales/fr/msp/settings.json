@@ -2971,6 +2971,7 @@
         "check_out": "lien vers le prêt ou la garde de l’actif",
         "asset_holder": "qui les détient",
         "inbound_defaults": "valeurs par défaut des tickets entrants",
+        "contact_group_sharing": "le choix de ne pas partager les nouveaux tickets avec le groupe de contacts par défaut du client (ces tableaux arrivent avec le partage activé)",
         "calendar": "calendrier où ils se trouvent",
         "document_template": "modèle de document dont ils sont issus",
         "service_request": "condition de demande de service",

@@ -2971,6 +2971,7 @@
         "check_out": "collegamento al prestito o alla custodia dell’asset",
         "asset_holder": "chi li ha in uso",
         "inbound_defaults": "valori predefiniti dei ticket in entrata",
+        "contact_group_sharing": "la scelta di non condividere i nuovi ticket con il gruppo di contatti predefinito del cliente (queste bacheche arrivano con la condivisione attiva)",
         "calendar": "calendario in cui si trovano",
         "document_template": "modello di documento da cui sono stati creati",
         "service_request": "condizione della richiesta di servizio",

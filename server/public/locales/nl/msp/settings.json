@@ -2971,6 +2971,7 @@
         "check_out": "koppeling met de uitgifte of bewaring van het asset",
         "asset_holder": "wie ze heeft",
         "inbound_defaults": "standaardwaarden voor inkomende tickets",
+        "contact_group_sharing": "de keuze om nieuwe tickets niet te delen met de standaardcontactgroep van de klant (deze borden komen aan met delen ingeschakeld)",
         "calendar": "agenda waarin ze staan",
         "document_template": "documentsjabloon waarmee ze zijn gemaakt",
         "service_request": "serviceaanvraagvoorwaarde",

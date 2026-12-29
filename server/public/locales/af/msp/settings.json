@@ -2971,6 +2971,7 @@
         "check_out": "skakel na die uitleen of bewaring van die bate",
         "asset_holder": "wie dit het",
         "inbound_defaults": "verstekwaardes vir inkomende kaartjies",
+        "contact_group_sharing": "die keuse om nuwe ondersteuningskaartjies nie met die kliënt se verstekkontakgroep te deel nie (hierdie borde kom aan met deling aangeskakel)",
         "calendar": "kalender waarop dit is",
         "document_template": "dokumentsjabloon waarmee dit gemaak is",
         "service_request": "diensversoekvoorwaarde",

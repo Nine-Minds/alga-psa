@@ -2971,6 +2971,7 @@
         "check_out": "koppling till utlåningen eller förvaringen av tillgången",
         "asset_holder": "vem som har dem",
         "inbound_defaults": "standardvärden för inkommande ärenden",
+        "contact_group_sharing": "valet att inte dela nya ärenden med kundens standardkontaktgrupp (dessa tavlor kommer fram med delning påslagen)",
         "calendar": "kalender de finns i",
         "document_template": "dokumentmall de skapades från",
         "service_request": "villkor för tjänstebegäran",

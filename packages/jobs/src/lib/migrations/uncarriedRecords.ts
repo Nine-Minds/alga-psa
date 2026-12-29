@@ -215,6 +215,7 @@ export const UNCARRIED_DETAIL_LABELS = {
   check_out: 'link to the asset check-out or custody record',
   asset_holder: 'who holds them',
   inbound_defaults: 'inbound ticket defaults',
+  contact_group_sharing: 'the choice not to share new tickets with the client’s default contact group (these boards arrive with sharing on)',
   calendar: 'calendar they are on',
   document_template: 'document template they were made from',
   service_request: 'service request condition',

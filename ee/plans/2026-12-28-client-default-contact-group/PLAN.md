@@ -84,6 +84,12 @@ sorts.
 - `clients.find` with `include_primary_contact` returned the client's oldest active contact. It now
   returns the stored default contact, or null when none is set or it is inactive.
 
+## Workspace export and import
+
+Contact groups stay behind in a workspace export, so no default group travels. The board setting stays
+behind with them: a board that is switched off arrives switched on. The export and the import review
+say so for the boards when at least one is off, before anybody stars a group in the new workspace.
+
 ## Decisions
 
 1. General feature; no mode that only sends the closing email.
