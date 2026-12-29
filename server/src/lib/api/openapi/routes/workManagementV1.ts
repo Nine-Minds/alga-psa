@@ -1270,7 +1270,7 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
       system: zOpenApi.string().min(1).describe('Registry key of the external system.'),
       external_id: zOpenApi.string().min(1).describe('External record identifier.'),
       external_parent_id: zOpenApi.string().optional().describe('Ticket-level external id, for comment-level records.'),
-      realm: zOpenApi.string().optional().describe('Site the record lives on, e.g. the Jira host or owner/repo, compared exactly. Omit to search every site; send it empty to match links stored without a site.'),
+      realm: zOpenApi.string().optional().describe('Site the record lives on, e.g. the Jira host or owner/repo, compared exactly. Omit to search every site; send it empty to match links without a site. A link stored without a realm is on the site its url names.'),
     }),
   );
 

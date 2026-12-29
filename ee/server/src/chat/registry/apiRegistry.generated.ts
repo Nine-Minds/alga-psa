@@ -74689,10 +74689,10 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         "name": "realm",
         "in": "query",
         "required": false,
-        "description": "Site the record lives on, e.g. the Jira host or owner/repo, compared exactly. Omit to search every site; send it empty to match links stored without a site.",
+        "description": "Site the record lives on, e.g. the Jira host or owner/repo, compared exactly. Omit to search every site; send it empty to match links without a site. A link stored without a realm is on the site its url names.",
         "schema": {
           "type": "string",
-          "description": "Site the record lives on, e.g. the Jira host or owner/repo, compared exactly. Omit to search every site; send it empty to match links stored without a site."
+          "description": "Site the record lives on, e.g. the Jira host or owner/repo, compared exactly. Omit to search every site; send it empty to match links without a site. A link stored without a realm is on the site its url names."
         }
       },
       {
