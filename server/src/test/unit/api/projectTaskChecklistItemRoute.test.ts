@@ -72,31 +72,31 @@ describe('checklist item schemas', () => {
 
 describe('PUT /api/v1/projects/tasks/{taskId}/checklist/{itemId}', () => {
   it('ticks the item done through the service', async () => {
-    const updateChecklistItem = vi.fn().mockResolvedValue({ checklist_item_id: itemId, task_id: taskId, item_name: 'Label the rack', completed: true });
-    const controller = new ChecklistController({ updateChecklistItem });
+    const updateChecklistItemWithDecisions = vi.fn().mockResolvedValue({ record: { checklist_item_id: itemId, task_id: taskId, item_name: 'Label the rack', completed: true }, decisions: [] });
+    const controller = new ChecklistController({ updateChecklistItemWithDecisions });
 
     const response = await controller.updateChecklistItem()(request('PUT', { completed: true, mystery: 1 }));
 
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ data: { checklist_item_id: itemId, task_id: taskId, item_name: 'Label the rack', completed: true } });
-    expect(updateChecklistItem).toHaveBeenCalledWith(taskId, itemId, { completed: true }, expect.objectContaining({ tenant: 'test-tenant' }));
+    expect(updateChecklistItemWithDecisions).toHaveBeenCalledWith(taskId, itemId, { completed: true }, expect.objectContaining({ tenant: 'test-tenant' }), ['completed']);
   });
 
   it('rejects a malformed item id before touching the service', async () => {
-    const updateChecklistItem = vi.fn();
-    const controller = new ChecklistController({ updateChecklistItem });
+    const updateChecklistItemWithDecisions = vi.fn();
+    const controller = new ChecklistController({ updateChecklistItemWithDecisions });
 
     const response = await controller.updateChecklistItem()(request('PUT', { completed: true }, { taskId, itemId: 'nope' }));
 
     expect(response.status).toBe(400);
-    expect(updateChecklistItem).not.toHaveBeenCalled();
+    expect(updateChecklistItemWithDecisions).not.toHaveBeenCalled();
   });
 
   it.each(['task_checklist_items.item_name', 'values.tasks.checklist_items.item_name'])(
     'redacts the mutation response under %s', async redaction => {
       policy.redactedFields = [redaction];
-      const updateChecklistItem = vi.fn().mockResolvedValue({ checklist_item_id: itemId, task_id: taskId, item_name: 'Private label', completed: true });
-      const response = await new ChecklistController({ updateChecklistItem }).updateChecklistItem()(request('PUT', { completed: true }));
+      const updateChecklistItemWithDecisions = vi.fn().mockResolvedValue({ record: { checklist_item_id: itemId, task_id: taskId, item_name: 'Private label', completed: true }, decisions: [] });
+      const response = await new ChecklistController({ updateChecklistItemWithDecisions }).updateChecklistItem()(request('PUT', { completed: true }));
       expect(response.status).toBe(200);
       expect((await response.json()).data).toEqual({ checklist_item_id: itemId, task_id: taskId, completed: true });
     },
@@ -104,16 +104,16 @@ describe('PUT /api/v1/projects/tasks/{taskId}/checklist/{itemId}', () => {
 
   it('suppresses the returned item when its identifier is hidden', async () => {
     policy.redactedFields = ['task_checklist_items.checklist_item_id'];
-    const updateChecklistItem = vi.fn().mockResolvedValue({ checklist_item_id: itemId, task_id: taskId, item_name: 'Private label', completed: true });
-    const response = await new ChecklistController({ updateChecklistItem }).updateChecklistItem()(request('PUT', { completed: true }));
+    const updateChecklistItemWithDecisions = vi.fn().mockResolvedValue({ record: { checklist_item_id: itemId, task_id: taskId, item_name: 'Private label', completed: true }, decisions: [] });
+    const response = await new ChecklistController({ updateChecklistItemWithDecisions }).updateChecklistItem()(request('PUT', { completed: true }));
     expect(response.status).toBe(200);
     expect((await response.json()).data).toBeNull();
   });
 
   it('answers 404 when the item is not on the task', async () => {
     const { NotFoundError } = await import('../../../lib/api/middleware/apiMiddleware');
-    const updateChecklistItem = vi.fn().mockRejectedValue(new NotFoundError('Checklist item not found'));
-    const controller = new ChecklistController({ updateChecklistItem });
+    const updateChecklistItemWithDecisions = vi.fn().mockRejectedValue(new NotFoundError('Checklist item not found'));
+    const controller = new ChecklistController({ updateChecklistItemWithDecisions });
 
     const response = await controller.updateChecklistItem()(request('PUT', { completed: true }));
 

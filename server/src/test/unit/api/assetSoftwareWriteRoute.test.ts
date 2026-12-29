@@ -47,6 +47,10 @@ vi.mock('@/lib/db/db', () => ({ getConnection: vi.fn(async () => () => {
   const query = { where: () => query, select: async () => [] };
   return query;
 }) }));
+vi.mock('@/lib/productAccess', () => ({
+  getTenantProduct: vi.fn(async () => 'psa'),
+  ProductAccessError: class ProductAccessError extends Error {},
+}));
 vi.mock('@/lib/auth/rbac', () => ({ hasPermission: vi.fn(async () => true) }));
 vi.mock('@/lib/api/services/AssetService', () => ({
   AssetService: class {

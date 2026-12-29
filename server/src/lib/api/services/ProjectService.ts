@@ -1,4 +1,5 @@
 import { associateCopiedTaskDescriptionImages, TaskDescriptionImageError } from '@shared/lib/taskDescriptionUploadSession';
+import { z } from 'zod';
 import { resolveMeetingDocumentBrowserActor } from '@alga-psa/auth/lib/meetingDocumentActor';
 import { hasApiContextPermission } from '../middleware/apiContextPermission';
 /**
@@ -1714,7 +1715,8 @@ export class ProjectService extends BaseService<IProject> {
    * Bulk update projects - custom implementation
    */
   async bulkUpdateProjects(projectIds: string[], updates: UpdateProjectData, context: ServiceContext): Promise<ProjectMutationResult[]> {
-    const patch = updateProjectSchema.parse(updates);
+    // Same status forms as update(): any tenant status name, not only the request schema's enum.
+    const patch = updateProjectSchema.extend({ status: z.string().min(1).optional() }).parse(updates);
     const knex = await this.getDbForContext(context);
     
     return withTransaction(knex, async (trx) => {

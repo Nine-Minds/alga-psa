@@ -8,6 +8,7 @@ import {
   seedProjectTask,
   seedTaskTag,
   seedTaskTimeEntry,
+  grantPermissions,
   type ProjectTaskEventWorld,
   type RecordedTaskEvent,
 } from '../../../../shared/lib/projects/__tests__/projectTaskEventWorld';
@@ -43,6 +44,12 @@ describe('project task events from the REST service', () => {
   beforeAll(async () => {
     db = await createTestDbConnection();
     world = await createProjectTaskEventWorld(db);
+    // The service makes the record-level project decision itself, so its caller needs the grants a REST caller has.
+    await grantPermissions(db, world.tenant, world.alice, [
+      { resource: 'project', action: 'read' },
+      { resource: 'project', action: 'update' },
+      { resource: 'project', action: 'delete' },
+    ]);
     context = { tenant: world.tenant, userId: world.alice, user: world.user };
     service = new ProjectService();
     vi.spyOn(service as any, 'getDbForContext').mockResolvedValue(db);
@@ -167,6 +174,10 @@ describe('project task events from the REST service', () => {
 
   it('announces every task of a deleted project before the project itself', async () => {
     const doomed = await createProjectTaskEventWorld(db);
+    await grantPermissions(db, doomed.tenant, doomed.alice, [
+      { resource: 'project', action: 'read' },
+      { resource: 'project', action: 'delete' },
+    ]);
     const tasks = [await seedProjectTask(db, doomed), await seedProjectTask(db, doomed, { phase_id: doomed.phaseB })];
     await seedTaskTag(db, doomed, tasks[0], 'red');
     await service.delete(doomed.projectId, { tenant: doomed.tenant, userId: doomed.alice, user: doomed.user } as any);
