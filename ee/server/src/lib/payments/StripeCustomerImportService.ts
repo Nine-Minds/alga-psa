@@ -5,18 +5,23 @@ import { v4 as uuidv4 } from 'uuid';
 import { getConnection, tenantDb } from '@alga-psa/db';
 import logger from '@alga-psa/core/logger';
 import { resolveInvoiceBillingRecipient } from '@alga-psa/billing/services/invoiceBillingRecipientService';
+import { createClientBillingProfileRecord } from '@alga-psa/shared/billingClients/billingProfiles';
+import { createClientWithDefaults } from '@alga-psa/shared/models/clientCreation';
 import { createStripePaymentProvider } from './StripePaymentProvider';
 import {
   classifyImport,
   importMetadata,
-  proposeCustomerMatches,
+  matchCustomers,
+  rowFingerprint,
   type AlgaState,
   type ImportInputRow,
-  type ImportPlan,
   type MatchCandidate,
+  type MatchOutcome,
   type RowPlan,
+  type RowTarget,
   type StripeCustomerSnapshot,
 } from './stripeImportClassifier';
+import { redactAlgaState, redactCustomer } from './stripeImportRedaction';
 
 /** The slice of the Stripe provider the import needs; injectable for tests. */
 export interface StripeImportGateway {
@@ -44,25 +49,79 @@ export async function mapWithConcurrency<T, R>(items: T[], limit: number, fn: (i
   return out;
 }
 
-export type ImportRowStatus = 'imported' | 'unchanged' | 'skipped' | 'conflict' | 'failed';
+export type ImportRowStatus = 'imported' | 'unchanged' | 'changed' | 'skipped' | 'failed';
 export type ImportEnrollmentStatus = 'enrolled' | 'not-requested' | 'not-eligible' | 'already-enrolled' | 'failed';
+
+/** One row as the reviewer saw it. `digest` is `rowFingerprint` of the plan on their screen. */
+export interface ReviewedImportRow {
+  rowId: string;
+  customerId: string;
+  target: RowTarget;
+  digest: string;
+  /** The reviewer confirmed the client authorized recurring payments. */
+  attested?: boolean;
+}
 
 export interface ImportRowResult {
   rowId: string;
+  customerId: string;
   status: ImportRowStatus;
   reason?: string;
   methodsImported: number;
   enrollment: ImportEnrollmentStatus;
+  customerName: string | null;
+  clientName: string | null;
+  profileName: string | null;
+  /** Where the row points now, including records created for it, even if it then failed. */
+  clientId?: string;
+  billingProfileId?: string;
+  createdClient?: { clientId: string; name: string };
+  createdProfile?: { billingProfileId: string; name: string };
   bankMethodsRequireUsd?: boolean;
   error?: string;
+}
+
+export interface StripeCustomerRead {
+  customerId: string;
+  /** Null when Stripe has no such customer, or the read failed (see `error`). */
+  snapshot: StripeCustomerSnapshot | null;
+  error?: string;
+}
+
+export interface StripeImportReview {
+  /** Listed customers, without payment methods. */
+  customers: StripeCustomerSnapshot[];
+  matches: Record<string, MatchOutcome>;
+  truncated: boolean;
+  alga: AlgaState;
 }
 
 /** Enrolls via the existing setClientAutopay path; supplied by the (authenticated) server action. */
 export type EnrollCallback = (row: RowPlan, paymentMethodId: string) => Promise<void>;
 
-/** Stable digest of a plan, so execute can prove it is applying what the operator previewed. */
-export function computePlanDigest(plan: ImportPlan): string {
-  return createHash('sha256').update(JSON.stringify(plan.rows)).digest('hex');
+export interface ImportExecuteOptions {
+  permissions: AlgaState['permissions'];
+  actorUserId?: string;
+  enroll?: EnrollCallback;
+  /** Called after the client is committed, as `createClientWithDefaults` leaves events to its caller. */
+  onClientCreated?: (client: { clientId: string; clientName: string; createdAt: string }) => Promise<void>;
+}
+
+const CUSTOMER_ID = /^cus_[A-Za-z0-9]+$/;
+const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
+
+/** Client property holding `{ [customerId]: billingProfileId }` for records an import made and has not yet linked. */
+const PENDING_IMPORT_KEY = 'stripe_import';
+
+function parseProperties(value: unknown): Record<string, any> {
+  if (typeof value === 'string') {
+    try { return parseProperties(JSON.parse(value)); } catch { return {}; }
+  }
+  return value && typeof value === 'object' && !Array.isArray(value) ? { ...(value as Record<string, any>) } : {};
+}
+
+class ImportAbort extends Error {
+  constructor(readonly reason: string) { super(reason); }
 }
 
 /** Throws unless every expected key/value is present in what Stripe says it stored. */
@@ -98,24 +157,32 @@ export class StripeCustomerImportService {
     return tenantDb(knex, this.tenantId).table(name);
   }
 
-  async loadAlgaState(): Promise<AlgaState> {
-    const [profiles, mappings, methods, enrollments] = await Promise.all([
-      this.table('client_billing_profiles as p')
-        .join('clients as c', function () { this.on('c.tenant', '=', 'p.tenant').andOn('c.client_id', '=', 'p.client_id'); })
-        .select('p.client_id', 'p.billing_profile_id', 'p.name as profile_name', 'p.is_active', 'c.client_name', 'c.default_currency_code'),
+  async loadAlgaState(permissions: AlgaState['permissions'] = { createClient: false, createProfile: false }): Promise<AlgaState> {
+    const [clients, profiles, mappings, methods, enrollments, billingSettings] = await Promise.all([
+      this.table('clients').select('client_id', 'client_name', 'is_inactive', 'default_currency_code', 'properties'),
+      this.table('client_billing_profiles').select('client_id', 'billing_profile_id', 'name', 'is_active', 'is_default'),
       this.table('client_payment_customers').where({ provider_type: 'stripe' }).select('client_id', 'billing_profile_id', 'external_customer_id'),
       this.table('payment_methods').where({ provider_type: 'stripe' })
         .select('payment_method_id', 'external_payment_method_id', 'client_id', 'billing_profile_id', 'is_default', 'is_deleted', 'status', 'type', 'stripe_mandate_id'),
       this.table('billing_profile_autopay').where({ is_enabled: true }).select('billing_profile_id'),
+      this.table('default_billing_settings').select('default_currency_code').first(),
     ]);
+    // Same currency chain as SavedPaymentMethodService.startSetup, minus columns billing profiles do not have.
+    const clientStates = clients.map((c: any) => ({
+      clientId: c.client_id, clientName: c.client_name, isInactive: !!c.is_inactive,
+      currency: String(c.default_currency_code ?? process.env.DEFAULT_CURRENCY ?? '').toLowerCase() || null,
+    }));
+    const byId = new Map(clientStates.map((c) => [c.clientId, c]));
     return {
       tenantId: this.tenantId,
-      // Same currency chain as SavedPaymentMethodService.startSetup, minus columns billing profiles do not have.
-      profiles: profiles.map((p: any) => ({
-        clientId: p.client_id, billingProfileId: p.billing_profile_id, clientName: p.client_name, profileName: p.profile_name,
-        isActive: p.is_active !== false,
-        currency: String(p.default_currency_code ?? process.env.DEFAULT_CURRENCY ?? '').toLowerCase() || null,
-      })),
+      clients: clientStates,
+      profiles: profiles.flatMap((p: any) => {
+        const client = byId.get(p.client_id);
+        return client ? [{
+          clientId: p.client_id, billingProfileId: p.billing_profile_id, clientName: client.clientName, profileName: p.name,
+          isActive: p.is_active !== false, isDefault: !!p.is_default, currency: client.currency,
+        }] : [];
+      }),
       mappings: mappings.map((m: any) => ({ clientId: m.client_id, billingProfileId: m.billing_profile_id, customerId: m.external_customer_id })),
       paymentMethods: methods.filter((m: any) => m.external_payment_method_id).map((m: any) => ({
         paymentMethodId: m.payment_method_id, externalPaymentMethodId: m.external_payment_method_id, clientId: m.client_id,
@@ -124,87 +191,204 @@ export class StripeCustomerImportService {
       enrolledProfileIds: enrollments.map((e: any) => e.billing_profile_id),
       supportedCurrencies: this.gateway.capabilities().supportedCurrencies.map((code) => code.toUpperCase()),
       now: this.now(),
+      // The currency `createClientWithDefaults` assigns.
+      newClientCurrency: String((billingSettings as any)?.default_currency_code || 'USD').toLowerCase(),
+      pendingImports: clients.flatMap((c: any) => Object.entries(parseProperties(c.properties)[PENDING_IMPORT_KEY] ?? {})
+        .map(([customerId, billingProfileId]) => ({ customerId, clientId: c.client_id, billingProfileId: String(billingProfileId) }))),
+      permissions,
     };
   }
 
-  /** Phase 1: fetch state and classify. Writes nothing. The preview is exactly this return value. */
-  async preview(rows: ImportInputRow[]): Promise<ImportPlan> {
-    const alga = await this.loadAlgaState();
-    const ids = [...new Set(rows.map((row) => row.customerId).filter((id) => /^cus_[A-Za-z0-9]+$/.test(id)))];
-    const snapshots = await mapWithConcurrency(ids, SNAPSHOT_CONCURRENCY, (id) => this.gateway.getCustomerImportSnapshot(id));
-    return classifyImport({ rows, customers: snapshots.filter((s): s is StripeCustomerSnapshot => !!s), alga });
+  /** Lists and matches every customer. Writes nothing and reads no payment methods. */
+  async review(permissions: AlgaState['permissions']): Promise<StripeImportReview> {
+    const [alga, listing] = await Promise.all([this.loadAlgaState(permissions), this.gateway.listCustomersForImport()]);
+    const active = alga.profiles.filter((p) => p.isActive);
+    const activeCounts = new Map<string, number>();
+    for (const p of active) activeCounts.set(p.clientId, (activeCounts.get(p.clientId) ?? 0) + 1);
+    const withProfiles = new Set(alga.profiles.map((p) => p.clientId));
+    const inactive = new Set(alga.clients.filter((c) => c.isInactive).map((c) => c.clientId));
+    const mapped = new Set(alga.mappings.map((m) => m.billingProfileId));
+    const targets = [
+      ...active,
+      ...alga.clients.filter((c) => !withProfiles.has(c.clientId))
+        .map((c) => ({ clientId: c.clientId, billingProfileId: '', clientName: c.clientName, profileName: c.clientName })),
+    ];
+    const candidates = await mapWithConcurrency(targets, SNAPSHOT_CONCURRENCY, async (target): Promise<MatchCandidate> => {
+      const recipient = await resolveInvoiceBillingRecipient({ knexOrTrx: this.knex, tenantId: this.tenantId, clientId: target.clientId, billingProfileId: target.billingProfileId || null });
+      return { clientId: target.clientId, billingProfileId: target.billingProfileId, clientName: target.clientName, profileName: target.profileName,
+        email: recipient.recipientEmail || null, mapped: mapped.has(target.billingProfileId), clientInactive: inactive.has(target.clientId),
+        clientActiveProfileCount: activeCounts.get(target.clientId) ?? 1 };
+    });
+    const matches = matchCustomers({ tenantId: this.tenantId, customers: listing.customers, candidates, mappings: alga.mappings, pendingImports: alga.pendingImports });
+    return { customers: listing.customers, matches, truncated: listing.truncated, alga };
   }
 
-  /** Assisted matching: proposals only. Nothing is written; the operator reviews, then it goes through preview(). */
-  async proposeMatches() {
-    const [alga, listing] = await Promise.all([this.loadAlgaState(), this.gateway.listCustomersForImport()]);
-    const activeCounts = new Map<string, number>();
-    for (const p of alga.profiles) if (p.isActive) activeCounts.set(p.clientId, (activeCounts.get(p.clientId) ?? 0) + 1);
-    const mapped = new Set(alga.mappings.map((m) => m.billingProfileId));
-    const candidates: MatchCandidate[] = [];
-    for (const profile of alga.profiles.filter((p) => p.isActive)) {
-      const recipient = await resolveInvoiceBillingRecipient({ knexOrTrx: this.knex, tenantId: this.tenantId, clientId: profile.clientId, billingProfileId: profile.billingProfileId });
-      candidates.push({ clientId: profile.clientId, billingProfileId: profile.billingProfileId, clientName: profile.clientName, profileName: profile.profileName,
-        email: recipient.recipientEmail || null, mapped: mapped.has(profile.billingProfileId), clientActiveProfileCount: activeCounts.get(profile.clientId) ?? 1 });
-    }
-    const result = proposeCustomerMatches({ customers: listing.customers, candidates, excludedCustomerIds: alga.mappings.map((m) => m.customerId) });
-    const labels: Record<string, { clientName: string; profileName: string }> = {};
-    for (const p of alga.profiles) labels[p.billingProfileId] = { clientName: p.clientName, profileName: p.profileName };
-    return { ...result, truncated: listing.truncated, labels };
+  /** Full reads of the given customers. One failure never fails the others. */
+  async readCustomers(customerIds: string[]): Promise<StripeCustomerRead[]> {
+    const ids = [...new Set(customerIds)];
+    return mapWithConcurrency(ids, SNAPSHOT_CONCURRENCY, async (customerId): Promise<StripeCustomerRead> => {
+      if (!CUSTOMER_ID.test(customerId)) return { customerId, snapshot: null };
+      try {
+        return { customerId, snapshot: await this.gateway.getCustomerImportSnapshot(customerId) };
+      } catch (error) {
+        logger.warn('[StripeCustomerImport] Customer read failed', { tenantId: this.tenantId, customerId, error });
+        return { customerId, snapshot: null, error: errorText(error) };
+      }
+    });
   }
 
   /**
-   * Phase 2: apply exactly `plan`. Rows are independent; one failure never aborts the rest.
-   * Enrollment happens only for rows in `attestedRowIds` whose plan says `enrollable`.
+   * Rechecks each reviewed row against current AlgaPSA and Stripe state and applies the
+   * ones that are still what the reviewer saw. Rows are independent; one failure never
+   * aborts the rest. Enrollment happens only for attested rows that are `enrollable`.
    */
-  async execute(plan: ImportPlan, options: { attestedRowIds?: string[]; enroll?: EnrollCallback } = {}): Promise<ImportRowResult[]> {
-    const attested = new Set(options.attestedRowIds ?? []);
+  async execute(rows: ReviewedImportRow[], options: ImportExecuteOptions): Promise<ImportRowResult[]> {
+    const alga = await this.loadAlgaState(options.permissions);
+    const reads = new Map((await this.readCustomers(rows.map((row) => row.customerId))).map((read) => [read.customerId, read]));
+    const inputs: ImportInputRow[] = rows.map((row) => ({
+      rowId: row.rowId, customerId: row.customerId, target: row.target, pending: !!reads.get(row.customerId)?.error,
+    }));
+    const customers = [...reads.values()].flatMap((read) => (read.snapshot ? [read.snapshot] : []));
+    const plan = classifyImport({ rows: inputs, customers, alga }).rows;
+    // The same rules over the same redacted inputs the browser had.
+    const seen = classifyImport({ rows: inputs, customers: customers.map(redactCustomer), alga: redactAlgaState(alga) }).rows;
+
     const results: ImportRowResult[] = [];
     const attemptId = uuidv4();
-    for (const row of plan.rows) {
-      const result: ImportRowResult = { rowId: row.rowId, status: 'unchanged', methodsImported: 0, enrollment: 'not-requested' };
+    /** New clients made in this run, by the placeholder id their rows share. */
+    const createdClients = new Map<string, { clientId: string; name: string }>();
+    for (const [index, reviewed] of rows.entries()) {
+      let row = plan[index];
+      const result: ImportRowResult = {
+        rowId: reviewed.rowId, customerId: reviewed.customerId, status: 'unchanged', methodsImported: 0, enrollment: 'not-requested',
+        customerName: row.customerName ?? row.customerEmail, clientName: row.clientName, profileName: row.profileName,
+      };
       results.push(result);
       try {
-        if (row.action === 'skip' || row.action === 'conflict') {
-          result.status = row.action === 'skip' ? 'skipped' : 'conflict';
-          result.reason = row.reason;
-          if (attested.has(row.rowId)) result.enrollment = 'not-eligible';
+        const read = reads.get(reviewed.customerId);
+        if (read?.error) throw new Error(read.error);
+        const refused = seen[index].reason?.startsWith('permission-');
+        const stale = !refused && rowFingerprint(seen[index]) !== reviewed.digest;
+        if (stale || row.action === 'blocked' || row.action === 'needs-choice' || row.action === 'not-importing') {
+          result.status = stale ? 'changed' : 'skipped';
+          result.reason = seen[index].reason;
+          if (reviewed.attested) result.enrollment = 'not-eligible';
           continue;
         }
-        const bankMethods = row.methods.filter(method => method.bank && (method.action === 'import' || method.action === 'already-imported'));
+        const bankMethods = row.methods.filter((method) => method.bank && (method.action === 'import' || method.action === 'already-imported'));
         if (bankMethods.length) {
-          // Also enforce this boundary for server callers that bypass the
-          // preview/execute action's digest comparison.
-          const fresh = await this.preview([row]);
-          if (computePlanDigest(fresh) !== computePlanDigest({ rows: [row] })) {
-            throw new Error('Bank account eligibility changed. Preview the import again.');
+          // A mandate can be revoked while earlier rows are being applied: read this customer once more.
+          const fresh = await this.gateway.getCustomerImportSnapshot(row.customerId);
+          const again = classifyImport({ rows: inputs, customers: [...customers.filter((c) => c.id !== row.customerId), ...(fresh ? [fresh] : [])], alga }).rows[index];
+          if (rowFingerprint(again) !== rowFingerprint(row)) {
+            result.status = 'changed';
+            continue;
           }
-          if (bankMethods.some(method => method.usdRequiredForAutopay)) result.bankMethodsRequireUsd = true;
+          if (bankMethods.some((method) => method.usdRequiredForAutopay)) result.bankMethodsRequireUsd = true;
         }
+        let created = false;
+        if (row.newClient || row.newProfileName !== undefined) {
+          // Committed before the Stripe stamp, which needs the ids; a later failure leaves them for the retry.
+          const made = await this.createRecords(row, alga, createdClients, options, result);
+          row = { ...row, clientId: made.clientId, billingProfileId: made.billingProfileId, clientName: made.clientName, profileName: made.profileName };
+          result.clientName = row.clientName;
+          result.profileName = row.profileName;
+          created = true;
+        }
+        result.clientId = row.clientId;
+        result.billingProfileId = row.billingProfileId;
         if (row.action === 'adopt') {
-          result.methodsImported = await this.applyRow(row, attemptId);
+          const marked = created || alga.pendingImports.some((item) => item.customerId === row.customerId);
+          result.methodsImported = await this.applyRow(row, attemptId, marked);
           result.status = 'imported';
         }
-        if (attested.has(row.rowId)) {
+        if (reviewed.attested) {
           // An enrollment failure must not mask a successful import.
           try {
             result.enrollment = await this.enrollRow(row, options.enroll);
           } catch (error) {
             logger.error('[StripeCustomerImport] Enrollment failed', { tenantId: this.tenantId, rowId: row.rowId, error });
             result.enrollment = 'failed';
-            result.error = error instanceof Error ? error.message : String(error);
+            result.error = errorText(error);
           }
         }
       } catch (error) {
-        logger.error('[StripeCustomerImport] Row failed', { tenantId: this.tenantId, rowId: row.rowId, error });
+        logger.error('[StripeCustomerImport] Row failed', { tenantId: this.tenantId, rowId: reviewed.rowId, error });
         result.status = 'failed';
-        result.error = error instanceof Error ? error.message : String(error);
+        if (error instanceof ImportAbort) result.reason = error.reason;
+        else result.error = errorText(error);
       }
     }
     return results;
   }
 
-  private async applyRow(row: RowPlan, attemptId: string): Promise<number> {
+  /** Creates what the row asks for, in one transaction, and records which customer it was for. */
+  private async createRecords(
+    row: RowPlan,
+    alga: AlgaState,
+    createdClients: Map<string, { clientId: string; name: string }>,
+    options: ImportExecuteOptions,
+    result: ImportRowResult,
+  ) {
+    const shared = row.newClient ? createdClients.get(row.clientId) : undefined;
+    const needsClient = !!row.newClient && !shared;
+    const needsProfile = row.newProfileName !== undefined;
+    if ((needsClient && !options.permissions.createClient) || (needsProfile && !options.permissions.createProfile)) {
+      throw new ImportAbort(needsClient && !options.permissions.createClient ? 'permission-create-client' : 'permission-create-profile');
+    }
+
+    const made = await this.knex.transaction(async (trx) => {
+      let clientId = shared?.clientId ?? row.clientId;
+      let clientName = shared?.name ?? row.clientName ?? '';
+      let createdAt: string | undefined;
+      if (needsClient) {
+        const { name, billingEmail } = row.newClient!;
+        const taken = await this.table('clients', trx).whereRaw('lower(client_name) = ?', [name.toLowerCase()]).first('client_id');
+        if (taken) throw new ImportAbort('client-name-taken');
+        const client = await createClientWithDefaults(trx, this.tenantId, {
+          client_name: name, client_type: 'company', billing_email: billingEmail || null, is_inactive: false,
+        } as any, { defaultCurrencyCode: alga.newClientCurrency.toUpperCase() });
+        clientId = client.client_id;
+        clientName = client.client_name;
+        createdAt = client.created_at ? new Date(client.created_at).toISOString() : new Date().toISOString();
+      }
+      // Serializes profile creation for this client, so the name check below holds.
+      const client = await this.table('clients', trx).where({ client_id: clientId }).forUpdate().first('client_id', 'properties');
+      if (!client) throw new ImportAbort('client-not-found');
+
+      let billingProfileId: string;
+      let profileName: string;
+      if (needsProfile) {
+        const taken = await this.table('client_billing_profiles', trx).where({ client_id: clientId })
+          .whereRaw('lower(name) = ?', [row.newProfileName!.toLowerCase()]).first('billing_profile_id');
+        if (taken) throw new ImportAbort('profile-name-taken');
+        const profile = await createClientBillingProfileRecord(trx, this.tenantId, { clientId, name: row.newProfileName!, userId: options.actorUserId });
+        billingProfileId = profile.billing_profile_id;
+        profileName = profile.name;
+      } else {
+        const profile = await this.table('client_billing_profiles', trx).where({ client_id: clientId, is_default: true }).first('billing_profile_id', 'name');
+        billingProfileId = profile.billing_profile_id;
+        profileName = profile.name;
+      }
+
+      // Neither name nor email has to survive an edit for the next review to find this again.
+      const properties = parseProperties(client.properties);
+      properties[PENDING_IMPORT_KEY] = { ...properties[PENDING_IMPORT_KEY], [row.customerId]: billingProfileId };
+      await this.table('clients', trx).where({ client_id: clientId }).update({ properties: JSON.stringify(properties) });
+      return { clientId, clientName, billingProfileId, profileName, createdAt };
+    });
+
+    if (needsClient) {
+      result.createdClient = { clientId: made.clientId, name: made.clientName };
+      createdClients.set(row.clientId, { clientId: made.clientId, name: made.clientName });
+      await options.onClientCreated?.({ clientId: made.clientId, clientName: made.clientName, createdAt: made.createdAt! })
+        .catch((error) => logger.warn('[StripeCustomerImport] CLIENT_CREATED publish failed', { tenantId: this.tenantId, clientId: made.clientId, error }));
+    }
+    if (needsProfile) result.createdProfile = { billingProfileId: made.billingProfileId, name: made.profileName };
+    return made;
+  }
+
+  private async applyRow(row: RowPlan, attemptId: string, clearPending = false): Promise<number> {
     const stamp = importMetadata(this.tenantId, row.clientId, row.billingProfileId);
 
     // Adoption order is mandatory (1): stamp the Stripe customer BEFORE any local mapping exists.
@@ -230,13 +414,13 @@ export class StripeCustomerImportService {
         const client = await this.table('clients', trx).where({ client_id: row.clientId }).first('default_currency_code');
         const actualCurrency = profile?.currency_code ?? client?.default_currency_code ?? process.env.DEFAULT_CURRENCY;
         if (!profile?.is_active || String(actualCurrency ?? '').toLowerCase() !== row.currency?.toLowerCase()) {
-          throw new Error('The billing profile changed. Preview the import again.');
+          throw new Error('The billing profile changed. Review the import again.');
         }
         const mapping = await this.table('client_payment_customers', trx)
           .where({ billing_profile_id: row.billingProfileId, provider_type: 'stripe' }).first('external_customer_id');
         const otherMapping = await this.table('client_payment_customers', trx).where({ external_customer_id: row.customerId, provider_type: 'stripe' })
           .whereNot('billing_profile_id', row.billingProfileId).first('billing_profile_id');
-        if (otherMapping || (mapping && mapping.external_customer_id !== row.customerId)) throw new Error('Stripe customer ownership changed. Preview the import again.');
+        if (otherMapping || (mapping && mapping.external_customer_id !== row.customerId)) throw new Error('Stripe customer ownership changed. Review the import again.');
       }
       if (row.needsMapping) {
         await this.table('client_payment_customers', trx).insert({
@@ -266,7 +450,7 @@ export class StripeCustomerImportService {
             const existing = await this.table('payment_methods', trx).where({ provider_type: 'stripe', external_payment_method_id: card.externalPaymentMethodId }).first();
             if (!existing || existing.client_id !== row.clientId || existing.billing_profile_id !== row.billingProfileId
               || existing.external_customer_id !== row.customerId || existing.is_deleted || existing.status !== 'active'
-              || existing.stripe_mandate_id !== fields.stripe_mandate_id) throw new Error('The bank method changed. Preview the import again.');
+              || existing.stripe_mandate_id !== fields.stripe_mandate_id) throw new Error('The bank method changed. Review the import again.');
           }
           imported += inserted.rowCount;
           continue;
@@ -287,6 +471,16 @@ export class StripeCustomerImportService {
             card.externalPaymentMethodId, row.customerId, card.brand, card.fingerprint, ts, ts],
         );
         imported += 1;
+      }
+      if (clearPending) {
+        // The mapping is now the record of where this customer belongs.
+        const client = await this.table('clients', trx).where({ client_id: row.clientId }).forUpdate().first('properties');
+        const properties = parseProperties(client?.properties);
+        const pending = { ...properties[PENDING_IMPORT_KEY] };
+        delete pending[row.customerId];
+        if (Object.keys(pending).length) properties[PENDING_IMPORT_KEY] = pending;
+        else delete properties[PENDING_IMPORT_KEY];
+        await this.table('clients', trx).where({ client_id: row.clientId }).update({ properties: JSON.stringify(properties) });
       }
       // Second pass: exactly one default per profile. Only set when the profile still has none.
       const defaultMethod = row.methods.find((method) => method.setAsDefault);

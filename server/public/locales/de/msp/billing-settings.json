@@ -1531,7 +1531,6 @@
       "title": "Bestehende Stripe-Kunden importieren",
       "methodDescription": "Stripe-Kunden und gespeicherte Zahlungsmethoden aus einem anderen System übernehmen. Bestätigen Sie die Auto-Pay-Anmeldung für jeden Kunden, der wiederkehrende Zahlungen autorisiert hat.",
       "open": "Import starten",
-      "preview": "Vorschau",
       "execute": "Importieren",
       "reset": "Neu beginnen",
       "default": "Standard",
@@ -1544,50 +1543,28 @@
       "bankAccount": "US-Bankkonto",
       "bankUsdOnly": "Für die Standardauswahl und Auto-Pay ist die Abrechnung in USD erforderlich.",
       "csv": {
-        "label": "Zeilen (Kunde, Abrechnungsprofil, Stripe-Kunden-ID)",
-        "upload": "CSV hochladen"
-      },
-      "assisted": {
-        "run": "Nach E-Mail, dann nach Name abgleichen",
-        "summary": "{{matched}} vorgeschlagen, {{ambiguous}} mehrdeutig (nicht vorgeschlagen){{truncated}}",
-        "truncated": "; Liste gekürzt",
-        "ambiguousTitle": "Mehrdeutige Treffer (nicht vorgeschlagen)",
-        "addRow": "Als Zeile hinzufügen",
-        "matchedBy": "Abgeglichen nach {{by}}",
-        "by": {
-          "email": "E-Mail",
-          "name": "Name"
-        },
-        "ambiguousReasons": {
-          "multiple-profiles": "Passt zu mehreren Abrechnungsprofilen",
-          "multiple-customers": "Passt zu mehreren Stripe-Kunden"
-        }
+        "label": "Oder Auswahl aus einer Datei ausfüllen (Kunde, Abrechnungsprofil, Stripe-Kunden-ID)",
+        "upload": "CSV hochladen",
+        "fill": "Aus Datei ausfüllen"
       },
       "errors": {
-        "preview": "Vorschau fehlgeschlagen",
         "noRows": "Fügen Sie mindestens eine Zeile hinzu",
-        "match": "Abgleich fehlgeschlagen",
-        "execute": "Import fehlgeschlagen"
+        "execute": "Import fehlgeschlagen",
+        "list": "Stripe-Kunden konnten nicht aufgelistet werden",
+        "read": "Dieser Kunde konnte nicht aus Stripe gelesen werden"
       },
       "table": {
         "customer": "Stripe-Kunde",
-        "plan": "Tarif",
-        "methods": "Zahlungsmethoden",
-        "enroll": "Für Auto-Pay anmelden",
-        "clientProfile": "Kunde / Abrechnungsprofil",
-        "include": "Einbeziehen"
-      },
-      "actions": {
-        "adopt": "Übernehmen",
-        "already-imported": "Bereits importiert",
-        "conflict": "Konflikt",
-        "skip": "Überspringen"
+        "methods": "Gespeicherte Zahlungsmethoden",
+        "enroll": "Auto-Pay",
+        "importTo": "Importieren nach",
+        "status": "Status"
       },
       "methodActions": {
-        "import": "Importieren",
-        "already-imported": "Bereits importiert",
-        "conflict": "Konflikt",
-        "skip": "Überspringen"
+        "import": "wird importiert",
+        "already-imported": "bereits importiert",
+        "conflict": "wird nicht importiert",
+        "skip": "wird nicht importiert"
       },
       "methodReasons": {
         "unsupported-method": "nicht unterstützte Zahlungsmethode",
@@ -1611,7 +1588,18 @@
         "duplicate-profile-in-input": "Dasselbe Abrechnungsprofil erscheint mit mehr als einem Stripe-Kunden",
         "customer-claimed-by-other": "Der Stripe-Kunde ist bereits einem anderen Kunden oder Abrechnungsprofil zugeordnet",
         "customer-metadata-owned-by-other": "Die Metadaten des Stripe-Kunden nennen einen anderen Mandanten, Kunden oder ein anderes Abrechnungsprofil",
-        "profile-mapped-to-other-customer": "Dieses Abrechnungsprofil verwendet bereits einen anderen Stripe-Kunden"
+        "profile-mapped-to-other-customer": "Dieses Abrechnungsprofil verwendet bereits einen anderen Stripe-Kunden",
+        "client-not-found": "Kunde nicht gefunden",
+        "client-inactive": "Der Kunde ist inaktiv. Reaktivieren Sie ihn oder wählen Sie einen anderen",
+        "duplicate-profile-name-in-input": "Derselbe neue Profilname wird in einer anderen Zeile verwendet",
+        "client-name-required": "Geben Sie einen Kundennamen ein",
+        "client-name-taken": "Ein Kunde mit diesem Namen existiert bereits. Verknüpfen Sie ihn oder ändern Sie den Namen",
+        "client-name-inactive": "Ein inaktiver Kunde trägt diesen Namen. Reaktivieren Sie ihn oder ändern Sie den Namen",
+        "profile-name-required": "Geben Sie einen Namen für das Abrechnungsprofil ein",
+        "profile-name-taken": "Dieser Kunde hat bereits ein Abrechnungsprofil mit diesem Namen",
+        "invalid-billing-email": "Die Rechnungs-E-Mail ist keine gültige Adresse",
+        "permission-create-client": "Sie haben keine Berechtigung, Kunden anzulegen",
+        "permission-create-profile": "Sie haben keine Berechtigung, Abrechnungsprofile anzulegen"
       },
       "warnings": {
         "no-payment-methods": "Der Kunde hat keine Zahlungsmethoden",
@@ -1621,16 +1609,72 @@
       "resultStatus": {
         "imported": "Importiert",
         "unchanged": "Nichts zu tun",
-        "skipped": "Übersprungen",
-        "conflict": "Konflikt",
-        "failed": "Fehlgeschlagen"
+        "skipped": "Nicht importiert",
+        "failed": "Fehlgeschlagen",
+        "changed": "Nicht importiert: seit Ihrer Prüfung geändert"
       },
       "enrollment": {
         "enrolled": "für Auto-Pay angemeldet",
         "not-eligible": "nicht für die Anmeldung berechtigt",
         "already-enrolled": "bereits angemeldet",
         "failed": "Anmeldung fehlgeschlagen"
-      }
+      },
+      "listing": "Stripe-Kunden werden aufgelistet…",
+      "retry": "Erneut versuchen",
+      "progress": "{{done}} von {{total}} Kunden werden gelesen",
+      "truncated": "Es werden nur die ersten {{count}} Stripe-Kunden aufgelistet. Fügen Sie die übrigen über eine Datei hinzu.",
+      "fromFile": "Aus Ihrer Datei: {{line}}",
+      "alsoOn": "Auch bei: {{names}}",
+      "createdClient": "Kunde {{name}} angelegt",
+      "createdProfile": "Abrechnungsprofil {{name}} angelegt",
+      "disabled": {
+        "importing": "Wird importiert…",
+        "reading": "Zahlungsmethoden werden noch aus Stripe gelesen.",
+        "nothing": "Es gibt nichts zu importieren.",
+        "needsChoice_one": "Keine Zeile ist bereit. {{count}} Zeile benötigt noch eine Auswahl.",
+        "needsChoice_other": "Keine Zeile ist bereit. {{count}} Zeilen benötigen noch eine Auswahl."
+      },
+      "choice": {
+        "placeholder": "Auswählen…",
+        "link": "Mit einem Kunden verknüpfen",
+        "create": "Kunden anlegen",
+        "skip": "Nicht importieren",
+        "keep": "Verknüpfung beibehalten",
+        "update": "Aus Stripe aktualisieren",
+        "defaultProfile": "(Standard)",
+        "profileTaken": "verwendet einen anderen Stripe-Kunden",
+        "profileChosen": "für {{name}} ausgewählt",
+        "suggested": "Vorschläge:",
+        "chooseProfile": "Abrechnungsprofil auswählen",
+        "newProfile": "Neues Abrechnungsprofil…",
+        "profileName": "Name des Abrechnungsprofils",
+        "clientName": "Kundenname",
+        "billingEmail": "Rechnungs-E-Mail",
+        "sharedEmail": "Rechnungs-E-Mail des gemeinsamen Kunden: {{email}}",
+        "sharedWith": "Ein neuer Kunde, gemeinsam mit {{names}}",
+        "linkExisting": "Mit {{name}} verknüpfen"
+      },
+      "status": {
+        "needsChoice": "Auswahl erforderlich",
+        "ready": "Bereit",
+        "blocked": "Import nicht möglich",
+        "linked": "Bereits verknüpft",
+        "notImporting": "Wird nicht importiert",
+        "reading": "Wird aus Stripe gelesen…",
+        "readFailed": "Import nicht möglich",
+        "all": "Alle"
+      },
+      "candidates": {
+        "multiple-clients": "Passt zu mehreren Kunden",
+        "multiple-profiles": "Passt zu mehreren Abrechnungsprofilen",
+        "multiple-customers": "Mehrere Stripe-Kunden passen zu diesem Abrechnungsprofil",
+        "profile-taken": "Das passende Abrechnungsprofil verwendet bereits einen anderen Stripe-Kunden",
+        "client-inactive": "Der passende Kunde ist inaktiv",
+        "no-profile": "Der passende Kunde hat noch kein Abrechnungsprofil",
+        "none": "Kein passender Kunde"
+      },
+      "readyCount_one": "{{count}} Zeile wird importiert",
+      "readyCount_other": "{{count}} Zeilen werden importiert"
     },
     "messages": {
       "loadConfigFailed": "Zahlungskonfiguration konnte nicht geladen werden",

@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
-  classifyImport, proposeCustomerMatches,
-  type AlgaState, type StripeCustomerSnapshot, type StripePaymentMethodSnapshot,
+  classifyImport, matchCustomers, rowFingerprint,
+  type AlgaState, type ImportInputRow, type MatchCandidate, type RowTarget, type StripeCustomerSnapshot, type StripePaymentMethodSnapshot,
 } from '../../../lib/payments/stripeImportClassifier';
-import { parseImportCsv, resolveImportRows } from '../../../lib/payments/stripeImportRows';
+import { parseImportCsv, resolveImportTarget } from '../../../lib/payments/stripeImportRows';
+import { redactAlgaState, redactCustomer } from '../../../lib/payments/stripeImportRedaction';
 import { offSessionEvidence } from '../../../lib/payments/stripeImportSnapshot';
 import { shouldParkPaymentMethod } from '../../../lib/payments/autopayPolicy';
 
@@ -17,16 +18,24 @@ const pm = (id: string, extra: Partial<StripePaymentMethodSnapshot> = {}): Strip
 const customer = (id: string, extra: Partial<StripeCustomerSnapshot> = {}): StripeCustomerSnapshot => ({
   id, email: 'ap@acme.test', name: 'Acme', currency: null, defaultPaymentMethodId: null, metadata: {}, paymentMethods: [pm('pm_1')], ...extra,
 });
-const alga = (extra: Partial<AlgaState> = {}): AlgaState => ({
-  tenantId: T, now: NOW, supportedCurrencies: ['USD', 'EUR', 'GBP'], enrolledProfileIds: [], mappings: [], paymentMethods: [],
-  profiles: [
+const client = (clientId: string, clientName: string, currency: string | null = 'usd', isInactive = false) =>
+  ({ clientId, clientName, currency, isInactive });
+const alga = (extra: Partial<AlgaState> = {}): AlgaState => {
+  const profiles = extra.profiles ?? [
     { clientId: 'c1', billingProfileId: 'p1', clientName: 'Acme', profileName: 'Default', isActive: true, currency: 'usd' },
     { clientId: 'c2', billingProfileId: 'p2', clientName: 'Globex', profileName: 'Default', isActive: true, currency: 'eur' },
     { clientId: 'c3', billingProfileId: 'p3', clientName: 'Initech', profileName: 'Default', isActive: true, currency: 'usd' },
-  ],
-  ...extra,
-});
-const row = (rowId: string, clientId: string, billingProfileId: string, customerId: string) => ({ rowId, clientId, billingProfileId, customerId });
+  ];
+  return {
+    tenantId: T, now: NOW, supportedCurrencies: ['USD', 'EUR', 'GBP'], enrolledProfileIds: [], mappings: [], paymentMethods: [],
+    clients: profiles.map((p) => client(p.clientId, p.clientName, p.currency)),
+    newClientCurrency: 'usd', pendingImports: [], permissions: { createClient: true, createProfile: true },
+    ...extra, profiles,
+  };
+};
+const chosen = (rowId: string, customerId: string, target: RowTarget) => ({ rowId, customerId, target });
+const row = (rowId: string, clientId: string, billingProfileId: string, customerId: string) =>
+  chosen(rowId, customerId, { kind: 'profile', clientId, billingProfileId });
 
 describe('classifyImport', () => {
   it('adopts a customer with cards and no subscriptions, stamping and defaulting', () => {
@@ -91,13 +100,13 @@ describe('classifyImport', () => {
   it('conflicts when the cus_ is already claimed by another client/profile', () => {
     const state = alga({ mappings: [{ clientId: 'c2', billingProfileId: 'p2', customerId: 'cus_1' }] });
     expect(classifyImport({ rows: [row('r', 'c1', 'p1', 'cus_1')], customers: [customer('cus_1')], alga: state }).rows[0])
-      .toMatchObject({ action: 'conflict', reason: 'customer-claimed-by-other' });
+      .toMatchObject({ action: 'blocked', reason: 'customer-claimed-by-other' });
   });
 
   it('conflicts when Stripe metadata already names another client', () => {
     const cust = customer('cus_1', { metadata: { tenant_id: T, client_id: 'c2', billing_profile_id: 'p2' } });
     expect(classifyImport({ rows: [row('r', 'c1', 'p1', 'cus_1')], customers: [cust], alga: alga() }).rows[0])
-      .toMatchObject({ action: 'conflict', reason: 'customer-metadata-owned-by-other' });
+      .toMatchObject({ action: 'blocked', reason: 'customer-metadata-owned-by-other' });
   });
 
   it('conflicts when the profile is already mapped to a different customer (never orphans it)', () => {
@@ -107,7 +116,7 @@ describe('classifyImport', () => {
 
   it('conflicts on every row when the same cus_ appears twice in the input', () => {
     const { rows } = classifyImport({ rows: [row('a', 'c1', 'p1', 'cus_1'), row('b', 'c2', 'p2', 'cus_1')], customers: [customer('cus_1')], alga: alga() });
-    expect(rows.map((r) => [r.action, r.reason])).toEqual([['conflict', 'duplicate-customer-in-input'], ['conflict', 'duplicate-customer-in-input']]);
+    expect(rows.map((r) => [r.action, r.reason])).toEqual([['blocked', 'duplicate-customer-in-input'], ['blocked', 'duplicate-customer-in-input']]);
   });
 
   it('conflicts when one profile is given two different customers', () => {
@@ -168,45 +177,163 @@ describe('classifyImport', () => {
   });
 });
 
-describe('proposeCustomerMatches', () => {
+describe('matchCustomers', () => {
+  const candidate = (clientId: string, billingProfileId: string, clientName: string, extra: Partial<MatchCandidate> = {}): MatchCandidate =>
+    ({ clientId, billingProfileId, clientName, profileName: 'Default', email: null, mapped: false, clientActiveProfileCount: 1, ...extra });
   const candidates = [
-    { clientId: 'c1', billingProfileId: 'p1', clientName: 'Acme Corp', profileName: 'Default', email: 'AP@acme.test', mapped: false, clientActiveProfileCount: 1 },
-    { clientId: 'c2', billingProfileId: 'p2', clientName: 'Globex Inc.', profileName: 'Default', email: null, mapped: false, clientActiveProfileCount: 1 },
-    { clientId: 'c3', billingProfileId: 'p3', clientName: 'Multi', profileName: 'A', email: 'm@multi.test', mapped: false, clientActiveProfileCount: 2 },
+    candidate('c1', 'p1', 'Acme Corp', { email: 'AP@acme.test' }),
+    candidate('c2', 'p2', 'Globex Inc.'),
+    candidate('c3', 'p3', 'Multi', { profileName: 'A', email: 'm@multi.test', clientActiveProfileCount: 2 }),
+    candidate('c4', 'p4', 'Shared One', { email: 'ap@shared.test' }),
+    candidate('c5', 'p5', 'Shared Two', { email: 'ap@shared.test' }),
+    candidate('c6', 'p6', 'Taken', { mapped: true }),
+    candidate('c7', 'p7', 'Linked'),
+    candidate('c8', 'p8', 'Dormant', { clientInactive: true }),
   ];
-  it('matches by email first (case-insensitive), then by normalised name', () => {
-    const { proposals } = proposeCustomerMatches({
-      customers: [customer('cus_1', { email: 'ap@ACME.test', name: 'Other' }), customer('cus_2', { email: null, name: 'globex inc' })],
-      candidates,
-    });
-    expect(proposals).toEqual([
-      expect.objectContaining({ customerId: 'cus_1', clientId: 'c1', matchedBy: 'email' }),
-      expect.objectContaining({ customerId: 'cus_2', clientId: 'c2', matchedBy: 'name' }),
-    ]);
+  const match = (customers: StripeCustomerSnapshot[], extra: Partial<Parameters<typeof matchCustomers>[0]> = {}) =>
+    matchCustomers({ tenantId: T, customers, candidates, mappings: [], ...extra });
+  const bare = (id: string, name: string | null, email: string | null = null, extra: Partial<StripeCustomerSnapshot> = {}) =>
+    customer(id, { name, email, paymentMethods: [], ...extra });
+
+  it('gives every customer exactly one outcome with the right reason', () => {
+    const listed = [
+      bare('cus_linked', 'Linked'), bare('cus_email', 'Other', 'ap@ACME.test'), bare('cus_name', 'globex inc'),
+      bare('cus_profiles', 'x', 'm@multi.test'), bare('cus_clients', 'x', 'ap@shared.test'), bare('cus_taken', 'Taken'),
+      bare('cus_none', 'Nobody Ltd', 'no@one.test'), bare('cus_dormant', 'Dormant'),
+    ];
+    const outcomes = match(listed, { mappings: [{ clientId: 'c7', billingProfileId: 'p7', customerId: 'cus_linked' }] });
+    expect(Object.keys(outcomes).sort()).toEqual(listed.map((c) => c.id).sort());
+    expect(outcomes.cus_linked).toEqual({ kind: 'linked', clientId: 'c7', billingProfileId: 'p7' });
+    expect(outcomes.cus_email).toEqual({ kind: 'match', matchedBy: 'email', clientId: 'c1', billingProfileId: 'p1' });
+    expect(outcomes.cus_name).toEqual({ kind: 'match', matchedBy: 'name', clientId: 'c2', billingProfileId: 'p2' });
+    expect(outcomes.cus_profiles).toMatchObject({ kind: 'candidates', reason: 'multiple-profiles' });
+    expect(outcomes.cus_clients).toMatchObject({ kind: 'candidates', reason: 'multiple-clients',
+      candidates: [{ clientId: 'c4' }, { clientId: 'c5' }] });
+    // A client whose only profile is taken is recognised, not reported as unknown.
+    expect(outcomes.cus_taken).toMatchObject({ kind: 'candidates', reason: 'profile-taken', candidates: [{ clientId: 'c6', billingProfileId: 'p6' }] });
+    expect(outcomes.cus_none).toEqual({ kind: 'none' });
+    expect(outcomes.cus_dormant).toMatchObject({ kind: 'candidates', reason: 'client-inactive' });
   });
-  it('reports ambiguity instead of guessing and skips already-mapped / excluded customers', () => {
-    const { proposals, ambiguous } = proposeCustomerMatches({
-      customers: [customer('cus_3', { email: 'm@multi.test' }), customer('cus_4', { email: 'ap@acme.test' }), customer('cus_5', { email: 'ap@acme.test' })],
-      candidates, excludedCustomerIds: ['cus_4'],
-    });
-    expect(ambiguous).toEqual([expect.objectContaining({ customerId: 'cus_3', reason: 'multiple-profiles' })]);
-    expect(proposals).toEqual([expect.objectContaining({ customerId: 'cus_5' })]);
-    expect(proposeCustomerMatches({ customers: [customer('cus_1')], candidates: candidates.map((c) => ({ ...c, mapped: true })) }).proposals).toEqual([]);
+
+  it('treats several customers matching one profile as ambiguous for all of them', () => {
+    const outcomes = match([bare('cus_a', 'x', 'ap@acme.test'), bare('cus_b', 'Acme Corp'), bare('cus_c', 'Acme Corp')]);
+    expect(Object.values(outcomes).map((o) => o.kind === 'candidates' && o.reason)).toEqual(Array(3).fill('multiple-customers'));
   });
-  it('treats two customers matching one profile as ambiguous for both', () => {
-    const { proposals, ambiguous } = proposeCustomerMatches({ customers: [customer('cus_a', { email: 'ap@acme.test' }), customer('cus_b', { email: 'x', name: 'Acme Corp' })], candidates });
-    expect(proposals).toEqual([]);
-    expect(ambiguous.map((a) => a.reason)).toEqual(['multiple-customers', 'multiple-customers']);
+
+  it('prefers Stripe metadata and an unfinished import over email and name', () => {
+    const stamped = bare('cus_stamped', 'Acme Corp', 'ap@acme.test', { metadata: { tenant_id: T, client_id: 'c2', billing_profile_id: 'p2' } });
+    const renamed = bare('cus_renamed', 'Edited away', 'edited@x.test');
+    const outcomes = match([stamped, renamed, bare('cus_byname', 'Globex Inc')],
+      { pendingImports: [{ customerId: 'cus_renamed', clientId: 'c1', billingProfileId: 'p1' }] });
+    expect(outcomes.cus_stamped).toEqual({ kind: 'match', matchedBy: 'metadata', clientId: 'c2', billingProfileId: 'p2' });
+    expect(outcomes.cus_renamed).toEqual({ kind: 'match', matchedBy: 'earlier-import', clientId: 'c1', billingProfileId: 'p1' });
+    // The weaker claim on the same profile gives way.
+    expect(outcomes.cus_byname).toMatchObject({ kind: 'candidates', reason: 'multiple-customers' });
+  });
+});
+
+describe('set rules', () => {
+  const customers = ['cus_a', 'cus_b', 'cus_c'].map((id) => customer(id, { paymentMethods: [] }));
+  const run = (rows: ImportInputRow[], state = alga()) => classifyImport({ rows, customers, alga: state }).rows;
+  const fresh = (name: string, profileName = '', billingEmail = 'ap@new.test'): RowTarget => ({ kind: 'new-client', name, billingEmail, profileName });
+  const skip: RowTarget = { kind: 'skip' };
+
+  it('flags the same profile chosen twice, names the other row, and clears when one is not imported', () => {
+    const both = run([row('a', 'c1', 'p1', 'cus_a'), row('b', 'c1', 'p1', 'cus_b')]);
+    expect(both.map((r) => [r.reason, r.conflictsWith])).toEqual([['duplicate-profile-in-input', ['b']], ['duplicate-profile-in-input', ['a']]]);
+    const one = run([row('a', 'c1', 'p1', 'cus_a'), chosen('b', 'cus_b', skip)]);
+    expect(one.map((r) => r.action)).toEqual(['adopt', 'not-importing']);
+  });
+
+  it('flags the same customer chosen twice and clears when one is not imported', () => {
+    expect(run([row('a', 'c1', 'p1', 'cus_a'), row('b', 'c2', 'p2', 'cus_a')]).map((r) => r.reason))
+      .toEqual(Array(2).fill('duplicate-customer-in-input'));
+    expect(run([row('a', 'c1', 'p1', 'cus_a'), chosen('b', 'cus_a', skip)])[0].action).toBe('adopt');
+  });
+
+  it('flags the same new profile name twice and a name the client already uses', () => {
+    const site = (rowId: string, profileName: string) => chosen(rowId, `cus_${rowId}`, { kind: 'new-profile', clientId: 'c1', profileName });
+    expect(run([site('a', 'North'), site('b', ' north ')]).map((r) => r.reason)).toEqual(Array(2).fill('duplicate-profile-name-in-input'));
+    expect(run([site('a', 'North'), chosen('b', 'cus_b', skip)])[0].action).toBe('adopt');
+    expect(run([site('a', 'default')])[0]).toMatchObject({ action: 'blocked', reason: 'profile-name-taken' });
+    expect(run([site('a', '  ')])[0]).toMatchObject({ action: 'needs-choice', reason: 'profile-name-required' });
+  });
+
+  it('shares one new client: the first takes the default profile, the others must name one', () => {
+    const rows = run([chosen('a', 'cus_a', fresh('New Co')), chosen('b', 'cus_b', fresh('new co', '', 'other@x.test'))]);
+    expect(rows[0]).toMatchObject({ action: 'adopt', newClient: { primary: true }, sharedWith: ['b'] });
+    expect(rows[1]).toMatchObject({ action: 'needs-choice', reason: 'profile-name-required',
+      newClient: { primary: false, name: 'New Co', billingEmail: 'ap@new.test' } });
+    expect(rows[1].clientId).toBe(rows[0].clientId);
+    const named = run([chosen('a', 'cus_a', fresh('New Co')), chosen('b', 'cus_b', fresh('New Co', 'West'))]);
+    expect(named.map((r) => r.action)).toEqual(['adopt', 'adopt']);
+    expect(run([chosen('a', 'cus_a', fresh('New Co')), chosen('b', 'cus_b', fresh('New Co', 'New Co'))])[1].reason).toBe('profile-name-taken');
+  });
+
+  it('hands the default profile to the next row when the first is not imported or cannot be', () => {
+    const second = chosen('b', 'cus_b', fresh('New Co', 'West'));
+    expect(run([chosen('a', 'cus_a', skip), second])[0 + 1]).toMatchObject({ action: 'adopt', newClient: { primary: true } });
+    expect(run([{ ...chosen('a', 'cus_a', fresh('New Co')), pending: true }, second])[1].newClient?.primary).toBe(true);
+  });
+
+  it('refuses an existing client name, an inactive one, a bad email and missing permission', () => {
+    expect(run([chosen('a', 'cus_a', fresh('ACME'))])[0]).toMatchObject({ reason: 'client-name-taken', existingClientId: 'c1' });
+    const dormant = alga({ clients: [client('c9', 'Dormant', 'usd', true)] });
+    expect(run([chosen('a', 'cus_a', fresh('Dormant'))], dormant)[0].reason).toBe('client-name-inactive');
+    expect(run([chosen('a', 'cus_a', fresh('New Co', '', 'nope'))])[0].reason).toBe('invalid-billing-email');
+    const none = alga({ permissions: { createClient: false, createProfile: false } });
+    expect(run([chosen('a', 'cus_a', fresh('New Co'))], none)[0].reason).toBe('permission-create-client');
+    expect(run([chosen('a', 'cus_a', { kind: 'new-profile', clientId: 'c1', profileName: 'West' })], none)[0].reason).toBe('permission-create-profile');
+  });
+});
+
+describe('browser and server verdicts', () => {
+  const mandate = 'mandate_secret';
+  const bankMethod: StripePaymentMethodSnapshot = {
+    id: 'pm_ach', type: 'us_bank_account', created: 50, metadata: { note: 'private' }, offSessionEvidence: false,
+    bank: { customerId: 'cus_1', last4: '6789', name: 'Bank', accountType: 'checking', fingerprint: 'fp_secret',
+      evidence: { verification: 'verified', reason: null, setupIntentId: 'seti_secret',
+        authorization: { mandateId: mandate, acceptedAt: 1700000000, acceptanceType: 'online' } } },
+  };
+  const customers = [customer('cus_1', { paymentMethods: [bankMethod] })];
+  const state = (storedMandate: string) => alga({
+    mappings: [{ clientId: 'c1', billingProfileId: 'p1', customerId: 'cus_1' }],
+    paymentMethods: [{ paymentMethodId: 'x', externalPaymentMethodId: 'pm_ach', clientId: 'c1', billingProfileId: 'p1',
+      isDefault: true, isDeleted: false, status: 'active', type: 'bank_account', mandateId: storedMandate }],
+  });
+
+  it.each([mandate, 'mandate_older'])('agree on redacted data, which carries no mandate or setup ids or fingerprints (%s)', (stored) => {
+    const rows = [row('r', 'c1', 'p1', 'cus_1')];
+    const server = classifyImport({ rows, customers, alga: state(stored) }).rows[0];
+    const redacted = { customers: customers.map(redactCustomer), alga: redactAlgaState(state(stored)) };
+    expect(JSON.stringify(redacted)).not.toMatch(/mandate_secret|mandate_older|seti_secret|fp_secret|private/);
+    const browser = classifyImport({ rows, ...redacted }).rows[0];
+    expect(browser.methods.map((m) => [m.action, m.reason])).toEqual(server.methods.map((m) => [m.action, m.reason]));
+    expect(browser.action).toBe(server.action);
+    expect(browser.methods[0].reason).toBe(stored === mandate ? undefined : 'bank-authorization-update-required');
+  });
+
+  it('fingerprints a row by its verdict, not by the other rows of the review', () => {
+    const rows = [row('r', 'c1', 'p1', 'cus_1')];
+    const before = classifyImport({ rows, customers, alga: state(mandate) }).rows[0];
+    expect(rowFingerprint({ ...before, sharedWith: ['other'] })).toBe(rowFingerprint(before));
+    const after = classifyImport({ rows, customers, alga: state('mandate_older') }).rows[0];
+    expect(rowFingerprint(after)).not.toBe(rowFingerprint(before));
   });
 });
 
 describe('import helpers', () => {
-  it('parses CSV with and without header and resolves names', () => {
-    expect(parseImportCsv('client,billing_profile,customer_id\n"Acme, Inc",Default,cus_1')).toEqual([{ client: 'Acme, Inc', profile: 'Default', customerId: 'cus_1', source: 'mapping' }]);
-    expect(parseImportCsv('Acme,cus_9')).toEqual([{ client: 'Acme', profile: undefined, customerId: 'cus_9', source: 'mapping' }]);
-    const resolved = resolveImportRows([{ client: 'acme', customerId: 'cus_1' }, { client: 'nobody', customerId: 'cus_2' }], alga().profiles);
-    expect(resolved[0]).toMatchObject({ clientId: 'c1', billingProfileId: 'p1' });
-    expect(resolved[1]).toMatchObject({ clientId: '', billingProfileId: '' });
+  it('parses CSV with and without header, keeping each supplied line', () => {
+    expect(parseImportCsv('client,billing_profile,customer_id\n"Acme, Inc",Default,cus_1'))
+      .toEqual([{ client: 'Acme, Inc', profile: 'Default', customerId: 'cus_1', line: '"Acme, Inc",Default,cus_1' }]);
+    expect(parseImportCsv('Acme,cus_9')).toEqual([{ client: 'Acme', profile: undefined, customerId: 'cus_9', line: 'Acme,cus_9' }]);
+  });
+  it('resolves names to a choice, keeping the client when only the profile is unknown', () => {
+    const line = (client: string, profile?: string) => resolveImportTarget({ client, profile, customerId: 'cus_1', line: '' }, alga().profiles);
+    expect(line('acme')).toEqual({ kind: 'profile', clientId: 'c1', billingProfileId: 'p1' });
+    expect(line('c1', 'p1')).toEqual({ kind: 'profile', clientId: 'c1', billingProfileId: 'p1' });
+    expect(line('acme', 'missing')).toEqual({ kind: 'unset', clientId: 'c1' });
+    expect(line('nobody')).toEqual({ kind: 'unset' });
   });
   it('derives off-session evidence from succeeded setup/payment intents only', () => {
     const ev = offSessionEvidence(

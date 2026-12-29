@@ -2,7 +2,8 @@ import { afterAll, describe, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
 import { recordingKnex, type CapturedKnexQuery } from '@alga-psa/db/testing';
 import { StripeCustomerImportService, type StripeImportGateway } from '../../../lib/payments/StripeCustomerImportService';
-import { classifyImport, type StripeCustomerSnapshot } from '../../../lib/payments/stripeImportClassifier';
+import { classifyImport, rowFingerprint, type AlgaState, type StripeCustomerSnapshot } from '../../../lib/payments/stripeImportClassifier';
+import { redactAlgaState, redactCustomer } from '../../../lib/payments/stripeImportRedaction';
 
 const TENANT = 'b9d9fac3-dec7-4fb3-ae89-80b9d17f2cd7';
 const CLIENT = '00000000-0000-4000-8000-000000000001';
@@ -50,17 +51,19 @@ describe('Stripe customer card imports on Citus', () => {
       updateSavedPaymentMethodMetadata: vi.fn(async (_id, metadata) => metadata),
       capabilities: () => ({ supportedCurrencies: ['USD'] }),
     };
-    const plan = classifyImport({
-      rows: [{ rowId: 'managed-nerds', clientId: CLIENT, billingProfileId: PROFILE, customerId: CUSTOMER }],
-      customers: [cardCustomer],
-      alga: {
-        tenantId: TENANT,
-        profiles: [{ clientId: CLIENT, billingProfileId: PROFILE, clientName: 'Managed Nerds', profileName: 'Default', isActive: true, currency: 'usd' }],
-        mappings: [], paymentMethods: [], enrolledProfileIds: [], supportedCurrencies: ['USD'], now: new Date('2026-11-11T12:00:00.000Z'),
-      },
-    });
+    const alga: AlgaState = {
+      tenantId: TENANT,
+      clients: [{ clientId: CLIENT, clientName: 'Managed Nerds', isInactive: false, currency: 'usd' }],
+      profiles: [{ clientId: CLIENT, billingProfileId: PROFILE, clientName: 'Managed Nerds', profileName: 'Default', isActive: true, currency: 'usd' }],
+      mappings: [], paymentMethods: [], enrolledProfileIds: [], supportedCurrencies: ['USD'], now: new Date('2026-11-11T12:00:00.000Z'),
+      newClientCurrency: 'usd', pendingImports: [], permissions: { createClient: false, createProfile: false },
+    };
+    const input = { rowId: 'managed-nerds', customerId: CUSTOMER, target: { kind: 'profile' as const, clientId: CLIENT, billingProfileId: PROFILE } };
+    const seen = classifyImport({ rows: [input], customers: [redactCustomer(cardCustomer)], alga: redactAlgaState(alga) }).rows[0];
+    const service = new StripeCustomerImportService(TENANT, db, gateway);
+    vi.spyOn(service, 'loadAlgaState').mockResolvedValue(alga);
 
-    const results = await new StripeCustomerImportService(TENANT, db, gateway).execute(plan);
+    const results = await service.execute([{ ...input, digest: rowFingerprint(seen) }], { permissions: alga.permissions });
 
     expect(results).toMatchObject([{ status: 'imported', methodsImported: 1 }]);
     expect(gateway.updateCustomerMetadata).toHaveBeenCalledWith(CUSTOMER, STAMP, expect.any(String));

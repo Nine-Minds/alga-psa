@@ -1531,7 +1531,6 @@
       "title": "Import existing Stripe customers",
       "methodDescription": "Bring over Stripe customers and saved payment methods from another system. Confirm auto-pay enrollment for each client who has authorized recurring payments.",
       "open": "Start import",
-      "preview": "Preview",
       "execute": "Import",
       "reset": "Start over",
       "default": "default",
@@ -1544,50 +1543,28 @@
       "bankAccount": "US bank account",
       "bankUsdOnly": "USD billing is required for default selection and auto-pay.",
       "csv": {
-        "label": "Rows (client, billing profile, Stripe customer id)",
-        "upload": "Upload CSV"
-      },
-      "assisted": {
-        "run": "Match by email, then name",
-        "summary": "{{matched}} proposed, {{ambiguous}} ambiguous (not proposed){{truncated}}",
-        "truncated": "; list truncated",
-        "ambiguousTitle": "Ambiguous matches (not proposed)",
-        "addRow": "Add as row",
-        "matchedBy": "Matched by {{by}}",
-        "by": {
-          "email": "email",
-          "name": "name"
-        },
-        "ambiguousReasons": {
-          "multiple-profiles": "Matches several billing profiles",
-          "multiple-customers": "Matches several Stripe customers"
-        }
+        "label": "Or fill in choices from a file (client, billing profile, Stripe customer id)",
+        "upload": "Upload CSV",
+        "fill": "Fill in from file"
       },
       "errors": {
-        "preview": "Preview failed",
         "noRows": "Add at least one row",
-        "match": "Matching failed",
-        "execute": "Import failed"
+        "execute": "Import failed",
+        "list": "Stripe customers could not be listed",
+        "read": "This customer could not be read from Stripe"
       },
       "table": {
         "customer": "Stripe customer",
-        "plan": "Plan",
-        "methods": "Payment methods",
-        "enroll": "Enroll in auto-pay",
-        "clientProfile": "Client / billing profile",
-        "include": "Include"
-      },
-      "actions": {
-        "adopt": "Adopt",
-        "already-imported": "Already imported",
-        "conflict": "Conflict",
-        "skip": "Skip"
+        "methods": "Saved payment methods",
+        "enroll": "Auto-pay",
+        "importTo": "Import to",
+        "status": "Status"
       },
       "methodActions": {
-        "import": "Import",
-        "already-imported": "Already imported",
-        "conflict": "Conflict",
-        "skip": "Skip"
+        "import": "will be imported",
+        "already-imported": "already imported",
+        "conflict": "won't import",
+        "skip": "won't import"
       },
       "methodReasons": {
         "unsupported-method": "unsupported method",
@@ -1611,7 +1588,18 @@
         "duplicate-profile-in-input": "The same billing profile appears with more than one Stripe customer",
         "customer-claimed-by-other": "Stripe customer is already mapped to another client or billing profile",
         "customer-metadata-owned-by-other": "Stripe customer metadata names a different tenant, client or billing profile",
-        "profile-mapped-to-other-customer": "This billing profile already uses a different Stripe customer"
+        "profile-mapped-to-other-customer": "This billing profile already uses a different Stripe customer",
+        "client-not-found": "Client not found",
+        "client-inactive": "The client is inactive. Reactivate it or choose another",
+        "duplicate-profile-name-in-input": "The same new billing profile name is used on another row",
+        "client-name-required": "Enter a client name",
+        "client-name-taken": "A client with this name already exists. Link to it or change the name",
+        "client-name-inactive": "An inactive client has this name. Reactivate it or change the name",
+        "profile-name-required": "Enter a billing profile name",
+        "profile-name-taken": "This client already has a billing profile with that name",
+        "invalid-billing-email": "The billing email is not a valid address",
+        "permission-create-client": "You do not have permission to create clients",
+        "permission-create-profile": "You do not have permission to create billing profiles"
       },
       "warnings": {
         "no-payment-methods": "Customer has no payment methods",
@@ -1621,16 +1609,72 @@
       "resultStatus": {
         "imported": "Imported",
         "unchanged": "Nothing to do",
-        "skipped": "Skipped",
-        "conflict": "Conflict",
-        "failed": "Failed"
+        "skipped": "Not imported",
+        "failed": "Failed",
+        "changed": "Not imported: changed since you reviewed it"
       },
       "enrollment": {
         "enrolled": "enrolled in auto-pay",
         "not-eligible": "not eligible for enrollment",
         "already-enrolled": "already enrolled",
         "failed": "enrollment failed"
-      }
+      },
+      "listing": "Listing Stripe customers…",
+      "retry": "Retry",
+      "progress": "Reading {{done}} of {{total}} customers",
+      "truncated": "Only the first {{count}} Stripe customers are listed. To import the others, add them with a file.",
+      "fromFile": "From your file: {{line}}",
+      "alsoOn": "Also on: {{names}}",
+      "createdClient": "Created client {{name}}",
+      "createdProfile": "Created billing profile {{name}}",
+      "disabled": {
+        "importing": "Importing…",
+        "reading": "Payment methods are still being read from Stripe.",
+        "nothing": "There is nothing to import.",
+        "needsChoice_one": "No row is ready. {{count}} row still needs a choice.",
+        "needsChoice_other": "No row is ready. {{count}} rows still need a choice."
+      },
+      "choice": {
+        "placeholder": "Choose…",
+        "link": "Link to a client",
+        "create": "Create a client",
+        "skip": "Don't import",
+        "keep": "Leave as linked",
+        "update": "Update from Stripe",
+        "defaultProfile": "(default)",
+        "profileTaken": "uses another Stripe customer",
+        "profileChosen": "chosen for {{name}}",
+        "suggested": "Suggested:",
+        "chooseProfile": "Choose a billing profile",
+        "newProfile": "New billing profile…",
+        "profileName": "Billing profile name",
+        "clientName": "Client name",
+        "billingEmail": "Billing email",
+        "sharedEmail": "Billing email of the shared client: {{email}}",
+        "sharedWith": "One new client, shared with {{names}}",
+        "linkExisting": "Link to {{name}}"
+      },
+      "status": {
+        "needsChoice": "Needs a choice",
+        "ready": "Ready",
+        "blocked": "Can't import",
+        "linked": "Already linked",
+        "notImporting": "Not importing",
+        "reading": "Reading from Stripe…",
+        "readFailed": "Can't import",
+        "all": "All"
+      },
+      "candidates": {
+        "multiple-clients": "Matches several clients",
+        "multiple-profiles": "Matches several billing profiles",
+        "multiple-customers": "Several Stripe customers match this billing profile",
+        "profile-taken": "The matching billing profile already uses another Stripe customer",
+        "client-inactive": "The matching client is inactive",
+        "no-profile": "The matching client has no billing profile yet",
+        "none": "No matching client"
+      },
+      "readyCount_one": "{{count}} row will be imported",
+      "readyCount_other": "{{count}} rows will be imported"
     },
     "messages": {
       "loadConfigFailed": "Failed to load payment configuration",
