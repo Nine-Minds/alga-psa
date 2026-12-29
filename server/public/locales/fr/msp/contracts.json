@@ -1831,7 +1831,7 @@
       "noticePeriodPlaceholder": "p. ex. 30",
       "termLabel": "Durée de renouvellement (mois)",
       "termPlaceholder": "p. ex. 12",
-      "useTenantDefaultsDescription": "Appliquer les paramètres de renouvellement au niveau de l'organisation sauf s'ils sont explicitement remplacés.",
+      "useTenantDefaultsDescription": "Les valeurs par défaut du locataire s'appliquent tant que cette option est activée. Modifier le mode de renouvellement ou la période de préavis la désactive pour ce contrat.",
       "useTenantDefaultsLabel": "Utiliser les valeurs par défaut de renouvellement du locataire"
     },
     "summary": {
