@@ -108,7 +108,8 @@ it('reports elapsed hours for nonbillable history in detail, filtered lists and 
     expect(list.total).toBe(1);
     const query = timeEntryExportQuerySchema.parse({ format: 'csv', user_id: context.userId });
     const csv = await service.exportTimeEntries(query, context);
-    expect(csv).toContain(`"1.5","No","${entryId}"`);
+    // The shared CSV encoder quotes only the cells that need it.
+    expect(csv).toContain(`,1.5,No,${entryId},`);
   } finally {
     await scoped.table('time_entries').where({ entry_id: entryId }).delete();
   }

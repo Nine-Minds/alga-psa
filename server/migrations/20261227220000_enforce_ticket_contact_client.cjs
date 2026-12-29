@@ -38,9 +38,11 @@ exports.up = async function up(knex) {
   console.log(`[ticket-contact-client] mismatches before repair: ${count}`);
   const repaired = count === '0' || count === 0
     ? 0
+    // migration-lint: allow 5 - one unbatched repair under the table lock, so no new mismatch can appear before the constraint; ticket writes wait for it
     : (await knex.raw(`UPDATE public.tickets t SET contact_name_id = NULL WHERE ${INVALID_CONTACT}`)).rowCount;
   console.log(`[ticket-contact-client] cleared references: ${repaired}`);
 
+  // migration-lint: allow 1 - built in the same transaction as the repair and the constraint; contact writes wait while it builds
   await knex.raw(`
     CREATE UNIQUE INDEX IF NOT EXISTS ?? ON public.contacts (tenant, contact_name_id, client_id)
   `, [CONTACT_INDEX]);
@@ -48,6 +50,8 @@ exports.up = async function up(knex) {
   // in one transaction. Enforce the final relationship at commit. Adding the
   // validated FK in one statement also works on Citus versions with limited
   // support for validating a previously unvalidated distributed constraint.
+  // migration-lint: allow 2 - validated in one statement because Citus has limited support for validating a distributed NOT VALID constraint; scans tickets under lock
+  // migration-lint: allow 7 - the hasConstraint early return at the top of up() makes a rerun a no-op
   await knex.raw(`
     ALTER TABLE public.tickets ADD CONSTRAINT ??
       FOREIGN KEY (tenant, contact_name_id, client_id)

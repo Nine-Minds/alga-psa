@@ -14,6 +14,7 @@ import { subjectFromServiceContext } from './serviceContextSubject';
 import { getContactAvatarUrl } from '@alga-psa/formatting/avatarUtils';
 import { displayTagKey, loadDisplayTagsForEntities } from '@alga-psa/tags/lib/loadDisplayTags';
 import { displayAudienceForUser } from '@alga-psa/tags/lib/tagDisplayRules';
+import { deleteEntityTags } from '@alga-psa/tags/lib/tagCleanup';
 import { deleteEntityImage, uploadEntityImage } from '@alga-psa/storage';
 import { ContactModel } from '@alga-psa/shared/models/contactModel';
 import { createContactAs, isContactEmailInUseError } from '@alga-psa/shared/models/contactCreateCommand';
@@ -480,6 +481,7 @@ export class ContactService extends BaseService<IContact> {
 
     const result = await withTransaction(knex, (trx) => deleteContactAs(trx, {
       tenant: context.tenant, user: subjectFromServiceContext(context), contactId: id,
+      deleteTags: (tagTrx, contactId) => deleteEntityTags(tagTrx, contactId, 'contact'),
     })).catch(throwContactModelApiError);
 
     if (!result.deleted) {

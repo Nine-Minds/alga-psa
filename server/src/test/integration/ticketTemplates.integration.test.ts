@@ -715,6 +715,9 @@ describe('Ticket templates (integration)', () => {
       // table, because the index steps are already done.
       // eslint-disable-next-line @typescript-eslint/no-var-requires
       const docLinksMigration = require('../../../migrations/20261109120000_ticket_template_links.cjs');
+      // Ticket writes earlier in this transaction leave deferred requester checks queued,
+      // and PostgreSQL refuses ALTER TABLE until they have run.
+      await context.db.raw('SET CONSTRAINTS tickets_contact_same_client_fk IMMEDIATE');
       await context.db.schema.dropTableIfExists('ticket_template_links');
       await linkMigration.down(context.db);
       try {

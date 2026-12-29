@@ -332,7 +332,8 @@ describe('SLA Service Integration Tests', () => {
         ticketNumber: `SLA-${uuidv4().slice(0, 6)}`,
         title: 'No SLA Ticket',
         clientId: newClientId,
-        contactId,
+        // The suite's contact belongs to the other client.
+        contactId: null,
         statusId: statusOpenId,
         priorityId: priorityHighId,
         boardId,
@@ -870,7 +871,7 @@ async function insertTicket(db: Knex, params: {
   ticketNumber: string;
   title: string;
   clientId: string;
-  contactId: string;
+  contactId: string | null;
   statusId: string;
   priorityId: string;
   boardId: string;

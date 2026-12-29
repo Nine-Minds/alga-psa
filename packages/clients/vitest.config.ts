@@ -8,6 +8,12 @@ export default defineConfig({
   resolve: {
     alias: [
       serverOnlyAlias,
+      // `shared` imports this through the package export (built output) while the tests here
+      // resolve the source; one module id lets a test double reach both.
+      {
+        find: /^@alga-psa\/authorization\/recordMutationAuthorization$/,
+        replacement: path.resolve(__dirname, '../authorization/src/recordMutationAuthorization.ts'),
+      },
       { find: /^next\/server$/, replacement: path.resolve(__dirname, '../../node_modules/next/server.js') },
       {
         find: /^@alga-psa\/product-extension-actions$/,

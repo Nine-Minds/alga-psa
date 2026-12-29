@@ -8,7 +8,6 @@ import {
 import { peekTenantAuthorizationScope } from '@alga-psa/authorization/subject';
 import { deleteEntityWithValidation } from '@alga-psa/core/server';
 import { publishNonCatalogWorkflowEvent } from '@alga-psa/event-bus/publishers';
-import { deleteEntityTags } from '@alga-psa/tags/lib/tagCleanup';
 import { canonicalUuid, type IContact } from '@alga-psa/types';
 import { queueContactArchived, queueContactUpdated } from '../lib/contacts/contactEvents';
 import { ContactModel, deleteContactCascade, type UpdateContactInput } from './contactModel';
@@ -179,7 +178,11 @@ export async function authorizeContactReparenting(
   }
 }
 
-export async function deleteContactAs(trx: Knex.Transaction, command: ContactActor & { contactId: string }) {
+export async function deleteContactAs(trx: Knex.Transaction, command: ContactActor & {
+  contactId: string;
+  /** Passed in by the caller: the tags package depends on shared, so shared cannot import it. */
+  deleteTags: (trx: Knex.Transaction, contactId: string) => Promise<unknown>;
+}) {
   const { tenant, user, contactId } = command;
   const contact = await authorizeRecordMutation(trx, {
     tenant, user, resourceType: 'contact', action: 'delete', recordId: contactId,
@@ -188,7 +191,7 @@ export async function deleteContactAs(trx: Knex.Transaction, command: ContactAct
   const result = await runWithTenant(tenant, () =>
     deleteEntityWithValidation('contact', contactId, trx, tenant, async (conn, tenantId) => {
       const deleted = await deleteContactCascade(conn, tenantId, contactId, {
-        deleteTags: (tagTrx, id) => deleteEntityTags(tagTrx, id, 'contact'),
+        deleteTags: command.deleteTags,
       });
       if (!deleted) throw new RecordMutationNotFoundError('contact');
     }, { reuseTransaction: true })

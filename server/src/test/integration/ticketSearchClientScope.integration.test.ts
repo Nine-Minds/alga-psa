@@ -85,6 +85,7 @@ describe('ticket search client scope (integration)', () => {
       await cloneRow('tickets', { tenant, ticket_id: seed.ticket_id }, {
         ticket_id: id,
         client_id: clientId,
+        contact_name_id: null,
         title,
         ticket_number: `SC-${id.slice(0, 8)}`,
         updated_at: new Date('2026-01-01T00:00:00.000Z'),
@@ -231,7 +232,7 @@ describe('ticket search client scope (integration)', () => {
       const mk = async (title: string, externalId: string, portalVisible: boolean) => {
         const ticketId = uuidv4();
         await cloneRow('tickets', { tenant, ticket_id: seed.ticket_id }, {
-          ticket_id: ticketId, client_id: ownClientId, title,
+          ticket_id: ticketId, client_id: ownClientId, contact_name_id: null, title,
           ticket_number: `OB-${ticketId.slice(0, 8)}`, updated_at: new Date('2026-01-01T00:00:00.000Z'),
         });
         createdTickets.push(ticketId);

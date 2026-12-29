@@ -274,6 +274,8 @@ export async function createTeamsGuestTicket(params: {
 
   try {
     const result = await withAdminTransaction(async (trx) => {
+      // Nobody can correct the requester from the bot: a contact who moved since they were
+      // resolved is left off rather than losing the ticket (requesterPolicy 'drop').
       return TicketModel.createTicketWithRetry(
         {
           title,
@@ -296,8 +298,6 @@ export async function createTeamsGuestTicket(params: {
         },
         tenantId,
         trx,
-        // Nobody can correct the requester from the bot: a contact who moved since they were
-        // resolved is left off rather than losing the ticket.
         { requesterPolicy: 'drop' },
         contactSuppressedTicketCreation(
           new WorkflowEventPublisher({ transaction: trx }),

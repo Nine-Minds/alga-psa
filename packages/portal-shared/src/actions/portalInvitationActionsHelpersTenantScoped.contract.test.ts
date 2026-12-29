@@ -21,23 +21,16 @@ describe('portal invitation action helper tenant-scoped query contract', () => {
       'async function getContactAuthContext',
       'async function getClientPortalActorContact'
     );
-    const invitationTarget = sectionBetween(
-      'async function resolveInvitationTargetClientId',
-      'async function resolveClientUserTargetClientId'
-    );
-    const clientUserTarget = sectionBetween(
-      'async function resolveClientUserTargetClientId',
-      'export const createClientPortalUser'
-    );
+    // Revocation resolves its target under the transaction and authorizes the contact itself.
+    const revocation = sectionBetween('export const revokePortalInvitation', 'export const updateClientUser');
 
     expect(contactContext).toContain('tenantDb(db, ');
     expect(contactContext).toContain(".table('contacts");
-    expect(invitationTarget).toContain(".table('portal_invitations as pi");
-    expect(clientUserTarget).toContain(".table('users as u");
+    expect(revocation).toContain("tenantDb(trx, tenant).table('portal_invitations')");
+    expect(revocation).toContain('authorizeRecordMutation(trx, {');
 
     expect(contactContext).not.toMatch(/db\('contacts'\)\s*[\r\n]+\s*\.select[\s\S]*?\.where\(\{\s*tenant,/);
-    expect(invitationTarget).not.toContain("'pi.tenant': tenant");
-    expect(clientUserTarget).not.toContain("'u.tenant': tenant");
+    expect(revocation).not.toMatch(/trx\('portal_invitations'\)/);
   });
 
   /**

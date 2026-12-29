@@ -839,7 +839,8 @@ describe('client workflow runtime DB-backed action handlers', () => {
     expect(preserved.previous_client_id).toBe(clientA);
     expect(preserved.current_client_id).toBe(clientB);
     expect(preserved.previous_contact_id).toBe(contactA);
-    expect(preserved.current_contact_id).toBe(contactA);
+    // The requester belonged to the old client, so changing the client without naming one clears it.
+    expect(preserved.current_contact_id).toBeNull();
     expect(preserved.previous_location_id).toBe(locationA);
     expect(preserved.current_location_id).toBe(locationA);
 

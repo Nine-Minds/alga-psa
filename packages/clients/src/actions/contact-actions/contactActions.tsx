@@ -3,6 +3,7 @@
 import { authorizeRecordMutation, RecordMutationNotFoundError } from '@alga-psa/authorization/recordMutationAuthorization';
 import { RequestLocalAuthorizationCache } from '@alga-psa/authorization/kernel';
 import { deleteContactAs, updateContactAs } from '@alga-psa/shared/models/contactMutationCommands';
+import { deleteEntityTags } from '@alga-psa/tags/lib/tagCleanup';
 import { checkClientPortalContactAvailability } from '@alga-psa/db';
 import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
 
@@ -382,7 +383,9 @@ export const deleteContact = withAuth(async (
 
     await assertMspPermission(user, 'contact', 'delete', `Permission denied: ${await contactText('errors.contact.permissions.deleteContacts')}`, db);
 
-    const result = await withTransaction(db, (trx) => deleteContactAs(trx, { tenant, user, contactId }));
+    const result = await withTransaction(db, (trx) => deleteContactAs(trx, {
+      tenant, user, contactId, deleteTags: (tagTrx, id) => deleteEntityTags(tagTrx, id, 'contact'),
+    }));
 
     const counts = result.dependencies.reduce<Record<string, number>>((acc, dependency) => {
       acc[dependency.type] = dependency.count;

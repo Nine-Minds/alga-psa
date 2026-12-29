@@ -35,7 +35,9 @@ describe('contactActions tenant-scoped query contract', () => {
     // the Entra queue and the NO ACTION link clearing) lives in the shared cascade
     // so the REST API path cannot drift from this one.
     expect(commandSource).toContain('deleteContactCascade(conn, tenantId, contactId, {');
-    expect(commandSource).toContain("deleteTags: (tagTrx, id) => deleteEntityTags(tagTrx, id, 'contact'),");
+    // The tags package depends on shared, so each caller passes its tag cleanup in.
+    expect(commandSource).toContain('deleteTags: command.deleteTags,');
+    expect(deleteSection).toContain("deleteTags: (tagTrx, id) => deleteEntityTags(tagTrx, id, 'contact')");
     expect(deleteSection).not.toContain(".where({ contact_name_id: contactId, tenant })");
     expect(deleteSection).not.toContain('tenant: tenantId');
     expect(deleteSection).not.toContain("trx('contact_phone_numbers')");

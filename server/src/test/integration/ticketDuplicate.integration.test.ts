@@ -722,6 +722,9 @@ describe('Duplicate ticket (integration)', () => {
           )
         ).rows;
 
+      // Ticket writes earlier in this transaction leave deferred requester checks queued,
+      // and PostgreSQL refuses ALTER TABLE until they have run.
+      await context.db.raw('SET CONSTRAINTS tickets_contact_same_client_fk IMMEDIATE');
       try {
         await migration.down(context.db);
         expect(await columnRows()).toHaveLength(0);
