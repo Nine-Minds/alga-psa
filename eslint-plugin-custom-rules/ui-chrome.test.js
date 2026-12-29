@@ -99,6 +99,31 @@ ruleTester.run('ui-list-filter outside list screens', uiListFilter, {
   invalid: [],
 });
 
+const emptyList = (onClick, setup = 'const list = useListController({ id: "a", filters: [] });') =>
+  `function List() { ${setup} return <DataTable emptyState={<Button id="a-clear-filters" onClick={${onClick}}>Clear filters</Button>} />; }`;
+
+ruleTester.run('ui-list-filter and the clear button of an empty list', uiListFilter, {
+  valid: [
+    ['the reset of a list controller', 'list.reset'],
+    ['the reset of a list controller in a function', '() => list.reset()'],
+    ['emptying the search of a list controller', "() => list.search?.setDraft('')"],
+  ].map(([name, onClick]) => ({ name, code: emptyList(onClick), options })),
+  invalid: [
+    ['the reset of a form', 'form.reset', 'const form = useForm(); const list = useListController({ id: "a", filters: [] });'],
+    ['a reset without an object', 'reset', 'const { reset } = useListController({ id: "a", filters: [] });'],
+    ['the reset of a prop', 'props.list.reset'],
+    ['a controller of the same name in another function', '() => list.reset()', 'const list = useForm(); const Other = () => { const list = useListController({}); return list; };'],
+    ['more than the reset', '() => { list.reset(); setOpen(false); }'],
+    ['another call on the controller', "() => list.setFilter('status', 'all')"],
+    ['putting a text into the search', "() => list.search?.setDraft('open')"],
+  ].map(([name, onClick, setup]) => ({
+    name,
+    code: emptyList(onClick, setup),
+    options,
+    errors: [{ messageId: 'overCeiling', data: { count: 1, ceiling: 0 } }],
+  })),
+});
+
 const settingsFile = path.join(FIXTURES, 'components/settings/other.fixture.tsx');
 const otherFile = path.join(FIXTURES, 'dashboard.fixture.tsx');
 const surplus = (count, line) => [{ messageId: 'overCeiling', data: { count, ceiling: 0 }, ...(line && { line }) }];
