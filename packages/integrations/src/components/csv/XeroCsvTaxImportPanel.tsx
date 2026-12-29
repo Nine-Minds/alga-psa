@@ -45,6 +45,7 @@ export function XeroCsvTaxImportPanel({ onImportComplete }: XeroCsvTaxImportPane
       setImportResult(null);
       setError(null);
       try {
+        // LEVERAGE: Adopt decodeSpreadsheetBytes from @alga-psa/core/csvFile for automatic encoding detection.
         const content = decodeCsvBytes(await selectedFile.arrayBuffer()).text;
         setCsvContent(content);
       } catch (err) {
@@ -63,6 +64,7 @@ export function XeroCsvTaxImportPanel({ onImportComplete }: XeroCsvTaxImportPane
       setImportResult(null);
       setError(null);
       try {
+        // LEVERAGE: Adopt decodeSpreadsheetBytes from @alga-psa/core/csvFile for automatic encoding detection.
         const content = decodeCsvBytes(await droppedFile.arrayBuffer()).text;
         setCsvContent(content);
       } catch (err) {

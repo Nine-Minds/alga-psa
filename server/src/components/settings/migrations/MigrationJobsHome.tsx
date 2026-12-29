@@ -59,6 +59,16 @@ const TRANSIENT_POLL_MS = 4000;
 
 const megabytes = (bytes: number): number => Math.round(bytes / (1024 * 1024));
 
+function spreadsheetErrorValues(params: unknown): Record<string, number> {
+  const fields = params as Record<string, unknown> | null | undefined;
+  return Object.fromEntries(
+    ['row', 'actual', 'expected'].flatMap((key) => {
+      const value = fields?.[key];
+      return typeof value === 'number' && Number.isSafeInteger(value) ? [[key, value]] : [];
+    }),
+  );
+}
+
 /** The upload-session failure reasons, as codes the dialog already has copy for. */
 const SESSION_ERROR_CODES = {
   tooLarge: 'AMP_LIMIT_EXCEEDED',
@@ -491,10 +501,10 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
       });
       const result = await response.json();
       if (!response.ok) {
-        const { error, row, found, expected } = result;
+        const { error, row, found, expected, params } = result;
         setUploadError({
           ...migrationUploadErrorCopy(typeof error === 'string' ? error : 'AMP_SPREADSHEET_INVALID'),
-          values: { row, found, expected, megabytes: megabytes(MAX_SPREADSHEET_INSPECT_BYTES) },
+          values: { row, found, expected, ...spreadsheetErrorValues(params), megabytes: megabytes(MAX_SPREADSHEET_INSPECT_BYTES) },
         });
         return;
       }
@@ -515,8 +525,9 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
     abort.current = controller;
     setIsUploading(true);
     setUploadError(null);
-    setProgress(selected.map((file) => ({ name: file.name, committed: 0, total: file.size })));
+    setProgress([]);
     try {
+      setProgress(selected.map((file) => ({ name: file.name, committed: 0, total: file.size })));
       const uploaded: UploadedSourceFile[] = [];
       for (const [index, file] of selected.entries()) {
         const stored = await uploadFileInSession({
@@ -560,6 +571,10 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
       resetUploadState();
       onCreated(result.migrationJobId);
     } catch (error) {
+      if (controller.signal.aborted) {
+        setUploadError(migrationUploadErrorCopy('AMP_UPLOAD_INTERRUPTED'));
+        return;
+      }
       if (error instanceof UploadSessionClientError) {
         // A cancelled upload is the operator's own doing: say what happened and
         // let them select again, rather than reporting a failure.
