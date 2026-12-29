@@ -462,6 +462,56 @@ describe("Contract simulator – migrated-schema integration", () => {
     }
   });
 
+  it.each([
+    { source: "stored template rate", storedRate: 900, unitRate: 900 },
+    { source: "catalog price when the template stores none", storedRate: null, unitRate: null },
+  ])("prices a per-unit template service as quantity × $source", async ({ storedRate, unitRate }) => {
+    const { templateId, fixedLineId } = await seedCustomerShapedTemplate(context, fixture);
+    await context.db("service_catalog")
+      .where({ tenant: context.tenantId, service_id: fixture.services.fixed })
+      .update({ unit_code: "C62", unit_of_measure: "Device" });
+    const config = await context.db("contract_template_line_service_configuration")
+      .where({ tenant: context.tenantId, template_line_id: fixedLineId })
+      .first("config_id");
+    await context.db("contract_template_line_service_configuration")
+      .where({ tenant: context.tenantId, config_id: config.config_id })
+      .update({ quantity: 30, custom_rate: null });
+    await context.db("contract_template_line_service_fixed_config").insert({
+      tenant: context.tenantId,
+      config_id: config.config_id,
+      pricing_basis: "unit",
+      base_rate: storedRate,
+    });
+
+    const scenario = await snapshotContractToScenario(context.db, context.tenantId, {
+      contractId: templateId,
+      clientContractId: null,
+      clientId: context.clientId,
+    });
+    const service = scenario.lines.find((line) => line.key === fixedLineId)!.services[0];
+    expect(service.configuration).toMatchObject({
+      configuration_type: "Fixed",
+      pricing_basis: "unit",
+      base_rate: unitRate,
+      base_rate_basis: unitRate === null ? null : "per_unit",
+    });
+    const expectedRate = unitRate ?? service.default_rate!;
+    expect(expectedRate).toBeGreaterThan(0);
+
+    scenario.horizon = { start_date: "2025-05-15T00:00:00Z", period_count: 1 };
+    const result = await simulateContractScenario(context.db, context.tenantId, scenario);
+    const line = result.periods[0].lines.find(
+      (candidate) => candidate.service_id === fixture.services.fixed,
+    );
+    expect(line).toMatchObject({
+      quantity: 30,
+      quantity_label: "30 devices",
+      unit_price: expectedRate,
+      net_amount: 30 * expectedRate,
+    });
+    expect(line).not.toHaveProperty("quantity_period");
+  });
+
   it("simulates a pool carried only in contract_template_line_buckets (10h pool, 14h assumed => 4 overage hours, no plain hourly)", async () => {
     const { templateId, hourlyLineId, hourlyServices } =
       await seedCustomerShapedTemplate(context, fixture);
