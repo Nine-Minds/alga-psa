@@ -328,7 +328,8 @@ export type ClientCadenceFrequencyMismatchRow = ClientCadenceLineRow & {
   contract_name: string | null;
   client_id: string;
   client_name: string | null;
-  client_billing_cycle: string | null;
+  /** The cycle the line bills on: its billing profile's when that sets one, the client's otherwise. */
+  billing_cycle: string | null;
   currency_code: string;
 };
 
@@ -349,10 +350,9 @@ export type ClientCadenceFrequencyMismatchFilter = {
 
 /**
  * The mismatch predicate, built once so the list and the count cannot drift:
- * a client-cadence line whose stored frequency is not the owning client's
- * billing cycle. A matching frequency is the normal case, so it never leaves
- * the database. Lines whose billing profile sets its own cycle do not bill on
- * the client's, so there is nothing to compare them with.
+ * a client-cadence line whose stored frequency is not the cycle it bills on,
+ * which is its billing profile's (`cycleOverrides`) or the owning client's. A
+ * matching frequency is the normal case, so it never leaves the database.
  */
 async function clientCadenceFrequencyMismatchQuery(
   conn: Knex | Knex.Transaction,
@@ -365,15 +365,27 @@ async function clientCadenceFrequencyMismatchQuery(
   db.tenantJoin(query, 'contracts as ct', 'ct.contract_id', 'cl.contract_id');
   db.tenantJoin(query, 'clients as cli', 'cli.client_id', 'ct.owner_client_id');
   query.where('cl.cadence_owner', 'client').whereNotNull('ct.owner_client_id');
-  query.whereRaw(`${canonicalCadenceSql('cl.billing_frequency')} <> ${canonicalCadenceSql('cli.billing_cycle')}`);
+  const lineIdsByCycle = new Map<string, string[]>();
+  for (const [lineId, cycle] of cycleOverrides) {
+    lineIdsByCycle.set(cycle, [...(lineIdsByCycle.get(cycle) ?? []), lineId]);
+  }
+  const clientCycle = canonicalCadenceSql('cli.billing_cycle');
+  const lineCycle = lineIdsByCycle.size === 0 ? clientCycle : `(case ${
+    [...lineIdsByCycle.values()]
+      .map((lineIds) => `when cl.contract_line_id in (${lineIds.map(() => '?').join(', ')}) then ?`)
+      .join(' ')
+  } else ${clientCycle} end)`;
+  query.whereRaw(
+    `${canonicalCadenceSql('cl.billing_frequency')} <> ${lineCycle}`,
+    [...lineIdsByCycle].flatMap(([cycle, lineIds]) => [...lineIds, cycle]),
+  );
   if (params.contractId) query.where('cl.contract_id', params.contractId);
   if (params.clientId) query.where('ct.owner_client_id', params.clientId);
   // Authorization narrows what the caller may read; a requested filter only
   // narrows further, so it can never widen past this predicate.
   params.narrow?.(query);
-  if (cycleOverrides.size > 0) query.whereNotIn('cl.contract_line_id', [...cycleOverrides.keys()]);
   // Wrapped: a bare builder is thenable, so returning it would run it.
-  return { query };
+  return { query, cycleOverrides };
 }
 
 /**
@@ -393,8 +405,8 @@ export async function countClientCadenceFrequencyMismatches(
 }
 
 /**
- * Client-cadence lines whose stored `billing_frequency` differs from the owning
- * client's billing cycle. The engine bills these once per CLIENT period at the
+ * Client-cadence lines whose stored `billing_frequency` differs from the cycle
+ * they bill on. The engine bills these once per period of that cycle at the
  * line's full rate, so what they charge is not what their frequency says.
  * Read-only: nothing here rewrites a row.
  *
@@ -405,7 +417,7 @@ export async function listClientCadenceFrequencyMismatches(
   conn: Knex | Knex.Transaction,
   params: ClientCadenceFrequencyMismatchFilter & { limit?: number; offset?: number },
 ): Promise<ClientCadenceFrequencyMismatchRow[]> {
-  const { query } = await clientCadenceFrequencyMismatchQuery(conn, params);
+  const { query, cycleOverrides } = await clientCadenceFrequencyMismatchQuery(conn, params);
   query.orderBy('cl.contract_line_id');
   if (params.limit) query.limit(params.limit);
   if (params.offset) query.offset(params.offset);
@@ -420,7 +432,7 @@ export async function listClientCadenceFrequencyMismatches(
     contract_name: 'ct.contract_name',
     client_id: 'cli.client_id',
     client_name: 'cli.client_name',
-    client_billing_cycle: 'cli.billing_cycle',
+    billing_cycle: 'cli.billing_cycle',
     currency_code: 'ct.currency_code',
     line_is_active: 'cl.is_active',
     contract_is_active: 'ct.is_active',
@@ -429,9 +441,11 @@ export async function listClientCadenceFrequencyMismatches(
 
   // Compared in JS so the canonical spelling rule ('semi_annually' folds into
   // 'semi-annually') is the same one the authoring policy applies.
-  return rows.filter((row) => {
+  return rows.map((row) => ({
+    ...row, billing_cycle: cycleOverrides.get(row.contract_line_id) ?? row.billing_cycle,
+  })).filter((row) => {
     const frequency = canonicalCadenceName(row.billing_frequency);
-    const cycle = canonicalCadenceName(row.client_billing_cycle);
+    const cycle = canonicalCadenceName(row.billing_cycle);
     return frequency !== null && cycle !== null && frequency !== cycle;
   });
 }

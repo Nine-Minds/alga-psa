@@ -103,7 +103,7 @@ vi.mock('@alga-psa/billing/actions/contractCadenceFrequencyAudit', () => ({
         clientId: 'client-1',
         clientName: 'Acme',
         authoredFrequency: 'semi-annually',
-        clientBillingCycle: 'bi-weekly',
+        billingCycle: 'bi-weekly',
         currencyCode: 'EUR',
         periodCents: 90000,
         billedMonthlyCents: 195000,

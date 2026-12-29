@@ -118,7 +118,8 @@ export const canonicalCadenceSql = (expression: string): string => {
  * The cycle a client-cadence line bills on, for a query that has joined the
  * client and its billing profiles: `buildLineInvoiceProfileResolver`'s rule in
  * SQL. Each argument is a table alias of `client_billing_profiles`; `clientCycle`
- * is a column. Pass only trusted SQL.
+ * is a column. A profile's unknown legacy text inherits, as in
+ * `profileBillingCycle`. Pass only trusted SQL.
  */
 export const lineBillingCycleSql = (aliases: {
   lineProfile: string;
@@ -127,12 +128,16 @@ export const lineBillingCycleSql = (aliases: {
   clientCycle: string;
 }): string => {
   const { lineProfile, contractProfile, defaultProfile, clientCycle } = aliases;
+  const cycleOf = (profile: string) => {
+    const cycle = canonicalCadenceSql(`${profile}.billing_cycle`);
+    return `(CASE WHEN ${cycle} IN (${BILLING_CYCLES.map((name) => `'${name}'`).join(', ')}) THEN ${cycle} END)`;
+  };
   return `COALESCE(CASE
     WHEN ${lineProfile}.billing_profile_id IS NOT NULL
-      AND NOT (${lineProfile}.is_active AND ${lineProfile}.bills_separately) THEN ${defaultProfile}.billing_cycle
-    WHEN ${lineProfile}.billing_profile_id IS NOT NULL THEN ${lineProfile}.billing_cycle
-    WHEN ${contractProfile}.is_active AND ${contractProfile}.bills_separately THEN ${contractProfile}.billing_cycle
-    ELSE ${defaultProfile}.billing_cycle END, ${clientCycle})`;
+      AND NOT (${lineProfile}.is_active AND ${lineProfile}.bills_separately) THEN ${cycleOf(defaultProfile)}
+    WHEN ${lineProfile}.billing_profile_id IS NOT NULL THEN ${cycleOf(lineProfile)}
+    WHEN ${contractProfile}.is_active AND ${contractProfile}.bills_separately THEN ${cycleOf(contractProfile)}
+    ELSE ${cycleOf(defaultProfile)} END, ${clientCycle})`;
 };
 
 /** True when a line frequency and a client billing cycle name the same cadence. */

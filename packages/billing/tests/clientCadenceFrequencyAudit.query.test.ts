@@ -31,7 +31,7 @@ const ROWS = [
     contract_name: 'Acme MSP',
     client_id: 'client-1',
     client_name: 'Acme',
-    client_billing_cycle: 'monthly',
+    billing_cycle: 'monthly',
   },
 ];
 
@@ -135,12 +135,17 @@ describe('client-cadence frequency mismatch audit queries', () => {
     expect(calls[0].limited).toBeNull();
   });
 
-  it('leaves out lines that bill on the cycle of their billing profile', async () => {
+  it('compares a line with the cycle of its billing profile, in the count and in the list', async () => {
     calls.length = 0;
-    profileCycles.byLine.set('line-9', 'quarterly');
+    profileCycles.byLine.set('line-1', 'annually');
     try {
       await countClientCadenceFrequencyMismatches({} as never, { tenant: 'tenant-1' });
-      expect(calls[0].wheres).toContainEqual(['cl.contract_line_id', ['line-9']]);
+      const [predicate, bindings] = calls[0].wheres.find(([sql]) => sql.includes('<>'))!;
+      expect(predicate).toContain('when cl.contract_line_id in (?) then ? else');
+      expect(bindings).toEqual(['line-1', 'annually']);
+
+      const [row] = await listClientCadenceFrequencyMismatches({} as never, { tenant: 'tenant-1', limit: 5 });
+      expect(row).toMatchObject({ contract_line_id: 'line-1', billing_frequency: 'quarterly', billing_cycle: 'annually' });
     } finally {
       profileCycles.byLine.clear();
     }
@@ -168,7 +173,7 @@ describe('client-cadence frequency mismatch audit queries', () => {
       ...ROWS[0],
       contract_line_id: 'line-2',
       billing_frequency: 'annual',
-      client_billing_cycle: 'annually',
+      billing_cycle: 'annually',
     });
     try {
       const rows = await listClientCadenceFrequencyMismatches({} as never, { tenant: 'tenant-1', limit: 5 });

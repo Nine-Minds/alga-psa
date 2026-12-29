@@ -61,6 +61,9 @@ const profileCases: ReadonlyArray<readonly [string, {
   ['a profile on the default invoice, whose cycle does not count', {
     line: 'other', profiles: [plainDefault, ['other', 0, 1, 0, 'quarterly']], expected: 90000,
   }],
+  ['a stored cycle that is no cycle, which inherits the client', {
+    profiles: [['default', 1, 1, 0, 'every now and then']], expected: 90000,
+  }],
   ['an archived profile, which falls back to the default', {
     line: 'other', profiles: [quarterlyDefault, ['other', 0, 0, 1, 'annually']], expected: 30000,
   }],
