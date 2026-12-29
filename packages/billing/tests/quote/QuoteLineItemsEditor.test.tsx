@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import React from 'react';
-import { cleanup, fireEvent, render } from '@testing-library/react';
+import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
@@ -357,6 +357,20 @@ describe('QuoteLineItemsEditor quantity', () => {
     };
     expect(openField(0)).toContain('min-w-20');
     expect(openField(1)).toContain('min-w-32');
+  });
+
+  it('scrolls the line table to a field that is opened', async () => {
+    const scrolled: Element[] = [];
+    // jsdom has no scrollIntoView.
+    HTMLElement.prototype.scrollIntoView = function scrollIntoView() { scrolled.push(this); };
+    try {
+      render(<Harness onChange={vi.fn()} />);
+      fireEvent.click(rowFor('item-1').querySelectorAll('button:has(svg.lucide-pencil)')[1]);
+      const field = rowFor('item-1').querySelector('input[data-number-field]');
+      await waitFor(() => expect(scrolled).toEqual([field]));
+    } finally {
+      delete (HTMLElement.prototype as Partial<HTMLElement>).scrollIntoView;
+    }
   });
 
   const openQuantity = () => {

@@ -142,7 +142,8 @@ checked by reading the save path.
   tax cap no longer appears for it.
 - In a settings group a money field has the one width of short controls, like every number field.
 - Quote line: the quantity and the unit price keep room for the number while they are edited, at
-  least 80 and 128 px. In a narrow window the line table then scrolls sideways until the field is left.
+  least 80 and 128 px. In a narrow window the line table then scrolls sideways
+  to the open field, until the field is left.
 - The rate of a usage preset service and of a usage tier is 128 px wide, not 96, to make room for
   the currency sign.
 
@@ -344,10 +345,10 @@ checked by reading the save path.
 | `billing/billing-dashboard/payments/AlgaPayRefundDialog.tsx`:278 † | ${idPrefix}-amount-input | money | 0 to – | amount, minor units | R | same |
 | `billing/billing-dashboard/quotes/QuoteApprovalDashboard.tsx`:240 | quote-email-link-review-lifetime | 0 | 24 to 2160 | whole hours or days | E | same |
 | `billing/billing-dashboard/quotes/QuoteDocumentTemplateEditor.tsx`:604 | quote-template-version-input | 0 | 1 to – | template version, integer | D (1) | same |
-| `billing/billing-dashboard/quotes/QuoteLineItemsEditor.tsx`:113 |  | money | 0 to – | `quote_items.quantity` bigint, or `unit_price` in minor units | E | same |
-| `billing/billing-dashboard/quotes/QuoteLineItemsEditor.tsx`:114 |  | 0 | 1 to – | `quote_items.quantity` bigint, or `unit_price` in minor units | E | same |
-| `billing/billing-dashboard/quotes/QuoteLineItemsEditor.tsx`:993 | textToNumber(discountValue) | 0 | 0 to – | `quote_items.discount_percentage` integer, or `unit_price` in minor units | E | same |
-| `billing/billing-dashboard/quotes/QuoteLineItemsEditor.tsx`:1001 | textToNumber(discountValue) | money | 0 to – | `quote_items.discount_percentage` integer, or `unit_price` in minor units | E | same |
+| `billing/billing-dashboard/quotes/QuoteLineItemsEditor.tsx`:117 |  | money | 0 to – | `quote_items.quantity` bigint, or `unit_price` in minor units | E | same |
+| `billing/billing-dashboard/quotes/QuoteLineItemsEditor.tsx`:118 |  | 0 | 1 to – | `quote_items.quantity` bigint, or `unit_price` in minor units | E | same |
+| `billing/billing-dashboard/quotes/QuoteLineItemsEditor.tsx`:997 | textToNumber(discountValue) | 0 | 0 to – | `quote_items.discount_percentage` integer, or `unit_price` in minor units | E | same |
+| `billing/billing-dashboard/quotes/QuoteLineItemsEditor.tsx`:1005 | textToNumber(discountValue) | money | 0 to – | `quote_items.discount_percentage` integer, or `unit_price` in minor units | E | same |
 | `billing/billing-dashboard/service-config/ServiceRateTiers.tsx`:335 | min-quantity-${tier.id} | 0 | 1 to – | tier quantity, integer | E, grey 0 | same |
 | `billing/billing-dashboard/service-config/ServiceRateTiers.tsx`:345 | max-quantity-${tier.id} | 0 | tier.minQuantity + 1 to – | tier quantity, integer | E | same |
 | `billing/billing-dashboard/service-config/ServiceRateTiers.tsx`:357 | rate-${tier.id} | money | 0 to – | rate, decimal(10,2), in minor units | D (0) | same |

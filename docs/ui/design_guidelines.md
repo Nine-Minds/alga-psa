@@ -633,6 +633,8 @@ own `value` and `onChange`, and keeps doing it the way its save path expects.
 - **Width in a table.** A table cell shrinks to its content, and an input has none to hold it
   open: give the field a smallest width, `containerClassName="min-w-32"` for money and
   `"min-w-20"` for a quantity. The currency sign and the padding alone take 46 px.
+  When a click turns a cell into a field, bring the field into view: the wider table may
+  scroll sideways, and `select()` does not scroll to it.
 - **Unit.** Say it once: in the label ("Duration (days)") or beside the field with `unit`.
 - **Placeholder.** A field without a value shows a grey 0, which the control draws itself.
   Pass words only when empty does not mean zero: "No limit", "No start date".

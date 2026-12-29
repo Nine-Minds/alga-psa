@@ -69,7 +69,11 @@ const InlineEditableValue: React.FC<InlineEditableValueProps> = ({
     if (isEditing) {
       setDraft(value);
       setEdited(false);
-      setTimeout(() => inputRef.current?.select(), 0);
+      setTimeout(() => {
+        inputRef.current?.select();
+        // Selecting focuses the field but does not scroll the line table to it.
+        inputRef.current?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+      }, 0);
     }
   }, [isEditing]);
 
@@ -104,7 +108,7 @@ const InlineEditableValue: React.FC<InlineEditableValueProps> = ({
       if (event.key === 'Enter') commit();
       if (event.key === 'Escape') setIsEditing(false);
     },
-    className: 'w-full',
+    className: 'w-full scroll-mx-3',
   };
 
   // A table cell shrinks to its content: without a smallest width the padding and the
