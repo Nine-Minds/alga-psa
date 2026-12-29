@@ -2,14 +2,16 @@
 
 Every `type="number"` field in the app at 5e22fa1bbb, in the scope of the `ui-raw-number-field`
 rule (`.tsx` outside `packages/ui` and `packages/ui-kit`, without tests and stories): 333 fields
-in 175 files. Lines are those of that commit. The rules are in
+in 175 files. Lines in Part 1 are those of that commit; lines in Part 2 are
+those after the move. The rules are in
 [Number fields](../../../docs/ui/design_guidelines.md#number-fields).
 
 - Part 1, projects, scheduling and tickets: 55 fields, read one by one and moved to the shared
   control.
-- Part 2, everything else: 278 fields for the next card. The columns come from a script that reads
-  the field's attributes and its `onChange`; the kind and the named handlers were corrected by
-  hand. Read the field before you move it.
+- Part 2, everything else: moved by the next card, together with the fields the rule could not see
+  then (text fields with `inputMode="decimal"`, and fields that chose their type in code) and five
+  fields inside `packages/ui`. It lists 349 controls: a field that switched between percent and
+  money is two controls now.
 
 ## Part 1: moved
 
@@ -96,336 +98,429 @@ Money (`CurrencyInput`)
 | projects `ProjectMaterialsDrawer.tsx`:902 | Edit sale price | same | D (0.00) |
 | projects `ReserveStagingDialog.tsx`:317 | Planned rate | same | D (0.00) |
 
-## Part 2: still to move
+## Part 2: moved
 
-"Can be emptied" says what happens while typing. "No value shows" is the grey text of an empty
-field; a dash means none. All fields are raw; `<input>` marks one without the shared `Input`.
-Shared-control candidates are `CurrencyInput` for money and `NumericInput` for the rest.
+The tables come from a script that compares each field before and after the move; what a field
+stores was assigned by hand, from the migrations and the save paths. The exceptions below were
+checked by reading the save path.
 
-### Hours (13)
+- **Decimals**: the most a field keeps. "money" is `CurrencyInput`, the rest is `NumericInput`.
+- **Limits**: applied when the field is left. In billing they are set only where saving already
+  refuses a number outside them.
+- **Left empty**: **E** it stays empty, **R** the field is required and saving asks for a value,
+  **D (n)** the default n comes back, visibly. With E, saving does what it did before with an
+  empty field: it saves nothing, null or 0, or its own check asks for a value.
+- **Saved when empty**: "same", or what was saved before → what is saved now. The 18 changes are
+  all faults of the old field.
+- **†** the old check could not see this field.
 
-| File:line | Field | Can be emptied | No value shows | min | max | step |
+### Other differences on save
+
+| Where | Before | Now |
+|---|---|---|
+| Quote discount percent (`quote_items.discount_percentage`, integer) | 12.5 was saved as 13 | cut to 12 while it is typed |
+| Marketing step delay | 1.5 was rounded to 2 | cut to 1 |
+| Weekly capacity of a user (integer) | 37.5 was rounded to 38 | cut to 37 |
+| Preset rate or minutes that are only entered and left | the shown value became the user's own | nothing changes |
+| Designer field that is only entered and left | wrote 0, or emptied a custom CSS value | nothing changes |
+| Contract quantity, minutes, notice days, months, priority, usage tiers; tax components and thresholds | a decimal was refused by the integer column | the fraction is cut |
+| Included pool hours, discount percent | any number of decimals | 2 decimals |
+| Invoice line quantity | the browser refused 0 | 0 is accepted |
+
+### Visible differences
+
+- No browser arrows; scrolling never changes a number.
+- An empty field shows a grey 0 (money 0.00) in place of examples such as "e.g. 30". Words stay
+  where empty has a meaning. A stored 0 that means "none" reads as that grey 0.
+- Money shows its currency sign and thousands separators.
+- A number outside the limits moves to the nearest limit when the field is left.
+- The raw inputs of the contract simulator and the document designer look like other fields.
+- Letters can no longer be typed into a money field, so the "decimal separator" message of the tax
+  cap no longer appears for "5 dollars".
+
+### Removed per-screen handling
+
+- Wheel handlers: `ContractLineDialog`, `contracts/ContractLines`, `CreateCustomContractLineDialog`,
+  `PrepaidBlockConfigFields`, `BillingSetupWizard`, `ProjectBillingView`, `DesignerSchemaInspector`,
+  `LicensePurchaseForm`, `WorkflowRunList`.
+- Spin-button CSS: `ContractLineRateDialog`, `ContractPlanRateDialog`, `PricingScheduleDialog`,
+  `ContractLineEditDialog`.
+
+### Not moved
+
+- `ee/extensions/softwareone-ext`: one number field, "Sync Interval". The extension has its own
+  build, draws all its inputs by hand and is outside the lint scope.
+
+### Enterprise (60)
+
+| File:line | Field | Decimals | Limits | Stored as | Left empty | Saved when empty |
 |---|---|---|---|---|---|---|
-| `ee/server/src/components/billing/simulator/ScenarioPanel.tsx`:1028 `<input>` | `line.overtime_threshold ?? ""` | yes | "threshold hours" | – | – | – |
-| `ee/server/src/components/marketplace/ContractItemMarketplacePanel.tsx`:719 | `'contract-binding-stale-hours-${idScope}'` | yes | – | `1` | – | – |
-| `ee/server/src/components/settings/billing/PaymentSettings.tsx`:130 | `customHours` | no: a number comes back | – | `PAYMENT_LINK_EXPIRATION_MIN_HOURS` | `PAYMENT_LINK_EXPIRATION_MAX_HOURS` | – |
-| `ee/server/src/components/settings/billing/PaymentSettingsConfig.tsx`:123 | `customHours` | no: a number comes back | – | `PAYMENT_LINK_EXPIRATION_MIN_HOURS` | `PAYMENT_LINK_EXPIRATION_MAX_HOURS` | – |
-| `ee/server/src/components/workflow-designer/WorkflowDesigner.tsx`:7888 | `'time-wait-duration-hours-${step.id}'` | yes | – | – | – | – |
-| `packages/billing/src/components/billing-dashboard/contract-lines/ServiceBucketConfigForm.tsx`:92 | `'total-${unitNamePluralLower}-input-${serviceId}'` | no: a number comes back | "Enter total hours" | `0` | – | `0.01` |
-| `packages/billing/src/components/billing-dashboard/contracts/BucketOverlayFields.tsx`:127 | `automationId ? '${automationId}-included' : undefined` | yes | "e.g., 40" | `0` | – | `mode === 'hours' ? 0.25 : 1` |
-| `packages/billing/src/components/billing-dashboard/contracts/BucketPoolEditor.tsx`:391 | `hoursInput` | yes | – | `0` | – | – |
-| `packages/billing/src/components/billing-dashboard/contracts/BucketPoolEditor.tsx`:610 | `totalHours` | yes | – | `0` | – | – |
-| `packages/billing/src/components/hour-blocks/AdjustHourBlockDialog.tsx`:84 | `hb-adjust-delta` | yes | – | – | – | `0.5` |
-| `packages/billing/src/components/hour-blocks/GrantHourBlockDialog.tsx`:222 | `hb-grant-hours` | yes | "e.g. 10" | `0.1` | – | `0.5` |
-| `packages/clients/src/components/interactions/QuickAddInteraction.tsx`:1402 | `durationHours` | yes | "0" | `0` | `24` | – |
-| `server/src/components/settings/general/UserDetails.tsx`:613 | `user-weekly-capacity` | yes | `t('userDetails.fields.weeklyCapacity.pl…` | `0` | – | – |
+| `ee/packages/workflows/automation-hub/EventsCatalogV2.tsx`:785 † | simulate-form-${fieldPath} | type === 'integer' ? 0 : 20 | – | run payload (JSON) | E | same |
+| `ee/packages/workflows/automation-hub/WorkflowScheduleDialog.tsx`:989 † | schedule-form-${fieldPath} | type === 'integer' ? 0 : 20 | – | run payload (JSON) | E | same |
+| `ee/packages/workflows/automation-hub/WorkflowScheduleDialog.tsx`:1418 | schedule-dialog-recurring-day-of-month | 0 | 1 to 31 | cron expression | E | same |
+| `ee/server/ImapProviderForm.tsx`:320 | port | 0 | 1 to 65535 | port, integer | E | same |
+| `ee/server/billing/simulator/AssumptionsPanel.tsx`:284 | assumption-flat-${row.lineKey}-${row.serviceId} | 6 | 0 to – | not stored (what-if) | E, grey 0 | same |
+| `ee/server/billing/simulator/AssumptionsPanel.tsx`:371 | assumption-override-${row.lineKey}-${row.serviceId}… | 6 | – | not stored (what-if) | E | same |
+| `ee/server/billing/simulator/ScenarioPanel.tsx`:151 | ${id}-input | money | – | not stored (what-if) | E | same |
+| `ee/server/billing/simulator/ScenarioPanel.tsx`:927 | line.minimum_billable_time | 0 | 0 to – | not stored (what-if) | E | same |
+| `ee/server/billing/simulator/ScenarioPanel.tsx`:954 | line.round_up_to_nearest | 0 | 0 to – | not stored (what-if) | E | same |
+| `ee/server/billing/simulator/ScenarioPanel.tsx`:990 | line.overtime_threshold | 0 | – | not stored (what-if) | E | same |
+| `ee/server/billing/simulator/ScenarioPanel.tsx`:1009 | line.overtime_rate == null ? undefined : line.overt… | money | – | not stored (what-if) | E | same |
+| `ee/server/billing/simulator/ScenarioPanel.tsx`:1179 | service.quantity | 0 | 1 to – | not stored (what-if) | D (1) | same |
+| `ee/server/billing/simulator/ScenarioPanel.tsx`:1207 | config.minimum_billable_time \|\| undefined | 0 | 0 to – | not stored (what-if) | E, grey 0 | same |
+| `ee/server/billing/simulator/ScenarioPanel.tsx`:1229 | config.round_up_to_nearest \|\| undefined | 0 | 0 to – | not stored (what-if) | E, grey 0 | same |
+| `ee/server/billing/simulator/ScenarioPanel.tsx`:1302 | config.minimum_usage | 0 | – | not stored (what-if) | E | same |
+| `ee/server/billing/simulator/ScenarioPanel.tsx`:1351 | tier.min_quantity | 0 | – | not stored (what-if) | D (0) | same |
+| `ee/server/billing/simulator/ScenarioPanel.tsx`:1366 | tier.max_quantity | 0 | – | not stored (what-if) | E | same |
+| `ee/server/billing/simulator/ScenarioPanel.tsx`:1381 | tier.rate / 100 | money | – | not stored (what-if) | D (0) | same |
+| `ee/server/billing/simulator/ScenarioPanel.tsx`:1457 | line.contract_line_type === "Usage" ? config.total_… | line.contract_line_type === "Usag… | – | not stored (what-if) | D (0) | same |
+| `ee/server/billing/simulator/ScenarioPanel.tsx`:1711 | schedule.custom_rate == null ? undefined : schedule… | money | – | not stored (what-if) | E | same |
+| `ee/server/billing/simulator/ScenarioPanel.tsx`:1851 | discount.value * 100 | 2 | – | not stored (what-if) | D (0) | same |
+| `ee/server/billing/simulator/ScenarioPanel.tsx`:1871 | discount.value / 100 | money | – | not stored (what-if) | D (0) | same |
+| `ee/server/billing/simulator/ScenarioPanel.tsx`:2013 | adjustment.amount / 100 | money | – | not stored (what-if) | D (0) | same |
+| `ee/server/billing/simulator/ScenarioPanel.tsx`:2031 | (adjustment.period_index ?? 0) + 1 | 0 | 1 to – | not stored (what-if) | D (1) | same |
+| `ee/server/credentials/CredentialFormDialog.tsx`:414 | credential-form-generator-length | 0 | 8 to 64 | not stored (generator) | D (20) | same |
+| `ee/server/licensing/LicensePurchaseForm.tsx`:579 | licenses-to-add | 0 | 1 to – | seat count sent to the payment provider, whole | D (1) | same |
+| `ee/server/licensing/ReduceLicensesModal.tsx`:282 | new-quantity | 0 | 1 to currentLicenseCount - 1 | seat count sent to the payment provider, whole | E | same |
+| `ee/server/marketplace/ContractItemMarketplacePanel.tsx`:721 | contract-binding-stale-hours-${idScope} | 2 | 1 to – | `stale_after_ms` bigint, hours × 3,600,000 | E | same |
+| `ee/server/marketplace/MarketplacePricingPoliciesPanel.tsx`:621 | marketplace-policy-rate-percent | 4 | 0 to draft.pricingMode === '… | rate percent, 4 decimals | R | same |
+| `ee/server/service-principals/ServicePrincipalDialog.tsx`:188 | service-principal-rate-max | 0 | 1 to rateLimitCeiling.maxTok… | rate limit, whole | E | same |
+| `ee/server/service-principals/ServicePrincipalDialog.tsx`:200 | service-principal-rate-refill | 0 | 1 to rateLimitCeiling.refill… | rate limit, whole | E | same |
+| `ee/server/settings/account/AiUsageSection.tsx`:621 | ai-usage-autotopup-threshold | 0 | 0 to – | credits, whole | E | same |
+| `ee/server/settings/billing/PaymentSettings.tsx`:131 | customHours | 0 | PAYMENT_LINK_EXPIRATION… to PAYMENT_LINK_EXPIRATION… | payment settings (JSON), whole hours | D (168) | same |
+| `ee/server/settings/billing/PaymentSettingsConfig.tsx`:124 | customHours | 0 | PAYMENT_LINK_EXPIRATION… to PAYMENT_LINK_EXPIRATION… | payment settings (JSON), whole hours | D (168) | same |
+| `ee/server/settings/email/ManagedEmailSettings.tsx`:661 | smtp-port | 0 | 1 to 65535 | port, integer | D (587) | same |
+| `ee/server/settings/extensions/ExtensionSettings.tsx`:540 | setting-${key} | 20 | – | extension settings (JSON) | E, or the default (D) | **0 → the setting's default, or null** |
+| `ee/server/settings/integrations/Action1IntegrationSettings.tsx`:298 | action1-grace-${signal.id} | 0 | 0 to 10080 | integration settings, whole minutes or days | D (0) | same |
+| `ee/server/settings/integrations/HuntressIntegrationSettings.tsx`:444 | huntress-poll-interval | 0 | 1 to 60 | integration settings, whole minutes or days | E | same |
+| `ee/server/settings/integrations/UniFiIntegrationSettings.tsx`:470 | unifi-grace-minutes | 0 | 0 to 1440 | integration settings, whole minutes or days | E | same |
+| `ee/server/workflow-designer/DateTriggerStatusAgeFields.tsx`:101 | workflow-date-status-days | 0 | 1 to 365 | workflow definition (JSON) | D (1) | same |
+| `ee/server/workflow-designer/DateTriggerStatusAgeFields.tsx`:123 | workflow-date-status-repeat-days | 0 | 1 to 365 | workflow definition (JSON) | D (1) | same |
+| `ee/server/workflow-designer/WorkflowConditionBuilder.tsx`:347 | ${idPrefix}-number | 20 | – | workflow definition (JSON) | E | same |
+| `ee/server/workflow-designer/WorkflowDeadLetterQueue.tsx`:114 | workflow-dead-letter-min-retries | 0 | 0 to – | not stored (filter) | E | same |
+| `ee/server/workflow-designer/WorkflowDesigner.tsx`:4288 | workflow-settings-concurrency | 0 | 0 to – | workflow definition (JSON) | E | same |
+| `ee/server/workflow-designer/WorkflowDesigner.tsx`:4305 | workflow-settings-failure-threshold | 20 | 0 to 1 | workflow definition (JSON) | E | same |
+| `ee/server/workflow-designer/WorkflowDesigner.tsx`:4316 | workflow-settings-failure-min | 0 | 0 to – | workflow definition (JSON) | E | same |
+| `ee/server/workflow-designer/WorkflowDesigner.tsx`:4484 | workflow-designer-version | 0 | 1 to – | `workflow_definition_versions.version` integer | D (1) | **0 → 1** |
+| `ee/server/workflow-designer/WorkflowDesigner.tsx`:4825 | workflow-date-offset | 0 | 0 to 365 | workflow definition (JSON) | D (0) | same |
+| `ee/server/workflow-designer/WorkflowDesigner.tsx`:7551 | foreach-concurrency-${step.id} | 0 | 1 to – | workflow definition (JSON) | D (1) | **0 → 1** |
+| `ee/server/workflow-designer/WorkflowDesigner.tsx`:7595 | call-workflow-version-${step.id} | 0 | 1 to – | workflow definition (JSON) | D (1) | **0 → 1** |
+| `ee/server/workflow-designer/WorkflowDesigner.tsx`:7793 | event-wait-filter-value-${step.id}-${index} | 20 | – | workflow definition (JSON) | E | **0 → no value** |
+| `ee/server/workflow-designer/WorkflowDesigner.tsx`:7830 | event-wait-timeout-${step.id} | 0 | 1 to – | workflow definition (JSON) | E | same |
+| `ee/server/workflow-designer/WorkflowDesigner.tsx`:7880 | time-wait-duration-days-${step.id} | 0 | 0 to – | workflow definition (JSON) | E | same |
+| `ee/server/workflow-designer/WorkflowDesigner.tsx`:7889 | time-wait-duration-hours-${step.id} | 0 | 0 to – | workflow definition (JSON) | E | same |
+| `ee/server/workflow-designer/WorkflowDesigner.tsx`:7898 | time-wait-duration-minutes-${step.id} | 0 | 0 to – | workflow definition (JSON) | E | same |
+| `ee/server/workflow-designer/WorkflowDesigner.tsx`:7907 | time-wait-duration-seconds-${step.id} | 0 | 0 to – | workflow definition (JSON) | E | same |
+| `ee/server/workflow-designer/WorkflowDesigner.tsx`:8286 | config-${stepId}-${key} | propType === 'integer' ? 0 : 20 | – | workflow definition (JSON) | E | **0 → the schema's default, or no value** |
+| `ee/server/workflow-designer/WorkflowRunDialog.tsx`:1875 † | run-form-${fieldPath} | type === 'integer' \|\| concreteT… | – | run payload (JSON) | E | same |
+| `ee/server/workflow-designer/WorkflowRunList.tsx`:787 | workflow-runs-version | 0 | 1 to – | not stored (filter) | E | same |
+| `ee/server/workflow-designer/mapping/InputMappingEditor.tsx`:1544 | ${idPrefix}-literal-num | fieldType === 'integer' ? 0 : 20 | – | workflow definition (JSON) | D (0) | same |
 
-### Minutes (36)
+### Billing (180)
 
-| File:line | Field | Can be emptied | No value shows | min | max | step |
+| File:line | Field | Decimals | Limits | Stored as | Left empty | Saved when empty |
 |---|---|---|---|---|---|---|
-| `ee/server/src/components/billing/simulator/ScenarioPanel.tsx`:959 `<input>` | `line.minimum_billable_time ?? ""` | yes | "from services" | `0` | – | – |
-| `ee/server/src/components/billing/simulator/ScenarioPanel.tsx`:989 `<input>` | `line.round_up_to_nearest ?? ""` | yes | "from services" | `0` | – | – |
-| `ee/server/src/components/billing/simulator/ScenarioPanel.tsx`:1271 `<input>` | `config.minimum_billable_time` | no: a number comes back | "minimum minutes" | – | – | – |
-| `ee/server/src/components/billing/simulator/ScenarioPanel.tsx`:1300 `<input>` | `config.round_up_to_nearest` | no: a number comes back | "round minutes" | – | – | – |
-| `ee/server/src/components/settings/integrations/Action1IntegrationSettings.tsx`:297 | `'action1-grace-${signal.id}'` | no: a number comes back | – | `0` | `10080` | – |
-| `ee/server/src/components/settings/integrations/UniFiIntegrationSettings.tsx`:469 | `unifi-grace-minutes` | yes | – | `0` | `1440` | – |
-| `ee/server/src/components/workflow-designer/WorkflowDesigner.tsx`:7825 | `'event-wait-timeout-${step.id}'` | yes | – | – | – | – |
-| `ee/server/src/components/workflow-designer/WorkflowDesigner.tsx`:7896 | `'time-wait-duration-minutes-${step.id}'` | yes | – | – | – | – |
-| `ee/server/src/components/workflow-designer/WorkflowDesigner.tsx`:7904 | `'time-wait-duration-seconds-${step.id}'` | yes | – | – | – | – |
-| `packages/billing/src/components/billing-dashboard/ContractLineDialog.tsx`:806 | `minimum-billable-time` | yes | "15" | `0` | – | `15` |
-| `packages/billing/src/components/billing-dashboard/ContractLineDialog.tsx`:831 | `round-up-to-nearest` | yes | "15" | `0` | – | `15` |
-| `packages/billing/src/components/billing-dashboard/contract-lines/HourlyContractLinePresetConfiguration.tsx`:324 | `minimum-billable-time` | no: a number comes back | "e.g., 15" | `0` | – | – |
-| `packages/billing/src/components/billing-dashboard/contract-lines/HourlyContractLinePresetConfiguration.tsx`:350 | `round-up-to-nearest` | no: a number comes back | "e.g., 15" | `0` | – | – |
-| `packages/billing/src/components/billing-dashboard/contracts/ContractLinePresetPicker.tsx`:307 | `'min-billable-${presetId}'` | yes | – | `0` | – | `1` |
-| `packages/billing/src/components/billing-dashboard/contracts/ContractLinePresetPicker.tsx`:322 | `'round-up-${presetId}'` | yes | – | `0` | – | `1` |
-| `packages/billing/src/components/billing-dashboard/contracts/ContractLines.tsx`:2180 | `'min-billable-${line.contract_line_id}'` | yes | `hourlyMinutesPlaceholder( line.minimum_…` | `0` | – | – |
-| `packages/billing/src/components/billing-dashboard/contracts/ContractLines.tsx`:2215 | `'round-up-${line.contract_line_id}'` | yes | `hourlyMinutesPlaceholder( line.round_up…` | `0` | – | – |
-| `packages/billing/src/components/billing-dashboard/contracts/CreateCustomContractLineDialog.tsx`:628 | `minimum-billable-time` | yes | – | `0` | – | `15` |
-| `packages/billing/src/components/billing-dashboard/contracts/CreateCustomContractLineDialog.tsx`:647 | `round-up-to-nearest` | yes | – | `0` | – | `15` |
-| `packages/billing/src/components/billing-dashboard/contracts/template-wizard/steps/TemplateHourlyServicesStep.tsx`:173 | `template-min-time` | no: a number comes back | "15" | `0` | – | – |
-| `packages/billing/src/components/billing-dashboard/contracts/template-wizard/steps/TemplateHourlyServicesStep.tsx`:200 | `template-round-up` | no: a number comes back | "15" | `0` | – | – |
-| `packages/billing/src/components/billing-dashboard/contracts/wizard-steps/HourlyServicesStep.tsx`:187 | `minimum-billable-time` | no: a number comes back | "15" | `0` | – | – |
-| `packages/billing/src/components/billing-dashboard/contracts/wizard-steps/HourlyServicesStep.tsx`:210 | `round-up-to` | no: a number comes back | "15" | `0` | – | – |
-| `packages/billing/src/components/billing-dashboard/contracts/wizard-steps/TemplateLinesStep.tsx`:499 | `'tpl-line-min-${lineId}'` | no: a number comes back | – | `0` | – | – |
-| `packages/billing/src/components/billing-dashboard/contracts/wizard-steps/TemplateLinesStep.tsx`:519 | `'tpl-line-round-${lineId}'` | no: a number comes back | – | `0` | – | – |
-| `packages/billing/src/components/billing-dashboard/service-configurations/BucketServiceConfigPanel.tsx`:104 | `bucket-total-minutes` | no: a number comes back | "Enter total hours" | `1` | – | `1` |
-| `packages/billing/src/components/billing-dashboard/service-configurations/HourlyServiceConfigPanel.tsx`:183 | `minimum-billable-time` | no: a number comes back | "15" | `0` | – | `1` |
-| `packages/billing/src/components/billing-dashboard/service-configurations/HourlyServiceConfigPanel.tsx`:212 | `round-up-to-nearest` | no: a number comes back | "15" | `0` | – | `1` |
-| `packages/clients/src/components/clients/ClientPrepaidBalanceAlertSettings.tsx`:591 | `prepaid-bucket-replenishment-minutes` | yes | – | `1` | – | `1` |
-| `packages/clients/src/components/clients/ClientPrepaidBalanceAlertSettings.tsx`:648 | `contractBucketMinutes` | yes | "Bucket top-up minutes" | `0` | – | `1` |
-| `packages/clients/src/components/interactions/QuickAddInteraction.tsx`:1415 | `durationMinutes` | yes | "0" | `0` | `59` | – |
-| `packages/integrations/src/components/settings/integrations/telephony/ThreecxIntegrationSettings.tsx`:424 | `threecx-cdr-lookback` | yes | – | `1` | `365` | – |
-| `packages/sla/src/components/SlaPolicyForm.tsx`:930 | `'sla-target-response-custom-${target.priority_id}'` | yes | "Minutes" | `1` | – | – |
-| `packages/sla/src/components/SlaPolicyForm.tsx`:969 | `'sla-target-resolution-custom-${target.priority_id}'` | yes | "Minutes" | `1` | – | – |
-| `server/src/components/settings/security/AdminWebhooksSetup.tsx`:1590 | `inbound-webhook-idempotency-window` | no: a number comes back | – | `60` | – | – |
-| `server/src/components/telephony/QuickCallTicketForm.tsx`:466 | `quick-call-time-minutes` | yes | – | `0` | – | – |
+| `billing/billing-dashboard/ContractLineDialog.tsx`:666 | quantity-${index} | 0 | isUnitFixedService(serv… to – | `quantity` integer | D (0) | same |
+| `billing/billing-dashboard/ContractLineDialog.tsx`:780 | minimum-billable-time | 0 | 0 to – | minutes, integer | E | same |
+| `billing/billing-dashboard/ContractLineDialog.tsx`:803 | round-up-to-nearest | 0 | 0 to – | minutes, integer | E | same |
+| `billing/billing-dashboard/ContractLineDialog.tsx`:864 † | hourly-rate-${index} | money | 0 to – | minutes, integer | D (0) | same |
+| `billing/billing-dashboard/ContractLineDialog.tsx`:1068 † | unit-rate-${index} | money | 0 to – | minutes, integer | D (0) | same |
+| `billing/billing-dashboard/ContractLineDialog.tsx`:1448 † | base-rate | money | 0 to – | minutes, integer | E | same |
+| `billing/billing-dashboard/ContractLines.tsx`:357 | value ?? undefined | 0 | – | `quantity` integer | the last value comes back | **0 → nothing is saved** |
+| `billing/billing-dashboard/ContractLines.tsx`:393 | value ?? undefined | 0 | – | `quantity` integer | D (0) | same |
+| `billing/billing-dashboard/CreditApplicationUI.tsx`:316 | amount-input | protectedListing ? 0 : 2 | – to maxAmount | amount, minor units | E | same |
+| `billing/billing-dashboard/EditContractLineServiceQuantityDialog.tsx`:136 | quantity-input | 0 | 1 to – | `quantity` integer | E | same |
+| `billing/billing-dashboard/FixedContractLinePresetServicesList.tsx`:295 | preset-service-quantity-${record.service_id} | 0 | isUnitFixedService(reco… to – | `quantity` integer | D (0) | same |
+| `billing/billing-dashboard/FixedContractLinePresetServicesList.tsx`:327 † | preset-service-unit-rate-${record.service_id} | money | 0 to – | minutes, integer | E | same |
+| `billing/billing-dashboard/FixedContractLineServicesList.tsx`:584 † | fixed-add-product-rate-${service.service_id} | money | 0 to – | rate, decimal(10,2), in minor units | E | same |
+| `billing/billing-dashboard/LineItem.tsx`:504 | quantity-input | 2 | 0 to – | `invoice_charges.quantity` numeric(14,6); the field takes 2 decimals (decision 2) | D (0) | same |
+| `billing/billing-dashboard/LineItem.tsx`:522 | quantity-input | 2 | 0 to – | `invoice_charges.quantity` numeric(14,6); the field takes 2 decimals (decision 2) | D (0) | same |
+| `billing/billing-dashboard/LineItem.tsx`:539 | credit-unit-input | money | 0 to – | `invoice_charges.unit_price`, minor units | D (0) | same |
+| `billing/billing-dashboard/LineItem.tsx`:577 † | discount-value-input | 4 | 0 to 100 | `invoice_items.discount_percentage` decimal(10,4) or `rate` in minor units | D (0) | same |
+| `billing/billing-dashboard/LineItem.tsx`:591 | discount-value-input | money | 0 to – | `invoice_charges.quantity` numeric(14,6); the field takes 2 decimals (decision 2) | D (0) | same |
+| `billing/billing-dashboard/LineItem.tsx`:669 | rate-input | money | – | `invoice_charges.unit_price`, minor units | D (0) | same |
+| `billing/billing-dashboard/ManualInvoices.tsx`:2092 | partial-period-units-input | 2 | 0 to – | `invoice_charges.quantity` numeric(14,6); the field takes 2 decimals (decision 2) | R | same |
+| `billing/billing-dashboard/PrepaymentInvoices.tsx`:127 | prepayment-amount-input | money | – | amount, minor units | E | same |
+| `billing/billing-dashboard/PropertyEditor.tsx`:79 | textToNumber(block.styles.fontSize?.replace('px', '… | 0 | 1 to – | document template (JSON), px, mm or % | E | same |
+| `billing/billing-dashboard/TaxCapFields.tsx`:59 |  | money | – | `tax_rates.cap_amount` bigint, minor units | E | same |
+| `billing/billing-dashboard/TaxCapFields.tsx`:60 |  | 20 | – | `tax_rates.cap_amount` bigint, minor units | E | same |
+| `billing/billing-dashboard/UsagePeriodTotalQuickEntry.tsx`:95 | period-total-quantity-${entryId} | 0 | 0 to – | `usage_tracking.quantity` decimal(10,2) | E | same |
+| `billing/billing-dashboard/UsageTracking.tsx`:843 | quantity-input | 6 | – | `usage_tracking.quantity` decimal(10,2) | E, grey 0 | same |
+| `billing/billing-dashboard/contract-lines/EditContractLineServiceQuantityDialog.tsx`:85 | service-quantity-input | 0 | 1 to – | `quantity` integer | E | same |
+| `billing/billing-dashboard/contract-lines/EditContractLineServiceQuantityDialog.tsx`:100 † | service-rate-input | money | 0 to – | rate, decimal(10,2), in minor units | E | same |
+| `billing/billing-dashboard/contract-lines/FixedContractLineConfiguration.tsx`:556 † | base-rate | money | 0 to – | minutes, integer | E | same |
+| `billing/billing-dashboard/contract-lines/FixedContractLinePresetConfiguration.tsx`:354 † | base-rate | money | 0 to – | minutes, integer | E | same |
+| `billing/billing-dashboard/contract-lines/GenericContractLineServicesList.tsx`:595 † | textToNumber(customRates[service.service_id!]) | money | 0 to – | rate, decimal(10,2), in minor units | E | same |
+| `billing/billing-dashboard/contract-lines/HourlyContractLinePresetConfiguration.tsx`:325 | minimum-billable-time | 0 | 0 to – | minutes, integer | E | same |
+| `billing/billing-dashboard/contract-lines/HourlyContractLinePresetConfiguration.tsx`:348 | round-up-to-nearest | 0 | 0 to – | minutes, integer | E | same |
+| `billing/billing-dashboard/contract-lines/HourlyContractLinePresetServicesList.tsx`:398 † | service.custom_rate != null ? service.custom_rate /… | money | 0 to – | minutes, integer | D (0) | same |
+| `billing/billing-dashboard/contract-lines/ServiceBucketConfigForm.tsx`:85 | total-${unitNamePluralLower}-input-${serviceId} | 2 | 0 to – | `total_minutes` integer; hours × 60 | E | same |
+| `billing/billing-dashboard/contract-lines/ServiceBucketConfigForm.tsx`:120 | overage-rate-${unitNameSingularLower}-input-${servi… | money | 0 to – | rate, decimal(10,2), in minor units | E | same |
+| `billing/billing-dashboard/contract-lines/ServiceTierEditor.tsx`:156 | tier-${serviceId}-${tier.id}-from | 0 | 0 to – | tier quantity, integer | D (0) | same |
+| `billing/billing-dashboard/contract-lines/ServiceTierEditor.tsx`:170 | tier-${serviceId}-${tier.id}-to | 0 | tier.fromAmount to – | tier quantity, integer | E | same |
+| `billing/billing-dashboard/contract-lines/ServiceTierEditor.tsx`:188 | tier-${serviceId}-${tier.id}-rate | 2 | 0 to – | rate, decimal(10,2), in minor units | D (0) | same |
+| `billing/billing-dashboard/contract-lines/ServiceUsageConfigForm.tsx`:86 † | usage-contract-line-base-rate-${serviceId} | money | 0 to – | minutes, integer | E | same |
+| `billing/billing-dashboard/contract-lines/ServiceUsageConfigForm.tsx`:129 | minimum-usage-${serviceId} | 0 | 0 to – | minutes, integer | E | same |
+| `billing/billing-dashboard/contract-lines/UsageContractLinePresetServicesList.tsx`:411 † | service.custom_rate != null ? service.custom_rate /… | money | 0 to – | minutes, integer | D (0) | same |
+| `billing/billing-dashboard/contracts/BucketOverlayFields.tsx`:105 | automationId ? '${automationId}-included' : undefin… | mode === 'hours' ? 2 : 0 | 0 to – | `total_minutes` integer; hours × 60 | E | same |
+| `billing/billing-dashboard/contracts/BucketOverlayFields.tsx`:141 † | automationId ? '${automationId}-overage' : undefined | money | 0 to – | minutes, integer | D (0) | same |
+| `billing/billing-dashboard/contracts/BucketPoolEditor.tsx`:393 | hours | 2 | 0 to – | `total_minutes` integer; hours × 60 | E | same |
+| `billing/billing-dashboard/contracts/BucketPoolEditor.tsx`:402 | rate | money | 0 to – | rate, decimal(10,2), in minor units | E | same |
+| `billing/billing-dashboard/contracts/BucketPoolEditor.tsx`:441 | ruleMultiplier | 3 | 0.001 to – | `after_hours_multiplier` decimal(6,3) | E | same |
+| `billing/billing-dashboard/contracts/BucketPoolEditor.tsx`:519 | newMultiplier | 3 | 0.001 to – | `after_hours_multiplier` decimal(6,3) | D (1) | same |
+| `billing/billing-dashboard/contracts/BucketPoolEditor.tsx`:617 | totalHours | 2 | 0 to – | `total_minutes` integer; hours × 60 | E | same |
+| `billing/billing-dashboard/contracts/BucketPoolEditor.tsx`:625 | overageRate | money | 0 to – | rate, decimal(10,2), in minor units | E | same |
+| `billing/billing-dashboard/contracts/BucketPoolEditor.tsx`:684 | multiplier | 3 | 0.001 to – | `after_hours_multiplier` decimal(6,3) | D (1) | same |
+| `billing/billing-dashboard/contracts/BucketPoolEditor.tsx`:729 | afterHoursMultiplier | 3 | 0.001 to – | `after_hours_multiplier` decimal(6,3) | E | same |
+| `billing/billing-dashboard/contracts/ContractDetail.tsx`:2335 | assignment-notice-period-${assignment.client_contra… | 0 | 0 to – | integer | E | same |
+| `billing/billing-dashboard/contracts/ContractDetail.tsx`:2355 | assignment-renewal-term-${assignment.client_contrac… | 0 | 1 to – | integer | E | same |
+| `billing/billing-dashboard/contracts/ContractDetail.tsx`:2549 † | editData.po_amount == null ? undefined : Number(edi… | money | 0 to – | minutes, integer | E | same |
+| `billing/billing-dashboard/contracts/ContractDialog.tsx`:638 | quick-add-notice-period-days | 0 | 0 to – | integer | E | same |
+| `billing/billing-dashboard/contracts/ContractDialog.tsx`:653 | quick-add-renewal-term-months | 0 | 1 to – | integer | E | same |
+| `billing/billing-dashboard/contracts/ContractDialog.tsx`:796 † | po_amount | money | 0 to – | minutes, integer | E | same |
+| `billing/billing-dashboard/contracts/ContractDiscounts.tsx`:452 † | contract-discount-value | 2 | 0 to 100 | `discounts.value` decimal(10,4): percent as a fraction, or an amount | E | same |
+| `billing/billing-dashboard/contracts/ContractDiscounts.tsx`:460 | contract-discount-value | money | 0 to – | `discounts.value` decimal(10,4): percent as a fraction, or an amount | E | same |
+| `billing/billing-dashboard/contracts/ContractDiscounts.tsx`:539 | contract-discount-priority | 0 | – | integer | E | same |
+| `billing/billing-dashboard/contracts/ContractLineEditDialog.tsx`:144 † | contract-line-rate | money | 0 to – | rate, decimal(10,2), in minor units | D (0) | same |
+| `billing/billing-dashboard/contracts/ContractLinePresetPicker.tsx`:268 † | rate-override-${presetId} | money | 0 to – | rate, decimal(10,2), in minor units | E | same |
+| `billing/billing-dashboard/contracts/ContractLinePresetPicker.tsx`:306 | min-billable-${presetId} | 0 | 0 to – | minutes, integer | E, grey 0 | same |
+| `billing/billing-dashboard/contracts/ContractLinePresetPicker.tsx`:319 | round-up-${presetId} | 0 | 0 to – | minutes, integer | E, grey 0 | same |
+| `billing/billing-dashboard/contracts/ContractLinePresetPicker.tsx`:387 † | hourly-rate-${presetId}-${service.service_id} | money | 0 to – | rate, decimal(10,2), in minor units | E | same |
+| `billing/billing-dashboard/contracts/ContractLinePresetPicker.tsx`:425 † | rate-${presetId}-${service.service_id} | money | 0 to – | rate, decimal(10,2), in minor units | E | same |
+| `billing/billing-dashboard/contracts/ContractLineRateDialog.tsx`:88 | custom-rate | money | 0 to – | rate, decimal(10,2), in minor units | D (0) | same |
+| `billing/billing-dashboard/contracts/ContractLines.tsx`:2173 | min-billable-${line.contract_line_id} | 0 | 0 to – | minutes, integer | E | same |
+| `billing/billing-dashboard/contracts/ContractLines.tsx`:2204 | round-up-${line.contract_line_id} | 0 | 0 to – | minutes, integer | E | same |
+| `billing/billing-dashboard/contracts/ContractLines.tsx`:2385 | quantity-${serviceConfig.configuration.config_id} | 0 | isUnitPriced ? 0 : 1 to – | `quantity` integer | E | same |
+| `billing/billing-dashboard/contracts/ContractLines.tsx`:2422 | rate-${serviceConfig.configuration.config_id} | money | 0 to – | minutes, integer | E | same |
+| `billing/billing-dashboard/contracts/ContractPlanRateDialog.tsx`:84 | custom-rate | money | 0 to – | rate, decimal(10,2), in minor units | D (0) | same |
+| `billing/billing-dashboard/contracts/CreateCustomContractLineDialog.tsx`:506 | quantity-${index} | 0 | 0 to – | `quantity` integer | D (0) | same |
+| `billing/billing-dashboard/contracts/CreateCustomContractLineDialog.tsx`:620 | minimum-billable-time | 0 | 0 to – | minutes, integer | E | same |
+| `billing/billing-dashboard/contracts/CreateCustomContractLineDialog.tsx`:638 | round-up-to-nearest | 0 | 0 to – | minutes, integer | E | same |
+| `billing/billing-dashboard/contracts/CreateCustomContractLineDialog.tsx`:702 † | hourly-rate-${index} | money | 0 to – | minutes, integer | D (0) | same |
+| `billing/billing-dashboard/contracts/CreateCustomContractLineDialog.tsx`:891 † | unit-rate-${index} | money | 0 to – | minutes, integer | D (0) | same |
+| `billing/billing-dashboard/contracts/CreateCustomContractLineDialog.tsx`:1322 † | base-rate | money | 0 to – | minutes, integer | E | same |
+| `billing/billing-dashboard/contracts/PrepaidBlockConfigFields.tsx`:95 † | ${idPrefix}-hours | 6 | 0 to – | `total_minutes` integer; hours × 60 | E | same |
+| `billing/billing-dashboard/contracts/PrepaidBlockConfigFields.tsx`:222 | ${idPrefix}-expiry-months | 0 | 1 to 120 | integer | E | same |
+| `billing/billing-dashboard/contracts/PrepaidBlockConfigFields.tsx`:248 | ${idPrefix}-threshold | 0 | 1 to 99 | integer | E | same |
+| `billing/billing-dashboard/contracts/PricingScheduleDialog.tsx`:396 | duration-value | 0 | 1 to – | integer | E | same |
+| `billing/billing-dashboard/contracts/PricingScheduleDialog.tsx`:498 | custom-rate | money | 0 to – | `contract_pricing_schedules.custom_rate` integer, minor units | E | same |
+| `billing/billing-dashboard/contracts/RecurringUnitSchedulePanel.tsx`:596 | recurring-quantity-${configId} | 0 | 0 to – | `quantity` integer | E | same |
+| `billing/billing-dashboard/contracts/RecurringUnitSchedulePanel.tsx`:645 | recurring-rate-${configId} | money | 0 to – | rate, decimal(10,2), in minor units | E | same |
+| `billing/billing-dashboard/contracts/TemplateDefaultDiscountsPanel.tsx`:144 | template-default-discount-value | 2 | 0 to 100 | `discounts.value` decimal(10,4): percent as a fraction, or an amount | E | same |
+| `billing/billing-dashboard/contracts/TemplateDefaultDiscountsPanel.tsx`:153 | template-default-discount-value | money | 0 to – | `discounts.value` decimal(10,4): percent as a fraction, or an amount | E | same |
+| `billing/billing-dashboard/contracts/TemplatePricingSection.tsx`:193 † | template-pricing-${currency}-${slot.slot_key} | money | 0 to – | minutes, integer | the last value comes back | same |
+| `billing/billing-dashboard/contracts/template-wizard/TemplateServicePreviewSection.tsx`:145 | preview-quantity-${service.id} | 0 | service.recurringUnits … to – | `quantity` integer | D (0) | same |
+| `billing/billing-dashboard/contracts/template-wizard/steps/TemplateFixedFeeServicesStep.tsx`:393 † | template-fixed-quantity-${index} | 0 | isUnitFixedService(serv… to – | `quantity` integer | the last value comes back | same |
+| `billing/billing-dashboard/contracts/template-wizard/steps/TemplateHourlyServicesStep.tsx`:173 | template-min-time | 0 | 0 to – | minutes, integer | E | same |
+| `billing/billing-dashboard/contracts/template-wizard/steps/TemplateHourlyServicesStep.tsx`:193 | template-round-up | 0 | 0 to – | minutes, integer | E | same |
+| `billing/billing-dashboard/contracts/template-wizard/steps/TemplateProductsStep.tsx`:143 | template-product-quantity-${index} | 0 | 1 to – | `quantity` integer | D (1) | same |
+| `billing/billing-dashboard/contracts/wizard-steps/ContractBasicsStep.tsx`:589 | notice-period-fixed | 0 | 0 to – | integer | E | same |
+| `billing/billing-dashboard/contracts/wizard-steps/ContractBasicsStep.tsx`:604 | renewal-term-fixed | 0 | 1 to – | integer | E | same |
+| `billing/billing-dashboard/contracts/wizard-steps/ContractBasicsStep.tsx`:674 | notice-period-evergreen | 0 | 0 to – | integer | E | same |
+| `billing/billing-dashboard/contracts/wizard-steps/ContractBasicsStep.tsx`:689 | renewal-term-evergreen | 0 | 1 to – | integer | E | same |
+| `billing/billing-dashboard/contracts/wizard-steps/ContractBasicsStep.tsx`:786 † | po_amount | money | 0 to – | minutes, integer | E | same |
+| `billing/billing-dashboard/contracts/wizard-steps/ContractDiscountsPanel.tsx`:184 † | wizard-discount-value | 2 | 0 to 100 | `discounts.value` decimal(10,4): percent as a fraction, or an amount | E | same |
+| `billing/billing-dashboard/contracts/wizard-steps/ContractDiscountsPanel.tsx`:193 | wizard-discount-value | money | 0 to – | `discounts.value` decimal(10,4): percent as a fraction, or an amount | E | same |
+| `billing/billing-dashboard/contracts/wizard-steps/FixedLineEditor.tsx`:363 † | ${idPrefix}-base-rate | money | 0 to – | minutes, integer | E | same |
+| `billing/billing-dashboard/contracts/wizard-steps/FixedLineEditor.tsx`:456 † | ${idPrefix}-quantity-${serviceIndex} | 0 | isUnitFixedService(serv… to – | `quantity` integer | the last value comes back | same |
+| `billing/billing-dashboard/contracts/wizard-steps/HourlyServicesStep.tsx`:177 | minimum-billable-time | 0 | 0 to – | minutes, integer | E | same |
+| `billing/billing-dashboard/contracts/wizard-steps/HourlyServicesStep.tsx`:195 | round-up-to | 0 | 0 to – | minutes, integer | E | same |
+| `billing/billing-dashboard/contracts/wizard-steps/HourlyServicesStep.tsx`:255 † | hourly-rate-${index} | money | 0 to – | minutes, integer | D (0) | same |
+| `billing/billing-dashboard/contracts/wizard-steps/ProductsStep.tsx`:180 | product-quantity-${index} | 0 | 1 to – | `quantity` integer | D (1) | same |
+| `billing/billing-dashboard/contracts/wizard-steps/TemplateLinesStep.tsx`:203 † | tpl-amount-${idSuffix} | money | 0 to – | minutes, integer | the last value comes back | same |
+| `billing/billing-dashboard/contracts/wizard-steps/TemplateLinesStep.tsx`:506 | tpl-line-min-${lineId} | 0 | 0 to – | minutes, integer | E | same |
+| `billing/billing-dashboard/contracts/wizard-steps/TemplateLinesStep.tsx`:524 | tpl-line-round-${lineId} | 0 | 0 to – | minutes, integer | E | same |
+| `billing/billing-dashboard/contracts/wizard-steps/TemplateLinesStep.tsx`:575 | tpl-qty-${lineId}-${service.service_id} | 0 | 0 to – | `quantity` integer | D (0) | same |
+| `billing/billing-dashboard/contracts/wizard-steps/UsageBasedServicesStep.tsx`:216 † | unit-rate-${index} | money | 0 to – | minutes, integer | D (0) | same |
+| `billing/billing-dashboard/documents/DocumentTemplateEditor.tsx`:517 | document-template-version-input | 0 | 1 to – | template version, integer | D (1) | same |
+| `billing/billing-dashboard/payments/AlgaPayRefundDialog.tsx`:278 † | ${idPrefix}-amount-input | money | 0 to – | amount, minor units | R | same |
+| `billing/billing-dashboard/quotes/QuoteApprovalDashboard.tsx`:240 | quote-email-link-review-lifetime | 0 | 24 to 2160 | whole hours or days | E | same |
+| `billing/billing-dashboard/quotes/QuoteDocumentTemplateEditor.tsx`:604 | quote-template-version-input | 0 | 1 to – | template version, integer | D (1) | same |
+| `billing/billing-dashboard/quotes/QuoteLineItemsEditor.tsx`:111 |  | money | 0 to – | `quote_items.quantity` bigint, or `unit_price` in minor units | E | same |
+| `billing/billing-dashboard/quotes/QuoteLineItemsEditor.tsx`:112 |  | 0 | 1 to – | `quote_items.quantity` bigint, or `unit_price` in minor units | E | same |
+| `billing/billing-dashboard/quotes/QuoteLineItemsEditor.tsx`:991 | textToNumber(discountValue) | 0 | 0 to – | `quote_items.discount_percentage` integer, or `unit_price` in minor units | E | same |
+| `billing/billing-dashboard/quotes/QuoteLineItemsEditor.tsx`:999 | textToNumber(discountValue) | money | 0 to – | `quote_items.discount_percentage` integer, or `unit_price` in minor units | E | same |
+| `billing/billing-dashboard/service-config/ServiceRateTiers.tsx`:335 | min-quantity-${tier.id} | 0 | 1 to – | tier quantity, integer | E, grey 0 | same |
+| `billing/billing-dashboard/service-config/ServiceRateTiers.tsx`:345 | max-quantity-${tier.id} | 0 | tier.minQuantity + 1 to – | tier quantity, integer | E | same |
+| `billing/billing-dashboard/service-config/ServiceRateTiers.tsx`:357 | rate-${tier.id} | money | 0 to – | rate, decimal(10,2), in minor units | D (0) | same |
+| `billing/billing-dashboard/service-configurations/BaseServiceConfigPanel.tsx`:168 | service-quantity | 0 | 0 to – | `quantity` integer | E | same |
+| `billing/billing-dashboard/service-configurations/BaseServiceConfigPanel.tsx`:195 | service-custom-rate | money | 0 to – | rate, decimal(10,2), in minor units | E | same |
+| `billing/billing-dashboard/service-configurations/BucketServiceConfigPanel.tsx`:105 | bucket-total-minutes | 0 | 1 to – | `total_minutes` integer; hours × 60 | E | same |
+| `billing/billing-dashboard/service-configurations/BucketServiceConfigPanel.tsx`:167 | bucket-overage-rate | money | 0 to – | rate, decimal(10,2), in minor units | E | same |
+| `billing/billing-dashboard/service-configurations/FixedServiceConfigPanel.tsx`:161 † | ${idPrefix}fixed-service-unit-rate | money | 0 to – | minutes, integer | E | same |
+| `billing/billing-dashboard/service-configurations/HourlyServiceConfigPanel.tsx`:179 | minimum-billable-time | 0 | 0 to – | minutes, integer | E | same |
+| `billing/billing-dashboard/service-configurations/HourlyServiceConfigPanel.tsx`:204 | round-up-to-nearest | 0 | 0 to – | minutes, integer | E | same |
+| `billing/billing-dashboard/service-configurations/HourlyServiceConfigPanel.tsx`:293 | new-user-type-rate | money | 0 to – | minutes, integer | E | same |
+| `billing/billing-dashboard/service-configurations/UsageServiceConfigPanel.tsx`:363 | ${idPrefix}minimum-usage | 0 | 0 to – | `minimum_usage` integer | E | same |
+| `billing/billing-dashboard/service-configurations/UsageServiceConfigPanel.tsx`:446 | ${idPrefix}tier-${tier.id}-from | 0 | 0 to – | tier quantity, integer | D (0) | same |
+| `billing/billing-dashboard/service-configurations/UsageServiceConfigPanel.tsx`:462 | ${idPrefix}tier-${tier.id}-to | 0 | 0 to – | tier quantity, integer | E | same |
+| `billing/billing-dashboard/service-configurations/UsageServiceConfigPanel.tsx`:481 | ${idPrefix}tier-${tier.id}-rate | money | 0 to – | rate, decimal(10,2), in minor units | D (0) | same |
+| `billing/credits/AddCreditButton.tsx`:142 | add-credit-amount | money | – | amount, minor units | R | same |
+| `billing/hour-blocks/AdjustHourBlockDialog.tsx`:85 | hb-adjust-delta | 2 | – | `total_minutes` integer; hours × 60 | E | same |
+| `billing/hour-blocks/GrantHourBlockDialog.tsx`:224 | hb-grant-hours | 2 | 0 to – | `total_minutes` integer; hours × 60 | E | same |
+| `billing/hour-blocks/GrantHourBlockDialog.tsx`:234 | hb-grant-rate | money | 0 to – | rate, decimal(10,2), in minor units | E | same |
+| `billing/hour-blocks/SellHourBlockDialog.tsx`:239 | hb-hours | 1 | – | `total_minutes` integer; hours × 60 | E | same |
+| `billing/invoice-designer/DesignerShell.tsx`:685 | designer-custom-width-input | 2 | 0 to – | document template (JSON), px, mm or % | E | same |
+| `billing/invoice-designer/DesignerShell.tsx`:698 | designer-custom-height-input | 2 | 0 to – | document template (JSON), px, mm or % | E | same |
+| `billing/invoice-designer/DesignerShell.tsx`:1746 † | currentFlexGrow | 2 | 0 to – | document template (JSON), px, mm or % | E | same |
+| `billing/invoice-designer/DesignerShell.tsx`:1756 † | currentFlexShrink | 2 | 0 to – | document template (JSON), px, mm or % | E | same |
+| `billing/invoice-designer/DesignerShell.tsx`:2853 | designer-margin-mm-input | 2 | 0 to 50 | document template (JSON), px, mm or % | E | same |
+| `billing/invoice-designer/inspector/DesignerSchemaInspector.tsx`:494 | domId | 4 | – | document template (JSON), px, mm or % | E | same |
+| `billing/invoice-designer/inspector/DesignerSchemaInspector.tsx`:585 | ${domId}-${key} | 4 | – | document template (JSON), px, mm or % | D (0) | same |
+| `billing/invoice-designer/inspector/DesignerSchemaInspector.tsx`:869 | domId | 4 | 0 to – | document template (JSON), px, mm or % | E | same |
+| `billing/invoice-designer/toolbar/DesignerToolbar.tsx`:70 | gridSize | 0 | 2 to 64 | not stored (editor grid) | the last value comes back | same |
+| `billing/project-billing/BillingSetupWizard.tsx`:186 | billing-setup-total | money | 0 to – | bigint, minor units | E | same |
+| `billing/project-billing/BillingSetupWizard.tsx`:211 | billing-setup-cap | money | 0 to – | bigint, minor units | E | same |
+| `billing/project-billing/CapPanel.tsx`:123 | billing-cap-amount | money | 0 to – | bigint, minor units | E | same |
+| `billing/project-billing/PhaseRateOverridesEditor.tsx`:224 | billing-override-rate | money | 0 to – | bigint, minor units | E | same |
+| `billing/project-billing/ProjectBillingView.tsx`:319 | billing-terms-total | money | 0 to – | bigint, minor units | E | same |
+| `billing/project-billing/ScheduleEntryDialog.tsx`:247 | billing-entry-amount | money | 0 to – | bigint, minor units | E | same |
+| `billing/project-billing/ScheduleEntryDialog.tsx`:277 | billing-entry-percentage | 4 | 0 to 100 | `project_billing_schedule_entries.percentage` decimal(7,4) | E | same |
+| `billing/settings/billing/CostRatesSettings.tsx`:494 | cost-rate-amount | money | 0 to – | `user_cost_rates.cost_rate` bigint, minor units | E | same |
+| `billing/settings/billing/CreditExpirationSettings.tsx`:141 | expiration-days | 0 | 0 to – | whole hours or days | E | same |
+| `billing/settings/billing/PaymentTermEditor.tsx`:137 | payment-term-days | 0 | calendar ? 1 : 0 to calendar ? 31 : 3650 | whole hours or days | E | same |
+| `billing/settings/billing/QuickAddProduct.tsx`:734 † | quick-add-product-price-rate-${index} | money | 0 to – | price or cost, minor units | D (0) | same |
+| `billing/settings/billing/QuickAddProduct.tsx`:965 † | quick-add-product-cost | money | 0 to – | price or cost, minor units | E | same |
+| `billing/settings/billing/QuickAddProduct.tsx`:1325 | quick-add-product-reorder-point | 0 | 0 to – | integer | E | same |
+| `billing/settings/billing/QuickAddProduct.tsx`:1338 | quick-add-product-reorder-quantity | 0 | 0 to – | integer | E | same |
+| `billing/settings/billing/QuickAddService.tsx`:631 † | price-rate-${index} | money | 0 to – | price or cost, minor units | D (0) | same |
+| `billing/settings/billing/QuickAddService.tsx`:786 | inventoryCount | 0 | – | integer | E, grey 0 | **NaN → 0** |
+| `billing/settings/billing/QuickAddService.tsx`:803 | seatLimit | 0 | – | integer | E, grey 0 | **NaN → 0** |
+| `billing/settings/billing/QuoteSettings.tsx`:75 | default-quote-validity-days | 0 | MIN_QUOTE_VALIDITY_DAYS to MAX_QUOTE_VALIDITY_DAYS | whole hours or days | E | same |
+| `billing/settings/billing/ServiceCatalogManager.tsx`:1495 † | edit-price-rate-${index} | money | 0 to – | price or cost, minor units | D (0) | same |
+| `billing/settings/billing/ServiceCatalogManager.tsx`:1647 | inventory-count | 0 | – | integer | D (0) | same |
+| `billing/settings/billing/ServiceCatalogManager.tsx`:1667 | seat-limit | 0 | – | integer | D (0) | same |
+| `billing/settings/billing/ServiceCategoriesSettings.tsx`:453 | display_order | 0 | – | `display_order` integer | D (0) | same |
+| `billing/settings/billing/ServiceTypeSettings.tsx`:503 | order-number | 0 | – | `order_number` or `display_order`, integer | R | same |
+| `billing/settings/billing/ServiceTypeSettings.tsx`:757 | resolution.newOrder \|\| undefined | 0 | – | `order_number` or `display_order`, integer | E | **NaN → no order sent** |
+| `billing/settings/tax/TaxComponentEditor.tsx`:487 | tax-component-rate-field | 0 | 0 to 100 | `tax_components.rate` bigint | D (0) | same |
+| `billing/settings/tax/TaxComponentEditor.tsx`:514 | tax-component-sequence-field | 0 | 1 to – | integer | D (1) | same |
+| `billing/settings/tax/TaxRateDialog.tsx`:191 | tax-rate-percentage-field | 4 | – | `tax_rates.tax_percentage` decimal(10,4) | E | same |
+| `billing/settings/tax/TaxThresholdEditor.tsx`:463 | preview-amount | money | 0 to – | not stored (preview) | D (0) | same |
+| `billing/settings/tax/TaxThresholdEditor.tsx`:527 | tax-threshold-min-field | 0 | 0 to – | `tax_rate_thresholds` bigint | D (0) | same |
+| `billing/settings/tax/TaxThresholdEditor.tsx`:555 | tax-threshold-max-field | 0 | 0 to – | `tax_rate_thresholds` bigint | E | same |
+| `billing/settings/tax/TaxThresholdEditor.tsx`:583 | tax-threshold-rate-field | 0 | 0 to 100 | `tax_rate_thresholds` bigint | D (0) | same |
 
-### Days/periods (40)
+### Assets, inventory, clients, client portal, integrations (55)
 
-| File:line | Field | Can be emptied | No value shows | min | max | step |
+| File:line | Field | Decimals | Limits | Stored as | Left empty | Saved when empty |
 |---|---|---|---|---|---|---|
-| `ee/packages/workflows/src/components/automation-hub/WorkflowScheduleDialog.tsx`:1412 | `schedule-dialog-recurring-day-of-month` | yes | – | `1` | `31` | – |
-| `ee/server/src/components/settings/integrations/HuntressIntegrationSettings.tsx`:442 | `huntress-poll-interval` | yes | – | `1` | `60` | – |
-| `ee/server/src/components/workflow-designer/DateTriggerStatusAgeFields.tsx`:100 | `workflow-date-status-days` | yes | – | `1` | `365` | – |
-| `ee/server/src/components/workflow-designer/DateTriggerStatusAgeFields.tsx`:122 | `workflow-date-status-repeat-days` | yes | – | `1` | `365` | – |
-| `ee/server/src/components/workflow-designer/WorkflowDesigner.tsx`:4828 | `workflow-date-offset` | no: a number comes back | – | `0` | `365` | – |
-| `ee/server/src/components/workflow-designer/WorkflowDesigner.tsx`:7880 | `'time-wait-duration-days-${step.id}'` | yes | – | – | – | – |
-| `packages/assets/src/components/settings/AssetCheckoutSettings.tsx`:254 | `asset-checkout-settings-default-period` | yes | "Open-ended" | `1` | `MAX_DEFAULT_CHECKOUT_PERIOD_DAYS` | `1` |
-| `packages/assets/src/components/settings/AssetCheckoutSettings.tsx`:284 | `asset-checkout-settings-reminder-lead` | yes | "Disabled" | `1` | `MAX_REMINDER_LEAD_DAYS` | `1` |
-| `packages/assets/src/components/tabs/CreateMaintenanceScheduleDialog.tsx`:356 | `frequency-interval` | yes | "1" | `1` | – | – |
-| `packages/billing/src/components/billing-dashboard/contracts/ContractDetail.tsx`:2364 | `'assignment-notice-period-${assignment.client_contract_id}'` | no: a number comes back | "e.g., 30" | `0` | – | `1` |
-| `packages/billing/src/components/billing-dashboard/contracts/ContractDetail.tsx`:2402 | `'assignment-renewal-term-${assignment.client_contract_id}'` | yes | "e.g., 12" | `1` | – | `1` |
-| `packages/billing/src/components/billing-dashboard/contracts/ContractDialog.tsx`:639 | `quick-add-notice-period-days` | yes | "e.g., 30" | `0` | – | `1` |
-| `packages/billing/src/components/billing-dashboard/contracts/ContractDialog.tsx`:658 | `quick-add-renewal-term-months` | yes | "e.g., 12" | `1` | – | `1` |
-| `packages/billing/src/components/billing-dashboard/contracts/PrepaidBlockConfigFields.tsx`:222 | `'${idPrefix}-expiry-months'` | yes | "Never expires" | `1` | `120` | – |
-| `packages/billing/src/components/billing-dashboard/contracts/PricingScheduleDialog.tsx`:394 | `duration-value` | yes | "e.g., 6" | `1` | – | – |
-| `packages/billing/src/components/billing-dashboard/contracts/wizard-steps/ContractBasicsStep.tsx`:595 | `notice-period-fixed` | no: a number comes back | "e.g., 30" | `0` | – | `1` |
-| `packages/billing/src/components/billing-dashboard/contracts/wizard-steps/ContractBasicsStep.tsx`:622 | `renewal-term-fixed` | yes | "e.g., 12" | `1` | – | `1` |
-| `packages/billing/src/components/billing-dashboard/contracts/wizard-steps/ContractBasicsStep.tsx`:705 | `notice-period-evergreen` | no: a number comes back | "e.g., 30" | `0` | – | `1` |
-| `packages/billing/src/components/billing-dashboard/contracts/wizard-steps/ContractBasicsStep.tsx`:732 | `renewal-term-evergreen` | yes | "e.g., 12" | `1` | – | `1` |
-| `packages/billing/src/components/billing-dashboard/quotes/QuoteApprovalDashboard.tsx`:241 | `quote-email-link-review-lifetime` | yes | "Default: until the quote expires" | `24` | `2160` | `1` |
-| `packages/billing/src/components/settings/billing/CreditExpirationSettings.tsx`:141 | `expiration-days` | yes | – | `1` | – | – |
-| `packages/billing/src/components/settings/billing/PaymentTermEditor.tsx`:135 | `payment-term-days` | yes | – | `calendar ? 1 : 0` | `calendar ? 31 : 3650` | – |
-| `packages/billing/src/components/settings/billing/QuoteSettings.tsx`:74 | `default-quote-validity-days` | yes | – | `MIN_QUOTE_VALIDITY_DAYS` | `MAX_QUOTE_VALIDITY_DAYS` | `1` |
-| `packages/client-portal/src/components/billing/AlgaPayPaymentMethodsPanel.tsx`:483 | `'portal-algapay-notice-${profile.billingProfileId}'` | yes | – | `0` | `30` | – |
-| `packages/clients/src/components/clients/AlgaPayBillingProfileAutopay.tsx`:325 | `'msp-algapay-notice-${billingProfileId}'` | yes | – | `0` | `30` | – |
-| `packages/clients/src/components/clients/ClientContractDialog.tsx`:326 | `client-contract-notice-period-days` | yes | "e.g., 30" | `0` | – | `1` |
-| `packages/clients/src/components/clients/ClientContractDialog.tsx`:341 | `client-contract-renewal-term-months` | yes | "e.g., 12" | `1` | – | `1` |
-| `packages/clients/src/components/clients/ClientCreditExpirationSettings.tsx`:219 | `expiration-days` | yes | – | `1` | – | – |
-| `packages/clients/src/components/clients/ClientPrepaidBalanceAlertSettings.tsx`:606 | `prepaid-replenishment-horizon` | yes | – | `0` | `3650` | `1` |
-| `packages/clients/src/components/clients/ClientPrepaidBalanceAlertSettings.tsx`:649 | `contractHorizonDays` | yes | – | `0` | – | `1` |
-| `packages/integrations/src/components/settings/integrations/RmmAlertAutomationSettings.tsx`:1820 | `'${provider}-polling-interval'` | no: 0 or not a number | – | `5` | `60` | – |
-| `packages/integrations/src/components/settings/integrations/RmmDeviceSyncSettings.tsx`:171 | `'${provider}-device-sync-interval'` | yes | – | `DEVICE_SYNC_MIN_MINUTES` | `DEVICE_SYNC_MAX_MINUTES` | `1` |
-| `packages/inventory/src/components/VendorPriceList.tsx`:263 | `vendor-offer-lead-time` | yes | – | – | – | – |
-| `packages/jobs/src/components/monitoring/ClearJobHistoryButton.tsx`:141 | `clear-job-history-days` | yes | – | `1` | – | `1` |
-| `packages/marketing/src/components/SequenceDialog.tsx`:197 | `'marketing-sequence-step-${index}-delay'` | yes | – | `0` | – | – |
-| `server/src/app/msp/settings/opportunities/OpportunitiesSettingsBody.tsx`:224 | `opportunities-settings-nudge-days` | no: a number comes back | – | – | – | – |
-| `server/src/app/msp/settings/opportunities/OpportunitiesSettingsBody.tsx`:231 | `opportunities-settings-interrupt-days` | no: a number comes back | – | – | – | – |
-| `server/src/app/msp/settings/opportunities/OpportunitiesSettingsBody.tsx`:272 | `opportunities-settings-renewal-lead` | no: a number comes back | – | – | – | – |
-| `server/src/app/msp/settings/opportunities/OpportunitiesSettingsBody.tsx`:288 | `opportunities-settings-asset-age` | no: a number comes back | – | – | – | – |
-| `server/src/app/msp/settings/opportunities/OpportunityStepTemplatesSettings.tsx`:140 | `'opportunity-step-template-${stage}-offset-${index}'` | no: a number comes back | – | – | – | – |
+| `assets/AssetForm.tsx`:900 | formData.workstation.cpu_cores | 0 | – | asset extension table, integer | E | same |
+| `assets/AssetForm.tsx`:912 | formData.workstation.ram_gb | 0 | – | asset extension table, integer | E | same |
+| `assets/AssetForm.tsx`:936 | formData.workstation.storage_capacity_gb | 0 | – | asset extension table, integer | E | same |
+| `assets/AssetForm.tsx`:990 | formData.network_device.port_count | 0 | – | asset extension table, integer | E | same |
+| `assets/AssetForm.tsx`:1012 | formData.network_device.power_draw_watts | 2 | – | `power_draw_watts`, decimal | E | same |
+| `assets/AssetForm.tsx`:1073 | formData.server.cpu_cores | 0 | – | asset extension table, integer | E | same |
+| `assets/AssetForm.tsx`:1085 | formData.server.ram_gb | 0 | – | asset extension table, integer | E | same |
+| `assets/AssetForm.tsx`:1251 | formData.printer.monthly_duty_cycle | 0 | – | asset extension table, integer | E | same |
+| `assets/AssetForm.tsx`:1989 † | asset-purchase-cost-input | money | 0 to – | `assets.purchase_cost` bigint, minor units | E | same |
+| `assets/QuickAddAsset.tsx`:1099 † | asset-purchase-cost-input | money | 0 to – | `assets.purchase_cost` bigint, minor units | E | same |
+| `assets/custody/CustodyFields.tsx`:255 | ${idPrefix}-accessory-${index}-qty | 0 | 1 to 999 | integer | D (1) | same |
+| `assets/licenses/LicenseFormDialog.tsx`:256 | ${id}-seats | 0 | 1 to – | integer | R | same |
+| `assets/settings/AssetCheckoutSettings.tsx`:255 | asset-checkout-settings-default-period | 0 | 1 to MAX_DEFAULT_CHECKOUT_PE… | integer | E | same |
+| `assets/settings/AssetCheckoutSettings.tsx`:281 | asset-checkout-settings-reminder-lead | 0 | 1 to MAX_REMINDER_LEAD_DAYS | integer | E | same |
+| `assets/settings/AssetTypesManager.tsx`:538 | assets-types-display-order-input | 0 | 0 to – | `display_order` integer | D (0) | same |
+| `assets/shared/CustomTypeFieldsPanel.tsx`:41 | fieldId | 20 | – | asset attributes (JSON) | E | same |
+| `assets/tabs/CreateMaintenanceScheduleDialog.tsx`:358 | frequency-interval | 0 | 1 to – | integer | R | same |
+| `client-portal/billing/AlgaPayPaymentMethodsPanel.tsx`:485 | portal-algapay-notice-${profile.billingProfileId} | 0 | 0 to 30 | whole days | E | same |
+| `clients/clients/AlgaPayBillingProfileAutopay.tsx`:327 | msp-algapay-notice-${billingProfileId} | 0 | 0 to 30 | whole days | E | same |
+| `clients/clients/ClientContractDialog.tsx`:327 | client-contract-notice-period-days | 0 | 0 to – | integer | E | same |
+| `clients/clients/ClientContractDialog.tsx`:340 | client-contract-renewal-term-months | 0 | 1 to – | integer | E | same |
+| `clients/clients/ClientCreditExpirationSettings.tsx`:217 | expiration-days | 0 | 0 to – | whole hours or days | E | same |
+| `clients/clients/ClientPrepaidBalanceAlertSettings.tsx`:458 | prepaid-credit-threshold | money | 0 to – | minor units | E | same |
+| `clients/clients/ClientPrepaidBalanceAlertSettings.tsx`:520 | prepaid-bucket-percent | 0 | 1 to 100 | integer | E | same |
+| `clients/clients/ClientPrepaidBalanceAlertSettings.tsx`:568 | prepaid-replenishment-amount | money | 0 to – | minor units | E | same |
+| `clients/clients/ClientPrepaidBalanceAlertSettings.tsx`:588 | prepaid-bucket-replenishment-minutes | 0 | 1 to – | integer | E | same |
+| `clients/clients/ClientPrepaidBalanceAlertSettings.tsx`:602 | prepaid-replenishment-horizon | 0 | 0 to 3650 | integer | E | same |
+| `clients/clients/ClientPrepaidBalanceAlertSettings.tsx`:643 | textToNumber(contractBucketMinutes) | 0 | 0 to – | integer | E | same |
+| `clients/clients/ClientPrepaidBalanceAlertSettings.tsx`:651 | textToNumber(contractHorizonDays) | 0 | 0 to – | integer | E | same |
+| `clients/clients/TaxRateCreateForm.tsx`:201 | tax-rate-percentage | 4 | 0 to 100 | `tax_rates.tax_percentage` decimal(10,4) | R | same |
+| `clients/interactions/QuickAddInteraction.tsx`:1395 | textToNumber(durationHours) | 0 | 0 to 24 | interaction or time entry, whole minutes | E | same |
+| `clients/interactions/QuickAddInteraction.tsx`:1407 | textToNumber(durationMinutes) | 0 | 0 to 59 | interaction or time entry, whole minutes | E | same |
+| `integrations/email/ImapProviderForm.tsx`:339 | port | 0 | 1 to 65535 | port, integer | E | same |
+| `integrations/email/MicrosoftProviderForm.tsx`:844 | maxEmailsPerSync | 0 | 1 to 1000 | messages per sync, integer | E | same |
+| `integrations/email/admin/EmailSettings.tsx`:321 | smtp-port | 0 | – | port, integer | D (587) | **NaN → 587** |
+| `integrations/email/admin/EmailSettings.tsx`:646 | daily-limit | 0 | 1 to – | `tenant_email_settings.max_daily_emails` integer | D (1000) | **old limit while 1000 was shown → 1000** |
+| `integrations/settings/integrations/RmmAlertAutomationSettings.tsx`:1821 | ${provider}-polling-interval | 0 | 5 to 60 | integration settings, whole minutes or days | E | same |
+| `integrations/settings/integrations/RmmDeviceSyncSettings.tsx`:172 | ${provider}-device-sync-interval | 0 | DEVICE_SYNC_MIN_MINUTES to DEVICE_SYNC_MAX_MINUTES | integration settings, whole minutes or days | D (1) | same |
+| `integrations/settings/integrations/telephony/ThreecxIntegrationSettings.tsx`:426 | threecx-cdr-lookback | 0 | 1 to 365 | integration settings, whole minutes or days | E | same |
+| `inventory/ClientStockPoolsSection.tsx`:526 | client-stock-pool-quantity | 0 | 1 to activeItem.available | integer | R | same |
+| `inventory/CycleCountsManager.tsx`:409 | count-qty-${line.service_id} | 0 | 0 to – | integer | E | same |
+| `inventory/KitManager.tsx`:622 | kit-component-quantity | 0 | 1 to – | integer | R | same |
+| `inventory/KitManager.tsx`:728 † | kit-fixed-price | money | 0 to – | minor units | R | same |
+| `inventory/KitManager.tsx`:808 | kit-sales-order-preview-quantity | 0 | 1 to – | integer | E | same |
+| `inventory/KitManager.tsx`:929 † | kit-create-fixed-price | money | 0 to – | minor units | R | same |
+| `inventory/PurchaseOrdersManager.tsx`:815 | purchase-order-line-qty-${idx} | 0 | 1 to – | integer | E | same |
+| `inventory/PurchaseOrdersManager.tsx`:937 | receive-line-qty-${line.po_line_id} | 0 | 1 to – | integer | E | same |
+| `inventory/SalesOrderDetail.tsx`:894 | so-fulfill-quantity | 0 | 1 to remainingOf(fulfillLine) | integer | E | same |
+| `inventory/SalesOrdersManager.tsx`:898 | sales-order-line-qty-${idx} | 0 | 1 to – | integer | E | same |
+| `inventory/StockOverview.tsx`:734 | receive-stock-quantity | 0 | 1 to – | integer | R | same |
+| `inventory/StockUnitsManager.tsx`:847 | restock-quantity | 0 | 1 to – | integer | E | same |
+| `inventory/TransfersManager.tsx`:521 | transfer-line-quantity-${idx} | 0 | 1 to – | integer | E | **0 on screen, refused → empty, refused** |
+| `inventory/TransfersManager.tsx`:635 | load-list-qty-${row.service_id} | 0 | 0 to Math.max(0, row.source_… | integer | D (0) | same |
+| `inventory/VendorPriceList.tsx`:265 | vendor-offer-lead-time | 0 | – | integer | E | same |
+| `inventory/rma/RmaWarrantyPanel.tsx`:543 | rma-warranty-vendor-charge-amount | money | 0 to – | amount, minor units | E | same |
 
-### Quantity/count (64)
+### Shared editors in packages/ui (6)
 
-| File:line | Field | Can be emptied | No value shows | min | max | step |
+| File:line | Field | Decimals | Limits | Stored as | Left empty | Saved when empty |
 |---|---|---|---|---|---|---|
-| `ee/server/src/components/billing/simulator/AssumptionsPanel.tsx`:284 `<input>` | `'assumption-flat-${row.lineKey}-${row.serviceId}'` | no: a number comes back | – | `0` | – | `any` |
-| `ee/server/src/components/billing/simulator/AssumptionsPanel.tsx`:387 `<input>` | `'assumption-override-${row.lineKey}-${row.serviceId}-${peri…` | no: a number comes back | `String(flat)` | – | – | `any` |
-| `ee/server/src/components/billing/simulator/ScenarioPanel.tsx`:1239 `<input>` | `service.quantity` | no: a number comes back | – | `1` | – | – |
-| `ee/server/src/components/billing/simulator/ScenarioPanel.tsx`:1380 `<input>` | `config.minimum_usage ?? ""` | yes | "minimum" | – | – | – |
-| `ee/server/src/components/billing/simulator/ScenarioPanel.tsx`:1439 `<input>` | `tier.min_quantity` | no: 0 or not a number | – | – | – | – |
-| `ee/server/src/components/billing/simulator/ScenarioPanel.tsx`:1461 `<input>` | `tier.max_quantity ?? ""` | yes | – | – | – | – |
-| `ee/server/src/components/licensing/LicensePurchaseForm.tsx`:579 | `licenses-to-add` | no: a number comes back | – | `1` | – | `1` |
-| `ee/server/src/components/licensing/ReduceLicensesModal.tsx`:281 | `new-quantity` | no: a number comes back | – | `1` | `currentLicenseCount - 1` | – |
-| `ee/server/src/components/workflow-designer/WorkflowDeadLetterQueue.tsx`:113 | `workflow-dead-letter-min-retries` | yes | "3" | – | – | – |
-| `ee/server/src/components/workflow-designer/WorkflowDesigner.tsx`:7548 | `'foreach-concurrency-${step.id}'` | no: 0 or not a number | – | – | – | – |
-| `packages/assets/src/components/AssetForm.tsx`:898 | `formData.workstation.cpu_cores ?? ''` | yes | – | – | – | – |
-| `packages/assets/src/components/AssetForm.tsx`:988 | `formData.network_device.port_count ?? ''` | yes | – | – | – | – |
-| `packages/assets/src/components/AssetForm.tsx`:1073 | `formData.server.cpu_cores ?? ''` | yes | – | – | – | – |
-| `packages/assets/src/components/AssetForm.tsx`:1251 | `formData.printer.monthly_duty_cycle ?? ''` | yes | – | – | – | – |
-| `packages/assets/src/components/custody/CustodyFields.tsx`:254 | `'${idPrefix}-accessory-${index}-qty'` | no: a number comes back | – | `1` | `999` | – |
-| `packages/assets/src/components/licenses/LicenseFormDialog.tsx`:254 | `'${id}-seats'` | yes | – | `1` | – | `1` |
-| `packages/billing/src/components/billing-dashboard/ContractLineDialog.tsx`:685 | `'quantity-${index}'` | no: a number comes back | – | `isUnitFixedService(service) ? '0' : '1'` | – | `1` |
-| `packages/billing/src/components/billing-dashboard/ContractLines.tsx`:391 | `value?.toString() \|\| ''` | yes | – | – | – | – |
-| `packages/billing/src/components/billing-dashboard/EditContractLineServiceQuantityDialog.tsx`:135 | `quantity-input` | yes | – | `1` | – | `1` |
-| `packages/billing/src/components/billing-dashboard/FixedContractLinePresetServicesList.tsx`:306 | `'preset-service-quantity-${record.service_id}'` | yes | – | `isUnitFixedService(record) ? '0' : '1'` | – | `1` |
-| `packages/billing/src/components/billing-dashboard/LineItem.tsx`:517 | `quantity-input` | no: a number comes back | – | `0.01` | – | `0.01` |
-| `packages/billing/src/components/billing-dashboard/LineItem.tsx`:537 | `quantity-input` | no: a number comes back | – | `0.01` | – | `0.01` |
-| `packages/billing/src/components/billing-dashboard/LineItem.tsx`:556 | `credit-unit-input` | no: a number comes back | – | `0` | – | `amountStep` |
-| `packages/billing/src/components/billing-dashboard/ManualInvoices.tsx`:2090 | `partial-period-units-input` | yes | – | `0` | – | `0.01` |
-| `packages/billing/src/components/billing-dashboard/UsagePeriodTotalQuickEntry.tsx`:94 | `'period-total-quantity-${entryId}'` | yes | "0" | `0` | – | `1` |
-| `packages/billing/src/components/billing-dashboard/UsageTracking.tsx`:842 | `quantity-input` | no: 0 or not a number | – | – | – | – |
-| `packages/billing/src/components/billing-dashboard/contract-lines/EditContractLineServiceQuantityDialog.tsx`:96 | `service-quantity-input` | no: a number comes back | – | `1` | – | – |
-| `packages/billing/src/components/billing-dashboard/contract-lines/ServiceTierEditor.tsx`:167 | `'tier-${serviceId}-${tier.id}-from'` | yes | – | `0` | – | `1` |
-| `packages/billing/src/components/billing-dashboard/contract-lines/ServiceTierEditor.tsx`:182 | `'tier-${serviceId}-${tier.id}-to'` | yes | "Unlimited" | `tier.fromAmount` | – | `1` |
-| `packages/billing/src/components/billing-dashboard/contract-lines/ServiceUsageConfigForm.tsx`:176 | `'minimum-usage-${serviceId}'` | yes | "0" | `0` | – | `1` |
-| `packages/billing/src/components/billing-dashboard/contracts/ContractLines.tsx`:2400 | `'quantity-${serviceConfig.configuration.config_id}'` | yes | – | `isUnitPriced ? "0" : "1"` | – | – |
-| `packages/billing/src/components/billing-dashboard/contracts/CreateCustomContractLineDialog.tsx`:512 | `'quantity-${index}'` | no: 0 or not a number | – | `0` | – | – |
-| `packages/billing/src/components/billing-dashboard/contracts/QuantityInput.tsx`:28 | `id` | yes | – | `String(min)` | – | `1` |
-| `packages/billing/src/components/billing-dashboard/contracts/RecurringUnitSchedulePanel.tsx`:594 | `'recurring-quantity-${configId}'` | yes | – | `0` | – | `1` |
-| `packages/billing/src/components/billing-dashboard/contracts/template-wizard/TemplateServicePreviewSection.tsx`:145 | `'preview-quantity-${service.id}'` | no: a number comes back | – | `service.recurringUnits ? '0' : '1'` | – | – |
-| `packages/billing/src/components/billing-dashboard/contracts/template-wizard/steps/TemplateProductsStep.tsx`:143 | `'template-product-quantity-${index}'` | no: a number comes back | – | `1` | – | – |
-| `packages/billing/src/components/billing-dashboard/contracts/wizard-steps/ProductsStep.tsx`:180 | `'product-quantity-${index}'` | no: a number comes back | – | `1` | – | – |
-| `packages/billing/src/components/billing-dashboard/contracts/wizard-steps/TemplateLinesStep.tsx`:572 | `'tpl-qty-${lineId}-${service.service_id}'` | no: a number comes back | – | `0` | – | – |
-| `packages/billing/src/components/billing-dashboard/service-config/ServiceRateTiers.tsx`:334 | `'min-quantity-${tier.id}'` | no: a number comes back | – | `1` | – | – |
-| `packages/billing/src/components/billing-dashboard/service-config/ServiceRateTiers.tsx`:344 | `'max-quantity-${tier.id}'` | yes | "Unlimited" | `tier.minQuantity + 1` | – | – |
-| `packages/billing/src/components/billing-dashboard/service-configurations/BaseServiceConfigPanel.tsx`:177 | `service-quantity` | yes | "Enter quantity" | `0` | – | `1` |
-| `packages/billing/src/components/billing-dashboard/service-configurations/UsageServiceConfigPanel.tsx`:359 | `'${idPrefix}minimum-usage'` | no: a number comes back | "0" | `0` | – | `1` |
-| `packages/billing/src/components/billing-dashboard/service-configurations/UsageServiceConfigPanel.tsx`:446 | `'${idPrefix}tier-${tier.id}-from'` | no: 0 or not a number | – | `0` | – | `1` |
-| `packages/billing/src/components/billing-dashboard/service-configurations/UsageServiceConfigPanel.tsx`:463 | `'${idPrefix}tier-${tier.id}-to'` | yes | "Unlimited" | `tier.min_quantity + 1` | – | `1` |
-| `packages/billing/src/components/settings/billing/QuickAddService.tsx`:806 | `inventoryCount` | no: 0 or not a number | "Inventory count" | – | – | – |
-| `packages/billing/src/components/settings/billing/ServiceCatalogManager.tsx`:1654 | `inventory-count` | no: a number comes back | "Inventory count" | – | – | – |
-| `packages/inventory/src/components/ClientStockPoolsSection.tsx`:525 | `client-stock-pool-quantity` | yes | – | `1` | `activeItem.available` | `1` |
-| `packages/inventory/src/components/CycleCountsManager.tsx`:408 | `'count-qty-${line.service_id}'` | yes | – | `0` | – | – |
-| `packages/inventory/src/components/KitManager.tsx`:619 | `kit-component-quantity` | yes | – | `1` | – | `1` |
-| `packages/inventory/src/components/KitManager.tsx`:805 | `kit-sales-order-preview-quantity` | yes | – | `1` | – | `1` |
-| `packages/inventory/src/components/PurchaseOrdersManager.tsx`:814 | `'purchase-order-line-qty-${idx}'` | yes | – | `1` | – | `1` |
-| `packages/inventory/src/components/PurchaseOrdersManager.tsx`:937 | `'receive-line-qty-${line.po_line_id}'` | yes | – | `1` | – | – |
-| `packages/inventory/src/components/SalesOrderDetail.tsx`:892 | `so-fulfill-quantity` | yes | – | `1` | `remainingOf(fulfillLine)` | – |
-| `packages/inventory/src/components/SalesOrdersManager.tsx`:896 | `'sales-order-line-qty-${idx}'` | yes | – | `1` | – | `1` |
-| `packages/inventory/src/components/StockOverview.tsx`:733 | `receive-stock-quantity` | yes | – | `1` | – | `1` |
-| `packages/inventory/src/components/StockUnitsManager.tsx`:846 | `restock-quantity` | yes | – | `1` | – | – |
-| `packages/inventory/src/components/TransfersManager.tsx`:519 | `'transfer-line-quantity-${idx}'` | no: 0 or not a number | – | – | – | – |
-| `packages/inventory/src/components/TransfersManager.tsx`:632 | `'load-list-qty-${row.service_id}'` | no: 0 or not a number | – | `0` | `Math.max(0, row.source_available)` | – |
-| `server/src/components/co-managed/CoManagedClientSetup.tsx`:128 | `'${idPrefix}-seats'` | no: 0 or not a number | – | `1` | `capacity?.available ?? 0` | `1` |
-| `server/src/components/co-managed/CoManagedPoolQuantity.tsx`:56 | `inputId` | no: 0 or not a number | – | `min` | `max` | `1` |
-| `server/src/components/co-managed/CoManagedSeatPanel.tsx`:119 | `'${idPrefix}-seat-allocation'` | no: 0 or not a number | – | `1` | – | `1` |
-| `server/src/components/co-managed/CoManagedSeatSetup.tsx`:269 | `'${idPrefix}-seat-count'` | no: 0 or not a number | – | `1` | `purchaseOpen ? undefined : Math.max(1, …` | `1` |
-| `server/src/components/co-managed/CoManagedUpgradeBilling.tsx`:32 | `co-upgrade-paid-seats` | no: 0 or not a number | – | `seatsRequired` | `100000` | `1` |
-| `server/src/components/co-managed/CoManagedUpgradePurchase.tsx`:60 | `co-upgrade-purchase-quantity` | no: 0 or not a number | – | `seatsRequired` | `100000` | `1` |
+| `ui/BuiltinAssetSpecFields.tsx`:70 † | id | field.key === 'power_draw_watts' … | 0 to – | asset attribute; watts are decimal, the rest integer | E | same |
+| `ui/labels/LabelPrintDialog.tsx`:469 | ${idPrefix}-copies-per-asset | 0 | 1 to isProduct ? MAX_LABEL_Q… | not stored (label count) | D (1) | same |
+| `ui/labels/LabelPrintDialog.tsx`:499 | ${idPrefix}-quantity-${recordId} | 0 | 1 to MAX_LABEL_QUANTITY | not stored (label count) | D (1) | same |
+| `ui/recurrence/RecurrenceRuleEditor.tsx`:127 | ${idPrefix}-interval | 0 | 1 to 999 | recurrence rule (JSON), whole | D (1) | same |
+| `ui/recurrence/RecurrenceRuleEditor.tsx`:315 | ${idPrefix}-end-count | 0 | 1 to 10000 | recurrence rule (JSON), whole | D (1) | same |
+| `ui/form-fields/FieldInputControl.tsx`:405 † | id | 20 | – | form answer, as text | R | same |
 
-### Money/rate (37)
+### Settings, onboarding, SLA, forms and the rest (48)
 
-| File:line | Field | Can be emptied | No value shows | min | max | step |
+| File:line | Field | Decimals | Limits | Stored as | Left empty | Saved when empty |
 |---|---|---|---|---|---|---|
-| `ee/server/src/components/billing/simulator/ScenarioPanel.tsx`:159 `<input>` | `'${id}-input'` | yes | – | – | – | `0.01` |
-| `ee/server/src/components/billing/simulator/ScenarioPanel.tsx`:1055 `<input>` | `line.overtime_rate == null ? "" : line.overtime_rate / 100` | no: a number comes back | "overtime rate per hour" | – | – | – |
-| `ee/server/src/components/billing/simulator/ScenarioPanel.tsx`:1485 `<input>` | `tier.rate / 100` | no: a number comes back | – | – | – | – |
-| `ee/server/src/components/billing/simulator/ScenarioPanel.tsx`:1835 `<input>` | `schedule.custom_rate == null ? "" : schedule.custom_rate / …` | no: a number comes back | – | – | – | `1 / scheduleRateFactor` |
-| `ee/server/src/components/billing/simulator/ScenarioPanel.tsx`:2142 `<input>` | `adjustment.amount / 100` | no: a number comes back | – | – | – | – |
-| `ee/server/src/components/settings/account/AiUsageSection.tsx`:620 | `ai-usage-autotopup-threshold` | yes | – | `0` | – | – |
-| `packages/billing/src/components/billing-dashboard/ContractLines.tsx`:357 | `value?.toString() \|\| ''` | yes | – | – | – | – |
-| `packages/billing/src/components/billing-dashboard/CreditApplicationUI.tsx`:329 | `amount-input` | no: a number comes back | – | `protectedListing ? 1 : 0` | `protectedListing ? protectedMaxAmount :…` | `protectedListing ? 1 : 0.01` |
-| `packages/billing/src/components/billing-dashboard/LineItem.tsx`:707 | `rate-input` | no: a number comes back | – | – | – | `amountStep` |
-| `packages/billing/src/components/billing-dashboard/contract-lines/ServiceBucketConfigForm.tsx`:134 | `'overage-rate-${unitNameSingularLower}-input-${serviceId}'` | yes | "Enter overage rate" | `0` | – | `0.01` |
-| `packages/billing/src/components/billing-dashboard/contract-lines/ServiceTierEditor.tsx`:201 | `'tier-${serviceId}-${tier.id}-rate'` | yes | – | `0` | – | `0.01` |
-| `packages/billing/src/components/billing-dashboard/contracts/BucketPoolEditor.tsx`:395 | `rateInput` | yes | – | `0` | – | `0.01` |
-| `packages/billing/src/components/billing-dashboard/contracts/BucketPoolEditor.tsx`:614 | `overageRate` | yes | – | `0` | – | `0.01` |
-| `packages/billing/src/components/billing-dashboard/contracts/ContractLineRateDialog.tsx`:92 | `custom-rate` | yes | – | `0` | – | `0.01` |
-| `packages/billing/src/components/billing-dashboard/contracts/ContractLines.tsx`:2441 | `'rate-${serviceConfig.configuration.config_id}'` | no: a number comes back | `isRecurringProduct && productCatalogCur…` | `0` | – | `0.01` |
-| `packages/billing/src/components/billing-dashboard/contracts/ContractPlanRateDialog.tsx`:88 | `custom-rate` | yes | – | `0` | – | `0.01` |
-| `packages/billing/src/components/billing-dashboard/contracts/PricingScheduleDialog.tsx`:502 | `custom-rate` | yes | `(0).toFixed(rateFractionDigits)` | `0` | – | `String(1 / rateMinorUnitFactor)` |
-| `packages/billing/src/components/billing-dashboard/contracts/RecurringUnitSchedulePanel.tsx`:644 | `'recurring-rate-${configId}'` | yes | "Inherited from catalog" | `0` | – | `0.01` |
-| `packages/billing/src/components/billing-dashboard/service-config/ServiceRateTiers.tsx`:359 | `'rate-${tier.id}'` | no: a number comes back | – | `0` | – | `0.01` |
-| `packages/billing/src/components/billing-dashboard/service-configurations/BaseServiceConfigPanel.tsx`:208 | `service-custom-rate` | yes | "Default: {{rate}}" | `0` | – | `0.01` |
-| `packages/billing/src/components/billing-dashboard/service-configurations/BucketServiceConfigPanel.tsx`:170 | `bucket-overage-rate` | no: a number comes back | "Enter overage rate" | `0` | – | `0.01` |
-| `packages/billing/src/components/billing-dashboard/service-configurations/HourlyServiceConfigPanel.tsx`:305 | `new-user-type-rate` | yes | "Enter rate" | `0` | – | `0.01` |
-| `packages/billing/src/components/billing-dashboard/service-configurations/UsageServiceConfigPanel.tsx`:487 | `'${idPrefix}tier-${tier.id}-rate'` | no: 0 or not a number | – | `0` | – | `0.01` |
-| `packages/billing/src/components/hour-blocks/GrantHourBlockDialog.tsx`:234 | `hb-grant-rate` | yes | – | `0` | – | `0.01` |
-| `packages/billing/src/components/project-billing/BillingSetupWizard.tsx`:184 | `billing-setup-total` | yes | "0.00" | `0` | – | `0.01` |
-| `packages/billing/src/components/project-billing/BillingSetupWizard.tsx`:213 | `billing-setup-cap` | yes | "No cap" | `0` | – | `0.01` |
-| `packages/billing/src/components/project-billing/CapPanel.tsx`:121 | `billing-cap-amount` | yes | "No cap" | `0` | – | `0.01` |
-| `packages/billing/src/components/project-billing/PhaseRateOverridesEditor.tsx`:223 | `billing-override-rate` | yes | "Leave blank to keep" | `0` | – | `0.01` |
-| `packages/billing/src/components/project-billing/ProjectBillingView.tsx`:318 | `billing-terms-total` | yes | – | `0` | – | `0.01` |
-| `packages/billing/src/components/project-billing/ScheduleEntryDialog.tsx`:244 | `billing-entry-amount` | yes | "0.00" | `0` | – | `0.01` |
-| `packages/billing/src/components/settings/billing/CostRatesSettings.tsx`:493 | `cost-rate-amount` | yes | – | `0` | – | `0.01` |
-| `packages/billing/src/components/settings/tax/TaxThresholdEditor.tsx`:462 | `preview-amount` | no: a number comes back | – | – | – | – |
-| `packages/billing/src/components/settings/tax/TaxThresholdEditor.tsx`:525 | `tax-threshold-min-field` | no: a number comes back | "e.g., 0" | `0` | – | `0.01` |
-| `packages/billing/src/components/settings/tax/TaxThresholdEditor.tsx`:557 | `tax-threshold-max-field` | yes | "e.g., 10000 or empty" | `0` | – | `0.01` |
-| `packages/clients/src/components/clients/ClientPrepaidBalanceAlertSettings.tsx`:456 | `prepaid-credit-threshold` | yes | "e.g. 500.00" | `0` | – | `0.01` |
-| `packages/clients/src/components/clients/ClientPrepaidBalanceAlertSettings.tsx`:570 | `prepaid-replenishment-amount` | yes | – | `1` | – | `String(1 / 10 ** currencyFractionDigits…` |
-| `packages/inventory/src/components/rma/RmaWarrantyPanel.tsx`:541 | `rma-warranty-vendor-charge-amount` | yes | – | `0.01` | – | `0.01` |
-
-### Percent (16)
-
-| File:line | Field | Can be emptied | No value shows | min | max | step |
-|---|---|---|---|---|---|---|
-| `ee/server/src/components/billing/simulator/ScenarioPanel.tsx`:1988 `<input>` | `discount.discount_type === "percentage" ? discount.value * …` | no: a number comes back | – | – | – | – |
-| `ee/server/src/components/marketplace/MarketplacePricingPoliciesPanel.tsx`:619 | `marketplace-policy-rate-percent` | yes | – | `0` | `draft.pricingMode === 'target_margin' ?…` | `0.01` |
-| `ee/server/src/components/workflow-designer/WorkflowDesigner.tsx`:4306 | `workflow-settings-failure-threshold` | yes | "0.5" | – | – | – |
-| `packages/billing/src/components/billing-dashboard/contracts/PrepaidBlockConfigFields.tsx`:250 | `'${idPrefix}-threshold'` | yes | "No threshold" | `1` | `99` | – |
-| `packages/billing/src/components/billing-dashboard/contracts/TemplateDefaultDiscountsPanel.tsx`:138 | `template-default-discount-value` | yes | – | `0.01` | – | `0.01` |
-| `packages/billing/src/components/billing-dashboard/quotes/QuoteLineItemsEditor.tsx`:998 | `discountValue` | yes | `discountType === 'percentage' ? '10' : …` | `0` | – | `discountType === 'percentage' ? '1' : r…` |
-| `packages/billing/src/components/project-billing/ScheduleEntryDialog.tsx`:276 | `billing-entry-percentage` | yes | "0" | `0.1` | `100` | `0.1` |
-| `packages/billing/src/components/settings/tax/TaxComponentEditor.tsx`:486 | `tax-component-rate-field` | no: a number comes back | "e.g., 10" | `0` | `100` | `0.01` |
-| `packages/billing/src/components/settings/tax/TaxRateDialog.tsx`:190 | `tax-rate-percentage-field` | yes | "Enter percentage" | – | – | – |
-| `packages/billing/src/components/settings/tax/TaxThresholdEditor.tsx`:591 | `tax-threshold-rate-field` | no: a number comes back | "e.g., 10" | `0` | `100` | `0.01` |
-| `packages/clients/src/components/clients/ClientPrepaidBalanceAlertSettings.tsx`:520 | `prepaid-bucket-percent` | yes | "e.g. 80" | `1` | `100` | `1` |
-| `packages/clients/src/components/clients/TaxRateCreateForm.tsx`:199 | `tax-rate-percentage` | yes | "e.g., 8.25 *" | – | – | `0.01` |
-| `packages/sla/src/components/SlaPolicyForm.tsx`:1009 | `'sla-target-escalation-1-${target.priority_id}'` | no: a number comes back | – | `0` | `200` | – |
-| `packages/sla/src/components/SlaPolicyForm.tsx`:1025 | `'sla-target-escalation-2-${target.priority_id}'` | no: a number comes back | – | `0` | `200` | – |
-| `packages/sla/src/components/SlaPolicyForm.tsx`:1041 | `'sla-target-escalation-3-${target.priority_id}'` | no: a number comes back | – | `0` | `200` | – |
-| `packages/sla/src/components/SlaPolicyForm.tsx`:1154 | `'sla-threshold-percent-${index}'` | no: a number comes back | – | `0` | `200` | – |
-
-### Size/limit (27)
-
-| File:line | Field | Can be emptied | No value shows | min | max | step |
-|---|---|---|---|---|---|---|
-| `ee/server/src/components/credentials/CredentialFormDialog.tsx`:413 | `credential-form-generator-length` | no: a number comes back | – | `8` | `64` | – |
-| `ee/server/src/components/service-principals/ServicePrincipalDialog.tsx`:186 | `service-principal-rate-max` | yes | – | – | – | – |
-| `ee/server/src/components/service-principals/ServicePrincipalDialog.tsx`:196 | `service-principal-rate-refill` | yes | – | – | – | – |
-| `ee/server/src/components/workflow-designer/WorkflowDesigner.tsx`:4288 | `workflow-settings-concurrency` | yes | `t('designer.propsPanel.unlimited')` | – | – | – |
-| `ee/server/src/components/workflow-designer/WorkflowDesigner.tsx`:4317 | `workflow-settings-failure-min` | yes | "10" | – | – | – |
-| `packages/assets/src/components/AssetForm.tsx`:910 | `formData.workstation.ram_gb ?? ''` | yes | – | – | – | – |
-| `packages/assets/src/components/AssetForm.tsx`:934 | `formData.workstation.storage_capacity_gb ?? ''` | yes | – | – | – | – |
-| `packages/assets/src/components/AssetForm.tsx`:1010 | `formData.network_device.power_draw_watts ?? ''` | yes | – | – | – | `0.01` |
-| `packages/assets/src/components/AssetForm.tsx`:1085 | `formData.server.ram_gb ?? ''` | yes | – | – | – | – |
-| `packages/billing/src/components/billing-dashboard/PropertyEditor.tsx`:77 `<input>` | `block.styles.fontSize?.replace('px', '') \|\| ''` | yes | – | – | – | – |
-| `packages/billing/src/components/invoice-designer/DesignerShell.tsx`:683 | `designer-custom-width-input` | yes | – | `0` | – | `0.01` |
-| `packages/billing/src/components/invoice-designer/DesignerShell.tsx`:697 | `designer-custom-height-input` | yes | – | `0` | – | `0.01` |
-| `packages/billing/src/components/invoice-designer/DesignerShell.tsx`:2863 | `designer-margin-mm-input` | yes | – | `0` | `50` | `0.1` |
-| `packages/billing/src/components/invoice-designer/inspector/DesignerSchemaInspector.tsx`:509 `<input>` | `domId` | yes | – | – | – | `getCssLengthStep(parsed.unit)` |
-| `packages/billing/src/components/invoice-designer/inspector/DesignerSchemaInspector.tsx`:617 `<input>` | `'${domId}-${key}'` | yes | – | – | – | `getCssLengthStep(parsed.unit)` |
-| `packages/billing/src/components/invoice-designer/toolbar/DesignerToolbar.tsx`:69 `<input>` | `gridSize` | no: 0 or not a number | – | `2` | `64` | – |
-| `packages/billing/src/components/settings/billing/QuickAddService.tsx`:826 | `seatLimit` | no: 0 or not a number | "Seat limit" | – | – | – |
-| `packages/billing/src/components/settings/billing/ServiceCatalogManager.tsx`:1680 | `seat-limit` | no: a number comes back | "Seat limit" | – | – | – |
-| `packages/documents/src/components/ShareLinkDialog.tsx`:343 | `maxDownloads` | yes | "Max downloads" | `1` | – | – |
-| `packages/integrations/src/components/email/MicrosoftProviderForm.tsx`:839 | `maxEmailsPerSync` | yes (form library) | – | `1` | `1000` | – |
-| `packages/integrations/src/components/email/admin/EmailSettings.tsx`:646 | `daily-limit` | no: 0 or not a number | – | – | – | – |
-| `packages/onboarding/src/components/steps/TicketingConfigStep.tsx`:1450 | `ticketPaddingLength` | no: a number comes back | – | `1` | `10` | – |
-| `packages/reference-data/src/components/settings/NumberingSettings.tsx`:244 | `'${entityId}-padding-length-input'` | yes | – | `0` | `10` | – |
-| `server/src/components/forms/builder/FormBuilderInspector.tsx`:703 | `'service-request-form-builder-rule-${rule}'` | yes | – | – | – | – |
-| `server/src/components/settings/general/TicketNumberingSettings.tsx`:211 | `ticket-padding-length-input` | yes | – | `0` | `10` | – |
-| `server/src/components/settings/security/AdminApiKeysSetup.tsx`:362 | `'api-rate-limit-max-tokens-${record.api_key_id}'` | yes | – | `1` | – | – |
-| `server/src/components/settings/security/AdminApiKeysSetup.tsx`:371 | `'api-rate-limit-refill-${record.api_key_id}'` | yes | – | `1` | – | – |
-
-### Order/position (28)
-
-| File:line | Field | Can be emptied | No value shows | min | max | step |
-|---|---|---|---|---|---|---|
-| `ee/server/src/components/billing/simulator/ScenarioPanel.tsx`:2166 `<input>` | `(adjustment.period_index ?? 0) + 1` | no: a number comes back | – | `1` | – | – |
-| `ee/server/src/components/workflow-designer/WorkflowDesigner.tsx`:4487 | `workflow-designer-version` | no: 0 or not a number | – | `1` | – | – |
-| `ee/server/src/components/workflow-designer/WorkflowDesigner.tsx`:7591 | `'call-workflow-version-${step.id}'` | no: 0 or not a number | – | – | – | – |
-| `ee/server/src/components/workflow-designer/WorkflowRunList.tsx`:786 | `workflow-runs-version` | yes | "Any version" | – | – | – |
-| `packages/assets/src/components/settings/AssetTypesManager.tsx`:537 | `assets-types-display-order-input` | no: a number comes back | – | `0` | – | – |
-| `packages/billing/src/components/billing-dashboard/contracts/ContractDiscounts.tsx`:523 | `contract-discount-priority` | yes | "Optional" | – | – | – |
-| `packages/billing/src/components/billing-dashboard/documents/DocumentTemplateEditor.tsx`:516 | `document-template-version-input` | no: a number comes back | – | `1` | – | `1` |
-| `packages/billing/src/components/billing-dashboard/quotes/QuoteDocumentTemplateEditor.tsx`:603 | `quote-template-version-input` | no: a number comes back | – | `1` | – | `1` |
-| `packages/billing/src/components/settings/billing/ServiceCategoriesSettings.tsx`:452 | `display_order` | no: a number comes back | "Enter display order" | – | – | – |
-| `packages/billing/src/components/settings/billing/ServiceTypeSettings.tsx`:502 | `order-number` | yes | "e.g., 1, 2, 3..." | – | – | – |
-| `packages/billing/src/components/settings/billing/ServiceTypeSettings.tsx`:760 | `resolution.newOrder \|\| ''` | no: 0 or not a number | – | – | – | – |
-| `packages/billing/src/components/settings/tax/TaxComponentEditor.tsx`:517 | `tax-component-sequence-field` | no: a number comes back | "e.g., 1" | `1` | – | – |
-| `packages/documents/src/components/DocumentForm.tsx`:157 | `order-number-input` | yes (form library) | – | – | – | – |
-| `packages/onboarding/src/components/steps/BillingSetupStep.tsx`:383 | `displayOrder` | no: a number comes back | "Leave empty for auto-generate" | – | – | – |
-| `packages/onboarding/src/components/steps/TicketingConfigStep.tsx`:1470 | `ticketStartNumber` | no: a number comes back | – | `1` | – | – |
-| `packages/onboarding/src/components/steps/TicketingConfigStep.tsx`:1625 | `new-board-order` | no: a number comes back | "Leave empty for auto-generate" | – | – | – |
-| `packages/onboarding/src/components/steps/TicketingConfigStep.tsx`:2226 | `new-category-order` | no: a number comes back | "Leave empty for auto-generate" | – | – | – |
-| `packages/onboarding/src/components/steps/TicketingConfigStep.tsx`:2792 | `new-status-order` | no: a number comes back | "Leave empty for auto-generate" | – | – | – |
-| `packages/onboarding/src/components/steps/TicketingConfigStep.tsx`:3337 | `new-priority-order` | no: a number comes back | "Leave empty for auto-generate" | – | – | – |
-| `packages/reference-data/src/components/dialogs/ConflictResolutionDialog.tsx`:197 | `resolution.newOrder \|\| existingOrder + 1` | no: a number comes back | "Enter new order" | – | – | – |
-| `packages/reference-data/src/components/dialogs/StatusDialog.tsx`:198 | `status-order` | no: a number comes back | – | `1` | `100` | – |
-| `packages/reference-data/src/components/settings/NumberingSettings.tsx`:264 | `'${entityId}-initial-value-input'` | yes | `t('numbering.fields.initialValue.placeh…` | `1` | – | – |
-| `packages/reference-data/src/components/settings/NumberingSettings.tsx`:284 | `'${entityId}-last-number-input'` | yes | – | `settings?.initial_value ?? 1` | – | – |
-| `packages/reference-data/src/components/settings/PrioritySettings.tsx`:484 | `level` | yes (form library) | – | `1` | `100` | – |
-| `server/src/app/msp/service-requests/ServiceRequestDefinitionEditorPage.tsx`:1069 | `service-request-basics-sort-order` | yes | – | – | – | – |
-| `server/src/components/settings/general/QuickAddInteractionType.tsx`:191 | `display-order` | no: a number comes back | `t('interactions.quickAdd.fields.display…` | `1` | – | – |
-| `server/src/components/settings/general/TicketNumberingSettings.tsx`:234 | `ticket-initial-value-input` | yes | `t('ticketing.numbering.fields.initialVa…` | `1` | – | – |
-| `server/src/components/settings/general/TicketNumberingSettings.tsx`:257 | `ticket-last-number-input` | yes | – | `settings.initial_value ?? 1` | – | – |
-
-### Port (4)
-
-| File:line | Field | Can be emptied | No value shows | min | max | step |
-|---|---|---|---|---|---|---|
-| `ee/server/src/components/ImapProviderForm.tsx`:315 | `port` | yes (form library) | – | – | – | – |
-| `ee/server/src/components/settings/email/ManagedEmailSettings.tsx`:660 | `smtp-port` | no: a number comes back | "587" | – | – | – |
-| `packages/integrations/src/components/email/ImapProviderForm.tsx`:334 | `port` | yes (form library) | – | – | – | – |
-| `packages/integrations/src/components/email/admin/EmailSettings.tsx`:320 | `smtp-port` | no: 0 or not a number | "587" | – | – | – |
-
-### Mixed/other (13)
-
-| File:line | Field | Can be emptied | No value shows | min | max | step |
-|---|---|---|---|---|---|---|
-| `ee/server/src/components/billing/simulator/ScenarioPanel.tsx`:1569 `<input>` | `line.contract_line_type === "Usage" ? config.total_minutes …` | yes | – | – | – | – |
-| `ee/server/src/components/settings/extensions/ExtensionSettings.tsx`:539 | `'setting-${key}'` | no: 0 or not a number | `placeholder \|\| ''` | – | – | – |
-| `ee/server/src/components/workflow-designer/WorkflowConditionBuilder.tsx`:345 | `'${idPrefix}-number'` | yes | "Number" | – | – | – |
-| `ee/server/src/components/workflow-designer/WorkflowDesigner.tsx`:7788 | `'event-wait-filter-value-${step.id}-${index}'` | no: 0 or not a number | – | – | – | – |
-| `ee/server/src/components/workflow-designer/WorkflowDesigner.tsx`:8282 | `'config-${stepId}-${key}'` | no: 0 or not a number | – | – | – | – |
-| `ee/server/src/components/workflow-designer/mapping/InputMappingEditor.tsx`:1543 | `'${idPrefix}-literal-num'` | no: 0 or not a number | – | – | – | – |
-| `packages/assets/src/components/shared/CustomTypeFieldsPanel.tsx`:40 | `fieldId` | yes | – | – | – | – |
-| `packages/billing/src/components/billing-dashboard/contracts/BucketPoolEditor.tsx`:428 | `ruleMultiplierInput` | yes | – | `0.001` | – | `0.001` |
-| `packages/billing/src/components/billing-dashboard/contracts/BucketPoolEditor.tsx`:507 | `newMultiplier` | yes | – | `0.001` | – | `0.001` |
-| `packages/billing/src/components/billing-dashboard/contracts/BucketPoolEditor.tsx`:668 | `multiplier` | yes | – | `0.001` | – | `0.001` |
-| `packages/billing/src/components/billing-dashboard/contracts/BucketPoolEditor.tsx`:711 | `afterHoursMultiplier` | yes | – | `0.001` | – | `0.001` |
-| `packages/billing/src/components/invoice-designer/inspector/DesignerSchemaInspector.tsx`:900 | `domId` | no: 0 or not a number | `examplePlaceholder(field.placeholder)` | `0` | – | – |
-| `server/src/components/forms/builder/FormBuilderVisibilityRules.tsx`:162 | `'${idBase}-value'` | yes | – | – | – | – |
+| `documents/DocumentForm.tsx`:164 | order-number-input | 0 | – | `order_number` integer | E | same |
+| `documents/ShareLinkDialog.tsx`:346 | maxDownloads | 0 | 1 to – | `document_share_links.max_downloads` integer | D (DEFAULT_MAX_DOWNLOADS) | **NaN → 10** |
+| `jobs/monitoring/ClearJobHistoryButton.tsx`:142 | clear-job-history-days | 0 | 1 to – | not stored (whole days) | E | same |
+| `marketing/SequenceDialog.tsx`:199 | marketing-sequence-step-${index}-delay | 0 | 0 to – | whole hours or days | E | same |
+| `onboarding/steps/BillingSetupStep.tsx`:384 | displayOrder | 0 | 0 to – | `display_order` integer | E | same |
+| `onboarding/steps/TicketingConfigStep.tsx`:1451 | ticketPaddingLength | 0 | 0 to 10 | `next_number`, integer | D (0) | same |
+| `onboarding/steps/TicketingConfigStep.tsx`:1471 | ticketStartNumber | 0 | 1 to – | `next_number`, integer | D (1) | same |
+| `onboarding/steps/TicketingConfigStep.tsx`:1626 | new-board-order | 0 | 0 to – | `order_number` or `display_order`, integer | E | same |
+| `onboarding/steps/TicketingConfigStep.tsx`:2228 | new-category-order | 0 | 0 to – | `order_number` or `display_order`, integer | E | same |
+| `onboarding/steps/TicketingConfigStep.tsx`:2795 | new-status-order | 0 | 0 to – | `order_number` or `display_order`, integer | E | same |
+| `onboarding/steps/TicketingConfigStep.tsx`:3341 | new-priority-order | 0 | 0 to – | `order_number` or `display_order`, integer | E | same |
+| `reference-data/dialogs/ConflictResolutionDialog.tsx`:198 | resolution.newOrder \|\| existingOrder + 1 | 0 | – | `order_number` or `display_order`, integer | D (existingOrder + 1) | **0 → the number shown** |
+| `reference-data/dialogs/StatusDialog.tsx`:199 | status-order | 0 | 1 to 100 | `order_number` or `display_order`, integer | R | **0 → a number is asked for** |
+| `reference-data/settings/NumberingSettings.tsx`:240 | ${entityId}-padding-length-input | 0 | 0 to 10 | `next_number`, integer | D (0) | same |
+| `reference-data/settings/NumberingSettings.tsx`:260 | ${entityId}-initial-value-input | 0 | 1 to – | `next_number`, integer | E | **0 sent and refused → not sent** |
+| `reference-data/settings/NumberingSettings.tsx`:279 | ${entityId}-last-number-input | 0 | settings?.initial_value… to – | `next_number`, integer | E | same |
+| `reference-data/settings/PrioritySettings.tsx`:37 | level | 0 | 1 to 100 | `order_number` or `display_order`, integer | R | same |
+| `sla/SlaPolicyForm.tsx`:931 | sla-target-response-custom-${target.priority_id} | 0 | 1 to – | integer | E | same |
+| `sla/SlaPolicyForm.tsx`:965 | sla-target-resolution-custom-${target.priority_id} | 0 | 1 to – | integer | E | same |
+| `sla/SlaPolicyForm.tsx`:1000 | sla-target-escalation-1-${target.priority_id} | 0 | 0 to 200 | integer | D (0) | same |
+| `sla/SlaPolicyForm.tsx`:1012 | sla-target-escalation-2-${target.priority_id} | 0 | 0 to 200 | integer | D (0) | same |
+| `sla/SlaPolicyForm.tsx`:1024 | sla-target-escalation-3-${target.priority_id} | 0 | 0 to 200 | integer | D (0) | same |
+| `sla/SlaPolicyForm.tsx`:1133 | sla-threshold-percent-${index} | 0 | 0 to 200 | integer | D (0) | same |
+| `server/app/msp/service-requests/ServiceRequestDefinitionEditorPage.tsx`:1070 | service-request-basics-sort-order | 0 | – | `sort_order` integer | D (0) | same |
+| `server/app/msp/settings/opportunities/OpportunitiesSettingsBody.tsx`:224 | opportunities-settings-nudge-days | 0 | 1 to – | integer | E | same |
+| `server/app/msp/settings/opportunities/OpportunitiesSettingsBody.tsx`:232 | opportunities-settings-interrupt-days | 0 | 1 to – | integer | E | same |
+| `server/app/msp/settings/opportunities/OpportunitiesSettingsBody.tsx`:274 | opportunities-settings-renewal-lead | 0 | 1 to – | integer | E | same |
+| `server/app/msp/settings/opportunities/OpportunitiesSettingsBody.tsx`:291 | opportunities-settings-asset-age | 0 | 1 to – | integer | E | same |
+| `server/app/msp/settings/opportunities/OpportunityStepTemplatesSettings.tsx`:141 | opportunity-step-template-${stage}-offset-${index} | 0 | 0 to 365 | integer | D (0) | same |
+| `server/co-managed/CoManagedClientSetup.tsx`:129 | ${idPrefix}-seats | 0 | 1 to Math.max(1, capacity?.a… | seats, integer | R | same |
+| `server/co-managed/CoManagedPoolQuantity.tsx`:58 | inputId | 0 | owned ? 0 : min to max | seats, integer | E | same |
+| `server/co-managed/CoManagedSeatPanel.tsx`:120 | ${idPrefix}-seat-allocation | 0 | 1 to – | seats, integer | E | same |
+| `server/co-managed/CoManagedSeatSetup.tsx`:269 | ${idPrefix}-seat-count | 0 | 1 to purchaseOpen ? undefine… | seats, integer | R | same |
+| `server/co-managed/CoManagedUpgradeBilling.tsx`:32 | co-upgrade-paid-seats | 0 | seatsRequired to 100000 | seats, integer | E | same |
+| `server/co-managed/CoManagedUpgradePurchase.tsx`:63 | co-upgrade-purchase-quantity | 0 | seatsRequired to 100000 | seats, integer | E | same |
+| `server/forms/builder/FormBuilderInspector.tsx`:704 | service-request-form-builder-rule-${rule} | 20 | – | definition or connection (JSON) | E | same |
+| `server/forms/builder/FormBuilderVisibilityRules.tsx`:164 | ${idBase}-value | 20 | – | definition or connection (JSON) | E | same |
+| `server/settings/general/QuickAddInteractionType.tsx`:192 | display-order | 0 | 0 to – | `display_order` integer | D (0) | same |
+| `server/settings/general/TicketNumberingSettings.tsx`:209 | ticket-padding-length-input | 0 | 0 to 10 | `next_number`, integer | D (0) | same |
+| `server/settings/general/TicketNumberingSettings.tsx`:232 | ticket-initial-value-input | 0 | 1 to – | `next_number`, integer | E | **0 sent and refused → not sent** |
+| `server/settings/general/TicketNumberingSettings.tsx`:254 | ticket-last-number-input | 0 | settings.initial_value … to – | `next_number`, integer | E | same |
+| `server/settings/general/UserDetails.tsx`:614 | user-weekly-capacity | 0 | 0 to – | `resources.max_weekly_capacity` integer | E | same |
+| `server/settings/migrations/MigrationConnectForm.tsx`:205 † | id | 0 | – | definition or connection (JSON) | E | same |
+| `server/settings/security/AdminApiKeysSetup.tsx`:361 | api-rate-limit-max-tokens-${record.api_key_id} | 0 | 1 to – | rate limit, whole | E | same |
+| `server/settings/security/AdminApiKeysSetup.tsx`:368 | api-rate-limit-refill-${record.api_key_id} | 0 | 1 to – | rate limit, whole | E | same |
+| `server/settings/security/AdminWebhooksSetup.tsx`:1591 | inbound-webhook-idempotency-window | 0 | 60 to – | seconds, integer | D (86400) | same |
+| `server/settings/security/inbound/InboundWebhookMappingFieldRow.tsx`:231 | inputId | field.type === 'int' ? 0 : 20 | – | definition or connection (JSON) | E | same |
+| `server/telephony/QuickCallTicketForm.tsx`:467 | quick-call-time-minutes | 0 | 0 to – | interaction or time entry, whole minutes | E | same |
