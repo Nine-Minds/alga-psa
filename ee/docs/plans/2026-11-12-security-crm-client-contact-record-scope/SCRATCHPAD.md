@@ -214,7 +214,11 @@ MSP membership writes and `main`'s group actions use `authorizeRecordMutation`: 
 
 `main` moved to `d65fb55e96` (93 commits, mostly full tenant export and import, AlgaPay and settings UI) while the first round of tests ran. It merged without conflicts as `30f15772f2`.
 
-### Results (code at `30f15772f2`; later commits are these notes)
+### Third merge of `main`
+
+`main` moved again to `8beba6372b` (15 commits, mostly project screens and list columns). It merged without conflicts as `66ba6619ce`. On that commit the PostgreSQL set below gave the same 1675 passed and 5 skipped, EE RMM and Huntress 36 passed, the unit files 6336 passed, 3 failed, 3 skipped (`threecx`, `ticketResponsibilityActions`, `nativeTicketDataSource`, all of which also fail on `main`), EE unit 514 passed and the same 16 failed, typechecks passed for projects, server and ee/server, and `build:enterprise` succeeded. The `main` comparisons were run at `d65fb55e96`. The transfer suites were not repeated.
+
+### Results after the second merge (code at `30f15772f2`)
 
 - PostgreSQL suites, notification suites and `server/src/test/unit/migrations`, run serially with `DB_PORT=5432`, `TEST_DB_PORT=5432` and a disposable `TEST_DB_NAME`: 1675 passed, 5 skipped (192 files passed, 1 skipped). These include client/contact scope, REST/MCP scope, import scope, move ownership, mutation lock, the T005 inventory, `main`'s contact group suites, client merge, recurring tickets, the requester drop cases and `main`'s transfer table-coverage checks. EE RMM and Huntress integration: 36 passed.
 - Unit files referencing touched modules, server config: 6334 passed, 2 failed, 3 skipped (576 files). Both failures (`ticketActions.moveToBoard`, `nativeTicketDataSource`) depend on test order and fail the same way on `main`. Other runs also hit `ticketResponsibilityActions` (same cause), `threecx` smoke (fails on `main`) and `webhook-sink` smoke (passes alone).
