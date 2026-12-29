@@ -159,13 +159,15 @@ export function ClientEquipmentPage() {
       ? [{
           title: t('equipment.columns.quantity', 'Quantity'),
           dataIndex: 'quantity',
+          keep: 4,
           render: (value: number | null) => value ?? '',
         } as ColumnDefinition<Row>]
       : []),
-    { title: t('equipment.columns.heldBy', 'Held by'), dataIndex: 'held_by' },
+    { title: t('equipment.columns.heldBy', 'Held by'), dataIndex: 'held_by', keep: 3 },
     {
       title: t('equipment.columns.dueDate', 'Due back'),
       dataIndex: 'expected_checkin_at',
+      keep: 1,
       render: (_value: string | null, row: Row) => (
         <span className="flex flex-wrap items-center gap-2">
           {dueText(row.expected_checkin_at)}
@@ -176,6 +178,7 @@ export function ClientEquipmentPage() {
     {
       title: t('equipment.columns.acceptance', 'Acceptance'),
       dataIndex: 'acceptance_state',
+      keep: 2,
       render: (value: PortalEquipmentItem['acceptance_state'], row: Row) => (
         <Badge variant={acceptanceVariant(value)}>{acceptanceStateLabel(t, value, row.held_by_you)}</Badge>
       ),

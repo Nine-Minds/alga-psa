@@ -598,11 +598,13 @@ export function SalesOrdersManager({
     {
       title: t('salesOrders.columns.client', 'Client'),
       dataIndex: 'client_name',
+      keep: 1,
       render: (_: any, rec: ISalesOrder) => rec.client_name?.trim() || rec.client_id,
     },
     {
       title: t('salesOrders.columns.amount', 'Amount'),
       dataIndex: 'total_amount',
+      keep: 3,
       headerClassName: NUM_HEADER,
       cellClassName: `${NUM_CELL} font-medium text-gray-900`,
       render: (_: any, rec: ISalesOrder) => money(rec.total_amount, rec.currency_code),
@@ -610,6 +612,7 @@ export function SalesOrdersManager({
     {
       title: t('salesOrders.columns.fulfillment', 'Fulfillment'),
       dataIndex: 'quantity_fulfilled_total',
+      keep: 4,
       headerClassName: NUM_HEADER,
       cellClassName: NUM_CELL,
       render: (_: any, rec: ISalesOrder) => {
@@ -631,6 +634,7 @@ export function SalesOrdersManager({
     {
       title: t('salesOrders.columns.invoiceable', 'Invoiceable'),
       dataIndex: 'invoiceable_amount',
+      keep: 5,
       headerClassName: NUM_HEADER,
       cellClassName: NUM_CELL,
       render: (_: any, rec: ISalesOrder) => {
@@ -649,6 +653,7 @@ export function SalesOrdersManager({
     {
       title: t('common.status', 'Status'),
       dataIndex: 'status',
+      keep: 2,
       render: (value: any) => {
         const variant = STATUS_VARIANTS[value] ?? ('secondary' as BadgeVariant);
         return (
@@ -658,11 +663,12 @@ export function SalesOrdersManager({
         );
       },
     },
-    { title: t('salesOrders.columns.invoiceMode', 'Invoice mode'), dataIndex: 'invoice_mode' },
-    { title: t('salesOrders.columns.currency', 'Currency'), dataIndex: 'currency_code' },
+    { title: t('salesOrders.columns.invoiceMode', 'Invoice mode'), dataIndex: 'invoice_mode', keep: 6 },
+    { title: t('salesOrders.columns.currency', 'Currency'), dataIndex: 'currency_code', keep: 7 },
     {
       title: t('common.actions', 'Actions'),
       dataIndex: 'so_id',
+      keep: 'always',
       width: '300px',
       render: (_: any, rec: ISalesOrder) => (
         <div className="flex gap-2">

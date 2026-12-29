@@ -16,10 +16,6 @@ interface CreateTicketActionsColumnOptions {
 
 /**
  * Trailing row-actions column of the ticket list.
- *
- * dataIndex MUST be 'actions': computeColumnFit pins a trailing actions column
- * by that id (titles are JSX/localized), otherwise the ⋮ menu is column-fitted
- * away at common widths.
  */
 export function createTicketActionsColumn({
   t,
@@ -31,6 +27,7 @@ export function createTicketActionsColumn({
   return {
     title: <span className="sr-only">{t('actions.rowActions', 'Actions')}</span>,
     dataIndex: 'actions',
+    keep: 'always',
     width: '4%',
     headerClassName: 'text-center px-2',
     cellClassName: 'text-center px-2',

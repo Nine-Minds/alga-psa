@@ -1309,21 +1309,25 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
     {
       title: t('contractDetail.invoices.columns.status', { defaultValue: 'Status' }),
       dataIndex: 'status',
+      keep: 2,
       render: (value) => renderInvoiceStatusBadge(value),
     },
     {
       title: t('contractDetail.invoices.columns.invoiceDate', { defaultValue: 'Invoice date' }),
       dataIndex: 'invoice_date',
+      keep: 4,
       render: (value) => formatDate(value),
     },
     {
       title: t('contractDetail.invoices.columns.dueDate', { defaultValue: 'Due date' }),
       dataIndex: 'due_date',
+      keep: 3,
       render: (value) => formatDate(value),
     },
     {
       title: t('contractDetail.invoices.columns.amount', { defaultValue: 'Amount' }),
       dataIndex: 'total_amount',
+      keep: 1,
       render: (value, record) => formatMinorCurrency(
         Number(value),
         record.currencyCode || 'USD'
@@ -1332,6 +1336,7 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
     {
       title: t('contractDetail.invoices.columns.preview', { defaultValue: 'Preview' }),
       dataIndex: 'invoice_id',
+      keep: 'always',
       width: '120px',
       render: (_, record) => (
         <Button

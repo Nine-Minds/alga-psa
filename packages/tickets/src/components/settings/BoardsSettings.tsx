@@ -1897,6 +1897,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
     {
       title: t('ticketing.boards.table.defaultAgent'),
       dataIndex: 'default_assigned_to',
+      keep: 1,
       minWidth: '150px',
       sortable: false,
       render: (_value: string, board: IBoard) => {
@@ -1929,6 +1930,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
     {
       title: t('ticketing.boards.fields.slaPolicy.label', 'SLA policy'),
       dataIndex: 'sla_policy_id',
+      keep: 3,
       minWidth: '140px',
       sortable: false,
       render: (_value: string, board: IBoard) => {
@@ -1939,6 +1941,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
     {
       title: t('ticketing.boards.table.statuses', 'Statuses'),
       dataIndex: ['board_id', 'statusCount'],
+      keep: 4,
       minWidth: '100px',
       sortable: false,
       render: (_value: unknown, board: IBoard) => {
@@ -1953,6 +1956,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
     {
       title: t('ticketing.boards.table.ticketLoad', 'Ticket load'),
       dataIndex: ['board_id', 'ticketLoad'],
+      keep: 2,
       minWidth: '150px',
       sortable: false,
       render: (_value: unknown, board: IBoard) => {
@@ -1963,6 +1967,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
     {
       title: t('ticketing.boards.editor.sections.automation', 'Automation'),
       dataIndex: ['board_id', 'automation'],
+      keep: 5,
       minWidth: '170px',
       sortable: false,
       render: (_value: unknown, board: IBoard) => {

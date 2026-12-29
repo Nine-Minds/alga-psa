@@ -345,16 +345,19 @@ const planServiceColumns: ColumnDefinition<SimplePlanService>[] = [
     },
     {
       title: t('contractLineServices.table.category', { defaultValue: 'Category' }),
-      dataIndex: 'service_category', // Now displays the name
+      dataIndex: 'service_category',
+      keep: 4, // Now displays the name
     },
     {
       title: t('contractLineServices.table.billingMethod', { defaultValue: 'Billing method' }),
       dataIndex: 'billing_method',
+      keep: 3,
       render: (value) => getBillingMethodLabel(value),
     },
     {
       title: t('contractLineServices.table.quantity', { defaultValue: 'Quantity' }),
       dataIndex: 'quantity',
+      keep: 1,
       render: (value) => value ?? 1, // Display quantity, default to 1 if null/undefined
     },
     // Removed UoM, Custom Rate, Config Type columns
@@ -375,6 +378,7 @@ const planServiceColumns: ColumnDefinition<SimplePlanService>[] = [
         </Tooltip>
       ),
       dataIndex: 'default_rate',
+      keep: 2,
       render: (_value, record) => {
         if (record.item_kind === 'product') {
           const overrideCents =
@@ -404,6 +408,7 @@ const planServiceColumns: ColumnDefinition<SimplePlanService>[] = [
     {
       title: t('contractLineServices.table.actions', { defaultValue: 'Actions' }),
       dataIndex: 'service_id',
+      keep: 'always',
       render: (value, record) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>

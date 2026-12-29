@@ -521,14 +521,17 @@ const UsageTracking: React.FC<UsageTrackingProps> = ({
     {
       title: t('usage.table.service', { defaultValue: 'Service' }),
       dataIndex: 'service_name',
+      keep: 1,
     },
     {
       title: t('usage.table.quantity', { defaultValue: 'Quantity' }),
       dataIndex: 'quantity',
+      keep: 2,
     },
     {
       title: t('usage.table.usageDate', { defaultValue: 'Usage date' }),
       dataIndex: 'usage_date',
+      keep: 3,
       // Render the plain calendar day from a local-midnight Date so the shown
       // date is the day the operator picked, never a UTC-boundary shift.
       render: (value) => {
@@ -540,6 +543,7 @@ const UsageTracking: React.FC<UsageTrackingProps> = ({
     {
       title: t('usage.table.contractLine', { defaultValue: 'Contract line' }),
       dataIndex: 'contract_line_id',
+      keep: 4,
       render: (value, record) => {
         // This would ideally be populated from a join in the backend
         // For now, we'll just show the ID or "Default"
@@ -551,6 +555,7 @@ const UsageTracking: React.FC<UsageTrackingProps> = ({
     {
       title: t('usage.table.actions', { defaultValue: 'Actions' }),
       dataIndex: 'usage_id',
+      keep: 'always',
       width: '5%',
       render: (_, record) => (
         <DropdownMenu>

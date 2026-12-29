@@ -70,8 +70,8 @@ export default function CoManagedSeatPanel({ panel, canManage, poolAvailable = 0
       render: (_value, row) => row.contactId
         ? <Link id={`${idPrefix}-contact-${row.assignmentId}`} href={`/msp/contacts/${row.contactId}`} className="text-primary hover:underline">{row.name}</Link>
         : row.name },
-    { title: t('coManaged.seat.technicians.email', { defaultValue: 'Email' }), dataIndex: 'email', sortable: false },
-    { title: t('coManaged.seat.technicians.status', { defaultValue: 'Status' }), dataIndex: 'state', sortable: false,
+    { title: t('coManaged.seat.technicians.email', { defaultValue: 'Email' }), dataIndex: 'email', keep: 2, sortable: false },
+    { title: t('coManaged.seat.technicians.status', { defaultValue: 'Status' }), dataIndex: 'state', keep: 1, sortable: false,
       render: (_value, row) => row.state === 'active'
         ? t('coManaged.seat.technicians.active', { defaultValue: 'Active' })
         : row.expired ? t('coManaged.seat.technicians.expired', { defaultValue: 'Invitation expired' })

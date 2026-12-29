@@ -313,6 +313,7 @@ export function ClientStockPoolsSection({ clientId }: ClientStockPoolsSectionPro
       {
         title: t('stockPools.columns.location', 'Location'),
         dataIndex: 'location_name',
+        keep: 2,
         render: (value: string) => (
           <span className="text-sm text-[rgb(var(--color-text-700))]">{value}</span>
         ),
@@ -320,6 +321,7 @@ export function ClientStockPoolsSection({ clientId }: ClientStockPoolsSectionPro
       {
         title: t('stockPools.columns.onHand', 'On hand'),
         dataIndex: 'quantity_on_hand',
+        keep: 1,
         headerClassName: 'text-right',
         cellClassName: 'text-right tabular-nums',
         render: (_: unknown, rec: ClientStockPoolItem) => (
@@ -338,6 +340,7 @@ export function ClientStockPoolsSection({ clientId }: ClientStockPoolsSectionPro
       {
         title: t('stockPools.columns.checkedOut', 'Checked out'),
         dataIndex: 'checked_out',
+        keep: 3,
         headerClassName: 'text-right',
         cellClassName: 'text-right tabular-nums',
         render: (_: unknown, rec: ClientStockPoolItem) =>
@@ -353,6 +356,7 @@ export function ClientStockPoolsSection({ clientId }: ClientStockPoolsSectionPro
       cols.push({
         title: t('common.actions', 'Actions'),
         dataIndex: 'service_id',
+        keep: 'always',
         headerClassName: 'text-right',
         render: (_: unknown, rec: ClientStockPoolItem) => (
           <div className="flex justify-end">

@@ -155,6 +155,7 @@ export function SmartSearchResults<TScope, TRow extends object, TMetadata>({
     const relevanceColumn: ColumnDefinition<RowWithScore<TRow>> = {
       title: t('smartSearch.relevanceColumn', 'Match'),
       dataIndex: 'smart_search_score',
+      keep: 'always',
       width: '72px',
       sortable: false,
       render: (value: unknown, record: RowWithScore<TRow>) => {

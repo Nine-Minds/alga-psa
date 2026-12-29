@@ -72,8 +72,8 @@ export function FixedServiceConfigPanel(props: FixedServiceConfigPanelProps) {
   }, [planFixedConfig]);
 
   useEffect(() => {
-    setPricingBasis(configuration.pricing_basis === 'unit' ? 'unit' : 'bundle');
-  }, [configuration.pricing_basis]);
+    setPricingBasis(configuration.pricing_basis === 'unit' || isProduct ? 'unit' : 'bundle');
+  }, [configuration.pricing_basis, isProduct]);
 
   const handleEnableProrateChange = (checked: boolean) => {
     setEnableProration(checked);

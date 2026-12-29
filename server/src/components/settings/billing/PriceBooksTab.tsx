@@ -69,13 +69,13 @@ export default function PriceBooksTab({
   };
   const reactivationImpactColumns: ColumnDefinition<MakeActiveAgainPreview['impact']['willChange'][number]>[] = [
     { title: t('priceBooks.reactivate.columns.client', { defaultValue: 'Client' }), dataIndex: 'clientName', render: (value: string | null) => value ?? '—' },
-    { title: t('priceBooks.reactivate.columns.contract', { defaultValue: 'Contract' }), dataIndex: 'contractName', render: (value: string | null) => value ?? '—' },
-    { title: t('priceBooks.reactivate.columns.line', { defaultValue: 'Contract line' }), dataIndex: 'contractLineName', render: (value: string | null) => value ?? '—' },
-    { title: t('priceBooks.reactivate.columns.period', { defaultValue: 'Service period' }), dataIndex: 'servicePeriodStart', render: (_: string, row) => `${formatDate(new Date(`${row.servicePeriodStart}T00:00:00`))} – ${formatDate(new Date(`${row.servicePeriodEnd}T00:00:00`))}` },
-    { title: t('priceBooks.reactivate.columns.currency', { defaultValue: 'Currency' }), dataIndex: 'currency' },
-    { title: t('priceBooks.reactivate.columns.basis', { defaultValue: 'Pricing basis' }), dataIndex: 'pricingBasis', render: (value: string | undefined) => value ? t(`priceBooks.import.basis.${value}`, { defaultValue: value }) : '—' },
-    { title: t('priceBooks.reactivate.columns.rate', { defaultValue: 'Current → restored' }), dataIndex: 'currentRateCents', render: (_: number | null, row) => `${row.currentRateCents === null ? '—' : format.money(row.currentRateCents, row.currency)} → ${row.newRateCents === null ? '—' : format.money(row.newRateCents, row.currency)}${row.currentRateCents === null && row.newRateCents === null ? ` (${row.reason ?? '—'})` : ''}` },
-    { title: t('priceBooks.reactivate.columns.rateDetails', { defaultValue: 'Hourly and usage rates' }), dataIndex: 'rateImpacts', render: (_: unknown, row) => row.rateImpacts?.length ? <div className="space-y-1">{row.rateImpacts.map((impact) => <div key={`${impact.serviceId}-${impact.rateUnit}-${impact.rateSource ?? ''}`}>
+    { title: t('priceBooks.reactivate.columns.contract', { defaultValue: 'Contract' }), dataIndex: 'contractName', keep: 1, render: (value: string | null) => value ?? '—' },
+    { title: t('priceBooks.reactivate.columns.line', { defaultValue: 'Contract line' }), dataIndex: 'contractLineName', keep: 3, render: (value: string | null) => value ?? '—' },
+    { title: t('priceBooks.reactivate.columns.period', { defaultValue: 'Service period' }), dataIndex: 'servicePeriodStart', keep: 4, render: (_: string, row) => `${formatDate(new Date(`${row.servicePeriodStart}T00:00:00`))} – ${formatDate(new Date(`${row.servicePeriodEnd}T00:00:00`))}` },
+    { title: t('priceBooks.reactivate.columns.currency', { defaultValue: 'Currency' }), dataIndex: 'currency', keep: 6 },
+    { title: t('priceBooks.reactivate.columns.basis', { defaultValue: 'Pricing basis' }), dataIndex: 'pricingBasis', keep: 5, render: (value: string | undefined) => value ? t(`priceBooks.import.basis.${value}`, { defaultValue: value }) : '—' },
+    { title: t('priceBooks.reactivate.columns.rate', { defaultValue: 'Current → restored' }), dataIndex: 'currentRateCents', keep: 2, render: (_: number | null, row) => `${row.currentRateCents === null ? '—' : format.money(row.currentRateCents, row.currency)} → ${row.newRateCents === null ? '—' : format.money(row.newRateCents, row.currency)}${row.currentRateCents === null && row.newRateCents === null ? ` (${row.reason ?? '—'})` : ''}` },
+    { title: t('priceBooks.reactivate.columns.rateDetails', { defaultValue: 'Hourly and usage rates' }), dataIndex: 'rateImpacts', keep: 7, render: (_: unknown, row) => row.rateImpacts?.length ? <div className="space-y-1">{row.rateImpacts.map((impact) => <div key={`${impact.serviceId}-${impact.rateUnit}-${impact.rateSource ?? ''}`}>
       <div>{t('priceBooks.reactivate.rateLine', {
         defaultValue: '{{current}} → {{next}} / {{unit}} · {{source}}',
         current: impact.currentRateCents === null ? '—' : format.money(impact.currentRateCents, row.currency),
@@ -92,10 +92,10 @@ export default function PriceBooksTab({
 
   const reactivationItemColumns: ColumnDefinition<MakeActiveAgainPreview['items'][number]>[] = [
     { title: t('priceBooks.reactivate.items.item', { defaultValue: 'Item' }), dataIndex: 'serviceName' },
-    { title: t('priceBooks.reactivate.items.kind', { defaultValue: 'Kind' }), dataIndex: 'itemKind', render: (value: string) => t(`priceBooks.import.kind.${value}`, { defaultValue: value }) },
-    { title: t('priceBooks.reactivate.items.currency', { defaultValue: 'Currency' }), dataIndex: 'currency' },
-    { title: t('priceBooks.reactivate.items.current', { defaultValue: 'Current' }), dataIndex: 'currentRateMinor', render: (value: number | null, row) => value === null ? '—' : format.money(value, row.currency) },
-    { title: t('priceBooks.reactivate.items.restored', { defaultValue: 'Restored' }), dataIndex: 'restoredRateMinor', render: (value: number, row) => format.money(value, row.currency) },
+    { title: t('priceBooks.reactivate.items.kind', { defaultValue: 'Kind' }), dataIndex: 'itemKind', keep: 3, render: (value: string) => t(`priceBooks.import.kind.${value}`, { defaultValue: value }) },
+    { title: t('priceBooks.reactivate.items.currency', { defaultValue: 'Currency' }), dataIndex: 'currency', keep: 4 },
+    { title: t('priceBooks.reactivate.items.current', { defaultValue: 'Current' }), dataIndex: 'currentRateMinor', keep: 2, render: (value: number | null, row) => value === null ? '—' : format.money(value, row.currency) },
+    { title: t('priceBooks.reactivate.items.restored', { defaultValue: 'Restored' }), dataIndex: 'restoredRateMinor', keep: 1, render: (value: number, row) => format.money(value, row.currency) },
   ];
 
   const load = React.useCallback(async () => {
@@ -166,15 +166,15 @@ export default function PriceBooksTab({
   const columns: ColumnDefinition<PriceBookSummary>[] = [
     // Explicit widths so every column, the applied date included, fits beside the name.
     { title: t('priceBooks.columns.name', { defaultValue: 'Name' }), dataIndex: 'name', width: '280px', minWidth: '180px' },
-    { title: t('priceBooks.columns.effectiveDate', { defaultValue: 'Effective date' }), dataIndex: 'effective_date', width: '130px', minWidth: '110px', render: (value: string) => formatDate(value) },
+    { title: t('priceBooks.columns.effectiveDate', { defaultValue: 'Effective date' }), dataIndex: 'effective_date', keep: 2, width: '130px', minWidth: '110px', render: (value: string) => formatDate(value) },
     {
-      title: t('priceBooks.columns.status', { defaultValue: 'Status' }), dataIndex: 'displayStatus', width: '130px', minWidth: '110px',
+      title: t('priceBooks.columns.status', { defaultValue: 'Status' }), dataIndex: 'displayStatus', keep: 1, width: '130px', minWidth: '110px',
       render: (value: PriceBookDisplayStatus) => <Badge variant={STATUS_VARIANT[value]}>{t(`priceBooks.status.${value}`, { defaultValue: value })}</Badge>,
     },
-    { title: t('priceBooks.columns.items', { defaultValue: 'Items' }), dataIndex: 'itemCount', width: '90px', minWidth: '72px' },
-    { title: t('priceBooks.columns.currencies', { defaultValue: 'Currencies' }), dataIndex: 'currencyCount', width: '110px', minWidth: '90px' },
-    { title: t('priceBooks.columns.appliedBy', { defaultValue: 'Applied by' }), dataIndex: 'appliedByName', width: '150px', minWidth: '110px', render: (value: string | null) => value ?? '—' },
-    { title: t('priceBooks.columns.appliedAt', { defaultValue: 'Applied' }), dataIndex: 'applied_at', width: '130px', minWidth: '110px', render: (value: string | null) => value ? formatDate(value) : '—' },
+    { title: t('priceBooks.columns.items', { defaultValue: 'Items' }), dataIndex: 'itemCount', keep: 3, width: '90px', minWidth: '72px' },
+    { title: t('priceBooks.columns.currencies', { defaultValue: 'Currencies' }), dataIndex: 'currencyCount', keep: 4, width: '110px', minWidth: '90px' },
+    { title: t('priceBooks.columns.appliedBy', { defaultValue: 'Applied by' }), dataIndex: 'appliedByName', keep: 5, width: '150px', minWidth: '110px', render: (value: string | null) => value ?? '—' },
+    { title: t('priceBooks.columns.appliedAt', { defaultValue: 'Applied' }), dataIndex: 'applied_at', keep: 6, width: '130px', minWidth: '110px', render: (value: string | null) => value ? formatDate(value) : '—' },
     {
       title: '', dataIndex: 'price_book_id', id: 'actions', sortable: false, width: '3rem',
       render: (_: string, book: PriceBookSummary) => (

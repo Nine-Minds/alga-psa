@@ -108,24 +108,26 @@ export const ClientEquipmentTab: React.FC<ClientEquipmentTabProps> = ({ clientId
     {
       title: t('clientEquipmentTab.status', { defaultValue: 'Status' }),
       dataIndex: 'status',
+      keep: 1,
       render: (v: string) => <Badge variant="secondary" size="sm">{capitalizeStatus(v, emptyValue)}</Badge>,
     },
     {
       title: t('clientEquipmentTab.ordered', { defaultValue: 'Ordered' }),
       dataIndex: 'order_date',
+      keep: 3,
       render: (v: string | null) => shortDate(v, emptyValue),
     },
     {
       title: t('clientEquipmentTab.amount', { defaultValue: 'Amount' }),
       dataIndex: 'total_amount',
+      keep: 2,
       render: (_v: number, rec) => <span className="tabular-nums">{money(rec.total_amount, rec.currency_code)}</span>,
     },
   ];
 
   // The Asset link is the point of this table (unit → managed record), so it
-  // carries an explicit width — width-bearing columns survive narrow
-  // containers first (computeColumnFit). MAC was dropped: dead for most
-  // categories while it cost the truncated Product column its space.
+  // is never hidden. MAC was dropped: dead for most categories while it cost
+  // the truncated Product column its space.
   const equipmentColumns: ColumnDefinition<ClientEquipmentRow>[] = [
     {
       title: t('clientEquipmentTab.product', { defaultValue: 'Product' }),
@@ -135,21 +137,25 @@ export const ClientEquipmentTab: React.FC<ClientEquipmentTabProps> = ({ clientId
     {
       title: t('clientEquipmentTab.sku', { defaultValue: 'SKU' }),
       dataIndex: 'sku',
+      keep: 3,
       render: (v: string | null) => v || emptyValue,
     },
     {
       title: t('clientEquipmentTab.serialNumber', { defaultValue: 'Serial number' }),
       dataIndex: 'serial_number',
+      keep: 1,
       render: (v: string | null) => v || emptyValue,
     },
     {
       title: t('clientEquipmentTab.delivered', { defaultValue: 'Delivered' }),
       dataIndex: 'delivered_at',
+      keep: 2,
       render: (v: string | null) => shortDate(v, emptyValue),
     },
     {
       title: t('clientEquipmentTab.asset', { defaultValue: 'Asset' }),
       dataIndex: 'asset_id',
+      keep: 'always',
       width: '110px',
       render: (v: string | null) =>
         v ? (
@@ -171,21 +177,25 @@ export const ClientEquipmentTab: React.FC<ClientEquipmentTabProps> = ({ clientId
     {
       title: t('clientEquipmentTab.status', { defaultValue: 'Status' }),
       dataIndex: 'status',
+      keep: 1,
       render: (v: string) => <Badge variant="secondary" size="sm">{capitalizeStatus(v, emptyValue)}</Badge>,
     },
     {
       title: t('clientEquipmentTab.product', { defaultValue: 'Product' }),
       dataIndex: 'service_name',
+      keep: 2,
       render: (v: string | null) => v || emptyValue,
     },
     {
       title: t('clientEquipmentTab.serialNumber', { defaultValue: 'Serial number' }),
       dataIndex: 'serial_number',
+      keep: 3,
       render: (v: string | null) => v || emptyValue,
     },
     {
       title: t('clientEquipmentTab.opened', { defaultValue: 'Opened' }),
       dataIndex: 'created_at',
+      keep: 4,
       render: (v: string) => shortDate(v, emptyValue),
     },
   ];

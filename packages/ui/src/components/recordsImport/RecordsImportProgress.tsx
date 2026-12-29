@@ -120,12 +120,14 @@ function Results({ idPrefix, status, name, detail }: {
     {
       title: t('recordsImport.table.row', { defaultValue: 'Row' }),
       dataIndex: 'rowNumber',
+      keep: 4,
       width: '8%',
       sortable: false,
     },
     {
       title: t('recordsImport.table.status', { defaultValue: 'Status' }),
       dataIndex: 'outcome',
+      keep: 1,
       width: '10%',
       sortable: false,
       render: (outcome: RecordsImportRowView['outcome']) => {
@@ -145,18 +147,21 @@ function Results({ idPrefix, status, name, detail }: {
     {
       title: name.label,
       dataIndex: 'name',
+      keep: 'always',
       sortable: false,
       render: (value: string | null, row: RecordsImportRowView) => text(value, row, name.field),
     },
     ...(detail ? [{
       title: detail.label,
       dataIndex: 'detail',
+      keep: 3,
       sortable: false,
       render: (value: string | null, row: RecordsImportRowView) => text(value, row, detail.field),
     } as ColumnDefinition<RecordsImportRowView>] : []),
     {
       title: t('recordsImport.table.message', { defaultValue: 'Message' }),
       dataIndex: 'message',
+      keep: 2,
       width: '45%',
       sortable: false,
       render: (value: string, row: RecordsImportRowView) => (

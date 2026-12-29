@@ -528,6 +528,7 @@ export function PurchaseOrdersManager({
     {
       title: t('purchaseOrders.columns.vendor', 'Vendor'),
       dataIndex: 'vendor_id',
+      keep: 1,
       // Server-joined name first; the client-side vendors lookup is only a fallback
       // (it loads async, which used to flash raw UUIDs).
       render: (v: any, rec) => rec.vendor_name || vendorName(v),
@@ -537,6 +538,7 @@ export function PurchaseOrdersManager({
       // in the PO's own currency (which is why there's no separate constant "Currency" column).
       title: t('purchaseOrders.columns.amount', 'Amount'),
       dataIndex: 'total_amount',
+      keep: 3,
       headerClassName: NUM_HEADER,
       cellClassName: `${NUM_CELL} font-medium text-gray-900`,
       render: (v: any, rec: PurchaseOrderListRow) => money(Number(v ?? 0), rec.currency_code),
@@ -544,6 +546,7 @@ export function PurchaseOrdersManager({
     {
       title: t('common.status', 'Status'),
       dataIndex: 'status',
+      keep: 2,
       render: (v: any) => (
         <Badge variant={statusVariant(v)} size="sm">
           {statusLabel(v)}
@@ -554,6 +557,7 @@ export function PurchaseOrdersManager({
       // The magnitude the "Partially received" badge omits: how much of the order has landed.
       title: t('purchaseOrders.columns.received', 'Received'),
       dataIndex: 'qty_received',
+      keep: 4,
       headerClassName: NUM_HEADER,
       cellClassName: NUM_CELL,
       sortable: false,
@@ -564,6 +568,7 @@ export function PurchaseOrdersManager({
       // "When is it arriving" — the question an open PO exists to answer.
       title: t('purchaseOrders.columns.expected', 'Expected'),
       dataIndex: 'expected_date',
+      keep: 5,
       render: (v: any) => formatDate(v) || t('common.emptyValue', '—'),
     },
     {
@@ -573,6 +578,7 @@ export function PurchaseOrdersManager({
       // instead of painting all three on every row and greying the inapplicable ones.
       title: t('common.actions', 'Actions'),
       dataIndex: 'po_id',
+      keep: 'always',
       width: '230px',
       render: (_: any, rec: IPurchaseOrder) => {
         const canSubmit = rec.status === 'draft';

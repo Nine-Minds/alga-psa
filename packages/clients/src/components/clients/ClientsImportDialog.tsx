@@ -763,10 +763,12 @@ const ClientsImportDialog: React.FC<ClientsImportDialogProps> = ({
                     {
                       title: tCommon('recordsImport.table.row', { defaultValue: 'Row' }),
                       dataIndex: 'row',
+                      keep: 5,
                     },
                     {
                       title: t('clientsImportDialog.status', { defaultValue: 'Status' }),
                       dataIndex: 'status',
+                      keep: 1,
                       render: (value: boolean) => value ? (
                         <div className="flex justify-center">
                           <Tooltip content={t('clientsImportDialog.validReady', {
@@ -788,18 +790,22 @@ const ClientsImportDialog: React.FC<ClientsImportDialogProps> = ({
                     {
                       title: t('clientsImportDialog.clientName', { defaultValue: 'Client name' }),
                       dataIndex: 'client_name',
+                      keep: 'always',
                     },
                     {
                       title: t('clientsImportDialog.email', { defaultValue: 'Email' }),
                       dataIndex: 'email',
+                      keep: 3,
                     },
                     {
                       title: t('clientsImportDialog.exists', { defaultValue: 'Exists' }),
                       dataIndex: 'exists',
+                      keep: 4,
                     },
                     {
                       title: t('clientsImportDialog.issues', { defaultValue: 'Issues' }),
                       dataIndex: 'issues',
+                      keep: 2,
                       width: '40%',
                       render: (value: any, record: any) => {
                         const errors = record.errors || [];

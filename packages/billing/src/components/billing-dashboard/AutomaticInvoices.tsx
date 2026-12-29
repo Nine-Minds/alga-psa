@@ -3156,6 +3156,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
               {
                 title: t('automaticInvoices.ready.columns.status', { defaultValue: 'Status' }),
                 dataIndex: 'status',
+                keep: 1,
                 width: '120px',
                 sortable: false,
                 headerClassName: 'text-2xs uppercase tracking-wide',
@@ -3201,6 +3202,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
               {
                 title: t('automaticInvoices.ready.columns.servicePeriod', { defaultValue: 'Service period' }),
                 dataIndex: 'servicePeriod',
+                keep: 3,
                 width: '128px',
                 sortable: false,
                 headerClassName: 'text-2xs uppercase tracking-wide',
@@ -3220,6 +3222,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
               {
                 title: t('automaticInvoices.ready.columns.amount', { defaultValue: 'Amount' }),
                 dataIndex: 'amount',
+                keep: 2,
                 width: '150px',
                 sortable: false,
                 headerClassName: 'text-2xs uppercase tracking-wide text-right',
@@ -3302,6 +3305,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                   defaultValue: 'Assignment scope',
                 }),
                 dataIndex: 'assignmentSummary',
+                keep: 4,
                 render: (_: unknown, record: InvoicedPeriod) => (
                   <div className="space-y-1">
                     <div>{record.assignmentSummary}</div>
@@ -3320,6 +3324,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                   defaultValue: 'Cadence source',
                 }),
                 dataIndex: 'cadenceSource',
+                keep: 5,
                 render: (_: unknown, record: InvoicedPeriod) => (
                   <div className="space-y-1">
                     <Badge variant={formatCadenceSourceBadge(record.cadenceSource).variant}>
@@ -3340,18 +3345,21 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                   defaultValue: 'Service period',
                 }),
                 dataIndex: 'servicePeriodLabel',
+                keep: 2,
               },
               {
                 title: t('automaticInvoices.history.columns.invoiceWindow', {
                   defaultValue: 'Invoice window',
                 }),
                 dataIndex: 'invoiceWindowLabel',
+                keep: 3,
               },
               {
                 title: t('automaticInvoices.history.columns.invoice', {
                   defaultValue: 'Invoice',
                 }),
                 dataIndex: 'invoiceNumber',
+                keep: 1,
                 render: (_: unknown, record: InvoicedPeriod) => (
                   <div className="space-y-1">
                     <div>{record.invoiceNumber ?? record.invoiceId}</div>
@@ -3368,6 +3376,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                   defaultValue: 'Actions',
                 }),
                 dataIndex: 'invoiceId',
+                keep: 'always',
                 render: (_: unknown, record: InvoicedPeriod) => (
                   <div className="flex justify-center">
                     <DropdownMenu>

@@ -259,6 +259,7 @@ const PrioritySettings = ({ onShowConflictDialog, initialPriorityType }: Priorit
     {
       title: t('ticketing.priorities.table.type'),
       dataIndex: 'item_type',
+      keep: 1,
       minWidth: '120px',
       render: (value) => (
         <span className="capitalize">{value === 'project_task' ? t('ticketing.priorities.itemTypes.projectTask') : t('ticketing.priorities.itemTypes.ticket')}</span>
@@ -267,6 +268,7 @@ const PrioritySettings = ({ onShowConflictDialog, initialPriorityType }: Priorit
     {
       title: t('ticketing.priorities.table.color'),
       dataIndex: 'color',
+      keep: 2,
       minWidth: '120px',
       render: (value) => (
         <div className="flex items-center gap-2">
@@ -281,6 +283,7 @@ const PrioritySettings = ({ onShowConflictDialog, initialPriorityType }: Priorit
     {
       title: t('ticketing.priorities.table.order'),
       dataIndex: 'order_number',
+      keep: 3,
       minWidth: '110px',
       render: (value) => value,
     },

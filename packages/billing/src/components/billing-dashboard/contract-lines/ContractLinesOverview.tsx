@@ -152,16 +152,19 @@ const ContractLinesOverview: React.FC = () => {
     {
       title: t('overview.columns.billingFrequency', { defaultValue: 'Billing frequency' }),
       dataIndex: 'billing_frequency',
+      keep: 2,
       render: (value) => formatBillingFrequency(value),
     },
     {
       title: t('overview.columns.contractLineType', { defaultValue: 'Contract line type' }),
       dataIndex: 'contract_line_type',
+      keep: 1,
       render: (value) => formatContractLineType(value),
     },
     {
       title: t('overview.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'preset_id',
+      keep: 'always',
       render: (value, record) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>

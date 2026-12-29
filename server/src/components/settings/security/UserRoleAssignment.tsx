@@ -180,11 +180,13 @@ export default function UserRoleAssignment() {
     {
       title: t('security.userRoles.table.email'),
       dataIndex: 'email',
+      keep: 2,
       minWidth: '160px',
     },
     {
       title: t('security.userRoles.table.roles'),
       dataIndex: 'user_id',
+      keep: 1,
       minWidth: '140px',
       render: (userId) => {
         const roles = getFilteredUserRoles(userId);
@@ -195,6 +197,7 @@ export default function UserRoleAssignment() {
       title: t('security.userRoles.table.actions'),
       id: 'role_actions',
       dataIndex: 'user_id',
+      keep: 'always',
       sortable: false,
       width: '20%',
       minWidth: '180px',

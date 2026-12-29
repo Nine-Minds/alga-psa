@@ -171,7 +171,7 @@ function RecordsTable({ entity, counts, refreshKey, describeError, formatTime, o
       ),
     },
     {
-      title: t('integrations.salesbuildr.records.columns.match'), dataIndex: 'externalId', minWidth: '200px', sortable: false,
+      title: t('integrations.salesbuildr.records.columns.match'), dataIndex: 'externalId', keep: 1, minWidth: '200px', sortable: false,
       render: (_value, row) => {
         if (row.status === 'proposed') {
           return (
@@ -200,7 +200,7 @@ function RecordsTable({ entity, counts, refreshKey, describeError, formatTime, o
       },
     },
     {
-      title: t('integrations.salesbuildr.records.columns.status'), dataIndex: 'status', minWidth: '170px', sortable: false,
+      title: t('integrations.salesbuildr.records.columns.status'), dataIndex: 'status', keep: 2, minWidth: '170px', sortable: false,
       render: (_value, row) => {
         const reason = problem(row);
         return (
@@ -219,7 +219,7 @@ function RecordsTable({ entity, counts, refreshKey, describeError, formatTime, o
       },
     },
     {
-      title: t('integrations.salesbuildr.records.columns.actions'), dataIndex: 'algaId', minWidth: '210px', sortable: false,
+      title: t('integrations.salesbuildr.records.columns.actions'), dataIndex: 'algaId', keep: 'always', minWidth: '210px', sortable: false,
       render: (_value, row) => (
         <div className="flex flex-wrap gap-1">
           {row.conflict && !row.conflict.applying && (

@@ -192,6 +192,7 @@ export default function ApiKeysSetup() {
     {
       title: t('security.apiKeys.list.columns.created', 'Created'),
       dataIndex: 'created_at',
+      keep: 4,
       width: '20%',
       minWidth: '110px',
       render: (value: Date) => formatDate(new Date(value), { dateStyle: 'medium', timeStyle: 'short' }),
@@ -199,6 +200,7 @@ export default function ApiKeysSetup() {
     {
       title: t('security.apiKeys.list.columns.lastUsed', 'Last used'),
       dataIndex: 'last_used_at',
+      keep: 3,
       width: '20%',
       minWidth: '110px',
       render: (value: Date | null) => value ? formatDate(new Date(value), { dateStyle: 'medium', timeStyle: 'short' }) : t('security.apiKeys.list.never', 'Never'),
@@ -206,6 +208,7 @@ export default function ApiKeysSetup() {
     {
       title: t('security.apiKeys.list.columns.expires', 'Expires'),
       dataIndex: 'expires_at',
+      keep: 2,
       width: '20%',
       minWidth: '110px',
       render: (value: Date | null) => value ? formatDate(new Date(value), { dateStyle: 'medium', timeStyle: 'short' }) : t('security.apiKeys.list.never', 'Never'),
@@ -213,6 +216,7 @@ export default function ApiKeysSetup() {
     {
       title: t('security.apiKeys.list.columns.status', 'Status'),
       dataIndex: 'active',
+      keep: 1,
       width: '10%',
       minWidth: '96px',
       render: (value: boolean) => (
