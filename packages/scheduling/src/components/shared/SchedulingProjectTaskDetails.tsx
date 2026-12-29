@@ -44,7 +44,9 @@ export function SchedulingProjectTaskDetails({
 
         <div>
           <span className="text-sm font-bold">{t('projectTaskDetails.fields.description.label')}</span>
-          <RichTextViewer className="text-sm mt-1" content={task.task_description || t('projectTaskDetails.noDescription')} />
+          <RichTextViewer className="text-sm mt-1" content={task.task_description || t(task.task_description === undefined
+            ? 'projectTaskDetails.notAvailable'
+            : 'projectTaskDetails.noDescription')} />
         </div>
 
         <div>
@@ -59,7 +61,9 @@ export function SchedulingProjectTaskDetails({
 
         <div>
           <span className="text-sm font-bold">{t('projectTaskDetails.fields.assignedTo.label')}</span>
-          <span className="text-sm block mt-1">{task.assigned_to_name || t('projectTaskDetails.unassigned')}</span>
+          <span className="text-sm block mt-1">{task.assigned_to_name || t(task.assigned_to_name === undefined
+            ? 'projectTaskDetails.notAvailable'
+            : 'projectTaskDetails.unassigned')}</span>
         </div>
 
         <div>
@@ -73,7 +77,7 @@ export function SchedulingProjectTaskDetails({
             <ul className="mt-2 list-disc pl-5 text-sm text-[rgb(var(--color-text-700))]">
               {task.checklist_items.map((item) => (
                 <li key={item.checklist_item_id}>
-                  {item.completed ? '[x] ' : '[ ] '}
+                  {item.completed === undefined ? '' : item.completed ? '[x] ' : '[ ] '}
                   {item.item_name || t('projectTaskDetails.untitledItem')}
                 </li>
               ))}

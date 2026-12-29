@@ -1,10 +1,13 @@
 'use server';
 
-import { withAuth } from '@alga-psa/auth';
+import { hasPermission, withAuth } from '@alga-psa/auth';
+import { projectChecklistItems } from '@alga-psa/authorization/projectChecklistProjection';
+import { createProjectReadDecider } from '@alga-psa/authorization/projectReadAuthorization';
+import { projectReadableRecord } from '@alga-psa/authorization/recordProjection';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import type { Knex } from 'knex';
 
-export interface SchedulingProjectTaskDetailsRecord {
+interface SchedulingProjectTaskColumns {
   task_id: string;
   task_name: string | null;
   task_description: string | null;
@@ -17,12 +20,17 @@ export interface SchedulingProjectTaskDetailsRecord {
   due_date: Date | string | null;
   assigned_to: string | null;
   assigned_to_name: string | null;
+}
+
+/** A field the project read decision hides is absent, not null. */
+export type SchedulingProjectTaskDetailsRecord = Partial<SchedulingProjectTaskColumns> & {
+  task_id: string;
   checklist_items: Array<{
     checklist_item_id: string;
-    item_name: string | null;
-    completed: boolean;
+    item_name?: string | null;
+    completed?: boolean;
   }>;
-}
+};
 
 function tenantScopedTable(
   conn: Knex | Knex.Transaction,
@@ -33,14 +41,18 @@ function tenantScopedTable(
 }
 
 export const getSchedulingProjectTaskById = withAuth(async (
-  _user,
+  user,
   { tenant },
   taskId: string
 ): Promise<SchedulingProjectTaskDetailsRecord | null> => {
   const { knex } = await createTenantKnex();
 
   return withTransaction(knex, async (trx: Knex.Transaction) => {
+    // A task the reader may not read looks the same as a missing one. Lookup faults still propagate.
+    if (!await hasPermission(user, 'project', 'read', trx)) return null;
+
     const tenantFacade = tenantDb(trx, tenant);
+    // Columns keep their canonical names until projected: redaction matches by name, so an alias would slip past it.
     const taskQuery = tenantScopedTable(trx, 'project_tasks as pt', tenant)
       .where({
         'pt.task_id': taskId,
@@ -48,7 +60,7 @@ export const getSchedulingProjectTaskById = withAuth(async (
       .select(
         'pt.task_id',
         'pt.task_name',
-        'pt.description as task_description',
+        'pt.description',
         'pt.phase_id',
         'pt.project_status_mapping_id',
         'pt.due_date',
@@ -59,7 +71,7 @@ export const getSchedulingProjectTaskById = withAuth(async (
         'psm.status_id',
         trx.raw(`CASE WHEN u.first_name IS NOT NULL OR u.last_name IS NOT NULL
           THEN TRIM(CONCAT(COALESCE(u.first_name, ''), ' ', COALESCE(u.last_name, '')))
-          ELSE u.username END as assigned_to_name`)
+          ELSE u.username END as assigned_user_name`)
       );
     tenantFacade.tenantJoin(taskQuery, 'project_phases as pp', 'pt.phase_id', 'pp.phase_id', { type: 'left' });
     tenantFacade.tenantJoin(taskQuery, 'projects as p', 'pp.project_id', 'p.project_id', { type: 'left' });
@@ -67,9 +79,20 @@ export const getSchedulingProjectTaskById = withAuth(async (
     tenantFacade.tenantJoin(taskQuery, 'users as u', 'pt.assigned_to', 'u.user_id', { type: 'left' });
     const task = await taskQuery.first();
 
-    if (!task) {
+    if (!task?.project_id) {
       return null;
     }
+
+    const project = await tenantScopedTable(trx, 'projects', tenant)
+      .where({ project_id: task.project_id })
+      .first();
+    if (!project) return null;
+
+    const decide = await createProjectReadDecider(trx, tenant, user);
+    const { allowed, redactedFields } = await decide(project);
+    if (!allowed || !projectReadableRecord('project', project, redactedFields)) return null;
+    const readable = projectReadableRecord('task', task as Record<string, unknown>, redactedFields);
+    if (!readable) return null;
 
     const checklistItems = await tenantScopedTable(trx, 'task_checklist_items', tenant)
       .where({
@@ -78,9 +101,15 @@ export const getSchedulingProjectTaskById = withAuth(async (
       .select('checklist_item_id', 'item_name', 'completed')
       .orderBy('created_at', 'asc');
 
+    const { description, assigned_user_name, ...columns } = readable;
     return {
-      ...(task as Omit<SchedulingProjectTaskDetailsRecord, 'checklist_items'>),
-      checklist_items: checklistItems as SchedulingProjectTaskDetailsRecord['checklist_items'],
+      ...(columns as SchedulingProjectTaskDetailsRecord),
+      ...('description' in readable ? { task_description: description as string | null } : {}),
+      ...('assigned_user_name' in readable ? { assigned_to_name: assigned_user_name as string | null } : {}),
+      checklist_items: projectChecklistItems(
+        checklistItems as SchedulingProjectTaskDetailsRecord['checklist_items'],
+        redactedFields,
+      ),
     };
   });
 });

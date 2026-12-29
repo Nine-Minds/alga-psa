@@ -56,7 +56,9 @@ import { assertRecordCreateAllowed } from '@alga-psa/authorization/recordCreateA
 import { projectUpdateAuthorizationCandidate } from '@alga-psa/authorization/projectReadAuthorization';
 import { updateProjectSchema } from '../schemas/project';
 import { ProjectModel } from '@alga-psa/projects/models';
-import { assertProjectChildFieldsWritable, assertProjectFieldsWritable } from '@alga-psa/projects/lib/projectReadProjection';
+import { assertProjectChecklistWritable, assertProjectChildFieldsWritable, assertProjectFieldsWritable } from '@alga-psa/projects/lib/projectReadProjection';
+import { resolveProjectDeletionScope } from '@alga-psa/projects/lib/projectDeletionScope';
+import { lockProjects, sortedIds } from '@alga-psa/projects/lib/projectLocks';
 import { deleteEntityWithValidation } from '@alga-psa/core/server';
 import { projectKanbanHiddenStatusesKey } from '@alga-psa/projects/lib/kanbanPreferences';
 import { publishEvent, publishWorkflowEvent } from 'server/src/lib/eventBus/publishers';
@@ -163,9 +165,16 @@ function assertSubmittedFieldsWritable(
   fields: readonly string[],
 ): void {
   const redactedFields = [...new Set(decisions.flatMap(authorizedProjectionRedactions))];
-  try {
+  asForbidden(() => {
     if (resource === 'projects') assertProjectFieldsWritable(redactedFields, fields);
     else assertProjectChildFieldsWritable(redactedFields, resource, fields);
+  });
+}
+
+/** A write guard's refusal as a REST 403. Anything else is a fault and propagates. */
+function asForbidden(guard: () => void): void {
+  try {
+    guard();
   } catch (error) {
     if (!(error instanceof Error) || !error.message.startsWith('Permission denied')) throw error;
     throw new ForbiddenError(error.message);
@@ -660,24 +669,24 @@ export class ProjectService extends BaseService<IProject> {
 
 
   async delete(id: string, context: ServiceContext): Promise<void> {
+    // IDs are compared and sorted against stored values, which are lowercase.
+    const projectId = id.toLowerCase();
     const knex = await this.getDbForContext(context);
-    // One transaction for the existence probe, dependency validation and delete;
+    // One transaction for authorization, locks, dependency validation and delete;
     // PROJECT_DELETED is published only if it commits.
     await withTransaction(knex, async (trx) => {
-      const project = await scopedTable(trx, context.tenant, this.tableName)
-        .where({ [this.primaryKey]: id }).forUpdate().first();
-      if (!project) throw new NotFoundError('Project not found');
+      // Unlocked, so a denied caller locks nothing.
+      await this.assertProjectDeletable(trx, context, projectId);
 
-      await this.assertProjectActionAllowed(trx, context, project, 'delete');
-      const result = await deleteEntityWithValidation('project', id, trx, context.tenant, async (deleteTrx, tenant) => {
-        await this.assertProjectActionAllowed(deleteTrx, context, project, 'delete');
+      const result = await deleteEntityWithValidation('project', projectId, trx, context.tenant, async (deleteTrx, tenant) => {
         const db = tenantDb(deleteTrx, tenant);
-        await db.table('tag_mappings').where({ tagged_type: 'project', tagged_id: id }).delete();
-        await db.table('project_ticket_links').where({ project_id: id }).delete();
-        await db.table('email_reply_tokens').where({ project_id: id }).delete();
-        await db.table('user_preferences').where({ setting_name: projectKanbanHiddenStatusesKey(id) }).delete();
-        await ProjectModel.delete(deleteTrx, tenant, id, { userId: context.userId });
-      });
+        await db.table('tag_mappings').where({ tagged_type: 'project', tagged_id: projectId }).delete();
+        await db.table('project_ticket_links').where({ project_id: projectId }).delete();
+        await db.table('email_reply_tokens').where({ project_id: projectId }).delete();
+        await db.table('user_preferences').where({ setting_name: projectKanbanHiddenStatusesKey(projectId) }).delete();
+        await ProjectModel.delete(deleteTrx, tenant, projectId, { userId: context.userId });
+        // Before dependency validation, so a refused caller receives no dependency details.
+      }, (deleteTrx) => this.lockAndAuthorizeDeletion(deleteTrx, context, projectId));
       if (!result.deleted) {
         throw new ConflictError(result.message ?? 'Project has blocking dependencies', { dependencies: result.dependencies });
       }
@@ -685,10 +694,69 @@ export class ProjectService extends BaseService<IProject> {
       registerAfterCommit(trx, async () => {
         await publishEvent({
           eventType: 'PROJECT_DELETED',
-          payload: { tenantId: context.tenant, projectId: id, userId: context.userId, timestamp: new Date().toISOString() },
+          payload: { tenantId: context.tenant, projectId, userId: context.userId, timestamp: new Date().toISOString() },
         });
-      }, `PROJECT_DELETED tenant=${context.tenant} project=${id}`);
+      }, `PROJECT_DELETED tenant=${context.tenant} project=${projectId}`);
     });
+  }
+
+  private async assertProjectDeletable(trx: Knex.Transaction, context: ServiceContext, projectId: string) {
+    const project = await scopedTable(trx, context.tenant, this.tableName)
+      .where({ [this.primaryKey]: projectId }).first();
+    if (!project) throw new NotFoundError('Project not found');
+    await this.assertProjectActionAllowed(trx, context, project, 'delete');
+  }
+
+  /**
+   * Locks every project the deletion writes to in one sorted pass, then authorizes under those locks: the target
+   * for delete and each other project for update of what is written there.
+   */
+  private async lockAndAuthorizeDeletion(trx: Knex.Transaction, context: ServiceContext, projectId: string) {
+    const resolve = () => resolveProjectDeletionScope(trx, context.tenant, projectId);
+    const { projectIds } = await resolve();
+    await lockProjects(trx, context.tenant, projectIds);
+    const locked = new Set(sortedIds(projectIds));
+    await this.assertProjectDeletable(trx, context, projectId);
+
+    const scope = await resolve();
+    const affected = sortedIds(scope.projectIds);
+    if (affected.some((id) => !locked.has(id))) {
+      throw new ConflictError('Project dependencies changed while resolving deletion. Please try again.');
+    }
+    // Background service callers already own their authorization boundary.
+    if (!context.user && !context.apiKeyId) return;
+
+    const others = affected.filter((id) => id !== projectId);
+    for (const otherId of others) {
+      await this.assertDeletionMayWrite(trx, context, otherId, [
+        ...(scope.externalDependencyProjectIds.includes(otherId)
+          ? [{ resource: 'project_task_dependencies', fields: Object.keys(await trx('project_task_dependencies').columnInfo()) }]
+          : []),
+        ...scope.effects.filter((effect) => effect.projectIds.includes(otherId)),
+      ]);
+    }
+  }
+
+  /** One refusal for every reason, so it does not say which other project is involved or why. */
+  private async assertDeletionMayWrite(
+    trx: Knex.Transaction, context: ServiceContext, projectId: string,
+    writes: readonly { resource: string; fields: readonly string[] }[],
+  ) {
+    const refusal = () => new ForbiddenError('Permission denied: Cannot delete project data linked to another project');
+    if (!await hasApiContextPermission(context, 'project', 'update', trx)) throw refusal();
+    const project = await scopedTable(trx, context.tenant, this.tableName)
+      .where({ [this.primaryKey]: projectId }).first();
+    if (!project) throw refusal();
+    try {
+      const gate = await this.assertProjectActionAllowed(trx, context, project, 'update');
+      const redactedFields = gate ? [gate.readable, gate.writable].flatMap(authorizedProjectionRedactions) : [];
+      for (const { resource, fields } of writes) {
+        asForbidden(() => assertProjectChildFieldsWritable(redactedFields, resource, fields));
+      }
+    } catch (error) {
+      if (error instanceof NotFoundError || error instanceof ForbiddenError) throw refusal();
+      throw error;
+    }
   }
 
   // Project phases
@@ -1136,7 +1204,9 @@ export class ProjectService extends BaseService<IProject> {
     const knex = await this.getDbForContext(context);
 
     await withRestTaskErrors(() => withTransaction(knex, async (trx) => {
-      await this.assertTaskProjectActionAllowed(trx, context, taskId);
+      const gate = await this.assertTaskProjectActionAllowed(trx, context, taskId);
+      const decisions = gate ? [gate.readable, gate.writable] : [];
+      asForbidden(() => assertProjectChecklistWritable(decisions.flatMap(authorizedProjectionRedactions)));
       await deleteProjectTaskChecklistItem(trx, context.tenant, { userId: context.userId }, { taskId, itemId: checklistItemId });
     }));
   }

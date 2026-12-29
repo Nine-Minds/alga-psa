@@ -650,6 +650,27 @@ Review round on `5dd26af557`:
 - `deletePhase` now locks its task rows and resolves foreign-key effects again; a project it did not lock aborts the deletion.
 - Six PostgreSQL suites 447; mutation suite 216, three runs in a row; projects 1,290; projects typecheck and build and server typecheck passed. With `projectActions.ts` reverted to `5dd26af557`, the three new regression cases failed (both changed sets and the order without foreign key effects); the two controls passed.
 
+## Last three gaps: scheduling read, REST project deletion, hidden checklist writes
+
+This round started at `cc580cf8da`.
+
+Decisions:
+
+- `getSchedulingProjectTaskById` needs `project:read` and the record read decision. A denied, missing or unresolvable task is `null`; lookup faults propagate. The row is projected under canonical column names (`description`, `assigned_user_name`) and renamed afterwards. A hidden description or assignee shows as "not available" in the drawer, and a hidden `completed` shows no checkbox marker.
+- The checklist item policy moved to `@alga-psa/authorization/projectChecklistProjection` so scheduling needs no projects dependency. `lib/projectChecklistProjection.ts` re-exports it.
+- `isProjectChecklistReadable` decides both reads and writes. The child write guard refuses any `task_checklist_items` write when it is false, whatever fields are named, so callers ask only when a checklist row is written. `isProjectChildFieldRedacted` is unchanged.
+- REST `deleteChecklistItem` applies only the whole-relation check. A hidden item field still does not block it.
+- `lib/projectDeletionScope.ts` resolves what a project deletion writes to, for both deletion paths.
+- REST `delete` authorizes the target unlocked, locks every affected project in one sorted pass, then rechecks the target, the affected set and each other project before dependency validation. Another project needs `project:update` (RBAC, as the web app requires), the record update decision and writable fields. Every refusal there is the same 403. A changed set is 409.
+
+Behavior that is wider than the three gaps suggest:
+
+- Task, phase and project deletion, and duplication with a checklist, use the same guard and refuse a caller whose decisions hide the checklist.
+- A write-only checklist redaction shows the items in the task form, which sends them back on save, so saving a task that has a checklist is refused.
+- Dispatchers without `project:read` no longer see task details in the work item drawer.
+
+Results: six PostgreSQL suites 503; mutation suite 272 (216 plus 56), three runs in a row; six project integration files 77; projects 1,291; scheduling 930; authorization 598; 34 server unit files 758; `test:nx` 19; typecheck for authorization, projects, scheduling and server; build for authorization and projects. `npm -w packages/scheduling run build` fails with `No input files` because the package has no tsup config; its Nx build target is `nx:noop`. With the source changes removed and the tests kept, 43 cases failed: 40 new ones and 3 reversed expectations. The two REST deadlock cases pass on the old code, which never locked the second project; both fail when a target row lock is taken ahead of the sorted pass. Live app checks and the production build were not run.
+
 ### Audit
 
 Search commands (run from the repository root):
@@ -675,12 +696,12 @@ In the tables, "waiting X" and similar quoted names are cases in `projectMutatio
 | actions/projectTaskActions.ts | `getTasksForPhase`, `getAllProjectTasksForListView`, `getProjectTaskData`, `getTaskWithDetails` | fixed | Hidden-relation and hidden-field cases failed before |
 | actions/projectActions.ts | `getProjectDetails` | fixed | Same; the nested task projection ignores `task_checklist_items.*` |
 | actions/projectTaskExportActions.ts | `exportProjectTasksToCSV` | fixed | Progress counted hidden rows and hidden `completed`; both cases failed before |
-| actions/projectTaskActions.ts | `duplicateTaskToPhase` | fixed | Copied a checklist the caller could not read; a hidden item field was already refused by the write guard |
-| actions/projectTaskActions.ts | `addChecklistItemToTask`, `updateChecklistItem` responses | fixed | Response cases failed before |
+| actions/projectTaskActions.ts | `duplicateTaskToPhase` | fixed | Copied a checklist the caller could not read. A hidden checklist or item field now refuses a duplication with a checklist |
+| actions/projectTaskActions.ts | `addChecklistItemToTask`, `updateChecklistItem` responses | fixed; a hidden relation now refuses the write itself | Response cases |
 | actions/projectTaskActions.ts | `updateTaskWithChecklist` | fixed | With reads now hiding items, the form's empty list would have deleted them. It is now ignored, and a non-empty replacement is refused |
 | server/src/lib/api | REST checklist list, create and update responses | already correct | Reprojected with the checklist source in `ApiProjectController` |
 | actions/projectTemplateActions.ts | `createTemplateFromProject` | already correct | `policy.project` per item |
-| packages/scheduling `projectTaskLookupActions.ts` | `getSchedulingProjectTaskById` | **out of scope, open** | Returns a task and its checklist with no project authorization at all. It is used by the dispatch work item drawer. It needs its own decision on the scheduling permission model |
+| packages/scheduling `projectTaskLookupActions.ts` | `getSchedulingProjectTaskById` | fixed | "the scheduling read of a project task"; denial, redaction and fault cases failed before |
 | packages/client-portal `client-project-details.ts` | `getClientProjectTasks` | out of scope | Separate portal model: client user, project read permission, portal visibility filter, `show_tasks`, `visible_task_fields`. Bundle field redactions are not applied |
 | server `webhookProjectPayload.ts`, shared workflow `businessOperations/projects.ts` | checklist rows | out of scope | System payloads and workflow actions, not this read surface |
 
@@ -732,15 +753,14 @@ In the tables, "waiting X" and similar quoted names are cases in `projectMutatio
 | actions/projectTaskActions.ts | move, duplicate, dependency, ticket-link, bulk tags | already correct | Sorted |
 | server `ProjectService.ts` | `bulkUpdateProjects` | already correct | `ORDER BY project_id FOR UPDATE` |
 | packages/co-managed | seat admission and project lookups | already correct | Sorted or single project |
-| actions/projectActions.ts `updateProject`, `ProjectService` `update` and `delete` | | single project | |
+| actions/projectActions.ts `updateProject`, `ProjectService` `update` | | single project | |
+| server `ProjectService.ts` | `delete` | fixed: target, dependency and foreign-key effect projects are locked in one sorted pass; a project that appears afterwards aborts the deletion | "REST project deletion reaching other projects", both "a REST deletion cannot deadlock" cases and "appears after resolution aborts a REST deletion" |
 
 #### Open gaps
 
-- `getSchedulingProjectTaskById` has no project authorization (table 1).
-- `ProjectService.delete` locks only its own project. The model removes dependencies that reach other projects without locking or authorizing them. REST deletion policy is unchanged.
-- The child write guard does not block the whole-relation redactions `task_checklist_items`, `checklist_items`, `checklist_items.*`, `project_tasks.checklist_items` or `project_tasks.task_id`, so REST checklist writes accept them.
-- Other relations in the same reads are not fully redacted: resources and tags are returned raw, ticket links only get the ticket restriction, dependencies are partly projected, and move, duplicate and add-task responses return the raw task row.
-- `createTicketLink` has no authorization.
+- Relations other than checklists are not fully redacted in task reads: resources and tags are returned raw, ticket links only get the ticket restriction, dependencies are partly projected, and move, duplicate and add-task responses return the raw task row.
+- `ProjectService.createTicketLink` has no authorization.
+- REST task, phase and project deletion cascade to checklist rows without the hidden-checklist check.
 - Where the mappings-to-statuses foreign key is missing, a mapping inserted between the recheck and the delete is not held off by the status row lock.
 - Project creation does not check field redactions.
 - The app's forms are stricter than REST when a field is hidden.

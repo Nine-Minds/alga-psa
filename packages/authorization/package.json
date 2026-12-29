@@ -54,6 +54,10 @@
       "import": "./dist/pagination/authorizationAwarePagination.js",
       "types": "./src/pagination/authorizationAwarePagination.ts"
     },
+    "./projectChecklistProjection": {
+      "import": "./dist/projectChecklistProjection.js",
+      "types": "./src/projectChecklistProjection.ts"
+    },
     "./projectReadAuthorization": {
       "import": "./dist/projectReadAuthorization.js",
       "types": "./src/projectReadAuthorization.ts"

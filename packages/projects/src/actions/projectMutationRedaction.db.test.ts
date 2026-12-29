@@ -8,6 +8,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import knexLib, { type Knex } from 'knex';
+import { withTransaction } from '@alga-psa/db';
 import { NextRequest } from 'next/server';
 
 const testState = vi.hoisted(() => ({
@@ -34,7 +35,7 @@ vi.mock('@alga-psa/auth/rbac', async (original) => ({
     testState.permissions.has(`${resource}:${action}`)),
 }));
 vi.mock('@alga-psa/auth/getCurrentUser', () => ({ getCurrentUser: async () => testState.user }));
-vi.mock('server/src/lib/auth/rbac', () => ({ hasPermission: async () => true }));
+vi.mock('server/src/lib/auth/rbac', () => ({ hasPermission: vi.fn(async () => true) }));
 vi.mock('server/src/lib/db', () => ({
   runWithTenant: async (_tenant: string, callback: () => Promise<unknown>) => callback(),
 }));
@@ -81,7 +82,7 @@ import {
   addTaskResourceAction, addTaskResourcesAction, addTicketLinkAction, deleteTaskTicketLinkAction,
   deleteTaskTicketLinksByTicketIdAction, duplicateTaskToPhase, getAllProjectTasksForListView, getProjectTaskData,
   getTaskWithDetails, moveTaskToPhase, removeTaskDependency, removeTaskResourceAction, setTicketLinkBillingAction,
-  updateChecklistItem, updateTaskDependency,
+  deleteChecklistItem, deleteTask, updateChecklistItem, updateTaskDependency,
 } from './projectTaskActions';
 import { exportProjectTasksToCSV } from './projectTaskExportActions';
 import { projectInboundActions } from './inboundActions';
@@ -89,6 +90,7 @@ import { assertTaskEditAllowed } from '../lib/projectTaskWriteAuthorization';
 import { withTaskCommentAccess } from '../lib/taskComments/taskCommentAuthorization';
 import { assertResourceOperationOpen } from '@alga-psa/authorization/recordCreateAuthorization';
 import { resolveProjectDeletionEffects } from '../lib/projectDeletionFootprint';
+import { publishEvent } from '@alga-psa/event-bus/publishers';
 import { writeEntityMapping } from '@alga-psa/shared/inboundWebhooks/externalEntityMappings';
 import { updateContainer } from '@alga-psa/inventory/lib';
 import { bulkApplyTagsToEntities } from '@alga-psa/tags/actions/tagActions';
@@ -111,7 +113,13 @@ import { createInventoryTestTenant, getInventoryTestDatabaseConnection } from '.
 const { ProjectService } = await import('server/src/lib/api/services/ProjectService');
 // nx-ignore-next-line
 const { ApiProjectController } = await import('server/src/lib/api/controllers/ApiProjectController');
+// The dispatch drawer's read lives in scheduling, which this package must not depend on; test-only in the same way.
+// nx-ignore-next-line
+const { getSchedulingProjectTaskById } = await import('../../../scheduling/src/actions/projectTaskLookupActions');
+// nx-ignore-next-line
+const { hasPermission: hasApiPermission } = await import('server/src/lib/auth/rbac');
 
+const realDb = await vi.importActual<typeof import('@alga-psa/db')>('@alga-psa/db');
 const databaseConnection = getInventoryTestDatabaseConnection();
 let knex: Knex;
 let tenant: string;
@@ -1933,8 +1941,14 @@ describe('project authorization acceptance against persisted records', () => {
       const f = await checklistFixture(` duplicate ${label}`);
       if (field) await restrictRead(f, field);
       const copy = await duplicateTaskToPhase(f.taskId, f.phaseId, { duplicateChecklist: true }) as { task_id: string };
+      // A hidden checklist blocks checklist writes, so the duplication that would write one is refused whole.
+      if (field) {
+        expect(copy).toMatchObject(permissionDenial);
+        expect(await trx()('project_tasks').where({ tenant, phase_id: f.phaseId })).toHaveLength(1);
+        return;
+      }
       const copied = (await storedItems(copy.task_id)).map(item => [item.item_name, item.description]);
-      expect(copied).toEqual(field ? [] : [['First step', 'First step detail'], ['Second step', 'Second step detail']]);
+      expect(copied).toEqual([['First step', 'First step detail'], ['Second step', 'Second step detail']]);
     });
 
     it('duplicating a task with a hidden item field is refused and copies nothing', async () => {
@@ -1950,7 +1964,8 @@ describe('project authorization acceptance against persisted records', () => {
         { item_name, description: null, completed: false, due_date: null, order_number: 3, assigned_to: null });
       await expect(add('Visible')).resolves.toMatchObject({ item_name: 'Visible' });
       await restrictRead(f, 'task_checklist_items');
-      await expect(add('Relation hidden')).resolves.toEqual({});
+      await expect(add('Relation hidden')).resolves.toMatchObject(permissionDenial);
+      expect(await storedItems(f.taskId)).toHaveLength(3);
     });
 
     it('the update checklist response hides what a read would hide', async () => {
@@ -1963,7 +1978,8 @@ describe('project authorization acceptance against persisted records', () => {
       expect(fieldHidden).toMatchObject({ item_name: 'Field hidden' });
       expect(fieldHidden).not.toHaveProperty('description');
       await restrictRead(f, 'task_checklist_items');
-      await expect(rename('Relation hidden')).resolves.toEqual({});
+      await expect(rename('Relation hidden')).resolves.toMatchObject(permissionDenial);
+      expect((await storedItems(f.taskId))[0].item_name).toBe('Field hidden');
     });
 
     it('saving the task form does not delete a checklist the caller was not shown', async () => {
@@ -2385,6 +2401,397 @@ describe('project authorization acceptance against persisted records', () => {
       if (!holder.isCompleted()) await holder.rollback();
       await deletion?.catch(() => undefined);
       if (!writer.isCompleted()) await writer.rollback();
+    }
+  }, 15000);
+
+  describe('the scheduling read of a project task', () => {
+    async function dispatchFixture(label: string) {
+      const f = await fixture(label);
+      const statusId = await createClosedStatus(`Dispatch ${f.userId}`);
+      const mappingId = randomUUID();
+      await trx()('project_status_mappings').insert({
+        tenant, project_id: f.projectId, project_status_mapping_id: mappingId, status_id: statusId,
+        custom_name: 'Done', display_order: 1, is_standard: false,
+      });
+      await trx()('project_tasks').where({ tenant, task_id: f.taskId }).update({
+        description: 'Replace the switch', assigned_to: f.userId, project_status_mapping_id: mappingId,
+        due_date: new Date('2026-12-30T12:00:00.000Z'),
+      });
+      const itemId = await createChecklistItem(f.taskId, 'Label the ports');
+      const expected = {
+        task_id: f.taskId, task_name: 'Original task', task_description: 'Replace the switch',
+        phase_id: f.phaseId, phase_name: 'Original phase', project_id: f.projectId, project_name: 'Original project',
+        project_status_mapping_id: mappingId, status_id: statusId, due_date: new Date('2026-12-30T12:00:00.000Z'),
+        assigned_to: f.userId, assigned_to_name: 'Redaction Subject',
+        checklist_items: [{ checklist_item_id: itemId, item_name: 'Label the ports', completed: false }],
+      };
+      return { ...f, itemId, expected };
+    }
+
+    it('returns the whole task to an unrestricted caller', async () => {
+      const f = await dispatchFixture(' dispatch open');
+      await expect(getSchedulingProjectTaskById(f.taskId)).resolves.toStrictEqual(f.expected);
+    });
+
+    it.each(['a record rule denies the project', 'the caller lacks project read', 'the task does not exist'] as const)(
+      'returns null when %s', async reason => {
+        const f = await dispatchFixture(` dispatch ${reason}`);
+        if (reason === 'a record rule denies the project') await assignProjectRule(f.userId, [], [f.foreignClientId], 'read');
+        if (reason === 'the caller lacks project read') testState.permissions.delete('project:read');
+        await expect(getSchedulingProjectTaskById(reason === 'the task does not exist' ? randomUUID() : f.taskId))
+          .resolves.toBeNull();
+      });
+
+    it.each([
+      ['task_checklist_items', []],
+      ['task_checklist_items.item_name', ['item_name']],
+      ['description', ['task_description']],
+      ['assigned_to', ['assigned_to', 'assigned_to_name']],
+    ] as const)('omits what hiding %s covers, under either name', async (field, omitted) => {
+      const f = await dispatchFixture(` dispatch hidden ${field}`);
+      await assignProjectRule(f.userId, [field], [f.clientId], 'read');
+      const expected: Record<string, any> = { ...f.expected };
+      if (field === 'task_checklist_items') expected.checklist_items = [];
+      else if (field === 'task_checklist_items.item_name') {
+        expected.checklist_items = [{ checklist_item_id: f.itemId, completed: false }];
+      } else {
+        for (const key of omitted) delete expected[key];
+      }
+      await expect(getSchedulingProjectTaskById(f.taskId)).resolves.toStrictEqual(expected);
+    });
+
+    it('propagates a rule lookup fault', async () => {
+      const f = await dispatchFixture(' dispatch fault');
+      const fault = new Error('Authorization rule lookup unavailable');
+      registerBuiltinRuleResolver({
+        id: responseMaskResolverId,
+        appliesTo: ({ subject, resource }) => subject.userId === f.userId && resource.type === 'project',
+        resolveRules: () => { throw fault; },
+      });
+      await expect(getSchedulingProjectTaskById(f.taskId)).rejects.toBe(fault);
+    });
+  });
+
+  // Every way of hiding the whole checklist from a reader, and the one the guard already refused.
+  const hiddenChecklist = [
+    'task_checklist_items', 'task_checklist_items.checklist_item_id', 'checklist_item_id', 'checklist_items',
+    'checklist_items.*', 'project_tasks.checklist_items', 'project_tasks.task_id', 'task_id', 'project_tasks',
+    'project_tasks.*', 'tasks', 'task_checklist_items.*',
+  ] as const;
+  const newItem = (item_name: string) => ({
+    item_name, description: null, completed: false, due_date: null, order_number: 2, assigned_to: null,
+  });
+
+  describe('a hidden checklist blocks checklist writes', () => {
+    const rows = (taskId: string) => trx()('task_checklist_items').where({ tenant, task_id: taskId }).orderBy('order_number');
+
+    async function restApi(label: string) {
+      const f = await apiFixture(label);
+      const item = () => `${f.checklist}/${f.itemId}`;
+      const writes = {
+        create: () => f.controller.createChecklistItem()(f.request(f.checklist, 'POST', { item_name: 'Added' })),
+        update: () => f.controller.updateChecklistItem()(f.request(item(), 'PATCH', { item_name: 'Changed' })),
+        'empty update': () => f.controller.updateChecklistItem()(f.request(item(), 'PATCH', {})),
+        delete: () => f.controller.deleteChecklistItem()(f.request(item(), 'DELETE')),
+      };
+      return { ...f, writes, restrict: (field: string, action: 'read' | 'update' = 'read') =>
+        assignProjectRule(f.userId, [field], [f.foreignClientId], action) };
+    }
+
+    it.each(hiddenChecklist)('refuses every REST write while %s is hidden', async field => {
+      const f = await restApi(` rest hidden ${field}`);
+      await f.restrict(field);
+      const before = await rows(f.foreignTaskId);
+      for (const [name, write] of Object.entries(f.writes)) {
+        const response = await write();
+        // Where hiding the task identity already hides the task, the existing not-found answer stands.
+        expect([403, 404], `${name}: ${response.status}`).toContain(response.status);
+        expect(await rows(f.foreignTaskId), name).toEqual(before);
+      }
+    });
+
+    it('answers 403 to every REST write under a write-only redaction, including an empty patch', async () => {
+      const f = await restApi(' rest write only');
+      await f.restrict('checklist_items', 'update');
+      const before = await rows(f.foreignTaskId);
+      for (const [name, write] of Object.entries(f.writes)) {
+        expect((await write()).status, name).toBe(403);
+      }
+      expect(await rows(f.foreignTaskId)).toEqual(before);
+    });
+
+    it('leaves REST writes alone for an unrestricted caller', async () => {
+      const f = await restApi(' rest open');
+      expect((await f.writes.create()).status).toBe(201);
+      expect((await f.writes.update()).status).toBe(200);
+      expect((await f.writes['empty update']()).status).toBeLessThan(300);
+      expect((await f.writes.delete()).status).toBe(204);
+      expect((await rows(f.foreignTaskId)).map(item => item.item_name)).toEqual(['Added']);
+    });
+
+    it('keeps the REST delete policy when only an item field is hidden', async () => {
+      const f = await restApi(' rest item field');
+      await f.restrict('task_checklist_items.item_name');
+      expect((await f.writes.delete()).status).toBe(204);
+      expect(await rows(f.foreignTaskId)).toEqual([]);
+    });
+
+    async function actionFixture(label: string) {
+      const f = await fixture(label);
+      await assignProjectRule(f.userId, [], [f.clientId]);
+      const itemId = await createChecklistItem(f.taskId, 'Stored step');
+      const writes = {
+        add: () => addChecklistItemToTask(f.taskId, newItem('Added')),
+        update: () => updateChecklistItem(itemId, { item_name: 'Changed' }),
+        'empty update': () => updateChecklistItem(itemId, {}),
+        delete: () => deleteChecklistItem(itemId),
+        replace: () => updateTaskWithChecklist(f.taskId, { checklist_items: [newItem('Replacement')] as any }),
+      };
+      return { ...f, itemId, writes };
+    }
+
+    it.each(hiddenChecklist)('refuses every server action write while %s is hidden', async field => {
+      const f = await actionFixture(` action hidden ${field}`);
+      await assignProjectRule(f.userId, [field], [f.clientId], 'read');
+      const before = await rows(f.taskId);
+      for (const [name, write] of Object.entries(f.writes)) {
+        await expect(write(), name).resolves.toMatchObject(permissionDenial);
+        expect(await rows(f.taskId), name).toEqual(before);
+      }
+    });
+
+    it('refuses every server action write under a write-only redaction, including emptying the list', async () => {
+      const f = await actionFixture(' action write only');
+      await assignProjectRule(f.userId, ['checklist_items'], [f.clientId], 'update');
+      const before = await rows(f.taskId);
+      for (const [name, write] of Object.entries({
+        ...f.writes, clear: () => updateTaskWithChecklist(f.taskId, { checklist_items: [] }),
+      })) {
+        await expect(write(), name).resolves.toMatchObject(permissionDenial);
+        expect(await rows(f.taskId), name).toEqual(before);
+      }
+    });
+
+    it('leaves server action writes alone for an unrestricted caller', async () => {
+      const f = await actionFixture(' action open');
+      for (const [name, write] of Object.entries(f.writes)) {
+        const result = await write();
+        expect(result ?? {}, name).not.toHaveProperty('permissionError');
+        expect(result ?? {}, name).not.toHaveProperty('actionError');
+      }
+      expect((await rows(f.taskId)).map(item => item.item_name)).toEqual(['Replacement']);
+    });
+
+    it.each(['task_checklist_items', 'checklist_items', 'project_tasks.checklist_items', 'checklist_item_id'])(
+      'still saves an ordinary task edit and a task without a checklist while %s is hidden', async field => {
+        const f = await actionFixture(` ordinary ${field}`);
+        await assignProjectRule(f.userId, [field], [f.clientId], 'read');
+        const before = await rows(f.taskId);
+        await expect(updateTaskWithChecklist(f.taskId, { task_name: 'Renamed' })).resolves.toMatchObject({ task_name: 'Renamed' });
+        await expect(updateTaskWithChecklist(f.taskId, { task_name: 'Again', checklist_items: [] }))
+          .resolves.toMatchObject({ task_name: 'Again' });
+        expect(await rows(f.taskId)).toEqual(before);
+        const mappingId = randomUUID();
+        await trx()('project_status_mappings').insert({
+          tenant, project_id: f.projectId, project_status_mapping_id: mappingId, custom_name: 'Open', display_order: 1, is_standard: false,
+        });
+        const added = await addTaskToPhase(f.phaseId, { task_name: 'No checklist', project_status_mapping_id: mappingId } as any, []);
+        expect(added).toMatchObject({ task_name: 'No checklist' });
+        await expect(addTaskToPhase(f.phaseId, { task_name: 'With checklist', project_status_mapping_id: mappingId } as any, [newItem('Step')] as any))
+          .resolves.toMatchObject(permissionDenial);
+        expect(await trx()('project_tasks').where({ tenant, phase_id: f.phaseId })).toHaveLength(2);
+      });
+
+    it('saves the empty checklist of a form when none is stored, even under a write-only redaction', async () => {
+      const f = await fixture(' empty form');
+      await assignProjectRule(f.userId, [], [f.clientId]);
+      await assignProjectRule(f.userId, ['checklist_items'], [f.clientId], 'update');
+      await expect(updateTaskWithChecklist(f.taskId, { task_name: 'Renamed', checklist_items: [] }))
+        .resolves.toMatchObject({ task_name: 'Renamed' });
+    });
+
+    it('refuses to delete a task whose checklist is hidden', async () => {
+      const f = await actionFixture(' delete task');
+      await assignProjectRule(f.userId, ['checklist_items'], [f.clientId], 'read');
+      await expect(deleteTask(f.taskId)).resolves.toMatchObject(permissionDenial);
+      expect(await trx()('project_tasks').where({ tenant, task_id: f.taskId }).first()).toBeDefined();
+      expect(await rows(f.taskId)).toHaveLength(1);
+    });
+  });
+
+  /** The shared mock never flushes after-commit hooks; the real wrapper does, so PROJECT_DELETED is observable. */
+  const flushAfterCommitOnce = () => vi.mocked(withTransaction).mockImplementationOnce(realDb.withTransaction as typeof withTransaction);
+
+  describe('REST project deletion reaching other projects', () => {
+    /** A target whose task depends on a task of another client's project. */
+    async function deletionFixture(label: string) {
+      const f = await apiFixture(label);
+      await trx()('project_task_dependencies').insert({
+        tenant, predecessor_task_id: f.taskId, successor_task_id: f.foreignTaskId, dependency_type: 'related_to',
+      });
+      const remove = (projectId = f.projectId) => {
+        flushAfterCommitOnce();
+        return f.controller.delete()(f.request(`/api/v1/projects/${projectId}`, 'DELETE'));
+      };
+      const snapshot = async () => ({
+        projects: await trx()('projects').where({ tenant }).whereIn('project_id', [f.projectId, f.foreignProjectId]).orderBy('project_id'),
+        tasks: await trx()('project_tasks').where({ tenant }).whereIn('task_id', [f.taskId, f.foreignTaskId]).orderBy('task_id'),
+        dependencies: await trx()('project_task_dependencies').where({ tenant, predecessor_task_id: f.taskId }),
+      });
+      // Committed, so that an event queued for after the commit is really published when the deletion commits.
+      await commitFixtureForContention();
+      testState.trx = knex;
+      return { ...f, remove, snapshot, both: [f.clientId, f.foreignClientId] };
+    }
+    afterEach(() => { if (testState.trx === knex) testState.trx = null; });
+    const deletedEvents = () => vi.mocked(publishEvent).mock.calls.filter(([event]) => (event as any).eventType === 'PROJECT_DELETED');
+    beforeEach(() => vi.mocked(publishEvent).mockClear());
+    const genericRefusal = 'Permission denied: Cannot delete project data linked to another project';
+
+    it.each([
+      'unreadable', 'not updatable', 'dependency fields hidden', 'no project update permission',
+    ] as const)('refuses when the other project is %s, writing nothing', async reason => {
+      const f = await deletionFixture(` delete ${reason}`);
+      if (reason === 'unreadable') await assignProjectRule(f.userId, [], [f.clientId], 'read');
+      if (reason === 'not updatable') await assignProjectRule(f.userId, [], [f.clientId], 'update');
+      if (reason === 'dependency fields hidden') await assignProjectRule(f.userId, ['project_task_dependencies.notes'], f.both, 'update');
+      if (reason === 'no project update permission') {
+        vi.mocked(hasApiPermission).mockImplementation(async (_user, resource, action) => !(resource === 'project' && action === 'update'));
+      }
+      const before = await f.snapshot();
+      try {
+        const response = await f.remove();
+        const body = await response.text();
+        expect(response.status, body).toBe(403);
+        expect(JSON.parse(body).error.message).toBe(genericRefusal);
+        expect(body).not.toContain(f.foreignProjectId);
+        expect(body).not.toContain('Foreign');
+        expect(await f.snapshot()).toEqual(before);
+        expect(deletedEvents()).toHaveLength(0);
+      } finally {
+        vi.mocked(hasApiPermission).mockImplementation(async () => true);
+      }
+    });
+
+    it('gives no dependency details to a caller refused on another project', async () => {
+      const f = await deletionFixture(' delete blocked');
+      const [type] = await trx()('system_interaction_types').select('type_id').limit(1);
+      await trx()('interactions').insert({
+        tenant, interaction_id: randomUUID(), type_id: type.type_id, user_id: f.userId,
+        title: 'Blocking call', project_id: f.projectId,
+      });
+      const allowed = await f.remove();
+      expect(allowed.status).toBe(409);
+      expect(await allowed.text()).toContain('interaction');
+
+      await assignProjectRule(f.userId, [], [f.clientId], 'read');
+      const refused = await f.remove();
+      expect(refused.status).toBe(403);
+      expect(await refused.text()).not.toContain('interaction');
+    });
+
+    it.each(['lowercase', 'mixed case'] as const)('deletes for a caller allowed on both, given a %s ID', async casing => {
+      const f = await deletionFixture(` delete allowed ${casing}`);
+      await assignProjectRule(f.userId, [], f.both);
+      const response = await f.remove(casing === 'mixed case' ? f.projectId.replace('ab', 'AB') : f.projectId);
+      expect(response.status, await response.text()).toBe(204);
+      const after = await f.snapshot();
+      expect(after.projects.map(project => project.project_id)).toEqual([f.foreignProjectId]);
+      expect(after.tasks.map(task => task.task_id)).toEqual([f.foreignTaskId]);
+      expect(after.dependencies).toEqual([]);
+      expect(deletedEvents()).toEqual([[expect.objectContaining({ payload: expect.objectContaining({ projectId: f.projectId }) })]]);
+    });
+
+    it('does not authorize background service callers', async () => {
+      const f = await deletionFixture(' delete background');
+      await assignProjectRule(f.userId, [], [f.foreignClientId], 'read');
+      await new ProjectService().delete(f.projectId, { tenant, userId: f.userId });
+      expect(await trx()('projects').where({ tenant, project_id: f.projectId }).first()).toBeUndefined();
+    });
+
+    it('locks nothing for a caller denied on the target', async () => {
+      const f = await deletionFixture(' delete locks nothing');
+      await assignProjectRule(f.userId, [], [f.foreignClientId], 'delete');
+      const holder = await knex.transaction();
+      try {
+        await holder('projects').where({ tenant }).whereIn('project_id', [f.projectId, f.foreignProjectId]).forUpdate();
+        const response = await f.remove();
+        expect(response.status, await response.text()).toBe(403);
+      } finally {
+        await holder.rollback();
+      }
+    }, 15000);
+  });
+
+  it.each(['bulk update', 'task move'] as const)('a REST deletion cannot deadlock with a %s across its dependency', async other => {
+    const f = await orderedProjects(`REST crossing ${other}`);
+    const spare = await createTask(f.low.phaseId, 'Spare task');
+    await dependOn(f.high.taskId, f.low.taskId);
+    const { controller, request } = await apiFixture(` REST bystander ${other}`);
+    testState.user = { user_id: f.userId, user_type: 'internal', roles: [] };
+    await commitFixtureForContention();
+    testState.trx = knex;
+
+    const holder = await knex.transaction();
+    const requests: Promise<unknown>[] = [];
+    try {
+      await holder('projects').where({ tenant, project_id: f.low.projectId }).forUpdate().first();
+      const writerRequest = other === 'task move'
+        ? () => moveTaskToPhase(spare, f.high.phaseId)
+        : () => controller.bulkUpdate()(request('/api/v1/projects/bulk-update', 'POST',
+          { projectIds: [f.low.projectId, f.high.projectId], updates: { description: 'Bulk edit' } }));
+      requests.push(writerRequest());
+      await waitForBlocked(1);
+      requests.push(controller.delete()(request(`/api/v1/projects/${f.high.projectId}`, 'DELETE')));
+      await waitForBlocked(2);
+      await holder.commit();
+
+      const settled = await Promise.allSettled(requests);
+      const report = await Promise.all(settled.map(async result => result.status === 'rejected'
+        ? String(result.reason)
+        : result.value instanceof Response ? `${result.value.status} ${await result.value.text()}` : JSON.stringify(result.value)));
+      expect(report.join('\n')).not.toMatch(/40P01|deadlock detected/i);
+      expect(report[0]).not.toMatch(/^5\d\d /);
+      expect(report[1]).toMatch(/^204 /);
+      expect(await knex('projects').where({ tenant, project_id: f.high.projectId }).first()).toBeUndefined();
+    } finally {
+      if (!holder.isCompleted()) await holder.rollback();
+      await Promise.allSettled(requests);
+      testState.trx = null;
+    }
+  }, 20000);
+
+  it('a dependency project that appears after resolution aborts a REST deletion', async () => {
+    const f = await orderedProjects('REST changed set');
+    const { controller, request } = await apiFixture(' REST changed bystander');
+    testState.user = { user_id: f.userId, user_type: 'internal', roles: [] };
+    await commitFixtureForContention();
+    testState.trx = knex;
+    vi.mocked(publishEvent).mockClear();
+    const { resolveProjectDeletionEffects: resolveEffects } = await vi.importActual<typeof import('../lib/projectDeletionFootprint')>(
+      '../lib/projectDeletionFootprint');
+    let resolutions = 0;
+    // The first resolution chooses the locks; the dependency is committed before the one made under them.
+    vi.mocked(resolveProjectDeletionEffects).mockImplementation(async (conn, tenantId, roots) => {
+      if (++resolutions === 1) {
+        await knex('project_task_dependencies').insert({
+          tenant, predecessor_task_id: f.low.taskId, successor_task_id: f.high.taskId, dependency_type: 'related_to',
+        });
+      }
+      return resolveEffects(conn, tenantId, roots);
+    });
+    try {
+      flushAfterCommitOnce();
+      const response = await controller.delete()(request(`/api/v1/projects/${f.low.projectId}`, 'DELETE'));
+      expect(response.status, await response.text()).toBe(409);
+      expect(resolutions).toBe(2);
+      expect(await knex('projects').where({ tenant, project_id: f.low.projectId }).first()).toBeDefined();
+      expect(await knex('project_tasks').where({ tenant, task_id: f.low.taskId }).first()).toBeDefined();
+      expect(await knex('project_task_dependencies').where({ tenant, predecessor_task_id: f.low.taskId })).toHaveLength(1);
+      expect(vi.mocked(publishEvent)).not.toHaveBeenCalled();
+    } finally {
+      vi.mocked(resolveProjectDeletionEffects).mockImplementation(resolveEffects);
+      testState.trx = null;
     }
   }, 15000);
 });

@@ -58,6 +58,7 @@ import { assertProjectActionAllowed, assertProjectCreateAllowed, assertProjectRe
 import { resolveProjectDeletionEffects, type ProjectDeletionRoot } from '../lib/projectDeletionFootprint';
 import { projectChecklistItemsByTask } from '../lib/projectChecklistProjection';
 import { isProjectAccessDenial } from '../lib/projectAccessDenial';
+import { resolveExternalDependencyProjectIds, resolveProjectDeletionScope } from '../lib/projectDeletionScope';
 import { lockProjects, sortedIds } from '../lib/projectLocks';
 import { assertProjectChildFieldsWritable, assertProjectFieldsWritable, authorizeAndProjectProjectRecords, authorizeProjectRecordsForDisplay, isWholeProjectRedacted, projectAuthorizedRecord, projectRecord, PROJECT_SEARCH_INDEX_TYPES, type ProjectReadDecision } from '../lib/projectReadProjection';
 import { projectFamilyRow, projectFamilyRows } from '../lib/projectFamilyProjection';
@@ -538,35 +539,6 @@ function assertStatusProjectsLocked(currentProjectIds: readonly string[], locked
   if (sortedIds(currentProjectIds).some((id) => !locked.has(id))) {
     throw new Error('Project status is not associated with the supplied project');
   }
-}
-
-async function resolveExternalDependencyProjectIds(
-  trx: Knex.Transaction,
-  tenant: string,
-  taskIds: readonly string[],
-): Promise<string[]> {
-  if (taskIds.length === 0) return [];
-  const dependencies = await tenantScopedTable(trx, 'project_task_dependencies', tenant)
-    .where(function () {
-      this.whereIn('predecessor_task_id', taskIds).orWhereIn('successor_task_id', taskIds);
-    })
-    .select<{ predecessor_task_id: string; successor_task_id: string }[]>(
-      'predecessor_task_id', 'successor_task_id',
-    );
-  const deletingTaskIds = new Set(taskIds);
-  const externalTaskIds = Array.from(new Set(dependencies.flatMap((dependency) => [
-    dependency.predecessor_task_id,
-    dependency.successor_task_id,
-  ]).filter((taskId) => !deletingTaskIds.has(taskId))));
-  if (externalTaskIds.length === 0) return [];
-
-  const rows = await tenantScopedTable(trx, 'project_tasks as pt', tenant)
-    .join('project_phases as ph', function () {
-      this.on('ph.phase_id', '=', 'pt.phase_id').andOn('ph.tenant', '=', 'pt.tenant');
-    })
-    .whereIn('pt.task_id', externalTaskIds)
-    .select<{ project_id: string }[]>('ph.project_id');
-  return Array.from(new Set(rows.map((row) => row.project_id)));
 }
 
 /**
@@ -2357,26 +2329,6 @@ export const updateProject = withAuth(async (user, { tenant }, projectId: string
 });
 
 const PROJECT_DELETION_CHANGED = 'Project dependencies changed while resolving deletion. Please try again.';
-
-/** The rows a project deletion starts from and every project it writes to. */
-async function resolveProjectDeletionScope(trx: Knex.Transaction, tenantId: string, projectId: string) {
-    const phaseIds = await tenantScopedTable(trx, 'project_phases', tenantId)
-        .where({ project_id: projectId })
-        .pluck('phase_id') as string[];
-    const taskIds = phaseIds.length > 0
-        ? await tenantScopedTable(trx as Knex.Transaction, 'project_tasks', tenantId)
-            .whereIn('phase_id', phaseIds)
-            .pluck('task_id') as string[]
-        : [];
-    const externalDependencyProjectIds = await resolveExternalDependencyProjectIds(trx, tenantId, taskIds);
-    const effects = await resolveProjectDeletionEffects(trx, tenantId, [
-        { table: 'projects', keyColumn: 'project_id', ids: [projectId], projectId },
-        { table: 'project_phases', keyColumn: 'phase_id', ids: phaseIds, projectId },
-        { table: 'project_tasks', keyColumn: 'task_id', ids: taskIds, projectId },
-    ]);
-    const projectIds = [projectId, ...externalDependencyProjectIds, ...effects.flatMap((effect) => effect.projectIds)];
-    return { phaseIds, taskIds, externalDependencyProjectIds, projectIds };
-}
 
 export const deleteProject = withAuth(async (
     user,

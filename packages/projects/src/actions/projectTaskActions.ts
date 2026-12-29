@@ -582,7 +582,8 @@ async function assertTaskMutationAllowed(
 ): Promise<void> {
     await assertProjectMutationAllowed(trx, tenant, user, projectIds, [
         { resource: 'project_tasks', fields: taskFields },
-        { resource: 'task_checklist_items', fields: checklistFields },
+        // The checklist guard refuses a hidden relation whatever is named, so ask only when items are written.
+        ...(checklistFields.length > 0 ? [{ resource: 'task_checklist_items' as const, fields: checklistFields }] : []),
     ]);
 }
 
@@ -795,8 +796,11 @@ export const updateTaskWithChecklist = withAuth(async (
                 : await ProjectTaskModel.getChecklistItems(trx, tenant, taskId);
             const persistenceTaskData = { ...validatedTaskData, updated_at: new Date() };
             assertProjectChildFieldsWritable(redactions, 'project_tasks', Object.keys(persistenceTaskData));
-            assertProjectChildFieldsWritable(redactions, 'task_checklist_items',
-                checklistMutationFields(existingChecklistItems, validatedChecklistItems ?? []));
+            // Empty means no checklist row is written; an ordinary task edit must not meet the checklist guard.
+            const checklistFields = checklistMutationFields(existingChecklistItems, validatedChecklistItems ?? []);
+            if (checklistFields.length > 0) {
+                assertProjectChildFieldsWritable(redactions, 'task_checklist_items', checklistFields);
+            }
 
             if (descriptionSession || taskData.description !== undefined || taskData.description_rich_text !== undefined) {
                 await validateTaskDescriptionImageReferences(trx, tenant, user, { ...existingTask, ...validatedTaskData }, descriptionUpload?.sessionId, existingTask, () => resolveMeetingDocumentBrowserActor(user, tenant));

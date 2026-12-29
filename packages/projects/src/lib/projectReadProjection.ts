@@ -1,4 +1,5 @@
 import { isReadFieldHidden, isRecordFieldHidden, projectReadableRecord, PROJECT_CLIENT_IDENTITY_FIELDS } from '@alga-psa/authorization/recordProjection';
+import { isProjectChecklistReadable } from '@alga-psa/authorization/projectChecklistProjection';
 import type { IProject } from '@alga-psa/types';
 import type { ProjectAuthorizationFields } from '@alga-psa/authorization/projectReadAuthorization';
 
@@ -91,12 +92,23 @@ export function assertProjectFieldsWritable(redactedFields: readonly string[], f
   }
 }
 
+/**
+ * Rejects any checklist write by a caller whose decisions hide the whole checklist, whatever fields it names.
+ * Call only when a checklist is being written.
+ */
+export function assertProjectChecklistWritable(redactedFields: readonly string[]): void {
+  if (!isProjectChecklistReadable(redactedFields)) {
+    throw new Error('Permission denied: Cannot update redacted project fields');
+  }
+}
+
 /** Rejects writes to fields redacted on a project-owned child resource. */
 export function assertProjectChildFieldsWritable(
   redactedFields: readonly string[],
   resource: string,
   fields: readonly string[],
 ): void {
+  if (resource === 'task_checklist_items') assertProjectChecklistWritable(redactedFields);
   const childResource = canonicalProjectChildResource(resource);
   const hidden = fields.filter((field) => {
     if (resource === 'project_phases' || resource === 'project_tasks' || resource === 'task_checklist_items' || resource === 'project_ticket_links') {
