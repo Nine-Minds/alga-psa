@@ -183,7 +183,11 @@ type's fields and required fields
 (`@alga-psa/migration-connectors/spreadsheetMapping`), refused with
 `AMP_SPREADSHEET_MAPPING_INVALID` when invalid or sent with a connection, and
 stored in `migration_jobs.column_mapping` so retries reuse it. Without it,
-header names decide. Both routes require `import_export:manage`.
+header names decide. Include the complete ordered `spreadsheetHeaders` from
+inspection alongside a confirmed `columnMapping` to remember it. When inspection
+finds a usable saved mapping, it returns that proposal as `mapping`,
+`proposalSource: "saved"`, and the original inference as `inferredMapping`.
+Both routes require `import_export:manage`.
 
 Downloading a source file that can contain rates requires `billing:read`, like
 the deferred prices CSV. This covers ConnectWise products and agreements, MSP

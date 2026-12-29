@@ -36,6 +36,12 @@ import {
 } from '@alga-psa/jobs/lib/migrations/mspManagerUpload';
 import { validateSpreadsheetMapping } from '@alga-psa/migration-connectors/spreadsheetMapping';
 import { isSpreadsheetEntityType, type SpreadsheetEntityType } from './spreadsheetInspection';
+import { saveMigrationMappingProfile } from './migrationActions';
+import {
+  AUTOMATIC_SPREADSHEET_PROFILE_NAME,
+  mappingForSpreadsheetProfile,
+  spreadsheetHeaderSignature,
+} from './spreadsheetMappingProfiles';
 import { isMigrationSourceType, type MigrationSourceType } from './types';
 
 export interface CreateMigrationJobInput {
@@ -48,6 +54,8 @@ export interface CreateMigrationJobInput {
   entityType: unknown;
   /** Only for `generic`: source column -> field, as the user confirmed it. Without one the column names decide. */
   columnMapping?: unknown;
+  /** Complete ordered headers from inspection, including columns the user did not map. */
+  spreadsheetHeaders?: unknown;
   /** A new connection to save and pull from (FR20). Never with `fileIds`. */
   connection?: unknown;
   /** A connection already saved for this tenant. Never with `fileIds`. */
@@ -173,6 +181,19 @@ function requireColumnMapping(sourceType: MigrationSourceType, input: CreateMigr
   return mapping as Record<string, string>;
 }
 
+function confirmedSpreadsheetHeaders(input: unknown, mapping: Record<string, string> | null): string[] | undefined {
+  if (input === undefined || !mapping) return undefined;
+  if (!Array.isArray(input) || input.length === 0
+    || !input.every((header) => typeof header === 'string' && header.trim())) {
+    throw new MspManagerUploadError('AMP_SPREADSHEET_MAPPING_INVALID');
+  }
+  const headers = new Set(input);
+  if (headers.size !== input.length || !Object.keys(mapping).every((header) => headers.has(header))) {
+    throw new MspManagerUploadError('AMP_SPREADSHEET_MAPPING_INVALID');
+  }
+  return input;
+}
+
 export async function createMigrationJob(
   knex: Knex,
   tenant: string,
@@ -203,6 +224,7 @@ export async function createMigrationJob(
     : requestedPullOptions(sourceType, { excludeRecordTypes: rawTypes }).excludeRecordTypes;
   validateFileSet(sourceType, files, input.entityType, excludeRecordTypes);
   const columnMapping = requireColumnMapping(sourceType, input);
+  const headers = confirmedSpreadsheetHeaders(input.spreadsheetHeaders, columnMapping);
 
   const sourceExport =
     sourceType === 'mspmanager-odata' ||
@@ -260,6 +282,19 @@ export async function createMigrationJob(
     throw error;
   }
 
+  if (headers && columnMapping) {
+    try {
+      await saveMigrationMappingProfile({
+        entityType: input.entityType as SpreadsheetEntityType,
+        sourceSignature: spreadsheetHeaderSignature(headers),
+        name: AUTOMATIC_SPREADSHEET_PROFILE_NAME,
+        mapping: mappingForSpreadsheetProfile(headers, columnMapping),
+      });
+    } catch (error) {
+      // The job is already scheduled. Reporting a failed start here would invite a duplicate import.
+      logger.error('[migrations] could not remember spreadsheet mapping', { tenant, migrationJobId, error });
+    }
+  }
   return { migrationJobId, state: 'uploaded' };
 }
 

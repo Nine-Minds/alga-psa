@@ -433,8 +433,7 @@ export async function inspectEntitySpreadsheet(path: string, entityType: AmpEnti
   const sheet = await streamSpreadsheet(path, {}, 'spreadsheet');
   await requireRows(sheet, path);
   return {
-    // A workbook may repeat a header; its rows have one value for it.
-    headers: [...new Set(sheet.headers)],
+    headers: sheet.headers,
     sampleRows: await readSampleRows(sheet, MAX_SAMPLE_ROWS),
     mapping: inferSpreadsheetMappingFromHeaders(sheet.headers, entityType),
     ...(sheet.format ? { format: sheet.format } : {}),

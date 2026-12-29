@@ -23,6 +23,7 @@ const hoisted = vi.hoisted(() => ({
   scheduleJob: vi.fn(async () => ({ jobId: 'runner-job-1' })),
 }));
 
+vi.mock('@/lib/migrations/migrationActions', () => ({ saveMigrationMappingProfile: vi.fn() }));
 vi.mock('@alga-psa/core/secrets', () => ({
   getSecretProviderInstance: vi.fn(async () => ({ getAppSecret: vi.fn(async () => null) })),
 }));
@@ -289,6 +290,18 @@ describe('migration job creation endpoint', () => {
       expect(JSON.parse(hoisted.inserted[0].column_mapping as string)).toEqual(columnMapping);
       expect((await create({})).status).toBe(201);
       expect(hoisted.inserted[1]).not.toHaveProperty('column_mapping');
+    });
+
+    it('does not remember a mapping for a job that could not be scheduled', async () => {
+      const { saveMigrationMappingProfile } = await import('@/lib/migrations/migrationActions');
+      vi.mocked(saveMigrationMappingProfile).mockClear();
+      hoisted.scheduleJob.mockRejectedValueOnce(new Error('runner unavailable'));
+      const response = await create({
+        columnMapping: { Name: 'full_name', Email: 'email' },
+        spreadsheetHeaders: ['Name', 'Email', 'Unused'],
+      });
+      expect(response.status).toBe(400);
+      expect(saveMigrationMappingProfile).not.toHaveBeenCalled();
     });
 
     it.each([

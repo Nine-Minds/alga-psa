@@ -3380,6 +3380,8 @@
           "sourceColumn": "Kolom in bestand",
           "sampleValues": "Voorbeeldwaarden",
           "mapsTo": "Wordt gekoppeld aan",
+          "savedProposal": "Opgeslagen toewijzing",
+          "resetAutomatic": "Automatische toewijzing herstellen",
           "extraField": "Behouden als extra veld",
           "links": "Een spreadsheet bevat maar één type record, dus deze koppelingen kunnen niet worden gevonden: {{fields}}. Een import met waarden in zo’n kolom wordt geweigerd.",
           "shared": "Meerdere kolommen zijn aan hetzelfde veld gekoppeld: {{fields}}. Elk record houdt maar één van hun waarden.",

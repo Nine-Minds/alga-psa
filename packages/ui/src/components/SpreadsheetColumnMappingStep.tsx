@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { Button } from './Button';
 import { DataTable } from './DataTable';
 import CustomSelect from './CustomSelect';
 import type { ColumnDefinition } from '@alga-psa/types';
@@ -36,6 +37,11 @@ export interface SpreadsheetColumnMappingStepProps {
   mapping: Readonly<Record<string, string>>;
   onMappingChange: (mapping: Record<string, string>) => void;
   labels: SpreadsheetColumnMappingLabels;
+  savedProposal?: {
+    label: string;
+    resetLabel: string;
+    onReset: () => void;
+  };
 }
 
 interface MappingRow {
@@ -54,6 +60,7 @@ export function SpreadsheetColumnMappingStep({
   mapping,
   onMappingChange,
   labels,
+  savedProposal,
 }: SpreadsheetColumnMappingStepProps): React.JSX.Element {
   const rows: MappingRow[] = React.useMemo(
     () => headers.map((header, index) => ({
@@ -70,10 +77,13 @@ export function SpreadsheetColumnMappingStep({
   );
 
   const setTarget = (header: string, value: string) => {
-    const next = { ...mapping };
-    if (value === IGNORE) delete next[header];
-    else next[header] = value;
-    onMappingChange(next);
+    if (value === IGNORE) {
+      const next = { ...mapping };
+      delete next[header];
+      onMappingChange(next);
+    } else {
+      onMappingChange({ ...mapping, [header]: value });
+    }
   };
 
   const columns: ColumnDefinition<MappingRow>[] = [
@@ -89,14 +99,26 @@ export function SpreadsheetColumnMappingStep({
         <CustomSelect
           id={`${id}-select-${record.index}`}
           options={options}
-          value={mapping[record.header] ?? IGNORE}
+          value={Object.hasOwn(mapping, record.header) ? mapping[record.header] : IGNORE}
           onValueChange={(value) => setTarget(record.header, value)}
         />
       ),
     },
   ];
 
-  return <DataTable id={`${id}-table`} data={rows} columns={columns} pagination={false} />;
+  return (
+    <>
+      {savedProposal && (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-sm text-muted-foreground">{savedProposal.label}</span>
+          <Button id={`${id}-reset-automatic`} type="button" variant="outline" size="sm" onClick={savedProposal.onReset}>
+            {savedProposal.resetLabel}
+          </Button>
+        </div>
+      )}
+      <DataTable id={`${id}-table`} data={rows} columns={columns} pagination={false} />
+    </>
+  );
 }
 
 export default SpreadsheetColumnMappingStep;

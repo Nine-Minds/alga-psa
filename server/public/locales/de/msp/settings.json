@@ -3380,6 +3380,8 @@
           "sourceColumn": "Spalte in der Datei",
           "sampleValues": "Beispielwerte",
           "mapsTo": "Zuordnung zu",
+          "savedProposal": "Gespeicherte Zuordnung",
+          "resetAutomatic": "Auf automatische Zuordnung zurücksetzen",
           "extraField": "Als Zusatzfeld behalten",
           "links": "Eine Tabelle enthält nur eine Art von Datensätzen, daher können diese Verknüpfungen nicht gefunden werden: {{fields}}. Ein Import mit Werten in einer solchen Spalte wird abgelehnt.",
           "shared": "Mehrere Spalten sind demselben Feld zugeordnet: {{fields}}. Jeder Datensatz behält nur einen ihrer Werte.",

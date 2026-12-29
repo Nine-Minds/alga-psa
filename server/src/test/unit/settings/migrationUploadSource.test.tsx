@@ -328,6 +328,7 @@ it('keeps the entity selector for a generic spreadsheet and sends the chosen typ
   expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({
     fileIds: ['file-1'], sourceType: 'generic', entityType: 'contacts',
     columnMapping: { Name: 'full_name', Email: 'email' },
+    spreadsheetHeaders: ['Name', 'Email'],
   });
 });
 

@@ -43,6 +43,7 @@ export async function POST(request: Request) {
         sourceAccountKey: body.sourceAccountKey,
         entityType: body.entityType,
         columnMapping: body.columnMapping,
+        spreadsheetHeaders: body.spreadsheetHeaders,
         // A job may instead name a connection to pull from: new fields to save,
         // or one already saved (FR20). Never together with files.
         connection: body.connection,

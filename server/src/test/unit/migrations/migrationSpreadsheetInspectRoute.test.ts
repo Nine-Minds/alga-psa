@@ -5,12 +5,14 @@ import { readdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { Readable } from 'node:stream';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { spreadsheetHeaderSignature, AUTOMATIC_SPREADSHEET_PROFILE_NAME, mappingForSpreadsheetProfile } from '@/lib/migrations/spreadsheetMappingProfiles';
 import { MAX_SPREADSHEET_INSPECT_BYTES } from '@/lib/migrations/spreadsheetInspection';
 
 const mocks = vi.hoisted(() => ({
   permission: vi.fn(async () => true),
   user: vi.fn(async (): Promise<unknown> => ({ tenant: 'tenant-1', user_id: 'user-1' })),
   database: vi.fn(async () => ({ knex: {} })),
+  profiles: vi.fn<() => Promise<Array<{ mapping: unknown; name: string }>>>(async () => []),
 }));
 vi.mock('@alga-psa/user-composition/actions', () => ({ getCurrentUser: mocks.user }));
 vi.mock('@alga-psa/auth', () => ({ hasPermission: mocks.permission }));
@@ -19,6 +21,8 @@ vi.mock('@alga-psa/db', () => ({
   createTenantKnex: mocks.database,
 }));
 vi.mock('@alga-psa/inventory/lib/tenantCurrency', () => ({ resolveConfiguredTenantCurrency: async () => 'EUR' }));
+
+vi.mock('@/lib/migrations/migrationActions', () => ({ listMigrationMappingProfiles: mocks.profiles }));
 
 import { POST } from '@/app/api/migrations/jobs/inspect/route';
 
@@ -33,6 +37,7 @@ describe('spreadsheet inspection endpoint', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.permission.mockResolvedValue(true);
+    mocks.profiles.mockResolvedValue([]);
   });
 
   it('returns the columns, samples, format and proposed mapping, and keeps no file', async () => {
@@ -48,6 +53,46 @@ describe('spreadsheet inspection endpoint', () => {
     });
     expect(mocks.permission).toHaveBeenCalledWith(expect.anything(), 'import_export', 'manage');
     expect(await leftovers()).toEqual(before);
+  });
+
+  it('signs every ordered header, ignoring case and surrounding whitespace', () => {
+    const signature = spreadsheetHeaderSignature(['Name', 'Email']);
+    expect(spreadsheetHeaderSignature([' name ', 'EMAIL'])).toBe(signature);
+    for (const headers of [['Email', 'Name'], ['Name', 'Email', 'Unused'], ['Name', 'Other'], ['Name,Email']]) {
+      expect(spreadsheetHeaderSignature(headers)).not.toBe(signature);
+    }
+  });
+
+  it('drops obsolete headers and fields and skips unusable newer profiles', async () => {
+    mocks.profiles.mockResolvedValue([
+      { name: 'malformed', mapping: 'not a column mapping' },
+      { name: 'stale', mapping: { Removed: 'phone', Name: 'obsolete_field' } },
+      { name: 'usable', mapping: { Removed: 'phone', Name: 'obsolete_field', EMAIL: 'email', ['__proto__']: 'phone', Link: 'organization_package_record_id' } },
+    ]);
+    const response = await inspect('Name, email ,__proto__,Link\nAda,ada@example.com,555-1234,1\n', { entityType: 'contacts' });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      mapping: { ' email ': 'email', ['__proto__']: 'phone' },
+      inferredMapping: { Name: 'full_name', ' email ': 'email' },
+      proposalSource: 'saved',
+    });
+    expect(mocks.profiles).toHaveBeenCalledWith('contacts', spreadsheetHeaderSignature(['Name', 'Email', '__proto__', 'Link']), 'manage');
+  });
+
+  it('uses inference when all matching saved entries are obsolete', async () => {
+    mocks.profiles.mockResolvedValue([{ name: 'stale', mapping: { Missing: 'phone', Name: 'obsolete_field' } }]);
+    const result = await (await inspect('Name,Email\nAda,ada@example.com\n', { entityType: 'contacts' })).json();
+    expect(result.mapping).toEqual({ Name: 'full_name', Email: 'email' });
+    expect(result).not.toHaveProperty('proposalSource');
+  });
+
+  it('keeps case-equivalent columns in their original positions', async () => {
+    mocks.profiles.mockResolvedValue([{
+      name: AUTOMATIC_SPREADSHEET_PROFILE_NAME,
+      mapping: mappingForSpreadsheetProfile(['Name', 'name', 'Email'], { Name: 'first_name', name: 'last_name', Email: 'email' }),
+    }]);
+    const response = await inspect('name,NAME,EMAIL\nAda,Lovelace,ada@example.com\n', { entityType: 'contacts' });
+    expect((await response.json()).mapping).toEqual({ name: 'first_name', NAME: 'last_name', EMAIL: 'email' });
   });
 
   it('answers with an empty proposal when it knows no column', async () => {

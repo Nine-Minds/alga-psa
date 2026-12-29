@@ -5,7 +5,7 @@ import ExcelJS from 'exceljs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AmpSqliteReader } from '@alga-psa/migration-sdk';
 import type { AmpEntityType } from '@alga-psa/migration-spec';
-import { convertSpreadsheets, inferSpreadsheetMappingFromHeaders, inspectEntitySpreadsheet } from '../src/csv/index';
+import { convertSpreadsheets, inferSpreadsheetMappingFromHeaders, inspectEntitySpreadsheet, parseXlsxSheets, fileRowOf } from '../src/csv/index';
 import { readMoneyCell, spreadsheetMappingTargets, validateSpreadsheetMapping } from '../src/csv/mappingTargets';
 
 let workDir: string;
@@ -108,6 +108,30 @@ describe('inspectEntitySpreadsheet', () => {
       sampleRows: [{ 'Spalte 1': 'Adler AG', 'Spalte 2': 'adler.example' }],
       mapping: {},
     });
+  });
+
+  it('shares CSV suffix collision handling and keeps physical columns and row numbers in workbooks', async () => {
+    const workbook = new ExcelJS.Workbook();
+    const sheet = workbook.addWorksheet('Contacts');
+    sheet.getRow(1).values = ['Name', 'Name_1', '', 'Name', 'Name', 'Email', '__proto__'];
+    sheet.getRow(3).values = ['Ada', 'Lovelace', 'ignored', 'Augusta', 'Byron', 'ada@example.com', '555'];
+    const path = join(workDir, 'repeated.xlsx');
+    await workbook.xlsx.writeFile(path);
+    const csv = await write('repeated.csv', 'Name,Name_1,,Name,Name,Email,__proto__\n\nAda,Lovelace,ignored,Augusta,Byron,ada@example.com,555\n');
+    const expected = {
+      headers: ['Name', 'Name_1', 'Name_2', 'Name_3', 'Email', '__proto__'],
+      sampleRows: [{ Name: 'Ada', Name_1: 'Lovelace', Name_2: 'Augusta', Name_3: 'Byron', Email: 'ada@example.com', ['__proto__']: '555' }],
+    };
+    expect(await inspectEntitySpreadsheet(csv, 'contacts')).toMatchObject(expected);
+    expect(await inspectEntitySpreadsheet(path, 'contacts')).toMatchObject(expected);
+    const [parsed] = await parseXlsxSheets(path);
+    expect(parsed.name).toBe('Contacts');
+    expect(parsed.rows).toEqual(expected.sampleRows);
+    expect(fileRowOf(parsed.rows[0])).toBe(3);
+    const { rows } = await convert('contacts', path, { Name: 'first_name', Name_1: 'last_name', Name_2: 'title', Email: 'email', ['__proto__']: 'phone' });
+    expect(rows).toEqual([expect.objectContaining({
+      first_name: 'Ada', last_name: 'Lovelace', title: 'Augusta', email: 'ada@example.com', phone: '555',
+    })]);
   });
 
   it('refuses a file without rows', async () => {
