@@ -1529,17 +1529,20 @@
   "payment": {
     "import": {
       "title": "Bestehende Stripe-Kunden importieren",
-      "description": "Stripe-Kunden und gespeicherte Karten aus einem anderen System übernehmen. Der Import meldet Kunden nie automatisch für Auto-Pay an; das bestätigen Sie pro Zeile.",
+      "methodDescription": "Stripe-Kunden und gespeicherte Zahlungsmethoden aus einem anderen System übernehmen. Bestätigen Sie die Auto-Pay-Anmeldung für jeden Kunden, der wiederkehrende Zahlungen autorisiert hat.",
       "open": "Import starten",
       "preview": "Vorschau",
       "execute": "Importieren",
       "reset": "Neu beginnen",
       "default": "Standard",
       "done": "Import abgeschlossen",
-      "attest": "Der Kunde hat wiederkehrende Abbuchungen von dieser Karte autorisiert",
+      "methodAttest": "Der Kunde hat wiederkehrende Zahlungen mit dieser Zahlungsmethode autorisiert",
       "alreadyEnrolled": "Bereits angemeldet",
       "scaRisk": "SCA-Risiko: Kein Nachweis, dass die Karte für Off-Session-Nutzung gespeichert wurde",
-      "cardsImported": "{{count}} Karte(n) importiert",
+      "methodsImported_one": "{{count}} Zahlungsmethode importiert",
+      "methodsImported_other": "{{count}} Zahlungsmethoden importiert",
+      "bankAccount": "US-Bankkonto",
+      "bankUsdOnly": "Für die Standardauswahl und Auto-Pay ist die Abrechnung in USD erforderlich.",
       "csv": {
         "label": "Zeilen (Kunde, Abrechnungsprofil, Stripe-Kunden-ID)",
         "upload": "CSV hochladen"
@@ -1569,7 +1572,7 @@
       "table": {
         "customer": "Stripe-Kunde",
         "plan": "Tarif",
-        "cards": "Karten",
+        "methods": "Zahlungsmethoden",
         "enroll": "Für Auto-Pay anmelden",
         "clientProfile": "Kunde / Abrechnungsprofil",
         "include": "Einbeziehen"
@@ -1580,16 +1583,21 @@
         "conflict": "Konflikt",
         "skip": "Überspringen"
       },
-      "cardActions": {
+      "methodActions": {
         "import": "Importieren",
         "already-imported": "Bereits importiert",
         "conflict": "Konflikt",
         "skip": "Überspringen"
       },
-      "cardReasons": {
+      "methodReasons": {
         "unsupported-method": "nicht unterstützte Zahlungsmethode",
         "expired-card": "abgelaufene Karte",
-        "card-claimed-elsewhere": "Karte gehört zu einem anderen Kunden"
+        "method-claimed-elsewhere": "gehört zu einem anderen Kunden oder Abrechnungsprofil",
+        "bank-not-attached": "Bankkonto ist nicht mit diesem Stripe-Kunden verknüpft",
+        "bank-verification-pending": "Verifizierung ausstehend. Bitten Sie den Kunden, die Stripe-Verifizierung abzuschließen",
+        "bank-verification-unproven": "Verifizierung konnte nicht bestätigt werden. Bitten Sie den Kunden, ein Bankkonto zu verifizieren",
+        "bank-mandate-unusable": "keine nutzbare Berechtigung für wiederkehrende Lastschriften. Bitten Sie den Kunden, ein Bankkonto zu autorisieren",
+        "bank-authorization-update-required": "die Autorisierung muss aktualisiert werden. Bitten Sie den Kunden, ein Bankkonto erneut zu autorisieren"
       },
       "reasons": {
         "invalid-customer-id": "Keine gültige Stripe-Kunden-ID",
@@ -1606,9 +1614,9 @@
         "profile-mapped-to-other-customer": "Dieses Abrechnungsprofil verwendet bereits einen anderen Stripe-Kunden"
       },
       "warnings": {
-        "no-cards": "Der Kunde hat keine Zahlungsmethoden",
+        "no-payment-methods": "Der Kunde hat keine Zahlungsmethoden",
         "customer-currency-mismatch": "Die Währung des Stripe-Kunden weicht von der Abrechnungswährung ab",
-        "no-importable-card": "Es kann keine Karte importiert werden"
+        "no-importable-method": "Es sind keine Zahlungsmethoden für den Import geeignet"
       },
       "resultStatus": {
         "imported": "Importiert",

@@ -1531,17 +1531,22 @@
   "payment": {
     "import": {
       "title": "Importuj istniejących klientów Stripe",
-      "description": "Przenieś klientów Stripe i zapisane karty z innego systemu. Import nigdy nie zapisuje klienta do automatycznych płatności; potwierdzasz to dla każdego wiersza.",
+      "methodDescription": "Przenieś klientów Stripe i zapisane metody płatności z innego systemu. Potwierdź włączenie automatycznych płatności dla każdego klienta, który autoryzował płatności cykliczne.",
       "open": "Rozpocznij import",
       "preview": "Podgląd",
       "execute": "Importuj",
       "reset": "Zacznij od nowa",
       "default": "domyślna",
       "done": "Import zakończony",
-      "attest": "Klient autoryzował cykliczne obciążenia tej karty",
+      "methodAttest": "Klient autoryzował płatności cykliczne tą metodą płatności",
       "alreadyEnrolled": "Już zapisano",
       "scaRisk": "Ryzyko SCA: brak dowodu, że karta została zapisana do użycia bez obecności klienta",
-      "cardsImported": "Zaimportowane karty: {{count}}",
+      "methodsImported_one": "Zaimportowano {{count}} metodę płatności",
+      "methodsImported_few": "Zaimportowano {{count}} metody płatności",
+      "methodsImported_many": "Zaimportowano {{count}} metod płatności",
+      "methodsImported_other": "Zaimportowano {{count}} metody płatności",
+      "bankAccount": "Konto bankowe w USA",
+      "bankUsdOnly": "Domyślny wybór i automatyczne płatności wymagają rozliczeń w USD.",
       "csv": {
         "label": "Wiersze (klient, profil rozliczeniowy, identyfikator klienta Stripe)",
         "upload": "Prześlij CSV"
@@ -1571,7 +1576,7 @@
       "table": {
         "customer": "Klient Stripe",
         "plan": "Planowana akcja",
-        "cards": "Karty",
+        "methods": "Metody płatności",
         "enroll": "Zapisz do automatycznych płatności",
         "clientProfile": "Klient / profil rozliczeniowy",
         "include": "Uwzględnij"
@@ -1582,16 +1587,21 @@
         "conflict": "Konflikt",
         "skip": "Pomiń"
       },
-      "cardActions": {
+      "methodActions": {
         "import": "Importuj",
         "already-imported": "Już zaimportowano",
         "conflict": "Konflikt",
         "skip": "Pomiń"
       },
-      "cardReasons": {
+      "methodReasons": {
         "unsupported-method": "nieobsługiwana metoda",
         "expired-card": "karta wygasła",
-        "card-claimed-elsewhere": "karta należy do innego klienta"
+        "method-claimed-elsewhere": "należy do innego klienta lub profilu rozliczeniowego",
+        "bank-not-attached": "konto bankowe nie jest przypisane do tego klienta Stripe",
+        "bank-verification-pending": "weryfikacja w toku. Poproś klienta o dokończenie weryfikacji w Stripe",
+        "bank-verification-unproven": "nie udało się potwierdzić weryfikacji. Poproś klienta o zweryfikowanie konta bankowego",
+        "bank-mandate-unusable": "brak użytecznej autoryzacji obciążeń cyklicznych. Poproś klienta o autoryzowanie konta bankowego",
+        "bank-authorization-update-required": "autoryzacja wymaga aktualizacji. Poproś klienta o ponowne autoryzowanie konta bankowego"
       },
       "reasons": {
         "invalid-customer-id": "Nieprawidłowy identyfikator klienta Stripe",
@@ -1608,9 +1618,9 @@
         "profile-mapped-to-other-customer": "Ten profil rozliczeniowy używa już innego klienta Stripe"
       },
       "warnings": {
-        "no-cards": "Klient nie ma metod płatności",
+        "no-payment-methods": "Klient nie ma metod płatności",
         "customer-currency-mismatch": "Waluta klienta Stripe różni się od waluty rozliczeniowej",
-        "no-importable-card": "Żadna karta nie może zostać zaimportowana"
+        "no-importable-method": "Żadna metoda płatności nie kwalifikuje się do importu"
       },
       "resultStatus": {
         "imported": "Zaimportowano",

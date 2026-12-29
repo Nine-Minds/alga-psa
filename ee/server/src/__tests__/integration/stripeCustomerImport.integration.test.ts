@@ -11,7 +11,7 @@ vi.mock('@alga-psa/db', async () => {
 
 import { StripePaymentProvider } from '../../lib/payments/StripePaymentProvider';
 import { StripeCustomerImportService, type StripeImportGateway } from '../../lib/payments/StripeCustomerImportService';
-import type { StripeCustomerSnapshot } from '../../lib/payments/stripeImportClassifier';
+import type { StripeCustomerSnapshot, StripePaymentMethodSnapshot } from '../../lib/payments/stripeImportClassifier';
 
 let db: Knex;
 
@@ -19,6 +19,13 @@ const card = (id: string, created: number, evidence = true) => ({
   id, type: 'card', created, metadata: {} as Record<string, string>, offSessionEvidence: evidence,
   card: { brand: 'visa', last4: id.slice(-4).padStart(4, '0'), expMonth: 7, expYear: 2031, fingerprint: `fp_${id}` },
 });
+
+function bank(customerId: string): StripePaymentMethodSnapshot {
+  return { id: 'pm_achimport', type: 'us_bank_account', created: 100, metadata: {}, offSessionEvidence: false,
+    bank: { customerId, last4: '6789', name: 'Bank fixture', accountType: 'checking', fingerprint: 'fp_bank',
+      evidence: { verification: 'verified', reason: null, setupIntentId: 'seti_ach',
+        authorization: { mandateId: 'mandate_ach', acceptedAt: 1700000000, acceptanceType: 'online' } } } };
+}
 
 /** A fake Stripe account that records every write in order. */
 function fakeStripe(customers: Record<string, StripeCustomerSnapshot>, events: string[]): StripeImportGateway {
@@ -75,12 +82,12 @@ describe('StripeCustomerImportService executor (DB integration)', () => {
 
       const plan = await svc.preview([{ rowId: 'r1', clientId, billingProfileId: profileId, customerId: 'cus_import1' }]);
       expect(plan.rows[0].action).toBe('adopt');
-      expect(plan.rows[0].cards.find((c) => c.externalPaymentMethodId === 'pm_bank')).toMatchObject({ action: 'skip', reason: 'unsupported-method' });
+      expect(plan.rows[0].methods.find((c) => c.externalPaymentMethodId === 'pm_bank')).toMatchObject({ action: 'skip', reason: 'bank-verification-unproven' });
       expect(await trx('client_payment_customers').where({ tenant })).toHaveLength(0); // preview writes nothing
 
       const enroll = vi.fn();
       const results = await svc.execute(plan, { enroll });
-      expect(results[0]).toMatchObject({ status: 'imported', cardsImported: 2, enrollment: 'not-requested' });
+      expect(results[0]).toMatchObject({ status: 'imported', methodsImported: 2, enrollment: 'not-requested' });
       expect(enroll).not.toHaveBeenCalled(); // import alone never enrolls
       expect(mappingAtStamp).toEqual([false]); // metadata stamped while no mapping existed yet
       expect(events[0]).toBe('customer:cus_import1');
@@ -101,7 +108,7 @@ describe('StripeCustomerImportService executor (DB integration)', () => {
       const plan2 = await svc.preview([{ rowId: 'r1', clientId, billingProfileId: profileId, customerId: 'cus_import1' }]);
       expect(plan2.rows[0].action).toBe('already-imported');
       const results2 = await svc.execute(plan2);
-      expect(results2[0]).toMatchObject({ status: 'unchanged', cardsImported: 0 });
+      expect(results2[0]).toMatchObject({ status: 'unchanged', methodsImported: 0 });
       expect(events.length).toBe(writesBefore);
       expect(await trx('payment_methods').where({ tenant })).toHaveLength(2);
       expect(await trx('client_payment_customers').where({ tenant })).toHaveLength(1);
@@ -210,4 +217,56 @@ describe('StripeCustomerImportService executor (DB integration)', () => {
       expect(await trx('client_payment_customers').where({ tenant: other.tenant })).toHaveLength(0);
     } finally { await trx.rollback(); }
   });
+  it.each(['USD', 'EUR'])('imports an ACH-only %s customer and preserves the method on rerun', async (currency) => {
+    const trx = await db.transaction();
+    try {
+      const { tenant, clientId, profileId } = await seed(trx, currency);
+      const id = 'cus_achimport';
+      const customers: Record<string, StripeCustomerSnapshot> = {
+        [id]: { id, email: null, name: null, currency: null, defaultPaymentMethodId: 'pm_achimport', metadata: {}, paymentMethods: [bank(id)] },
+      };
+      const events: string[] = [];
+      const svc = new StripeCustomerImportService(tenant, trx, fakeStripe(customers, events));
+      const rows = [{ rowId: 'r1', clientId, billingProfileId: profileId, customerId: id }];
+      const enroll = vi.fn(async () => undefined);
+      const plan = await svc.preview(rows);
+      expect(plan.rows[0].warnings).toEqual([]);
+      expect(plan.rows[0].enrollable).toBe(currency === 'USD');
+      const results = await svc.execute(plan, { attestedRowIds: ['r1'], enroll });
+      expect(results[0]).toMatchObject({ status: 'imported', methodsImported: 1, enrollment: currency === 'USD' ? 'enrolled' : 'not-eligible' });
+      expect(events).toEqual(['customer:cus_achimport', 'pm:pm_achimport']);
+      const stored = await trx('payment_methods').where({ tenant, external_payment_method_id: 'pm_achimport' }).first();
+      expect(stored).toMatchObject({ type: 'bank_account', last4: '6789', brand: null, exp_month: null, exp_year: null,
+        bank_name: 'Bank fixture', bank_account_type: 'checking', bank_verification_status: 'verified',
+        stripe_setup_intent_id: 'seti_ach', stripe_mandate_id: 'mandate_ach', is_default: currency === 'USD' });
+      expect(enroll).toHaveBeenCalledTimes(currency === 'USD' ? 1 : 0);
+      const rerun = await svc.preview(rows);
+      expect(rerun.rows[0].methods[0].action).toBe('already-imported');
+      expect((await svc.execute(rerun))[0]).toMatchObject({ status: 'unchanged', methodsImported: 0 });
+      expect(await trx('payment_methods').where({ tenant })).toHaveLength(1);
+    } finally { await trx.rollback(); }
+  });
+
+  it('refuses to apply an ACH preview after its mandate is revoked', async () => {
+    const trx = await db.transaction();
+    try {
+      const { tenant, clientId, profileId } = await seed(trx);
+      const id = 'cus_revoked';
+      const method = bank(id);
+      const customers: Record<string, StripeCustomerSnapshot> = {
+        [id]: { id, email: null, name: null, currency: null, defaultPaymentMethodId: null, metadata: {}, paymentMethods: [method] },
+      };
+      const events: string[] = [];
+      const svc = new StripeCustomerImportService(tenant, trx, fakeStripe(customers, events));
+      const plan = await svc.preview([{ rowId: 'r1', clientId, billingProfileId: profileId, customerId: id }]);
+      method.bank!.evidence.authorization = null;
+      method.bank!.evidence.reason = 'bank-mandate-unusable';
+      const enroll = vi.fn();
+      expect((await svc.execute(plan, { attestedRowIds: ['r1'], enroll }))[0]).toMatchObject({ status: 'failed', methodsImported: 0 });
+      expect(events).toEqual([]);
+      expect(enroll).not.toHaveBeenCalled();
+      expect(await trx('payment_methods').where({ tenant })).toEqual([]);
+    } finally { await trx.rollback(); }
+  });
+
 });

@@ -8,7 +8,7 @@ import { customerStampIdempotencyKey, StripeCustomerImportService, type StripeIm
 
 const row = (customerId = 'cus_1') => ({
   rowId: 'r1', action: 'adopt', reason: undefined, clientId: 'c1', billingProfileId: 'p1', customerId,
-  needsCustomerStamp: true, needsMapping: false, cards: [], customerEmail: null, customerName: null,
+  needsCustomerStamp: true, needsMapping: false, methods: [], customerEmail: null, customerName: null,
 }) as any;
 
 /** Replays by idempotency key like Stripe: a reused key returns the first response and writes nothing. */
@@ -64,7 +64,7 @@ describe('Stripe customer import stamp idempotency and verification', () => {
     (gateway.updateSavedPaymentMethodMetadata as any).mockResolvedValue({});
     const knex = knexStub();
     const r = row(); r.needsCustomerStamp = false;
-    r.cards = [{ action: 'import', externalPaymentMethodId: 'pm_1' }];
+    r.methods = [{ action: 'import', externalPaymentMethodId: 'pm_1' }];
     const result = (await new StripeCustomerImportService('t1', knex, gateway).execute({ rows: [r] } as any))[0];
     expect(result.status).toBe('failed');
     expect(knex.transaction).not.toHaveBeenCalled();

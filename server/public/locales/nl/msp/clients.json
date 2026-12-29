@@ -1573,6 +1573,7 @@
       "msp": "MSP"
     },
     "attemptStatus": {
+      "returned": "Bankincasso teruggeboekt",
       "scheduled": "Gepland",
       "processing": "In verwerking",
       "succeeded": "Geslaagd",
@@ -1582,7 +1583,10 @@
     },
     "cardStatus": {
       "active": "Actief"
-    }
+    },
+    "noticeReview": "Controleer de e-mailbezorging in het logboek van uw provider voordat u opnieuw verzendt",
+    "bankAccount": "Amerikaanse bankrekening",
+    "changeBankAccount": "Deze bankrekening gebruiken voor automatische betalingen"
   },
   "actions": {
     "cancel": "Annuleren",

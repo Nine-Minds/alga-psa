@@ -1830,7 +1830,7 @@
       "noticePeriodPlaceholder": "T.ex. 30",
       "termLabel": "Förnyelseperiod (månader)",
       "termPlaceholder": "T.ex. 12",
-      "useTenantDefaultsDescription": "Tillämpa organisationens förnyelseinställningar om de inte uttryckligen åsidosätts.",
+      "useTenantDefaultsDescription": "Organisationens standardinställningar gäller när detta är på. Om du ändrar förnyelseläge eller uppsägningstid stängs det av för det här avtalet.",
       "useTenantDefaultsLabel": "Använd organisationens standardinställningar för förnyelse"
     },
     "summary": {

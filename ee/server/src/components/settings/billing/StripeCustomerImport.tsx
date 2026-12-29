@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * Import existing Stripe customers and saved cards into auto-pay.
+ * Import existing Stripe customers and saved payment methods into auto-pay.
  *
  * Flow: enter/upload rows or run assisted match -> preview (the classifier's output, rendered verbatim)
  * -> per-row enroll attestation -> execute -> result report. This component holds NO import rules;
@@ -141,7 +141,7 @@ const StripeCustomerImport: React.FC = () => {
     <SettingsSection
       id="stripe-customer-import-card"
       title={t('payment.import.title', { defaultValue: 'Import existing Stripe customers' })}
-      description={t('payment.import.description', { defaultValue: 'Bring over Stripe customers and saved cards from another system. Importing never enrolls a client in auto-pay; you confirm that per row.' })}
+      description={t('payment.import.methodDescription', { defaultValue: 'Bring over Stripe customers and saved payment methods from another system. Confirm auto-pay enrollment for each client who has authorized recurring payments.' })}
     >
       {!open ? (
         <Button id="stripe-import-open" variant="outline" onClick={() => setOpen(true)}>
@@ -199,7 +199,7 @@ const StripeCustomerImport: React.FC = () => {
                       <th className="py-2 pr-3">{t('payment.import.table.clientProfile', { defaultValue: 'Client / billing profile' })}</th>
                       <th className="py-2 pr-3">{t('payment.import.table.customer', { defaultValue: 'Stripe customer' })}</th>
                       <th className="py-2 pr-3">{t('payment.import.table.plan', { defaultValue: 'Plan' })}</th>
-                      <th className="py-2 pr-3">{t('payment.import.table.cards', { defaultValue: 'Cards' })}</th>
+                      <th className="py-2 pr-3">{t('payment.import.table.methods', { defaultValue: 'Payment methods' })}</th>
                       <th className="py-2">{t('payment.import.table.enroll', { defaultValue: 'Enroll in auto-pay' })}</th>
                     </tr>
                   </thead>
@@ -247,13 +247,15 @@ const StripeCustomerImport: React.FC = () => {
                           ))}
                         </td>
                         <td className="py-2 pr-3">
-                          {row.cards.length === 0 && <span className="text-xs">&mdash;</span>}
-                          {row.cards.map((card) => (
-                            <div key={card.externalPaymentMethodId} className="text-xs">
-                              {card.brand ?? card.type} {card.last4 ? `•••• ${card.last4}` : ''} &middot; {t(`payment.import.cardActions.${card.action}`, { defaultValue: card.action })}
-                              {card.reason ? ` (${t(`payment.import.cardReasons.${card.reason}`, { defaultValue: card.reason })})` : ''}
-                              {card.setAsDefault ? ` · ${t('payment.import.default', { defaultValue: 'default' })}` : ''}
-                              {card.scaRisk && card.action !== 'skip' && card.action !== 'conflict' && (
+                          {row.methods.length === 0 && <span className="text-xs">&mdash;</span>}
+                          {row.methods.map((method) => (
+                            <div key={method.externalPaymentMethodId} className="text-xs">
+                              {method.type === 'us_bank_account' ? (method.bankName ?? t('payment.import.bankAccount', { defaultValue: 'US bank account' })) : (method.brand ?? method.type)} {method.last4 ? `•••• ${method.last4}` : ''} &middot; {t(`payment.import.methodActions.${method.action}`, { defaultValue: method.action })}
+                              {method.reason ? ` (${t(`payment.import.methodReasons.${method.reason}`, { defaultValue: method.reason })})` : ''}
+                              {method.usdRequiredForAutopay && method.action !== 'skip' && method.action !== 'conflict' &&
+                                <span className="ml-1">{t('payment.import.bankUsdOnly', { defaultValue: 'USD billing is required for default selection and auto-pay.' })}</span>}
+                              {method.setAsDefault ? ` · ${t('payment.import.default', { defaultValue: 'default' })}` : ''}
+                              {method.scaRisk && method.action !== 'skip' && method.action !== 'conflict' && (
                                 <span className="ml-1 text-[rgb(var(--badge-warning-text))]">
                                   {t('payment.import.scaRisk', { defaultValue: 'SCA risk: no proof it was saved for off-session use' })}
                                 </span>
@@ -267,7 +269,7 @@ const StripeCustomerImport: React.FC = () => {
                               id={`stripe-import-enroll-${row.rowId}`}
                               checked={attested.has(allIndex)}
                               onChange={(e) => toggle(allIndex, e.target.checked)}
-                              label={t('payment.import.attest', { defaultValue: 'The client has authorized recurring charges to this card' })}
+                              label={t('payment.import.methodAttest', { defaultValue: 'The client has authorized recurring payments with this payment method' })}
                             />
                           ) : row.alreadyEnrolled ? (
                             <span className="text-xs">{t('payment.import.alreadyEnrolled', { defaultValue: 'Already enrolled' })}</span>
@@ -298,7 +300,8 @@ const StripeCustomerImport: React.FC = () => {
                     <div key={r.rowId} className="text-sm">
                       {plan?.rows.find((p) => p.rowId === r.rowId)?.customerId}: {t(`payment.import.resultStatus.${r.status}`, { defaultValue: r.status })}
                       {r.reason ? ` (${t(`payment.import.reasons.${r.reason}`, { defaultValue: r.reason })})` : ''}
-                      {r.cardsImported > 0 ? ` · ${t('payment.import.cardsImported', { defaultValue: '{{count}} card(s) imported', count: r.cardsImported })}` : ''}
+                      {r.bankMethodsRequireUsd && <div className="text-xs">{t('payment.import.bankUsdOnly', { defaultValue: 'USD billing is required for default selection and auto-pay.' })}</div>}
+                      {r.methodsImported > 0 ? ` · ${t('payment.import.methodsImported', { defaultValue: '{{count}} payment methods imported', count: r.methodsImported })}` : ''}
                       {r.enrollment !== 'not-requested' ? ` · ${t(`payment.import.enrollment.${r.enrollment}`, { defaultValue: r.enrollment })}` : ''}
                       {r.error ? ` — ${r.error}` : ''}
                     </div>

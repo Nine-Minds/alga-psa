@@ -1573,6 +1573,7 @@
       "msp": "MSP"
     },
     "attemptStatus": {
+      "returned": "Bankdebiet teruggestuur",
       "scheduled": "Geskeduleer",
       "processing": "Verwerk tans",
       "succeeded": "Geslaag",
@@ -1582,7 +1583,10 @@
     },
     "cardStatus": {
       "active": "Aktief"
-    }
+    },
+    "noticeReview": "Kontroleer die e-posaflewering in u verskaffer se logboek voordat u weer stuur",
+    "bankAccount": "Amerikaanse bankrekening",
+    "changeBankAccount": "Gebruik hierdie bankrekening vir outomatiese betalings"
   },
   "actions": {
     "cancel": "Kanselleer",

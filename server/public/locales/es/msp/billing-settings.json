@@ -1529,17 +1529,21 @@
   "payment": {
     "import": {
       "title": "Importar clientes de Stripe existentes",
-      "description": "Traiga clientes de Stripe y tarjetas guardadas desde otro sistema. La importación nunca inscribe a un cliente en el pago automático; usted lo confirma por fila.",
+      "methodDescription": "Traiga clientes de Stripe y métodos de pago guardados desde otro sistema. Confirme la inscripción en el pago automático de cada cliente que haya autorizado pagos recurrentes.",
       "open": "Iniciar importación",
       "preview": "Vista previa",
       "execute": "Importar",
       "reset": "Empezar de nuevo",
       "default": "predeterminada",
       "done": "Importación finalizada",
-      "attest": "El cliente ha autorizado cargos recurrentes a esta tarjeta",
+      "methodAttest": "El cliente ha autorizado pagos recurrentes con este método de pago",
       "alreadyEnrolled": "Ya inscrito",
       "scaRisk": "Riesgo de SCA: no hay prueba de que se guardó para uso fuera de sesión",
-      "cardsImported": "{{count}} tarjeta(s) importada(s)",
+      "methodsImported_one": "{{count}} método de pago importado",
+      "methodsImported_many": "{{count}} métodos de pago importados",
+      "methodsImported_other": "{{count}} métodos de pago importados",
+      "bankAccount": "Cuenta bancaria de EE. UU.",
+      "bankUsdOnly": "Se requiere facturación en USD para la selección predeterminada y el pago automático.",
       "csv": {
         "label": "Filas (cliente, perfil de facturación, ID de cliente de Stripe)",
         "upload": "Subir CSV"
@@ -1569,7 +1573,7 @@
       "table": {
         "customer": "Cliente de Stripe",
         "plan": "Plan",
-        "cards": "Tarjetas",
+        "methods": "Métodos de pago",
         "enroll": "Inscribir en pago automático",
         "clientProfile": "Cliente / perfil de facturación",
         "include": "Incluir"
@@ -1580,16 +1584,21 @@
         "conflict": "Conflicto",
         "skip": "Omitir"
       },
-      "cardActions": {
+      "methodActions": {
         "import": "Importar",
         "already-imported": "Ya importada",
         "conflict": "Conflicto",
         "skip": "Omitir"
       },
-      "cardReasons": {
-        "unsupported-method": "método no compatible",
-        "expired-card": "tarjeta vencida",
-        "card-claimed-elsewhere": "la tarjeta pertenece a otro cliente"
+      "methodReasons": {
+        "unsupported-method": "método no admitido",
+        "expired-card": "tarjeta caducada",
+        "method-claimed-elsewhere": "pertenece a otro cliente o perfil de facturación",
+        "bank-not-attached": "la cuenta bancaria no está asociada a este cliente de Stripe",
+        "bank-verification-pending": "verificación pendiente. Pida al cliente que complete la verificación de Stripe",
+        "bank-verification-unproven": "no se pudo confirmar la verificación. Pida al cliente que verifique una cuenta bancaria",
+        "bank-mandate-unusable": "no hay una autorización de débito recurrente utilizable. Pida al cliente que autorice una cuenta bancaria",
+        "bank-authorization-update-required": "la autorización debe actualizarse. Pida al cliente que vuelva a autorizar una cuenta bancaria"
       },
       "reasons": {
         "invalid-customer-id": "No es un ID de cliente de Stripe válido",
@@ -1606,9 +1615,9 @@
         "profile-mapped-to-other-customer": "Este perfil de facturación ya usa un cliente de Stripe diferente"
       },
       "warnings": {
-        "no-cards": "El cliente no tiene métodos de pago",
+        "no-payment-methods": "El cliente no tiene métodos de pago",
         "customer-currency-mismatch": "La moneda del cliente de Stripe difiere de la moneda de facturación",
-        "no-importable-card": "No se puede importar ninguna tarjeta"
+        "no-importable-method": "Ningún método de pago se puede importar"
       },
       "resultStatus": {
         "imported": "Importado",

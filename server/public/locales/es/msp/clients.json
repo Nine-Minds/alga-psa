@@ -2446,6 +2446,7 @@
       "msp": "MSP"
     },
     "attemptStatus": {
+      "returned": "Débito bancario devuelto",
       "scheduled": "Programado",
       "processing": "En proceso",
       "succeeded": "Completado",
@@ -2455,7 +2456,10 @@
     },
     "cardStatus": {
       "active": "Activa"
-    }
+    },
+    "noticeReview": "Comprueba la entrega del correo en el registro del proveedor antes de reenviarlo",
+    "bankAccount": "Cuenta bancaria de EE. UU.",
+    "changeBankAccount": "Usar esta cuenta bancaria para los pagos automáticos"
   },
   "mergeClients": {
     "title": "Fusionar un cliente en este",
