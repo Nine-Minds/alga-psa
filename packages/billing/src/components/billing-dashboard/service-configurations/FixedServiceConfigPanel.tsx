@@ -75,7 +75,7 @@ export function FixedServiceConfigPanel(props: FixedServiceConfigPanelProps) {
   }, [planFixedConfig]);
 
   useEffect(() => {
-    setPricingBasis(configuration.pricing_basis === 'unit' ? 'unit' : 'bundle');
+    setPricingBasis(configuration.pricing_basis === 'unit' || isProduct ? 'unit' : 'bundle');
     setUnitRateInput(current => {
       const cents = configuration.base_rate == null ? null : Number(configuration.base_rate);
       if (cents === null) return current === '.' ? current : '';
@@ -84,7 +84,7 @@ export function FixedServiceConfigPanel(props: FixedServiceConfigPanelProps) {
       return Math.round(Number.parseFloat(current) * 100) === cents
         ? current : (cents / 100).toFixed(2);
     });
-  }, [configuration.pricing_basis, configuration.base_rate]);
+  }, [configuration.pricing_basis, configuration.base_rate, isProduct]);
 
   const handleEnableProrateChange = (checked: boolean) => {
     setEnableProration(checked);

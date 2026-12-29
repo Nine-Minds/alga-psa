@@ -455,6 +455,13 @@
         "unitOfMeasure": "bijvoorbeeld GB, Gebruiker, Apparaat."
       },
       "catalogUnitPrecedence": "De catalogus-eenheid heeft voorrang op de eenheid in deze gebruiksconfiguratie."
+    },
+    "templateServiceForm": {
+      "quantityInvalid": "Voer een hoeveelheid van nul of hoger in.",
+      "blankUnitRate": "Laat het stuktarief leeg om de catalogusprijs in de valuta van de klant te gebruiken.",
+      "priceRemovalTitle": "Prijzen in andere valuta verwijderen?",
+      "priceRemovalMessage": "Als u wijzigt hoe deze dienst wordt geprijsd, worden de opgeslagen prijzen in deze valuta verwijderd: {{currencies}}.",
+      "priceRemovalConfirm": "Prijzen verwijderen en opslaan"
     }
   },
   "list": {
@@ -846,7 +853,12 @@
       "notAllowed": "Een van de servicewaarden is niet toegestaan. Controleer het formulier en probeer het opnieuw.",
       "addedOnce": "Een service kan maar één keer worden toegevoegd bij het bewerken van een contractregel.",
       "removedOnce": "Een service kan maar één keer worden verwijderd bij het bewerken van een contractregel.",
-      "addedAndRemoved": "Dezelfde service kan niet in één bewerking van een contractregel worden toegevoegd en verwijderd."
+      "addedAndRemoved": "Dezelfde service kan niet in één bewerking van een contractregel worden toegevoegd en verwijderd.",
+      "unitQuantityInvalid": "De hoeveelheid voor \"{{service}}\" moet nul of hoger zijn.",
+      "unitQuantityNotWhole": "De terugkerende hoeveelheid voor \"{{service}}\" moet een geheel getal zijn.",
+      "unitRateInvalid": "Voer een geldig stuktarief in voor \"{{service}}\".",
+      "pricingBasisInvalid": "Kies bundelprijs of terugkerende prijs per eenheid.",
+      "unitRateZero": "Voer voor \"{{service}}\" een prijs hoger dan nul in, of laat het veld leeg om de catalogusprijs te gebruiken."
     },
     "configuration": {
       "unavailable": "De geselecteerde serviceconfiguratie is niet meer beschikbaar. Vernieuw de pagina en probeer het opnieuw.",

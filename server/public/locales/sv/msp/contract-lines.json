@@ -455,6 +455,13 @@
         "unitOfMeasure": "T.ex. GB, användare, dator."
       },
       "catalogUnitPrecedence": "Katalogens enhet har företräde framför enheten i förbrukningskonfigurationen."
+    },
+    "templateServiceForm": {
+      "quantityInvalid": "Ange ett antal som är noll eller större.",
+      "blankUnitRate": "Lämna styckpriset tomt för att använda katalogpriset i kundens valuta.",
+      "priceRemovalTitle": "Ta bort priser i andra valutor?",
+      "priceRemovalMessage": "Om du ändrar hur den här tjänsten prissätts tas dess sparade priser bort i: {{currencies}}.",
+      "priceRemovalConfirm": "Ta bort priser och spara"
     }
   },
   "list": {
@@ -846,7 +853,12 @@
       "notAllowed": "Ett av tjänstens värden är inte tillåtet. Granska formuläret och försök igen.",
       "addedOnce": "En tjänst kan bara läggas till en gång vid samma redigering av en avtalsrad.",
       "removedOnce": "En tjänst kan bara tas bort en gång vid samma redigering av en avtalsrad.",
-      "addedAndRemoved": "Samma tjänst kan inte läggas till och tas bort vid samma redigering av en avtalsrad."
+      "addedAndRemoved": "Samma tjänst kan inte läggas till och tas bort vid samma redigering av en avtalsrad.",
+      "unitQuantityInvalid": "Antalet för ”{{service}}” måste vara noll eller större.",
+      "unitQuantityNotWhole": "Det återkommande antalet för ”{{service}}” måste vara ett heltal.",
+      "unitRateInvalid": "Ange ett giltigt styckpris för ”{{service}}”.",
+      "pricingBasisInvalid": "Välj paketpris eller återkommande enhetsprissättning.",
+      "unitRateZero": "Ange ett pris över noll för ”{{service}}”, eller lämna fältet tomt för att använda katalogpriset."
     },
     "configuration": {
       "unavailable": "Den valda tjänstekonfigurationen är inte längre tillgänglig. Ladda om sidan och försök igen.",
