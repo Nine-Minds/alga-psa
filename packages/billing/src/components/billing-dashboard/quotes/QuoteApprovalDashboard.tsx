@@ -204,7 +204,7 @@ const QuoteApprovalDashboard: React.FC<QuoteApprovalDashboardProps> = ({ embedde
         quoteId={selectedQuoteId}
         onBack={() => router.push(`/msp/quote-approvals${returnFilters ? `?${decodeURIComponent(returnFilters)}` : ''}`)}
         backTo="quoteApprovals"
-        onSelectVersion={(quoteVersionId) => router.push(`/msp/quote-approvals?quoteId=${quoteVersionId}`)}
+        onSelectVersion={(quoteVersionId) => router.push(`/msp/quote-approvals?quoteId=${quoteVersionId}${returnFilters ? `&returnFilters=${encodeURIComponent(returnFilters)}` : ''}`)}
       />
     );
   }

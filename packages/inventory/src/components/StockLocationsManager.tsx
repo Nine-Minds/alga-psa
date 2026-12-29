@@ -498,7 +498,7 @@ export function StockLocationsManager({
               <EmptyState
                 title={t('locations.noMatchTitle', 'No locations match')}
                 action={
-                  <Button id="stock-locations-clear-search" variant="link" onClick={list.reset}>
+                  <Button id="stock-locations-clear-search" variant="link" onClick={() => list.search?.setDraft('')}>
                     {t('locations.clearSearch', 'Clear search')}
                   </Button>
                 }

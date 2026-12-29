@@ -231,6 +231,15 @@ describe('StockLocationsManager client_site UI (F054)', () => {
     expect(table).not.toHaveTextContent('Main Warehouse');
   });
 
+  it('clears only the search from the empty state', () => {
+    window.history.replaceState(null, '', '/?inactive=1&search=nowhere');
+    render(<StockLocationsManager initialLocations={[WAREHOUSE_LOCATION, { ...CLIENT_SITE_LOCATION, is_active: false }]} />);
+    fireEvent.click(document.getElementById('stock-locations-clear-search')!);
+    expect(document.getElementById('stock-locations-search')).toHaveValue('');
+    // The inactive location is still shown.
+    expect(document.getElementById('stock-locations-table')).toHaveTextContent('Acme Spare Closet');
+  });
+
   it('creates a client_site location with ClientPicker, requires a client, and hides default checkbox', async () => {
     render(<StockLocationsManager initialLocations={[WAREHOUSE_LOCATION]} />);
 
