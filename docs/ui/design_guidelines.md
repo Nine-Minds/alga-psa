@@ -617,7 +617,8 @@ and keeps its place while hidden, so the toolbar does not jump.
 active filter, with its own clear, because a closed panel hides what is set. A filter in
 the row shows its own value and gets no chip, and neither does the search text. A filter
 that only a link sets, such as the quarantined emails of one ticket, has no control in the
-row. It always has its chip, which says what is shown and takes the filter off.
+row. It always has its chip, which says what is shown and takes the filter off. A list with
+nothing but such filters shows the chips and no empty row.
 
 **Paging.** Every change of search, filter, sort or page size leads to page 1. A table
 that has all its rows needs no paging state: leave out `currentPage`, and `DataTable`
@@ -628,7 +629,13 @@ the sort and the page, so coming back shows the same list and a copied link open
 someone else. The address holds only what differs from the state the list opens with. For
 a record with a `BackNav`, build links with `recordHref` and open the record with
 `openRecord`; its back control then returns to the same list. A list inside a dialog or a
-drawer starts clean each time and leaves the address alone: `address: false`.
+drawer starts clean each time and leaves the address alone. The controller sees that by
+itself; a component that renders the drawer around its own list says `address: false`.
+Code that writes other parameters of the page, such as the open task, changes only those
+and keeps the rest.
+
+**No Apply button.** A filter applies as it is chosen, and a text once the typing rests. A
+control with several fields, such as a period with two times, is still one filter.
 
 A screen that switches between two lists, such as staff and client portal users, keeps the
 open one in the address too, with `useAddressView`. Otherwise a reload applies the filters to
@@ -663,19 +670,35 @@ The rows come from one of three places:
 
 | Part | Use |
 |---|---|
-| `useListController` | Search, filters, sort, page and page address of one list. Give `address.prefix` when the page has other tabs or lists. |
-| `selectFilter` | One value from a few, also instead of a group of buttons. `all` names the option that filters nothing; `defaultValue` is for a list that starts filtered. Options that load after the list need `optionsLoadLater`. |
-| `multiSelectFilter`, `tagsFilter` | Several values. The control shows its name and how many are chosen. |
-| `toggleFilter` | On or off, as a switch. One that starts on needs `offText`, what its chip says once it is off. |
-| `dateFilter`, `textFilter`, `clientFilter` | A day, a second text to look for, a client. |
+| `useListController` | Search, filters, sort, page and page address of one list. Give `address.prefix` when the page has other tabs or lists, or when the list stands inside a record. |
+| `selectFilter` | One value from a few, also instead of a group of buttons; counts go into the option texts. `all` is the value of the option that filters nothing; `defaultValue` is for a list that starts filtered. Options that load after the list need `optionsLoadLater`. `missing` names a chosen value without an option, such as a retired record. An option can have a `color` (a dot) or an `icon`. |
+| `multiSelectFilter`, `tagsFilter` | Several values. The control shows its name and how many are chosen. A list that starts with some gives `defaultValue`, and in `none` what the chip says without any. |
+| `toggleFilter` | On or off, as a switch. One that starts on needs `offText`, what its chip says once it is off. `usable` turns it off while the other filters give it no meaning. |
+| `dateFilter`, `dateRangeFilter` | A day, a period. A period can have times (`time`) and usual periods to choose with one click (`presets`, such as "Last 24h"). |
+| `textFilter` | A second text to look for, or a number (`number`). `placeholder` says what an empty field means where that is not "anything". |
+| `clientFilter`, `contactFilter`, `userFilter` | One client, contact or user. With `clientKey`, a contact filter offers the contacts of the client chosen in that filter. |
+| `assigneeFilter` | Several users and teams, and "Unassigned". `splitAssignees` takes the value apart. |
+| `ticketCategoryFilter` | Ticket categories to include and to exclude, from `@alga-psa/tickets`. |
 | `linkFilter` | A filter that only a link to the page sets. |
 | `customFilter` | Any other picker. It fills the width it is given and shows the name while nothing is chosen. |
 | `ListFilterToolbar` | The row, the button, the panel and the chips. `start` is for select-all of a card list, `end` for view controls and for actions on the rows shown. |
 | `ListToolbarSurface` | The band above a table in a `ListCard`. Not needed in a settings section. |
 
+Less common needs also have an option on the controller. Do not build around it:
+
+| Need | Option |
+|---|---|
+| One filter changes another, such as a new board that clears the status | `adjust` |
+| Older links use other parameter names | `address.upgrade`; `address.searchKey` for the search |
+| Filters are remembered for the user | `kept`: the preference is the source, and a link wins for one visit (`ActivitiesTableFilters`) |
+| Page size is a preference | `pageSize` with `onPageSizeChange` |
+| Enter or Escape in the search field does more, or a button uses its text | `search.onEnter`, `search.onEscape`, `afterSearch` on the toolbar (`Projects`, smart search) |
+| A drawer opens with a search text | `search.initial` |
+| The screen filters loaded rows itself, for several views at once | `search.onEveryKey` (`useProjectTaskFilters`) |
+| Saved views | `applyView` and `viewSaved`. `useOpenedListViews`, `loadInitialListView`, `listViewParam` and `keepSavedViewsInAddress` in `@alga-psa/list-views` read and write the view in the address (`Contacts`, `Projects`) |
+
 The ticket list has too many filters to ever fit in a row and arranges the parts of
-`ListToolbar` itself. `QualifiedTicketList` does too, until it moves to the controller. Do
-not copy them for a new list.
+`ListToolbar` itself. Do not copy it for a new list.
 
 The lint rule `ui-list-filter` counts hand-made search fields and clear buttons in files
 that render a `DataTable`. It cannot see a dropdown that filters, or a filter bar in
