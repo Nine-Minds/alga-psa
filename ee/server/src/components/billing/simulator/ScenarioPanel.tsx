@@ -478,6 +478,8 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
         tax_rate_id: catalog.tax_rate_id,
         item_kind: catalog.item_kind,
         is_license: catalog.is_license,
+        unit_code: catalog.unit_code,
+        unit_of_measure: catalog.unit_of_measure,
         configuration: defaultConfiguration(configType),
       });
     });

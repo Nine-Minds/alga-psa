@@ -93,6 +93,7 @@ function Harness({
   initialDiscounts = [],
   onDiscounts,
   currencyCode = 'USD',
+  catalogUnit = {},
 }: {
   clientBillingCycle?: string | null;
   onLines?: (lines: ScenarioLine[]) => void;
@@ -102,6 +103,7 @@ function Harness({
   initialDiscounts?: ScenarioDiscount[];
   onDiscounts?: (discounts: ScenarioDiscount[]) => void;
   currencyCode?: string;
+  catalogUnit?: { unit_code?: string; unit_of_measure?: string };
 } = {}) {
   const pristine = useMemo(() => structuredClone(initialLines), []);
   const [lines, setLines] = useState(() => structuredClone(pristine));
@@ -160,6 +162,7 @@ function Harness({
           tax_rate_id: null,
           item_kind: "product",
           is_license: true,
+          ...catalogUnit,
         },
       ]}
       pricingSchedules={schedules}
@@ -191,6 +194,24 @@ function Harness({
 }
 
 describe("contract simulator ScenarioPanel", () => {
+  it("carries the catalog unit onto a service added in the simulator", () => {
+    let lines: ScenarioLine[] = [];
+    render(
+      <Harness
+        catalogUnit={{ unit_code: "C62", unit_of_measure: "Endpoint" }}
+        onLines={(next) => { lines = next; }}
+      />,
+    );
+    fireEvent.click(screen.getByText("Edit rules"));
+    fireEvent.change(screen.getByLabelText("Add catalog service"), {
+      target: { value: "product-1" },
+    });
+    expect(lines[0].services.find((service) => service.service_id === "product-1")).toMatchObject({
+      unit_code: "C62",
+      unit_of_measure: "Endpoint",
+    });
+  });
+
   it.each([
     { minimum: null, rounding: null },
     { minimum: 0, rounding: null },
