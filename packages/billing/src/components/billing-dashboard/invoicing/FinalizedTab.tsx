@@ -517,7 +517,7 @@ const FinalizedTab: React.FC<FinalizedTabProps> = ({
       width: '150px',
       render: (_: unknown, record: DbInvoiceViewModel) => {
         const attempt = autopayStatuses[record.invoice_id];
-        return attempt ? <Badge variant="warning">{t('finalizedTab.autopay.scheduled', { defaultValue: 'Auto-pay {{status}}', status: attempt.status })}</Badge> : null;
+        return attempt ? <Badge variant="warning">{t('finalizedTab.autopay.scheduled', { defaultValue: 'Auto-pay {{status}}', status: attempt.status === 'bank_processing' ? 'processing' : attempt.status })}</Badge> : null;
       },
     },
     ...(syncHidden ? [] : [{

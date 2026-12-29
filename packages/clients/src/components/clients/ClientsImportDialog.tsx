@@ -10,7 +10,7 @@ import { Switch } from '@alga-psa/ui/components/Switch';
 import { ColumnDefinition } from '@alga-psa/types';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { Upload, AlertTriangle, Check } from 'lucide-react';
-import type { CsvFormat } from '@alga-psa/core/csvFile';
+import { decodeSpreadsheetBytes, type CsvFormat } from '@alga-psa/core/csvFile';
 import { readDayFirstDate } from '@alga-psa/core/csvValues';
 import { mapGermanColumns } from '@alga-psa/core/germanColumnNames';
 import { checkExistingClients, generateClientCSVTemplate } from '@alga-psa/clients/actions';
@@ -142,7 +142,7 @@ const ClientsImportDialog: React.FC<ClientsImportDialogProps> = ({
   // LEVERAGE: pattern spreadsheet-column-mapping — hand-rolled header-to-field mapping step; see SpreadsheetColumnMappingStep (packages/ui), used first by the price book import.
   const [step, setStep] = useState<'upload' | 'mapping' | 'preview'>('upload');
   const [file, setFile] = useState<File | null>(null);
-  const csv = useCsvFile();
+  const csv = useCsvFile({ decode: decodeSpreadsheetBytes });
   const { contents, clear: clearCsv } = csv;
   const [columnMappings, setColumnMappings] = useState<ICSVColumnMapping[]>([]);
   const [validationResults, setValidationResults] = useState<ICSVValidationResult[]>([]);

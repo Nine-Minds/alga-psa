@@ -192,6 +192,10 @@ describe('detectCsvDelimiter', () => {
     ['a;b', ';'],
     ['a|b\n1|2\n', ','],
     ['a;b\r1,5;2,5\r', ';'],
+    [',,\na;b;c\n1;2;3\n', ';'],
+    [',,\r\n'.repeat(60) + 'a;b;c\r\n1;2;3\r\n', ';'],
+    [';;\n;;\n', ';'],
+    [';;', ';'],
   ])('%j', (text, expected) => {
     expect(detectCsvDelimiter(text)).toBe(expected);
   });

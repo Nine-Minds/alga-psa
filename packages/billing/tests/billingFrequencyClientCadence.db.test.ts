@@ -311,7 +311,7 @@ describe.runIf(enabled)('client-cadence lines bill per client billing period', (
     expect(mismatches.map((row) => row.contract_line_id).sort()).toEqual(
       [fixture.quarterlyLineId, fixture.annualLineId].sort(),
     );
-    expect(mismatches.every((row) => row.client_billing_cycle === 'monthly')).toBe(true);
+    expect(mismatches.every((row) => row.billing_cycle === 'monthly')).toBe(true);
     const after = await db('contract_lines').where({ tenant }).orderBy('contract_line_id').select('*');
     expect(after).toEqual(before);
   });

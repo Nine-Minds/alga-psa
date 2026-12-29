@@ -9,6 +9,7 @@ interface KanbanZoomControlProps {
   minZoom?: number;
   maxZoom?: number;
   step?: number;
+  className?: string;
 }
 
 /**
@@ -22,6 +23,7 @@ export const KanbanZoomControl: React.FC<KanbanZoomControlProps> = ({
   minZoom = 0,
   maxZoom = 100,
   step = 10,
+  className,
 }) => {
   const { t } = useTranslation('features/projects');
 
@@ -43,6 +45,7 @@ export const KanbanZoomControl: React.FC<KanbanZoomControlProps> = ({
       decreaseTitle={t('kanbanZoom.decrease.title')}
       increaseTitle={t('kanbanZoom.increase.title')}
       resetTitle={t('kanbanZoom.reset.title')}
+      className={className}
     />
   );
 };

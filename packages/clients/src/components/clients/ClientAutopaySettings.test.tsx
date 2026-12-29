@@ -106,6 +106,8 @@ describe('ClientAutopaySettings auto-pay card selection', () => {
     fireEvent.click(screen.getByRole('checkbox'));
     expect(change).toBeDisabled();
     fireEvent.change(screen.getByRole('combobox'), { target: { value: 'card-b' } });
+    expect(change).toBeDisabled();
+    fireEvent.click(screen.getByRole('checkbox'));
     expect(change).toBeEnabled();
     fireEvent.click(change);
     await waitFor(() => expect(mocks.setClientAutopay).toHaveBeenCalledWith(expect.objectContaining({ paymentMethodId: 'card-b', enabled: true, clientAuthorized: true })));
@@ -163,4 +165,27 @@ describe('ClientAutopaySettings auto-pay card selection', () => {
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Der Einrichtungslink konnte nicht erstellt werden'));
   });
+  it('requires a new attestation before enabling a bank account after selecting a card', async () => {
+    mocks.getClientAutopaySettings.mockResolvedValue({
+      enabled: true, consentText: '', consentTextVersion: 'v1', enrollment: null, methods: [], attempts: [],
+      chargeableMethods: [
+        { payment_method_id: 'card-a', brand: 'Visa', last4: '4242', status: 'active' },
+        { payment_method_id: 'bank-a', type: 'bank_account', bank_name: 'Test Bank', last4: '4321', status: 'active' },
+      ],
+    });
+    render(<ClientAutopaySettings clientId="client-1" billingProfileId="profile-1" profileName="Main" />);
+    const picker = await screen.findByRole('combobox');
+    const enroll = screen.getByRole('button', { name: 'Enable auto-pay' });
+    fireEvent.click(screen.getByRole('checkbox'));
+    expect(enroll).toBeEnabled();
+    fireEvent.change(picker, { target: { value: 'bank-a' } });
+    expect(screen.getByRole('checkbox')).not.toBeChecked();
+    expect(enroll).toBeDisabled();
+    fireEvent.click(screen.getByRole('checkbox'));
+    fireEvent.click(enroll);
+    await waitFor(() => expect(mocks.setClientAutopay).toHaveBeenCalledWith(expect.objectContaining({
+      paymentMethodId: 'bank-a', clientAuthorized: true,
+    })));
+  });
+
 });

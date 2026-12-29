@@ -148,12 +148,14 @@ async function resolveClientSeatBoundaryOnOrAfter(
   trx: Knex.Transaction,
   tenant: string,
   assignment: { client_id: string; start_date: unknown },
+  contractLineId: string,
   target: string,
 ): Promise<string> {
   const clientSchedule = await getClientBillingCycleAnchor(trx, tenant, assignment.client_id);
   const schedule = await resolveRecurringLineSchedule(trx, tenant, {
     clientId: assignment.client_id,
     clientCycle: clientSchedule.billingCycle,
+    contractLineId,
   });
   const { billingCycle } = schedule;
   const anchor = normalizeAnchorSettingsForCycle(billingCycle, clientSchedule.anchor);
@@ -245,7 +247,7 @@ export async function resolveNextUnbilledSeatBoundary(params: {
       // cycle change. Their stored frequency can also be a legacy mismatch:
       // the client's schedule, not that label, determines the next boundary.
       const target = boundary.toString() > today ? boundary.toString() : today;
-      return resolveClientSeatBoundaryOnOrAfter(trx, tenant, assignment, target);
+      return resolveClientSeatBoundaryOnOrAfter(trx, tenant, assignment, contractLineId, target);
     }
     const frequency = canonicalCadenceName(line.billing_frequency) ?? '';
     const months = ({ monthly: 1, quarterly: 3, 'semi-annually': 6, annually: 12, yearly: 12 } as Record<string, number>)[frequency];
@@ -520,7 +522,7 @@ export async function validateProspectivePricingBoundary(
   }
   if (line.cadence_owner !== 'contract' && assignments.length) {
     const assignment = assignments.find(a => toBoundaryDay(a.start_date) <= boundary && (!a.end_date || toBoundaryDay(a.end_date) >= boundary))!;
-    if (await resolveClientSeatBoundaryOnOrAfter(trx, tenant, assignment, boundary) !== boundary) {
+    if (await resolveClientSeatBoundaryOnOrAfter(trx, tenant, assignment, lineId, boundary) !== boundary) {
       return 'Choose a canonical service-period boundary for this contract cadence.';
     }
     return rejectBilledSeatBoundary({ trx, tenant, contractLineId: lineId, effectivePeriodStart: boundary, clientContractId });
@@ -573,6 +575,7 @@ async function resolveClientAssignmentServicePeriodForDate(params: {
     const schedule = await resolveRecurringLineSchedule(trx, tenant, {
       clientId: assignment.client_id,
       clientCycle: clientSchedule.billingCycle,
+      contractLineId,
     });
     const { billingCycle } = schedule;
     const anchor = normalizeAnchorSettingsForCycle(billingCycle, clientSchedule.anchor);

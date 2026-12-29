@@ -827,7 +827,7 @@
     }
   },
   "billingCycles": {
-    "description": "Client billing schedules define invoice windows for recurring lines that invoice on the client billing schedule. Contract-anniversary lines can follow their own cadence and are not previewed here.",
+    "description": "Client billing schedules define invoice windows for recurring lines that invoice on the client billing schedule. A billing profile can set its own cycle; this list shows the one the client's default profile bills on. Contract-anniversary lines can follow their own cadence and are not previewed here.",
     "searchPlaceholder": "Search clients...",
     "dateRange": "Billing cycle date range",
     "search": "Search",

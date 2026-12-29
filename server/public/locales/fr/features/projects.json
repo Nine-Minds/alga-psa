@@ -212,9 +212,6 @@
       "increase": "Augmenter l'espacement de la liste",
       "reset": "Réinitialiser l'espacement de la liste"
     },
-    "taskList": "Liste des tâches",
-    "kanbanBoard": "Tableau Kanban",
-    "kanbanBoardWithPhase": "Tableau Kanban : {{phaseName}}",
     "selectPhaseToViewKanban": "Veuillez sélectionner ou créer une phase pour afficher le tableau Kanban.",
     "selectPhaseToAddCard": "Veuillez sélectionner une phase avant d’ajouter une carte.",
     "selectPhaseToAddTask": "Veuillez sélectionner une phase avant d’ajouter une tâche.",
@@ -310,7 +307,6 @@
     "bulkTagsPartial": "Impossible d'ajouter des étiquettes à certaines tâches",
     "bulkTagsFailure": "Échec de l'ajout d'étiquettes aux tâches sélectionnées",
     "taskTypeFallback": "Tâche",
-    "timeline": "Chronologie",
     "loadingTimeline": "Chargement de la chronologie...",
     "bulkTagsSuccess_few": "Étiquettes ajoutées à {{count}} tâches",
     "bulkTagsSuccess_many": "Étiquettes ajoutées à {{count}} tâches",
