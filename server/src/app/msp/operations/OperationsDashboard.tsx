@@ -1,7 +1,10 @@
 'use client';
 
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import { Lock, Plus, RefreshCw, SlidersHorizontal, Trash2, Users } from 'lucide-react';
+import { Lock, RefreshCw, SlidersHorizontal, Trash2, Users } from 'lucide-react';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Button } from '@alga-psa/ui/components/Button';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -46,6 +49,7 @@ export default function OperationsDashboard({ preferenceKey }: { preferenceKey: 
     void load(id);
   }, [load, preferenceKey]);
 
+  const editId = draft?.id;
   const selected = snapshot?.views.find(v => v.id === snapshot.selectedId);
   const source = selected?.layout ?? overview;
   const layout = { ...source, widgets: source.widgets.filter(w => snapshot?.available.includes(w.kind)) };
@@ -67,10 +71,9 @@ export default function OperationsDashboard({ preferenceKey }: { preferenceKey: 
 
   return (
     <div className={`${styles.container} space-y-5 p-6 text-foreground`} aria-busy={busy}>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold tracking-tight">{core('nav.dashboard')}</h1>
+      <PageHeader title={core('nav.dashboard')} actions={<>
         {snapshot && !draft && <div className="flex flex-wrap items-center gap-2">
-          <CustomSelect id="dashboard-view" disabled={busy} value={snapshot.selectedId || 'overview'}
+          <CustomSelect id="dashboard-view" placeholder={core('nav.dashboard')} disabled={busy} value={snapshot.selectedId || 'overview'}
             className="w-56" options={[
               { label: t('overview'), value: 'overview' },
               ...snapshot.views.map(v => ({ value: v.id, label: v.owned ? v.name : `${v.name} · ${v.owner}` })),
@@ -82,22 +85,18 @@ export default function OperationsDashboard({ preferenceKey }: { preferenceKey: 
           {selected?.owned && <Button id="dashboard-edit" variant="outline" disabled={busy} onClick={() => setDraft({
             id: selected.id, name: selected.name, shared: selected.shared, layout: selected.layout,
           })}><SlidersHorizontal className="mr-2 h-4 w-4" />{common('actions.edit')}</Button>}
-          <Button id="dashboard-create" disabled={busy || !snapshot.available.length}
-            onClick={() => setDraft({ name: '', layout, shared: false })}>
-            <Plus className="mr-1 h-4 w-4" />{t('newView')}
-          </Button>
+          <CreateButton id="dashboard-create" label={t('newView')} disabled={busy || !snapshot.available.length}
+            onClick={() => setDraft({ name: '', layout, shared: false })} />
         </div>}
-        {draft && <div className="flex gap-2">
-          {draft.id && <Button id="dashboard-delete" variant="ghost" disabled={busy} onClick={() => setConfirming(true)}>
+        {draft && <FormActions id="dashboard" mode={editId ? 'edit' : 'create'} isSaving={busy}
+          saveDisabled={!draft.name.trim() || !draft.layout.widgets.length}
+          onCancel={() => { setDraft(undefined); setError(false); }}
+          onSave={() => void persist(() => saveDashboardView(draft))}>
+          {editId && <Button id="dashboard-delete" variant="ghost" disabled={busy} onClick={() => setConfirming(true)}>
             <Trash2 className="mr-1 h-4 w-4" />{common('actions.delete')}
           </Button>}
-          <Button id="dashboard-cancel" variant="outline" disabled={busy} onClick={() => { setDraft(undefined); setError(false); }}>
-            {common('actions.cancel')}
-          </Button>
-          <Button id="dashboard-save" disabled={busy || !draft.name.trim() || !draft.layout.widgets.length}
-            onClick={() => void persist(() => saveDashboardView(draft))}>{common('actions.save')}</Button>
-        </div>}
-      </div>
+        </FormActions>}
+      </>} />
       {error && <div role="alert" className="flex items-center gap-3 text-sm text-destructive">
         {t('error')}
         {!snapshot && <Button id="dashboard-retry" variant="outline" disabled={busy}
@@ -121,10 +120,10 @@ export default function OperationsDashboard({ preferenceKey }: { preferenceKey: 
             preview={source.days === draft.layout.days && source.myTickets === draft.layout.myTickets ? snapshot.data : undefined} />
         </Suspense>
       </fieldset>}
-      {draft?.id && <ConfirmationDialog id="delete-dashboard-view" isOpen={confirming}
+      {editId && <ConfirmationDialog id="delete-dashboard-view" isOpen={confirming}
         title={t('deleteTitle')} message={t('deleteMessage', { name: selected?.name })}
         confirmLabel={common('actions.delete')} isConfirming={busy} onClose={() => setConfirming(false)}
-        onConfirm={() => persist(async () => { await deleteDashboardView(draft.id!); return ''; })} />}
+        onConfirm={() => persist(async () => { await deleteDashboardView(editId); return ''; })} />}
     </div>
   );
 }

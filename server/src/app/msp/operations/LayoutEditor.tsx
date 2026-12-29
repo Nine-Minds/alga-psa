@@ -4,7 +4,8 @@ import {
 } from '@dnd-kit/core';
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { ChevronDown, GripVertical, MoveDiagonal2, Plus, X } from 'lucide-react';
+import { GripVertical, MoveDiagonal2, X } from 'lucide-react';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -106,9 +107,7 @@ export default function LayoutEditor({ draft, onChange, available, preview }: {
         <p className="text-sm text-muted-foreground">{t('instructions')}</p>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button id="dashboard-add" variant="outline" size="sm" disabled={!remaining.length}>
-              <Plus className="mr-1 h-4 w-4" />{t('add')}<ChevronDown className="ml-1 h-4 w-4" />
-            </Button>
+            <CreateButton id="dashboard-add" variant="outline" size="sm" label={t('add')} disabled={!remaining.length} />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             {remaining.map(kind => <DropdownMenuItem key={kind} onSelect={() => change({ widgets: [...widgets, makeWidget(kind)] })}>
