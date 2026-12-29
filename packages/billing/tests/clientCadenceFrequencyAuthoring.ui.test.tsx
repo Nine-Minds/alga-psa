@@ -162,14 +162,14 @@ describe('ContractLineFrequencyResolution', () => {
 
   it('states the per-period billing and offers no choice when the line already agrees', () => {
     render(<ContractLineFrequencyResolution {...baseProps} storedBillingFrequency="monthly" />);
-    expect(screen.getByText('Billed once per monthly client billing period.')).toBeTruthy();
+    expect(screen.getByText('Billed once per monthly billing period.')).toBeTruthy();
     expect(screen.queryByTestId('contract-line-frequency-resolution-radio-line-1')).toBeNull();
   });
 
   it('offers both choices for a flagged line', () => {
     render(<ContractLineFrequencyResolution {...baseProps} storedBillingFrequency="quarterly" />);
     expect(screen.getByText('Bill quarterly on the contract’s own schedule')).toBeTruthy();
-    expect(screen.getByText('Confirm the rate is per monthly client billing period')).toBeTruthy();
+    expect(screen.getByText('Confirm the rate is per monthly billing period')).toBeTruthy();
   });
 
   it('bills on the contract cadence at the authored frequency when asked', () => {
@@ -186,14 +186,14 @@ describe('ContractLineFrequencyResolution', () => {
     render(
       <ContractLineFrequencyResolution {...baseProps} onChange={onChange} storedBillingFrequency="quarterly" />,
     );
-    fireEvent.click(screen.getByText('Confirm the rate is per monthly client billing period'));
+    fireEvent.click(screen.getByText('Confirm the rate is per monthly billing period'));
     expect(onChange).toHaveBeenCalledWith({ cadence_owner: 'client', billing_frequency: 'monthly' });
   });
 
   it('offers only the confirm option when contract cadence cannot schedule the frequency', () => {
     render(<ContractLineFrequencyResolution {...baseProps} storedBillingFrequency="weekly" />);
     expect(screen.queryByText(/on the contract’s own schedule/)).toBeNull();
-    expect(screen.getByText('Confirm the rate is per monthly client billing period')).toBeTruthy();
+    expect(screen.getByText('Confirm the rate is per monthly billing period')).toBeTruthy();
   });
 
   /**
@@ -211,7 +211,7 @@ describe('ContractLineFrequencyResolution', () => {
           allowContractCadence={false}
         />,
       );
-      expect(screen.getByText('Confirm the rate is per monthly client billing period')).toBeTruthy();
+      expect(screen.getByText('Confirm the rate is per monthly billing period')).toBeTruthy();
       expect(screen.queryByText(/on the contract’s own schedule/)).toBeNull();
       expect(
         container.querySelector('[data-automation-id="contract-line-frequency-billed-lock-line-1"]')?.textContent,
@@ -228,7 +228,7 @@ describe('ContractLineFrequencyResolution', () => {
           allowContractCadence={false}
         />,
       );
-      fireEvent.click(screen.getByText('Confirm the rate is per monthly client billing period'));
+      fireEvent.click(screen.getByText('Confirm the rate is per monthly billing period'));
       expect(onChange).toHaveBeenCalledWith({ cadence_owner: 'client', billing_frequency: 'monthly' });
     });
 
@@ -416,7 +416,7 @@ describe('resumed draft whose line frequencies are not the client cycle', () => 
     );
     expect(
       screen.getByText(
-        'This draft was saved with quarterly lines, but Emerald City IT bills monthly. Choose what these lines bill before finishing.',
+        'This draft was saved with quarterly lines, but for Emerald City IT these lines now bill monthly. Choose what these lines bill before finishing.',
       ),
     ).toBeTruthy();
     fireEvent.click(screen.getByText("Keep quarterly billing on the contract's own schedule"));
@@ -448,7 +448,7 @@ describe('resumed draft whose line frequencies are not the client cycle', () => 
         onResolve={vi.fn()}
       />,
     );
-    expect(screen.getByText(/but this client bills monthly/)).toBeTruthy();
+    expect(screen.getByText(/but for this client these lines now bill monthly/)).toBeTruthy();
   });
 });
 

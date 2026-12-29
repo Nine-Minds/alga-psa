@@ -360,7 +360,7 @@ const BillingCycles: React.FC = () => {
     <ListPage edge="shell">
       <p className="mb-head text-sm text-muted-foreground">
         {t('billingCycles.description', {
-          defaultValue: 'Client billing schedules define invoice windows for recurring lines that invoice on the client billing schedule. Contract-anniversary lines can follow their own cadence and are not previewed here.',
+          defaultValue: 'Client billing schedules define invoice windows for recurring lines that invoice on the client billing schedule. A billing profile can set its own cycle; this list shows the one the client\'s default profile bills on. Contract-anniversary lines can follow their own cadence and are not previewed here.',
         })}
       </p>
       <ListCard>

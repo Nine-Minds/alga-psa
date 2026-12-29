@@ -824,7 +824,7 @@
     }
   },
   "billingCycles": {
-    "description": "Die kliënt se faktureringskedule bepaal die faktureringsvensters vir herhalende reëls wat volgens dié skedule gefaktureer word. Reëls wat die kontrak se begindatum volg, kan hul eie frekwensie hê en verskyn nie in hierdie voorskou nie.",
+    "description": "Die kliënt se faktureringskedule bepaal die faktureringsvensters vir herhalende reëls wat volgens dié skedule gefaktureer word. ’n Faktureringsprofiel kan sy eie siklus stel; hierdie lys wys die siklus waarvolgens die kliënt se verstekprofiel gefaktureer word. Reëls wat die kontrak se begindatum volg, kan hul eie frekwensie hê en verskyn nie in hierdie voorskou nie.",
     "searchPlaceholder": "Soek kliënte…",
     "dateRange": "Datumreeks van faktureringsiklus",
     "loading": "Faktureringsiklusse word gelaai",

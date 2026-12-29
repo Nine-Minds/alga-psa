@@ -3,6 +3,7 @@
     "paymentMethods": "Payment methods & auto-pay"
   },
   "invoice": {
+    "bankPaymentPending": "Bank payment processing",
     "autopayWillCharge": "Will be charged on {{date}} to {{brand}} •••• {{last4}}",
     "algapayApproved": "Automatic payment approved for this invoice.",
     "algapayApproveFailed": "Could not approve automatic payment. Please try again.",
@@ -610,6 +611,13 @@
       }
     },
     "billing": {
+      "bankAccount": "US bank account",
+      "bankVerification": {
+        "pending": "Verification pending",
+        "expired": "Verification expired",
+        "update": "Update or renew authorization",
+        "usdOnly": "Auto-pay requires USD billing"
+      },
       "loadError": "Failed to load billing data",
       "addPaymentError": "Failed to add payment method",
       "removePaymentError": "Failed to remove payment method",
@@ -628,6 +636,7 @@
         "paysFor": "Pays for {{profile}}"
       },
       "actions": {
+        "addBankAccount": "Add US bank account",
         "setDefault": "Set default",
         "remove": "Remove",
         "addPaymentMethod": "Add payment method",
@@ -639,6 +648,9 @@
         "error": "We could not save the card. Please try again."
       },
       "autopay": {
+        "bankConsent": "I authorize recurring bank debits for finalized invoices.",
+        "changeBankAccount": "Use this bank account for auto-pay",
+        "noPaymentMethods": "Add an eligible payment method to enable auto-pay.",
         "title": "Payment methods & auto-pay",
         "loading": "Loading payment methods…",
         "profileUnavailable": "Payment method and auto-pay settings are unavailable for this billing profile.",
@@ -664,7 +676,8 @@
         "notPayable": "This invoice can no longer be paid with this link. It may already be paid or no longer be open for online payment.",
         "unavailable": "We couldn't open the payment page right now. Please try again in a few minutes.",
         "viewInPortal": "View invoice in the client portal",
-        "contactProvider": "Please contact your billing provider for a new link."
+        "contactProvider": "Please contact your billing provider for a new link.",
+        "paymentPending": "A bank payment is already processing for this invoice."
       },
       "fields": {
         "cardNumber": "Card number",
@@ -744,6 +757,11 @@
           "finalizationSummary": "On finalization ({{days}}d notice)"
         },
         "loadError": "Unable to load AlgaPay payment settings."
+      },
+      "bankSetup": {
+        "pending": "Check your email from Stripe to finish verifying your bank account.",
+        "verified": "Bank account verified and saved.",
+        "unavailable": "Your bank account is unavailable for auto-pay. Verify or add a bank account again."
       }
     }
   },

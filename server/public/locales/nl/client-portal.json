@@ -436,6 +436,13 @@
       }
     },
     "billing": {
+      "bankAccount": "Amerikaanse bankrekening",
+      "bankVerification": {
+        "pending": "Verificatie in behandeling",
+        "expired": "Verificatie verlopen",
+        "update": "Machtiging bijwerken of vernieuwen",
+        "usdOnly": "Automatische betaling vereist facturering in USD"
+      },
       "loadError": "Factureringsgegevens konden niet worden geladen",
       "addPaymentError": "Betalingsmethode kon niet worden toegevoegd",
       "removePaymentError": "Betalingsmethode kon niet worden verwijderd",
@@ -453,6 +460,7 @@
         "paysFor": "Betaalt voor {{profile}}"
       },
       "actions": {
+        "addBankAccount": "Amerikaanse bankrekening toevoegen",
         "setDefault": "Als standaard instellen",
         "remove": "Verwijderen",
         "addPaymentMethod": "Betaalmethode toevoegen",
@@ -486,6 +494,9 @@
         "error": "We konden de kaart niet opslaan. Probeer het opnieuw."
       },
       "autopay": {
+        "bankConsent": "Ik machtig terugkerende bankincasso's voor definitieve facturen.",
+        "changeBankAccount": "Deze bankrekening gebruiken voor automatische betaling",
+        "noPaymentMethods": "Voeg een geschikte betaalmethode toe om automatische betaling in te schakelen.",
         "title": "Betaalmethoden en automatische betaling",
         "loading": "Betaalmethoden laden…",
         "profileUnavailable": "Betaalmethoden en instellingen voor automatische betaling zijn niet beschikbaar voor dit factuurprofiel.",
@@ -511,7 +522,8 @@
         "notPayable": "Deze factuur kan niet meer met deze link worden betaald. Mogelijk is ze al betaald of staat online betalen niet meer open.",
         "unavailable": "We konden de betaalpagina nu niet openen. Probeer het over enkele minuten opnieuw.",
         "viewInPortal": "Factuur bekijken in het klantenportaal",
-        "contactProvider": "Neem contact op met uw facturatiepartij voor een nieuwe link."
+        "contactProvider": "Neem contact op met uw facturatiepartij voor een nieuwe link.",
+        "paymentPending": "Er wordt al een bankbetaling voor deze factuur verwerkt."
       },
       "algapay": {
         "cardTitle": "Opgeslagen methoden en automatische betaling · {{profile}}",
@@ -570,6 +582,11 @@
           "finalizationSummary": "Bij definitief maken ({{days}} d vooraankondiging)"
         },
         "loadError": "Kan de AlgaPay-betalingsinstellingen niet laden."
+      },
+      "bankSetup": {
+        "pending": "Controleer de e-mail van Stripe om de verificatie van uw bankrekening te voltooien.",
+        "verified": "Bankrekening geverifieerd en opgeslagen.",
+        "unavailable": "Uw bankrekening is niet beschikbaar voor automatische betaling. Verifieer deze of voeg opnieuw een bankrekening toe."
       }
     }
   },
@@ -1474,6 +1491,7 @@
     "paymentMethods": "Betaalmethoden en automatische betaling"
   },
   "invoice": {
+    "bankPaymentPending": "Bankbetaling wordt verwerkt",
     "autopayWillCharge": "Wordt op {{date}} afgeschreven van {{brand}} •••• {{last4}}",
     "algapayApproved": "Automatische betaling voor deze factuur goedgekeurd.",
     "algapayApproveFailed": "Kan automatische betaling niet goedkeuren. Probeer het opnieuw.",

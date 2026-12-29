@@ -447,8 +447,7 @@
         "po_number": "Aankoopbestelnommer",
         "currency": "Geldeenheid",
         "cadence": "Faktureringskedule",
-        "profile_billing_cycle": "Profiel se faktureringsiklus",
-        "profile_billing_cycle_unapplied": "Profiel se faktureringsiklus (nog nie toegepas nie)"
+        "profile_billing_cycle": "Profiel se faktureringsiklus"
       },
       "warnings": {
         "inactiveProfile": "{{name}} is onaktief. Koste word steeds aan dié profiel toegereken, maar word volgens die verstekprofiel en sy betalingsvoorwaardes gefaktureer.",
@@ -677,7 +676,7 @@
       "failedToResetRate": "Die reëltarief kon nie teruggestel word nie.",
       "protectedStartDate": "Die begindatum moet op of voor {{boundary}} wees om die beskermde diensgeskiedenis in te sluit.",
       "protectedEndDate": "Die einddatum moet op of ná {{boundary}} wees om die beskermde diensgeskiedenis in te sluit.",
-      "protectedCadenceOwner": "Hierdie kontrakreël is reeds gefaktureer of opgeëis. Die faktureringskedule kan dus nie verander nie. U kan steeds die kliënt se faktureringstydperk as die reël se faktureringsfrekwensie bevestig.",
+      "protectedCadenceOwner": "Hierdie kontrakreël is reeds gefaktureer of opgeëis. Die faktureringskedule kan dus nie verander nie. U kan steeds die reël se faktureringsiklus as die faktureringsfrekwensie bevestig.",
       "cannotEditWithInvoices": "Die kontrakreël kan nie gewysig word nie. Daar is reeds fakture vir hierdie kontrak. Sodra fakture gegenereer is, kan kontrakreëls nie meer gewysig word nie.",
       "reloadLatest": "Herlaai jongste weergawe"
     },
@@ -2317,7 +2316,7 @@
       "internalNotes": "Hierdie notas bly by die sjabloon om spanlede konteks te gee wanneer hulle dit gebruik.",
       "billingFrequency": "Stel die verstekskedule in wat geld wanneer die sjabloon toegepas word. U kan dit steeds per kliënt aanpas.",
       "currency": "Tariewe wat u in hierdie opstelassistent invoer, is in hierdie geldeenheid. U kan later pryse in ander geldeenhede by die sjabloon voeg. Bedrae word nooit omgereken nie.",
-      "billingFrequencyFollowsClient": "Reëls wat volgens die kliënt se faktureringskedule gefaktureer word, volg die kliënt se faktureringsiklus. Die tarief word een keer per faktureringstydperk van die kliënt gehef.",
+      "billingFrequencyFollowsClient": "Reëls wat volgens die kliënt se faktureringskedule gefaktureer word, volg die kliënt se faktureringsiklus, of dié van hul faktureringsprofiel as dit een stel. Die tarief word een keer per faktureringstydperk gehef.",
       "billingFrequencyContractCadence": "Geld wanneer reëls volgens die kontrak se eie skedule gefaktureer word."
     }
   },
@@ -2562,7 +2561,7 @@
       "client": {
         "label": "Kliënt se faktureringskedule",
         "summary": "Dienstydperke en faktureringsvensters volg die kliënt se faktureringskalender.",
-        "summaryWithCycle": "Dienstydperke en faktureringsvensters volg die kliënt se faktureringskedule ({{cycle}}). Die tarief word een keer per tydperk ({{cycle}}) gehef."
+        "summaryWithCycle": "Dienstydperke en faktureringsvensters volg die reël se faktureringsiklus ({{cycle}}). Die tarief word een keer per tydperk ({{cycle}}) gehef."
       }
     },
     "billingTiming": {
@@ -2732,8 +2731,8 @@
     "runBar": {
       "blocked": "Simulasie kan nie uitgevoer word nie",
       "compareToggle": "Wys verskille met die huidige kontrak",
-      "horizonOption": "Kliënt se faktureringstydperke: {{count}}",
-      "lastRun": "Simulasie is op datum · Kliënt se faktureringstydperke: {{count}}",
+      "horizonOption": "Faktureringstydperke: {{count}}",
+      "lastRun": "Simulasie is op datum · Faktureringstydperke: {{count}}",
       "neverRun": "Nog nie gesimuleer nie",
       "simulate": "Simuleer",
       "simulating": "Simuleer tans…",
@@ -3044,9 +3043,9 @@
       "advance": "By vooruitfakturering volgens die kontrakskedule is die eerste faktuur vanaf {{date}}, die kontrak se begindatum, beskikbaar."
     },
     "client": {
-      "arrears": "By fakturering agterna volgens die kliënt se faktureringskedule word die eerste faktuur op {{date}} beskikbaar wanneer die kliënt se faktureringstydperk waarin die begindatum val, eindig.",
-      "arrearsPartial": "By fakturering agterna volgens die kliënt se faktureringskedule word die eerste faktuur op {{date}} beskikbaar wanneer die kliënt se faktureringstydperk waarin die begindatum val ({{cycleStart}} – {{cycleEnd}}), eindig. Omdat die kontrak eers in die loop van die tydperk begin, dek die eerste faktuur slegs {{periodStart}} – {{periodEnd}}.",
-      "advance": "By vooruitfakturering volgens die kliënt se faktureringskedule is die eerste faktuur vanaf {{date}} beskikbaar. Dit is die begin van die kliënt se faktureringstydperk waarin die kontrak se begindatum val."
+      "arrears": "By fakturering agterna volgens die kliënt se faktureringskedule word die eerste faktuur op {{date}} beskikbaar wanneer die faktureringstydperk waarin die begindatum val, eindig.",
+      "arrearsPartial": "By fakturering agterna volgens die kliënt se faktureringskedule word die eerste faktuur op {{date}} beskikbaar wanneer die faktureringstydperk waarin die begindatum val ({{cycleStart}} – {{cycleEnd}}), eindig. Omdat die kontrak eers in die loop van die tydperk begin, dek die eerste faktuur slegs {{periodStart}} – {{periodEnd}}.",
+      "advance": "By vooruitfakturering volgens die kliënt se faktureringskedule is die eerste faktuur vanaf {{date}} beskikbaar. Dit is die begin van die faktureringstydperk waarin die kontrak se begindatum val."
     }
   },
   "wizardCreated": {
@@ -3290,21 +3289,21 @@
     "unknownCycle": "die kliënt se faktureringskedule",
     "cycleUnavailable": "Die kliënt se faktureringskedule kon nie gelees word nie. Reëls wat dit volg, kan dus nie hier gestoor word nie. Vra ’n administrateur vir leestoegang tot hierdie kliënt se rekeningadministrasie en probeer dan weer.",
     "clientUnassigned": "Hierdie reël volg die kliënt se faktureringskedule, maar die kontrak is nog nie aan ’n kliënt toegewys nie. Daar is dus geen skedule om volgens te faktureer nie. Wys ’n kliënt toe of kies “Volgens die kontrak se begindatum” onder “Grondslag vir die faktureringskedule” om ’n faktureringsfrekwensie vir hierdie reël te kies.",
-    "perClientPeriodWithCycle": "per faktureringstydperk van die kliënt ({{cycle}})",
-    "perClientPeriod": "per faktureringstydperk van die kliënt",
-    "billedPerClientPeriod": "Die reël word een keer per faktureringstydperk van die kliënt ({{cycle}}) gefaktureer.",
-    "confirmOnlyOption": "Bevestig die tarief per faktureringstydperk van die kliënt om hierdie merk te verwyder.",
+    "perClientPeriodWithCycle": "per faktureringstydperk ({{cycle}})",
+    "perClientPeriod": "per faktureringstydperk",
+    "billedPerClientPeriod": "Die reël word een keer per faktureringstydperk ({{cycle}}) gefaktureer.",
+    "confirmOnlyOption": "Bevestig die tarief per faktureringstydperk om hierdie merk te verwyder.",
     "contractCadenceLockedByHistory": "Hierdie reël is reeds gefaktureer en kan dus nie na die kontrak se eie skedule oorgeskuif word nie. Dit sou die fakturering van toekomstige tydperke verander.",
-    "confirmPerClientPeriod": "Bevestig dat die tarief per faktureringstydperk van die kliënt ({{cycle}}) geld",
+    "confirmPerClientPeriod": "Bevestig dat die tarief per faktureringstydperk ({{cycle}}) geld",
     "intent": {
-      "choiceRequired": "Hierdie reël volg die kliënt se faktureringskedule ({{cycle}}). Die tarief word dus een keer per tydperk ({{cycle}}) gehef en die frekwensie “{{frequency}}” sou geïgnoreer word. Stel die reël se prys per tydperk ({{cycle}}) in of skakel oor na die kontrak se eie skedule om {{frequency}} te faktureer.",
-      "unsupported": "Die frekwensie “{{frequency}}” kan nie hier gebruik word nie. Die kliënt se faktureringskedule is {{cycle}} en die kontrak se eie skedule ondersteun slegs {{supported}}. Stel die reël se prys per tydperk ({{cycle}}) in of verander die kliënt se faktureringskedule."
+      "choiceRequired": "Hierdie reël se faktureringsiklus is {{cycle}}. Die tarief word dus een keer per tydperk ({{cycle}}) gehef en die frekwensie “{{frequency}}” sou geïgnoreer word. Stel die reël se prys per tydperk ({{cycle}}) in of skakel oor na die kontrak se eie skedule om {{frequency}} te faktureer.",
+      "unsupported": "Die frekwensie “{{frequency}}” kan nie hier gebruik word nie. Hierdie reël se faktureringsiklus is {{cycle}} en die kontrak se eie skedule ondersteun slegs {{supported}}. Stel die reël se prys per tydperk ({{cycle}}) in of verander daardie faktureringsiklus."
     },
     "contractCadenceFrequencyHint": "Die reël word teen hierdie frekwensie volgens die kontrak se eie skedule gefaktureer.",
-    "draftFrequencyPrompt": "Volgens die gestoorde konsep word die reëls {{frequency}} gefaktureer, maar {{client}} se faktureringsiklus is {{cycle}}. Kies hoe gereeld hierdie reëls gefaktureer moet word voordat u klaarmaak.",
+    "draftFrequencyPrompt": "Volgens die gestoorde konsep word die reëls {{frequency}} gefaktureer, maar vir {{client}} word hierdie reëls nou {{cycle}} gefaktureer. Kies hoe gereeld hierdie reëls gefaktureer moet word voordat u klaarmaak.",
     "draftFollowClientSchedule": "Faktureer {{cycle}} volgens die kliënt se faktureringskedule",
     "draftKeepOwnFrequency": "Hou die faktureringsfrekwensie “{{frequency}}” op die kontrak se eie skedule",
-    "draftFrequencyUnanswered": "Kies hoe gereeld die reëls met die frekwensie “{{frequency}}” gefaktureer moet word. Die kliënt se faktureringsiklus is {{cycle}}.",
+    "draftFrequencyUnanswered": "Kies hoe gereeld die reëls met die frekwensie “{{frequency}}” gefaktureer moet word. Die faktureringsiklus is {{cycle}}.",
     "draftClientFallback": "hierdie kliënt",
     "followsClientScheduleUnknownCycle": "Reëls volg die kliënt se faktureringskedule.",
     "selectFrequencyPlaceholder": "Kies faktureringsfrekwensie",
@@ -3313,7 +3312,9 @@
     "contractCadenceNotSchedulable": "Die kontrak se eie skedule ondersteun nie die frekwensie “{{frequency}}” nie. Slegs {{supported}} word ondersteun. Kies ’n ondersteunde frekwensie vir hierdie reël.",
     "contractCadenceLinesBill": "Reëls word {{frequency}} volgens die kontrak se eie skedule gefaktureer.",
     "contractCadenceLinesMixed": "Reëls word volgens hul eie skedules gefaktureer, soos op elke reël ingestel.",
-    "pointerContractLineFrequency": "Om dit te verander, maak die oortjie “Kontrakreëls” oop en stel die frekwensie op die reël in."
+    "pointerContractLineFrequency": "Om dit te verander, maak die oortjie “Kontrakreëls” oop en stel die frekwensie op die reël in.",
+    "followsBillingProfile": "Reëls volg die faktureringsiklus van hul faktureringsprofiel ({{cycle}}).",
+    "followsSeveralBillingProfiles": "Reëls volg die faktureringsiklusse van hul faktureringsprofiele, wat by elke reël gewys word."
   },
   "divergentPresetFrequency": {
     "contractCadenceWithRate": "Faktureer die bondel {{frequency}} teen {{rate}} volgens die kontrak se eie skedule",

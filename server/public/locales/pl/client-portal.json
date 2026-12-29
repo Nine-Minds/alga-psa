@@ -3,7 +3,8 @@
     "paymentMethods": "Metody płatności i płatność automatyczna"
   },
   "invoice": {
-    "autopayWillCharge": "Zostanie obciążona {{date}} karta {{brand}} •••• {{last4}}",
+    "bankPaymentPending": "Płatność bankowa jest przetwarzana",
+    "autopayWillCharge": "Obciążenie {{date}}: {{brand}} •••• {{last4}}",
     "algapayApproved": "Zatwierdzono płatność automatyczną dla tej faktury.",
     "algapayApproveFailed": "Nie udało się zatwierdzić płatności automatycznej. Spróbuj ponownie.",
     "algapayCapApprovalNeeded": "Przekracza limit płatności automatycznej ({{cap}}) — wymagane zatwierdzenie płatnika",
@@ -614,6 +615,13 @@
       }
     },
     "billing": {
+      "bankAccount": "Konto bankowe w USA",
+      "bankVerification": {
+        "pending": "Weryfikacja w toku",
+        "expired": "Weryfikacja wygasła",
+        "update": "Zaktualizuj lub odnów autoryzację",
+        "usdOnly": "Płatność automatyczna wymaga rozliczeń w USD"
+      },
       "loadError": "Nie udało się wczytać danych rozliczeniowych",
       "addPaymentError": "Nie udało się dodać metody płatności",
       "removePaymentError": "Nie udało się usunąć metody płatności",
@@ -632,6 +640,7 @@
         "paysFor": "Płaci za {{profile}}"
       },
       "actions": {
+        "addBankAccount": "Dodaj konto bankowe w USA",
         "setDefault": "Ustaw jako domyślną",
         "remove": "Usuń",
         "addPaymentMethod": "Dodaj metodę płatności",
@@ -643,6 +652,9 @@
         "error": "Nie udało się zapisać karty. Spróbuj ponownie."
       },
       "autopay": {
+        "bankConsent": "Upoważniam do cyklicznego obciążania konta bankowego za zatwierdzone faktury.",
+        "changeBankAccount": "Użyj tego konta bankowego do płatności automatycznej",
+        "noPaymentMethods": "Dodaj kwalifikującą się metodę płatności, aby włączyć płatność automatyczną.",
         "title": "Metody płatności i płatność automatyczna",
         "loading": "Ładowanie metod płatności…",
         "profileUnavailable": "Metody płatności i ustawienia płatności automatycznej są niedostępne dla tego profilu rozliczeniowego.",
@@ -668,7 +680,8 @@
         "notPayable": "Tej faktury nie można już opłacić za pomocą tego linku. Być może została już opłacona lub nie jest już dostępna do płatności online.",
         "unavailable": "Nie udało się teraz otworzyć strony płatności. Spróbuj ponownie za kilka minut.",
         "viewInPortal": "Zobacz fakturę w portalu klienta",
-        "contactProvider": "Skontaktuj się ze swoim dostawcą rozliczeń, aby otrzymać nowy link."
+        "contactProvider": "Skontaktuj się ze swoim dostawcą rozliczeń, aby otrzymać nowy link.",
+        "paymentPending": "Płatność bankowa za tę fakturę jest już przetwarzana."
       },
       "fields": {
         "cardNumber": "Numer karty",
@@ -748,6 +761,11 @@
           "finalizationSummary": "Po zatwierdzeniu (powiadomienie {{days}} dni wcześniej)"
         },
         "loadError": "Nie udało się załadować ustawień płatności AlgaPay."
+      },
+      "bankSetup": {
+        "pending": "Sprawdź wiadomość e-mail od Stripe, aby dokończyć weryfikację konta bankowego.",
+        "verified": "Konto bankowe zostało zweryfikowane i zapisane.",
+        "unavailable": "Konto bankowe jest niedostępne dla płatności automatycznych. Zweryfikuj je lub dodaj konto bankowe ponownie."
       }
     }
   },

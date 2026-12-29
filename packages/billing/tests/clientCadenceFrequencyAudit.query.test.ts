@@ -31,7 +31,7 @@ const ROWS = [
     contract_name: 'Acme MSP',
     client_id: 'client-1',
     client_name: 'Acme',
-    client_billing_cycle: 'monthly',
+    billing_cycle: 'monthly',
   },
 ];
 
@@ -43,7 +43,7 @@ vi.mock('@alga-psa/db', () => {
     };
     calls.push(call);
     const builder: any = {};
-    for (const method of ['where', 'whereRaw', 'whereNotNull', 'andWhere', 'whereIn']) {
+    for (const method of ['where', 'whereRaw', 'whereNotNull', 'andWhere', 'whereIn', 'whereNotIn']) {
       builder[method] = (column: string | ((sub: unknown) => void), value: unknown) => {
         // A grouped predicate: knex passes a sub-builder, so run the callback
         // and record the OR group it builds.
@@ -94,6 +94,11 @@ vi.mock('@alga-psa/db', () => {
   };
 });
 
+const profileCycles = vi.hoisted(() => ({ byLine: new Map<string, string>() }));
+vi.mock('../../../shared/billingClients/billingProfileCadence', () => ({
+  loadLineCycleOverrides: async () => profileCycles.byLine,
+}));
+
 import {
   countClientCadenceFrequencyMismatches,
   listClientCadenceFrequencyMismatches,
@@ -130,6 +135,22 @@ describe('client-cadence frequency mismatch audit queries', () => {
     expect(calls[0].limited).toBeNull();
   });
 
+  it('compares a line with the cycle of its billing profile, in the count and in the list', async () => {
+    calls.length = 0;
+    profileCycles.byLine.set('line-1', 'annually');
+    try {
+      await countClientCadenceFrequencyMismatches({} as never, { tenant: 'tenant-1' });
+      const [predicate, bindings] = calls[0].wheres.find(([sql]) => sql.includes('<>'))!;
+      expect(predicate).toContain('when cl.contract_line_id in (?) then ? else');
+      expect(bindings).toEqual(['line-1', 'annually']);
+
+      const [row] = await listClientCadenceFrequencyMismatches({} as never, { tenant: 'tenant-1', limit: 5 });
+      expect(row).toMatchObject({ contract_line_id: 'line-1', billing_frequency: 'quarterly', billing_cycle: 'annually' });
+    } finally {
+      profileCycles.byLine.clear();
+    }
+  });
+
   // The count reads the SQL predicate alone — there is no row for a JS filter
   // to drop — so the SQL fold has to be the one `canonicalCadenceName` applies.
   // A spelling folded in JS but not here is counted as a mismatch the list then
@@ -152,7 +173,7 @@ describe('client-cadence frequency mismatch audit queries', () => {
       ...ROWS[0],
       contract_line_id: 'line-2',
       billing_frequency: 'annual',
-      client_billing_cycle: 'annually',
+      billing_cycle: 'annually',
     });
     try {
       const rows = await listClientCadenceFrequencyMismatches({} as never, { tenant: 'tenant-1', limit: 5 });

@@ -130,11 +130,13 @@ const ContractLineCard: React.FC<{
   const headerAmountCents = hasProductMembers
     ? (line.recurring_amount ?? null)
     : (line.recurring_amount ?? line.base_rate);
-  // A client-cadence line bills once per CLIENT billing period; the engine never
-  // reads its stored frequency, so the row states the cycle it is billed on.
+  // A client-cadence line bills once per CLIENT billing period, or per period of
+  // its billing profile's own cycle; the engine never reads its stored
+  // frequency, so the row states the cycle it is billed on.
+  const clientCadenceCycle = line.profile_billing_cycle ?? clientBillingCycle;
   const billedFrequency =
-    (line.cadence_owner ?? 'client') === 'client' && clientBillingCycle
-      ? clientBillingCycle
+    (line.cadence_owner ?? 'client') === 'client' && clientCadenceCycle
+      ? clientCadenceCycle
       : line.billing_frequency;
   return (
     <div className="border border-[rgb(var(--color-border-200))] rounded-lg overflow-hidden">

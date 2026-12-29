@@ -48,6 +48,7 @@ import {
   getLateApprovedHourlyTime,
   type BillingPeriodDateRange,
 } from '@alga-psa/billing/actions/billingAndTax';
+import { normalizeInvoiceScopeValue, recurringInvoiceScopeKey } from '../../lib/billing/recurringInvoiceScopeKey';
 import { InactiveLineWorkNotices } from './InactiveLineWorkNotices';
 import { LateHourlyTimeNotices } from './LateHourlyTimeNotices';
 import { Dialog, DialogContent, DialogDescription } from '@alga-psa/ui/components/Dialog';
@@ -457,11 +458,6 @@ const getRecurringAssignmentContext = (member: IRecurringDueWorkInvoiceCandidate
     : null;
 };
 
-const normalizeScopeValue = (value: string | null | undefined): string => {
-  const normalized = value?.trim();
-  return normalized && normalized.length > 0 ? normalized : '__none__';
-};
-
 const AUTOMATIC_INVOICE_INCOMPATIBILITY_LABELS: Record<AutomaticInvoiceIncompatibilityReasonKey, string> = {
   invoiceWindowDiffers: 'Invoice window differs',
   clientDiffers: 'Client differs',
@@ -482,14 +478,14 @@ const resolveIncompatibilityReasons = (candidate: ReadyPeriod): AutomaticInvoice
   const reasons: AutomaticInvoiceIncompatibilityReasonKey[] = [];
   const uniqueWindows = new Set(
     members.map((member) =>
-      `${normalizeScopeValue(member.invoiceWindowStart)}:${normalizeScopeValue(member.invoiceWindowEnd)}`,
+      `${normalizeInvoiceScopeValue(member.invoiceWindowStart)}:${normalizeInvoiceScopeValue(member.invoiceWindowEnd)}`,
     ),
   );
-  const uniqueClients = new Set(members.map((member) => normalizeScopeValue(member.clientId)));
-  const uniqueCurrencies = new Set(members.map((member) => normalizeScopeValue(member.currencyCode)));
-  const uniquePoScopes = new Set(members.map((member) => normalizeScopeValue(member.purchaseOrderScopeKey)));
-  const uniqueTaxSources = new Set(members.map((member) => normalizeScopeValue(member.taxSource)));
-  const uniqueExportShapes = new Set(members.map((member) => normalizeScopeValue(member.exportShapeKey)));
+  const uniqueClients = new Set(members.map((member) => normalizeInvoiceScopeValue(member.clientId)));
+  const uniqueCurrencies = new Set(members.map((member) => normalizeInvoiceScopeValue(member.currencyCode)));
+  const uniquePoScopes = new Set(members.map((member) => normalizeInvoiceScopeValue(member.purchaseOrderScopeKey)));
+  const uniqueTaxSources = new Set(members.map((member) => normalizeInvoiceScopeValue(member.taxSource)));
+  const uniqueExportShapes = new Set(members.map((member) => normalizeInvoiceScopeValue(member.exportShapeKey)));
   // Lines that land on different invoice profiles (a bills-separately profile
   // vs. the default one) are different invoices with different payment terms.
   const uniqueInvoiceProfiles = new Set(
@@ -1424,19 +1420,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
   const countSeparateInvoices = (members: RecurringInvoiceParentGroup['childExecutionRows']): number => {
     const eligible = members.filter((member) => member.canGenerate);
     const source = eligible.length > 0 ? eligible : members;
-    const buckets = new Set(
-      source.map((member) => [
-        normalizeScopeValue(member.invoiceWindowStart),
-        normalizeScopeValue(member.invoiceWindowEnd),
-        normalizeScopeValue(member.clientId),
-        normalizeScopeValue(member.currencyCode),
-        normalizeScopeValue(member.purchaseOrderScopeKey),
-        normalizeScopeValue(member.taxSource),
-        normalizeScopeValue(member.exportShapeKey),
-        normalizeScopeValue(member.invoiceBillingProfileId),
-      ].join('|')),
-    );
-    return Math.max(buckets.size, 1);
+    return Math.max(new Set(source.map(recurringInvoiceScopeKey)).size, 1);
   };
 
   const renderStatusPill = (summary: RecurringInvoiceParentGroup['parentSummary'], separateCount?: number) => {

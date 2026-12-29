@@ -899,6 +899,12 @@
     "reviewing": "Kontrollerar påverkan…",
     "confirmSave": "Bekräfta och spara",
     "reviewChanges": "Granska ändringar",
+    "profileCycles": {
+      "default": "Standardfaktureringsprofilen faktureras enligt sin egen cykel ({{cycle}}). Det här schemat gäller faktureringsprofiler utan egen cykel.",
+      "separate": "Debiteringar på fakturan för faktureringsprofilen ”{{name}}” följer den profilens cykel ({{cycle}}).",
+      "others": "Övriga återkommande debiteringar faktureras enligt det här schemat.",
+      "contractAnniversary": "Debiteringar enligt avtalets årsdag faktureras på sina egna datum."
+    },
     "impact": {
       "title": "Granska innan du tillämpar",
       "periods": "Kommande debiteringsperioder som återskapas enligt det nya schemat: {{count}} (antal berörda avtalsrader: {{lines}}).",
@@ -1561,6 +1567,7 @@
       "msp": "MSP"
     },
     "attemptStatus": {
+      "returned": "Bankdebitering returnerad",
       "scheduled": "Schemalagt",
       "processing": "Behandlas",
       "succeeded": "Lyckades",
@@ -1570,7 +1577,10 @@
     },
     "cardStatus": {
       "active": "Aktivt"
-    }
+    },
+    "noticeReview": "Kontrollera e-postleveransen i leverantörens logg innan du skickar igen",
+    "bankAccount": "Amerikanskt bankkonto",
+    "changeBankAccount": "Använd det här bankkontot för automatiska betalningar"
   },
   "actions": {
     "cancel": "Avbryt",
@@ -2159,11 +2169,18 @@
     },
     "cardExpiry": ", giltigt t.o.m. {{month}}/{{year}}",
     "legacyPaymentTerms": "”{{value}}” är inte ett känt betalningsvillkor och har aldrig tillämpats. Det rensas när du sparar.",
+    "billingCycleHint": "Avtalsrader som faktureras på den här profilen debiterar sitt pris en gång per cykel. Gäller när profilen faktureras separat eller är standardprofilen.",
+    "legacyBillingCycle": "”{{value}}” är inte en känd faktureringscykel och har aldrig tillämpats. Den rensas när du sparar.",
     "cardOnFile": "{{type}} som slutar på {{last4}}{{expiry}}",
     "tenantDefaultValue": "Hyresgästens standard: {{value}}",
     "usingClientCopyList": "Kundens lista används. Lägg till någon här om profilen ska ha en egen lista.",
     "noInvoiceCopies": "Skicka inga kopior för den här profilen",
-    "noInvoiceCopiesHint": "Fakturor på den här profilen går bara till huvudmottagaren. När du sparar töms profilens lista."
+    "noInvoiceCopiesHint": "Fakturor på den här profilen går bara till huvudmottagaren. När du sparar töms profilens lista.",
+    "cadenceImpact": {
+      "lines": "Faktureringscykeln ändras för {{count}} avtalsrad(er): tidigare {{previousCycle}}, nu {{cycle}}.",
+      "perPeriodRates": "{{count}} av dem debiterar ett pris per period. Priset räknas inte om: varje rad debiterar nu hela beloppet varje {{cycle}} period.",
+      "shortFirstPeriod": "{{count}} avtalsrad(er) får en kortare första period till fullt pris. Den första är {{start}} – {{end}}."
+    }
   },
   "invoiceCopyRecipients": {
     "label": "Skicka även fakturor till",
@@ -2371,7 +2388,12 @@
       "selectionNotThisClient": "En av de valda faktureringsprofilerna tillhör inte kunden.",
       "ignoredPaymentTerm": "Det okända betalningsvillkoret ”{{value}}” ignorerades.",
       "invalidPaymentTerms": "Välj ett av de listade betalningsvillkoren.",
-      "invalidPaymentMethod": "Välj en av de listade betalningsmetoderna."
+      "invalidPaymentMethod": "Välj en av de listade betalningsmetoderna.",
+      "invalidBillToLocation": "Faktureringsplatsen tillhör inte kunden.",
+      "invalidBillingContact": "Faktureringskontakten tillhör inte kunden.",
+      "invalidInvoiceTemplate": "Fakturamallen finns inte.",
+      "defaultCannotBeUnset": "En kund måste alltid ha en standardfaktureringsprofil. Ange en annan profil som standard i stället.",
+      "invalidBillingCycle": "Välj en av de listade faktureringscyklerna."
     },
     "clientMerge": {
       "blocked": "Den här sammanslagningen kan inte genomföras.",
@@ -2451,7 +2473,7 @@
     "seesTicketsColumn": "Ser profilens ärenden",
     "noContacts": "Kunden har inga kontakter.",
     "noProfile": "Ingen profil",
-    "contractsDescription": "Om ett avtal flyttas med sina ursprungliga datum ändras ingen faktureringsperiod. En övergång avslutar avtalet hos den gamla kunden och startar en kopia hos målkunden från det datum du väljer.",
+    "contractsDescription": "En övergång avslutar avtalet hos den gamla kunden och startar en kopia hos målkunden från det datum du väljer. Faktureringsperioderna ändras inte, om inte en avtalsrad byter faktureringscykel, vilket visas här.",
     "noContracts": "Kunden har inga avtal.",
     "unnamedContract": "Avtal",
     "openEnded": "löpande",

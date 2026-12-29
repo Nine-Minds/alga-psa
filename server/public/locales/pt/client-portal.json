@@ -595,6 +595,13 @@
       }
     },
     "billing": {
+      "bankAccount": "Conta bancária dos EUA",
+      "bankVerification": {
+        "pending": "Verificação pendente",
+        "expired": "Verificação expirada",
+        "update": "Atualizar ou renovar a autorização",
+        "usdOnly": "O pagamento automático exige faturamento em USD"
+      },
       "loadError": "Falha ao carregar dados de faturamento",
       "addPaymentError": "Falha ao adicionar forma de pagamento",
       "removePaymentError": "Falha ao remover a forma de pagamento",
@@ -612,6 +619,7 @@
         "paysFor": "Paga por {{profile}}"
       },
       "actions": {
+        "addBankAccount": "Adicionar conta bancária dos EUA",
         "setDefault": "Definir padrão",
         "remove": "Remover",
         "addPaymentMethod": "Adicionar forma de pagamento",
@@ -645,6 +653,9 @@
         "error": "Não foi possível salvar o cartão. Tente novamente."
       },
       "autopay": {
+        "bankConsent": "Autorizo débitos bancários recorrentes para faturas finalizadas.",
+        "changeBankAccount": "Usar esta conta bancária para o pagamento automático",
+        "noPaymentMethods": "Adicione uma forma de pagamento qualificada para ativar o pagamento automático.",
         "title": "Métodos de pagamento e pagamento automático",
         "loading": "Carregando métodos de pagamento…",
         "profileUnavailable": "Os métodos de pagamento e as configurações de pagamento automático não estão disponíveis para este perfil de faturamento.",
@@ -670,7 +681,8 @@
         "notPayable": "Esta fatura já não pode ser paga com este link. Pode já estar paga ou já não aceitar pagamento online.",
         "unavailable": "Não foi possível abrir a página de pagamento neste momento. Tente novamente dentro de alguns minutos.",
         "viewInPortal": "Ver a fatura no portal do cliente",
-        "contactProvider": "Contacte o seu fornecedor de faturação para obter um novo link."
+        "contactProvider": "Contacte o seu fornecedor de faturação para obter um novo link.",
+        "paymentPending": "Já está a ser processado um pagamento bancário para esta fatura."
       },
       "algapay": {
         "cardTitle": "Métodos salvos e pagamento automático · {{profile}}",
@@ -729,6 +741,11 @@
           "finalizationSummary": "Na finalização (aviso de {{days}} d)"
         },
         "loadError": "Não foi possível carregar as configurações de pagamento do AlgaPay."
+      },
+      "bankSetup": {
+        "pending": "Consulte o e-mail da Stripe para concluir a verificação da sua conta bancária.",
+        "verified": "Conta bancária verificada e guardada.",
+        "unavailable": "A sua conta bancária não está disponível para pagamento automático. Verifique-a ou adicione novamente uma conta bancária."
       }
     }
   },
@@ -1474,6 +1491,7 @@
     "paymentMethods": "Métodos de pagamento e pagamento automático"
   },
   "invoice": {
+    "bankPaymentPending": "Pagamento bancário em processamento",
     "autopayWillCharge": "Será cobrado em {{date}} no {{brand}} •••• {{last4}}",
     "algapayApproved": "Pagamento automático aprovado para esta fatura.",
     "algapayApproveFailed": "Não foi possível aprovar o pagamento automático. Tente novamente.",
