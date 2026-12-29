@@ -756,7 +756,6 @@
       "selectContact": "Selecteer een contact",
       "noVendor": "Geen leverancier",
       "selectVendor": "Selecteer een leverancier",
-      "purchaseCost": "0,00",
       "clientDefaultProfile": "Standaard van de klant",
       "loadingOwnCompany": "Uw bedrijf laden…"
     },
@@ -1155,7 +1154,6 @@
       "modelName": "bijv. ThinkPad T14",
       "noVendor": "Geen leverancier",
       "selectVendor": "Selecteer leverancier",
-      "purchaseCost": "0,00",
       "orderNumber": "Voer ordernummer in"
     },
     "sections": {
@@ -1374,7 +1372,6 @@
       "description": "Optionele beschrijving...",
       "maintenanceType": "Selecteer onderhoudstype",
       "frequency": "Selecteer frequentie",
-      "interval": "1",
       "nextMaintenanceDate": "Datum selecteren"
     },
     "frequencyOptions": {

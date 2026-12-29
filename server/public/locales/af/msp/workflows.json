@@ -629,8 +629,7 @@
       "emptyValue": "—"
     },
     "filters": {
-      "minimumRetriesLabel": "Minimum aantal herpogings",
-      "minimumRetriesPlaceholder": "3"
+      "minimumRetriesLabel": "Minimum aantal herpogings"
     },
     "actions": {
       "refresh": "Verfris",
@@ -1447,7 +1446,6 @@
       "selectValue": "Kies ’n waarde",
       "booleanTrue": "waar",
       "booleanFalse": "onwaar",
-      "numberPlaceholder": "Getal",
       "textPlaceholder": "Waarde",
       "removeValue": "Verwyder waarde",
       "addValue": "Voeg waarde by",

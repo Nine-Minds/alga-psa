@@ -253,7 +253,6 @@
       }
     },
     "common": {
-      "moneyPlaceholder": "0,00",
       "quantity": "Menge"
     },
     "errors": {
@@ -289,7 +288,6 @@
       "hourlyRateSummary": "{{rate}}/Stunde",
       "minimumBillableTimeHelp": "z. B. 15 Minuten – jeder Zeitaufwand, der darunter liegt, wird aufgerundet",
       "minimumBillableTimeLabel": "Mindestabrechenbare Zeit (Minuten)",
-      "minutesPlaceholder": "15",
       "recommendBucketLabel": "Stundenkontingent empfehlen",
       "roundUpToNearestHelp": "z. B. 15 Minuten – Zeiteinträge werden auf das nächste Intervall aufgerundet",
       "roundUpToNearestLabel": "Auf den nächsten Wert aufrunden (Minuten)",
@@ -342,10 +340,6 @@
         "allowRollover": "Ermöglichen Sie den Rollover von ungenutztem {{units}}",
         "overageRatePerUnit": "Überschreitungsrate pro {{unit}}",
         "totalInBucket": "Insgesamt {{units}} im Stundenkontingent"
-      },
-      "placeholders": {
-        "overageRate": "Geben Sie den Überschreitungssatz ein",
-        "totalHours": "Geben Sie die Gesamtstundenzahl ein"
       },
       "tooltips": {
         "allowRollover": "Wenn diese Option aktiviert ist, können ungenutzte {{units}} aus einer Periode in der nächsten verwendet werden.",
@@ -445,7 +439,6 @@
         "unitOfMeasure": "Maßeinheit"
       },
       "placeholders": {
-        "minimumUsage": "0",
         "selectUnit": "Einheit auswählen"
       },
       "requiredFieldHint": "Zeigt ein erforderliches Feld an.",
@@ -589,7 +582,6 @@
         "heading": "Grundlagen der Voreinstellung von Vertragszeilen",
         "minimumBillableTimeHelp": "z. B. 15 Minuten – jeder Zeitaufwand, der darunter liegt, wird aufgerundet",
         "minimumBillableTimeLabel": "Mindestabrechenbare Zeit (Minuten)",
-        "minutesPlaceholder": "z.B. 15",
         "nameLabel": "Voreingestellter Name der Vertragszeile *",
         "namePlaceholder": "z.B. Zeit- und Materialunterstützung",
         "roundUpToNearestHelp": "z. B. 15 Minuten – Zeiteinträge werden auf das nächste Intervall aufgerundet",
@@ -725,7 +717,6 @@
       },
       "loadingServices": "Dienste werden geladen...",
       "serviceToAdd": {
-        "enterRatePlaceholder": "Geben Sie den Tarif ein",
         "metadata": "Diensttyp: {{type}} | Methode: {{method}}",
         "noCurrencyPrice": "Kein {{currency}}-Preis",
         "rateDetail": "Satz: {{symbol}}{{amount}}",

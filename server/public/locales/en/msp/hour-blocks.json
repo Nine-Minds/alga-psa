@@ -45,7 +45,6 @@
   "sell": {
     "expirationLabel": "Expiration (optional)",
     "hoursLabel": "Hours",
-    "hoursPlaceholder": "e.g. 10",
     "hoursRequired": "Enter the number of hours.",
     "invoiceError": "Could not create the block purchase invoice.",
     "noServices": "No services available",

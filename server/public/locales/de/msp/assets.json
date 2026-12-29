@@ -756,7 +756,6 @@
       "selectContact": "Kontakt auswählen",
       "noVendor": "Kein Lieferant",
       "selectVendor": "Lieferant auswählen",
-      "purchaseCost": "0,00",
       "clientDefaultProfile": "Kundenstandard",
       "loadingOwnCompany": "Ihr Unternehmen wird geladen…"
     },
@@ -1155,7 +1154,6 @@
       "modelName": "z. B. ThinkPad T14",
       "noVendor": "Kein Lieferant",
       "selectVendor": "Lieferant auswählen",
-      "purchaseCost": "0,00",
       "orderNumber": "Bestellnummer eingeben"
     },
     "sections": {
@@ -1374,7 +1372,6 @@
       "description": "Optionale Beschreibung...",
       "maintenanceType": "Wählen Sie den Wartungstyp aus",
       "frequency": "Frequenz auswählen",
-      "interval": "1",
       "nextMaintenanceDate": "Datum auswählen"
     },
     "frequencyOptions": {

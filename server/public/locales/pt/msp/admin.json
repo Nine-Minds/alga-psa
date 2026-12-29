@@ -127,8 +127,7 @@
         "placeholder": "smtp.exemplo.com"
       },
       "port": {
-        "label": "Porta",
-        "placeholder": "587"
+        "label": "Porta"
       },
       "username": {
         "label": "Nome de usuário",

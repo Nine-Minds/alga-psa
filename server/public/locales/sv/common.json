@@ -2006,8 +2006,7 @@
     "skip": "Hoppa över den här posten",
     "rename": "Importera med ett annat namn",
     "newNamePlaceholder": "Ange nytt namn",
-    "reorder": "Importera med ett annat ordningstal",
-    "newOrderPlaceholder": "Ange nytt ordningstal"
+    "reorder": "Importera med ett annat ordningstal"
   },
   "tags": {
     "editTitle": "Redigera tagg",

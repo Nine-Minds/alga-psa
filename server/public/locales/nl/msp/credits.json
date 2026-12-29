@@ -178,7 +178,6 @@
       "expirationDate": "Vervaldatum (optioneel)"
     },
     "placeholders": {
-      "amount": "Voer bedrag in",
       "description": "Reden voor het krediet",
       "expirationDate": "Selecteer vervaldatum"
     },

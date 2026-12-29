@@ -434,7 +434,6 @@
       },
       "weeklyCapacity": {
         "label": "Tygodniowa wydajność (godziny)",
-        "placeholder": "np. 40",
         "help": "Używane tylko wtedy, gdy powyżej nie ustawiono godzin pracy."
       },
       "lastLogin": "Ostatnie logowanie",
@@ -587,7 +586,6 @@
         },
         "initialValue": {
           "label": "Wartość początkowa",
-          "placeholder": "Wprowadź wartość",
           "help": "Ustaw numer początkowy dla sekwencji. Można go ustawić tylko raz."
         },
         "lastUsedNumber": {
@@ -1564,8 +1562,7 @@
           "placeholder": "np. 'Rozmowa wdrożeniowa z klientem', 'Prezentacja sprzedażowa', 'Przegląd projektu'"
         },
         "displayOrder": {
-          "label": "Kolejność wyświetlania:",
-          "placeholder": "np. 1, 2, 3..."
+          "label": "Kolejność wyświetlania:"
         },
         "icon": {
           "label": "Wybierz ikonę:"
@@ -5561,7 +5558,6 @@
         "level1": "Poziom 1 (%)",
         "level2": "Poziom 2 (%)",
         "level3": "Poziom 3 (%)",
-        "minutesPlaceholder": "Minuty",
         "minutesUnit": "minuty",
         "noTarget": "Brak celu",
         "notConfigured": "Nie skonfigurowano",

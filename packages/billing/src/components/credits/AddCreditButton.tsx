@@ -146,7 +146,6 @@ export default function AddCreditButton() {
                 value={amount}
                 onChange={setAmount}
                 currencyCode={currencyCode}
-                placeholder={t('addCredit.placeholders.amount', { defaultValue: 'Enter amount' })}
               />
             </div>
 

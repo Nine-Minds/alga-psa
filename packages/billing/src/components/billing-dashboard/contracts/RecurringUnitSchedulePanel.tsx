@@ -647,7 +647,7 @@ export const RecurringUnitSchedulePanel: React.FC<RecurringUnitSchedulePanelProp
             disabled={disabled || saving || pricePolicy !== 'override'}
             placeholder={pricePolicy === 'catalog'
               ? t('contractLines.recurringSchedule.inherited', { defaultValue: 'Inherited from catalog' })
-              : '0.00'}
+              : undefined}
             className="mt-1"
             currencyCode={currencyCode}
             min={0}

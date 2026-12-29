@@ -428,7 +428,6 @@
       },
       "weeklyCapacity": {
         "label": "Weekly capacity (hours)",
-        "placeholder": "e.g. 40",
         "help": "Fallback used only when no working hours are set above."
       },
       "lastLogin": "Last login",
@@ -581,7 +580,6 @@
         },
         "initialValue": {
           "label": "Initial value",
-          "placeholder": "Enter value",
           "help": "Set the starting number for the sequence. This can only be set once."
         },
         "lastUsedNumber": {
@@ -1558,8 +1556,7 @@
           "placeholder": "e.g., 'Client Onboarding Call', 'Sales Demo', 'Project Review'"
         },
         "displayOrder": {
-          "label": "Display order:",
-          "placeholder": "e.g., 1, 2, 3..."
+          "label": "Display order:"
         },
         "icon": {
           "label": "Choose an icon:"
@@ -5531,7 +5528,6 @@
         "level1": "Level 1 (%)",
         "level2": "Level 2 (%)",
         "level3": "Level 3 (%)",
-        "minutesPlaceholder": "Minutes",
         "minutesUnit": "minutes",
         "noTarget": "No target",
         "notConfigured": "Not configured",

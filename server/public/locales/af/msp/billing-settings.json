@@ -449,16 +449,13 @@
       },
       "fields": {
         "minAmount": {
-          "label": "Minimumbedrag *",
-          "placeholder": "bv. 0"
+          "label": "Minimumbedrag *"
         },
         "maxAmount": {
-          "label": "Maksimumbedrag (laat leeg vir geen beperking nie)",
-          "placeholder": "bv. 10 000 of laat leeg"
+          "label": "Maksimumbedrag (laat leeg vir geen beperking nie)"
         },
         "rate": {
-          "label": "Tarief (%) *",
-          "placeholder": "bv. 10"
+          "label": "Tarief (%) *"
         }
       },
       "actions": {
@@ -512,12 +509,10 @@
           "placeholder": "bv. federale belasting, deelstaatbelasting"
         },
         "rate": {
-          "label": "Tarief (%) *",
-          "placeholder": "bv. 10"
+          "label": "Tarief (%) *"
         },
         "sequence": {
-          "label": "Volgorde *",
-          "placeholder": "bv. 1"
+          "label": "Volgorde *"
         },
         "compound": {
           "label": "Kumulatiewe belasting",
@@ -685,7 +680,6 @@
       },
       "displayOrder": {
         "label": "Vertoonvolgorde",
-        "placeholder": "Voer vertoonvolgorde in",
         "help": "Bepaal die volgorde van dienskategorieë in aftrekkieslyste op die hele platform. Kategorieë met laer nommers verskyn eerste."
       }
     },
@@ -753,7 +747,6 @@
       },
       "displayOrder": {
         "label": "Vertoonvolgorde *",
-        "placeholder": "bv. 1, 2, 3...",
         "help": "Bepaal die volgorde van dienstipes in aftrekkieslyste op die hele platform. Dienstipes met laer nommers verskyn eerste.",
         "usedOrders": "Volgordenommers in gebruik: {{orders}}"
       }
@@ -836,8 +829,7 @@
         "primaryRateHelp": "Die tarief in die eerste geldeenheid is die primêre tarief.",
         "multiCurrencyHelp": "Voeg pryse in verskeie geldeenhede by. Die tarief in die eerste geldeenheid is die primêre tarief.",
         "placeholders": {
-          "currency": "Geldeenheid",
-          "rate": "0,00"
+          "currency": "Geldeenheid"
         },
         "rateType": {
           "monthly": "Maandeliks",
@@ -861,12 +853,10 @@
         "placeholder": "SKU"
       },
       "inventoryCount": {
-        "label": "Voorraadtelling",
-        "placeholder": "Voorraadtelling"
+        "label": "Voorraadtelling"
       },
       "seatLimit": {
-        "label": "Maksimum aantal gebruikers",
-        "placeholder": "Maksimum aantal gebruikers"
+        "label": "Maksimum aantal gebruikers"
       },
       "licenseTerm": {
         "label": "Lisensietydperk",
@@ -1053,8 +1043,7 @@
         "label": "Pryse *",
         "help": "Voeg pryse in verskeie geldeenhede by. Die tarief in die eerste geldeenheid is die primêre tarief.",
         "placeholders": {
-          "currency": "Geldeenheid",
-          "rate": "0,00"
+          "currency": "Geldeenheid"
         },
         "rateType": {
           "monthly": "Maandeliks",
@@ -1081,12 +1070,10 @@
         "placeholder": "SKU"
       },
       "inventoryCount": {
-        "label": "Voorraadtelling",
-        "placeholder": "Voorraadtelling"
+        "label": "Voorraadtelling"
       },
       "seatLimit": {
-        "label": "Maksimum aantal gebruikers",
-        "placeholder": "Maksimum aantal gebruikers"
+        "label": "Maksimum aantal gebruikers"
       },
       "licenseTerm": {
         "label": "Lisensietydperk",
@@ -1150,8 +1137,7 @@
         "label": "Vervaardiger"
       },
       "cost": {
-        "label": "Koste",
-        "placeholder": "0,00"
+        "label": "Koste"
       },
       "billingMethod": {
         "label": "Faktureringsmetode"
@@ -1163,8 +1149,7 @@
           "rate": "Tarief"
         },
         "placeholders": {
-          "currency": "Geldeenheid",
-          "rate": "0,00"
+          "currency": "Geldeenheid"
         }
       },
       "taxRate": {
@@ -1494,8 +1479,7 @@
       },
       "initialValue": {
         "label": "Beginwaarde",
-        "help": "Stel die beginnommer vir die reeks in. U kan dit net een keer doen.",
-        "placeholder": "Voer waarde in"
+        "help": "Stel die beginnommer vir die reeks in. U kan dit net een keer doen."
       },
       "lastUsedNumber": {
         "label": "Laaste nommer wat gebruik is",

@@ -428,7 +428,6 @@
       },
       "weeklyCapacity": {
         "label": "Wekelijkse capaciteit (uren)",
-        "placeholder": "bijv. 40",
         "help": "Alleen gebruikt als hierboven geen werktijden zijn ingesteld."
       },
       "lastLogin": "Laatste aanmelding",
@@ -581,7 +580,6 @@
         },
         "initialValue": {
           "label": "Beginwaarde",
-          "placeholder": "Waarde invoeren",
           "help": "Stel het startnummer voor de reeks in. Dit kan slechts eenmaal worden ingesteld."
         },
         "lastUsedNumber": {
@@ -1558,8 +1556,7 @@
           "placeholder": "bijv. 'Klant onboarding-gesprek', 'Verkoopdemo', 'Projectevaluatie'"
         },
         "displayOrder": {
-          "label": "Weergavevolgorde:",
-          "placeholder": "bijv. 1, 2, 3..."
+          "label": "Weergavevolgorde:"
         },
         "icon": {
           "label": "Kies een pictogram:"
@@ -5531,7 +5528,6 @@
         "level1": "Niveau 1 (%)",
         "level2": "Niveau 2 (%)",
         "level3": "Niveau 3 (%)",
-        "minutesPlaceholder": "Minuten",
         "minutesUnit": "minuten",
         "noTarget": "Geen doel",
         "notConfigured": "Niet geconfigureerd",
