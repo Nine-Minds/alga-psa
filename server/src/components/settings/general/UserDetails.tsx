@@ -614,6 +614,7 @@ const UserDetails: React.FC<UserDetailsProps> = ({ userId, onUpdate }) => {
           <NumericInput
             id="user-weekly-capacity"
             className="w-full"
+            maxDecimals={0}
             min={0}
             value={weeklyCapacity}
             onChange={setWeeklyCapacity}
