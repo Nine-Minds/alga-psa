@@ -28,6 +28,7 @@ import {
   migrationDisplayErrorMessage,
   type MigrationDisplayError,
   csvReadFinding,
+  hasSpreadsheetFormatFailure,
   migrationFailureMessage,
   migrationJobBadge,
   migrationStepForState,
@@ -381,19 +382,20 @@ const DiagnosticsList = ({ details }: { details: MigrationJobDetails }): React.J
 const PreparationFailurePanel = ({ details }: { details: MigrationJobDetails }): React.JSX.Element => {
   const { t } = useTranslation('msp/settings');
   const finding = csvReadFinding(details);
+  const showFailureDetails = details.sourceType !== 'generic' && !finding && !hasSpreadsheetFormatFailure(details.failureCode);
   const reason = migrationFailureMessage(details.failureCode, t, finding ?? undefined);
   return (
     <div className="space-y-4">
       <Alert variant="destructive">
         <AlertDescription>
           {/* A single spreadsheet is stored under a name the user never saw; the page's title already names it. */}
-          {finding && details.sourceType !== 'generic' ? `${finding.file}: ` : ''}
+          {finding?.file && details.sourceType !== 'generic' ? `${finding.file}: ` : ''}
           {reason ?? t('importExport.migration.failures.unknown', { defaultValue: 'This import could not be prepared.' })}
         </AlertDescription>
       </Alert>
-      {!finding && <DiagnosticsList details={details} />}
+      {showFailureDetails && <DiagnosticsList details={details} />}
       <ConversionNotes details={details} />
-      {!finding && details.error && (
+      {showFailureDetails && details.error && (
         <div className="rounded-md border border-border bg-muted/40 p-4">
           <h4 className="text-sm font-semibold text-foreground">{t('importExport.migration.detail.failureDetails', { defaultValue: 'Failure details' })}</h4>
           <p className="mt-1 whitespace-pre-wrap break-words text-sm text-muted-foreground">{details.error}</p>

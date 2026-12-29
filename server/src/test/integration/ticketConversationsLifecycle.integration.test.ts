@@ -48,7 +48,7 @@ const { deleteTenantData, removeTenantConversationFileObjects } = await import(
 /** One row of each conversation table, owned by the given conversation's tenant. */
 const CONVERSATION_TABLES = [
   'conversations', 'conversation_message_publications', 'conversation_message_events', 'conversation_participants',
-  'conversation_drafts', 'conversation_file_publications', 'conversation_files',
+  'conversation_drafts', 'conversation_notification_deliveries', 'conversation_file_publications', 'conversation_files',
 ] as const;
 
 const MIGRATIONS = [
@@ -60,6 +60,8 @@ const MIGRATIONS = [
   '20261227070000_create_conversation_message_events',
   '20261227070100_create_conversation_participants',
   '20261228031800_create_conversation_drafts',
+  '20261228040000_create_conversation_notification_deliveries',
+  '20261228040100_index_conversation_notification_work',
 ];
 /** The file tables come from a migration of their own, outside MIGRATIONS. */
 const MIGRATED_TABLES = CONVERSATION_TABLES.filter((table) => !table.startsWith('conversation_file'));
@@ -164,13 +166,16 @@ async function seedTicket(tenant: string, clientId: string) {
   const file = await seedFile(tenant, named.conversation_id, operationId);
   const owned = { tenant, conversation_id: named.conversation_id, owner_type: 'ticket', owner_id: ticketId, created_at: new Date() };
   await db('conversation_message_events').insert({ ...owned, position: 1, comment_id: root_comment_id, origin: 'internal_post' });
+  await db('conversation_notification_deliveries').insert({
+    tenant, comment_id: root_comment_id, user_id: named.created_by, delivery_kind: 'email', state: 'sent', updated_at: new Date(),
+  });
   await db('conversation_participants').insert({ ...owned, user_id: named.created_by, updated_at: new Date() });
   const now = new Date();
   await db('conversation_drafts').insert([named.conversation_id, null].map((conversationId) => ({
     tenant, draft_id: randomUUID(), owner_type: 'ticket', owner_id: ticketId, conversation_id: conversationId,
     author_id: named.created_by, revision: 1, content: 'Private draft', created_at: now, updated_at: now,
   })));
-  return { tenant, ticketId, conversationId: named.conversation_id, mainThread, namedThread, operationId, file };
+  return { tenant, ticketId, conversationId: named.conversation_id, mainThread, namedThread, operationId, commentId: root_comment_id, file };
 }
 
 const conversationIds = async (tenant: string) =>
@@ -257,6 +262,8 @@ describe('conversation tables across tenant and ticket lifecycle', () => {
       expect(await db(table).where({ tenant: mine.tenant }).pluck('conversation_id')).toEqual([survivor.conversationId]);
       expect(await db(table).where({ tenant: other.tenant }).pluck('conversation_id')).toEqual([neighbour.conversationId]);
     }
+    expect(await db('conversation_notification_deliveries').where({ tenant: mine.tenant }).pluck('comment_id')).toEqual([survivor.commentId]);
+    expect(await db('conversation_notification_deliveries').where({ tenant: other.tenant }).pluck('comment_id')).toEqual([neighbour.commentId]);
     expect(await db('conversation_drafts').where({ tenant: mine.tenant }).pluck('owner_id'))
       .toEqual([survivor.ticketId, survivor.ticketId]);
     expect(await db('conversation_drafts').where({ tenant: other.tenant }).pluck('owner_id'))
@@ -514,7 +521,7 @@ describe('conversation migrations', () => {
 
   it('re-run cleanly, refuse to discard rows, and reverse once the rows are gone', async () => {
     const migrations = load();
-    const [create, column, , , receipts, eventsTable, participantsTable, drafts] = migrations;
+    const [create, column, , , receipts, eventsTable, participantsTable, drafts, notificationDeliveries] = migrations;
     const up = async () => { for (const migration of migrations) await migration.up(db); };
     await up();
 
@@ -526,6 +533,7 @@ describe('conversation migrations', () => {
     await expect(receipts.down(db)).rejects.toThrow('Cannot discard retained conversation_message_publications rows');
     await expect(eventsTable.down(db)).rejects.toThrow('Cannot discard retained conversation_message_events rows');
     await expect(participantsTable.down(db)).rejects.toThrow('Cannot discard retained conversation_participants rows');
+    await expect(notificationDeliveries.down(db)).rejects.toThrow('Cannot discard retained conversation notification work');
 
     for (const id of tenants) await deleteTenantInManifestOrder(id);
     for (const migration of [...migrations].reverse()) await migration.down(db);

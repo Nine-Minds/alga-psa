@@ -4,10 +4,10 @@ import path from 'node:path';
 import { TENANT_TABLE_MANIFEST, tenantExportOrder } from './tenantTableManifest';
 
 describe('tenant export order', () => {
-  it('is the declared export ranks, 65 unique names', () => {
+  it('is the declared export ranks, 66 unique names', () => {
     const order = tenantExportOrder();
-    expect(order).toHaveLength(65);
-    expect(new Set(order).size).toBe(65);
+    expect(order).toHaveLength(66);
+    expect(new Set(order).size).toBe(66);
     expect(order).toContain('tenant_payment_terms');
     expect(order.every(t => TENANT_TABLE_MANIFEST.some(e => e.table === t))).toBe(true);
   });
@@ -21,6 +21,8 @@ describe('tenant export order', () => {
     expect(order).toContain('conversation_message_publications');
     expect(order.indexOf('conversations')).toBeLessThan(order.indexOf('conversation_message_publications'));
     expect(order.indexOf('comments')).toBeLessThan(order.indexOf('conversation_message_publications'));
+    expect(order).toContain('conversation_notification_deliveries');
+    expect(order.indexOf('conversation_message_events')).toBeLessThan(order.indexOf('conversation_notification_deliveries'));
     for (const table of ['conversation_message_events', 'conversation_participants']) {
       expect(order).toContain(table);
       expect(order.indexOf('conversations')).toBeLessThan(order.indexOf(table));

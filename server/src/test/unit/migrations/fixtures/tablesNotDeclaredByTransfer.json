@@ -312,6 +312,7 @@
     "conversation_ai_runs",
     "conversation_drafts",
     "conversation_message_events",
+    "conversation_notification_deliveries",
     "conversation_message_publications",
     "conversation_participants",
     "date_trigger_emissions",

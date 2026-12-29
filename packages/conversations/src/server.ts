@@ -35,3 +35,4 @@ export {
   registerConversationDraftExtensionField, saveConversationDraft, savePreparedConversationDraft,
 } from './drafts';
 export { reconcileConversationMessageEvents } from './messageWorkflowDelivery';
+export { registerConversationNotificationDispatcher, type ConversationNotificationKey } from './messageNotificationDispatch';
