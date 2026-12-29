@@ -2145,6 +2145,8 @@
     },
     "cardExpiry": ", scade {{month}}/{{year}}",
     "legacyPaymentTerms": "«{{value}}» non è una condizione di pagamento riconosciuta e non è mai stata applicata. Verrà rimossa al salvataggio.",
+    "billingCycleHint": "Le righe di contratto fatturate su questo profilo addebitano la propria tariffa una volta per ciclo. Si applica quando il profilo fattura separatamente o è quello predefinito.",
+    "legacyBillingCycle": "«{{value}}» non è un ciclo di fatturazione riconosciuto e non è mai stato applicato. Verrà rimosso al salvataggio.",
     "cardOnFile": "{{type}} con ultime cifre {{last4}}{{expiry}}",
     "tenantDefaultValue": "Predefinito del tenant: {{value}}",
     "usingClientCopyList": "Viene usato l'elenco del cliente. Aggiungi qualcuno qui per usare un elenco separato per questo profilo.",
@@ -2361,7 +2363,8 @@
       "invalidBillToLocation": "La sede di fatturazione non appartiene a questo cliente.",
       "invalidBillingContact": "Il contatto di fatturazione non appartiene a questo cliente.",
       "invalidInvoiceTemplate": "Questo modello di fattura non esiste.",
-      "defaultCannotBeUnset": "Un cliente deve sempre avere un profilo di fatturazione predefinito. Impostare invece un altro profilo come predefinito."
+      "defaultCannotBeUnset": "Un cliente deve sempre avere un profilo di fatturazione predefinito. Impostare invece un altro profilo come predefinito.",
+      "invalidBillingCycle": "Scegli uno dei cicli di fatturazione elencati."
     },
     "clientMerge": {
       "blocked": "Non è possibile completare questa unione.",

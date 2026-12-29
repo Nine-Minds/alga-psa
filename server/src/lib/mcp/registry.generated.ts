@@ -17917,7 +17917,8 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
             "semi-annually",
             "annually",
             null
-          ]
+          ],
+          "description": "How often the contract lines invoiced on this profile are billed. Applies while the profile bills separately or is the default. Each period charges the line rate once; the rate is not scaled. Changing it rebuilds unbilled periods and keeps billed ones. null uses the billing cycle of the client."
         },
         "payment_terms": {
           "type": [
@@ -18158,7 +18159,8 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
             "semi-annually",
             "annually",
             null
-          ]
+          ],
+          "description": "How often the contract lines invoiced on this profile are billed. Applies while the profile bills separately or is the default. Each period charges the line rate once; the rate is not scaled. Changing it rebuilds unbilled periods and keeps billed ones. null uses the billing cycle of the client."
         },
         "payment_terms": {
           "type": [
@@ -18353,7 +18355,8 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
             "semi-annually",
             "annually",
             null
-          ]
+          ],
+          "description": "How often the contract lines invoiced on this profile are billed. Applies while the profile bills separately or is the default. Each period charges the line rate once; the rate is not scaled. Changing it rebuilds unbilled periods and keeps billed ones. null uses the billing cycle of the client."
         },
         "payment_terms": {
           "type": [

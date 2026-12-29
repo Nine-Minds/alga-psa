@@ -5,6 +5,8 @@ import {
   ensureClientDefaultBillingProfile,
   type ClientBillingProfileRow,
 } from './billingProfiles';
+import { profileBillingCycle } from './clientCadenceFrequencyRule';
+import { withProfileCadenceSync } from './billingProfileCadenceSync';
 import { removeInvoiceCopyRecipientsForProfile } from './invoiceCopyRecipients';
 import { isPreferredPaymentMethod } from './paymentPreferences';
 import { assertPaymentTermAssignment, InvalidPaymentTermError } from './paymentTermValidation';
@@ -31,6 +33,7 @@ export type BillingProfileRuleCode =
   | 'inUse'
   | 'invalidPaymentTerms'
   | 'invalidPaymentMethod'
+  | 'invalidBillingCycle'
   | 'invalidBillToLocation'
   | 'invalidBillingContact'
   | 'invalidInvoiceTemplate';
@@ -45,6 +48,7 @@ const RULE_MESSAGES: Record<BillingProfileRuleCode, string> = {
   inUse: 'This billing profile is in use.',
   invalidPaymentTerms: 'Choose one of the listed payment terms.',
   invalidPaymentMethod: 'Choose one of the listed payment methods.',
+  invalidBillingCycle: 'Choose one of the listed billing cycles.',
   invalidBillToLocation: 'The bill-to location does not belong to this client.',
   invalidBillingContact: 'The billing contact does not belong to this client.',
   invalidInvoiceTemplate: 'That invoice template does not exist.',
@@ -91,6 +95,7 @@ export interface ClientBillingProfileSettingsInput {
   po_required?: boolean | null;
   invoice_delivery_method?: string | null;
   invoice_template_id?: string | null;
+  /** The cycle this profile's invoices follow; null inherits the client's. */
   billing_cycle?: string | null;
   /** One of PAYMENT_TERMS; null inherits the client's terms. */
   payment_terms?: string | null;
@@ -210,6 +215,14 @@ async function settingsUpdate(
   if (update.preferred_payment_method != null && !isPreferredPaymentMethod(update.preferred_payment_method)) {
     throw new BillingProfileRuleError('invalidPaymentMethod');
   }
+  if (update.billing_cycle === '') update.billing_cycle = null;
+  if (
+    update.billing_cycle != null
+    && update.billing_cycle !== stored.billing_cycle
+    && !profileBillingCycle(update.billing_cycle as string)
+  ) {
+    throw new BillingProfileRuleError('invalidBillingCycle');
+  }
 
   const db = tenantDb(trx, tenant);
   const references: Array<{
@@ -293,24 +306,41 @@ export async function createBillingProfile(
   return created as ClientBillingProfileRow;
 }
 
+export interface UpdateBillingProfileInput {
+  clientId: string;
+  billingProfileId: string;
+  name?: string;
+  /** Only `true` is a change; a client always has a default, so `false` is refused. */
+  isDefault?: boolean;
+  /** False archives the profile: gone from pickers, history untouched (F038). */
+  isActive?: boolean;
+  settings?: ClientBillingProfileSettingsInput;
+  actorUserId: string | null;
+}
+
 /**
  * Rename, change settings, archive or restore, and make default, in any
- * combination. Everything is validated before the first write.
+ * combination. Everything is validated before the first write. A change of
+ * billing cycle, or of which invoice the client's lines land on, also rebuilds
+ * their unbilled service periods.
  */
 export async function updateBillingProfile(
   trx: Knex.Transaction,
   tenant: string,
-  input: {
-    clientId: string;
-    billingProfileId: string;
-    name?: string;
-    /** Only `true` is a change; a client always has a default, so `false` is refused. */
-    isDefault?: boolean;
-    /** False archives the profile: gone from pickers, history untouched (F038). */
-    isActive?: boolean;
-    settings?: ClientBillingProfileSettingsInput;
-    actorUserId: string | null;
-  },
+  input: UpdateBillingProfileInput,
+): Promise<void> {
+  const write = () => writeBillingProfile(trx, tenant, input);
+  const canMoveCadence = input.isDefault !== undefined
+    || input.isActive !== undefined
+    || input.settings?.billing_cycle !== undefined
+    || input.settings?.bills_separately !== undefined;
+  await (canMoveCadence ? withProfileCadenceSync(trx, tenant, input.clientId, write) : write());
+}
+
+async function writeBillingProfile(
+  trx: Knex.Transaction,
+  tenant: string,
+  input: UpdateBillingProfileInput,
 ): Promise<void> {
   const name = input.name === undefined ? undefined : requireName(input.name);
   const profile = await lockOwnedProfile(trx, tenant, input.clientId, input.billingProfileId);

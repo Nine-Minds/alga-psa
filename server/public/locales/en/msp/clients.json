@@ -2191,6 +2191,8 @@
     },
     "cardExpiry": ", exp {{month}}/{{year}}",
     "legacyPaymentTerms": "\"{{value}}\" is not a recognized payment term and was never applied. Saving clears it.",
+    "billingCycleHint": "Contract lines invoiced on this profile charge their rate once per cycle. Takes effect when the profile bills separately or is the default.",
+    "legacyBillingCycle": "\"{{value}}\" is not a recognized billing cycle and was never applied. Saving clears it.",
     "cardOnFile": "{{type}} ending in {{last4}}{{expiry}}",
     "tenantDefaultValue": "Tenant default: {{value}}",
     "usingClientCopyList": "Using the client's list. Add someone here to use a separate list for this profile.",
@@ -2407,7 +2409,8 @@
       "invalidBillToLocation": "The bill-to location does not belong to this client.",
       "invalidBillingContact": "The billing contact does not belong to this client.",
       "invalidInvoiceTemplate": "That invoice template does not exist.",
-      "defaultCannotBeUnset": "A client must always have a default billing profile. Make another profile the default instead."
+      "defaultCannotBeUnset": "A client must always have a default billing profile. Make another profile the default instead.",
+      "invalidBillingCycle": "Choose one of the listed billing cycles."
     },
     "clientMerge": {
       "blocked": "This merge cannot be completed.",

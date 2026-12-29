@@ -19,6 +19,7 @@ import {
   resolvePaymentBillingProfileId,
 } from '@alga-psa/shared/billingClients/billingProfilePayments';
 import { effectiveBillingCadence } from '@alga-psa/shared/billingClients/clientCadenceFrequencyRule';
+import { loadLineCycleOverrides } from '@alga-psa/shared/billingClients/billingProfileCadence';
 import { getClientBillingCycle } from '@alga-psa/shared/billingClients/clientCadenceLineFrequency';
 import { getPermittedBillingProfileIds } from './client-portal-actions/clientBillingProfileAccess';
 import { completeSavedPaymentMethodSetup, disableBillingProfileAutopay, enrollBillingProfileAutopay, getAutopayProfileOverview, getInvoiceAutopayContextsForTenant, inspectSavedPaymentMethodSetup, removeSavedPaymentMethod as removeSavedMethod, startSavedPaymentMethodSetup } from '@alga-psa/billing/services/autopayBridge';
@@ -165,6 +166,7 @@ type InvoiceRow = {
 
 type ServiceRow = {
   id: string;
+  contract_line_id: string;
   name: string;
   description: string | null;
   status: string;
@@ -686,6 +688,7 @@ export const getActiveServices = withAuth(async (user, { tenant }): Promise<Serv
         'cl.billing_frequency',
         'cl.cadence_owner',
         'cl.description as contract_line_description',
+        trx.raw('min(cl.contract_line_id::text) as contract_line_id'),
         // 'bucket.total_hours', // Removed old bucket field
         // 'bucket.overage_rate', // Removed old bucket field
         // 'bucket.billing_period as bucket_period', // Removed old bucket field
@@ -724,12 +727,18 @@ export const getActiveServices = withAuth(async (user, { tenant }): Promise<Serv
       );
   });
 
+  // A billing profile with its own cycle bills its lines on that one.
+  const cycleOverrides = await loadLineCycleOverrides(knex, tenant, { clientIds: [clientId] });
+
   return services.map((service): Service => {
     // What the customer is actually billed on. A line that invoices on the
     // client's billing schedule bills once per THIS client's period whatever
     // its own frequency column says (the engine never reads it), so printing
     // the stored value beside the rate would state the wrong period.
-    const billedCadence = effectiveBillingCadence(service, clientBillingCycle);
+    const billedCadence = effectiveBillingCadence(
+      service,
+      cycleOverrides.get(service.contract_line_id) ?? clientBillingCycle,
+    );
     const hasCustomRate = service.custom_rate != null;
     const rate = hasCustomRate ? service.custom_rate : service.default_rate;
     const isBucketPlan = Boolean(service.psbc_total_minutes);

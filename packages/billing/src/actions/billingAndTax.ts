@@ -58,8 +58,9 @@ import {
     buildRecurringServicePeriodPeriodKey,
     buildRecurringServicePeriodScheduleKey,
 } from '@alga-psa/shared/billingClients/recurringServicePeriodKeys';
+import { loadLineCycleOverridesByClient } from '@alga-psa/shared/billingClients/billingProfileCadence';
 import {
-    loadClientCadenceContractBilledBoundaries,
+    loadClientCadenceLineRules,
     isClientCadenceLineExpectedInWindow,
 } from '@alga-psa/shared/billingClients/clientCadenceScheduleRegeneration';
 import { BillingEngine, createFixedChargePreviewSession } from '../lib/billing/billingEngine';
@@ -85,6 +86,8 @@ export interface BillingPeriodWithMeta extends IClientContractLineCycle {
     period_end_date: ISO8601String;
     can_generate: boolean;
     is_early: boolean;
+    /** False once a cycle change retired the window. */
+    is_active?: boolean;
 }
 
 export interface BillingPeriodDateRange {
@@ -358,6 +361,7 @@ async function fetchAvailableBillingPeriodsUnpaginated(
             'cbc.period_start_date',
             'cbc.period_end_date',
             'cbc.effective_date',
+            'cbc.is_active',
             'cbc.tenant'
         )
         .orderBy('cbc.period_end_date', 'desc')
@@ -556,9 +560,14 @@ async function fetchClientCadenceMaterializationGaps(
     // contract's ledger, but another contract's invoices must not hide a new
     // contract's first partial period. Must match regeneration/repair or gaps
     // never clear.
-    const billedBoundariesByClient = new Map(await Promise.all(clientIds.map(async (clientId) => [
+    const cycleOverridesByClient = await loadLineCycleOverridesByClient(trx, tenant, { clientIds });
+    const lineRulesByClient = new Map(await Promise.all(clientIds.map(async (clientId) => [
         clientId,
-        await loadClientCadenceContractBilledBoundaries(trx, { tenant, clientId }),
+        await loadClientCadenceLineRules(trx, {
+            tenant,
+            clientId,
+            cycleOverrides: cycleOverridesByClient.get(clientId) ?? new Map(),
+        }),
     ] as const)));
     const fallbackStart = new Date().toISOString();
 
@@ -577,14 +586,31 @@ async function fetchClientCadenceMaterializationGaps(
     }
 
     for (const period of candidateBillingPeriods) {
+        // No line is expected in a window that a cycle change retired.
+        if (period.is_active === false) {
+            continue;
+        }
         const recurringRows = recurringClientsById.get(period.client_id) ?? [];
         const clientPeriods = sortedPeriodsByClient.get(period.client_id) ?? [];
         const currentPeriodIndex = clientPeriods.findIndex(
             (candidatePeriod) => candidatePeriod.billing_cycle_id === period.billing_cycle_id,
         );
-        const previousPeriod = currentPeriodIndex > 0 ? clientPeriods[currentPeriodIndex - 1] ?? null : null;
+        const lineRules = lineRulesByClient.get(period.client_id)!;
 
         for (const row of recurringRows) {
+            // Billing profiles can bill on different cycles: a window counts only
+            // for the lines on its cycle, and so does the window before it.
+            const billsInWindow = (candidate: BillingPeriodWithMeta) => lineRules.billsInWindow(
+                row.client_contract_line_id, candidate.period_start_date, candidate.period_end_date,
+            );
+            if (!billsInWindow(period)) {
+                continue;
+            }
+            let previousPeriodIndex = currentPeriodIndex - 1;
+            while (previousPeriodIndex >= 0 && !billsInWindow(clientPeriods[previousPeriodIndex])) {
+                previousPeriodIndex -= 1;
+            }
+            const previousPeriod = clientPeriods[previousPeriodIndex] ?? null;
             const duePosition = resolveEffectiveBillingTiming(row.contract_line_type, row.billing_timing ?? 'advance');
             const servicePeriodForGap = duePosition === 'arrears' ? previousPeriod : period;
             const invoiceWindowForGap = duePosition === 'arrears' ? period : period;
@@ -606,8 +632,10 @@ async function fetchClientCadenceMaterializationGaps(
                 duePosition,
                 assignmentStart: row.start_date,
                 assignmentEnd: row.end_date ? normalizeDateOnly(row.end_date) : null,
-                billedBoundaryEnd:
-                    billedBoundariesByClient.get(period.client_id)?.get(row.contract_id) ?? null,
+                billedBoundaryEnd: lineRules.billedBoundaryFor({
+                    contractLineId: row.client_contract_line_id,
+                    contractId: row.contract_id,
+                }),
                 fallbackStart,
                 windowStart: invoiceWindowForGap.period_start_date,
                 windowEnd: invoiceWindowForGap.period_end_date,

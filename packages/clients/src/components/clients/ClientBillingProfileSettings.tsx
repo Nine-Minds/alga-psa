@@ -16,6 +16,7 @@ import {
   isActionMessageError,
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
+import { BILLING_CYCLES, profileBillingCycle } from '@alga-psa/shared/billingClients/clientCadenceFrequencyRule';
 import { paymentTermIdSchema } from '@alga-psa/shared/billingClients/paymentTermRules';
 import {
   DEFAULT_PAYMENT_TERMS,
@@ -90,9 +91,11 @@ export function ClientBillingProfileSettings({
     paymentTerms: null,
     preferredPaymentMethod: null,
     tenantDefaultPaymentTerms: DEFAULT_PAYMENT_TERMS,
+    billingCycle: 'monthly',
   });
   const [cardOnFile, setCardOnFile] = useState<ClientBillingProfileCardOnFile | null>();
   const [legacyPaymentTerms, setLegacyPaymentTerms] = useState<string | null>(null);
+  const [legacyBillingCycle, setLegacyBillingCycle] = useState<string | null>(null);
   const [copyRecipients, setCopyRecipients] = useState<InvoiceCopyRecipientsState | null>(null);
   const [copyRecipientsChanged, setCopyRecipientsChanged] = useState(false);
   const [copyGroups, setCopyGroups] = useState<InvoiceCopyGroup[]>([]);
@@ -124,8 +127,13 @@ export function ClientBillingProfileSettings({
           ? storedTerms
           : null;
       setLegacyPaymentTerms(unrecognizedTerms);
+      // The billing cycle was free text too.
+      const storedCycle = result.stored.billing_cycle?.trim() || null;
+      const billingCycle = profileBillingCycle(storedCycle);
+      setLegacyBillingCycle(billingCycle ? null : storedCycle);
       setDraft({
         ...(result.stored as Draft),
+        billing_cycle: billingCycle,
         payment_terms: unrecognizedTerms ? null : storedTerms || null,
         preferred_payment_method: normalizePreferredPaymentMethod(
           result.stored.preferred_payment_method,
@@ -246,7 +254,7 @@ export function ClientBillingProfileSettings({
   const notSetLabel = t('clientBillingProfileSettings.notSet', { defaultValue: 'Not set' });
 
   const selectField = (
-    field: 'payment_terms' | 'preferred_payment_method',
+    field: 'billing_cycle' | 'payment_terms' | 'preferred_payment_method',
     label: string,
     options: Array<{ value: string; label: string }>,
     inheritLabel: string,
@@ -270,6 +278,8 @@ export function ClientBillingProfileSettings({
     </div>
   );
 
+  const cycleLabel = (cycle: string) =>
+    t(`clientBillingSchedule.cycleOptions.${cycle}`, { defaultValue: cycle });
   const methodLabels = paymentMethodLabels(tBilling);
   const termsLabels = paymentTermsLabels(tBilling, clientValues.terms);
 
@@ -349,10 +359,24 @@ export function ClientBillingProfileSettings({
           }),
           effective.invoiceDeliveryMethod as string,
         )}
-        {textField(
+        {selectField(
           'billing_cycle',
           t('clientBillingProfileSettings.billingCycle', { defaultValue: 'Billing cycle' }),
-          effective.billingCycle as string,
+          BILLING_CYCLES.map((cycle) => ({ value: cycle, label: cycleLabel(cycle) })),
+          t('clientBillingProfileSettings.inheritFromClient', {
+            value: cycleLabel(clientValues.billingCycle),
+            defaultValue: 'Inherit from client ({{value}})',
+          }),
+          legacyBillingCycle
+            ? t('clientBillingProfileSettings.legacyBillingCycle', {
+                value: legacyBillingCycle,
+                defaultValue:
+                  '"{{value}}" is not a recognized billing cycle and was never applied. Saving clears it.',
+              })
+            : t('clientBillingProfileSettings.billingCycleHint', {
+                defaultValue:
+                  'Contract lines invoiced on this profile charge their rate once per cycle. Takes effect when the profile bills separately or is the default.',
+              }),
         )}
         {selectField(
           'payment_terms',

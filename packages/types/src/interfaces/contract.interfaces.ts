@@ -279,8 +279,6 @@ export interface ContractBillingTraceField {
   /** Null when the field has no value of its own (e.g. tax region is a chain, not a value). */
   value: string | null;
   source: ContractBillingTraceValueSource;
-  /** False for values the engine does not read (the profile billing cycle). */
-  applied?: boolean;
 }
 
 /**

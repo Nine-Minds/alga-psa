@@ -3,6 +3,7 @@
 import { Knex } from 'knex';
 import { algapayTables, createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
+import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import { listClientBillingProfiles } from '@alga-psa/shared/billingClients/billingProfiles';
 import {
   BILLING_PROFILE_SETTINGS_FIELDS,
@@ -17,10 +18,13 @@ import {
   BillingProfileAssignmentError,
   setContractLineBillingProfile,
 } from '@alga-psa/shared/billingClients/billingProfileAssignment';
+import { withProfileCadenceSync } from '@alga-psa/shared/billingClients/billingProfileCadenceSync';
 import {
   resolveEffectiveBillingIdentity,
   type EffectiveBillingIdentity,
 } from '@alga-psa/shared/billingClients/billingProfileSettings';
+import { assertContractLineClientScope } from '@alga-psa/shared/billingClients/contractClientScope';
+import { profileBillingCycle } from '@alga-psa/shared/billingClients/clientCadenceFrequencyRule';
 import type { PaymentTerm } from '@alga-psa/shared/billingClients/paymentTermRules';
 import { listPaymentTerms, findPaymentTerm, resolveTenantDefaultPaymentTerms } from '@alga-psa/shared/billingClients/tenantPaymentTerms';
 import { isMissingPaymentRelation, listPaymentMethods, PAYMENT_METHODS_TABLE } from '@alga-psa/shared/billingClients/billingProfilePayments';
@@ -188,15 +192,27 @@ export const setClientAutopay = withAuth(async (user, { tenant }, input: { clien
   return true;
 });
 
-/** Shared shape of the profile writes: permission, one transaction, expected refusals as values. */
+async function assertClientInScope(trx: Knex.Transaction, tenant: string, user: any, clientId: string): Promise<void> {
+  const scope = await createClientScopeContext(trx, tenant, user);
+  if (!(await scope.permits('client', clientId))) {
+    throw new Error('Permission denied: This client is outside your client scope.');
+  }
+}
+
+/** Shared shape of the profile writes: permission, client scope, one transaction, expected refusals as values. */
 async function runProfileWrite<T>(
   user: any,
+  tenant: string,
+  clientId: string,
   write: (trx: Knex.Transaction) => Promise<T>,
 ): Promise<T | ClientBillingProfileActionError> {
   try {
     await assertCanUpdate(user);
     const { knex } = await createTenantKnex();
-    return await withTransaction(knex, write);
+    return await withTransaction(knex, async (trx: Knex.Transaction) => {
+      await assertClientInScope(trx, tenant, user, clientId);
+      return write(trx);
+    });
   } catch (error) {
     const expected = billingProfileActionErrorFrom(error);
     if (expected) return expected;
@@ -209,7 +225,7 @@ export const createClientBillingProfile = withAuth(async (
   { tenant },
   input: { clientId: string; name: string },
 ): Promise<ClientBillingProfile | ClientBillingProfileActionError> =>
-  runProfileWrite(user, (trx) =>
+  runProfileWrite(user, tenant, input.clientId, (trx) =>
     createBillingProfile(trx, tenant, { ...input, actorUserId: user.user_id })));
 
 export const renameClientBillingProfile = withAuth(async (
@@ -217,7 +233,7 @@ export const renameClientBillingProfile = withAuth(async (
   { tenant },
   input: { clientId: string; billingProfileId: string; name: string },
 ): Promise<{ success: true } | ClientBillingProfileActionError> =>
-  runProfileWrite(user, async (trx) => {
+  runProfileWrite(user, tenant, input.clientId, async (trx) => {
     await updateBillingProfile(trx, tenant, {
       clientId: input.clientId,
       billingProfileId: input.billingProfileId,
@@ -233,7 +249,7 @@ export const setDefaultClientBillingProfile = withAuth(async (
   { tenant },
   input: { clientId: string; billingProfileId: string },
 ): Promise<{ success: true } | ClientBillingProfileActionError> =>
-  runProfileWrite(user, async (trx) => {
+  runProfileWrite(user, tenant, input.clientId, async (trx) => {
     await updateBillingProfile(trx, tenant, { ...input, isDefault: true, actorUserId: user.user_id });
     return { success: true as const };
   }));
@@ -244,7 +260,7 @@ export const archiveClientBillingProfile = withAuth(async (
   { tenant },
   input: { clientId: string; billingProfileId: string },
 ): Promise<{ success: true } | ClientBillingProfileActionError> =>
-  runProfileWrite(user, async (trx) => {
+  runProfileWrite(user, tenant, input.clientId, async (trx) => {
     await updateBillingProfile(trx, tenant, { ...input, isActive: false, actorUserId: user.user_id });
     return { success: true as const };
   }));
@@ -254,7 +270,7 @@ export const unarchiveClientBillingProfile = withAuth(async (
   { tenant },
   input: { clientId: string; billingProfileId: string },
 ): Promise<{ success: true } | ClientBillingProfileActionError> =>
-  runProfileWrite(user, async (trx) => {
+  runProfileWrite(user, tenant, input.clientId, async (trx) => {
     await updateBillingProfile(trx, tenant, { ...input, isActive: true, actorUserId: user.user_id });
     return { success: true as const };
   }));
@@ -265,7 +281,7 @@ export const deleteClientBillingProfile = withAuth(async (
   { tenant },
   input: { clientId: string; billingProfileId: string },
 ): Promise<{ success: true } | ClientBillingProfileActionError> =>
-  runProfileWrite(user, async (trx) => {
+  runProfileWrite(user, tenant, input.clientId, async (trx) => {
     await deleteBillingProfile(trx, tenant, input);
     return { success: true as const };
   }));
@@ -356,6 +372,7 @@ export const assignBillingProfile = withAuth(async (
     const { knex } = await createTenantKnex();
     return await withTransaction(knex, async (trx: Knex.Transaction) => {
       if (input.target.kind === 'contract_line') {
+        await assertContractLineClientScope(trx, tenant, user, input.target.contractLineId);
         await setContractLineBillingProfile(trx, tenant, {
           contractLineId: input.target.contractLineId,
           billingProfileId: input.billingProfileId,
@@ -366,13 +383,14 @@ export const assignBillingProfile = withAuth(async (
       const spec = ASSIGNMENT_TABLES[input.target.kind];
       const keyValue = (input.target as unknown as Record<string, string>)[spec.keyField];
 
+      const ownerClientId = await ownerClientIdFor(trx, tenant, spec, keyValue);
+      if (ownerClientId) await assertClientInScope(trx, tenant, user, ownerClientId);
       if (input.billingProfileId) {
-        const ownerClientId = await ownerClientIdFor(trx, tenant, spec, keyValue);
         if (!ownerClientId) throw new BillingProfileAssignmentError('recordNotFound');
         await assertAssignableBillingProfile(trx, tenant, ownerClientId, input.billingProfileId);
       }
 
-      await db
+      const write = () => db
         .table(spec.table)
         .where({ [spec.keyColumn]: keyValue })
         .update({
@@ -382,6 +400,10 @@ export const assignBillingProfile = withAuth(async (
           ...(spec.tracksActor ? { updated_by: user.user_id } : {}),
           updated_at: knex.fn.now(),
         });
+      // Only a contract's profile decides the billing cycle of recurring lines.
+      await (input.target.kind === 'contract' && ownerClientId
+        ? withProfileCadenceSync(trx, tenant, ownerClientId, write)
+        : write());
       return { success: true as const };
     });
   } catch (error) {
@@ -398,6 +420,8 @@ export interface ClientBillingProfileInheritedValues {
   /** What an unset client resolves to: the tenant default, else Net 30. */
   tenantDefaultPaymentTerms: string;
   terms?: PaymentTerm[];
+  /** `clients.billing_cycle`; monthly when unset, as invoicing reads it. */
+  billingCycle: string;
 }
 
 /**
@@ -455,7 +479,7 @@ export const getClientBillingProfileSettings = withAuth(async (
       const client = await tenantDb(trx, tenant)
         .table('clients')
         .where({ client_id: input.clientId })
-        .first('payment_terms', 'preferred_payment_method');
+        .first('payment_terms', 'preferred_payment_method', 'billing_cycle');
       return {
         stored: row as ClientBillingProfileSettingsInput,
         // Showing both is the point: an admin needs to see what this profile
@@ -473,6 +497,7 @@ export const getClientBillingProfileSettings = withAuth(async (
           paymentTerms: (await findPaymentTerm(trx, tenant, client?.payment_terms))?.id ?? null,
           preferredPaymentMethod: normalizePreferredPaymentMethod(client?.preferred_payment_method),
           tenantDefaultPaymentTerms: await resolveTenantDefaultPaymentTerms(trx, tenant),
+          billingCycle: profileBillingCycle(client?.billing_cycle) ?? 'monthly',
         },
       };
     });
@@ -492,7 +517,7 @@ export const updateClientBillingProfileSettings = withAuth(async (
     settings: ClientBillingProfileSettingsInput;
   },
 ): Promise<{ success: true } | ClientBillingProfileActionError> =>
-  runProfileWrite(user, async (trx) => {
+  runProfileWrite(user, tenant, input.clientId, async (trx) => {
     await updateBillingProfile(trx, tenant, { ...input, actorUserId: user.user_id });
     return { success: true as const };
   }));

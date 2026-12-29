@@ -2191,6 +2191,8 @@
     },
     "cardExpiry": ", geldig tot {{month}}/{{year}}",
     "legacyPaymentTerms": "‘{{value}}’ is geen erkende betalingsvoorwaarde en is nooit toegepast. Bij het opslaan wordt deze verwijderd.",
+    "billingCycleHint": "Contractregels die op dit profiel worden gefactureerd, rekenen hun tarief één keer per cyclus. Geldt wanneer het profiel apart factureert of het standaardprofiel is.",
+    "legacyBillingCycle": "‘{{value}}’ is geen erkende facturatiecyclus en is nooit toegepast. Bij het opslaan wordt deze verwijderd.",
     "cardOnFile": "{{type}} eindigend op {{last4}}{{expiry}}",
     "tenantDefaultValue": "Standaard van de tenant: {{value}}",
     "usingClientCopyList": "De lijst van de klant wordt gebruikt. Voeg hier iemand toe om voor dit profiel een aparte lijst te gebruiken.",
@@ -2407,7 +2409,8 @@
       "invalidBillToLocation": "De factuurlocatie hoort niet bij deze klant.",
       "invalidBillingContact": "De factuurcontactpersoon hoort niet bij deze klant.",
       "invalidInvoiceTemplate": "Dat factuursjabloon bestaat niet.",
-      "defaultCannotBeUnset": "Een klant moet altijd een standaard facturatieprofiel hebben. Stel in plaats daarvan een ander profiel in als standaard."
+      "defaultCannotBeUnset": "Een klant moet altijd een standaard facturatieprofiel hebben. Stel in plaats daarvan een ander profiel in als standaard.",
+      "invalidBillingCycle": "Kies een van de vermelde facturatiecycli."
     },
     "clientMerge": {
       "blocked": "Deze samenvoeging kan niet worden voltooid.",

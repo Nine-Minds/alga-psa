@@ -447,8 +447,7 @@
         "po_number": "Aankoopbestelnommer",
         "currency": "Geldeenheid",
         "cadence": "Faktureringskedule",
-        "profile_billing_cycle": "Profiel se faktureringsiklus",
-        "profile_billing_cycle_unapplied": "Profiel se faktureringsiklus (nog nie toegepas nie)"
+        "profile_billing_cycle": "Profiel se faktureringsiklus"
       },
       "warnings": {
         "inactiveProfile": "{{name}} is onaktief. Koste word steeds aan dié profiel toegereken, maar word volgens die verstekprofiel en sy betalingsvoorwaardes gefaktureer.",

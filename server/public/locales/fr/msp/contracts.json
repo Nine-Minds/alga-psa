@@ -447,8 +447,7 @@
         "po_number": "Numéro de bon de commande",
         "currency": "Devise",
         "cadence": "Fréquence de facturation",
-        "profile_billing_cycle": "Cycle de facturation du profil",
-        "profile_billing_cycle_unapplied": "Cycle de facturation du profil (pas encore appliqué)"
+        "profile_billing_cycle": "Cycle de facturation du profil"
       },
       "warnings": {
         "inactiveProfile": "{{name}} est inactif. Les frais lui restent attribués, mais ils sont facturés sur le profil par défaut, avec ses conditions de paiement.",

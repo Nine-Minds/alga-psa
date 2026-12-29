@@ -447,8 +447,7 @@
         "po_number": "Numer zamówienia",
         "currency": "Waluta",
         "cadence": "Cykl rozliczeń",
-        "profile_billing_cycle": "Cykl rozliczeniowy profilu",
-        "profile_billing_cycle_unapplied": "Cykl rozliczeniowy profilu (jeszcze niezastosowany)"
+        "profile_billing_cycle": "Cykl rozliczeniowy profilu"
       },
       "warnings": {
         "inactiveProfile": "Profil {{name}} jest nieaktywny. Opłaty pozostają do niego przypisane, ale są fakturowane na profilu domyślnym z jego warunkami płatności.",

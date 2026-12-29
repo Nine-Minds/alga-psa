@@ -2182,6 +2182,8 @@
     },
     "cardExpiry": ", giltigt t.o.m. {{month}}/{{year}}",
     "legacyPaymentTerms": "”{{value}}” är inte ett känt betalningsvillkor och har aldrig tillämpats. Det rensas när du sparar.",
+    "billingCycleHint": "Avtalsrader som faktureras på den här profilen debiterar sitt pris en gång per cykel. Gäller när profilen faktureras separat eller är standardprofilen.",
+    "legacyBillingCycle": "”{{value}}” är inte en känd faktureringscykel och har aldrig tillämpats. Den rensas när du sparar.",
     "cardOnFile": "{{type}} som slutar på {{last4}}{{expiry}}",
     "tenantDefaultValue": "Hyresgästens standard: {{value}}",
     "usingClientCopyList": "Kundens lista används. Lägg till någon här om profilen ska ha en egen lista.",
@@ -2398,7 +2400,8 @@
       "invalidBillToLocation": "Faktureringsplatsen tillhör inte kunden.",
       "invalidBillingContact": "Faktureringskontakten tillhör inte kunden.",
       "invalidInvoiceTemplate": "Fakturamallen finns inte.",
-      "defaultCannotBeUnset": "En kund måste alltid ha en standardfaktureringsprofil. Ange en annan profil som standard i stället."
+      "defaultCannotBeUnset": "En kund måste alltid ha en standardfaktureringsprofil. Ange en annan profil som standard i stället.",
+      "invalidBillingCycle": "Välj en av de listade faktureringscyklerna."
     },
     "clientMerge": {
       "blocked": "Den här sammanslagningen kan inte genomföras.",

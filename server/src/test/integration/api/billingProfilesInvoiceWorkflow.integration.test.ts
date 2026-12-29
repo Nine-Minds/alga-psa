@@ -98,6 +98,7 @@ import { ApiInvoiceController } from '@/lib/api/controllers/ApiInvoiceController
 import { ContractLineService } from '@/lib/api/services/ContractLineService';
 import { InvoiceService } from '@/lib/api/services/InvoiceService';
 import { GET as getBillingTrace } from '@/app/api/v1/contracts/[contractId]/billing-trace/route';
+import { updateBillingProfile, type UpdateBillingProfileInput } from '@alga-psa/shared/billingClients/billingProfileMutations';
 
 const { beforeAll: setupContext, beforeEach: resetContext, afterEach: rollbackContext, afterAll: cleanupContext } =
   TestContext.createHelpers();
@@ -199,7 +200,7 @@ describe('several invoices from one contract over REST', () => {
   }
 
   /** One contract with a line per entry of `lineProfiles`; each line bills its own amount. */
-  async function createContract(clientId: string, lineProfiles: Array<string | null>, options: { draft?: boolean } = {}) {
+  async function createContract(clientId: string, lineProfiles: Array<string | null>, options: { draft?: boolean; startDate?: string } = {}) {
     const ids = { contractId: uuidv4(), clientContractId: uuidv4() };
     const lines: Array<{ lineId: string; profileId: string | null; amount: number }> = [];
     for (const [index, profileId] of lineProfiles.entries()) {
@@ -209,7 +210,7 @@ describe('several invoices from one contract over REST', () => {
       });
       await assignServiceTaxRate(context, '*', 'US-NY', { onlyUnset: true });
       const { contractLineId } = await createFixedPlanAssignment(context, serviceId, {
-        ...ids, clientId, planName: `Line ${index + 1}`, baseRateCents: amount, billingTiming: 'advance', startDate: '2026-03-01',
+        ...ids, clientId, planName: `Line ${index + 1}`, baseRateCents: amount, billingTiming: 'advance', startDate: options.startDate ?? '2026-03-01',
         materializeServicePeriods: !options.draft,
         ...(options.draft
           ? { contractHeaderIsActive: false, contractHeaderStatus: 'draft', assignmentIsActive: false }
@@ -335,4 +336,107 @@ describe('several invoices from one contract over REST', () => {
     expect((await listPeriods(context.clientId, {}, reader.apiKey)).status).toBe(403);
     expect((await listPeriods(uuidv4())).status).toBe(404);
   }, 60_000);
+
+  describe('a billing profile with its own billing cycle', () => {
+    const QUARTER = { from: '2026-04-01', to: '2026-06-30' };
+
+    const updateProfile = (billingProfileId: string, change: Partial<UpdateBillingProfileInput>) =>
+      context.db.transaction((trx) => updateBillingProfile(trx, context.tenantId, {
+        clientId: context.clientId, billingProfileId, actorUserId: null, ...change,
+      }));
+
+    /** One contract from 2026-04-01: a 10.00 line on the default profile, a 20.00 line on `profileId`. */
+    async function startContract(profileId: string) {
+      const { contractId, clientContractId, lines } = await createContract(
+        context.clientId, [null, profileId], { draft: true, startDate: '2026-04-01' },
+      );
+      await new ContractLineService().updateContractAssignment(
+        contractId, clientContractId, { is_active: true }, { tenant: context.tenantId, userId },
+      );
+      return lines.map((line) => line.lineId);
+    }
+
+    async function unbilledPeriods(lineId: string, count: number) {
+      const rows = await context.db('recurring_service_periods')
+        .where({ tenant: context.tenantId, obligation_id: lineId })
+        .whereNotIn('lifecycle_state', ['archived', 'superseded', 'billed'])
+        .orderBy('service_period_start').limit(count)
+        .select(context.db.raw("service_period_start::date::text || '/' || service_period_end::date::text as period"));
+      return rows.map((row: { period: string }) => row.period);
+    }
+
+    async function invoiceWindows(profileId: string) {
+      const { body } = await listPeriods(context.clientId, QUARTER);
+      return body.data
+        .filter((period: any) => period.billing_profile.billing_profile_id === profileId)
+        .sort((a: any, b: any) => a.invoice_window_start.localeCompare(b.invoice_window_start));
+    }
+    const windowsOf = (periods: any[]) =>
+      periods.map((period) => `${period.invoice_window_start}/${period.invoice_window_end}`);
+
+    async function generate(period: any) {
+      const generated = await post('generate', { selector_inputs: period.selector_inputs });
+      expect(generated.status).toBe(201);
+      const invoice = await context.db('invoices')
+        .where({ tenant: context.tenantId, invoice_id: generated.body.data.invoice_id }).first('subtotal');
+      return Number(invoice.subtotal);
+    }
+
+    it('invoices its lines once per quarter next to monthly lines of the same contract', async () => {
+      await prepareClient(context.clientId);
+      const defaultProfile = await ensureDefaultBillingProfile(context, context.clientId);
+      const quarterly = await createSeparateProfile('Head office');
+      await updateProfile(quarterly, { settings: { billing_cycle: 'quarterly' } });
+      const [monthlyLine, quarterlyLine] = await startContract(quarterly);
+
+      expect(await unbilledPeriods(monthlyLine, 2)).toEqual(['2026-04-01/2026-05-01', '2026-05-01/2026-06-01']);
+      expect(await unbilledPeriods(quarterlyLine, 2)).toEqual(['2026-04-01/2026-07-01', '2026-07-01/2026-10-01']);
+
+      const quarter = await invoiceWindows(quarterly);
+      expect(windowsOf(quarter)).toEqual(['2026-04-01/2026-07-01']);
+      expect(await generate(quarter[0])).toBe(2000);
+
+      // The invoiced quarter must not hide the months of the other line.
+      const months = await invoiceWindows(defaultProfile);
+      expect(windowsOf(months)).toEqual(['2026-04-01/2026-05-01', '2026-05-01/2026-06-01', '2026-06-01/2026-07-01']);
+      expect(await generate(months[0])).toBe(1000);
+      await updateProfile(defaultProfile, { settings: { billing_cycle: 'monthly' } });
+      expect(windowsOf(await invoiceWindows(defaultProfile))).toEqual(['2026-05-01/2026-06-01', '2026-06-01/2026-07-01']);
+      expect(await invoiceWindows(quarterly)).toEqual([]);
+    }, 180_000);
+
+    it('keeps what is invoiced when the cycle changes, and starts the next period there', async () => {
+      await prepareClient(context.clientId);
+      const defaultProfile = await ensureDefaultBillingProfile(context, context.clientId);
+      const site = await createSeparateProfile('Site');
+      const [defaultLine, siteLine] = await startContract(site);
+      expect(await generate((await invoiceWindows(site))[0])).toBe(2000);
+      const siblingPeriods = await unbilledPeriods(defaultLine, 100);
+
+      await updateProfile(site, { settings: { billing_cycle: 'quarterly' } });
+      expect(await unbilledPeriods(siteLine, 2)).toEqual(['2026-05-01/2026-07-01', '2026-07-01/2026-10-01']);
+      expect(await unbilledPeriods(defaultLine, 100)).toEqual(siblingPeriods);
+      const [transition] = await invoiceWindows(site);
+      const preview = await post('preview', { selector_inputs: transition.selector_inputs });
+      expect(preview.body.data).toMatchObject({ success: true, data: { subtotal: 2000 } });
+
+      // An archived profile invoices nothing, so its lines follow the default profile again.
+      await updateProfile(site, { isActive: false });
+      expect(await unbilledPeriods(siteLine, 2)).toEqual(['2026-05-01/2026-06-01', '2026-06-01/2026-07-01']);
+
+      await updateProfile(defaultProfile, { settings: { billing_cycle: 'quarterly' } });
+      // Both lines are on one cycle now, and the contract is billed through April: April stays as it was.
+      expect(await unbilledPeriods(defaultLine, 2)).toEqual(['2026-04-01/2026-05-01', '2026-05-01/2026-07-01']);
+      expect(await unbilledPeriods(siteLine, 1)).toEqual(['2026-05-01/2026-07-01']);
+
+      await updateProfile(defaultProfile, { settings: { billing_cycle: null } });
+      expect(await unbilledPeriods(defaultLine, 100)).toEqual(siblingPeriods);
+    }, 180_000);
+
+    it('refuses a cycle that does not exist', async () => {
+      const site = await createSeparateProfile('Site');
+      await expect(updateProfile(site, { settings: { billing_cycle: 'fortnightly' } }))
+        .rejects.toMatchObject({ code: 'invalidBillingCycle' });
+    }, 60_000);
+  });
 });

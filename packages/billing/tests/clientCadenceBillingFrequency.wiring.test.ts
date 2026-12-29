@@ -218,7 +218,7 @@ describe('client-cadence frequency: every write path is wired', () => {
     expect(rule).toContain('export function effectiveBillingCadence(');
     // Client portal: the customer is told the period they are charged on.
     const portalAction = read('../../client-portal/src/actions/account.ts');
-    expect(portalAction).toContain('effectiveBillingCadence(service, clientBillingCycle)');
+    expect(portalAction).toContain('cycleOverrides.get(service.contract_line_id) ?? clientBillingCycle');
     const portalQuery = read('../../client-portal/src/actions/client-portal-actions/client-billing.ts');
     expect(portalQuery).toContain("'cli.billing_cycle as client_billing_cycle'");
     for (const component of [
@@ -230,7 +230,7 @@ describe('client-cadence frequency: every write path is wired', () => {
     // Valuation normalises by the same rule (behaviour: the monthly-value
     // agreement case in billingFrequencyClientCadence.db.test.ts).
     expect(read('../../../shared/billingClients/contractMonthlyValue.ts'))
-      .toContain('effectiveBillingCadence(line, line.owner_client_billing_cycle)');
+      .toContain('effectiveBillingCadence(line, cycleOverrides.get(line.contract_line_id) ?? line.owner_client_billing_cycle)');
   });
 
   it('the audit lists mismatched lines and never rewrites them', () => {
@@ -439,7 +439,8 @@ describe('client-cadence frequency: the authoring screens', () => {
 
   it('the overview row states the cycle a client-cadence line bills on', () => {
     const overview = read('../src/components/billing-dashboard/contracts/ContractOverview.tsx');
-    expect(overview).toContain("(line.cadence_owner ?? 'client') === 'client' && clientBillingCycle");
+    expect(overview).toContain('line.profile_billing_cycle ?? clientBillingCycle');
+    expect(overview).toContain("(line.cadence_owner ?? 'client') === 'client' && clientCadenceCycle");
     expect(overview).toContain('{formatFrequencyLabel(billedFrequency)}');
     const actions = read('../src/actions/contractActions.ts');
     expect(actions).toContain('clientBillingCycle: await getClientBillingCycle(knex, tenant, clientId)');

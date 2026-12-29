@@ -447,8 +447,7 @@
         "po_number": "Inköpsordernummer",
         "currency": "Valuta",
         "cadence": "Faktureringsfrekvens",
-        "profile_billing_cycle": "Profilens faktureringscykel",
-        "profile_billing_cycle_unapplied": "Profilens faktureringscykel (tillämpas ännu inte)"
+        "profile_billing_cycle": "Profilens faktureringscykel"
       },
       "warnings": {
         "inactiveProfile": "{{name}} är inaktiv. Avgifter förblir kopplade till den, men faktureras på standardprofilen med dess betalningsvillkor.",

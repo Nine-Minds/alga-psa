@@ -431,7 +431,8 @@ const billingProfileSettingsBody = z.object({
   po_required: z.boolean().nullable().optional(),
   invoice_delivery_method: z.enum(['email', 'mail', 'portal']).nullable().optional(),
   invoice_template_id: uuidSchema.nullable().optional(),
-  billing_cycle: z.enum(['weekly', 'bi-weekly', 'monthly', 'quarterly', 'semi-annually', 'annually']).nullable().optional(),
+  billing_cycle: z.enum(['weekly', 'bi-weekly', 'monthly', 'quarterly', 'semi-annually', 'annually']).nullable().optional()
+    .describe('How often the contract lines invoiced on this profile are billed. Applies while the profile bills separately or is the default. Each period charges the line rate once; the rate is not scaled. Changing it rebuilds unbilled periods and keeps billed ones. null uses the billing cycle of the client.'),
   // The shared rules check the term against the tenant's list and keep a stored legacy value valid.
   payment_terms: storedPaymentTermSchema,
   preferred_payment_method: z.enum(PREFERRED_PAYMENT_METHODS).nullable().optional(),

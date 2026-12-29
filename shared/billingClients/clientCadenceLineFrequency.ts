@@ -1,6 +1,7 @@
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 
+import { loadLineCycleOverrides } from './billingProfileCadence';
 import { canonicalCadenceName, canonicalCadenceSql } from './clientCadenceFrequencyRule';
 import { getContractMonthlyFixedValuesByContract } from './contractMonthlyValue';
 import {
@@ -186,15 +187,16 @@ export async function listLiveClientCadenceLineIds(
  * Fixed fees and cadence-issued block fees change monthly value with the cycle.
  * Only the lines that can bill: the confirmation copy states that each counted
  * line will charge its full rate every new period, which is false of a line the
- * engine skips.
+ * engine skips and of a line whose billing profile sets its own cycle.
  */
 export async function getClientCadenceRateImpact(
   conn: Knex | Knex.Transaction,
   params: { tenant: string; clientId: string; asOfDate?: string },
 ): Promise<{ clientCadenceLineCount: number; exampleLinePeriodCents: number | null }> {
   const lines = await listLiveClientCadenceLinesForClient(conn, params);
-  const perPeriodLines = lines.filter((line) => line.contract_line_type === 'Fixed'
-    || line.prepaid_issue_mode === 'cadence');
+  const cycleOverrides = await loadLineCycleOverrides(conn, params.tenant, { clientIds: [params.clientId] });
+  const perPeriodLines = lines.filter((line) => (line.contract_line_type === 'Fixed'
+    || line.prepaid_issue_mode === 'cadence') && !cycleOverrides.has(line.contract_line_id));
   const fixedValues = await getContractMonthlyFixedValuesByContract(
     conn, params.tenant,
     [...new Set(perPeriodLines.filter((line) => line.contract_line_type === 'Fixed').map((line) => line.contract_id))],
@@ -275,12 +277,15 @@ export type ClientCadenceFrequencyMismatchFilter = {
  * The mismatch predicate, built once so the list and the count cannot drift:
  * a client-cadence line whose stored frequency is not the owning client's
  * billing cycle. A matching frequency is the normal case, so it never leaves
- * the database.
+ * the database. Lines whose billing profile sets its own cycle do not bill on
+ * the client's, so there is nothing to compare them with.
  */
-function clientCadenceFrequencyMismatchQuery(
+async function clientCadenceFrequencyMismatchQuery(
   conn: Knex | Knex.Transaction,
   params: ClientCadenceFrequencyMismatchFilter,
 ) {
+  const cycleOverrides = await loadLineCycleOverrides(conn, params.tenant,
+    params.clientId ? { clientIds: [params.clientId] } : {});
   const db = tenantDb(conn, params.tenant);
   const query = db.table('contract_lines as cl');
   db.tenantJoin(query, 'contracts as ct', 'ct.contract_id', 'cl.contract_id');
@@ -292,7 +297,9 @@ function clientCadenceFrequencyMismatchQuery(
   // Authorization narrows what the caller may read; a requested filter only
   // narrows further, so it can never widen past this predicate.
   params.narrow?.(query);
-  return query;
+  if (cycleOverrides.size > 0) query.whereNotIn('cl.contract_line_id', [...cycleOverrides.keys()]);
+  // Wrapped: a bare builder is thenable, so returning it would run it.
+  return { query };
 }
 
 /**
@@ -304,7 +311,8 @@ export async function countClientCadenceFrequencyMismatches(
   conn: Knex | Knex.Transaction,
   params: ClientCadenceFrequencyMismatchFilter,
 ): Promise<number> {
-  const row = (await clientCadenceFrequencyMismatchQuery(conn, params)
+  const { query } = await clientCadenceFrequencyMismatchQuery(conn, params);
+  const row = (await query
     .count({ total: 'cl.contract_line_id' })
     .first()) as { total?: number | string | null } | undefined;
   return Number(row?.total ?? 0);
@@ -323,7 +331,7 @@ export async function listClientCadenceFrequencyMismatches(
   conn: Knex | Knex.Transaction,
   params: ClientCadenceFrequencyMismatchFilter & { limit?: number; offset?: number },
 ): Promise<ClientCadenceFrequencyMismatchRow[]> {
-  const query = clientCadenceFrequencyMismatchQuery(conn, params);
+  const { query } = await clientCadenceFrequencyMismatchQuery(conn, params);
   query.orderBy('cl.contract_line_id');
   if (params.limit) query.limit(params.limit);
   if (params.offset) query.offset(params.offset);

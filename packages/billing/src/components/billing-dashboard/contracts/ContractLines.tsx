@@ -170,6 +170,8 @@ interface DetailedContractLineMapping {
   invoice_line_subtitle?: string | null;
   /** Step 2 of the charge-attribution chain; overrides the contract's profile. */
   billing_profile_id?: string | null;
+  /** The cycle the line bills on when its billing profile sets one. */
+  profile_billing_cycle?: string | null;
   /** Verbatim invoice line text; falls back to the line name when null. */
   invoice_line_description?: string | null;
   /** Authored line window (half-open), constrained to the client contract. */
@@ -1627,13 +1629,14 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                               none to be unavailable: the stored frequency is
                               shown, as it was before this card. */}
                           {(line.cadence_owner ?? 'client') === 'client' && clientId
-                            ? clientBillingCycle
-                              ? formatClientBillingCycle(clientBillingCycle)
+                            ? line.profile_billing_cycle ?? clientBillingCycle
+                              ? formatClientBillingCycle((line.profile_billing_cycle ?? clientBillingCycle)!)
                               : t('clientCadenceFrequency.scheduleUnavailable', { defaultValue: 'Client schedule unavailable' })
                             : formatBillingFrequency(line.billing_frequency)}
                         </span>
                         {(line.cadence_owner ?? 'client') === 'client'
                           && clientBillingCycle
+                          && !line.profile_billing_cycle
                           && line.billing_frequency
                           && !cadenceNamesMatch(line.billing_frequency, clientBillingCycle) ? (
                           <Badge

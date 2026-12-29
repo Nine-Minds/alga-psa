@@ -447,8 +447,7 @@
         "po_number": "Inkoopordernummer",
         "currency": "Valuta",
         "cadence": "Factureringsfrequentie",
-        "profile_billing_cycle": "Factureringscyclus van het profiel",
-        "profile_billing_cycle_unapplied": "Factureringscyclus van het profiel (nog niet toegepast)"
+        "profile_billing_cycle": "Factureringscyclus van het profiel"
       },
       "warnings": {
         "inactiveProfile": "{{name}} is inactief. Kosten blijven eraan toegewezen, maar worden gefactureerd op het standaardprofiel met de betalingsvoorwaarden daarvan.",

@@ -1,3 +1,5 @@
+import type { BillingCycleType } from '@alga-psa/types';
+
 /**
  * The one place that knows what a billing frequency means under CLIENT cadence.
  *
@@ -77,6 +79,17 @@ export function canonicalCadenceName(value: string | null | undefined): string |
   return CADENCE_SPELLING_ALIASES[normalized] ?? normalized;
 }
 
+/** Every cycle a client or a billing profile can bill on. */
+export const BILLING_CYCLES: readonly BillingCycleType[] = [
+  'weekly', 'bi-weekly', 'monthly', 'quarterly', 'semi-annually', 'annually',
+];
+
+/** The cycle a billing profile sets, or null to inherit. Unknown legacy text inherits. */
+export function profileBillingCycle(value: string | null | undefined): BillingCycleType | null {
+  const canonical = canonicalCadenceName(value);
+  return BILLING_CYCLES.find((cycle) => cycle === canonical) ?? null;
+}
+
 /**
  * {@link canonicalCadenceName} as SQL, for the queries that must fold a cadence
  * spelling in the database: the mismatch audit (so it returns the mismatching
@@ -125,6 +138,9 @@ export function isSupportedContractCadenceFrequency(value: string | null | undef
  * so the stored frequency is not what gets charged. A reader that prints the
  * stored value next to the rate tells the customer the wrong period; one that
  * steps a ledger by it simulates invoices nobody will receive.
+ *
+ * A billing profile can set its own cycle for the lines it invoices: pass that
+ * one (`loadLineCycleOverrides`) in place of the client's where it applies.
  */
 export function effectiveBillingCadence(
   line: { cadence_owner?: string | null; billing_frequency?: string | null },

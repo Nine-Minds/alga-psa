@@ -16,6 +16,7 @@ import {
   CLIENT_CADENCE_SCHEDULE_CONTEXT,
   type ClientCadenceScheduleContext,
 } from './clientCadenceScheduleContext';
+import { loadLineCycleOverrides, withBillingCycle } from './billingProfileCadence';
 import { ensureClientBillingSettingsRow } from './billingSettings';
 import { loadBilledClientCadenceRecurringPeriods } from './billedClientCadenceRecurringPeriods';
 import type { HistoricalBillingCycleBoundary } from './clientCadenceServicePeriods';
@@ -83,6 +84,21 @@ export async function getClientBillingCycleAnchor(
     anchor: normalized,
     cadenceContext: CLIENT_CADENCE_SCHEDULE_CONTEXT,
   };
+}
+
+/** The schedule one client-cadence line bills on: the client's, on its billing profile's cycle. */
+export async function getLineBillingCycleAnchor(
+  knexOrTrx: Knex | Knex.Transaction,
+  tenant: string,
+  clientId: string,
+  contractLineId: string,
+): Promise<ClientBillingCycleAnchorConfig> {
+  const schedule = await getClientBillingCycleAnchor(knexOrTrx, tenant, clientId);
+  const overrides = await loadLineCycleOverrides(knexOrTrx, tenant, {
+    clientIds: [clientId],
+    contractLineIds: [contractLineId],
+  });
+  return withBillingCycle(schedule, overrides.get(contractLineId));
 }
 
 /**
@@ -215,10 +231,22 @@ async function updateInTransaction(
     return;
   }
 
+  await retireUninvoicedBillingCycles(trx, tenant, input.clientId);
+}
+
+/** Deactivate the windows after the last invoiced one, so they are recreated on the current cycle. */
+export async function retireUninvoicedBillingCycles(
+  trx: Knex.Transaction,
+  tenant: string,
+  clientId: string,
+  billingProfileId?: string,
+): Promise<void> {
+  const db = tenantDb(trx, tenant);
   const lastInvoicedQuery = db.table('client_billing_cycles as cbc');
   db.tenantJoin(lastInvoicedQuery, 'invoices as i', 'i.billing_cycle_id', 'cbc.billing_cycle_id');
+  if (billingProfileId) lastInvoicedQuery.where('cbc.billing_profile_id', billingProfileId);
   const lastInvoiced = await lastInvoicedQuery
-    .andWhere('cbc.client_id', input.clientId)
+    .andWhere('cbc.client_id', clientId)
     .orderBy('cbc.period_end_date', 'desc')
     .first()
     .select({ period_end_date: 'cbc.period_end_date' });
@@ -226,7 +254,7 @@ async function updateInTransaction(
   const cutoverStart: ISO8601String | null = lastInvoiced?.period_end_date ? normalizeDbIsoUtcMidnight(lastInvoiced.period_end_date) : null;
 
   const nonInvoicedCycleQuery = db.table('client_billing_cycles')
-    .where({ client_id: input.clientId, is_active: true })
+    .where({ client_id: clientId, is_active: true, ...(billingProfileId ? { billing_profile_id: billingProfileId } : {}) })
     .whereNotExists(
       db.subquery('invoices')
         .select(trx.raw('1'))

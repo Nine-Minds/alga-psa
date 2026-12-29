@@ -110,7 +110,7 @@ Administrators can manage billing cycles through the client contract line settin
 
 The billing cycle affects how invoices are generated:
 
-1. Invoice periods are determined based on the client's billing cycle.
+1. Invoice periods are determined based on the client's billing cycle. A billing profile can set its own cycle for the client-cadence lines on its invoice: a separately billing profile for its own lines, the default profile for all others. Anchors always come from the client (`shared/billingClients/billingProfileCadence.ts`).
 2. Proration is applied according to the billing cycle when services are added or removed mid-cycle.
 3. Time entries are billed based on the approval status and the current billing cycle.
 4. Unapproved time entries are rolled over to the next billing cycle.

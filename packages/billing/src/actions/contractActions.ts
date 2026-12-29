@@ -20,6 +20,7 @@ import {
 } from '@alga-psa/types';
 import type { ContractBillingTrace } from '@alga-psa/types';
 import { loadContractBillingTrace } from '@alga-psa/shared/billingClients/contractBillingTrace';
+import { loadLineCycleOverrides } from '@alga-psa/shared/billingClients/billingProfileCadence';
 import {
   IContractTemplate,
   IContractTemplateWithLines,
@@ -880,6 +881,17 @@ export const getContractSummary = withAuth(async (
           billing_frequency: string | null;
           total: number | string;
         }>);
+      // A line whose billing profile sets its own cycle bills on that one, not
+      // on the client's: it counts as a line with its own frequency.
+      const cycleOverrides = await loadLineCycleOverrides(knex, tenant, {
+        contractLineIds: await tenantScopedTable(knex, tenant, 'contract_lines')
+          .where({ contract_id: contractId, is_active: true })
+          .pluck('contract_line_id'),
+      });
+      for (const cycle of cycleOverrides.values()) {
+        billedClientCadenceLineCount -= 1;
+        countBilledCadenceRows([{ cadence_owner: 'contract', billing_frequency: cycle, total: 1 }]);
+      }
     }
 
     const assignmentColumns = [
@@ -1117,6 +1129,8 @@ export interface IContractLineOverview {
    * `base_rate` is then the amount) and for templates.
    */
   recurring_amount: number | null;
+  /** The cycle the line bills on when its billing profile sets one; otherwise the client's applies. */
+  profile_billing_cycle?: string | null;
   display_order: number;
   services: {
     service_id: string;
@@ -1556,6 +1570,15 @@ export const getContractOverview = withAuth(async (user, { tenant }, contractId:
     // show the fixed portion; hourly/usage revenue is variable).
     // A contract whose every line was removed bills nothing, which is zero, not "variable".
     let totalEstimatedMonthlyValue: number | null = contractLines.length > 0 && activeLines.length === 0 ? 0 : null;
+
+    if (!isTemplate && contractLines.length > 0) {
+      const cycleOverrides = await loadLineCycleOverrides(knex, tenant, {
+        contractLineIds: contractLines.map((line) => line.contract_line_id),
+      });
+      for (const line of contractLines) {
+        line.profile_billing_cycle = cycleOverrides.get(line.contract_line_id) ?? null;
+      }
+    }
 
     // A cadence Prepaid Block lives on an Hourly line but bills a fixed fee every period, so a
     // contract with only such lines still has a fixed monthly value.

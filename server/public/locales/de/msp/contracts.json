@@ -447,8 +447,7 @@
         "po_number": "Bestellnummer",
         "currency": "Währung",
         "cadence": "Abrechnungsrhythmus",
-        "profile_billing_cycle": "Abrechnungszyklus des Profils",
-        "profile_billing_cycle_unapplied": "Abrechnungszyklus des Profils (noch nicht angewendet)"
+        "profile_billing_cycle": "Abrechnungszyklus des Profils"
       },
       "warnings": {
         "inactiveProfile": "{{name}} ist inaktiv. Positionen bleiben diesem Profil zugeordnet, werden aber über das Standardprofil mit dessen Zahlungsbedingungen abgerechnet.",

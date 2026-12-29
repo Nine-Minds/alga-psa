@@ -2191,6 +2191,8 @@
     },
     "cardExpiry": ", verval {{month}}/{{year}}",
     "legacyPaymentTerms": "“{{value}}” is nie ’n erkende betalingsvoorwaarde nie en is nooit toegepas nie. Die waarde word uitgevee wanneer u stoor.",
+    "billingCycleHint": "Kontraklyne wat op hierdie profiel gefaktureer word, hef hul tarief een keer per siklus. Dit geld wanneer die profiel afsonderlik faktureer of die verstek is.",
+    "legacyBillingCycle": "“{{value}}” is nie ’n erkende faktureringsiklus nie en is nooit toegepas nie. Die waarde word uitgevee wanneer u stoor.",
     "cardOnFile": "{{type}} wat op {{last4}} eindig{{expiry}}",
     "tenantDefaultValue": "Huurderverstek: {{value}}",
     "usingClientCopyList": "Die kliënt se lys word gebruik. Voeg iemand hier by om ’n aparte lys vir hierdie profiel te gebruik.",
@@ -2403,7 +2405,12 @@
       "selectionNotThisClient": "Een van die gekose faktureringsprofiele behoort nie aan hierdie kliënt nie.",
       "ignoredPaymentTerm": "Onbekende betalingsvoorwaarde “{{value}}” is geïgnoreer.",
       "invalidPaymentTerms": "Kies een van die gelyste betalingsvoorwaardes.",
-      "invalidPaymentMethod": "Kies een van die gelyste betaalmetodes."
+      "invalidPaymentMethod": "Kies een van die gelyste betaalmetodes.",
+      "invalidBillToLocation": "Die faktureringsligging behoort nie aan hierdie kliënt nie.",
+      "invalidBillingContact": "Die faktureringskontak behoort nie aan hierdie kliënt nie.",
+      "invalidInvoiceTemplate": "Daardie faktuursjabloon bestaan nie.",
+      "defaultCannotBeUnset": "’n Kliënt moet altyd ’n verstekfaktureringsprofiel hê. Stel eerder ’n ander profiel as die verstek.",
+      "invalidBillingCycle": "Kies een van die gelyste faktureringsiklusse."
     },
     "clientMerge": {
       "blocked": "Hierdie samevoeging kan nie voltooi word nie.",

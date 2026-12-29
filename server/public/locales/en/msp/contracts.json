@@ -447,8 +447,7 @@
         "po_number": "PO number",
         "currency": "Currency",
         "cadence": "Billing cadence",
-        "profile_billing_cycle": "Profile billing cycle",
-        "profile_billing_cycle_unapplied": "Profile billing cycle (not yet applied)"
+        "profile_billing_cycle": "Profile billing cycle"
       },
       "warnings": {
         "inactiveProfile": "{{name}} is inactive. Charges stay attributed to it, but they are invoiced on the default profile with its payment terms.",

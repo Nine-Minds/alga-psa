@@ -2145,6 +2145,8 @@
     },
     "cardExpiry": ", caduca {{month}}/{{year}}",
     "legacyPaymentTerms": "«{{value}}» no es una condición de pago reconocida y nunca se ha aplicado. Se elimina al guardar.",
+    "billingCycleHint": "Las líneas de contrato que se facturan con este perfil cobran su tarifa una vez por ciclo. Se aplica cuando el perfil factura por separado o es el predeterminado.",
+    "legacyBillingCycle": "«{{value}}» no es un ciclo de facturación reconocido y nunca se ha aplicado. Se elimina al guardar.",
     "cardOnFile": "{{type}} terminada en {{last4}}{{expiry}}",
     "tenantDefaultValue": "Predeterminado del inquilino: {{value}}",
     "usingClientCopyList": "Se usa la lista del cliente. Agregue a alguien aquí para usar una lista propia de este perfil.",
@@ -2361,7 +2363,8 @@
       "invalidBillToLocation": "La ubicación de facturación no pertenece a este cliente.",
       "invalidBillingContact": "El contacto de facturación no pertenece a este cliente.",
       "invalidInvoiceTemplate": "Esa plantilla de factura no existe.",
-      "defaultCannotBeUnset": "Un cliente siempre debe tener un perfil de facturación predeterminado. Establezca otro perfil como predeterminado."
+      "defaultCannotBeUnset": "Un cliente siempre debe tener un perfil de facturación predeterminado. Establezca otro perfil como predeterminado.",
+      "invalidBillingCycle": "Elija uno de los ciclos de facturación de la lista."
     },
     "clientMerge": {
       "blocked": "Esta fusión no se puede completar.",

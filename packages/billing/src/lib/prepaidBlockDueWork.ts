@@ -4,6 +4,7 @@ import type { IRecurringDueWorkRow, ISO8601String } from '@alga-psa/types';
 import { DEFAULT_RECURRING_SERVICE_PERIOD_DUE_SELECTION_STATES } from '@alga-psa/types';
 import { buildRecurringDueWorkRow } from '@alga-psa/shared/billingClients/recurringDueWork';
 import { getClientBillingCycleAnchor } from '@alga-psa/shared/billingClients/billingSchedule';
+import { loadLineCycleOverrides, withBillingCycle } from '@alga-psa/shared/billingClients/billingProfileCadence';
 import { ensureUtcMidnightIsoDate, getBillingPeriodForDate } from '@alga-psa/shared/billingClients/billingCycleAnchors';
 import { buildClientCadenceDueSelectionInput } from '@alga-psa/shared/billingClients/recurringRunExecutionIdentity';
 import { Temporal } from '@js-temporal/polyfill';
@@ -84,19 +85,29 @@ const MAX_INVOICE_WINDOW_DAYS = 370;
  * Client-cadence invoice window containing `dueDate`, without reading
  * client_billing_cycles. Persisted client-cadence recurring_service_periods of the
  * client are authoritative (the same windows its recurring rows invoice in); with
- * none materialized, the client's billing schedule yields the window.
+ * none materialized, the client's billing schedule yields the window. When
+ * billing profiles bill on different cycles, only the periods of lines on this
+ * line's cycle count.
  */
 // LEVERAGE: pattern client-cadence-window-for-date — due-work windows are re-derived per consumer (cycle rows here before, rsp rows, schedule anchors); a shared "client invoice window containing date" resolver is missing.
 async function resolveClientCadenceWindowContaining(
   trx: Knex | Knex.Transaction,
   tenant: string,
   clientId: string,
+  contractLineId: string,
   dueDate: ISO8601String,
 ): Promise<{ start: ISO8601String; end: ISO8601String }> {
   const db = tenantDb(trx, tenant);
+  const cycleOverrides = await loadLineCycleOverrides(trx, tenant, { clientIds: [clientId] });
+  const cycleOverride = cycleOverrides.get(contractLineId);
   const q = db.table('recurring_service_periods as rsp');
   db.tenantJoin(q, 'contract_lines as rcl', 'rcl.contract_line_id', 'rsp.obligation_id');
   db.tenantJoin(q, 'contracts as rct', 'rct.contract_id', 'rcl.contract_id');
+  if (cycleOverride) {
+    q.whereIn('rsp.obligation_id', [...cycleOverrides].filter(([, cycle]) => cycle === cycleOverride).map(([id]) => id));
+  } else if (cycleOverrides.size > 0) {
+    q.whereNotIn('rsp.obligation_id', [...cycleOverrides.keys()]);
+  }
   const persisted = await q
     .where('rct.owner_client_id', clientId)
     .where('rsp.cadence_owner', 'client')
@@ -111,7 +122,10 @@ async function resolveClientCadenceWindowContaining(
     return { start: toDateOnly(persisted.invoice_window_start)!, end: toDateOnly(persisted.invoice_window_end)! };
   }
 
-  const { billingCycle, anchor } = await getClientBillingCycleAnchor(trx, tenant, clientId);
+  const { billingCycle, anchor } = withBillingCycle(
+    await getClientBillingCycleAnchor(trx, tenant, clientId),
+    cycleOverride,
+  );
   const period = getBillingPeriodForDate(
     // A bare date parses as server-local midnight; ensureUtcMidnightIsoDate then throws on a non-UTC host.
     ensureUtcMidnightIsoDate(dateOnlyToUtcMidnightIso(dueDate)),
@@ -219,7 +233,9 @@ export async function fetchPrepaidBlockIssuanceDueWorkRows(
         windowStart = toDateOnly(window.invoice_window_start);
         windowEnd = toDateOnly(window.invoice_window_end);
       } else {
-        const window = await resolveClientCadenceWindowContaining(trx, tenant, issuance.client_id, dueDate);
+        const window = await resolveClientCadenceWindowContaining(
+          trx, tenant, issuance.client_id, issuance.contract_line_id, dueDate,
+        );
         windowStart = window.start;
         windowEnd = window.end;
       }

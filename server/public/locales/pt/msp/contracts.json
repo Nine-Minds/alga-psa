@@ -447,8 +447,7 @@
         "po_number": "Número do pedido de compra",
         "currency": "Moeda",
         "cadence": "Periodicidade de faturação",
-        "profile_billing_cycle": "Ciclo de faturação do perfil",
-        "profile_billing_cycle_unapplied": "Ciclo de faturação do perfil (ainda não aplicado)"
+        "profile_billing_cycle": "Ciclo de faturação do perfil"
       },
       "warnings": {
         "inactiveProfile": "{{name}} está inativo. Os encargos continuam atribuídos a ele, mas são faturados no perfil predefinido, com as respetivas condições de pagamento.",

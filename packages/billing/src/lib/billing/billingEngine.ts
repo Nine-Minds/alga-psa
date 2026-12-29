@@ -146,6 +146,7 @@ import {
 import { getClientDefaultBillingProfileId } from "./billingProfileLookup";
 import { BILLABLE_TICKET_MATERIAL_MODE } from "./ticketMaterialBilling";
 import { listSeparatelyBillingProfiles } from "@alga-psa/shared/billingClients/billingProfileSettings";
+import { loadLineCycleOverrides } from "@alga-psa/shared/billingClients/billingProfileCadence";
 import {
   normalizeRecurringBoundary,
   resolveRecurringUnitBaseline,
@@ -3850,7 +3851,12 @@ export class BillingEngine {
           "billing_cycle_anchor_day_of_week",
           "billing_cycle_anchor_reference_date",
         );
-      const billingCycle = (clientRow?.billing_cycle ??
+      const cycleOverrides = await loadLineCycleOverrides(this.knex, this.tenant, {
+        clientIds: [clientId],
+        contractLineIds: [line.contract_line_id],
+      });
+      const billingCycle = (cycleOverrides.get(line.contract_line_id) ??
+        clientRow?.billing_cycle ??
         "monthly") as BillingCycleType;
       cadence = {
         owner: "client",

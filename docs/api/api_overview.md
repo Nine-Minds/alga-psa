@@ -336,6 +336,8 @@ A billing profile lets one client be billed as several sites, facilities or lega
 
 A `null` setting inherits the client's value. Writes require `client:update`, plus `billing:update` when the body contains a billing setting. Without `billing:read` the billing settings are left out of every response.
 
+`billing_cycle` sets how often the lines on the profile's invoice are billed, so one contract can hold monthly and quarterly invoices. It applies to profiles that bill separately and to the default profile, and only to lines that follow the client's billing schedule. A line charges its rate once per period; the rate is not scaled to the length of the cycle. Changing the cycle keeps billed periods and rebuilds the unbilled ones.
+
 Point records at a profile with these fields; the profile must be an active one of the same client:
 
 | Field | On | Effect |

@@ -2145,6 +2145,8 @@
     },
     "cardExpiry": ", expira em {{month}}/{{year}}",
     "legacyPaymentTerms": "«{{value}}» não é uma condição de pagamento reconhecida e nunca foi aplicada. Será removida ao guardar.",
+    "billingCycleHint": "As linhas de contrato faturadas neste perfil cobram sua tarifa uma vez por ciclo. Aplica-se quando o perfil fatura separadamente ou é o padrão.",
+    "legacyBillingCycle": "«{{value}}» não é um ciclo de faturamento reconhecido e nunca foi aplicado. Será removido ao guardar.",
     "cardOnFile": "{{type}} com final {{last4}}{{expiry}}",
     "tenantDefaultValue": "Padrão do inquilino: {{value}}",
     "usingClientCopyList": "A lista do cliente está em uso. Adicione alguém aqui para usar uma lista separada para este perfil.",
@@ -2361,7 +2363,8 @@
       "invalidBillToLocation": "O local de cobrança não pertence a este cliente.",
       "invalidBillingContact": "O contato de faturamento não pertence a este cliente.",
       "invalidInvoiceTemplate": "Esse modelo de fatura não existe.",
-      "defaultCannotBeUnset": "Um cliente deve sempre ter um perfil de faturamento padrão. Defina outro perfil como padrão."
+      "defaultCannotBeUnset": "Um cliente deve sempre ter um perfil de faturamento padrão. Defina outro perfil como padrão.",
+      "invalidBillingCycle": "Escolha um dos ciclos de faturamento listados."
     },
     "clientMerge": {
       "blocked": "Não é possível concluir esta mesclagem.",

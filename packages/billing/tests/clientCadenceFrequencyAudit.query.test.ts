@@ -43,7 +43,7 @@ vi.mock('@alga-psa/db', () => {
     };
     calls.push(call);
     const builder: any = {};
-    for (const method of ['where', 'whereRaw', 'whereNotNull', 'andWhere', 'whereIn']) {
+    for (const method of ['where', 'whereRaw', 'whereNotNull', 'andWhere', 'whereIn', 'whereNotIn']) {
       builder[method] = (column: string | ((sub: unknown) => void), value: unknown) => {
         // A grouped predicate: knex passes a sub-builder, so run the callback
         // and record the OR group it builds.
@@ -94,6 +94,11 @@ vi.mock('@alga-psa/db', () => {
   };
 });
 
+const profileCycles = vi.hoisted(() => ({ byLine: new Map<string, string>() }));
+vi.mock('../../../shared/billingClients/billingProfileCadence', () => ({
+  loadLineCycleOverrides: async () => profileCycles.byLine,
+}));
+
 import {
   countClientCadenceFrequencyMismatches,
   listClientCadenceFrequencyMismatches,
@@ -128,6 +133,17 @@ describe('client-cadence frequency mismatch audit queries', () => {
     expect(calls).toHaveLength(1);
     expect(calls[0].counted).toBe(true);
     expect(calls[0].limited).toBeNull();
+  });
+
+  it('leaves out lines that bill on the cycle of their billing profile', async () => {
+    calls.length = 0;
+    profileCycles.byLine.set('line-9', 'quarterly');
+    try {
+      await countClientCadenceFrequencyMismatches({} as never, { tenant: 'tenant-1' });
+      expect(calls[0].wheres).toContainEqual(['cl.contract_line_id', ['line-9']]);
+    } finally {
+      profileCycles.byLine.clear();
+    }
   });
 
   // The count reads the SQL predicate alone — there is no row for a JS filter

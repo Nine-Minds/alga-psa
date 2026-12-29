@@ -2191,6 +2191,8 @@
     },
     "cardExpiry": ", gültig bis {{month}}/{{year}}",
     "legacyPaymentTerms": "„{{value}}“ ist keine anerkannte Zahlungsbedingung und wurde nie angewendet. Beim Speichern wird sie gelöscht.",
+    "billingCycleHint": "Vertragspositionen, die über dieses Profil abgerechnet werden, berechnen ihren Satz einmal pro Zyklus. Gilt, wenn das Profil separat abrechnet oder das Standardprofil ist.",
+    "legacyBillingCycle": "„{{value}}“ ist kein anerkannter Abrechnungszyklus und wurde nie angewendet. Beim Speichern wird er gelöscht.",
     "cardOnFile": "{{type}} mit Endziffern {{last4}}{{expiry}}",
     "tenantDefaultValue": "Mandantenstandard: {{value}}",
     "usingClientCopyList": "Es gilt die Liste des Kunden. Fügen Sie hier jemanden hinzu, um für dieses Profil eine eigene Liste zu verwenden.",
@@ -2407,7 +2409,8 @@
       "invalidBillToLocation": "Der Rechnungsstandort gehört nicht zu diesem Kunden.",
       "invalidBillingContact": "Der Rechnungskontakt gehört nicht zu diesem Kunden.",
       "invalidInvoiceTemplate": "Diese Rechnungsvorlage existiert nicht.",
-      "defaultCannotBeUnset": "Ein Kunde muss immer ein Standard-Abrechnungsprofil haben. Legen Sie stattdessen ein anderes Profil als Standard fest."
+      "defaultCannotBeUnset": "Ein Kunde muss immer ein Standard-Abrechnungsprofil haben. Legen Sie stattdessen ein anderes Profil als Standard fest.",
+      "invalidBillingCycle": "Wählen Sie einen der aufgeführten Abrechnungszyklen."
     },
     "clientMerge": {
       "blocked": "Diese Zusammenführung kann nicht abgeschlossen werden.",

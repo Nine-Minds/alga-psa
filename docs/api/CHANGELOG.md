@@ -2,6 +2,19 @@
 
 Notable, externally visible changes to the Alga PSA REST API, newest first.
 
+## 2026-12-28 — The billing cycle of a billing profile is applied
+
+**Affected endpoints:** `POST /api/v1/clients/{id}/billing-profiles`, `PATCH`, `PUT /api/v1/clients/{id}/billing-profiles/{profileId}`; the periods returned by `GET /api/v1/invoices/billable-periods`
+
+**Changes:**
+
+- **Lines bill on their profile's cycle.** `billing_cycle` of a billing profile was stored but not used. A contract line that follows the client's billing schedule is now billed on the cycle of the profile whose invoice carries it: its own profile when that one has `bills_separately`, otherwise the client's default profile. `null` uses the client's billing cycle, as before. Lines with `cadence_owner: contract` keep their own frequency.
+- **The rate is per period.** A line charges its rate once per period, whatever the length. Moving a profile from monthly to quarterly does not multiply the rate by three.
+- **Changing the cycle.** Billed periods are kept and unbilled ones are rebuilt. When the last billed day falls inside a period of the new cycle, the next period starts on that day. It is shorter than a full cycle and still charges the full rate. The same happens when a line or contract moves to a profile on another cycle, and when a profile is archived, made default or stops billing separately. The shorter period also applies to a change of the client's own billing cycle, which used to fail in that case.
+- **Checks.** A value that is not a billing cycle returns `400`.
+
+**Migration note:** Billing cycles that are already stored on billing profiles start to apply. Review them with `GET /api/v1/clients/{id}/billing-profiles`, and set `billing_cycle` to `null` where the profile should keep following the client.
+
 ## 2026-12-28 — List, preview and generate one invoice per billing profile
 
 **Affected endpoints:** new `GET /api/v1/invoices/billable-periods` and `GET /api/v1/contracts/{contractId}/billing-trace`; `POST /api/v1/invoices/preview`, `POST /api/v1/invoices/generate`

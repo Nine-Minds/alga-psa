@@ -447,8 +447,7 @@
         "po_number": "Numero ordine di acquisto",
         "currency": "Valuta",
         "cadence": "Cadenza di fatturazione",
-        "profile_billing_cycle": "Ciclo di fatturazione del profilo",
-        "profile_billing_cycle_unapplied": "Ciclo di fatturazione del profilo (non ancora applicato)"
+        "profile_billing_cycle": "Ciclo di fatturazione del profilo"
       },
       "warnings": {
         "inactiveProfile": "{{name}} è inattivo. Gli addebiti restano attribuiti a esso, ma vengono fatturati sul profilo predefinito con i relativi termini di pagamento.",

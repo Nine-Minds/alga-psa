@@ -1,6 +1,7 @@
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { lockTenantBilling } from './billingMutationLock';
+import { withProfileCadenceSync } from './billingProfileCadenceSync';
 import { CLIENT_BILLING_PROFILES_TABLE } from './billingProfiles';
 
 /**
@@ -78,10 +79,11 @@ export async function setContractLineBillingProfile(
   if (!line) throw new BillingProfileAssignmentError(input.billingProfileId ? 'noOwningClient' : 'recordNotFound');
   if ((line.billing_profile_id ?? null) === input.billingProfileId) return;
 
+  const clientId = await resolveContractLineOwnerClientId(trx, tenant, input.contractLineId);
   if (input.billingProfileId) {
-    const clientId = await resolveContractLineOwnerClientId(trx, tenant, input.contractLineId);
     if (!clientId) throw new BillingProfileAssignmentError('noOwningClient');
     await assertAssignableBillingProfile(trx, tenant, clientId, input.billingProfileId);
   }
-  await lines().update({ billing_profile_id: input.billingProfileId, updated_at: trx.fn.now() });
+  const write = () => lines().update({ billing_profile_id: input.billingProfileId, updated_at: trx.fn.now() });
+  await (clientId ? withProfileCadenceSync(trx, tenant, clientId, write) : write());
 }
