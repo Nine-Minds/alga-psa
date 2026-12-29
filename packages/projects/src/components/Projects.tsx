@@ -267,7 +267,7 @@ export default function Projects({ initialProjects, initialListViews, initialPro
         optionsLoadLater: true,
         defaultValue: 'open',
       }),
-      clientFilter({ key: 'clientId', name: projectListT('columns.client', 'Client') }),
+      clientFilter({ key: 'clientId', name: projectListT('columns.client', 'Client'), offers: 'all' }),
       contactFilter({
         key: 'contactId',
         name: projectListT('columns.contact', 'Contact'),

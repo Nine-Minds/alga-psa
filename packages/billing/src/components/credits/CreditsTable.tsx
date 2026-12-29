@@ -181,7 +181,7 @@ export default function CreditsTable() {
   const list = useListController({
     id: 'credits',
     filters: [
-      clientFilter({ key: 'client', name: t('columns.client', { defaultValue: 'Client' }) }),
+      clientFilter({ key: 'client', name: t('columns.client', { defaultValue: 'Client' }), offers: 'all' }),
       selectFilter({
         key: 'status',
         name: t('columns.status', { defaultValue: 'Status' }),

@@ -87,7 +87,7 @@ export function CheckoutLedger() {
         ],
         all: ALL,
       }),
-      clientFilter({ key: 'clientId', name: t('checkoutLedger.filters.client', { defaultValue: 'Client' }) }),
+      clientFilter({ key: 'clientId', name: t('checkoutLedger.filters.client', { defaultValue: 'Client' }), offers: 'all' }),
       selectFilter({
         key: 'status',
         name: t('checkoutLedger.filters.status', { defaultValue: 'Status' }),

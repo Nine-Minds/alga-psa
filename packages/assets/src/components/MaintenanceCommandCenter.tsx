@@ -234,7 +234,7 @@ export function MaintenanceCommandCenter() {
         ],
         defaultValue: 'open',
       }),
-      clientFilter({ key: 'clientId', name: t('maintenanceCommandCenter.filters.clientChip', { defaultValue: 'Client' }) }),
+      clientFilter({ key: 'clientId', name: t('maintenanceCommandCenter.filters.clientChip', { defaultValue: 'Client' }), offers: 'all' }),
       selectFilter({
         key: 'assetType',
         name: t('maintenanceCommandCenter.filters.assetType', { defaultValue: 'Asset type' }),

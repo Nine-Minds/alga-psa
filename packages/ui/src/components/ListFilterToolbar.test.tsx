@@ -39,6 +39,7 @@ beforeEach(() => {
   vi.stubGlobal('ResizeObserver', class {
     constructor(callback: () => void) { remeasure = callback; }
     observe() {}
+    unobserve() {}
     disconnect() {}
   });
 });
@@ -204,6 +205,21 @@ describe('ListFilterToolbar', () => {
       </ClientPickerSearchProvider>,
     );
     expect(await screen.findByText('Client: Contoso')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['active clients, unless the list says otherwise', undefined, 'active'],
+    ['every client, where the records outlive one', 'all' as const, 'all'],
+  ])('offers %s', async (_name, offers, status) => {
+    const searchClients = vi.fn(async () => ({ clients: [], total: 0 }));
+    rowWidth = 1200;
+    render(
+      <ClientPickerSearchProvider value={{ searchClients }}>
+        <ListFilterToolbar controller={{ id: 'list', filters: [bind(clientFilter({ key: 'client', name: 'Client', offers }), '')], isFiltered: false, reset: vi.fn() }} />
+      </ClientPickerSearchProvider>,
+    );
+    fireEvent.click(screen.getByRole('combobox'));
+    await vi.waitFor(() => expect(searchClients).toHaveBeenCalledWith(expect.objectContaining({ status })));
   });
 
   it('has no Filters button on a list without filters', () => {

@@ -181,7 +181,7 @@ export default function OverallInteractionsFeed({
         users,
         getUserAvatarUrlsBatch: getUserAvatarUrlsBatchAction,
       }),
-      clientFilter({ key: 'clientId', name: t('interactions.overall.columns.client', { defaultValue: 'Client' }) }),
+      clientFilter({ key: 'clientId', name: t('interactions.overall.columns.client', { defaultValue: 'Client' }), offers: 'all' }),
       contactFilter({
         key: 'contactId',
         name: t('interactions.overall.columns.contact', { defaultValue: 'Contact' }),

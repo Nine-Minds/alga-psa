@@ -676,8 +676,8 @@ The rows come from one of three places:
 | `toggleFilter` | On or off, as a switch. One that starts on needs `offText`, what its chip says once it is off. `usable` turns it off while the other filters give it no meaning. |
 | `dateFilter`, `dateRangeFilter` | A day, a period. A period can have times (`time`) and usual periods to choose with one click (`presets`, such as "Last 24h"). |
 | `textFilter` | A second text to look for, or a number (`number`). `placeholder` says what an empty field means where that is not "anything". |
-| `clientFilter`, `contactFilter`, `userFilter` | One client, contact or user. With `clientKey`, a contact filter offers the contacts of the client chosen in that filter. |
-| `assigneeFilter` | Several users and teams, and "Unassigned". `splitAssignees` takes the value apart. |
+| `clientFilter`, `contactFilter`, `userFilter` | One client, contact or user. The client picker opens with active clients; `offers: 'all'` is for records that outlive a client, such as credits. With `clientKey`, a contact filter offers the contacts of the client chosen in that filter. |
+| `assigneeFilter` | Several users, teams if the list gives any, and "Unassigned". `splitAssignees` takes the value apart. |
 | `ticketCategoryFilter` | Ticket categories to include and to exclude, from `@alga-psa/tickets`. |
 | `linkFilter` | A filter that only a link to the page sets. |
 | `customFilter` | Any other picker. It fills the width it is given and shows the name while nothing is chosen. |

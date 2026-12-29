@@ -26,7 +26,7 @@ export function useResponseFilters({ templates, technicians }: SurveyFilterOptio
       missing: (value) => value,
       options: [{ value: 'all', label: t('responses.filters.placeholders.allTechnicians', { defaultValue: 'All technicians' }) }, ...technicians],
     }),
-    clientFilter({ key: 'clientId', name: t('responses.filters.labels.client', { defaultValue: 'Client' }) }),
+    clientFilter({ key: 'clientId', name: t('responses.filters.labels.client', { defaultValue: 'Client' }), offers: 'all' }),
     ...(hideDateRange ? [] : [dateRangeFilter({ key: 'period', name: t('responses.filters.labels.dateRange', { defaultValue: 'Date range' }) })]),
   ];
 }

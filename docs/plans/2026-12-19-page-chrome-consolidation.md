@@ -1216,6 +1216,8 @@ What a user sees differently, beside the common pattern:
   visit and is not remembered.
 - **The workflow task drawer** lost the activity filters behind its button. The loader ignores
   them, so they never did anything.
+- **The maintenance command center** finds its client in the client picker, as every other list, not
+  among the clients of the loaded visits. The picker offers inactive clients too.
 - **Portal notifications**: the read and unread boxes of the old dialog are gone, because the tabs
   say the same.
 
