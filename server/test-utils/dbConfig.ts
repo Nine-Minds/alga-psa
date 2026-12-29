@@ -3,9 +3,9 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createRequire } from 'node:module';
 import dotenv from 'dotenv';
 import { getSecret } from '../src/lib/utils/getSecret';
+import { activateSoftwareInstallations } from './softwareInstallationActivation';
 
 dotenv.config();
 
@@ -331,17 +331,7 @@ async function bootstrapSchema(adminKnex: Knex, databaseName: string, runSeeds: 
   }
 
   await adminKnex.migrate.latest();
-  const { rows: [inventory] } = await adminKnex.raw(`
-    SELECT EXISTS (
-      SELECT FROM pg_constraint WHERE conrelid = to_regclass('public.asset_software')
-        AND conname = 'asset_software_legacy_writers_check'
-    ) AS staged
-  `);
-  // Disposable runtime test databases exercise the installation-aware schema.
-  if (inventory.staged) {
-    const { cutoverSoftwareInstallations } = createRequire(import.meta.url)('../migrations/utils/softwareInstallationCutover.cjs');
-    await cutoverSoftwareInstallations(adminKnex);
-  }
+  await activateSoftwareInstallations(adminKnex);
   if (runSeeds) {
     await adminKnex.seed.run();
   }
