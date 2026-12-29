@@ -1138,6 +1138,7 @@ async function fetchUnresolvedNonContractDueWorkRows(
     asOf: ISO8601String,
     tenant: string,
     clientMetadataById: Map<string, ClientBillingMetadata>,
+    nameInvoiceProfiles?: boolean,
 ): Promise<IRecurringDueWorkRow[]> {
     if (candidateBillingPeriods.length === 0) {
         return [];
@@ -1185,7 +1186,9 @@ async function fetchUnresolvedNonContractDueWorkRows(
         }
     }
 
-    const assignedWork = await assignUnresolvedWorkToWindows(trx, tenant, unresolvedWork, candidateBillingPeriods);
+    const assignedWork = await assignUnresolvedWorkToWindows(
+        trx, tenant, unresolvedWork, candidateBillingPeriods, { nameInvoiceProfiles },
+    );
     return assignedWork.map(({ kind, recordId, charge, period, invoiceBillingProfileId }) => {
         const scheduleKey = `schedule:${tenant}:unresolved:${kind}:${recordId}`;
         const periodKey = `period:${period.period_start_date}:${period.period_end_date}:unresolved:${kind}:${recordId}`;
@@ -2232,6 +2235,7 @@ export const getAvailableRecurringDueWork = withAuth(async (
             asOf,
             tenant,
             clientMetadataById,
+            options.splitByInvoiceScope,
         );
         // Scheduled Prepaid Block issuances: dated one-off in-advance rows that
         // share the contract's invoice window (and grouping scope) with its Fixed rows.

@@ -352,7 +352,7 @@ Point records at a profile with these fields; the profile must be an active one 
 2. Assign each contract line: `PUT /contract-lines/{id}` with `{"billing_profile_id": "…"}`, or send the field when attaching the line. Lines without a profile stay on the default profile's invoice.
 3. Check the split: `GET /contracts/{contractId}/billing-trace` returns, for every active line, the profile its charges go to and the profile whose invoice carries them. This works while the contract is still a draft.
 4. Activate the contract: `PUT /contracts/{contractId}/assignments/{clientContractId}` with `{"is_active": true}`. Periods and amounts exist only from here on.
-5. List the invoices to create: `GET /invoices/billable-periods?client_id=…` returns one entry per profile and invoice window, each with its lines and `selector_inputs`.
+5. List the invoices to create: `GET /invoices/billable-periods?client_id=…` returns one entry per profile and invoice window, each with its lines and `selector_inputs`. Approved time and usage outside a contract are included in the entry of the profile that invoices them, once the invoice window has ended by `to`.
 6. Post an entry's `selector_inputs` unchanged to `/invoices/preview`, then to `/invoices/generate`:
 
 ```json

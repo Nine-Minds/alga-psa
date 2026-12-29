@@ -144,6 +144,8 @@ async function publishDeferredEvents(events: DeferredEvent[]): Promise<void> {
   }
 }
 
+// Contract lines of several profiles are refused by message, time and usage outside a contract by key.
+const MIXED_PROFILE_SELECTION_KEY = 'msp/invoicing:manualInvoices.errors.BILLING_PROFILE_MISMATCH';
 const MIXED_PROFILE_SELECTION_MESSAGE = 'A recurring invoice selection cannot combine lines';
 
 function throwRecurringInvoiceApiError(error: unknown): never {
@@ -221,7 +223,6 @@ const RECURRING_CONFLICT_MESSAGE_KEYS: ReadonlySet<string> = new Set([
   RECURRING_PERIODS_NOT_MATERIALIZED_MESSAGE_KEY,
   NO_ACTIVE_CONTRACT_LINES_MESSAGE_KEY,
   NOTHING_TO_BILL_MESSAGE_KEY,
-  'msp/invoicing:manualInvoices.errors.BILLING_PROFILE_MISMATCH',
   'msp/invoicing:manualInvoices.errors.BILLING_PROFILE_NOT_FOUND',
 ]);
 
@@ -241,6 +242,9 @@ function isReturnedActionError(value: unknown): value is ReturnedActionError {
 }
 
 function throwReturnedActionError(error: ReturnedActionError): never {
+  if ('actionError' in error && error.messageKey === MIXED_PROFILE_SELECTION_KEY) {
+    throw new ValidationError(error.actionError);
+  }
   if ('actionError' in error && error.messageKey && RECURRING_CONFLICT_MESSAGE_KEYS.has(error.messageKey)) {
     throw new ConflictError(error.actionError);
   }
@@ -2801,7 +2805,7 @@ export class InvoiceService extends BaseService<IInvoice> {
       : await previewInvoiceForSelectionInput(this.requireRecurringSelectorInput(data, 'preview'), options);
     if (result && result.success === false && typeof result.error === 'string') {
       if (result.error.startsWith('Permission denied:')) throw new ForbiddenError(result.error);
-      if (result.error.startsWith(MIXED_PROFILE_SELECTION_MESSAGE)) throw new ValidationError(result.error);
+      if (result.error.startsWith(MIXED_PROFILE_SELECTION_MESSAGE) || result.code === 'BILLING_PROFILE_MISMATCH') throw new ValidationError(result.error);
     }
     if (!result?.success || !result.billingProfileId) return result;
 

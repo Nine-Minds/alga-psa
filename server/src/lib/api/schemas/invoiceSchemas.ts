@@ -465,7 +465,7 @@ export const recurringInvoiceSelectionRequestSchema = z.object({
 export const billablePeriodsQuerySchema = z.object({
   client_id: uuidSchema.describe('Client whose uninvoiced periods to list.'),
   from: isoDateSchema.optional().describe('YYYY-MM-DD. Leaves out obligations whose service period starts earlier.'),
-  to: isoDateSchema.optional().describe('YYYY-MM-DD, default today. Leaves out obligations whose service period starts later. It is also the day the periods are judged due against, so a later date lists upcoming invoices.'),
+  to: isoDateSchema.optional().describe('YYYY-MM-DD, default today. Leaves out obligations whose service period starts later. It is also the day the periods are judged due against, so a later date lists upcoming invoices. For time and usage outside every contract line, from and to compare with the end of the invoice window instead: work of April is listed with a to of May 1 or later.'),
   page: z.coerce.number().int().min(1).optional().default(1),
   limit: z.coerce.number().int().min(1).max(100).optional().default(25),
 }).strict();
@@ -474,7 +474,7 @@ const billingProfileRefSchema = z.object({ billing_profile_id: uuidSchema, name:
 
 export const billablePeriodResponseSchema = z.object({
   billing_profile: billingProfileRefSchema.nullable()
-    .describe('Profile the invoice is issued for. null for time and usage outside every contract line: its profile is decided per charge when the invoice is generated.'),
+    .describe('Profile the invoice is issued for, also for time and usage outside every contract line. null only when the contract of the lines is no longer assigned to the client.'),
   invoice_window_start: isoDateSchema,
   invoice_window_end: isoDateSchema.describe('Exclusive.'),
   service_period_start: isoDateSchema,

@@ -31363,11 +31363,11 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         "name": "to",
         "in": "query",
         "required": false,
-        "description": "YYYY-MM-DD, default today. Leaves out obligations whose service period starts later. It is also the day the periods are judged due against, so a later date lists upcoming invoices.",
+        "description": "YYYY-MM-DD, default today. Leaves out obligations whose service period starts later. It is also the day the periods are judged due against, so a later date lists upcoming invoices. For time and usage outside every contract line, from and to compare with the end of the invoice window instead: work of April is listed with a to of May 1 or later.",
         "schema": {
           "type": "string",
           "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
-          "description": "YYYY-MM-DD, default today. Leaves out obligations whose service period starts later. It is also the day the periods are judged due against, so a later date lists upcoming invoices."
+          "description": "YYYY-MM-DD, default today. Leaves out obligations whose service period starts later. It is also the day the periods are judged due against, so a later date lists upcoming invoices. For time and usage outside every contract line, from and to compare with the end of the invoice window instead: work of April is listed with a to of May 1 or later."
         }
       },
       {

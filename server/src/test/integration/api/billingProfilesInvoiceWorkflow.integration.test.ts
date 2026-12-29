@@ -552,6 +552,55 @@ describe('several invoices from one contract over REST', () => {
         expect(await context.db('invoice_usage_records').where({ tenant: context.tenantId, usage_id: usage })).toHaveLength(1);
       }, 180_000);
 
+      it('is one entry per invoice when no profile has a cycle of its own, together with the lines it is billed with', async () => {
+        const defaultProfile = await ensureDefaultBillingProfile(context, context.clientId);
+        const north = await createSeparateProfile('North office');
+        const south = await createSeparateProfile('South office');
+        const reportingOnly = await createBillingProfile(context, context.clientId, 'Reporting only');
+        await createWindows();
+        const [defaultLine, northLine] = await startContract(north);
+        const work = {
+          [defaultProfile]: [await logTime(null, '2026-04-10'), await logTime(reportingOnly, '2026-04-11'), await recordUsage('2026-04-12')],
+          [north]: [await logTime(north, '2026-04-13'), await logTime(north, '2026-04-14')],
+          [south]: [await logTime(south, '2026-04-15')],
+        };
+
+        // April ends on the 1st of May, which also lists the contract lines' May.
+        const range = { from: '2026-04-01', to: '2026-05-01' };
+        const inApril = (period: any) => period.invoice_window_start === '2026-04-01';
+        const april = (await listPeriods(context.clientId, range)).body.data.filter(inApril);
+        const periods = new Map<string, any>(april.map((period: any) => [period.billing_profile?.billing_profile_id, period]));
+        expect(april).toHaveLength(3);
+        expect([...periods.keys()].sort()).toEqual(Object.keys(work).sort());
+
+        const mixed = [north, south].flatMap((profileId) => periods.get(profileId).selector_inputs
+          .filter((input: any) => input.executionWindow.scheduleKey.includes(':unresolved:')));
+        for (const kind of ['preview', 'generate'] as const) {
+          const refused = await post(kind, { selector_inputs: mixed });
+          expect(refused.status).toBe(400);
+          expect(refused.body.error.message).toContain('would exclude');
+        }
+
+        // Each record is one hour or one unit at 60.00, next to the contract line of its profile.
+        const subtotals = { [defaultProfile]: 1000 + 3 * 6000, [north]: 2000 + 2 * 6000, [south]: 6000 };
+        const lineOf: Record<string, string | undefined> = { [defaultProfile]: defaultLine, [north]: northLine };
+        for (const [profileId, recordIds] of Object.entries(work)) {
+          const period = periods.get(profileId);
+          expect(period.can_generate).toBe(true);
+          expect(period.lines.flatMap((line: any) => line.contract_line_id ?? [])).toEqual(lineOf[profileId] ? [lineOf[profileId]] : []);
+          expect(period.selector_inputs.map((input: any) => input.executionWindow.scheduleKey)
+            .filter((key: string) => key.includes(':unresolved:')).map((key: string) => key.split(':').pop()).sort())
+            .toEqual([...recordIds].sort());
+
+          const preview = await post('preview', { selector_inputs: period.selector_inputs });
+          expect(preview.body.data).toMatchObject({
+            success: true, billing_profile: { billing_profile_id: profileId }, data: { subtotal: subtotals[profileId] },
+          });
+          expect(await generate(period)).toBe(subtotals[profileId]);
+        }
+        expect((await listPeriods(context.clientId, range)).body.data.filter(inApril)).toEqual([]);
+      }, 180_000);
+
       it('bills a selected usage record without the time that is billed elsewhere', async () => {
         const quarterly = await createSeparateProfile('Head office');
         await updateProfile(quarterly, { settings: { billing_cycle: 'quarterly' } });
@@ -573,11 +622,10 @@ describe('several invoices from one contract over REST', () => {
         const april = await logTime(null, '2026-04-10');
         const usage = await recordUsage('2026-04-12');
         const range = { from: '2026-03-01', to: '2026-07-01' };
-        // No profile has a cycle of its own yet: the listing names no profile for this work.
         expect(sorted(await listed(range))).toEqual(sorted([
-          { recordId: before, window: '2026-03-01/2026-04-01', profile: null },
-          { recordId: april, window: '2026-04-01/2026-05-01', profile: null },
-          { recordId: usage, window: '2026-04-01/2026-05-01', profile: null },
+          { recordId: before, window: '2026-03-01/2026-04-01', profile: defaultProfile },
+          { recordId: april, window: '2026-04-01/2026-05-01', profile: defaultProfile },
+          { recordId: usage, window: '2026-04-01/2026-05-01', profile: defaultProfile },
         ]));
 
         await updateProfile(defaultProfile, { settings: { billing_cycle: 'quarterly' } });

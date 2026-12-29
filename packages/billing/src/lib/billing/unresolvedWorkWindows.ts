@@ -47,7 +47,9 @@ function anyOverlap(windows: BillingWindow[]): boolean {
  * The chosen window may be outside the searched range; the record is then not
  * in the result, like the other work of that window.
  *
- * `invoiceBillingProfileId` is set where a profile sets a cycle of its own.
+ * `invoiceBillingProfileId` is set where a profile sets a cycle of its own, and
+ * for every client with `nameInvoiceProfiles`: a listing of one entry per invoice
+ * must know which profile's invoice each record is on.
  */
 export async function assignUnresolvedWorkToWindows<TPeriod extends BillingWindow>(
   conn: Knex | Knex.Transaction,
@@ -55,6 +57,7 @@ export async function assignUnresolvedWorkToWindows<TPeriod extends BillingWindo
   work: UnresolvedWork<TPeriod>[],
   /** Every window `work` was read from, including the ones that had none. */
   searchedPeriods: readonly TPeriod[],
+  options: { nameInvoiceProfiles?: boolean } = {},
 ): Promise<Array<UnresolvedWork<TPeriod> & { invoiceBillingProfileId?: string }>> {
   if (work.length === 0) return [];
   const db = tenantDb(conn, tenant);
@@ -85,9 +88,11 @@ export async function assignUnresolvedWorkToWindows<TPeriod extends BillingWindo
     profiles.filter((profile) => profileBillingCycle(profile.billing_cycle)).map((profile) => profile.client_id),
   );
   const overlappingClients = new Set(clientIds.filter((clientId) => anyOverlap(windowsByClient.get(clientId) ?? [])));
+  const namesInvoiceProfile = (clientId: string) =>
+    Boolean(options.nameInvoiceProfiles) || clientsWithProfileCycle.has(clientId);
   const scopes = new Map<string, InvoiceProfileScope>();
   for (const clientId of clientIds) {
-    if (!overlappingClients.has(clientId) && !clientsWithProfileCycle.has(clientId)) continue;
+    if (!overlappingClients.has(clientId) && !namesInvoiceProfile(clientId)) continue;
     scopes.set(clientId, await resolveInvoiceProfileScope(conn, tenant, clientId, null));
   }
   if (scopes.size === 0) return work;
@@ -128,7 +133,7 @@ export async function assignUnresolvedWorkToWindows<TPeriod extends BillingWindo
       if (!chosen.has(key)) chosen.set(key, chooseWindow(item, landingProfileId, scope.billingProfileId));
       if (chosen.get(key) !== item.period.billing_cycle_id) return [];
     }
-    return [clientsWithProfileCycle.has(clientId) ? { ...item, invoiceBillingProfileId: landingProfileId } : item];
+    return [namesInvoiceProfile(clientId) ? { ...item, invoiceBillingProfileId: landingProfileId } : item];
   });
 }
 
