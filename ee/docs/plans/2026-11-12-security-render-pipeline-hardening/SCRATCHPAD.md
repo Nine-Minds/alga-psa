@@ -232,7 +232,7 @@ The failed-contact CSV uses the spreadsheet serializer. The dialog's **Retry fai
 | Browser preview isolation (F006, F009, F017, T010) | `previewPagination.pdf.test.ts` builds the normal preview document, paginates it, and mounts the real `PreviewSheetFrame` in standalone Chromium. The marker runs in the positive control. It stays inert with CSP alone, the sandbox alone, and the production combination. The test checks the actual iframe content, sheet numbering and measured height. `PreviewSheetFrame.test.tsx` retains the structural check. |
 | Filing before delivery (F001, T001) | Both database fixtures capture a readable rendered PDF at association insertion, reject the insertion, and verify that filing rolls back. The sales-order action returns a filing error with zero sends, then files, attaches and publishes one copy on recovery. The invoice handler checks the matching job status, no send or publication on error, and one verified message after retry. |
 
-Historical lookup uses the server’s historical paths and filed names. A missing or unreadable expected file, wrong MIME, failed digest, invalid relevant key, or ambiguous historical association ends the download attempt. A truly absent issued copy can be generated. Pre-provenance files have no independent original digest or cryptographic binding to their initial association. A move, rename, import or reassociation that loses the historical filing signals may require manual review. Retired artifacts with a digest retain the integrity check.
+Historical lookup uses the server’s reserved storage paths and original file-store names. Document display names and folders can change after issuance. A missing or unreadable expected file, wrong MIME, failed digest, invalid relevant key, or ambiguous historical association ends the download attempt. A truly absent issued copy can be generated. Pre-provenance files have no independent original digest or cryptographic binding to their initial association. An import, reassociation or change to the billing record’s expected original filename may require manual review. Retired artifacts with a digest retain the integrity check.
 
 ### Filing failure capture in Prepare Human Review
 
@@ -327,3 +327,23 @@ env USE_PREBUILT=true EDITION=ee NEXT_PUBLIC_EDITION=enterprise \
 
 - An optional Community output guard was invoked without its skip-build flag after the successful Community build. It cleared the ignored `server/.next` tree and started its default Webpack build. That extra command and the interrupted Enterprise build were stopped. The Enterprise retry used a private bind-mounted output directory. The successful Community build log remains in `/tmp/render-delivery-repair/final-ce.log`. The completed Enterprise build log is `/tmp/render-delivery-repair/isolated-ee.log`. `node scripts/guard-ee-workflows-next-build.mjs server/.next/render-delivery-repair-ee` passed inside the private output mount.
 - The app container was already running at inspection. The user-level reconciliation timer restarted it after the stop commands. Verification used standalone processes, and no check used the app. The reconciliation timer and app container were stopped before final verification and left stopped for Prepare Human Review. The source configuration, secrets permissions and prior review guide were preserved.
+
+### Historical PDF filing after document changes
+
+Both portal actions now select issued candidates using the tenant, visibility, billing association, and either a generation key or evidence of a historical filing. The historical check verifies the reserved storage path against the file-store record and matches the original file-store name. It rejects missing backing files, conflicting associations, aliases and multiple plausible historical copies. The stored MIME and digest requirements still apply. Signed quotes retain their separate delivery path.
+
+The database tests move a historical invoice to `/Archive` and rename it. They also rename and move a historical quote with a separate signed copy. Both portal actions return the original bytes and document ID without calling generation. An inconsistent original invoice filename and a second plausible historical quote cause the actions to refuse delivery without regenerating.
+
+Both new database regressions failed against `39c97785cb06a90cf338e6a81fe541b2c7f4d20a`. The invoice fell through to rendering and the quote returned a freshly generated artifact. The comparison used a private bind mount for the original service and portal action. The focused command was `cd server && ../node_modules/.bin/vitest run --project node generatedDocumentProvenance.db.test.ts -t 'moved or renamed historical invoice|renamed and moved historical quote'`.
+
+For a live review, use an invoice and a sent quote filed before generation keys were recorded. Record each portal download’s SHA-256, move each document to an archive folder, rename it, and download again. Compare fingerprints and confirm the original association and file ID are still present. The app remained stopped during automated verification.
+
+| Follow-up verification | Result |
+| --- | --- |
+| `cd server && ../node_modules/.bin/vitest run --project node generatedDocumentProvenance.db.test.ts` | 29 passed on PostgreSQL and 29 passed on Citus. The suite creates and drops its own database. The Citus lane sets `TEST_DB_BACKEND=citus`. |
+| `npm -w @alga-psa/client-portal test -- client-billing.invoicePdf client-billing.quote` | 33 passed. |
+| `npm -w @alga-psa/billing test -- generatedDocumentFiling invoiceDownloadFiling quoteSignedFiling quoteAcceptanceFinalization` | 45 passed. |
+| `NODE_OPTIONS=--max-old-space-size=12288 npm -w @alga-psa/billing run typecheck` and `NODE_OPTIONS=--max-old-space-size=12288 npm -w @alga-psa/client-portal run typecheck` | Both passed, including billing tooling types. |
+| `NODE_OPTIONS=--max-old-space-size=16384 npm -w server run typecheck` | Passed. |
+
+Follow-up logs are in `/tmp/render-historical-review`.

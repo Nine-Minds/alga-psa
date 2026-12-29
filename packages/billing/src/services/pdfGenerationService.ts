@@ -656,22 +656,25 @@ export class PDFGenerationService {
     knex: Knex | Knex.Transaction,
     source: 'invoice' | 'quote',
     entityId: string,
-    legacyFileName: string,
-    legacyOriginalNames: readonly string[] = [legacyFileName],
+    legacyOriginalNames: readonly [string, ...string[]],
   ): Promise<{ documentId: string; bytes: Buffer } | null> {
     const db = tenantDb(knex, this.tenant);
     const key = generationKey(this.tenant, source, entityId, source === 'quote' ? 'sent' : 'invoice', null);
     const sentPrefix = key.slice(0, -'null]'.length) + '"';
     const storagePrefix = `pdfs/${this.tenant}/`;
-    const folder = source === 'quote' ? '/Quotes/Generated' : '/Clients/Invoices';
+    const signedPrefix = generationKey(this.tenant, 'quote', entityId, 'signed', null).slice(0, -'null]'.length) + '"';
+    const signedOriginalName = source === 'quote'
+      ? `${legacyOriginalNames[0].replace(/\.pdf$/i, '')}${SIGNED_QUOTE_FILE_SUFFIX}.pdf`
+      : null;
     const query = db.table('document_associations as da')
       .where({ 'da.entity_id': entityId, 'da.entity_type': source, 'd.is_client_visible': true })
       .where((candidate) => {
         if (source === 'invoice') candidate.where('d.generation_key', key);
         else candidate.whereLike('d.generation_key', `${sentPrefix}%`);
-        candidate.orWhere((historical) => historical
-          .where({ 'd.document_name': legacyFileName, 'd.folder_path': folder })
-          .whereLike('d.storage_path', `${storagePrefix}%`));
+        // Identify evidence of issuance before validating the identity. A move or
+        // rename changes neither the reserved path nor the recorded digest.
+        candidate.orWhereLike('d.storage_path', `${storagePrefix}%`)
+          .orWhereNotNull('d.generation_sha256');
       })
       .orderBy('da.created_at', 'desc')
       .orderBy('d.document_id', 'desc')
@@ -685,45 +688,58 @@ export class PDFGenerationService {
       }[]>('d.document_id', 'd.file_id', 'd.storage_path', 'd.mime_type', 'd.generation_key', 'd.generation_sha256');
     db.tenantJoin(query, 'documents as d', 'da.document_id', 'd.document_id');
 
-    const candidates = await query;
+    const candidates = (await query).filter(({ generation_key: storedKey }) => {
+      if (source !== 'quote' || !storedKey?.startsWith(signedPrefix) || !storedKey.endsWith('"]')) return true;
+      // Signed copies have a distinct generation identity and delivery path.
+      const decisionId = storedKey.slice(signedPrefix.length, -2);
+      return !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(decisionId);
+    });
     const keyed = candidates.find((candidate) => candidate.generation_key !== null);
-    const issued = keyed ?? candidates[0];
-    if (!issued) return null;
-
     if (keyed) {
       const storedKey = keyed.generation_key!;
       const rightIdentity = source === 'invoice' ? storedKey === key
         : storedKey.startsWith(sentPrefix) && storedKey.endsWith('"]') &&
           GENERATED_UUID.test(storedKey.slice(sentPrefix.length, -2));
-      if (!rightIdentity || !PDF_DIGEST.test(issued.generation_sha256 ?? '')) {
+      if (!rightIdentity || !PDF_DIGEST.test(keyed.generation_sha256 ?? '')) {
         throw new GeneratedPdfIntegrityError();
       }
     }
 
-    const file = issued.file_id && issued.mime_type === PDF_MIME_TYPE
-      ? await FileStoreModel.findById(knex, issued.file_id)
-      : null;
-    if (!file || file.tenant !== this.tenant || file.mime_type !== PDF_MIME_TYPE || isProductArtifact(file)) {
-      throw new GeneratedPdfIntegrityError();
-    }
-
-    if (!keyed) {
-      // Historical filing used this reserved object namespace. Ordinary uploads
-      // have a different namespace, even if their folder and display name match.
-      if (issued.storage_path !== file.storage_path || !file.storage_path.startsWith(storagePrefix) ||
-          !/^\d+-[a-z0-9]+\.pdf$/.test(file.storage_path.slice(storagePrefix.length)) ||
-          !legacyOriginalNames.includes(file.original_name)) {
+    let selected: { issued: typeof candidates[number]; file: FileStore } | null = null;
+    const historical = new Map(candidates.map((candidate) => [candidate.document_id, candidate]));
+    for (const issued of keyed ? [keyed] : historical.values()) {
+      const file = issued.file_id && issued.mime_type === PDF_MIME_TYPE
+        ? await FileStoreModel.findById(knex, issued.file_id)
+        : null;
+      if (!file || file.tenant !== this.tenant || file.mime_type !== PDF_MIME_TYPE || isProductArtifact(file)) {
         throw new GeneratedPdfIntegrityError();
       }
-      const alias = await db.table('documents')
-        .where({ file_id: file.file_id }).whereNot({ document_id: issued.document_id }).first('document_id');
-      const otherSource = await db.table('document_associations')
-        .where({ document_id: issued.document_id })
-        .whereIn('entity_type', ['invoice', 'quote', 'sales_order'])
-        .whereNot((association) => association.where({ entity_id: entityId, entity_type: source }))
-        .first('document_id');
-      if (alias || otherSource) throw new GeneratedPdfIntegrityError();
+
+      if (!keyed) {
+        // Ordinary uploads cannot write to the historical filing namespace.
+        // The original file-store name survives changes to document metadata.
+        if (issued.storage_path !== file.storage_path || !file.storage_path.startsWith(storagePrefix) ||
+            !/^\d+-[a-z0-9]+\.pdf$/.test(file.storage_path.slice(storagePrefix.length))) {
+          throw new GeneratedPdfIntegrityError();
+        }
+        if (signedOriginalName && signedOriginalName === file.original_name) continue;
+        if (selected || !legacyOriginalNames.includes(file.original_name)) {
+          throw new GeneratedPdfIntegrityError();
+        }
+        const alias = await db.table('documents')
+          .where({ file_id: file.file_id }).whereNot({ document_id: issued.document_id }).first('document_id');
+        const otherSource = await db.table('document_associations')
+          .where({ document_id: issued.document_id })
+          .whereIn('entity_type', ['invoice', 'quote', 'sales_order'])
+          .whereNot((association) => association.where({ entity_id: entityId, entity_type: source }))
+          .first('document_id');
+        if (alias || otherSource) throw new GeneratedPdfIntegrityError();
+      }
+
+      selected = { issued, file };
     }
+    if (!selected) return null;
+    const { issued, file } = selected;
 
     const provider = await StorageProviderFactory.createProvider();
     const bytes = await provider.download(file.storage_path);

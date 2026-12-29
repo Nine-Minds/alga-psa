@@ -286,6 +286,33 @@ async function expectUploadIntact(upload: Awaited<ReturnType<typeof competingUpl
   expect(await FileStoreModel.findById(db, upload.file.file_id)).toEqual(upload.file);
 }
 
+async function fileHistoricalPdf(
+  entityType: 'invoice' | 'quote',
+  entityId: string,
+  displayName: string,
+  originalName: string,
+) {
+  const documentId = randomUUID();
+  const fileId = randomUUID();
+  const bytes = await markedPdf(`Previously issued ${entityType}`);
+  const storagePath = generateStoragePath(TENANT, 'pdfs', originalName);
+  await storage.upload(bytes, storagePath, { mime_type: 'application/pdf' });
+  await FileStoreModel.create(db, {
+    fileId, file_name: storagePath.split('/').pop()!, original_name: originalName,
+    mime_type: 'application/pdf', file_size: bytes.length, storage_path: storagePath, uploaded_by_id: USER,
+  });
+  await db('documents').insert({
+    tenant: TENANT, document_id: documentId, file_id: fileId, storage_path: storagePath,
+    document_name: displayName, folder_path: entityType === 'invoice' ? '/Clients/Invoices' : '/Quotes/Generated',
+    is_client_visible: true, mime_type: 'application/pdf',
+  });
+  await db('document_associations').insert([
+    { tenant: TENANT, document_id: documentId, entity_type: entityType, entity_id: entityId },
+    ...(entityType === 'invoice' ? [{ tenant: TENANT, document_id: documentId, entity_type: 'client', entity_id: CLIENT }] : []),
+  ]);
+  return { documentId, bytes, fileId };
+}
+
 function refuseNextFiling(documentName: string) {
   let uploaded: Buffer | undefined;
   const association = vi.spyOn(DocumentAssociation, 'create').mockImplementationOnce(async (trx) => {
@@ -563,36 +590,52 @@ describe.skipIf(!url)('generated document DB provenance', () => {
     await expectUploadIntact(upload);
   }, 30_000);
 
-  it('downloads the historical invoice from the original filing without rendering', async () => {
+  it('downloads a moved or renamed historical invoice without rendering', async () => {
     const invoiceId = randomUUID();
     const invoiceNumber = 'HISTORICAL-01';
     const name = `Invoice_${invoiceNumber}.pdf`;
     await db('invoices').insert({ tenant: TENANT, invoice_id: invoiceId, invoice_number: invoiceNumber, client_id: CLIENT, status: 'sent' });
-    const documentId = randomUUID();
-    const fileId = randomUUID();
-    const bytes = await markedPdf('Previously issued invoice');
-    const storagePath = generateStoragePath(TENANT, 'pdfs', name);
-    await storage.upload(bytes, storagePath, { mime_type: 'application/pdf' });
-    await FileStoreModel.create(db, {
-      fileId, file_name: storagePath.split('/').pop()!, original_name: `${invoiceNumber}.pdf`,
-      mime_type: 'application/pdf', file_size: bytes.length, storage_path: storagePath, uploaded_by_id: USER,
-    });
-    await db('documents').insert({
-      tenant: TENANT, document_id: documentId, file_id: fileId, storage_path: storagePath,
-      document_name: name, folder_path: '/Clients/Invoices', is_client_visible: true, mime_type: 'application/pdf',
-    });
-    await db('document_associations').insert([
-      { tenant: TENANT, document_id: documentId, entity_type: 'invoice', entity_id: invoiceId },
-      { tenant: TENANT, document_id: documentId, entity_type: 'client', entity_id: CLIENT },
-    ]);
+    const { documentId, bytes, fileId } = await fileHistoricalPdf('invoice', invoiceId, name, `${invoiceNumber}.pdf`);
     const render = vi.spyOn(PDFGenerationService.prototype, 'generateAndStore');
     onTestFinished(() => { render.mockRestore(); });
     const upload = await competingUpload(invoiceId, 'invoice', name);
     await db('documents').where({ tenant: TENANT, document_id: upload.documentId }).update({ folder_path: '/Clients/Invoices' });
 
-    await expect(downloadClientInvoicePdf(invoiceId)).resolves.toEqual({
-      success: true, documentId, pdfData: Array.from(bytes), invoiceNumber,
-    });
+    const document = () => db('documents').where({ tenant: TENANT, document_id: documentId });
+    const expected = { success: true, documentId, pdfData: Array.from(bytes), invoiceNumber };
+    await document().update({ folder_path: '/Archive' });
+    await expect(downloadClientInvoicePdf(invoiceId)).resolves.toEqual(expected);
+
+    await document().update({ document_name: 'Archived invoice.pdf' });
+    await expect(downloadClientInvoicePdf(invoiceId)).resolves.toEqual(expected);
+
+    // Evidence of issuance remains even when the original filename is inconsistent.
+    await db('external_files').where({ tenant: TENANT, file_id: fileId }).update({ original_name: 'Unrelated.pdf' });
+    await expect(downloadClientInvoicePdf(invoiceId)).resolves.toHaveProperty('actionError');
+    expect(render).not.toHaveBeenCalled();
+  });
+
+  it('downloads a renamed and moved historical quote without rendering, then refuses ambiguous copies', async () => {
+    const quoteId = randomUUID();
+    const title = 'Historical proposal';
+    const fileName = `${title}.pdf`;
+    await db('quotes').insert({ tenant: TENANT, quote_id: quoteId, title, quote_number: 'Q-406', status: 'accepted', client_id: CLIENT });
+    const { documentId, bytes } = await fileHistoricalPdf('quote', quoteId, fileName, fileName);
+    const render = vi.spyOn(PDFGenerationService.prototype, 'generateAndStore');
+    onTestFinished(() => { render.mockRestore(); });
+
+    const document = () => db('documents').where({ tenant: TENANT, document_id: documentId });
+    const expected = { success: true, documentId, pdfData: Array.from(bytes), fileName };
+    await document().update({ document_name: 'Archived proposal.pdf' });
+    await expect(downloadClientQuotePdf(quoteId)).resolves.toEqual(expected);
+
+    const signed = await fileHistoricalPdf('quote', quoteId, `${title}-signed.pdf`, `${title}-signed.pdf`);
+    await db('documents').where({ tenant: TENANT, document_id: signed.documentId }).update({ document_name: fileName });
+    await document().update({ folder_path: '/Archive' });
+    await expect(downloadClientQuotePdf(quoteId)).resolves.toEqual(expected);
+
+    await fileHistoricalPdf('quote', quoteId, 'Second filing.pdf', fileName);
+    await expect(downloadClientQuotePdf(quoteId)).rejects.toThrow('The filed PDF could not be verified for delivery');
     expect(render).not.toHaveBeenCalled();
   });
 

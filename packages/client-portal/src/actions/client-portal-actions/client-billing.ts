@@ -1011,7 +1011,7 @@ export const downloadClientInvoicePdf = withAuth(async (user, { tenant }, invoic
     const invoiceNumber = invoice?.invoice_number ?? invoiceId;
     const { createPDFGenerationService, getStoredInvoicePdf } = await import('@alga-psa/billing/services');
     const issued = await createPDFGenerationService(tenant).readIssuedPdf(
-      knex, 'invoice', invoiceId, `Invoice_${invoiceNumber}.pdf`, [`${invoiceNumber}.pdf`, `${invoiceId}.pdf`],
+      knex, 'invoice', invoiceId, [`${invoiceNumber}.pdf`, `${invoiceId}.pdf`],
     );
     if (issued) {
       return { success: true, documentId: issued.documentId, pdfData: Array.from(issued.bytes), invoiceNumber };
@@ -1329,7 +1329,7 @@ export const downloadClientQuotePdf = withAuth(async (
     const fileName = buildDocumentFileName(quote.title, `Quote_${quote.quote_number ?? quote.quote_id}`);
     const { createPDFGenerationService, readGeneratedPdfForDelivery } = await import('@alga-psa/billing/services');
     const pdfService = createPDFGenerationService(tenant);
-    const issued = await pdfService.readIssuedPdf(knex, 'quote', quoteId, fileName);
+    const issued = await pdfService.readIssuedPdf(knex, 'quote', quoteId, [fileName]);
     if (issued) {
       return { success: true, documentId: issued.documentId, pdfData: Array.from(issued.bytes), fileName };
     }
