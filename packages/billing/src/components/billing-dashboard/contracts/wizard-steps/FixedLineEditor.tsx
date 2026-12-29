@@ -73,7 +73,7 @@ function computeWeightedResolvedRate(services: FixedServiceDraft[]): number {
 
 /**
  * One recurring Fixed contract line: its own base rate, members, proration and
- * cadence override. The base-rate input text and the manual/auto flag are local
+ * cadence override. The manual/auto flag of the base rate is local
  * to the line, so editing one line never disturbs another.
  */
 export function FixedLineEditor({ line, index, contract, clientSchedule, updateLine, onRemove }: FixedLineEditorProps) {
@@ -88,6 +88,8 @@ export function FixedLineEditor({ line, index, contract, clientSchedule, updateL
   const [baseRateIsManual, setBaseRateIsManual] = useState<boolean>(
     () => typeof line.base_rate === 'number' && line.base_rate > 0,
   );
+  // An emptied rate is null at once; the field must outlive that while it is edited.
+  const [baseRateIsEdited, setBaseRateIsEdited] = useState(false);
   // Catalog price in the contract currency, keyed by service so reordering or
   // removing rows cannot attach a price to the wrong service.
   const [catalogRates, setCatalogRates] = useState<Record<string, number | null>>({});
@@ -264,7 +266,7 @@ export function FixedLineEditor({ line, index, contract, clientSchedule, updateL
     && line.billing_frequency !== contract.billing_frequency;
   const showBaseRate =
     (line.services.length > 0 && hasBundleMember) ||
-    (line.services.length === 0 && typeof line.base_rate === 'number');
+    (line.services.length === 0 && (typeof line.base_rate === 'number' || baseRateIsEdited));
   const servicelessWarning = isServicelessFixedLine(line);
 
   const recurringPreview = getRecurringAuthoringPreview(
@@ -369,8 +371,10 @@ export function FixedLineEditor({ line, index, contract, clientSchedule, updateL
               // Any edit makes the field authoritative; later service or
               // quantity changes must not overwrite the author's value.
               setBaseRateIsManual(true);
+              setBaseRateIsEdited(true);
               updateLine({ base_rate: rate === undefined ? null : Math.round(rate * 100) });
             }}
+            onBlur={() => setBaseRateIsEdited(false)}
           />
           <p className="text-xs text-[rgb(var(--color-text-400))]">
             {unitServices.length > 0

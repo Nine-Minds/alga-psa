@@ -267,13 +267,14 @@ export function useContractLinePresetSelection({
     presetServiceOverrides[presetId]?.[service.service_id]?.custom_rate ?? serviceRateInCents(service) ?? undefined,
   [presetServiceOverrides]);
 
+  /** An emptied rate drops the override: ignoring it would keep the last digit left while backspacing. */
   const setServiceRate = useCallback((presetId: string, serviceId: string, cents: number | undefined) => {
-    // An emptied rate is not a 0 rate: the last one stands and shows again when the field is left.
-    if (cents === undefined) return;
-    setPresetServiceOverrides(prev => ({
-      ...prev,
-      [presetId]: { ...(prev[presetId] || {}), [serviceId]: { custom_rate: cents } },
-    }));
+    setPresetServiceOverrides(prev => {
+      const next = { ...prev[presetId] };
+      if (cents === undefined) delete next[serviceId];
+      else next[serviceId] = { custom_rate: cents };
+      return { ...prev, [presetId]: next };
+    });
   }, []);
 
   /**
