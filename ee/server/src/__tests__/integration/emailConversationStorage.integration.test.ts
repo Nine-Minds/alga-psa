@@ -5,6 +5,7 @@ import { createTestDbConnection, wireLocalTestDbEnv } from '../../../../../serve
 import { registerFeatureFlagChecker } from '@alga-psa/core/features';
 import { invalidateCapability } from '@alga-psa/core/capability';
 import { EmailProviderManager } from '@alga-psa/email';
+import { StorageError } from '@alga-psa/storage/providers/StorageProvider';
 import { runWithTenant, tenantDb } from '@alga-psa/db';
 import { tenantDeletionOrder, tenantExportOrder } from '@alga-psa/db/tenantTableManifest';
 import {
@@ -609,6 +610,43 @@ describe('T022 S22 synchronous email review and confirmation', () => {
       expect(harness.publishWorkflow).not.toHaveBeenCalled();
     },
   );
+
+  it.each(['source', 'staged copy'])('supersedes a review when S3 reports a missing %s through StorageError', async (target) => {
+    const f = await sendFixture();
+    const file = await f.upload();
+    await f.save();
+    const review = await f.prepare();
+    const before = await f.getDraft();
+    const fileId = target === 'source' ? file.fileId : publicationCopyId(f.tenant, file.fileId, review.operationId);
+    const path = conversationFilePath(f.tenant, fileId);
+    const download = f.storage.download.bind(f.storage);
+    const timeout = Object.assign(new Error('Request timed out'), { name: 'TimeoutError' });
+    const transientError = new StorageError(timeout.message, 'UNKNOWN_ERROR', 's3', 'download', true, timeout);
+    let failure = transientError;
+    const downloadStub = vi.spyOn(f.storage, 'download').mockImplementation(async (key) => {
+      if (key === path) throw failure;
+      return download(key);
+    });
+
+    await expect(f.confirm(review)).rejects.toBe(transientError);
+    expect(await f.table(operations)).toMatchObject([{ state: 'reviewed', comment_id: null }]);
+    expect(await f.getDraft()).toEqual(before);
+
+    const missing = Object.assign(new Error('The specified key does not exist.'), { name: 'NoSuchKey' });
+    failure = new StorageError(missing.message, 'UNKNOWN_ERROR', 's3', 'download', false, missing);
+    await expect(f.confirm(review)).resolves.toEqual({ status: 'new_review_required' });
+    expect(await f.table(operations)).toMatchObject([{ state: 'superseded', comment_id: null, thread_id: null }]);
+
+    downloadStub.mockRestore();
+    await expect(f.storage.download(path)).resolves.toEqual(Buffer.from('reviewed bytes'));
+    await expect(f.confirm(review)).resolves.toEqual({ status: 'new_review_required' });
+    expect(await f.getDraft()).toEqual(before);
+    expect(await f.table('conversation_file_publications')).toMatchObject([{ status: 'prepared' }]);
+    for (const name of ['comments', 'comment_threads', 'conversation_message_publications', 'conversation_message_events']) {
+      expect(await f.table(name)).toEqual([]);
+    }
+    expect(harness.publishWorkflow).not.toHaveBeenCalled();
+  });
 
   it('preserves a newer saved draft and refuses ordinary publication into email', async () => {
     const f = await sendFixture();

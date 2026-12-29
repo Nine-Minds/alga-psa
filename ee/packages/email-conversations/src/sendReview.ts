@@ -141,6 +141,7 @@ async function readFileSummary(row: ConversationFileRow, storage: ConversationFi
     bytes = await storage.download(row.storage_path);
   } catch (error) {
     if (error instanceof Error && (error.message === 'File not found' || error.name === 'NoSuchKey' ||
+        (error.cause instanceof Error && error.cause.name === 'NoSuchKey') ||
         ('code' in error && ['ENOENT', 'NOT_FOUND', 'NoSuchKey'].includes(String(error.code))))) {
       throw new ConversationFileError('FILE_NOT_FOUND');
     }
