@@ -414,6 +414,15 @@
       "assigned": "Deal steps assigned",
       "owned": "Deal steps on owned deals",
       "all": "Deal steps assigned or owned"
+    },
+    "names": {
+      "types": "Types",
+      "ticketStatus": "Ticket status",
+      "ticketTags": "Ticket tags",
+      "taskTags": "Task tags",
+      "allTypes": "All types",
+      "board": "Board",
+      "project": "Project"
     }
   },
   "actions": {

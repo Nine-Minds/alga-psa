@@ -414,6 +414,15 @@
       "assigned": "Pasos del negocio asignados",
       "owned": "Pasos de negocios propios",
       "all": "Pasos asignados o de negocios propios"
+    },
+    "names": {
+      "types": "Tipos",
+      "ticketStatus": "Estado del ticket",
+      "ticketTags": "Etiquetas de tickets",
+      "taskTags": "Etiquetas de tareas",
+      "allTypes": "Todos los tipos",
+      "board": "Tablero",
+      "project": "Proyecto"
     }
   },
   "actions": {

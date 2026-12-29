@@ -414,6 +414,15 @@
       "assigned": "Étapes d'affaire assignées",
       "owned": "Étapes des affaires dont je suis responsable",
       "all": "Étapes assignées ou de mes affaires"
+    },
+    "names": {
+      "types": "Types",
+      "ticketStatus": "Statut du ticket",
+      "ticketTags": "Étiquettes de tickets",
+      "taskTags": "Étiquettes de tâches",
+      "allTypes": "Tous les types",
+      "board": "Tableau",
+      "project": "Projet"
     }
   },
   "actions": {

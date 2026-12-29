@@ -424,6 +424,15 @@
       "assigned": "Przypisane kroki szansy",
       "owned": "Kroki własnych szans",
       "all": "Przypisane lub własne kroki szansy"
+    },
+    "names": {
+      "types": "Typy",
+      "ticketStatus": "Status zgłoszenia",
+      "ticketTags": "Tagi zgłoszeń",
+      "taskTags": "Tagi zadań",
+      "allTypes": "Wszystkie typy",
+      "board": "Tablica",
+      "project": "Projekt"
     }
   },
   "actions": {

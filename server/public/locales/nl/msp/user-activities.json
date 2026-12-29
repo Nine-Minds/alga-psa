@@ -414,6 +414,15 @@
       "assigned": "Toegewezen dealstappen",
       "owned": "Dealstappen van eigen deals",
       "all": "Toegewezen of eigen dealstappen"
+    },
+    "names": {
+      "types": "Typen",
+      "ticketStatus": "Ticketstatus",
+      "ticketTags": "Tickettags",
+      "taskTags": "Taaktags",
+      "allTypes": "Alle typen",
+      "board": "Bord",
+      "project": "Project"
     }
   },
   "actions": {

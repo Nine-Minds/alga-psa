@@ -414,6 +414,15 @@
       "assigned": "Toegewysde verkoopstappe",
       "owned": "Stappe vir eie verkoopsgeleenthede",
       "all": "Stappe (albei opsies)"
+    },
+    "names": {
+      "types": "Tipes",
+      "ticketStatus": "Ondersteuningskaartjiestatus",
+      "ticketTags": "Etikette vir ondersteuningskaartjies",
+      "taskTags": "Taaketikette",
+      "allTypes": "Alle tipes",
+      "board": "Bord",
+      "project": "Projek"
     }
   },
   "actions": {

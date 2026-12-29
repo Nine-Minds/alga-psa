@@ -414,6 +414,15 @@
       "assigned": "Zugewiesene Deal-Schritte",
       "owned": "Deal-Schritte eigener Deals",
       "all": "Zugewiesene oder eigene Deal-Schritte"
+    },
+    "names": {
+      "types": "Typen",
+      "ticketStatus": "Ticketstatus",
+      "ticketTags": "Ticket-Tags",
+      "taskTags": "Aufgaben-Tags",
+      "allTypes": "Alle Typen",
+      "board": "Board",
+      "project": "Projekt"
     }
   },
   "actions": {

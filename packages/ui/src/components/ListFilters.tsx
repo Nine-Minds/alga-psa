@@ -103,7 +103,8 @@ export function isListFilterActive<V>(filter: ListFilter<string, V>, value: V): 
 export function selectFilter<const K extends string, const V extends string>({ key, name, options, optionsLoadLater, missing, ...start }: {
   key: K;
   name: string;
-  options: ReadonlyArray<{ value: V; label: string }>;
+  /** `color` puts a dot before the label, e.g. for a priority. */
+  options: ReadonlyArray<{ value: V; label: string; color?: string }>;
   optionsLoadLater?: boolean;
   /** What to call a value without an option; undefined while the options are still to come. */
   missing?: (value: V) => string | undefined;
@@ -111,7 +112,7 @@ export function selectFilter<const K extends string, const V extends string>({ k
   const unset = start.all;
   const chosen = (value: V) => {
     const label = missing?.(value);
-    return options.find((option) => option.value === value) ?? (label === undefined ? undefined : { value, label });
+    return options.find((option) => option.value === value) ?? (label === undefined ? undefined : { value, label, color: undefined });
   };
   return {
     ...(optionsLoadLater ? textParam as unknown as ListParam<V> : choiceParam(options.map((option) => option.value))),
@@ -125,7 +126,16 @@ export function selectFilter<const K extends string, const V extends string>({ k
       return (
         <CustomSelect
           id={id}
-          options={option && !options.includes(option) ? [...options, option] : [...options]}
+          options={(option && !options.includes(option) ? [...options, option] : options).map(({ color, ...shown }) => (color ? {
+            ...shown,
+            textValue: shown.label,
+            label: (
+              <span className="flex items-center gap-2">
+                <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: color }} />
+                {shown.label}
+              </span>
+            ),
+          } : shown))}
           value={value === unset || !option ? null : value}
           onValueChange={(next) => onChange(next as V)}
           placeholder={name}
@@ -332,18 +342,28 @@ export function tagsFilter<const K extends string>({ key, name, tags, onOpen }: 
   };
 }
 
-/** Several values from a few. With some chosen the control shows its name and their number. */
-export function multiSelectFilter<const K extends string>({ key, name, options }: {
+/**
+ * Several values from a few. With some chosen the control shows its name and their number. A list
+ * that starts with some gives them as `defaultValue`, and in `none` what the chip says without any.
+ */
+export function multiSelectFilter<const K extends string>({ key, name, options, defaultValue = [], none = '' }: {
   key: K;
   name: string;
   options: ReadonlyArray<{ value: string; label: string }>;
+  defaultValue?: string[];
+  none?: string;
 }): ListFilter<K, string[]> {
+  // In the order of the options, so that the same choice is always the same value.
+  const place = (value: string) => {
+    const index = options.findIndex((option) => option.value === value);
+    return index < 0 ? options.length : index;
+  };
   return {
     ...textListParam,
     key,
     name,
-    defaultValue: [],
-    valueText: (value) => value.map((chosen) => options.find((option) => option.value === chosen)?.label ?? chosen).join(', '),
+    defaultValue,
+    valueText: (value) => value.map((chosen) => options.find((option) => option.value === chosen)?.label ?? chosen).join(', ') || none,
     texts: [`${name} (00)`],
     render: ({ id, value, onChange }) => (
       <DropdownMenu>
@@ -366,7 +386,9 @@ export function multiSelectFilter<const K extends string>({ key, name, options }
                 // The menu stays open, so that several can be chosen in one go.
                 onSelect={(event) => {
                   event.preventDefault();
-                  onChange(checked ? value.filter((other) => other !== option.value) : [...value, option.value]);
+                  onChange(checked
+                    ? value.filter((other) => other !== option.value)
+                    : [...value, option.value].sort((a, b) => place(a) - place(b)));
                 }}
               >
                 {option.label}

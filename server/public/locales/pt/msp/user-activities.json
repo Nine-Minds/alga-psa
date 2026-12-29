@@ -414,6 +414,15 @@
       "assigned": "Etapas do negócio atribuídas",
       "owned": "Etapas dos negócios que possuo",
       "all": "Etapas atribuídas ou dos meus negócios"
+    },
+    "names": {
+      "types": "Tipos",
+      "ticketStatus": "Status do ticket",
+      "ticketTags": "Tags de ticket",
+      "taskTags": "Tags de tarefas",
+      "allTypes": "Todos os tipos",
+      "board": "Quadro",
+      "project": "Projeto"
     }
   },
   "actions": {

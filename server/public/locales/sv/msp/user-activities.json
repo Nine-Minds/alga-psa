@@ -414,6 +414,15 @@
       "assigned": "Tilldelade affärssteg",
       "owned": "Steg i egna affärer",
       "all": "Tilldelade eller egna steg"
+    },
+    "names": {
+      "types": "Typer",
+      "ticketStatus": "Ärendestatus",
+      "ticketTags": "Ärendetaggar",
+      "taskTags": "Uppgiftstaggar",
+      "allTypes": "Alla typer",
+      "board": "Tavla",
+      "project": "Projekt"
     }
   },
   "actions": {

@@ -414,6 +414,15 @@
       "assigned": "Passi assegnati",
       "owned": "Passi delle trattative di cui sono responsabile",
       "all": "Passi assegnati o delle mie trattative"
+    },
+    "names": {
+      "types": "Tipi",
+      "ticketStatus": "Stato del ticket",
+      "ticketTags": "Tag dei ticket",
+      "taskTags": "Tag delle attività",
+      "allTypes": "Tutti i tipi",
+      "board": "Bacheca",
+      "project": "Progetto"
     }
   },
   "actions": {
