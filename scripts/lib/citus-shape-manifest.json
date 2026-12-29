@@ -274,6 +274,7 @@
     "custom_fields": "distributed",
     "custom_reports": "distributed",
     "custom_task_types": "distributed",
+    "dashboard_views": "distributed",
     "date_trigger_emissions": "distributed",
     "default_billing_settings": "distributed",
     "discounts": "distributed",
