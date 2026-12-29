@@ -276,3 +276,9 @@ Earlier entries call several failing quote suites baseline failures. Those compa
 - The accepted-event fixture relied on the transition recalculating totals. `decideQuote` persists totals before the transition, so the fixture now seeds them.
 - The ordered-import case expected `billing:update` alone to convert to an invoice. F011 requires create and update for every conversion.
 - The self-approval source check, approval-subject, signed-filing, rich-terms and client portal suites were repointed at the shared authorizer, the REST contract and the decision snapshot.
+
+## 2026-12-29: API reference follows the refused opportunity field
+
+- The OpenAPI create and update bodies still listed `opportunity_id`, which the strict REST schemas now answer with 400. The field is gone from the source and from the generated SDK, chat and MCP registries. The ordered import still accepts it.
+- Convert, resend and opportunity link and unlink descriptions state the permissions and status they need.
+- Added direct cases for the refused field, resending a quote that was never sent, unlinking without quote or opportunity rights, duplicating a linked quote and unknown input on `crm.create_quote`.

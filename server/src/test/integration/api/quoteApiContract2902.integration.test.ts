@@ -403,6 +403,40 @@ describe('API quote contract gaps (alga-2026-0002902)', () => {
     });
   });
 
+  it('refuses opportunity_id on create and update; the opportunity link routes own that field', async () => {
+    const fixture = await createFixture();
+    const refused = await createQuote(fixture, {
+      client_id: fixture.clientId, title: 'Linked on create', opportunity_id: uuidv4(),
+    });
+    expect(refused.response.status).toBe(400);
+    expect(JSON.stringify(refused.payload.error)).toContain('opportunity_id');
+
+    const { payload } = await createQuote(fixture, { client_id: fixture.clientId, title: 'Unlinked' });
+    const id = payload.data.quote_id;
+    const update = await controllerFor(fixture).update()(
+      buildRequest(`/api/v1/quotes/${id}`, 'PUT', { title: 'Linked on update', opportunity_id: uuidv4() }, { id }),
+    );
+    expect(update.status).toBe(400);
+    expect(await update.text()).toContain('opportunity_id');
+    expect(await quoteRow(fixture, id)).toMatchObject({ title: 'Unlinked', opportunity_id: null });
+  });
+
+  it('refuses to resend a quote that was never sent, even when no approval is required', async () => {
+    const fixture = await createFixture();
+    const { payload } = await createQuote(fixture, { client_id: fixture.clientId, title: 'Never sent' });
+    const id = payload.data.quote_id;
+    const resend = () => controllerFor(fixture).resend()(
+      buildRequest(`/api/v1/quotes/${id}/resend`, 'POST', {}, { id }),
+    );
+    for (const status of ['draft', 'approved']) {
+      await setQuoteStatus(fixture, id, status);
+      expect((await resend()).status).toBe(409);
+      expect(await quoteRow(fixture, id)).toMatchObject({ status, sent_at: null });
+    }
+    await setQuoteStatus(fixture, id, 'sent');
+    expect((await resend()).status).toBe(200);
+  });
+
   describe('unit_price validation', () => {
     it('explains the is_discount convention when a negative unit_price is sent', async () => {
       const fixture = await createFixture();

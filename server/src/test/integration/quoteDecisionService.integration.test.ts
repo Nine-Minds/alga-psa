@@ -1038,6 +1038,7 @@ describe('decideQuote (alga-2026-0002820 1/6)', () => {
     const otherClientId = await addClient(tenantId);
     const actor = await addUser(tenantId, { permissions: [['billing', 'update'], ['opportunities', 'update']] });
     const finance = await addUser(tenantId, { permissions: [['billing', 'update']] });
+    const sales = await addUser(tenantId, { permissions: [['opportunities', 'update']] });
     const { quoteId } = await addQuote(tenantId, clientId, 'accepted');
     const ids = [uuidv4(), uuidv4(), uuidv4()];
     await tt(tenantId, 'opportunities').insert(ids.map((id, index) => ({
@@ -1045,7 +1046,7 @@ describe('decideQuote (alga-2026-0002820 1/6)', () => {
       client_id: index === 2 ? otherClientId : clientId, title: 'Deal', opportunity_type: 'new_logo',
       owner_id: actor.user_id, created_by: actor.user_id, currency_code: 'USD', last_activity_at: new Date(),
     })));
-    const link = (id: string, user = actor) => changeQuoteOpportunity(db, {
+    const link = (id: string | null, user = actor) => changeQuoteOpportunity(db, {
       tenant: tenantId, quoteId, opportunityId: id, actorUserId: user.user_id,
       authorize: async (trx, quote) => createQuoteActionAuthorizer(trx, {
         tenant: tenantId, userId: user.user_id, userType: 'internal',
@@ -1053,8 +1054,12 @@ describe('decideQuote (alga-2026-0002820 1/6)', () => {
       }, (resource, action) => hasPermission(user, resource, action, trx))('link', quote),
     });
     await expect(link(ids[0], finance)).rejects.toThrow('Permission denied');
+    await expect(link(ids[0], sales)).rejects.toThrow('Permission denied');
     await expect(link(ids[2])).rejects.toThrow('same client');
     await link(ids[0]);
+    await expect(link(null, finance)).rejects.toThrow('Permission denied');
+    await expect(link(null, sales)).rejects.toThrow('Permission denied');
+    expect(await quoteRow(tenantId, quoteId)).toMatchObject({ opportunity_id: ids[0] });
     expect(await tt(tenantId, 'opportunities').where({ opportunity_id: ids[0] }).first())
       .toMatchObject({ values_locked_by_quote: true, nrr_cents: '20000' });
     actionBundleRules.set(tenantId, (action, id, resource) =>
@@ -1072,6 +1077,26 @@ describe('decideQuote (alga-2026-0002820 1/6)', () => {
       .toMatchObject({ values_locked_by_quote: true, nrr_cents: '20000' });
     expect(await tt(tenantId, 'opportunity_evidence').where({ opportunity_id: ids[0], ref_id: quoteId }).whereNull('corrected_at'))
       .toHaveLength(0);
+  });
+
+  it('duplicates a linked quote without its opportunity and leaves the original linked', async () => {
+    const { duplicateQuote } = await import('@alga-psa/billing/actions/quoteActions');
+    const tenantId = await createTenantFixture();
+    const clientId = await addClient(tenantId);
+    mockCurrentUser = await addUser(tenantId, { permissions: [['billing', 'read'], ['billing', 'create']] });
+    const { quoteId } = await addQuote(tenantId, clientId, 'draft');
+    const opportunityId = uuidv4();
+    await tt(tenantId, 'opportunities').insert({
+      tenant: tenantId, opportunity_id: opportunityId, opportunity_number: 'O-DUP', client_id: clientId, title: 'Deal',
+      opportunity_type: 'new_logo', owner_id: mockCurrentUser.user_id, created_by: mockCurrentUser.user_id,
+      currency_code: 'USD', last_activity_at: new Date(),
+    });
+    await tt(tenantId, 'quotes').where({ quote_id: quoteId }).update({ opportunity_id: opportunityId });
+
+    const copy: any = await duplicateQuote(quoteId);
+    expect(copy).toMatchObject({ status: 'draft', client_id: clientId });
+    expect(await quoteRow(tenantId, copy.quote_id)).toMatchObject({ opportunity_id: null });
+    expect(await quoteRow(tenantId, quoteId)).toMatchObject({ opportunity_id: opportunityId });
   });
 
   it('T016 rejects a decision or provenance patch through generic update', async () => {

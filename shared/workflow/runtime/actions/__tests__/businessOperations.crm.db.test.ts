@@ -925,6 +925,17 @@ describe('crm workflow runtime DB-backed action handlers', () => {
     ).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
 
     await expect(
+      invokeAction('crm.create_quote', {
+        client_id: clientId,
+        title: 'Unknown input',
+        quote_date: new Date('2026-04-01').toISOString(),
+        valid_until: new Date('2026-04-02').toISOString(),
+        opportunity_id: uuidv4(),
+      })
+    ).rejects.toThrow('Unrecognized key');
+    expect(await tenantTable(db, runtimeState.tenantId, 'quotes').where({ title: 'Unknown input' })).toHaveLength(0);
+
+    await expect(
       invokeAction('crm.find_quotes', {
         on_empty: 'return_empty',
         pageSize: 100,
