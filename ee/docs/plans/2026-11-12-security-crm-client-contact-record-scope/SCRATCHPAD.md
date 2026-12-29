@@ -243,7 +243,9 @@ Behaviour changes these tests exposed:
 - A workflow client change that names no contact now clears the old requester.
 - The REST time entry CSV quotes only the cells that need it.
 
-`contractLineServiceMembershipAuthz` has one failing case ("keeps a client whose usage was recorded while its deletion waited") that fails the same way on `main`.
+`contractLineServiceMembershipAuthz` ("keeps a client whose usage was recorded while its deletion waited") was first recorded here as failing on `main` too. That was wrong: `main`'s CI passes it. `ClientService.delete` now authorizes through `authorizeClientWrite`, and the test stubbed only `assertClientInScope` for an actor with no user row. It now stubs both (33 passed).
+
+Other "fails on `main`" notes below come from local comparison runs that may have used this checkout's built packages. Treat them as unconfirmed; CI is the better evidence.
 
 ### Fourth merge of `main`
 
@@ -254,7 +256,9 @@ Behaviour changes these tests exposed:
 - PostgreSQL suites, notification suites and `server/src/test/unit/migrations`, serial, disposable database: 1700 passed, 5 skipped (193 files passed, 1 skipped).
 - Workflow client and contact action suites (`vitest.workspace-db.config.ts`): 37 passed. EE RMM and Huntress integration: 36 passed.
 - Unit files changed by this branch: server 296 passed (39 files), EE 30 passed. `server/src/test/unit/product`: 766 passed. `packages/clients`: 1250 passed (173 files).
-- Rerun of the server files that failed CI: 462 passed, 1 failed (the `contractLineServiceMembershipAuthz` case above). The two workflow suites in that list do not load under the server config and are counted in the workspace run.
+- Rerun of the server files that failed CI: 462 passed, 1 failed (the `contractLineServiceMembershipAuthz` case above, fixed afterwards). The two workflow suites in that list do not load under the server config and are counted in the workspace run.
 - Typechecks passed for shared, clients, portal-shared, core, tickets, microsoft-teams, server and ee/server. `build:enterprise` succeeded.
 - Artifact drift, `test:migration-lint`, `test:nx`, `test:i18n` and the circular dependency check passed.
 - The wider set of unit files referencing touched modules was last run on `66ba6619ce`, not on this commit.
+
+`4f087c38c7` in CI: two further failures. One was the `contractLineServiceMembershipAuthz` case. The other was `packages/clients` timing out at 5 seconds: `contactActions.workArrangement` (its first test loaded the action module inside the timeout; it now loads in `beforeAll`) and three `Contacts.serverPaging` tests, which this branch does not change and which pass locally.
