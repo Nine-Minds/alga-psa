@@ -30,7 +30,7 @@ export default createRatchetRule({
   pattern: "Hand-made list filter control",
   sharedControl:
     "`ListFilterToolbar` from @alga-psa/ui/components with `useListController`",
-  guideline: "list-filters",
+  section: "list-filters",
   visitors(context, add) {
     const { visitorKeys } = context.sourceCode;
     // Filters usually come before the table, so they wait here until one is seen.
