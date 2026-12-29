@@ -35,7 +35,7 @@ interface ClientsListProps {
     onPageChange?: (page: number) => void;
     onPageSizeChange?: (size: number) => void;
     clientTags?: Record<string, ITag[]>;
-    /** True until the tags of the first rows are there. */
+    /** True until the tags of the first rows are there, with their buttons. */
     tagsLoading?: boolean;
     tagChoices?: SharedTagChoices;
     tagPermissions?: TagManagerPermissions;

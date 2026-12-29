@@ -45,7 +45,7 @@ import { contactLocationCell } from '../../lib/contactLocationDisplay';
 import { TagFilter } from '@alga-psa/ui/components';
 import { TagManager } from '@alga-psa/tags/components';
 import { useListTagChoices } from '../../hooks/useListTagChoices';
-import { useListTagPermissions } from '../../hooks/useListTagPermissions';
+import { useListTagPermissions } from '@alga-psa/tags/hooks';
 import { DeleteEntityDialog } from '@alga-psa/ui';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -114,7 +114,7 @@ interface ContactsProps {
 const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage, clientId, preSelectedClientId }) => {
   const { t } = useTranslation('msp/contacts');
   const { formatDate } = useFormatters();
-  const tagPermissions = useListTagPermissions('contact', initialPage?.tagPermissions);
+  const { permissions: tagPermissions } = useListTagPermissions('contact', initialPage?.tagPermissions);
   const tagChoices = useListTagChoices('contact');
 
   // Use user preference for page size

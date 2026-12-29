@@ -50,7 +50,7 @@ import Drawer from '@alga-psa/ui/components/Drawer';
 import { useAutomationIdAndRegister } from '@alga-psa/ui/ui-reflection/useAutomationIdAndRegister';
 import toast from 'react-hot-toast';
 import { DeleteEntityDialog, handleError, useClientDrawer } from '@alga-psa/ui';
-import { useListTagPermissions } from '../../hooks/useListTagPermissions';
+import { useListTagPermissions } from '@alga-psa/tags/hooks';
 import type { SharedTagChoices, TagManagerPermissions } from '@alga-psa/tags/components';
 import { useListTagChoices } from '../../hooks/useListTagChoices';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
@@ -135,6 +135,7 @@ interface ClientResultsProps {
   clientTags: Record<string, ITag[]>;
   tagChoices: SharedTagChoices;
   tagPermissions: TagManagerPermissions;
+  tagPermissionsLoading: boolean;
   sortBy?: string;
   sortDirection?: 'asc' | 'desc';
   onSortChange?: (sortBy: string, sortDirection: 'asc' | 'desc') => void;
@@ -169,6 +170,7 @@ const ClientResults = memo(({
   clientTags,
   tagChoices,
   tagPermissions,
+  tagPermissionsLoading,
   sortBy,
   sortDirection,
   onSortChange,
@@ -301,7 +303,7 @@ const ClientResults = memo(({
           onPageChange={onPageChange}
           onPageSizeChange={onPageSizeChange}
           clientTags={clientTags}
-          tagsLoading={tagsLoading}
+          tagsLoading={tagsLoading || tagPermissionsLoading}
           tagChoices={tagChoices}
           tagPermissions={tagPermissions}
           onTagsChange={onTagsChange}
@@ -322,7 +324,7 @@ ClientResults.displayName = 'ClientResults';
 
 const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPageLoader }> = ({ initial: initialProp, loadPageAction = loadClientListPage }) => {
   const initial = useRef(initialProp).current;
-  const tagPermissions = useListTagPermissions('client', initial?.tagPermissions);
+  const { permissions: tagPermissions, loading: tagPermissionsLoading } = useListTagPermissions('client', initial?.tagPermissions);
   const { t } = useTranslation('msp/clients');
   const { formatDate } = useFormatters();
   
@@ -1678,6 +1680,7 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
         clientTags={clientTags}
         tagChoices={tagChoices}
         tagPermissions={tagPermissions}
+        tagPermissionsLoading={tagPermissionsLoading}
         sortBy={sortBy}
         sortDirection={sortDirection}
         onSortChange={handleSortChange}
