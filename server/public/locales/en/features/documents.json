@@ -269,7 +269,8 @@
     "feedbackError": "Failed to submit feedback",
     "filterByTags": "Filter by tags...",
     "showCategories": "Show categories",
-    "collapseCategories": "Collapse categories"
+    "collapseCategories": "Collapse categories",
+    "tags": "Tags"
   },
   "visibility": {
     "cascadeTitle": "Update document visibility",

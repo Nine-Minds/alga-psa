@@ -269,7 +269,8 @@
     "feedbackError": "Échec de l'envoi du retour",
     "filterByTags": "Filtrer par tags...",
     "showCategories": "Afficher les catégories",
-    "collapseCategories": "Réduire les catégories"
+    "collapseCategories": "Réduire les catégories",
+    "tags": "Étiquettes"
   },
   "visibility": {
     "cascadeTitle": "Mettre à jour la visibilité des documents",

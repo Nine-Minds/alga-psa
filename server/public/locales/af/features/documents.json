@@ -269,7 +269,8 @@
     "feedbackError": "U terugvoer kon nie ingedien word nie.",
     "filterByTags": "Filtreer volgens etikette...",
     "showCategories": "Wys kategorieë",
-    "collapseCategories": "Vou kategorieë toe"
+    "collapseCategories": "Vou kategorieë toe",
+    "tags": "Etikette"
   },
   "visibility": {
     "cascadeTitle": "Werk dokumentsigbaarheid by",

@@ -1,7 +1,7 @@
 'use client';
 
 import type { IBoard, ITag, ITicketCategory, ITicketListFilters, IUser } from '@alga-psa/types';
-import CategoryPicker from '@alga-psa/tickets/components/CategoryPicker';
+import { splitTicketCategories, ticketCategoryFilter } from '@alga-psa/tickets/components/ticketCategoryFilter';
 import { isTicketStatusOpenFilter, TICKET_STATUS_FILTER_OPEN } from '@alga-psa/tickets/lib';
 import type { SelectOption } from '@alga-psa/ui/components/CustomSelect';
 import { customFilter, selectFilter, tagsFilter } from '@alga-psa/ui/components/ListFilters';
@@ -15,8 +15,6 @@ import { useMemo } from 'react';
 type BoardState = ITicketListFilters['boardFilterState'];
 
 const UNASSIGNED = 'unassigned';
-/** In the address a category that is left out has this before its id. */
-const EXCLUDED = '-';
 
 interface TicketTabListOptions {
   id: string;
@@ -107,32 +105,11 @@ export function useTicketTabList({ id, searchPlaceholder, boards, statuses, prio
           />
         ),
       })] : []),
-      ...(categories.length > 0 ? [customFilter({
-        ...textListParam,
+      ...(categories.length > 0 ? [ticketCategoryFilter({
         key: 'categoryId',
         name: t('fields.category', { defaultValue: 'Category' }),
-        defaultValue: [] as string[],
-        valueText: (value) => texts(value, (chosen) => {
-          const excluded = chosen.startsWith(EXCLUDED);
-          const name = categories.find((category) => category.category_id === chosen.slice(excluded ? 1 : 0))?.category_name;
-          return name && (excluded ? `− ${name}` : name);
-        }),
-        texts: ['0000000000000000'],
-        render: ({ id: controlId, name, value, onChange }) => (
-          <CategoryPicker
-            id={controlId}
-            categories={categories}
-            selectedCategories={value.filter((chosen) => !chosen.startsWith(EXCLUDED))}
-            excludedCategories={value.filter((chosen) => chosen.startsWith(EXCLUDED)).map((chosen) => chosen.slice(1))}
-            onSelect={(selected, excluded) => onChange([...selected, ...excluded.map((category) => `${EXCLUDED}${category}`)])}
-            placeholder={name}
-            multiSelect
-            showExclude
-            showReset
-            allowEmpty
-            className="text-sm"
-          />
-        ),
+        noCategory: t('categoryPicker.noCategory', { defaultValue: 'No category' }),
+        categories,
       })] : []),
       ...(tags.length > 0 ? [tagsFilter({ key: 'tags', name: t('fields.tags', { defaultValue: 'Tags' }), tags })] : []),
     ],
@@ -143,9 +120,7 @@ export function useTicketTabList({ id, searchPlaceholder, boards, statuses, prio
     const board = values.boardId;
     const assignees = values.assignedToIds ?? [];
     const users = assignees.filter((chosen) => chosen !== UNASSIGNED);
-    const chosen = values.categoryId ?? [];
-    const included = chosen.filter((category) => !category.startsWith(EXCLUDED));
-    const excluded = chosen.filter((category) => category.startsWith(EXCLUDED)).map((category) => category.slice(1));
+    const { included, excluded } = splitTicketCategories(values.categoryId);
     const some = (ids?: string[]) => (ids && ids.length > 0 ? ids : undefined);
     return {
       boardId: board?.boardId || undefined,

@@ -269,7 +269,8 @@
     "feedbackError": "Feedback verzenden mislukt",
     "filterByTags": "Filteren op tags...",
     "showCategories": "Categorieën tonen",
-    "collapseCategories": "Categorieën inklappen"
+    "collapseCategories": "Categorieën inklappen",
+    "tags": "Labels"
   },
   "visibility": {
     "cascadeTitle": "Documentzichtbaarheid bijwerken",

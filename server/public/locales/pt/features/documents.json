@@ -269,7 +269,8 @@
     "feedbackError": "Falha ao enviar feedback",
     "filterByTags": "Filtrar por tags...",
     "showCategories": "Mostrar categorias",
-    "collapseCategories": "Recolher categorias"
+    "collapseCategories": "Recolher categorias",
+    "tags": "Etiquetas"
   },
   "visibility": {
     "cascadeTitle": "Atualizar a visibilidade do documento",

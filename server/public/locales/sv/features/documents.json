@@ -269,7 +269,8 @@
     "feedbackError": "Det gick inte att skicka in synpunkterna",
     "filterByTags": "Filtrera efter taggar…",
     "showCategories": "Visa kategorier",
-    "collapseCategories": "Dölj kategorier"
+    "collapseCategories": "Dölj kategorier",
+    "tags": "Taggar"
   },
   "visibility": {
     "cascadeTitle": "Uppdatera dokumentens synlighet",

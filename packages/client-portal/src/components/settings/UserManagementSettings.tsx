@@ -11,7 +11,6 @@ import { Badge } from '@alga-psa/ui/components/Badge';
 import { DeleteEntityDialog } from '@alga-psa/ui';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
-import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { PhoneText } from '@alga-psa/ui/components/PhoneText';
 import { Label } from '@alga-psa/ui/components/Label';
 import { 
@@ -47,6 +46,8 @@ import { ColumnDefinition } from '@alga-psa/types';
 import CustomSelect, { SelectOption } from '@alga-psa/ui/components/CustomSelect';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { preCheckDeletion } from '@alga-psa/auth/lib/preCheckDeletion';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 
 export function UserManagementSettings() {
   const { t: tProfile } = useTranslation('client-portal');
@@ -54,7 +55,6 @@ export function UserManagementSettings() {
   const { formatDate } = useFormatters();
   const router = useRouter();
   const [users, setUsers] = useState<IUser[]>([]);
-  const [searchTerm, setSearchTerm] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [showNewUserForm, setShowNewUserForm] = useState(false);
@@ -86,15 +86,17 @@ export function UserManagementSettings() {
   const [dispositionConfirmed, setDispositionConfirmed] = useState(false);
   const { openDrawer } = useDrawer();
 
-  // Pagination state
-  const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
-
-  // Handle page size change - reset to page 1
-  const handlePageSizeChange = (newPageSize: number) => {
-    setPageSize(newPageSize);
-    setCurrentPage(1);
-  };
+  const list = useListController({
+    id: 'client-portal-users',
+    search: { placeholder: tProfile('clientSettings.users.searchUsers') },
+    filters: [],
+    rows: users,
+    match: (user, { search }) => {
+      const term = search.toLowerCase();
+      return `${user.first_name || ''} ${user.last_name || ''}`.toLowerCase().includes(term) || user.email.toLowerCase().includes(term);
+    },
+    address: { prefix: 'users.' },
+  });
 
   useEffect(() => {
     loadData();
@@ -405,12 +407,6 @@ export function UserManagementSettings() {
     }
   };
 
-  const filteredUsers = users.filter(user => {
-    const fullName = `${user.first_name || ''} ${user.last_name || ''}`.toLowerCase();
-    return fullName.includes(searchTerm.toLowerCase()) ||
-      user.email.toLowerCase().includes(searchTerm.toLowerCase());
-  });
-
   // Define columns for DataTable
   const columns: ColumnDefinition<IUser>[] = [
     {
@@ -558,25 +554,13 @@ export function UserManagementSettings() {
       title={tProfile('clientSettings.tabs.userManagement')}
       description={tProfile('clientSettings.groupDescriptions.userManagement')}
     >
-      <SettingsRow>
-        <SearchInput
-          placeholder={tProfile('clientSettings.users.searchUsers')}
-          value={searchTerm}
-          onChange={(e) => setSearchTerm(e.target.value)}
-          onClear={() => setSearchTerm('')}
-          containerClassName="p-0"
-          className="w-64"
-        />
-      </SettingsRow>
+      <ListFilterToolbar controller={list} />
       <DataTable
         id="client-portal-user-management-table"
-        data={filteredUsers}
+        data={list.rows}
         columns={columns}
         pagination={true}
-        currentPage={currentPage}
-        onPageChange={setCurrentPage}
-        pageSize={pageSize}
-        onItemsPerPageChange={handlePageSizeChange}
+        {...list.paging}
       />
       <SettingsRow>
         <Button id="create-new-user-btn" onClick={() => setShowNewUserForm(true)}>{tProfile('clientSettings.users.addNewUser')}</Button>
