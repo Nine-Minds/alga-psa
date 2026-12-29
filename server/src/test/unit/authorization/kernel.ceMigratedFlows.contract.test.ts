@@ -35,7 +35,10 @@ describe('CE migrated flow kernel contracts', () => {
     expect(assetSource).toContain('BuiltinAuthorizationKernelProvider');
     expect(assetSource).toContain('createAuthorizationKernel({');
 
-    expect(billingSource).toContain('BuiltinAuthorizationKernelProvider');
-    expect(billingSource).toContain('createAuthorizationKernel({');
+    // Quote actions share one authorizer with the REST and workflow doors.
+    expect(billingSource).toContain('createQuoteActionAuthorizer(');
+    const quoteAuthorizationSource = readSource('packages/authorization/src/quoteActionAuthorization.ts');
+    expect(quoteAuthorizationSource).toContain('BuiltinAuthorizationKernelProvider');
+    expect(quoteAuthorizationSource).toContain('createAuthorizationKernel({');
   });
 });
