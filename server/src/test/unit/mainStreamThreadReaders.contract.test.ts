@@ -182,6 +182,13 @@ const CONVERSATION_AWARE_READERS: Allowance[] = [
     reason: 'Writer side: checks that a message just written is published and in the named conversation. Returns no content.',
   },
   {
+    file: 'server/src/lib/notifications/conversationNotificationDelivery.ts',
+    scope: 'loadPublishedMessage',
+    reads: 2,
+    guards: 0,
+    reason: 'Loads only committed named attention candidates. The dispatcher checks canonical conversation access before each channel.',
+  },
+  {
     file: 'packages/conversations/src/viewerAttention.ts',
     scope: 'unreadCounts',
     reads: 1,

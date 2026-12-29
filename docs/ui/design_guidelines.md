@@ -51,8 +51,8 @@ controls is square: `h-control w-control p-0`. A loading placeholder of a contro
 same step as the control.
 
 **No label is cut.** A button's height is a minimum: a label that wraps makes it taller.
-A row of tabs (`CustomTabs`) and the options of a `ViewSwitcher` go to a second line in a
-narrow window.
+A row of tabs (`CustomTabs`) goes to a second line in a narrow window. The options of a
+`ViewSwitcher` stand all under each other when their row does not fit.
 Let a row of buttons wrap (`flex-wrap`), so that a narrow window or a longer language
 moves a button to the next line before its label breaks.
 
@@ -331,6 +331,43 @@ are in `@alga-psa/ui/components/ListToolbar`.
 Heading, live line, sentence, density and phone rules were decided with the operator on
 2026-12-27.
 
+## View switcher
+
+`ViewSwitcher` offers two to four ways to see the same content in the same place: Grid /
+List, Month / Week / Day, Form / JSON. One option is always chosen. The change shows at
+once and saves no data.
+
+| You need | Use |
+|---|---|
+| Another view of the same content | `ViewSwitcher` |
+| Separate sections of a page, more than four items, or a section kept in the address | `CustomTabs` |
+| A shorter list | A filter |
+| Something on or off | A toggle button or a `Switch` |
+| A value that a form saves or sends | A form control |
+
+It has one look on every screen: the chosen option is tinted (`soft`), the others are plain
+(`ghost`), inside one thin frame. It is never filled, because a filled button is the page's
+primary action.
+
+- `size` changes the height, the text size and the icon size, never the look. Use `sm`
+  inside a record body or a dense toolbar.
+- It has two layouts: all options in one row, or all under each other at equal width. It
+  stacks by itself when the row does not fit the space it has, and goes back to a row when it
+  fits again. It needs no prop, and the window width plays no part. A stack is as wide as the
+  space it gets, not as narrow as its longest label.
+- Long text beside it takes the space first and forces a stack. Give the text a basis
+  (`flex-[1_1_16rem]`), so that the text wraps before the switcher stacks.
+- Never stop it from getting narrower: no `shrink-0`, `flex-none` or fixed width on the
+  switcher or on a wrapper around it. In a row that wraps (`flex-wrap`), it goes to its own
+  line first and stacks only if it still does not fit.
+- Callers pass no colour, border, height or text size class. `className` is for layout only:
+  `ml-auto`, `self-end`.
+- If the tint is too weak somewhere, change the shared control, not the screen.
+- Inside a calendar toolbar the calendar library's button styles win over utility classes, so
+  `CalendarStyleProvider` restates the same look there. Change both together.
+- Extensions use the `ViewSwitcher` of `packages/ui-kit`, which has the same look and the
+  same two layouts.
+
 ## Page chrome
 
 Page chrome is the frame around a screen's content: the back control, the page
@@ -517,6 +554,7 @@ ratchets' own tests.
 | `custom-rules/ui-page-heading` | `<h1>` | `PageHeader` | same file |
 | `custom-rules/ui-raw-button` | `<button>` | `Button` | same file |
 | `custom-rules/ui-settings-group` | On settings, profile and account screens, and in any file that uses `SettingsSection` or another part of the settings layout ("Settings pages" above): `CardHeader`, `CardTitle`, `CardDescription`, `<h2>` to `<h6>`, and a `SettingsSection` without a `description`. `<h4>` to `<h6>` inside a dialog, drawer or alert are not judged here; they belong to the dialogs and forms rules | `SettingsSection` with a `description`, and `SettingsPart` for a sub-heading | same file |
+| `custom-rules/ui-view-switcher-class` | A `<ViewSwitcher>` whose `className` sets a colour, border, height or text size | The shared look; see [View switcher](#view-switcher) | same file, no entries |
 | `custom-rules/ui-list-spacing` | In a file that renders `<ListPage>`: margin, padding and gap classes with a number, and control heights with a number (`h-7` to `h-12`) | The named steps, see [List pages](#list-pages) | same file |
 | `tools/i18n/check-chrome-labels.cjs` | English values outside `common.json` that read "Save", "Save changes", "Saving…" or "Cancel", start with the word "Back", or contain "←" (any letter case) | `common:actions.*` | per namespace, `tools/i18n/chrome-labels-baseline.json` |
 | `tools/i18n/sentence-case.cjs --check` | Title case in supported languages except German, and code fallbacks that differ from their English labels | See [Capitalisation](#capitalisation) | zero findings in every namespace |

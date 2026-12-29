@@ -131,8 +131,8 @@
   {
     "id": "T015",
     "description": "Notification link opens the exact message; its email has no reply token; Done reopens on an outside reply and not on an internal post; close warning does not block; drafts, AI and automated mail stay silent",
-    "implemented": false,
-    "verificationNote": "S18 covers the F033 warning projection, audience and serve gating, and nonblocking closure in the resolution prompt and status-after-posting flow. The existing engine suite covers explicit Done and reopen. Notification and outside-reply coverage remains with the other slices.",
+    "implemented": true,
+    "verificationNote": "S18 covers the F033 warning projection, audience and serve gating, and nonblocking closure in the resolution prompt and status-after-posting flow. The existing engine suite covers explicit Done and reopen. The S13 suite covers the notification link, the token-free email and notification of accepted outside replies.",
     "featureIds": [
       "F031",
       "F032",

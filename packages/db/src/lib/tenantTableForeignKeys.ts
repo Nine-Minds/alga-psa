@@ -431,6 +431,7 @@ export const TENANT_TABLE_FOREIGN_KEYS: readonly TenantTableForeignKey[] = [
   { child: 'contracts', parent: 'tenants', column: '', deleteRule: 'NO ACTION', name: 'contracts_tenant_fkey' },
   { child: 'conversation_drafts', parent: 'conversations', column: 'conversation_id,owner_type,owner_id', deleteRule: 'NO ACTION', name: 'conversation_drafts_conversation_fk' },
   { child: 'conversation_files', parent: 'conversation_file_publications', column: 'publication_operation_id', deleteRule: 'NO ACTION', name: 'conversation_files_publication_fk' },
+  { child: 'conversation_notification_deliveries', parent: 'conversation_message_events', column: 'comment_id', deleteRule: 'CASCADE', name: 'conversation_notification_deliveries_event_fk' },
   { child: 'conversation_message_events', parent: 'conversations', column: 'conversation_id,owner_id', deleteRule: 'NO ACTION', name: 'conversation_message_events_conversation_fk' },
   { child: 'conversation_message_publications', parent: 'conversations', column: 'conversation_id,owner_id', deleteRule: 'NO ACTION', name: 'conversation_message_publications_conversation_fk' },
   { child: 'conversation_participants', parent: 'conversations', column: 'conversation_id,owner_id', deleteRule: 'NO ACTION', name: 'conversation_participants_conversation_fk' },

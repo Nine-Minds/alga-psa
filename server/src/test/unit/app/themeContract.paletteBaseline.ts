@@ -462,7 +462,7 @@ export const PALETTE_BASELINE = new Map<string, number>([
   ['packages/projects/src/components/PhaseQuickAdd.tsx', 6],
   ['packages/projects/src/components/PhaseTaskImportDialog.tsx', 1],
   ['packages/projects/src/components/PrefillFromTicketDialog.tsx', 24],
-  ['packages/projects/src/components/ProjectDetail.tsx', 41],
+  ['packages/projects/src/components/ProjectDetail.tsx', 31],
   ['packages/projects/src/components/ProjectDetailsEdit.tsx', 20],
   ['packages/projects/src/components/ProjectGanttView.tsx', 39],
   ['packages/projects/src/components/ProjectInfo.tsx', 17],
