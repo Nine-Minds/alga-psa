@@ -4,10 +4,11 @@ import React, { useEffect, useState } from 'react';
 import { Card } from '@alga-psa/ui/components/Card';
 import { useRouter } from 'next/navigation';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@alga-psa/ui/components/Tabs';
-import { MoreVertical, Wand2, Plus } from 'lucide-react';
+import { MoreVertical, Plus } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -1181,16 +1182,14 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
                 </Button>
               }
             />
-            <Button
+            <CreateButton
               id="client-wizard-button"
               onClick={() => {
                 setDraftToResume(null);
                 setShowClientWizard(true);
               }}
-            >
-              <Wand2 className="mr-2 h-4 w-4" />
-              {t('contractsList.actions.createContract', { defaultValue: 'Create contract' })}
-            </Button>
+              label={t('contractsList.actions.createContract', { defaultValue: 'New contract' })}
+            />
           </PageHeaderActions>
           <ListCard>
             <ListToolbarSurface>

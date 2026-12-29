@@ -5,8 +5,8 @@ import { createPortal } from 'react-dom';
 import { FocusScope } from '@radix-ui/react-focus-scope';
 import { RemoveScroll } from 'react-remove-scroll';
 import { Input } from './Input';
-import { Button } from './Button';
-import { ChevronDown, Plus, Search } from 'lucide-react';
+import { CreateButton } from './CreateButton';
+import { ChevronDown, Search } from 'lucide-react';
 import ContactAvatar from './ContactAvatar';
 import { EntityTagBadges } from './EntityChip';
 import type { IContact } from '@alga-psa/types';
@@ -369,17 +369,15 @@ export const ContactPicker = ({
           {onAddNew && (
             <>
               <div className="border-t border-[rgb(var(--color-border-200))]" />
-              <Button
+              <CreateButton
                 id="contact-picker-add-new-btn"
                 type="button"
                 variant="ghost"
                 size="sm"
-                className="w-full justify-start gap-2 rounded-none text-primary"
+                className="w-full justify-start rounded-none text-primary"
                 onClick={handleAddNew}
-              >
-                <Plus className="h-4 w-4" />
-                {t('pickers.addNewContact', { defaultValue: 'Add new contact' })}
-              </Button>
+                label={t('pickers.addNewContact', { defaultValue: 'New contact' })}
+              />
             </>
           )}
         </div>

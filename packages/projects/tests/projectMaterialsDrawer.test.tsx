@@ -175,7 +175,7 @@ describe('ProjectMaterialsDrawer', () => {
       on_hand_total: 1, available_total: 1, reorder_point: null, locations: [],
     }]);
     render(<ProjectMaterialsDrawer projectId="project-1" clientId="client-1" />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Add', exact: true }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Add material' }));
     fireEvent.change(await screen.findByLabelText('Quantity'), { target: { value: '5' } });
     await screen.findByRole('option', { name: /Laptop/ });
     fireEvent.change(await screen.findByTestId('async-searchable-select'), { target: { value: 'service-1' } });
@@ -379,7 +379,7 @@ describe('ProjectMaterialsDrawer', () => {
     render(<ProjectMaterialsDrawer projectId="project-1" clientId="client-1" />);
 
     await screen.findByText('Project materials');
-    await screen.findByRole('button', { name: 'Add' }).then((button) => button.click());
+    fireEvent.click(await screen.findByRole('button', { name: 'Add material' }));
 
     expect(await screen.findByText('Widget (W-1)')).toBeInTheDocument();
     expect(screen.getByText('Gadget')).toBeInTheDocument();
@@ -404,8 +404,7 @@ describe('ProjectMaterialsDrawer', () => {
     const ProjectMaterialsDrawer = (await import('../src/components/ProjectMaterialsDrawer')).default;
     render(<ProjectMaterialsDrawer projectId="project-1" clientId="client-1" />);
 
-    const addButton = await screen.findByRole('button', { name: 'Add' });
-    addButton.click();
+    fireEvent.click(await screen.findByRole('button', { name: 'Add material' }));
 
     await screen.findByRole('option', { name: /Widget/ });
     const productSelect = await screen.findByTestId('async-searchable-select');
@@ -421,8 +420,7 @@ describe('ProjectMaterialsDrawer', () => {
     const ProjectMaterialsDrawer = (await import('../src/components/ProjectMaterialsDrawer')).default;
     render(<ProjectMaterialsDrawer projectId="project-1" clientId="client-1" />);
 
-    const addButton = await screen.findByRole('button', { name: 'Add' });
-    addButton.click();
+    fireEvent.click(await screen.findByRole('button', { name: 'Add material' }));
 
     const quantityInput = await screen.findByLabelText('Quantity');
     expect(quantityInput).toHaveValue(1);
@@ -443,8 +441,7 @@ describe('ProjectMaterialsDrawer', () => {
     const ProjectMaterialsDrawer = (await import('../src/components/ProjectMaterialsDrawer')).default;
     render(<ProjectMaterialsDrawer projectId="project-1" clientId="client-1" />);
 
-    const addButton = await screen.findByRole('button', { name: 'Add' });
-    addButton.click();
+    fireEvent.click(await screen.findByRole('button', { name: 'Add material' }));
 
     await screen.findByRole('option', { name: /Widget/ });
     const productSelect = await screen.findByTestId('async-searchable-select');
@@ -478,8 +475,7 @@ describe('ProjectMaterialsDrawer', () => {
     const ProjectMaterialsDrawer = (await import('../src/components/ProjectMaterialsDrawer')).default;
     render(<ProjectMaterialsDrawer projectId="project-1" clientId="client-1" />);
 
-    const addButton = await screen.findByRole('button', { name: 'Add' });
-    addButton.click();
+    fireEvent.click(await screen.findByRole('button', { name: 'Add material' }));
 
     await screen.findByRole('option', { name: /Widget/ });
     const productSelect = await screen.findByTestId('async-searchable-select');
@@ -528,7 +524,7 @@ describe('ProjectMaterialsDrawer', () => {
       mockPrices = [{ service_id: 'service-1', currency_code: 'USD', rate: 1500 } as IServicePrice];
       const ProjectMaterialsDrawer = (await import('../src/components/ProjectMaterialsDrawer')).default;
       render(<ProjectMaterialsDrawer projectId="project-1" clientId="client-1" />);
-      (await screen.findByRole('button', { name: 'Add' })).click();
+      fireEvent.click(await screen.findByRole('button', { name: 'Add material' }));
       await screen.findByRole('option', { name: /Widget/ });
       fireEvent.change(await screen.findByTestId('async-searchable-select'), { target: { value: 'service-1' } });
       fireEvent.change(await screen.findByLabelText('Quantity'), { target: { value: '5' } });
@@ -587,8 +583,7 @@ describe('ProjectMaterialsDrawer', () => {
     const ProjectMaterialsDrawer = (await import('../src/components/ProjectMaterialsDrawer')).default;
     render(<ProjectMaterialsDrawer projectId="project-1" clientId="client-1" />);
 
-    const addButton = await screen.findByRole('button', { name: 'Add' });
-    addButton.click();
+    fireEvent.click(await screen.findByRole('button', { name: 'Add material' }));
 
     const submitButton = await screen.findByRole('button', { name: 'Add material' });
     submitButton.click();
@@ -693,7 +688,7 @@ describe('ProjectMaterialsDrawer', () => {
     expect(
       await screen.findByText('A client must be assigned to this project before materials can be added.')
     ).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Add' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add material' })).toBeNull();
   });
 
   it('includes data automation ids on interactive elements (T018)', async () => {
@@ -718,10 +713,10 @@ describe('ProjectMaterialsDrawer', () => {
 
     expect(container.querySelector('[data-automation-id="project-materials-drawer"]')).toBeInTheDocument();
 
-    const addButton = await screen.findByRole('button', { name: 'Add' });
+    const addButton = await screen.findByRole('button', { name: 'Add material' });
     expect(addButton).toHaveAttribute('data-automation-id', 'project-materials-drawer-add-btn');
-    addButton.click();
-    await screen.findByText('Product');
+    fireEvent.click(addButton);
+    await screen.findByLabelText('Quantity');
 
     expect(
       container.querySelector('[data-automation-id="project-materials-drawer-quantity"]')

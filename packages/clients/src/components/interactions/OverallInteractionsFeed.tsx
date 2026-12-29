@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ColumnDefinition, IContact, IInteraction, IInteractionType } from '@alga-psa/types';
 import type { IUser } from '@shared/interfaces/user.interfaces';
-import { Filter, Plus, XCircle } from 'lucide-react';
+import { Filter, XCircle } from 'lucide-react';
 import {
   getAllInteractionTypes,
   getInteractionStatuses,
@@ -14,6 +14,7 @@ import { searchClientsForPicker } from '@alga-psa/clients/actions/clientPickerAc
 import { useClientNames } from '@alga-psa/ui/hooks';
 import { useClientDrawer, useDrawer } from '@alga-psa/ui';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import ClientAvatar from '@alga-psa/ui/components/ClientAvatar';
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
 import ContactAvatar from '@alga-psa/ui/components/ContactAvatar';
@@ -524,14 +525,11 @@ export default function OverallInteractionsFeed({
             {t('interactions.feed.filter', { defaultValue: 'Filters' })}
             {activeFilterCount > 0 ? <span className="chip-primary ml-0.5 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-1.5 text-[11px] font-semibold">{activeFilterCount}</span> : null}
           </Button>
-          <Button
+          <CreateButton
             id="overall-interactions-add"
-            className="shrink-0 gap-1.5"
             onClick={() => setIsQuickAddInteractionOpen(true)}
-          >
-            <Plus className="h-4 w-4" />
-            {t('interactions.feed.addInteraction', { defaultValue: 'Add interaction' })}
-          </Button>
+            label={t('interactions.feed.newInteraction', { defaultValue: 'New interaction' })}
+          />
         </div>
 
         {showFilters ? (

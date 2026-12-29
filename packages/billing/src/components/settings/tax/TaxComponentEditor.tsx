@@ -13,9 +13,10 @@ import {
   type ActionMessageError,
   type ActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
-import { MoreVertical, PlusCircle, Info } from 'lucide-react';
+import { MoreVertical, Info } from 'lucide-react';
 
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Input } from '@alga-psa/ui/components/Input';
@@ -372,15 +373,13 @@ export function TaxComponentEditor({ taxRateId, isReadOnly = false }: TaxCompone
           </Tooltip>
         </div>
         {!isReadOnly && (
-          <Button
+          <CreateButton
             size="sm"
             onClick={() => handleOpenDialog()}
             id="add-tax-component-button"
             disabled={isSubmitting}
-          >
-            <PlusCircle className="mr-2 h-4 w-4" />
-            {t('tax.components.actions.add', { defaultValue: 'Add component' })}
-          </Button>
+            label={t('tax.components.actions.add', { defaultValue: 'Add component' })}
+          />
         )}
       </div>
 

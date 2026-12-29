@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { ColumnDefinition, IService, IServiceCategory } from '@alga-psa/types';
 import { Input } from '@alga-psa/ui/components/Input';
@@ -173,14 +174,13 @@ const ServiceCatalog: React.FC<ServiceCatalogProps> = ({
                 <h3 className="text-lg font-semibold text-[rgb(var(--color-text-900))]">
                     {t('serviceCatalog.title', { defaultValue: 'Service catalog' })}
                 </h3>
-                <Button
+                <CreateButton
                     id="add-new-service-button"
                     onClick={onAdd}
                     size="sm"
                     className="bg-[rgb(var(--color-primary-500))] hover:bg-[rgb(var(--color-primary-600))]"
-                >
-                    {t('serviceCatalog.addNewService', { defaultValue: 'Add new service' })}
-                </Button>
+                    label={t('serviceCatalog.addNewService', { defaultValue: 'New service' })}
+                />
             </div>
             <div className="rounded-lg border border-[rgb(var(--color-border-200))]">
                 <DataTable

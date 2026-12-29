@@ -39,6 +39,7 @@ import { seatResponsibilityLabel } from '../lib/seatResponsibilityLabel';
 import { getSeatResponsibilityFilter, setSeatResponsibilityFilter } from '../lib/ticketSeatResponsibilityFilter';
 import { PrioritySelect } from '@alga-psa/ui/components/tickets/PrioritySelect';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Switch } from '@alga-psa/ui/components/Switch';
@@ -682,7 +683,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
   const [clientFilterState, setClientFilterState] = useState<'active' | 'inactive' | 'all'>('active');
   const [clientTypeFilter, setClientTypeFilter] = useState<'all' | 'company' | 'individual'>('all');
 
-  // Gates the row menu's "Create template from ticket" item; the server action is authoritative.
+  // Gates the row menu's "New template from ticket" item; the server action is authoritative.
   const templatePermissions = useTicketTemplatePermissions(initialTemplatePermissions);
 
   // The only way out of this route. Announcing the departure *before* the push
@@ -2825,9 +2826,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
             ] satisfies ShareAction[]}
           />
         } primary={!workspaceReadOnly && (
-          <Button id="add-ticket-button" onClick={openQuickAddTicket}>
-            {t('dashboard.addTicket', 'Add ticket')}
-          </Button>
+          <CreateButton id="add-ticket-button" onClick={openQuickAddTicket} label={t('dashboard.addTicket', 'New ticket')} />
         )} />}
       />
       <BoardTabStrip

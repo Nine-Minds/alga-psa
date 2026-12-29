@@ -7,6 +7,7 @@ import React, { Suspense, useRef } from 'react';
 import type { PartialBlock } from '@blocknote/core';
 import { User, Clock, Users, Pencil, ClipboardList } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import { ContactPicker } from '@alga-psa/ui/components/ContactPicker';
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
@@ -708,14 +709,12 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
                 />
               </div>
             ) : canEditContact ? (
-              <button
+              <CreateButton
                 id={`${id}-contact-add`}
-                type="button"
-                className="font-medium text-[rgb(var(--color-primary-600))] hover:underline text-left"
+                variant="link"
                 onClick={openContactEditor}
-              >
-                {t('bento.tiles.addContact', 'Add contact')}
-              </button>
+                label={t('bento.tiles.addContact', 'Add contact')}
+              />
             ) : (
               <BentoTileEmptyScope><BentoTileEmpty id={`${id}-contact-none`}>{t('bento.tiles.noContactOnTicket', 'No contact on this ticket')}</BentoTileEmpty></BentoTileEmptyScope>
             )}

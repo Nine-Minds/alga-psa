@@ -49,8 +49,7 @@
     "title": "Página de clientes",
     "description": "Página principal de administración de clientes con búsqueda, filtros y vista de lista/cuadrícula de clientes",
     "searchPlaceholder": "Buscar clientes, notas, documentos e interacciones",
-    "createClient": "Crear cliente",
-    "createClientShort": "+ Crear cliente",
+    "newClient": "Nuevo cliente",
     "allClients": "Todos los clientes",
     "activeClients": "Clientes activos",
     "inactiveClients": "Clientes inactivos",
@@ -293,6 +292,7 @@
       "deleteForms": "El grupo se quita de estos formularios de solicitud de servicio:",
       "deleteFormNobody": "{{name}} (ya no se ofrece a nadie)",
       "create": "Crear grupo",
+      "add": "Agregar grupo",
       "edit": "Editar",
       "delete": "Eliminar",
       "save": "Guardar grupo",
@@ -572,7 +572,7 @@
     },
     "openView": "Abrir",
     "people": {
-      "addContact": "Añadir contacto",
+      "addContact": "Agregar contacto",
       "more": "+{{count}} más",
       "noContactInfo": "sin datos de contacto registrados",
       "none": "Aún no hay contactos.",
@@ -604,7 +604,7 @@
       "unset": "sin definir"
     },
     "service": {
-      "newTicket": "Nuevo ticket",
+      "newTicket": "Agregar ticket",
       "none": "No hay tickets abiertos.",
       "oldest": "más antiguo abierto",
       "open": "tickets abiertos",
@@ -727,7 +727,6 @@
     "title": "Administrador de ubicaciones de clientes",
     "listTitle": "Ubicaciones",
     "addLocation": "Agregar ubicación",
-    "addNewLocation": "Agregar nueva ubicación",
     "editLocation": "Editar ubicación",
     "deleteLocation": "Eliminar ubicación",
     "emptyTitle": "Aún no hay ubicaciones",
@@ -948,7 +947,7 @@
     "addError": "No se pudo agregar el contrato al cliente",
     "deactivateError": "No se pudo desactivar el contrato",
     "updateError": "No se pudo actualizar el contrato",
-    "createContract": "Crear contrato",
+    "createContract": "Agregar contrato",
     "quickAdd": "Agregar rápido",
     "billingProfile": "Perfil de facturación",
     "billingProfileUnassigned": "Sin asignar",
@@ -1250,7 +1249,7 @@
   "clientTaxRates": {
     "title": "Tasa impositiva predeterminada para el cliente",
     "assignDefaultRate": "Asignar tasa predeterminada",
-    "createNewRate": "Crear nueva tasa impositiva",
+    "createNewRate": "Nueva tasa impositiva",
     "selectAssign": "Seleccione la tasa impositiva para asignar",
     "selectChange": "Seleccionar nueva tarifa predeterminada",
     "description": "Descripción:",
@@ -1429,7 +1428,6 @@
   },
   "contractLines": {
     "title": "Líneas de contrato",
-    "addNewPlan": "Agregar nuevo plan",
     "plan": "Plan",
     "category": "Categoría",
     "startDate": "Fecha de inicio",
@@ -1447,7 +1445,7 @@
   },
   "serviceCatalog": {
     "title": "Catálogo de servicios",
-    "addNewService": "Agregar nuevo servicio",
+    "addNewService": "Nuevo servicio",
     "serviceName": "Nombre del servicio",
     "category": "Categoría",
     "defaultRate": "Tasa predeterminada",
@@ -1834,6 +1832,7 @@
     },
     "feed": {
       "addInteraction": "Agregar interacción",
+      "newInteraction": "Nueva interacción",
       "allTypes": "Todos los tipos",
       "applyFilters": "Aplicar filtros",
       "endDate": "Fecha de fin",
@@ -2019,6 +2018,7 @@
       },
       "groups": {
         "newGroup": "Nuevo grupo",
+        "addGroup": "Agregar grupo",
         "drawerTitle": "Grupo de activos",
         "name": "Nombre",
         "kind": "Tipo",
@@ -2102,7 +2102,7 @@
     "archivedHeading": "Archivados",
     "addLabel": "Añadir un perfil de facturación",
     "addPlaceholder": "p. ej. Planta Norte",
-    "addButton": "Añadir perfil",
+    "addButton": "Agregar perfil",
     "created": "Perfil de facturación «{{name}}» creado",
     "renamed": "Perfil de facturación renombrado",
     "madeDefault": "«{{name}}» es ahora el perfil de facturación predeterminado",

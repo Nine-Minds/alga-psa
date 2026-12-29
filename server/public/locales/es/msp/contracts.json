@@ -367,7 +367,7 @@
         "title": "Configurar puestos recurrentes",
         "explanation": "Los puestos recurrentes facturan cantidad × tarifa unitaria en cada periodo sin registros de consumo, por lo que viven en una línea de contrato fija con precio por puestos/unidades recurrentes — no en esta línea de consumo.",
         "nextStep": "Ve a Líneas de contrato, añade (o abre) una línea fija, añade este servicio y elige «Puestos/unidades recurrentes»; luego confirma la cantidad y la tarifa unitaria. El cambio se aplica en el siguiente periodo de servicio no facturado; esta línea de consumo y su historial se mantienen hasta que la elimines.",
-        "manualHandoff": "Vaya a Líneas de contrato → Crear personalizada, elija Tarifa fija, agregue este servicio y seleccione «Puestos/unidades recurrentes». Revise la cantidad, la tarifa unitaria y el calendario de facturación antes de guardar. Esto crea un compromiso recurrente separado; no convierte ni cierra este servicio de consumo. Coordine su inicio con el fin de la facturación por consumo y revise el consumo pendiente antes de habilitar ambos para el mismo periodo."
+        "manualHandoff": "Vaya a Líneas de contrato → Agregar línea personalizada, elija Tarifa fija, agregue este servicio y seleccione «Puestos/unidades recurrentes». Revise la cantidad, la tarifa unitaria y el calendario de facturación antes de guardar. Esto crea un compromiso recurrente separado; no convierte ni cierra este servicio de consumo. Coordine su inicio con el fin de la facturación por consumo y revise el consumo pendiente antes de habilitar ambos para el mismo periodo."
       },
       "periodCount": {
         "title": "Informar una cantidad del periodo",
@@ -600,7 +600,7 @@
     "actions": {
       "addFromPresets": "Agregar desde preajustes",
       "collapseLine": "Contraer línea de contrato",
-      "createCustom": "Crear personalizada",
+      "createCustom": "Agregar línea personalizada",
       "expandLine": "Expandir línea de contrato",
       "resetToStandard": "Restablecer al estándar"
     },
@@ -685,7 +685,7 @@
       "inline": "Cargando..."
     },
     "location": {
-      "addLocation": "+ Agregar ubicación",
+      "addLocation": "Agregar ubicación",
       "fallback": "Ubicación",
       "label": "Ubicación",
       "lineCountPlural": "{{count}} líneas",
@@ -1135,8 +1135,8 @@
   "contractsList": {
     "actions": {
       "deleting": "Eliminando…",
-      "createContract": "Crear contrato",
-      "createTemplate": "Crear plantilla",
+      "createContract": "Nuevo contrato",
+      "createTemplate": "Nueva plantilla",
       "openMenu": "Abrir menú",
       "quickAdd": "Agregar rápido",
       "resume": "Reanudar",
@@ -1343,7 +1343,7 @@
   },
   "templatesTab": {
     "actions": {
-      "createTemplate": "Crear plantilla",
+      "createTemplate": "Nueva plantilla",
       "delete": "Eliminar",
       "edit": "Editar"
     },
@@ -1511,7 +1511,7 @@
     },
     "pricing": {
       "title": "Precios por moneda",
-      "addCurrency": "Añadir moneda",
+      "addCurrency": "Agregar moneda",
       "removeCurrency": "Quitar",
       "missing": "Faltan {{count}} importe(s)",
       "baseCurrency": "(moneda base)",
@@ -1530,7 +1530,7 @@
       "value": "Valor",
       "startDate": "Comienza el",
       "endDate": "Finaliza (opcional)",
-      "add": "Añadir descuento predeterminado",
+      "add": "Agregar descuento predeterminado",
       "chooseLine": "Elige una línea de plantilla",
       "chooseService": "Elige un servicio"
     },
@@ -1545,7 +1545,6 @@
   },
   "quickStart": {
     "actions": {
-      "createFirstContract": "Cree su primer contrato",
       "dismiss": "Descartar",
       "minimize": "Minimizar",
       "showGuide": "Mostrar guía"
@@ -1718,7 +1717,7 @@
       "title": "Simular antes de crear"
     },
     "fixedLines": {
-      "addLine": "Añadir línea fija",
+      "addLine": "Agregar línea fija",
       "nameLabel": "Nombre de la línea (opcional)",
       "namePlaceholder": "Línea fija {{number}}",
       "removeLine": "Quitar línea fija",
@@ -2745,16 +2744,16 @@
       "updateSimulation": "Actualizar simulación"
     },
     "scenario": {
-      "addAdjustment": "+ agregar ajuste",
+      "addAdjustment": "Agregar ajuste",
       "addBucket": "Agregar horas incluidas",
       "addCatalogService": "Agregar servicio del catálogo",
-      "addCatalogServiceOption": "+ Agregar servicio del catálogo…",
-      "addDiscount": "+ agregar descuento",
+      "addCatalogServiceOption": "Agregar servicio del catálogo…",
+      "addDiscount": "Agregar descuento",
       "addIncludedHours": "Agregar horas incluidas",
       "addIncludedUnits": "Agregar unidades incluidas",
       "addLine": "Agregar línea",
-      "addSchedule": "+ agregar horario",
-      "addTier": "+ agregar nivel",
+      "addSchedule": "Agregar horario",
+      "addTier": "Agregar nivel",
       "adjustments": "Ajustes",
       "advancedChanges": "Cambios avanzados del contrato",
       "advancedSummary": "{{schedules}} horarios · {{discounts}} descuentos · {{adjustments}} ajustes",
@@ -3088,7 +3087,7 @@
       "pickShared": "Vincular descuento existente",
       "detach": "Desvincular de este contrato",
       "toggleActive": "Cambiar estado del descuento",
-      "add": "Añadir descuento",
+      "add": "Agregar descuento",
       "cancel": "Cancelar"
     },
     "attachment": {
@@ -3269,8 +3268,8 @@
     "serviceItem": "Servicio {{index}}",
     "overageRate": "Tarifa por hora",
     "removeService": "Quitar servicio",
-    "addService": "Añadir servicio a esta línea",
-    "addLine": "Añadir línea de bloque prepagado",
+    "addService": "Agregar servicio",
+    "addLine": "Agregar línea de bloque prepagado",
     "validation": {
       "invalidBlock": "Complete el tamaño, el precio y los disparadores de cada línea de bloque prepagado antes de finalizar.",
       "rateRequired": "El servicio de bloque prepagado \"{{serviceName}}\" necesita una tarifa por hora superior a cero (las horas que excedan el bloque se facturan a esa tarifa)."

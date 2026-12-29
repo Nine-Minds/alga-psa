@@ -4,7 +4,7 @@
 
 import React, { useState, useEffect } from 'react';
 import type { IInteraction, ITicket, IWorkItem, WorkItemType } from '@alga-psa/types';
-import { Clock, FileText, Plus, Pen, Trash2, Download, ExternalLink, RefreshCw } from 'lucide-react';
+import { FileText, Pen, Trash2, Download, ExternalLink, RefreshCw } from 'lucide-react';
 import { useAutomationIdAndRegister } from '@alga-psa/ui/ui-reflection/useAutomationIdAndRegister';
 import { ReflectionContainer } from '@alga-psa/ui/ui-reflection/ReflectionContainer';
 import { ButtonComponent, ContainerComponent } from '@alga-psa/ui/ui-reflection/types';
@@ -14,6 +14,7 @@ import ContactDetailsView from '@alga-psa/clients/components/contacts/ContactDet
 import ClientQuickView from '@alga-psa/clients/components/clients/ClientQuickView';
 import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { useClientCrossFeature } from '../../context/ClientCrossFeatureContext';
 import { QuickAddInteraction } from '@alga-psa/clients/components/interactions/QuickAddInteraction';
 import { getClientById } from '@alga-psa/clients/actions';
@@ -669,23 +670,19 @@ const InteractionDetails: React.FC<InteractionDetailsProps> = ({ interaction: in
 
       <div className="flex justify-end items-center mt-6 gap-2">
         {!isInDrawer && (
-          <Button
+          <CreateButton
             {...addTimeEntryButtonProps}
             onClick={handleAddTimeEntry}
             variant="default"
-          >
-            <Clock className="mr-2 h-4 w-4" />
-            {t('interactions.details.actions.addTimeEntry.label', { defaultValue: 'Add time entry' })}
-          </Button>
+            label={t('interactions.details.actions.addTimeEntry.label', { defaultValue: 'Add time entry' })}
+          />
         )}
-        <Button
+        <CreateButton
           {...addTicketButtonProps}
           onClick={() => setIsQuickAddTicketOpen(true)}
           variant="default"
-        >
-          <Plus className="mr-2 h-4 w-4" />
-          {t('interactions.details.actions.addTicket.label', { defaultValue: 'Add ticket' })}
-        </Button>
+          label={t('interactions.details.actions.addTicket.label', { defaultValue: 'Add ticket' })}
+        />
       </div>
 
       {renderQuickAddTicket({

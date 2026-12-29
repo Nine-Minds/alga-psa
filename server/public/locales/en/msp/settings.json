@@ -224,8 +224,8 @@
       "structureDescription": "Visualize and manage the organizational reporting hierarchy."
     },
     "actions": {
-      "createNewUser": "Create new user",
-      "createNewClientUser": "Create new client user",
+      "createNewUser": "New user",
+      "createNewClientUser": "New client user",
       "copyPortalLink": "Copy portal login link",
       "copying": "Copying...",
       "createUser": "Create user",
@@ -489,7 +489,7 @@
     "emptyState": "Please select a team to manage members",
     "list": {
       "title": "Teams",
-      "addNewTeam": "Add new team",
+      "addNewTeam": "New team",
       "createTeam": "Create team",
       "cancel": "Cancel",
       "delete": "Delete",
@@ -672,7 +672,7 @@
         "hiddenFromPortal": "Hidden from portal"
       },
       "actions": {
-        "addBoard": "Add board",
+        "addBoard": "New board",
         "importStandard": "Import from standard boards",
         "edit": "Edit",
         "delete": "Delete",
@@ -1164,7 +1164,7 @@
         "projectTask": "Project task"
       },
       "actions": {
-        "addPriority": "Add priority",
+        "addPriority": "New priority",
         "importStandard": "Import from standard priorities",
         "openMenu": "Open menu",
         "edit": "Edit",
@@ -1235,7 +1235,7 @@
         "inactive": "Inactive"
       },
       "actions": {
-        "addTemplate": "Add template",
+        "addTemplate": "New template",
         "edit": "Edit",
         "delete": "Delete",
         "cancel": "Cancel",
@@ -1460,7 +1460,7 @@
         "actions": "Actions"
       },
       "actions": {
-        "addType": "Add interaction type",
+        "addType": "New interaction type",
         "importStandard": "Import from standard interaction types",
         "edit": "Edit",
         "delete": "Delete",
@@ -1518,7 +1518,7 @@
         "openHelp": "Interactions with this status will remain open"
       },
       "actions": {
-        "addStatus": "Add status",
+        "addStatus": "New status",
         "importStandard": "Import from standard",
         "edit": "Edit",
         "delete": "Delete"
@@ -2433,7 +2433,7 @@
       "title": "Time period settings",
       "description": "Configure billing time period settings",
       "loading": "Loading time period settings...",
-      "addNew": "Add new time period setting",
+      "addNew": "New time period setting",
       "help": {
         "title": "Understanding time period settings",
         "intro": "You can define multiple active settings to create complex billing cycles. End day is the last day included in the period.",
@@ -2522,7 +2522,7 @@
       "title": "Time periods",
       "description": "View and manage time entry periods for time tracking",
       "loading": "Loading time periods...",
-      "create": "Create new time period",
+      "create": "New time period",
       "openMenu": "Open menu",
       "columns": {
         "startDate": "Start date",
@@ -2573,7 +2573,7 @@
       "title": "Secrets",
       "description": "Manage secrets for use in workflows. Secrets are encrypted and can be referenced using { $secret: \"SECRET_NAME\" }",
       "search": "Search secrets...",
-      "createSecret": "Create secret",
+      "createSecret": "New secret",
       "table": {
         "name": "Name",
         "description": "Description",
@@ -4629,7 +4629,7 @@
       "required": "A role must have access to at least one portal"
     },
     "actions": {
-      "addRole": "Add role",
+      "addRole": "New role",
       "createRole": "Create role"
     },
     "createDialog": {
@@ -5609,7 +5609,7 @@
         "openMenu": "Open menu",
         "setDefault": "Set as default"
       },
-      "addPolicy": "Add policy",
+      "addPolicy": "New policy",
       "columns": {
         "actions": "Actions",
         "description": "Description",
@@ -5637,7 +5637,7 @@
         "usageTickets_many": "{{count}} tickets"
       },
       "description": "Manage service level agreement policies that define response and resolution time targets",
-      "empty": "No SLA policies found. Click \"Add policy\" to create your first policy.",
+      "empty": "No SLA policies found. Click \"New policy\" to create your first policy.",
       "errors": {
         "deleteFailed": "Failed to delete policy. Please try again.",
         "loadFailed": "Failed to load SLA policies. Please try again.",
@@ -5711,8 +5711,7 @@
         "update": "Update",
         "adding": "Adding...",
         "createDefault": "Create default schedule",
-        "createCustom": "Create custom schedule",
-        "addSchedule": "Add schedule",
+        "addSchedule": "New schedule",
         "addHoliday": "Add holiday"
       },
       "fields": {
@@ -5790,7 +5789,7 @@
         "searchPlaceholder": "Search asset types…"
       },
       "actions": {
-        "addType": "Add asset type",
+        "addType": "New asset type",
         "edit": "Edit",
         "delete": "Delete",
         "cancel": "Cancel",
@@ -5950,7 +5949,7 @@
         "hide": "Hide manual entry"
       },
       "actions": {
-        "add": "Add agent",
+        "add": "New agent",
         "change": "Change",
         "connectWith": "Connect with {{provider}}",
         "openMenu": "Open agent actions",

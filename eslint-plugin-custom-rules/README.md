@@ -35,9 +35,9 @@ Ensures required props are defined in React components.
 
 Prevents imports from legacy extension system paths, enforcing use of v2 APIs.
 
-### `ui-back-nav`, `ui-list-filter`, `ui-list-spacing`, `ui-page-heading`, `ui-raw-button`, `ui-settings-group`, `ui-view-switcher-class`
+### `ui-back-nav`, `ui-create-button`, `ui-list-filter`, `ui-list-spacing`, `ui-page-heading`, `ui-raw-button`, `ui-settings-group`, `ui-view-switcher-class`
 
-Stop new hand-made back controls, `<h1>` page titles, raw `<button>` elements, and search fields or clear-filters buttons above a `DataTable`, in `.tsx` files outside `packages/ui` and `packages/ui-kit`. `ui-settings-group` looks at settings screens only; see [below](#ui-settings-group). `ui-list-spacing` looks at every file that renders `<ListPage>` and counts margin, padding and gap classes with a number, and control heights with a number (`h-7` to `h-12`), instead of the named steps. `ui-view-switcher-class` counts each `<ViewSwitcher>` whose `className` sets a colour, border, height or text size.
+Stop new hand-made back controls, `<h1>` page titles, raw `<button>` elements, and search fields or clear-filters buttons above a `DataTable`, in `.tsx` files outside `packages/ui` and `packages/ui-kit`. `ui-settings-group` looks at settings screens only; see [below](#ui-settings-group). `ui-list-spacing` looks at every file that renders `<ListPage>` and counts margin, padding and gap classes with a number, and control heights with a number (`h-7` to `h-12`), instead of the named steps. `ui-view-switcher-class` counts each `<ViewSwitcher>` whose `className` sets a colour, border, height or text size. `ui-create-button` counts a button with a hand-placed plus, an icon or a typed `+ `, instead of `CreateButton`; icons like `UserPlus` do not count.
 
 These rules are ratchets. Each counts its occurrences in a file and compares the count with that file's ceiling in `ui-chrome-baseline.json`; a file that is not listed has a ceiling of zero. A count above the ceiling fails, and so does one below it, until the ceiling is lowered:
 

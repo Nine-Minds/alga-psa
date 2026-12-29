@@ -3,6 +3,7 @@
 import React, { useState, useCallback } from 'react';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -502,9 +503,7 @@ export function TransfersManager({
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <label className="block text-sm font-medium">{t('transfers.linesLabel', 'Lines *')}</label>
-              <Button id="transfer-add-line" variant="outline" size="sm" onClick={addLine}>
-                {t('transfers.addLine', 'Add line')}
-              </Button>
+              <CreateButton id="transfer-add-line" variant="outline" size="sm" onClick={addLine} label={t('transfers.addLine', 'Add line')} />
             </div>
             {form.lines.map((line, idx) => (
               <div key={idx} className="flex items-end gap-2">

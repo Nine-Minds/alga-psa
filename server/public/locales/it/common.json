@@ -740,7 +740,7 @@
     "delete": "Elimina",
     "deletePermanently": "Elimina definitivamente",
     "previewUnavailable": "Anteprima non disponibile",
-    "newDocument": "Nuovo documento",
+    "newDocument": "Aggiungi documento",
     "uploadFile": "Carica file",
     "deleteTitle": "Elimina definitivamente documento",
     "deleteMessage": "Sei sicuro di voler eliminare definitivamente \"{{name}}\" dal sistema?\\n\\nQuesto rimuoverà completamente il file e non sarà più disponibile da nessuna parte. Questa azione non può essere annullata.",
@@ -1573,13 +1573,12 @@
     "showingOfTotal": "Visualizzati {{shown}} di {{total}} — digita per restringere",
     "selected": "Selezionato",
     "selectedOption": "{{label}} selezionato",
-    "useCustomValue": "Usa \"{{value}}\"",
-    "addNew": "Aggiungi nuovo"
+    "useCustomValue": "Usa \"{{value}}\""
   },
   "pickers": {
-    "addNewClient": "Aggiungi nuovo cliente",
+    "addNewClient": "Nuovo cliente",
     "clientsSelectedCount": "{{count}} clienti",
-    "addNewContact": "Aggiungi nuovo contatto",
+    "addNewContact": "Nuovo contatto",
     "loadingUsers": "Caricamento utenti...",
     "errorLoadingUsers": "Errore durante il caricamento degli utenti",
     "searchUsers": "Cerca utenti...",
@@ -1631,7 +1630,7 @@
   "serviceTypeSelect": {
     "placeholder": "Seleziona un tipo di servizio...",
     "newNamePlaceholder": "Nome del nuovo tipo di servizio...",
-    "addNew": "Aggiungi un nuovo tipo di servizio",
+    "addNew": "Nuovo tipo di servizio",
     "deleteTitle": "Elimina tipo di servizio",
     "deleteConfirm": "Vuoi davvero eliminare questo tipo di servizio? L’operazione non può essere annullata.",
     "errors": {
@@ -2073,6 +2072,7 @@
     },
     "actions": {
       "removeTag": "Rimuovi il tag {{tag}}",
+      "addTag": "Aggiungi tag",
       "saving": "..."
     },
     "errors": {

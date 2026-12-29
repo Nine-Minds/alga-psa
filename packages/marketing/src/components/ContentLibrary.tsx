@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'react-hot-toast';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { EmptyState } from '@alga-psa/ui/components/EmptyState';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
@@ -114,16 +115,15 @@ export function ContentLibrary({
       <ListPageHeading
         title={t('marketing.content.title', 'Content')}
         actions={
-          <Button
+          <CreateButton
             id="marketing-content-new"
             type="button"
             onClick={() => {
               setEditorFor(null);
               setEditorOpen(true);
             }}
-          >
-            {t('marketing.content.new', 'New content')}
-          </Button>
+            label={t('marketing.content.new', 'New content')}
+          />
         }
       />
 
@@ -136,7 +136,7 @@ export function ContentLibrary({
             'Write the posts you want to publish, then schedule them from the Posts page.'
           )}
           action={
-            <Button
+            <CreateButton
               id="marketing-content-empty-new"
               type="button"
               size="sm"
@@ -144,9 +144,8 @@ export function ContentLibrary({
                 setEditorFor(null);
                 setEditorOpen(true);
               }}
-            >
-              {t('marketing.content.new', 'New content')}
-            </Button>
+              label={t('marketing.content.new', 'New content')}
+            />
           }
         />
       ) : (

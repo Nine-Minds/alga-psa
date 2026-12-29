@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { SettingsPart, SettingsRow, SettingsSection, SettingsSections } from '@alga-psa/ui/components/SettingsSection';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@alga-psa/ui/components/Table';
@@ -1262,9 +1263,7 @@ function InboundWebhooksListView() {
               />
             )}
             <SettingsRow>
-              <Button id="inbound-webhooks-new" onClick={handleNewInboundWebhook}>
-                {t('security.webhooks.inbound.newWebhook')}
-              </Button>
+              <CreateButton id="inbound-webhooks-new" onClick={handleNewInboundWebhook} label={t('security.webhooks.inbound.newWebhook')} />
             </SettingsRow>
           </SettingsPart>
         </SettingsSection>
@@ -2746,9 +2745,7 @@ function OutboundWebhooksSetup() {
             >
               {webhookList}
               <SettingsRow>
-                <Button id="admin-webhooks-new" onClick={handleNewClick}>
-                  {t('security.webhooks.newWebhook')}
-                </Button>
+                <CreateButton id="admin-webhooks-new" onClick={handleNewClick} label={t('security.webhooks.newWebhook')} />
               </SettingsRow>
             </SettingsPart>
           )}

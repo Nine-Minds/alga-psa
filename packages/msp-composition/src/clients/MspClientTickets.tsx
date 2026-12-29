@@ -5,6 +5,7 @@ import { ITicketListItem, ITicketCategory, ITicketListFilters } from '@alga-psa/
 import { IBoard, IUser } from '@alga-psa/types';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { getCurrentUser } from '@alga-psa/user-composition/actions/userQueryActions';
 import { BoardPicker } from '@alga-psa/ui/components/settings/general/BoardPicker';
@@ -419,13 +420,12 @@ const MspClientTickets: React.FC<ClientTicketsProps> = ({
       <div className="sticky top-0 z-40 bg-white rounded-t-lg p-6 border-b border-gray-100">
         <div className="flex justify-between items-center mb-4">
           <h3 className="text-lg font-semibold text-gray-900">{t('clientTabs.tickets.title', { defaultValue: 'Tickets' })}</h3>
-          <Button
+          <CreateButton
             id="add-client-ticket-btn"
             onClick={() => router.push(buildCreateTicketHref({ client: { id: clientId, name: clientName } }))}
             className="bg-[rgb(var(--color-primary-500))] text-white hover:bg-[rgb(var(--color-primary-600))] transition-colors"
-          >
-            {t('clientTabs.tickets.addTicket', { defaultValue: 'Add ticket' })}
-          </Button>
+            label={t('clientTabs.tickets.addTicket', { defaultValue: 'Add ticket' })}
+          />
         </div>
 
         {/* Filters */}

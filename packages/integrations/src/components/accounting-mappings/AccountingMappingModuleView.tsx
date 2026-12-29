@@ -4,6 +4,7 @@ import { paymentTermsLabels } from '@alga-psa/shared/billingClients/paymentPrefe
 import { MoreVertical } from 'lucide-react';
 
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { SettingsRow } from '@alga-psa/ui/components/SettingsSection';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import {
@@ -424,15 +425,14 @@ export function AccountingMappingModuleView({
             ? t('integrations.accounting.bulk.exit', { defaultValue: 'Back to mappings' })
             : t('integrations.accounting.bulk.button', { defaultValue: 'Bulk map' })}
         </Button>
-        <Button
+        <CreateButton
           id={addButtonId}
           onClick={() => {
             setEditingMapping(null);
             setDialogOpen(true);
           }}
-        >
-          {module.labels.addButton}
-        </Button>
+          label={module.labels.addButton}
+        />
       </SettingsRow>
 
       {bulkMode && algaSearch && bulkLoadError ? (

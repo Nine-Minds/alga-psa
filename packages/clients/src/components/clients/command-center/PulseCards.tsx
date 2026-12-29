@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { ArrowUpRight, FileText, Mail, MapPin, Phone, Plus, Settings } from 'lucide-react';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import ContactAvatar from '@alga-psa/ui/components/ContactAvatar';
 import { PhoneText } from '@alga-psa/ui/components/PhoneText';
 import { useFormatters } from '@alga-psa/ui/lib/i18n/client';
@@ -216,15 +217,13 @@ export function ServiceCard({ id, data, onOpen, onOpenTicket, onNewTicket, onOpe
           ))}
         </BentoRowList>
       )}
-      <button
+      <CreateButton
         id={`${id}-new-ticket`}
-        type="button"
+        variant="link"
         onClick={onNewTicket}
-        className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-primary-600 hover:text-primary-800"
-      >
-        <Plus className="w-3 h-3" aria-hidden="true" />
-        {t('clientCommandCenter.service.newTicket', { defaultValue: 'New ticket' })}
-      </button>
+        className="mt-3 text-xs font-semibold"
+        label={t('clientCommandCenter.service.newTicket', { defaultValue: 'Add ticket' })}
+      />
     </CardShell>
   );
 }
@@ -629,15 +628,13 @@ export function PeopleCard({ id, data, onOpen, onOpenContact, onAddContact, clas
         </p>
       )}
       {onAddContact && (
-        <button
+        <CreateButton
           id={`${id}-add-contact`}
-          type="button"
+          variant="link"
           onClick={onAddContact}
-          className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-primary-600 hover:text-primary-800 text-left"
-        >
-          <Plus className="w-3 h-3" aria-hidden="true" />
-          {t('clientCommandCenter.people.addContact', { defaultValue: 'Add contact' })}
-        </button>
+          className="mt-3 text-xs font-semibold"
+          label={t('clientCommandCenter.people.addContact', { defaultValue: 'Add contact' })}
+        />
       )}
     </CardShell>
   );

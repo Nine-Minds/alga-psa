@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Plus, MoreVertical, CornerDownRight } from "lucide-react";
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
+import { MoreVertical, CornerDownRight } from "lucide-react";
 import type { ITicketCategory, DeletionValidationResult } from '@alga-psa/types';
 import {
   getAllCategories,
@@ -522,7 +523,7 @@ const CategoriesSettings = (): React.JSX.Element => {
           </Alert>
         )}
         <SettingsRow>
-          <Button
+          <CreateButton
             id="add-category-button"
             disabled={selectedBoardIsItil}
             onClick={() => {
@@ -532,9 +533,8 @@ const CategoriesSettings = (): React.JSX.Element => {
               setShowAddEditDialog(true);
               setError(null);
             }}
-          >
-            <Plus className="h-4 w-4 mr-2" /> {t('settings.categories.addCategory', 'Add category')}
-          </Button>
+            label={t('settings.categories.newCategory', 'New category')}
+          />
           <Button 
             id="import-categories-button"
             variant="outline"

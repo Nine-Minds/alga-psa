@@ -1,9 +1,10 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Plus, MoreVertical } from 'lucide-react';
+import { MoreVertical } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
@@ -242,10 +243,7 @@ const ExternalSystemsSettings: React.FC = () => {
           pagination={false}
         />
         <SettingsRow>
-          <Button id="add-external-system-button" type="button" onClick={openCreate}>
-            <Plus className="mr-2 h-4 w-4" />
-            {t('ticketing.externalSystems.addButton')}
-          </Button>
+          <CreateButton id="add-external-system-button" type="button" onClick={openCreate} label={t('ticketing.externalSystems.addButton')} />
         </SettingsRow>
       </SettingsSection>
 

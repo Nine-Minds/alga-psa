@@ -103,7 +103,7 @@
     },
     "notAvailable": "N.v.t.",
     "detailsTitle": "Batebesonderhede",
-    "createTicket": "Skep ondersteuningskaartjie",
+    "createTicket": "Voeg ondersteuningskaartjie by",
     "createTicketForDevice": "Skep ’n ondersteuningskaartjie vir hierdie toestel",
     "rowActionsLabel": "Aksies vir hierdie ry",
     "loadFailed": "Kon nie die toestelle laai nie."
@@ -311,7 +311,7 @@
     },
     "quickActions": {
       "title": "Vinnige aksies",
-      "createTicket": "Skep ondersteuningskaartjie",
+      "createTicket": "Nuwe ondersteuningskaartjie",
       "requestAppointment": "Vra ’n afspraak aan",
       "viewLatestInvoice": "Bekyk jongste faktuur",
       "newServiceRequest": "Nuwe diensversoek",
@@ -970,6 +970,7 @@
       "title": "Gebruikersbestuur",
       "searchUsers": "Soek gebruikers",
       "addNewUser": "Voeg nuwe gebruiker by",
+      "newUser": "Nuwe gebruiker",
       "addUser": "Voeg gebruiker by",
       "editUser": "Wysig gebruiker",
       "removeUser": "Verwyder gebruiker",

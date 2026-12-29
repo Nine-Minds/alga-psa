@@ -88,7 +88,9 @@ describe('AccountingMappingModuleView external label rendering', () => {
     });
     render(<AccountingMappingModuleView module={buildModule({ algaEntityType: 'payment_term' })} context={context} />);
     expect(await screen.findByText('Old terms (Archived)')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Add Tax Code Mapping' }));
+    const addButton = screen.getByRole('button', { name: 'Add Tax Code Mapping' });
+    expect(addButton.querySelector('svg.lucide-plus')).toBeInTheDocument();
+    fireEvent.click(addButton);
     fireEvent.click(await screen.findByText('Select Alga Tax Region...'));
     expect(await screen.findByText('Other terms (Archived)')).toBeInTheDocument();
   });

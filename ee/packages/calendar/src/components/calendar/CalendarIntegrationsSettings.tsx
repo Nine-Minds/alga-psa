@@ -7,8 +7,9 @@
 
 import React, { useEffect, useState } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
-import { Plus, Settings, Trash2, CheckCircle, Clock, XCircle, RefreshCw, AlertTriangle } from 'lucide-react';
+import { Settings, Trash2, CheckCircle, Clock, XCircle, RefreshCw, AlertTriangle } from 'lucide-react';
 import { GoogleCalendarProviderForm } from './GoogleCalendarProviderForm';
 import { MicrosoftCalendarProviderForm } from './MicrosoftCalendarProviderForm';
 import { getCalendarProviders, deleteCalendarProvider, syncCalendarProvider } from '../../actions';
@@ -288,22 +289,18 @@ export function CalendarIntegrationsSettings() {
         )}
 
         <SettingsRow>
-          <Button
+          <CreateButton
             id="add-google-calendar-button"
             variant="outline"
             onClick={() => handleAddProvider('google')}
-          >
-            <Plus className="mr-2 h-4 w-4" />
-            {t('calendar.integrations.buttons.addGoogleCalendar', { defaultValue: 'Add Google Calendar' })}
-          </Button>
-          <Button
+            label={t('calendar.integrations.buttons.addGoogleCalendar', { defaultValue: 'Add Google Calendar' })}
+          />
+          <CreateButton
             id="add-outlook-calendar-button"
             variant="outline"
             onClick={() => handleAddProvider('microsoft')}
-          >
-            <Plus className="mr-2 h-4 w-4" />
-            {t('calendar.integrations.buttons.addOutlookCalendar', { defaultValue: 'Add Outlook Calendar' })}
-          </Button>
+            label={t('calendar.integrations.buttons.addOutlookCalendar', { defaultValue: 'Add Outlook Calendar' })}
+          />
         </SettingsRow>
       </SettingsSection>
 

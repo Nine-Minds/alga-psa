@@ -383,7 +383,6 @@
         "roundUpToNearest": "Tydinskrywings word volgens die ingestelde interval (bv. 15 minute) na bo afgerond. Stel die interval op 1 of 0 om afronding te deaktiveer."
       },
       "userTypeRates": {
-        "addNewRateLabel": "Voeg nuwe tarief by",
         "heading": "Tariewe per gebruikerstipe",
         "options": {
           "administrator": "Administrateur",
@@ -455,11 +454,18 @@
         "unitOfMeasure": "bv. GB, gebruiker, toestel."
       },
       "catalogUnitPrecedence": "Die maateenheid in die katalogus geniet voorrang bo die eenheid in hierdie verbruiksopstelling."
+    },
+    "templateServiceForm": {
+      "quantityInvalid": "Voer ’n hoeveelheid van nul of meer in.",
+      "blankUnitRate": "Laat die eenheidstarief leeg om die katalogusprys in die kliënt se geldeenheid te gebruik.",
+      "priceRemovalTitle": "Pryse in ander geldeenhede uitvee?",
+      "priceRemovalMessage": "As jy verander hoe hierdie diens geprys word, word sy gestoorde pryse in die volgende geldeenhede uitgevee: {{currencies}}.",
+      "priceRemovalConfirm": "Vee pryse uit en stoor"
     }
   },
   "list": {
     "actions": {
-      "addContractLine": "Voeg kontrakreël by"
+      "addContractLine": "Nuwe kontrakreël"
     },
     "columns": {
       "actions": "Aksies",
@@ -504,7 +510,7 @@
   },
   "overview": {
     "actions": {
-      "addContractLinePreset": "Voeg voorafinstelling by"
+      "addContractLinePreset": "Nuwe voorafinstelling"
     },
     "columns": {
       "actions": "Aksies",
@@ -846,7 +852,12 @@
       "notAllowed": "Een van die waardes vir die diens word nie toegelaat nie. Gaan die vorm na en probeer weer.",
       "addedOnce": "U kan ’n diens net een keer byvoeg terwyl u ’n kontrakreël wysig.",
       "removedOnce": "U kan ’n diens net een keer verwyder terwyl u ’n kontrakreël wysig.",
-      "addedAndRemoved": "U kan nie dieselfde diens in een wysiging aan ’n kontrakreël byvoeg én verwyder nie."
+      "addedAndRemoved": "U kan nie dieselfde diens in een wysiging aan ’n kontrakreël byvoeg én verwyder nie.",
+      "unitQuantityInvalid": "Die hoeveelheid vir “{{service}}” moet nul of meer wees.",
+      "unitQuantityNotWhole": "Die herhalende hoeveelheid vir “{{service}}” moet ’n heelgetal wees.",
+      "unitRateInvalid": "Voer ’n geldige eenheidstarief vir “{{service}}” in.",
+      "pricingBasisInvalid": "Kies “Bondelprys” of “Herhalende gebruikersplekke/eenhede”.",
+      "unitRateZero": "Voer 'n prys hoër as nul vir \"{{service}}\" in, of laat dit leeg om die katalogusprys te gebruik."
     },
     "configuration": {
       "unavailable": "Die gekose diensopstelling is nie meer beskikbaar nie. Verfris die bladsy en probeer weer.",

@@ -342,7 +342,7 @@
         "editTitle": "Redigera skatteregion"
       },
       "actions": {
-        "add": "Lägg till skatteregion",
+        "add": "Ny skatteregion",
         "edit": "Redigera",
         "activate": "Aktivera",
         "deactivate": "Inaktivera"
@@ -690,7 +690,7 @@
       }
     },
     "actions": {
-      "add": "Lägg till tjänstekategori",
+      "add": "Ny tjänstekategori",
       "importFromStandard": "Importera från standardkategorier",
       "create": "Skapa",
       "update": "Uppdatera"
@@ -759,7 +759,7 @@
       }
     },
     "actions": {
-      "add": "Lägg till anpassad typ",
+      "add": "Ny tjänstetyp",
       "importFromStandard": "Importera från standardtjänstetyper",
       "close": "Stäng"
     },
@@ -876,7 +876,7 @@
     "actions": {
       "edit": "Redigera",
       "delete": "Radera",
-      "addCurrency": "+ Lägg till valuta",
+      "addCurrency": "Lägg till valuta",
       "remove": "Ta bort",
       "cancel": "Avbryt"
     },
@@ -946,7 +946,7 @@
     "loading": "Läser in produkter",
     "thisProduct": "den här produkten",
     "actions": {
-      "add": "Lägg till produkt",
+      "add": "Ny produkt",
       "search": "Sök",
       "edit": "Redigera",
       "restore": "Återställ",
@@ -1026,8 +1026,8 @@
       "title": "Lägg till ny tjänst"
     },
     "actions": {
-      "trigger": "Lägg till tjänst",
-      "addCurrency": "+ Lägg till valuta",
+      "trigger": "Ny tjänst",
+      "addCurrency": "Lägg till valuta",
       "remove": "Ta bort",
       "cancel": "Avbryt",
       "save": "Spara tjänst"
@@ -1117,7 +1117,7 @@
       "editTitle": "Redigera produkt"
     },
     "actions": {
-      "addCurrency": "+ Lägg till valuta",
+      "addCurrency": "Lägg till valuta",
       "remove": "Ta bort",
       "cancel": "Avbryt",
       "create": "Skapa"
@@ -1827,7 +1827,7 @@
     },
     "actions": {
       "setDefault": "Ange standardtimkostnad",
-      "addRate": "Lägg till timkostnad",
+      "addRate": "Ny timkostnad",
       "addUserRate": "Lägg till timkostnad för användare",
       "edit": "Redigera",
       "delete": "Radera",

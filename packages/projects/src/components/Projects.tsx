@@ -10,6 +10,7 @@ import { ColumnDefinition } from '@alga-psa/types';
 import { IProject, IClient, DeletionValidationResult } from '@alga-psa/types';
 import { ITag } from '@alga-psa/types';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import ProjectQuickAdd from './ProjectQuickAdd';
 import { deleteProject, loadProjectListItemsByIds, searchProjectListIds } from '../actions/projectActions';
@@ -20,7 +21,7 @@ import { TagManager } from '@alga-psa/tags/components';
 import { useTagPermissions } from '@alga-psa/tags/hooks';
 import { DeleteEntityDialog } from '@alga-psa/ui';
 import { toast } from 'react-hot-toast';
-import { MoreVertical, Pen, Trash2, XCircle, ExternalLink, FileText, ListChecks, Sparkles } from 'lucide-react';
+import { MoreVertical, Pen, Trash2, XCircle, ExternalLink, ListChecks, Sparkles } from 'lucide-react';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from '@alga-psa/ui/components/DropdownMenu';
 import { useDrawer, useClientDrawer } from "@alga-psa/ui";
 import { useCapability } from '@alga-psa/ui/hooks/useCapability';
@@ -1129,15 +1130,13 @@ export default function Projects({ initialProjects, initialFilters, initialProje
               }] : []),
               ...(canCreateProjects ? [{
                 id: 'create-from-template-button',
-                icon: FileText,
-                label: projectListT('createFromTemplate', 'Create from template'),
+                create: true as const,
+                label: projectListT('createFromTemplate', 'New from template'),
                 onSelect: () => setShowApplyTemplate(true),
               }] : []),
             ]}
             primary={canCreateProjects && (
-              <Button id='add-project-button' onClick={openProjectQuickAdd}>
-                {projectListT('addProject', 'Add project')}
-              </Button>
+              <CreateButton id='add-project-button' onClick={openProjectQuickAdd} label={projectListT('addProject', 'New project')} />
             )}
           />
         )}

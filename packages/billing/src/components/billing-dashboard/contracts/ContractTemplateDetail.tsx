@@ -1763,9 +1763,12 @@ const ContractTemplateDetail: React.FC = () => {
           contractId={contract.contract_id}
           currencyCode={templateCurrency}
           contractLines={templateLines}
+          isTemplate={Boolean(contract.is_template)}
           onServicesChanged={() => {
             if (contract.contract_id) {
-              void loadTemplate(contract.contract_id);
+              void loadTemplate(contract.contract_id).then(() =>
+                setPricingReloadToken((token) => token + 1),
+              );
             }
           }}
         />
@@ -2162,6 +2165,7 @@ type TemplateServicesManagerProps = {
   currencyCode: string;
   contractLines: TemplateContractLine[];
   onServicesChanged: () => void;
+  isTemplate: boolean;
 };
 
 const TemplateServicesManager: React.FC<TemplateServicesManagerProps> = ({
@@ -2169,6 +2173,7 @@ const TemplateServicesManager: React.FC<TemplateServicesManagerProps> = ({
   currencyCode,
   contractLines,
   onServicesChanged,
+  isTemplate,
 }) => {
   const { t } = useTranslation("msp/contracts");
   const billingFrequencyOptions = useBillingFrequencyOptions();
@@ -2348,7 +2353,8 @@ const TemplateServicesManager: React.FC<TemplateServicesManagerProps> = ({
                   contractLineId={line.contract_line_id}
                   currencyCode={currencyCode}
                   onServicesChanged={onServicesChanged}
-                  disableEditing
+                  isTemplate={isTemplate}
+                  disableEditing={!isTemplate || line.contract_line_type !== "Fixed"}
                 />
               </div>
             </div>

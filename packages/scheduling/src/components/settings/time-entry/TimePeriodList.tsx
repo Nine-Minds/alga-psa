@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { ITimePeriodSettings, ITimePeriodView } from '@alga-psa/types';
 import TimePeriodForm from './TimePeriodForm';
 import { getTimePeriodSettings, fetchAllTimePeriods } from '@alga-psa/scheduling/actions/timePeriodsActions';
@@ -193,16 +194,15 @@ const TimePeriodList: React.FC<TimePeriodListProps> = ({ permissions }) => {
       />
       {permissions.create && (
         <SettingsRow>
-          <Button
+          <CreateButton
             id="create-time-period-button"
             onClick={() => {
               setMode('create');
               setSelectedPeriod(null);
               setIsFormOpen(true);
             }}
-          >
-            {t('timeEntry.periods.create')}
-          </Button>
+            label={t('timeEntry.periods.create')}
+          />
         </SettingsRow>
       )}
       <TimePeriodForm

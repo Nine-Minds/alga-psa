@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { withDataAutomationId } from '@alga-psa/ui/ui-reflection/withDataAutomationId';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import CustomSelect, { SelectOption } from '@alga-psa/ui/components/CustomSelect';
 import { ContactPicker } from '@alga-psa/ui/components/ContactPicker';
@@ -777,9 +778,11 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
 
   return (
     <>
-      <Button {...withDataAutomationId({ id: 'quick-add-asset-button' })} onClick={() => setOpen(true)}>
-        {t('quickAddAsset.actions.addAsset', { defaultValue: 'Add asset' })}
-      </Button>
+      <CreateButton
+        {...withDataAutomationId({ id: 'quick-add-asset-button' })}
+        onClick={() => setOpen(true)}
+        label={t('quickAddAsset.actions.addAsset', { defaultValue: 'New asset' })}
+      />
 
       <Dialog
         isOpen={open}

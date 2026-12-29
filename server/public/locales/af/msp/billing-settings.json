@@ -342,7 +342,7 @@
         "editTitle": "Wysig belastingstreek"
       },
       "actions": {
-        "add": "Voeg belastingstreek by",
+        "add": "Nuwe belastingstreek",
         "edit": "Wysig",
         "activate": "Aktiveer",
         "deactivate": "Deaktiveer"
@@ -690,7 +690,7 @@
       }
     },
     "actions": {
-      "add": "Voeg dienskategorie by",
+      "add": "Nuwe dienskategorie",
       "importFromStandard": "Voer standaardkategorieë in",
       "create": "Skep",
       "update": "Werk by"
@@ -759,7 +759,7 @@
       }
     },
     "actions": {
-      "add": "Voeg pasgemaakte tipe by",
+      "add": "Nuwe dienstipe",
       "importFromStandard": "Voer standaarddienstipes in",
       "close": "Sluit"
     },
@@ -876,7 +876,7 @@
     "actions": {
       "edit": "Wysig",
       "delete": "Skrap",
-      "addCurrency": "+ Voeg geldeenheid by",
+      "addCurrency": "Voeg geldeenheid by",
       "remove": "Verwyder",
       "cancel": "Kanselleer"
     },
@@ -946,7 +946,7 @@
     "loading": "Produkte word gelaai",
     "thisProduct": "hierdie produk",
     "actions": {
-      "add": "Voeg produk by",
+      "add": "Nuwe produk",
       "search": "Soek",
       "edit": "Wysig",
       "restore": "Herstel",
@@ -1026,8 +1026,8 @@
       "title": "Voeg nuwe diens by"
     },
     "actions": {
-      "trigger": "Voeg diens by",
-      "addCurrency": "+ Voeg geldeenheid by",
+      "trigger": "Nuwe diens",
+      "addCurrency": "Voeg geldeenheid by",
       "remove": "Verwyder",
       "cancel": "Kanselleer",
       "save": "Stoor diens"
@@ -1117,7 +1117,7 @@
       "editTitle": "Wysig produk"
     },
     "actions": {
-      "addCurrency": "+ Voeg geldeenheid by",
+      "addCurrency": "Voeg geldeenheid by",
       "remove": "Verwyder",
       "cancel": "Kanselleer",
       "create": "Skep"
@@ -1827,7 +1827,7 @@
     },
     "actions": {
       "setDefault": "Stel verstektarief in",
-      "addRate": "Voeg tarief by",
+      "addRate": "Nuwe kostetarief",
       "addUserRate": "Voeg tarief vir gebruiker by",
       "edit": "Wysig",
       "delete": "Skrap",

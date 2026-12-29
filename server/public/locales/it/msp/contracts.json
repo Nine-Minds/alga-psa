@@ -367,7 +367,7 @@
         "title": "Configura postazioni ricorrenti",
         "explanation": "Le postazioni ricorrenti fatturano quantità × tariffa unitaria in ogni periodo senza record di consumo, quindi vivono su una riga di contratto fissa prezzata a postazioni/unità ricorrenti — non su questa riga a consumo.",
         "nextStep": "Vai alle righe di contratto, aggiungi (o apri) una riga fissa, aggiungi questo servizio e scegli «Postazioni/unità ricorrenti», quindi conferma quantità e tariffa unitaria. La modifica ha effetto dal successivo periodo di servizio non fatturato; questa riga a consumo e la sua cronologia restano invariate finché non la rimuovi.",
-        "manualHandoff": "Vai a Linee contrattuali → Crea personalizzata, scegli Tariffa fissa, aggiungi questo servizio e seleziona «Postazioni/unità ricorrenti». Verifica quantità, tariffa unitaria e pianificazione di fatturazione prima di salvare. Questo crea un impegno ricorrente separato; non converte né chiude questo servizio a consumo. Coordina il suo avvio con la fine della fatturazione a consumo e verifica l'utilizzo ancora da fatturare prima di attivare entrambi per lo stesso periodo."
+        "manualHandoff": "Vai a Linee contrattuali → Aggiungi riga personalizzata, scegli Tariffa fissa, aggiungi questo servizio e seleziona «Postazioni/unità ricorrenti». Verifica quantità, tariffa unitaria e pianificazione di fatturazione prima di salvare. Questo crea un impegno ricorrente separato; non converte né chiude questo servizio a consumo. Coordina il suo avvio con la fine della fatturazione a consumo e verifica l'utilizzo ancora da fatturare prima di attivare entrambi per lo stesso periodo."
       },
       "periodCount": {
         "title": "Comunica un conteggio di periodo",
@@ -600,7 +600,7 @@
     "actions": {
       "addFromPresets": "Aggiungi da preimpostazioni",
       "collapseLine": "Comprimi linea contrattuale",
-      "createCustom": "Crea personalizzata",
+      "createCustom": "Aggiungi riga personalizzata",
       "expandLine": "Espandi linea contrattuale",
       "resetToStandard": "Ripristina allo standard"
     },
@@ -685,7 +685,7 @@
       "inline": "Caricamento..."
     },
     "location": {
-      "addLocation": "+ Aggiungi posizione",
+      "addLocation": "Aggiungi posizione",
       "fallback": "Posizione",
       "label": "Posizione",
       "lineCountPlural": "{{count}} linee",
@@ -1135,8 +1135,8 @@
   "contractsList": {
     "actions": {
       "deleting": "Eliminazione in corso…",
-      "createContract": "Crea contratto",
-      "createTemplate": "Crea modello",
+      "createContract": "Nuovo contratto",
+      "createTemplate": "Nuovo modello",
       "openMenu": "Apri menu",
       "quickAdd": "Aggiunta rapida",
       "resume": "Riprendi",
@@ -1343,7 +1343,7 @@
   },
   "templatesTab": {
     "actions": {
-      "createTemplate": "Crea modello",
+      "createTemplate": "Nuovo modello",
       "delete": "Elimina",
       "edit": "Modifica"
     },
@@ -1545,7 +1545,6 @@
   },
   "quickStart": {
     "actions": {
-      "createFirstContract": "Crea il tuo primo contratto",
       "dismiss": "Ignora",
       "minimize": "Riduci a icona",
       "showGuide": "Mostra guida"
@@ -2745,16 +2744,16 @@
       "updateSimulation": "Aggiorna simulazione"
     },
     "scenario": {
-      "addAdjustment": "+ aggiungi rettifica",
+      "addAdjustment": "Aggiungi rettifica",
       "addBucket": "Aggiungi ore incluse",
       "addCatalogService": "Aggiungi servizio dal catalogo",
-      "addCatalogServiceOption": "+ Aggiungi servizio dal catalogo…",
-      "addDiscount": "+ aggiungi sconto",
+      "addCatalogServiceOption": "Aggiungi servizio dal catalogo…",
+      "addDiscount": "Aggiungi sconto",
       "addIncludedHours": "Aggiungi ore incluse",
       "addIncludedUnits": "Aggiungi unità incluse",
       "addLine": "Aggiungi linea",
-      "addSchedule": "+ aggiungi piano",
-      "addTier": "+ aggiungi scaglione",
+      "addSchedule": "Aggiungi piano",
+      "addTier": "Aggiungi scaglione",
       "adjustments": "Rettifiche",
       "advancedChanges": "Modifiche avanzate al contratto",
       "advancedSummary": "{{schedules}} piani · {{discounts}} sconti · {{adjustments}} rettifiche",
@@ -3269,7 +3268,7 @@
     "serviceItem": "Servizio {{index}}",
     "overageRate": "Tariffa oraria",
     "removeService": "Rimuovi servizio",
-    "addService": "Aggiungi servizio a questa riga",
+    "addService": "Aggiungi servizio",
     "addLine": "Aggiungi riga di blocco prepagato",
     "validation": {
       "invalidBlock": "Completa dimensione, prezzo e trigger di ogni riga di blocco prepagato prima di terminare.",

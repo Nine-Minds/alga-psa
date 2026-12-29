@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -359,14 +360,11 @@ const InvoiceTemplates: React.FC = () => {
   return (
     <ListPage edge="shell">
       <PageHeaderActions>
-        <Button
+        <CreateButton
           id="create-new-template-button"
           onClick={() => handleNavigateToEditor('new')}
-        >
-          {t('templates.actions.create', {
-            defaultValue: 'Create new layout',
-          })}
-        </Button>
+          label={t('templates.actions.create', { defaultValue: 'New layout' })}
+        />
       </PageHeaderActions>
       {error && (
         <Alert variant="destructive" className="mb-block">

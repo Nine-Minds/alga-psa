@@ -297,7 +297,7 @@ test.describe("Contract simulator journeys", () => {
       await page.goto(`${baseUrl}/msp/billing?tab=contracts${tenantQuery}`, {
         waitUntil: "domcontentloaded",
       });
-      await page.getByRole("button", { name: "Create contract" }).click();
+      await page.getByRole("button", { name: "New contract" }).click();
       await expect(
         page.getByRole("heading", { name: "Contract basics" }),
       ).toBeVisible();

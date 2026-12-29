@@ -342,7 +342,7 @@
         "editTitle": "Modifica regione fiscale"
       },
       "actions": {
-        "add": "Aggiungi regione fiscale",
+        "add": "Nuova regione fiscale",
         "edit": "Modificare",
         "activate": "Attivare",
         "deactivate": "Disattivare"
@@ -690,7 +690,7 @@
       }
     },
     "actions": {
-      "add": "Aggiungi categoria di servizio",
+      "add": "Nuova categoria di servizio",
       "importFromStandard": "Importa da categorie standard",
       "create": "Creare",
       "update": "Aggiornamento"
@@ -759,7 +759,7 @@
       }
     },
     "actions": {
-      "add": "Aggiungi tipo personalizzato",
+      "add": "Nuovo tipo di servizio",
       "importFromStandard": "Importa da tipi di servizio standard",
       "close": "Vicino"
     },
@@ -876,7 +876,7 @@
     "actions": {
       "edit": "Modificare",
       "delete": "Eliminare",
-      "addCurrency": "+ Aggiungi valuta",
+      "addCurrency": "Aggiungi valuta",
       "remove": "Rimuovere",
       "cancel": "Cancellare"
     },
@@ -946,7 +946,7 @@
     "loading": "Caricamento prodotti",
     "thisProduct": "questo prodotto",
     "actions": {
-      "add": "Aggiungi prodotto",
+      "add": "Nuovo prodotto",
       "search": "Ricerca",
       "edit": "Modificare",
       "restore": "Ripristinare",
@@ -1026,8 +1026,8 @@
       "title": "Aggiungi nuovo servizio"
     },
     "actions": {
-      "trigger": "Aggiungi servizio",
-      "addCurrency": "+ Aggiungi valuta",
+      "trigger": "Nuovo servizio",
+      "addCurrency": "Aggiungi valuta",
       "remove": "Rimuovere",
       "cancel": "Cancellare",
       "save": "Salva servizio"
@@ -1117,7 +1117,7 @@
       "editTitle": "Modifica prodotto"
     },
     "actions": {
-      "addCurrency": "+ Aggiungi valuta",
+      "addCurrency": "Aggiungi valuta",
       "remove": "Rimuovere",
       "cancel": "Cancellare",
       "create": "Creare"
@@ -1828,7 +1828,7 @@
     },
     "actions": {
       "setDefault": "Imposta predefinita",
-      "addRate": "Aggiungi tariffa",
+      "addRate": "Nuova tariffa di costo",
       "addUserRate": "Aggiungi tariffa utente",
       "edit": "Modifica",
       "delete": "Elimina",

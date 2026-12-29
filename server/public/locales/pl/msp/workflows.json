@@ -3666,7 +3666,6 @@
       "actions": {
         "eventCatalog": "Katalog zdarzeń",
         "newWorkflow": "Nowy workflow",
-        "createFirst": "Utwórz swój pierwszy workflow",
         "retry": "Ponów",
         "resetFilters": "Resetuj"
       },

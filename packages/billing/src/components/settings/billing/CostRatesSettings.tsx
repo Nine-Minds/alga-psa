@@ -1,9 +1,10 @@
 'use client';
 
 import React from 'react';
-import { AlertTriangle, Pencil, Plus, Trash2 } from 'lucide-react';
+import { AlertTriangle, Pencil, Trash2 } from 'lucide-react';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
@@ -357,10 +358,7 @@ export default function CostRatesSettings(): React.JSX.Element {
 
   // The user comes from the group whose button was pressed; empty means not chosen yet.
   const addRateButton = (id: string, userId: string) => (
-    <Button id={id} variant="outline" onClick={() => openCreateDialog(userId)}>
-      <Plus className="mr-2 h-4 w-4" />
-      {t('costRates.actions.addRate', { defaultValue: 'Add rate' })}
-    </Button>
+    <CreateButton id={id} variant="outline" onClick={() => openCreateDialog(userId)} label={t('costRates.actions.addRate', { defaultValue: 'New cost rate' })} />
   );
 
   // A reload after a save keeps the tables on screen.
