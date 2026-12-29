@@ -199,4 +199,31 @@ describe('WorkflowAiSchemaSection', () => {
     expect(screen.getByText(/advanced json schema features/i)).toBeInTheDocument();
     expect(screen.getByRole('textbox')).toBeInTheDocument();
   });
+
+  it('switches the same schema between simple and advanced, and not when disabled', () => {
+    const onChange = vi.fn();
+    const config = {
+      actionId: 'ai.infer',
+      aiOutputSchemaMode: 'simple',
+      aiOutputSchema: { type: 'object', properties: { category: { type: 'string' } } },
+    };
+    const { rerender } = render(<WorkflowAiSchemaSection stepId="step-4" config={config} onChange={onChange} />);
+
+    const simple = document.getElementById('step-4-ai-mode-simple') as HTMLButtonElement;
+    const advanced = document.getElementById('step-4-ai-mode-advanced') as HTMLButtonElement;
+    expect(simple).toHaveAttribute('aria-pressed', 'true');
+
+    fireEvent.click(advanced);
+    expect(advanced).toHaveAttribute('aria-pressed', 'true');
+    expect(onChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        aiOutputSchemaMode: 'advanced',
+        aiOutputSchema: expect.objectContaining({ properties: { category: expect.objectContaining({ type: 'string' }) } }),
+      })
+    );
+
+    rerender(<WorkflowAiSchemaSection stepId="step-4" config={config} disabled onChange={onChange} />);
+    expect(simple).toBeDisabled();
+    expect(advanced).toBeDisabled();
+  });
 });
