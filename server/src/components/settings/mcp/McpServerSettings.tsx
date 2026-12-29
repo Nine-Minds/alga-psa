@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ChevronDown, MoreVertical } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from '@alga-psa/ui/components/DropdownMenu';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Badge } from '@alga-psa/ui/components/Badge';
@@ -700,13 +701,12 @@ export default function McpServerSettings() {
                 </>
               )}
               <SettingsRow className="items-center">
-                <Button
+                <CreateButton
                   id="mcp-add-idp"
                   onClick={addIdp}
                   disabled={busy || !idpForm.audience.trim() || (idpForm.kind === 'microsoft' && !idpForm.entraTenantId) || (idpForm.kind === 'custom' && (!idpForm.issuer || !idpForm.jwksUri))}
-                >
-                  {t('mcpServer.providers.actions.add', { defaultValue: 'Add provider' })}
-                </Button>
+                  label={t('mcpServer.providers.actions.add', { defaultValue: 'Add provider' })}
+                />
                 {idpForm.kind === 'microsoft' && !idpForm.entraTenantId && (
                   <span className="text-sm text-muted-foreground">
                     {t('mcpServer.providers.hints.entraTenantIdRequired', { defaultValue: 'Enter your Entra tenant ID to continue.' })}
@@ -822,9 +822,12 @@ export default function McpServerSettings() {
                   </div>
                 </SettingsField>
                 <SettingsRow className="items-center">
-                  <Button id="mcp-create-agent" onClick={createAgent} disabled={createBlocked || busy || !agentForm.name || !agentForm.idpIssuer || !agentForm.idpSubject}>
-                    {t('mcpServer.agents.actions.add', { defaultValue: 'Add agent' })}
-                  </Button>
+                  <CreateButton
+                    id="mcp-create-agent"
+                    onClick={createAgent}
+                    disabled={createBlocked || busy || !agentForm.name || !agentForm.idpIssuer || !agentForm.idpSubject}
+                    label={t('mcpServer.agents.actions.add', { defaultValue: 'New agent' })}
+                  />
                   {!agentForm.name ? (
                     <span className="text-sm text-muted-foreground">
                       {t('mcpServer.agents.hints.nameRequired', { defaultValue: 'Name the agent to continue.' })}

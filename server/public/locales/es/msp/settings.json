@@ -224,8 +224,8 @@
       "structureDescription": "Visualizar y administrar la jerarquía organizacional de reportes."
     },
     "actions": {
-      "createNewUser": "Crear nuevo usuario",
-      "createNewClientUser": "Crear nuevo usuario del portal",
+      "createNewUser": "Nuevo usuario",
+      "createNewClientUser": "Nuevo usuario del portal",
       "copyPortalLink": "Copiar enlace de inicio de sesión del portal",
       "copying": "Copiando...",
       "createUser": "Crear usuario",
@@ -489,7 +489,7 @@
     "emptyState": "Seleccione un equipo para administrar sus miembros",
     "list": {
       "title": "Equipos",
-      "addNewTeam": "Agregar nuevo equipo",
+      "addNewTeam": "Nuevo equipo",
       "createTeam": "Crear equipo",
       "cancel": "Cancelar",
       "delete": "Eliminar",
@@ -672,7 +672,7 @@
         "hiddenFromPortal": "Oculto en el portal"
       },
       "actions": {
-        "addBoard": "Agregar tablero",
+        "addBoard": "Nuevo tablero",
         "importStandard": "Importar desde tableros estándar",
         "edit": "Editar",
         "delete": "Eliminar",
@@ -981,7 +981,7 @@
           "notificationsHelp": "Avisar a los técnicos de tickets nuevos, cambios de estado y respuestas del cliente en tickets sin asignar, y definir observadores predeterminados",
           "notificationsRulesLabel": "Reglas de notificación",
           "notificationsRulesHelp": "Los destinatarios reciben una notificación por evento. No se añaden como observadores.",
-          "notificationsAddRule": "Añadir regla",
+          "notificationsAddRule": "Agregar regla",
           "notificationsRuleTitle": "Regla {{number}}",
           "notificationsRuleEnabled": "Activada",
           "notificationsRemoveRule": "Eliminar regla",
@@ -1164,7 +1164,7 @@
         "projectTask": "Tarea de proyecto"
       },
       "actions": {
-        "addPriority": "Agregar prioridad",
+        "addPriority": "Nueva prioridad",
         "importStandard": "Importar desde prioridades estándar",
         "openMenu": "Abrir menú",
         "edit": "Editar",
@@ -1235,7 +1235,7 @@
         "inactive": "Inactivo"
       },
       "actions": {
-        "addTemplate": "Agregar plantilla",
+        "addTemplate": "Nueva plantilla",
         "edit": "Editar",
         "delete": "Eliminar",
         "cancel": "Cancelar",
@@ -1460,7 +1460,7 @@
         "actions": "Acciones"
       },
       "actions": {
-        "addType": "Agregar tipo de interacción",
+        "addType": "Nuevo tipo de interacción",
         "importStandard": "Importar desde tipos de interacción estándar",
         "edit": "Editar",
         "delete": "Eliminar",
@@ -1518,7 +1518,7 @@
         "openHelp": "Las interacciones con este estado permanecerán abiertas"
       },
       "actions": {
-        "addStatus": "Agregar estado",
+        "addStatus": "Nuevo estado",
         "importStandard": "Importar desde estándar",
         "edit": "Editar",
         "delete": "Eliminar"
@@ -2433,7 +2433,7 @@
       "title": "Configuración de períodos de tiempo",
       "description": "Configure los períodos de tiempo de facturación",
       "loading": "Cargando la configuración de períodos de tiempo...",
-      "addNew": "Añadir nueva configuración de período",
+      "addNew": "Nueva configuración de período",
       "help": {
         "title": "Cómo funcionan las configuraciones de período",
         "intro": "Puede definir varias configuraciones activas para crear ciclos de facturación complejos. El día final es el último día incluido en el período.",
@@ -2522,7 +2522,7 @@
       "title": "Períodos de tiempo",
       "description": "Consulte y gestione los períodos de entrada de tiempo para el seguimiento de horas",
       "loading": "Cargando períodos de tiempo...",
-      "create": "Crear nuevo período de tiempo",
+      "create": "Nuevo período de tiempo",
       "openMenu": "Abrir menú",
       "columns": {
         "startDate": "Fecha de inicio",
@@ -2573,7 +2573,7 @@
       "title": "Secretos",
       "description": "Administre secretos para su uso en flujos de trabajo. Los secretos están cifrados y se pueden referenciar usando { $secret: \"SECRET_NAME\" }",
       "search": "Buscar secretos...",
-      "createSecret": "Crear secreto",
+      "createSecret": "Nuevo secreto",
       "table": {
         "name": "Nombre",
         "description": "Descripción",
@@ -4629,7 +4629,7 @@
       "required": "Un rol debe tener acceso al menos a un portal"
     },
     "actions": {
-      "addRole": "Agregar rol",
+      "addRole": "Nuevo rol",
       "createRole": "Crear rol"
     },
     "createDialog": {
@@ -5089,8 +5089,8 @@
     },
     "marketplace": {
       "actions": {
-        "addConnection": "Añadir conexión",
-        "addSource": "Añadir origen",
+        "addConnection": "Agregar conexión",
+        "addSource": "Agregar origen",
         "close": "Cerrar",
         "disable": "Desactivar",
         "enable": "Activar",
@@ -5609,7 +5609,7 @@
         "openMenu": "Abrir menú",
         "setDefault": "Establecer como predeterminada"
       },
-      "addPolicy": "Agregar política",
+      "addPolicy": "Nueva política",
       "columns": {
         "actions": "Acciones",
         "description": "Descripción",
@@ -5637,7 +5637,7 @@
         "usageTickets_many": "{{count}} tickets"
       },
       "description": "Administre las políticas de acuerdos de nivel de servicio que definen objetivos de tiempo de respuesta y resolución",
-      "empty": "No se encontraron políticas de SLA. Haga clic en \"Agregar política\" para crear la primera.",
+      "empty": "No se encontraron políticas de SLA. Haga clic en \"Nueva política\" para crear la primera.",
       "errors": {
         "deleteFailed": "No se pudo eliminar la política. Inténtelo de nuevo.",
         "loadFailed": "No se pudieron cargar las políticas de SLA. Inténtelo de nuevo.",
@@ -5711,8 +5711,7 @@
         "update": "Actualizar",
         "adding": "Agregando...",
         "createDefault": "Crear horario predeterminado",
-        "createCustom": "Crear horario personalizado",
-        "addSchedule": "Agregar horario",
+        "addSchedule": "Nuevo horario",
         "addHoliday": "Agregar día festivo"
       },
       "fields": {
@@ -5790,7 +5789,7 @@
         "searchPlaceholder": "Buscar tipos de activos…"
       },
       "actions": {
-        "addType": "Agregar tipo de activo",
+        "addType": "Nuevo tipo de activo",
         "edit": "Editar",
         "delete": "Eliminar",
         "cancel": "Cancelar",
@@ -5950,7 +5949,7 @@
         "hide": "Ocultar entrada manual"
       },
       "actions": {
-        "add": "Agregar agente",
+        "add": "Nuevo agente",
         "change": "Cambiar",
         "connectWith": "Conectar con {{provider}}",
         "openMenu": "Abrir acciones del agente",
@@ -6034,7 +6033,7 @@
       "readOnly": "Puede ver esta lista. Para modificarla necesita el permiso «Administrar hosts de descarga».",
       "builtIn": "Integrado",
       "empty": "Aún no hay hosts personalizados.",
-      "add": "Añadir host",
+      "add": "Agregar host",
       "addTitle": "Añadir host de descarga permitido",
       "remove": "Eliminar",
       "removeTitle": "¿Eliminar host?",
@@ -6682,7 +6681,7 @@
         "client": "Cliente",
         "prefix": "Prefijo"
       },
-      "addPrefix": "Añadir prefijo",
+      "addPrefix": "Agregar prefijo",
       "addPrefixTitle": "Añadir prefijo de cliente",
       "editPrefixTitle": "Editar prefijo de cliente",
       "prefixHelp": "Hasta 10 letras, dígitos o guiones.",

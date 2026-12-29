@@ -981,7 +981,7 @@
   },
   "inboundRules": {
     "actions": {
-      "addRule": "Dodaj regułę",
+      "addRule": "Nowa reguła",
       "aiClassify": "Klasyfikuj za pomocą AI",
       "aiClassifyUpsell": "Wymaga dodatku Asystent AI",
       "extractAssign": "Przypisz klienta na podstawie wyodrębnionego tekstu",

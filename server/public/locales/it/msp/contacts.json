@@ -34,7 +34,7 @@
     "description": "Pagina principale di gestione dei contatti con ricerca, filtri, vista elenco e azioni di massa",
     "heading": "Contatti",
     "sharedMailbox": "Cassetta postale condivisa",
-    "addContact": "+ Aggiungi contatto",
+    "addContact": "Nuovo contatto",
     "actions": "Azioni",
     "searchPlaceholder": "Cerca contatti, note e interazioni",
     "clientFilter": {
@@ -671,7 +671,7 @@
     "actions": {
       "openMenu": "Apri menu",
       "quickView": "Anteprima rapida",
-      "addNewContact": "Aggiungi nuovo contatto",
+      "addNewContact": "Aggiungi contatto",
       "selectAll": "Seleziona tutti i contatti",
       "selectContact": "Seleziona {{name}}",
       "inviteSelected": "Invita al portale ({{selected}})",
@@ -860,9 +860,9 @@
       "phone": "Telefono",
       "primaryMeta": "principale",
       "noEmails": "Nessun indirizzo email",
-      "addEmail": "Aggiungi un indirizzo email",
+      "addEmail": "Aggiungi indirizzo email",
       "noPhones": "Nessun numero di telefono",
-      "addPhone": "Aggiungi un numero di telefono"
+      "addPhone": "Aggiungi numero di telefono"
     },
     "portalChip": {
       "deactivated": "Portale · disattivato",
@@ -890,8 +890,7 @@
     },
     "tickets": {
       "title": "Ticket",
-      "create": "Crea ticket",
-      "createFirst": "Crea un ticket",
+      "create": "Aggiungi ticket",
       "empty": "Ancora nessun ticket",
       "fallbackTitle": "Ticket {{number}}"
     },
@@ -906,7 +905,6 @@
     "documents": {
       "title": "Documenti",
       "add": "Aggiungi documento",
-      "addFirst": "Aggiungi un documento",
       "empty": "Ancora nessun documento",
       "fallbackTitle": "Documento",
       "dialogTitle": "Documenti del contatto"

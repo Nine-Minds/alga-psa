@@ -6,7 +6,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { toast } from 'react-hot-toast';
 import { createPortal } from 'react-dom';
 import {
-  Plus, ChevronRight, ChevronDown, AlertTriangle, Copy, Info, HelpCircle,
+  ChevronRight, ChevronDown, AlertTriangle, Copy, Info, HelpCircle,
   Check, Play, Trash2,
   // Dense palette icons
   GitBranch, Repeat, Shield, CornerDownRight, ArrowRight, Clock, User, Settings,
@@ -32,6 +32,7 @@ import {
 
 import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
@@ -6018,7 +6019,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                 {canManage && (
                   // Starting another workflow isn't an action on this one: a quiet "+ New workflow"
                   // set apart from Save and Publish, saying what it does.
-                  <Button
+                  <CreateButton
                     id="workflow-designer-create"
                     variant="ghost"
                     size="sm"
@@ -6027,10 +6028,8 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                       defaultValue: 'Start a new, empty workflow. This one stays as it was last saved.',
                     })}
                     onClick={() => requestDiscardChangesConfirmation(startNewWorkflow)}
-                  >
-                    <Plus className="mr-1 h-3.5 w-3.5" />
-                    {t('designer.toolbar.newWorkflowShort', { defaultValue: 'New workflow' })}
-                  </Button>
+                    label={t('designer.toolbar.newWorkflowShort', { defaultValue: 'New workflow' })}
+                  />
                 )}
                 <DesignerFocusToggle id="workflow-designer-focus-toggle" />
                 {canManage && <WorkflowSaveStatus state={saveState} />}
@@ -7656,15 +7655,14 @@ export const StepConfigPanel: React.FC<{
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <Label>{t('designer.stepConfig.payloadFilters', { defaultValue: 'Payload filters' })}</Label>
-              <Button
+              <CreateButton
                 id={`event-wait-filter-add-${step.id}`}
                 variant="outline"
                 size="sm"
                 onClick={addEventFilterClause}
                 disabled={!editable}
-              >
-                {t('designer.stepConfig.addFilter', { defaultValue: 'Add filter' })}
-              </Button>
+                label={t('designer.stepConfig.addFilter', { defaultValue: 'Add filter' })}
+              />
             </div>
             {eventWaitPayloadSchemaStatus === 'loading' && (
               <div className="text-xs text-gray-500">

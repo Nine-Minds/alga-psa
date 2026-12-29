@@ -49,8 +49,7 @@
     "title": "Kundenseite",
     "description": "Hauptseite zur Kundenverwaltung mit Suche, Filtern und Kundenraster-/Listenansicht",
     "searchPlaceholder": "Kunden, Notizen, Dokumente und Interaktionen suchen",
-    "createClient": "Client erstellen",
-    "createClientShort": "+ Client erstellen",
+    "newClient": "Neuer Kunde",
     "allClients": "Alle Kunden",
     "activeClients": "Aktive Kunden",
     "inactiveClients": "Inaktive Kunden",
@@ -293,6 +292,7 @@
       "deleteForms": "Die Gruppe wird aus diesen Serviceanfrage-Formularen entfernt:",
       "deleteFormNobody": "{{name}} (wird niemandem mehr angeboten)",
       "create": "Gruppe erstellen",
+      "add": "Gruppe hinzufügen",
       "edit": "Bearbeiten",
       "delete": "Löschen",
       "save": "Gruppe speichern",
@@ -604,7 +604,7 @@
       "unset": "nicht gesetzt"
     },
     "service": {
-      "newTicket": "Neues Ticket",
+      "newTicket": "Ticket hinzufügen",
       "none": "Keine offenen Tickets.",
       "oldest": "ältestes offen",
       "open": "offene Tickets",
@@ -727,7 +727,6 @@
     "title": "Kundenstandortmanager",
     "listTitle": "Standorte",
     "addLocation": "Standort hinzufügen",
-    "addNewLocation": "Neuen Standort hinzufügen",
     "editLocation": "Standort bearbeiten",
     "deleteLocation": "Standort löschen",
     "emptyTitle": "Noch keine Standorte",
@@ -948,7 +947,7 @@
     "addError": "Der Vertrag konnte nicht zum Kunden hinzugefügt werden",
     "deactivateError": "Der Vertrag konnte nicht deaktiviert werden",
     "updateError": "Der Vertrag konnte nicht aktualisiert werden",
-    "createContract": "Vertrag erstellen",
+    "createContract": "Vertrag hinzufügen",
     "quickAdd": "Schnell hinzufügen",
     "billingProfile": "Abrechnungsprofil",
     "billingProfileUnassigned": "Nicht zugeordnet",
@@ -1250,7 +1249,7 @@
   "clientTaxRates": {
     "title": "Standard-Kundensteuersatz",
     "assignDefaultRate": "Standardtarif zuweisen",
-    "createNewRate": "Neuen Steuersatz erstellen",
+    "createNewRate": "Neuer Steuersatz",
     "selectAssign": "Zuzuordnenden Steuersatz auswählen",
     "selectChange": "Neuen Standardtarif auswählen",
     "description": "Beschreibung:",
@@ -1438,7 +1437,6 @@
   },
   "contractLines": {
     "title": "Vertragslinien",
-    "addNewPlan": "Neuen Plan hinzufügen",
     "plan": "Plan",
     "category": "Kategorie",
     "startDate": "Startdatum",
@@ -1456,7 +1454,7 @@
   },
   "serviceCatalog": {
     "title": "Servicekatalog",
-    "addNewService": "Neuen Dienst hinzufügen",
+    "addNewService": "Neuer Dienst",
     "serviceName": "Dienstname",
     "category": "Kategorie",
     "defaultRate": "Standardtarif",
@@ -1884,6 +1882,7 @@
     },
     "feed": {
       "addInteraction": "Interaktion hinzufügen",
+      "newInteraction": "Neue Interaktion",
       "allTypes": "Alle Typen",
       "applyFilters": "Filter anwenden",
       "endDate": "Enddatum",
@@ -2069,6 +2068,7 @@
       },
       "groups": {
         "newGroup": "Neue Gruppe",
+        "addGroup": "Gruppe hinzufügen",
         "drawerTitle": "Asset-Gruppe",
         "name": "Name",
         "kind": "Art",

@@ -10,6 +10,7 @@ import {
 } from '@alga-psa/types';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { usePrintAction } from '@alga-psa/ui/components/PrintButton';
 import {
@@ -28,7 +29,6 @@ import {
   type ActivityGroup,
 } from '@alga-psa/user-activities/actions';
 import { Input } from '@alga-psa/ui/components/Input';
-import { Plus } from 'lucide-react';
 import { ActivitiesDataTable } from './ActivitiesDataTable';
 import { GroupedActivitiesView } from './GroupedActivitiesView';
 import { PrintableActivitiesView } from './PrintableActivitiesView';
@@ -732,16 +732,14 @@ function formatActivityPrintDate(dateString?: string): string {
                   className="max-w-sm text-sm"
                   disabled={isAddingAdHoc}
                 />
-                <Button
+                <CreateButton
                   id={`${id}-add-adhoc-button`}
                   variant="default"
                   size="sm"
                   onClick={() => void handleAddAdHoc()}
                   disabled={isAddingAdHoc || adHocTitle.trim().length === 0}
-                >
-                  <Plus className="h-4 w-4 mr-1" />
-                  {t('table.adHoc.addButton', { defaultValue: 'Add' })}
-                </Button>
+                  label={t('table.adHoc.addButton', { defaultValue: 'Add activity' })}
+                />
               </>
             )}
             {canViewOthers && (

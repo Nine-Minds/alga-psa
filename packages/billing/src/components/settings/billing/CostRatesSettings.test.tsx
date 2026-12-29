@@ -188,7 +188,7 @@ describe('CostRatesSettings', () => {
     }
   });
 
-  it('shows the empty state and an Add rate action in each group when no rates exist', async () => {
+  it('shows the empty state and a New cost rate action in each group when no rates exist', async () => {
     listCostRatesMock.mockResolvedValue({ currency_code: 'EUR', default_rate_history: [], users: [] });
 
     const { default: CostRatesSettings } = await import('./CostRatesSettings');
@@ -196,7 +196,7 @@ describe('CostRatesSettings', () => {
 
     expect(await screen.findByText('No default rates yet.')).toBeInTheDocument();
     expect(screen.getByText('No user-specific rates.')).toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: 'Add rate' })).toHaveLength(2);
+    expect(screen.getAllByRole('button', { name: 'New cost rate' })).toHaveLength(2);
     expect(screen.getByText('No tenant default is configured. Users without overrides will be uncosted.')).toBeInTheDocument();
   });
 

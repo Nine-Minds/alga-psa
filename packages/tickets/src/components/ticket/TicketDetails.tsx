@@ -75,13 +75,14 @@ import { isTeamActionError } from '@alga-psa/teams/actions';
 import AgentScheduleDrawer from "./AgentScheduleDrawer";
 import type { WorkItemScheduleContext } from '@alga-psa/ui/context';
 import { Button } from "@alga-psa/ui/components/Button";
+import { CreateButton } from "@alga-psa/ui/components/CreateButton";
 import BatchDuplicateTicketDialog from "./BatchDuplicateTicketDialog";
 import Drawer from '@alga-psa/ui/components/Drawer';
 import { Input } from "@alga-psa/ui/components/Input";
 import CustomSelect from "@alga-psa/ui/components/CustomSelect";
 import { Label } from "@alga-psa/ui/components/Label";
 import { PresenceBar } from '@alga-psa/ui/presence/PresenceBar';
-import { ExternalLink, Printer, Mail, History, Trash2, Copy, Users, MoreHorizontal, LayoutTemplate, Workflow } from 'lucide-react';
+import { ExternalLink, Printer, Mail, History, Trash2, Copy, Users, MoreHorizontal, Plus } from 'lucide-react';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from '@alga-psa/ui/components/DropdownMenu';
 import { useTicketTemplatePermissions } from '../templates/useTicketTemplatePermissions';
 import { WorkItemType } from "@alga-psa/types";
@@ -514,7 +515,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
     const effectiveAssociatedAssets = capabilities.assets ? associatedAssets : null;
     const effectiveRenderCreateProjectTask = capabilities.createProjectTask ? renderCreateProjectTask : undefined;
     const effectiveRenderQuickInvoice = capabilities.quickInvoice && !effectiveHideBilling ? renderQuickInvoice : undefined;
-    // Gates the header "Create template from ticket" item and the template link; server actions are authoritative.
+    // Gates the header "New template from ticket" item and the template link; server actions are authoritative.
     const templatePermissions = useTicketTemplatePermissions();
     // Gates the header "Create workflow from ticket" item: EE slot present, workflow:manage, not Alga Desk.
     const canCreateWorkflowFromTicket = Boolean(renderCreateWorkflowFromTicket) && capabilities.createWorkflow && canManageWorkflows && !isAlgaDeskMode;
@@ -4322,8 +4323,8 @@ const handleClose = () => {
                             `/msp/tickets/templates/new?fromTicket=${encodeURIComponent(ticket.ticket_id ?? "")}`
                         )}
                     >
-                        <LayoutTemplate className="h-4 w-4 mr-2" />
-                        {t('actions.createTemplate', { defaultValue: 'Create template from ticket' })}
+                        <Plus className="h-4 w-4 mr-2" />
+                        {t('actions.createTemplate', { defaultValue: 'New template from ticket' })}
                     </DropdownMenuItem>
                 ) : null}
                 {canCreateWorkflowFromTicket ? (
@@ -4331,8 +4332,8 @@ const handleClose = () => {
                         id="create-workflow-from-ticket-menu-item"
                         onSelect={() => setCreateWorkflowOpen(true)}
                     >
-                        <Workflow className="mr-2 h-4 w-4" />
-                        {t('actions.createWorkflowFromTicket', { defaultValue: 'Create workflow from ticket' })}
+                        <Plus className="mr-2 h-4 w-4" />
+                        {t('actions.createWorkflowFromTicket', { defaultValue: 'New workflow from ticket' })}
                     </DropdownMenuItem>
                 ) : null}
                 {capabilities.delete ? (
@@ -4798,7 +4799,7 @@ const handleClose = () => {
                                         </Button>
                                     )}
                                     {failure.rule === 'resolution_comment' && (
-                                        <Button
+                                        <CreateButton
                                             id={`${id}-close-blocked-add-comment`}
                                             type="button"
                                             variant="outline"
@@ -4809,9 +4810,8 @@ const handleClose = () => {
                                                     .getElementById(`${id}-conversation`)
                                                     ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
                                             }}
-                                        >
-                                            {t('info.addComment', 'Add comment')}
-                                        </Button>
+                                            label={t('info.addComment', 'Add comment')}
+                                        />
                                     )}
                                 </li>
                             ))}

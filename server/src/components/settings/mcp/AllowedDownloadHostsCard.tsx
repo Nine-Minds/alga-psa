@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
@@ -224,9 +225,13 @@ export default function AllowedDownloadHostsCard() {
       )}
       {canManage && (
         <SettingsRow>
-          <Button id="download-hosts-add" variant="outline" onClick={() => setAddOpen(true)} disabled={busy}>
-            {t('mcpServer.downloadHosts.add', { defaultValue: 'Add host' })}
-          </Button>
+          <CreateButton
+            id="download-hosts-add"
+            variant="outline"
+            onClick={() => setAddOpen(true)}
+            disabled={busy}
+            label={t('mcpServer.downloadHosts.add', { defaultValue: 'Add host' })}
+          />
         </SettingsRow>
       )}
 

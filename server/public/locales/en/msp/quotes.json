@@ -332,7 +332,7 @@
       "mixBoth": "recurring and one-time",
       "mixRecurring": "recurring",
       "mixOneTime": "one-time",
-      "addLocation": "+ Add location",
+      "addLocation": "Add location",
       "fromTemplate": "+ From template"
     },
     "locations": {
@@ -640,7 +640,7 @@
       "quoteWideHint": "Discounts apply across the quote, so they are not tied to a location.",
       "removeGroup": "Remove location",
       "subtotal": "Location subtotal",
-      "addLocationButton": "+ Add location",
+      "addLocationButton": "Add location",
       "needMoreLocations": "This client only has one active location. Add a second location in Client settings to enable multi-site quoting.",
       "allLocationsInUse": "Every active location for this client already has a group on this quote.",
       "emptyGroup": "No items yet for this location."
@@ -798,7 +798,7 @@
       "description": "Use Save as template from a quote to create your first reusable template."
     },
     "actions": {
-      "createQuoteFromTemplate": "Create quote from template",
+      "createQuoteFromTemplate": "New quote from template",
       "delete": "Delete",
       "editTemplate": "Edit template",
       "templateActions": "Template actions"

@@ -8,8 +8,9 @@ import { Label } from '@alga-psa/ui/components/Label';
 import { Card } from '@alga-psa/ui/components/Card';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { RadioGroup } from '@alga-psa/ui/components/RadioGroup';
-import { Trash2, Plus } from 'lucide-react';
+import { Trash2 } from 'lucide-react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { AlertCircle } from 'lucide-react';
 import { IContractLineServiceUsageConfig, IContractLineServiceRateTier } from '@alga-psa/types';
@@ -406,17 +407,15 @@ export function UsageServiceConfigPanel({
                 <h4 className="font-medium">
                   {t('usageConfig.tiers.title', { defaultValue: 'Pricing tiers' })}
                 </h4>
-                <Button
+                <CreateButton
                   id={`${idPrefix}add-tier-button`}
                   type="button"
                   size="sm"
                   variant="outline"
                   onClick={handleAddTier}
                   disabled={disabled || !onRateTiersChange}
-                  className="flex items-center gap-1"
-                >
-                  <Plus className="h-4 w-4" /> {t('usageConfig.tiers.addTier', { defaultValue: 'Add tier' })}
-                </Button>
+                  label={t('usageConfig.tiers.addTier', { defaultValue: 'Add tier' })}
+                />
               </div>
               
               {validationErrors.tiers && (

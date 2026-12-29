@@ -383,7 +383,6 @@
         "roundUpToNearest": "Les entrées de temps seront arrondies à l'intervalle de minutes spécifié le plus proche (par exemple, 15 minutes). Réglez sur 1 ou 0 pour désactiver l’arrondi."
       },
       "userTypeRates": {
-        "addNewRateLabel": "Ajouter un nouveau tarif",
         "heading": "Tarifs spécifiques au type d'utilisateur",
         "options": {
           "administrator": "Administrateur",
@@ -466,7 +465,7 @@
   },
   "list": {
     "actions": {
-      "addContractLine": "Ajouter une ligne de contrat"
+      "addContractLine": "Nouvelle ligne de contrat"
     },
     "columns": {
       "actions": "Actes",
@@ -511,7 +510,7 @@
   },
   "overview": {
     "actions": {
-      "addContractLinePreset": "Ajouter un préréglage de ligne de contrat"
+      "addContractLinePreset": "Nouveau préréglage de ligne de contrat"
     },
     "columns": {
       "actions": "Actes",

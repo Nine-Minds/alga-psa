@@ -224,8 +224,8 @@
       "structureDescription": "Visa och hantera organisationens rapporteringshierarki."
     },
     "actions": {
-      "createNewUser": "Skapa ny användare",
-      "createNewClientUser": "Skapa ny kundanvändare",
+      "createNewUser": "Ny användare",
+      "createNewClientUser": "Ny kundanvändare",
       "copyPortalLink": "Kopiera portalens inloggningslänk",
       "copying": "Kopierar…",
       "createUser": "Skapa användare",
@@ -489,7 +489,7 @@
     "emptyState": "Välj ett team för att hantera medlemmar",
     "list": {
       "title": "Team",
-      "addNewTeam": "Lägg till nytt team",
+      "addNewTeam": "Nytt team",
       "createTeam": "Skapa team",
       "cancel": "Avbryt",
       "delete": "Radera",
@@ -672,7 +672,7 @@
         "hiddenFromPortal": "Dold i portalen"
       },
       "actions": {
-        "addBoard": "Lägg till tavla",
+        "addBoard": "Ny tavla",
         "importStandard": "Importera från standardtavlor",
         "edit": "Redigera",
         "delete": "Radera",
@@ -1164,7 +1164,7 @@
         "projectTask": "Projektuppgift"
       },
       "actions": {
-        "addPriority": "Lägg till prioritet",
+        "addPriority": "Ny prioritet",
         "importStandard": "Importera från standardprioriteter",
         "openMenu": "Öppna meny",
         "edit": "Redigera",
@@ -1235,7 +1235,7 @@
         "inactive": "Inaktiv"
       },
       "actions": {
-        "addTemplate": "Lägg till mall",
+        "addTemplate": "Ny mall",
         "edit": "Redigera",
         "delete": "Radera",
         "cancel": "Avbryt",
@@ -1460,7 +1460,7 @@
         "actions": "Åtgärder"
       },
       "actions": {
-        "addType": "Lägg till interaktionstyp",
+        "addType": "Ny interaktionstyp",
         "importStandard": "Importera från standardinteraktionstyper",
         "edit": "Redigera",
         "delete": "Radera",
@@ -1518,7 +1518,7 @@
         "openHelp": "Interaktioner med denna status förblir öppna"
       },
       "actions": {
-        "addStatus": "Lägg till status",
+        "addStatus": "Ny status",
         "importStandard": "Importera från standard",
         "edit": "Redigera",
         "delete": "Radera"
@@ -2433,7 +2433,7 @@
       "title": "Inställningar för tidsperioder",
       "description": "Konfigurera tidsperioder för fakturering",
       "loading": "Läser in inställningar för tidsperioder…",
-      "addNew": "Lägg till ny tidsperiodsinställning",
+      "addNew": "Ny tidsperiodsinställning",
       "help": {
         "title": "Så fungerar tidsperiodsinställningar",
         "intro": "Du kan definiera flera aktiva inställningar för att skapa komplexa faktureringscykler. Slutdag är den sista dagen som ingår i perioden.",
@@ -2522,7 +2522,7 @@
       "title": "Tidsperioder",
       "description": "Visa och hantera perioder för tidregistrering",
       "loading": "Läser in tidsperioder…",
-      "create": "Skapa ny tidsperiod",
+      "create": "Ny tidsperiod",
       "openMenu": "Öppna meny",
       "columns": {
         "startDate": "Startdatum",
@@ -2573,7 +2573,7 @@
       "title": "Hemligheter",
       "description": "Hantera hemligheter för arbetsflöden. Hemligheterna krypteras och kan refereras med { $secret: \"SECRET_NAME\" }",
       "search": "Sök hemligheter…",
-      "createSecret": "Skapa hemlighet",
+      "createSecret": "Ny hemlighet",
       "table": {
         "name": "Namn",
         "description": "Beskrivning",
@@ -4629,7 +4629,7 @@
       "required": "En roll måste ha åtkomst till minst en portal"
     },
     "actions": {
-      "addRole": "Lägg till roll",
+      "addRole": "Ny roll",
       "createRole": "Skapa roll"
     },
     "createDialog": {
@@ -5609,7 +5609,7 @@
         "openMenu": "Öppna meny",
         "setDefault": "Ange som standard"
       },
-      "addPolicy": "Lägg till policy",
+      "addPolicy": "Ny policy",
       "columns": {
         "actions": "Åtgärder",
         "description": "Beskrivning",
@@ -5637,7 +5637,7 @@
         "usageTickets_many": "{{count}} ärenden"
       },
       "description": "Hantera policyer för servicenivåavtal som definierar mål för svars- och lösningstider",
-      "empty": "Inga SLA-policyer hittades. Klicka på ”Lägg till policy” för att skapa din första policy.",
+      "empty": "Inga SLA-policyer hittades. Klicka på ”Ny policy” för att skapa din första policy.",
       "errors": {
         "deleteFailed": "Det gick inte att radera policyn. Försök igen.",
         "loadFailed": "Det gick inte att läsa in SLA-policyer. Försök igen.",
@@ -5711,8 +5711,7 @@
         "update": "Uppdatera",
         "adding": "Lägger till…",
         "createDefault": "Skapa standardschema",
-        "createCustom": "Skapa anpassat schema",
-        "addSchedule": "Lägg till schema",
+        "addSchedule": "Nytt schema",
         "addHoliday": "Lägg till helgdag"
       },
       "fields": {
@@ -5790,7 +5789,7 @@
         "searchPlaceholder": "Sök tillgångstyper…"
       },
       "actions": {
-        "addType": "Lägg till tillgångstyp",
+        "addType": "Ny tillgångstyp",
         "edit": "Redigera",
         "delete": "Radera",
         "cancel": "Avbryt",
@@ -5950,7 +5949,7 @@
         "hide": "Dölj manuell inmatning"
       },
       "actions": {
-        "add": "Lägg till agent",
+        "add": "Ny agent",
         "change": "Ändra",
         "connectWith": "Anslut med {{provider}}",
         "openMenu": "Öppna agentåtgärder",

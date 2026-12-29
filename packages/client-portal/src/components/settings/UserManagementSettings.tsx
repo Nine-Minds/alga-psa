@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { SettingsField, SettingsPart, SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { DeleteEntityDialog } from '@alga-psa/ui';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
@@ -585,7 +586,7 @@ export function UserManagementSettings() {
         onItemsPerPageChange={handlePageSizeChange}
       />
       <SettingsRow>
-        <Button id="create-new-user-btn" onClick={() => setShowNewUserForm(true)}>{tProfile('clientSettings.users.addNewUser')}</Button>
+        <CreateButton id="create-new-user-btn" onClick={() => setShowNewUserForm(true)} label={tProfile('clientSettings.users.newUser')} />
       </SettingsRow>
 
       {showNewUserForm && (

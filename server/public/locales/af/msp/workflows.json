@@ -3534,7 +3534,6 @@
       "actions": {
         "eventCatalog": "Gebeurteniskatalogus",
         "newWorkflow": "Nuwe werkvloei",
-        "createFirst": "Skep u eerste werkvloei",
         "retry": "Probeer weer",
         "resetFilters": "Stel terug"
       },

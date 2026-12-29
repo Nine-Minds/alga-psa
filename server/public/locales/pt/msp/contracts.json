@@ -367,7 +367,7 @@
         "title": "Configurar postos recorrentes",
         "explanation": "Os postos recorrentes faturam quantidade × tarifa unitária em cada período sem registos de consumo, pelo que pertencem a uma linha de contrato fixa precificada por postos/unidades recorrentes — não a esta linha de consumo.",
         "nextStep": "Vai a Linhas de contrato, adiciona (ou abre) uma linha fixa, adiciona este serviço e escolhe «Postos/unidades recorrentes»; depois confirma a quantidade e a tarifa unitária. A alteração passa a valer no próximo período de serviço não faturado; esta linha de consumo e o seu histórico mantêm-se até a removeres.",
-        "manualHandoff": "Acesse Linhas de contrato → Criar personalizada, escolha Taxa fixa, adicione este serviço e selecione “Postos/unidades recorrentes”. Revise a quantidade, a taxa unitária e o cronograma de cobrança antes de salvar. Isso cria um compromisso recorrente separado; não converte nem encerra este serviço baseado em uso. Coordene o início dele com o fim do faturamento por uso e revise o uso pendente antes de habilitar os dois para o mesmo período."
+        "manualHandoff": "Acesse Linhas de contrato → Adicionar linha personalizada, escolha Taxa fixa, adicione este serviço e selecione “Postos/unidades recorrentes”. Revise a quantidade, a taxa unitária e o cronograma de cobrança antes de salvar. Isso cria um compromisso recorrente separado; não converte nem encerra este serviço baseado em uso. Coordene o início dele com o fim do faturamento por uso e revise o uso pendente antes de habilitar os dois para o mesmo período."
       },
       "periodCount": {
         "title": "Informar uma contagem do período",
@@ -600,7 +600,7 @@
     "actions": {
       "addFromPresets": "Adicionar de predefinições",
       "collapseLine": "Recolher linha de contrato",
-      "createCustom": "Criar personalizado",
+      "createCustom": "Adicionar linha personalizada",
       "expandLine": "Expandir linha de contrato",
       "resetToStandard": "Redefinir para o padrão"
     },
@@ -685,7 +685,7 @@
       "inline": "Carregando..."
     },
     "location": {
-      "addLocation": "+ Adicionar localização",
+      "addLocation": "Adicionar localização",
       "fallback": "Localização",
       "label": "Localização",
       "lineCountPlural": "Linhas {{count}}",
@@ -1135,8 +1135,8 @@
   "contractsList": {
     "actions": {
       "deleting": "Excluindo…",
-      "createContract": "Criar contrato",
-      "createTemplate": "Criar modelo",
+      "createContract": "Novo contrato",
+      "createTemplate": "Novo modelo",
       "openMenu": "Abrir menu",
       "quickAdd": "Adição rápida",
       "resume": "Retomar",
@@ -1343,7 +1343,7 @@
   },
   "templatesTab": {
     "actions": {
-      "createTemplate": "Criar modelo",
+      "createTemplate": "Novo modelo",
       "delete": "Excluir",
       "edit": "Editar"
     },
@@ -1545,7 +1545,6 @@
   },
   "quickStart": {
     "actions": {
-      "createFirstContract": "Crie seu primeiro contrato",
       "dismiss": "Liberar",
       "minimize": "Minimizar",
       "showGuide": "Mostrar guia"
@@ -2745,16 +2744,16 @@
       "updateSimulation": "Atualizar simulação"
     },
     "scenario": {
-      "addAdjustment": "+ adicionar ajuste",
+      "addAdjustment": "Adicionar ajuste",
       "addBucket": "Adicionar horas incluídas",
       "addCatalogService": "Adicionar serviço do catálogo",
-      "addCatalogServiceOption": "+ Adicionar serviço do catálogo…",
-      "addDiscount": "+ adicionar desconto",
+      "addCatalogServiceOption": "Adicionar serviço do catálogo…",
+      "addDiscount": "Adicionar desconto",
       "addIncludedHours": "Adicionar horas incluídas",
       "addIncludedUnits": "Adicionar unidades incluídas",
       "addLine": "Adicionar linha",
-      "addSchedule": "+ adicionar cronograma",
-      "addTier": "+ adicionar faixa",
+      "addSchedule": "Adicionar cronograma",
+      "addTier": "Adicionar faixa",
       "adjustments": "Ajustes",
       "advancedChanges": "Alterações avançadas do contrato",
       "advancedSummary": "{{schedules}} cronogramas · {{discounts}} descontos · {{adjustments}} ajustes",
@@ -3269,7 +3268,7 @@
     "serviceItem": "Serviço {{index}}",
     "overageRate": "Tarifa horária",
     "removeService": "Remover serviço",
-    "addService": "Adicionar serviço a esta linha",
+    "addService": "Adicionar serviço",
     "addLine": "Adicionar linha de bloco pré-pago",
     "validation": {
       "invalidBlock": "Preencha o tamanho, o preço e os gatilhos de cada linha de bloco pré-pago antes de concluir.",

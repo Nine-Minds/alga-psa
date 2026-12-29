@@ -332,7 +332,7 @@
       "mixBoth": "cykliczny i jednorazowy",
       "mixRecurring": "cykliczny",
       "mixOneTime": "jednorazowy",
-      "addLocation": "+ Dodaj lokalizację",
+      "addLocation": "Dodaj lokalizację",
       "fromTemplate": "+ Z szablonu"
     },
     "locations": {
@@ -646,7 +646,7 @@
       "quoteWideHint": "Rabaty obowiązują w całej ofercie, więc nie są powiązane z lokalizacją.",
       "removeGroup": "Usuń lokalizację",
       "subtotal": "Suma częściowa lokalizacji",
-      "addLocationButton": "+ Dodaj lokalizację",
+      "addLocationButton": "Dodaj lokalizację",
       "needMoreLocations": "Ten klient ma tylko jedną aktywną lokalizację. Dodaj drugą lokalizację w ustawieniach klienta, aby włączyć oferty wielolokalizacyjne.",
       "allLocationsInUse": "Każda aktywna lokalizacja tego klienta ma już grupę w tej ofercie.",
       "emptyGroup": "Brak pozycji dla tej lokalizacji."
@@ -804,7 +804,7 @@
       "description": "Użyj opcji Zapisz jako szablon z wyceny, aby utworzyć swój pierwszy szablon wielokrotnego użytku."
     },
     "actions": {
-      "createQuoteFromTemplate": "Utwórz wycenę z szablonu",
+      "createQuoteFromTemplate": "Nowa wycena z szablonu",
       "delete": "Usuwać",
       "editTemplate": "Edytuj szablon",
       "templateActions": "Działania szablonowe"

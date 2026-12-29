@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Alert, AlertDescription, AlertTitle } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import {
   DropdownMenu,
@@ -285,9 +286,11 @@ const QuoteDocumentTemplatesPage: React.FC = () => {
   return (
     <ListPage edge="shell">
       <PageHeaderActions>
-        <Button id="quote-document-templates-new" onClick={() => handleNavigateToEditor('new')}>
-          {t('common.actions.newLayout', { defaultValue: 'New layout' })}
-        </Button>
+        <CreateButton
+          id="quote-document-templates-new"
+          onClick={() => handleNavigateToEditor('new')}
+          label={t('common.actions.newLayout', { defaultValue: 'New layout' })}
+        />
       </PageHeaderActions>
 
       {error ? (

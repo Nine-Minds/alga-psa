@@ -16,7 +16,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@alga-psa/ui/components/DropdownMenu';
-import { Laptop, Server, Smartphone, Printer, Network, HardDrive, CheckCircle2, AlertTriangle, MoreVertical, PlusCircle } from 'lucide-react';
+import { Laptop, Server, Smartphone, Printer, Network, HardDrive, CheckCircle2, AlertTriangle, MoreVertical, Plus } from 'lucide-react';
 import {
   listClientAssets,
   type ClientAssetType,
@@ -279,8 +279,8 @@ export function ClientDevicesPage() {
               id={`devices-create-ticket-${record.asset_id}`}
               onSelect={() => setTicketAsset(record)}
             >
-              <PlusCircle className="mr-2 h-4 w-4" />
-              {t('devices.createTicket', 'Create ticket')}
+              <Plus className="mr-2 h-4 w-4" />
+              {t('devices.createTicket', 'Add ticket')}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

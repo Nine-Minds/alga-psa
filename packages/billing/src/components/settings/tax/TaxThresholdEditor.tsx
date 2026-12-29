@@ -13,9 +13,10 @@ import {
   type ActionMessageError,
   type ActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
-import { MoreVertical, PlusCircle, Info, AlertTriangle } from 'lucide-react';
+import { MoreVertical, Info, AlertTriangle } from 'lucide-react';
 
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Input } from '@alga-psa/ui/components/Input';
@@ -395,15 +396,13 @@ export function TaxThresholdEditor({ taxRateId, currency, isReadOnly = false }: 
           </Tooltip>
         </div>
         {!isReadOnly && (
-          <Button
+          <CreateButton
             size="sm"
             onClick={() => handleOpenDialog()}
             id="add-tax-threshold-button"
             disabled={isSubmitting}
-          >
-            <PlusCircle className="mr-2 h-4 w-4" />
-            {t('tax.thresholds.actions.add', { defaultValue: 'Add bracket' })}
-          </Button>
+            label={t('tax.thresholds.actions.add', { defaultValue: 'Add bracket' })}
+          />
         )}
       </div>
 
