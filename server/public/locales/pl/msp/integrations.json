@@ -5180,7 +5180,8 @@
           },
           "preview": {
             "label": "Podgląd",
-            "icon": "Ikona aplikacji"
+            "icon": "Ikona aplikacji",
+            "outline": "Mała ikona aplikacji"
           },
           "reset": "Przywróć branding tenanta",
           "save": "Zapisz branding",

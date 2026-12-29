@@ -5177,7 +5177,8 @@
           },
           "preview": {
             "label": "Förhandsgranskning",
-            "icon": "Appikon"
+            "icon": "Appikon",
+            "outline": "Liten appikon"
           },
           "reset": "Återställ till organisationens varumärkesprofil",
           "save": "Spara varumärkesprofil",

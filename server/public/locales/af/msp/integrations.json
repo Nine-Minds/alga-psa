@@ -5177,7 +5177,8 @@
           },
           "preview": {
             "label": "Voorskou",
-            "icon": "Toepassingsikoon"
+            "icon": "Toepassingsikoon",
+            "outline": "Klein toepassingsikoon"
           },
           "reset": "Stel terug na huurderhandelsmerk",
           "save": "Stoor handelsmerk",

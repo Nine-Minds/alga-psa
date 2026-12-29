@@ -29,12 +29,14 @@ const BASE_URL = 'https://psa.example.com';
 const TENANT_LOGO = 'data:image/png;base64,dGVuYW50';
 const SAVED_ICON = 'data:image/png;base64,c2F2ZWQ=';
 const UPLOADED = 'data:image/png;base64,dXBsb2Fk';
+const outlineOf = (icon: string) => `${icon}#outline`;
 
 const tenantBranding = {
   appName: 'Contoso',
   accentColor: '#8A4DEA',
   iconOrigin: 'tenant_logo',
   iconPreview: TENANT_LOGO,
+  outlinePreview: outlineOf(TENANT_LOGO),
   outlineFallback: false,
 };
 const saved = {
@@ -42,6 +44,7 @@ const saved = {
   accentColor: '#123ABC',
   iconOrigin: 'upload',
   iconPreview: SAVED_ICON,
+  outlinePreview: outlineOf(SAVED_ICON),
   outlineFallback: false,
 };
 
@@ -107,7 +110,8 @@ const packageMetadata = (brandingRevision?: number) => ({
 const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.querySelector<T>(`#${id}`);
 const nameInput = () => byId<HTMLInputElement>('teams-branding-app-name')!;
 const saveButton = () => screen.getByRole('button', { name: 'Save branding' });
-const previewIcon = () => byId('teams-branding-preview')!.querySelector('img');
+const previewIcon = () => screen.getByRole('img', { name: 'App icon' });
+const previewOutline = () => screen.getByRole('img', { name: 'Small app icon' });
 const lastSave = () => actions.saveTeamsBrandingSettings.mock.calls.at(-1)![0] as FormData;
 
 async function open() {
@@ -159,6 +163,7 @@ describe('Teams app branding settings', () => {
     expect(nameInput()).toHaveValue('Contoso');
     expect(screen.getByRole('button', { name: '#8A4DEA' })).toBeInTheDocument();
     expect(previewIcon()).toHaveAttribute('src', TENANT_LOGO);
+    expect(previewOutline()).toHaveAttribute('src', outlineOf(TENANT_LOGO));
     expect(byId('teams-branding-preview')).toHaveTextContent('Contoso');
     expect(screen.getByTestId('teams-branding-preview-color')).toHaveStyle({ backgroundColor: '#8A4DEA' });
 
@@ -242,9 +247,10 @@ describe('Teams app branding settings', () => {
     await waitFor(() => expect(byId('teams-branding-icon-error')).toHaveTextContent(/cannot be used/));
     expect(previewIcon()).toHaveAttribute('src', SAVED_ICON);
 
-    actions.previewTeamsBrandingIcon.mockResolvedValueOnce({ success: true, iconPreview: UPLOADED, outlineFallback: true });
+    actions.previewTeamsBrandingIcon.mockResolvedValueOnce({ success: true, iconPreview: UPLOADED, outlinePreview: outlineOf(UPLOADED), outlineFallback: true });
     await user.upload(byId<HTMLInputElement>('teams-branding-icon-file')!, file);
     await waitFor(() => expect(previewIcon()).toHaveAttribute('src', UPLOADED));
+    expect(previewOutline()).toHaveAttribute('src', outlineOf(UPLOADED));
     expect(byId('teams-branding-icon-error')).not.toBeInTheDocument();
     expect(byId('teams-branding-outline-notice')).toBeInTheDocument();
 
@@ -257,7 +263,7 @@ describe('Teams app branding settings', () => {
 
   it('asks for a new upload when the saved icon cannot be read', async () => {
     actions.getTeamsBrandingSettings.mockResolvedValue(
-      settings({ enabled: true, revision: 1, iconUnavailable: true, saved: { ...saved, iconPreview: null } })
+      settings({ enabled: true, revision: 1, iconUnavailable: true, saved: { ...saved, iconPreview: null, outlinePreview: null } })
     );
     await open();
 

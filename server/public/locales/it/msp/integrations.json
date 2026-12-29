@@ -5154,7 +5154,8 @@
           },
           "preview": {
             "label": "Anteprima",
-            "icon": "Icona dell'app"
+            "icon": "Icona dell'app",
+            "outline": "Icona piccola dell'app"
           },
           "reset": "Ripristina il branding del tenant",
           "save": "Salva branding",

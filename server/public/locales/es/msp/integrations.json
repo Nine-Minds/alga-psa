@@ -5154,7 +5154,8 @@
           },
           "preview": {
             "label": "Vista previa",
-            "icon": "Icono de la aplicación"
+            "icon": "Icono de la aplicación",
+            "outline": "Icono pequeño de la aplicación"
           },
           "reset": "Restablecer la marca del inquilino",
           "save": "Guardar marca",

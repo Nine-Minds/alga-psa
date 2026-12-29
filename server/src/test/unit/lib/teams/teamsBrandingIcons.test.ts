@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import {
   TEAMS_BRANDING_ICON_MAX_BYTES,
   buildTeamsBrandingIcons,
+  uprightTeamsBrandingImage,
 } from '@alga-psa/ee-microsoft-teams/lib/teams/teamsBrandingIcons';
 
 const svg = (width: number, height: number, body: string) =>
@@ -72,6 +73,33 @@ describe('Teams branding icons', () => {
 
   it('enlarges a tiny logo to the size Teams asks for', async () => {
     await expectValidIcons(await buildTeamsBrandingIcons(await png(svg(8, 8, '<path d="M4 0 L8 8 L0 8 Z" fill="#cc2233"/>'))));
+  });
+
+  it('turns a photo upright from its EXIF tag, so that dropping the tag changes nothing', async () => {
+    // Stored lying on its side: red ends up on top once the tag is applied.
+    const photo = await sharp(
+      svg(400, 200, '<rect width="200" height="200" fill="#ff0000"/><rect x="200" width="200" height="200" fill="#0000ff"/>')
+    )
+      .withMetadata({ orientation: 6 })
+      .jpeg()
+      .toBuffer();
+    const upright = await uprightTeamsBrandingImage(photo);
+    const { width, height, orientation } = await sharp(upright).metadata();
+    expect({ width, height, orientation }).toEqual({ width: 200, height: 400, orientation: undefined });
+
+    for (const source of [photo, upright]) {
+      const { color } = await expectValidIcons(await buildTeamsBrandingIcons(source));
+      const [top, bottom] = [color.all[40 * 192 + 96], color.all[150 * 192 + 96]];
+      expect(top[0] > 200 && top[2] < 50).toBe(true);
+      expect(bottom[2] > 200 && bottom[0] < 50).toBe(true);
+    }
+  });
+
+  it('leaves an image that is already upright as it is', async () => {
+    const plain = await png(svg(40, 20, '<rect width="20" height="20" fill="#ff0000"/>'));
+    const vector = svg(40, 20, '');
+    expect(await uprightTeamsBrandingImage(plain)).toBe(plain);
+    expect(await uprightTeamsBrandingImage(vector)).toBe(vector);
   });
 
   it.each([

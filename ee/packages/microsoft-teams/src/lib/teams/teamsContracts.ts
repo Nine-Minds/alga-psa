@@ -176,6 +176,8 @@ export interface TeamsBrandingValues {
   iconOrigin: 'default' | 'tenant_logo' | 'upload';
   /** The 192x192 icon as a data URL; null for the AlgaPSA icon. */
   iconPreview: string | null;
+  /** The 32x32 icon as a data URL; null for the AlgaPSA icon. */
+  outlinePreview: string | null;
   /** The small monochrome icon could not be made from the image. */
   outlineFallback: boolean;
 }
@@ -208,5 +210,6 @@ export interface TeamsBrandingIconPreviewResponse {
   error?: string;
   iconError?: TeamsBrandingIconProblem;
   iconPreview?: string;
+  outlinePreview?: string;
   outlineFallback?: boolean;
 }

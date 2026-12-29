@@ -5177,7 +5177,8 @@
           },
           "preview": {
             "label": "Pré-visualização",
-            "icon": "Ícone do aplicativo"
+            "icon": "Ícone do aplicativo",
+            "outline": "Ícone pequeno do aplicativo"
           },
           "reset": "Redefinir para a marca do locatário",
           "save": "Salvar marca",

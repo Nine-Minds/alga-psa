@@ -5154,7 +5154,8 @@
           },
           "preview": {
             "label": "Voorbeeld",
-            "icon": "App-pictogram"
+            "icon": "App-pictogram",
+            "outline": "Klein app-pictogram"
           },
           "reset": "Terugzetten naar tenanthuisstijl",
           "save": "Huisstijl opslaan",

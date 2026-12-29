@@ -5177,7 +5177,8 @@
           },
           "preview": {
             "label": "Preview",
-            "icon": "App icon"
+            "icon": "App icon",
+            "outline": "Small app icon"
           },
           "reset": "Reset to tenant branding",
           "save": "Save branding",

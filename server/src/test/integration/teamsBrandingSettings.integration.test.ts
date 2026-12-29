@@ -231,6 +231,7 @@ describe('Teams app branding settings', () => {
     expect(settings!.tenantBranding).toMatchObject({
       appName: 'Contoso', accentColor: '#8A4DEA', iconOrigin: 'tenant_logo', outlineFallback: false,
       iconPreview: expect.stringMatching(/^data:image\/png;base64,/),
+      outlinePreview: expect.stringMatching(/^data:image\/png;base64,/),
     });
     const unbranded = await download(admin);
 
@@ -310,6 +311,30 @@ describe('Teams app branding settings', () => {
     expect((await download(admin)).outline.whiteOnTransparent).toBe(true);
   });
 
+  it('packages a photo with an EXIF orientation exactly as the preview showed it', async () => {
+    const photo = file(
+      await sharp(drawing('<rect width="256" height="256" fill="#0000ff"/><rect width="128" height="256" fill="#ff0000"/>'))
+        .withMetadata({ orientation: 6 })
+        .jpeg()
+        .toBuffer(),
+      'photo.jpg',
+      'image/jpeg'
+    );
+    const formData = new FormData();
+    formData.set('icon', photo);
+    const preview = await as(admin, () => previewTeamsBrandingIconImpl(admin, { tenant }, formData));
+    await save(admin, { enabled: 'true', appName: 'Contoso', accentColor: '#123ABC', iconSource: 'upload', icon: photo });
+
+    const { saved } = (await load(admin)).settings!;
+    for (const dataUrl of [preview.iconPreview!, saved!.iconPreview!]) {
+      const pixels = await sharp(Buffer.from(dataUrl.split(',')[1], 'base64')).removeAlpha().raw().toBuffer();
+      const at = (x: number, y: number) => [...pixels.subarray((y * 192 + x) * 3, (y * 192 + x) * 3 + 3)];
+      const [top, bottom] = [at(96, 20), at(96, 170)];
+      expect(top[0] > 200 && top[2] < 50).toBe(true);
+      expect(bottom[2] > 200 && bottom[0] < 50).toBe(true);
+    }
+  });
+
   it('refuses wrong input and stores nothing', async () => {
     const valid = { enabled: 'true', appName: 'Contoso', accentColor: '#123ABC', iconSource: 'default' };
     expect(await save(admin, { ...valid, appName: 'x'.repeat(31) })).toEqual({ success: false, fieldErrors: { appName: 'too_long' } });
@@ -365,7 +390,7 @@ describe('Teams app branding settings', () => {
     await save(admin, { enabled: 'true', appName: 'Contoso IT Desk', accentColor: '#123ABC', iconSource: 'tenant_logo' });
 
     expect((await load(other.admin)).settings).toMatchObject({
-      enabled: false, revision: 0, saved: null, tenantBranding: { appName: 'Fabrikam', iconOrigin: 'default', iconPreview: null },
+      enabled: false, revision: 0, saved: null, tenantBranding: { appName: 'Fabrikam', iconOrigin: 'default', iconPreview: null, outlinePreview: null },
     });
     expect(await download(other.admin)).toMatchObject({ id: other.clientId, nameShort: 'AlgaPSA', version: '1.2.0' });
     await expect(getTeamsBrandNameForTenant(other.tenant)).resolves.toBe('AlgaPSA');

@@ -5154,7 +5154,8 @@
           },
           "preview": {
             "label": "Aperçu",
-            "icon": "Icône de l'application"
+            "icon": "Icône de l'application",
+            "outline": "Petite icône de l'application"
           },
           "reset": "Rétablir l'image de marque du tenant",
           "save": "Enregistrer l'image de marque",

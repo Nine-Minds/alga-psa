@@ -31,6 +31,7 @@ interface IconChoice {
   source: 'keep' | IconOrigin;
   origin: IconOrigin;
   preview: string | null;
+  outline: string | null;
   outlineFallback: boolean;
   file: File | null;
 }
@@ -48,13 +49,14 @@ const ICON_MAX_BYTES = 5 * 1024 * 1024;
 const DEFAULT_ACCENT_COLOR = '#0F766E';
 const ALGA_ICON_URL = '/images/avatar-purple-big.png';
 
-const ALGA_ICON: IconChoice = { source: 'default', origin: 'default', preview: null, outlineFallback: false, file: null };
+const ALGA_ICON: IconChoice = { source: 'default', origin: 'default', preview: null, outline: null, outlineFallback: false, file: null };
 
 function iconFrom(values: BrandingValues, source: IconChoice['source']): IconChoice {
   return {
     source,
     origin: values.iconOrigin,
     preview: values.iconPreview,
+    outline: values.outlinePreview,
     outlineFallback: values.outlineFallback,
     file: null,
   };
@@ -188,6 +190,7 @@ export function TeamsBrandingSection({
             source: 'upload',
             origin: 'upload',
             preview: result.iconPreview,
+            outline: result.outlinePreview ?? null,
             outlineFallback: result.outlineFallback === true,
             file,
           },
@@ -256,6 +259,8 @@ export function TeamsBrandingSection({
       { value: 'default', label: t('integrations.teams.settings.branding.icon.default', { defaultValue: 'AlgaPSA icon' }) },
     ];
     const iconSrc = current.icon.origin === 'default' ? ALGA_ICON_URL : current.icon.preview;
+    // The AlgaPSA package makes its small icon from the same image.
+    const outlineSrc = current.icon.origin === 'default' ? ALGA_ICON_URL : current.icon.outline;
 
     return (
       <>
@@ -397,6 +402,16 @@ export function TeamsBrandingSection({
                 <ImageIcon className="h-5 w-5" />
               </span>
             )}
+            {outlineSrc ? (
+              // White on transparent, so it needs a dark ground in either theme.
+              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded bg-black">
+                <img
+                  src={outlineSrc}
+                  alt={t('integrations.teams.settings.branding.preview.outline', { defaultValue: 'Small app icon' })}
+                  className="h-8 w-8 object-contain"
+                />
+              </span>
+            ) : null}
             <span className="min-w-0 break-words font-medium">{current.appName.trim()}</span>
           </div>
         </SettingsField>

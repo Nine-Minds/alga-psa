@@ -19,6 +19,7 @@ import {
   buildTeamsBrandingIcons,
   hashTeamsBrandingImage,
   sniffTeamsBrandingImage,
+  uprightTeamsBrandingImage,
   type TeamsBrandingIcons,
 } from '../../teams/teamsBrandingIcons';
 import type {
@@ -49,9 +50,16 @@ function failure(error: unknown, fallback: string): { success: false; error: str
   return { success: false, error: fallback };
 }
 
-function iconDataUrl(icons: TeamsBrandingIcons): string {
-  return `data:image/png;base64,${icons.color.toString('base64')}`;
+function previewsOf(icons: TeamsBrandingIcons) {
+  const dataUrl = (png: Buffer) => `data:image/png;base64,${png.toString('base64')}`;
+  return {
+    iconPreview: dataUrl(icons.color),
+    outlinePreview: dataUrl(icons.outline),
+    outlineFallback: icons.outlineFallback,
+  };
 }
+
+const NO_PREVIEWS = { iconPreview: null, outlinePreview: null, outlineFallback: false };
 
 async function readBrandingRow(knex: any, tenant: string): Promise<TeamsBrandingRow | undefined> {
   return tenantDb(knex, tenant)
@@ -80,8 +88,7 @@ async function readTenantBranding(knex: any, tenant: string): Promise<TeamsBrand
 
   return {
     ...buildTeamsBrandingPrefill(row?.settings?.branding, icons !== null),
-    iconPreview: icons ? iconDataUrl(icons) : null,
-    outlineFallback: icons?.outlineFallback ?? false,
+    ...(icons ? previewsOf(icons) : NO_PREVIEWS),
   };
 }
 
@@ -98,8 +105,7 @@ async function loadSettings(knex: any, tenant: string): Promise<TeamsBrandingSet
       appName: saved.appName,
       accentColor: saved.accentColor,
       iconOrigin: saved.iconOrigin,
-      iconPreview: icons ? iconDataUrl(icons) : null,
-      outlineFallback: icons?.outlineFallback ?? false,
+      ...(icons ? previewsOf(icons) : NO_PREVIEWS),
     },
     iconUnavailable: Boolean(saved?.iconFileId) && !icons,
     tenantBranding: await readTenantBranding(knex, tenant),
@@ -124,7 +130,8 @@ async function readUploadedIcon(tenant: string, formData: FormData): Promise<Buf
 }
 
 /** Stores a Teams-only copy, so a later change of the tenant logo does not reach Teams. */
-async function storeIcon(tenant: string, userId: string, bytes: Buffer): Promise<string> {
+async function storeIcon(tenant: string, userId: string, source: Buffer): Promise<string> {
+  const bytes = await uprightTeamsBrandingImage(source);
   const mime = sniffTeamsBrandingImage(bytes)!;
   const extension = mime === 'image/svg+xml' ? 'svg' : mime.slice('image/'.length);
   const file = await StorageService.uploadFile(tenant, bytes, `teams-app-icon.${extension}`, {
@@ -173,7 +180,7 @@ export async function previewTeamsBrandingIconImpl(
     if (denied) return { success: false, error: denied };
 
     const icons = await buildTeamsBrandingIcons(await readUploadedIcon(tenant, formData));
-    return { success: true, iconPreview: iconDataUrl(icons), outlineFallback: icons.outlineFallback };
+    return { success: true, ...previewsOf(icons) };
   } catch (error) {
     if (error instanceof TeamsBrandingIconError) return { success: false, iconError: error.reason };
     return failure(error, 'Failed to read the icon');

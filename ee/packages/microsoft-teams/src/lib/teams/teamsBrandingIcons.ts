@@ -13,6 +13,9 @@ const OUTLINE_ICON_SIZE = 32;
 export const TEAMS_BRANDING_ICON_MAX_BYTES = 5 * 1024 * 1024;
 const MAX_INPUT_PIXELS = 8192 * 8192;
 
+/** The long edge the file storage keeps of a logo. */
+const STORED_IMAGE_SIZE = 1024;
+
 const SVG_BASE_DENSITY = 72;
 const SVG_MAX_DENSITY = 2400;
 
@@ -72,6 +75,23 @@ export function sniffTeamsBrandingImage(bytes: Buffer): TeamsBrandingImageMime |
 
 export function hashTeamsBrandingImage(bytes: Buffer): string {
   return createHash('sha256').update(bytes).digest('hex');
+}
+
+/**
+ * The image as it is meant to be seen. A photo can rely on an EXIF tag to be
+ * turned the right way up, and the file storage drops that tag.
+ */
+export async function uprightTeamsBrandingImage(source: Buffer): Promise<Buffer> {
+  if (sniffTeamsBrandingImage(source) === 'image/svg+xml') return source;
+
+  const sharp = await loadSharp();
+  const { orientation = 1 } = await sharp(source, { limitInputPixels: MAX_INPUT_PIXELS }).metadata();
+  if (orientation === 1) return source;
+  return sharp(source, { limitInputPixels: MAX_INPUT_PIXELS })
+    .rotate()
+    .resize(STORED_IMAGE_SIZE, STORED_IMAGE_SIZE, { fit: 'inside', withoutEnlargement: true })
+    .png()
+    .toBuffer();
 }
 
 /** Whether a 32x32 RGBA image has a shape that still reads once it is all white. */

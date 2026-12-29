@@ -5154,7 +5154,8 @@
           },
           "preview": {
             "label": "Vorschau",
-            "icon": "App-Symbol"
+            "icon": "App-Symbol",
+            "outline": "Kleines App-Symbol"
           },
           "reset": "Auf Mandanten-Branding zurücksetzen",
           "save": "Branding speichern",
