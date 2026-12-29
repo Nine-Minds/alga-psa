@@ -2016,7 +2016,8 @@ async function buildPreviewInvoiceForSelectionInputs(params: {
   const { knex, tenant, selectorInputs } = params;
   const canonicalSelection = assertSameRecurringSelectionWindow(selectorInputs);
   const client_id = canonicalSelection.clientId;
-  const selectedProfileId = await resolveRecurringSelectionBillingProfileId(
+  // Refuses a selection that is not this client's before anything is calculated.
+  const requestedProfileId = await resolveRecurringSelectionBillingProfileId(
     knex,
     tenant,
     selectorInputs,
@@ -2027,6 +2028,26 @@ async function buildPreviewInvoiceForSelectionInputs(params: {
     .map((selectorInput) => selectorInput.executionWindow.identityKey)
     .sort()
     .join('|');
+
+  const billingResult = await calculateBillingWithReconciledAttribution({
+    knex,
+    tenant,
+    selectorInputs,
+    persistReconciliation: false,
+  });
+
+  if (billingResult.error) {
+    throw withRecurringWindowErrorContext(new Error(billingResult.error), canonicalSelection);
+  }
+
+  const selectedProfileId = selectorInputs.every(isNonPeriodSelectorInput)
+    ? await resolveRecurringSelectionBillingProfileId(
+      knex,
+      tenant,
+      selectorInputs,
+      { billingProfileId: params.billingProfileId, charges: billingResult.charges },
+    )
+    : requestedProfileId;
 
   const clientForValidation = await tenantDb(knex, tenant).table('clients')
     .where({ client_id })
@@ -2050,17 +2071,6 @@ async function buildPreviewInvoiceForSelectionInputs(params: {
         params: { clientName: clientForValidation.client_name },
       };
     }
-  }
-
-  const billingResult = await calculateBillingWithReconciledAttribution({
-    knex,
-    tenant,
-    selectorInputs,
-    persistReconciliation: false,
-  });
-
-  if (billingResult.error) {
-    throw withRecurringWindowErrorContext(new Error(billingResult.error), canonicalSelection);
   }
 
   if (billingResult.fixedLineBlockers && billingResult.fixedLineBlockers.length > 0) {
@@ -2408,7 +2418,11 @@ async function resolveRecurringSelectionBillingProfileId(
   knex: Knex | Knex.Transaction,
   tenant: string,
   selectorInputs: IRecurringDueSelectionInput[],
-  options: { billingProfileId?: string | null } = {},
+  options: {
+    billingProfileId?: string | null;
+    /** What the selection bills. Source records (time, usage, prepaid blocks) name their profile only here. */
+    charges?: readonly IBillingCharge[];
+  } = {},
 ): Promise<string | null> {
   const clientId = assertSameRecurringSelectionWindow(selectorInputs).clientId;
   const defaultScope = await resolveInvoiceProfileScope(knex, tenant, clientId, null);
@@ -2523,11 +2537,17 @@ async function resolveRecurringSelectionBillingProfileId(
   // one profile would silently drop every other profile's charges, so a mixed
   // selection is an error, never "pick one" (the Generate UI splits such groups
   // into one selection per landing profile before it ever gets here).
-  const landingProfileIds = new Set(
-    [...resolvedProfileIds].map((billingProfileId) =>
+  const landingProfilesOf = (billingProfileIds: Iterable<string | null | undefined>) => new Set(
+    [...billingProfileIds].map((billingProfileId) =>
       resolveInvoiceProfileForAttribution(billingProfileId, defaultScope),
     ),
   );
+  if (resolvedProfileIds.size === 0 && options.charges) {
+    // Charges of several invoices are refused by assertSelectionChargesFitProfileScope.
+    const chargeProfileIds = landingProfilesOf(options.charges.map((charge) => charge.billing_profile_id));
+    if (chargeProfileIds.size === 1) return [...chargeProfileIds][0];
+  }
+  const landingProfileIds = landingProfilesOf(resolvedProfileIds);
   if (landingProfileIds.size > 1) {
     throw new Error(
       'A recurring invoice selection cannot combine lines that land on different invoice profiles '
@@ -3216,7 +3236,7 @@ async function generateInvoiceForLockedSelectionInputs(params: Parameters<typeof
     knex,
     tenant,
     params.normalizedSelectorInputs,
-    { billingProfileId: params.options?.billingProfileId },
+    { billingProfileId: params.options?.billingProfileId, charges: billingResult.charges },
   );
   if (intendedBillingProfileId) {
     const intendedScope = await resolveInvoiceProfileScope(

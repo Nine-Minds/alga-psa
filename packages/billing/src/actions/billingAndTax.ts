@@ -35,6 +35,7 @@ import {
 import { DEFAULT_RECURRING_SERVICE_PERIOD_DUE_SELECTION_STATES } from '@alga-psa/types';
 import { fetchPrepaidBlockIssuanceDueWorkRows } from '../lib/prepaidBlockDueWork';
 import { findRecurringInvoiceBillingCycles } from '../lib/billing/recurringInvoiceBillingCycle';
+import { assignUnresolvedWorkToWindows, type UnresolvedWork } from '../lib/billing/unresolvedWorkWindows';
 import { recurringInvoiceScopeKey } from '../lib/billing/recurringInvoiceScopeKey';
 import { resolvePrepaidBlockBusinessDate } from '../lib/prepaidBlockDates';
 import { TaxService } from '../services/taxService';
@@ -1152,7 +1153,7 @@ async function fetchUnresolvedNonContractDueWorkRows(
     }
 
     const billingEngine = new BillingEngine();
-    const rows: IRecurringDueWorkRow[] = [];
+    const unresolvedWork: UnresolvedWork<BillingPeriodWithMeta>[] = [];
 
     // Keep these calls serial: each BillingEngine instance pins its own read
     // connection, and the listing must not reconcile source records as it reads.
@@ -1174,57 +1175,59 @@ async function fetchUnresolvedNonContractDueWorkRows(
         });
 
         for (const charge of unresolvedCharges) {
-            const isTimeCharge = charge.type === 'time';
-            const recordId = isTimeCharge
+            const kind = charge.type === 'time' ? 'time' : 'usage';
+            const recordId = kind === 'time'
                 ? (charge as ITimeBasedCharge).entryId
                 : (charge as IUsageBasedCharge).usageId;
-            if (!recordId) {
-                continue;
+            if (recordId) {
+                unresolvedWork.push({ kind, recordId, charge, period });
             }
-
-            const scheduleKey = `schedule:${tenant}:unresolved:${isTimeCharge ? 'time' : 'usage'}:${recordId}`;
-            const periodKey = `period:${period.period_start_date}:${period.period_end_date}:unresolved:${isTimeCharge ? 'time' : 'usage'}:${recordId}`;
-            const selectorInput = buildClientCadenceDueSelectionInput({
-                clientId: period.client_id,
-                scheduleKey,
-                periodKey,
-                windowStart: period.period_start_date,
-                windowEnd: period.period_end_date,
-            });
-            const metadata = clientMetadataById.get(period.client_id);
-
-            const dueWorkRow = buildRecurringDueWorkRow({
-                selectorInput,
-                cadenceSource: 'client_schedule',
-                duePosition: 'advance',
-                billingCycleId: period.billing_cycle_id ?? null,
-                servicePeriodStart: charge.servicePeriodStart ?? period.period_start_date,
-                servicePeriodEnd: charge.servicePeriodEnd ?? period.period_end_date,
-                clientName: period.client_name,
-                asOf,
-                scheduleKey,
-                periodKey,
-                recordId: `unresolved:${isTimeCharge ? 'time' : 'usage'}:${recordId}`,
-                contractName: null,
-                contractLineName: isTimeCharge
-                    ? 'Unresolved time entry'
-                    : 'Unresolved usage record',
-                purchaseOrderScopeKey: null,
-                currencyCode: metadata?.currencyCode ?? null,
-                taxSource: metadata?.taxSource ?? null,
-                exportShapeKey: null,
-                attribution: buildUnresolvedRowAttribution(),
-            });
-
-            rows.push({
-                ...dueWorkRow,
-                amountCents: charge.total,
-                chargeType: isTimeCharge ? 'Hourly' : 'Usage',
-            } as IRecurringDueWorkRow);
         }
     }
 
-    return rows;
+    const assignedWork = await assignUnresolvedWorkToWindows(trx, tenant, unresolvedWork, candidateBillingPeriods);
+    return assignedWork.map(({ kind, recordId, charge, period, invoiceBillingProfileId }) => {
+        const scheduleKey = `schedule:${tenant}:unresolved:${kind}:${recordId}`;
+        const periodKey = `period:${period.period_start_date}:${period.period_end_date}:unresolved:${kind}:${recordId}`;
+        const selectorInput = buildClientCadenceDueSelectionInput({
+            clientId: period.client_id,
+            scheduleKey,
+            periodKey,
+            windowStart: period.period_start_date,
+            windowEnd: period.period_end_date,
+        });
+        const metadata = clientMetadataById.get(period.client_id);
+
+        const dueWorkRow = buildRecurringDueWorkRow({
+            selectorInput,
+            cadenceSource: 'client_schedule',
+            duePosition: 'advance',
+            billingCycleId: period.billing_cycle_id ?? null,
+            servicePeriodStart: charge.servicePeriodStart ?? period.period_start_date,
+            servicePeriodEnd: charge.servicePeriodEnd ?? period.period_end_date,
+            clientName: period.client_name,
+            asOf,
+            scheduleKey,
+            periodKey,
+            recordId: `unresolved:${kind}:${recordId}`,
+            contractName: null,
+            contractLineName: kind === 'time'
+                ? 'Unresolved time entry'
+                : 'Unresolved usage record',
+            purchaseOrderScopeKey: null,
+            currencyCode: metadata?.currencyCode ?? null,
+            taxSource: metadata?.taxSource ?? null,
+            exportShapeKey: null,
+            attribution: buildUnresolvedRowAttribution(),
+        });
+
+        return {
+            ...dueWorkRow,
+            ...(invoiceBillingProfileId ? { invoiceBillingProfileId } : {}),
+            amountCents: charge.total,
+            chargeType: kind === 'time' ? 'Hourly' : 'Usage',
+        } as IRecurringDueWorkRow;
+    });
 }
 
 type FixedAmountWindowGroup = {

@@ -2898,13 +2898,16 @@ export class BillingEngine {
       throw new Error("tenant context not found");
     }
 
+    // Naming records of one kind selects none of the other. No names at all selects everything.
+    const namesTime = (selection?.timeEntryIds?.length ?? 0) > 0;
+    const namesUsage = (selection?.usageRecordIds?.length ?? 0) > 0;
     const selectedTimeEntryIds =
-      selection?.timeEntryIds && selection.timeEntryIds.length > 0
-        ? new Set(selection.timeEntryIds)
+      namesTime || (namesUsage && !projectTarget)
+        ? new Set(selection?.timeEntryIds ?? [])
         : null;
     const selectedUsageRecordIds =
-      selection?.usageRecordIds && selection.usageRecordIds.length > 0
-        ? new Set(selection.usageRecordIds)
+      namesTime || namesUsage
+        ? new Set(selection?.usageRecordIds ?? [])
         : null;
     const excludedTimeEntryIds = new Set(selection?.excludeTimeEntryIds ?? []);
     const requireCatalogPricingDecision = Boolean(

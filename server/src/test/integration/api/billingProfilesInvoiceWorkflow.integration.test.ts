@@ -17,7 +17,9 @@ import {
 } from '../../../../test-utils/billingTestHelpers';
 import {
   assignContractLineToProfile,
+  createApprovedTimeEntry,
   createBillingProfile,
+  createTicket,
   ensureDefaultBillingProfile,
   seedBillingCycle,
 } from '../../../../test-utils/billingProfileTestHelpers';
@@ -99,6 +101,7 @@ import { ContractLineService } from '@/lib/api/services/ContractLineService';
 import { InvoiceService } from '@/lib/api/services/InvoiceService';
 import { GET as getBillingTrace } from '@/app/api/v1/contracts/[contractId]/billing-trace/route';
 import { updateBillingProfile, type UpdateBillingProfileInput } from '@alga-psa/shared/billingClients/billingProfileMutations';
+import { createClientContractLineCycles } from '@alga-psa/shared/billingClients/createBillingCycles';
 
 const { beforeAll: setupContext, beforeEach: resetContext, afterEach: rollbackContext, afterAll: cleanupContext } =
   TestContext.createHelpers();
@@ -432,6 +435,121 @@ describe('several invoices from one contract over REST', () => {
       await updateProfile(defaultProfile, { settings: { billing_cycle: null } });
       expect(await unbilledPeriods(defaultLine, 100)).toEqual(siblingPeriods);
     }, 180_000);
+
+    describe('work outside a contract', () => {
+      let serviceId: string;
+
+      beforeEach(async () => {
+        await prepareClient(context.clientId);
+        serviceId = await createTestService(context, {
+          service_name: 'Ad hoc work', billing_method: 'hourly', default_rate: 6000, unit_of_measure: 'hour', tax_region: 'US-NY',
+        });
+        await assignServiceTaxRate(context, '*', 'US-NY', { onlyUnset: true });
+      });
+
+      const createWindows = () => createClientContractLineCycles(
+        context.db, { client_id: context.clientId, tenant: context.tenantId, billing_cycle: 'monthly' } as any, { effectiveDate: '2026-04-01' },
+      );
+
+      async function logTime(billingProfileId: string | null, workDate: string) {
+        const ticketId = await createTicket(context, {
+          clientId: context.clientId, title: 'Work', ticketNumber: `T-${uuidv4().slice(0, 8)}`, billingProfileId,
+        });
+        return createApprovedTimeEntry(context, { userId, ticketId, serviceId, contractLineId: null, workDate, minutes: 60 });
+      }
+
+      async function recordUsage(usageDate: string) {
+        const usageId = uuidv4();
+        await context.db('usage_tracking').insert({
+          tenant: context.tenantId, usage_id: usageId, client_id: context.clientId, service_id: serviceId,
+          usage_date: usageDate, quantity: 1, contract_line_id: null, invoiced: false,
+        });
+        return usageId;
+      }
+
+      async function listed(range: { from: string; to: string } = QUARTER) {
+        const { body } = await listPeriods(context.clientId, range);
+        return (body.data as any[]).flatMap((period) => period.selector_inputs.map((input: any) => ({
+          recordId: input.executionWindow.scheduleKey.split(':').pop() as string,
+          window: `${period.invoice_window_start}/${period.invoice_window_end}`,
+          profile: period.billing_profile?.billing_profile_id ?? null,
+        })));
+      }
+      const sorted = <T extends { recordId: string }>(rows: T[]) =>
+        [...rows].sort((a, b) => a.recordId.localeCompare(b.recordId));
+
+      it('is listed once, in the window of the profile that invoices it, and billed once', async () => {
+        const defaultProfile = await ensureDefaultBillingProfile(context, context.clientId);
+        const quarterly = await createSeparateProfile('Head office');
+        await updateProfile(quarterly, { settings: { billing_cycle: 'quarterly' } });
+        await createWindows();
+        const siteTime = await logTime(quarterly, '2026-04-10');
+        const defaultTime = await logTime(null, '2026-04-11');
+        const usage = await recordUsage('2026-04-12');
+
+        const APRIL = '2026-04-01/2026-05-01';
+        expect(sorted(await listed({ from: '2026-04-01', to: '2026-07-01' }))).toEqual(sorted([
+          { recordId: siteTime, window: '2026-04-01/2026-07-01', profile: quarterly },
+          { recordId: defaultTime, window: APRIL, profile: defaultProfile },
+          { recordId: usage, window: APRIL, profile: defaultProfile },
+        ]));
+        // While the quarter is outside the searched range its work is not shown under another window.
+        expect(sorted(await listed({ from: '2026-04-01', to: '2026-05-31' })).map((row) => row.recordId))
+          .toEqual([defaultTime, usage].sort());
+
+        const periods = (await listPeriods(context.clientId, { from: '2026-04-01', to: '2026-07-01' })).body.data;
+        expect(periods).toHaveLength(2);
+        const totals: number[] = [];
+        for (const period of periods) totals.push(await generate(period));
+        expect(totals.sort()).toEqual([12000, 6000]);
+        expect(await listed({ from: '2026-04-01', to: '2026-07-01' })).toEqual([]);
+        const billed = await context.db('invoice_time_entries').where({ tenant: context.tenantId }).select('entry_id');
+        expect(billed.map((row: any) => row.entry_id).sort()).toEqual([siteTime, defaultTime].sort());
+        expect(await context.db('invoice_usage_records').where({ tenant: context.tenantId, usage_id: usage })).toHaveLength(1);
+      }, 180_000);
+
+      it('bills a selected usage record without the time that is billed elsewhere', async () => {
+        const quarterly = await createSeparateProfile('Head office');
+        await updateProfile(quarterly, { settings: { billing_cycle: 'quarterly' } });
+        await createWindows();
+        const siteTime = await logTime(quarterly, '2026-04-10');
+        const usage = await recordUsage('2026-04-12');
+
+        const { body } = await listPeriods(context.clientId, { from: '2026-04-01', to: '2026-05-31' });
+        expect(body.data).toHaveLength(1);
+        expect(await generate(body.data[0])).toBe(6000);
+        expect(await context.db('usage_tracking').where({ usage_id: usage }).first('invoiced')).toMatchObject({ invoiced: true });
+        expect(await context.db('time_entries').where({ entry_id: siteTime }).first('invoiced')).toMatchObject({ invoiced: false });
+      }, 180_000);
+
+      it('moves from a retired window to the new one, and stays listed where no new window covers it', async () => {
+        const defaultProfile = await ensureDefaultBillingProfile(context, context.clientId);
+        await createWindows();
+        const before = await logTime(null, '2026-03-10');
+        const april = await logTime(null, '2026-04-10');
+        const usage = await recordUsage('2026-04-12');
+        const range = { from: '2026-03-01', to: '2026-07-01' };
+        // No profile has a cycle of its own yet: the listing names no profile for this work.
+        expect(sorted(await listed(range))).toEqual(sorted([
+          { recordId: before, window: '2026-03-01/2026-04-01', profile: null },
+          { recordId: april, window: '2026-04-01/2026-05-01', profile: null },
+          { recordId: usage, window: '2026-04-01/2026-05-01', profile: null },
+        ]));
+
+        await updateProfile(defaultProfile, { settings: { billing_cycle: 'quarterly' } });
+        await createWindows();
+        const windows = await context.db('client_billing_cycles')
+          .where({ tenant: context.tenantId, client_id: context.clientId, is_active: false })
+          .where('period_start_date', '2026-04-01');
+        expect(windows).toHaveLength(1);
+        const QUARTER_WINDOW = '2026-04-01/2026-07-01';
+        expect(sorted(await listed(range))).toEqual(sorted([
+          { recordId: before, window: '2026-03-01/2026-04-01', profile: defaultProfile },
+          { recordId: april, window: QUARTER_WINDOW, profile: defaultProfile },
+          { recordId: usage, window: QUARTER_WINDOW, profile: defaultProfile },
+        ]));
+      }, 180_000);
+    });
 
     it('refuses a cycle that does not exist', async () => {
       const site = await createSeparateProfile('Site');
