@@ -30,6 +30,7 @@ import { reconcileStripeWebhookEvents } from './stripeWebhookEvents';
 import { startInvoiceAutopay, signalInvoiceAutopay, signalProfileAutopayChanged } from '../temporal/invoiceAutopay';
 import { getSystemEmailService } from '@alga-psa/email';
 import { resolveInvoiceBillingRecipient } from '@alga-psa/billing/services/invoiceBillingRecipientService';
+import type { InvoiceAutopayContext } from '@alga-psa/billing/services/autopayBridge';
 import { ownerPermitsDirectAutopay, resolveInvoiceCollectionOwner } from '@alga-psa/billing/services/invoiceCollectionOwner';
 import { computeVerifiedAlgaPayBalance, getAlgaPayDelegationPromptSuppression, hasAlgaPayPendingPayment, isAlgaPayFlagEnabled } from '@alga-psa/billing/services/algapay/hostedLinkResolver';
 import { buildDurablePaymentUrl, buildPortalInvoiceUrl } from '@alga-psa/billing/lib/payments/invoicePaymentUrls';
@@ -198,7 +199,7 @@ export class AutopayService {
     };
   }
 
-  async getInvoiceAutopayContexts(invoiceIds: string[]): Promise<Record<string, { scheduledFor: string; brand: string | null; last4: string; status: string }>> {
+  async getInvoiceAutopayContexts(invoiceIds: string[]): Promise<Record<string, InvoiceAutopayContext>> {
     if (invoiceIds.length === 0) return {};
     const rows = await this.table('invoice_autopay_attempts as aa')
       .join('payment_methods as pm', function () {
@@ -214,16 +215,17 @@ export class AutopayService {
           this.where('aa.status', 'scheduled').whereRaw('aa.scheduled_for >= now()');
         });
       })
-      .select('aa.invoice_id', 'aa.scheduled_for', 'aa.status', 'pm.brand', 'pm.last4').orderBy('aa.scheduled_for', 'asc')
+      .select('aa.invoice_id', 'aa.scheduled_for', 'aa.status', 'pm.type', 'pm.brand', 'pm.bank_name', 'pm.last4').orderBy('aa.scheduled_for', 'asc')
       .catch(ignoreMissingContextRelation);
     const pendingBanks = await this.table('invoice_autopay_attempts as aa')
       .join('payment_methods as pm', function () {
         this.on('pm.payment_method_id', '=', 'aa.payment_method_id').andOn('pm.tenant', '=', 'aa.tenant');
       }).whereIn('aa.invoice_id', invoiceIds).where({ 'aa.status': 'processing', 'aa.is_ach': true })
-      .select('aa.invoice_id', 'aa.scheduled_for', 'pm.bank_name as brand', 'pm.last4').orderBy('aa.scheduled_for', 'asc')
+      .select('aa.invoice_id', 'aa.scheduled_for', 'pm.type', 'pm.bank_name', 'pm.last4').orderBy('aa.scheduled_for', 'asc')
       .catch(ignoreMissingContextRelation);
-    const result: Record<string, { scheduledFor: string; brand: string | null; last4: string; status: string }> = {};
-    for (const row of [...pendingBanks.map((bank: any) => ({ ...bank, status: 'bank_processing' })), ...rows]) result[row.invoice_id] ??= { scheduledFor: row.status === 'processing' ? new Date().toISOString() : row.scheduled_for, brand: row.brand, last4: row.last4, status: row.status };
+    const result: Record<string, InvoiceAutopayContext> = {};
+    for (const row of [...pendingBanks.map((bank: any) => ({ ...bank, status: 'bank_processing' })), ...rows]) result[row.invoice_id] ??= { scheduledFor: row.status === 'processing' ? new Date().toISOString() : row.scheduled_for,
+      type: row.type, brand: row.type === 'bank_account' ? row.bank_name : row.brand, last4: row.last4, status: row.status };
     return result;
   }
 

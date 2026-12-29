@@ -31,7 +31,7 @@ function loadAutopayForDisplay() {
   });
 }
 
-export type InvoiceAutopayContext = { scheduledFor: string; brand: string | null; last4: string; status: string };
+export type InvoiceAutopayContext = { scheduledFor: string; type?: string; brand: string | null; last4: string; status: string };
 
 export async function startSavedPaymentMethodSetup(tenantId: string, clientId: string, billingProfileId: string, returnTo?: string, publicConfirmation = false, bankAccount = false): Promise<{ url: string } | null> {
   const ee = await loadEnterpriseAutopay();

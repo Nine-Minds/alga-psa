@@ -4,7 +4,7 @@
   },
   "invoice": {
     "bankPaymentPending": "Płatność bankowa jest przetwarzana",
-    "autopayWillCharge": "Zostanie obciążona {{date}} karta {{brand}} •••• {{last4}}",
+    "autopayWillCharge": "Obciążenie {{date}}: {{brand}} •••• {{last4}}",
     "algapayApproved": "Zatwierdzono płatność automatyczną dla tej faktury.",
     "algapayApproveFailed": "Nie udało się zatwierdzić płatności automatycznej. Spróbuj ponownie.",
     "algapayCapApprovalNeeded": "Przekracza limit płatności automatycznej ({{cap}}) — wymagane zatwierdzenie płatnika",

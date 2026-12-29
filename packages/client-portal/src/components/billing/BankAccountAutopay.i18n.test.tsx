@@ -121,6 +121,23 @@ describe('bank-account auto-pay text in German', () => {
     expectNoMissingKeys();
   });
 
+  it.each([['First Platypus Bank', 'First Platypus Bank'], [null, 'US-Bankkonto']])(
+    'names the bank account of a scheduled debit (bank name %s)', async (brand, label) => {
+      actions.getClientInvoices.mockResolvedValue([{
+        invoice_id: 'inv-1', invoice_number: 'INV-001', finalized_at: '2026-09-01', invoice_date: '2026-09-01', total: 1000, currencyCode: 'USD',
+        credit_applied: 0, invoice_type: 'standard',
+      }]);
+      actions.getInvoiceAutopayContexts.mockResolvedValue({
+        'inv-1': { scheduledFor: '2026-09-30', type: 'bank_account', brand, last4: '4321', status: 'scheduled' },
+      });
+
+      render(<InvoicesTab formatCurrency={(amount) => `$${amount}`} formatDate={(date) => String(date)} />);
+
+      expect(await screen.findByText(`Wird am 2026-09-30 von ${label} •••• 4321 abgebucht`)).toBeInTheDocument();
+      expectNoMissingKeys();
+    },
+  );
+
   it('marks an invoice whose bank debit is processing', async () => {
     actions.getClientInvoices.mockResolvedValue([{
       invoice_id: 'inv-1', invoice_number: 'INV-001', finalized_at: '2026-09-01', invoice_date: '2026-09-01', total: 1000, currencyCode: 'USD',
