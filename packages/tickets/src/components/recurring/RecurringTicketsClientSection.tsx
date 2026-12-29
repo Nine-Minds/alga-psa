@@ -111,12 +111,14 @@ export function RecurringTicketsClientSection({ clientId }: RecurringTicketsClie
       {
         title: t('recurring.list.columns.schedule', 'Schedule'),
         dataIndex: 'recurrence',
+        keep: 2,
         sortable: false,
         render: (_value, row) => describeRule(row.recurrence, describeT),
       },
       {
         title: t('recurring.clients.columns.overrides', 'Overrides'),
         dataIndex: 'overrides',
+        keep: 5,
         sortable: false,
         render: (_value, row) => {
           const groups = overriddenGroups(row.overrides);
@@ -128,11 +130,13 @@ export function RecurringTicketsClientSection({ clientId }: RecurringTicketsClie
       {
         title: t('recurring.list.columns.nextDue', 'Next due'),
         dataIndex: 'next_due_at',
+        keep: 1,
         render: (value, row) => (row.is_client_active ? formatInstant(value, i18n.language, row.time_zone) || '—' : '—'),
       },
       {
         title: t('recurring.list.columns.status', 'Status'),
         dataIndex: 'status',
+        keep: 3,
         render: (_value, row) => (
           row.is_client_active
             ? <Badge variant={STATUS_BADGE[row.status]}>{t(`recurring.status.${row.status}`, row.status)}</Badge>
@@ -142,6 +146,7 @@ export function RecurringTicketsClientSection({ clientId }: RecurringTicketsClie
       {
         title: t('recurring.clients.columns.active', 'Active'),
         dataIndex: 'is_client_active',
+        keep: 4,
         sortable: false,
         render: (_value, row) => (
           <Switch
@@ -155,6 +160,7 @@ export function RecurringTicketsClientSection({ clientId }: RecurringTicketsClie
       {
         title: '',
         dataIndex: 'definition_client_id',
+        keep: 'always',
         sortable: false,
         width: '56px',
         render: (_value, row) => (

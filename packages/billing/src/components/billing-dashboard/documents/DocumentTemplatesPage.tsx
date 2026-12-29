@@ -251,6 +251,7 @@ const DocumentTemplatesPage: React.FC<DocumentTemplatesPageProps> = ({ documentT
     {
       title: t('documentTemplates.columns.source', { defaultValue: 'Source' }),
       dataIndex: 'source',
+      keep: 3,
       render: (value: string | null | undefined, record: DocumentTemplateListItem) =>
         record.source === 'standard'
           ? t('templates.types.standard', { defaultValue: 'Standard' })
@@ -260,6 +261,7 @@ const DocumentTemplatesPage: React.FC<DocumentTemplatesPageProps> = ({ documentT
       ? [{
           title: t('documentTemplates.columns.labelClass', { defaultValue: 'Class' }),
           dataIndex: 'labelClass',
+          keep: 1,
           render: (_: string | null | undefined, record: DocumentTemplateListItem) =>
             record.labelClass
               ? t(`documentTemplates.labelClasses.${record.labelClass}`, {
@@ -271,6 +273,7 @@ const DocumentTemplatesPage: React.FC<DocumentTemplatesPageProps> = ({ documentT
     {
       title: t('templates.columns.default', { defaultValue: 'Default' }),
       dataIndex: 'is_default',
+      keep: 2,
       headerClassName: 'text-center align-middle',
       cellClassName: 'text-center align-middle max-w-none',
       render: (_: boolean | null | undefined, record: DocumentTemplateListItem) =>
@@ -283,6 +286,7 @@ const DocumentTemplatesPage: React.FC<DocumentTemplatesPageProps> = ({ documentT
     {
       title: t('templates.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'template_id',
+      keep: 'always',
       width: '10%',
       render: (_: string | null | undefined, record: DocumentTemplateListItem) => (
         <DropdownMenu>

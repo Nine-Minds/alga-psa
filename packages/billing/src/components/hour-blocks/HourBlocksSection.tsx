@@ -123,6 +123,7 @@ export default function HourBlocksSection({ clientId, currencyCode = 'USD' }: Ho
     {
       title: t('columns.remaining', { defaultValue: 'Remaining' }),
       dataIndex: 'remaining_minutes',
+      keep: 1,
       headerClassName: 'text-right',
       cellClassName: 'text-right tabular-nums',
       render: (value: number, record) => {
@@ -147,6 +148,7 @@ export default function HourBlocksSection({ clientId, currencyCode = 'USD' }: Ho
     {
       title: t('columns.value', { defaultValue: 'Value' }),
       dataIndex: 'remaining_value',
+      keep: 3,
       headerClassName: 'text-right',
       cellClassName: 'text-right tabular-nums',
       render: (value: number, record) => (
@@ -158,6 +160,7 @@ export default function HourBlocksSection({ clientId, currencyCode = 'USD' }: Ho
     {
       title: t('columns.status', { defaultValue: 'Status' }),
       dataIndex: 'status',
+      keep: 2,
       render: (_value: string, record) => (
         <div className="flex flex-wrap items-center gap-1.5">
           {getStatusBadge(t, record)}
@@ -175,6 +178,7 @@ export default function HourBlocksSection({ clientId, currencyCode = 'USD' }: Ho
     {
       title: t('columns.expiration', { defaultValue: 'Expiration' }),
       dataIndex: 'expiration_date',
+      keep: 4,
       render: (value: string | null | undefined, record) => (
         <div className="min-w-0">
           {value ? (
@@ -193,6 +197,7 @@ export default function HourBlocksSection({ clientId, currencyCode = 'USD' }: Ho
     {
       title: t('columns.source', { defaultValue: 'Source' }),
       dataIndex: 'source_invoice_id',
+      keep: 5,
       render: (value: string | null | undefined, record) => {
         if (isContractBlock(record)) {
           return (
@@ -235,6 +240,7 @@ export default function HourBlocksSection({ clientId, currencyCode = 'USD' }: Ho
     {
       title: t('columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'block_id',
+      keep: 'always',
       width: '5%',
       render: (value: string, record) => {
         const actionable = record.status === 'active' || record.status === 'pending';

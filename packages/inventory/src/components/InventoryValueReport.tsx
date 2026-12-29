@@ -136,18 +136,21 @@ export function InventoryValueReport({ hostedRange }: HostedReportProps = {}) {
       {
         title: csvLabels.location,
         dataIndex: 'location_name',
+        keep: 3,
         id: 'location',
         render: (_value: any, record: InventoryValueDetailRow) => locationLabel(record),
       },
       {
         title: csvLabels.quantity,
         dataIndex: 'quantity',
+        keep: 2,
         id: 'quantity',
         render: (value: any) => <span className="tabular-nums">{Number(value ?? 0)}</span>,
       },
       {
         title: csvLabels.unitCost,
         dataIndex: 'unit_cost',
+        keep: 4,
         id: 'unitCost',
         render: (_value: any, record: InventoryValueDetailRow) => (
           <span className="tabular-nums">
@@ -158,6 +161,7 @@ export function InventoryValueReport({ hostedRange }: HostedReportProps = {}) {
       {
         title: csvLabels.value,
         dataIndex: 'value_cents',
+        keep: 1,
         id: 'value',
         render: (_value: any, record: InventoryValueDetailRow) => (
           <span className="tabular-nums">{money(record.value_cents, record.currency_code)}</span>

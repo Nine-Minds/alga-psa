@@ -290,6 +290,7 @@ export default function UniFiIntegrationSettings({ onConnectionChange }: { onCon
     {
       title: t('integrations.rmm.unifi.mappings.reachedBy', { defaultValue: 'Reached by' }),
       dataIndex: 'metadata',
+      keep: 3,
       minWidth: '120px',
       sortable: false,
       render: (_v, mapping) => {
@@ -301,6 +302,7 @@ export default function UniFiIntegrationSettings({ onConnectionChange }: { onCon
     {
       title: t('integrations.rmm.unifi.mappings.mappedClient', { defaultValue: 'Mapped client' }),
       dataIndex: 'client_id',
+      keep: 1,
       minWidth: '220px',
       sortable: false,
       render: (_v, mapping) => (
@@ -320,6 +322,7 @@ export default function UniFiIntegrationSettings({ onConnectionChange }: { onCon
     {
       title: t('integrations.rmm.unifi.mappings.defaultContact', { defaultValue: 'Default contact' }),
       dataIndex: 'default_contact_id',
+      keep: 4,
       minWidth: '220px',
       sortable: false,
       render: (_v, mapping) => (
@@ -338,6 +341,7 @@ export default function UniFiIntegrationSettings({ onConnectionChange }: { onCon
     {
       title: t('integrations.rmm.unifi.mappings.autoSync', { defaultValue: 'Auto sync' }),
       dataIndex: 'auto_sync_assets',
+      keep: 2,
       minWidth: '80px',
       sortable: false,
       render: (_v, mapping) => (

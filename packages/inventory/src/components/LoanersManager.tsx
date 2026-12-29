@@ -402,21 +402,25 @@ export function LoanersManager({
     {
       title: t('loaners.columns.product', 'Product'),
       dataIndex: 'service_name',
+      keep: 3,
       render: (v: any) => (v ? <span>{v}</span> : emptyCell),
     },
     {
       title: t('loaners.columns.client', 'Client'),
       dataIndex: 'client_name',
+      keep: 1,
       render: (_: any, rec: LoanerOutRow) => <ClientNameCell clientId={rec.client_id} clientName={rec.client_name} />,
     },
     {
       title: t('loaners.columns.contact', 'Contact'),
       dataIndex: 'contact_name',
+      keep: 5,
       render: (_: any, rec: LoanerOutRow) => (rec.contact_name ? <span>{rec.contact_name}</span> : emptyCell),
     },
     {
       title: t('loaners.columns.loaned', 'Loaned'),
       dataIndex: 'loaned_at',
+      keep: 4,
       render: (_: any, rec: LoanerOutRow) => {
         const date = fmtDate(rec.loaned_at);
         if (!date) return emptyCell;
@@ -435,6 +439,7 @@ export function LoanersManager({
     {
       title: t('loaners.columns.due', 'Due'),
       dataIndex: 'loan_due_at',
+      keep: 2,
       render: (_: any, rec: LoanerOutRow) => {
         const status = dueStatus(rec.loan_due_at);
         if (status.state === 'nodate' || status.state === 'invalid') {
@@ -467,6 +472,7 @@ export function LoanersManager({
     {
       title: t('common.actions', 'Actions'),
       dataIndex: 'unit_id',
+      keep: 'always',
       width: '260px',
       headerClassName: 'text-right',
       sortable: false,

@@ -1758,8 +1758,8 @@ const Documents = ({
       <ReflectionContainer id={id} label={tDoc('title', 'Documents')}>
         <div className="flex flex-col h-[calc(100vh-200px)]">
           {/* Header with Actions */}
-          <div className="border-b border-gray-200 dark:border-[rgb(var(--color-border-200))] p-4 flex items-center justify-between">
-            <div className="flex items-center gap-2">
+          <div className="border-b border-gray-200 dark:border-[rgb(var(--color-border-200))] p-4 flex items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2">
 
               {/* New Document Button */}
               {allowBlockDocuments && (

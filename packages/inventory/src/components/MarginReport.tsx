@@ -70,11 +70,11 @@ function MarginReportBody({
         </div>
       ),
     },
-    { title: t('margin.columns.qtySold', 'Qty sold'), dataIndex: 'qty_sold', render: (v: any) => <span className="tabular-nums">{Number(v ?? 0)}</span> },
-    { title: t('margin.columns.revenue', 'Revenue'), dataIndex: 'revenue_cents', render: (v: any) => <span className="tabular-nums">{money(v)}</span> },
-    { title: t('margin.columns.cogs', 'COGS'), dataIndex: 'cogs_cents', render: (v: any) => <span className="tabular-nums">{money(v)}</span> },
-    { title: t('margin.columns.margin', 'Margin'), dataIndex: 'margin_cents', render: (v: any) => <span className="tabular-nums">{money(v)}</span> },
-    { title: t('margin.columns.marginPct', 'Margin %'), dataIndex: 'margin_pct', render: (v: any) => <span className="tabular-nums">{pct(t, v)}</span> },
+    { title: t('margin.columns.qtySold', 'Qty sold'), dataIndex: 'qty_sold', keep: 5, render: (v: any) => <span className="tabular-nums">{Number(v ?? 0)}</span> },
+    { title: t('margin.columns.revenue', 'Revenue'), dataIndex: 'revenue_cents', keep: 2, render: (v: any) => <span className="tabular-nums">{money(v)}</span> },
+    { title: t('margin.columns.cogs', 'COGS'), dataIndex: 'cogs_cents', keep: 4, render: (v: any) => <span className="tabular-nums">{money(v)}</span> },
+    { title: t('margin.columns.margin', 'Margin'), dataIndex: 'margin_cents', keep: 1, render: (v: any) => <span className="tabular-nums">{money(v)}</span> },
+    { title: t('margin.columns.marginPct', 'Margin %'), dataIndex: 'margin_pct', keep: 3, render: (v: any) => <span className="tabular-nums">{pct(t, v)}</span> },
   ];
 
   const printColumns: PrintableTableColumn<MarginReportRow>[] = [

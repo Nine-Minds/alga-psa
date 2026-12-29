@@ -310,29 +310,34 @@ export default function CostRatesSettings(): React.JSX.Element {
     {
       title: t('costRates.fields.rate.label', { defaultValue: 'Hourly cost' }),
       dataIndex: 'cost_rate',
+      keep: 1,
       minWidth: '104px',
       render: (value: number) => formatRate(value),
     },
     {
       title: t('costRates.table.status', { defaultValue: 'Status' }),
       dataIndex: 'status',
+      keep: 2,
       minWidth: '112px',
       render: (value: RateStatus) => statusBadge(value),
     },
     {
       title: t('costRates.fields.effectiveFrom.label', { defaultValue: 'Effective from' }),
       dataIndex: 'effective_from',
+      keep: 3,
       minWidth: '108px',
     },
     {
       title: t('costRates.fields.effectiveTo.label', { defaultValue: 'Effective to' }),
       dataIndex: 'effective_to',
+      keep: 4,
       minWidth: '104px',
       render: (value: string | null) => value ?? '—',
     },
     {
       title: t('costRates.table.actions', { defaultValue: 'Actions' }),
       dataIndex: 'rate_id',
+      keep: 'always',
       minWidth: '112px',
       sortable: false,
       render: (_value: string, row: CostRateRow) => (
@@ -429,7 +434,7 @@ export default function CostRatesSettings(): React.JSX.Element {
                 id="cost-rates-users-table"
                 data={userRows}
                 columns={[
-                  { title: t('costRates.table.user', { defaultValue: 'User' }), dataIndex: 'scope_label', minWidth: '120px' },
+                  { title: t('costRates.table.user', { defaultValue: 'User' }), dataIndex: 'scope_label', keep: 'always', minWidth: '120px' },
                   ...baseColumns,
                 ]}
                 pagination

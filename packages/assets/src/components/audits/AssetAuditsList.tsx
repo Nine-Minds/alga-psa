@@ -54,11 +54,13 @@ const AUDIT_STATUSES: AssetAuditStatus[] = ['in_progress', 'completed', 'cancell
 function countColumn(
   key: 'expected_count' | 'present_count' | 'missing_count' | 'unexpected_count',
   title: string,
+  keep: number,
   tone?: 'danger' | 'warning',
 ): ColumnDefinition<AssetAuditRecord> {
   return {
     title,
     dataIndex: key,
+    keep,
     width: '92px',
     minWidth: '64px',
     render: (value: unknown) => {
@@ -183,6 +185,7 @@ export function AssetAuditsList({ clientId, embedded = false, id = 'asset-audits
             {
               title: t('assetAudits.columns.client', { defaultValue: 'Client' }),
               dataIndex: 'client_name',
+              keep: 1,
               minWidth: '140px',
               // The client opens in the quick-view drawer over this table, the
               // way every other client link in the app does: a list being
@@ -210,6 +213,7 @@ export function AssetAuditsList({ clientId, embedded = false, id = 'asset-audits
       {
         title: t('assetAudits.columns.location', { defaultValue: 'Location' }),
         dataIndex: 'location_name',
+        keep: 5,
         minWidth: '120px',
         render: (_value: unknown, row: AssetAuditRecord) =>
           row.location_id
@@ -219,6 +223,7 @@ export function AssetAuditsList({ clientId, embedded = false, id = 'asset-audits
       {
         title: t('assetAudits.columns.status', { defaultValue: 'Status' }),
         dataIndex: 'status',
+        keep: 2,
         width: '120px',
         minWidth: '100px',
         render: (value: unknown) => (
@@ -230,27 +235,31 @@ export function AssetAuditsList({ clientId, embedded = false, id = 'asset-audits
       {
         title: t('assetAudits.columns.startedBy', { defaultValue: 'Started by' }),
         dataIndex: 'started_by_name',
+        keep: 10,
         minWidth: '120px',
         render: (value: unknown) => (value as string) || '—',
       },
       {
         title: t('assetAudits.columns.started', { defaultValue: 'Started' }),
         dataIndex: 'started_at',
+        keep: 6,
         minWidth: '100px',
         render: (value: unknown) => formatAuditDate(value as string, i18n?.language),
       },
       {
         title: t('assetAudits.columns.completed', { defaultValue: 'Completed' }),
         dataIndex: 'completed_at',
+        keep: 7,
         minWidth: '100px',
         render: (value: unknown) => formatAuditDate(value as string | null, i18n?.language),
       },
-      countColumn('expected_count', t('assetAudits.columns.expected', { defaultValue: 'Expected' })),
-      countColumn('present_count', t('assetAudits.columns.present', { defaultValue: 'Present' })),
-      countColumn('missing_count', t('assetAudits.columns.missing', { defaultValue: 'Missing' }), 'danger'),
+      countColumn('expected_count', t('assetAudits.columns.expected', { defaultValue: 'Expected' }), 9),
+      countColumn('present_count', t('assetAudits.columns.present', { defaultValue: 'Present' }), 8),
+      countColumn('missing_count', t('assetAudits.columns.missing', { defaultValue: 'Missing' }), 3, 'danger'),
       countColumn(
         'unexpected_count',
         t('assetAudits.columns.unexpected', { defaultValue: 'Unexpected' }),
+        4,
         'warning',
       ),
       // Which runs the client can see in their portal. Blank rather than "No",
@@ -260,6 +269,7 @@ export function AssetAuditsList({ clientId, embedded = false, id = 'asset-audits
       {
         title: t('assetAudits.columns.portalShared', { defaultValue: 'Shared' }),
         dataIndex: 'portal_shared_at',
+        keep: 11,
         width: '92px',
         minWidth: '64px',
         render: (value: unknown) =>

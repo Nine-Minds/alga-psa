@@ -234,13 +234,14 @@ export default function QualifiedTicketList({ scope, presentation, idPrefix = 'c
           </Link>
         ),
       },
-      { title: t('coManaged.queue.columns.title', 'Title'), dataIndex: 'title', render: (_value, record) => record.fields.title ?? unknown },
-      { title: t('coManaged.queue.columns.workspace', 'Workspace'), dataIndex: 'workspace', sortable: false, render: (_value, record) => record.workspaceName },
-      { title: t('coManaged.queue.columns.state', 'Status'), dataIndex: 'status_name', sortable: false, render: (_value, record) => record.fields.status_name ?? unknown },
-      { title: t('coManaged.queue.columns.priority', 'Priority'), dataIndex: 'priority_name', sortable: false, render: (_value, record) => record.fields.priority_name ?? unknown },
+      { title: t('coManaged.queue.columns.title', 'Title'), dataIndex: 'title', keep: 1, render: (_value, record) => record.fields.title ?? unknown },
+      { title: t('coManaged.queue.columns.workspace', 'Workspace'), dataIndex: 'workspace', keep: 5, sortable: false, render: (_value, record) => record.workspaceName },
+      { title: t('coManaged.queue.columns.state', 'Status'), dataIndex: 'status_name', keep: 2, sortable: false, render: (_value, record) => record.fields.status_name ?? unknown },
+      { title: t('coManaged.queue.columns.priority', 'Priority'), dataIndex: 'priority_name', keep: 3, sortable: false, render: (_value, record) => record.fields.priority_name ?? unknown },
       {
         title: t('coManaged.queue.columns.responsibility', 'Responsible organization'),
         dataIndex: 'responsibility',
+        keep: 4,
         sortable: false,
         render: (_value, record) => (
           <div className="flex flex-col gap-0.5">
@@ -254,6 +255,7 @@ export default function QualifiedTicketList({ scope, presentation, idPrefix = 'c
       {
         title: t('coManaged.queue.columns.updated', 'Updated'),
         dataIndex: 'updated_at',
+        keep: 6,
         render: (_value, record) => record.fields.updated_at ? formatDate(new Date(record.fields.updated_at)) : unknown,
       },
     ];

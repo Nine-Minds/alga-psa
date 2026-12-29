@@ -106,21 +106,25 @@ export function CampaignsList({ items }: { items: IMarketingCampaign[] }): React
     {
       title: t('marketing.campaigns.columns.status', 'Status'),
       dataIndex: 'status',
+      keep: 1,
       render: (value: IMarketingCampaign['status']) => <CampaignStatusBadge status={value} />,
     },
     {
       title: t('marketing.campaigns.columns.startDate', 'Start'),
       dataIndex: 'start_date',
+      keep: 2,
       render: (value: string | null) => formatDate(value),
     },
     {
       title: t('marketing.campaigns.columns.endDate', 'End'),
       dataIndex: 'end_date',
+      keep: 3,
       render: (value: string | null) => formatDate(value),
     },
     {
       title: t('marketing.campaigns.columns.actions', 'Actions'),
       dataIndex: 'campaign_id',
+      keep: 'always',
       sortable: false,
       render: (_value: string, record: IMarketingCampaign) => (
         <div className="flex items-center gap-1.5">

@@ -33,14 +33,15 @@ This starts every emulator on its default port and the console at
 | `yeastar` | `@alga-psa/emulator-yeastar` | 4120 | Yeastar P-Series both ways: the Open API AlgaPSA dials (`get_token`/`refresh_token` with the 8-token cap, `extension/list`, `recording/download`, `call/dial`) and Webhook Event Push back to AlgaPSA — signed test, Call Status Changed (30011) and Call End Details (30012) |
 | `algapay` | `@alga-psa/emulator-algapay` | 4130 | AlgaPay v1 sandbox API (`/v1`): outbound onboarding & writer-generation fencing, customers, payment requests (`If-Match`, `Idempotency-Key`, 24h collection authority), deliveries, automatic confirmations, ordered events, frozen paginated snapshots, payments, payouts, refunds, and fault injection (`lost-response`, `operation-fault`, `event-anomaly`) |
 | `salesbuildr` | `@alga-psa/emulator-salesbuildr` | 4150 | Salesbuildr public API (`/public-api`): companies, contacts, products (single and batch), inventory, categories, opportunities, approved quotes and sync state with `api-key` auth, rate-limit headers, a switchable 429 and lost responses. Sends webhooks with configured headers and retries. Comes up with a small account from a previous PSA |
+| `avalara` | `@alga-psa/emulator-avalara` | 4160 | Avalara AvaTax REST v2 (`/api/v2`): ping, companies, tax codes, entity use codes, address validation, and transactions with commit, uncommit, void, adjust and refund. HTTP Basic account ID and license key, locked (filed) documents, `$include`, faults and lost responses. **Rates are made up** |
 
 The control API and console share port 9500. Override ports with
 `ALGASIM_CONTROL_PORT` and `ALGASIM_PORT_<ID>` (e.g. `ALGASIM_PORT_SMTP_SINK`).
 
-`algapay` is opt-in: nothing in AlgaPSA calls it yet, so the suite serves it
-only when `ALGASIM_OPT_IN=algapay` is set. `packages/emulators/compose.yml`
-sets it; the e2e stack does not, and the e2e workflow pins the catalog without
-it. A slice that moves an emulator into the default set must update that pin.
+`algapay` and `avalara` are opt-in: nothing in the running product calls them yet,
+so the suite serves them only when `ALGASIM_OPT_IN=algapay,avalara` (either or both)
+is set. `packages/emulators/compose.yml` sets it; the e2e stack does not, and the e2e workflow pins the catalog without
+them. A slice that moves an emulator into the default set must update that pin.
 
 To run a subset, or your own set of emulator modules:
 
@@ -96,6 +97,7 @@ Emulators implement the vendor protocol subsets listed in this guide and the
 | Huntress | `HUNTRESS_API_BASE_URL=http://localhost:4090`, then connect with API key `algasim-huntress-key` and secret `algasim-huntress-secret`. No env var is needed either way: the connect card's **Base URL** field is stored as `rmm_integrations.instance_url` and wins over the env default (see [Huntress](#huntress)) |
 | AlgaPay | Sandbox `AlgaPayClient` pointed at `http://localhost:4130/v1` (with `environment: 'sandbox'`); see `packages/emulators/algapay/README.md` for onboarding/seeders, actions, and `lost-response`/`operation-fault`/`event-anomaly` controls |
 | Salesbuildr | `SALESBUILDR_API_BASE_URL=http://localhost:4150` on the web app **and** the Temporal worker, then connect with any `https://<name>.salesbuildr.com` address and the key `algasim-salesbuildr-key` (see [salesbuildr/README.md](salesbuildr/README.md)) |
+| Avalara AvaTax | `AVATAX_API_BASE_URL=http://localhost:4160`, account `2000000001`, license key `algasim-avalara-key`. Only the client in `ee/packages/avalara` reads it so far (see [avalara/README.md](avalara/README.md)) |
 
 `TEAMS_EMULATOR_MODE` is the single gate for every Teams override, and it is
 deny-by-default: unless it is explicitly `true` (or `1`), the Teams surface

@@ -136,22 +136,26 @@ export function CannedResponsesPage() {
       {
         title: t('cannedResponses.list.columns.category', 'Category'),
         dataIndex: 'category',
+        keep: 2,
         render: (value: string | null) => value || '—',
       },
       {
         title: t('cannedResponses.list.columns.scope', 'Available to'),
         dataIndex: 'scope',
+        keep: 3,
         render: (_value: unknown, record: CannedResponseListItem) => scopeLabel(record),
       },
       {
         title: t('cannedResponses.list.columns.preview', 'Preview'),
         dataIndex: 'preview',
+        keep: 4,
         sortable: false,
         render: (value: string) => <span className="line-clamp-1 text-[rgb(var(--color-text-500))]">{value}</span>,
       },
       {
         title: t('cannedResponses.list.columns.status', 'Status'),
         dataIndex: 'is_active',
+        keep: 1,
         render: (value: boolean) => (
           <Badge variant={value ? 'success' : 'default-muted'}>
             {value ? t('cannedResponses.status.active', 'Active') : t('cannedResponses.status.inactive', 'Inactive')}

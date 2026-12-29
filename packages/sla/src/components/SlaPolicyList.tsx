@@ -158,12 +158,14 @@ export function SlaPolicyList({ onEditPolicy, onAddPolicy }: SlaPolicyListProps)
     {
       title: t('sla.policyList.columns.description', { defaultValue: 'Description' }),
       dataIndex: 'description',
+      keep: 2,
       minWidth: '220px',
       render: (value) => value || '-',
     },
     {
       title: t('sla.policyList.defaultLabel', { defaultValue: 'Default' }),
       dataIndex: 'is_default',
+      keep: 1,
       minWidth: '110px',
       render: (value) => (
         value ? (
@@ -174,6 +176,7 @@ export function SlaPolicyList({ onEditPolicy, onAddPolicy }: SlaPolicyListProps)
     {
       title: t('sla.policyList.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'sla_policy_id',
+      keep: 'always',
       minWidth: '90px',
       render: (_, record) => (
         <DropdownMenu>

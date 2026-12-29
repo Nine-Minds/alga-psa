@@ -191,6 +191,7 @@ export function CheckoutLedger() {
     {
       title: t('checkoutLedger.columns.holder', { defaultValue: 'Holder' }),
       dataIndex: 'holder_name',
+      keep: 1,
       sortable: false,
       render: (_v: unknown, row: CheckoutLedgerRow) => (
         <div onClick={(event) => event.stopPropagation()}>
@@ -207,12 +208,14 @@ export function CheckoutLedger() {
     {
       title: t('checkoutLedger.columns.client', { defaultValue: 'Client' }),
       dataIndex: 'client_name',
+      keep: 3,
       sortable: false,
       render: (_v: unknown, row: CheckoutLedgerRow) => row.client_name ?? '',
     },
     {
       title: t('checkoutLedger.columns.checkedOut', { defaultValue: 'Checked out' }),
       dataIndex: 'checked_out_at',
+      keep: 4,
       render: (_v: unknown, row: CheckoutLedgerRow) => (
         <div className="min-w-0">
           <div>{formatCheckoutInstant(row.checked_out_at) ?? ''}</div>
@@ -227,6 +230,7 @@ export function CheckoutLedger() {
     {
       title: t('checkoutLedger.columns.due', { defaultValue: 'Due' }),
       dataIndex: 'expected_checkin_at',
+      keep: 2,
       render: (_v: unknown, row: CheckoutLedgerRow) => (
         <div className="flex flex-wrap items-center gap-2">
           <span>{formatExpectedCheckinDate(row.expected_checkin_at) ?? ''}</span>
@@ -241,6 +245,7 @@ export function CheckoutLedger() {
     {
       title: t('checkoutLedger.columns.checkedIn', { defaultValue: 'Checked in' }),
       dataIndex: 'checked_in_at',
+      keep: 5,
       render: (_v: unknown, row: CheckoutLedgerRow) =>
         row.state === 'requested' || row.state === 'rejected' ? (
           <Badge id={`checkout-ledger-state-${row.checkout_id}`} variant={row.state === 'rejected' ? 'error' : 'warning'}>
@@ -253,6 +258,7 @@ export function CheckoutLedger() {
     {
       title: t('checkoutLedger.columns.acceptance', { defaultValue: 'Acceptance' }),
       dataIndex: 'acceptance_state',
+      keep: 6,
       render: (_v: unknown, row: CheckoutLedgerRow) => {
         const variant = acceptanceBadgeVariant(row.acceptance_state);
         return variant ? (
@@ -265,11 +271,13 @@ export function CheckoutLedger() {
     {
       title: t('checkoutLedger.columns.source', { defaultValue: 'Source' }),
       dataIndex: 'source',
+      keep: 8,
       render: (_v: unknown, row: CheckoutLedgerRow) => checkoutSourceLabel(t, row.source),
     },
     {
       title: t('checkoutLedger.columns.note', { defaultValue: 'Note' }),
       dataIndex: 'checkout_note',
+      keep: 7,
       sortable: false,
       render: (_v: unknown, row: CheckoutLedgerRow) => (
         <span className="line-clamp-2 text-sm text-[rgb(var(--color-text-700))]">{row.checkout_note ?? ''}</span>

@@ -962,6 +962,12 @@
     "reviewing": "Sprawdzanie skutków…",
     "confirmSave": "Potwierdź i zapisz",
     "reviewChanges": "Przejrzyj zmiany",
+    "profileCycles": {
+      "default": "Domyślny profil rozliczeniowy jest rozliczany we własnym cyklu ({{cycle}}). Ten harmonogram dotyczy profili rozliczeniowych bez własnego cyklu.",
+      "separate": "Opłaty na fakturze profilu rozliczeniowego „{{name}}” są zgodne z cyklem tego profilu ({{cycle}}).",
+      "others": "Pozostałe opłaty cykliczne są fakturowane według tego harmonogramu.",
+      "contractAnniversary": "Opłaty według rocznicy umowy są rozliczane we własnych terminach."
+    },
     "impact": {
       "title": "Sprawdź przed zastosowaniem",
       "periods": "{{count}} nadchodzących okresów rozliczeniowych w {{lines}} pozycjach umowy zostanie przebudowanych zgodnie z nowym harmonogramem.",
@@ -2207,11 +2213,18 @@
     },
     "cardExpiry": ", ważna do {{month}}/{{year}}",
     "legacyPaymentTerms": "„{{value}}” nie jest rozpoznawanym warunkiem płatności i nigdy nie został zastosowany. Zapisanie spowoduje jego usunięcie.",
+    "billingCycleHint": "Pozycje umowy fakturowane w tym profilu naliczają stawkę raz na cykl. Obowiązuje, gdy profil jest rozliczany osobno lub jest domyślny.",
+    "legacyBillingCycle": "„{{value}}” nie jest rozpoznawanym cyklem rozliczeniowym i nigdy nie został zastosowany. Zapisanie spowoduje jego usunięcie.",
     "cardOnFile": "{{type}} z końcówką {{last4}}{{expiry}}",
     "tenantDefaultValue": "Domyślne dla organizacji: {{value}}",
     "usingClientCopyList": "Używana jest lista klienta. Dodaj tu kogoś, aby ten profil miał własną listę.",
     "noInvoiceCopies": "Nie wysyłaj kopii dla tego profilu",
-    "noInvoiceCopiesHint": "Faktury z tego profilu trafiają tylko do głównego odbiorcy. Zapisanie czyści listę tego profilu."
+    "noInvoiceCopiesHint": "Faktury z tego profilu trafiają tylko do głównego odbiorcy. Zapisanie czyści listę tego profilu.",
+    "cadenceImpact": {
+      "lines": "Zmiana cyklu rozliczeniowego dotyczy pozycji umowy: {{count}}. Dotychczasowy cykl: {{previousCycle}}, nowy cykl: {{cycle}}.",
+      "perPeriodRates": "Liczba pozycji ze stawką za okres: {{count}}. Stawka nie jest przeliczana: każda pozycja będzie teraz naliczać pełną kwotę w każdym okresie {{cycle}}.",
+      "shortFirstPeriod": "Liczba pozycji umowy z krótszym pierwszym okresem w pełnej stawce: {{count}}. Pierwszy z nich to {{start}} – {{end}}."
+    }
   },
   "invoiceCopyRecipients": {
     "label": "Wysyłaj faktury także do",
@@ -2419,7 +2432,12 @@
       "selectionNotThisClient": "Jeden z wybranych profili rozliczeniowych nie należy do tego klienta.",
       "ignoredPaymentTerm": "Pominięto nieznany termin płatności „{{value}}”.",
       "invalidPaymentTerms": "Wybierz jeden z wymienionych terminów płatności.",
-      "invalidPaymentMethod": "Wybierz jedną z wymienionych metod płatności."
+      "invalidPaymentMethod": "Wybierz jedną z wymienionych metod płatności.",
+      "invalidBillToLocation": "Lokalizacja rozliczeniowa nie należy do tego klienta.",
+      "invalidBillingContact": "Kontakt rozliczeniowy nie należy do tego klienta.",
+      "invalidInvoiceTemplate": "Ten szablon faktury nie istnieje.",
+      "defaultCannotBeUnset": "Klient musi zawsze mieć domyślny profil rozliczeniowy. Zamiast tego ustaw inny profil jako domyślny.",
+      "invalidBillingCycle": "Wybierz jeden z wymienionych cykli rozliczeniowych."
     },
     "clientMerge": {
       "blocked": "Nie można ukończyć tego scalenia.",
@@ -2508,6 +2526,7 @@
       "msp": "MSP"
     },
     "attemptStatus": {
+      "returned": "Zwrócone polecenie zapłaty",
       "scheduled": "Zaplanowana",
       "processing": "W toku",
       "succeeded": "Udana",
@@ -2517,7 +2536,10 @@
     },
     "cardStatus": {
       "active": "Aktywna"
-    }
+    },
+    "noticeReview": "Przed ponownym wysłaniem sprawdź dostarczenie wiadomości w dzienniku dostawcy",
+    "bankAccount": "Rachunek bankowy w USA",
+    "changeBankAccount": "Użyj tego rachunku do płatności automatycznych"
   },
   "mergeClients": {
     "title": "Scal klienta z tym klientem",
@@ -2536,7 +2558,7 @@
     "seesTicketsColumn": "Widzi zgłoszenia profilu",
     "noContacts": "Ten klient nie ma kontaktów.",
     "noProfile": "Brak profilu",
-    "contractsDescription": "Przeniesienie umowy z pierwotnymi datami nie zmienia żadnego okresu rozliczeniowego. Przejście z datą graniczną kończy umowę u dotychczasowego klienta i rozpoczyna jej kopię u klienta docelowego od wybranej daty.",
+    "contractsDescription": "Przejście z datą graniczną kończy umowę u dotychczasowego klienta i rozpoczyna jej kopię u klienta docelowego od wybranej daty. Okresy rozliczeniowe pozostają bez zmian, chyba że pozycja umowy zmienia cykl rozliczeniowy, co jest pokazane tutaj.",
     "noContracts": "Ten klient nie ma umów.",
     "unnamedContract": "Umowa",
     "openEnded": "bezterminowa",

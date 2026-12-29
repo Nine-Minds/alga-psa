@@ -256,6 +256,7 @@ export function CycleCountsManager({
     {
       title: t('common.status', 'Status'),
       dataIndex: 'status',
+      keep: 1,
       render: (v: any) => {
         const meta = STATUS_BADGES[v] ?? { label: String(v), variant: 'secondary' as BadgeVariant };
         return (
@@ -268,16 +269,19 @@ export function CycleCountsManager({
     {
       title: t('counts.columns.progress', 'Progress'),
       dataIndex: 'line_count',
+      keep: 2,
       render: (_: any, rec) => t('counts.progressValue', '{{counted}} of {{total}} counted', { counted: rec.counted_count, total: rec.line_count }),
     },
     {
       title: t('counts.columns.started', 'Started'),
       dataIndex: 'started_at',
+      keep: 3,
       render: (v: any) => (v ? new Date(v).toLocaleDateString() : t('common.emptyValue', '—')),
     },
     {
       title: t('common.actions', 'Actions'),
       dataIndex: 'session_id',
+      keep: 'always',
       width: '120px',
       render: (_: any, rec) => (
         <Button id={`open-count-${rec.session_id}`} variant="outline" size="sm" onClick={() => openDetail(rec.session_id)}>

@@ -286,6 +286,7 @@ export function ProjectStatusSettings(): React.JSX.Element {
     {
       title: t('tasks.status', 'Status'),
       dataIndex: 'is_closed',
+      keep: 1,
       width: '40%',
       minWidth: '300px',
       render: (value, record) => (
@@ -310,6 +311,7 @@ export function ProjectStatusSettings(): React.JSX.Element {
     {
       title: t('settings.statuses.order', 'Order'),
       dataIndex: 'order_number',
+      keep: 2,
       width: '10%',
       minWidth: '110px',
       render: (value) => value || 0,

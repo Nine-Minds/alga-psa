@@ -23,21 +23,6 @@ import type {
 } from './types';
 
 /**
- * Preferred width and shrink floor per column. Preferred total 1224px, minimum total 824px.
- * Status has no minWidth, so it stays fixed; Xero Target takes most of the shrink (and of the
- * stretch at wide widths).
- */
-export const BULK_GRID_COLUMN_SIZES = {
-  selected: { width: '72px', minWidth: '72px' },
-  name: { width: '220px', minWidth: '160px' },
-  kindId: { width: '200px', minWidth: '140px' },
-  externalId: { width: '520px', minWidth: '240px' },
-  metadataField: { width: '280px', minWidth: '180px' },
-  ignored: { width: '72px', minWidth: '72px' },
-  id: { width: '140px' }
-} as const;
-
-/**
  * Whether bulk mapping types the target instead of picking it from a catalog.
  * Explicit per module: a catalog-backed module whose catalog happens to be
  * empty (a new company, nothing of that kind yet) keeps the picker, so a
@@ -330,12 +315,10 @@ export function AccountingMappingBulkGrid({
       {
         title: t('integrations.accounting.bulk.columns.select', { defaultValue: 'Save' }),
         dataIndex: 'selected',
+        keep: 'always',
+        width: '72px',
+        minWidth: '72px',
         sortable: false,
-        // Widths are px preferences (a % width is only a floor in DataTable). Columns with a
-        // minWidth are shrunk by the table, in proportion to their slack, before any column
-        // is hidden: preferred total 1224px, minimum total 824px, so every column stays
-        // visible down to an 824px container. See BULK_GRID_COLUMN_SIZES.
-        ...BULK_GRID_COLUMN_SIZES.selected,
         render: (_value, row) => (
           <Checkbox
             id={`${idPrefix}-select-${row.id}`}
@@ -352,8 +335,9 @@ export function AccountingMappingBulkGrid({
       {
         title: module.labels.algaColumn,
         dataIndex: 'name',
+        keep: 'always',
+        minWidth: '120px',
         sortable: false,
-        ...BULK_GRID_COLUMN_SIZES.name,
         render: (_value, row) => <span>{row.name}</span>
       }
     ];
@@ -362,8 +346,9 @@ export function AccountingMappingBulkGrid({
       cols.push({
         title: targetConfig.label,
         dataIndex: 'kindId',
+        keep: 2,
+        minWidth: '140px',
         sortable: false,
-        ...BULK_GRID_COLUMN_SIZES.kindId,
         render: (_value, row) =>
           row.mappedTo !== null ? null : (
             <CustomSelect
@@ -386,8 +371,9 @@ export function AccountingMappingBulkGrid({
       {
         title: module.labels.externalColumn,
         dataIndex: 'externalId',
+        keep: 1,
+        minWidth: '200px',
         sortable: false,
-        ...BULK_GRID_COLUMN_SIZES.externalId,
         render: (_value, row) => {
           if (row.mappedTo !== null) return <span>{row.mappedTo}</span>;
           if (manualEntry) {
@@ -453,9 +439,10 @@ export function AccountingMappingBulkGrid({
       ...metadataFields.map((field): ColumnDefinition<GridRow> => ({
         title: field.columnLabel ?? field.label,
         dataIndex: `field:${field.key}`,
+        keep: 3,
+        minWidth: '160px',
         id: `field-${field.key}`,
         sortable: false,
-        ...BULK_GRID_COLUMN_SIZES.metadataField,
         render: (_value, row) => {
           if (row.mappedTo !== null) {
             return <span>{row.fieldValues[field.key] || '—'}</span>;
@@ -487,8 +474,10 @@ export function AccountingMappingBulkGrid({
       {
         title: t('integrations.accounting.bulk.columns.ignore', { defaultValue: 'Ignore' }),
         dataIndex: 'ignored',
+        keep: 'always',
+        width: '72px',
+        minWidth: '72px',
         sortable: false,
-        ...BULK_GRID_COLUMN_SIZES.ignored,
         render: (_value, row) => (
           <Checkbox
             id={`${idPrefix}-ignore-${row.id}`}
@@ -505,8 +494,10 @@ export function AccountingMappingBulkGrid({
       {
         title: t('integrations.accounting.bulk.columns.status', { defaultValue: 'Status' }),
         dataIndex: 'id',
+        // The only place that shows why a row wasn't saved.
+        keep: 'always',
+        minWidth: '110px',
         sortable: false,
-        ...BULK_GRID_COLUMN_SIZES.id,
         render: (_value, row) => {
           const error = rowErrors[row.id];
           let content: React.ReactNode;
