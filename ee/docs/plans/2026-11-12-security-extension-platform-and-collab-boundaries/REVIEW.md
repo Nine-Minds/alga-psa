@@ -103,3 +103,17 @@ Client, service, and invoicing host APIs still prefer their dedicated storage to
 The focused Helm and deployment suites passed 24 tests. Seattle's Compose config rendered the default host endpoint, host mapping and token mount, and a second render confirmed the endpoint and token override reach the worker. The 12 scheduler integration tests passed against disposable PostgreSQL, including credential forwarding and refusal to send a request without a configured endpoint. The 16 host API tests and 44 gateway and runner-auth tests passed, including file-only credentials and credential precedence. Server, EE server and jobs typechecks passed. These checks ran without starting or deploying the application. The full-build and live Seattle limitations above still apply.
 
 The captain's review gate remains pending, including the ownership rule. Review publication ownership and rollback across the database and object store first, then runner authority and document mutation authorization.
+
+### Open: browser-lane secrets (needs a `workflow`-scoped push)
+
+The production browser lanes fail at `docker compose up` because
+`.github/workflows/e2e-fresh-install-tests.yaml` does not create
+`secrets/collab_persist_api_key`, `secrets/hocuspocus_jwt_secret` or
+`secrets/runner_service_token`, which this branch's compose files mount.
+The workspace token may not change workflow files. Apply the fix with:
+
+```sh
+git apply ee/docs/plans/2026-11-12-security-extension-platform-and-collab-boundaries/e2e-workflow-secrets.patch
+```
+
+Delete the patch file in the same commit. The values are synthetic placeholders.
