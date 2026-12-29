@@ -7,7 +7,7 @@ import { describeRule } from '@alga-psa/shared/lib/recurrence';
 import type { ColumnDefinition } from '@alga-psa/types';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
-import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import DataTableSkeleton from '@alga-psa/ui/components/skeletons/DataTableSkeleton';
@@ -118,9 +118,7 @@ export function RecurringTicketsPage() {
               />
             </div>
             {permissions.create && (
-              <Button id="recurring-tickets-new" type="button" onClick={openNew}>
-                {t('recurring.list.new', 'New recurring ticket')}
-              </Button>
+              <CreateButton id="recurring-tickets-new" type="button" onClick={openNew} label={t('recurring.list.new', 'New recurring ticket')} />
             )}
           </>
         }
@@ -150,9 +148,7 @@ export function RecurringTicketsPage() {
                   {t('recurring.list.empty', 'No recurring tickets here yet.')}
                 </p>
                 {permissions.create && (
-                  <Button id="recurring-tickets-empty-new" type="button" onClick={openNew}>
-                    {t('recurring.list.new', 'New recurring ticket')}
-                  </Button>
+                  <CreateButton id="recurring-tickets-empty-new" type="button" onClick={openNew} label={t('recurring.list.new', 'New recurring ticket')} />
                 )}
               </div>
             )}

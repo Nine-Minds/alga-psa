@@ -7,10 +7,11 @@ import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { SwitchWithLabel } from '@alga-psa/ui/components/SwitchWithLabel';
-import { Plus, X, Package, HelpCircle, Coins } from 'lucide-react';
+import { X, Package, HelpCircle, Coins } from 'lucide-react';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useFormatBillingFrequency } from '@alga-psa/billing/hooks/useBillingEnumOptions';
@@ -504,16 +505,14 @@ export function FixedLineEditor({ line, index, contract, clientSchedule, updateL
           </div>
         ))}
 
-        <Button
+        <CreateButton
           id={`${idPrefix}-add-service-button`}
           type="button"
           variant="outline"
           onClick={handleAddService}
           className="w-full"
-        >
-          <Plus className="h-4 w-4 mr-2" />
-          {t('wizardFixed.services.addService', { defaultValue: 'Add service' })}
-        </Button>
+          label={t('wizardFixed.services.addService', { defaultValue: 'Add service' })}
+        />
       </div>
 
       {(line.services.length > 0 || servicelessWarning) && !followsClientSchedule && (

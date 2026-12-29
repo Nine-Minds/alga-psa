@@ -7,6 +7,7 @@ import { Label } from '@alga-psa/ui/components/Label';
 import { Card } from '@alga-psa/ui/components/Card';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { IContractLineServiceHourlyConfig, IUserTypeRate } from '@alga-psa/types';
 import { Trash2 } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -302,16 +303,13 @@ export function HourlyServiceConfigPanel({
                     <p className="text-sm text-red-500 mt-1">{validationErrors.newUserTypeRate}</p>
                   )}
                 </div>
-                <Button
+                <CreateButton
                   type="button"
                   onClick={handleAddUserTypeRate}
                   id="add-user-type-rate"
                   disabled={disabled || !newUserType || newUserTypeRate === undefined || newUserTypeRate < 0}
-                >
-                  {t('hourlyConfig.userTypeRates.actions.addRate', {
-                    defaultValue: 'Add rate',
-                  })}
-                </Button>
+                  label={t('hourlyConfig.userTypeRates.actions.addRate', { defaultValue: 'Add rate' })}
+                />
               </div>
             </div>
           )}

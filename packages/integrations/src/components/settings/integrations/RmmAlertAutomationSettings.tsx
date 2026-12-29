@@ -9,6 +9,7 @@ import { formatPredicateSummary } from './predicateSummary';
 import { Alert, AlertDescription } from "@alga-psa/ui/components/Alert";
 import { Button } from "@alga-psa/ui/components/Button";
 import { NumericInput } from "@alga-psa/ui/components/NumericInput";
+import { CreateButton } from "@alga-psa/ui/components/CreateButton";
 import { Input } from "@alga-psa/ui/components/Input";
 import { DateTimePicker } from "@alga-psa/ui/components/DateTimePicker";
 import { TimePicker } from "@alga-psa/ui/components/TimePicker";
@@ -55,7 +56,6 @@ import {
   ChevronDown,
   Pencil,
   Trash2,
-  Plus,
   RefreshCw,
   Save,
 } from "lucide-react";
@@ -1676,16 +1676,14 @@ export function RmmAlertAutomationSettings({
         )}
 
         <SettingsRow>
-          <Button
+          <CreateButton
             id={`${provider}-add-alert-rule`}
             type="button"
             variant="outline"
             onClick={openAddRule}
             disabled={loading || !formOptions}
-          >
-            <Plus className="mr-2 h-4 w-4" />
-            {t("integrations.rmm.alertAutomation.actions.addRule")}
-          </Button>
+            label={t("integrations.rmm.alertAutomation.actions.addRule")}
+          />
         </SettingsRow>
       </SettingsSection>
 
@@ -1787,16 +1785,14 @@ export function RmmAlertAutomationSettings({
         )}
 
         <SettingsRow>
-          <Button
+          <CreateButton
             id={`${provider}-add-maintenance-window`}
             type="button"
             variant="outline"
             onClick={openAddWindow}
             disabled={loading}
-          >
-            <Plus className="mr-2 h-4 w-4" />
-            {t("integrations.rmm.alertAutomation.actions.addWindow")}
-          </Button>
+            label={t("integrations.rmm.alertAutomation.actions.addWindow")}
+          />
         </SettingsRow>
       </SettingsSection>
 

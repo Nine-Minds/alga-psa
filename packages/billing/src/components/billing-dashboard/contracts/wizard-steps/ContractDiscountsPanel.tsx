@@ -7,6 +7,7 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -232,11 +233,18 @@ export function ContractDiscountsPanel({
             {t('contractDiscounts.actions.cancel', { defaultValue: 'Cancel' })}
           </Button>
         )}
-        <Button id="add-wizard-discount-button" type="button" onClick={save}>
-          {editingKey
-            ? t('common:actions.saveChanges')
-            : t('contractDiscounts.actions.add', { defaultValue: 'Add discount' })}
-        </Button>
+        {editingKey ? (
+          <Button id="add-wizard-discount-button" type="button" onClick={save}>
+            {t('common:actions.saveChanges')}
+          </Button>
+        ) : (
+          <CreateButton
+            id="add-wizard-discount-button"
+            type="button"
+            onClick={save}
+            label={t('contractDiscounts.actions.add', { defaultValue: 'Add discount' })}
+          />
+        )}
       </div>
     </section>
   );

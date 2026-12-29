@@ -28,6 +28,7 @@ import { ResponseStateBadge } from '@alga-psa/ui/components';
 import { CategoryPicker } from '@alga-psa/tickets/components';
 import { getTicketingDisplaySettings } from '@alga-psa/tickets/actions/ticketDisplaySettings';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import UserAvatar from '@alga-psa/ui/components/UserAvatar';
@@ -720,9 +721,7 @@ export function TicketList() {
       <ListPageHeading
         title={tPortal('nav.tickets', { defaultValue: 'Tickets' })}
         actions={
-          <Button id="create-ticket-button" onClick={() => setIsAddTicketOpen(true)}>
-            {t('createButton')}
-          </Button>
+          <CreateButton id="create-ticket-button" onClick={() => setIsAddTicketOpen(true)} label={t('createButton')} />
         }
       />
       <ListCard>

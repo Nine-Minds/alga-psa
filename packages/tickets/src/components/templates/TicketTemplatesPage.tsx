@@ -9,6 +9,7 @@ import type { ColumnDefinition, TicketTemplateListItem } from '@alga-psa/types';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
@@ -256,9 +257,7 @@ export function TicketTemplatesPage({ isAlgaDeskMode = false }: { isAlgaDeskMode
               onCheckedChange={setIncludeInactive}
             />
             {permissions.create && (
-              <Button id="ticket-templates-new" type="button" onClick={openNew}>
-                {t('templates.list.new', 'New template')}
-              </Button>
+              <CreateButton id="ticket-templates-new" type="button" onClick={openNew} label={t('templates.list.new', 'New template')} />
             )}
           </>
         }
@@ -287,12 +286,10 @@ export function TicketTemplatesPage({ isAlgaDeskMode = false }: { isAlgaDeskMode
             {!error && items.length === 0 && (
               <div className="flex flex-col items-center gap-block p-card text-center">
                 <p id="ticket-templates-empty" className="max-w-md text-sm text-[rgb(var(--color-text-500))]">
-                  {t('templates.list.empty', 'No ticket templates yet. Open a ticket and choose "Create template from ticket", or create one from scratch.')}
+                  {t('templates.list.empty', 'No ticket templates yet. Open a ticket and choose "New template from ticket", or create one from scratch.')}
                 </p>
                 {permissions.create && (
-                  <Button id="ticket-templates-empty-new" type="button" onClick={openNew}>
-                    {t('templates.list.new', 'New template')}
-                  </Button>
+                  <CreateButton id="ticket-templates-empty-new" type="button" onClick={openNew} label={t('templates.list.new', 'New template')} />
                 )}
               </div>
             )}

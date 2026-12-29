@@ -3,6 +3,7 @@ import React, { useState, useEffect } from 'react';
 import { SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
@@ -257,7 +258,7 @@ const TimePeriodSettings: React.FC<TimePeriodSettingsProps> = ({ permissions }) 
         />
       ) : (
         <SettingsRow>
-          <Button id="add-new-setting-button" onClick={() => setShowNewSettingForm(true)}>{t('timeEntry.timePeriods.addNew')}</Button>
+          <CreateButton id="add-new-setting-button" onClick={() => setShowNewSettingForm(true)} label={t('timeEntry.timePeriods.addNew')} />
         </SettingsRow>
       )}
       {error && (

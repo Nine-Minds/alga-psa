@@ -68,7 +68,7 @@ If nothing qualifies, the list says *Nothing is available to request.*
 
 Administrators build the form in **Service Requests**.
 
-1. Select **Create Blank**, name the request, and select **Open form builder**.
+1. Select **New service request**, name the request, and select **Open form builder**.
 2. Add an **Equipment** question from the palette. It offers the signed-in requester's own company's requestable items. Set the question text and, if you like, make it required.
 
    ![The form builder with an Equipment question titled Which equipment do you need?](./images/service-request-equipment-builder.png)

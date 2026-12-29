@@ -377,7 +377,6 @@
         "roundUpToNearest": "Time entries will be rounded up to the nearest specified minute interval (e.g., 15 minutes). Set to 1 or 0 to disable rounding."
       },
       "userTypeRates": {
-        "addNewRateLabel": "Add new rate",
         "heading": "User type specific rates",
         "options": {
           "administrator": "Administrator",
@@ -459,7 +458,7 @@
   },
   "list": {
     "actions": {
-      "addContractLine": "Add contract line"
+      "addContractLine": "New contract line"
     },
     "columns": {
       "actions": "Actions",
@@ -504,7 +503,7 @@
   },
   "overview": {
     "actions": {
-      "addContractLinePreset": "Add contract line preset"
+      "addContractLinePreset": "New contract line preset"
     },
     "columns": {
       "actions": "Actions",

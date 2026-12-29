@@ -3,6 +3,7 @@
 import React, { useState, useCallback, useEffect } from 'react';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
@@ -450,9 +451,7 @@ export function StockLocationsManager({
             : t('locations.countPlural', '{{n}} locations', { n: visible.length })
         )}
         actions={
-          <Button id="add-stock-location-button" onClick={openCreate}>
-            {t('locations.addLocation', 'Add location')}
-          </Button>
+          <CreateButton id="add-stock-location-button" onClick={openCreate} label={t('locations.newLocation', 'New location')} />
         }
       />
 
@@ -500,9 +499,7 @@ export function StockLocationsManager({
               title={t('locations.emptyTitle', 'No stock locations yet')}
               description={t('locations.emptyDescription', 'Add a warehouse, van, or office to track where stock lives.')}
               action={
-                <Button id="stock-locations-empty-add" onClick={openCreate}>
-                  {t('locations.addLocation', 'Add location')}
-                </Button>
+                <CreateButton id="stock-locations-empty-add" onClick={openCreate} label={t('locations.newLocation', 'New location')} />
               }
             />
           ) : visible.length === 0 ? (

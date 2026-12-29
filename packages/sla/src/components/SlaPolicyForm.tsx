@@ -29,12 +29,13 @@ import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import CustomSelect, { SelectOption } from '@alga-psa/ui/components/CustomSelect';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Label } from '@alga-psa/ui/components/Label';
 import { AsyncClientPicker } from '@alga-psa/ui/components/AsyncClientPicker';
-import { Plus, Trash2, ChevronDown, Search } from 'lucide-react';
+import { Trash2, ChevronDown, Search } from 'lucide-react';
 import * as Accordion from '@radix-ui/react-accordion';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
@@ -1053,15 +1054,13 @@ export function SlaPolicyForm({ policyId, boards, onSave, onCancel }: SlaPolicyF
                 {t('sla.policyForm.thresholds.description', { defaultValue: 'Configure when and how to notify team members as SLA deadlines approach or are breached.' })}
               </p>
             </div>
-            <Button
+            <CreateButton
               id="sla-add-threshold"
               variant="outline"
               size="sm"
               onClick={addThreshold}
-            >
-              <Plus className="w-4 h-4 mr-1" />
-              {t('sla.policyForm.thresholds.add', { defaultValue: 'Add threshold' })}
-            </Button>
+              label={t('sla.policyForm.thresholds.add', { defaultValue: 'Add threshold' })}
+            />
           </div>
         </CardHeader>
         <CardContent>

@@ -4,13 +4,14 @@ import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react'
 import { IProjectPhase, IProjectTask, ProjectStatus, IProjectTaskDependency, IPriority, IStandardPriority, ITaskType } from '@alga-psa/types';
 import { ITag } from '@alga-psa/types';
 import { ITaskResource } from '@alga-psa/types';
-import { ChevronDown, ChevronRight, Pencil, Copy, Trash2, Link2, Ban, GitBranch, Calendar, GripVertical, Plus, CheckSquare, Paperclip, Zap, ClipboardList, Bug, Sparkles, TrendingUp, Flag, BookOpen, CheckCircle2, RotateCcw } from 'lucide-react';
+import { ChevronDown, ChevronRight, Pencil, Copy, Trash2, Link2, Ban, GitBranch, Calendar, GripVertical, CheckSquare, Paperclip, Zap, ClipboardList, Bug, Sparkles, TrendingUp, Flag, BookOpen, CheckCircle2, RotateCcw } from 'lucide-react';
 import { phaseBadgeClasses, type PhaseBillingBadge } from '@alga-psa/core';
 import { extractTaskDescriptionText } from '../lib/taskRichText';
 import { filterTasks } from '../lib/taskFilters';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { usePrintAction } from '@alga-psa/ui/components/PrintButton';
 import {
   PrintOptionsDialog,
@@ -1363,16 +1364,14 @@ export default function TaskListView({
               <p className="text-base font-medium">{t('phases.noPhases', 'No phases to display')}</p>
               <p className="text-sm mt-1">{t('projectDetail.listViewEmptyMessage', 'Create phases and add tasks to see them here')}</p>
               {onAddPhase && (
-                <Button
+                <CreateButton
                   id="add-phase-empty-state"
                   variant="default"
                   size="sm"
                   className="mt-4"
                   onClick={onAddPhase}
-                >
-                  <Plus className="h-4 w-4 mr-2" />
-                  {t('projectPhases.addPhase', 'Add phase')}
-                </Button>
+                  label={t('projectPhases.addPhase', 'Add phase')}
+                />
               )}
             </div>
           </div>
@@ -1498,7 +1497,7 @@ export default function TaskListView({
 
                               {/* Add Task button */}
                               {onAddTask && (
-                                <Button
+                                <CreateButton
                                   id={`add-task-${phaseGroup.phase.phase_id}`}
                                   variant="default"
                                   size="sm"
@@ -1506,10 +1505,8 @@ export default function TaskListView({
                                     e.stopPropagation();
                                     onAddTask(phaseGroup.phase.phase_id);
                                   }}
-                                >
-                                  <Plus className="h-4 w-4 mr-1" />
-                                  {t('projectPhases.addTask', 'Add task')}
-                                </Button>
+                                  label={t('projectPhases.addTask', 'Add task')}
+                                />
                               )}
                             </div>
                           </div>
@@ -2111,15 +2108,13 @@ export default function TaskListView({
         {/* Add Phase button */}
         {onAddPhase && (
           <div className="border-t border-[rgb(var(--color-border-100)/0.72)] p-3">
-            <Button
+            <CreateButton
               id="add-phase-list-view"
               variant="default"
               size="sm"
               onClick={onAddPhase}
-            >
-              <Plus className="h-4 w-4 mr-2" />
-              {t('projectPhases.addPhase', 'Add phase')}
-            </Button>
+              label={t('projectPhases.addPhase', 'Add phase')}
+            />
           </div>
         )}
       </div>

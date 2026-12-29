@@ -13,6 +13,7 @@ import { MoreVertical } from 'lucide-react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
@@ -408,9 +409,13 @@ export default function UniFiCredentialsPanel({ items, unreachableConsoles, disa
           </SettingsRow>
         </>
       ) : (
-        <Button id="unifi-add-key" variant="outline" onClick={() => setShowAdd(true)} disabled={disabled || isWorking}>
-          {t('integrations.rmm.unifi.credentials.addAnother', { defaultValue: 'Add another key' })}
-        </Button>
+        <CreateButton
+          id="unifi-add-key"
+          variant="outline"
+          onClick={() => setShowAdd(true)}
+          disabled={disabled || isWorking}
+          label={t('integrations.rmm.unifi.credentials.addAnother', { defaultValue: 'Add key' })}
+        />
       )}
 
       <Dialog

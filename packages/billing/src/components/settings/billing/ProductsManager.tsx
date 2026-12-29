@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
@@ -753,9 +754,7 @@ const ProductsManager: React.FC = () => {
   return (
     <ListPage edge="shell">
       <PageHeaderActions>
-        <Button id="products-add-button" onClick={() => setIsCreateOpen(true)}>
-          {t('products.actions.add', { defaultValue: 'Add product' })}
-        </Button>
+        <CreateButton id="products-add-button" onClick={() => setIsCreateOpen(true)} label={t('products.actions.add', { defaultValue: 'New product' })} />
       </PageHeaderActions>
       {error && <div className="text-red-500 mb-block">{error}</div>}
       <ListCard>

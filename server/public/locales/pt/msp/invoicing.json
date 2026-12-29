@@ -1164,7 +1164,7 @@
       "setDefault": "Definir como padrão",
       "delete": "Excluir",
       "openMenu": "Abrir menu",
-      "create": "Criar novo layout"
+      "create": "Novo layout"
     },
     "loading": "Carregando layouts de fatura",
     "values": {
@@ -1965,7 +1965,7 @@
         "defaultLabel": "Anexo",
         "title": "Título",
         "items": "Itens",
-        "add": "Adicionar",
+        "add": "Adicionar anexo",
         "empty": "Nenhum anexo definido."
       },
       "media": {
@@ -3422,10 +3422,10 @@
       "pipeline": {
         "title": "Pipeline de transformação",
         "description": "As operações são executadas de cima para baixo.",
-        "addFilter": "+ Filtro",
-        "addSort": "+ Ordenação",
-        "addGroup": "+ Grupo",
-        "addAggregate": "+ Agregação",
+        "addFilter": "Adicionar filtro",
+        "addSort": "Adicionar ordenação",
+        "addGroup": "Adicionar grupo",
+        "addAggregate": "Adicionar agregação",
         "empty": "Adicione operações para criar o pipeline de transformação.",
         "moveUp": "Mover {{operation}} para cima",
         "moveDown": "Mover {{operation}} para baixo",
@@ -3444,13 +3444,13 @@
         "sortKey": "Chave de ordenação {{index}}",
         "remove": "Remover",
         "direction": "Direção",
-        "addSortKey": "+ Chave de ordenação",
+        "addSortKey": "Adicionar chave de ordenação",
         "groupField": "Campo de agrupamento",
         "groupLabel": "Rótulo (opcional)",
         "aggregation": "Agregação {{index}}",
         "outputId": "ID de saída",
         "operation": "Operação",
-        "addAggregation": "+ Agregação"
+        "addAggregation": "Adicionar agregação"
       },
       "output": {
         "title": "Visualização da saída",
@@ -3560,7 +3560,7 @@
       },
       "columns": {
         "title": "Colunas da tabela",
-        "add": "+ Coluna",
+        "add": "Adicionar coluna",
         "quickAdd": "Adição rápida:",
         "newColumnHeader": "Nova coluna",
         "empty": "Nenhuma coluna definida. Adicione pelo menos uma coluna.",
@@ -3574,13 +3574,13 @@
         "type": "Tipo",
         "width": "Largura",
         "stackedLines": "Linhas empilhadas",
-        "addLine": "+ Linha",
+        "addLine": "Adicionar linha",
         "clearLines": "Linha única",
         "stackedLinesHint": "Cada linha não vazia é exibida em sua própria linha. Quando todas as linhas estão vazias, é exibida a chave de vinculação da coluna indicada acima.",
         "removeLine": "Remover a linha {{index}}",
         "valueLabels": "Texto dos valores",
-        "addKnownValues": "+ Valores conhecidos",
-        "addValueLabel": "+ Valor",
+        "addKnownValues": "Adicionar valores conhecidos",
+        "addValueLabel": "Adicionar valor",
         "valueLabelsHint": "Escolha as palavras impressas para um valor, por exemplo true → Incluído. Um rótulo vazio não imprime nada.",
         "valueLabelKey": "Valor",
         "valueLabelKeyPlaceholder": "true",

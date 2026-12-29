@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'react-hot-toast';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { EmptyState } from '@alga-psa/ui/components/EmptyState';
@@ -195,9 +196,7 @@ export function SequencesView({
       <ListPageHeading
         title={t('marketing.sequences.title', 'Sequences')}
         actions={
-          <Button id="marketing-sequences-new" type="button" onClick={() => setDialogMode('create')}>
-            {t('marketing.sequences.new', 'New sequence')}
-          </Button>
+          <CreateButton id="marketing-sequences-new" type="button" onClick={() => setDialogMode('create')} label={t('marketing.sequences.new', 'New sequence')} />
         }
       />
 
@@ -210,9 +209,13 @@ export function SequencesView({
             'Sequences send a timed series of emails to enrolled contacts.'
           )}
           action={
-            <Button id="marketing-sequences-empty-new" type="button" size="sm" onClick={() => setDialogMode('create')}>
-              {t('marketing.sequences.new', 'New sequence')}
-            </Button>
+            <CreateButton
+              id="marketing-sequences-empty-new"
+              type="button"
+              size="sm"
+              onClick={() => setDialogMode('create')}
+              label={t('marketing.sequences.new', 'New sequence')}
+            />
           }
         />
       ) : (

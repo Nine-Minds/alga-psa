@@ -1,5 +1,6 @@
 import React from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -561,9 +562,7 @@ export function EmptyProviderPlaceholder({ onAddClick }: { onAddClick?: () => vo
         {t('providerCard.empty.description', { defaultValue: 'Add an email provider to start receiving and processing inbound emails as tickets.' })}
       </p>
       {onAddClick && (
-        <Button id="empty-add-provider-btn" onClick={onAddClick}>
-          {t('providerCard.empty.action', { defaultValue: 'Add email provider' })}
-        </Button>
+        <CreateButton id="empty-add-provider-btn" onClick={onAddClick} label={t('providerCard.empty.action', { defaultValue: 'Add email provider' })} />
       )}
     </div>
   );

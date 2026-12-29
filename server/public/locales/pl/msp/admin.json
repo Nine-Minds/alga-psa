@@ -320,7 +320,7 @@
       "description": "Skonfiguruj domyślne wartości dla zgłoszeń tworzonych z przetwarzania wiadomości e-mail"
     },
     "actions": {
-      "addDefaults": "Dodaj domyślne wartości"
+      "addDefaults": "Nowe domyślne wartości"
     },
     "form": {
       "editTitle": "Edytuj domyślne wartości zgłoszenia",

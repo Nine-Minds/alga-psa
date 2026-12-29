@@ -17,6 +17,7 @@ import {
 } from '@alga-psa/ui/components/SettingsSection';
 import { Button } from '@alga-psa/ui/components/Button';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Alert, AlertDescription, AlertTitle } from '@alga-psa/ui/components/Alert';
 import { CustomTabs } from '@alga-psa/ui/components/CustomTabs';
@@ -578,13 +579,12 @@ export const ManagedEmailSettings: React.FC<EmailSettingsProps> = () => {
                 value={newDomain}
                 onChange={(e) => setNewDomain(e.target.value)}
               />
-              <Button
+              <CreateButton
                 id="add-managed-domain-button"
                 onClick={handleAddDomain}
                 disabled={!newDomain.trim() || busyDomain !== null}
-              >
-                {t('managed.outbound.addDomainButton')}
-              </Button>
+                label={t('managed.outbound.addDomainButton')}
+              />
             </SettingsRow>
           </SettingsField>
 

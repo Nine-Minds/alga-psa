@@ -6,6 +6,7 @@ import { Alert, AlertDescription, AlertTitle } from '@alga-psa/ui/components/Ale
 import { Button } from '@alga-psa/ui/components/Button';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { Badge } from '@alga-psa/ui/components/Badge';
@@ -818,7 +819,7 @@ export default function WorkflowScheduleDialog({
             <label className="text-sm font-medium text-[rgb(var(--color-text-800))]">
               {label}{isRequired ? <span className="text-destructive"> *</span> : null}
             </label>
-            <Button
+            <CreateButton
               id={`schedule-form-array-add-${fieldPath || 'root'}`}
               variant="outline"
               size="sm"
@@ -826,9 +827,8 @@ export default function WorkflowScheduleDialog({
                 const next = [...items, buildDefaultValueFromSchema(resolved.items ?? {}, rootSchema)];
                 updateFormValue((previous) => setValueAtPath(previous, path, next));
               }}
-            >
-              {t('schedules.dialog.payload.actions.addItem', { defaultValue: 'Add item' })}
-            </Button>
+              label={t('schedules.dialog.payload.actions.addItem', { defaultValue: 'Add item' })}
+            />
           </div>
           {items.length === 0 && (
             <div className="text-xs text-[rgb(var(--color-text-500))]">

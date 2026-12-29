@@ -210,7 +210,7 @@ describe('seat arrangement panel', () => {
     mount();
     actions.choices.mockResolvedValue([{ contactId: 'c-zoe', name: 'Zoe New', email: 'zoe@s34-review.example', blocker: null }]);
     fireEvent.click(await screen.findByRole('button', { name: 'Choose a contact' }));
-    fireEvent.click(await screen.findByRole('button', { name: /Add new contact/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /New contact/ }));
     expect(quickAdd.props).toMatchObject({ isOpen: true, selectedClientId: panel().clientId });
     fireEvent.click(await screen.findByRole('button', { name: 'Create Zoe' }));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Invite technician' })).not.toBeDisabled());

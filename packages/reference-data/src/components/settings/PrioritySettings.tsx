@@ -2,7 +2,8 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Plus, MoreVertical, Palette } from "lucide-react";
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
+import { MoreVertical, Palette } from "lucide-react";
 import ColorPicker from '@alga-psa/ui/components/ColorPicker';
 import { getAllPriorities, createPriority, deletePriority, updatePriority, validatePriorityDeletion, hasItilPriorityBoards } from '../../actions/priorityActions';
 import { isPriorityActionError } from '../../actions/priorityActionErrors';
@@ -366,16 +367,15 @@ const PrioritySettings = ({ onShowConflictDialog, initialPriorityType }: Priorit
         />
 
         <SettingsRow>
-          <Button
+          <CreateButton
             id='add-priority-button'
             onClick={() => {
               setEditingPriority(null);
               setPriorityColor('#6B7280');
               setShowPriorityDialog(true);
             }}
-          >
-            <Plus className="h-4 w-4 mr-2" /> {t('ticketing.priorities.actions.addPriority')}
-          </Button>
+            label={t('ticketing.priorities.actions.addPriority')}
+          />
           <Button
             id='import-priorities-button'
             onClick={handleImportPriorities}

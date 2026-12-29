@@ -377,7 +377,6 @@
         "roundUpToNearest": "Tydinskrywings word volgens die ingestelde interval (bv. 15 minute) na bo afgerond. Stel die interval op 1 of 0 om afronding te deaktiveer."
       },
       "userTypeRates": {
-        "addNewRateLabel": "Voeg nuwe tarief by",
         "heading": "Tariewe per gebruikerstipe",
         "options": {
           "administrator": "Administrateur",
@@ -459,7 +458,7 @@
   },
   "list": {
     "actions": {
-      "addContractLine": "Voeg kontrakreël by"
+      "addContractLine": "Nuwe kontrakreël"
     },
     "columns": {
       "actions": "Aksies",
@@ -504,7 +503,7 @@
   },
   "overview": {
     "actions": {
-      "addContractLinePreset": "Voeg voorafinstelling by"
+      "addContractLinePreset": "Nuwe voorafinstelling"
     },
     "columns": {
       "actions": "Aksies",

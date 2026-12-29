@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import { MoreVertical } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
@@ -162,7 +163,7 @@ export default function AssetNumberingSettings() {
         ? <p className="text-sm text-[rgb(var(--color-text-500))]">{t('assets.numbering.noPrefixes', { defaultValue: 'No client prefixes yet.' })}</p>
         : <DataTable id="asset-client-prefixes-table" data={clients} columns={columns} pagination={clients.length > 10} pageSize={10} />}
       <SettingsRow>
-        <Button id="asset-prefix-add" disabled={!canManage} onClick={() => openEditor()}>{t('assets.numbering.addPrefix', { defaultValue: 'Add prefix' })}</Button>
+        <CreateButton id="asset-prefix-add" disabled={!canManage} onClick={() => openEditor()} label={t('assets.numbering.addPrefix', { defaultValue: 'Add prefix' })} />
       </SettingsRow>
     </SettingsSection>
 

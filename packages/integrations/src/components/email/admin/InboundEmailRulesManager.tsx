@@ -4,11 +4,12 @@ import React, { useEffect, useState } from 'react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { SettingsRow, SettingsSection, SettingsSections } from '@alga-psa/ui/components/SettingsSection';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Switch } from '@alga-psa/ui/components/Switch';
-import { ArrowDown, ArrowUp, ListFilter, Plus } from 'lucide-react';
+import { ArrowDown, ArrowUp, ListFilter } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -323,14 +324,12 @@ export function InboundEmailRulesManager({ onRulesChange }: InboundEmailRulesMan
         )}
 
         <SettingsRow>
-          <Button
+          <CreateButton
             id="add-inbound-rule-button"
             onClick={() => setShowForm(true)}
             disabled={showForm || !!editingRule}
-          >
-            <Plus className="h-4 w-4 mr-2" />
-            {t('inboundRules.actions.addRule', { defaultValue: 'Add rule' })}
-          </Button>
+            label={t('inboundRules.actions.addRule', { defaultValue: 'New rule' })}
+          />
         </SettingsRow>
       </SettingsSection>
 

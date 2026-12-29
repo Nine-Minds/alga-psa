@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { ISlaPolicy } from '../types';
 import { getSlaPolicies, deleteSlaPolicy, setDefaultSlaPolicy, getSlaPolicyUsage } from '../actions';
 import { MoreVertical } from 'lucide-react';
@@ -253,7 +254,7 @@ export function SlaPolicyList({ onEditPolicy, onAddPolicy }: SlaPolicyListProps)
       )}
       {policies.length === 0 ? (
         <div className="text-center py-8 text-muted-foreground">
-          {t('sla.policyList.empty', { defaultValue: 'No SLA policies found. Click "Add policy" to create your first policy.' })}
+          {t('sla.policyList.empty', { defaultValue: 'No SLA policies found. Click "New policy" to create your first policy.' })}
         </div>
       ) : (
         <DataTable
@@ -269,16 +270,15 @@ export function SlaPolicyList({ onEditPolicy, onAddPolicy }: SlaPolicyListProps)
         />
       )}
       <SettingsRow>
-        <Button
+        <CreateButton
           id="add-sla-policy-button"
           onClick={() => {
             if (onAddPolicy) {
               onAddPolicy();
             }
           }}
-        >
-          {t('sla.policyList.addPolicy', { defaultValue: 'Add policy' })}
-        </Button>
+          label={t('sla.policyList.addPolicy', { defaultValue: 'New policy' })}
+        />
       </SettingsRow>
 
       <ConfirmationDialog

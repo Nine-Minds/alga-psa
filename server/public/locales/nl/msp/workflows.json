@@ -3654,7 +3654,6 @@
       "actions": {
         "eventCatalog": "Gebeurteniscatalogus",
         "newWorkflow": "Nieuwe workflow",
-        "createFirst": "Maak uw eerste workflow",
         "retry": "Opnieuw proberen",
         "resetFilters": "Resetten"
       },

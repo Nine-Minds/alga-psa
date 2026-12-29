@@ -3,6 +3,7 @@
 import React, { useMemo, useState } from 'react';
 import { MoreVertical } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@alga-psa/ui/components/DropdownMenu';
@@ -160,9 +161,7 @@ export function RecurringClientsSection({
       title={t('recurring.sections.clients', 'Clients')}
       bodyClassName="space-y-3"
       actions={!readOnly && (
-        <Button id="recurring-add-clients" type="button" onClick={() => setAdding(true)}>
-          {t('recurring.clients.add', 'Add clients')}
-        </Button>
+        <CreateButton id="recurring-add-clients" type="button" onClick={() => setAdding(true)} label={t('recurring.clients.add', 'Add clients')} />
       )}
     >
       {clients.length === 0 ? (

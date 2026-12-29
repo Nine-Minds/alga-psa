@@ -21,6 +21,7 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
@@ -1973,14 +1974,13 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
                     disabled={saving}
                     className="mt-1"
                   />
-                  <Link
+                  <CreateButton
                     id="asset-form-create-vendor"
+                    variant="link"
                     href="/msp/inventory?tab=vendors"
-                    className="mt-2 inline-flex items-center gap-1 text-sm text-primary-600 hover:text-primary-500"
-                  >
-                    {t('assetForm.actions.createVendor', { defaultValue: 'Create vendor' })}
-                    <ExternalLink className="h-3.5 w-3.5" />
-                  </Link>
+                    className="mt-2"
+                    label={t('assetForm.actions.createVendor', { defaultValue: 'New vendor' })}
+                  />
                 </div>
                 <div>
                   <label htmlFor="asset-purchase-cost-input" className="block text-sm font-medium text-[rgb(var(--color-text-700))]">

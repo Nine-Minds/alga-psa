@@ -925,7 +925,8 @@
     "actions": {
       "addComponent": "Adicionar componente",
       "createKit": "Criar kit",
-      "createSalesOrder": "Criar pedido de venda",
+      "newKit": "Novo kit",
+      "createSalesOrder": "Novo pedido de venda",
       "productSettings": "Abrir configurações do produto",
       "updateQuantity": "Atualizar quantidade",
       "viewSalesOrders": "Ver pedidos de venda"
@@ -1122,6 +1123,7 @@
   },
   "locations": {
     "addLocation": "Adicionar localização",
+    "newLocation": "Nova localização",
     "addressLabel": "Endereço (opcional)",
     "assignedPlaceholder": "De quem é esta localização?",
     "cityPlaceholder": "Cidade",
@@ -1271,6 +1273,7 @@
       "submit": "Enviar"
     },
     "addPurchaseOrder": "Adicionar pedido de compra",
+    "newPurchaseOrder": "Novo pedido de compra",
     "allVendors": "Todos os fornecedores",
     "amountOnOrder": "{{amount}} em pedido",
     "mixedCurrencyOnOrder": "{{count}} pedidos de compra em aberto em várias moedas",
@@ -1560,7 +1563,7 @@
       "confirmShipment": "Confirmar envio",
       "confirming": "Confirmando…",
       "createBackorderPo": "Criar PO em rascunho para pendência",
-      "createDropShipPo": "Criar PO de entrega direta",
+      "createDropShipPo": "Adicionar PO de entrega direta",
       "createPo": "Criar PO",
       "creating": "Criando…",
       "document": "Documento",
@@ -1578,6 +1581,7 @@
       "printLabel": "Imprimir etiqueta"
     },
     "addSalesOrder": "Adicionar pedido de venda",
+    "newSalesOrder": "Novo pedido de venda",
     "allocationMode": {
       "hard": "Rígida",
       "soft": "Flexível"
@@ -2047,7 +2051,7 @@
       "open": "Abrir",
       "void": "Anular"
     },
-    "addBill": "Adicionar fatura",
+    "addBill": "Nova fatura",
     "allStatuses": "Todos os status",
     "billCreated": "Fatura criada (rascunho).",
     "billLoadError": "Não foi possível carregar a fatura.",
@@ -2145,6 +2149,7 @@
   },
   "vendors": {
     "addVendor": "Adicionar fornecedor",
+    "newVendor": "Novo fornecedor",
     "columns": {
       "contact": "Contato",
       "email": "E-mail",

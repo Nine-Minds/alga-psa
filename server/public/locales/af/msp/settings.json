@@ -224,8 +224,8 @@
       "structureDescription": "Bekyk en bestuur die organisasie se verslagdoeningstruktuur."
     },
     "actions": {
-      "createNewUser": "Skep nuwe gebruiker",
-      "createNewClientUser": "Skep nuwe kliëntgebruiker",
+      "createNewUser": "Nuwe gebruiker",
+      "createNewClientUser": "Nuwe kliëntgebruiker",
       "copyPortalLink": "Kopieer aanmeldskakel vir portaal",
       "copying": "Kopieer tans…",
       "createUser": "Skep gebruiker",
@@ -488,7 +488,7 @@
     "emptyState": "Kies ’n span om lede te bestuur.",
     "list": {
       "title": "Spanne",
-      "addNewTeam": "Voeg nuwe span by",
+      "addNewTeam": "Nuwe span",
       "createTeam": "Skep span",
       "cancel": "Kanselleer",
       "delete": "Skrap",
@@ -670,7 +670,7 @@
         "hiddenFromPortal": "Versteek op portaal"
       },
       "actions": {
-        "addBoard": "Voeg bord by",
+        "addBoard": "Nuwe bord",
         "importStandard": "Voer standaardborde in",
         "edit": "Wysig",
         "delete": "Skrap",
@@ -1161,7 +1161,7 @@
         "projectTask": "Projektaak"
       },
       "actions": {
-        "addPriority": "Voeg prioriteit by",
+        "addPriority": "Nuwe prioriteit",
         "importStandard": "Voer standaardprioriteite in",
         "openMenu": "Maak kieslys oop",
         "edit": "Wysig",
@@ -1232,7 +1232,7 @@
         "inactive": "Onaktief"
       },
       "actions": {
-        "addTemplate": "Voeg sjabloon by",
+        "addTemplate": "Nuwe sjabloon",
         "edit": "Wysig",
         "delete": "Skrap",
         "cancel": "Kanselleer",
@@ -1457,7 +1457,7 @@
         "actions": "Aksies"
       },
       "actions": {
-        "addType": "Voeg interaksietipe by",
+        "addType": "Nuwe interaksietipe",
         "importStandard": "Voer standaardinteraksietipes in",
         "edit": "Wysig",
         "delete": "Skrap",
@@ -1515,7 +1515,7 @@
         "openHelp": "Interaksies met hierdie status bly oop."
       },
       "actions": {
-        "addStatus": "Voeg status by",
+        "addStatus": "Nuwe status",
         "importStandard": "Voer standaardstatusse in",
         "edit": "Wysig",
         "delete": "Skrap"
@@ -2429,7 +2429,7 @@
       "title": "Tydperkinstellings",
       "description": "Stel tydperke vir rekeningadministrasie op",
       "loading": "Laai tydperkinstellings…",
-      "addNew": "Voeg nuwe tydperkinstelling by",
+      "addNew": "Nuwe tydperkinstelling",
       "help": {
         "title": "Hoe tydperkinstellings werk",
         "intro": "U kan verskeie aktiewe instellings gebruik om ingewikkelde faktureringsiklusse te skep. Die einddag is die laaste dag wat by die tydperk ingesluit is.",
@@ -2518,7 +2518,7 @@
       "title": "Tydperke",
       "description": "Bekyk en bestuur tydperke vir tydregistrasie",
       "loading": "Laai tydperke…",
-      "create": "Skep nuwe tydperk",
+      "create": "Nuwe tydperk",
       "openMenu": "Maak kieslys oop",
       "columns": {
         "startDate": "Begindatum",
@@ -2569,7 +2569,7 @@
       "title": "Geheime",
       "description": "Bestuur geheime vir gebruik in werkvloeie. Geheime word geënkripteer. Verwys daarna met { $secret: \"SECRET_NAME\" }",
       "search": "Soek geheime…",
-      "createSecret": "Skep geheim",
+      "createSecret": "Nuwe geheim",
       "table": {
         "name": "Naam",
         "description": "Beskrywing",
@@ -4625,7 +4625,7 @@
       "required": "’n Rol moet toegang tot minstens een portaal hê."
     },
     "actions": {
-      "addRole": "Voeg rol by",
+      "addRole": "Nuwe rol",
       "createRole": "Skep rol"
     },
     "createDialog": {
@@ -5604,7 +5604,7 @@
         "openMenu": "Maak kieslys oop",
         "setDefault": "Stel as verstek in"
       },
-      "addPolicy": "Voeg beleid by",
+      "addPolicy": "Nuwe beleid",
       "columns": {
         "actions": "Aksies",
         "description": "Beskrywing",
@@ -5632,7 +5632,7 @@
         "usageTickets_many": "{{count}} ondersteuningskaartjies"
       },
       "description": "Bestuur beleide vir diensvlakooreenkomste wat teikens vir reaksie- en oplossingstye bepaal.",
-      "empty": "Geen SLA-beleide gevind nie. Klik op “Voeg beleid by” om u eerste beleid te skep.",
+      "empty": "Geen SLA-beleide gevind nie. Klik op “Nuwe beleid” om u eerste beleid te skep.",
       "errors": {
         "deleteFailed": "Beleid kon nie geskrap word nie. Probeer weer.",
         "loadFailed": "SLA-beleide kon nie gelaai word nie. Probeer weer.",
@@ -5706,8 +5706,7 @@
         "update": "Werk by",
         "adding": "Voeg tans by…",
         "createDefault": "Skep verstekskedule",
-        "createCustom": "Skep pasgemaakte skedule",
-        "addSchedule": "Voeg skedule by",
+        "addSchedule": "Nuwe skedule",
         "addHoliday": "Voeg vakansiedag by"
       },
       "fields": {
@@ -5785,7 +5784,7 @@
         "searchPlaceholder": "Soek batetipes…"
       },
       "actions": {
-        "addType": "Voeg batetipe by",
+        "addType": "Nuwe batetipe",
         "edit": "Wysig",
         "delete": "Skrap",
         "cancel": "Kanselleer",
@@ -5945,7 +5944,7 @@
         "hide": "Versteek handmatige invoer"
       },
       "actions": {
-        "add": "Voeg agent by",
+        "add": "Nuwe agent",
         "change": "Verander",
         "connectWith": "Koppel via {{provider}}",
         "openMenu": "Maak agentaksies oop",

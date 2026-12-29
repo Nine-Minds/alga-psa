@@ -9,6 +9,7 @@ import React from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { Switch } from '@alga-psa/ui/components/Switch';
@@ -620,7 +621,7 @@ export function FormBuilderInspector({
               </li>
             ))}
           </ul>
-          <Button
+          <CreateButton
             id="service-request-form-builder-option-add"
             variant="outline"
             size="sm"
@@ -639,10 +640,8 @@ export function FormBuilderInspector({
                 ],
               });
             }}
-          >
-            <Plus className="h-4 w-4" />
-            {t('formBuilder.inspector.addChoice')}
-          </Button>
+            label={t('formBuilder.inspector.addChoice')}
+          />
         </InspectorGroup>
       ) : null}
 

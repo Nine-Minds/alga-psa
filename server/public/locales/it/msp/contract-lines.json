@@ -377,7 +377,6 @@
         "roundUpToNearest": "Gli orari immessi verranno arrotondati all'intervallo di minuti specificato più vicino (ad esempio, 15 minuti). Impostare su 1 o 0 per disabilitare l'arrotondamento."
       },
       "userTypeRates": {
-        "addNewRateLabel": "Aggiungi nuova tariffa",
         "heading": "Tariffe specifiche per tipo di utente",
         "options": {
           "administrator": "Amministratore",
@@ -459,7 +458,7 @@
   },
   "list": {
     "actions": {
-      "addContractLine": "Aggiungi riga contratto"
+      "addContractLine": "Nuova riga contratto"
     },
     "columns": {
       "actions": "Azioni",
@@ -504,7 +503,7 @@
   },
   "overview": {
     "actions": {
-      "addContractLinePreset": "Aggiungi la preimpostazione della linea di contratto"
+      "addContractLinePreset": "Nuova preimpostazione della linea di contratto"
     },
     "columns": {
       "actions": "Azioni",

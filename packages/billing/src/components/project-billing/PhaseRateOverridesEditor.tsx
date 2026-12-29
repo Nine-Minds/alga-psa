@@ -3,13 +3,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Card } from '@alga-psa/ui/components/Card';
-import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { Label } from '@alga-psa/ui/components/Label';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
-import { Plus, Trash2 } from 'lucide-react';
+import { Trash2 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { toMinorUnits } from '@alga-psa/core';
 import type { IProjectPhase, IProjectPhaseRateOverride } from '@alga-psa/types';
@@ -159,10 +159,7 @@ export default function PhaseRateOverridesEditor({
           </p>
         </div>
         {canManage && !adding && (
-          <Button id="billing-override-add" variant="outline" size="xs" onClick={() => setAdding(true)}>
-            <Plus className="mr-1 h-3.5 w-3.5" />
-            {t('billing.overrides.add', 'Add override')}
-          </Button>
+          <CreateButton id="billing-override-add" variant="outline" size="xs" onClick={() => setAdding(true)} label={t('billing.overrides.add', 'Add override')} />
         )}
       </div>
 

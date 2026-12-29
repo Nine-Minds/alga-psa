@@ -377,7 +377,6 @@
         "roundUpToNearest": "⟦Ŧīḿḗ ḗƞŧřīḗş ẇīŀŀ ƀḗ řȯŭƞḓḗḓ ŭƥ ŧȯ ŧħḗ ƞḗȧřḗşŧ şƥḗƈīƒīḗḓ ḿīƞŭŧḗ īƞŧḗřṽȧŀ (ḗ.ɠ., 15 ḿīƞŭŧḗş). Şḗŧ ŧȯ 1 ȯř 0 ŧȯ ḓīşȧƀŀḗ řȯŭƞḓīƞɠ.⟧"
       },
       "userTypeRates": {
-        "addNewRateLabel": "⟦Ȧḓḓ ƞḗẇ řȧŧḗ⟧",
         "heading": "⟦Ŭşḗř ŧẏƥḗ şƥḗƈīƒīƈ řȧŧḗş⟧",
         "options": {
           "administrator": "⟦Ȧḓḿīƞīşŧřȧŧȯř⟧",
@@ -459,7 +458,7 @@
   },
   "list": {
     "actions": {
-      "addContractLine": "⟦Ȧḓḓ ƈȯƞŧřȧƈŧ ŀīƞḗ⟧"
+      "addContractLine": "⟦Ƞḗẇ ƈȯƞŧřȧƈŧ ŀīƞḗ⟧"
     },
     "columns": {
       "actions": "⟦Ȧƈŧīȯƞş⟧",
@@ -504,7 +503,7 @@
   },
   "overview": {
     "actions": {
-      "addContractLinePreset": "⟦Ȧḓḓ ƈȯƞŧřȧƈŧ ŀīƞḗ ƥřḗşḗŧ⟧"
+      "addContractLinePreset": "⟦Ƞḗẇ ƈȯƞŧřȧƈŧ ŀīƞḗ ƥřḗşḗŧ⟧"
     },
     "columns": {
       "actions": "⟦Ȧƈŧīȯƞş⟧",

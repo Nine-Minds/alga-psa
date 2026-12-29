@@ -6,8 +6,9 @@ import { Input } from '@alga-psa/ui/components/Input';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Alert, AlertDescription, AlertTitle } from '@alga-psa/ui/components/Alert';
-import { Plus, Trash2, Edit2, Check, X, GripVertical, Layers, Calculator } from 'lucide-react';
+import { Trash2, Edit2, Check, X, GripVertical, Layers, Calculator } from 'lucide-react';
 import type { TemplatePhase, TemplateWizardData } from '../../../types/templateWizard';
 import { useTranslation } from 'react-i18next';
 
@@ -148,10 +149,7 @@ export function TemplatePhasesStep({
             <p className="text-gray-600 mb-4">
               {t('templates.wizard.phases.empty', 'No phases added yet')}
             </p>
-            <Button id="add-first-phase" onClick={addPhase}>
-              <Plus className="w-4 h-4 mr-2" />
-              {t('templates.wizard.phases.addFirstPhase', 'Add first phase')}
-            </Button>
+            <CreateButton id="add-first-phase" onClick={addPhase} label={t('projectPhases.addPhase', 'Add phase')} />
           </div>
         ) : (
           <>
@@ -331,15 +329,13 @@ export function TemplatePhasesStep({
                 </div>
               ))}
 
-            <Button
+            <CreateButton
               id="add-phase"
               variant="outline"
               onClick={addPhase}
               className="w-full"
-            >
-              <Plus className="w-4 h-4 mr-2" />
-              {t('projectPhases.addPhase', 'Add phase')}
-            </Button>
+              label={t('projectPhases.addPhase', 'Add phase')}
+            />
           </>
         )}
       </div>

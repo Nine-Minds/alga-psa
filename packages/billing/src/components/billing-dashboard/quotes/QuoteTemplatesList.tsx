@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Alert, AlertDescription, AlertTitle } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
@@ -12,7 +13,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@alga-psa/ui/components/DropdownMenu';
-import { MoreVertical, Edit, Copy, Trash2 } from 'lucide-react';
+import { MoreVertical, Edit, Trash2, Plus } from 'lucide-react';
 import type { ColumnDefinition, IQuoteListItem } from '@alga-psa/types';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
@@ -140,8 +141,8 @@ const QuoteTemplatesList: React.FC<QuoteTemplatesListProps> = ({ onEdit, onCreat
                 onClick={() => onCreateFromTemplate(record.quote_id)}
                 className="flex items-center gap-2"
               >
-                <Copy className="h-4 w-4" />
-                {t('quoteTemplates.actions.createQuoteFromTemplate', { defaultValue: 'Create quote from template' })}
+                <Plus className="h-4 w-4" />
+                {t('quoteTemplates.actions.createQuoteFromTemplate', { defaultValue: 'New quote from template' })}
               </DropdownMenuItem>
               <DropdownMenuItem
                 onClick={() => setDeleteDialogState({ isOpen: true, quoteId: record.quote_id })}
@@ -173,9 +174,7 @@ const QuoteTemplatesList: React.FC<QuoteTemplatesListProps> = ({ onEdit, onCreat
     <ListPage edge="shell">
       {onNewTemplate && (
         <PageHeaderActions>
-          <Button id="quote-templates-new" onClick={onNewTemplate}>
-            {t('common.actions.newTemplate', { defaultValue: 'New template' })}
-          </Button>
+          <CreateButton id="quote-templates-new" onClick={onNewTemplate} label={t('common.actions.newTemplate', { defaultValue: 'New template' })} />
         </PageHeaderActions>
       )}
       <p className="mb-head text-sm text-muted-foreground">

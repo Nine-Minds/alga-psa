@@ -5,6 +5,7 @@ import { ChevronRight } from 'lucide-react';
 import Link from 'next/link';
 import { Button } from '@alga-psa/ui/components/Button';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
@@ -1607,7 +1608,7 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
                     <div className="text-xs font-medium text-gray-700">
                       {t('runDialog.form.mapEntriesTitle', { defaultValue: 'Map entries' })}
                     </div>
-                    <Button
+                    <CreateButton
                       id={`run-form-object-add-${fieldPath || 'root'}`}
                       variant="outline"
                       size="sm"
@@ -1633,9 +1634,8 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
                           return setValueAtPath(prev, path, nextObject);
                         });
                       }}
-                    >
-                      {t('runDialog.actions.addField', { defaultValue: 'Add field' })}
-                    </Button>
+                      label={t('runDialog.actions.addField', { defaultValue: 'Add field' })}
+                    />
                   </div>
                   <div className="text-[11px] text-gray-500">
                     {t('runDialog.form.mapEntriesDescription', {
@@ -1703,7 +1703,7 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
               </Button>
             </div>
           ))}
-          <Button
+          <CreateButton
             id={`run-form-array-add-${fieldPath || 'root'}`}
             variant="outline"
             size="sm"
@@ -1711,9 +1711,8 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
               const next = [...items, buildDefaultValueFromSchema(resolved.items ?? {}, rootSchema)];
               updateFormValue((prev) => setValueAtPath(prev, path, next));
             }}
-          >
-            {t('runDialog.actions.addItem', { defaultValue: 'Add item' })}
-          </Button>
+            label={t('runDialog.actions.addItem', { defaultValue: 'Add item' })}
+          />
         </div>
       );
     }

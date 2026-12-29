@@ -15,9 +15,10 @@ import { Input } from '@alga-psa/ui/components/Input';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Alert, AlertDescription, AlertTitle } from '@alga-psa/ui/components/Alert';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
-import { Plus, Trash2, Edit2, Check, X, CheckSquare, ListTodo, ListChecks } from 'lucide-react';
+import { Trash2, Edit2, Check, X, CheckSquare, ListTodo, ListChecks } from 'lucide-react';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import type { TemplateChecklistItem, TemplateTask, TemplateWizardData } from '../../../types/templateWizard';
 import UserAndTeamPicker from '@alga-psa/ui/components/UserAndTeamPicker';
@@ -260,10 +261,7 @@ export function TemplateTasksStep({
                 phaseName: selectedPhase?.phase_name || t('templates.wizard.tasks.thisPhase', 'this phase'),
               })}
             </p>
-            <Button id="add-first-task" onClick={addTask}>
-              <Plus className="w-4 h-4 mr-2" />
-              {t('templates.wizard.tasks.addFirstTask', 'Add first task')}
-            </Button>
+            <CreateButton id="add-first-task" onClick={addTask} label={t('projectDetail.addTask', 'Add task')} />
           </div>
         ) : (
           <>
@@ -503,14 +501,13 @@ export function TemplateTasksStep({
                             ))}
                           </div>
 
-                          <Button
+                          <CreateButton
                             id={`add-checklist-item-edit-${task.temp_id}`}
                             type="button"
                             variant="soft"
                             onClick={() => addChecklistItem(task.temp_id)}
-                          >
-                            {t('templates.taskForm.addChecklistItem', 'Add an item')}
-                          </Button>
+                            label={t('templates.taskForm.addChecklistItem', 'Add item')}
+                          />
                         </div>
 
                         <div>
@@ -613,17 +610,13 @@ export function TemplateTasksStep({
                 );
               })}
 
-            <Button
+            <CreateButton
               id="add-task"
               variant="outline"
               onClick={addTask}
               className="w-full"
-            >
-              <Plus className="w-4 h-4 mr-2" />
-              {t('templates.wizard.tasks.addTaskToPhase', 'Add task to {{phaseName}}', {
-                phaseName: selectedPhase?.phase_name || '',
-              })}
-            </Button>
+              label={t('templates.wizard.tasks.addTaskToPhase', 'Add task to {{phaseName}}', { phaseName: selectedPhase?.phase_name || '' })}
+            />
           </>
         )}
       </div>

@@ -339,7 +339,7 @@ export function ApplyTemplateDialog({ open, onClose, onSuccess, initialTemplateI
               }))}
               placeholder={t('templates.apply.statusPlaceholder', 'Select status')}
               onAddNew={() => setShowQuickAddStatus(true)}
-              addNewLabel={t('templates.apply.addStatus', 'Add new status')}
+              addNewLabel={t('settings.statuses.create_new', 'New status')}
               className={hasAttemptedSubmit && !formData.status_id ? 'ring-1 ring-red-500' : ''}
             />
           </div>

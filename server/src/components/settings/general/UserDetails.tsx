@@ -23,6 +23,7 @@ import { Input } from '@alga-psa/ui/components/Input';
 import { TimePicker } from '@alga-psa/ui/components/TimePicker';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { Card } from '@alga-psa/ui/components/Card';
@@ -706,13 +707,12 @@ const UserDetails: React.FC<UserDetailsProps> = ({ userId, onUpdate }) => {
               placeholder={t('userDetails.actions.selectRoleToAdd')}
             />
             {selectedRole && (
-              <Button
+              <CreateButton
                 id={`add-role-btn`}
                 onClick={handleAddRole}
                 variant="default"
-              >
-                {t('userDetails.actions.addRole')}
-              </Button>
+                label={t('userDetails.actions.addRole')}
+              />
             )}
           </div>
         </div>

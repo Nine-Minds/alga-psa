@@ -186,7 +186,7 @@
     }
   },
   "createNew": "Crear nuevo ticket",
-  "createButton": "Crear ticket de soporte",
+  "createButton": "Nuevo ticket de soporte",
   "viewAll": "Ver todos los tickets",
   "myTickets": "Mis tickets",
   "resetFilters": "Reiniciar",
@@ -388,8 +388,8 @@
     "rowActions": "Acciones",
     "openMenu": "Abrir menú",
     "moreActions": "Más acciones",
-    "createTemplate": "Crear plantilla desde el ticket",
-    "createWorkflowFromTicket": "Crear flujo de trabajo desde el ticket",
+    "createTemplate": "Nueva plantilla desde el ticket",
+    "createWorkflowFromTicket": "Nuevo flujo de trabajo desde el ticket",
     "printWorkTag": "Imprimir etiqueta de trabajo",
     "retry": "Reintentar",
     "duplicateMultiple": "Duplicar varias veces…",
@@ -682,7 +682,7 @@
   },
   "dashboard": {
     "title": "Panel de tickets",
-    "addTicket": "Agregar ticket",
+    "addTicket": "Nuevo ticket",
     "shareTooltip": "Imprimir, importar y exportar",
     "exportCsv": "Exportar CSV",
     "bundledToggle": "Agrupado",
@@ -1209,7 +1209,7 @@
     },
     "attachments": {
       "heading": "Archivos adjuntos",
-      "add": "Añadir archivos",
+      "add": "Agregar archivos",
       "remove": "Quitar {{name}}"
     },
     "watchers": {
@@ -1436,6 +1436,7 @@
       "allBoards": "Todos los foros",
       "filterByBoard": "Filtrar por tablero",
       "addCategory": "Agregar categoría",
+      "newCategory": "Nueva categoría",
       "importStandardCategories": "Importar desde categorías estándar",
       "copyToBoard": "Copiar categorías a otro tablero",
       "copyTitle": "Copiar categorías a otro tablero",
@@ -1726,7 +1727,7 @@
     "placeholder": "Seleccione categorías...",
     "searchPlaceholder": "Buscar categorías...",
     "noCategory": "Sin categoría",
-    "addNew": "Agregar nueva categoría",
+    "addNew": "Nueva categoría",
     "itilBadge": "ITIL",
     "categoriesCount_one": "{{count}} categoría",
     "categoriesCount_other": "{{count}} categorías",
@@ -2183,7 +2184,7 @@
   },
   "checklist": {
     "addFailed": "Error al agregar el elemento de la lista de verificación",
-    "addItem": "Agregar",
+    "addItem": "Agregar elemento",
     "addItemPlaceholder": "Agregar un elemento a la lista de verificación",
     "applyTemplate": "Aplicar plantilla",
     "applyTemplateFailed": "Error al aplicar la plantilla de lista de verificación",
@@ -2415,7 +2416,7 @@
       "documents": "Documentos",
       "addOrManageDocuments": "Agregar o gestionar documentos",
       "clientVisible": "Visible para el cliente",
-      "addDocument": "Agregar un documento",
+      "addDocument": "Agregar documento",
       "timeLoggedPerDay": "Tiempo registrado por día: {{details}}",
       "team": "Equipo",
       "billable": "Facturable",
@@ -2847,6 +2848,7 @@
         "clients": "Clientes"
       },
       "new": "Nuevo ticket recurrente",
+      "add": "Agregar ticket recurrente",
       "hasFailure": "La última ejecución falló. Ábrala para ver el motivo.",
       "title": "Tickets recurrentes",
       "empty": "Aún no hay tickets recurrentes aquí.",
@@ -3056,7 +3058,7 @@
     "list": {
       "title": "Plantillas de tickets",
       "new": "Nueva plantilla",
-      "empty": "Aún no hay plantillas de tickets. Abra un ticket y elija \"Crear plantilla desde el ticket\", o cree una desde cero.",
+      "empty": "Aún no hay plantillas de tickets. Abra un ticket y elija \"Nueva plantilla desde el ticket\", o cree una desde cero.",
       "showInactive": "Mostrar inactivas",
       "deleted": "Plantilla eliminada",
       "deleteTitle": "Eliminar plantilla",
@@ -3115,14 +3117,14 @@
       "moveUp": "Subir",
       "moveDown": "Bajar",
       "remove": "Quitar elemento",
-      "add": "Añadir elemento"
+      "add": "Agregar elemento"
     },
     "customFields": {
       "empty": "Sin valores de campos personalizados.",
       "name": "Nombre del campo",
       "value": "Valor",
       "remove": "Quitar campo",
-      "add": "Añadir campo"
+      "add": "Agregar campo"
     },
     "editor": {
       "newTitle": "Nueva plantilla de ticket",
@@ -3345,7 +3347,7 @@
     "replace": "Sustituir",
     "contactsLabel": "Contactos",
     "contactsPlaceholder": "Seleccionar contactos…",
-    "addBlankRow": "Añadir copia sin contacto",
+    "addBlankRow": "Agregar copia sin contacto",
     "count": "{{count}} de {{max}}",
     "capReached": "Máximo de {{max}} copias por lote.",
     "columns": {
@@ -3631,7 +3633,7 @@
   },
   "fixedFeeServices": {
     "title": "Servicios",
-    "add": "Añadir servicio",
+    "add": "Agregar servicio",
     "service": "Servicio",
     "selectService": "Buscar servicios",
     "currency": "Moneda",

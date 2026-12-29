@@ -6,6 +6,7 @@ import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Button } from '@alga-psa/ui/components/Button';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { Label } from '@alga-psa/ui/components/Label';
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
@@ -669,9 +670,7 @@ export function PurchaseOrdersManager({
           </>
         )}
         actions={
-          <Button id="purchase-orders-add-button" onClick={openCreate}>
-            {t('purchaseOrders.addPurchaseOrder', 'Add purchase order')}
-          </Button>
+          <CreateButton id="purchase-orders-add-button" onClick={openCreate} label={t('purchaseOrders.newPurchaseOrder', 'New purchase order')} />
         }
       />
 
@@ -730,9 +729,7 @@ export function PurchaseOrdersManager({
               title={t('purchaseOrders.emptyTitle', 'No purchase orders yet')}
               description={t('purchaseOrders.emptyDescription', "Create a purchase order to track what's on order from your vendors.")}
               action={
-                <Button id="purchase-orders-empty-add" onClick={openCreate}>
-                  {t('purchaseOrders.addPurchaseOrder', 'Add purchase order')}
-                </Button>
+                <CreateButton id="purchase-orders-empty-add" onClick={openCreate} label={t('purchaseOrders.newPurchaseOrder', 'New purchase order')} />
               }
             />
           ) : filtered.length === 0 ? (
@@ -794,9 +791,7 @@ export function PurchaseOrdersManager({
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <label className="block text-sm font-medium">{t('purchaseOrders.fields.items', 'Items')}</label>
-              <Button id="purchase-order-add-line" variant="outline" size="sm" onClick={addLine}>
-                {t('purchaseOrders.actions.addItem', 'Add item')}
-              </Button>
+              <CreateButton id="purchase-order-add-line" variant="outline" size="sm" onClick={addLine} label={t('purchaseOrders.actions.addItem', 'Add item')} />
             </div>
             {/* Column headers once, so each line row carries inputs only — not a hand-rolled
                 label per field repeated down the list. */}

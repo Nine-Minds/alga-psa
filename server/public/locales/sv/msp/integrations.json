@@ -1510,7 +1510,7 @@
       },
       "setup": {
         "appRegistration": {
-          "addButton": "Lägg till appregistrering",
+          "addButton": "Ny appregistrering",
           "bindFailed": "Det gick inte att spara valet av Microsoft-app för Entra.",
           "emptyBody": "Direktanslutning använder din egen Microsoft-appregistrering. Registrera en app för flera klientorganisationer i partnerns klientorganisation, lägg till Entras omdirigerings-URI och ge administratörssamtycke till ManagedTenants.Read.All och Directory.Read.All.",
           "label": "Microsoft-appregistrering",
@@ -4121,7 +4121,7 @@
           "labelPlaceholder": "Till exempel: Acme-fabric",
           "keyField": "API-nyckel",
           "addKey": "Lägg till nyckel",
-          "addAnother": "Lägg till ytterligare en nyckel",
+          "addAnother": "Lägg till nyckel",
           "cancel": "Avbryt",
           "replaceKey": "Byt nyckel",
           "replaceTitle": "Byt nyckel: {{label}}",
@@ -4577,7 +4577,7 @@
       },
       "msp": {
         "actions": {
-          "add": "Lägg till",
+          "add": "Lägg till domän",
           "refresh": "Uppdatera",
           "request": "Begär",
           "resetChallenge": "Återställ verifieringsuppgift",

@@ -342,7 +342,7 @@
         "editTitle": "Editar região fiscal"
       },
       "actions": {
-        "add": "Adicionar região fiscal",
+        "add": "Nova região fiscal",
         "edit": "Editar",
         "activate": "Ativar",
         "deactivate": "Desativar"
@@ -684,7 +684,7 @@
       }
     },
     "actions": {
-      "add": "Adicionar categoria de serviço",
+      "add": "Nova categoria de serviço",
       "importFromStandard": "Importar de categorias padrão",
       "create": "Criar",
       "update": "Atualizar"
@@ -752,7 +752,7 @@
       }
     },
     "actions": {
-      "add": "Adicionar tipo personalizado",
+      "add": "Novo tipo de serviço",
       "importFromStandard": "Importar de tipos de serviço padrão",
       "close": "Fechar"
     },
@@ -866,7 +866,7 @@
     "actions": {
       "edit": "Editar",
       "delete": "Excluir",
-      "addCurrency": "+ Adicionar moeda",
+      "addCurrency": "Adicionar moeda",
       "remove": "Remover",
       "cancel": "Cancelar"
     },
@@ -936,7 +936,7 @@
     "loading": "Carregando produtos",
     "thisProduct": "este produto",
     "actions": {
-      "add": "Adicionar produto",
+      "add": "Novo produto",
       "search": "Procurar",
       "edit": "Editar",
       "restore": "Restaurar",
@@ -1016,8 +1016,8 @@
       "title": "Adicionar novo serviço"
     },
     "actions": {
-      "trigger": "Adicionar serviço",
-      "addCurrency": "+ Adicionar moeda",
+      "trigger": "Novo serviço",
+      "addCurrency": "Adicionar moeda",
       "remove": "Remover",
       "cancel": "Cancelar",
       "save": "Salvar serviço"
@@ -1104,7 +1104,7 @@
       "editTitle": "Editar produto"
     },
     "actions": {
-      "addCurrency": "+ Adicionar moeda",
+      "addCurrency": "Adicionar moeda",
       "remove": "Remover",
       "cancel": "Cancelar",
       "create": "Criar"
@@ -1812,7 +1812,7 @@
     },
     "actions": {
       "setDefault": "Definir padrão",
-      "addRate": "Adicionar taxa",
+      "addRate": "Nova taxa de custo",
       "addUserRate": "Adicionar taxa por usuário",
       "edit": "Editar",
       "delete": "Excluir",

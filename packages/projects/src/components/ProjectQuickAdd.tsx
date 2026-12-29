@@ -296,7 +296,7 @@ const ProjectQuickAdd: React.FC<ProjectQuickAddProps> = ({ onClose, onProjectAdd
                   placeholder={t('quickAdd.statusPlaceholder', 'Select status')}
                   className={hasAttemptedSubmit && !selectedStatusId ? 'ring-1 ring-red-500' : ''}
                   onAddNew={() => setShowQuickAddProjectStatus(true)}
-                  addNewLabel={t('settings.statuses.addStatus', 'Add new status')}
+                  addNewLabel={t('settings.statuses.create_new', 'New status')}
                 />
               </div>
               <div>

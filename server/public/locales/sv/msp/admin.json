@@ -320,7 +320,7 @@
       "description": "Konfigurera standardvärden för ärenden som skapas från e-post"
     },
     "actions": {
-      "addDefaults": "Lägg till standardinställningar"
+      "addDefaults": "Nya standardinställningar"
     },
     "form": {
       "editTitle": "Redigera standardinställningar för ärenden",

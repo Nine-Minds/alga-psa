@@ -5,7 +5,8 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
-import { HelpCircle, Paperclip, X } from 'lucide-react';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
+import { HelpCircle, X } from 'lucide-react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Link2, Copy, LayoutTemplate } from 'lucide-react';
@@ -2307,17 +2308,15 @@ export function QuickAddTicket({
                           e.target.value = '';
                         }}
                       />
-                      <Button
+                      <CreateButton
                         id={`${id}-attachments-add`}
                         type="button"
                         variant="outline"
                         size="sm"
                         onClick={() => attachmentInputRef.current?.click()}
                         disabled={isSubmitting}
-                      >
-                        <Paperclip className="h-4 w-4 mr-1" />
-                        {t('quickAdd.attachments.add', 'Add files')}
-                      </Button>
+                        label={t('quickAdd.attachments.add', 'Add files')}
+                      />
                       {attachments.length > 0 && (
                         <ul className="space-y-1" id={`${id}-attachments-list`}>
                           {attachments.map((file, index) => (

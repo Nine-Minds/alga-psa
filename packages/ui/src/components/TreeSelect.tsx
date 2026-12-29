@@ -2,10 +2,11 @@
 
 import React, { useState, useEffect, useSyncExternalStore, useRef } from 'react';
 import * as RadixSelect from '@radix-ui/react-select';
-import { ChevronDown, ChevronRight, Plus, X } from 'lucide-react';
+import { ChevronDown, ChevronRight, X } from 'lucide-react';
 import { useModality } from './ModalityContext';
 import { AutomationProps } from '../ui-reflection/types';
 import { Button } from './Button';
+import { CreateButton } from './CreateButton';
 import Spinner from './Spinner';
 import { useTranslation } from '../lib/i18n/client';
 
@@ -728,14 +729,14 @@ function TreeSelect<T extends string>({
               {onAddNew && (
                 <>
                   <div className="border-t border-[rgb(var(--color-border-200))]" />
-                  <button
-                    type="button"
-                    className="w-full flex items-center gap-2 px-3 py-2 text-sm text-primary hover:bg-[rgb(var(--color-primary-500)/0.08)] cursor-pointer"
+                  <CreateButton
+                    id="tree-select-add-new-btn"
+                    variant="ghost"
+                    size="sm"
+                    className="w-full justify-start rounded-none text-primary"
                     onClick={handleAddNew}
-                  >
-                    <Plus className="h-4 w-4" />
-                    {addNewLabel ?? t('form.addNew', { defaultValue: 'Add new' })}
-                  </button>
+                    label={addNewLabel ?? t('actions.add')}
+                  />
                 </>
               )}
             </RadixSelect.Content>

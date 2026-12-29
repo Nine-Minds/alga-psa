@@ -13,6 +13,7 @@ import type { StepProps } from '@alga-psa/types';
 import { ChevronDown, ChevronUp, Trash2, Settings } from 'lucide-react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import {
   getStandardServiceTypes,
@@ -24,7 +25,6 @@ import { getCurrencySymbol } from '@alga-psa/core';
 import { deleteReferenceDataItem } from '@alga-psa/reference-data/actions';
 import { useSession } from 'next-auth/react';
 import { Switch } from '@alga-psa/ui/components/Switch';
-import { Plus } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { handleError } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -308,7 +308,7 @@ export function BillingSetupStep({ data, updateData, attemptedToProceed = false 
             </Alert>
 
             <div className="flex gap-2">
-              <Button
+              <CreateButton
                 id="add-service-type-btn"
                 type="button"
                 variant="outline"
@@ -324,12 +324,8 @@ export function BillingSetupStep({ data, updateData, attemptedToProceed = false 
                   }
                 }}
                 className="flex-1"
-              >
-                <Plus className="w-4 h-4 mr-2" />
-                {t('billingSetupStep.serviceTypes.actions.add', {
-                  defaultValue: 'Add new'
-                })}
-              </Button>
+                label={t('billingSetupStep.serviceTypes.actions.add', { defaultValue: 'Add service type' })}
+              />
             </div>
 
             {/* Add New Service Type Form */}

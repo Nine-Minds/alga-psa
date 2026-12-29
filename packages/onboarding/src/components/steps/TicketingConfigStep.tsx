@@ -7,7 +7,8 @@ import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Plus, Package, ChevronDown, ChevronUp, CheckCircle, Settings, Palette, Trash2, Star, AlertTriangle, CornerDownRight, HelpCircle } from 'lucide-react';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
+import { Package, ChevronDown, ChevronUp, CheckCircle, Settings, Palette, Trash2, Star, AlertTriangle, CornerDownRight, HelpCircle } from 'lucide-react';
 import type { StepProps, DeletionValidationResult } from '@alga-psa/types';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
@@ -1563,18 +1564,14 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                   defaultValue: 'Import from standard'
                 })}
               </Button>
-              <Button
+              <CreateButton
                 id="add-board-button"
                 type="button"
                 variant="outline"
                 onClick={() => setShowAddForms(prev => ({ ...prev, board: !prev.board }))}
                 className="flex-1"
-              >
-                <Plus className="w-4 h-4 mr-2" />
-                {t('ticketingConfigStep.boards.actions.add', {
-                  defaultValue: 'Add new board'
-                })}
-              </Button>
+                label={t('ticketingConfigStep.boards.actions.add', { defaultValue: 'Add board' })}
+              />
             </div>
 
             {/* Add New Board Form - Right under buttons */}
@@ -2126,18 +2123,14 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                   defaultValue: 'Import from standard'
                 })}
               </Button>
-              <Button
+              <CreateButton
                 id="add-category-button"
                 type="button"
                 variant="outline"
                 onClick={() => setShowAddForms(prev => ({ ...prev, category: !prev.category }))}
                 className="flex-1"
-              >
-                <Plus className="w-4 h-4 mr-2" />
-                {t('ticketingConfigStep.categories.actions.add', {
-                  defaultValue: 'Add new category'
-                })}
-              </Button>
+                label={t('ticketingConfigStep.categories.actions.add', { defaultValue: 'Add category' })}
+              />
             </div>
 
             {/* Add New Category Form - Right under buttons */}
@@ -2735,7 +2728,7 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                   defaultValue: 'Import from standard'
                 })}
               </Button>
-              <Button
+              <CreateButton
                 id="add-status-button"
                 type="button"
                 variant="outline"
@@ -2753,12 +2746,8 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                 }}
                 className="flex-1"
                 disabled={!effectiveStatusBoardId}
-              >
-                <Plus className="w-4 h-4 mr-2" />
-                {t('ticketingConfigStep.statuses.actions.add', {
-                  defaultValue: 'Add new status'
-                })}
-              </Button>
+                label={t('ticketingConfigStep.statuses.actions.add', { defaultValue: 'Add status' })}
+              />
             </div>
 
             {/* Add New Status Form - Right under buttons */}
@@ -3293,18 +3282,14 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                   defaultValue: 'Import from standard'
                 })}
               </Button>
-              <Button
+              <CreateButton
                 id="add-priority-button"
                 type="button"
                 variant="outline"
                 onClick={() => setShowAddForms(prev => ({ ...prev, priority: !prev.priority }))}
                 className="flex-1"
-              >
-                <Plus className="w-4 h-4 mr-2" />
-                {t('ticketingConfigStep.priorities.actions.add', {
-                  defaultValue: 'Add new priority'
-                })}
-              </Button>
+                label={t('ticketingConfigStep.priorities.actions.add', { defaultValue: 'Add priority' })}
+              />
             </div>
 
             {/* Add New Priority Form - Right under buttons */}

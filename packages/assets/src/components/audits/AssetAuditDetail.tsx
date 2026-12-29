@@ -23,6 +23,7 @@ import {
 } from '@alga-psa/ui/components/bento';
 import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { AsyncSearchableSelect } from '@alga-psa/ui/components/AsyncSearchableSelect';
 import { CustomTabs } from '@alga-psa/ui/components/CustomTabs';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
@@ -382,7 +383,7 @@ export function AssetAuditDetail({ auditId, id = 'asset-audit' }: AssetAuditDeta
               </Button>
             ) : null}
             {row.result === 'missing' ? (
-              <Button
+              <CreateButton
                 id={`${id}-create-ticket-button-${row.asset_id}`}
                 variant="ghost"
                 size="sm"
@@ -390,9 +391,8 @@ export function AssetAuditDetail({ auditId, id = 'asset-audit' }: AssetAuditDeta
                   event.stopPropagation();
                   setTicketFor(row);
                 }}
-              >
-                {t('assetAudits.items.createTicket', { defaultValue: 'Create ticket' })}
-              </Button>
+                label={t('assetAudits.items.createTicket', { defaultValue: 'Add ticket' })}
+              />
             ) : null}
           </div>
         ),
@@ -471,9 +471,13 @@ export function AssetAuditDetail({ auditId, id = 'asset-audit' }: AssetAuditDeta
             ) : null}
             {mayAct ? (
               <>
-                <Button id={`${id}-add-unexpected-button`} variant="outline" size="sm" onClick={() => setAddOpen(true)}>
-                  {t('assetAudits.detail.addUnexpected', { defaultValue: 'Add unexpected asset' })}
-                </Button>
+                <CreateButton
+                  id={`${id}-add-unexpected-button`}
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setAddOpen(true)}
+                  label={t('assetAudits.detail.addUnexpected', { defaultValue: 'Add unexpected asset' })}
+                />
                 <Button
                   id={`${id}-cancel-button`}
                   variant="ghost"

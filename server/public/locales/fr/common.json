@@ -592,7 +592,7 @@
     "delete": "Supprimer",
     "deletePermanently": "Supprimer définitivement",
     "previewUnavailable": "Aperçu non disponible",
-    "newDocument": "Nouveau document",
+    "newDocument": "Ajouter un document",
     "uploadFile": "Téléverser un fichier",
     "deleteTitle": "Supprimer définitivement le document",
     "deleteMessage": "Voulez-vous vraiment supprimer définitivement \"{{name}}\" du système ?\\n\\nCela supprimera complètement le fichier et il ne sera plus disponible nulle part. Cette action est irréversible.",
@@ -1573,13 +1573,12 @@
     "showingOfTotal": "Affichage de {{shown}} sur {{total}} — saisissez pour affiner",
     "selected": "Sélectionné",
     "selectedOption": "{{label}} sélectionné",
-    "useCustomValue": "Utiliser \"{{value}}\"",
-    "addNew": "Ajouter un nouveau"
+    "useCustomValue": "Utiliser \"{{value}}\""
   },
   "pickers": {
-    "addNewClient": "Ajouter un nouveau client",
+    "addNewClient": "Nouveau client",
     "clientsSelectedCount": "{{count}} clients",
-    "addNewContact": "Ajouter un nouveau contact",
+    "addNewContact": "Nouveau contact",
     "loadingUsers": "Chargement des utilisateurs...",
     "errorLoadingUsers": "Erreur lors du chargement des utilisateurs",
     "searchUsers": "Rechercher des utilisateurs...",
@@ -1631,7 +1630,7 @@
   "serviceTypeSelect": {
     "placeholder": "Sélectionner un type de service...",
     "newNamePlaceholder": "Nom du nouveau type de service...",
-    "addNew": "Ajouter un type de service",
+    "addNew": "Nouveau type de service",
     "deleteTitle": "Supprimer le type de service",
     "deleteConfirm": "Voulez-vous vraiment supprimer ce type de service ? Cette action est irréversible.",
     "errors": {
@@ -2072,6 +2071,7 @@
     },
     "actions": {
       "removeTag": "Retirer l’étiquette {{tag}}",
+      "addTag": "Ajouter une étiquette",
       "saving": "..."
     },
     "errors": {

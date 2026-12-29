@@ -5,6 +5,7 @@ import { Plus, Trash2, AlertTriangle, Layers } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import { SwitchWithLabel } from '@alga-psa/ui/components/SwitchWithLabel';
@@ -214,16 +215,14 @@ export function BucketPoolEditor({
           <Layers className="h-4 w-4" />
           {t('bucketPools.heading', { defaultValue: 'Bucket pools' })}
         </Label>
-        <Button
+        <CreateButton
           type="button"
           variant="outline"
           size="sm"
           onClick={() => setShowCreate(!showCreate)}
           id="add-bucket-pool-button"
-        >
-          <Plus className="h-4 w-4 mr-2" />
-          {t('bucketPools.actions.addPool', { defaultValue: 'Add pool' })}
-        </Button>
+          label={t('bucketPools.actions.addPool', { defaultValue: 'Add pool' })}
+        />
       </div>
 
       <SellHourBlockNote id="bucket-pools-sell-hour-block-note" />

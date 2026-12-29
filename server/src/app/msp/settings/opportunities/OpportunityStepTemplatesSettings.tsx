@@ -2,8 +2,9 @@
 
 import { useEffect, useState } from 'react';
 import { toast } from 'react-hot-toast';
-import { Plus, Trash2 } from 'lucide-react';
+import { Trash2 } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
@@ -163,14 +164,12 @@ export default function OpportunityStepTemplatesSettings() {
                 </div>
               )}
               <SettingsRow>
-                <Button
+                <CreateButton
                   id={`opportunity-step-template-${stage}-add`}
                   variant="outline"
                   onClick={() => setRows(stage, [...rows, { title: '', due_offset_days: 3 }])}
-                >
-                  <Plus className="mr-2 h-4 w-4" aria-hidden="true" />
-                  {t('opportunities.steps.add', 'Add a step')}
-                </Button>
+                  label={t('opportunities.steps.add', 'Add step')}
+                />
               </SettingsRow>
             </SettingsPart>
           </section>

@@ -4,6 +4,7 @@ import React, { useState, useMemo, useCallback, useEffect } from 'react';
 import { ChevronRight, ChevronDown, Plus, Trash2, AlertTriangle, Wand2, Sparkles, RotateCcw, Expand } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { Card } from '@alga-psa/ui/components/Card';
@@ -1793,18 +1794,16 @@ const LiteralValueEditor: React.FC<{
             </StructuredLiteralGroup>
           ))}
 
-          <Button
+          <CreateButton
             id={`${idPrefix}-literal-array-add`}
             variant="outline"
             size="sm"
             type="button"
             onClick={addRow}
             disabled={disabled}
-            className="w-full justify-center"
-          >
-            <Plus className="mr-1 h-3.5 w-3.5" />
-            {t('inputMappingEditor.addItem', { defaultValue: 'Add item' })}
-          </Button>
+            className="w-full"
+            label={t('inputMappingEditor.addItem', { defaultValue: 'Add item' })}
+          />
         </div>
       );
     };
@@ -1931,18 +1930,16 @@ const LiteralValueEditor: React.FC<{
             </StructuredLiteralGroup>
           ))}
 
-          <Button
+          <CreateButton
             id={`${idPrefix}-literal-dynamic-array-add`}
             variant="outline"
             size="sm"
             type="button"
             onClick={addRow}
             disabled={disabled}
-            className="w-full justify-center"
-          >
-            <Plus className="mr-1 h-3.5 w-3.5" />
-            {t('inputMappingEditor.addItem', { defaultValue: 'Add item' })}
-          </Button>
+            className="w-full"
+            label={t('inputMappingEditor.addItem', { defaultValue: 'Add item' })}
+          />
         </div>
       );
     };

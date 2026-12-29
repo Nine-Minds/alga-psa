@@ -377,7 +377,6 @@
         "roundUpToNearest": "Tidposter avrundas uppåt till närmaste angivna minutintervall (t.ex. 15 minuter). Ange 1 eller 0 för att inaktivera avrundning."
       },
       "userTypeRates": {
-        "addNewRateLabel": "Lägg till ny taxa",
         "heading": "Taxor per användartyp",
         "options": {
           "administrator": "Administratör",
@@ -459,7 +458,7 @@
   },
   "list": {
     "actions": {
-      "addContractLine": "Lägg till avtalsrad"
+      "addContractLine": "Ny avtalsrad"
     },
     "columns": {
       "actions": "Åtgärder",
@@ -504,7 +503,7 @@
   },
   "overview": {
     "actions": {
-      "addContractLinePreset": "Lägg till förinställning för avtalsrad"
+      "addContractLinePreset": "Ny förinställning för avtalsrad"
     },
     "columns": {
       "actions": "Åtgärder",

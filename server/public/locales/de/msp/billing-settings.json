@@ -342,7 +342,7 @@
         "editTitle": "Steuerregion bearbeiten"
       },
       "actions": {
-        "add": "Steuerregion hinzufügen",
+        "add": "Neue Steuerregion",
         "edit": "Bearbeiten",
         "activate": "Aktivieren",
         "deactivate": "Deaktivieren"
@@ -684,7 +684,7 @@
       }
     },
     "actions": {
-      "add": "Servicekategorie hinzufügen",
+      "add": "Neue Servicekategorie",
       "importFromStandard": "Import aus Standardkategorien",
       "create": "Erstellen",
       "update": "Aktualisieren"
@@ -752,7 +752,7 @@
       }
     },
     "actions": {
-      "add": "Benutzerdefinierten Typ hinzufügen",
+      "add": "Neuer Servicetyp",
       "importFromStandard": "Import aus Standarddiensttypen",
       "close": "Schließen"
     },
@@ -866,7 +866,7 @@
     "actions": {
       "edit": "Bearbeiten",
       "delete": "Löschen",
-      "addCurrency": "+ Währung hinzufügen",
+      "addCurrency": "Währung hinzufügen",
       "remove": "Entfernen",
       "cancel": "Stornieren"
     },
@@ -936,7 +936,7 @@
     "loading": "Produkte werden geladen",
     "thisProduct": "dieses Produkt",
     "actions": {
-      "add": "Produkt hinzufügen",
+      "add": "Neues Produkt",
       "search": "Suchen",
       "edit": "Bearbeiten",
       "restore": "Wiederherstellen",
@@ -1016,8 +1016,8 @@
       "title": "Neuen Dienst hinzufügen"
     },
     "actions": {
-      "trigger": "Dienst hinzufügen",
-      "addCurrency": "+ Währung hinzufügen",
+      "trigger": "Neuer Dienst",
+      "addCurrency": "Währung hinzufügen",
       "remove": "Entfernen",
       "cancel": "Stornieren",
       "save": "Dienst speichern"
@@ -1104,7 +1104,7 @@
       "editTitle": "Produkt bearbeiten"
     },
     "actions": {
-      "addCurrency": "+ Währung hinzufügen",
+      "addCurrency": "Währung hinzufügen",
       "remove": "Entfernen",
       "cancel": "Stornieren",
       "create": "Erstellen"
@@ -1811,7 +1811,7 @@
     },
     "actions": {
       "setDefault": "Standard festlegen",
-      "addRate": "Satz hinzufügen",
+      "addRate": "Neuer Kostensatz",
       "addUserRate": "Benutzersatz hinzufügen",
       "edit": "Bearbeiten",
       "delete": "Löschen",

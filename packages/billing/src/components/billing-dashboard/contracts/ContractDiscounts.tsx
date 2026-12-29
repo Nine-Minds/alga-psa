@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Card } from '@alga-psa/ui/components/Card';
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
@@ -14,7 +15,7 @@ import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
-import { AlertCircle, Plus, Pencil, Power, Unlink } from 'lucide-react';
+import { AlertCircle, Pencil, Power, Unlink } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   getErrorMessage,
@@ -177,14 +178,12 @@ export function ContractDiscounts({ contractId, clientContractId, currencyCode, 
         </div>
         {!isReadOnly && (
           <div className="flex gap-2 items-center">
-          <Button
+          <CreateButton
             id="add-contract-discount-button"
             type="button"
             onClick={() => { setEditing(null); setDialogOpen(true); }}
-          >
-            <Plus className="h-4 w-4 mr-2" />
-            {t('contractDiscounts.actions.add', { defaultValue: 'Add discount' })}
-          </Button>
+            label={t('contractDiscounts.actions.add', { defaultValue: 'Add discount' })}
+          />
           </div>
         )}
       </div>

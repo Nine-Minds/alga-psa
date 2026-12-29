@@ -4,6 +4,7 @@ import React from 'react';
 import toast from 'react-hot-toast';
 import { MoreVertical } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Badge, type BadgeVariant } from '@alga-psa/ui/components/Badge';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
@@ -204,7 +205,11 @@ export default function PriceBooksTab({
     >
       <DataTable id="price-books-table" data={books} columns={columns} pagination pageSize={10} />
       <SettingsRow>
-        <Button id="price-book-new-from-csv" onClick={() => setImportOpen(true)}>{t('priceBooks.actions.newFromCsv', { defaultValue: 'New price book from CSV' })}</Button>
+        <CreateButton
+          id="price-book-new-from-csv"
+          onClick={() => setImportOpen(true)}
+          label={t('priceBooks.actions.newFromCsv', { defaultValue: 'New price book from CSV' })}
+        />
       </SettingsRow>
       {/* Reload on close too: the upload creates the draft, so a dialog closed before Apply leaves one to list. */}
       <PriceBookImportDialog isOpen={importOpen} savedJobId={savedJobId} marketplaceSubscriptionsEnabled={marketplaceSubscriptionsEnabled} onClose={() => { setImportOpen(false); setSavedJobId(null); void load(); }} onApplied={() => void load()} />

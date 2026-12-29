@@ -3,8 +3,9 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Card } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { DeleteEntityDialog } from '@alga-psa/ui';
-import { MoreVertical, Plus } from 'lucide-react';
+import { MoreVertical } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import {
   DropdownMenu,
@@ -484,10 +485,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ initialServices }) => {
                 onClose={() => setEditingPlan(null)}
                 allServiceTypes={allServiceTypes} // Pass service types down
                 triggerButton={
-                  <Button id='add-contract-line-button'>
-                    <Plus className="h-4 w-4 mr-2" />
-                    {t('list.actions.addContractLine', { defaultValue: 'Add contract line' })}
-                  </Button>
+                  <CreateButton id='add-contract-line-button' label={t('list.actions.addContractLine', { defaultValue: 'New contract line' })} />
                 }
               />
             </div>
@@ -535,7 +533,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ initialServices }) => {
                       defaultValue: 'Select service...',
                     })}
                   />
-                  <Button
+                  <CreateButton
                     id='add-button'
                     onClick={() => {
                       if (selectedServiceToAdd && selectedServiceToAdd !== 'unassigned') {
@@ -543,9 +541,8 @@ const ContractLines: React.FC<ContractLinesProps> = ({ initialServices }) => {
                       }
                     }}
                     disabled={!selectedServiceToAdd || selectedServiceToAdd === 'unassigned' || availableServices.length === 0}
-                  >
-                    {t('list.planServices.actions.addService', { defaultValue: 'Add service' })}
-                  </Button>
+                    label={t('list.planServices.actions.addService', { defaultValue: 'Add service' })}
+                  />
                 </div>
               </>
             ) : (

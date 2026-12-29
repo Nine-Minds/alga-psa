@@ -15,6 +15,7 @@ import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import BackNav from '@alga-psa/ui/components/BackNav';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -529,9 +530,12 @@ function RecurringTicketEditorBody({ definitionId }: RecurringTicketEditorProps)
                 </Link>
               )}
               {templatePermissions.create && (
-                <Link id={`${ID}-template-new`} href={`/msp/tickets/templates/new?scheduleReturn=${isNew ? 'new' : definitionId}`} className="text-[rgb(var(--color-primary-600))] hover:underline">
-                  {t('recurring.template.new', 'New template')}
-                </Link>
+                <CreateButton
+                  id={`${ID}-template-new`}
+                  variant="link"
+                  href={`/msp/tickets/templates/new?scheduleReturn=${isNew ? 'new' : definitionId}`}
+                  label={t('recurring.template.new', 'New template')}
+                />
               )}
             </div>
           </div>

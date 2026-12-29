@@ -6,8 +6,9 @@ import { Label } from '@alga-psa/ui/components/Label';
 import { ServiceCatalogPicker, ServiceCatalogPickerItem } from '../../ServiceCatalogPicker';
 import { Button } from '@alga-psa/ui/components/Button';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { ReflectionContainer } from '@alga-psa/ui/ui-reflection/ReflectionContainer';
-import { Plus, X, Activity } from 'lucide-react';
+import { X, Activity } from 'lucide-react';
 import { TemplateServicePreviewSection } from '../TemplateServicePreviewSection';
 import { SwitchWithLabel } from '@alga-psa/ui/components/SwitchWithLabel';
 import { BucketOverlayFields } from '../../BucketOverlayFields';
@@ -273,16 +274,13 @@ export function TemplateHourlyServicesStep({
             </div>
           ))}
 
-          <Button
+          <CreateButton
             id="template-hourly-add-service"
             type="button"
             variant="secondary"
             onClick={handleAddService}
-            className="inline-flex items-center gap-2"
-          >
-            <Plus className="h-4 w-4" />
-            {t('templateHourly.actions.addService', { defaultValue: 'Add service' })}
-          </Button>
+            label={t('templateHourly.actions.addService', { defaultValue: 'Add service' })}
+          />
         </div>
 
         <div className="rounded-lg border border-[rgb(var(--color-border-200))] p-4">

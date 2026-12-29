@@ -320,7 +320,7 @@
       "description": "Configurar valores padrão para tickets criados a partir do processamento de email"
     },
     "actions": {
-      "addDefaults": "Adicionar padrões"
+      "addDefaults": "Novos padrões"
     },
     "form": {
       "editTitle": "Editar padrões de ticket",

@@ -176,13 +176,12 @@
     "showingOfTotal": "{{shown}} van {{total}} word gewys — tik om die resultate te beperk",
     "selected": "Gekies",
     "selectedOption": "{{label}} gekies",
-    "useCustomValue": "Gebruik “{{value}}”",
-    "addNew": "Voeg nuwe by"
+    "useCustomValue": "Gebruik “{{value}}”"
   },
   "pickers": {
-    "addNewClient": "Voeg nuwe kliënt by",
+    "addNewClient": "Nuwe kliënt",
     "clientsSelectedCount": "{{count}} kliënte",
-    "addNewContact": "Voeg nuwe kontakpersoon by",
+    "addNewContact": "Nuwe kontakpersoon",
     "loadingUsers": "Gebruikers word gelaai...",
     "errorLoadingUsers": "Die gebruikers kon nie gelaai word nie.",
     "searchUsers": "Soek gebruikers...",
@@ -234,7 +233,7 @@
   "serviceTypeSelect": {
     "placeholder": "Kies dienstipe...",
     "newNamePlaceholder": "Naam van nuwe dienstipe...",
-    "addNew": "Voeg nuwe dienstipe by",
+    "addNew": "Nuwe dienstipe",
     "deleteTitle": "Skrap dienstipe",
     "deleteConfirm": "Is u seker u wil hierdie dienstipe skrap? Dit kan nie ongedaan gemaak word nie.",
     "errors": {
@@ -2072,6 +2071,7 @@
     },
     "actions": {
       "removeTag": "Verwyder etiket {{tag}}",
+      "addTag": "Voeg etiket by",
       "saving": "..."
     },
     "errors": {

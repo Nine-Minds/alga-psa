@@ -4,7 +4,8 @@ import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { Card } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Plus, MoreVertical, Calendar, AlertCircle, Wand2 } from 'lucide-react';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
+import { Plus, MoreVertical, Calendar, AlertCircle } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -498,15 +499,13 @@ const ClientContractAssignment: React.FC<ClientContractAssignmentProps> = ({ cli
                 <Plus className="h-4 w-4" />
                 {t('clientContractAssignment.quickAdd', { defaultValue: 'Quick add' })}
               </Button>
-              <Button
+              <CreateButton
                 id="create-contract-button"
-                className="inline-flex items-center gap-2 bg-gradient-to-r from-blue-600 to-[rgb(var(--color-primary-600))] text-white hover:from-blue-700 hover:to-[rgb(var(--color-primary-700))]"
+                className="bg-gradient-to-r from-blue-600 to-[rgb(var(--color-primary-600))] text-white hover:from-blue-700 hover:to-[rgb(var(--color-primary-700))]"
                 onClick={() => setIsWizardOpen(true)}
                 disabled={!renderContractWizard}
-              >
-                <Wand2 className="h-4 w-4" />
-                {t('clientContractAssignment.createContract', { defaultValue: 'Create contract' })}
-              </Button>
+                label={t('clientContractAssignment.createContract', { defaultValue: 'Add contract' })}
+              />
             </div>
           </>
         )}

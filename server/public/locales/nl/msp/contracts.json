@@ -365,7 +365,7 @@
         "title": "Terugkerende plaatsen instellen",
         "explanation": "Terugkerende plaatsen factureren aantal × eenheidstarief in elke periode zonder verbruiksregistraties; ze horen daarom op een vaste contractregel met prijsbasis terugkerende plaatsen/eenheden — niet op deze verbruiksregel.",
         "nextStep": "Ga naar Contractregels, voeg een vaste regel toe (of open er een), voeg deze dienst toe en kies “Terugkerende plaatsen/eenheden”; bevestig daarna het aantal en het eenheidstarief. De wijziging geldt vanaf de volgende niet-gefactureerde serviceperiode; deze verbruiksregel en de historie blijven ongewijzigd totdat u ze verwijdert.",
-        "manualHandoff": "Ga naar Contractregels → Aangepast aanmaken, kies Vaste vergoeding, voeg deze dienst toe en selecteer “Terugkerende plaatsen/eenheden”. Controleer het aantal, het eenheidstarief en het factureringsschema voordat u opslaat. Dit maakt een aparte terugkerende verplichting aan; deze verbruiksdienst wordt niet omgezet of afgesloten. Stem de start ervan af op het einde van de verbruiksfacturatie en controleer openstaand verbruik voordat u beide voor dezelfde periode inschakelt."
+        "manualHandoff": "Ga naar Contractregels → Aangepaste regel toevoegen, kies Vaste vergoeding, voeg deze dienst toe en selecteer “Terugkerende plaatsen/eenheden”. Controleer het aantal, het eenheidstarief en het factureringsschema voordat u opslaat. Dit maakt een aparte terugkerende verplichting aan; deze verbruiksdienst wordt niet omgezet of afgesloten. Stem de start ervan af op het einde van de verbruiksfacturatie en controleer openstaand verbruik voordat u beide voor dezelfde periode inschakelt."
       },
       "periodCount": {
         "title": "Periodeaantal doorgeven",
@@ -595,7 +595,7 @@
     "actions": {
       "addFromPresets": "Toevoegen uit presets",
       "collapseLine": "Contractregel samenvouwen",
-      "createCustom": "Aangepast aanmaken",
+      "createCustom": "Aangepaste regel toevoegen",
       "expandLine": "Contractregel uitvouwen",
       "resetToStandard": "Terugzetten naar standaard"
     },
@@ -680,7 +680,7 @@
       "inline": "Bezig met laden..."
     },
     "location": {
-      "addLocation": "+ Locatie toevoegen",
+      "addLocation": "Locatie toevoegen",
       "fallback": "Locatie",
       "label": "Locatie",
       "lineCountPlural": "{{count}} regels",
@@ -1125,8 +1125,8 @@
   "contractsList": {
     "actions": {
       "deleting": "Bezig met verwijderen…",
-      "createContract": "Contract aanmaken",
-      "createTemplate": "Sjabloon aanmaken",
+      "createContract": "Nieuw contract",
+      "createTemplate": "Nieuw sjabloon",
       "openMenu": "Menu openen",
       "quickAdd": "Snel toevoegen",
       "resume": "Hervatten",
@@ -1333,7 +1333,7 @@
   },
   "templatesTab": {
     "actions": {
-      "createTemplate": "Sjabloon aanmaken",
+      "createTemplate": "Nieuw sjabloon",
       "delete": "Verwijderen",
       "edit": "Bewerken"
     },
@@ -1535,7 +1535,6 @@
   },
   "quickStart": {
     "actions": {
-      "createFirstContract": "Maak uw eerste contract aan",
       "dismiss": "Sluiten",
       "minimize": "Minimaliseren",
       "showGuide": "Gids tonen"
@@ -2725,16 +2724,16 @@
       "updateSimulation": "Simulatie bijwerken"
     },
     "scenario": {
-      "addAdjustment": "+ correctie toevoegen",
+      "addAdjustment": "Correctie toevoegen",
       "addBucket": "Inbegrepen uren toevoegen",
       "addCatalogService": "Catalogusservice toevoegen",
-      "addCatalogServiceOption": "+ Catalogusservice toevoegen…",
-      "addDiscount": "+ korting toevoegen",
+      "addCatalogServiceOption": "Catalogusservice toevoegen…",
+      "addDiscount": "Korting toevoegen",
       "addIncludedHours": "Inbegrepen uren toevoegen",
       "addIncludedUnits": "Inbegrepen eenheden toevoegen",
       "addLine": "Lijn toevoegen",
-      "addSchedule": "+ schema toevoegen",
-      "addTier": "+ staffel toevoegen",
+      "addSchedule": "Schema toevoegen",
+      "addTier": "Staffel toevoegen",
       "adjustments": "Correcties",
       "advancedChanges": "Geavanceerde contractwijzigingen",
       "advancedSummary": "{{schedules}} schema's · {{discounts}} kortingen · {{adjustments}} correcties",
@@ -3244,7 +3243,7 @@
     "serviceItem": "Dienst {{index}}",
     "overageRate": "Uurtarief",
     "removeService": "Dienst verwijderen",
-    "addService": "Dienst aan deze regel toevoegen",
+    "addService": "Dienst toevoegen",
     "addLine": "Prepaid blokregel toevoegen",
     "validation": {
       "invalidBlock": "Vul de blokgrootte, prijs en triggers van elke prepaid blokregel in voordat u afrondt.",

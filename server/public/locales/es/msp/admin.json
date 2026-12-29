@@ -252,7 +252,7 @@
         "unknownBoard": "Tablero desconocido"
       },
       "actions": {
-        "add": "Añadir remitente",
+        "add": "Agregar remitente",
         "verify": "Verificar",
         "delete": "Eliminar"
       },
@@ -320,7 +320,7 @@
       "description": "Configure los valores predeterminados para los tickets creados a partir del procesamiento de correos"
     },
     "actions": {
-      "addDefaults": "Agregar valores predeterminados"
+      "addDefaults": "Nuevos valores predeterminados"
     },
     "form": {
       "editTitle": "Editar valores predeterminados del ticket",
@@ -528,8 +528,8 @@
         "boardTitle": "Ámbitos de tablero seleccionados",
         "selectClient": "Seleccionar cliente",
         "selectBoard": "Seleccionar tablero",
-        "addClientScope": "Añadir ámbito de cliente",
-        "addBoardScope": "Añadir ámbito de tablero",
+        "addClientScope": "Agregar ámbito de cliente",
+        "addBoardScope": "Agregar ámbito de tablero",
         "noClientScopes": "Aún no se han añadido ámbitos de cliente.",
         "noBoardScopes": "Aún no se han añadido ámbitos de tablero.",
         "remove": "Eliminar"

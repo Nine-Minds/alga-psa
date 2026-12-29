@@ -3,7 +3,8 @@
 import React, { useState, useEffect } from 'react';
 import { Card } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Plus, MoreVertical, Calendar, Coins } from 'lucide-react';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
+import { MoreVertical, Calendar, Coins } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -278,16 +279,14 @@ const PricingSchedules: React.FC<PricingSchedulesProps> = ({ contractId, currenc
                 })}
               </p>
             ) : null}
-            <Button
+            <CreateButton
               id="add-pricing-schedule-button"
               onClick={handleAddNew}
               // The dialog's scope picker can only offer the contract's
               // fixed-fee lines once they are loaded.
               disabled={isReadOnly || isLoading}
-            >
-              <Plus className="h-4 w-4 mr-2" />
-              {t('pricingSchedules.list.actions.addSchedule', { defaultValue: 'Add schedule' })}
-            </Button>
+              label={t('pricingSchedules.list.actions.addSchedule', { defaultValue: 'Add schedule' })}
+            />
           </div>
 
           {error && (

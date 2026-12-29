@@ -5,6 +5,7 @@ import { resolveUnitOfMeasure } from '@alga-psa/core/unitOfMeasure';
 import React, { useState, useEffect } from 'react';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Label } from '@alga-psa/ui/components/Label';
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
@@ -24,7 +25,7 @@ import {
 } from '@alga-psa/billing/actions/contractLinePresetActions';
 import { IContractLinePreset } from '@alga-psa/types';
 import { useTenant } from '@alga-psa/ui/components/providers/TenantProvider';
-import { Package, Clock, Activity, Plus, X, Coins } from 'lucide-react';
+import { Package, Clock, Activity, X, Coins } from 'lucide-react';
 import { useBillingFrequencyOptions } from '@alga-psa/billing/hooks/useBillingEnumOptions';
 import { getServiceById } from '@alga-psa/billing/actions/serviceActions';
 import { SwitchWithLabel } from '@alga-psa/ui/components/SwitchWithLabel';
@@ -708,16 +709,14 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
             </div>
           ))}
 
-          <Button
+          <CreateButton
             id="add-fixed-service-button"
             type="button"
             variant="outline"
             onClick={handleAddFixedService}
             className="w-full"
-          >
-            <Plus className="h-4 w-4 mr-2" />
-            {t('dialog.fixed.addItem', { defaultValue: 'Add item' })}
-          </Button>
+            label={t('dialog.fixed.addItem', { defaultValue: 'Add item' })}
+          />
         </div>
 
         {fixedServices.length === 0 && (
@@ -939,16 +938,14 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
             </div>
           ))}
 
-          <Button
+          <CreateButton
             id="add-hourly-service-button"
             type="button"
             variant="outline"
             onClick={handleAddHourlyService}
             className="w-full"
-          >
-            <Plus className="h-4 w-4 mr-2" />
-            {t('dialog.hourly.addHourlyService', { defaultValue: 'Add hourly service' })}
-          </Button>
+            label={t('dialog.hourly.addHourlyService', { defaultValue: 'Add hourly service' })}
+          />
         </div>
 
         {hourlyServices.length === 0 && (
@@ -1164,16 +1161,14 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
             </div>
           ))}
 
-          <Button
+          <CreateButton
             id="add-usage-service-button"
             type="button"
             variant="outline"
             onClick={handleAddUsageService}
             className="w-full"
-          >
-            <Plus className="h-4 w-4 mr-2" />
-            {t('dialog.usage.addUsageService', { defaultValue: 'Add usage-based service' })}
-          </Button>
+            label={t('dialog.usage.addUsageService', { defaultValue: 'Add usage-based service' })}
+          />
         </div>
 
         {usageServices.length === 0 && (

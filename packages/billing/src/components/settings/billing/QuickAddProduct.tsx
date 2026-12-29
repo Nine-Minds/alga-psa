@@ -25,6 +25,7 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import CurrencyPicker from '@alga-psa/ui/components/CurrencyPicker';
@@ -684,7 +685,7 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
               ({t('quickAddProduct.fields.pricing.rateType.rate', { defaultValue: 'Rate' })})
             </span>
           </label>
-          <Button
+          <CreateButton
             id="quick-add-product-price-add-currency"
             type="button"
             variant="outline"
@@ -697,9 +698,8 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
               }
             }}
             disabled={prices.length >= CURRENCY_OPTIONS.length}
-          >
-            {t('quickAddProduct.actions.addCurrency', { defaultValue: '+ Add currency' })}
-          </Button>
+            label={t('quickAddProduct.actions.addCurrency', { defaultValue: 'Add currency' })}
+          />
         </div>
         <div className="space-y-3">
           {prices.map((price, index) => (

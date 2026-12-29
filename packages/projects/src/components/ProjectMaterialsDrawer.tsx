@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useSWRConfig } from 'swr';
 import { matchEntityAssetsCacheKeys } from '@alga-psa/core/assetCacheKeys';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Label } from '@alga-psa/ui/components/Label';
@@ -14,7 +15,7 @@ import { Input } from '@alga-psa/ui/components/Input';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { withDataAutomationId } from '@alga-psa/ui/ui-reflection/withDataAutomationId';
 import { ReflectionContainer } from '@alga-psa/ui/ui-reflection/ReflectionContainer';
-import { Package, Plus, Loader2, Pencil, Trash2 } from 'lucide-react';
+import { Package, Loader2, Pencil, Trash2 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import {
   getErrorMessage,
@@ -537,15 +538,13 @@ export default function ProjectMaterialsDrawer({
               </Button>
             )}
             {clientId && !showAddForm && (
-              <Button
+              <CreateButton
                 {...withDataAutomationId({ id: `${id}-add-btn` })}
                 variant="outline"
                 size="sm"
                 onClick={() => setShowAddForm(true)}
-              >
-                <Plus className="w-4 h-4 mr-1" />
-                {t('common:actions.add', 'Add')}
-              </Button>
+                label={t('materials.addMaterial', 'Add material')}
+              />
             )}
           </div>
         </div>

@@ -23,6 +23,7 @@ import type {
 } from '../../errors/manualInvoiceErrors';
 import { translateManualInvoiceFailure } from './manualInvoiceErrorTranslation';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
@@ -48,7 +49,7 @@ import { hasOverlappingContractChangeAdjustment, resolveSourceDerivedPartialPeri
 import { buildPartialPeriodInvoiceDescription } from '../../lib/billing/partialPeriodInvoiceDescription';
 import type { JSX } from 'react';
 import { v4 as uuidv4, v5 as uuidv5 } from 'uuid';
-import { PlusIcon, MinusCircleIcon } from 'lucide-react';
+import { PlusIcon } from 'lucide-react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { formatCurrencyFromMinorUnits } from '@alga-psa/core';
 import { useQuickAddClient } from '@alga-psa/ui/context';
@@ -2136,23 +2137,30 @@ const ManualInvoicesContent: React.FC<ManualInvoicesProps> = ({
                 )}
                 <div className="flex justify-between items-center">
                 <div className="flex gap-2">
-                  <Button id='add-line-item-button' type="button" onClick={() => handleAddItem(false)} variant="secondary" disabled={isGenerating || expandedItems.size > 0}>
-                    <PlusIcon className="w-4 h-4 mr-2" />
-                    {t('manualInvoices.actions.addCharge', { defaultValue: 'Add charge' })}
-                  </Button>
-                  <Button id='add-discount-button' type="button" onClick={() => handleAddItem(true)} variant="secondary" disabled={isGenerating || expandedItems.size > 0}>
-                    <MinusCircleIcon className="w-4 h-4 mr-2" />
-                    {t('manualInvoices.actions.addDiscount', { defaultValue: 'Add discount' })}
-                  </Button>
-                  <Button
+                  <CreateButton
+                    id='add-line-item-button'
+                    type="button"
+                    onClick={() => handleAddItem(false)}
+                    variant="secondary"
+                    disabled={isGenerating || expandedItems.size > 0}
+                    label={t('manualInvoices.actions.addCharge', { defaultValue: 'Add charge' })}
+                  />
+                  <CreateButton
+                    id='add-discount-button'
+                    type="button"
+                    onClick={() => handleAddItem(true)}
+                    variant="secondary"
+                    disabled={isGenerating || expandedItems.size > 0}
+                    label={t('manualInvoices.actions.addDiscount', { defaultValue: 'Add discount' })}
+                  />
+                  <CreateButton
                     id='add-partial-period-charge-button'
                     type="button"
                     onClick={() => setPartialPeriodOpen(true)}
                     variant="outline"
                     disabled={isGenerating || partialPeriodOpen}
-                  >
-                    {t('manualInvoices.actions.addPartialPeriodCharge', { defaultValue: 'Add partial-period charge' })}
-                  </Button>
+                    label={t('manualInvoices.actions.addPartialPeriodCharge', { defaultValue: 'Add partial-period charge' })}
+                  />
                 </div>
                 <div className="text-lg font-semibold">
                   {/* Always use the calculated total for consistency */}

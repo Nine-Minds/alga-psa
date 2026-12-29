@@ -2,11 +2,12 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { AlertTriangle, Boxes, CheckCircle2, DollarSign, ExternalLink, PackagePlus, RefreshCw, ShoppingCart } from 'lucide-react';
+import { AlertTriangle, Boxes, CheckCircle2, DollarSign, ExternalLink, RefreshCw, ShoppingCart } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { UnitOfMeasureInput } from '@alga-psa/ui/components/UnitOfMeasureInput';
@@ -413,10 +414,7 @@ export function KitManager({ initialKits, serviceTypes, componentCandidates: ini
           </span>
         }
         actions={
-          <Button id="kits-create-kit-button" onClick={openCreateDialog}>
-            <PackagePlus className="mr-2 h-4 w-4" />
-            {t('kits.actions.createKit', { defaultValue: 'Create kit' })}
-          </Button>
+          <CreateButton id="kits-create-kit-button" onClick={openCreateDialog} label={t('kits.actions.newKit', { defaultValue: 'New kit' })} />
         }
       />
 
@@ -460,9 +458,12 @@ export function KitManager({ initialKits, serviceTypes, componentCandidates: ini
                 <p className="mt-label text-sm text-[rgb(var(--color-text-500))]">
                   {t('kits.empty.body', { defaultValue: 'Create a sellable kit, then add its bill of materials.' })}
                 </p>
-                <Button id="kits-empty-create-button" className="mt-block" onClick={openCreateDialog}>
-                  {t('kits.actions.createKit', { defaultValue: 'Create kit' })}
-                </Button>
+                <CreateButton
+                  id="kits-empty-create-button"
+                  className="mt-block"
+                  onClick={openCreateDialog}
+                  label={t('kits.actions.newKit', { defaultValue: 'New kit' })}
+                />
               </div>
             ) : visibleKits.length === 0 ? (
               <div className="p-card text-center text-sm text-[rgb(var(--color-text-500))]">
@@ -548,17 +549,14 @@ export function KitManager({ initialKits, serviceTypes, componentCandidates: ini
                 </div>
                 <div className="flex flex-wrap gap-toolbar">
                   {pricingDirty ? (
-                    <Button id="kit-create-sales-order-link" variant="default" size="sm" disabled>
-                      <ShoppingCart className="mr-2 h-4 w-4" />
-                      {t('kits.actions.createSalesOrder', { defaultValue: 'Create sales order' })}
-                    </Button>
+                    <CreateButton id="kit-create-sales-order-link" size="sm" disabled label={t('kits.actions.createSalesOrder', { defaultValue: 'New sales order' })} />
                   ) : (
-                    <Button id="kit-create-sales-order-link" variant="default" size="sm" asChild>
-                      <Link href={`/msp/inventory/sales-orders?create=1&service_id=${encodeURIComponent(detail.service_id)}`}>
-                        <ShoppingCart className="mr-2 h-4 w-4" />
-                        {t('kits.actions.createSalesOrder', { defaultValue: 'Create sales order' })}
-                      </Link>
-                    </Button>
+                    <CreateButton
+                      id="kit-create-sales-order-link"
+                      size="sm"
+                      href={`/msp/inventory/sales-orders?create=1&service_id=${encodeURIComponent(detail.service_id)}`}
+                      label={t('kits.actions.createSalesOrder', { defaultValue: 'New sales order' })}
+                    />
                   )}
                   {detail.sales_order_count > 0 && (
                     <Button id="kit-view-sales-orders-link" variant="outline" size="sm" asChild>

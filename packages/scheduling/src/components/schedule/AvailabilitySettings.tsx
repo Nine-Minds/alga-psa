@@ -8,6 +8,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from '@alga-psa/ui/component
 import { Input } from '@alga-psa/ui/components/Input';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
@@ -22,7 +23,7 @@ import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { ColumnDefinition, normalizeDateOnly } from '@alga-psa/types';
 import toast from 'react-hot-toast';
 import { handleError } from '@alga-psa/ui/lib/errorHandling';
-import { Plus, Trash2, Save } from 'lucide-react';
+import { Trash2, Save } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   getAvailabilitySettings,
@@ -1406,10 +1407,11 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
                     />
                   </div>
 
-                  {canManageSystemSettings && <Button id="add-exception" onClick={handleAddException}>
-                    <Plus className="h-4 w-4 mr-2" />
-                    {t('availabilitySettings.exceptions.actions.add', { defaultValue: 'Add exception' })}
-                  </Button>}
+                  {canManageSystemSettings && <CreateButton
+                    id="add-exception"
+                    onClick={handleAddException}
+                    label={t('availabilitySettings.exceptions.actions.add', { defaultValue: 'Add exception' })}
+                  />}
                 </div>
               </div>
 

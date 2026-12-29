@@ -28,10 +28,17 @@ import { Card } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
-import { Plus, ChevronDown, ChevronUp, Trash2, Package, Edit, Check, X, Loader2, MapPin, RotateCcw } from 'lucide-react';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@alga-psa/ui/components/DropdownMenu';
+import { ChevronDown, ChevronUp, Trash2, Package, Edit, Check, X, Loader2, MapPin, RotateCcw } from 'lucide-react';
 import { type BillingCycleType, IContract, IContractLineServiceRateTier } from '@alga-psa/types';
 import { UsageServiceConfigPanel } from '../service-configurations/UsageServiceConfigPanel';
 import { getNextContractServiceBoundary } from '@alga-psa/billing/actions/contractLineSemanticsActions';
@@ -557,6 +564,15 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
           : (loc.address_line1 ?? t('contractLines.location.unnamed', { defaultValue: 'Location' })),
       }));
   }, [clientLocations, t]);
+
+  // Locations that don't have a group on this contract yet.
+  const unusedLocationOptions = useMemo(() => {
+    const usedIds = new Set<string | null | undefined>([
+      ...contractLines.map((line) => line.location_id),
+      ...pendingLocationIds,
+    ]);
+    return locationSelectOptions.filter((opt) => !usedIds.has(opt.value));
+  }, [contractLines, locationSelectOptions, pendingLocationIds]);
 
   const fetchData = async () => {
     if (!contract.contract_id) return;
@@ -1392,46 +1408,41 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
           </div>
           <div className="flex items-center gap-2">
             {clientId && locationSelectOptions.length > 0 && (
-              <CustomSelect
-                id="add-location-group-select"
-                value=""
-                placeholder={t('contractLines.location.addLocation', { defaultValue: '+ Add location' })}
-                options={locationSelectOptions.filter((opt) => {
-                  // Only offer locations that aren't already represented as a group.
-                  const usedIds = new Set<string | null>(
-                    contractLines.map((line) => line.location_id ?? null),
-                  );
-                  for (const pending of pendingLocationIds) {
-                    usedIds.add(pending);
-                  }
-                  return !usedIds.has(opt.value);
-                })}
-                onValueChange={(value) => {
-                  if (value && !pendingLocationIds.includes(value)) {
-                    setPendingLocationIds((prev) => [...prev, value]);
-                  }
-                }}
-                disabled={isReadOnly}
-                className="w-[220px]"
-              />
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <CreateButton
+                    id="add-location-group-select"
+                    variant="outline"
+                    disabled={isReadOnly || unusedLocationOptions.length === 0}
+                    label={t('contractLines.location.addLocation', { defaultValue: 'Add location' })}
+                  />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="max-h-72 overflow-y-auto">
+                  {unusedLocationOptions.map((opt) => (
+                    <DropdownMenuItem
+                      key={opt.value}
+                      id={`add-location-group-${opt.value}`}
+                      onSelect={() => setPendingLocationIds((prev) => [...prev, opt.value])}
+                    >
+                      {opt.label}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
             )}
-            <Button
+            <CreateButton
               id="add-contract-line-from-preset-btn"
               variant="outline"
               onClick={() => setShowAddDialog(true)}
               disabled={isReadOnly}
-            >
-              <Plus className="h-4 w-4 mr-2" />
-              {t('contractLines.actions.addFromPresets', { defaultValue: 'Add from presets' })}
-            </Button>
-            <Button
+              label={t('contractLines.actions.addFromPresets', { defaultValue: 'Add from presets' })}
+            />
+            <CreateButton
               id="create-custom-contract-line-btn"
               onClick={() => setShowCreateCustomDialog(true)}
               disabled={isReadOnly}
-            >
-              <Plus className="h-4 w-4 mr-2" />
-              {t('contractLines.actions.createCustom', { defaultValue: 'Create custom' })}
-            </Button>
+              label={t('contractLines.actions.createCustom', { defaultValue: 'Add custom line' })}
+            />
           </div>
         </div>
 
@@ -2287,17 +2298,15 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                                 })}
                               </h4>
                               {editingLineId === line.contract_line_id && !pricingOnly && (
-                                <Button
+                                <CreateButton
                                   id={`add-service-${line.contract_line_id}`}
                                   type="button"
                                   size="sm"
                                   variant="outline"
                                   onClick={() => setShowServiceSelectionDialog(true)}
                                   disabled={isSavingLine}
-                                >
-                                  <Plus className="mr-1 h-4 w-4" />
-                                  {t('createCustomLine.addItem', { defaultValue: 'Add item' })}
-                                </Button>
+                                  label={t('createCustomLine.addItem', { defaultValue: 'Add item' })}
+                                />
                               )}
                             </div>
                             {services.filter(s => s.configuration.configuration_type !== 'Bucket').length === 0 ? (

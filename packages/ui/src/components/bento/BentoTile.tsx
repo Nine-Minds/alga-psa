@@ -4,8 +4,7 @@ import React, { createContext, useContext, useLayoutEffect, useState } from 'rea
 import Link from 'next/link';
 import { Plus } from 'lucide-react';
 import { ReflectionContainer } from '@alga-psa/ui/ui-reflection/ReflectionContainer';
-import { Button } from '../Button';
-import Spinner from '../Spinner';
+import { CreateButton } from '../CreateButton';
 
 interface BentoTileProps {
   id: string;
@@ -211,27 +210,14 @@ export function BentoTileAddButton({
   busy,
 }: {
   id: string;
-  /** Accessible name, e.g. "Create ticket". Rendered as aria-label + tooltip title. */
+  /** Accessible name and tooltip, e.g. "Add ticket". */
   label: string;
   onClick?: () => void;
   href?: string;
   /** The add flow is launching: disable and show a spinner in place of the "+". */
   busy?: boolean;
 }) {
-  const button = (
-    <Button id={id} size="xs" variant="ghost" className="w-7 px-0 -my-0.5" onClick={onClick} aria-label={label} title={label} asChild={Boolean(href)} disabled={busy}>
-      {busy ? (
-        <Spinner size="button" />
-      ) : href ? (
-        <Link href={href}>
-          <Plus className="h-4 w-4" />
-        </Link>
-      ) : (
-        <Plus className="h-4 w-4" />
-      )}
-    </Button>
-  );
-  return button;
+  return <CreateButton id={id} size="xs" variant="ghost" collapse="always" className="-my-0.5" onClick={onClick} href={href} label={label} busy={busy} />;
 }
 
 /**

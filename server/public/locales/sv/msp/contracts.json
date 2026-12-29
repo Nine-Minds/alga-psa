@@ -365,7 +365,7 @@
         "title": "Konfigurera återkommande användarlicenser",
         "explanation": "Återkommande användarlicenser debiteras med antal × enhetstaxa varje period utan förbrukningsposter. Därför hör de till en avtalsrad med fast avgift som prissätts efter återkommande användarlicenser/enheter – inte till den här förbrukningsbaserade raden.",
         "nextStep": "Gå till Avtalsrader, lägg till (eller öppna) en rad med fast avgift, lägg till tjänsten och välj ”Återkommande användarlicenser/enheter”. Bekräfta sedan antal och enhetstaxa. Ändringen gäller från nästa ofakturerade tjänsteperiod. Den här förbrukningsbaserade raden och dess historik bevaras tills du tar bort den.",
-        "manualHandoff": "Gå till Avtalsrader → Skapa anpassad, välj Fast, lägg till tjänsten och välj ”Återkommande användarlicenser/enheter”. Granska antal, enhetstaxa och faktureringsschema innan du sparar. Detta skapar ett separat återkommande åtagande och omvandlar eller avslutar inte den här förbrukningsbaserade tjänsten. Samordna starten med slutet för förbrukningsdebiteringen och granska kvarvarande förbrukning innan du aktiverar båda för samma period."
+        "manualHandoff": "Gå till Avtalsrader → Lägg till anpassad rad, välj Fast, lägg till tjänsten och välj ”Återkommande användarlicenser/enheter”. Granska antal, enhetstaxa och faktureringsschema innan du sparar. Detta skapar ett separat återkommande åtagande och omvandlar eller avslutar inte den här förbrukningsbaserade tjänsten. Samordna starten med slutet för förbrukningsdebiteringen och granska kvarvarande förbrukning innan du aktiverar båda för samma period."
       },
       "periodCount": {
         "title": "Rapportera periodens antal",
@@ -595,7 +595,7 @@
     "actions": {
       "addFromPresets": "Lägg till från förinställningar",
       "collapseLine": "Fäll ihop avtalsrad",
-      "createCustom": "Skapa anpassad",
+      "createCustom": "Lägg till anpassad rad",
       "expandLine": "Fäll ut avtalsrad",
       "resetToStandard": "Återställ till standard"
     },
@@ -680,7 +680,7 @@
       "inline": "Läser in…"
     },
     "location": {
-      "addLocation": "+ Lägg till plats",
+      "addLocation": "Lägg till plats",
       "fallback": "Plats",
       "label": "Plats",
       "lineCountPlural": "{{count}} rader",
@@ -1125,8 +1125,8 @@
   "contractsList": {
     "actions": {
       "deleting": "Raderar…",
-      "createContract": "Skapa avtal",
-      "createTemplate": "Skapa mall",
+      "createContract": "Nytt avtal",
+      "createTemplate": "Ny mall",
       "openMenu": "Öppna meny",
       "quickAdd": "Lägg till snabbt",
       "resume": "Återuppta",
@@ -1333,7 +1333,7 @@
   },
   "templatesTab": {
     "actions": {
-      "createTemplate": "Skapa mall",
+      "createTemplate": "Ny mall",
       "delete": "Radera",
       "edit": "Redigera"
     },
@@ -1535,7 +1535,6 @@
   },
   "quickStart": {
     "actions": {
-      "createFirstContract": "Skapa ditt första avtal",
       "dismiss": "Stäng",
       "minimize": "Minimera",
       "showGuide": "Visa guide"
@@ -2725,18 +2724,18 @@
       "updateSimulation": "Uppdatera simulering"
     },
     "scenario": {
-      "addAdjustment": "+ lägg till justering",
+      "addAdjustment": "Lägg till justering",
       "advancedChanges": "Avancerade avtalsändringar",
       "advancedSummary": "{{schedules}} scheman · {{discounts}} rabatter · {{adjustments}} justeringar",
       "addBucket": "Lägg till ingående timmar",
       "addCatalogService": "Lägg till katalogtjänst",
-      "addCatalogServiceOption": "+ Lägg till katalogtjänst…",
-      "addDiscount": "+ lägg till rabatt",
+      "addCatalogServiceOption": "Lägg till katalogtjänst…",
+      "addDiscount": "Lägg till rabatt",
       "addIncludedHours": "Lägg till ingående timmar",
       "addIncludedUnits": "Lägg till ingående enheter",
       "addLine": "Lägg till rad",
-      "addSchedule": "+ lägg till schema",
-      "addTier": "+ lägg till nivå",
+      "addSchedule": "Lägg till schema",
+      "addTier": "Lägg till nivå",
       "adjustments": "Justeringar",
       "allocationRate": "Fördelningstaxa",
       "catalogRate": "Katalogtaxa",
@@ -3244,7 +3243,7 @@
     "serviceItem": "Tjänst {{index}}",
     "overageRate": "Timpris",
     "removeService": "Ta bort tjänst",
-    "addService": "Lägg till tjänst på den här raden",
+    "addService": "Lägg till tjänst",
     "addLine": "Lägg till rad för förbetalt block",
     "validation": {
       "invalidBlock": "Fyll i blockstorlek, pris och utlösare för varje rad för förbetalt block innan du slutför.",

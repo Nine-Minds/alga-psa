@@ -5,6 +5,7 @@ import { fromMinorUnits } from '@alga-psa/core';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useBillingFrequencyOptions, useFormatBillingFrequency } from '@alga-psa/billing/hooks/useBillingEnumOptions';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
@@ -934,29 +935,38 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
         <h3 className="text-base font-semibold">{t('quoteLineItems.title', { defaultValue: 'Line items' })}</h3>
         {!showLocationGroups && renderServicePicker(defaultLocation?.location_id ?? null, 'root')}
         <div className="flex flex-wrap items-center gap-2">
-          <Button
-            id="quote-line-toggle-discount"
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => setIsDiscountOpen(!isDiscountOpen)}
-            disabled={disabled}
-          >
-            {isDiscountOpen
-              ? t('quoteLineItems.actions.hideDiscount', { defaultValue: 'Hide discount' })
-              : t('quoteLineItems.actions.addDiscount', { defaultValue: 'Add discount' })}
-          </Button>
-          {onAddLocationGroup ? (
+          {isDiscountOpen ? (
             <Button
+              id="quote-line-toggle-discount"
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setIsDiscountOpen(false)}
+              disabled={disabled}
+            >
+              {t('quoteLineItems.actions.hideDiscount', { defaultValue: 'Hide discount' })}
+            </Button>
+          ) : (
+            <CreateButton
+              id="quote-line-toggle-discount"
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setIsDiscountOpen(true)}
+              disabled={disabled}
+              label={t('quoteLineItems.actions.addDiscount', { defaultValue: 'Add discount' })}
+            />
+          )}
+          {onAddLocationGroup ? (
+            <CreateButton
               id="quote-line-add-location"
               type="button"
               variant="outline"
               size="sm"
               onClick={() => onAddLocationGroup()}
               disabled={disabled || locations.length < 2 || allLocationsInUse}
-            >
-              {t('quoteLineItems.locations.addLocationButton', { defaultValue: '+ Add location' })}
-            </Button>
+              label={t('quoteLineItems.locations.addLocationButton', { defaultValue: 'Add location' })}
+            />
           ) : null}
         </div>
         {onAddLocationGroup && locations.length < 2 ? (
@@ -1062,9 +1072,13 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
               })}
             </div>
           )}
-          <Button id="quote-line-add-discount" type="button" onClick={() => { handleAddDiscount(); setIsDiscountOpen(false); }} disabled={disabled}>
-            {t('quoteLineItems.actions.addDiscount', { defaultValue: 'Add discount' })}
-          </Button>
+          <CreateButton
+            id="quote-line-add-discount"
+            type="button"
+            onClick={() => { handleAddDiscount(); setIsDiscountOpen(false); }}
+            disabled={disabled}
+            label={t('quoteLineItems.actions.addDiscount', { defaultValue: 'Add discount' })}
+          />
         </div>
       )}
 
