@@ -418,6 +418,7 @@ function NotificationCategoriesContent({
     {
       title: t('notifications.categoriesUi.columns.description', 'Description'),
       dataIndex: 'description',
+      keep: 3,
       minWidth: '160px',
       render: (value: string | null, record: NotificationRow) => (
         <span className="text-gray-600">{(record.isCategory && record.name === 'Reports') || (!record.isCategory && record.name === 'Scheduled Report Delivery')
@@ -428,6 +429,7 @@ function NotificationCategoriesContent({
     {
       title: t('notifications.categoriesUi.columns.enabled', 'Enabled'),
       dataIndex: 'is_enabled',
+      keep: 1,
       minWidth: '84px',
       render: (value: boolean, record: NotificationRow) => {
         if (record.isCategory) {
@@ -463,6 +465,7 @@ function NotificationCategoriesContent({
     {
       title: t('notifications.categoriesUi.columns.defaultForUsers', 'Default for users'),
       dataIndex: 'is_default_enabled',
+      keep: 2,
       minWidth: '104px',
       render: (value: boolean, record: NotificationRow) => {
         if (record.isCategory) {
@@ -498,6 +501,7 @@ function NotificationCategoriesContent({
     {
       title: t('notifications.categoriesUi.columns.actions', 'Actions'),
       dataIndex: 'id',
+      keep: 'always',
       minWidth: '80px',
       width: '10%',
       render: (value: string, record: NotificationRow) => {

@@ -175,6 +175,7 @@ export const EscalationManagerSettings: React.FC = () => {
     {
       title: t('escalationManager.columns.levelManager', { defaultValue: 'Level {{level}} manager', level: 1 }),
       dataIndex: 'level_1',
+      keep: 1,
       minWidth: '205px',
       render: (_, record) => (
         <UserPicker
@@ -192,6 +193,7 @@ export const EscalationManagerSettings: React.FC = () => {
     {
       title: t('escalationManager.columns.levelManager', { defaultValue: 'Level {{level}} manager', level: 2 }),
       dataIndex: 'level_2',
+      keep: 2,
       minWidth: '205px',
       render: (_, record) => (
         <UserPicker
@@ -209,6 +211,7 @@ export const EscalationManagerSettings: React.FC = () => {
     {
       title: t('escalationManager.columns.levelManager', { defaultValue: 'Level {{level}} manager', level: 3 }),
       dataIndex: 'level_3',
+      keep: 3,
       minWidth: '205px',
       render: (_, record) => (
         <UserPicker

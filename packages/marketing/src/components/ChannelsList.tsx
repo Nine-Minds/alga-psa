@@ -48,15 +48,17 @@ export function ChannelsList({ items }: { items: IMarketingChannel[] }): React.R
         </div>
       ),
     },
-    { title: t('marketing.channels.columns.platform', 'Platform'), dataIndex: 'platform' },
+    { title: t('marketing.channels.columns.platform', 'Platform'), dataIndex: 'platform', keep: 1 },
     {
       title: t('marketing.channels.columns.handle', 'Handle / URL'),
       dataIndex: 'handle_or_url',
+      keep: 2,
       render: (value: string | null) => value ?? '—',
     },
     {
       title: t('marketing.channels.columns.active', 'Active'),
       dataIndex: 'is_active',
+      keep: 3,
       sortable: false,
       render: (value: boolean, record: IMarketingChannel) => (
         <Checkbox
@@ -71,6 +73,7 @@ export function ChannelsList({ items }: { items: IMarketingChannel[] }): React.R
     {
       title: t('marketing.channels.columns.actions', 'Actions'),
       dataIndex: 'channel_id',
+      keep: 'always',
       sortable: false,
       render: (_value: string, record: IMarketingChannel) => (
         <Button

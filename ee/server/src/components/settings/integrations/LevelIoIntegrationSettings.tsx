@@ -388,6 +388,7 @@ export default function LevelIoIntegrationSettings({ onConnectionChange }: { onC
     {
       title: t('integrations.rmm.levelio.mappings.mappedClient', { defaultValue: 'Mapped client' }),
       dataIndex: 'client_id',
+      keep: 1,
       minWidth: '220px',
       sortable: false,
       render: (_v, mapping) => (
@@ -408,6 +409,7 @@ export default function LevelIoIntegrationSettings({ onConnectionChange }: { onC
       // FR-D8: what sync does with the device's signed-in user.
       title: t('integrations.rmm.peopleMode.label', { defaultValue: 'People' }),
       dataIndex: 'contact_assignment_mode',
+      keep: 3,
       minWidth: '150px',
       sortable: false,
       render: (_v, mapping) => (
@@ -423,6 +425,7 @@ export default function LevelIoIntegrationSettings({ onConnectionChange }: { onC
       // F090: which profile this organization's alert tickets bill to.
       title: t('integrations.rmm.billingProfile.label', { defaultValue: 'Billing profile' }),
       dataIndex: 'billing_profile_id',
+      keep: 5,
       minWidth: '150px',
       sortable: false,
       render: (_v, mapping) => (
@@ -437,6 +440,7 @@ export default function LevelIoIntegrationSettings({ onConnectionChange }: { onC
     {
       title: t('integrations.rmm.levelio.mappings.defaultContact', { defaultValue: 'Default contact' }),
       dataIndex: 'default_contact_id',
+      keep: 4,
       minWidth: '220px',
       sortable: false,
       render: (_v, mapping) => (
@@ -455,6 +459,7 @@ export default function LevelIoIntegrationSettings({ onConnectionChange }: { onC
     {
       title: t('integrations.rmm.levelio.mappings.autoSync', { defaultValue: 'Auto sync' }),
       dataIndex: 'auto_sync_assets',
+      keep: 2,
       minWidth: '80px',
       sortable: false,
       render: (_v, mapping) => (

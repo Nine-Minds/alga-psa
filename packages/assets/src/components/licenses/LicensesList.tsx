@@ -117,12 +117,14 @@ export function LicensesList() {
       {
         title: t('licenses.columns.client', { defaultValue: 'Client' }),
         dataIndex: 'client_name',
+        keep: 2,
         render: (_v: unknown, row: SoftwareLicenseView) =>
           row.client_name || t('licenses.mspInternal', { defaultValue: 'MSP-internal' }),
       },
       {
         title: t('licenses.columns.seats', { defaultValue: 'Seats' }),
         dataIndex: 'seats_used',
+        keep: 1,
         render: (_v: unknown, row: SoftwareLicenseView) => (
           <LicenseSeatUsage id={`license-seats-${row.license_id}`} used={row.seats_used} total={row.seats} />
         ),
@@ -130,6 +132,7 @@ export function LicensesList() {
       {
         title: t('licenses.columns.expires', { defaultValue: 'Expires' }),
         dataIndex: 'expiration_date',
+        keep: 3,
         render: (_v: unknown, row: SoftwareLicenseView) => (
           <LicenseExpiry id={`license-expiry-${row.license_id}`} expirationDate={row.expiration_date} />
         ),
@@ -140,6 +143,7 @@ export function LicensesList() {
       cols.push({
         title: t('licenses.columns.actions', { defaultValue: 'Actions' }),
         dataIndex: 'license_id',
+        keep: 'always',
         headerClassName: 'text-right',
         render: (_v: unknown, row: SoftwareLicenseView) => (
           <div className="flex justify-end gap-1" onClick={(event) => event.stopPropagation()}>

@@ -114,11 +114,13 @@ const UsageMetricsTab: React.FC<UsageMetricsTabProps> = React.memo(({
     {
       title: t('billing.usageMetrics.columns.unitOfMeasure', { defaultValue: 'Unit of measure' }),
       dataIndex: 'unit_of_measure',
+      keep: 2,
       render: (value: string | null) => value || t('billing.columns.notAvailable', { defaultValue: 'N/A' })
     },
     {
       title: t('billing.usageMetrics.columns.quantity', { defaultValue: 'Quantity' }),
       dataIndex: 'total_quantity',
+      keep: 1,
       render: (value: number) => value.toFixed(2)
     }
   ], [t]);

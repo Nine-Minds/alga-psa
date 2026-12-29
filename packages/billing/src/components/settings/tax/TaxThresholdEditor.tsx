@@ -321,12 +321,14 @@ export function TaxThresholdEditor({ taxRateId, currency, isReadOnly = false }: 
     {
       title: t('tax.thresholds.table.maxAmount', { defaultValue: 'Max amount' }),
       dataIndex: 'max_amount',
+      keep: 2,
       render: (value: number | null | undefined) =>
         value ? formatCurrency(value) : t('tax.thresholds.noLimit', { defaultValue: 'No limit' }),
     },
     {
       title: t('common.columns.rate', { defaultValue: 'Rate' }),
       dataIndex: 'rate',
+      keep: 1,
       render: (value: number) => `${value}%`,
     },
     {

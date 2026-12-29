@@ -337,17 +337,20 @@ const ServiceTypeSettings: React.FC = () => {
     {
       title: t('common.columns.description', { defaultValue: 'Description' }),
       dataIndex: 'description',
+      keep: 1,
       width: '20%',
       render: (value) => value || t('common.emptyValue', { defaultValue: '-' }) 
     },
     { 
       title: t('common.columns.order', { defaultValue: 'Order' }),
       dataIndex: 'order_number',
+      keep: 2,
       width: '10%' 
     },
     {
       title: t('common.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'id',
+      keep: 'always',
       width: '5%',
       render: (id, record) => (
         <DropdownMenu>

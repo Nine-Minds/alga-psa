@@ -450,6 +450,7 @@ export function BusinessHoursSettings() {
     {
       title: t('sla.businessHours.columns.timezone', { defaultValue: 'Timezone' }),
       dataIndex: 'timezone',
+      keep: 1,
       minWidth: '160px',
       render: (value: string) => (
         <span className="text-muted-foreground">{value}</span>
@@ -458,6 +459,7 @@ export function BusinessHoursSettings() {
     {
       title: t('sla.businessHours.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'schedule_id',
+      keep: 'always',
       minWidth: '80px',
       width: '80px',
       render: (_: unknown, record: IBusinessHoursSchedule) => (
@@ -532,6 +534,7 @@ export function BusinessHoursSettings() {
     {
       title: t('sla.businessHours.columns.date', { defaultValue: 'Date' }),
       dataIndex: 'holiday_date',
+      keep: 1,
       minWidth: '130px',
       render: (value: string) => (
         <span className="text-muted-foreground">
@@ -542,6 +545,7 @@ export function BusinessHoursSettings() {
     {
       title: t('sla.businessHours.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'holiday_id',
+      keep: 'always',
       minWidth: '80px',
       width: '80px',
       render: (_: unknown, record: IHoliday) => (

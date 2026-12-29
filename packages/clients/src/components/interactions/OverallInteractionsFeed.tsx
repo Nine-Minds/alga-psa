@@ -378,6 +378,7 @@ export default function OverallInteractionsFeed({
     {
       title: t('interactions.overall.columns.status', { defaultValue: 'Status' }),
       dataIndex: 'status_name',
+      keep: 5,
       width: '12%',
       sortable: false,
       render: (_value, interaction) => (
@@ -387,6 +388,7 @@ export default function OverallInteractionsFeed({
     {
       title: t('interactions.overall.columns.client', { defaultValue: 'Client' }),
       dataIndex: 'client_name',
+      keep: 1,
       width: '15%',
       sortable: false,
       render: (_value, interaction) => {
@@ -416,6 +418,7 @@ export default function OverallInteractionsFeed({
     {
       title: t('interactions.overall.columns.contact', { defaultValue: 'Contact' }),
       dataIndex: 'contact_name',
+      keep: 3,
       width: '15%',
       sortable: false,
       render: (_value, interaction) => {
@@ -447,6 +450,7 @@ export default function OverallInteractionsFeed({
     {
       title: t('interactions.overall.columns.user', { defaultValue: 'User' }),
       dataIndex: 'user_name',
+      keep: 4,
       width: '14%',
       sortable: false,
       render: (_value, interaction) => {
@@ -477,6 +481,7 @@ export default function OverallInteractionsFeed({
     {
       title: t('interactions.overall.columns.date', { defaultValue: 'Date' }),
       dataIndex: 'interaction_date',
+      keep: 2,
       width: '14%',
       sortable: false,
       render: (value) => {

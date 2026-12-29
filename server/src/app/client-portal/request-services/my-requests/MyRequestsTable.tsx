@@ -68,11 +68,13 @@ export function MyRequestsTable({ rows, labels }: MyRequestsTableProps) {
       {
         title: labels.submitted,
         dataIndex: 'submitted_at',
+        keep: 2,
         render: (value) => typeof value === 'string' ? formatDateTime(value, locale, labels.unknownDate) : null,
       },
       {
         title: labels.status,
         dataIndex: 'execution_status',
+        keep: 1,
         render: (value) => {
           const status = getSubmissionStatusPresentation(value as MyRequestsTableRow['execution_status'], labels.statuses);
           return status ? <Badge variant={status.tone}>{status.label}</Badge> : null;
@@ -81,6 +83,7 @@ export function MyRequestsTable({ rows, labels }: MyRequestsTableProps) {
       {
         title: labels.ticket,
         dataIndex: 'created_ticket_id',
+        keep: 3,
         sortable: false,
         render: (_value, row) => {
           if (row.created_ticket_id === undefined) return null;
@@ -99,6 +102,7 @@ export function MyRequestsTable({ rows, labels }: MyRequestsTableProps) {
       {
         title: labels.details,
         dataIndex: 'submission_id',
+        keep: 'always',
         sortable: false,
         render: (_value, row) => (
           <Link

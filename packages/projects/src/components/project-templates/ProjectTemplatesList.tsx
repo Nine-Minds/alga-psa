@@ -148,6 +148,7 @@ export default function ProjectTemplatesList({ initialTemplates, initialCategori
     {
       title: t('templates.list.columns.description', 'Description'),
       dataIndex: 'description',
+      keep: 2,
       width: '30%',
       render: (value) => (
         <span className="block truncate" title={(value as string) || ''}>
@@ -158,16 +159,19 @@ export default function ProjectTemplatesList({ initialTemplates, initialCategori
     {
       title: t('templates.list.columns.category', 'Category'),
       dataIndex: 'category',
+      keep: 1,
       render: (value) => (value as string) || '-'
     },
     {
       title: t('templates.list.columns.timesUsed', 'Times used'),
       dataIndex: 'use_count',
+      keep: 3,
       render: (value) => value as number
     },
     {
       title: t('templates.list.columns.lastUsed', 'Last used'),
       dataIndex: 'last_used_at',
+      keep: 4,
       render: (value) =>
         value
           ? formatDate(new Date(value as string), { dateStyle: 'medium' })
@@ -176,6 +180,7 @@ export default function ProjectTemplatesList({ initialTemplates, initialCategori
     {
       title: t('templates.list.columns.actions', 'Actions'),
       dataIndex: 'template_id',
+      keep: 'always',
       render: (_value, row) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>

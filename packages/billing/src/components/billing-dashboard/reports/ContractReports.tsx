@@ -228,11 +228,13 @@ const ContractReports: React.FC<HostedReportProps> = ({ hostedRange }) => {
     {
       title: t('contractReports.table.client', { defaultValue: 'Client' }),
       dataIndex: 'client_name',
+      keep: 1,
       render: (value, record) => <ClientNameCell clientName={value as string | null | undefined} clientId={record.client_id} logoUrl={record.logoUrl ?? null} />
     },
     {
       title: t('contractReports.table.monthlyRecurring', { defaultValue: 'Monthly recurring' }),
       dataIndex: 'monthly_recurring',
+      keep: 2,
       // Usage revenue is variable (billed from recorded usage), so it is
       // labeled instead of misstated as part of a fixed recurring amount. A
       // pure-usage contract shows "Variable usage", never a fixed zero.
@@ -254,11 +256,13 @@ const ContractReports: React.FC<HostedReportProps> = ({ hostedRange }) => {
     {
       title: t('contractReports.table.totalBilledYtd', { defaultValue: 'Total billed (YTD)' }),
       dataIndex: 'total_billed_ytd',
+      keep: 3,
       render: (value: number, record) => formatCents(value, record.currency_code)
     },
     {
       title: t('contractReports.table.status', { defaultValue: 'Status' }),
       dataIndex: 'status',
+      keep: 4,
       render: (value: string) => (
         <Badge
           variant={
@@ -283,16 +287,19 @@ const ContractReports: React.FC<HostedReportProps> = ({ hostedRange }) => {
     {
       title: t('contractReports.table.client', { defaultValue: 'Client' }),
       dataIndex: 'client_name',
+      keep: 1,
       render: (value, record) => <ClientNameCell clientName={value as string | null | undefined} clientId={record.client_id} logoUrl={record.logoUrl ?? null} />
     },
     {
       title: t('contractReports.table.endDate', { defaultValue: 'End date' }),
       dataIndex: 'end_date',
+      keep: 2,
       render: (value: string) => formatDate(value)
     },
     {
       title: t('contractReports.table.daysUntilExpiration', { defaultValue: 'Days until expiration' }),
       dataIndex: 'days_until_expiration',
+      keep: 3,
       render: (value: number) => (
         <span className={value <= 30 ? 'text-red-600 font-semibold' : value <= 60 ? 'text-amber-600' : ''}>
           {value} {t('units.days', { defaultValue: 'days' })}
@@ -302,6 +309,7 @@ const ContractReports: React.FC<HostedReportProps> = ({ hostedRange }) => {
     {
       title: t('contractReports.table.monthlyValue', { defaultValue: 'Monthly value' }),
       dataIndex: 'monthly_value',
+      keep: 4,
       render: (value: number, record) => (
         record.has_variable_usage && value === 0 ? (
           <span className="text-muted-foreground">{variableUsageOnlyLabel}</span>
@@ -320,6 +328,7 @@ const ContractReports: React.FC<HostedReportProps> = ({ hostedRange }) => {
     {
       title: t('contractReports.table.autoRenew', { defaultValue: 'Auto-renew' }),
       dataIndex: 'auto_renew',
+      keep: 5,
       render: (value: boolean) => (
         <Badge variant="secondary" className={value ? 'border-green-300 text-green-800' : 'border-[rgb(var(--color-border-300))] text-muted-foreground'}>
           {yesNoLabel(value, t)}
@@ -444,6 +453,7 @@ const ContractReports: React.FC<HostedReportProps> = ({ hostedRange }) => {
     {
       title: t('contractReports.table.contract', { defaultValue: 'Contract' }),
       dataIndex: 'contract_name',
+      keep: 2,
       render: (value: string | null, record) => record.row_kind === 'block' && !value
         ? <span className="text-muted-foreground">{t('contractReports.table.adhocBlock', { defaultValue: 'Ad-hoc' })}</span>
         : value
@@ -453,6 +463,7 @@ const ContractReports: React.FC<HostedReportProps> = ({ hostedRange }) => {
     {
       title: t('contractReports.table.service', { defaultValue: 'Service' }),
       dataIndex: 'service_name',
+      keep: 1,
       render: (value: string | undefined, record) => record.row_kind === 'block' && value
         ? <span className="font-medium">{value}</span>
         : dash
@@ -460,16 +471,19 @@ const ContractReports: React.FC<HostedReportProps> = ({ hostedRange }) => {
     {
       title: t('contractReports.table.totalHours', { defaultValue: 'Total hours' }),
       dataIndex: 'total_hours',
+      keep: 5,
       render: (value: number) => `${value} ${t('units.hoursShort', { defaultValue: 'hrs' })}`
     },
     {
       title: t('contractReports.table.usedHours', { defaultValue: 'Used hours' }),
       dataIndex: 'used_hours',
+      keep: 4,
       render: (value: number) => `${value} ${t('units.hoursShort', { defaultValue: 'hrs' })}`
     },
     {
       title: t('contractReports.table.remaining', { defaultValue: 'Remaining' }),
       dataIndex: 'remaining_hours',
+      keep: 3,
       render: (value: number) => (
         <span className={value === 0 ? 'text-red-600 font-semibold' : ''}>
           {value} {t('units.hoursShort', { defaultValue: 'hrs' })}
@@ -479,6 +493,7 @@ const ContractReports: React.FC<HostedReportProps> = ({ hostedRange }) => {
     {
       title: t('contractReports.table.utilization', { defaultValue: 'Utilization' }),
       dataIndex: 'utilization_percentage',
+      keep: 6,
       render: (value: number) => (
         <div className="flex items-center gap-2">
           <div className="flex-1 bg-[rgb(var(--color-border-200))] rounded-full h-2 max-w-[100px]">
@@ -496,6 +511,7 @@ const ContractReports: React.FC<HostedReportProps> = ({ hostedRange }) => {
     {
       title: t('contractReports.table.overage', { defaultValue: 'Overage' }),
       dataIndex: 'overage_hours',
+      keep: 7,
       render: (value: number | undefined) => value == null ? dash : (
         <span className={value > 0 ? 'text-red-600 font-semibold' : 'text-muted-foreground'}>
           {value > 0
@@ -507,6 +523,7 @@ const ContractReports: React.FC<HostedReportProps> = ({ hostedRange }) => {
     {
       title: t('contractReports.table.hourlyRate', { defaultValue: 'Rate / hr' }),
       dataIndex: 'hourly_rate',
+      keep: 10,
       render: (value: number | undefined, record) => record.row_kind === 'block' && value != null
         ? formatBlockMinor(value, record.currency_code)
         : dash
@@ -514,6 +531,7 @@ const ContractReports: React.FC<HostedReportProps> = ({ hostedRange }) => {
     {
       title: t('contractReports.table.remainingValue', { defaultValue: 'Remaining value' }),
       dataIndex: 'remaining_value',
+      keep: 9,
       render: (value: number | undefined, record) => record.row_kind === 'block' && value != null
         ? formatBlockMinor(value, record.currency_code)
         : dash
@@ -521,11 +539,13 @@ const ContractReports: React.FC<HostedReportProps> = ({ hostedRange }) => {
     {
       title: t('contractReports.table.validFrom', { defaultValue: 'Valid from' }),
       dataIndex: 'valid_from',
+      keep: 12,
       render: (value: string | null | undefined, record) => record.row_kind !== 'block' || !value ? dash : formatDate(value)
     },
     {
       title: t('contractReports.table.expirationDate', { defaultValue: 'Expires' }),
       dataIndex: 'expiration_date',
+      keep: 8,
       render: (value: string | null | undefined, record) => record.row_kind !== 'block'
         ? dash
         : value
@@ -535,6 +555,7 @@ const ContractReports: React.FC<HostedReportProps> = ({ hostedRange }) => {
     {
       title: t('contractReports.table.status', { defaultValue: 'Status' }),
       dataIndex: 'status',
+      keep: 11,
       render: (value: string | undefined, record) => record.row_kind === 'block' && value ? blockStatusBadge(value) : dash
     }
   ];

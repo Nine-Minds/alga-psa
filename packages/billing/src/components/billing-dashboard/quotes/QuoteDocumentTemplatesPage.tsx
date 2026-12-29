@@ -179,6 +179,7 @@ const QuoteDocumentTemplatesPage: React.FC = () => {
     {
       title: t('common.columns.source', { defaultValue: 'Source' }),
       dataIndex: 'templateSource',
+      keep: 2,
       render: (value: string | null | undefined, record: IQuoteDocumentTemplate) => record.isStandard
         ? t('common.badges.standard', { defaultValue: 'Standard' })
         : (value || t('templatesPage.labels.custom', { defaultValue: 'Custom' })),
@@ -186,6 +187,7 @@ const QuoteDocumentTemplatesPage: React.FC = () => {
     {
       title: t('common.columns.default', { defaultValue: 'Default' }),
       dataIndex: 'isTenantDefault',
+      keep: 1,
       headerClassName: 'text-center align-middle',
       cellClassName: 'text-center align-middle max-w-none',
       render: (_: boolean | null | undefined, record: IQuoteDocumentTemplate) =>
@@ -198,6 +200,7 @@ const QuoteDocumentTemplatesPage: React.FC = () => {
     {
       title: t('common.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'template_id',
+      keep: 'always',
       width: '10%',
       render: (_: string | null | undefined, record: IQuoteDocumentTemplate) => (
         <DropdownMenu>

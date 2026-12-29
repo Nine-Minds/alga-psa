@@ -460,12 +460,13 @@ export function StockOverview({
         );
       },
     },
-    { title: t('stock.columns.sku', 'SKU'), dataIndex: 'sku', render: (v: any) => v || t('common.emptyValue', '—') },
+    { title: t('stock.columns.sku', 'SKU'), dataIndex: 'sku', keep: 3, render: (v: any) => v || t('common.emptyValue', '—') },
     {
       // Lead with Available — the sellable number every judgment (status pill,
       // filter, reorder) is computed from. Physical on-hand lives in the levels dialog.
       title: t('stock.columns.available', 'Available'),
       dataIndex: 'available',
+      keep: 1,
       headerClassName: NUM_HEADER,
       cellClassName: `${NUM_CELL} font-semibold text-gray-900`,
       render: (v: any) => Number(v ?? 0).toLocaleString(),
@@ -473,6 +474,7 @@ export function StockOverview({
     {
       title: t('common.status', 'Status'),
       dataIndex: 'any_out',
+      keep: 2,
       sortable: false,
       render: (_: any, rec: InventoryProduct) => {
         const s = stockStatus(rec);
@@ -487,6 +489,7 @@ export function StockOverview({
     {
       title: t('common.actions', 'Actions'),
       dataIndex: 'service_id',
+      keep: 'always',
       headerClassName: 'text-right',
       render: (_: any, rec: InventoryProduct) => (
         <div className="flex justify-end gap-2">
@@ -522,10 +525,11 @@ export function StockOverview({
   // granular allocation detail, not a peer column here.
   const levelColumns: ColumnDefinition<StockLevelRow>[] = [
     { title: t('stock.columns.location', 'Location'), dataIndex: 'location_name', render: (v: any) => v || t('common.emptyValue', '—') },
-    { title: t('stock.columns.onHand', 'On hand'), dataIndex: 'quantity_on_hand', headerClassName: NUM_HEADER, cellClassName: NUM_CELL },
+    { title: t('stock.columns.onHand', 'On hand'), dataIndex: 'quantity_on_hand', keep: 2, headerClassName: NUM_HEADER, cellClassName: NUM_CELL },
     {
       title: t('stock.columns.available', 'Available'),
       dataIndex: 'available',
+      keep: 1,
       headerClassName: NUM_HEADER,
       cellClassName: `${NUM_CELL} font-semibold text-gray-900`,
     },

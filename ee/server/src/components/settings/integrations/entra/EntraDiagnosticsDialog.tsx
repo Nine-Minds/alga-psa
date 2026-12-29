@@ -410,6 +410,7 @@ export function EntraDiagnosticsDialog({
     {
       title: t('integrations.entra.diagnostics.clients.columns.tenant', { defaultValue: 'Tenant' }),
       dataIndex: 'entraTenantDisplayName',
+      keep: 3,
       width: '160px',
       cellClassName: 'whitespace-normal',
       render: (_v, record) =>
@@ -419,6 +420,7 @@ export function EntraDiagnosticsDialog({
     {
       title: t('integrations.entra.diagnostics.clients.columns.status', { defaultValue: 'Status' }),
       dataIndex: 'overallStatus',
+      keep: 1,
       width: '92px',
       render: (value, record) => (
         <span className="flex flex-col gap-1">
@@ -430,6 +432,7 @@ export function EntraDiagnosticsDialog({
     {
       title: t('integrations.entra.diagnostics.clients.columns.remedy', { defaultValue: 'Remedy' }),
       dataIndex: 'remedy',
+      keep: 2,
       width: '230px',
       cellClassName: 'whitespace-normal',
       render: (value) => <span className="text-sm text-muted-foreground">{value || ''}</span>,
@@ -437,6 +440,7 @@ export function EntraDiagnosticsDialog({
     {
       title: t('integrations.entra.diagnostics.clients.columns.details', { defaultValue: 'Details' }),
       dataIndex: 'clientId',
+      keep: 'always',
       width: '80px',
       render: (_value, record) => (
         <Button id={`entra-diag-expand-${record.clientId}`} variant="ghost" size="sm"

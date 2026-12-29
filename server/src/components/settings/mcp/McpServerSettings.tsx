@@ -430,6 +430,7 @@ export default function McpServerSettings() {
     {
       title: t('mcpServer.providers.table.directory', { defaultValue: 'Directory' }),
       dataIndex: 'issuer',
+      keep: 2,
       render: (_v, p) => (
         <span className="font-mono text-xs text-[rgb(var(--color-text-700))]">{providerDirectory(p)}</span>
       ),
@@ -437,6 +438,7 @@ export default function McpServerSettings() {
     {
       title: t('mcpServer.providers.table.status', { defaultValue: 'Status' }),
       dataIndex: 'active',
+      keep: 1,
       width: '120px',
       sortable: false,
       render: (_v, p) => <Badge variant={p.active ? 'success' : 'default-muted'}>{statusLabel(p.active)}</Badge>,
@@ -461,12 +463,14 @@ export default function McpServerSettings() {
     {
       title: t('mcpServer.agents.table.provider', { defaultValue: 'Provider' }),
       dataIndex: 'idp_issuer',
+      keep: 3,
       width: '15%',
       render: (_v, a) => <span className="text-[rgb(var(--color-text-700))]">{agentProvider(a)}</span>,
     },
     {
       title: t('mcpServer.agents.table.agentId', { defaultValue: 'Agent ID' }),
       dataIndex: 'idp_subject',
+      keep: 2,
       render: (_v, a) => (
         <span className="font-mono text-xs text-[rgb(var(--color-text-700))]">{a.idp_subject ?? '—'}</span>
       ),
@@ -474,6 +478,7 @@ export default function McpServerSettings() {
     {
       title: t('mcpServer.agents.table.status', { defaultValue: 'Status' }),
       dataIndex: 'active',
+      keep: 1,
       width: '96px',
       sortable: false,
       render: (_v, a) => <Badge variant={a.active ? 'success' : 'default-muted'}>{statusLabel(a.active)}</Badge>,
@@ -481,6 +486,7 @@ export default function McpServerSettings() {
     {
       title: '',
       dataIndex: 'agent_id',
+      keep: 'always',
       width: '64px',
       sortable: false,
       render: (_v, a) => (
@@ -525,11 +531,13 @@ export default function McpServerSettings() {
     {
       title: t('mcpServer.audit.table.action', { defaultValue: 'Action' }),
       dataIndex: 'tool',
+      keep: 1,
       render: (_v, r) => <span className="font-mono text-xs text-[rgb(var(--color-text-700))]">{r.tool}</span>,
     },
     {
       title: t('mcpServer.audit.table.result', { defaultValue: 'Result' }),
       dataIndex: 'decision',
+      keep: 2,
       width: '130px',
       sortable: false,
       render: (_v, r) =>
@@ -546,6 +554,7 @@ export default function McpServerSettings() {
     {
       title: t('mcpServer.audit.table.status', { defaultValue: 'Status' }),
       dataIndex: 'status_code',
+      keep: 3,
       width: '90px',
       sortable: false,
       render: (_v, r) => <span className="font-mono text-xs text-[rgb(var(--color-text-600))]">{r.status_code ?? '—'}</span>,

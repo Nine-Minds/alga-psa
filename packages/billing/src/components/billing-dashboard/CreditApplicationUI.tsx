@@ -222,11 +222,13 @@ const CreditApplicationUI: React.FC<CreditApplicationUIProps> = ({
     {
       title: t('columns.created', { defaultValue: 'Created' }),
       dataIndex: 'created_at',
+      keep: 2,
       render: (value: string) => formatDateOnly(new Date(value))
     },
     {
       title: t('columns.expiration', { defaultValue: 'Expiration' }),
       dataIndex: 'expiration_date',
+      keep: 1,
       render: (value: string | undefined, record: ICreditTracking) => (
         <div className="flex items-center">
           {value ? (
@@ -247,6 +249,7 @@ const CreditApplicationUI: React.FC<CreditApplicationUIProps> = ({
     {
       title: t('columns.select', { defaultValue: 'Select' }),
       dataIndex: 'credit_id',
+      keep: 'always' as const,
       render: (value: string, record: ICreditTracking) => (
         <Button
           id={`select-credit-${value}`}

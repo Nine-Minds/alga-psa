@@ -143,21 +143,25 @@ export default function ServiceRequestsManagementPage() {
       {
         title: t('management.columns.description'),
         dataIndex: 'description',
+        keep: 3,
         render: (value) => (value as string | null) ?? '-',
       },
       {
         title: t('management.columns.state'),
         dataIndex: 'lifecycle_state',
+        keep: 1,
         render: (_value, row) => lifecycleLabel(row, t),
       },
       {
         title: t('management.columns.updated'),
         dataIndex: 'updated_at',
+        keep: 2,
         render: (value) => formatDate(new Date(value as string), { dateStyle: 'medium', timeStyle: 'short' }),
       },
       {
         title: t('management.columns.actions'),
         dataIndex: 'definition_id',
+        keep: 'always',
         render: (_value, row) => (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
