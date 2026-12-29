@@ -4,17 +4,13 @@ import type { IBoard, ITag, ITicketCategory, ITicketListFilters, IUser } from '@
 import { splitTicketCategories, ticketCategoryFilter } from '@alga-psa/tickets/components/ticketCategoryFilter';
 import { isTicketStatusOpenFilter, TICKET_STATUS_FILTER_OPEN } from '@alga-psa/tickets/lib';
 import type { SelectOption } from '@alga-psa/ui/components/CustomSelect';
-import { customFilter, selectFilter, tagsFilter } from '@alga-psa/ui/components/ListFilters';
-import MultiUserPicker from '@alga-psa/ui/components/MultiUserPicker';
+import { assigneeFilter, customFilter, selectFilter, splitAssignees, tagsFilter } from '@alga-psa/ui/components/ListFilters';
 import { BoardPicker } from '@alga-psa/ui/components/settings/general/BoardPicker';
 import { useListController } from '@alga-psa/ui/hooks/useListController';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { textListParam } from '@alga-psa/ui/lib/listAddress';
 import { useMemo } from 'react';
 
 type BoardState = ITicketListFilters['boardFilterState'];
-
-const UNASSIGNED = 'unassigned';
 
 interface TicketTabListOptions {
   id: string;
@@ -31,13 +27,11 @@ interface TicketTabListOptions {
 export function useTicketTabList({ id, searchPlaceholder, boards, statuses, priorities, categories, tags, users }: TicketTabListOptions) {
   const { t } = useTranslation('features/tickets');
   const { t: tCommon } = useTranslation('common');
-  const unassigned = tCommon('pickers.unassigned', { defaultValue: 'Unassigned' });
   const boardStates: Record<BoardState, string> = {
     active: tCommon('pickers.activeBoards', { defaultValue: 'Active boards' }),
     inactive: tCommon('pickers.inactiveBoards', { defaultValue: 'Inactive boards' }),
     all: tCommon('pickers.allBoards', { defaultValue: 'All boards' }),
   };
-  const texts = (value: string[], one: (chosen: string) => string | undefined) => value.map((chosen) => one(chosen) ?? '…').join(', ');
 
   const list = useListController({
     id,
@@ -79,31 +73,12 @@ export function useTicketTabList({ id, searchPlaceholder, boards, statuses, prio
         optionsLoadLater: true,
         all: 'all',
       }),
-      ...(users.length > 0 ? [customFilter({
-        ...textListParam,
+      ...(users.length > 0 ? [assigneeFilter({
         key: 'assignedToIds',
         name: t('fields.assignedTo', { defaultValue: 'Assigned to' }),
-        defaultValue: [] as string[],
-        valueText: (value) => texts(value, (chosen) => {
-          if (chosen === UNASSIGNED) return unassigned;
-          const user = users.find((candidate) => candidate.user_id === chosen);
-          return user && `${user.first_name ?? ''} ${user.last_name ?? ''}`.trim();
-        }),
-        texts: ['00000000000000000000'],
-        render: ({ id: controlId, name, value, onChange }) => (
-          <MultiUserPicker
-            id={controlId}
-            users={users}
-            values={value.filter((chosen) => chosen !== UNASSIGNED)}
-            onValuesChange={(chosen) => onChange([...(value.includes(UNASSIGNED) ? [UNASSIGNED] : []), ...chosen])}
-            filterMode
-            includeUnassigned={value.includes(UNASSIGNED)}
-            onUnassignedChange={(on) => onChange([...(on ? [UNASSIGNED] : []), ...value.filter((chosen) => chosen !== UNASSIGNED)])}
-            placeholder={name}
-            showSearch
-            compactDisplay
-          />
-        ),
+        unassigned: tCommon('pickers.unassigned', { defaultValue: 'Unassigned' }),
+        users,
+        showSearch: true,
       })] : []),
       ...(categories.length > 0 ? [ticketCategoryFilter({
         key: 'categoryId',
@@ -118,8 +93,7 @@ export function useTicketTabList({ id, searchPlaceholder, boards, statuses, prio
   const { search, values } = list.query;
   const ticketFilters = useMemo<ITicketListFilters>(() => {
     const board = values.boardId;
-    const assignees = values.assignedToIds ?? [];
-    const users = assignees.filter((chosen) => chosen !== UNASSIGNED);
+    const assignees = splitAssignees(values.assignedToIds ?? []);
     const { included, excluded } = splitTicketCategories(values.categoryId);
     const some = (ids?: string[]) => (ids && ids.length > 0 ? ids : undefined);
     return {
@@ -132,8 +106,8 @@ export function useTicketTabList({ id, searchPlaceholder, boards, statuses, prio
       excludeCategoryIds: some(excluded),
       searchQuery: search,
       tags: some(values.tags),
-      assignedToIds: some(users),
-      includeUnassigned: assignees.includes(UNASSIGNED),
+      assignedToIds: some(assignees.userIds),
+      includeUnassigned: assignees.unassigned,
     };
   }, [search, values]);
 

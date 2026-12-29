@@ -7,6 +7,7 @@ import { choiceParam, dateParam, flagParam, sameListValue, textListParam, textPa
 import { dateFromString, dateToString } from '../lib/dateInput';
 import { useFormatters, useTranslation } from '../lib/i18n/client';
 import { cn } from '../lib/utils';
+import type { ClientPickerStatusFilter } from './AsyncClientPicker';
 import { Button } from './Button';
 import { ClientPicker } from './ClientPicker';
 import { ContactPicker } from './ContactPicker';
@@ -477,8 +478,29 @@ export function toggleFilter<const K extends string>({ key, name, offText, usabl
   };
 }
 
-/** One client. The screen stands inside a `ClientPickerSearchProvider`, as every screen of the MSP app does. */
-export function clientFilter<const K extends string>({ key, name }: { key: K; name: string }): ListFilter<K, string> {
+function ClientFilterControl({ id, name, value, onChange, offers }: ListFilterControlProps<string> & { offers: ClientPickerStatusFilter }) {
+  const [status, setStatus] = React.useState(offers);
+  return (
+    <ClientPicker
+      id={id}
+      selectedClientId={value || null}
+      onSelect={(clientId) => onChange(clientId ?? '')}
+      filterState={status}
+      onFilterStateChange={setStatus}
+      placeholder={name}
+    />
+  );
+}
+
+/**
+ * One client. The screen stands inside a `ClientPickerSearchProvider`, as every screen of the MSP app does.
+ * `offers` says which clients the picker lists when it opens: 'all' for records that outlive a client.
+ */
+export function clientFilter<const K extends string>({ key, name, offers = 'active' }: {
+  key: K;
+  name: string;
+  offers?: ClientPickerStatusFilter;
+}): ListFilter<K, string> {
   return {
     ...textParam,
     key,
@@ -488,14 +510,7 @@ export function clientFilter<const K extends string>({ key, name }: { key: K; na
     clientIds: (value) => (value ? [value] : []),
     // The name of a client can have any length: room for a usual one.
     texts: [name, '0000000000000000'],
-    render: ({ id, value, onChange }) => (
-      <ClientPicker
-        id={id}
-        selectedClientId={value || null}
-        onSelect={(clientId) => onChange(clientId ?? '')}
-        placeholder={name}
-      />
-    ),
+    render: (control) => <ClientFilterControl {...control} offers={offers} />,
   };
 }
 
@@ -551,7 +566,10 @@ export function splitAssignees(value: readonly string[]): { userIds: string[]; t
 
 interface AssigneeFilterSource {
   users: MultiUserAndTeamPickerUser[];
-  teams: ITeam[];
+  /** Without teams the filter offers users only. */
+  teams?: ITeam[];
+  /** The picker shows its search by itself once the list is long. */
+  showSearch?: boolean;
   getUserAvatarUrlsBatch?: GetUserAvatarUrlsBatch;
   getTeamAvatarUrlsBatch?: GetTeamAvatarUrlsBatch;
 }
@@ -602,7 +620,7 @@ export function assigneeFilter<const K extends string>({ key, name, unassigned, 
           const user = source.users.find((candidate) => candidate.user_id === userId);
           return user ? `${user.first_name ?? ''} ${user.last_name ?? ''}`.trim() : '…';
         }),
-        ...chosen.teamIds.map((teamId) => source.teams.find((team) => team.team_id === teamId)?.team_name ?? '…'),
+        ...chosen.teamIds.map((teamId) => source.teams?.find((team) => team.team_id === teamId)?.team_name ?? '…'),
         ...(chosen.unassigned ? [unassigned] : []),
       ].join(', ');
     },

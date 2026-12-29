@@ -86,7 +86,7 @@ vi.mock('@alga-psa/ui/components/UserAvatar', () => ({ __esModule: true, default
 vi.mock('@alga-psa/ui/components/TeamAvatar', () => ({ __esModule: true, default: () => null }));
 vi.mock('@alga-psa/ui/components/EntityChip', () => ({ __esModule: true, default: () => null }));
 vi.mock('@alga-psa/ui/components/settings/general/BoardPicker', () => ({ BoardPicker: () => null }));
-vi.mock('@alga-psa/ui/components/MultiUserPicker', () => ({ __esModule: true, default: () => null }));
+vi.mock('@alga-psa/ui/components/MultiUserAndTeamPicker', () => ({ __esModule: true, default: () => null }));
 vi.mock('@alga-psa/tickets/components/CategoryPicker', () => ({ __esModule: true, default: () => null }));
 vi.mock('@alga-psa/tickets/components/ticket/TicketDetails', () => ({ __esModule: true, default: () => null }));
 vi.mock('../tickets/ticketDetailsInitialProps', () => ({ ticketDetailsInitialProps: () => ({}) }));
