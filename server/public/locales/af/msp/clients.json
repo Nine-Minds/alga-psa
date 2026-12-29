@@ -1737,7 +1737,9 @@
         "cancelled": "Gekanselleer",
         "failed": "Opname nie beskikbaar nie",
         "recordingPending": "Opname hangende"
-      }
+      },
+      "transcriptAccessDisabled": "Transkripsies is in Microsoft Teams afgeskakel. Vra u Teams-administrateur om dit aan te skakel.",
+      "transcriptPermissionDenied": "Microsoft het toegang tot die transkripsie geweier. Vra u Teams-administrateur om die toestemmings na te gaan."
     },
     "quickAdd": {
       "clientRequired": "Kies ’n kliënt vir hierdie interaksie",

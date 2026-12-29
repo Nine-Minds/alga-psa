@@ -1687,7 +1687,9 @@
         "cancelled": "Cancelada",
         "failed": "Gravação indisponível",
         "recordingPending": "Gravação pendente"
-      }
+      },
+      "transcriptAccessDisabled": "As transcrições estão desativadas no Microsoft Teams. Peça ao administrador do Teams para ativá-las.",
+      "transcriptPermissionDenied": "A Microsoft negou o acesso à transcrição. Peça ao administrador do Teams para verificar as permissões."
     },
     "quickAdd": {
       "clientRequired": "Selecione um cliente para esta interação",

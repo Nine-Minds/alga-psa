@@ -1737,7 +1737,9 @@
         "cancelled": "Abgesagt",
         "failed": "Aufzeichnung nicht verfügbar",
         "recordingPending": "Aufzeichnung ausstehend"
-      }
+      },
+      "transcriptAccessDisabled": "Transkripte sind in Microsoft Teams deaktiviert. Bitten Sie Ihren Teams-Administrator, sie zu aktivieren.",
+      "transcriptPermissionDenied": "Microsoft hat den Zugriff auf das Transkript verweigert. Bitten Sie Ihren Teams-Administrator, die Berechtigungen zu prüfen."
     },
     "quickAdd": {
       "clientRequired": "Wählen Sie einen Kunden für diese Interaktion aus",
