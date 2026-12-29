@@ -253,7 +253,7 @@ export async function loadSimulationCalculationInput(
 
     const lineCycle = line.cadence_owner === "contract"
       ? normalizeBillingCycle(line.billing_frequency)
-      : normalizeClientBillingCycle(scenario.invoice_schedule.billing_cycle);
+      : normalizeClientBillingCycle((line.billing_schedule ?? scenario.invoice_schedule).billing_cycle);
 
     const lineFacts = buildResolvedContractLineFacts(
       tenant,

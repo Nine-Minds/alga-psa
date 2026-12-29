@@ -163,11 +163,7 @@ export const BillingTermsSection: React.FC<BillingTermsSectionProps> = ({
   };
 
   const fieldLabel = (field: ContractBillingTraceField) =>
-    field.applied === false
-      ? t('contractOverview.billing.fieldLabel.profile_billing_cycle_unapplied', {
-          defaultValue: 'Profile billing cycle (not yet applied)',
-        })
-      : t(`contractOverview.billing.fieldLabel.${field.key}`, { defaultValue: field.label });
+    t(`contractOverview.billing.fieldLabel.${field.key}`, { defaultValue: field.label });
 
   const warningText = (warning: ContractBillingTraceWarning): string => {
     switch (warning.code) {

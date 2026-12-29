@@ -146,7 +146,7 @@ export default function BillingOverview() {
 
   // Determine initial tab from URL parameter
   const initialTab = useMemo(() => {
-    if (searchParams?.get('cardSetup')) return 'payment-methods';
+    if (searchParams?.get('cardSetup') || searchParams?.get('bankSetup')) return 'payment-methods';
     if (tabParam && (BILLING_TAB_IDS as readonly string[]).includes(tabParam)) {
       return tabParam;
     }
@@ -231,7 +231,7 @@ export default function BillingOverview() {
   // tab first and the router reports the new URL later, so this must not run on
   // tab changes: it would put the old tab back and load both tabs again.
   useEffect(() => {
-    const requestsAutopayTab = searchParams?.get('cardSetup') || tabParam === 'payment-methods';
+    const requestsAutopayTab = searchParams?.get('cardSetup') || searchParams?.get('bankSetup') || tabParam === 'payment-methods';
     const targetTab = requestsAutopayTab
       ? (!paymentMethodsTabLoaded || paymentMethodsTabEnabled ? 'payment-methods' : DEFAULT_BILLING_TAB)
       : tabParam && (BILLING_TAB_IDS as readonly string[]).includes(tabParam) ? tabParam : DEFAULT_BILLING_TAB;

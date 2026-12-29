@@ -17,13 +17,16 @@ export default async function PaymentMethodSetupCompletePage({
   if (!sessionId) redirect('/client-portal/billing');
   const safeReturnTo = returnTo && returnTo.startsWith('/') && !returnTo.startsWith('//') ? returnTo : '/client-portal/billing';
   let completed = false;
+  let verification: string | undefined;
   try {
     const result = await completeClientPortalCardSetup(sessionId);
+    if (result && 'verification' in result) verification = result.verification;
     // withAuth actions may return an action error object instead of throwing.
     completed = !!result && typeof result === 'object' && 'success' in result && result.success === true;
   } catch {
     completed = false;
   }
+  if (verification) redirect(`${safeReturnTo}${safeReturnTo.includes('?') ? '&' : '?'}bankSetup=${encodeURIComponent(verification)}`);
   if (!completed) redirect('/client-portal/billing?cardSetup=error');
   redirect(`${safeReturnTo}${safeReturnTo.includes('?') ? '&' : '?'}cardSetup=success`);
 }

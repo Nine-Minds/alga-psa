@@ -827,7 +827,7 @@
     }
   },
   "billingCycles": {
-    "description": "Les échéanciers de facturation client définissent des fenêtres de facturation pour les lignes récurrentes facturées selon l'échéancier de facturation client. Les lignes d’anniversaire de contrat peuvent suivre leur propre cadence et ne sont pas présentées ici.",
+    "description": "Les échéanciers de facturation client définissent des fenêtres de facturation pour les lignes récurrentes facturées selon l'échéancier de facturation client. Un profil de facturation peut avoir son propre cycle ; cette liste affiche celui selon lequel le profil par défaut du client est facturé. Les lignes d’anniversaire de contrat peuvent suivre leur propre cadence et ne sont pas présentées ici.",
     "searchPlaceholder": "Rechercher des clients...",
     "dateRange": "Plage de dates du cycle de facturation",
     "search": "Rechercher",

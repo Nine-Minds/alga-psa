@@ -593,7 +593,7 @@ const ContractSimulatorWorkspace: React.FC<ContractSimulatorWorkspaceProps> = ({
         .map((count) => ({
           value: String(count),
           label: t("contractSimulator.runBar.horizonOption", {
-            defaultValue: "{{count}} client billing periods",
+            defaultValue: "{{count}} billing periods",
             count,
           }),
         })),
@@ -805,7 +805,7 @@ const ContractSimulatorWorkspace: React.FC<ContractSimulatorWorkspaceProps> = ({
                   <CheckCircle2 className="h-3.5 w-3.5" />
                   {t("contractSimulator.runBar.lastRun", {
                     defaultValue:
-                      "Simulation current · {{count}} client billing periods",
+                      "Simulation current · {{count}} billing periods",
                     count: result?.periods.length ?? horizonCount,
                   })}
                 </>
