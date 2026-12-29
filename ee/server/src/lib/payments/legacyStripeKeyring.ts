@@ -21,11 +21,13 @@ interface Keyring {
   tenantKeysUnavailable: boolean;
 }
 
+type CapacityCheck = 'within_capacity' | 'over_capacity' | 'unverified';
+
 interface State {
   version: number;
   snapshotVersion: number;
   snapshot?: Keyring;
-  inFlight?: Promise<void>;
+  inFlight?: Promise<CapacityCheck>;
   timer?: NodeJS.Timeout;
 }
 
@@ -36,24 +38,27 @@ export function getLegacyStripeKeyring(): Keyring | undefined {
   if (snapshot && Date.now() - snapshot.loadedAt < MAX_SNAPSHOT_AGE_MS) return snapshot;
 }
 
-export function refreshLegacyStripeKeyring(): Promise<void> {
-  if (process.env.STRIPE_LEGACY_PAYMENTS_RETIRED === 'true') return Promise.resolve();
+export function refreshLegacyStripeKeyring(): Promise<CapacityCheck> {
+  if (process.env.STRIPE_LEGACY_PAYMENTS_RETIRED === 'true') return Promise.resolve('within_capacity');
   if (!state().inFlight) {
     const version = state().version;
-    state().inFlight = (async () => {
+    state().inFlight = (async (): Promise<CapacityCheck> => {
       const provider = await getSecretProviderInstance();
       const platformSecret = await provider.getAppSecret(SECRET_NAME) || await provider.getAppSecret('stripe_webhook_secret');
       const tenantKeys: Key[] = [];
+      let capacity: CapacityCheck = 'unverified';
       let tenantKeysUnavailable = false;
       try {
         const tenants = await listLegacyStripeWebhookTenants(MAX_TENANTS + 1);
         if (tenants.length > MAX_TENANTS) {
+          capacity = 'over_capacity';
           logger.error('[Stripe Payment Webhook] Legacy Stripe keyring tenant capacity exceeded', {
             capacity: MAX_TENANTS,
             minimumEligibleTenants: tenants.length,
           });
           tenantKeysUnavailable = true;
         } else {
+          capacity = 'within_capacity';
           let missingKeys = 0;
           // Bound backend concurrency independently of the total keyring capacity.
           for (let offset = 0; offset < tenants.length; offset += 8) {
@@ -73,7 +78,7 @@ export function refreshLegacyStripeKeyring(): Promise<void> {
         tenantKeysUnavailable = true;
       }
 
-      if (state().version !== version) return;
+      if (state().version !== version) return 'unverified';
       // Include resolved keys in the uniqueness check even if another tenant's
       // key failed to load and the tenant set cannot be published.
       const keys: Key[] = [];
@@ -83,14 +88,16 @@ export function refreshLegacyStripeKeyring(): Promise<void> {
         if (owners.has(key.secret)) {
           state().snapshot = undefined;
           logger.error('[Stripe Payment Webhook] Legacy Stripe signing secrets must be unique');
-          return;
+          return capacity;
         }
         owners.add(key.secret);
       }
       if (!tenantKeysUnavailable) keys.unshift(...tenantKeys);
       state().snapshot = { version: ++state().snapshotVersion, loadedAt: Date.now(), keys, tenantKeysUnavailable };
+      return capacity;
     })().catch(() => {
       logger.error('[Stripe Payment Webhook] Could not refresh legacy keyring');
+      return 'unverified' as const;
     }).finally(() => {
       state().inFlight = undefined;
       if (state().version !== version) void refreshLegacyStripeKeyring();
@@ -108,10 +115,16 @@ export function invalidateLegacyStripeKeyring(): void {
 export async function startLegacyStripeKeyring(): Promise<void> {
   if (process.env.NEXT_PUBLIC_EDITION !== 'enterprise' ||
       process.env.STRIPE_LEGACY_PAYMENTS_RETIRED === 'true') return;
+  const capacity = await refreshLegacyStripeKeyring();
+  if (capacity === 'over_capacity') {
+    throw new Error(`Stripe cutover blocked: migrate legacy webhooks until at most ${MAX_TENANTS} enabled tenants remain eligible`);
+  }
+  if (capacity === 'unverified') {
+    throw new Error('Stripe cutover blocked: could not verify legacy webhook capacity');
+  }
   const keyringState = state();
   if (!keyringState.timer) {
     keyringState.timer = setInterval(() => void refreshLegacyStripeKeyring(), REFRESH_MS);
     keyringState.timer.unref();
   }
-  await refreshLegacyStripeKeyring();
 }

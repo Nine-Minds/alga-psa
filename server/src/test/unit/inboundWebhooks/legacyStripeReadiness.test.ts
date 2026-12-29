@@ -24,13 +24,16 @@ it('T032 reports only enabled tenants whose endpoint has yet to move and does no
   vi.stubEnv('STRIPE_WEBHOOK_BASE_URL', 'https://example.test');
   const root = 'https://example.test/api/webhooks/stripe/payments';
   let firstMoved = false;
+  let firstEnabled = false;
   mocks.retrieve.mockImplementation(async (endpoint: string) => ({
     url: endpoint === 'first' && !firstMoved ? root : `${root}/${endpoint}`,
-    enabled_events: [], status: 'enabled',
+    enabled_events: [], status: endpoint === 'first' && firstMoved && !firstEnabled ? 'disabled' : 'enabled',
   }));
   try {
     expect(await listLegacyStripeWebhookTenants()).toEqual(['first']);
     firstMoved = true;
+    expect(await listLegacyStripeWebhookTenants()).toEqual(['first']);
+    firstEnabled = true;
     expect(await listLegacyStripeWebhookTenants()).toEqual([]);
     expect(mocks.update).not.toHaveBeenCalled();
   } finally {

@@ -57,14 +57,15 @@ export function scrubDeliveryCredentials(
 }
 
 function scrubDeliveryPath(
-  requestPath: string, webhook: DeliveryAuthConfig | null | undefined, pathProvenance: DeliveryPathProvenance,
+  requestPath: string, webhook: DeliveryAuthConfig | null | undefined,
+  pathProvenance: DeliveryPathProvenance, authStatus?: string,
 ): string {
   const config = webhook?.auth_config;
   const queryStart = requestPath.indexOf('?');
   if (queryStart !== -1) {
     const pathname = requestPath.slice(0, queryStart);
-    if (pathProvenance === 'legacy') {
-      // Older deliveries can contain an earlier credential parameter name.
+    if ((authStatus !== undefined && authStatus !== 'verified') || pathProvenance === 'legacy') {
+      // A rejected request or old record can carry a token under any key.
       requestPath = pathname;
     } else if (!webhook && pathProvenance === 'ingress') {
       // The former authentication configuration is unavailable.
@@ -89,6 +90,7 @@ export function scrubDeliveryResponse<T extends {
   requestHeaders: Parameters<typeof scrubDeliveryCredentials>[1];
   idempotencyKey?: string | null;
   userAgent?: string | null;
+  authStatus?: string;
 }>(
   delivery: T,
   webhook?: DeliveryAuthConfig | null,
@@ -105,6 +107,6 @@ export function scrubDeliveryResponse<T extends {
     ...scrubbed,
     idempotencyKey: scrubbed.idempotencyKey ?? null,
     userAgent: scrubbed.userAgent ?? null,
-    requestPath: scrubDeliveryPath(delivery.requestPath, webhook, pathProvenance),
+    requestPath: scrubDeliveryPath(delivery.requestPath, webhook, pathProvenance, delivery.authStatus),
   };
 }

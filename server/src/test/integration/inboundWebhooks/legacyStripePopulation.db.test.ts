@@ -47,6 +47,7 @@ vi.mock('@enterprise/lib/payments', async () => ({
 import {
   getLegacyStripeKeyring, invalidateLegacyStripeKeyring, refreshLegacyStripeKeyring,
 } from '../../../../../ee/server/src/lib/payments/legacyStripeKeyring';
+import { register } from '@/instrumentation';
 import { GET, POST } from '../../../../../packages/integrations/src/webhooks/stripe/payments';
 
 const base = 'https://stripe-review.example.test';
@@ -161,32 +162,38 @@ it('T012/T013 verifies and dispatches legacy and platform deliveries with over 1
   expectNoDiscovery();
 });
 
-it('serves the platform and makes unmatched deliveries retry when genuine legacy capacity overflows', async () => {
+it('blocks application cutover at 129 legacy endpoints and supports all remaining keys after migration', async () => {
   const { tenants, legacy, signingKeys } = await seedPopulation(129, 129);
-  await refreshLegacyStripeKeyring();
-  expect(mocks.getTenantSecret.mock.calls.every(([, name]) => name === 'stripe_payment_secret_key')).toBe(true);
-  expect(getLegacyStripeKeyring()).toMatchObject({ tenantKeysUnavailable: true, keys: [{ source: 'platform' }] });
-  clearDiscoveryCalls();
+  vi.stubEnv('NEXT_RUNTIME', 'nodejs');
+  vi.stubEnv('E2E_SKIP_APP_INIT', 'false');
 
-  expect(await (await send(platformKey, tenants[0])).json()).toMatchObject({ processed: true });
-  expect((await send(signingKeys.get(tenants[0])!)).status).toBe(503);
-  expect(mocks.paymentService.mock.calls).toEqual([[tenants[0]]]);
-  expectNoDiscovery();
+  // The real application boot hook must propagate the rejection before initialization.
+  await expect(register()).rejects.toThrow('Stripe cutover blocked: migrate legacy webhooks');
+  expect(mocks.retrieve).toHaveBeenCalledTimes(129);
+  expect(mocks.getTenantSecret.mock.calls.every(([, name]) => name === 'stripe_payment_secret_key')).toBe(true);
+  expect(mocks.processEvent).not.toHaveBeenCalled();
 
   legacy.delete(tenants[0]);
-  await refreshLegacyStripeKeyring();
+  await expect(refreshLegacyStripeKeyring()).resolves.toBe('within_capacity');
   clearDiscoveryCalls();
   const verify = vi.spyOn(Stripe.webhooks, 'constructEvent');
   expect((await send(randomUUID())).status).toBe(401);
   expect(verify).toHaveBeenCalledTimes(129);
-  expect(await (await send(signingKeys.get(tenants[1])!)).json()).toMatchObject({ processed: true });
+  const representativeTenants = [tenants[1], tenants[64], tenants[128]];
+  for (const tenant of representativeTenants) {
+    expect(await (await send(signingKeys.get(tenant)!)).json()).toMatchObject({ processed: true });
+  }
+  expect(await (await send(platformKey, tenants[0])).json()).toMatchObject({ processed: true });
+  expect(mocks.paymentService.mock.calls).toEqual([...representativeTenants, tenants[0]].map(tenant => [tenant]));
   expectNoDiscovery();
 });
 
 it('serves the platform when eligibility discovery is unavailable', async () => {
   const tenant = randomUUID();
   mocks.connection.mockRejectedValue(new Error('Offline configuration database'));
-  await refreshLegacyStripeKeyring();
+  vi.stubEnv('NEXT_RUNTIME', 'nodejs');
+  vi.stubEnv('E2E_SKIP_APP_INIT', 'false');
+  await expect(register()).rejects.toThrow('Stripe cutover blocked: could not verify legacy webhook capacity');
   expect(getLegacyStripeKeyring()).toMatchObject({ tenantKeysUnavailable: true, keys: [{ source: 'platform' }] });
   clearDiscoveryCalls();
   expect(await (await send(platformKey, tenant)).json()).toMatchObject({ processed: true });

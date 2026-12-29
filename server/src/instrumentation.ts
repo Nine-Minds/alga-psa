@@ -6,14 +6,9 @@ export async function register() {
   }
   // Only initialize telemetry on the server side
   if (process.env.NEXT_RUNTIME === 'nodejs') {
-    try {
-      const { startLegacyStripeKeyring } = await import('@enterprise/lib/payments');
-      void startLegacyStripeKeyring().catch(() => {
-        console.error('Failed to start the legacy Stripe keyring');
-      });
-    } catch {
-      console.error('Failed to initialize the legacy Stripe keyring');
-    }
+    // Reject an unsupported legacy Stripe population before accepting traffic.
+    const { startLegacyStripeKeyring } = await import('@enterprise/lib/payments');
+    await startLegacyStripeKeyring();
 
     // Register the billing catalog context loader with @alga-psa/licensing before anything can reach the
     // co-managed gate (pages, server actions, API routes). Import side effect; the CE alias registers nothing.

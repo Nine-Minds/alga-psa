@@ -4,6 +4,7 @@ import { NextRequest } from 'next/server';
 import type { Knex } from 'knex';
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { createTestDbConnection } from '../../../../test-utils/dbConfig';
+import rejectedPathMigration from '../../../../migrations/20261229190000_scrub_rejected_inbound_delivery_paths.cjs';
 import scrubMigration from '../../../../migrations/20261227190100_scrub_inbound_delivery_credentials.cjs';
 
 const fixture = vi.hoisted(() => ({
@@ -154,6 +155,108 @@ it('T005/T006 scrubs verified, rejected and unknown ingress before persistence',
     })]),
   });
   expect(JSON.stringify(result)).not.toContain(path.secret);
+});
+
+it('protects rejected and historical query credentials after a parameter rename', async () => {
+  const settings = {
+    slug: 'renamed-query',
+    name: 'Rename fixture',
+    auth_type: 'path_token',
+    handler_type: 'direct_action',
+    handler_config: { type: 'direct_action', action: 'createTicket' },
+  };
+  fixture.role = 'create';
+  const created = await upsertInboundWebhook({
+    ...settings, auth_config: { type: 'path_token', query_param: 'former_access' },
+  });
+  if (!('webhook' in created) || !created.secret) throw new Error('Fixture webhook creation failed');
+  const id = created.webhook.inboundWebhookId;
+  const token = created.secret;
+  const webhook = () => fixture.trx!('inbound_webhooks').where({ tenant: tenantA, inbound_webhook_id: id });
+  const original = await webhook().first('auth_config');
+
+  fixture.role = 'update';
+  expect(await upsertInboundWebhook({
+    ...settings, inbound_webhook_id: id, auth_config: { type: 'path_token', query_param: 'current_access' },
+  })).toMatchObject({ secret: null });
+  expect(await webhook().first('auth_config')).toMatchObject({
+    auth_config: { query_param: 'current_access', token_vault_path: original.auth_config.token_vault_path },
+  });
+
+  await webhook().update({ sample_capture_expires_at: new Date(Date.now() + 60_000) });
+  const configBeforeRejection = await webhook().first();
+  const encodedToken = '%' + token.charCodeAt(0).toString(16) + token.slice(1);
+  const rejectedQuery = `?former_access=other&former%5Faccess=${encodedToken}&unexpected=${token}&keep=ok`;
+  const pathname = '/api/inbound/fixture/renamed-query';
+  expect((await send(settings.slug, rejectedQuery)).status).toBe(401);
+  expect(fixture.dispatch).not.toHaveBeenCalled();
+  expect(await webhook().first()).toEqual(configBeforeRejection);
+
+  const [rejected] = await rows(tenantA);
+  expect(rejected).toMatchObject({
+    auth_status: 'rejected_no_auth', dispatch_status: 'failed', request_path: pathname, request_body: null,
+  });
+  expect(JSON.stringify(rejected)).not.toContain(token);
+
+  const historicalId = randomUUID();
+  const otherTenant = await seedWebhook(tenantB, 'path_token');
+  // Model records already marked scrubbed by the previous migrations.
+  const historicalRow = {
+    delivery_id: historicalId, inbound_webhook_id: id, request_method: 'POST',
+    request_path: pathname + rejectedQuery, request_credentials_scrubbed: true,
+    request_signature_headers: '[]', auth_status: 'rejected_no_auth', dispatch_status: 'failed',
+  };
+  await fixture.trx!('inbound_webhook_deliveries').insert([
+    { ...historicalRow, tenant: tenantA },
+    { ...historicalRow, tenant: tenantB, inbound_webhook_id: otherTenant.id },
+  ]);
+
+  fixture.role = 'read';
+  const listRequest = new Request('https://example.test/api/v1/inbound-webhooks/fixture/deliveries');
+  const list = await listInboundDeliveries();
+  const restList = await listDeliveriesRoute(listRequest, { params: Promise.resolve({ id }) });
+  expect(restList.status).toBe(200);
+  const { data: restRows } = await restList.json();
+  for (const deliveryId of [rejected.delivery_id, historicalId]) {
+    const expected = { deliveryId, requestPath: pathname, authStatus: 'rejected_no_auth' };
+    expect(list).toMatchObject({ data: expect.arrayContaining([expect.objectContaining(expected)]) });
+    expect(restRows).toEqual(expect.arrayContaining([expect.objectContaining(expected)]));
+    const detail = await getInboundDelivery(deliveryId);
+    expect(detail).toMatchObject(expected);
+    const restDetail = await getDeliveryRoute(listRequest, { params: Promise.resolve({ id, deliveryId }) });
+    expect(restDetail.status).toBe(200);
+    expect(await restDetail.json()).toEqual({ data: detail });
+    expect(JSON.stringify(detail)).not.toContain(token);
+  }
+  expect(JSON.stringify([list, restRows])).not.toContain(token);
+  expect(JSON.stringify([list, restRows])).not.toContain(encodedToken);
+
+  const valid = await send(settings.slug,
+    `?current%5Faccess=${encodedToken}&current_access=discard&former_access=${token}&keep=one&keep=two`);
+  expect(valid.status).toBe(200);
+  expect(fixture.dispatch).toHaveBeenCalledTimes(1);
+  expect(await webhook().first('sample_payload')).toEqual({ sample_payload: JSON.parse(body) });
+  const { delivery_id: verifiedId } = await valid.json();
+  const verified = await rows(tenantA).where({ delivery_id: verifiedId }).first();
+  expect(verified).toMatchObject({ request_path: pathname + '?keep=one&keep=two', auth_status: 'verified' });
+  expect(JSON.stringify(verified)).not.toContain(token);
+  expect(await getInboundDelivery(verifiedId)).toMatchObject({ requestPath: pathname + '?keep=one&keep=two' });
+
+  const otherBefore = await rows(tenantB);
+  await rejectedPathMigration.scrubTenant(fixture.trx!, tenantA);
+  const repaired = await rows(tenantA).where({ delivery_id: historicalId }).first();
+  expect(repaired.request_path).toBe(pathname);
+  expect(await rows(tenantA).where({ delivery_id: verifiedId }).first()).toEqual(verified);
+  expect(await rows(tenantB)).toEqual(otherBefore);
+  expect(await webhook().first('auth_config')).toMatchObject({ auth_config: { credential_rotation_required: true } });
+
+  fixture.role = 'update';
+  expect(await rotateExposedInboundWebhookSecret(id)).toHaveProperty('secret', expect.any(String));
+  expect((await send(settings.slug, `?current_access=${token}`)).status).toBe(401);
+  await rejectedPathMigration.scrubTenant(fixture.trx!, tenantA);
+  expect(await rows(tenantA).where({ delivery_id: historicalId }).first()).toEqual(repaired);
+  expect(await rotateExposedInboundWebhookSecret(id)).toEqual({ secret: null });
+  expect(fixture.dispatch).toHaveBeenCalledTimes(1);
 });
 
 it('T007/T009 scrubs legacy results for read permission and replays the original body', async () => {
