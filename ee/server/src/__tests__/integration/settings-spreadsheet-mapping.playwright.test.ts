@@ -75,8 +75,16 @@ test.describe('matching spreadsheet columns in Settings', () => {
     await page.getByRole('option', { name: field, exact: true }).click();
   }
 
-  async function runMigration(page: Page) {
+  async function runMigration(page: Page, defaultClient?: string) {
     await page.locator('#amp-upload-submit-button').click();
+    if (defaultClient) {
+      // A spreadsheet carries the client name, but has no organization package ID.
+      // Preflight requires a fallback client before apply resolves the name.
+      const picker = page.locator('#amp-config-default-client-select-trigger');
+      await picker.click({ timeout: 180_000 });
+      await page.getByRole('option').filter({ hasText: defaultClient }).click();
+      await expect(picker).toContainText(defaultClient);
+    }
     await page.locator('#amp-save-configuration-button').click({ timeout: 180_000 });
     await page.locator('#amp-run-preflight-button').click({ timeout: 60_000 });
     await expect(page.locator('#amp-run-migration-button')).toBeEnabled({ timeout: 180_000 });
@@ -123,7 +131,7 @@ test.describe('matching spreadsheet columns in Settings', () => {
     }
     await map(page, 4, 'Job title');
     await page.screenshot({ path: test.info().outputPath('xlsx-mapping.png') });
-    await runMigration(page);
+    await runMigration(page, 'Müller & Söhne');
     await expect.poll(() => table('contacts').where({ email: 'juergen@mueller.example' }).select('full_name', 'role'), { timeout: 180_000 })
       .toEqual([{ full_name: 'Jürgen Größe', role: 'Einkauf' }]);
   });
