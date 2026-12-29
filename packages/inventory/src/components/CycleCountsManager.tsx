@@ -3,7 +3,8 @@
 import React, { useState, useCallback } from 'react';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { Badge, type BadgeVariant } from '@alga-psa/ui/components/Badge';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -405,14 +406,14 @@ export function CycleCountsManager({
                         />
                       ) : (
                         <div className="w-40">
-                          <Input
+                          <NumericInput
                             id={`count-qty-${line.service_id}`}
                             label={t('counts.fields.countedQty', 'Counted quantity')}
-                            type="number"
-                            min={0}
                             disabled={!editable}
-                            value={entries[line.service_id] ?? ''}
-                            onChange={(e) => setEntries((prev) => ({ ...prev, [line.service_id]: e.target.value }))}
+                            maxDecimals={0}
+                            min={0}
+                            value={textToNumber(entries[line.service_id])}
+                            onChange={(value) => setEntries((prev) => ({ ...prev, [line.service_id]: numberToText(value) }))}
                           />
                         </div>
                       )}

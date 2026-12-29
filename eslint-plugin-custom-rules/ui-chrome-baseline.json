@@ -318,8 +318,7 @@
     "ui-raw-button": 2
   },
   "packages/assets/src/components/AssetForm.tsx": {
-    "ui-raw-button": 2,
-    "ui-raw-number-field": 8
+    "ui-raw-button": 2
   },
   "packages/assets/src/components/AssetTimeline.tsx": {
     "ui-raw-button": 1
@@ -356,9 +355,6 @@
   "packages/assets/src/components/custody/CustodyCard.tsx": {
     "ui-raw-button": 2
   },
-  "packages/assets/src/components/custody/CustodyFields.tsx": {
-    "ui-raw-number-field": 2
-  },
   "packages/assets/src/components/custody/CustodyQueue.tsx": {
     "ui-list-spacing": 4,
     "ui-raw-button": 1
@@ -366,29 +362,14 @@
   "packages/assets/src/components/equipment/HolderEquipmentSection.tsx": {
     "ui-raw-button": 2
   },
-  "packages/assets/src/components/licenses/LicenseFormDialog.tsx": {
-    "ui-raw-number-field": 1
-  },
   "packages/assets/src/components/licenses/LicensesList.tsx": {
     "ui-list-spacing": 2
   },
   "packages/assets/src/components/panels/AssetInfoPanel.tsx": {
     "ui-raw-button": 1
   },
-  "packages/assets/src/components/settings/AssetCheckoutSettings.tsx": {
-    "ui-raw-number-field": 2
-  },
   "packages/assets/src/components/settings/AssetStatusesManager.tsx": {
     "ui-raw-button": 1
-  },
-  "packages/assets/src/components/settings/AssetTypesManager.tsx": {
-    "ui-raw-number-field": 2
-  },
-  "packages/assets/src/components/shared/CustomTypeFieldsPanel.tsx": {
-    "ui-raw-number-field": 2
-  },
-  "packages/assets/src/components/tabs/CreateMaintenanceScheduleDialog.tsx": {
-    "ui-raw-number-field": 1
   },
   "packages/auth/src/components/Alert.tsx": {
     "ui-raw-button": 2
@@ -807,9 +788,6 @@
   "packages/client-portal/src/components/assets/ClientEquipmentPage.tsx": {
     "ui-list-spacing": 6
   },
-  "packages/client-portal/src/components/billing/AlgaPayPaymentMethodsPanel.tsx": {
-    "ui-raw-number-field": 1
-  },
   "packages/client-portal/src/components/billing/BillingOverview.tsx": {
     "ui-list-spacing": 22
   },
@@ -889,32 +867,17 @@
     "ui-list-spacing": 16,
     "ui-raw-button": 1
   },
-  "packages/clients/src/components/clients/AlgaPayBillingProfileAutopay.tsx": {
-    "ui-raw-number-field": 1
-  },
   "packages/clients/src/components/clients/ClientContractAssignment.tsx": {
     "ui-raw-button": 1
   },
-  "packages/clients/src/components/clients/ClientContractDialog.tsx": {
-    "ui-raw-number-field": 2
-  },
-  "packages/clients/src/components/clients/ClientCreditExpirationSettings.tsx": {
-    "ui-raw-number-field": 1
-  },
   "packages/clients/src/components/clients/ClientLocations.tsx": {
     "ui-raw-button": 2
-  },
-  "packages/clients/src/components/clients/ClientPrepaidBalanceAlertSettings.tsx": {
-    "ui-raw-number-field": 7
   },
   "packages/clients/src/components/clients/Clients.tsx": {
     "ui-list-spacing": 11
   },
   "packages/clients/src/components/clients/MergeClientsDialog.tsx": {
     "ui-raw-button": 1
-  },
-  "packages/clients/src/components/clients/TaxRateCreateForm.tsx": {
-    "ui-raw-number-field": 1
   },
   "packages/clients/src/components/clients/command-center/ClientCommandCenter.tsx": {
     "ui-raw-button": 1
@@ -958,9 +921,6 @@
   },
   "packages/clients/src/components/interactions/OverallInteractionsFeed.tsx": {
     "ui-raw-button": 2
-  },
-  "packages/clients/src/components/interactions/QuickAddInteraction.tsx": {
-    "ui-raw-number-field": 2
   },
   "packages/documents/src/components/DocumentFilters.tsx": {
     "ui-raw-button": 1
@@ -1066,17 +1026,14 @@
   },
   "packages/integrations/src/components/email/ImapProviderForm.tsx": {
     "ui-raw-button": 2,
-    "ui-raw-number-field": 1,
     "ui-settings-group": 9
   },
   "packages/integrations/src/components/email/MicrosoftProviderForm.tsx": {
     "ui-raw-button": 2,
-    "ui-raw-number-field": 1,
     "ui-settings-group": 11
   },
   "packages/integrations/src/components/email/admin/EmailSettings.tsx": {
-    "ui-raw-button": 2,
-    "ui-raw-number-field": 4
+    "ui-raw-button": 2
   },
   "packages/integrations/src/components/email/admin/InboundEmailRulesManager.tsx": {
     "ui-settings-group": 2
@@ -1096,27 +1053,14 @@
   "packages/integrations/src/components/settings/integrations/MicrosoftEmailSetupDialog.tsx": {
     "ui-raw-button": 3
   },
-  "packages/integrations/src/components/settings/integrations/RmmAlertAutomationSettings.tsx": {
-    "ui-raw-number-field": 2
-  },
-  "packages/integrations/src/components/settings/integrations/RmmDeviceSyncSettings.tsx": {
-    "ui-raw-number-field": 1
-  },
   "packages/integrations/src/components/settings/integrations/XeroCsvIntegrationSettings.tsx": {
     "ui-settings-group": 3
   },
   "packages/integrations/src/components/settings/integrations/teams/TeamsTroubleshootingPanel.tsx": {
     "ui-raw-button": 1
   },
-  "packages/integrations/src/components/settings/integrations/telephony/ThreecxIntegrationSettings.tsx": {
-    "ui-raw-number-field": 1
-  },
-  "packages/inventory/src/components/ClientStockPoolsSection.tsx": {
-    "ui-raw-number-field": 1
-  },
   "packages/inventory/src/components/CycleCountsManager.tsx": {
-    "ui-list-spacing": 13,
-    "ui-raw-number-field": 1
+    "ui-list-spacing": 13
   },
   "packages/inventory/src/components/GhostUsageReport.tsx": {
     "ui-list-spacing": 3
@@ -1129,8 +1073,7 @@
   },
   "packages/inventory/src/components/KitManager.tsx": {
     "ui-list-spacing": 25,
-    "ui-raw-button": 1,
-    "ui-raw-number-field": 2
+    "ui-raw-button": 1
   },
   "packages/inventory/src/components/LoanersManager.tsx": {
     "ui-list-spacing": 20
@@ -1139,51 +1082,37 @@
     "ui-list-spacing": 1
   },
   "packages/inventory/src/components/PurchaseOrdersManager.tsx": {
-    "ui-list-spacing": 22,
-    "ui-raw-number-field": 2
+    "ui-list-spacing": 22
   },
   "packages/inventory/src/components/RmaManager.tsx": {
     "ui-list-spacing": 22
   },
-  "packages/inventory/src/components/SalesOrderDetail.tsx": {
-    "ui-raw-number-field": 1
-  },
   "packages/inventory/src/components/SalesOrdersManager.tsx": {
     "ui-list-spacing": 31,
-    "ui-raw-button": 1,
-    "ui-raw-number-field": 1
+    "ui-raw-button": 1
   },
   "packages/inventory/src/components/StockLocationsManager.tsx": {
     "ui-list-spacing": 12,
     "ui-raw-button": 1
   },
   "packages/inventory/src/components/StockOverview.tsx": {
-    "ui-list-spacing": 13,
-    "ui-raw-number-field": 1
+    "ui-list-spacing": 13
   },
   "packages/inventory/src/components/StockUnitsManager.tsx": {
-    "ui-list-spacing": 7,
-    "ui-raw-number-field": 1
+    "ui-list-spacing": 7
   },
   "packages/inventory/src/components/TransfersManager.tsx": {
-    "ui-list-spacing": 36,
-    "ui-raw-number-field": 4
+    "ui-list-spacing": 36
   },
   "packages/inventory/src/components/VendorBillsManager.tsx": {
     "ui-list-spacing": 27,
     "ui-raw-button": 1
-  },
-  "packages/inventory/src/components/VendorPriceList.tsx": {
-    "ui-raw-number-field": 1
   },
   "packages/inventory/src/components/VendorsManager.tsx": {
     "ui-list-spacing": 4
   },
   "packages/inventory/src/components/dashboard/AttentionStream.tsx": {
     "ui-raw-button": 1
-  },
-  "packages/inventory/src/components/rma/RmaWarrantyPanel.tsx": {
-    "ui-raw-number-field": 1
   },
   "packages/list-views/src/components/ListViewPicker.tsx": {
     "ui-raw-button": 2
