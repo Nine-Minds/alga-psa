@@ -589,9 +589,13 @@ const CssLengthBoxField: React.FC<CssLengthFieldProps> = ({
         step={getCssLengthStep(parsed.unit)}
         value={key === 'all' ? parsed.top : parsed[key]}
         data-automation-id={`${domId}-${key}`}
-        onChange={(value) => writeSide(key, value ?? 0, false)}
-        onBlur={() => {
-          if (!parsed.isCustom) writeSide(key, key === 'all' ? sideValue('top') : sideValue(key), true);
+        onChange={(value) => {
+          if (value !== undefined) writeSide(key, value, false);
+        }}
+        onBlur={(event) => {
+          if (parsed.isCustom) return;
+          const held = key === 'all' ? sideValue('top') : sideValue(key);
+          writeSide(key, event.target.value === '' ? 0 : held, true);
         }}
       />
     </div>
