@@ -6,8 +6,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { IProject } from '@alga-psa/types';
 
 const searchState = vi.hoisted(() => ({ result: [] as string[] }));
+const capability = vi.hoisted(() => ({ served: false }));
 
 vi.mock('next/link', () => ({ default: ({ href, children, ...props }: any) => <a href={href} {...props}>{children}</a> }));
+vi.mock('@alga-psa/ui/hooks/useCapability', () => ({ useCapability: () => ({ enabled: capability.served, admitted: capability.served, resolved: true }) }));
 vi.mock('@alga-psa/ui/components/DataTable', () => ({
   DataTable: ({ data, columns }: any) => {
     const nameColumn = columns.find((column: any) => column.dataIndex === 'project_name');
@@ -72,6 +74,23 @@ import Projects from './Projects';
 import { searchProjectListIds } from '../actions/projectActions';
 
 afterEach(cleanup);
+
+describe('Projects page actions', () => {
+  const sharedTasks = () => document.getElementById('co-managed-shared-tasks-link');
+
+  it('offers the shared tasks in the heading row only when co-managed work is served', () => {
+    render(<Projects initialProjects={[]} />);
+    expect(sharedTasks()).toBeNull();
+    cleanup();
+
+    capability.served = true;
+    render(<Projects initialProjects={[]} canCreateProjects={false} />);
+    capability.served = false;
+    expect(sharedTasks()?.querySelector('a')?.getAttribute('href') ?? sharedTasks()?.getAttribute('href')).toBe('/msp/co-management/tasks');
+    expect(sharedTasks()?.closest('[data-page-header]')?.querySelector('h1')).not.toBeNull();
+    expect(document.getElementById('add-project-button')).toBeNull();
+  });
+});
 
 describe('Projects consumer with redacted project records', () => {
   it('renders the wildcard-suppressed list as empty', () => {

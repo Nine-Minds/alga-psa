@@ -110,3 +110,5 @@ export const LEGACY_PER_TENANT_SCHEDULE_PREFIXES: ReadonlyArray<string> = [
   'recover-comment-publications:',
   'date-trigger-scan:',
 ];
+
+export const LEGACY_MAINTENANCE_TRACKER_RETIREMENT_REASON = 'legacy-temporal-maintenance-schedule-retired';

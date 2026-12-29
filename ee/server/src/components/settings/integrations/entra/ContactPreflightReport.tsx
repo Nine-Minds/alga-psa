@@ -4,7 +4,6 @@ import React from 'react';
 import { AlertTriangle, ArrowRight, Building2, Eye, ShieldAlert } from 'lucide-react';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Card } from '@alga-psa/ui/components/Card';
 import { Progress } from '@alga-psa/ui/components/Progress';
 import { EntraSection } from './EntraSection';
 import { RelativeTime } from './RelativeTime';
@@ -864,10 +863,10 @@ export function ContactPreflightReport({
     ];
 
     return (
-      <Card
+      <div
         key={client.mappingId || client.clientId}
         id={`entra-preflight-client-${client.clientId}`}
-        className="border border-border/60 p-4"
+        className="border-t border-border/60 pt-4"
       >
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/50 pb-2.5">
           <div className="flex min-w-0 items-center gap-2">
@@ -955,7 +954,7 @@ export function ContactPreflightReport({
               );
             })}
         </div>
-      </Card>
+      </div>
     );
   };
 
@@ -1002,7 +1001,7 @@ export function ContactPreflightReport({
         </div>
       }
     >
-      <div className="mt-4 space-y-3">
+      <div className="space-y-3">
         {!hasGroupedPreview &&
         Object.entries(report.excludedByReason ?? {}).filter(([, count]) => count > 0).length > 0 ? (
           <div

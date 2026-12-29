@@ -24,7 +24,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@alga-psa/ui/components/DropdownMenu';
-import { PageHeader } from '@alga-psa/ui/components/PageHeader';
+import { ListPage, ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
 import { ChevronDown, MoreHorizontal, RotateCcw, Trash2 } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { usePageCreateShortcut, useDialogSubmitShortcut } from '@alga-psa/ui/keyboard-shortcuts';
@@ -746,8 +746,8 @@ export function SalesOrdersManager({
   ];
 
   return (
-    <div className="p-6 space-y-4" id="sales-orders-page">
-      <PageHeader
+    <ListPage edge="shell" id="sales-orders-page">
+      <ListPageHeading
         title={t('salesOrders.title', 'Sales orders')}
         actions={
           <Button id="sales-orders-add-button" onClick={openCreate}>
@@ -757,7 +757,7 @@ export function SalesOrdersManager({
       />
 
       {showInvoiceableOnly && (
-        <div className="flex items-center gap-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2">
+        <div className="mb-block flex items-center gap-toolbar rounded-md border border-amber-200 bg-amber-50 p-tile">
           <span className="text-sm text-amber-900">
             {t('salesOrders.filters.invoiceableActive', 'Showing sales orders with fulfilled, uninvoiced items.')}
           </span>
@@ -768,7 +768,7 @@ export function SalesOrdersManager({
       )}
 
       {requestedServiceId && !createRequested && (
-        <div className="flex items-center gap-3 rounded-md border border-[rgb(var(--color-primary-200))] bg-[rgb(var(--color-primary-50))] px-3 py-2">
+        <div className="mb-block flex items-center gap-toolbar rounded-md border border-[rgb(var(--color-primary-200))] bg-[rgb(var(--color-primary-50))] p-tile">
           <span className="text-sm text-[rgb(var(--color-text-800))]">
             {t('salesOrders.filters.kitUsageActive', 'Showing sales orders using {{kit}}.', {
               kit: requestedService?.service_name || requestedServiceId,
@@ -1103,6 +1103,6 @@ export function SalesOrdersManager({
         cancelLabel={t('common.cancel', 'Cancel')}
         isConfirming={emailing}
       />
-    </div>
+    </ListPage>
   );
 }

@@ -523,7 +523,6 @@
         "selectTypePlaceholder": "Seleziona il tipo"
       }
     },
-    "heading": "Preimpostazioni della linea di contratto",
     "loading": "Caricamento delle preimpostazioni della riga di contratto",
     "toast": {
       "contractLinePresetDeletedSuccessfully": "La preimpostazione della riga di contratto è stata eliminata correttamente"

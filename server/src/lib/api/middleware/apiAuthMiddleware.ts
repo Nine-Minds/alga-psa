@@ -5,7 +5,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { ApiKeyServiceForApi } from '../../services/apiKeyServiceForApi';
-import { runWithTenant } from '../../db';
+import { runWithApiContext } from './apiWriteOrigin';
 import type { IUserWithRoles } from '@alga-psa/types';
 import { runWithApiKeyUser } from '@alga-psa/auth';
 import { getAdminConnection } from '@alga-psa/db';
@@ -26,7 +26,6 @@ import { enforceApiRateLimit } from '../rateLimit/enforce';
 
 export interface AuthenticateApiKeyRequestOptions {
   allowBearerToken?: boolean;
-  deriveTenantFromKey?: boolean;
 }
 
 function extractApiKeyFromRequest(
@@ -60,7 +59,7 @@ export async function authenticateApiKeyRequest(
     throw new UnauthorizedError('API key required');
   }
 
-  let tenantId = options.deriveTenantFromKey ? null : req.headers.get('x-tenant-id');
+  let tenantId = req.headers.get('x-tenant-id');
   let keyRecord;
 
   if (tenantId) {
@@ -97,12 +96,11 @@ export async function authenticateApiKeyRequest(
  * Enhanced authentication middleware that properly handles API key auth
  */
 export async function withApiKeyAuth(
-  handler: (req: ApiRequest) => Promise<NextResponse>,
-  options?: AuthenticateApiKeyRequestOptions,
+  handler: (req: ApiRequest) => Promise<NextResponse>
 ) {
   return async (req: NextRequest): Promise<NextResponse> => {
     try {
-      const apiRequest = await authenticateApiKeyRequest(req, options);
+      const apiRequest = await authenticateApiKeyRequest(req);
 
       const productCode = await getTenantProduct(apiRequest.context!.tenant);
       const pathname = new URL(req.url).pathname;
@@ -112,7 +110,7 @@ export async function withApiKeyAuth(
 
       // Run the handler within the tenant context and with the API-key user
       // established, so `withAuth`-wrapped server actions resolve the caller.
-      return await runWithTenant(apiRequest.context!.tenant, async () => {
+      return await runWithApiContext(apiRequest.context!, async () => {
         const user = apiRequest.context!.user as unknown as IUserWithRoles;
         return await runWithApiKeyUser(user, () => handler(apiRequest));
       });

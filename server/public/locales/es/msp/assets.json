@@ -116,7 +116,6 @@
   },
   "assetDashboardClient": {
     "title": "Espacio de trabajo de activos",
-    "description": "Trabaje a gran escala con filtros, vistas guardadas y acciones masivas.",
     "reflection": {
       "label": "Panel de activos"
     },
@@ -1522,7 +1521,6 @@
   },
   "maintenanceCommandCenter": {
     "title": "Centro de control de mantenimiento",
-    "description": "La próxima fecha de vencimiento se calcula a partir de la fecha de finalización real.",
     "assetsLink": "Activos",
     "notRecorded": "Sin registrar",
     "system": "Sistema",
@@ -3121,7 +3119,6 @@
   },
   "checkoutLedger": {
     "title": "Entregas",
-    "description": "Todas las entregas de activos, licencias y existencias: quién tiene qué, cuándo vence y si se ha aceptado.",
     "filters": {
       "itemKind": "Tipo de elemento",
       "holderKind": "Tipo de titular",

@@ -4,7 +4,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import ViewSwitcher, { ViewSwitcherOption } from '@alga-psa/ui/components/ViewSwitcher';
-import { PageHeader } from '@alga-psa/ui/components/PageHeader';
+import { ListPage, ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
 import { ActivitiesCardsView } from './ActivitiesCardsView';
 import { ActivitiesDataTableSection } from './ActivitiesDataTableSection';
 import { LayoutGrid, List } from 'lucide-react';
@@ -142,9 +142,8 @@ export function UserActivitiesDashboard() {
   }
 
   return (
-    <div className="container mx-auto p-6">
-      <PageHeader
-        className="mb-6"
+    <ListPage>
+      <ListPageHeading
         title={t('dashboard.title', { defaultValue: 'User activities' })}
         actions={
           <ViewSwitcher
@@ -156,6 +155,6 @@ export function UserActivitiesDashboard() {
       />
 
       {mainContent}
-    </div>
+    </ListPage>
   );
 }

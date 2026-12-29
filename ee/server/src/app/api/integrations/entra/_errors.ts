@@ -1,3 +1,4 @@
+import { redactText } from '@ee/lib/integrations/entra/diagnostics/redaction';
 import { isEntraOperatorError } from '@ee/lib/integrations/entra/entraOperatorError';
 
 /**
@@ -16,12 +17,36 @@ const OPERATOR_READABLE_MESSAGES = new Set([
   'Direct Entra token refresh response was missing required fields.',
 ]);
 
-export function entraRouteErrorMessage(error: unknown, fallback: string): string {
+export function entraRouteErrorMessage(
+  error: unknown,
+  fallback: string,
+  context: { tenantId: string; route: string }
+): string {
   if (isEntraOperatorError(error) && error.message) {
     return error.message;
   }
 
-  const message = error instanceof Error ? error.message : typeof error === 'string' ? error : '';
+  const exception = error instanceof Error ? error : null;
+  const message = exception?.message ?? (typeof error === 'string' ? error : '');
+  if (OPERATOR_READABLE_MESSAGES.has(message)) {
+    return message;
+  }
 
-  return OPERATOR_READABLE_MESSAGES.has(message) ? message : fallback;
+  // Only log redacted strings. HTTP errors can carry credentials in their
+  // request configuration, response, cause and custom serialization.
+  const name = redactText(exception?.name ?? 'NonErrorThrown', true);
+  const safeMessage = redactText(message, true);
+  const stack = typeof exception?.stack === 'string' ? exception.stack : undefined;
+  const header = `${exception?.name}: ${message}`;
+  const safeStack = stack?.startsWith(header + '\n')
+    ? `${name}: ${safeMessage}\n${redactText(stack.slice(header.length + 1), true)}`
+    : stack && redactText(stack, true);
+  console.error('[integrations/entra] Route failed', {
+    ...context,
+    fallback,
+    name,
+    message: safeMessage || `Thrown value type: ${typeof error}`,
+    stack: safeStack,
+  });
+  return fallback;
 }

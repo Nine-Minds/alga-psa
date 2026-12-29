@@ -139,7 +139,7 @@ export async function finalizeBundle(publisher: Publisher, params: FinalizeParam
   const { stagingId, declaredHash, signature } = params;
   const db = await getAdminConnection();
   const created: string[] = [];
-  let storageCheck: { namespaceLock: string; extensionId: string; contentHash: string } | undefined;
+  let storageCheck: { entryLock: string; extensionId: string; contentHash: string } | undefined;
   try {
     return await db.transaction(async trx => {
       const staging = await lockStaging(trx, publisher, stagingId);
@@ -186,41 +186,23 @@ export async function finalizeBundle(publisher: Publisher, params: FinalizeParam
       const { manifest, issues } = parseManifestJson(manifestJson);
       if (!manifest) throw new BundleHttpError(400, 'INVALID_MANIFEST', 'Invalid manifest', { issues });
 
-      const registry = () => tenantDb(trx, tenant).table('extension_registry');
-      const publisherName = manifest.publisher?.trim() || 'local-dev';
-      const namespace = { name: manifest.name.trim(), publisher: publisherName };
-      // Serialize first publication and wildcard allocation even on schemas with
-      // the upstream per-owner partial indexes. The plan keeps the namespace global.
-      const namespaceLock = JSON.stringify([publisherName.toLowerCase(), namespace.name.toLowerCase()]);
-      await trx.raw('select pg_advisory_xact_lock(hashtextextended(?, 0))', [namespaceLock]);
-      const entries = await registry()
-        .whereRaw('lower(publisher) = lower(?) and lower(name) = lower(?)', [publisherName, namespace.name])
-        .orderBy('id').limit(2).forUpdate();
-      if (entries.length > 1 || (entries[0]?.owner_tenant_id && entries[0].owner_tenant_id !== tenant)) {
-        throw new BundleHttpError(409, 'EXTENSION_NAMESPACE_OWNED', 'Extension namespace is unavailable');
-      }
-      const [entry] = entries.length ? entries : await registry()
-        .insert({ ...namespace, id: randomUUID(), owner_tenant_id: tenant }).returning('*');
-      if (!entry.owner_tenant_id) {
-        const installers = await tenantDb(trx, tenant)
-          .unscoped('tenant_extension_install', 'Check all installation owners before claiming a legacy namespace')
-          .where({ registry_id: entry.id }).distinct('tenant_id');
-        if (installers.length !== 1 || installers[0].tenant_id !== tenant) {
-          throw new BundleHttpError(409, 'EXTENSION_ENTRY_UNASSIGNED', 'Extension namespace requires operator assignment');
-        }
-        await registry().where({ id: entry.id }).update({ owner_tenant_id: tenant });
-      }
+      // Which entry this publishes to is the registry's ownership rule. The lock serializes the tenant's
+      // publishes of one name, with or without a publisher in the manifest, so that first publishes and
+      // wildcard versions resolve one at a time.
+      const entryLock = JSON.stringify([tenant, manifest.name.trim()]);
+      await trx.raw('select pg_advisory_xact_lock(hashtextextended(?, 0))', [entryLock]);
 
       const uiEntry = getUiEntry(manifest);
       const result = await upsertVersionFromManifest({
-        manifest, contentHash: computed.hashHex, signature: sig,
+        tenantId: tenant, manifest, contentHash: computed.hashHex, signature: sig,
         parsed: {
           uiEntry, ui: uiEntry ? { type: 'iframe', entry: uiEntry, hooks: getUiHooks(manifest) } : undefined,
           endpoints: extractEndpoints(manifest), runtime: getRuntime(manifest) ?? manifest.runtime,
           capabilities: getCapabilities(manifest),
         },
-      }, { extension: { name: entry.name, publisher: entry.publisher, id: entry.id, createdAt: entry.created_at }, repo: createRegistryV2KnexRepo(trx) });
-      storageCheck = { namespaceLock, extensionId: entry.id, contentHash: computed.hashHex };
+      }, createRegistryV2KnexRepo(trx));
+      const entry = result.extension;
+      storageCheck = { entryLock, extensionId: entry.id, contentHash: computed.hashHex };
       const root = `tenants/${tenant}/extensions/${entry.id}/sha256/${computed.hashHex}`;
       const canonicalKey = `${root}/bundle.tar.zst`;
       const manifestKey = `${root}/manifest.json`;
@@ -243,7 +225,7 @@ export async function finalizeBundle(publisher: Publisher, params: FinalizeParam
         throw error;
       }
       return {
-        extension: { id: entry.id as string, name: entry.name as string, publisher: entry.publisher as string },
+        extension: { id: entry.id, name: entry.name, publisher: entry.publisher },
         version: { id: result.version.id, version: result.version.version, signatureStatus: sig.verified ? 'verified' as const : 'unverified' as const },
         canonicalKey, contentHash: computed.hashHex,
       };
@@ -252,10 +234,10 @@ export async function finalizeBundle(publisher: Publisher, params: FinalizeParam
     // A broken connection during COMMIT may hide the outcome. Never remove objects
     // referenced by committed metadata. Keep the objects if the outcome is unknown.
     if (created.length && storageCheck) {
-      const { namespaceLock, extensionId, contentHash } = storageCheck;
+      const { entryLock, extensionId, contentHash } = storageCheck;
       try {
         await db.transaction(async trx => {
-          await trx.raw('select pg_advisory_xact_lock(hashtextextended(?, 0))', [namespaceLock]);
+          await trx.raw('select pg_advisory_xact_lock(hashtextextended(?, 0))', [entryLock]);
           // A concurrent publisher may have already committed a reference to these objects.
           const referenced = await trx('extension_bundle as bundle')
             .join('extension_version as version', 'version.id', 'bundle.version_id')

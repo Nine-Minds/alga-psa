@@ -1,9 +1,6 @@
 exports.up = async function up(knex) {
-  if (!await knex.schema.hasColumn('extension_registry', 'owner_tenant_id')) {
-    await knex.schema.alterTable('extension_registry', table => {
-      table.string('owner_tenant_id');
-    });
-  }
+  // Registry ownership (extension_registry.owner_tenant_id and its indexes) belongs to
+  // 20261226230000_scope_extension_registry_entries.
   await knex.schema.createTable('extension_bundle_staging', table => {
     table.uuid('tenant').notNullable();
     table.uuid('id').notNullable();
@@ -31,5 +28,4 @@ exports.up = async function up(knex) {
 exports.down = async function down(knex) {
   await knex.schema.dropTable('extension_bundle_staging');
   await knex.schema.alterTable('extension_bundle', table => table.dropColumn('signature_status'));
-  // Keep namespace assignments through application rollback.
 };

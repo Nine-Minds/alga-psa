@@ -38,7 +38,7 @@ function consumeBudget(tenant: string, principalId: string) {
 export function withPublisher<Args extends unknown[], Result>(
   handler: (publisher: Publisher, ...args: Args) => Promise<Result>,
 ) {
-  return withAuth(async (user, { tenant }, ...args: Args) => {
+  const guarded = withAuth(async (user, { tenant }, ...args: Args) => {
     if (user.user_type !== 'internal') throw new BundleHttpError(403, 'FORBIDDEN', 'Insufficient permissions');
     const { knex } = await createTenantKnex();
     if (!await hasPermission(user, 'extension', 'write', knex)) {
@@ -47,4 +47,11 @@ export function withPublisher<Args extends unknown[], Result>(
     consumeBudget(tenant, user.user_id);
     return handler({ tenant, principalId: user.user_id, knex }, ...args);
   });
+  return async (...args: Args): Promise<Result> => {
+    const result = await guarded(...args);
+    // withAuth returns, rather than throws, a refused write in a co-managed workspace.
+    const refusal = (result as { actionError?: unknown } | null)?.actionError;
+    if (typeof refusal === 'string') throw new BundleHttpError(403, 'FORBIDDEN', refusal);
+    return result as Result;
+  };
 }

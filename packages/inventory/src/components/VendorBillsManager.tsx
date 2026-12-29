@@ -7,7 +7,14 @@ import { Input } from '@alga-psa/ui/components/Input';
 import { Badge, type BadgeVariant } from '@alga-psa/ui/components/Badge';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
-import { PageHeader } from '@alga-psa/ui/components/PageHeader';
+import {
+  ListCard,
+  ListCardBody,
+  ListPage,
+  ListPageHeading,
+  ListToolbarRow,
+  ListToolbarSurface,
+} from '@alga-psa/ui/components/ListToolbar';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { usePageCreateShortcut, useDialogSubmitShortcut } from '@alga-psa/ui/keyboard-shortcuts';
 import {
@@ -382,8 +389,8 @@ export function VendorBillsManager({
   const filtered = statusFilter ? bills.filter((b) => b.status === statusFilter) : bills;
 
   return (
-    <div className="p-6 space-y-4" id="vendor-bills-page">
-      <PageHeader
+    <ListPage edge="shell" id="vendor-bills-page">
+      <ListPageHeading
         title={t('vendorBills.title', 'Vendor bills')}
         subtitle={t('vendorBills.subtitle', 'Light AP: track what vendors invoiced against what you received. No GL — mark paid manually.')}
         actions={
@@ -393,22 +400,29 @@ export function VendorBillsManager({
         }
       />
 
-      <div className="w-52">
-        <CustomSelect
-          id="vendor-bills-status-filter"
-          value={statusFilter}
-          onValueChange={setStatusFilter}
-          options={[
-            { value: '', label: t('vendorBills.allStatuses', 'All statuses') },
-            { value: 'draft', label: t('vendorBills.status.draft', 'Draft') },
-            { value: 'open', label: t('vendorBills.status.open', 'Open') },
-            { value: 'paid', label: t('vendorBills.status.paid', 'Paid') },
-            { value: 'void', label: t('vendorBills.status.void', 'Void') },
-          ]}
-        />
-      </div>
-
-      <DataTable id="vendor-bills-table" data={filtered} columns={columns} />
+      <ListCard>
+        <ListToolbarSurface>
+          <ListToolbarRow>
+            <div className="w-52">
+              <CustomSelect
+                id="vendor-bills-status-filter"
+                value={statusFilter}
+                onValueChange={setStatusFilter}
+                options={[
+                  { value: '', label: t('vendorBills.allStatuses', 'All statuses') },
+                  { value: 'draft', label: t('vendorBills.status.draft', 'Draft') },
+                  { value: 'open', label: t('vendorBills.status.open', 'Open') },
+                  { value: 'paid', label: t('vendorBills.status.paid', 'Paid') },
+                  { value: 'void', label: t('vendorBills.status.void', 'Void') },
+                ]}
+              />
+            </div>
+          </ListToolbarRow>
+        </ListToolbarSurface>
+        <ListCardBody>
+          <DataTable id="vendor-bills-table" data={filtered} columns={columns} />
+        </ListCardBody>
+      </ListCard>
 
       {/* ---- Create dialog ---- */}
       <Dialog isOpen={createOpen} onClose={() => setCreateOpen(false)} title={t('vendorBills.dialog.createTitle', 'Add vendor bill')} id="vendor-bill-create-dialog">
@@ -542,6 +556,6 @@ export function VendorBillsManager({
           </div>
         )}
       </Dialog>
-    </div>
+    </ListPage>
   );
 }

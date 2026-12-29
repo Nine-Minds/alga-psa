@@ -155,6 +155,9 @@ spec:
                   key: {{ required "runner.serviceTokenSecret.key is required for scheduled extensions" .Values.runner.serviceTokenSecret.key | quote }}
             {{- end }}
             
+            - name: ALGA_RETIRE_LEGACY_MAINTENANCE_TRACKERS
+              value: {{ .Values.maintenanceTrackerRetirement.enabled | quote }}
+
             # Database Configuration
             - name: DB_HOST
               value: "{{ .Values.db.host }}"

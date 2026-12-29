@@ -30,7 +30,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@alga-psa/ui/components/DropdownMenu';
-import { PageHeader } from '@alga-psa/ui/components/PageHeader';
+import { ListPage, ListPageActions, ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
 
 interface ServiceRequestDefinitionRow {
   definition_id: string;
@@ -258,96 +258,98 @@ export default function ServiceRequestsManagementPage() {
   );
 
   return (
-    <div className="p-6 space-y-6">
-      <PageHeader
+    <ListPage>
+      <ListPageHeading
         title={t('management.title')}
-        subtitle={t('management.description')}
         actions={
-          <>
-            <Switch
-              id="service-request-show-archived-toggle"
-              checked={showArchived}
-              onCheckedChange={(checked) => setShowArchived(checked === true)}
-              disabled={loading || archivedCount === 0}
-              label={
-                archivedCount > 0
-                  ? t('management.showArchivedWithCount', { count: archivedCount })
-                  : t('management.showArchived')
-              }
-            />
-            {canSubmitOnBehalf && (
-              <Button
-                id="service-request-submit-on-behalf"
-                variant="outline"
-                onClick={() => router.push('/msp/service-requests/submit')}
-              >
-                {t('submit.action', { defaultValue: 'Submit on behalf of…' })}
-              </Button>
-            )}
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  id="service-request-create-from-template"
-                  variant="outline"
-                  disabled={!hasTemplates || isPending}
-                >
-                  <Sparkles className="mr-2 h-4 w-4" />
-                  {t('management.startFromExample')}
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                {templates.map((template) => (
-                  <DropdownMenuItem
-                    key={`${template.providerKey}:${template.templateId}`}
-                    onClick={() =>
-                      startTransition(async () => {
-                        try {
-                          const result = await createServiceRequestDefinitionFromTemplateAction(
-                            template.providerKey,
-                            template.templateId
-                          );
-                          if (!result.success) {
-                            toast.error(result.message);
-                            return;
-                          }
-                          toast.success(
-                            t('messages.success.draftCreatedFromExample', {
-                              name: template.templateName,
-                            })
-                          );
-                          router.push(`/msp/service-requests/${result.data.definition_id}`);
-                        } catch (error) {
-                          console.error('Failed to create draft from template', error);
-                          toast.error(t('messages.error.createFromExampleFailed'));
-                        }
-                      })
-                    }
-                  >
-                    {template.templateName} <span className="ml-2 text-xs opacity-70">({template.providerDisplayName})</span>
-                  </DropdownMenuItem>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
-            <Button
-              id="service-request-create-blank"
-              onClick={() =>
-                startTransition(async () => {
-                  try {
-                    await createBlankServiceRequestDefinitionAction();
-                    await reload();
-                    toast.success(t('messages.success.draftCreated'));
-                  } catch (error) {
-                    console.error('Failed to create draft definition', error);
-                    toast.error(t('messages.error.createDraftFailed'));
+          <ListPageActions
+            id="service-requests-page"
+            controls={
+              <>
+                <Switch
+                  id="service-request-show-archived-toggle"
+                  checked={showArchived}
+                  onCheckedChange={(checked) => setShowArchived(checked === true)}
+                  disabled={loading || archivedCount === 0}
+                  label={
+                    archivedCount > 0
+                      ? t('management.showArchivedWithCount', { count: archivedCount })
+                      : t('management.showArchived')
                   }
-                })
-              }
-              disabled={isPending}
-            >
-              <Plus className="mr-2 h-4 w-4" />
-              {t('management.createBlank')}
-            </Button>
-          </>
+                />
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      id="service-request-create-from-template"
+                      variant="outline"
+                      disabled={!hasTemplates || isPending}
+                    >
+                      <Sparkles className="mr-2 h-4 w-4" />
+                      {t('management.startFromExample')}
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    {templates.map((template) => (
+                      <DropdownMenuItem
+                        key={`${template.providerKey}:${template.templateId}`}
+                        onClick={() =>
+                          startTransition(async () => {
+                            try {
+                              const result = await createServiceRequestDefinitionFromTemplateAction(
+                                template.providerKey,
+                                template.templateId
+                              );
+                              if (!result.success) {
+                                toast.error(result.message);
+                                return;
+                              }
+                              toast.success(
+                                t('messages.success.draftCreatedFromExample', {
+                                  name: template.templateName,
+                                })
+                              );
+                              router.push(`/msp/service-requests/${result.data.definition_id}`);
+                            } catch (error) {
+                              console.error('Failed to create draft from template', error);
+                              toast.error(t('messages.error.createFromExampleFailed'));
+                            }
+                          })
+                        }
+                      >
+                        {template.templateName} <span className="ml-2 text-xs opacity-70">({template.providerDisplayName})</span>
+                      </DropdownMenuItem>
+                    ))}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </>
+            }
+            secondary={canSubmitOnBehalf ? [{
+              id: 'service-request-submit-on-behalf',
+              label: t('submit.action', { defaultValue: 'Submit on behalf of…' }),
+              href: '/msp/service-requests/submit',
+            }] : []}
+            primary={
+              <Button
+                id="service-request-create-blank"
+                onClick={() =>
+                  startTransition(async () => {
+                    try {
+                      await createBlankServiceRequestDefinitionAction();
+                      await reload();
+                      toast.success(t('messages.success.draftCreated'));
+                    } catch (error) {
+                      console.error('Failed to create draft definition', error);
+                      toast.error(t('messages.error.createDraftFailed'));
+                    }
+                  })
+                }
+                disabled={isPending}
+              >
+                <Plus className="mr-2 h-4 w-4" />
+                {t('management.createBlank')}
+              </Button>
+            }
+          />
         }
       />
 
@@ -361,13 +363,13 @@ export default function ServiceRequestsManagementPage() {
         pageSize={25}
         onPageChange={() => {}}
       />
-      {loading && <div className="text-sm text-[rgb(var(--color-text-600))]">{t('management.loading')}</div>}
+      {loading && <div className="pt-head text-sm text-[rgb(var(--color-text-600))]">{t('management.loading')}</div>}
       <DeleteServiceRequestDefinitionDialog
         definition={definitionToDelete}
         onClose={() => setDefinitionToDelete(null)}
         onDeleted={reload}
         onArchived={reload}
       />
-    </div>
+    </ListPage>
   );
 }

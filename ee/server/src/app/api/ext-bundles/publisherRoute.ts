@@ -1,10 +1,11 @@
+import { randomUUID } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { withApiKeyAuth } from '@/lib/api/middleware/apiAuthMiddleware';
 import { BodyLimitError, readLimitedBody } from '@shared/lib/readLimitedBody';
 import { ZodError } from 'zod';
 import { bundleLimits } from '../../../lib/extensions/bundles/limits';
 import { withPublisher, BundleHttpError, type Publisher } from '../../../lib/extensions/bundles/publisherAuth';
-import { DuplicateExtensionVersionError } from '../../../lib/extensions/registry-v2';
+import { DuplicateExtensionVersionError, ExtensionEntryRefusedError } from '../../../lib/extensions/registry-v2';
 
 export async function bundleJson(request: NextRequest) {
   try {
@@ -24,6 +25,9 @@ export function publisherRoute(handler: (publisher: Publisher, req: NextRequest)
       if (error instanceof DuplicateExtensionVersionError) {
         return NextResponse.json({ success: false, error: { message: error.message, code: error.code, details: error.details } }, { status: 409 });
       }
+      if (error instanceof ExtensionEntryRefusedError) {
+        return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
+      }
       if (error instanceof BundleHttpError) {
         return NextResponse.json({ error: error.message, code: error.code, details: error.details }, { status: error.status });
       }
@@ -34,14 +38,21 @@ export function publisherRoute(handler: (publisher: Publisher, req: NextRequest)
       return NextResponse.json({ error: 'Extension publishing failed' }, { status: 500 });
     }
   };
-  return async (request: NextRequest) => {
+  const dispatch = async (request: NextRequest) => {
     if (request.headers.has('x-api-key')) {
-      return (await withApiKeyAuth(route, { deriveTenantFromKey: true }))(request);
+      // A key presented together with another tenant's x-tenant-id is refused; without the
+      // header the tenant is the key's own.
+      return (await withApiKeyAuth(route))(request);
     }
     const origin = request.headers.get('origin');
     if (origin && origin !== request.nextUrl.origin) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
     return route(request);
+  };
+  return async (request: NextRequest) => {
+    const response = await dispatch(request);
+    response.headers.set('x-request-id', randomUUID());
+    return response;
   };
 }

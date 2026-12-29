@@ -13,7 +13,7 @@ Prerequisites
 - MinIO is running and accessible.
 - The following environment variables are configured for the server:
   - STORAGE_* variables for S3/MinIO connectivity (endpoint, bucket, access key, secret, region, path-style).
-  - Use an internal account with `extension:write` in Settings, or its API key for HTTP publishing.
+- You are signed in as a staff user with the `extension:write` permission (by default, an MSP Admin). To call the API routes directly, use an API key whose user has that permission: send it as `x-api-key`, with its tenant in `x-tenant-id`. Client portal users cannot publish.
 - RUNNER_* variables are NOT required for this walkthrough.
 
 Step 1 — Prepare a sample bundle.tar.zst and manifest.json
@@ -56,12 +56,12 @@ Step 5 — Finalize
 
 Step 6 — Verify S3 Object in Canonical Location
 - In MinIO UI or using an S3 client, verify the bundle is present at:
-  sha256/<contentHash>/bundle.tar.zst
+  tenants/<tenant>/extensions/<registryId>/sha256/<contentHash>/bundle.tar.zst
 - If path-style addressing is required, ensure your client is configured accordingly.
 
 Step 7 — Verify Manifest Copy
 - Confirm manifest.json is duplicated at the canonical path alongside the bundle:
-  sha256/<contentHash>/manifest.json
+  tenants/<tenant>/extensions/<registryId>/sha256/<contentHash>/manifest.json
 
 Step 8 — Verify in Extensions List
 - Navigate to /msp/settings/extensions.
@@ -72,8 +72,10 @@ Step 9 — Abort Flow (Optional)
 - Verify the staging path/object (non-canonical) is cleaned up or marked aborted per implementation, and that the canonical path is not created.
 
 Troubleshooting
-- 403 Forbidden (RBAC):
-  - Verify the session or API-key owner is an active internal user with `extension:write`.
+- 401 Unauthorized (API routes):
+  - The API key is missing or invalid, or it belongs to a different tenant than `x-tenant-id`.
+- 403 Forbidden:
+  - The signed-in user, or the API key's user, needs the `extension:write` permission.
 - 429 Rate Limiting:
   - Retry after backoff. Confirm any rate-limit windows configured in the server.
 - 400 Invalid manifest or hash:

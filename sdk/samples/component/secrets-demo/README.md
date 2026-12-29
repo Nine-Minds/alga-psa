@@ -95,26 +95,33 @@ The `manifest.json` declares the extension metadata and handler endpoint:
 The bundle has already been packed with:
 
 ```bash
-npx alga pack . dist/bundle.tar.zst
+npx alga pack
 ```
 
-To re-pack after changes:
+To re-pack after changes (`--force` overwrites the existing `dist/bundle.tar.zst`):
 
 ```bash
 export PATH="/opt/homebrew/bin:$PATH"  # Ensure zstd is in PATH (macOS)
-npx alga pack . dist/bundle.tar.zst
+npx alga pack --force
 ```
 
 ### Publish
 
-To publish to your AlgaPSA server:
+To publish to your AlgaPSA server, use an API key whose user has the `extension:write` permission:
 
 ```bash
 export PATH="/opt/homebrew/bin:$PATH"
-alga extension publish dist/bundle.tar.zst --base-url http://localhost:3000 --no-install
+npx alga extension publish . --force \
+  --api-key "$ALGA_API_KEY" \
+  --tenant "$ALGA_TENANT_ID" \
+  --base-url "$ALGA_BASE_URL"
 ```
 
-Set `ALGA_API_KEY` to an API key issued to an internal user with `extension:write`. The registry records the authenticated tenant as the namespace owner. Bundles and manifest copies use the tenant's extension ID and the computed bundle digest in storage.
+The published bundle will be stored at:
+- `tenants/<tenant>/extensions/<registryId>/sha256/<hash>/bundle.tar.zst`
+- `tenants/<tenant>/extensions/<registryId>/sha256/<hash>/manifest.json`
+
+The registry entry belongs to the API key's tenant.
 
 See [Enterprise Build Workflow](ee/docs/extension-system/enterprise-build-workflow.md) for more details.
 

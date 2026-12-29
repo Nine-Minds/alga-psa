@@ -5,7 +5,7 @@ import { UploadSizeLimitError } from '@alga-psa/storage/ingest/errors';
 import { bundleLimits } from '../extensions/bundles/limits';
 import { withPublisher, BundleHttpError } from '../extensions/bundles/publisherAuth';
 import { abortBundle, finalizeBundle, stageBundle, type FinalizeParams } from '../extensions/bundles/publication';
-import { DuplicateExtensionVersionError } from '../extensions/registry-v2';
+import { DuplicateExtensionVersionError, ExtensionEntryRefusedError } from '../extensions/registry-v2';
 
 function uploadLimit() {
   return effectiveBufferedCap(bundleLimits.compressed, serverActionFileLimitBytes(), 'EXT_BUNDLE_UPLOAD_CAP_BYTES');
@@ -45,7 +45,14 @@ export async function extFinalizeUpload(params: FinalizeParams & { responseMode?
     return params.responseMode === 'result' ? { success: true, data: result } : result;
   } catch (error) {
     if (params?.responseMode !== 'result') throw error;
-    if (error instanceof BundleHttpError || error instanceof DuplicateExtensionVersionError) {
+    if (error instanceof DuplicateExtensionVersionError) {
+      // The installer names the version in its own language.
+      return { success: false, error: { message: error.message, code: error.code, details: { version: error.version } } };
+    }
+    if (error instanceof ExtensionEntryRefusedError) {
+      return { success: false, error: { message: error.message, code: error.code } };
+    }
+    if (error instanceof BundleHttpError) {
       return { success: false, error: { message: error.message, code: error.code, details: error.details } };
     }
     return { success: false, error: { message: 'Failed to finalize extension bundle' } };

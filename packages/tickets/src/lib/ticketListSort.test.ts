@@ -18,6 +18,7 @@ describe('ticket list sort contract', () => {
       'entered_at',
       'due_date',
       'contact_name',
+      'contact_group_name',
     ]) {
       expect(TICKET_LIST_SORT_KEYS).toContain(key);
     }

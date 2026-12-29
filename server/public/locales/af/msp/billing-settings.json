@@ -668,7 +668,6 @@
     "loading": "Betalingsinstellings word gelaai..."
   },
   "serviceCategories": {
-    "title": "Dienskategorieë",
     "description": "U kan u produkte in kategorieë groepeer. Die kolom en filter “Kategorie” op die oortjie “Produkte” gebruik hierdie kategorieë. Dit staan los van dienstipes, wat verpligtend is en vir verslagdoening en tydinskrywings gebruik word.",
     "dialog": {
       "addTitle": "Voeg dienskategorie by",
@@ -733,8 +732,6 @@
     }
   },
   "serviceTypes": {
-    "title": "Pasgemaakte dienstipes",
-    "description": "Bestuur u organisasie se pasgemaakte dienstipes.",
     "loading": "Dienstipes word gelaai...",
     "dialog": {
       "addTitle": "Voeg pasgemaakte dienstipe by",
@@ -946,7 +943,6 @@
     }
   },
   "products": {
-    "title": "Produkte",
     "loading": "Produkte word gelaai",
     "thisProduct": "hierdie produk",
     "actions": {

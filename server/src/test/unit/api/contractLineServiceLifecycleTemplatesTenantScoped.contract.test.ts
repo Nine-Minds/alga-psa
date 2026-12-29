@@ -24,12 +24,11 @@ describe('contract line service lifecycle and template tenant-scoped query contr
 
     expect(lifecycleSection).toContain('tenantDb(');
     expect(lifecycleSection).toContain(".table('contract_lines')");
-    expect(lifecycleSection).toContain(".table('plan_templates')");
-    expect(lifecycleSection).toContain(".table('template_services')");
+    // Templates are stored as contract line presets; these two tables never existed.
+    expect(lifecycleSection).toContain('ContractLinePreset.create(trx, context.tenant');
+    expect(lifecycleSection).not.toMatch(/plan_templates|template_services/);
 
     expect(lifecycleSection).not.toMatch(/trx\('contract_lines'\)\s*\.(?:where|update|delete)/);
-    expect(lifecycleSection).not.toMatch(/trx\('plan_templates'\)\s*\.(?:where|first)/);
-    expect(lifecycleSection).not.toMatch(/trx\('template_services'\)\s*\.(?:where|first)/);
     expect(lifecycleSection).not.toMatch(/\.where\('tenant', context\.tenant\)/);
   });
 });

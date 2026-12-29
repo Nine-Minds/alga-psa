@@ -7,8 +7,6 @@
         "description": "Verbinden Sie Ihren persönlichen Google- oder Microsoft-Kalender, um Ihre zugewiesenen Termineinträge zu synchronisieren. Termine, die Sie in Alga erstellen, erscheinen in Ihrem externen Kalender, wenn Sie ihnen zugewiesen sind."
       },
       "buttons": {
-        "googleCalendar": "Google Calendar",
-        "outlookCalendar": "Outlook-Kalender",
         "addGoogleCalendar": "Google Calendar hinzufügen",
         "addOutlookCalendar": "Outlook-Kalender hinzufügen"
       },
@@ -107,6 +105,9 @@
       },
       "errors": {
         "notAuthorized": "Dieser Kalenderanbieter hat die OAuth-Autorisierung noch nicht abgeschlossen. Öffnen Sie die Einstellungen, klicken Sie auf „Autorisieren“ und synchronisieren Sie erneut."
+      },
+      "connection": {
+        "description": "Wie dieser Kalender verbunden ist, in welche Richtung er synchronisiert wird und wann er zuletzt synchronisiert wurde."
       }
     },
     "sync": {

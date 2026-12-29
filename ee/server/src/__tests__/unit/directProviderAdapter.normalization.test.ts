@@ -51,6 +51,32 @@ describe('DirectProviderAdapter normalization', () => {
     });
   });
 
+  it.each([
+    ['ESOCKETTIMEDOUT', undefined, 'timeout', 'did not answer within 20 seconds'],
+    ['CERT_HAS_EXPIRED', undefined, 'unreachable', 'trusted certificate chain'],
+    ['ERR_NETWORK', 'ENOTFOUND', 'unreachable', 'Check DNS resolution'],
+  ])('classifies a Graph read failure %s (cause %s)', async (code, cause, operatorCode, guidance) => {
+    axiosGetMock.mockRejectedValue(Object.assign(new Error('Bearer private-graph-token'), {
+      isAxiosError: true,
+      code,
+      cause: cause && Object.assign(new Error('Private socket details'), { code: cause }),
+    }));
+    const { DirectProviderAdapter } = await import('@ee/lib/integrations/entra/providers/direct/directProviderAdapter');
+    const failure = await new DirectProviderAdapter().collectDirectorySnapshot({
+      tenant: 'tenant-1',
+      managedTenantId: 'managed-1',
+      entraTenantId: 'entra-1',
+      throwOnUserReadFailure: true,
+    }).catch((error: unknown) => error);
+
+    expect(failure).toMatchObject({
+      name: 'EntraOperatorError',
+      code: operatorCode,
+      message: expect.stringContaining(guidance),
+    });
+    expect(String(failure)).not.toMatch(/private-graph-token|Private socket details/);
+  });
+
   it('T048: normalizes direct tenant responses into managed-tenant DTO fields', async () => {
     axiosGetMock.mockResolvedValue({
       data: {
