@@ -1726,7 +1726,7 @@
     "teamsTab": {
       "signedInAs": "Angemeldet als {{name}}",
       "openInFullPsa": "In vollständiger PSA öffnen",
-      "iframeTitle": "{{destination}} in AlgaPSA",
+      "iframeTitle": "{{destination}} in {{appName}}",
       "fullPsaHint": "Verwenden Sie \"In vollständiger PSA öffnen\", um mehr Kontext anzuzeigen, als eine Teams-Karte bietet.",
       "fallback": {
         "label": "Angeforderter Datensatz nicht verfügbar:",

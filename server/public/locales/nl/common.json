@@ -1726,7 +1726,7 @@
     "teamsTab": {
       "signedInAs": "Aangemeld als {{name}}",
       "openInFullPsa": "Openen in volledige PSA",
-      "iframeTitle": "{{destination}} in AlgaPSA openen",
+      "iframeTitle": "{{destination}} in {{appName}} openen",
       "fullPsaHint": "Gebruik 'Openen in volledige PSA' voor meer context dan een Teams-kaart kan tonen.",
       "fallback": {
         "label": "Gevraagd record niet beschikbaar:",

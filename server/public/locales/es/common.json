@@ -1726,7 +1726,7 @@
     "teamsTab": {
       "signedInAs": "Conectado como {{name}}",
       "openInFullPsa": "Abrir en PSA completo",
-      "iframeTitle": "{{destination}} en AlgaPSA",
+      "iframeTitle": "{{destination}} en {{appName}}",
       "fullPsaHint": "Use «Abrir en PSA completo» para obtener más contexto del que puede mostrar una tarjeta de Teams.",
       "fallback": {
         "label": "Registro solicitado no disponible:",
