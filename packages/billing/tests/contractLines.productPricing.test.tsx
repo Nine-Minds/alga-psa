@@ -673,3 +673,128 @@ describe('Contract Lines recurring product pricing', () => {
     });
   });
 });
+
+describe('Contract Lines unit rate typing and saved unit pricing', () => {
+  const unitService = (baseRate: number | null, pricePolicy?: 'override' | 'catalog') => ({
+    service: {
+      service_id: 'svc-unit',
+      service_name: 'Managed seat',
+      billing_method: 'fixed',
+      item_kind: 'service',
+      is_active: true,
+    },
+    configuration: {
+      config_id: 'config-unit',
+      contract_line_id: 'line-1',
+      service_id: 'svc-unit',
+      configuration_type: 'Fixed',
+      custom_rate: null,
+      quantity: 3,
+    },
+    typeConfig: { pricing_basis: 'unit', base_rate: baseRate, price_policy: pricePolicy },
+    bucketConfig: null,
+  });
+
+  const rateInput = () => waitFor(() => {
+    const el = document.getElementById('rate-config-unit') as HTMLInputElement | null;
+    expect(el).not.toBeNull();
+    return el!;
+  });
+
+  const openEdit = async () => {
+    renderContractLines();
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    return rateInput();
+  };
+
+  const savedMember = async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'common:actions.save' }));
+    await waitFor(() => expect(actionMocks.saveContractLineEdit).toHaveBeenCalledTimes(1));
+    return actionMocks.saveContractLineEdit.mock.calls[0][1].members[0];
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    resetProductCatalogRatesCache();
+    actionMocks.getActiveClientLocationsForBilling.mockResolvedValue([]);
+    actionMocks.getContractLineEditVersion.mockResolvedValue('v1');
+    actionMocks.saveContractLineEdit.mockResolvedValue({ status: 'saved', line: { contract_line_id: 'line-1' }, version: 'v2', rematerialized: false });
+    actionMocks.listBucketPoolsForLine.mockResolvedValue([]);
+    actionMocks.getServices.mockResolvedValue({ services: [], totalCount: 0 });
+    actionMocks.getServiceCatalogRatesForCurrency.mockResolvedValue({});
+    actionMocks.getServiceCatalogCostInfo.mockResolvedValue({ canViewCost: false, items: {} });
+    actionMocks.getDetailedContractLines.mockResolvedValue([{
+      tenant: 'tenant-1', contract_id: 'contract-1', contract_line_id: 'line-1', display_order: 1,
+      created_at: new Date(), contract_line_name: 'Seats', billing_frequency: 'monthly', billing_timing: 'advance',
+      cadence_owner: 'client', contract_line_type: 'Fixed', default_rate: null, location_id: null,
+    }]);
+    actionMocks.getContractLineServicesWithConfigurations.mockResolvedValue([unitService(100)]);
+  });
+
+  it('keeps the typed text for whole and decimal rates and formats on blur', async () => {
+    const input = await openEdit();
+    expect(input.value).toBe('1.00');
+
+    fireEvent.change(input, { target: { value: '7' } });
+    expect(input.value).toBe('7');
+    fireEvent.change(input, { target: { value: '75' } });
+    expect(input.value).toBe('75');
+    fireEvent.change(input, { target: { value: '75.5' } });
+    expect(input.value).toBe('75.5');
+
+    fireEvent.blur(input);
+    expect(input.value).toBe('75.50');
+  });
+
+  it('can be backspaced to empty, which submits no rate', async () => {
+    const input = await openEdit();
+    for (const value of ['1.0', '1', '']) {
+      fireEvent.change(input, { target: { value } });
+      expect(input.value).toBe(value);
+    }
+    fireEvent.blur(input);
+    expect(input.value).toBe('');
+    expect((await savedMember()).base_rate).toBeUndefined();
+  });
+
+  it('saves the typed rate without a blur first', async () => {
+    const input = await openEdit();
+    fireEvent.change(input, { target: { value: '75' } });
+    expect((await savedMember()).base_rate).toBe(7500);
+  });
+
+  it('does not let cancelled text hide the reloaded value', async () => {
+    const input = await openEdit();
+    fireEvent.change(input, { target: { value: '75' } });
+    fireEvent.click(document.getElementById('cancel-line-line-1')!);
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    expect((await rateInput()).value).toBe('1.00');
+  });
+
+  it('reads view-mode pricing as of the later of today and the contract start', async () => {
+    const today = new Date().toISOString().slice(0, 10);
+    const future = `${new Date().getUTCFullYear() + 2}-01-01`;
+    for (const [startDate, expected] of [[future, future], ['2020-01-01', today]] as const) {
+      actionMocks.getContractLineServicesWithConfigurations.mockClear();
+      const view = render(
+        <ContractLines
+          contract={{ contract_id: 'contract-1', contract_name: 'C', currency_code: 'AUD', is_template: false } as any}
+          startDate={startDate}
+        />
+      );
+      fireEvent.click(await screen.findByLabelText('Expand contract line'));
+      await waitFor(() => expect(actionMocks.getContractLineServicesWithConfigurations)
+        .toHaveBeenCalledWith('line-1', 'live', expected));
+      view.unmount();
+    }
+  });
+
+  it('shows a saved product override from the effective revision, not the stale configuration column', async () => {
+    actionMocks.getContractLineServicesWithConfigurations.mockResolvedValue([
+      productMember('svc-p', 'Laptop', 'config-p', 100, { baseRate: 7500 }),
+    ].map((member) => ({ ...member, typeConfig: { ...member.typeConfig, price_policy: 'override' } })));
+    renderContractLines();
+    fireEvent.click(await screen.findByLabelText('Expand contract line'));
+    expect((await screen.findByTestId('recurring-product-price-config-p')).textContent).toBe('AUD 75.00');
+  });
+});
