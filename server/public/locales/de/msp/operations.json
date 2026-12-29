@@ -6,7 +6,8 @@
     "payments": "Nettozahlungen",
     "queue": "Zu prüfende offene Tickets",
     "boards": "Offene Tickets nach Board",
-    "pipeline": "Offene Verkaufschancen nach Phase"
+    "pipeline": "Offene Verkaufschancen nach Phase",
+    "deals": "Erwartete Abschlussdaten"
   },
   "stage": {
     "identified": "Identifiziert",

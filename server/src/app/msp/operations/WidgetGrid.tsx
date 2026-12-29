@@ -1,12 +1,12 @@
 import type { CSSProperties, ReactNode } from 'react';
-import { ChartNoAxesColumn, CircleCheck, Clock, Columns3, ListTodo, Receipt, Ticket } from 'lucide-react';
+import { CalendarDays, ChartNoAxesColumn, CircleCheck, Clock, Columns3, ListTodo, Receipt, Ticket } from 'lucide-react';
 import { Card } from '@alga-psa/ui/components/Card';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { DashboardData, Layout, Widget } from '@/lib/operationsDashboard/model';
 import { WidgetContent } from './WidgetContent';
 import styles from './dashboard.module.css';
 
-const icons = { open: Ticket, closed: CircleCheck, hours: Clock, payments: Receipt, queue: ListTodo, boards: Columns3, pipeline: ChartNoAxesColumn };
+const icons = { open: Ticket, closed: CircleCheck, hours: Clock, payments: Receipt, queue: ListTodo, boards: Columns3, pipeline: ChartNoAxesColumn, deals: CalendarDays };
 
 export function widgetSize(widget: Widget) {
   return { '--width': widget.width, '--height': widget.height } as CSSProperties;

@@ -6,7 +6,8 @@
     "payments": "Net payments",
     "queue": "Open tickets to review",
     "boards": "Open tickets by board",
-    "pipeline": "Open opportunities by stage"
+    "pipeline": "Open opportunities by stage",
+    "deals": "Expected closing dates"
   },
   "stage": {
     "identified": "Identified",

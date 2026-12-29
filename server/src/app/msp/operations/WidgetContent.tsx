@@ -68,6 +68,22 @@ export function WidgetContent({ kind, data, days }: { kind: WidgetKind; data: Da
       return data.boards?.length
         ? <Breakdown rows={data.boards.map(row => ({ label: row.name ?? t('noBoard'), count: row.count }))} />
         : empty;
+    case 'deals':
+      return data.deals?.length ? (
+        <ul className="divide-y divide-border">
+          {data.deals.map(deal => (
+            <li key={deal.id} className="flex flex-wrap items-center gap-2 py-2 text-sm">
+              <Link prefetch={false} href={`/msp/opportunities/${deal.id}`} className="min-w-24 flex-1 truncate hover:underline" title={deal.title}>
+                {deal.title}
+              </Link>
+              <span className={caption}>{t(`stage.${deal.stage}`)}</span>
+              <time dateTime={deal.close} className="text-xs tabular-nums">
+                {new Date(deal.close).toLocaleDateString(locale, { timeZone: 'UTC' })}
+              </time>
+            </li>
+          ))}
+        </ul>
+      ) : empty;
     case 'pipeline':
       return data.pipeline?.length
         ? <Breakdown rows={stages.map(stage => ({

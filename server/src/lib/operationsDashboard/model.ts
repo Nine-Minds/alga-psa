@@ -1,4 +1,4 @@
-export const widgetKinds = ['open', 'closed', 'hours', 'payments', 'queue', 'boards', 'pipeline'] as const;
+export const widgetKinds = ['open', 'closed', 'hours', 'payments', 'queue', 'boards', 'pipeline', 'deals'] as const;
 export type WidgetKind = typeof widgetKinds[number];
 export const periods = [1, 7, 30, 90] as const;
 export type Period = typeof periods[number];
@@ -29,11 +29,12 @@ export interface DashboardView extends ViewInput {
 }
 
 export function makeWidget(kind: WidgetKind): Widget {
-  const large = kind === 'queue' || kind === 'boards' || kind === 'pipeline';
-  return { kind, width: kind === 'queue' ? 2 : 1, height: large ? 2 : 1 };
+  const wide = kind === 'queue' || kind === 'deals';
+  const large = wide || kind === 'boards' || kind === 'pipeline';
+  return { kind, width: wide ? 2 : 1, height: large ? 2 : 1 };
 }
 
-export const overview: Layout = { widgets: widgetKinds.map(makeWidget), days: 7, myTickets: false };
+export const overview: Layout = { widgets: widgetKinds.filter(kind => kind !== 'deals').map(makeWidget), days: 7, myTickets: false };
 
 export interface DashboardData {
   open?: { count: number; overdue: number; unassigned: number };
@@ -42,6 +43,7 @@ export interface DashboardData {
   boards?: Array<{ name: string | null; count: number }>;
   hours?: number;
   payments?: Array<{ currency: string; cents: number }>;
+  deals?: Array<{ id: string; title: string; stage: string; close: string }>;
   pipeline?: Array<{ stage: string; count: number }>;
 }
 

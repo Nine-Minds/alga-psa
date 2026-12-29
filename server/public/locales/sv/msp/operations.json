@@ -6,7 +6,8 @@
     "payments": "Nettobetalningar",
     "queue": "Öppna ärenden att granska",
     "boards": "Öppna ärenden per tavla",
-    "pipeline": "Öppna affärsmöjligheter per fas"
+    "pipeline": "Öppna affärsmöjligheter per fas",
+    "deals": "Förväntade avslutsdatum"
   },
   "stage": {
     "identified": "Identifierad",

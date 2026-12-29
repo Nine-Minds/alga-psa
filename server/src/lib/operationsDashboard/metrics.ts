@@ -11,7 +11,7 @@ import { widgetKinds, type DashboardData, type Layout, type WidgetKind } from '.
 
 const resources = {
   open: 'ticket', closed: 'ticket', boards: 'ticket', queue: 'ticket',
-  hours: 'time_entry', payments: 'billing', pipeline: 'opportunities',
+  hours: 'time_entry', payments: 'billing', pipeline: 'opportunities', deals: 'opportunities',
 } as const;
 
 const ticketFields = {
@@ -131,6 +131,12 @@ export async function readMetrics(
     const rows = await db.table('opportunities').where('status', 'open')
       .select('stage').count('* as total').groupBy('stage');
     data.pipeline = rows.map(row => ({ stage: row.stage, count: Number(row.total) }));
+  }
+  if (wanted('deals')) {
+    const rows = await db.table('opportunities').where('status', 'open').whereNotNull('expected_close_date')
+      .select('opportunity_id', 'title', 'stage', knex.raw("to_char(expected_close_date, 'YYYY-MM-DD') as close"))
+      .orderBy('expected_close_date').orderBy('opportunity_id').limit(10);
+    data.deals = rows.map(row => ({ id: row.opportunity_id, title: row.title, stage: row.stage, close: row.close }));
   }
   return { data, available: [...available] };
 }

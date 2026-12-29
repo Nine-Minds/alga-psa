@@ -74,7 +74,7 @@ describe('operations dashboard', () => {
       await trx('invoices').insert([{ tenant, invoice_id: usd, currency_code: 'USD' }, { tenant, invoice_id: eur, currency_code: 'EUR' }]);
       const payment = { tenant, invoice_id: usd, payment_date: yesterday, amount: 5000 };
       await trx('invoice_payments').insert([payment, { ...payment, amount: -1500 }, { ...payment, invoice_id: eur }, { ...payment, payment_date: old }]);
-      const deal = { tenant, stage: 'qualified', status: 'open' };
+      const deal = { tenant, opportunity_id: randomUUID(), title: 'New office', stage: 'qualified', status: 'open', expected_close_date: '2026-12-02' };
       await trx('opportunities').insert([deal, { ...deal, tenant: other }, { ...deal, status: 'won' }]);
 
       const queries: string[] = [];
@@ -94,6 +94,8 @@ describe('operations dashboard', () => {
       const mine = await readMetrics(trx, tenant, viewer, { ...overview, myTickets: true, widgets: [makeWidget('open')] }, now);
       expect(mine.data).toEqual({ open: { count: 1, overdue: 1, unassigned: 0 } });
       expect(queries.join(' ')).not.toMatch(/invoice_payments|opportunities|time_entries|join "boards"/);
+      const deals = await readMetrics(trx, tenant, viewer, { ...overview, widgets: [makeWidget('deals')] }, now);
+      expect(deals.data).toEqual({ deals: [{ id: deal.opportunity_id, title: deal.title, stage: deal.stage, close: '2026-12-02' }] });
       permissions.clear();
       queries.length = 0;
       expect(await readMetrics(trx, tenant, viewer, overview, now)).toEqual({ available: [], data: {} });

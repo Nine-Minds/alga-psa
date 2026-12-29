@@ -6,7 +6,8 @@
     "payments": "Netto betalings",
     "queue": "Oop ondersteuningskaartjies om na te gaan",
     "boards": "Oop ondersteuningskaartjies per bord",
-    "pipeline": "Oop geleenthede per fase"
+    "pipeline": "Oop geleenthede per fase",
+    "deals": "Verwagte sluitingsdatums"
   },
   "stage": {
     "identified": "Geïdentifiseer",

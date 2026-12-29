@@ -6,7 +6,8 @@
     "payments": "Pagos netos",
     "queue": "Tickets abiertos para revisar",
     "boards": "Tickets abiertos por tablero",
-    "pipeline": "Oportunidades abiertas por etapa"
+    "pipeline": "Oportunidades abiertas por etapa",
+    "deals": "Fechas de cierre previstas"
   },
   "stage": {
     "identified": "Identificado",

@@ -6,7 +6,8 @@
     "payments": "Nettobetalingen",
     "queue": "Te beoordelen open tickets",
     "boards": "Open tickets per bord",
-    "pipeline": "Open verkoopkansen per fase"
+    "pipeline": "Open verkoopkansen per fase",
+    "deals": "Verwachte sluitingsdatums"
   },
   "stage": {
     "identified": "Geïdentificeerd",

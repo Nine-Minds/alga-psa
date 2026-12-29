@@ -6,7 +6,8 @@
     "payments": "Płatności netto",
     "queue": "Otwarte zgłoszenia do przeglądu",
     "boards": "Otwarte zgłoszenia według tablicy",
-    "pipeline": "Otwarte szanse sprzedaży według etapu"
+    "pipeline": "Otwarte szanse sprzedaży według etapu",
+    "deals": "Przewidywane daty zamknięcia"
   },
   "stage": {
     "identified": "Zidentyfikowana",
