@@ -30,7 +30,7 @@
     "ui-raw-button": 5
   },
   "ee/packages/workflows/src/components/automation-hub/WorkflowScheduleDialog.tsx": {
-    "ui-raw-button": 3
+    "ui-raw-button": 1
   },
   "ee/packages/workflows/src/components/workflow/ConditionalFormExample.tsx": {
     "ui-page-heading": 1
@@ -211,9 +211,6 @@
   },
   "ee/server/src/components/workflow-designer/WorkflowComposeTextSection.tsx": {
     "ui-raw-button": 4
-  },
-  "ee/server/src/components/workflow-designer/WorkflowConditionBuilder.tsx": {
-    "ui-raw-button": 1
   },
   "ee/server/src/components/workflow-designer/WorkflowDesigner.tsx": {
     "ui-raw-button": 10
@@ -1302,7 +1299,7 @@
   },
   "server/src/components/forms/builder/FormBuilder.tsx": {
     "ui-back-nav": 1,
-    "ui-raw-button": 3
+    "ui-raw-button": 1
   },
   "server/src/components/forms/builder/FormBuilderCanvas.tsx": {
     "ui-raw-button": 1
@@ -1357,7 +1354,7 @@
     "ui-raw-button": 4
   },
   "server/src/components/settings/general/CustomThemeEditor.tsx": {
-    "ui-raw-button": 2
+    "ui-raw-button": 1
   },
   "server/src/components/settings/general/SignInPagePreview.tsx": {
     "ui-settings-group": 1

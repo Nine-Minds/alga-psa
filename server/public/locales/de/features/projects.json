@@ -2333,6 +2333,7 @@
   "allOpenProjects": "Alle offenen Projekte",
   "allClosedProjects": "Alle abgeschlossenen Projekte",
   "taskList": {
+    "hiddenName": "Aufgabenname ausgeblendet",
     "clickToEdit": "Klicken Sie zum Bearbeiten"
   },
   "taskCompletionHelp": "Zeigt den Prozentsatz der abgeschlossenen Aufgaben im gesamten Projekt"

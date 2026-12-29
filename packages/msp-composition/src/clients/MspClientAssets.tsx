@@ -14,6 +14,7 @@ import { AlertTriangle } from 'lucide-react';
 import CustomSelect, { SelectOption } from '@alga-psa/ui/components/CustomSelect';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import { Button } from '@alga-psa/ui/components/Button';
+import ViewSwitcher from '@alga-psa/ui/components/ViewSwitcher';
 import { QuickAddAsset } from '@alga-psa/assets/components/QuickAddAsset';
 import { StartAuditDialog } from '@alga-psa/assets/components/audits/StartAuditDialog';
 import { useAssetAuditCapability } from '@alga-psa/assets/components/audits/auditClient';
@@ -479,23 +480,23 @@ const ClientAssets: React.FC<ClientAssetsProps> = ({ clientId }) => {
           <h2 className="text-lg font-semibold text-gray-900 dark:text-[rgb(var(--color-text-900))]">{t('clientTabs.assets.inventory.title', { defaultValue: 'Assets' })}</h2>
           {/* F074: Assets | Groups. Groups are a different unit of the same
               inventory, not a filter over it, so they get their own view. */}
-          <div id="client-assets-view-toggle" className="flex items-center gap-1">
-            <Button
-              id="client-assets-view-assets"
-              variant={view === 'assets' ? 'default' : 'ghost'}
-              size="sm"
-              onClick={() => setView('assets')}
-            >
-              {t('clientTabs.assets.views.assets', { defaultValue: 'Assets' })}
-            </Button>
-            <Button
-              id="client-assets-view-groups"
-              variant={view === 'groups' ? 'default' : 'ghost'}
-              size="sm"
-              onClick={() => setView('groups')}
-            >
-              {t('clientTabs.assets.views.groups', { defaultValue: 'Groups' })}
-            </Button>
+          <div id="client-assets-view-toggle" className="flex items-center gap-2">
+            <ViewSwitcher
+              currentView={view}
+              onChange={setView}
+              options={[
+                {
+                  value: 'assets',
+                  label: t('clientTabs.assets.views.assets', { defaultValue: 'Assets' }),
+                  id: 'client-assets-view-assets',
+                },
+                {
+                  value: 'groups',
+                  label: t('clientTabs.assets.views.groups', { defaultValue: 'Groups' }),
+                  id: 'client-assets-view-groups',
+                },
+              ]}
+            />
             {view === 'groups' ? (
               <Button id="client-assets-new-group" size="sm" onClick={() => setIsNewGroupOpen(true)}>
                 {t('clientTabs.assets.groups.newGroup', { defaultValue: 'New group' })}
