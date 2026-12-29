@@ -1552,7 +1552,8 @@
         "issueRoot": "(nyttolast)",
         "openEvent": "Öppna händelse",
         "loadError": "Det gick inte att läsa in överhoppade händelser.",
-        "empty": "Inga överhoppade händelser under denna period."
+        "empty": "Inga överhoppade händelser under denna period.",
+        "groupLabel": "Typ"
       }
     },
     "waitFilterOperators": {
@@ -3662,7 +3663,8 @@
         "apply": "Tillämpa",
         "clear": "Rensa",
         "viewGrid": "Rutnätsvy",
-        "viewList": "Listvy"
+        "viewList": "Listvy",
+        "category": "Kategori"
       },
       "card": {
         "workflowsCount": "Arbetsflöden: {{count}}",

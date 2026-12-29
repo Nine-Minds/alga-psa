@@ -1674,7 +1674,8 @@
         "issueRoot": "(ładunek)",
         "openEvent": "Otwórz zdarzenie",
         "loadError": "Nie udało się wczytać pominiętych zdarzeń.",
-        "empty": "Brak pominiętych zdarzeń w tym przedziale czasu."
+        "empty": "Brak pominiętych zdarzeń w tym przedziale czasu.",
+        "groupLabel": "Typ"
       }
     },
     "waitFilterOperators": {
@@ -3794,7 +3795,8 @@
         "apply": "Zastosuj",
         "clear": "Wyczyść",
         "viewGrid": "Widok siatki",
-        "viewList": "Widok listy"
+        "viewList": "Widok listy",
+        "category": "Kategoria"
       },
       "card": {
         "workflowsCount": "{{count}} workflow",

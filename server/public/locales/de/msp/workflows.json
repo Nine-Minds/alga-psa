@@ -1674,7 +1674,8 @@
         "issueRoot": "(Payload)",
         "openEvent": "Ereignis öffnen",
         "loadError": "Übersprungene Ereignisse konnten nicht geladen werden.",
-        "empty": "Keine übersprungenen Ereignisse in diesem Zeitraum."
+        "empty": "Keine übersprungenen Ereignisse in diesem Zeitraum.",
+        "groupLabel": "Typ"
       }
     },
     "waitFilterOperators": {
@@ -3784,7 +3785,8 @@
         "apply": "Anwenden",
         "clear": "Löschen",
         "viewGrid": "Rasteransicht",
-        "viewList": "Listenansicht"
+        "viewList": "Listenansicht",
+        "category": "Kategorie"
       },
       "card": {
         "workflowsCount": "{{count}} Workflows",

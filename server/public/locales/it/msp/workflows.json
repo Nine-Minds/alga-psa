@@ -1674,7 +1674,8 @@
         "issueRoot": "(contenuto)",
         "openEvent": "Apri evento",
         "loadError": "Impossibile caricare gli eventi saltati.",
-        "empty": "Nessun evento saltato in questo periodo."
+        "empty": "Nessun evento saltato in questo periodo.",
+        "groupLabel": "Tipo"
       }
     },
     "waitFilterOperators": {
@@ -3784,7 +3785,8 @@
         "apply": "Applica",
         "clear": "Cancella",
         "viewGrid": "Vista a griglia",
-        "viewList": "Vista a elenco"
+        "viewList": "Vista a elenco",
+        "category": "Categoria"
       },
       "card": {
         "workflowsCount": "{{count}} workflow",

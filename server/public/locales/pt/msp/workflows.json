@@ -1552,7 +1552,8 @@
         "issueRoot": "(conteúdo)",
         "openEvent": "Abrir evento",
         "loadError": "Falha ao carregar os eventos ignorados.",
-        "empty": "Nenhum evento ignorado neste período."
+        "empty": "Nenhum evento ignorado neste período.",
+        "groupLabel": "Tipo"
       }
     },
     "waitFilterOperators": {
@@ -3662,7 +3663,8 @@
         "apply": "Aplicar",
         "clear": "Limpar",
         "viewGrid": "Visualização em grade",
-        "viewList": "Visualização de lista"
+        "viewList": "Visualização de lista",
+        "category": "Categoria"
       },
       "card": {
         "workflowsCount": "Fluxos de trabalho {{count}}",

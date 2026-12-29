@@ -1552,7 +1552,8 @@
         "issueRoot": "(payload)",
         "openEvent": "Open event",
         "loadError": "Failed to load skipped events.",
-        "empty": "No skipped events in this window."
+        "empty": "No skipped events in this window.",
+        "groupLabel": "Type"
       }
     },
     "waitFilterOperators": {
@@ -3662,7 +3663,8 @@
         "apply": "Apply",
         "clear": "Clear",
         "viewGrid": "Grid view",
-        "viewList": "List view"
+        "viewList": "List view",
+        "category": "Category"
       },
       "card": {
         "workflowsCount": "{{count}} workflows",

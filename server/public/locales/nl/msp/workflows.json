@@ -1674,7 +1674,8 @@
         "issueRoot": "(inhoud)",
         "openEvent": "Gebeurtenis openen",
         "loadError": "Overgeslagen gebeurtenissen laden mislukt.",
-        "empty": "Geen overgeslagen gebeurtenissen in deze periode."
+        "empty": "Geen overgeslagen gebeurtenissen in deze periode.",
+        "groupLabel": "Type"
       }
     },
     "waitFilterOperators": {
@@ -3784,7 +3785,8 @@
         "apply": "Toepassen",
         "clear": "Wissen",
         "viewGrid": "Rasterweergave",
-        "viewList": "Lijstweergave"
+        "viewList": "Lijstweergave",
+        "category": "Categorie"
       },
       "card": {
         "workflowsCount": "{{count}} workflows",

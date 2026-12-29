@@ -1552,7 +1552,8 @@
         "issueRoot": "(datalading)",
         "openEvent": "Maak gebeurtenis oop",
         "loadError": "Kon nie oorgeslane gebeurtenisse laai nie.",
-        "empty": "Geen gebeurtenisse in hierdie tydvenster oorgeslaan nie."
+        "empty": "Geen gebeurtenisse in hierdie tydvenster oorgeslaan nie.",
+        "groupLabel": "Tipe"
       }
     },
     "waitFilterOperators": {
@@ -3662,7 +3663,8 @@
         "apply": "Pas toe",
         "clear": "Vee filters uit",
         "viewGrid": "Roosteraansig",
-        "viewList": "Lysaansig"
+        "viewList": "Lysaansig",
+        "category": "Kategorie"
       },
       "card": {
         "workflowsCount": "Werkvloeie: {{count}}",

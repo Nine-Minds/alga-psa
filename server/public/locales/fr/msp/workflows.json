@@ -1674,7 +1674,8 @@
         "issueRoot": "(charge utile)",
         "openEvent": "Ouvrir l'événement",
         "loadError": "Impossible de charger les événements ignorés.",
-        "empty": "Aucun événement ignoré sur cette période."
+        "empty": "Aucun événement ignoré sur cette période.",
+        "groupLabel": "Type"
       }
     },
     "waitFilterOperators": {
@@ -3784,7 +3785,8 @@
         "apply": "Appliquer",
         "clear": "Effacer",
         "viewGrid": "Vue grille",
-        "viewList": "Vue liste"
+        "viewList": "Vue liste",
+        "category": "Catégorie"
       },
       "card": {
         "workflowsCount": "{{count}} workflows",

@@ -1674,7 +1674,8 @@
         "issueRoot": "(carga útil)",
         "openEvent": "Abrir evento",
         "loadError": "No se pudieron cargar los eventos omitidos.",
-        "empty": "No hay eventos omitidos en este período."
+        "empty": "No hay eventos omitidos en este período.",
+        "groupLabel": "Tipo"
       }
     },
     "waitFilterOperators": {
@@ -3784,7 +3785,8 @@
         "apply": "Aplicar",
         "clear": "Borrar",
         "viewGrid": "Vista de cuadrícula",
-        "viewList": "Vista de lista"
+        "viewList": "Vista de lista",
+        "category": "Categoría"
       },
       "card": {
         "workflowsCount": "{{count}} flujos de trabajo",
