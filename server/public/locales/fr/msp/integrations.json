@@ -5123,7 +5123,53 @@
           "title": "Le package d'application Teams est obsolète",
           "warning": "Votre package d'application Teams est obsolète — régénérez-le et téléversez-le à nouveau.",
           "regenerate": "Régénérer le package",
-          "regenerating": "Régénération..."
+          "regenerating": "Régénération...",
+          "brandingWarning": "L'image de marque de l'application a changé après la génération du dernier package. Régénérez le package et téléversez-le à nouveau dans Teams, sinon Teams continue d'afficher l'ancien nom, l'ancienne icône et l'ancienne couleur."
+        },
+        "branding": {
+          "title": "Image de marque de l'application",
+          "description": "Affichez l'application Teams sous votre propre nom, avec votre icône et votre couleur. L'éditeur et les liens vers la confidentialité et les conditions restent ceux d'AlgaPSA.",
+          "enabled": {
+            "label": "Utiliser mon image de marque",
+            "help": "Si cette option est désactivée, Teams affiche AlgaPSA. Vos valeurs sont conservées.",
+            "notConfigured": "Enregistrez d'abord la configuration Teams ci-dessus."
+          },
+          "name": {
+            "label": "Nom de l'application",
+            "help": "{{used}} caractères sur {{max}}. Utilisé pour l'application, son onglet et les textes du bot."
+          },
+          "color": {
+            "label": "Couleur d'accentuation",
+            "help": "Teams peut l'afficher derrière l'icône."
+          },
+          "icon": {
+            "label": "Icône",
+            "help": "Une image carrée d'au moins 192 x 192 pixels convient le mieux. PNG, JPEG, GIF, WebP ou SVG, 5 Mo maximum.",
+            "tenantLogo": "Logo du tenant",
+            "upload": "Image téléversée",
+            "default": "Icône AlgaPSA",
+            "choose": "Choisir une image",
+            "unavailable": "L'icône enregistrée est illisible, le package utilise donc l'icône AlgaPSA. Choisissez à nouveau l'icône.",
+            "outlineFallback": "Teams a aussi besoin d'une petite icône blanche sur fond transparent. Elle ne peut pas être créée à partir de cette image, une simple bulle est donc utilisée à cet endroit. Un logo à fond transparent évite ce problème."
+          },
+          "preview": {
+            "label": "Aperçu",
+            "icon": "Icône de l'application"
+          },
+          "reset": "Rétablir l'image de marque du tenant",
+          "save": "Enregistrer l'image de marque",
+          "saved": "Image de marque Teams enregistrée.",
+          "errors": {
+            "load": "Échec du chargement de l'image de marque Teams",
+            "save": "Échec de l'enregistrement de l'image de marque Teams",
+            "icon": "Échec de la lecture de l'image",
+            "nameRequired": "Saisissez un nom.",
+            "nameTooLong": "Teams accepte {{max}} caractères au maximum. Raccourcissez le nom.",
+            "color": "Saisissez une couleur au format #RRGGBB.",
+            "iconTooLarge": "L'image est trop volumineuse. Utilisez une image de 5 Mo maximum.",
+            "iconUnsupported": "Ce fichier ne peut pas être utilisé. Choisissez une image PNG, JPEG, GIF, WebP ou SVG.",
+            "iconMissing": "L'image de marque de votre tenant ne contient plus de logo. Choisissez une autre icône."
+          }
         }
       },
       "unavailable": {

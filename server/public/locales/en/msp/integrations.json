@@ -5146,7 +5146,53 @@
           "title": "Teams app package is out of date",
           "warning": "Your Teams app package is out of date — regenerate and re-upload.",
           "regenerate": "Regenerate package",
-          "regenerating": "Regenerating..."
+          "regenerating": "Regenerating...",
+          "brandingWarning": "The app branding changed after the last package was generated. Regenerate the package and upload it to Teams again, otherwise Teams keeps showing the old name, icon and color."
+        },
+        "branding": {
+          "title": "App branding",
+          "description": "Show the Teams app under your own name, icon and color. The publisher and the privacy and terms links stay AlgaPSA.",
+          "enabled": {
+            "label": "Use my branding",
+            "help": "When this is off, Teams shows AlgaPSA. Your values are kept.",
+            "notConfigured": "Save the Teams setup above first."
+          },
+          "name": {
+            "label": "App name",
+            "help": "{{used}} of {{max}} characters. Used for the app, its tab and the texts of the bot."
+          },
+          "color": {
+            "label": "Accent color",
+            "help": "Teams can show it behind the icon."
+          },
+          "icon": {
+            "label": "Icon",
+            "help": "A square image of at least 192 x 192 pixels looks best. PNG, JPEG, GIF, WebP or SVG, up to 5 MB.",
+            "tenantLogo": "Tenant logo",
+            "upload": "Uploaded image",
+            "default": "AlgaPSA icon",
+            "choose": "Choose image",
+            "unavailable": "The saved icon cannot be read, so the package uses the AlgaPSA icon. Choose the icon again.",
+            "outlineFallback": "Teams also needs a small white icon on a transparent background. It cannot be made from this image, so a plain speech bubble is used there. A logo with a transparent background avoids this."
+          },
+          "preview": {
+            "label": "Preview",
+            "icon": "App icon"
+          },
+          "reset": "Reset to tenant branding",
+          "save": "Save branding",
+          "saved": "Teams branding saved.",
+          "errors": {
+            "load": "Failed to load Teams branding",
+            "save": "Failed to save Teams branding",
+            "icon": "Failed to read the image",
+            "nameRequired": "Enter a name.",
+            "nameTooLong": "Teams allows up to {{max}} characters. Shorten the name.",
+            "color": "Enter a color as #RRGGBB.",
+            "iconTooLarge": "The image is too large. Use one of up to 5 MB.",
+            "iconUnsupported": "This file cannot be used. Choose a PNG, JPEG, GIF, WebP or SVG image.",
+            "iconMissing": "Your tenant branding has no logo any more. Choose another icon."
+          }
         }
       },
       "unavailable": {

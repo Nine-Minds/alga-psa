@@ -5146,7 +5146,53 @@
           "title": "Teams-toepassingspakket is verouderd",
           "warning": "U Teams-toepassingspakket is verouderd. Genereer dit opnuut en laai dit weer op.",
           "regenerate": "Genereer pakket opnuut",
-          "regenerating": "Genereer opnuut..."
+          "regenerating": "Genereer opnuut...",
+          "brandingWarning": "Die toepassing se handelsmerk het verander nadat die laaste pakket gegenereer is. Genereer die pakket opnuut en laai dit weer na Teams op, anders wys Teams steeds die ou naam, ikoon en kleur."
+        },
+        "branding": {
+          "title": "Toepassinghandelsmerk",
+          "description": "Wys die Teams-toepassing onder u eie naam, ikoon en kleur. Die uitgewer en die skakels na privaatheid en bepalings bly AlgaPSA.",
+          "enabled": {
+            "label": "Gebruik my handelsmerk",
+            "help": "Wanneer dit af is, wys Teams AlgaPSA. U waardes word behou.",
+            "notConfigured": "Stoor eers die Teams-opstelling hierbo."
+          },
+          "name": {
+            "label": "Toepassingsnaam",
+            "help": "{{used}} van {{max}} karakters. Word gebruik vir die toepassing, sy oortjie en die bot se tekste."
+          },
+          "color": {
+            "label": "Aksentkleur",
+            "help": "Teams kan dit agter die ikoon wys."
+          },
+          "icon": {
+            "label": "Ikoon",
+            "help": "’n Vierkantige prent van minstens 192 x 192 pixels lyk die beste. PNG, JPEG, GIF, WebP of SVG, tot 5 MB.",
+            "tenantLogo": "Huurderlogo",
+            "upload": "Opgelaaide prent",
+            "default": "AlgaPSA-ikoon",
+            "choose": "Kies prent",
+            "unavailable": "Die gestoorde ikoon kan nie gelees word nie, dus gebruik die pakket die AlgaPSA-ikoon. Kies die ikoon weer.",
+            "outlineFallback": "Teams benodig ook ’n klein wit ikoon op ’n deursigtige agtergrond. Dit kan nie van hierdie prent gemaak word nie, dus word ’n eenvoudige spraakborrel daar gebruik. ’n Logo met ’n deursigtige agtergrond vermy dit."
+          },
+          "preview": {
+            "label": "Voorskou",
+            "icon": "Toepassingsikoon"
+          },
+          "reset": "Stel terug na huurderhandelsmerk",
+          "save": "Stoor handelsmerk",
+          "saved": "Teams-handelsmerk gestoor.",
+          "errors": {
+            "load": "Kon nie die Teams-handelsmerk laai nie.",
+            "save": "Kon nie die Teams-handelsmerk stoor nie.",
+            "icon": "Kon nie die prent lees nie.",
+            "nameRequired": "Voer ’n naam in.",
+            "nameTooLong": "Teams laat hoogstens {{max}} karakters toe. Verkort die naam.",
+            "color": "Voer ’n kleur in as #RRGGBB.",
+            "iconTooLarge": "Die prent is te groot. Gebruik een van hoogstens 5 MB.",
+            "iconUnsupported": "Hierdie lêer kan nie gebruik word nie. Kies ’n PNG-, JPEG-, GIF-, WebP- of SVG-prent.",
+            "iconMissing": "U huurderhandelsmerk het nie meer ’n logo nie. Kies ’n ander ikoon."
+          }
         }
       },
       "unavailable": {

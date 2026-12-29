@@ -5123,7 +5123,53 @@
           "title": "Teams-app-pakket is verouderd",
           "warning": "Uw Teams-app-pakket is verouderd — genereer het opnieuw en upload het opnieuw.",
           "regenerate": "Pakket opnieuw genereren",
-          "regenerating": "Opnieuw genereren..."
+          "regenerating": "Opnieuw genereren...",
+          "brandingWarning": "De huisstijl van de app is gewijzigd nadat het laatste pakket is gegenereerd. Genereer het pakket opnieuw en upload het opnieuw naar Teams, anders blijft Teams de oude naam, het oude pictogram en de oude kleur tonen."
+        },
+        "branding": {
+          "title": "Huisstijl van de app",
+          "description": "Toon de Teams-app onder uw eigen naam, pictogram en kleur. De uitgever en de links naar privacy en voorwaarden blijven AlgaPSA.",
+          "enabled": {
+            "label": "Mijn huisstijl gebruiken",
+            "help": "Als dit uit staat, toont Teams AlgaPSA. Uw waarden blijven bewaard.",
+            "notConfigured": "Sla eerst hierboven de Teams-installatie op."
+          },
+          "name": {
+            "label": "Naam van de app",
+            "help": "{{used}} van {{max}} tekens. Wordt gebruikt voor de app, het tabblad en de teksten van de bot."
+          },
+          "color": {
+            "label": "Accentkleur",
+            "help": "Teams kan deze achter het pictogram tonen."
+          },
+          "icon": {
+            "label": "Pictogram",
+            "help": "Een vierkante afbeelding van minstens 192 x 192 pixels werkt het best. PNG, JPEG, GIF, WebP of SVG, tot 5 MB.",
+            "tenantLogo": "Tenantlogo",
+            "upload": "Geüploade afbeelding",
+            "default": "AlgaPSA-pictogram",
+            "choose": "Afbeelding kiezen",
+            "unavailable": "Het opgeslagen pictogram kan niet worden gelezen, dus het pakket gebruikt het AlgaPSA-pictogram. Kies het pictogram opnieuw.",
+            "outlineFallback": "Teams heeft ook een klein wit pictogram op een transparante achtergrond nodig. Dat kan niet van deze afbeelding worden gemaakt, dus wordt daar een eenvoudig tekstballonnetje gebruikt. Met een logo met een transparante achtergrond voorkomt u dit."
+          },
+          "preview": {
+            "label": "Voorbeeld",
+            "icon": "App-pictogram"
+          },
+          "reset": "Terugzetten naar tenanthuisstijl",
+          "save": "Huisstijl opslaan",
+          "saved": "Teams-huisstijl opgeslagen.",
+          "errors": {
+            "load": "Teams-huisstijl laden mislukt",
+            "save": "Teams-huisstijl opslaan mislukt",
+            "icon": "De afbeelding kan niet worden gelezen",
+            "nameRequired": "Voer een naam in.",
+            "nameTooLong": "Teams staat maximaal {{max}} tekens toe. Kort de naam in.",
+            "color": "Voer een kleur in als #RRGGBB.",
+            "iconTooLarge": "De afbeelding is te groot. Gebruik er een van maximaal 5 MB.",
+            "iconUnsupported": "Dit bestand kan niet worden gebruikt. Kies een PNG-, JPEG-, GIF-, WebP- of SVG-afbeelding.",
+            "iconMissing": "De huisstijl van uw tenant heeft geen logo meer. Kies een ander pictogram."
+          }
         }
       },
       "unavailable": {

@@ -5146,7 +5146,53 @@
           "title": "Teams-appens paket är inaktuellt",
           "warning": "Teams-appens paket är inaktuellt – generera det igen och ladda upp det på nytt.",
           "regenerate": "Generera paketet igen",
-          "regenerating": "Genererar igen…"
+          "regenerating": "Genererar igen…",
+          "brandingWarning": "Appens varumärkesprofil har ändrats sedan det senaste paketet genererades. Generera paketet igen och ladda upp det på nytt till Teams, annars fortsätter Teams att visa det gamla namnet, den gamla ikonen och den gamla färgen."
+        },
+        "branding": {
+          "title": "Appens varumärkesprofil",
+          "description": "Visa Teams-appen med ditt eget namn, din egen ikon och din egen färg. Utgivaren och länkarna till integritet och villkor förblir AlgaPSA.",
+          "enabled": {
+            "label": "Använd min varumärkesprofil",
+            "help": "När detta är avstängt visar Teams AlgaPSA. Dina värden sparas.",
+            "notConfigured": "Spara först Teams-konfigurationen ovan."
+          },
+          "name": {
+            "label": "Appens namn",
+            "help": "{{used}} av {{max}} tecken. Används för appen, dess flik och robotens texter."
+          },
+          "color": {
+            "label": "Accentfärg",
+            "help": "Teams kan visa den bakom ikonen."
+          },
+          "icon": {
+            "label": "Ikon",
+            "help": "En kvadratisk bild på minst 192 x 192 pixlar fungerar bäst. PNG, JPEG, GIF, WebP eller SVG, upp till 5 MB.",
+            "tenantLogo": "Organisationens logotyp",
+            "upload": "Uppladdad bild",
+            "default": "AlgaPSA-ikon",
+            "choose": "Välj bild",
+            "unavailable": "Den sparade ikonen kan inte läsas, så paketet använder AlgaPSA-ikonen. Välj ikonen igen.",
+            "outlineFallback": "Teams behöver också en liten vit ikon på genomskinlig bakgrund. Den kan inte skapas av den här bilden, så en enkel pratbubbla används där. En logotyp med genomskinlig bakgrund löser detta."
+          },
+          "preview": {
+            "label": "Förhandsgranskning",
+            "icon": "Appikon"
+          },
+          "reset": "Återställ till organisationens varumärkesprofil",
+          "save": "Spara varumärkesprofil",
+          "saved": "Varumärkesprofilen för Teams har sparats.",
+          "errors": {
+            "load": "Det gick inte att läsa in varumärkesprofilen för Teams",
+            "save": "Det gick inte att spara varumärkesprofilen för Teams",
+            "icon": "Det gick inte att läsa bilden",
+            "nameRequired": "Ange ett namn.",
+            "nameTooLong": "Teams tillåter högst {{max}} tecken. Korta namnet.",
+            "color": "Ange en färg som #RRGGBB.",
+            "iconTooLarge": "Bilden är för stor. Använd en på högst 5 MB.",
+            "iconUnsupported": "Den här filen kan inte användas. Välj en PNG-, JPEG-, GIF-, WebP- eller SVG-bild.",
+            "iconMissing": "Organisationens varumärkesprofil har inte längre någon logotyp. Välj en annan ikon."
+          }
         }
       },
       "unavailable": {
