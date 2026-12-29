@@ -162,6 +162,35 @@ describe('resolveUpcomingUnitRate', () => {
     expect(await resolve()).toEqual({ rateCents: 0, effectiveDate: '2027-01-01' });
   });
 
+  describe('when the current rate cannot be priced', () => {
+    const seedUnpricedProduct = (revisions: Row[]) => seed({
+      currency: 'AUD',
+      member: { item_kind: 'product', service_base_rate: null },
+      catalogPrices: [price(9000, 'USD')],
+      revisions,
+    });
+
+    it('returns a later override', async () => {
+      seedUnpricedProduct([revision('2027-01-01', 7500)]);
+      expect(await resolve('product')).toEqual({ rateCents: 7500, effectiveDate: '2027-01-01' });
+    });
+
+    it('returns a later override of 0', async () => {
+      seedUnpricedProduct([revision('2027-01-01', 0)]);
+      expect(await resolve('product')).toEqual({ rateCents: 0, effectiveDate: '2027-01-01' });
+    });
+
+    it('looks past a still-unpriced catalog revision to the override after it', async () => {
+      seedUnpricedProduct([revision('2027-01-01', null), revision('2027-02-01', 7500)]);
+      expect(await resolve('product')).toEqual({ rateCents: 7500, effectiveDate: '2027-02-01' });
+    });
+
+    it('returns null when only a catalog revision follows', async () => {
+      seedUnpricedProduct([revision('2027-01-01', null)]);
+      expect(await resolve('product')).toBeNull();
+    });
+  });
+
   it('returns null without revisions', async () => {
     seed({});
     expect(await resolve()).toBeNull();

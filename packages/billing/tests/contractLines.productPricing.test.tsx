@@ -861,6 +861,23 @@ describe('Contract Lines upcoming unit rate', () => {
     expect(note.previousElementSibling!.textContent).toBe('AUD 50.00');
   });
 
+  it('notes the upcoming rate on a product that has no current price', async () => {
+    actionMocks.getContractLineServicesWithConfigurations.mockResolvedValue([
+      { ...productMember('svc-unpriced', 'Unpriced laptop', 'config-unpriced', null), upcoming_unit_rate: upcoming },
+    ]);
+    actionMocks.getServiceCatalogRatesForCurrency.mockResolvedValue({ 'svc-unpriced': null });
+    actionMocks.getServiceCatalogCostInfo.mockResolvedValue({
+      canViewCost: true,
+      items: { 'svc-unpriced': { default_rate: null, cost: null, cost_currency: null } },
+    });
+    await expand();
+
+    expect((await screen.findByTestId('recurring-product-missing-price-config-unpriced')).textContent)
+      .toBe('No AUD price in the catalog. Enter a unit price.');
+    expect(screen.getByTestId('upcoming-unit-rate-config-unpriced').textContent)
+      .toBe('AUD 75.00 starts 2027-01-01');
+  });
+
   it('shows no note when nothing is scheduled', async () => {
     actionMocks.getContractLineServicesWithConfigurations.mockResolvedValue([unitService, product]);
     await expand();

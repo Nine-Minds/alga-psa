@@ -296,8 +296,9 @@ export async function resolveUnitPricingViewDate(params: {
  * the first later line-wide revision whose resolved rate differs from the rate
  * in force at `viewDate`, priced by the invoice engine's member resolver.
  * Catalog price movements under an unchanged catalog policy are not reported.
- * Returns null when there is no such change, or when a rate the comparison
- * needs cannot be resolved. Display only.
+ * A current rate that cannot be priced differs from any known later rate.
+ * Returns null when there is no such change, or when the later rate to be
+ * reported cannot be priced. Display only.
  */
 export async function resolveUpcomingUnitRate(params: {
   trx: Knex.Transaction;
@@ -333,7 +334,9 @@ export async function resolveUpcomingUnitRate(params: {
       tenantDefaultCurrency: bundle.tenantDefaultCurrency,
     };
     const resolved = resolveMemberRate(input, member);
+    // No source at all means no override, so the member follows the catalog.
     const isCatalog = resolved.pricePolicy === 'catalog'
+      || resolved.source === null
       || resolved.source === 'catalog'
       || resolved.source === 'catalog_legacy';
     // The engine bills a catalog-policy product revision from the currency
@@ -345,7 +348,6 @@ export async function resolveUpcomingUnitRate(params: {
   };
 
   const current = rateAt(viewDate);
-  if (current.rateCents === null) return null;
   for (const revision of laterRevisions) {
     const effectiveDate = toBoundaryDay(revision.effective_period_start);
     const later = rateAt(effectiveDate);
