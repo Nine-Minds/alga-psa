@@ -1,4 +1,5 @@
 import { createClient, RedisClientType } from 'redis';
+import { getSecret } from '../../utils/getSecret';
 
 function resolveRedisUrl(): string {
   if (process.env.DEBUG_STREAM_REDIS_URL && process.env.DEBUG_STREAM_REDIS_URL.trim()) {
@@ -12,15 +13,18 @@ function resolveRedisUrl(): string {
   return `redis://${host}:${port}`;
 }
 
-function resolveRedisAuth(): { username?: string; password?: string } {
+async function resolveRedisAuth(): Promise<{ username?: string; password?: string }> {
   const username = process.env.DEBUG_STREAM_REDIS_USERNAME || process.env.REDIS_USERNAME || undefined;
-  const password = process.env.DEBUG_STREAM_REDIS_PASSWORD || process.env.REDIS_PASSWORD || undefined;
+  // Docker Compose mounts the password as the redis_password secret file.
+  const password = process.env.DEBUG_STREAM_REDIS_PASSWORD
+    || await getSecret('redis_password', 'REDIS_PASSWORD')
+    || undefined;
   return { username, password };
 }
 
 export async function createDebugStreamClient(): Promise<RedisClientType> {
   const url = resolveRedisUrl();
-  const { username, password } = resolveRedisAuth();
+  const { username, password } = await resolveRedisAuth();
 
   const client = createClient({ url, username, password }) as RedisClientType;
   client.on('error', (err) => {
