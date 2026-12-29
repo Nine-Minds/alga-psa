@@ -40,7 +40,7 @@ import { projectCommentsForPrincipal, type CommentThreadVisibility } from '../..
 import { ticketActionErrorFrom, type TicketActionError } from '../ticketActionErrors';
 import { assertMentionsReadable, isConversationUuid } from '@alga-psa/conversations/server';
 import { resolveNamedCommentMutationTarget } from '../../lib/conversations/namedCommentMutationTarget';
-import { deleteConversationMessageFileRows, removeDeletedConversationFiles } from '@alga-psa/conversations/files/ownerDeletion';
+import { deleteConversationMessageFileRows, removeDeletedConversationFiles } from '@alga-psa/conversations/files';
 import { scheduleJobAt as scheduleBackgroundJobAt, cancelScheduledJob } from '@alga-psa/core';
 
 const SCHEDULED_COMMENT_JOB = 'publish-scheduled-comment';
