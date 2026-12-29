@@ -553,6 +553,9 @@
         "viewed": "Visualizada",
         "contractDeleted": "Contrato convertido excluído"
       }
+    },
+    "banners": {
+      "convertedTitle": "Cotação convertida"
     }
   },
   "quoteLineItems": {

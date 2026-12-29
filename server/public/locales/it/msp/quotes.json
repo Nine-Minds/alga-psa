@@ -553,6 +553,9 @@
         "viewed": "Visualizzato",
         "contractDeleted": "Contratto convertito eliminato"
       }
+    },
+    "banners": {
+      "convertedTitle": "Preventivo convertito"
     }
   },
   "quoteLineItems": {

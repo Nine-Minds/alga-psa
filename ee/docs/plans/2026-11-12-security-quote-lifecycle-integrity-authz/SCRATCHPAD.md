@@ -367,3 +367,4 @@ Draft line of 10000 minor units. Client A and its site are US-NY (10%), client B
 
 - `quoteLifecycleIntegrityMigration` is skipped unless `QUOTE_MIGRATION_TEST_URL` is set.
 - Salesbuildr integration suites need a merged CE+EE directory in `TEST_MIGRATIONS_DIR`. On this VM they also need `inventory`, `reporting`, `tenancy`, `jobs/handlers` and the emulators resolved from source, through a temporary Vitest config, because the prebuilt `dist` folders do not resolve. `unit/integrations/salesbuildr/actions.test.ts` fails the same way on origin/main with those folders.
+- CI `Validate Translations` on `8a69f9d613` found two earlier branch defects: `quoteDetail.banners.convertedTitle` had no locale entry, and three Afrikaans hidden-price errors used `jou` instead of `u`. Both are fixed; `npm run test:i18n` passes.

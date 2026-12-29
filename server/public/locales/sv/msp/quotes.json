@@ -553,6 +553,9 @@
         "viewed": "Visad",
         "contractDeleted": "Konverterat avtal borttaget"
       }
+    },
+    "banners": {
+      "convertedTitle": "Offert konverterad"
     }
   },
   "quoteLineItems": {

@@ -553,6 +553,9 @@
         "viewed": "Bekeken",
         "contractDeleted": "Geconverteerd contract verwijderd"
       }
+    },
+    "banners": {
+      "convertedTitle": "Offerte geconverteerd"
     }
   },
   "quoteLineItems": {

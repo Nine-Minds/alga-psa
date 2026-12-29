@@ -557,6 +557,9 @@
         "viewed": "Wyświetlono",
         "contractDeleted": "Usunięto przekształconą umowę"
       }
+    },
+    "banners": {
+      "convertedTitle": "Wycena przekonwertowana"
     }
   },
   "quoteLineItems": {

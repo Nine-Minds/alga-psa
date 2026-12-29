@@ -553,6 +553,9 @@
         "viewed": "Viewed",
         "contractDeleted": "Converted contract deleted"
       }
+    },
+    "banners": {
+      "convertedTitle": "Quote converted"
     }
   },
   "quoteLineItems": {

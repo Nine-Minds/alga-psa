@@ -553,6 +553,9 @@
         "viewed": "Consulté",
         "contractDeleted": "Contrat converti supprimé"
       }
+    },
+    "banners": {
+      "convertedTitle": "Devis converti"
     }
   },
   "quoteLineItems": {

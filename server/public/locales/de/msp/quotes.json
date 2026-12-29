@@ -553,6 +553,9 @@
         "viewed": "Angesehen",
         "contractDeleted": "Umgewandelter Vertrag gelöscht"
       }
+    },
+    "banners": {
+      "convertedTitle": "Angebot konvertiert"
     }
   },
   "quoteLineItems": {
