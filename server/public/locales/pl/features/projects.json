@@ -212,9 +212,6 @@
       "increase": "Zwiększ odstępy na liście",
       "reset": "Resetuj odstępy na liście"
     },
-    "taskList": "Lista zadań",
-    "kanbanBoard": "Tablica Kanbana",
-    "kanbanBoardWithPhase": "Tablica Kanban: {{phaseName}}",
     "selectPhaseToViewKanban": "Wybierz lub utwórz fazę, aby wyświetlić tablicę Kanban.",
     "selectPhaseToAddCard": "Przed dodaniem karty wybierz fazę.",
     "selectPhaseToAddTask": "Przed dodaniem zadania wybierz etap.",
@@ -333,7 +330,6 @@
     "taskDuplicateFailed": "Nie udało się zduplikować zadania.",
     "taskDeleteFailed": "Nie udało się usunąć zadania.",
     "taskTypeFallback": "Zadanie",
-    "timeline": "Harmonogram",
     "loadingTimeline": "Ładowanie harmonogramu..."
   },
   "taskForm": {
@@ -2328,6 +2324,7 @@
   "allOpenProjects": "Wszystkie otwarte projekty",
   "allClosedProjects": "Wszystkie zamknięte projekty",
   "taskList": {
+    "hiddenName": "Nazwa zadania jest ukryta",
     "clickToEdit": "Kliknij, aby edytować"
   },
   "taskCompletionHelp": "Pokazuje procent ukończonych zadań w całym projekcie"

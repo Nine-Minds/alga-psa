@@ -337,12 +337,13 @@ export default function TaskListView({
     const regex = new RegExp(pattern, searchCaseSensitive ? '' : 'i');
 
     tasks.forEach(task => {
-      const matchesName = regex.test(task.task_name);
+      const name = task.task_name ?? '';
+      const matchesName = regex.test(name);
       const descText = taskDescriptionTextMap.get(task.task_id) ?? '';
       const matchesDescription = descText ? regex.test(descText) : false;
 
       // Auto-expand title if it matches and is long enough to be truncated
-      if (matchesName && task.task_name.length > 50) {
+      if (matchesName && name.length > 50) {
         newExpandedTitles.add(task.task_id);
       }
 
@@ -1109,7 +1110,7 @@ export default function TaskListView({
       key: 'task',
       label: t('tasks.taskName', 'Name'),
       header: t('tasks.taskName', 'Name'),
-      render: ({ task }) => task.task_name,
+      render: ({ task }) => task.task_name ?? t('taskList.hiddenName', 'Task name hidden'),
     },
     {
       key: 'phase',
@@ -1652,7 +1653,8 @@ export default function TaskListView({
                                           </div>
                                         </td>
                                       );
-                                    case 'name':
+                                    case 'name': {
+                                      const name = task.task_name ?? '';
                                       return (
                                         <td key="name" className={`py-2.5 px-4 align-middle ${tdBorder}`}>
                                           <div className="min-w-0">
@@ -1663,9 +1665,9 @@ export default function TaskListView({
                                                 onClick={() => onTaskClick(task)}
                                                 title={!expandedTitles.has(task.task_id) ? task.task_name : undefined}
                                               >
-                                                {highlightSearchMatch(task.task_name, searchQuery, searchCaseSensitive, searchWholeWord)}
+                                                {name ? highlightSearchMatch(name, searchQuery, searchCaseSensitive, searchWholeWord) : t('taskList.hiddenName', 'Task name hidden')}
                                               </button>
-                                              {task.task_name.length > 50 && (
+                                              {name.length > 50 && (
                                                 <button
                                                   type="button"
                                                   onClick={(e) => {
@@ -1723,6 +1725,7 @@ export default function TaskListView({
                                           </div>
                                         </td>
                                       );
+                                    }
                                     case 'status': {
                                       const status = statusGroup.status;
                                       const statusColor = status.color || '#6B7280';

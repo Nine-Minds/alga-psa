@@ -1573,7 +1573,6 @@
       "textPlaceholder": "Valore",
       "removeValue": "Rimuovi valore",
       "addValue": "Aggiungi valore",
-      "builderUnavailable": "Il builder può mostrare solo condizioni formate da un elenco di controlli sui campi uniti tutti da “e” oppure tutti da “o”.",
       "modes": {
         "builder": "Visuale",
         "expression": "Espressione"

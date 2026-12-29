@@ -18,6 +18,7 @@ import { TextArea } from '@alga-psa/ui/components/TextArea';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import SearchableSelect from '@alga-psa/ui/components/SearchableSelect';
+import ViewSwitcher from '@alga-psa/ui/components/ViewSwitcher';
 import { toast } from 'react-hot-toast';
 import { handleError } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -1277,24 +1278,24 @@ export default function EventsCatalogV2({ pickerActions }: { pickerActions: Work
             <Button id="workflow-event-catalog-clear" variant="ghost" size="sm" onClick={clearFilters}>
               {t('automation.eventsCatalog.filters.clear', { defaultValue: 'Clear' })}
             </Button>
-            <Button
-              id="workflow-event-catalog-view-grid"
-              variant={viewMode === 'grid' ? 'default' : 'outline'}
-              size="sm"
-              onClick={() => setViewMode('grid')}
-              title={t('automation.eventsCatalog.filters.viewGrid', { defaultValue: 'Grid view' })}
-            >
-              <Grid3X3 className="h-4 w-4" />
-            </Button>
-            <Button
-              id="workflow-event-catalog-view-list"
-              variant={viewMode === 'list' ? 'default' : 'outline'}
-              size="sm"
-              onClick={() => setViewMode('list')}
-              title={t('automation.eventsCatalog.filters.viewList', { defaultValue: 'List view' })}
-            >
-              <List className="h-4 w-4" />
-            </Button>
+            <ViewSwitcher<ViewMode>
+              currentView={viewMode}
+              onChange={setViewMode}
+              options={[
+                {
+                  value: 'grid',
+                  label: t('automation.eventsCatalog.filters.viewGrid', { defaultValue: 'Grid view' }),
+                  icon: Grid3X3,
+                  id: 'workflow-event-catalog-view-grid',
+                },
+                {
+                  value: 'list',
+                  label: t('automation.eventsCatalog.filters.viewList', { defaultValue: 'List view' }),
+                  icon: List,
+                  id: 'workflow-event-catalog-view-list',
+                },
+              ]}
+            />
           </div>
         </div>
       </Card>
@@ -1984,12 +1985,23 @@ const SimulateDialog: React.FC<{
           </div>
 
           <div className="flex items-center gap-2">
-            <Button id="workflow-event-simulate-mode-form" variant={mode === 'form' ? 'default' : 'outline'} size="sm" onClick={() => setMode('form')} disabled={!schema}>
-              {t('automation.eventsCatalog.simulateDialog.modes.form', { defaultValue: 'Form' })}
-            </Button>
-            <Button id="workflow-event-simulate-mode-json" variant={mode === 'json' ? 'default' : 'outline'} size="sm" onClick={() => setMode('json')}>
-              {t('automation.eventsCatalog.simulateDialog.modes.json', { defaultValue: 'JSON' })}
-            </Button>
+            <ViewSwitcher<'form' | 'json'>
+              currentView={mode}
+              onChange={setMode}
+              options={[
+                {
+                  value: 'form',
+                  label: t('automation.eventsCatalog.simulateDialog.modes.form', { defaultValue: 'Form' }),
+                  id: 'workflow-event-simulate-mode-form',
+                  disabled: !schema,
+                },
+                {
+                  value: 'json',
+                  label: t('automation.eventsCatalog.simulateDialog.modes.json', { defaultValue: 'JSON' }),
+                  id: 'workflow-event-simulate-mode-json',
+                },
+              ]}
+            />
             {!schema && (
               <div className="text-xs text-warning">{t('automation.eventsCatalog.simulateDialog.modes.noSchema', { defaultValue: 'No schema available; form mode disabled.' })}</div>
             )}

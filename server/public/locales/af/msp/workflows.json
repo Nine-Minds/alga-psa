@@ -1451,7 +1451,6 @@
       "textPlaceholder": "Waarde",
       "removeValue": "Verwyder waarde",
       "addValue": "Voeg waarde by",
-      "builderUnavailable": "Die bouer kan net voorwaardes wys wat uit ’n lys veldkontroles bestaan wat óf almal met “en” óf almal met “of” verbind is.",
       "modes": {
         "builder": "Bouer",
         "expression": "Uitdrukking"

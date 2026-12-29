@@ -23,13 +23,12 @@ import {
   exportDisplayState,
   exportDownloadError,
   exportFailureMessage,
+  exportProgressMessage,
   exportRestoreBadge,
   exportStateBadge,
   formatMigrationBytes,
-  formatMigrationCount,
   formatMigrationTimestamp,
   migrationDisplayErrorMessage,
-  migrationEntityLabel,
   type MigrationDisplayError,
 } from './migrationUi';
 
@@ -183,12 +182,7 @@ const ExportsHome = ({ onSelectExport, startNewExport, onNewExportHandled }: Exp
                           )}
                           {running && record.progress?.entity && (
                             <span className="text-xs text-muted-foreground">
-                              {t('importExport.export.home.progress', {
-                                defaultValue: '{{entity}} · {{rows}} records · {{files}} files',
-                                entity: migrationEntityLabel(record.progress.entity, t),
-                                rows: formatMigrationCount(record.progress.rows, i18n.language),
-                                files: formatMigrationCount(record.progress.files, i18n.language),
-                              })}
+                              {exportProgressMessage(record.progress, t, i18n.language)}
                             </span>
                           )}
                         </div>

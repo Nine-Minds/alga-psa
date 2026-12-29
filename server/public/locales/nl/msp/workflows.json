@@ -1573,7 +1573,6 @@
       "textPlaceholder": "Waarde",
       "removeValue": "Waarde verwijderen",
       "addValue": "Waarde toevoegen",
-      "builderUnavailable": "De builder kan alleen condities tonen die een lijst van veldcontroles zijn, allemaal verbonden door \"and\" of allemaal door \"or\".",
       "modes": {
         "builder": "Visueel",
         "expression": "Expressie"

@@ -2727,6 +2727,7 @@
         "description": "Wyeksportuj rekordy i pliki tego obszaru roboczego jako pakiet AMP, plik ZIP z CSV lub oba. Pobieranie wygasa po siedmiu dniach. Dane poufne są wykluczone. Aby przenieść się do nowego obszaru roboczego, dołącz pliki, a potem prześlij tam pakiet AMP {{version}} w sekcji Ustawienia > Import/eksport.",
         "activeExplanation": "Jednocześnie działa jeden eksport. Poczekaj, aż obecny się zakończy, albo go anuluj.",
         "progress": "{{entity}} · {{rows}} rekordów · {{files}} plików",
+        "progressPdfs": "Tworzenie plików PDF faktur: {{done}} z {{total}}",
         "empty": {
           "title": "Brak eksportów",
           "amp": "AMP to zweryfikowane archiwum rekordów i plików. Administrator może zaimportować pakiet AMP {{version}} z plikami do nowego obszaru roboczego. Eksport informuje, co zostałoby pominięte.",
@@ -2765,7 +2766,7 @@
       },
       "dialog": {
         "title": "Nowy eksport",
-        "scope": "Ten eksport obejmuje cały portfel klientów tej organizacji: klientów, kontakty, zgłoszenia wraz z komentarzami, zasoby, projekty, dokumenty, artykuły bazy wiedzy, umowy, faktury, oferty i czas podlegający rozliczeniu. Dane uwierzytelniające, sesje, połączenia z innymi systemami, dzienniki i osobiste ustawienia wyświetlania nigdy nie są dołączane. Wszystkie inne pominięte rekordy lub dane biznesowe są wymienione w ukończonym eksporcie.",
+        "scope": "Ten eksport obejmuje cały portfel klientów tej organizacji: klientów, kontakty, zgłoszenia wraz z komentarzami, zasoby, projekty, dokumenty, artykuły bazy wiedzy, umowy, faktury, oferty, czas podlegający rozliczeniu oraz dziennik audytu z zapisanymi zmianami. Dane uwierzytelniające, sesje, połączenia z innymi systemami, dzienniki techniczne i osobiste ustawienia wyświetlania nigdy nie są dołączane, podobnie jak wpisy audytu dotyczące danych uwierzytelniających, haseł i logowania. Wszystkie inne pominięte rekordy lub dane biznesowe są wymienione w ukończonym eksporcie.",
         "estimateTotals": "{{records}} rekordów · {{files}} plików · {{bytes}}",
         "estimateMore": "i {{types}} więcej typów rekordów",
         "recordsOnlyOffer": "Wyeksportuj tylko rekordy i eksport zmieści się w limitach. Pliki zostaną wymienione jako wykluczenie, aby nic nie przepadło bez śladu.",
@@ -2774,6 +2775,7 @@
         "formatHelp": "Wybierz AMP {{version}} z plikami, aby zaimportować dane do nowego obszaru roboczego. CSV zawiera jeden arkusz na typ rekordu i nie można go ponownie zaimportować.",
         "includeFilesLabel": "Dołącz pliki",
         "includeFilesHelp": "Treść dokumentów i załączników wędruje razem z rekordami. Wyłącz tę opcję, aby wyeksportować tylko rekordy.",
+        "invoicePdfs": "Sfinalizowane faktury i noty kredytowe bez pliku PDF, który można potwierdzić jako wystawiony: {{number}}. Eksport utworzy plik PDF dla każdej z nich i oznaczy go jako utworzony na potrzeby eksportu, co wydłuży czas pracy.",
         "start": "Rozpocznij eksport",
         "starting": "Rozpoczynanie…"
       },
@@ -2790,6 +2792,15 @@
         "exclusions": "Pominięte w tym eksporcie",
         "downloads": "Historia pobrań",
         "noDownloads": "Nikt jeszcze nie pobrał tego eksportu."
+      },
+      "invoicePdfs": {
+        "title": "Pliki PDF sfinalizowanych faktur i not kredytowych",
+        "stored": "Plik PDF zapisany z fakturą, bez zmian",
+        "rendered": "Utworzony na potrzeby tego eksportu {{date}}, ponieważ żadnego zapisanego pliku PDF nie udało się potwierdzić jako wystawionego. Może się różnić od tego, co otrzymał klient, a nazwa pliku o tym informuje.",
+        "missing": "Brak pliku PDF: żadnego zapisanego pliku PDF nie udało się potwierdzić jako wystawionego i nie udało się go utworzyć. Uruchom eksport ponownie, aby spróbować jeszcze raz.",
+        "missingList": "Bez pliku PDF",
+        "showAll": "Pokaż wszystkie ({{number}})",
+        "showFirst": "Pokaż tylko pierwsze {{number}}"
       },
       "exclusionReasons": {
         "secret": "Sekrety, nigdy nie eksportowane",
@@ -2828,19 +2839,42 @@
         "REFERENCE_CLEARED": "{{entity}}: powiązanie z „{{target}}” zostało wyczyszczone, ponieważ jego celu nie ma w tym eksporcie. Same rekordy są przenoszone.",
         "RECORDS_NOT_CARRIED": "{{entity}}: poza zakresem tego eksportu. Te rekordy pozostają w wyeksportowanym obszarze roboczym.",
         "DETAILS_NOT_CARRIED": "{{entity}}: rekordy są przenoszone bez tych danych: {{fields}}.",
+        "PART_NOT_CARRIED": "{{entity}} ({{count}}): w wyeksportowanym obszarze roboczym pozostają: {{fields}}.",
         "ARRIVES_UNSCHEDULED": "{{entity}} ({{count}}): po imporcie mają stan „anulowane” i już się nie powtarzają.",
         "ARRIVES_CANCELLED": "{{entity}} ({{count}}): po imporcie mają stan „anulowane”.",
         "ARRIVES_ENDED": "{{entity}} ({{count}}): po imporcie mają stan „zakończone” i nie można do nich dołączyć.",
         "ARRIVES_OFF": "{{entity}} ({{count}}): po imporcie są wyłączone.",
         "ARRIVES_PAUSED": "{{entity}} ({{count}}): po imporcie ich zegar SLA jest wstrzymany.",
         "ARRIVES_AS_HISTORY": "{{entity}} ({{count}}): są przechowywane tylko w dzienniku audytu i nie pojawiają się wśród zadań.",
+        "ARRIVES_AS_AUDIT_HISTORY": "{{entity}} ({{count}}): są przechowywane jako historia wyeksportowanego obszaru roboczego, a nie jako zmiany dokonane w tym obszarze.",
+        "AUDIT_SECURITY_WITHHELD": "Wpisy dziennika audytu pominięte ze względów bezpieczeństwa, które nigdy nie są eksportowane ({{count}}): {{fields}}.",
+        "AUDIT_ENTRIES_NOT_CARRIED": "Wpisy dziennika audytu, które pozostają w wyeksportowanym obszarze roboczym ({{count}}): {{fields}}.",
+        "AUDIT_DETAILS_WITHHELD": "Wpisy dziennika audytu przenoszone bez części szczegółów ({{count}}): pominięto odwołania techniczne, zastąpione pozycje faktur i pola, których nazwa wskazuje na sekret.",
+        "INVOICE_PDFS_RENDERED": "Sfinalizowane faktury i noty kredytowe bez zapisanego pliku PDF, który udałoby się potwierdzić jako wystawiony ({{count}}): eksport zawiera plik utworzony na jego potrzeby, który może się różnić od tego, co otrzymał klient.",
+        "INVOICE_PDF_MISSING": "Sfinalizowana faktura lub nota kredytowa jest przenoszona bez pliku PDF: żadnego zapisanego pliku PDF nie udało się potwierdzić jako wystawionego i nie udało się go utworzyć.",
         "unknown": "Ten pakiet zgłasza wykluczenie, którego ta wersja nie opisuje: {{detail}}",
         "BILLING_DETAILS_NOT_CARRIED": "{{entity}}: rekordy są przenoszone, ale bez niektórych danych rozliczeniowych. Te dane pozostają w wyeksportowanym obszarze roboczym.",
         "FOLDER_OWNER_UNAVAILABLE": "Liczba pominiętych folderów dokumentów, których rekord usunięto lub nie ma go w tym eksporcie: {{count}}."
       },
+      "withheldAuditGroups": {
+        "credential_vault": "dostęp do sejfu danych uwierzytelniających i jego zmiany",
+        "sign_in": "hasła, logowanie i urządzenia mobilne",
+        "connection_secrets": "klucze, skrzynki pocztowe i połączenia z innymi systemami",
+        "agent_subscriptions": "subskrypcje zdarzeń agentów AI",
+        "payment_accounts": "metody płatności i konta u dostawców płatności",
+        "source_downloads": "pobrania plików importu",
+        "workflow_log": "konfiguracja i dziennik uruchomień workflow, z wyjątkiem zmian klientów i przekształconych ofert",
+        "service_requests": "przetwarzanie zgłoszeń usługowych",
+        "board_notifications": "reguły powiadomień tablic",
+        "portal_invitations": "usuwanie wygasłych zaproszeń do portalu",
+        "accounting_reads": "odczyty z systemu księgowego",
+        "shared_work": "praca współdzielona z inną organizacją",
+        "other": "inne operacje"
+      },
       "uncarriedAreas": {
         "contract_pricing": "Pakiety umowne, harmonogramy bloków i ceny jednostkowe",
         "marketplace_pricing": "Reguły cenowe marketplace i powiązania ilości w umowach",
+        "marketplace_quantity_updates": "Dziennik zmian ilości pobranych z subskrypcji marketplace",
         "discounts": "Rabaty",
         "contract_templates": "Szablony umów i ustawienia wstępne",
         "materials": "Materiały zgłoszeń i projektów",
@@ -2941,7 +2975,13 @@
         "inbound_defaults": "wartości domyślne zgłoszeń przychodzących",
         "calendar": "kalendarz, w którym się znajdują",
         "document_template": "szablon dokumentu, z którego powstały",
-        "service_request": "warunek dotyczący wniosku o usługę"
+        "service_request": "warunek dotyczący wniosku o usługę",
+        "provider_offer_costs": "koszty wprowadzone ręcznie lub z pliku dla ofert połączonego dostawcy",
+        "provider_cost_calculations": "ceny obliczone na podstawie kosztów połączonego dostawcy",
+        "subscription_quantity_links": "powiązania pobierające ilość z subskrypcji dostawcy oraz ich problemy",
+        "open_marketplace_issues": "problemy, które są nadal otwarte",
+        "draft_invoice_evidence": "dane faktur, które nie są sfinalizowane",
+        "provider_renewal_rules": "reguły dla jednego połączenia, jednej subskrypcji lub oferty dostawcy"
       },
       "limits": {
         "packageBytes": "Pliki tej organizacji zajmują {{actual}} bajtów, więcej niż {{value}} bajtów, które może pomieścić jeden pakiet.",
@@ -3031,6 +3071,12 @@
         "sizeMismatch": "Przesyłanie nie zostało ukończone. Spróbuj ponownie.",
         "noRecognizedHeaders": "Nie rozpoznano żadnej z kolumn tego arkusza. Sprawdź wiersz nagłówka i spróbuj ponownie.",
         "storageRejected": "Serwer odrzucił to przesłanie. Poproś administratora o sprawdzenie konfiguracji typów plików magazynu.",
+        "spreadsheetRowWidth": "Wiersz {{row}} ma {{actual}} kolumn, a wiersz nagłówka ma ich {{expected}}. Sprawdź, czy brakuje separatora lub czy jest o jeden za dużo.",
+        "spreadsheetMalformedQuotes": "Sprawdź cudzysłowy w wierszu {{row}}. Aby wstawić znak cudzysłowu w polu ujętym w cudzysłowy, wpisz go dwukrotnie.",
+        "spreadsheetNoHeader": "Arkusz nie ma wiersza nagłówka. Umieść nazwy kolumn w pierwszym wierszu.",
+        "spreadsheetUndetectableDelimiter": "Nie udało się rozpoznać separatora kolumn. Zapisz plik z przecinkami, średnikami lub tabulatorami między kolumnami.",
+        "spreadsheetUnreadableWorkbook": "Nie udało się otworzyć skoroszytu. Zapisz nową, niezabezpieczoną kopię XLSX i prześlij ją ponownie.",
+        "spreadsheetNoWorksheet": "Skoroszyt nie zawiera arkusza. Dodaj arkusz z nazwami kolumn w pierwszym wierszu.",
         "spreadsheetFailed": "Nie udało się zaimportować arkusza. Spróbuj ponownie.",
         "uploadFailed": "Nie udało się przesłać pakietu. Spróbuj ponownie.",
         "unknown": "Przesyłanie nie powiodło się. Spróbuj ponownie.",
@@ -3667,6 +3713,7 @@
         "tooLarge": "Wartość przekroczyła dozwolony rozmiar i została pominięta.",
         "excludedReference": "Usunięto powiązania w kolumnie {{column}}, ponieważ wykluczono typ docelowy. Liczba wierszy: {{count}}.",
         "ambiguousValue": "Wartość w kolumnie {{column}} może oznaczać liczbę dziesiętną lub tysiące. Została pominięta.",
+        "encodingAssumed": "Plik CSV odczytano przy założeniu kodowania {{encoding}}.",
         "fileFormat": "Sposób odczytania pliku CSV: kodowanie tekstu {{encoding}}, separator kolumn {{delimiter}}, separator dziesiętny {{decimalMark}}",
         "tab": "tabulator"
       },
@@ -3927,7 +3974,22 @@
         "contract_line_presets": "Ustawienia wstępne pozycji umowy",
         "contract_line_preset_services": "Usługi ustawień wstępnych pozycji umowy",
         "contract_line_preset_fixed_configs": "Ustawienia opłat stałych w ustawieniach wstępnych pozycji umowy",
-        "contract_line_preset_prepaid_blocks": "Bloki przedpłacone w ustawieniach wstępnych pozycji umowy"
+        "contract_line_preset_prepaid_blocks": "Bloki przedpłacone w ustawieniach wstępnych pozycji umowy",
+        "marketplace_supplier_offers": "Oferty dostawców marketplace",
+        "marketplace_offer_costs": "Koszty ofert dostawców marketplace",
+        "marketplace_pricing_policies": "Zasady cenowe marketplace",
+        "marketplace_pricing_policy_versions": "Wersje zasad cenowych marketplace",
+        "marketplace_pricing_assignments": "Reguły cenowe marketplace produktów i umów",
+        "marketplace_pricing_decisions": "Obliczenia cen marketplace",
+        "marketplace_pricing_publications": "Opublikowane ceny marketplace",
+        "marketplace_quantity_links": "Powiązania ilości marketplace w umowach",
+        "marketplace_pricing_review_issues": "Problemy z cenami marketplace",
+        "marketplace_reconciliation_issues": "Problemy rozliczeniowe marketplace",
+        "marketplace_reconciliation_issue_events": "Historia problemów rozliczeniowych marketplace",
+        "marketplace_invoice_evidence": "Koszty i marże marketplace na fakturach",
+        "marketplace_invoice_evidence_segments": "Pozycje kosztów i marż marketplace na fakturach",
+        "marketplace_renewal_rules": "Reguły terminów odnowienia marketplace",
+        "audit_entries": "Wpisy dziennika audytu"
       },
       "states": {
         "uploaded": "Przesłano",
@@ -3965,8 +4027,7 @@
         "comment": "Komentarz",
         "asset": "Zasób",
         "product": "Produkt",
-        "vendor": "Dostawca",
-        "audit_logs": "Dzienniki audytu"
+        "vendor": "Dostawca"
       },
       "diagnostics": {
         "CONFIG_TICKETS_MISSING": "Zgłoszenia są przygotowane, ale nie podano ich konfiguracji (tablica, mapowania statusów i priorytetów, domyślny klient zgłaszający).",
@@ -3992,6 +4053,8 @@
         "AMP_29_REQUIRED": "Ta tabela wymaga AMP w wersji 2.9.0 lub nowszej.",
         "AMP_210_REQUIRED": "Ta tabela wymaga AMP w wersji 2.10.0 lub nowszej.",
         "AMP_211_REQUIRED": "Ta tabela wymaga AMP w wersji 2.11.0 lub nowszej.",
+        "AMP_212_REQUIRED": "Ta tabela wymaga AMP w wersji 2.12.0 lub nowszej.",
+        "AMP_213_REQUIRED": "Ta tabela wymaga AMP w wersji 2.13.0 lub nowszej.",
         "CONTRACT_DATE_INVALID": "Użyj prawidłowych dat umowy w formacie YYYY-MM-DD.",
         "CONTRACT_DATE_ORDER": "Data zakończenia umowy jest wcześniejsza niż data jej rozpoczęcia.",
         "TIME_ENTRY_DURATION_INVALID": "Czas trwania wpisu musi być całkowitą liczbą minut od 0 do 2147483647.",
@@ -4017,6 +4080,9 @@
         "packageTooLarge": "Przekonwertowany pakiet jest większy, niż dopuszcza ta instalacja. Podziel eksport na mniejsze importy.",
         "sourceUnreadable": "Nie udało się odczytać jednego z przesłanych plików. Wyeksportuj go ponownie i spróbuj jeszcze raz.",
         "sourceMissing": "Przesłane pliki nie są już dostępne. Prześlij je ponownie.",
+        "spreadsheetUnreadableWorkbook": "Nie udało się otworzyć skoroszytu. Zapisz nową, niezabezpieczoną kopię XLSX i prześlij ją ponownie.",
+        "spreadsheetNoWorksheet": "Skoroszyt nie zawiera arkusza. Dodaj arkusz z nazwami kolumn w pierwszym wierszu.",
+        "spreadsheetUndetectableDelimiter": "Nie udało się rozpoznać separatora kolumn. Zapisz plik z przecinkami, średnikami lub tabulatorami między kolumnami.",
         "spreadsheetUnrecognized": "Nie rozpoznano żadnej kolumny w tym arkuszu. Sprawdź wiersz nagłówka i prześlij go ponownie.",
         "unsupportedFormat": "Ten pakiet używa starszego formatu AMP (zwykłego pliku SQLite, AMP 1.x), który nie jest już obsługiwany. Wyeksportuj go ponownie jako pakiet AMP 2.",
         "noImportableRecords": "Ten import nie zawierał rekordów, które można przygotować.",
@@ -4313,8 +4379,10 @@
           "title": "Rekordy tutaj, które import zastąpi lub zmieni",
           "text": "W obszarze roboczym może być tylko jeden produkt z danym SKU lub kodem kreskowym oraz jeden dostawca lub jedna lokalizacja magazynowa o danej nazwie. Rekord, który staje się rekordem z pakietu, przejmuje wszystkie jego pola, także puste.",
           "products": "Produkty: {{number}}. Zastąpione zostaną także ich ceny, ceny dostawców, ustawienia magazynowe i składniki zestawów.",
+          "pricing": "Produkty, które przejmują także ceny marketplace z pakietu: {{number}}. Ich własne reguły cenowe zostaną wyłączone, a ich własne oferty dostawców odłączone.",
           "vendors": "Dostawcy: {{number}}. Zastąpione zostaną ich dane kontaktowe, warunki płatności, numer konta i notatki.",
           "locations": "Lokalizacje magazynowe: {{number}}. Zastąpione zostaną ich typ, adres i przypisanie, a także to, czy są aktywne lub domyślne.",
+          "offers": "Oferty dostawców marketplace: {{number}}. Pakiet zawiera te same oferty, więc przejmą one z niego wartości, produkt i koszty. Inne koszty wprowadzone tutaj nie będą już uwzględniane. Oferty z cennika nie można zachować bez zmian.",
           "byName": "„{{here}}” staje się „{{incoming}}”",
           "bySku": "„{{here}}” staje się „{{incoming}}” (to samo SKU: {{value}})",
           "byBarcode": "„{{here}}” staje się „{{incoming}}” (ten sam kod kreskowy: {{value}})",
@@ -4424,6 +4492,15 @@
         "currencies": "Inne waluty szablonów, w których tak jak w wyeksportowanym obszarze roboczym brakuje kwoty potrzebnej do nowej umowy: {{number}}. Uzupełnij ceny w szablonie, zanim użyjesz tej waluty.",
         "discounts": "Domyślne rabaty na pozycję lub usługę usuniętą w wyeksportowanym obszarze roboczym: {{number}}. Popraw je w szablonie, zanim utworzysz z niego umowę."
       },
+      "marketplacePricing": {
+        "title": "Ceny marketplace",
+        "policies": "Zasady cenowe: aktywne: {{active}}, zarchiwizowane: {{archived}}.",
+        "assignments": "Reguły cenowe produktów i umów: aktywne: {{on}}, oczekujące na dostawcę: {{held}}.",
+        "quantityLinks": "Powiązania ilości w umowach: aktywne: {{on}}, oczekujące na dostawcę: {{held}}.",
+        "waitsFor": "Reguły oczekujące na dostawcę zostały zaimportowane jako wyłączone, ponieważ wymagają jego ofert lub subskrypcji: {{names}}. Po połączeniu dostawcy tutaj ustaw ponownie ofertę lub subskrypcję w produkcie lub pozycji umowy.",
+        "history": "Obliczenia cen: {{calculations}}. Opublikowane ceny: {{publications}}. Faktury z kosztami i marżami: {{invoices}}.",
+        "disagreements": "Rekordy marketplace, które były ze sobą sprzeczne w wyeksportowanym obszarze roboczym: {{number}}. Skopiowano je bez zmian."
+      },
       "adjustments": {
         "title": "Zmienione, aby pasowało do tego obszaru roboczego",
         "clients": "Klienci, których nazwa jest tu już zajęta, zostali zaimportowani z dopiskiem „(imported)”: {{names}}.",
@@ -4435,7 +4512,9 @@
         "folders": "Pominięto foldery dokumentów, których rekordu nie ma w pakiecie ({{number}}): {{names}}.",
         "workflowVersions": "Pominięto wersje workflowów, które już tu istnieją, ponieważ tutejsze workflowy zachowują własne: {{number}}.",
         "costRates": "Pominięto stawki kosztów pracy osób, które mają już tu własne: {{number}}.",
-        "timeSheets": "Arkusze czasu pracy, które już tu były, zachowują własny status, inny niż w pakiecie: {{names}}."
+        "timeSheets": "Arkusze czasu pracy, które już tu były, zachowują własny status, inny niż w pakiecie: {{names}}.",
+        "productPricing": "Produkty, które już tu były, przejmują ceny marketplace z pakietu. Ich własne reguły cenowe zostały wyłączone, a ich własne oferty dostawców odłączone: {{names}}.",
+        "offerCosts": "Oferty dostawców, które już tu były, przejmują koszty z pakietu. Inne koszty wprowadzone tutaj nie są już uwzględniane: {{names}}."
       },
       "next": {
         "title": "Co dalej",

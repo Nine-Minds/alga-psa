@@ -63,6 +63,7 @@ export default defineConfig({
       'src/activities/__tests__/checkout-acceptance-receipt-forwarding.test.ts',
       'src/activities/__tests__/comment-recovery-forwarding.test.ts',
       'src/activities/__tests__/migration-apply-forwarding.test.ts',
+      'src/activities/__tests__/tenant-export-invoice-pdfs.test.ts',
       'src/activities/__tests__/customer-tracking-activities.test.ts',
       'src/activities/__tests__/entra-sync-mapping-guard.test.ts',
       'src/activities/__tests__/entra-sync-record-tenant-result.test.ts',

@@ -4,6 +4,9 @@ import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { DropdownMenuItem } from '@alga-psa/ui/components/DropdownMenu';
 import { ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
 import { PageHeader } from '@alga-psa/ui/components/PageHeader';
+import ViewSwitcher from '@alga-psa/ui/components/ViewSwitcher';
+import { cn } from '@alga-psa/ui/lib/utils';
+import { SettingsPart, SettingsSection, SettingsSections } from '@alga-psa/ui/components/SettingsSection';
 import { ArrowLeft, ChevronLeft, Plus, UserPlus } from 'lucide-react';
 
 export function Clean({ t, dateNavigator }) {
@@ -26,6 +29,14 @@ export function Clean({ t, dateNavigator }) {
       <DropdownMenuItem><Plus /> {t('newTicket')}</DropdownMenuItem>
       <Button id="more">{t('more', { defaultValue: '+1 more' })}</Button>
       <p>+ {t('atGeneration')}</p>
+      <ViewSwitcher size="sm" className="ml-auto w-fit self-end text-center" />
+      <ViewSwitcher className={cn('sm:ml-auto', 'max-w-full')} options={[{ value: 'h-7', label: 'text-xs' }]} />
+      <div className="bg-white h-6" />
+      <SettingsSections>
+        <SettingsSection title="Currency" description={t('currency.description')}>
+          <SettingsPart title="Rounding" />
+        </SettingsSection>
+      </SettingsSections>
     </>
   );
 }

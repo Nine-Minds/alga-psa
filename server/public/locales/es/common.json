@@ -2148,6 +2148,11 @@
     "empty": "No hay categorías de notificaciones por correo disponibles."
   },
   "listViews": {
+    "columnChooser": {
+      "title": "Columnas",
+      "moveUp": "Mover {{column}} hacia arriba",
+      "moveDown": "Mover {{column}} hacia abajo"
+    },
     "defaultView": "Vista predeterminada",
     "unsavedChanges": "Esta vista tiene cambios sin guardar",
     "searchPlaceholder": "Buscar vistas",

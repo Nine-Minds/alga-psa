@@ -260,6 +260,7 @@
     "conversation_message_events": "distributed",
     "conversation_ai_runs": "distributed",
     "conversation_message_publications": "distributed",
+    "conversation_notification_deliveries": "distributed",
     "conversation_participants": "distributed",
     "conversations": "distributed",
     "count_lines": "distributed",

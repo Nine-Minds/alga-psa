@@ -2148,6 +2148,11 @@
     "empty": "Aucune catégorie de notification e-mail disponible."
   },
   "listViews": {
+    "columnChooser": {
+      "title": "Colonnes",
+      "moveUp": "Monter la colonne {{column}}",
+      "moveDown": "Descendre la colonne {{column}}"
+    },
     "defaultView": "Vue par défaut",
     "unsavedChanges": "Cette vue comporte des modifications non enregistrées",
     "searchPlaceholder": "Rechercher des vues",

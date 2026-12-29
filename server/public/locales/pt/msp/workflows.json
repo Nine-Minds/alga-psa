@@ -1451,7 +1451,6 @@
       "textPlaceholder": "Valor",
       "removeValue": "Remover valor",
       "addValue": "Adicionar valor",
-      "builderUnavailable": "O construtor só consegue mostrar condições que sejam uma lista de verificações de campo unidas por \"and\" ou por \"or\", sem misturar.",
       "modes": {
         "builder": "Construtor",
         "expression": "Expressão"

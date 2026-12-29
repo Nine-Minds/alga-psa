@@ -2721,6 +2721,7 @@
         "description": "Voer hierdie werkruimte se rekords en lêers uit as ’n AMP-pakket, ’n CSV-ZIP of albei. Aflaaie verval ná sewe dae. Geheime word uitgesluit. Om na ’n nuwe werkruimte te trek, sluit lêers in en laai die AMP {{version}}-pakket daar op onder Instellings > Invoer/uitvoer.",
         "activeExplanation": "Net een uitvoer loop op ’n slag. Wag dat die huidige een klaarmaak, of kanselleer dit.",
         "progress": "{{entity}} · {{rows}} rekords · {{files}} lêers",
+        "progressPdfs": "Skep tans faktuur-PDF’s: {{done}} van {{total}}",
         "empty": {
           "title": "Nog geen uitvoere nie",
           "amp": "AMP is ’n gevalideerde argief van rekords en lêers. ’n Administrateur kan ’n AMP {{version}}-pakket met lêers in ’n nuwe werkruimte invoer. Die uitvoer sê wat sou agterbly.",
@@ -2759,7 +2760,7 @@
       },
       "dialog": {
         "title": "Nuwe uitvoer",
-        "scope": "Hierdie uitvoer neem die hele besigheidsboek van hierdie huurder: kliënte, kontakpersone, ondersteuningskaartjies en hul opmerkings, bates, projekte, dokumente, kennisartikels, kontrakte, fakture, kwotasies en faktureerbare tyd. Geloofsbriewe, sessies, verbindings met ander stelsels, logboeke en persoonlike vertoonvoorkeure word nooit ingesluit nie. Enige ander sakerekords of besonderhede wat uitgelaat is, word by die voltooide uitvoer gelys.",
+        "scope": "Hierdie uitvoer neem die hele besigheidsboek van hierdie huurder: kliënte, kontakpersone, ondersteuningskaartjies en hul opmerkings, bates, projekte, dokumente, kennisartikels, kontrakte, fakture, kwotasies, faktureerbare tyd en die ouditlogboek van aangetekende veranderinge. Geloofsbriewe, sessies, verbindings met ander stelsels, tegniese logboeke en persoonlike vertoonvoorkeure word nooit ingesluit nie, en ook nie ouditinskrywings oor geloofsbriewe, wagwoorde en aanmelding nie. Enige ander sakerekords of besonderhede wat uitgelaat is, word by die voltooide uitvoer gelys.",
         "estimateTotals": "{{records}} rekords · {{files}} lêers · {{bytes}}",
         "estimateMore": "en {{types}} ander rekordsoorte",
         "recordsOnlyOffer": "Voer net die rekords uit en die uitvoer sal pas. Die lêers word as ’n uitsluiting gelys sodat niks stilweg verlore gaan nie.",
@@ -2768,6 +2769,7 @@
         "formatHelp": "Kies AMP {{version}} met lêers om die data in ’n nuwe werkruimte in te voer. CSV gee een sigblad per rekordtipe en kan nie weer ingevoer word nie.",
         "includeFilesLabel": "Sluit lêers in",
         "includeFilesHelp": "Die inhoud van dokumente en aanhegsels reis saam met die rekords. Skakel dit af vir ’n uitvoer van net die rekords.",
+        "invoicePdfs": "Gefinaliseerde fakture en kredietnotas sonder ’n PDF wat as die uitgereikte een bevestig kan word: {{number}}. Die uitvoer skep vir elkeen ’n PDF en merk dit as geskep vir die uitvoer, wat ekstra tyd neem.",
         "start": "Begin uitvoer",
         "starting": "Begin tans…"
       },
@@ -2784,6 +2786,15 @@
         "exclusions": "Uit hierdie uitvoer gelaat",
         "downloads": "Aflaaigeskiedenis",
         "noDownloads": "Niemand het hierdie uitvoer nog afgelaai nie."
+      },
+      "invoicePdfs": {
+        "title": "PDF’s van gefinaliseerde fakture en kredietnotas",
+        "stored": "Die PDF wat saam met die faktuur gestoor is, onveranderd",
+        "rendered": "Op {{date}} vir hierdie uitvoer geskep, omdat geen gestoorde PDF as die uitgereikte een bevestig kon word nie. Dit kan verskil van wat die kliënt ontvang het, en die lêernaam sê so.",
+        "missing": "Geen PDF: geen gestoorde PDF kon as die uitgereikte een bevestig word nie, en geen kon geskep word nie. Voer weer uit om nog ’n keer te probeer.",
+        "missingList": "Sonder ’n PDF",
+        "showAll": "Wys al {{number}}",
+        "showFirst": "Wys net die eerste {{number}}"
       },
       "exclusionReasons": {
         "secret": "Geheime, nooit uitgevoer nie",
@@ -2822,19 +2833,42 @@
         "REFERENCE_CLEARED": "{{entity}}: die skakel na “{{target}}” is uitgevee omdat die teiken nie in hierdie uitvoer is nie. Die rekords self reis saam.",
         "RECORDS_NOT_CARRIED": "{{entity}}: nie deel van hierdie uitvoer nie. Hierdie rekords bly in die uitgevoerde werkruimte.",
         "DETAILS_NOT_CARRIED": "{{entity}}: die rekords reis sonder hierdie besonderhede: {{fields}}.",
+        "PART_NOT_CARRIED": "{{entity}} ({{count}}): dit bly in die uitgevoerde werkruimte: {{fields}}.",
         "ARRIVES_UNSCHEDULED": "{{entity}} ({{count}}): kom gekanselleer aan, en herhalendes herhaal nie meer nie.",
         "ARRIVES_CANCELLED": "{{entity}} ({{count}}): kom gekanselleer aan.",
         "ARRIVES_ENDED": "{{entity}} ({{count}}): kom as beëindig aan en niemand kan meer daarby aansluit nie.",
         "ARRIVES_OFF": "{{entity}} ({{count}}): kom afgeskakel aan.",
         "ARRIVES_PAUSED": "{{entity}} ({{count}}): hul SLA-klok kom onderbreek aan.",
         "ARRIVES_AS_HISTORY": "{{entity}} ({{count}}): word slegs in die ouditlogboek bewaar en verskyn nie as take nie.",
+        "ARRIVES_AS_AUDIT_HISTORY": "{{entity}} ({{count}}): word bewaar as geskiedenis van die uitgevoerde werkruimte, nie as veranderinge wat in hierdie een gemaak is nie.",
+        "AUDIT_SECURITY_WITHHELD": "Ouditlogboekinskrywings wat om sekuriteitsredes uitgelaat is en nooit uitgevoer word nie ({{count}}): {{fields}}.",
+        "AUDIT_ENTRIES_NOT_CARRIED": "Ouditlogboekinskrywings wat in die uitgevoerde werkruimte bly ({{count}}): {{fields}}.",
+        "AUDIT_DETAILS_WITHHELD": "Ouditlogboekinskrywings wat sonder sommige van hul besonderhede saamreis ({{count}}): tegniese verwysings, vervangde faktuurlyne en velde met ’n naam wat op ’n geheim dui, bly agter.",
+        "INVOICE_PDFS_RENDERED": "Gefinaliseerde fakture en kredietnotas waarvoor geen gestoorde PDF as die uitgereikte een bevestig kon word nie ({{count}}): die uitvoer bevat een wat daarvoor geskep is en wat kan verskil van wat die kliënt ontvang het.",
+        "INVOICE_PDF_MISSING": "’n Gefinaliseerde faktuur of kredietnota reis sonder ’n PDF: geen gestoorde PDF kon as die uitgereikte een bevestig word nie, en geen kon geskep word nie.",
         "unknown": "Hierdie pakket rapporteer 'n uitsluiting wat hierdie weergawe nie beskryf nie: {{detail}}",
         "BILLING_DETAILS_NOT_CARRIED": "{{entity}}: die rekords reis saam, maar sommige van hul faktureringsbesonderhede nie. Daardie besonderhede bly in die uitgevoerde werkruimte.",
         "FOLDER_OWNER_UNAVAILABLE": "{{count}} dokumentvouer(s) van rekords wat geskrap is of nie in hierdie uitvoer is nie, is weggelaat."
       },
+      "withheldAuditGroups": {
+        "credential_vault": "toegang tot en veranderinge aan die geloofsbriewekluis",
+        "sign_in": "wagwoorde, aanmelding en mobiele toestelle",
+        "connection_secrets": "sleutels, posbusse en verbindings met ander stelsels",
+        "agent_subscriptions": "gebeurtenisintekeninge van KI-agente",
+        "payment_accounts": "betaalmetodes en rekeninge by betaalverskaffers",
+        "source_downloads": "aflaaie van invoerlêers",
+        "workflow_log": "opstelling en uitvoeringslogboek van werkvloeie, behalwe veranderinge aan kliënte en omgeskakelde kwotasies",
+        "service_requests": "verwerking van diensversoeke",
+        "board_notifications": "kennisgewingreëls van borde",
+        "portal_invitations": "opruiming van verstreke portaaluitnodigings",
+        "accounting_reads": "navrae in die rekeningkundige stelsel",
+        "shared_work": "werk wat met ’n ander organisasie gedeel word",
+        "other": "ander bewerkings"
+      },
       "uncarriedAreas": {
         "contract_pricing": "Kontrakbondels, blokskedules en eenheidspryse",
         "marketplace_pricing": "Marketplace-prysreëls en hoeveelheidskoppelings vir kontrakte",
+        "marketplace_quantity_updates": "Logboek van hoeveelheidsveranderinge uit marketplace-intekeninge",
         "discounts": "Afslag",
         "contract_templates": "Kontraksjablone en voorafinstellings",
         "materials": "Kaartjie- en projekmateriaal",
@@ -2935,7 +2969,13 @@
         "inbound_defaults": "verstekwaardes vir inkomende kaartjies",
         "calendar": "kalender waarop dit is",
         "document_template": "dokumentsjabloon waarmee dit gemaak is",
-        "service_request": "diensversoekvoorwaarde"
+        "service_request": "diensversoekvoorwaarde",
+        "provider_offer_costs": "koste wat met die hand of uit ’n lêer ingevoer is vir die aanbiedinge van ’n gekoppelde verskaffer",
+        "provider_cost_calculations": "pryse wat uit die koste van ’n gekoppelde verskaffer bereken is",
+        "subscription_quantity_links": "koppelings wat hul hoeveelheid uit ’n intekening van die verskaffer kry, en hul probleme",
+        "open_marketplace_issues": "probleme wat nog oop is",
+        "draft_invoice_evidence": "besonderhede van fakture wat nie gefinaliseer is nie",
+        "provider_renewal_rules": "reëls vir een verbinding, intekening of aanbieding van ’n verskaffer"
       },
       "limits": {
         "packageBytes": "Die lêers in hierdie huurder kom op {{actual}} grepe te staan, meer as die {{value}} grepe wat een pakket mag hou.",
@@ -3029,6 +3069,12 @@
         "sizeMismatch": "Die oplaai is nie voltooi nie. Probeer weer.",
         "noRecognizedHeaders": "Geen kolomme in dié sigblad is herken nie. Gaan die kopry na en probeer weer.",
         "storageRejected": "Die bediener het hierdie oplaai afgekeur. Vra u administrateur om die lêertipe-instellings vir berging na te gaan.",
+        "spreadsheetRowWidth": "Ry {{row}} het {{actual}} kolomme, maar die kopry het {{expected}}. Kyk of ’n skeidingsteken ontbreek of ekstra is.",
+        "spreadsheetMalformedQuotes": "Kontroleer die aanhalingstekens in ry {{row}}. Gebruik twee aanhalingstekens agtermekaar vir ’n aanhalingsteken binne ’n veld tussen aanhalingstekens.",
+        "spreadsheetNoHeader": "Die sigblad het geen kopry nie. Plaas die kolomname in die eerste ry.",
+        "spreadsheetUndetectableDelimiter": "Die kolomskeier kon nie bepaal word nie. Stoor die lêer met kommas, kommapunte of tabulators tussen die kolomme.",
+        "spreadsheetUnreadableWorkbook": "Die werkboek kon nie oopgemaak word nie. Stoor ’n nuwe, onbeskermde XLSX-kopie en laai dit weer op.",
+        "spreadsheetNoWorksheet": "Die werkboek het geen werkblad nie. Voeg ’n werkblad met kolomname in die eerste ry by.",
         "spreadsheetFailed": "Die sigblad kon nie ingevoer word nie. Probeer weer.",
         "uploadFailed": "Die pakket kon nie opgelaai word nie. Probeer weer.",
         "unknown": "Die oplaai het misluk. Probeer weer.",
@@ -3653,6 +3699,7 @@
         "tooLarge": "’n Waarde het die toegelate grootte oorskry en is weggelaat.",
         "excludedReference": "Die skakels in {{column}} is verwyder omdat die teikentipe uitgesluit is. Rye geraak: {{count}}.",
         "ambiguousValue": "Die waarde in {{column}} kan ’n desimale getal of duisende beteken. Dit is weggelaat.",
+        "encodingAssumed": "Die CSV-lêer is met die veronderstelde kodering {{encoding}} gelees.",
         "fileFormat": "So is die CSV-lêer gelees: tekskodering {{encoding}}, kolomskeier {{delimiter}}, desimaalteken {{decimalMark}}",
         "tab": "tabulator"
       },
@@ -3913,7 +3960,22 @@
         "contract_line_presets": "Voorafinstellings vir kontrakreëls",
         "contract_line_preset_services": "Dienste van voorafinstellings vir kontrakreëls",
         "contract_line_preset_fixed_configs": "Vastefooi-instellings van voorafinstellings vir kontrakreëls",
-        "contract_line_preset_prepaid_blocks": "Voorafbetaalde blokke van voorafinstellings vir kontrakreëls"
+        "contract_line_preset_prepaid_blocks": "Voorafbetaalde blokke van voorafinstellings vir kontrakreëls",
+        "marketplace_supplier_offers": "Marketplace-verskafferaanbiedinge",
+        "marketplace_offer_costs": "Koste van marketplace-verskafferaanbiedinge",
+        "marketplace_pricing_policies": "Marketplace-prysbeleide",
+        "marketplace_pricing_policy_versions": "Weergawes van marketplace-prysbeleide",
+        "marketplace_pricing_assignments": "Marketplace-prysreëls van produkte en kontrakte",
+        "marketplace_pricing_decisions": "Marketplace-prysberekeninge",
+        "marketplace_pricing_publications": "Gepubliseerde marketplace-pryse",
+        "marketplace_quantity_links": "Marketplace-hoeveelheidskoppelings van kontrakte",
+        "marketplace_pricing_review_issues": "Probleme met marketplace-pryse",
+        "marketplace_reconciliation_issues": "Probleme met marketplace-fakturering",
+        "marketplace_reconciliation_issue_events": "Geskiedenis van probleme met marketplace-fakturering",
+        "marketplace_invoice_evidence": "Marketplace-koste en -marges van fakture",
+        "marketplace_invoice_evidence_segments": "Marketplace-koste- en -margereëls van fakture",
+        "marketplace_renewal_rules": "Reëls vir marketplace-hernuwingstydperke",
+        "audit_entries": "Ouditlogboekinskrywings"
       },
       "states": {
         "uploaded": "Opgelaai",
@@ -3951,8 +4013,7 @@
         "comment": "Opmerking",
         "asset": "Bate",
         "product": "Produk",
-        "vendor": "Verskaffer",
-        "audit_logs": "Ouditlogboeke"
+        "vendor": "Verskaffer"
       },
       "diagnostics": {
         "CONFIG_TICKETS_MISSING": "Ondersteuningskaartjies is voorberei, maar die opstelling daarvoor ontbreek (bord, status- en prioriteitskarterings en verstekkliënt vir versoeke).",
@@ -3978,6 +4039,8 @@
         "AMP_29_REQUIRED": "Hierdie tabel vereis AMP 2.9.0 of later.",
         "AMP_210_REQUIRED": "Hierdie tabel vereis AMP 2.10.0 of later.",
         "AMP_211_REQUIRED": "Hierdie tabel vereis AMP 2.11.0 of later.",
+        "AMP_212_REQUIRED": "Hierdie tabel vereis AMP 2.12.0 of later.",
+        "AMP_213_REQUIRED": "Hierdie tabel vereis AMP 2.13.0 of later.",
         "CONTRACT_DATE_INVALID": "Gebruik geldige kontrakdatums in die formaat YYYY-MM-DD.",
         "CONTRACT_DATE_ORDER": "Die kontrak eindig voordat dit begin.",
         "TIME_ENTRY_DURATION_INVALID": "Die tydsduur moet ’n heelgetal tussen 0 en 2147483647 minute wees.",
@@ -4003,6 +4066,9 @@
         "packageTooLarge": "Die omgeskakelde pakket is groter as wat hierdie ontplooiing aanvaar. Verdeel die uitgevoerde data in kleiner dele vir invoer.",
         "sourceUnreadable": "Een van die opgelaaide lêers kon nie gelees word nie. Voer dit weer uit en probeer weer.",
         "sourceMissing": "Die opgelaaide lêers is nie meer beskikbaar nie. Laai hulle weer op.",
+        "spreadsheetUnreadableWorkbook": "Die werkboek kon nie oopgemaak word nie. Stoor ’n nuwe, onbeskermde XLSX-kopie en laai dit weer op.",
+        "spreadsheetNoWorksheet": "Die werkboek het geen werkblad nie. Voeg ’n werkblad met kolomname in die eerste ry by.",
+        "spreadsheetUndetectableDelimiter": "Die kolomskeier kon nie bepaal word nie. Stoor die lêer met kommas, kommapunte of tabulators tussen die kolomme.",
         "spreadsheetUnrecognized": "Geen kolomme in die sigblad is herken nie. Gaan die kopry na en laai dit weer op.",
         "unsupportedFormat": "Hierdie pakket gebruik ’n ouer AMP-formaat (’n losstaande SQLite-lêer, AMP 1.x) wat nie meer ondersteun word nie. Voer dit weer as ’n AMP 2-pakket uit.",
         "noImportableRecords": "Hierdie invoer het geen rekords bevat wat voorberei kon word nie.",
@@ -4299,8 +4365,10 @@
           "title": "Rekords hier wat die invoer vervang of verander",
           "text": "’n Werkruimte kan net een produk met ’n bepaalde SKU of strepieskode hê, en een verskaffer of voorraadligging met ’n bepaalde naam. ’n Rekord wat die een in die pakket word, neem al die velde daarvan oor, ook die leë velde.",
           "products": "Produkte: {{number}}. Hulle pryse, verskafferspryse, voorraadinstellings en komponente van stelle word ook vervang.",
+          "pricing": "Produkte wat ook die marketplace-pryse van die pakket oorneem: {{number}}. Hul eie prysreëls word afgeskakel en hul eie verskafferaanbiedinge ontkoppel.",
           "vendors": "Verskaffers: {{number}}. Hulle kontakbesonderhede, betalingsterme, rekeningnommer en notas word vervang.",
           "locations": "Voorraadliggings: {{number}}. Hulle tipe, adres en toewysing word vervang, asook of hulle aktief of die verstek is.",
+          "offers": "Marketplace-verskafferaanbiedinge: {{number}}. Die pakket het dieselfde aanbiedinge, daarom neem hierdie die waardes, produk en koste daarvan oor. Ander koste wat hier ingevoer is, tel nie meer nie. ’n Aanbieding uit ’n pryslys kan nie behou word soos dit is nie.",
           "byName": "“{{here}}” word “{{incoming}}”",
           "bySku": "“{{here}}” word “{{incoming}}” (dieselfde SKU: {{value}})",
           "byBarcode": "“{{here}}” word “{{incoming}}” (dieselfde strepieskode: {{value}})",
@@ -4410,6 +4478,15 @@
         "currencies": "Ander geldeenhede van sjablone waarin, soos in die uitgevoerde werkruimte, ’n bedrag ontbreek wat ’n nuwe kontrak nodig het: {{number}}. Voltooi die pryse in die sjabloon voordat daardie geldeenheid gebruik word.",
         "discounts": "Verstekafslag vir ’n reël of diens wat in die uitgevoerde werkruimte geskrap is: {{number}}. Stel dit in die sjabloon reg voordat ’n kontrak daaruit geskep word."
       },
+      "marketplacePricing": {
+        "title": "Marketplace-pryse",
+        "policies": "Prysbeleide: {{active}} aktief, {{archived}} geargiveer.",
+        "assignments": "Prysreëls van produkte en kontrakte: {{on}} aktief, {{held}} wag vir ’n verskaffer.",
+        "quantityLinks": "Hoeveelheidskoppelings van kontrakte: {{on}} aktief, {{held}} wag vir ’n verskaffer.",
+        "waitsFor": "Reëls wat vir ’n verskaffer wag, het afgeskakel aangekom omdat hulle sy aanbiedinge of intekeninge nodig het: {{names}}. Nadat die verskaffer hier gekoppel is, stel die aanbieding of intekening weer op die produk of kontrakitem.",
+        "history": "Prysberekeninge: {{calculations}}. Gepubliseerde pryse: {{publications}}. Fakture met hul koste en marges: {{invoices}}.",
+        "disagreements": "Marketplace-rekords wat mekaar in die uitgevoerde werkruimte weerspreek het: {{number}}. Hulle is gekopieer soos hulle was."
+      },
       "adjustments": {
         "title": "Verander om by hierdie werkruimte te pas",
         "clients": "Kliënte wie se naam hier reeds gebruik word, is ingevoer met “(imported)” agterna: {{names}}.",
@@ -4421,7 +4498,9 @@
         "folders": "Dokumentvouers waarvan die rekord nie in die pakket is nie, is weggelaat ({{number}}): {{names}}.",
         "workflowVersions": "Weergawes van werkvloeie wat reeds hier is, is weggelaat, omdat die werkvloeie hier hul eie behou: {{number}}.",
         "costRates": "Arbeidskostetariewe van mense wat reeds hul eie hier het, is weggelaat: {{number}}.",
-        "timeSheets": "Tydstate wat reeds hier was, behou hul eie status, wat verskil van dié in die pakket: {{names}}."
+        "timeSheets": "Tydstate wat reeds hier was, behou hul eie status, wat verskil van dié in die pakket: {{names}}.",
+        "productPricing": "Produkte wat reeds hier was, neem die marketplace-pryse van die pakket oor. Hul eie prysreëls is afgeskakel en hul eie verskafferaanbiedinge ontkoppel: {{names}}.",
+        "offerCosts": "Verskafferaanbiedinge wat reeds hier was, neem die koste van die pakket oor. Ander koste wat hier ingevoer is, tel nie meer nie: {{names}}."
       },
       "next": {
         "title": "Wat om volgende te doen",

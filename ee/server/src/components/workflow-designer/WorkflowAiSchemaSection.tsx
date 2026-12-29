@@ -7,6 +7,7 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
+import ViewSwitcher from '@alga-psa/ui/components/ViewSwitcher';
 
 import {
   buildWorkflowAiSimpleSchema,
@@ -502,28 +503,24 @@ export const WorkflowAiSchemaSection: React.FC<WorkflowAiSchemaSectionProps> = (
         </div>
       </div>
 
-      <div className="flex gap-2">
-        <Button
-          id={`${stepId}-ai-mode-simple`}
-          type="button"
-          size="sm"
-          variant={mode === 'simple' ? 'default' : 'secondary'}
-          disabled={disabled}
-          onClick={() => handleModeChange('simple')}
-        >
-          {t('aiSchemaSection.modeSimple', { defaultValue: 'Simple' })}
-        </Button>
-        <Button
-          id={`${stepId}-ai-mode-advanced`}
-          type="button"
-          size="sm"
-          variant={mode === 'advanced' ? 'default' : 'secondary'}
-          disabled={disabled}
-          onClick={() => handleModeChange('advanced')}
-        >
-          {t('aiSchemaSection.modeAdvanced', { defaultValue: 'Advanced' })}
-        </Button>
-      </div>
+      <ViewSwitcher<WorkflowAiSchemaMode>
+        currentView={mode}
+        onChange={handleModeChange}
+        options={[
+          {
+            value: 'simple',
+            label: t('aiSchemaSection.modeSimple', { defaultValue: 'Simple' }),
+            id: `${stepId}-ai-mode-simple`,
+            disabled,
+          },
+          {
+            value: 'advanced',
+            label: t('aiSchemaSection.modeAdvanced', { defaultValue: 'Advanced' }),
+            id: `${stepId}-ai-mode-advanced`,
+            disabled,
+          },
+        ]}
+      />
 
       {fallbackMessage && (
         <div className="rounded-md border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">

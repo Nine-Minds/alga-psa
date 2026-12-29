@@ -19,6 +19,7 @@ import { Switch } from '@alga-psa/ui/components/Switch';
 import { TimePicker } from '@alga-psa/ui/components/TimePicker';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { DateTimePicker } from '@alga-psa/ui/components/DateTimePicker';
+import ViewSwitcher from '@alga-psa/ui/components/ViewSwitcher';
 import { dateFromString, dateTimeFromString, dateTimeToString, dateToString } from '@alga-psa/ui/lib/dateInput';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
@@ -1217,40 +1218,35 @@ export default function WorkflowScheduleDialog({
                       })}
                     </div>
                   </div>
-                  <div className="inline-flex rounded-lg border border-[rgb(var(--color-border-200))] bg-white p-1">
-                    <button
-                      type="button"
-                      id="schedule-dialog-recurring-mode-builder"
-                      className={`rounded-md px-3 py-1.5 text-sm ${recurringMode === 'builder'
-                        ? 'bg-[rgb(var(--color-primary-500))] text-white'
-                        : 'text-[rgb(var(--color-text-600))]'}`}
-                      onClick={() => {
+                  <ViewSwitcher<RecurringEditorMode>
+                    currentView={recurringMode}
+                    onChange={(nextMode) => {
+                      if (nextMode === 'builder') {
                         const parsedRecurringBuilder = parseRecurringBuilderFromCron(cron);
                         if (parsedRecurringBuilder) {
                           setRecurringBuilder(parsedRecurringBuilder);
                         }
-                        setRecurringMode('builder');
-                      }}
-                    >
-                      {t('schedules.dialog.recurring.builderMode', { defaultValue: 'Schedule builder' })}
-                    </button>
-                    <button
-                      type="button"
-                      id="schedule-dialog-recurring-mode-advanced"
-                      className={`rounded-md px-3 py-1.5 text-sm ${recurringMode === 'advanced'
-                        ? 'bg-[rgb(var(--color-primary-500))] text-white'
-                        : 'text-[rgb(var(--color-text-600))]'}`}
-                      onClick={() => {
+                      } else {
                         const nextCron = buildCronFromRecurringBuilder(recurringBuilder);
                         if (nextCron) {
                           setCron(nextCron);
                         }
-                        setRecurringMode('advanced');
-                      }}
-                    >
-                      {t('schedules.dialog.recurring.advancedMode', { defaultValue: 'Advanced cron' })}
-                    </button>
-                  </div>
+                      }
+                      setRecurringMode(nextMode);
+                    }}
+                    options={[
+                      {
+                        value: 'builder',
+                        label: t('schedules.dialog.recurring.builderMode', { defaultValue: 'Schedule builder' }),
+                        id: 'schedule-dialog-recurring-mode-builder',
+                      },
+                      {
+                        value: 'advanced',
+                        label: t('schedules.dialog.recurring.advancedMode', { defaultValue: 'Advanced cron' }),
+                        id: 'schedule-dialog-recurring-mode-advanced',
+                      },
+                    ]}
+                  />
                 </div>
 
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -1533,24 +1529,22 @@ export default function WorkflowScheduleDialog({
                     })}
                   </div>
                 </div>
-                <div className="flex items-center gap-2">
-                  <Button
-                    id="schedule-dialog-mode-form"
-                    variant={payloadMode === 'form' ? 'default' : 'outline'}
-                    size="sm"
-                    onClick={() => handlePayloadModeChange('form')}
-                  >
-                    {t('schedules.dialog.payload.mode.form', { defaultValue: 'Form mode' })}
-                  </Button>
-                  <Button
-                    id="schedule-dialog-mode-json"
-                    variant={payloadMode === 'json' ? 'default' : 'outline'}
-                    size="sm"
-                    onClick={() => handlePayloadModeChange('json')}
-                  >
-                    {t('schedules.dialog.payload.mode.json', { defaultValue: 'JSON mode' })}
-                  </Button>
-                </div>
+                <ViewSwitcher<'form' | 'json'>
+                  currentView={payloadMode}
+                  onChange={handlePayloadModeChange}
+                  options={[
+                    {
+                      value: 'form',
+                      label: t('schedules.dialog.payload.mode.form', { defaultValue: 'Form mode' }),
+                      id: 'schedule-dialog-mode-form',
+                    },
+                    {
+                      value: 'json',
+                      label: t('schedules.dialog.payload.mode.json', { defaultValue: 'JSON mode' }),
+                      id: 'schedule-dialog-mode-json',
+                    },
+                  ]}
+                />
               </div>
 
               {payloadSchema && payloadMode === 'form' ? (

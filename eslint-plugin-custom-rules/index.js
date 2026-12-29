@@ -9,6 +9,7 @@ import uiListSpacing from "./ui-list-spacing.js";
 import uiPageHeading from "./ui-page-heading.js";
 import uiRawButton from "./ui-raw-button.js";
 import uiSettingsGroup from "./ui-settings-group.js";
+import uiViewSwitcherClass from "./ui-view-switcher-class.js";
 
 export default {
   rules: {
@@ -23,5 +24,6 @@ export default {
     "ui-page-heading": uiPageHeading,
     "ui-raw-button": uiRawButton,
     "ui-settings-group": uiSettingsGroup,
+    "ui-view-switcher-class": uiViewSwitcherClass,
   },
 };

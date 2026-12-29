@@ -5,6 +5,7 @@
  */
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
+import { queueConversationMessageNotification } from './messageNotificationDispatch';
 import type { ConversationMessageOrigin, ConversationStatus } from './types';
 
 /** What each origin does. Only origins with `event` create unread state. */
@@ -106,6 +107,7 @@ export async function recordConversationMessageAttention(
     tenant, conversation_id: conversationId, position: conversation.attention_version,
     owner_type: conversation.owner_type, owner_id: conversation.owner_id,
     comment_id: commentId, author_id: authorUserId, origin, created_at: occurredAt,
+    notification_due_at: new Date(),
   }).onConflict(['tenant', 'comment_id']).ignore().returning('position');
   // A concurrent call recorded it first. The unused position is harmless: only order matters.
   if (!event) return null;
@@ -117,5 +119,6 @@ export async function recordConversationMessageAttention(
     }, occurredAt);
   }
   if (rule.reopens) await changeConversationStatus(trx, tenant, conversationId, 'open', occurredAt);
+  queueConversationMessageNotification(trx, { tenant, commentId });
   return { position: event.position };
 }

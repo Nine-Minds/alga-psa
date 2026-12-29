@@ -8,6 +8,7 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { EmptyState } from '@alga-psa/ui/components/EmptyState';
 import { PageHeader } from '@alga-psa/ui/components/PageHeader';
+import ViewSwitcher from '@alga-psa/ui/components/ViewSwitcher';
 import { CalendarDays } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { IMarketingChannel, ISocialPostQueueItem } from '@alga-psa/types';
@@ -230,28 +231,23 @@ export function MarketingCalendar({
         subtitle={rangeLabel}
         actions={
           <>
-            <div className="flex overflow-hidden rounded-md border border-[rgb(var(--color-border-200))] text-xs font-medium">
-              <Button
-                id="marketing-calendar-view-month"
-                type="button"
-                size="xs"
-                variant={view === 'month' ? 'soft' : 'ghost'}
-                className="rounded-none"
-                onClick={() => setView('month')}
-              >
-                {t('marketing.calendar.viewMonth', 'Month')}
-              </Button>
-              <Button
-                id="marketing-calendar-view-agenda"
-                type="button"
-                size="xs"
-                variant={view === 'agenda' ? 'soft' : 'ghost'}
-                className="rounded-none border-l border-[rgb(var(--color-border-200))]"
-                onClick={() => setView('agenda')}
-              >
-                {t('marketing.calendar.viewAgenda', 'Agenda')}
-              </Button>
-            </div>
+            <ViewSwitcher
+              size="sm"
+              currentView={view}
+              onChange={setView}
+              options={[
+                {
+                  value: 'month',
+                  label: t('marketing.calendar.viewMonth', 'Month'),
+                  id: 'marketing-calendar-view-month',
+                },
+                {
+                  value: 'agenda',
+                  label: t('marketing.calendar.viewAgenda', 'Agenda'),
+                  id: 'marketing-calendar-view-agenda',
+                },
+              ]}
+            />
             <CreateButton
               id="marketing-calendar-new-post"
               type="button"
