@@ -1,4 +1,4 @@
-import { createHash } from "crypto";
+import { createHash, createPublicKey, verify as verifyDetached } from "crypto";
 
 /**
  * Options for hashing helpers.
@@ -29,17 +29,17 @@ export interface HashResult {
 /**
  * Supported signature algorithms for bundle verification.
  */
-export type SignatureAlgorithm = "cosign" | "x509" | "pgp";
+export type SignatureAlgorithm = string;
 
 /**
  * Input for signature verification.
- * Note: This milestone implements a policy-aware stub. No cryptographic verification yet.
  */
 export interface VerifySignatureInput {
   /**
    * Raw bundle content (optional when stream is used upstream and only signature policy check is required).
    */
   bundleBytes?: Buffer;
+  digestHex?: string;
   /**
    * Detached signature bytes (if the algorithm uses a detached signature).
    */
@@ -256,63 +256,44 @@ export function loadTrustBundle(env: { SIGNING_TRUST_BUNDLE?: string }): string 
 }
 
 /**
- * Policy-aware signature verification stub.
- *
- * Behavior for this milestone:
- * - If input.trustBundle is provided:
- *   - Mark required = true.
- *   - If no signature bytes/text provided: return verified=false with reason "missing signature".
- *   - If signature is present: return verified=true with reason "stub acceptance" and echo algorithm.
- * - If no trustBundle is provided:
- *   - Return required=false, verified=false with reason "trust bundle not configured".
- *
- * TODO: Integrate real verification for:
- *   - cosign: Verify against Fulcio/CTFE roots or provided trust bundle
- *   - x509: Verify chain and leaf against trust bundle
- *   - pgp: Verify signature with keys in trust bundle
- *
- * @param input VerifySignatureInput
- * @returns SignatureVerificationResult
+ * Ed25519 signatures cover the 32 raw SHA-256 digest bytes.
+ * SIGNING_TRUST_BUNDLE contains one or more PEM SubjectPublicKeyInfo keys.
  */
-export async function verifySignature(
-  input: VerifySignatureInput
-): Promise<SignatureVerificationResult> {
-  const hasTrust = !!input.trustBundle;
-  const hasSignature = !!(input.signatureBytes?.length || (input.signatureText && input.signatureText.length > 0));
-
-  if (hasTrust) {
-    if (!hasSignature) {
-      return {
-        required: true,
-        verified: false,
-        algorithm: input.algorithm,
-        reason: "missing signature",
-      };
-    }
-    return {
-      required: true,
-      verified: true,
-      algorithm: input.algorithm,
-      reason: "stub acceptance",
-      subject: "unknown",
-      issuer: "unknown",
-      timestamp: new Date().toISOString(),
-    };
+export async function verifySignature(input: VerifySignatureInput): Promise<SignatureVerificationResult> {
+  const required = Boolean(input.trustBundle);
+  if (typeof input.signatureText === 'string' && input.signatureText.length > 128) {
+    return { required, verified: false, reason: 'invalid detached signature' };
   }
-
-  return {
-    required: false,
-    verified: false,
-    algorithm: input.algorithm,
-    reason: "trust bundle not configured",
-  };
+  const signature = input.signatureBytes ?? Buffer.from(input.signatureText ?? '', 'base64');
+  const algorithm = input.algorithm;
+  if ((input.signatureText || signature.length || algorithm) && algorithm !== 'ed25519') {
+    return { required, verified: false, algorithm, reason: 'unsupported signature algorithm' };
+  }
+  if (!signature.length && !input.signatureText) {
+    return { required, verified: false, reason: required ? 'missing signature' : 'trust bundle not configured' };
+  }
+  if (signature.length !== 64 || (input.signatureText && signature.toString('base64') !== input.signatureText)) {
+    return { required, verified: false, reason: 'invalid detached signature' };
+  }
+  if (!required) return { required, verified: false, algorithm, reason: 'trust bundle not configured' };
+  const digest = input.digestHex ?? (input.bundleBytes && createHash('sha256').update(input.bundleBytes).digest('hex'));
+  if (!digest || !/^[0-9a-f]{64}$/.test(digest)) {
+    return { required, verified: false, reason: 'invalid bundle digest' };
+  }
+  const anchors = input.trustBundle!.match(/-----BEGIN PUBLIC KEY-----[\s\S]+?-----END PUBLIC KEY-----/g) ?? [];
+  const keys = anchors.map(anchor => createPublicKey(anchor));
+  if (!keys.length || keys.some(key => key.asymmetricKeyType !== 'ed25519')) {
+    throw new Error('SIGNING_TRUST_BUNDLE must contain Ed25519 public keys');
+  }
+  const verified = keys.some(key => verifyDetached(null, Buffer.from(digest, 'hex'), key, signature));
+  return { required, verified, algorithm, reason: verified ? undefined : 'invalid detached signature' };
 }
 
 /**
  * Verify an extension bundle:
  * - Hash using SHA-256 (stream or buffer) with optional max byte enforcement.
  * - Determine signature policy via loadTrustBundle(env).
- * - Perform policy-aware signature verification stub.
+ * - Perform detached signature verification.
  *
  * @param input VerifyBundleInput
  * @returns VerifyBundleResult with hash and signature verification outcome
@@ -333,9 +314,9 @@ export async function verifyBundle(input: VerifyBundleInput): Promise<VerifyBund
     ? await hashSha256Stream(input.readable, { maxBytes: input.maxBytes })
     : await hashSha256Buffer(input.buffer as Buffer, { maxBytes: input.maxBytes });
 
-  // Prepare signature input for the stub
+  // Prepare signature input
   const sigInput: VerifySignatureInput = {
-    bundleBytes: input.buffer, // When streaming, this might be undefined; stub does not require it.
+    digestHex: hash.hashHex,
     signatureBytes: input.signature?.bytes,
     signatureText: input.signature?.text,
     algorithm: input.signature?.algorithm,

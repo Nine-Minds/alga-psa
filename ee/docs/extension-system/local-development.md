@@ -110,13 +110,19 @@ cd server && PORT=3004 npm run dev
 
 This runs the gateway that proxies `/runner/` requests to the extension runner.
 
-**Important:** Make sure your `server/.env` has the correct runner configuration:
+Run `scripts/generate-secrets.sh` before starting a new Compose runner. For a host-run server, load the same private file into the app process environment without printing it.
+
+```sh
+export RUNNER_SERVICE_TOKEN="$(cat secrets/runner_service_token)"
+```
+
+Configure the app's runner connection in `server/.env`.
 ```bash
 RUNNER_BACKEND=docker
 RUNNER_BASE_URL=http://localhost:8085
 RUNNER_DOCKER_HOST=http://localhost:8085
 RUNNER_PUBLIC_BASE=/runner
-RUNNER_SERVICE_TOKEN=local-runner-key
+# For a host-run app, export RUNNER_SERVICE_TOKEN from the private runner_service_token file.
 ```
 
 ### 4. Build Your Extension
@@ -301,11 +307,11 @@ cp .env.runner.example .env.runner
 
 | Variable | Default | Purpose |
 |----------|---------|---------|
-| `RUNNER_REGISTRY_BASE_URL` | `http://host.docker.internal:3000/api/internal/ext-runner` | Gateway's internal URL to Runner (used by gateway to call runner) |
+| `REGISTRY_BASE_URL` | `http://host.docker.internal:3000` | App URL the runner uses for install authority and UI validation |
 | `RUNNER_BUNDLE_STORE_BASE` | `http://host.docker.internal:4569/extensions` | Base URL where Runner fetches bundles (object storage or temp dir) |
-| `RUNNER_ALGA_AUTH_KEY` | `dev-runner-key` | Service auth key for runner ↔ gateway communication |
+| `ALGA_AUTH_KEY_FILE` | `/run/secrets/alga_auth_key` | Service credential for installation validation and host lookup |
 | `RUNNER_DOCKER_PORT` | `8085` | Port mapping from container (8080) to host |
-| `RUNNER_STATIC_STRICT_VALIDATION` | `false` | Strict validation of UI asset hashes (disable for dev) |
+| `RUNNER_SERVICE_TOKEN_FILE` | `/run/secrets/runner_service_token` | Shared private credential for the app and runner |
 
 **Additional Runner options (advanced):**
 

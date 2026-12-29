@@ -16,6 +16,8 @@ Tenant isolation enforced via RLS and query predicates.
 
 ### Entry Ownership
 
+This rule is awaiting the captain's confirmation.
+
 An entry is identified by `(owner_tenant_id, publisher, name)`. Two tenants can publish the same publisher and name; each has its own entry, versions and version numbers.
 
 Two partial unique indexes keep this true:

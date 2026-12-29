@@ -115,7 +115,8 @@ export class IframeBridge {
   emitToHost<TPayload extends object = Record<string, unknown>>(
     type: ClientToHostMessage['type'],
     payload: TPayload,
-    requestId?: string
+    requestId?: string,
+    transfer: Transferable[] = [],
   ) {
     if (typeof window === 'undefined') return;
     const envelope: Envelope<typeof type, TPayload> = {
@@ -126,7 +127,7 @@ export class IframeBridge {
       payload,
     };
     const targetOrigin = this.devWildcard ? '*' : this.expectedParentOrigin || '*'; // "*" only allowed when devWildcard is true
-    window.parent?.postMessage(envelope, targetOrigin);
+    window.parent?.postMessage(envelope, targetOrigin, transfer);
   }
 
   /**
@@ -173,8 +174,13 @@ export class IframeBridge {
         return;
       }
 
-      // Prepare listener for response
-      const cleanup = this.on((msg) => {
+      const channel = new MessageChannel();
+      const cleanup = () => {
+        removeLegacyListener();
+        clearTimeout(timeout);
+        channel.port1.close();
+      };
+      const onResponse = (msg: HostToClientMessage) => {
         if (msg.type === 'apiproxy_response' && msg.request_id === requestId) {
           console.log(`[SDK] Received apiproxy_response for requestId: ${requestId}`);
           cleanup();
@@ -197,7 +203,10 @@ export class IframeBridge {
             }
           }
         }
-      });
+      };
+
+      const removeLegacyListener = this.on(onResponse);
+      channel.port1.onmessage = ({ data }) => onResponse(data);
 
       // Encode request
       let bodyBase64: string | undefined;
@@ -210,14 +219,12 @@ export class IframeBridge {
       }
 
       console.log(`[SDK] Emitting 'apiproxy' message to host. requestId: ${requestId}`);
-      this.emitToHost('apiproxy', { route, body: bodyBase64, method }, requestId);
-
-      // Timeout
-      setTimeout(() => {
+      const timeout = setTimeout(() => {
         console.warn(`[SDK] Timeout reached for requestId: ${requestId}`);
         cleanup();
         reject(new Error('Proxy request timed out'));
       }, 15000);
+      this.emitToHost('apiproxy', { route, body: bodyBase64, method }, requestId, [channel.port2]);
     });
   }
 

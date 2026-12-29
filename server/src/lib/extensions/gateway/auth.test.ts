@@ -1,5 +1,6 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { NextRequest } from 'next/server';
+import * as fs from 'node:fs';
 
 import {
   TenantAuthError,
@@ -8,6 +9,11 @@ import {
 } from './auth';
 
 const getSessionMock = vi.fn();
+
+vi.mock('node:fs', async importOriginal => {
+  const fs = await importOriginal<typeof import('node:fs')>();
+  return { ...fs, readFileSync: vi.fn(fs.readFileSync) };
+});
 
 vi.mock('@alga-psa/auth', async (importOriginal) => {
   const actual = (await importOriginal()) as typeof import('@alga-psa/auth');
@@ -37,8 +43,11 @@ describe('extension gateway tenant resolution', () => {
   });
 
   afterEach(() => {
+    vi.mocked(fs.readFileSync).mockClear();
     vi.unstubAllEnvs();
-  });  describe('getTenantFromSessionAuth', () => {
+  });
+
+  describe('getTenantFromSessionAuth', () => {
     it('returns the session tenant when no tenant header is present', async () => {
       getSessionMock.mockResolvedValue({ user: { tenant: 'tenant-a' } });
 
@@ -169,6 +178,18 @@ describe('extension gateway tenant resolution', () => {
   });
 
   describe('getTenantFromServiceAuth', () => {
+    it('accepts a mounted service credential and keeps storage credentials out of tenant resolution', async () => {
+      getSessionMock.mockResolvedValue(null);
+      vi.stubEnv('RUNNER_STORAGE_API_TOKEN', 'storage-test-token');
+      const readFile = vi.mocked(fs.readFileSync).mockReturnValueOnce('mounted-runner-token\n')
+        .mockReturnValueOnce('mounted-runner-token\n');
+      const serviceRequest = (token: string) => request({ 'x-alga-tenant': 'tenant-svc', 'x-runner-auth': token });
+
+      await expect(getTenantFromServiceAuth(serviceRequest('mounted-runner-token'))).resolves.toBe('tenant-svc');
+      await expectTenantAuthError(getTenantFromServiceAuth(serviceRequest('storage-test-token')), 'invalid_service_auth');
+      expect(readFile).toHaveBeenCalledWith('/run/secrets/runner_service_token', 'utf8');
+    });
+
     it('rejects with invalid_service_auth when no token is supplied', async () => {
       getSessionMock.mockResolvedValue(null);
       vi.stubEnv('RUNNER_SERVICE_TOKEN', 'service-secret');

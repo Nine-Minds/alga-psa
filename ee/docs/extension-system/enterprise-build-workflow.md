@@ -8,12 +8,13 @@ References
 - [Runner S3 Integration](runner-s3-integration.md)
 - [Upload Proxy API](../../server/src/app/api/ext-bundles/upload-proxy/route.ts) (streaming, 200 MiB cap)
 - [Finalize API](../../server/src/app/api/ext-bundles/finalize/route.ts)
+- [Registry ownership](registry_implementation.md#entry-ownership)
 
 ## Stages
 
 1) Build: compile the extension into the project's `dist` directory.
 2) Pack: create `bundle.tar.zst` from the project and compute its sha256.
-3) Publish: upload the bundle to a staging key, finalize it into the registry, and install it for the tenant.
+3) Publish: upload the bundle to a staging area, finalize it into the registry, and install it for the tenant.
 
 `alga extension publish` runs stages 2 and 3. It does not build, so run `alga build` first.
 
@@ -22,6 +23,10 @@ Finalize writes two objects to the bundle bucket:
 - `tenants/<tenant>/extensions/<registryId>/sha256/<hash>/manifest.json`
 
 `<tenant>` is the API key's tenant. `<registryId>` and `<hash>` are the `registryId` and `contentHash` that publish prints.
+
+The registry entry belongs to the tenant. Another tenant that publishes the same publisher and name gets its own entry. This ownership rule is awaiting the captain's confirmation; see [Entry Ownership](registry_implementation.md#entry-ownership).
+
+The HTTP upload returns `upload.stagingId`. Finalize and abort take a JSON object with that ID, not a storage key. The same user must finalize or abort within one hour; upload again after that.
 
 ## Install the CLI
 
@@ -70,23 +75,29 @@ alga extension publish ./my-extension --force \
 | `--force` | | Overwrite an existing `dist/bundle.tar.zst` when packing. Without it, publish fails if one is there. |
 | `--timeout <ms>` | | Abort the requests after this many milliseconds. |
 
-Publish also accepts a packed bundle instead of a project directory. It reads `manifest.json` from the bundle's own directory, so put a copy there first:
+Publish also accepts a packed bundle instead of a project directory:
 
 ```bash
-cp ./my-extension/manifest.json ./out/
 alga extension publish ./out/bundle.tar.zst
 ```
 
-Publish computes the bundle's sha256 and sends it with the upload. The server rejects the bundle if the hash does not match the stored bytes.
+The server reads `manifest.json` from inside the bundle. Publish computes the bundle's sha256 and sends it with the upload, and the server rejects the bundle if the hash does not match the stored bytes.
 
 ### Signatures
 
-`alga sign <bundlePath> --algorithm cosign|x509|pgp` writes a placeholder file, `<bundlePath>.SIGNATURE`. It does not create a real signature. `alga extension publish` cannot send a signature: it has no option for one and ignores that file.
+Set `SIGNING_TRUST_BUNDLE` on the app server to one or more concatenated PEM Ed25519 public keys (SubjectPublicKeyInfo). Signing is then required. Sign the finished bundle with the matching private key, and pass the signature file to publish:
+
+```bash
+alga sign ./out/bundle.tar.zst --key ./ed25519-private-key.pem
+alga extension publish ./out/bundle.tar.zst --signature ./out/bundle.tar.zst.SIGNATURE
+```
+
+The signature covers the SHA-256 digest of the compressed bundle, so repacking needs a new one. Without trust anchors the version is recorded with `signatureStatus: unverified`.
 
 ## Authentication
 
 - Publishing needs an API key whose user has the `extension:write` permission. By default only the MSP Admin role has it. This applies to local servers too.
-- The bundle is published under the key's tenant. An invalid key, or a key from another tenant, gets a 401. A user without the permission gets a 403.
+- The bundle is published under the key's tenant. An invalid key, or a key sent with another tenant's `x-tenant-id`, gets a 401. A user without the permission, or a client portal user, gets a 403.
 
 ## Server storage and local MinIO
 
@@ -97,6 +108,20 @@ Set these on the server process. The CLI does not need them.
 - `STORAGE_S3_ACCESS_KEY`, `STORAGE_S3_SECRET_KEY`: MinIO credentials
 - `STORAGE_S3_FORCE_PATH_STYLE`: `true` for MinIO (the default when an endpoint is set)
 - `STORAGE_S3_BUNDLE_BUCKET`: optional separate bucket for bundles; defaults to `STORAGE_S3_BUCKET`
+
+Publishing uses Node's native Zstandard support, so the server needs Node 22.15 or later. These limits are positive integers:
+
+| Setting | Default |
+| --- | --- |
+| `EXT_BUNDLES_MAX_COMPRESSED_BYTES` | 209715200 |
+| `EXT_BUNDLES_MAX_EXPANDED_BYTES` | 536870912 |
+| `EXT_BUNDLES_MAX_TAR_ENTRIES` | 10000 |
+| `EXT_BUNDLES_MAX_MANIFEST_BYTES` | 262144 |
+| `EXT_BUNDLES_MAX_EXPANSION_RATIO` | 100 |
+| `EXT_BUNDLES_RATELIMIT_WINDOW_MS` | 60000 |
+| `EXT_BUNDLES_RATELIMIT_MAX` | 30 per publisher |
+
+The Settings upload also observes the server action body limit.
 
 `RUNNER_*` variables are not needed for publishing. See [Runner S3 Integration](runner-s3-integration.md) for serving and execution.
 
@@ -124,7 +149,6 @@ alga build --project ./my-extension
 alga pack --project ./my-extension --out ./out/bundle.tar.zst --force
 
 # 4. Publish that bundle and install it for the tenant
-cp ./my-extension/manifest.json ./out/
 alga extension publish ./out/bundle.tar.zst
 ```
 

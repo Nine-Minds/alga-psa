@@ -21,12 +21,12 @@ type UploadProxyResponse = {
   filename: string;
   size: number;
   declaredHash?: string;
-  upload: { key: string; strategy: 'staging' };
+  upload: { stagingId: string; strategy: 'staging' };
 };
 
 type FinalizeSuccess = {
   extension: { id: string; name: string; publisher?: string };
-  version: { id: string; version: string };
+  version: { id: string; version: string; signatureStatus: 'verified' | 'unverified' };
   contentHash: string;
   canonicalKey: string;
 };
@@ -68,6 +68,7 @@ export default function InstallerPanel() {
   // Optional manifest override (collapsed by default, user can expand to customize)
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [manifestJson, setManifestJson] = useState('');
+  const [signatureText, setSignatureText] = useState('');
 
   // Legacy: only shown if extraction fails
   const [needsManifest, setNeedsManifest] = useState(false);
@@ -113,7 +114,7 @@ export default function InstallerPanel() {
     try {
       const key = uploadKeyRef.current;
       if (key) {
-        void extAbortUpload({ key, reason: 'user_reset' });
+        void extAbortUpload({ stagingId: key, reason: 'user_reset' });
       }
     } catch {
       // ignore abort errors
@@ -126,6 +127,7 @@ export default function InstallerPanel() {
     setNeedsManifest(false);
     setShowAdvanced(false);
     setManifestJson('');
+    setSignatureText('');
     if (manifestFileInputRef.current) {
       manifestFileInputRef.current.value = '';
     }
@@ -173,7 +175,7 @@ export default function InstallerPanel() {
       fd.set('filename', file.name);
       fd.set('size', String(file.size));
       const payload = (await extUploadProxy(fd)) as UploadProxyResponse;
-      const key = payload?.upload?.key;
+      const key = payload?.upload?.stagingId;
       if (!key || typeof key !== 'string') {
         setError({ error: t('installer.uploadNoKey') });
         setInstalling(false);
@@ -185,17 +187,20 @@ export default function InstallerPanel() {
       try {
         const trimmedManifest = manifestJson.trim();
         const finalizeResponse = await extFinalizeUpload({
-          key,
+          stagingId: key,
           size: file.size,
           // Only pass manifestJson if user provided an override
           ...(trimmedManifest ? { manifestJson: trimmedManifest } : {}),
+          ...(signatureText.trim() ? { signature: { algorithm: 'ed25519', text: signatureText.trim() } } : {}),
           responseMode: 'result' as const,
         });
 
         if (!finalizeResponse.success) {
           const { code, message, details } = (finalizeResponse as { success: false; error: { message: string; code?: string; details?: unknown } }).error;
-          // Show manual manifest input if extraction failed or manifest is invalid
-          const manifestIssue = code === 'MANIFEST_NOT_FOUND' || code === 'MANIFEST_EXTRACTION_FAILED' || code === 'INVALID_MANIFEST';
+          // Offer manual manifest input when the manifest is missing or invalid. Not when extraction failed:
+          // finalize extracts before it reads a provided manifest, so it would fail the same way again.
+          const manifestIssue = code === 'MANIFEST_NOT_FOUND' || code === 'INVALID_MANIFEST';
+          if (code === 'INVALID_SIGNATURE') setShowAdvanced(true);
           if (manifestIssue) {
             setNeedsManifest(true);
           }
@@ -227,7 +232,7 @@ export default function InstallerPanel() {
       setError({ error: err?.message ?? t('installer.installUnexpected'), details: err });
       setInstalling(false);
     }
-  }, [file, installFinalized, manifestJson, refusalMessage, t]);
+  }, [file, installFinalized, manifestJson, refusalMessage, signatureText, t]);
 
   // Secondary finalize step if manifest is required
   const handleFinalizeWithManifest = useCallback(async () => {
@@ -247,9 +252,10 @@ export default function InstallerPanel() {
       JSON.parse(trimmedManifest);
 
       const finalizeResponse = await extFinalizeUpload({
-        key,
+        stagingId: key,
         size: file?.size,
         manifestJson: trimmedManifest,
+        ...(signatureText.trim() ? { signature: { algorithm: 'ed25519', text: signatureText.trim() } } : {}),
         responseMode: 'result' as const,
       });
 
@@ -277,7 +283,7 @@ export default function InstallerPanel() {
     } finally {
       setInstalling(false);
     }
-  }, [manifestJson, file?.size, installFinalized, refusalMessage, t]);
+  }, [manifestJson, file?.size, installFinalized, refusalMessage, signatureText, t]);
 
   const actionButtons = success ? (
     <>
@@ -339,36 +345,50 @@ export default function InstallerPanel() {
                 </Button>
               </SettingsRow>
               {showAdvanced && (
-                <SettingsField label={t('installer.customManifestLabel')} htmlFor="installer-manifest-json">
-                  <TextArea
-                    id="installer-manifest-json"
-                    wrapperClassName="mb-0"
-                    placeholder={t('installer.customManifestPlaceholder')}
-                    rows={8}
-                    value={manifestJson}
-                    onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setManifestJson(e.target.value)}
-                    disabled={installing}
-                  />
-                  <Input
-                    id="installer-manifest-file"
-                    type="file"
-                    accept=".json"
-                    ref={manifestFileInputRef}
-                    containerClassName="hidden"
-                    onChange={handleManifestFileChange}
-                    disabled={installing}
-                  />
-                  <SettingsRow className="mt-head">
-                    <Button
-                      id="installer-manifest-browse-btn"
-                      variant="outline"
-                      onClick={() => manifestFileInputRef.current?.click()}
+                <>
+                  <SettingsField
+                    label={t('installer.signatureLabel')}
+                    htmlFor="installer-signature"
+                  >
+                    <Input
+                      id="installer-signature"
+                      maxLength={128}
+                      value={signatureText}
+                      onChange={event => setSignatureText(event.target.value)}
                       disabled={installing}
-                    >
-                      {t('installer.browse')}
-                    </Button>
-                  </SettingsRow>
-                </SettingsField>
+                    />
+                  </SettingsField>
+                  <SettingsField label={t('installer.customManifestLabel')} htmlFor="installer-manifest-json">
+                    <TextArea
+                      id="installer-manifest-json"
+                      wrapperClassName="mb-0"
+                      placeholder={t('installer.customManifestPlaceholder')}
+                      rows={8}
+                      value={manifestJson}
+                      onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setManifestJson(e.target.value)}
+                      disabled={installing}
+                    />
+                    <Input
+                      id="installer-manifest-file"
+                      type="file"
+                      accept=".json"
+                      ref={manifestFileInputRef}
+                      containerClassName="hidden"
+                      onChange={handleManifestFileChange}
+                      disabled={installing}
+                    />
+                    <SettingsRow className="mt-head">
+                      <Button
+                        id="installer-manifest-browse-btn"
+                        variant="outline"
+                        onClick={() => manifestFileInputRef.current?.click()}
+                        disabled={installing}
+                      >
+                        {t('installer.browse')}
+                      </Button>
+                    </SettingsRow>
+                  </SettingsField>
+                </>
               )}
             </>
           )}
@@ -420,6 +440,11 @@ export default function InstallerPanel() {
             <div className="font-medium">{t('installer.installed')}</div>
             <div className="mt-help">
               {t('installer.installedName', { name: success.extension.name, version: success.version.version })}
+            </div>
+            <div className="mt-help">
+              {success.version.signatureStatus === 'verified'
+                ? t('installer.signatureVerified')
+                : t('installer.signatureUnverified')}
             </div>
           </AlertDescription>
         </Alert>

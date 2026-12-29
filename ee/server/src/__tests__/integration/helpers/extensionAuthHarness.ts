@@ -8,6 +8,8 @@
 import type { Knex } from 'knex';
 import { randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
+import * as zlib from 'node:zlib';
+import { Header } from 'tar';
 import { vi } from 'vitest';
 import { createTestDbConnection } from '../../../../../../server/test-utils/dbConfig';
 
@@ -41,10 +43,15 @@ export const bucket = {
   calls: vi.fn(),
   /** Makes every existence check fail the way an unreachable storage does. */
   headFails: false,
+  /** Failures injected after a canonical write, to exercise compensation. */
+  failManifest: false,
+  failCopy: false,
   reset() {
     bucket.objects.clear();
     bucket.calls.mockClear();
     bucket.headFails = false;
+    bucket.failManifest = false;
+    bucket.failCopy = false;
   },
 };
 
@@ -65,6 +72,7 @@ export const s3ClientMock = () => ({
       if (operation === 'DeleteObjectCommand') bucket.objects.delete(command.input.Key);
       if (operation === 'CopyObjectCommand') {
         bucket.objects.set(command.input.Key, bucket.objects.get(command.input.CopySource.replace('bundles/', ''))!);
+        if (bucket.failCopy) throw new Error('Fixture ambiguous copy failure');
       }
       return {};
     },
@@ -80,10 +88,12 @@ export const bundleStoreMock = () => ({
     },
     getObjectStream: async (key: string) => {
       bucket.calls('get', key);
-      return { stream: Readable.from([bucket.objects.get(key)!]) };
+      const object = bucket.objects.get(key)!;
+      return { stream: Readable.from([object]), contentLength: object.length, eTag: 'etag' };
     },
     putObject: async (key: string, body: any) => {
       bucket.calls('put', key);
+      if (bucket.failManifest && key.endsWith('/manifest.json')) throw new Error('Fixture write failure');
       bucket.objects.set(key, await toBuffer(body));
       return { eTag: 'etag' };
     },
@@ -104,6 +114,8 @@ export interface ExtensionAuthHarness {
   publisher: TestUser;
   /** extension:read only */
   reader: TestUser;
+  /** extension:write only, a second publisher in the same tenant */
+  peer: TestUser;
   /** no extension permission */
   staff: TestUser;
   /** client-portal user whose role even carries both permissions */
@@ -159,6 +171,7 @@ export async function bootExtensionAuth(): Promise<ExtensionAuthHarness> {
     otherTenant,
     publisher: await user('internal', ['read', 'write']),
     reader: await user('internal', ['read']),
+    peer: await user('internal', ['write']),
     staff: await user('internal', []),
     client: await user('client', ['read', 'write']),
     otherPublisher: await user('internal', ['read', 'write'], otherTenant),
@@ -231,3 +244,17 @@ export const manifest = (name = `ext-${randomUUID()}`, overrides: { version?: st
   assets: [],
   ...overrides,
 });
+
+const compress = (zlib as typeof zlib & { zstdCompressSync: (data: Buffer) => Buffer }).zstdCompressSync;
+
+/** A real `.tar.zst` holding the manifest and, optionally, a second file that sets the bytes apart. */
+export function bundleArchive(manifestJson = manifest(), extra?: string): Buffer {
+  const blocks: Buffer[] = [];
+  for (const [path, content] of [['manifest.json', manifestJson], ...(extra ? [['notes.txt', extra]] : [])]) {
+    const data = Buffer.from(content);
+    const header = Buffer.alloc(512);
+    new Header({ path, type: 'File', mode: 0o644, size: data.length }).encode(header);
+    blocks.push(header, data, Buffer.alloc((512 - data.length % 512) % 512));
+  }
+  return compress(Buffer.concat([...blocks, Buffer.alloc(1024)]));
+}

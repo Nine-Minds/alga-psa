@@ -324,6 +324,7 @@
     "event_catalog",
     "ext_storage_usage",
     "extension_audit_logs",
+    "extension_bundle_staging",
     "extension_execution_log",
     "extension_execution_log_old",
     "extension_quota_usage",

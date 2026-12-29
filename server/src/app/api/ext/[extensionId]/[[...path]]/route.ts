@@ -1,3 +1,5 @@
+import { getRunnerServiceToken } from '@shared/lib/serviceSecret';
+import { BodyLimitError, readLimitedBody } from '@shared/lib/readLimitedBody';
 import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'node:crypto';
 
@@ -345,8 +347,10 @@ async function handle(req: NextRequest, ctx: { params: Promise<{ extensionId: st
     const maxBody = 10 * 1024 * 1024; // 10MB cap
     let bodyB64: string | undefined;
     if (req.method !== 'GET') {
-      const buf = Buffer.from(await req.arrayBuffer());
-      if (buf.length > maxBody) {
+      try {
+        bodyB64 = (await readLimitedBody(req, maxBody)).toString('base64');
+      } catch (error) {
+        if (!(error instanceof BodyLimitError)) throw error;
         await finishExtensionExecution(logId, tenantId, {
           outcome: 'policy_denied',
           durationMs: Date.now() - startedAt,
@@ -356,10 +360,11 @@ async function handle(req: NextRequest, ctx: { params: Promise<{ extensionId: st
           corsOrigin
         );
       }
-      bodyB64 = buf.toString('base64');
     }
     const idempotencyKey = req.method === 'GET' ? undefined : (req.headers.get('x-idempotency-key') || requestId);
 
+    const runnerToken = getRunnerServiceToken();
+    if (!runnerToken) throw new Error('Runner service credential is unavailable');
     const runnerUrl = process.env.RUNNER_BASE_URL || 'http://localhost:8080';
     const timeoutMs = Number(process.env.EXT_GATEWAY_TIMEOUT_MS || '30000');
 
@@ -383,6 +388,7 @@ async function handle(req: NextRequest, ctx: { params: Promise<{ extensionId: st
         headers: {
           'content-type': 'application/json',
           'x-request-id': requestId,
+          'x-runner-service-token': runnerToken,
           'x-alga-tenant': tenantId,
           'x-alga-extension': access.registryId,
           ...(idempotencyKey ? { 'x-idempotency-key': idempotencyKey } : {}),
@@ -404,9 +410,9 @@ async function handle(req: NextRequest, ctx: { params: Promise<{ extensionId: st
           ...(userInfo ? { user: userInfo } : {}),
         }),
         signal: controller.signal,
+        redirect: 'error',
       });
-      clearTimeout(timeout);
-      const rawBody = await resp.text();
+      const rawBody = (await readLimitedBody(resp, 16 * 1024 * 1024)).toString('utf8');
       console.log('[api/ext] runner response received', { status: resp.status, elapsed: Date.now() - start });
       if (!rawBody) {
         console.error('[api/ext] runner returned empty body', { status: resp.status, requestId, tenantId, extensionId });
@@ -442,6 +448,10 @@ async function handle(req: NextRequest, ctx: { params: Promise<{ extensionId: st
           corsOrigin
         );
       }
+      if (resp.status === 409 && payload.error === 'idempotency_conflict') {
+        await finishExtensionExecution(logId, tenantId, { outcome: 'upstream_error', status: 409, durationMs: Date.now() - startedAt });
+        return applyCorsHeaders(NextResponse.json({ error: 'idempotency_conflict' }, { status: 409 }), corsOrigin);
+      }
       const effectiveStatus = typeof payload.status === 'number' ? payload.status : resp.status;
       if (resp.status >= 400) {
         console.error('[api/ext] runner transport failure', {
@@ -475,7 +485,6 @@ async function handle(req: NextRequest, ctx: { params: Promise<{ extensionId: st
         corsOrigin
       );
     } catch (err) {
-      clearTimeout(timeout);
       const isTimeout = err instanceof Error && err.name === 'AbortError';
       console.error('[api/ext] runner execution failed', { error: err, requestId, tenantId, extensionId });
       await finishExtensionExecution(logId, tenantId, {
@@ -488,6 +497,8 @@ async function handle(req: NextRequest, ctx: { params: Promise<{ extensionId: st
         NextResponse.json({ error: 'bad_gateway', requestId }, { status: 502 }),
         corsOrigin
       );
+    } finally {
+      clearTimeout(timeout);
     }
   } catch (err) {
     if (err instanceof ExtensionGatewayAccessError) {

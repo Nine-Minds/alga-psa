@@ -28,6 +28,16 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 SECRETS_DIR="${SECRETS_DIR:-$REPO_ROOT/secrets}"
 
+rotate=0
+case "${1:-}" in
+  "") ;;
+  --rotate) rotate=1 ;;
+  *) echo "Usage: $0 [--rotate]" >&2; exit 2 ;;
+esac
+if [ "$#" -gt 1 ]; then echo "Usage: $0 [--rotate]" >&2; exit 2; fi
+umask 077
+SERVICE_SECRETS=(collab_persist_api_key hocuspocus_jwt_secret runner_service_token)
+
 # The full documented required set (matches the Compose stack + dev guide).
 ALL_SECRETS=(
   "postgres_password"
@@ -54,8 +64,12 @@ generate_secret() {
   local file="$SECRETS_DIR/$name"
   local value
   value="$(openssl rand -hex 32)"
-  printf '%s\n' "$value" > "$file"
-  chmod 600 "$file"
+  local temporary
+  temporary="$(mktemp "$SECRETS_DIR/.secret.XXXXXX")"
+  if ! printf '%s\n' "$value" > "$temporary" || ! mv -f "$temporary" "$file"; then
+    rm -f "$temporary"
+    return 1
+  fi
   echo "Generated: secrets/$name"
 }
 
@@ -75,6 +89,13 @@ has_established_secret() {
 
 mkdir -p "$SECRETS_DIR"
 chmod 700 "$SECRETS_DIR"
+for name in "${SERVICE_SECRETS[@]}"; do
+  file="$SECRETS_DIR/$name"
+  if [ -L "$file" ] || { [ -e "$file" ] && [ ! -f "$file" ]; }; then
+    echo "Refusing non-regular service secret: $file" >&2
+    exit 1
+  fi
+done
 
 if has_established_secret; then
   # Existing/partial installation. Run a READ-ONLY preflight over every managed
@@ -137,6 +158,28 @@ else
   for name in "${ALL_SECRETS[@]}"; do
     generate_secret "$name"
   done
+fi
+
+changed=0
+for name in "${SERVICE_SECRETS[@]}"; do
+  file="$SECRETS_DIR/$name"
+  current=""
+  if [ -f "$file" ]; then current="$(tr -d '[:space:]' < "$file")"; fi
+  case "$current" in
+    ""|alga-collab-persist-dev|dev-hocuspocus-jwt-secret|local-*|changeme|change-me|secret)
+      generate_secret "$name"
+      changed=1
+      ;;
+    *)
+      if [ "$rotate" -eq 1 ]; then
+        generate_secret "$name"
+        changed=1
+      fi
+      ;;
+  esac
+done
+if [ "$changed" -eq 1 ]; then
+  echo "For an existing installation, recreate server and Hocuspocus together. Recreate the runner and scheduling workers that use the runner credential in the same maintenance window."
 fi
 
 echo ""

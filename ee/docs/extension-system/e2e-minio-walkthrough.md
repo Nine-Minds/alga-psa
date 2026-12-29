@@ -1,9 +1,9 @@
 # MinIO E2E Walkthrough: Upload → Finalize → List
 
-This document provides a concrete, step-by-step manual validation flow for uploading an extension bundle to S3-compatible storage (MinIO), finalizing the bundle, and verifying visibility in the Extensions list using the Install page UI. Preferred path is the server-side streaming upload proxy (no direct browser→S3 PUTs) with a 200 MiB cap and staging keys.
+This document provides a concrete, step-by-step manual validation flow for uploading an extension bundle to S3-compatible storage (MinIO), finalizing the bundle, and verifying visibility in the Extensions list using the Install page UI. Preferred path is the server-side streaming upload proxy (no direct browser→S3 PUTs) with a 200 MiB cap and opaque staging IDs.
 
 - Links to relevant routes and UI pages:
-- Upload Proxy API: [ee/server/src/app/api/ext-bundles/upload-proxy/route.ts](ee/server/src/app/api/ext-bundles/upload-proxy/route.ts:1) (streaming, 200 MiB cap, staging key)
+- Upload Proxy API: [ee/server/src/app/api/ext-bundles/upload-proxy/route.ts](ee/server/src/app/api/ext-bundles/upload-proxy/route.ts:1) (streaming, 200 MiB cap, staging ID)
 - Finalize API: [ee/server/src/app/api/ext-bundles/finalize/route.ts](ee/server/src/app/api/ext-bundles/finalize/route.ts:1)
 - Abort API: [ee/server/src/app/api/ext-bundles/abort/route.ts](ee/server/src/app/api/ext-bundles/abort/route.ts:1)
 - Install UI page: [ee/server/src/app/msp/settings/extensions/install/page.tsx](ee/server/src/app/msp/settings/extensions/install/page.tsx:1)
@@ -13,7 +13,7 @@ Prerequisites
 - MinIO is running and accessible.
 - The following environment variables are configured for the server:
   - STORAGE_* variables for S3/MinIO connectivity (endpoint, bucket, access key, secret, region, path-style).
-- You are signed in as a staff user with the `extension:write` permission (by default, an MSP Admin). To call the API routes directly, use an API key whose user has that permission: send it as `x-api-key`, with its tenant in `x-tenant-id`.
+- You are signed in as a staff user with the `extension:write` permission (by default, an MSP Admin). To call the API routes directly, use an API key whose user has that permission: send it as `x-api-key`, with its tenant in `x-tenant-id`. Client portal users cannot publish.
 - RUNNER_* variables are NOT required for this walkthrough.
 
 Step 1 — Prepare a sample bundle.tar.zst and manifest.json
@@ -41,10 +41,10 @@ Step 2 — Use the Install Page UI
   - Manifest JSON: Paste the minimal manifest from Step 1.
 
 Step 3 — Upload (Proxy)
-- Click upload. The server streams your file to S3 via the upload‑proxy API (no direct presigned PUT). Max size: 200 MiB. A staging key is returned on success.
+- Click upload. The server streams your file to S3 via the upload‑proxy API (no direct presigned PUT). Max size: 200 MiB. The upload returns a staging ID.
 
 Step 4 — Verify Upload
-- Confirm the UI shows upload completion with a returned staging key.
+- Confirm the UI shows upload completion with a returned staging ID.
 
 Step 5 — Finalize
 - Click finalize in the UI.
@@ -56,12 +56,12 @@ Step 5 — Finalize
 
 Step 6 — Verify S3 Object in Canonical Location
 - In MinIO UI or using an S3 client, verify the bundle is present at:
-  sha256/<contentHash>/bundle.tar.zst
+  tenants/<tenant>/extensions/<registryId>/sha256/<contentHash>/bundle.tar.zst
 - If path-style addressing is required, ensure your client is configured accordingly.
 
 Step 7 — Verify Manifest Copy
 - Confirm manifest.json is duplicated at the canonical path alongside the bundle:
-  sha256/<contentHash>/manifest.json
+  tenants/<tenant>/extensions/<registryId>/sha256/<contentHash>/manifest.json
 
 Step 8 — Verify in Extensions List
 - Navigate to /msp/settings/extensions.

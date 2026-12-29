@@ -294,6 +294,9 @@
     "dialogStatus": "Estado:"
   },
   "installer": {
+    "signatureLabel": "Firma Ed25519 separada (base64)",
+    "signatureVerified": "Firma del paquete verificada",
+    "signatureUnverified": "Firma del paquete sin verificar",
     "title": "Instalar extensión",
     "description": "Elija un paquete firmado e instálelo.",
     "bundleLabel": "Paquete de extensión (.tar.zst)",
@@ -393,13 +396,11 @@
   },
   "debug": {
     "scopeToOneInstall": "Limitar a una instalación",
-    "overrideTenantContext": "Anular contexto de tenant",
     "matchRequestId": "Coincidir x-request-id / context.request_id",
     "title": "Consola de depuración de extensiones",
-    "description": "Salida stdout/stderr en vivo y registros estructurados transmitidos desde el ejecutor de esta extensión. Use los filtros siguientes para acotar por inquilino, instalación o un flujo de solicitud específico.",
+    "description": "Salida stdout/stderr en vivo y registros estructurados transmitidos desde el ejecutor de esta extensión. Use los filtros siguientes para acotar por instalación o un flujo de solicitud específico.",
     "extensionId": "ID de la extensión",
     "installIdLabel": "ID de instalación (opcional, filtro del lado del cliente)",
-    "tenantIdLabel": "ID de inquilino (opcional, anulación del administrador)",
     "requestIdLabel": "ID de solicitud (opcional, filtro del lado del cliente)",
     "stop": "Detener",
     "clear": "Limpiar",

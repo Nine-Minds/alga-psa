@@ -1,4 +1,5 @@
 import { NextRequest } from 'next/server';
+import { readServiceSecret } from '@shared/lib/serviceSecret';
 import { getSession } from '@alga-psa/auth';
 import { tenantDb } from '@alga-psa/db';
 import { getAdminConnection } from '@alga-psa/db/admin';
@@ -183,7 +184,7 @@ export async function getTenantFromServiceAuth(req: NextRequest): Promise<string
   }
 
   try {
-    assertRunnerAuth(req.headers.get('x-runner-auth'), process.env.RUNNER_SERVICE_TOKEN);
+    assertRunnerAuth(req.headers.get('x-runner-auth'), readServiceSecret('RUNNER_SERVICE_TOKEN'));
   } catch (error) {
     if (error instanceof RunnerAuthError) {
       throw new TenantAuthError('invalid_service_auth', 'Invalid or unconfigured service token');

@@ -157,6 +157,8 @@ describe('Extension Proxy Flow Integration', () => {
       const postMessageSpy = vi.fn();
       // @ts-ignore - Overwrite postMessage for testing
       iframe.contentWindow.postMessage = postMessageSpy;
+      // The frame is sandboxed to an opaque origin; replies travel over the port it transfers.
+      const port = { postMessage: vi.fn(), close: vi.fn() };
 
       // Spy on fetch to return success
       const responseBody = new Uint8Array([1, 2, 3]); // Binary data
@@ -185,17 +187,19 @@ describe('Extension Proxy Flow Integration', () => {
       // Dispatch message from "iframe"
       const event = new MessageEvent('message', {
         data: message,
-        origin: origin,
+        origin: 'null',
         source: iframe.contentWindow,
       });
+      Object.defineProperty(event, 'ports', { value: [port] });
       window.dispatchEvent(event);
 
       // Wait for async operations
       await new Promise(r => setTimeout(r, 50));
 
       // Verify Fetch Call
+      expect(String(fetchSpy.mock.calls[0]?.[0])).toContain(`/api/ext-proxy/${extensionId}${route}`);
       expect(fetchSpy).toHaveBeenCalledWith(
-        expect.stringContaining(`/api/ext-proxy/${extensionId}${route}`),
+        expect.any(URL),
         expect.objectContaining({
           method: 'POST',
           headers: expect.objectContaining({ 'content-type': 'application/octet-stream' }),
@@ -206,7 +210,7 @@ describe('Extension Proxy Flow Integration', () => {
       // The response body should be base64 encoded.
       // FileReader reads blob as data url: "data:application/octet-stream;base64,AQID"
       // Our code splits at ',' -> "AQID"
-      expect(postMessageSpy).toHaveBeenCalledWith(
+      expect(port.postMessage).toHaveBeenCalledWith(
         expect.objectContaining({
           alga: true,
           type: 'apiproxy_response',
@@ -214,8 +218,7 @@ describe('Extension Proxy Flow Integration', () => {
           payload: expect.objectContaining({
             body: expect.any(String), // We expect base64 string
           }),
-        }),
-        '*'
+        })
       );
     });
 
@@ -227,6 +230,7 @@ describe('Extension Proxy Flow Integration', () => {
       const postMessageSpy = vi.fn();
       // @ts-ignore
       iframe.contentWindow.postMessage = postMessageSpy;
+      const port = { postMessage: vi.fn(), close: vi.fn() };
 
       const blob = new Blob([new Uint8Array([9, 9, 9])]);
       const fetchSpy = vi.spyOn(global, 'fetch').mockImplementation(async () => ({
@@ -246,15 +250,17 @@ describe('Extension Proxy Flow Integration', () => {
           request_id: requestId,
           payload: { route: '/user', method: 'GET' },
         },
-        origin: origin,
+        origin: 'null',
         source: iframe.contentWindow,
       });
+      Object.defineProperty(event, 'ports', { value: [port] });
       window.dispatchEvent(event);
 
       await new Promise((r) => setTimeout(r, 50));
 
+      expect(String(fetchSpy.mock.calls[0]?.[0])).toContain(`/api/ext-proxy/${extensionId}/user`);
       expect(fetchSpy).toHaveBeenCalledWith(
-        expect.stringContaining(`/api/ext-proxy/${extensionId}/user`),
+        expect.any(URL),
         expect.objectContaining({
           method: 'GET',
         }),
@@ -263,13 +269,12 @@ describe('Extension Proxy Flow Integration', () => {
       const [, fetchOptions] = fetchSpy.mock.calls[0];
       expect(fetchOptions?.body).toBeUndefined();
 
-      expect(postMessageSpy).toHaveBeenCalledWith(
+      expect(port.postMessage).toHaveBeenCalledWith(
         expect.objectContaining({
           alga: true,
           type: 'apiproxy_response',
           request_id: requestId,
-        }),
-        '*'
+        })
       );
     });
 
@@ -281,6 +286,7 @@ describe('Extension Proxy Flow Integration', () => {
       const postMessageSpy = vi.fn();
       // @ts-ignore
       iframe.contentWindow.postMessage = postMessageSpy;
+      const port = { postMessage: vi.fn(), close: vi.fn() };
 
       // Spy on fetch to return error
       vi.spyOn(global, 'fetch').mockImplementation(async () => ({
@@ -304,23 +310,23 @@ describe('Extension Proxy Flow Integration', () => {
 
       const event = new MessageEvent('message', {
         data: message,
-        origin: origin,
+        origin: 'null',
         source: iframe.contentWindow,
       });
+      Object.defineProperty(event, 'ports', { value: [port] });
       window.dispatchEvent(event);
 
       await new Promise(r => setTimeout(r, 50));
 
-      expect(postMessageSpy).toHaveBeenCalledWith(
+      expect(port.postMessage).toHaveBeenCalledWith(
         expect.objectContaining({
           alga: true,
           type: 'apiproxy_response',
           request_id: requestId,
           payload: expect.objectContaining({
-            error: expect.stringContaining('Proxy error 500: Something went wrong'),
+            error: 'Extension API request failed',
           }),
-        }),
-        '*'
+        })
       );
     });
   });

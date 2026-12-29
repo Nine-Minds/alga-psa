@@ -1,0 +1,278 @@
+[
+  {
+    "id": "T001",
+    "description": "Route unit: upload-proxy, finalize and abort each return 401 with no session and 403 for a client-portal user or an MSP user lacking extension:write; a request carrying x-alga-admin: true, x-api-key: anything and x-tenant-id: <other tenant> but no valid principal is rejected and performs no S3 write and no registry write. Fails without the fix (header currently grants access).",
+    "implemented": false,
+    "featureIds": [
+      "F001",
+      "F003",
+      "F010",
+      "F011",
+      "F016"
+    ]
+  },
+  {
+    "id": "T002",
+    "description": "Route unit: authenticated MSP user with extension:write succeeds on upload/finalize, and the resulting staging key / registry write uses the principal's tenant even when x-tenant-id or a tenantId query/body field names another tenant.",
+    "implemented": false,
+    "featureIds": [
+      "F003",
+      "F010",
+      "F012"
+    ]
+  },
+  {
+    "id": "T003",
+    "description": "DB-backed integration (real migrated schema): staging record created by tenant A principal; tenant B cannot finalize or abort it (404), tenant A can; finalize of an unknown or expired staging id fails with no extension_registry / extension_version rows created. Also: orphaned staging records/objects older than expires_at are removed by the TTL cleanup path (and expired ids are rejected at finalize/abort); the upload route and extUploadProxy produce the same canonical staging key shape (tenants/<tenant>/_staging/<id>/bundle.tar.zst), asserted directly, and finalize/abort accept only that shape.",
+    "implemented": false,
+    "featureIds": [
+      "F003",
+      "F011",
+      "F012",
+      "F013"
+    ]
+  },
+  {
+    "id": "T004",
+    "description": "DB-backed integration: when canonical storage promotion fails after authorization and verification, the registry version row is rolled back (or never visible) and no canonical object remains; a version published by one tenant cannot be silently added to a (name, publisher) registry entry created by another tenant (per the PRD decision).",
+    "implemented": false,
+    "featureIds": [
+      "F013",
+      "F007"
+    ]
+  },
+  {
+    "id": "T005",
+    "description": "Unit: bounded extractor rejects a small zstd expansion bomb (e.g. a few KB expanding past the uncompressed cap), a tar with too many entries, an oversized manifest.json, an excessive expansion ratio and traversal/absolute entry names, each without allocating beyond the cap (assert peak buffered bytes / early abort); a valid bundle with a root or one-level manifest.json still extracts. Also asserts early stop: with a bundle whose manifest.json is the first tar entry followed by a large payload, the decoder stops after manifest.json (bytes decoded stay near the manifest offset), and a bundle whose compressed object exceeds the compressed-read cap is rejected before the whole object is buffered (assert via a mocked storage stream that reading halts at the cap). Caps are env-overridable: setting each env var lowers/raises the enforced limit, and an invalid value is rejected.",
+    "implemented": false,
+    "featureIds": [
+      "F001",
+      "F014"
+    ]
+  },
+  {
+    "id": "T006",
+    "description": "Unit: finalize ordering - with an oversize/bomb bundle, extraction fails before signature verification, tenant resolution or any registry/S3 canonical write is attempted.",
+    "implemented": false,
+    "featureIds": [
+      "F001",
+      "F014",
+      "F013"
+    ]
+  },
+  {
+    "id": "T007",
+    "description": "Unit: verifySignature / finalize with a trust bundle configured rejects (400/403, no registry or canonical write) a missing signature, a garbage non-empty signature, and a valid signature over a different digest; accepts a correct detached signature over the computed bundle digest signed by a configured trust anchor; with no trust bundle configured, behavior is the documented unsigned path and the version is recorded as unverified. Also: a signature using an unsupported algorithm (unknown prefix/OID or unsupported key type) is rejected with an explicit unsupported-algorithm error and no registry/canonical write; and the unverified path is surfaced: the stored version has signature status 'unverified', and the API/UI view model for such a version never reports it as trusted/verified.",
+    "implemented": false,
+    "featureIds": [
+      "F007"
+    ]
+  },
+  {
+    "id": "T008",
+    "description": "Unit: rate limiter keys on authenticated principal/tenant, not x-forwarded-for; rotating spoofed X-Forwarded-For values does not bypass the limit and does not grow the map without bound.",
+    "implemented": false,
+    "featureIds": [
+      "F015"
+    ]
+  },
+  {
+    "id": "T009",
+    "description": "Unit: server actions extUploadProxy/extFinalizeUpload/extAbortUpload reject a session user without extension:write and client-portal users, matching the routes.",
+    "implemented": false,
+    "featureIds": [
+      "F016",
+      "F010"
+    ]
+  },
+  {
+    "id": "T010",
+    "description": "SDK/CLI publish flow test (mocked HTTP): publish sends only an API key (no x-alga-admin), the routes resolve the key's principal and succeed for a key whose user holds extension:write and fail for one that does not; existing ext-bundles-finalize-duplicate integration test is updated to the new gate and still asserts the 409 duplicate envelope.",
+    "implemented": false,
+    "featureIds": [
+      "F017",
+      "F010",
+      "F003"
+    ]
+  },
+  {
+    "id": "T011",
+    "description": "Route unit (server/src/app/api/ext-debug/stream/route.test.ts): GET and POST with ?tenantId=<other tenant> open the Redis key for currentUser.tenant (query ignored) and never the other tenant's key; client-portal user gets 403; extensionId not installed in the caller's tenant gets 404 without opening Redis; GET and POST behave identically. Replaces the test that currently asserts the vulnerable behaviour. Additional cases: crafted extensionId values (containing ':', '*', '/', whitespace, wrong length, non-UUID) are rejected (400/404) without opening Redis, and the key passed to Redis always matches ext-debug:<tenant>:<extension> with exactly those two segments (property-style check); POST handler emits no console.log containing the tenant, extension or request body (spy on console.log).",
+    "implemented": false,
+    "featureIds": [
+      "F002",
+      "F025"
+    ]
+  },
+  {
+    "id": "T012",
+    "description": "Rust integration (ee/runner/tests): POST /v1/execute and POST /warmup return 401 without x-runner-service-token or with a wrong one (constant-time compare path exercised), succeed with the right token; runner refuses to start when the token is unset or a known development value; /healthz stays unauthenticated. Route-table test: enumerate the router's registered routes and assert every route is either in the explicit unauthenticated allowlist (/healthz, GET /, GET /ext-ui/:extensionId/:contentHash/*path) or returns 401 without the token, so a newly added privileged route is authenticated by default; the documented allowlist matches the PRD 'Runner route authentication boundary' decision.",
+    "implemented": false,
+    "featureIds": [
+      "F004",
+      "F018"
+    ]
+  },
+  {
+    "id": "T013",
+    "description": "Rust integration: authenticated execute with body tenant_id/extension_id different from x-alga-tenant/x-alga-extension is rejected, and body-supplied providers/limits cannot exceed the install's registry-resolved grants (e.g. requesting a privileged provider not granted to the install yields 403/400, not execution). Also: a caller-supplied content_hash, version_id or install_id in the body that disagrees with the value the runner resolves from the registry for (tenant, extension, install) is rejected (or provably ignored, with the registry-resolved hash/version being the one executed); the executed module hash is asserted to equal the registry-resolved value.",
+    "implemented": false,
+    "featureIds": [
+      "F004",
+      "F020"
+    ]
+  },
+  {
+    "id": "T014",
+    "description": "Gateway-to-runner integration (ee/server + runner test double): the gateway route and the scheduled-invocation handler both send x-runner-service-token; a runner that enforces the token still serves a normal extension call end to end.",
+    "implemented": false,
+    "featureIds": [
+      "F019",
+      "F018",
+      "F004"
+    ]
+  },
+  {
+    "id": "T015",
+    "description": "Rust unit: idempotency store - the same key from tenant A and tenant B (and different install/version/route) never collides or replays across scopes; same scope with a different request fingerprint returns a conflict instead of the cached body; entries expire after TTL; store is capped and evicts rather than growing without bound; error responses and empty keys are not cached. Fingerprint dimensions are exercised one at a time: for a fixed (tenant, install, version, route, key), changing only the method, only the path, only the query string, only the content hash, only the body, or only the execution context (user/provider context) each returns 409 instead of the cached body; an identical request replays the cached body. A fingerprint implementation that omits any single dimension fails the corresponding case.",
+    "implemented": false,
+    "featureIds": [
+      "F005",
+      "F021"
+    ]
+  },
+  {
+    "id": "T016",
+    "description": "Component test: DockerExtensionIframe renders without allow-same-origin (or loads from a configured dedicated untrusted origin), still reaches ready, and a message whose event.source is not iframe.contentWindow is ignored while one from the frame (origin 'null' or the configured untrusted origin) is accepted. Fails without the fix (attribute currently contains allow-same-origin).",
+    "implemented": false,
+    "featureIds": [
+      "F006",
+      "F023"
+    ]
+  },
+  {
+    "id": "T017",
+    "description": "Route unit: /runner proxy responses carry Content-Security-Policy sandbox without allow-same-origin and nosniff; config assertion fails closed in production when the extension UI base resolves to the application origin; ExtensionIframe custom-domain mode is covered by the same check or has allow-same-origin removed. Also covered at the runner itself in T027 (ext_ui.rs handler headers and Cache-Control interaction).",
+    "implemented": false,
+    "featureIds": [
+      "F006",
+      "F022",
+      "F024"
+    ]
+  },
+  {
+    "id": "T018",
+    "description": "Unit: iframeBridge apiproxy still works for a sandboxed opaque-origin frame (request validated by source, response posted back) and refuses messages from other windows; the sandbox default is a valid token list.",
+    "implemented": false,
+    "featureIds": [
+      "F023",
+      "F006"
+    ]
+  },
+  {
+    "id": "T019",
+    "description": "Hocuspocus unit (server/src/test/unit/hocuspocus/tenantValidation.test.ts): a document room with only ?tenantId=<tenant> and no token is rejected; a token with wrong audience, scope, tenant, document, expired/too-long lifetime, wrong algorithm (alg none / HS512 if pinned) or signed with a different secret is rejected; a correct token is accepted; an unrecognized room-name prefix throws instead of returning bypass. Also: a token with a missing userId claim, an empty userId, or a userId that is not a valid user identifier is rejected (F027 requires userId present); a token whose userId differs between the claim and any connection-supplied user context is rejected.",
+    "implemented": false,
+    "featureIds": [
+      "F009",
+      "F027"
+    ]
+  },
+  {
+    "id": "T020",
+    "description": "Route unit: document live-token endpoint returns 401 unauthenticated, 403 for a user without access to that document (existing document authorization), 403/404 for a document in another tenant, and a short-lived audience-bound token for an authorized user whose claims equal the room's tenant and document. Also: a client-portal user (client user type) is refused (403) on the mint endpoint unless the document is explicitly shared with them under existing document access rules, in which case a token is issued; an MSP user is unaffected.",
+    "implemented": false,
+    "featureIds": [
+      "F009",
+      "F026"
+    ]
+  },
+  {
+    "id": "T021",
+    "description": "Integration (extends server/src/test/integration/collaborativeEditing.integration.test.ts, real Hocuspocus + DB): an unauthenticated websocket to document:<tenant>:<doc>?tenantId=<tenant> cannot sync or write and nothing is persisted; the authorized editor path (token-fetching CollaborativeEditor/syncCollabSnapshot) still connects, syncs and persists to document_block_content for the correct tenant only. (Client-side token refresh is unit-covered in T028.)",
+    "implemented": false,
+    "featureIds": [
+      "F009",
+      "F027",
+      "F028",
+      "F008"
+    ]
+  },
+  {
+    "id": "T022",
+    "description": "Route unit + DB-backed integration: POST /api/internal/collab/persist returns 401 with no key, a wrong key, and the old default key 'alga-collab-persist-dev'; returns 401/503 when COLLAB_PERSIST_API_KEY is unset or a known dev value; oversized body or non-UUID tenant/document ids are rejected; a valid key with a valid update persists only the addressed tenant's document_block_content row. Also: a request whose body exceeds the configured cap is rejected (413) before base64/Yjs decode; a Yjs update larger than the update cap, and an update that would grow the stored document beyond the resulting-document cap, are rejected (413/422) and leave the stored document_block_content row unchanged.",
+    "implemented": false,
+    "featureIds": [
+      "F008",
+      "F029"
+    ]
+  },
+  {
+    "id": "T023",
+    "description": "Config/startup tests: docker-compose.ce/ee.yaml contain no ':-alga-collab-persist-dev' fallback and wire collab_persist_api_key and HOCUSPOCUS_JWT_SECRET as secrets for server and hocuspocus; scripts/generate-secrets.sh generates them; hocuspocus startup exits in production when either is missing or a known dev value; Helm templates still render a random non-default value. Also: the hocuspocus Redis client no longer falls back to the 'sebastian123' password outside explicitly local development (production startup with no Redis password configured fails or connects without that literal; a grep/unit assertion shows the literal is gone from hocuspocus/server.js and hocuspocus/CollabPersistenceExtension.js); and the rotation deliverable (T026) exists.",
+    "implemented": false,
+    "featureIds": [
+      "F008",
+      "F030",
+      "F031"
+    ]
+  },
+  {
+    "id": "T024",
+    "description": "Rust integration (ee/runner/tests): request-ordering for the idempotency cache. First seed the cache with a valid authenticated execute under key K for tenant A. Then (a) an unauthenticated request (no/wrong x-runner-service-token) carrying K gets 401, and (b) an authenticated request with mismatched tenant/extension routing headers vs body, or for a different tenant/install/route, carrying K gets 400/403/404 or executes fresh in its own scope - in no case is tenant A's cached body returned, and the cache lookup is shown (by a counter or spy) to occur only after authentication and mismatch validation. Fails against server.rs:205-210 where the lookup precedes validation.",
+    "implemented": false,
+    "featureIds": [
+      "F005",
+      "F021",
+      "F004"
+    ]
+  },
+  {
+    "id": "T025",
+    "description": "Rust integration: a pre-seeded idempotency key from an attacker tenant cannot poison a later victim - attacker executes with key K, then victim tenant with the same K and a different request receives its own fresh execution (or 409 for same-scope fingerprint conflict), never the attacker's cached response.",
+    "implemented": false,
+    "featureIds": [
+      "F005",
+      "F021"
+    ]
+  },
+  {
+    "id": "T026",
+    "description": "Config/doc deliverable test: the rotation step for existing Compose installs exists and is checkable - scripts/generate-secrets.sh (or a sibling rotate script) detects an existing collab_persist_api_key secret file that is empty or equals a known development value (alga-collab-persist-dev, local-*) and regenerates it, leaves a strong existing value untouched unless a --rotate flag is passed, and prints the restart-server-and-hocuspocus-together instruction; a shell test runs it against a temp secrets dir seeded with the old default and asserts the file is replaced with a random value of at least 32 bytes; the upgrade/rotation instructions are present in the docs (ee/docs or docs/ install notes) and referenced from the PRD Rollout section.",
+    "implemented": false,
+    "featureIds": [
+      "F008",
+      "F030"
+    ]
+  },
+  {
+    "id": "T027",
+    "description": "Rust integration (ee/runner/tests, ext_ui handler): GET /ext-ui/<ext>/<hash>/index.html (HTML) and non-HTML assets both carry a Content-Security-Policy containing 'sandbox' without allow-same-origin and X-Content-Type-Options: nosniff, on the 200 and the 304 paths; setting EXT_UI_CONTENT_SECURITY_POLICY to a policy lacking sandbox still yields a sandbox directive (or fails startup); the 'public, max-age=31536000, immutable' Cache-Control override is asserted not to cause a response lacking the sandbox header to be served: a conditional request (If-None-Match) returns the same security headers, and the ETag/URL incorporates a header-policy version so pre-fix cached copies are not revalidated as fresh.",
+    "implemented": false,
+    "featureIds": [
+      "F022",
+      "F006"
+    ]
+  },
+  {
+    "id": "T028",
+    "description": "Unit/component tests (CollaborativeEditor and createYjsProvider token wiring, jest/vitest with a mocked fetch and fake timers): the token function returns the cached token until shortly before its exp then calls the mint endpoint again (refresh before expiry); a provider reconnect re-invokes the token function; a mint failure (401, 403, network error) results in the existing disconnected status and no anonymous connection with tenantId/userId parameters; syncCollabSnapshot obtains its token via the in-process mint helper (assert no HTTP call is made) and the token's audience/scope/documentId match the target room.",
+    "implemented": false,
+    "featureIds": [
+      "F028",
+      "F009",
+      "F026"
+    ]
+  },
+  {
+    "id": "T029",
+    "description": "Route-boundary decision test (ee/runner/tests + a doc assertion): the PRD/SCRATCHPAD 'Runner route authentication boundary' decision is encoded as a constant allowlist in the runner (/healthz, GET /, GET /ext-ui/*); a test asserts GET / (root_dispatch) and /ext-ui static delivery work without a token and expose no execution or capability surface (no tenant data beyond the content-addressed bundle, host-lookup redirect only), while /warmup and /v1/execute do not; and the /runner proxy in server sends x-runner-service-token for /ext-ui so path-hosted mode also works with the token enforced.",
+    "implemented": false,
+    "featureIds": [
+      "F018",
+      "F004",
+      "F019",
+      "F022"
+    ]
+  }
+]

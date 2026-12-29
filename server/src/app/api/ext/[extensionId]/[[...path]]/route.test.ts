@@ -63,6 +63,7 @@ describe('GET /api/ext/{extensionId}/{path}', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     createTenantKnexMock.mockRejectedValue(new Error('no database in route test'));
+    vi.stubEnv('RUNNER_SERVICE_TOKEN', 'route-test-runner-token');
   });
 
   it('returns 401 before tenant resolution/install lookup/runner fetch when there is no session', async () => {
@@ -138,6 +139,8 @@ describe('GET /api/ext/{extensionId}/{path}', () => {
     expect(response.status).toBe(200);
     expect(await response.text()).toBe('runner-ok');
     expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(new Headers(fetchSpy.mock.calls[0][1]?.headers).get('x-runner-service-token'))
+      .toBe('route-test-runner-token');
     const [url, init] = fetchSpy.mock.calls[0];
     expect(String(url)).toContain('/v1/execute');
     const body = JSON.parse((init as RequestInit).body as string);

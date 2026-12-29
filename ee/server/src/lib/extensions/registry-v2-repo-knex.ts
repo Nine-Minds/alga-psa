@@ -27,7 +27,8 @@ function withSha256Prefix(h: string): string {
   return h.startsWith('sha256:') ? h : `sha256:${h}`;
 }
 
-export function registerRegistryV2KnexRepo(knex: Knex) {
+/** A repository on `knex`, which may be a transaction; its writes then belong to that transaction. */
+export function createRegistryV2KnexRepo(knex: Knex) {
   const registryDb = tenantDb(knex, EXTENSION_REGISTRY_GLOBAL_TENANT);
 
   const entryColumns = ['id', 'name', 'publisher', 'owner_tenant_id', 'created_at'];
@@ -75,11 +76,13 @@ export function registerRegistryV2KnexRepo(knex: Knex) {
     },
 
     async claimUnowned(registryId: string, tenantId: string): Promise<ExtensionRecord | null> {
-      const [row] = await registryDb.table('extension_registry')
+      // A savepoint inside a transaction: the caller queries again after a unique violation.
+      const [row] = await knex.transaction((savepoint) => tenantDb(savepoint, EXTENSION_REGISTRY_GLOBAL_TENANT)
+        .table('extension_registry')
         .where({ id: registryId })
         .whereNull('owner_tenant_id')
         .update({ owner_tenant_id: tenantId })
-        .returning(entryColumns);
+        .returning(entryColumns));
       return row ? toEntry(row) : null;
     },
 
@@ -92,7 +95,10 @@ export function registerRegistryV2KnexRepo(knex: Knex) {
         display_name: null,
         description: null,
       };
-      const [ins] = await registryDb.table('extension_registry').insert(row).returning(entryColumns);
+      const [ins] = await knex.transaction((savepoint) => tenantDb(savepoint, EXTENSION_REGISTRY_GLOBAL_TENANT)
+        .table('extension_registry')
+        .insert(row)
+        .returning(entryColumns));
       return toEntry(ins);
     },
   };
@@ -152,6 +158,7 @@ export function registerRegistryV2KnexRepo(knex: Knex) {
           version_id: v.id,
           content_hash: withSha256Prefix(contentHashHex),
           signature: null,
+          signature_status: input.signature?.verified ? 'verified' : 'unverified',
           precompiled: null,
           storage_url: null,
           size_bytes: null,
@@ -209,7 +216,11 @@ export function registerRegistryV2KnexRepo(knex: Knex) {
     },
   };
 
-  setRegistryV2Repository({ extensions, versions });
+  return { extensions, versions };
+}
+
+export function registerRegistryV2KnexRepo(knex: Knex) {
+  setRegistryV2Repository(createRegistryV2KnexRepo(knex));
 }
 
 let registered = false;

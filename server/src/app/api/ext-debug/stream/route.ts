@@ -1,3 +1,4 @@
+import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import { NextRequest, NextResponse } from 'next/server';
 import { getCurrentUser } from '@alga-psa/user-composition/actions';
 import { hasPermission } from 'server/src/lib/auth/rbac';
@@ -37,32 +38,29 @@ class HttpResponseError extends Error {
   }
 }
 
-async function assertAccess(
-  tenantIdFromQuery: string | null,
-): Promise<{ tenantId: string | null }> {
-  const currentUser = await getCurrentUser();
+const UUID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 
-  if (!currentUser) {
+async function assertAccess(rawExtensionId: string | null) {
+  const user = await getCurrentUser();
+  if (!user?.tenant) {
     throw new HttpResponseError(json(401, { error: 'Unauthorized' }));
   }
-
-  // Tenant headers are not authority on this route. The explicit query
-  // parameter is the only selection mechanism, and it remains gated behind the
-  // current-user and RBAC checks below.
-  const effectiveTenant = tenantIdFromQuery?.trim() || currentUser.tenant || null;
-
-  if (!effectiveTenant) {
-    throw new HttpResponseError(json(401, { error: 'Unauthorized' }));
-  }
-
-  // Require extension read permission within tenant context
-  const allowed = await hasPermission(currentUser, 'extension', 'read');
-  if (!allowed) {
+  if (user.user_type !== 'internal' || !await hasPermission(user, 'extension', 'read')) {
     throw new HttpResponseError(json(403, { error: 'Forbidden' }));
   }
+  if (!rawExtensionId || !UUID.test(rawExtensionId)) {
+    throw new HttpResponseError(json(400, { error: 'Invalid extensionId' }));
+  }
 
-  // Future: enforce per-extension ownership/EE edition routing here using extensionId.
-  return { tenantId: effectiveTenant };
+  const tenantId = user.tenant;
+  const extensionId = rawExtensionId.toLowerCase();
+  const { knex } = await createTenantKnex();
+  const install = await tenantDb(knex, tenantId).table('tenant_extension_install')
+    .where({ registry_id: extensionId }).first('id');
+  if (!install) {
+    throw new HttpResponseError(json(404, { error: 'Extension installation not found' }));
+  }
+  return { tenantId, extensionId };
 }
 
 export async function GET(req: NextRequest): Promise<Response> {
@@ -70,22 +68,13 @@ export async function GET(req: NextRequest): Promise<Response> {
     const url = req.nextUrl;
     const searchParams = url.searchParams;
 
-    const extensionId = searchParams.get('extensionId');
-    const tenantIdParam = searchParams.get('tenantId');
+    const { tenantId, extensionId } = await assertAccess(searchParams.get('extensionId'));
     const installId = searchParams.get('installId');
     const requestId = searchParams.get('requestId');
 
-    if (!extensionId) {
-      return json(400, { error: 'extensionId is required' });
-    }
-
-    const { tenantId } = await assertAccess(tenantIdParam);
     const normalizedInstall = installId?.trim().toLowerCase() || null;
     const normalizedRequest = requestId?.trim().toLowerCase() || null;
     const streamKeys = buildStreamKeys(extensionId, tenantId);
-    if (streamKeys.length === 0) {
-      return json(500, { error: 'Unable to determine debug stream key' });
-    }
 
     const redisClient = await createDebugStreamClient();
     const stream = createSseStream({
@@ -112,7 +101,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     if (err instanceof NextResponse || err instanceof Response) {
       return err;
     }
-    console.error('[ext-debug] unexpected error', err);
+    console.error('[ext-debug] unexpected error');
     return json(500, { error: 'Internal error' });
   }
 }
@@ -135,18 +124,13 @@ type StreamOptions = {
   redisClient: Awaited<ReturnType<typeof createDebugStreamClient>>;
   streamKeys: string[];
   extensionId: string;
-  tenantId: string | null;
+  tenantId: string;
   installId: string | null;
   requestId: string | null;
 };
 
-function buildStreamKeys(extensionId: string, tenantId: string | null): string[] {
-  const prefix = getDebugStreamPrefix();
-  const normalizedExt = extensionId.toLowerCase();
-  if (tenantId) {
-    return [`${prefix}${tenantId.toLowerCase()}:${normalizedExt}`];
-  }
-  return [`${prefix}unknown:${normalizedExt}`];
+function buildStreamKeys(extensionId: string, tenantId: string): string[] {
+  return [`${getDebugStreamPrefix()}${tenantId.toLowerCase()}:${extensionId}`];
 }
 
 function mapRedisEvent(
@@ -240,7 +224,7 @@ function createSseStream(options: StreamOptions): ReadableStream {
           } catch (err) {
             // If the tail read fails (e.g. key missing or transient redis error),
             // fall back to streaming-only mode.
-            console.error('[ext-debug] redis tail read error', err);
+            console.error('[ext-debug] redis tail read error');
           }
         }
       };
@@ -281,7 +265,7 @@ function createSseStream(options: StreamOptions): ReadableStream {
             if (closed) {
               break;
             }
-            console.error('[ext-debug] redis stream error', err);
+            console.error('[ext-debug] redis stream error');
             controller.error(err);
             if (cleanup) {
               await cleanup();
@@ -368,25 +352,15 @@ export async function POST(req: NextRequest): Promise<Response> {
     const url = req.nextUrl;
     const searchParams = url.searchParams;
 
-    const extensionId = searchParams.get('extensionId');
-    const tenantIdParam = searchParams.get('tenantId');
+    const { tenantId, extensionId } = await assertAccess(searchParams.get('extensionId'));
     const installId = searchParams.get('installId');
     const requestId = searchParams.get('requestId');
 
-    if (!extensionId) {
-      return json(400, { error: 'extensionId is required' });
-    }
-
-    const { tenantId } = await assertAccess(tenantIdParam);
     const normalizedInstall = installId?.trim().toLowerCase() || null;
     const normalizedRequest = requestId?.trim().toLowerCase() || null;
     const streamKeys = buildStreamKeys(extensionId, tenantId);
 
-    console.log('[ext-debug] POST resolved tenantId:', tenantId, 'streamKeys:', streamKeys);
 
-    if (streamKeys.length === 0) {
-      return json(500, { error: 'Unable to determine debug stream key' });
-    }
 
     let body: { lastId?: string } = {};
     try {
@@ -395,7 +369,6 @@ export async function POST(req: NextRequest): Promise<Response> {
       // Empty body is fine, will use default lastId
     }
 
-    console.log('[ext-debug] POST body lastId:', body.lastId);
 
     const result = await pollEvents({
       streamKeys,
@@ -403,10 +376,9 @@ export async function POST(req: NextRequest): Promise<Response> {
       tenantId,
       installId: normalizedInstall,
       requestId: normalizedRequest,
-      lastId: body.lastId || null,
+      lastId: typeof body?.lastId === 'string' ? body.lastId : null,
     });
 
-    console.log('[ext-debug] POST returning', result.events.length, 'events, lastId:', result.lastId);
 
     return json(200, result);
   } catch (err: unknown) {
@@ -416,7 +388,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     if (err instanceof NextResponse || err instanceof Response) {
       return err;
     }
-    console.error('[ext-debug] poll error', err);
+    console.error('[ext-debug] poll error');
     return json(500, { error: 'Internal error' });
   }
 }

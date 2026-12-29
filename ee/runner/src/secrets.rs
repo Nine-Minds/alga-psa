@@ -17,14 +17,27 @@ static SECRET_CACHE: Lazy<tokio::sync::RwLock<HashMap<String, Arc<CachedSecret>>
 
 static VAULT_CLIENT: Lazy<Client> = Lazy::new(|| Client::builder().build().expect("vault client"));
 
+pub fn load_runner_service_token() -> Option<String> {
+    std::env::var("RUNNER_SERVICE_TOKEN")
+        .ok()
+        .filter(|v| !v.trim().is_empty())
+        .or_else(|| {
+            fs::read_to_string(
+                std::env::var("RUNNER_SERVICE_TOKEN_FILE")
+                    .unwrap_or_else(|_| "/run/secrets/runner_service_token".into()),
+            )
+            .ok()
+        })
+        .map(|v| v.trim().to_string())
+        .filter(|v| !v.is_empty())
+}
+
 /// Load ALGA_AUTH_KEY from env or file. If `ALGA_AUTH_KEY` is unset, reads
 /// from `ALGA_AUTH_KEY_FILE` (default: /vault/secrets/alga_auth_key).
 pub async fn load_alga_auth_key() -> Option<String> {
     if let Ok(k) = std::env::var("ALGA_AUTH_KEY") {
         let key = k.trim().to_string();
         if !key.is_empty() {
-            let prefix: String = key.chars().take(4).collect();
-            tracing::info!(key_len = key.len(), key_prefix = %prefix, source = "env", "ALGA_AUTH_KEY loaded");
             return Some(key);
         }
     }
@@ -38,8 +51,6 @@ pub async fn load_alga_auth_key() -> Option<String> {
                 tracing::warn!(path=%path, "ALGA_AUTH_KEY_FILE present but empty");
                 None
             } else {
-                let prefix: String = key.chars().take(4).collect();
-                tracing::info!(key_len = key.len(), key_prefix = %prefix, source = "file", path=%path, "ALGA_AUTH_KEY loaded");
                 Some(key)
             }
         }

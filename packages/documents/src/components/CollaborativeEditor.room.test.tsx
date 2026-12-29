@@ -4,7 +4,6 @@
 import React from 'react';
 import { render, waitFor } from '@testing-library/react';
 import { CollaborativeEditor } from './CollaborativeEditor';
-import { getDocumentRoomToken } from '../actions/collaborativeEditingActions';
 
 const mockOn = vi.fn();
 const mockOff = vi.fn();
@@ -20,6 +19,7 @@ const mockProvider = {
   off: mockOff,
   setConfiguration: vi.fn(),
   connect: vi.fn(async () => undefined),
+  disconnect: vi.fn(),
   destroy: mockDestroy,
   status: 'connected',
   synced: true,
@@ -56,10 +56,14 @@ vi.mock('../actions/documentBlockContentActions', () => ({
   getBlockContent: vi.fn(),
   updateBlockContent: vi.fn(),
 }));
-vi.mock('../actions/collaborativeEditingActions', () => ({ getDocumentRoomToken: vi.fn(async () => ({ token: 'signed-token', expiresAt: Date.now() + 100_000 })) }));
+const issueToken = vi.fn(async () => Response.json({ token: 'signed-token', expiresAt: Date.now() + 100_000 }));
 
 describe('CollaborativeEditor room name', () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.stubGlobal('fetch', issueToken);
+  });
+  afterEach(() => vi.unstubAllGlobals());
 
   it('connects to document:<tenantId>:<documentId> room', () => {
     render(
@@ -72,10 +76,6 @@ describe('CollaborativeEditor room name', () => {
     );
 
     expect(createYjsProvider).toHaveBeenCalledWith('document:tenant-abc:doc-123', {
-      parameters: {
-        tenantId: 'tenant-abc',
-        userId: 'user-1',
-      },
       connect: false,
     });
   });
@@ -90,9 +90,10 @@ describe('CollaborativeEditor room name', () => {
       />
     );
 
-    await waitFor(() => expect(mockProvider.setConfiguration).toHaveBeenCalled());
-    expect(mockProvider.setConfiguration).toHaveBeenCalledWith({ token: 'signed-token' });
-    expect(getDocumentRoomToken).toHaveBeenCalledTimes(1);
-    expect(mockProvider.connect).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(mockProvider.connect).toHaveBeenCalledTimes(1));
+    const configured = mockProvider.setConfiguration.mock.calls.find(([options]) => options.token)?.[0];
+    await expect(configured.token()).resolves.toBe('signed-token');
+    expect(issueToken).toHaveBeenCalledTimes(1);
+    expect(issueToken).toHaveBeenCalledWith('/api/documents/doc-123/live-token', { cache: 'no-store' });
   });
 });

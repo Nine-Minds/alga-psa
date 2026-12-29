@@ -294,6 +294,9 @@
     "dialogStatus": "Status:"
   },
   "installer": {
+    "signatureLabel": "Losstaande Ed25519-handtekening (base64)",
+    "signatureVerified": "Bondelhandtekening geverifieer",
+    "signatureUnverified": "Bondelhandtekening nie geverifieer nie",
     "title": "Installeer uitbreiding",
     "description": "Kies ’n ondertekende bundel en installeer dit.",
     "bundleLabel": "Uitbreidingsbundel (.tar.zst)",
@@ -393,13 +396,11 @@
   },
   "debug": {
     "scopeToOneInstall": "Beperk tot een installasie",
-    "overrideTenantContext": "Vervang huurderkonteks",
     "matchRequestId": "Filtreer volgens x-request-id / context.request_id",
     "title": "Ontfoutkonsole vir uitbreidings",
-    "description": "Regstreekse stdout/stderr en gestruktureerde logboeke wat vanaf die uitvoeromgewing vir hierdie uitbreiding gestroom word. Gebruik die filters hieronder om volgens huurder, installasie of ’n spesifieke versoekvloei te beperk.",
+    "description": "Regstreekse stdout/stderr en gestruktureerde logboeke wat vanaf die uitvoeromgewing vir hierdie uitbreiding gestroom word. Gebruik die filters hieronder om volgens installasie of ’n spesifieke versoekvloei te beperk.",
     "extensionId": "Uitbreidings-ID",
     "installIdLabel": "Installasie-ID (opsioneel, filter aan kliëntkant)",
-    "tenantIdLabel": "Huurder-ID (opsioneel, administrateuroorheersing)",
     "requestIdLabel": "Versoek-ID (opsioneel, filter aan kliëntkant)",
     "stop": "Staak",
     "clear": "Vee uit",

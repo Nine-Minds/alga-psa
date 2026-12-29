@@ -1,3 +1,5 @@
+import { BodyLimitError, readLimitedBody } from '@shared/lib/readLimitedBody';
+import { hasCollabServiceCredential, isCollabId } from '../request';
 import { NextRequest } from 'next/server';
 import { authorizeCollabWriter } from '@alga-psa/documents/lib/collabPersistence';
 
@@ -10,19 +12,19 @@ const json = (body: unknown, status: number) => new Response(JSON.stringify(body
 });
 
 export async function POST(request: NextRequest) {
-  const expectedKey = process.env.COLLAB_PERSIST_API_KEY;
-  if (!expectedKey || request.headers.get('x-api-key') !== expectedKey) {
+  if (!hasCollabServiceCredential(request)) {
     return json({ error: 'Invalid API key' }, 401);
   }
 
   let body: { tenantId?: string; documentId?: string; credential?: string };
   try {
-    body = await request.json();
-  } catch {
+    body = JSON.parse((await readLimitedBody(request, 8192)).toString('utf8'));
+  } catch (error) {
+    if (error instanceof BodyLimitError) return json({ error: 'Request too large' }, 413);
     return json({ error: 'Invalid JSON body' }, 400);
   }
-  const { tenantId, documentId, credential } = body;
-  if (!tenantId || !documentId || !credential) {
+  const { tenantId, documentId, credential } = body ?? {};
+  if (!isCollabId(tenantId) || !isCollabId(documentId) || typeof credential !== 'string' || !credential || credential.length > 4096) {
     return json({ error: 'Missing tenantId, documentId, or credential' }, 400);
   }
 

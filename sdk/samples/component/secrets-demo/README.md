@@ -121,6 +121,8 @@ The published bundle will be stored at:
 - `tenants/<tenant>/extensions/<registryId>/sha256/<hash>/bundle.tar.zst`
 - `tenants/<tenant>/extensions/<registryId>/sha256/<hash>/manifest.json`
 
+The registry entry belongs to the API key's tenant.
+
 See [Enterprise Build Workflow](ee/docs/extension-system/enterprise-build-workflow.md) for more details.
 
 ## Testing

@@ -41,6 +41,11 @@ spec:
         # so this must be the cross-namespace FQDN (the worker runs in temporal).
         - name: RUNNER_BASE_URL
           value: "http://runner-exec.msp.svc.cluster.local"
+        - name: RUNNER_SERVICE_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: extension-runner-credentials
+              key: RUNNER_SERVICE_TOKEN
         # Database configuration (StackGres) - used by tenant/user activities
         - name: DB_HOST
           value: "pgvector.stackgres-pgvector.svc.cluster.local"

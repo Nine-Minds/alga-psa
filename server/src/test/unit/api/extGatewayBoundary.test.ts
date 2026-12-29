@@ -120,11 +120,7 @@ function userFixture(overrides: Record<string, unknown> = {}) {
 }
 
 function runnerResponse(body: string, status = 200) {
-  return {
-    status,
-    text: async () => body,
-    headers: new Headers({ 'content-type': 'application/json' }),
-  } as any;
+  return new Response(body, { status, headers: { 'content-type': 'application/json' } });
 }
 
 describe('direct /api/ext gateway boundary', () => {
@@ -136,6 +132,7 @@ describe('direct /api/ext gateway boundary', () => {
   beforeEach(() => {
     process.env.EDITION = 'ee';
     process.env.RUNNER_BASE_URL = 'http://runner.test';
+    vi.stubEnv('RUNNER_SERVICE_TOKEN', crypto.randomUUID());
     vi.clearAllMocks();
     mocks.assertSessionProductAccess.mockResolvedValue(null);
     mocks.getTenantFromSessionAuth.mockResolvedValue('tenant-1');
@@ -150,6 +147,7 @@ describe('direct /api/ext gateway boundary', () => {
     delete process.env.EDITION;
     delete process.env.RUNNER_BASE_URL;
     vi.restoreAllMocks();
+    vi.unstubAllEnvs();
   });
 
   async function callHandler(method: string, path: string, init: RequestInit = {}) {
@@ -171,6 +169,7 @@ describe('direct /api/ext gateway boundary', () => {
 
     expect(response.status).toBe(200);
     expect(await response.text()).toBe('hello');
+    expect(fetchSpy.mock.calls[0][1]?.headers).toMatchObject({ 'x-runner-service-token': process.env.RUNNER_SERVICE_TOKEN });
 
     expect(mocks.assertAccess).toHaveBeenCalledWith({
       tenantId: 'tenant-1',

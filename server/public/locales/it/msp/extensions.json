@@ -294,6 +294,9 @@
     "dialogStatus": "Stato:"
   },
   "installer": {
+    "signatureLabel": "Firma Ed25519 separata (base64)",
+    "signatureVerified": "Firma del pacchetto verificata",
+    "signatureUnverified": "Firma del pacchetto non verificata",
     "title": "Installa estensione",
     "description": "Scegli un pacchetto firmato e installalo.",
     "bundleLabel": "Pacchetto estensione (.tar.zst)",
@@ -393,13 +396,11 @@
   },
   "debug": {
     "scopeToOneInstall": "Limita a un'installazione",
-    "overrideTenantContext": "Sovrascrivi il contesto tenant",
     "matchRequestId": "Corrispondi x-request-id / context.request_id",
     "title": "Console di debug delle estensioni",
-    "description": "Output stdout/stderr in tempo reale e log strutturati trasmessi dal runner per questa estensione. Usa i filtri qui sotto per limitare a tenant, installazione o uno specifico flusso di richiesta.",
+    "description": "Output stdout/stderr in tempo reale e log strutturati trasmessi dal runner per questa estensione. Usa i filtri qui sotto per limitare a installazione o uno specifico flusso di richiesta.",
     "extensionId": "ID estensione",
     "installIdLabel": "ID installazione (facoltativo, filtro lato client)",
-    "tenantIdLabel": "ID tenant (facoltativo, sostituzione dell'amministratore)",
     "requestIdLabel": "ID richiesta (facoltativo, filtro lato client)",
     "stop": "Interrompi",
     "clear": "Cancella",

@@ -59,6 +59,20 @@ The following table lists the configurable parameters and their default values.
 | `temporal.maxConcurrentActivityExecutions` | Max concurrent activities | `10` |
 | `temporal.maxConcurrentWorkflowTaskExecutions` | Max concurrent workflow tasks | `10` |
 
+### Scheduled extension invocations
+
+Set the runner URL and a Secret reference when this worker handles scheduled extension invocations.
+
+```yaml
+runner:
+  baseUrl: http://runner-exec.msp.svc.cluster.local
+  serviceTokenSecret:
+    name: extension-runner-credentials
+    key: RUNNER_SERVICE_TOKEN
+```
+
+Create the Secret in the worker's namespace before deploying. Provision its key from the same per-install service credential used by the runner and the web application. The runner can live in a different namespace, as shown in the URL. Update the worker Secret and restart the worker pods as part of runner credential rotation. Leave the runner settings empty for workers that do not handle scheduled extensions.
+
 ### Legacy maintenance tracker retirement
 
 Apply the EE schema migration for the deletion records during the normal database migration step. After global fan-out converges, the worker records each live legacy per-tenant schedule in PostgreSQL before deleting it. The record is scoped to the Temporal namespace ID. After deletion, the worker checks scheduler closure, waits through the three-hour drainage window, and checks for running executions and tracker-specific work. It retries hourly and resumes outstanding records on restart. If the delete response is lost, retained scheduler history can verify closure after the live observation. If both the response and the corresponding history are unavailable, automatic retirement defers and logs the missing evidence.

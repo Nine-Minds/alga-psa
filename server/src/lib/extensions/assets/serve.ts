@@ -28,18 +28,17 @@ export function serveFrom(req: NextRequest, dir: string, reqPath: string): NextR
     if (!existsSync(path)) return NextResponse.json({ error: 'not_found' }, { status: 404 });
   }
   const buf = readFileSync(path);
-  const etag = 'W/"' + createHash('sha1').update(buf).digest('hex') + '"';
+  const etag = 'W/"ui1-' + createHash('sha256').update(buf).digest('hex') + '"';
   const ifNone = req.headers.get('if-none-match');
-  if (ifNone && ifNone === etag) return new NextResponse(null, { status: 304 });
   const headers = new Headers();
   const contentType = contentTypeFor(path);
   headers.set('content-type', contentType);
-  headers.set('cache-control', 'public, max-age=31536000, immutable');
+  headers.set('cache-control', 'private, no-cache');
   headers.set('etag', etag);
   headers.set('x-content-type-options', 'nosniff');
-  if (contentType.startsWith('text/html')) {
-    headers.set('content-security-policy', extUiCsp());
-  }
+  headers.set('content-security-policy', extUiCsp());
+  headers.append('content-security-policy', 'sandbox allow-scripts allow-forms allow-popups');
+  if (ifNone === etag) return new NextResponse(null, { status: 304, headers });
   return new NextResponse(buf, { status: 200, headers });
 }
 

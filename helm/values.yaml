@@ -314,7 +314,7 @@ runner:
   serviceToken: ""
   serviceTokenSecret:
     name: ""   # e.g., alga-psa-shared
-    key: ""    # e.g., ALGA_AUTH_KEY
+    key: ""    # e.g., RUNNER_SERVICE_TOKEN
   debugStream:
     redisUrl: ""
     redisUrlSecret:

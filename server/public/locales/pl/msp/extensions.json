@@ -294,6 +294,9 @@
     "dialogStatus": "Status:"
   },
   "installer": {
+    "signatureLabel": "Odłączony podpis Ed25519 (base64)",
+    "signatureVerified": "Podpis pakietu zweryfikowany",
+    "signatureUnverified": "Podpis pakietu niezweryfikowany",
     "title": "Zainstaluj rozszerzenie",
     "description": "Wybierz podpisany pakiet i zainstaluj go.",
     "bundleLabel": "Pakiet rozszerzenia (.tar.zst)",
@@ -393,13 +396,11 @@
   },
   "debug": {
     "scopeToOneInstall": "Ogranicz do jednej instalacji",
-    "overrideTenantContext": "Zastąp kontekst tenanta",
     "matchRequestId": "Dopasuj x-request-id / context.request_id",
     "title": "Konsola debugowania rozszerzeń",
-    "description": "Bieżące dane stdout/stderr i ustrukturyzowane logi przesyłane strumieniowo ze środowiska uruchomieniowego tego rozszerzenia. Użyj poniższych filtrów, aby zawęzić widok do organizacji, instalacji lub konkretnego przebiegu żądania.",
+    "description": "Bieżące dane stdout/stderr i ustrukturyzowane logi przesyłane strumieniowo ze środowiska uruchomieniowego tego rozszerzenia. Użyj poniższych filtrów, aby zawęzić widok do instalacji lub konkretnego przebiegu żądania.",
     "extensionId": "Identyfikator rozszerzenia",
     "installIdLabel": "Identyfikator instalacji (opcjonalnie, filtr po stronie klienta)",
-    "tenantIdLabel": "Identyfikator organizacji (opcjonalnie, zastąpienie przez administratora)",
     "requestIdLabel": "Identyfikator żądania (opcjonalnie, filtr po stronie klienta)",
     "stop": "Zatrzymaj",
     "clear": "Wyczyść",

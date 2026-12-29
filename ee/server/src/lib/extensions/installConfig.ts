@@ -223,6 +223,34 @@ export async function getInstallConfig(params: InstallLookupParams): Promise<Ins
   return hydrateInstallConfig(db, installRow);
 }
 
+export async function getExecutionAuthority(
+  params: InstallLookupParams,
+  installId: string,
+  actor?: { id: string; type: 'internal' | 'client'; clientId?: string | null },
+) {
+  const db = await getDb();
+  const row = await loadInstallRow(db, params);
+  if (!row || row.registry_id !== params.extensionId || row.install_id !== installId) return null;
+  if (actor) {
+    const scoped = tenantDb(db, params.tenantId);
+    const user = await scoped.table('users').where({ user_id: actor.id }).first('user_type', 'is_inactive', 'contact_id');
+    if (!user || user.is_inactive || user.user_type !== actor.type) return null;
+    if (actor.type === 'client') {
+      if (!user.contact_id || !actor.clientId) return null;
+      const contact = await scoped.table('contacts').where({ contact_name_id: user.contact_id }).first('client_id');
+      if (contact?.client_id !== actor.clientId) return null;
+    } else if (actor.clientId) {
+      return null;
+    }
+  }
+  const result = await hydrateInstallConfig(db, row);
+  return {
+    ...result,
+    providers: withDefaultProviders(mergeProviders(row.granted_caps)),
+    limits: { timeout_ms: 30_000, memory_mb: 256 },
+  };
+}
+
 export async function getInstallConfigByInstallId(installId: string): Promise<InstallConfigResult | null> {
   const db = await getDb();
   const installRow = await loadInstallRowById(db, installId);

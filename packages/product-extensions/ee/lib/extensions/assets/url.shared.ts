@@ -40,7 +40,7 @@ export function buildExtUiSrc(
   }
   params.set('extensionId', extensionId);
   const qs = params.toString();
-  const suffix = `/ext-ui/${encodeURIComponent(extensionId)}/${encodeURIComponent(contentHash)}/index.html?${qs}`;
+  const suffix = `/ext-ui/${encodeURIComponent(extensionId)}/${encodeURIComponent(contentHash.replace(/^sha256:/i, 'sha256-ui1:'))}/index.html?${qs}`;
 
   if (!publicBase) {
     return suffix;

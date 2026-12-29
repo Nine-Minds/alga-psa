@@ -9,11 +9,16 @@ const chartPath = path.join(repositoryRoot, 'ee/helm/temporal-worker');
 const applianceValuesDirectory = path.join(repositoryRoot, 'ee/appliance/flux/profiles/single-node/values');
 const helmPath = process.env.HELM_BIN || 'helm';
 
-function render(chart: string, args: string[] = []): any[] {
-  return loadAll(execFileSync(helmPath, ['template', 'test', chart, ...args], {
+function renderOutput(chart: string, args: string[] = []): string {
+  return execFileSync(helmPath, ['template', 'test', chart, ...args], {
     cwd: repositoryRoot,
     encoding: 'utf8',
-  }));
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+}
+
+function render(chart: string, args: string[] = []): any[] {
+  return loadAll(renderOutput(chart, args));
 }
 
 function environment(documents: any[], kind = 'Deployment'): Record<string, any> {
@@ -104,4 +109,59 @@ describe('temporal-worker direct database Helm rendering', () => {
     expect(env.DB_PORT_ADMIN.value).toBe('5433');
     expect(env.DB_PORT.value).toBe('5432');
   });
+});
+
+describe('temporal-worker scheduled extension deployment', () => {
+  it('renders the configured runner and a Secret reference in the worker namespace', () => {
+    const deployment = render(chartPath, [
+      '--namespace', 'fixture-worker',
+      '--set', 'runner.baseUrl=http://runner.fixture.svc.cluster.local,runner.serviceTokenSecret.name=fixture-runner,runner.serviceTokenSecret.key=fixture-key',
+    ]).find(document => document?.kind === 'Deployment');
+    expect(deployment.metadata.namespace).toBe('fixture-worker');
+    const env = environment([deployment]);
+    expect(env.RUNNER_BASE_URL.value).toBe('http://runner.fixture.svc.cluster.local');
+    expect(env.RUNNER_SERVICE_TOKEN).toEqual({
+      name: 'RUNNER_SERVICE_TOKEN',
+      valueFrom: { secretKeyRef: { name: 'fixture-runner', key: 'fixture-key' } },
+    });
+  });
+
+  it('omits runner configuration when scheduling is not configured', () => {
+    const env = environment(render(chartPath));
+    expect(env).not.toHaveProperty('RUNNER_BASE_URL');
+    expect(env).not.toHaveProperty('RUNNER_SERVICE_TOKEN');
+  });
+
+  it.each([
+    ['runner.baseUrl=http://fixture-runner', 'runner.serviceTokenSecret.name is required'],
+    ['runner.serviceTokenSecret.name=fixture-runner', 'runner.baseUrl is required'],
+  ])('rejects incomplete runner setup (%s)', (setting, error) => {
+    expect(() => renderOutput(chartPath, ['--set', setting])).toThrow(error);
+  });
+
+  it('references a worker-local Secret in the standalone Kubernetes manifest', () => {
+    const documents = loadAll(readFileSync(path.join(
+      repositoryRoot, 'ee/temporal-workflows/k8s/deployment.yaml',
+    ), 'utf8'));
+    const deployment = documents.find((document: any) => document?.kind === 'Deployment') as any;
+    expect(deployment.metadata.namespace).toBe('temporal');
+    const env = environment(documents);
+    expect(env.RUNNER_BASE_URL.value).toBe('http://runner-exec.msp.svc.cluster.local');
+    expect(env.RUNNER_SERVICE_TOKEN).toEqual({
+      name: 'RUNNER_SERVICE_TOKEN',
+      valueFrom: { secretKeyRef: { name: 'extension-runner-credentials', key: 'RUNNER_SERVICE_TOKEN' } },
+    });
+  });
+
+  it.each(['docker-compose.ee.yaml', 'ee/temporal-workflows/docker-compose.yaml'])(
+    'wires the host runner and service credential in %s', file => {
+      const document = load(readFileSync(path.join(repositoryRoot, file), 'utf8')
+        .replace(/!(?:override|reset)\b/g, '')) as any;
+      const worker = document.services['temporal-worker'];
+      expect(worker.environment).toContain('RUNNER_BASE_URL=${RUNNER_BASE_URL:-http://host.docker.internal:8085}');
+      expect(worker.environment).toContain('RUNNER_SERVICE_TOKEN=${RUNNER_SERVICE_TOKEN:-}');
+      expect(worker.extra_hosts).toContain('host.docker.internal:host-gateway');
+      expect(worker.secrets).toContain('runner_service_token');
+    },
+  );
 });

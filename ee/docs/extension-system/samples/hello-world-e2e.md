@@ -19,8 +19,8 @@ Steps:
 1) Pack the sample into a tar.zst, from the repository root:
    - mkdir -p out && tar -C ee/extensions/samples/hello-world -cf - manifest.json ui | zstd -19 -f -o out/hello-world-bundle.tar.zst
    - Use tar and zstd directly: `alga pack` needs a compiled WASM file, and this sample has none.
-2) (Optional) Sign placeholder:
-   - alga sign ./out/hello-world-bundle.tar.zst --algorithm cosign
+2) (Optional) Sign. Required when the server has trust anchors:
+   - alga sign ./out/hello-world-bundle.tar.zst --key ./signing-key.pem
 3) Open the Install page:
    - Path: /msp/settings/extensions/install
    - Component for reference: [page.tsx](ee/server/src/app/msp/settings/extensions/install/page.tsx:1)
@@ -41,10 +41,9 @@ Steps:
 
 ## B) Install via CLI
 
-1) Pack as in A, step 1, then copy the manifest next to the bundle, where publish reads it:
-   - cp ee/extensions/samples/hello-world/manifest.json out/
+1) Pack as in A, step 1.
 2) (Optional) Sign:
-   - alga sign ./out/hello-world-bundle.tar.zst --algorithm cosign
+   - alga sign ./out/hello-world-bundle.tar.zst --key ./signing-key.pem
 3) Publish the bundle with an API key whose user has `extension:write`:
    - alga extension publish ./out/hello-world-bundle.tar.zst --api-key $ALGA_API_KEY --tenant $ALGA_TENANT_ID --base-url <server URL>
 4) Verify output and check the Extensions list.

@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { NextRequest } from 'next/server';
 
 vi.mock('next/headers', async () => (await import('./helpers/extensionAuthHarness')).headersMock());
@@ -12,6 +12,8 @@ vi.mock('../../lib/storage/bundles/s3-bundle-store', async () =>
 vi.mock('@/lib/api/rateLimit/enforce', () => ({ enforceApiRateLimit: async () => null }));
 // The plan of the seeded tenant is not under test.
 vi.mock('server/src/lib/tier-gating/assertTierAccess', () => ({ assertTenantTierAccess: async () => undefined }));
+// The per-principal publisher budget has its own tests; these cases publish many times as one key owner.
+vi.hoisted(() => { process.env.EXT_BUNDLES_RATELIMIT_MAX = '1000'; });
 // Only schedule clean-up uses the job runner, and importing it loads every job handler.
 vi.mock('server/src/lib/jobs/initializeJobRunner', () => ({ getJobRunnerInstance: vi.fn(), initializeJobRunner: vi.fn() }));
 
@@ -22,7 +24,7 @@ import { POST as upload } from '../../app/api/ext-bundles/upload-proxy/route';
 import { POST as install } from '../../app/api/v1/extensions/install/route';
 import { POST as update } from '../../app/api/v1/extensions/update/route';
 import {
-  bootExtensionAuth, bucket, foreignKeys, manifest, registryCounts, seedEntry, signOut, stagingKey,
+  bootExtensionAuth, bucket, bundleArchive, foreignKeys, manifest, registryCounts, seedEntry, signOut,
   type ExtensionAuthHarness, type TestUser,
 } from './helpers/extensionAuthHarness';
 
@@ -39,7 +41,7 @@ const url = (route: string, query = '') => `http://localhost/api/ext-bundles/${r
 // The per-address limiter is not under test; give each request its own address.
 const withAddress = (headers: RequestHeaders) => ({ 'x-forwarded-for': randomUUID(), ...headers });
 
-const uploadBundle = (headers: RequestHeaders, bytes: Uint8Array = Buffer.from('bundle')) =>
+const uploadBundle = (headers: RequestHeaders, bytes: Uint8Array = bundleArchive()) =>
   upload(new NextRequest(url('upload-proxy', `?filename=bundle.tar.zst&size=${bytes.length}`), {
     method: 'POST',
     headers: withAddress({ 'content-type': 'application/octet-stream', ...headers }),
@@ -60,14 +62,20 @@ const postJson = (post: typeof finalize, route: string, headers: RequestHeaders,
     body: JSON.stringify(body),
   }));
 
-const finalizeBundle = (headers: RequestHeaders, key: string, manifestJson = manifest()) =>
-  postJson(finalize, 'finalize', headers, { key, manifestJson });
-const abortBundle = (headers: RequestHeaders, key: string) => postJson(abort, 'abort', headers, { key });
+const finalizeBundle = (headers: RequestHeaders, stagingId: string) =>
+  postJson(finalize, 'finalize', headers, { stagingId });
+const abortBundle = (headers: RequestHeaders, stagingId: string) => postJson(abort, 'abort', headers, { stagingId });
+const stagingObject = (tenant: string, stagingId: string) => `tenants/${tenant}/_staging/${stagingId}/bundle.tar.zst`;
+const stage = async (headers: RequestHeaders, bytes?: Uint8Array): Promise<string> => {
+  const response = await uploadBundle(headers, bytes);
+  expect(response.status).toBe(200);
+  return (await response.json()).upload.stagingId;
+};
 
 const routes: Array<[string, (headers: RequestHeaders) => Promise<Response>]> = [
   ['upload-proxy', (headers) => uploadBundle(headers)],
-  ['finalize', (headers) => finalizeBundle(headers, stagingKey(h.tenant))],
-  ['abort', (headers) => abortBundle(headers, stagingKey(h.tenant))],
+  ['finalize', (headers) => finalizeBundle(headers, randomUUID())],
+  ['abort', (headers) => abortBundle(headers, randomUUID())],
 ];
 
 beforeAll(async () => {
@@ -109,16 +117,34 @@ describe.each(routes)('ext-bundles/%s authentication', (_route, call) => {
 
 describe('ext-bundles tenant isolation', () => {
   it.each([
-    ['finalize', (key: string) => finalizeBundle({ 'x-api-key': publisherKey }, key)],
-    ['abort', (key: string) => abortBundle({ 'x-api-key': publisherKey }, key)],
-  ])('%s refuses keys outside the caller\'s own areas without touching storage', async (_name, call) => {
+    ['finalize', finalizeBundle, finalize, 'finalize'],
+    ['abort', abortBundle, abort, 'abort'],
+  ] as const)('%s refuses keys outside the caller\'s own areas without touching storage', async (_name, call, post, route) => {
     const before = await registryCounts(h.db);
     for (const key of foreignKeys(h.tenant, h.otherTenant)) {
       bucket.objects.set(key, Buffer.from('theirs'));
-      const response = await call(key);
-      expect(response.status, key).toBe(400);
+      // A storage key is not accepted, neither under its old field nor as a staging ID.
+      for (const response of [
+        await postJson(post, route, { 'x-api-key': publisherKey }, { key }),
+        await call({ 'x-api-key': publisherKey }, key),
+      ]) {
+        expect(response.status, key).toBe(400);
+      }
       expect(bucket.objects.has(key), key).toBe(true);
     }
+    expect(bucket.calls).not.toHaveBeenCalled();
+    expect(await registryCounts(h.db)).toEqual(before);
+  });
+
+  it.each([
+    ['finalize', finalizeBundle],
+    ['abort', abortBundle],
+  ])('%s answers another tenant\'s staging ID like an unknown one', async (_name, call) => {
+    const theirs = await stage({ 'x-api-key': otherKey });
+    const before = await registryCounts(h.db);
+    bucket.calls.mockClear();
+    expect((await call({ 'x-api-key': publisherKey }, theirs)).status).toBe(404);
+    expect(bucket.objects.has(stagingObject(h.otherTenant, theirs))).toBe(true);
     expect(bucket.calls).not.toHaveBeenCalled();
     expect(await registryCounts(h.db)).toEqual(before);
   });
@@ -130,16 +156,18 @@ describe('ext-bundles with an authorized key', () => {
     const headers: RequestHeaders = {
       'x-api-key': publisherKey, 'x-alga-admin': 'true', ...(withTenant ? { 'x-tenant-id': h.tenant } : {}),
     };
-    const bytes = new Uint8Array(200_000).map((_, i) => (i * 7) % 251);
+    // Incompressible filler, so the archive spans many upload chunks.
+    const bytes = bundleArchive(manifest(), randomBytes(150_000).toString('base64'));
+    expect(bytes.length).toBeGreaterThan(100_000);
 
     const uploaded = await uploadBundle(headers, bytes);
     expect(uploaded.status).toBe(200);
     expect(uploaded.headers.get('x-request-id')).toBeTruthy();
     const { upload: staged } = await uploaded.json();
-    expect(staged.key).toMatch(new RegExp(`^tenants/${h.tenant}/_staging/[0-9a-f-]{36}/bundle\\.tar\\.zst$`));
-    expect(bucket.objects.get(staged.key)!.equals(Buffer.from(bytes))).toBe(true);
+    expect(staged.stagingId).toMatch(/^[0-9a-f-]{36}$/);
+    expect(bucket.objects.get(stagingObject(h.tenant, staged.stagingId))!.equals(bytes)).toBe(true);
 
-    const finalized = await finalizeBundle(headers, staged.key);
+    const finalized = await finalizeBundle(headers, staged.stagingId);
     expect(finalized.status).toBe(200);
     const result = await finalized.json();
     const hash = createHash('sha256').update(bytes).digest('hex');
@@ -153,8 +181,8 @@ describe('ext-bundles with an authorized key', () => {
 
   const publish = async (apiKey: string, name: string, version: string) => {
     const headers = { 'x-api-key': apiKey };
-    const { upload: staged } = await (await uploadBundle(headers, Buffer.from(randomUUID()))).json();
-    const response = await finalizeBundle(headers, staged.key, manifest(name, { version }));
+    const stagingId = await stage(headers, bundleArchive(manifest(name, { version }), randomUUID()));
+    const response = await finalizeBundle(headers, stagingId);
     return { status: response.status, body: await response.json() };
   };
 
@@ -191,13 +219,12 @@ describe('ext-bundles with an authorized key', () => {
 
   it('aborts its own staged upload and leaves its own published bundle alone', async () => {
     const headers = { 'x-api-key': publisherKey };
-    const staged = stagingKey(h.tenant);
+    const staged = await stage(headers);
     const published = `tenants/${h.tenant}/extensions/${randomUUID()}/sha256/${'a'.repeat(64)}/bundle.tar.zst`;
-    bucket.objects.set(staged, Buffer.from('staged'));
     bucket.objects.set(published, Buffer.from('published'));
 
-    expect(await (await abortBundle(headers, staged)).json()).toEqual({ status: 'deleted', key: staged, area: 'staging' });
-    expect(await (await abortBundle(headers, published)).json()).toEqual({ status: 'noop', key: published, area: 'canonical' });
+    expect(await (await abortBundle(headers, staged)).json()).toEqual({ status: 'deleted', stagingId: staged });
+    expect((await abortBundle(headers, published)).status).toBe(400);
     expect([...bucket.objects.keys()]).toEqual([published]);
   });
 });

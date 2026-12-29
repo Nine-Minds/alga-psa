@@ -16,7 +16,7 @@ Scope: We track changes here; the actual Helm/Kubernetes wiring is handled in th
   - `BUNDLE_STORE_BASE`: Base URL for bundle objects (e.g., `http://minio:9000/alga-ext/`).
   - `REGISTRY_BASE_URL`: Base URL of the EE server (used for host lookup + validation).
   - `EXT_CACHE_MAX_BYTES`: Optional cache/file size limit for static assets.
-  - `EXT_STATIC_STRICT_VALIDATION`: `true|false` to enforce strict tenant/contentHash validation.
+  - The runner validates the tenant installation and content hash on static delivery.
   - `EXT_EGRESS_ALLOWLIST`: Optional comma-separated host allowlist for guest HTTP egress.
   - S3/MinIO creds if needed by origin access (typically not needed if using HTTP gateway with public read): `S3_ENDPOINT`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_BUCKET`.
 

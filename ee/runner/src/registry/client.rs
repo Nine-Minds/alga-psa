@@ -16,10 +16,8 @@ pub trait RegistryClient: Send + Sync {
     ) -> Result<bool>;
 }
 
-/// HTTP-backed client with a short TTL cache. When strict validation is disabled (EXT_STATIC_STRICT_VALIDATION != "true"),
-/// this client will always return Ok(true).
+/// HTTP-backed authorization with a short TTL for installation validation.
 pub struct HttpRegistryClient {
-    strict: bool,
     base_url: Option<Url>,
     cache: Cache<String, bool>,
     http: reqwest::Client,
@@ -28,10 +26,6 @@ pub struct HttpRegistryClient {
 
 impl HttpRegistryClient {
     pub fn new(api_key: Option<String>) -> Result<Self> {
-        let strict = std::env::var("EXT_STATIC_STRICT_VALIDATION")
-            .map(|v| v.trim().eq_ignore_ascii_case("true"))
-            .unwrap_or(true);
-
         let base_url = std::env::var("REGISTRY_BASE_URL")
             .ok()
             .and_then(|s| Url::parse(&s).ok());
@@ -55,15 +49,11 @@ impl HttpRegistryClient {
             })
         });
 
-        if let Some(ref k) = api_key {
-            let prefix: String = k.chars().take(4).collect();
-            tracing::info!(key_len = k.len(), key_prefix = %prefix, "ALGA_AUTH_KEY present for validation client");
-        } else {
+        if api_key.is_none() {
             tracing::warn!("ALGA_AUTH_KEY not set for validation client; strict validation calls may be unauthorized");
         }
 
         Ok(Self {
-            strict,
             base_url,
             cache,
             http,
@@ -86,15 +76,6 @@ impl RegistryClient for HttpRegistryClient {
     ) -> Result<bool> {
         tracing::info!(tenant=%tenant_id, extension=%extension_id, content_hash=%content_hash, "Registry validation request started");
 
-        // Short-circuit if strict validation disabled.
-        if !self.strict {
-            tracing::info!(tenant=%tenant_id, extension=%extension_id, content_hash=%content_hash, "Strict validation disabled - allowing request");
-            return Ok(true);
-        }
-
-        tracing::info!(tenant=%tenant_id, extension=%extension_id, content_hash=%content_hash, "Strict validation enabled - checking registry");
-
-        // Missing base URL in strict mode - treat as not validated.
         let Some(base) = &self.base_url else {
             tracing::warn!(tenant=%tenant_id, extension=%extension_id, content_hash=%content_hash, "Registry base URL not configured in strict mode - denying validation");
             return Ok(false);
@@ -127,8 +108,6 @@ impl RegistryClient for HttpRegistryClient {
         let mut rb = self.http.get(url.clone());
 
         if let Some(key) = &self.api_key {
-            let key_prefix: String = key.chars().take(4).collect();
-            tracing::info!(tenant=%tenant_id, extension=%extension_id, content_hash=%content_hash, key_len=%key.len(), key_prefix=%key_prefix, "Attaching API key to registry request");
             rb = rb.header("x-api-key", key);
         } else {
             tracing::warn!(tenant=%tenant_id, extension=%extension_id, content_hash=%content_hash, "No API key configured - registry request may be unauthorized");

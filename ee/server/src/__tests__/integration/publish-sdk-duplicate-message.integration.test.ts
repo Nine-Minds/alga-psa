@@ -27,7 +27,7 @@ describe('CLI publish duplicate-version messaging', () => {
       .mockResolvedValueOnce(
         new Response(
           JSON.stringify({
-            upload: { key: 'sha256/staging/test' },
+            upload: { stagingId: '00000000-0000-4000-8000-000000000001' },
             filename: 'bundle.tar.zst',
             size: 4,
           }),

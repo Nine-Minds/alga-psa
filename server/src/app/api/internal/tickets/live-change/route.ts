@@ -1,3 +1,4 @@
+import { readServiceSecret } from '@shared/lib/serviceSecret';
 import { NextRequest, NextResponse } from 'next/server';
 import jwt from 'jsonwebtoken';
 import { authorizeTicketRecordAccess } from '@alga-psa/tickets/lib/ticketRecordAuthorization';
@@ -14,7 +15,7 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 function hasRelayKey(request: NextRequest) {
-  const expected = process.env.COLLAB_PERSIST_API_KEY;
+  const expected = readServiceSecret('COLLAB_PERSIST_API_KEY');
   return Boolean(expected && request.headers.get('x-api-key') === expected);
 }
 

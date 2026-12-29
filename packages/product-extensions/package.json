@@ -8,6 +8,8 @@
     "./ee/ExtensionIframe": "./ee/ExtensionIframe.tsx",
     "./ee/DockerExtensionIframe": "./ee/DockerExtensionIframe.tsx"
   },
-  "dependencies": {},
+  "dependencies": {
+    "tldts": "6.1.86"
+  },
   "devDependencies": {}
 }

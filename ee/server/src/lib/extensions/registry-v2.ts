@@ -167,7 +167,7 @@ interface VersionsRepo {
   listVersionStringsForExtension(extensionId: string): Promise<string[]>;
 }
 
-interface RegistryV2Repository {
+export interface RegistryV2Repository {
   extensions: ExtensionsRepo;
   versions: VersionsRepo;
 }
@@ -232,9 +232,14 @@ function normalizeCapabilities(capabilities?: string[]): string[] {
  *
  * A manifest without a publisher means the one entry of that name the caller already has, so that leaving
  * the publisher out does not start a second copy.
+ *
+ * Publication passes a repository bound to its transaction, so that the entry rolls back with the rest.
  */
-export async function createExtensionIfMissing(input: CreateExtensionIfMissingInput): Promise<ExtensionRecord> {
-  const { extensions } = requireRepo();
+export async function createExtensionIfMissing(
+  input: CreateExtensionIfMissingInput,
+  repo: RegistryV2Repository = requireRepo(),
+): Promise<ExtensionRecord> {
+  const { extensions } = repo;
   const tenantId = (input.tenantId || '').trim();
   const name = (input.name || '').trim();
   const publisher = (typeof input.publisher === 'string' && input.publisher.trim()) || null;
@@ -247,7 +252,7 @@ export async function createExtensionIfMissing(input: CreateExtensionIfMissingIn
   if (own) return own;
 
   const unowned = await extensions.listUnownedInstalledBy(tenantId, name, publisher);
-  if (unowned.length > 0) return claimEntry(tenantId, unowned);
+  if (unowned.length > 0) return claimEntry(tenantId, unowned, repo);
 
   const created = { ownerTenantId: tenantId, name, publisher: publisher ?? DEFAULT_PUBLISHER };
   try {
@@ -269,8 +274,12 @@ function soleOrDefaultEntry(entries: ExtensionRecord[]): ExtensionRecord | undef
 }
 
 /** Assign an entry without an owner to the only tenant that has it installed. */
-async function claimEntry(tenantId: string, candidates: ExtensionRecord[]): Promise<ExtensionRecord> {
-  const { extensions } = requireRepo();
+async function claimEntry(
+  tenantId: string,
+  candidates: ExtensionRecord[],
+  repo: RegistryV2Repository,
+): Promise<ExtensionRecord> {
+  const { extensions } = repo;
   if (candidates.length > 1) throw entryUnassigned();
   const [entry] = candidates;
   const installers = await extensions.listInstallingTenants(entry.id);
@@ -288,8 +297,10 @@ async function claimEntry(tenantId: string, candidates: ExtensionRecord[]): Prom
   return owned;
 }
 
-export async function createExtensionVersion(input: CreateExtensionVersionInput): Promise<ExtensionVersionRecord> {
-  const repo = requireRepo();
+export async function createExtensionVersion(
+  input: CreateExtensionVersionInput,
+  repo: RegistryV2Repository = requireRepo(),
+): Promise<ExtensionVersionRecord> {
   const extensionId = (input.extensionId || '').trim();
   if (!extensionId) throw new Error("Missing required 'extensionId'");
 
@@ -348,8 +359,10 @@ export async function createExtensionVersion(input: CreateExtensionVersionInput)
   }
 }
 
-export async function listVersionStringsForExtension(extensionId: string): Promise<string[]> {
-  const repo = requireRepo();
+export async function listVersionStringsForExtension(
+  extensionId: string,
+  repo: RegistryV2Repository = requireRepo(),
+): Promise<string[]> {
   const id = (extensionId || '').trim();
   if (!id) throw new Error("Missing required 'extensionId'");
   return repo.versions.listVersionStringsForExtension(id);
@@ -376,7 +389,8 @@ export interface UpsertVersionFromManifestInput {
 }
 
 export async function upsertVersionFromManifest(
-  input: UpsertVersionFromManifestInput
+  input: UpsertVersionFromManifestInput,
+  repo: RegistryV2Repository = requireRepo(),
 ): Promise<{ extension: ExtensionRecord; version: ExtensionVersionRecord; resolvedVersion?: string }> {
   const { tenantId, manifest, contentHash, parsed, signature } = input;
 
@@ -385,12 +399,12 @@ export async function upsertVersionFromManifest(
     tenantId,
     name: manifest.name,
     publisher: manifest.publisher,
-  });
+  }, repo);
 
   // Resolve wildcard version if present (e.g., "1.2.*" -> "1.2.5")
   let resolvedVersion = manifest.version;
   if (isWildcardVersion(manifest.version)) {
-    const existingVersions = await listVersionStringsForExtension(extension.id);
+    const existingVersions = await listVersionStringsForExtension(extension.id, repo);
     resolvedVersion = resolveWildcardVersion(manifest.version, existingVersions);
     console.info('[registry-v2] Resolved wildcard version', {
       original: manifest.version,
@@ -412,7 +426,6 @@ export async function upsertVersionFromManifest(
   } as CreateExtensionVersionInput['signature'];
 
   // Create version; enforce strict immutability on (extensionId, version).
-  const repo = requireRepo();
   const existing = await repo.versions.findByExtensionAndVersion(extension.id, resolvedVersion);
   if (existing) {
     try {
@@ -434,7 +447,7 @@ export async function upsertVersionFromManifest(
     endpoints: normalizeEndpoints(parsed.endpoints as Array<{ method: string; path: string; handler: string }>),
     capabilities: normalizeCapabilities(parsed.capabilities),
     signature: sig,
-  });
+  }, repo);
 
   return { extension, version: versionRecord, resolvedVersion: isWildcardVersion(manifest.version) ? resolvedVersion : undefined };
 }

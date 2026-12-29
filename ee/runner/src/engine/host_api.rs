@@ -124,7 +124,7 @@ static STORAGE_BASE_URL: Lazy<Option<String>> = Lazy::new(|| {
 });
 static RUNNER_STORAGE_API_TOKEN: Lazy<Option<String>> = Lazy::new(|| {
     std::env::var("RUNNER_STORAGE_API_TOKEN")
-        .or_else(|_| std::env::var("RUNNER_SERVICE_TOKEN"))
+        .or_else(|error| crate::secrets::load_runner_service_token().ok_or(error))
         .ok()
 });
 

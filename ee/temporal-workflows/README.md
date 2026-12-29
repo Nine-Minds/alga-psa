@@ -308,6 +308,21 @@ console.log('System status:', health.status);
 
 ### Configuration
 
+For scheduled extensions, the standalone Kubernetes manifest connects to
+`http://runner-exec.msp.svc.cluster.local`. Before deploying it, provision the
+`extension-runner-credentials` Secret in the `temporal` namespace. Set its
+`RUNNER_SERVICE_TOKEN` key to the same per-install service credential used by
+the runner and the web application. Refresh that Secret and roll the worker
+pods when rotating the credential. For Helm, use the [worker chart settings](../helm/temporal-worker/README.md#scheduled-extension-invocations).
+
+The EE Compose worker and the standalone development worker use
+`http://host.docker.internal:8085` by default, the published port of the local
+extension runner. Set `RUNNER_BASE_URL` in Compose when the worker must reach a
+different endpoint. Generate the per-install secret files from the repository
+root before starting the worker. Compose mounts `secrets/runner_service_token`
+into the worker. If the installation uses a `RUNNER_SERVICE_TOKEN` environment
+override, supply the matching value to both the runner and the worker.
+
 The worker uses environment variables for configuration:
 
 | Variable | Description | Default |

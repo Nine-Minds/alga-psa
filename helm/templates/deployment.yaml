@@ -762,7 +762,13 @@ spec:
                 key: {{ .serviceTokenSecret.key | quote }}
           {{- else if .serviceToken }}
           - name: RUNNER_SERVICE_TOKEN
-            value: "{{ .serviceToken }}"
+            value: {{ .serviceToken | quote }}
+          {{- else }}
+          - name: RUNNER_SERVICE_TOKEN
+            valueFrom:
+              secretKeyRef:
+                name: {{ printf "%s-secrets" (include "sebastian.fullname" $) | quote }}
+                key: RUNNER_SERVICE_TOKEN
           {{- end }}
           {{- if .debugStream }}
           {{- if and .debugStream.redisUrlSecret (hasKey .debugStream.redisUrlSecret "name") (hasKey .debugStream.redisUrlSecret "key") (.debugStream.redisUrlSecret.name) (.debugStream.redisUrlSecret.key) }}

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
+import { isIsolatedExtensionHost } from './lib/extensions/assets/isolatedHost';
 import { bootstrapIframe } from '@ee/lib/extensions/ui/iframeBridge';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -24,23 +25,8 @@ export default function DockerExtensionIframe({ src, extensionId }: Props) {
     const iframe = iframeRef.current;
     if (!iframe || !src) return;
 
-    let allowedOrigin: string | undefined;
-    try {
-      allowedOrigin = new URL(iframe.src || src, window.location.href).origin;
-    } catch {
-      allowedOrigin = window.location.origin;
-    }
-
-    // Listen for the 'ready' message from the extension to hide loading state
     const handleMessage = (ev: MessageEvent) => {
-      // Validate origin matches same origin (Docker mode)
-      if (allowedOrigin && ev.origin !== allowedOrigin) {
-        console.warn('DockerExtensionIframe: ignoring message from different origin', {
-          expected: allowedOrigin,
-          received: ev.origin
-        });
-        return;
-      }
+      if (!iframe.contentWindow || ev.source !== iframe.contentWindow || ev.origin !== 'null') return;
 
       const data = ev.data as any;
       // Check for Alga envelope format with ready message
@@ -53,7 +39,7 @@ export default function DockerExtensionIframe({ src, extensionId }: Props) {
     window.addEventListener('message', handleMessage);
 
     // Bootstrap iframe communication
-    const cleanupBridge = bootstrapIframe({ iframe, allowedOrigin, extensionId });
+    const cleanupBridge = bootstrapIframe({ iframe, extensionId });
 
     return () => {
       window.removeEventListener('message', handleMessage);
@@ -66,17 +52,23 @@ export default function DockerExtensionIframe({ src, extensionId }: Props) {
     if (!src) return src;
     try {
       const url = new URL(src, window.location.href);
+      const relativeStaticPath = /^\/(?:runner\/)?ext-ui\//;
+      const pathHosted = relativeStaticPath.test(src) && relativeStaticPath.test(url.pathname);
+      if (!['https:', 'http:'].includes(url.protocol) ||
+          (!pathHosted && !isIsolatedExtensionHost(url.hostname, window.location.hostname))) {
+        return undefined;
+      }
       url.searchParams.set('parentOrigin', window.location.origin);
       return url.toString();
     } catch {
-      return src;
+      return undefined;
     }
   }, [src]);
 
   useEffect(() => {
     // Reset state whenever the src changes so we show the loading state again.
-    setIsLoading(true);
-    setHasError(false);
+    setIsLoading(Boolean(finalSrc));
+    setHasError(!finalSrc);
   }, [finalSrc]);
 
   useEffect(() => {
@@ -117,7 +109,7 @@ export default function DockerExtensionIframe({ src, extensionId }: Props) {
         className={`flex-1 h-full w-full border-0 transition-opacity duration-300 ${
           isLoading ? 'opacity-0' : 'opacity-100'
         }`}
-        sandbox="allow-scripts allow-forms allow-popups allow-same-origin"
+        sandbox="allow-scripts allow-forms allow-popups"
         onLoad={() => {
           setIsLoading(false);
         }}

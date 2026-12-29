@@ -27,6 +27,7 @@ describe('runner/backend', () => {
     vi.resetModules();
     resetEnv();
     process.env.RUNNER_BASE_URL = 'http://knative-runner:8080';
+    process.env.RUNNER_SERVICE_TOKEN = crypto.randomUUID();
   });
 
   afterEach(() => {
@@ -124,6 +125,9 @@ describe('runner/backend', () => {
       method: 'GET',
       headers: requestHeaders,
     });
+    const sent = new Headers(fetchMock.mock.calls[0][1]?.headers as HeadersInit);
+    expect(sent.get('x-runner-service-token')).toEqual(process.env.RUNNER_SERVICE_TOKEN);
+
 
     expect(fetchMock).toHaveBeenCalledWith('http://docker-runner:8080/ext-ui/ext-1/foo?a=1', expect.objectContaining({
       method: 'GET',
