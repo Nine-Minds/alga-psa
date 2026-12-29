@@ -689,6 +689,9 @@ jobs:
           printf "placeholder-password" > secrets/email_password
           printf "placeholder-id" > secrets/google_oauth_client_id
           printf "placeholder-secret" > secrets/google_oauth_client_secret
+          printf "placeholder-key-32-chars-long-06" > secrets/collab_persist_api_key
+          printf "placeholder-key-32-chars-long-07" > secrets/hocuspocus_jwt_secret
+          printf "placeholder-key-32-chars-long-08" > secrets/runner_service_token
 
           # These files contain only the synthetic values above. Compose mounts
           # file secrets with host ownership. The `runtime-permissions` init
