@@ -608,7 +608,7 @@ saves 0, and a stored 0 shows as an empty field.
 | Hours | `NumericInput` | Up to 2, not padded: 1.5, not 1.50 |
 | Minutes, days, quantities, counts, order | `NumericInput` with `maxDecimals={0}` | None |
 | Percent | `NumericInput` | Up to 2, not padded |
-| Money | `CurrencyInput` with `currencyCode` | The currency's own, padded: 1.50 |
+| Money | `CurrencyInput` with the row's `currencyCode`; without it, the tenant's currency | The currency's own, padded: 1.50 |
 
 **Decimals follow what is stored.** If the column keeps more decimals than the table says,
 the field accepts as many, so a stored number is never shown rounded: `maxDecimals={4}` on a

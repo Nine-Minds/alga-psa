@@ -8,6 +8,7 @@ import {
   formatCurrencyValue,
   parseCurrencyValue,
 } from './CurrencyInput';
+import { CurrencyFormatProvider } from '../lib/currency/useCurrencyFormat';
 
 let mockLocale: string | null = 'en';
 
@@ -139,6 +140,20 @@ describe('CurrencyInput component', () => {
 
     expect(screen.getByText('¥').getAttribute('aria-hidden')).toBe('true');
     expect((screen.getByRole('textbox') as HTMLInputElement).value).toBe('1,234');
+  });
+
+  it("takes the tenant's currency when none is given", () => {
+    render(
+      <CurrencyFormatProvider currencyCode="EUR"><CurrencyInput id="c" value={1} /></CurrencyFormatProvider>,
+    );
+
+    expect(screen.getByText('€')).toBeTruthy();
+  });
+
+  it('does not round an amount that has decimals its currency lacks', () => {
+    render(<CurrencyInput id="c" value={12.5} currencyCode="JPY" />);
+
+    expect((screen.getByRole('textbox') as HTMLInputElement).value).toBe('12.5');
   });
 
   it('adorns with the product symbol, not the ISO code, for ZAR', () => {

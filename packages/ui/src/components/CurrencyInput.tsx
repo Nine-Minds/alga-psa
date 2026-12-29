@@ -12,6 +12,7 @@ type CurrencyInputProps = Omit<React.ComponentProps<typeof Input>, 'value' | 'on
   value?: number | null;
   /** `undefined` while the field is empty. */
   onChange?: (value: number | undefined) => void;
+  /** The tenant's currency unless set. */
   currencyCode?: string;
   /** Applied when the field is left; from 0 up, a minus sign is not accepted. */
   min?: number;
@@ -26,11 +27,11 @@ export function getNumberSeparators(locale: string): { group: string; decimal: s
   };
 }
 
-export function formatCurrencyValue(value: number, locale: string, currencyCode: string = 'USD'): string {
+export function formatCurrencyValue(value: number, locale: string, currencyCode: string = 'USD', maxDecimals = 0): string {
   const fractionDigits = currencyFractionDigits(currencyCode, locale);
   return new Intl.NumberFormat(locale, {
     minimumFractionDigits: fractionDigits,
-    maximumFractionDigits: fractionDigits,
+    maximumFractionDigits: Math.max(fractionDigits, maxDecimals),
   }).format(value);
 }
 
@@ -59,7 +60,7 @@ export function parseCurrencyValue(raw: string, locale: string): number {
 export function CurrencyInput({
   value,
   onChange,
-  currencyCode = 'USD',
+  currencyCode: currencyOverride,
   min,
   max,
   placeholder,
@@ -70,12 +71,14 @@ export function CurrencyInput({
 }: CurrencyInputProps) {
   const i18n = useOptionalI18n();
   const locale = i18n?.locale ?? LOCALE_CONFIG.defaultLocale;
-  const { symbol } = useCurrencyFormat();
+  const { symbol, currencyCode: tenantCurrency } = useCurrencyFormat();
+  const currencyCode = currencyOverride || tenantCurrency;
   const { text, edit, commit } = useNumberText({
     value,
     onChange,
     parse: (raw) => parseCurrencyValue(raw, locale),
-    format: (amount) => formatCurrencyValue(amount, locale, currencyCode),
+    // Some screens store every currency in hundredths: show ¥12.50 as it is, not as ¥13.
+    format: (amount) => formatCurrencyValue(amount, locale, currencyCode, 2),
     sanitize: min !== undefined && min >= 0 ? (raw) => raw.replace(/-/g, '') : undefined,
     min,
     max,
