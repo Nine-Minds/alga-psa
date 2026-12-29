@@ -17,7 +17,7 @@
  },
  {
   "id": "F002",
-  "description": "MIME sniffer retains and forwards only the bounded prefix: sniffHead splits the first chunk at SNIFF_HEAD_BYTES, runs detection on the prefix and emits the prefix and untouched remainder separately",
+  "description": "MIME sniffer retains and forwards only the bounded prefix: sniffHead splits the first chunk at SNIFF_HEAD_BYTES, runs detection on the prefix and emits the prefix and untouched remainder separately. Only an upload declared as SVG whose root is still undecided after the prefix holds more, up to MAX_BUFFERED_IMAGE_BYTES (5 MiB), before anything moves downstream; file-type still receives at most the prefix",
   "implemented": true,
   "prdRefs": [
    "Shared mechanism",
@@ -48,7 +48,7 @@
  },
  {
   "id": "F004",
-  "description": "User uploads cannot bypass a restrictive MIME allowlist by spoofing the declared multipart type: content classification lives at the storage boundary, claimed binary types (image/*) must match the sniffed content, supported text formats (csv, txt, json, svg) are classified through a trusted fallback, unclassifiable binary claims are rejected, and the resolved type is validated against the allowlist and persisted. Closure plan (2026-11-12): the main non-image upload path is already fixed on origin/main (ingestAndRecord -> sniffHead + resolveUploadMime); re-confirm it with file:line evidence in SCRATCHPAD and keep T004's main-path cases as guards only. The residual that is NOT fixed on origin/main is the entity-image branch of uploadFile (StorageService.ts:~383-430): the isSvg shortcut (extension .svg or declared image/svg+xml) stores the buffer as-is as image/svg+xml with no content check, so HTML or executable bytes named x.svg are persisted as an SVG. Fix: verify SVG content (UTF-8 text whose root element is svg, optionally after an XML prolog/doctype/comments) in the entity-image branch, and reject otherwise; also apply the same check to the cropRect+SVG path",
+  "description": "User uploads cannot bypass a restrictive MIME allowlist by spoofing the declared multipart type: content classification lives at the storage boundary, claimed binary types (image/*) must match the sniffed content, except that a raster image declared as another raster image type is stored as the detected, allowlisted type, supported text formats (csv, txt, json, svg) are classified through a trusted fallback, unclassifiable binary claims are rejected, and the resolved type is validated against the allowlist and persisted. Closure plan (2026-11-12): the main non-image upload path is already fixed on origin/main (ingestAndRecord -> sniffHead + resolveUploadMime); re-confirm it with file:line evidence in SCRATCHPAD and keep T004's main-path cases as guards only. The residual that is NOT fixed on origin/main is the entity-image branch of uploadFile (StorageService.ts:~383-430): the isSvg shortcut (extension .svg or declared image/svg+xml) stores the buffer as-is as image/svg+xml with no content check, so HTML or executable bytes named x.svg are persisted as an SVG. Fix: verify SVG content (UTF-8 text whose root element is svg, optionally after an XML prolog/doctype/comments) in the entity-image branch, and reject otherwise; also apply the same check to the cropRect+SVG path",
   "implemented": true,
   "prdRefs": [
    "Per-area fix approach > Upload content-type classification"

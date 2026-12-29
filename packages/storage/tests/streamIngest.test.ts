@@ -3,7 +3,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { Readable } from 'node:stream';
+import { Readable, Writable } from 'node:stream';
 import { fileTypeFromBuffer } from 'file-type';
 
 vi.mock('file-type', { spy: true });
@@ -31,7 +31,16 @@ import { clearCachedStorageConfig } from '../src/config/storage';
 import type { StorageProviderInterface } from '../src/providers/StorageProvider';
 import { LocalStorageProvider } from '../src/providers/LocalStorageProvider';
 import { StorageService } from '../src/StorageService';
-import { resolveUploadMime } from '../src/ingest/mime';
+import {
+  hasSvgRoot,
+  resolveUploadMime,
+  svgRootCheck,
+  MAX_SVG_ENTITIES,
+  MAX_SVG_ENTITY_EXPANSION_LENGTH,
+  MAX_SVG_ENTITY_NAME_LENGTH,
+  MAX_SVG_ENTITY_VALUE_LENGTH,
+} from '../src/ingest/mime';
+import { MAX_BUFFERED_IMAGE_BYTES } from '../src/ingest/bufferedCap';
 import { collect, runPipeline, openWriteSessionSink, sniffHead, SNIFF_HEAD_BYTES } from '../src/ingest/pipeline';
 import { isUploadContentTypeError, isUploadSizeLimitError } from '../src/ingest/errors';
 
@@ -116,7 +125,18 @@ describe('resolveUploadMime', () => {
   const allow = ['image/*', 'video/*', 'text/plain', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'];
   it('stores the detected type when it is allowlisted (wildcards apply)', () => {
     expect(resolveUploadMime('video/mp4', 'video/quicktime', allow)).toEqual({ mime: 'video/quicktime', source: 'detected' });
-    expect(() => resolveUploadMime('image/png', 'image/jpeg', allow)).toThrow(/does not match/);
+  });
+  it('T004: stores a mislabeled raster image as the detected type, if that type is allowlisted', () => {
+    expect(resolveUploadMime('image/png', 'image/jpeg', allow)).toEqual({ mime: 'image/jpeg', source: 'detected' });
+    expect(resolveUploadMime('image/jpg', 'image/webp', allow)).toEqual({ mime: 'image/webp', source: 'detected' });
+    expect(() => resolveUploadMime('image/png', 'image/jpeg', ['image/png'])).toThrow(/not an allowed/);
+    // Every other mismatch is still refused.
+    for (const [declared, detected] of [
+      ['image/svg+xml', 'image/png'], ['text/plain', 'image/png'], ['application/json', 'image/png'],
+      ['application/pdf', 'image/png'], ['image/png', 'application/pdf'], ['image/png', 'video/mp4'],
+    ]) {
+      expect(() => resolveUploadMime(declared, detected, ['*/*'])).toThrow(/does not match|not SVG/);
+    }
   });
   it('rejects a detected type that is not allowlisted, whatever was declared', () => {
     expect(() => resolveUploadMime('image/png', 'application/x-msdownload', allow)).toThrow(/not an allowed/);
@@ -658,4 +678,178 @@ it.each(['retiring', 'removing'])('T003: failure %s staging after publication ca
   }
   expect(renamed.mock.calls.filter(([, target]) => target === path.join(dir, 'tenant/new.txt'))).toHaveLength(1);
   expect(await resumed.download('tenant/new.txt')).toEqual(content);
+});
+
+describe('T004: SVG roots', () => {
+  const NS = 'http://www.w3.org/2000/svg';
+  const root = `<svg xmlns="${NS}"/>`;
+  const doctype = (subset: string, body = '<svg xmlns="&ns;"/>') => Buffer.from(`<!DOCTYPE svg [${subset}]>${body}`);
+  const ns = `<!ENTITY ns "${NS}">`;
+  const isSvg = (input: Buffer | string) => hasSvgRoot(Buffer.from(input));
+
+  it('resolves internal entities used in the root tag, the first declaration winning', () => {
+    expect(hasSvgRoot(doctype(ns))).toBe(true);
+    expect(hasSvgRoot(doctype(`${ns}<!ENTITY ns "urn:other">`))).toBe(true);
+    expect(hasSvgRoot(doctype(`<!ENTITY ns "urn:other">${ns}`))).toBe(false);
+    expect(hasSvgRoot(doctype(`<!ENTITY ns SYSTEM "file:///etc/passwd">${ns}`))).toBe(false);
+    // Character references are expanded once; a bare percent sign is not a reference.
+    expect(hasSvgRoot(doctype(`<!ENTITY ns "http://www.w3.org/2000/&#115;vg"><!ENTITY st0 "width:50%;fill:red">`))).toBe(true);
+  });
+
+  it('is not misled by quotes, comments, identifiers or markup in the DOCTYPE', () => {
+    expect(hasSvgRoot(doctype(`<!-- > ]> <!ENTITY ns "urn:other"> -->${ns}`))).toBe(true);
+    expect(hasSvgRoot(doctype(`<!ENTITY note "> ]> <!ENTITY ns 'urn:other'>">${ns}`))).toBe(true);
+    expect(hasSvgRoot(doctype(`<?pi <!ENTITY ns "urn:other"> ?><!ATTLIST svg a CDATA "]>">${ns}`))).toBe(true);
+    expect(hasSvgRoot(doctype(`<!-- ${ns} -->`))).toBe(false);
+    expect(isSvg(`<!DOCTYPE svg SYSTEM "a[b.dtd" [${ns}]><svg xmlns="&ns;"/>`)).toBe(true);
+    // Body-only markup entities are fine, but markup is not legal in a root attribute.
+    expect(hasSvgRoot(doctype(`${ns}<!ENTITY shape "<rect/>">`))).toBe(true);
+    expect(hasSvgRoot(doctype(`${ns}<!ENTITY shape "<rect/>">`, '<svg xmlns="&ns;" a="&shape;"/>'))).toBe(false);
+  });
+
+  it.each([
+    ['a direct reference to another entity', `${ns}<!ENTITY a "&ns;">`],
+    ['an encoded ampersand', `${ns}<!ENTITY a "&#38;ns;">`],
+    ['a hex encoded ampersand', `${ns}<!ENTITY a "&#x26;ns;">`],
+    ['self recursion', `${ns}<!ENTITY a "&a;">`],
+    ['a parameter entity in a value', `${ns}<!ENTITY a "%p;">`],
+    ['an unterminated declaration', `${ns}<!ENTITY a "x"`],
+    ['stray text', `${ns} junk`],
+  ])('rejects %s even if the root does not use it', (_kind, subset) => {
+    expect(hasSvgRoot(doctype(subset, root))).toBe(false);
+  });
+
+  it('never resolves external, parameter or undeclared entities', () => {
+    expect(hasSvgRoot(doctype(`<!ENTITY ns SYSTEM "http://example.test/ns">`))).toBe(false);
+    expect(hasSvgRoot(doctype(`<!ENTITY ns PUBLIC "id" "http://example.test/ns">`))).toBe(false);
+    expect(hasSvgRoot(doctype(`<!ENTITY % ns "${NS}">`))).toBe(false);
+    expect(hasSvgRoot(doctype(`<!ENTITY % p SYSTEM "http://example.test/p"> %p; ${ns}`))).toBe(false);
+    for (const name of ['missing', 'constructor', 'toString', '__proto__']) {
+      expect(isSvg(`<svg xmlns="${NS}" a="&${name};"/>`)).toBe(false);
+    }
+    expect(isSvg(`<svg xmlns="${NS}" a="&amp;&lt;"/>`)).toBe(true);
+  });
+
+  it('enforces the entity count, name, value and expansion caps at their limits', () => {
+    const many = (n: number) => Array.from({ length: n }, (_, i) => `<!ENTITY e${i} "v">`).join('');
+    expect(hasSvgRoot(doctype(ns + many(MAX_SVG_ENTITIES - 1)))).toBe(true);
+    expect(hasSvgRoot(doctype(ns + many(MAX_SVG_ENTITIES)))).toBe(false);
+
+    const named = (n: number) => doctype(`<!ENTITY ${'n'.repeat(n)} "${NS}">`, `<svg xmlns="&${'n'.repeat(n)};"/>`);
+    expect(hasSvgRoot(named(MAX_SVG_ENTITY_NAME_LENGTH))).toBe(true);
+    expect(hasSvgRoot(named(MAX_SVG_ENTITY_NAME_LENGTH + 1))).toBe(false);
+
+    const valued = (n: number) => doctype(`${ns}<!ENTITY a "${'x'.repeat(n)}">`);
+    expect(hasSvgRoot(valued(MAX_SVG_ENTITY_VALUE_LENGTH))).toBe(true);
+    expect(hasSvgRoot(valued(MAX_SVG_ENTITY_VALUE_LENGTH + 1))).toBe(false);
+
+    const value = 'x'.repeat(1024);
+    const full = MAX_SVG_ENTITY_EXPANSION_LENGTH / value.length;
+    const expanding = (extra: string) => doctype(
+      `<!ENTITY a "${value}"><!ENTITY one "1">`,
+      `<svg xmlns="${NS}" a="${'&a;'.repeat(full)}${extra}"/>`,
+    );
+    expect(hasSvgRoot(expanding(''))).toBe(true);
+    expect(hasSvgRoot(expanding('&one;'))).toBe(false);
+  });
+
+  it('rejects an entity bomb within a bounded time', () => {
+    const bombs = [
+      doctype(`<!ENTITY a "${'x'.repeat(MAX_SVG_ENTITY_VALUE_LENGTH)}">`, `<svg xmlns="${NS}" a="${'&a;'.repeat(1_000_000)}"/>`),
+      doctype(Array.from({ length: 100_000 }, (_, i) => `<!ENTITY e${i} "&#38;e${i + 1};">`).join(''), root),
+    ];
+    const started = performance.now();
+    for (const bomb of bombs) expect(hasSvgRoot(bomb)).toBe(false);
+    expect(performance.now() - started).toBeLessThan(2000);
+  });
+
+  // A two-byte character straddles the first block boundary.
+  const splitSvg = () => {
+    const before = `<!DOCTYPE svg [${ns}<!--`;
+    return Buffer.from(`${before}${'x'.repeat(SNIFF_HEAD_BYTES - before.length - 1)}é-->]><svg xmlns="&ns;"/>`);
+  };
+
+  it.each([1, 7, 4099, 1 * MiB])('gives the same verdict in %i-byte chunks', async (size) => {
+    for (const input of [splitSvg(), doctype(ns)]) {
+      const check = svgRootCheck();
+      for (let at = 0; at < input.length; at += size) check.push(input.subarray(at, at + size));
+      expect(check.end()).toBe(true);
+
+      const detect = vi.mocked(fileTypeFromBuffer).mockClear();
+      const sniff = sniffHead((_detected, info) => {
+        expect(info.svgRoot).toBe(true);
+        return 'image/svg+xml';
+      }, 'image/svg+xml; charset=utf-8');
+      const chunks = Array.from({ length: Math.ceil(input.length / size) }, (_, i) => input.subarray(i * size, (i + 1) * size));
+      const out: Buffer[] = [];
+      await runPipeline(Readable.from(chunks), sniff, new Writable({
+        write(chunk, _enc, cb) { out.push(chunk); cb(); },
+      }));
+      expect(Buffer.concat(out).equals(input)).toBe(true);
+      expect(detect.mock.calls[0][0]).toEqual(input.subarray(0, SNIFF_HEAD_BYTES));
+    }
+  });
+
+  const longRoot = (length: number) => `<svg xmlns="${NS}" a="${'x'.repeat(length)}"`;
+  const uploadSvg = (input: Buffer | Readable) => upload(input, 'a.svg', 'image/svg+xml');
+
+  it('finds a root ending exactly at the scan limit, and gives up one byte later', async () => {
+    const overhead = longRoot(0).length + 2;
+    const atLimit = Buffer.from(`${longRoot(MAX_BUFFERED_IMAGE_BYTES - overhead)}/>`);
+    expect(atLimit.length).toBe(MAX_BUFFERED_IMAGE_BYTES);
+    await uploadSvg(atLimit);
+    expect(FileStoreModel.create).toHaveBeenCalledWith({}, expect.objectContaining({ mime_type: 'image/svg+xml', file_size: atLimit.length }));
+    vi.mocked(FileStoreModel.create).mockClear();
+
+    const begin = vi.spyOn(provider, 'beginWrite');
+    const over = Buffer.from(`${longRoot(MAX_BUFFERED_IMAGE_BYTES - overhead + 1)}/>`);
+    await expect(uploadSvg(over)).rejects.toSatisfy(isUploadContentTypeError);
+    expect(begin).not.toHaveBeenCalled();
+    expect(FileStoreModel.create).not.toHaveBeenCalled();
+  });
+
+  it('stops reading an undecided root at the scan limit', async () => {
+    const begin = vi.spyOn(provider, 'beginWrite');
+    let emitted = 0;
+    const endless = new Readable({
+      read() {
+        const chunk = Buffer.from(emitted === 0 ? longRoot(0).slice(0, -1) : 'x'.repeat(64 * 1024));
+        emitted += chunk.length;
+        this.push(chunk);
+      },
+    });
+    await expect(uploadSvg(endless)).rejects.toSatisfy(isUploadContentTypeError);
+    expect(emitted).toBeLessThan(MAX_BUFFERED_IMAGE_BYTES + 2 * MiB);
+    expect(begin).not.toHaveBeenCalled();
+    await expectNothingStored();
+  });
+
+  it('accepts a file over the scan limit whose root appears early, in one chunk or several', async () => {
+    const input = Buffer.from(`${longRoot(8000)}>${' '.repeat(MAX_BUFFERED_IMAGE_BYTES)}</svg>`);
+    for (const source of [input, Readable.from([input.subarray(0, 100), input.subarray(100)])]) {
+      const file = await uploadSvg(source);
+      expect(file.file_size).toBe(input.length);
+      expect(file.content_sha256).toBe(createHash('sha256').update(input).digest('hex'));
+    }
+  });
+
+  it('opens no provider session for an incomplete or rejected ordinary SVG', async () => {
+    const begin = vi.spyOn(provider, 'beginWrite');
+    for (const bad of [longRoot(8000), `<!--${'x'.repeat(8000)}--><html/>`, `${longRoot(8000)} b="&missing;"/>`]) {
+      await expect(uploadSvg(Buffer.from(bad))).rejects.toSatisfy(isUploadContentTypeError);
+    }
+    expect(begin).not.toHaveBeenCalled();
+    await expectNothingStored();
+  });
+
+  it('leaves the sniff stage unchanged for uploads not declared as SVG', async () => {
+    const input = Buffer.from(`<!--${'x'.repeat(2 * MiB)}-->`);
+    const decide = vi.fn(() => 'text/plain');
+    const sniff = sniffHead(decide, 'text/plain');
+    const chunks: Buffer[] = [];
+    sniff.on('data', (chunk: Buffer) => chunks.push(chunk));
+    await new Promise<void>((resolve, reject) => { sniff.on('end', resolve).on('error', reject).end(input); });
+    expect(chunks.map((chunk) => chunk.length)).toEqual([SNIFF_HEAD_BYTES, input.length - SNIFF_HEAD_BYTES]);
+    expect(chunks[1].buffer).toBe(input.buffer);
+  });
 });

@@ -12,7 +12,8 @@ import {
   type WriteSessionOptions,
 } from '../providers/StorageProvider';
 import { UploadSizeLimitError } from './errors';
-import { resolveUploadMime } from './mime';
+import { MAX_BUFFERED_IMAGE_BYTES } from './bufferedCap';
+import { isSvgMime, resolveUploadMime, svgRootCheck, SVG_CHECK_BLOCK_BYTES } from './mime';
 
 /** Bytes of the stream head handed to file-type. */
 export const SNIFF_HEAD_BYTES = 4100;
@@ -40,24 +41,44 @@ export function byteCounter(limit: number): ByteCounter {
 /**
  * Holds back the first ~4 KB, runs file-type on it and lets `decide` accept (return) or
  * reject (throw) before any byte moves downstream; then passes everything through.
+ *
+ * When `declaredMime` is SVG and those bytes do not settle the root element, holding continues
+ * until the root is decided, up to MAX_BUFFERED_IMAGE_BYTES. file-type still sees only the head.
  */
 export interface SniffHead extends Transform {
   readonly detectedMime: string | undefined;
   readonly resolvedMime: string | undefined;
 }
-export function sniffHead(decide: (detectedMime: string | undefined, info: { empty: boolean; head: Buffer; prefix: boolean }) => string): SniffHead {
-  let head = Buffer.allocUnsafe(SNIFF_HEAD_BYTES);
-  let headBytes = 0;
+export function sniffHead(
+  decide: (detectedMime: string | undefined, info: { empty: boolean; head: Buffer; prefix: boolean; svgRoot?: boolean }) => string,
+  declaredMime?: string,
+): SniffHead {
+  const svg = declaredMime !== undefined && isSvgMime(declaredMime) ? svgRootCheck() : undefined;
+  let held = Buffer.allocUnsafe(SNIFF_HEAD_BYTES);
+  let heldBytes = 0;
+  let svgRoot: boolean | undefined;
   let decided = false;
   let detectedMime: string | undefined;
   let resolvedMime: string | undefined;
 
+  /** Copied into one buffer, so many small chunks cost no more than their bytes. */
+  const hold = (bytes: Buffer) => {
+    if (heldBytes + bytes.length > held.length) {
+      const grown = Buffer.allocUnsafe(Math.min(MAX_BUFFERED_IMAGE_BYTES, Math.max(held.length * 2, heldBytes + bytes.length)));
+      held.copy(grown, 0, 0, heldBytes);
+      held = grown;
+    }
+    bytes.copy(held, heldBytes);
+    heldBytes += bytes.length;
+  };
+
   const decideNow = async (prefix: boolean) => {
     decided = true;
-    const buf = head.subarray(0, headBytes);
-    head = Buffer.alloc(0);
-    detectedMime = (await fileTypeFromBuffer(buf))?.mime;
-    resolvedMime = decide(detectedMime, { empty: buf.length === 0, head: buf, prefix });
+    const buf = held.subarray(0, heldBytes);
+    held = Buffer.alloc(0);
+    const head = buf.subarray(0, SNIFF_HEAD_BYTES);
+    detectedMime = (await fileTypeFromBuffer(head))?.mime;
+    resolvedMime = decide(detectedMime, { empty: buf.length === 0, head, prefix, svgRoot });
     return buf;
   };
 
@@ -65,17 +86,28 @@ export function sniffHead(decide: (detectedMime: string | undefined, info: { emp
     transform(chunk, _enc, cb) {
       if (decided) return cb(null, chunk);
       const buf = asBuffer(chunk);
-      const take = Math.min(buf.length, SNIFF_HEAD_BYTES - headBytes);
-      buf.copy(head, headBytes, 0, take);
-      headBytes += take;
-      if (headBytes < SNIFF_HEAD_BYTES) return cb();
+      let offset = 0;
+      let ready = false;
+      // Block by block, so that a huge chunk is copied only as far as the decision needs.
+      while (!ready && offset < buf.length) {
+        const boundary = svg
+          ? Math.min(MAX_BUFFERED_IMAGE_BYTES, (Math.floor(heldBytes / SVG_CHECK_BLOCK_BYTES) + 1) * SVG_CHECK_BLOCK_BYTES)
+          : SNIFF_HEAD_BYTES;
+        const part = buf.subarray(offset, offset + boundary - heldBytes);
+        hold(part);
+        offset += part.length;
+        svgRoot = svg?.push(part);
+        ready = svg ? svgRoot !== undefined : heldBytes === SNIFF_HEAD_BYTES;
+      }
+      if (!ready) return cb();
       decideNow(true).then((prefix) => {
         stage.push(prefix);
-        cb(null, take < buf.length ? buf.subarray(take) : undefined);
+        cb(null, offset < buf.length ? buf.subarray(offset) : undefined);
       }, cb);
     },
     flush(cb) {
       if (decided) return cb();
+      svgRoot = svg?.end();
       decideNow(false).then((all) => cb(null, all.length ? all : undefined), cb);
     },
   }) as SniffHead;
@@ -288,7 +320,10 @@ export async function ingestToWriteSession(
   const hasher = sha256Stage();
   const sniff = options.allowedMimeTypes === null
     ? null
-    : sniffHead((detected, info) => resolveUploadMime(options.declaredMime, detected, options.allowedMimeTypes, info).mime);
+    : sniffHead(
+      (detected, info) => resolveUploadMime(options.declaredMime, detected, options.allowedMimeTypes, info).mime,
+      options.declaredMime,
+    );
 
   // The session opens lazily, so the object is stored with the sniffed MIME.
   const sink = openWriteSessionSink(

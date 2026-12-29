@@ -389,3 +389,59 @@ Unchanged from `origin/main`: UTF-16LE with BOM declared as any other type (for 
 | ESLint on the changed source and test files | 0 errors, warnings only. |
 | `attachDocument.realIngest.test.ts`, `documentActions.upload.test.ts` | 18 passed. |
 | `documentUploadSessions.integration.test.ts`, throwaway PostgreSQL and MinIO containers | 76 passed. |
+
+## SVG entities, long ordinary SVG roots and mislabeled images (2026-12-28)
+
+Baseline `83bf715b1e`. The branch refused three kinds of file that `origin/main` accepts (goal 4): Adobe Illustrator SVGs whose root uses DOCTYPE namespace entities, ordinary SVG uploads whose root tag ends past byte 4,100, and images declared as another image type.
+
+### Rules
+
+- One SVG root check, `packages/storage/src/ingest/svgRoot.ts`, serves the entity-image, ordinary, resumable and local-completion paths. It reads only as far as the root opening tag, in fixed 4,100-byte blocks, so chunking does not change the verdict. The entity path also still requires the whole file to be UTF-8 text.
+- Internal general entities from the DOCTYPE internal subset are resolved for the root check. The first declaration wins. External and parameter entities are never loaded, so using one is an undefined entity. A parameter entity reference in the subset ends declaration processing. Stored bytes are never rewritten.
+- A value that refers to any entity rejects the file, used or not, including `&#38;` and `&amp;`. Redeclarations of the five predefined entities are ignored. A value containing `<` cannot be used in the root tag but does not by itself reject the file.
+- An upload declared as SVG whose root is undecided after the sniff window keeps holding bytes until it is decided, up to 5 MiB, so a rejected ordinary upload opens no provider session. file-type still receives at most 4,100 bytes. Larger files with an early root are accepted. Other declared types are unchanged.
+- A declared raster image detected as a different allowlisted raster image is stored under the detected type. Logos, avatars and favicons keep their format list and conversion.
+
+| Cap | Value |
+| --- | --- |
+| `MAX_SVG_ENTITIES` (declarations of any kind) | 512 |
+| `MAX_SVG_ENTITY_NAME_LENGTH` | 128 characters |
+| `MAX_SVG_ENTITY_VALUE_LENGTH` | 2,048 characters |
+| `MAX_SVG_ENTITY_EXPANSION_LENGTH` (root tag, repeats included) | 16 KiB of characters |
+| Root scan limit (`MAX_BUFFERED_IMAGE_BYTES`) | 5 MiB |
+
+### Remaining differences from `origin/main`
+
+Refused here, accepted there:
+
+- Raster bytes declared as SVG or named `.svg`.
+- Images declared as text, JSON or PDF, and non-image binaries (for example a PDF) declared as an image.
+- Uploads declared as SVG that are not a UTF-8 SVG document, including UTF-16 SVG. Entity images also refuse non-UTF-8 bytes anywhere in the file.
+- SVGs over the caps above, with an entity value that refers to another entity, or with no root within 5 MiB.
+
+Known limits:
+
+- Only the root tag is checked. Entity references in the body are not expanded, and `ATTLIST` default namespaces are not applied.
+- A resumable upload of a mislabeled image records the detected type on the file row. On S3 the object's Content-Type keeps the declared image type, because the multipart upload is opened before any byte arrives.
+
+### Results
+
+| Check | Result |
+| --- | --- |
+| `documentUploadSessions.integration.test.ts -t T004` with the new cases, source at `83bf715b1e` | 26 failed, 64 passed: 13 on each provider (Illustrator, long ordinary roots, JPEG declared as PNG, the three resumable acceptances, recursive entity declarations). |
+| `streamIngest.test.ts` with the new cases, source at `83bf715b1e` | 18 failed, 61 passed. |
+| `documentUploadSessions.integration.test.ts` and `documentUploadSessions.memory.integration.test.ts` | 139 passed. 256 MiB MinIO upload grew RSS by 3 MiB. |
+| `npm -w @alga-psa/storage test` | 158 passed. |
+| `npm -w @alga-psa/documents test` | 290 passed. |
+| Upload unit suites listed above, plus `artifactMimePin.test.ts` | 34 passed. |
+| `attachDocument.realIngest.test.ts` | 9 passed. |
+| Storage and documents build and typecheck, server `tsc`, focused test-type project | Passed. |
+| ESLint on the seven changed TypeScript files | 0 errors, 82 warnings. |
+
+The integration runs used disposable `pgvector/pgvector:pg16` and `bitnamilegacy/minio:2025.4.22` containers on loopback ports 55422 and 59422, with the runbook environment above and the workspace's `secrets/postgres_password` and `secrets/db_password_server` as the test database passwords. The containers were removed afterward. No browser or running-application check was made.
+
+```sh
+cd server
+../node_modules/.bin/vitest run src/test/integration/documentUploadSessions.integration.test.ts \
+  src/test/integration/documentUploadSessions.memory.integration.test.ts --maxWorkers=1
+```

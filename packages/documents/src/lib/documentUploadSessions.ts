@@ -588,7 +588,10 @@ export async function receiveChunk(input: ReceiveChunkInput): Promise<ChunkRecei
     // and its bytes are opaque source data stored as a system artifact, so the
     // document allowlist that sniffing enforces does not apply to it.
     const sniff = range.start === 0 && session.purpose === 'document'
-      ? sniffHead((detected, info) => resolveUploadMime(session.mime_type, detected, policy.allowedMimeTypes, info).mime)
+      ? sniffHead(
+        (detected, info) => resolveUploadMime(session.mime_type, detected, policy.allowedMimeTypes, info).mime,
+        session.mime_type,
+      )
       : null;
     const guard = exactLength(length);
     // The part body handed to storage. It is fed by `tail` rather than being a pipeline stage, so a

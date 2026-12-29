@@ -1,7 +1,9 @@
-import { SaxesParser } from 'saxes';
 import { fileTypeFromBuffer, supportedMimeTypes } from 'file-type';
 import { isMimeAllowed, normalizeMime } from '../config/storage-mime';
 import { UploadContentTypeError } from './errors';
+import { DISALLOWED_TEXT_CONTROLS, hasSvgRoot, svgRootCheck } from './svgRoot';
+
+export * from './svgRoot';
 
 /** Text and XML formats are matched by file-type only when a recognisable header is present. */
 function isTextual(mime: string): boolean {
@@ -41,8 +43,6 @@ function canonicalMime(mime: string): string {
   return Object.hasOwn(MIME_ALIASES, bare) ? MIME_ALIASES[bare] : bare;
 }
 
-const DISALLOWED_TEXT_CONTROLS = /[\x00-\x08\x0b\x0e-\x1f\x7f]/;
-
 function decodeUploadText(bytes: Buffer, prefix: boolean, decoder = new TextDecoder('utf-8', { fatal: true })): string | undefined {
   try {
     const text = decoder.decode(bytes, { stream: prefix });
@@ -50,6 +50,11 @@ function decodeUploadText(bytes: Buffer, prefix: boolean, decoder = new TextDeco
   } catch {
     return undefined;
   }
+}
+
+/** Whether a complete buffer is UTF-8 text with no disallowed control character. */
+export function isUtf8Text(bytes: Buffer): boolean {
+  return decodeUploadText(bytes, false) !== undefined;
 }
 
 function utf16BomEncoding(bytes: Buffer): 'utf-16le' | 'utf-16be' | undefined {
@@ -68,41 +73,24 @@ function isPlainTextContent(bytes: Buffer, prefix: boolean): boolean {
   return decodeUploadText(bytes, prefix, new TextDecoder(encoding, { fatal: true })) !== undefined;
 }
 
-/** A decision requires a complete opening tag. Errors before it reject the root. */
-function svgRootProbe() {
-  const svg = Symbol('SVG root');
-  const parser = new SaxesParser({ xmlns: true });
-  parser.on('opentag', (tag) => {
-    if (tag.local === 'svg' && (tag.uri === 'http://www.w3.org/2000/svg' || !tag.uri)) throw svg;
-    throw new Error('Unexpected XML root');
-  });
-  return (text: string | undefined): boolean | undefined => {
-    if (text === undefined) return false;
-    try {
-      parser.write(text);
-    } catch (error) {
-      return error === svg;
-    }
-    return undefined;
-  };
+export function isSvgMime(mime: string): boolean {
+  return canonicalMime(mime) === 'image/svg+xml';
 }
 
-/** Recognize an SVG root after common XML declarations, comments and a doctype. */
-export function hasSvgRoot(bytes: Buffer, prefix = false): boolean {
-  return svgRootProbe()(decodeUploadText(bytes, prefix)) === true;
+/** SVG is excluded: it is text, checked by its root element rather than a signature. */
+function isRasterImageMime(mime: string): boolean {
+  return mime.startsWith('image/') && mime !== 'image/svg+xml';
 }
 
 async function hasSvgRootBeyondPrefix(head: Buffer, readRemainder: () => AsyncIterable<Buffer>): Promise<boolean> {
-  const decoder = new TextDecoder('utf-8', { fatal: true });
-  const probe = svgRootProbe();
-  const check = (bytes: Buffer) => probe(decodeUploadText(bytes, true, decoder));
-  const headResult = check(head);
+  const check = svgRootCheck();
+  const headResult = check.push(head);
   if (headResult !== undefined) return headResult;
   for await (const bytes of readRemainder()) {
-    const result = check(bytes);
+    const result = check.push(bytes);
     if (result !== undefined) return result;
   }
-  return false;
+  return check.end();
 }
 
 export interface ResolvedUploadMime {
@@ -117,7 +105,8 @@ export interface ResolvedUploadMime {
  *  1. Bytes matched a type (and it is not a generic text/xml match): the detected type must be
  *     on the allowlist and is what we store. Exception: a container family (zip, CFB) whose
  *     declared type belongs to that family stores the declared type, which must be allowlisted.
- *     A conflicting binary or text claim is rejected unless the type is a compatible container.
+ *     A conflicting binary or text claim is rejected unless the type is a compatible container,
+ *     or both are raster images: a mislabeled image (a JPEG named .png) is stored as detected.
  *  2. Nothing matched: reject recognizable binary claims and unknown image types. Text claims
  *     with a supported detector use the bounded prefix. Other allowlisted formats without a
  *     reliable signature, such as message/rfc822, retain their declared type.
@@ -164,7 +153,8 @@ export function resolveUploadMime(
     // Browsers may label QuickTime-family uploads as MP4. file-type uses
     // the container brand to distinguish them.
     const quickTimeContainer = declared === 'video/mp4' && detected === 'video/quicktime';
-    if (declared !== GENERIC_MIME && declared !== detected && !quickTimeContainer &&
+    const mislabeledImage = isRasterImageMime(declared) && isRasterImageMime(detected);
+    if (declared !== GENERIC_MIME && declared !== detected && !quickTimeContainer && !mislabeledImage &&
         (isDetectableDeclaredType(declared) || declared.startsWith('image/') ||
          isTextual(declared) || declared === 'application/json')) {
       throw reject(`File content (${detected}) does not match the declared type ${declaredMime}`);
@@ -214,7 +204,7 @@ export async function resolveMimeForBuffer(
 ): Promise<ResolvedUploadMime> {
   const detected = (await fileTypeFromBuffer(content))?.mime;
   const declared = declaredMime || GENERIC_MIME;
-  const svgRoot = prefix && readSvgRemainder && canonicalMime(declared) === 'image/svg+xml' && (!detected || isTextual(detected))
+  const svgRoot = prefix && readSvgRemainder && isSvgMime(declared) && (!detected || isTextual(detected))
     ? await hasSvgRootBeyondPrefix(content, readSvgRemainder)
     : undefined;
   return resolveUploadMime(declared, detected, allowedMimeTypes, { empty: content.length === 0, head: content, prefix, svgRoot });

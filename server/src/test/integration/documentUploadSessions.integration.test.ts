@@ -249,7 +249,7 @@ describe.each<Provider>(['s3', 'local'])('resumable document uploads (%s storage
       expect(await provider.download(file.storage_path)).toEqual(png);
     });
 
-    describe('entity image', () => {
+    describe('SVG roots and image types', () => {
       const declaration = '<?xml version="1.0"?>';
       const svgRoot = '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"';
       const svgBody = '><rect width="32" height="32" fill="red"/></svg>';
@@ -257,6 +257,44 @@ describe.each<Provider>(['s3', 'local'])('resumable document uploads (%s storage
       const longText = 'x'.repeat(SNIFF_HEAD_BYTES);
       const longPreamble = declaration + '<!--' + longText + '-->' + svg;
       const longOpeningTag = svgRoot + ' aria-label="' + longText + '"' + svgBody;
+      // The DOCTYPE and namespace entities Adobe Illustrator writes.
+      const illustrator = [
+        '<?xml version="1.0" encoding="utf-8"?>',
+        '<!-- Generator: Adobe Illustrator 16.0.0, SVG Export Plug-In -->',
+        '<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd" [',
+        '  <!ENTITY ns_extend "http://ns.adobe.com/Extensibility/1.0/">',
+        '  <!ENTITY ns_ai "http://ns.adobe.com/AdobeIllustrator/10.0/">',
+        '  <!ENTITY ns_svg "http://www.w3.org/2000/svg">',
+        '  <!ENTITY ns_xlink "http://www.w3.org/1999/xlink">',
+        ']>',
+        '<svg version="1.1" xmlns:x="&ns_extend;" xmlns:i="&ns_ai;" xmlns="&ns_svg;" xmlns:xlink="&ns_xlink;" width="32" height="32" viewBox="0 0 32 32">',
+        '<rect width="32" height="32" fill="red"/></svg>',
+      ].join('\r\n');
+      const jpeg = () => sharp({ create: { width: 8, height: 8, channels: 3, background: '#cc0000' } }).jpeg().toBuffer();
+      const doctype = (declarations: string, root: string) => `<!DOCTYPE svg [${declarations}]>${root}`;
+      const executable = Buffer.concat([Buffer.from('MZ'), Buffer.alloc(512)]);
+      const html = Buffer.from('<!doctype html><html><body>Not an image</body></html>');
+
+      const rejected = [
+        { kind: 'HTML declared as SVG', bytes: Buffer.from('<html/>'), name: 'logo.svg', mime: 'image/svg+xml' },
+        { kind: 'HTML declared as PNG', bytes: html, name: 'logo.png', mime: 'image/png' },
+        { kind: 'an executable declared as PNG', bytes: executable, name: 'logo.png', mime: 'image/png' },
+        { kind: 'a non-SVG namespace', bytes: Buffer.from('<svg xmlns="urn:other"/>'), name: 'logo.svg', mime: 'image/svg+xml' },
+        { kind: 'a non-SVG namespace through an entity', bytes: Buffer.from(doctype('<!ENTITY ns "urn:other">', '<svg xmlns="&ns;"/>')), name: 'logo.svg', mime: 'image/svg+xml' },
+        { kind: 'malformed XML', bytes: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width=32/>'), name: 'logo.svg', mime: 'image/svg+xml' },
+        { kind: 'recursive entities', bytes: Buffer.from(doctype('<!ENTITY a "&#38;b;"><!ENTITY b "&#38;a;">', '<svg xmlns="http://www.w3.org/2000/svg"/>')), name: 'logo.svg', mime: 'image/svg+xml' },
+        { kind: 'oversized entity expansion', bytes: Buffer.from(doctype(`<!ENTITY a "${'x'.repeat(2000)}">`, `<svg xmlns="http://www.w3.org/2000/svg" aria-label="${'&a;'.repeat(100)}"/>`)), name: 'logo.svg', mime: 'image/svg+xml' },
+        { kind: 'an incomplete long SVG root', bytes: Buffer.from(svgRoot + ' aria-label="' + longText), name: 'logo.svg', mime: 'image/svg+xml' },
+      ];
+
+      async function persisted() {
+        const tables = tenantDb(db, fx.tenant);
+        return {
+          objects: await storedObjects(),
+          documents: await tables.table('documents').select('document_id').orderBy('document_id'),
+          files: await tables.table('external_files').select('file_id').orderBy('file_id'),
+        };
+      }
 
       function uploadImage(bytes: Buffer, name: string, mime: string, crop = false) {
         return runWithTenant(fx.tenant, () => StorageService.uploadFile(fx.tenant, bytes, name, {
@@ -285,6 +323,7 @@ describe.each<Provider>(['s3', 'local'])('resumable document uploads (%s storage
       }
 
       it.each([
+        { kind: 'Illustrator DOCTYPE entity', text: illustrator },
         { kind: 'long-preamble', text: longPreamble },
         { kind: 'long-opening-tag', text: longOpeningTag },
         { kind: 'ordinary', text: svg },
@@ -313,24 +352,99 @@ describe.each<Provider>(['s3', 'local'])('resumable document uploads (%s storage
         expect(await sharp(bytes).metadata()).toMatchObject({ format: 'png', width: 1, height: 1 });
       });
 
+      it('rasterizes and crops an Illustrator DOCTYPE entity SVG', async () => {
+        const file = await uploadImage(Buffer.from(illustrator), 'logo.svg', 'image/svg+xml', true);
+        const bytes = await storedImage(file.file_id, 'image/webp');
+        expect(await sharp(bytes).metadata()).toMatchObject({ format: 'webp', width: 256, height: 256 });
+      });
+
+      it('accepts a JPEG logo declared as PNG and stores a converted PNG', async () => {
+        const file = await uploadImage(await jpeg(), 'logo.png', 'image/png');
+        expect(file.mime_type).toBe('image/png');
+        const bytes = await storedImage(file.file_id, 'image/png');
+        expect(await sharp(bytes).metadata()).toMatchObject({ format: 'png', width: 8, height: 8 });
+      });
+
+      async function expectStoredDocument(result: Awaited<ReturnType<typeof upload>>, bytes: Buffer, mime: string) {
+        expect(result).toMatchObject({ success: true });
+        if (!('success' in result) || !result.success) throw new Error('Expected document creation');
+        const document = await storedDocument(result.document.document_id);
+        expect(document).toMatchObject({ mime_type: mime });
+        expect(await storedImage(document.file_id, mime)).toEqual(bytes);
+      }
+
       it.each([
-        { kind: 'HTML declared as SVG', bytes: Buffer.from('<html/>'), name: 'logo.svg', mime: 'image/svg+xml', crop: false },
-        { kind: 'HTML declared as SVG with a crop', bytes: Buffer.from('<html/>'), name: 'logo.svg', mime: 'image/svg+xml', crop: true },
-        { kind: 'incomplete long SVG root', bytes: Buffer.from(svgRoot + ' aria-label="' + longText), name: 'logo.svg', mime: 'image/svg+xml', crop: false },
-        { kind: 'invalid SVG root namespace', bytes: Buffer.from('<svg xmlns="urn:other"/>'), name: 'logo.svg', mime: 'image/svg+xml', crop: false },
-        { kind: 'PNG declared as JPEG', bytes: png, name: 'logo.jpg', mime: 'image/jpeg', crop: false },
-      ])('rejects $kind without persisting anything', async ({ bytes, name, mime, crop }) => {
-        const tables = tenantDb(db, fx.tenant);
-        const storedFileIds = () => tables.table('external_files').select('file_id').orderBy('file_id');
-        const objectsBefore = await storedObjects();
-        const filesBefore = await storedFileIds();
+        { kind: 'Illustrator DOCTYPE entity', text: illustrator },
+        { kind: 'long-preamble', text: longPreamble },
+        { kind: 'long-opening-tag', text: longOpeningTag },
+      ])('stores an ordinary $kind SVG document unchanged', async ({ text }) => {
+        const bytes = Buffer.from(text);
+        await expectStoredDocument(await upload(Buffer.from(bytes), 'drawing.svg', 'image/svg+xml'), bytes, 'image/svg+xml');
+      });
 
-        await expect(uploadImage(bytes, name, mime, crop)).rejects.toMatchObject({
-          code: 'UPLOAD_CONTENT_TYPE_REJECTED',
+      it('stores an ordinary JPEG declared as PNG unchanged, as JPEG', async () => {
+        const bytes = await jpeg();
+        await expectStoredDocument(await upload(Buffer.from(bytes), 'photo.png', 'image/png'), bytes, 'image/jpeg');
+      });
+
+      it.each(rejected.flatMap((entry) => [{ ...entry, crop: false }, ...(entry.mime === 'image/svg+xml' ? [{ ...entry, crop: true }] : [])]))(
+        'rejects an entity logo of $kind (crop: $crop) without persisting anything',
+        async ({ bytes, name, mime, crop }) => {
+          const before = await persisted();
+          await expect(uploadImage(bytes, name, mime, crop)).rejects.toMatchObject({ code: 'UPLOAD_CONTENT_TYPE_REJECTED' });
+          expect(await persisted()).toEqual(before);
+        },
+      );
+
+      it.each(rejected)('rejects an ordinary document of $kind without persisting anything', async ({ bytes, name, mime }) => {
+        const before = await persisted();
+        expect(await upload(Buffer.from(bytes), name, mime)).toEqual({
+          success: false,
+          error: expect.stringContaining("contents don't match its file type"),
         });
+        expect(await persisted()).toEqual(before);
+      });
 
-        expect(await storedObjects()).toEqual(objectsBefore);
-        expect(await storedFileIds()).toEqual(filesBefore);
+      /** One resumable upload of `bytes`, split so a second chunk exists past 5 MiB. */
+      async function uploadResumable(bytes: Buffer, fileName: string, mimeType: string, chunkBytes = bytes.length) {
+        const { json } = await create(bytes.length, { fileName, mimeType });
+        let response!: Response;
+        for (let start = 0; start < bytes.length; start += chunkBytes) {
+          const chunk = bytes.subarray(start, start + chunkBytes);
+          response = await put(json.sessionId, start, chunk.length, bytes.length, {
+            body: new ReadableStream({ start(controller) { controller.enqueue(new Uint8Array(chunk)); controller.close(); } }),
+          } as ReturnType<typeof generatedBody>);
+          if (response.status !== 200) break;
+        }
+        return { sessionId: json.sessionId as string, response };
+      }
+
+      it.each([
+        { kind: 'long-preamble SVG', bytes: () => Buffer.from(longPreamble), name: 'r.svg', mime: 'image/svg+xml', stored: 'image/svg+xml', chunk: undefined },
+        { kind: 'two-chunk long-root SVG', bytes: () => Buffer.from(longOpeningTag + ' '.repeat(5 * MiB)), name: 'r2.svg', mime: 'image/svg+xml', stored: 'image/svg+xml', chunk: 5 * MiB },
+        { kind: 'JPEG declared as PNG', bytes: jpeg, name: 'r.png', mime: 'image/png', stored: 'image/jpeg', chunk: undefined },
+      ])('completes a resumable $kind', async ({ bytes: build, name, mime, stored, chunk }) => {
+        const bytes = await build();
+        const { sessionId, response } = await uploadResumable(bytes, name, mime, chunk);
+        expect(response.status).toBe(200);
+        const completed = await complete(sessionId);
+        expect(completed.status).toBe(200);
+        const { document } = await completed.json();
+        expect(document.mime_type).toBe(stored);
+        const file = await tenantDb(db, fx.tenant).table('external_files').where({ file_id: document.file_id }).first();
+        expect(file).toMatchObject({ mime_type: stored });
+        const provider = await StorageProviderFactory.createProvider();
+        expect((await provider.download(file.storage_path)).equals(bytes)).toBe(true);
+      }, HOOK_TIMEOUT);
+
+      it('rejects a resumable incomplete long SVG root without persisting anything', async () => {
+        const before = await persisted();
+        const { sessionId, response } = await uploadResumable(Buffer.from(svgRoot + ' aria-label="' + longText), 'bad.svg', 'image/svg+xml');
+        expect(response.status).toBe(415);
+        expect((await response.json()).error.code).toBe('UPLOAD_TYPE_REJECTED');
+        expect(Number((await row(sessionId)).committed_offset)).toBe(0);
+        expect(await persisted()).toEqual(before);
+        await abort(sessionId);
       });
     });
   });

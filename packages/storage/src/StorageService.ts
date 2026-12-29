@@ -19,7 +19,7 @@ import { EXPORT_ARTIFACT_METADATA_KEY } from './productArtifacts';
 import type { FileStore } from './types/storage';
 import { StorageError, type SeekableInput } from './providers/StorageProvider';
 import { UploadContentTypeError, isUploadContentTypeError, isUploadSizeLimitError } from './ingest/errors';
-import { hasSvgRoot, resolveUploadMime } from './ingest/mime';
+import { hasSvgRoot, isUtf8Text, resolveUploadMime } from './ingest/mime';
 import { MAX_BUFFERED_IMAGE_BYTES } from './ingest/bufferedCap';
 import { normalizeMime } from './config/storage-mime';
 import { byteCounter, collect, ingestToWriteSession, runPipeline } from './ingest/pipeline';
@@ -450,7 +450,7 @@ export class StorageService {
           normalizeMime(originalMimeType) === 'image/svg+xml';
         const detectedType = isSvg ? undefined : await fileTypeFromBuffer(fileBuffer);
         const declared = normalizeMime(originalMimeType);
-        if (isSvg && (!hasSvgRoot(fileBuffer) || (declared !== 'image/svg+xml' && declared !== 'application/octet-stream'))) {
+        if (isSvg && (!hasSvgRoot(fileBuffer) || !isUtf8Text(fileBuffer) || (declared !== 'image/svg+xml' && declared !== 'application/octet-stream'))) {
           throw new UploadContentTypeError('File content does not match the declared SVG type', originalMimeType, undefined);
         }
         if (!isSvg) {
