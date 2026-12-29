@@ -46,7 +46,7 @@ export function DraftFrequencyChoice({ divergence, clientName, onResolve }: Draf
       <p className="text-xs text-[rgb(var(--color-text-500))]">
         {t('clientCadenceFrequency.draftFrequencyPrompt', {
           defaultValue:
-            'This draft was saved with {{frequency}} lines, but {{client}} bills {{cycle}}. Choose what these lines bill before finishing.',
+            'This draft was saved with {{frequency}} lines, but for {{client}} these lines now bill {{cycle}}. Choose what these lines bill before finishing.',
           frequency: frequencies,
           client:
             clientName

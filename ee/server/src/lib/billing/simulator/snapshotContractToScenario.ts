@@ -28,7 +28,7 @@ import { toCalendarDateString, toISODate, toPlainDate } from "@alga-psa/core";
 import { tenantDb } from "@alga-psa/db";
 import { resolveCadenceOwner } from "@alga-psa/shared/billingClients/recurringTiming";
 import { resolveEffectiveBillingTiming } from "@alga-psa/shared/billingClients/contractLineTimingRule";
-import { loadClientInvoiceSchedule } from "./clientInvoiceSchedule";
+import { loadClientInvoiceSchedule, loadLineInvoiceSchedules } from "./clientInvoiceSchedule";
 import { simulationRefusal } from "./simulationRefusal";
 import { normalizeAnchorSettingsForCycle } from "@alga-psa/shared/billingClients/billingCycleAnchors";
 import {
@@ -578,7 +578,7 @@ export async function snapshotContractToScenario(
         params.clientContractId,
       );
 
-  const { clientBinding, contractStartDate, contractEndDate, invoiceSchedule, billingIdentitySource } =
+  const { clientBinding, contractStartDate, contractEndDate, invoiceSchedule, lineSchedules, billingIdentitySource } =
     await resolveClientBinding(
       knex,
       db,
@@ -587,6 +587,11 @@ export async function snapshotContractToScenario(
       contract,
       currencyCode,
     );
+
+  for (const line of lines) {
+    const lineSchedule = line.origin_contract_line_id && lineSchedules?.get(line.origin_contract_line_id);
+    if (lineSchedule) line.billing_schedule = lineSchedule;
+  }
 
   const assumptions: Record<string, ScenarioAssumption> = {};
   for (const line of lines) {
@@ -1365,6 +1370,7 @@ async function resolveClientBinding(
   invoiceSchedule: ScenarioBillingSchedule;
   /** Which live binding the billing trace describes; null when no live assignment was resolved. */
   billingIdentitySource: { clientContractId?: string } | null;
+  lineSchedules?: Map<string, ScenarioBillingSchedule>;
 }> {
   if (params.clientContractId) {
     const clientContract = await db
@@ -1376,6 +1382,7 @@ async function resolveClientBinding(
         "contract_id",
         "start_date",
         "end_date",
+        "billing_profile_id",
       );
     if (!clientContract) {
       throw simulationRefusal(
@@ -1401,6 +1408,10 @@ async function resolveClientBinding(
       );
     }
 
+    const contractProfileId = clientContract.billing_profile_id ?? null;
+    const invoiceSchedule = await loadClientInvoiceSchedule(
+      knex, tenant, client.client_id, { contractProfileId },
+    );
     return {
       clientBinding: {
         kind: "client",
@@ -1413,10 +1424,9 @@ async function resolveClientBinding(
       contractEndDate: clientContract.end_date
         ? toMidnightIso(clientContract.end_date)
         : null,
-      invoiceSchedule: await loadClientInvoiceSchedule(
-        knex,
-        tenant,
-        client.client_id,
+      invoiceSchedule,
+      lineSchedules: await loadLineInvoiceSchedules(
+        knex, tenant, client.client_id, params.contractId, contractProfileId, invoiceSchedule,
       ),
       billingIdentitySource: { clientContractId: params.clientContractId },
     };
@@ -1476,6 +1486,16 @@ async function resolveClientBinding(
       );
     }
 
+    const assignment = await db
+      .table("client_contracts")
+      .where({ contract_id: params.contractId, client_id: client.client_id })
+      // An ended assignment of the same contract must not outvote the active one.
+      .orderBy("is_active", "desc")
+      .first("billing_profile_id");
+    const contractProfileId = assignment?.billing_profile_id ?? null;
+    const invoiceSchedule = await loadClientInvoiceSchedule(
+      knex, tenant, client.client_id, { contractProfileId },
+    );
     return {
       clientBinding: {
         kind: "client",
@@ -1484,10 +1504,9 @@ async function resolveClientBinding(
       },
       contractStartDate: null,
       contractEndDate: null,
-      invoiceSchedule: await loadClientInvoiceSchedule(
-        knex,
-        tenant,
-        client.client_id,
+      invoiceSchedule,
+      lineSchedules: await loadLineInvoiceSchedules(
+        knex, tenant, client.client_id, params.contractId, contractProfileId, invoiceSchedule,
       ),
       billingIdentitySource: {},
     };

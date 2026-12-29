@@ -829,12 +829,12 @@
   },
   "cadenceFrequencyAudit": {
     "amount": "{{amount}} per tydperk ({{cycle}}). Dit kom neer op {{billedMonthly}} per maand, teenoor {{authoredMonthly}} per maand volgens die ingestelde frekwensie.",
-    "amountDormant": "Hierdie kontrakreël word nie vandag gefaktureer nie. Die kontrakreël, die kontrak of die toewysing aan die kliënt is onaktief, of vandag val buite die geldigheidstydperk. Sodra die reël van krag is, word die tarief een keer per faktureringstydperk van die kliënt gehef.",
+    "amountDormant": "Hierdie kontrakreël word nie vandag gefaktureer nie. Die kontrakreël, die kontrak of die toewysing aan die kliënt is onaktief, of vandag val buite die geldigheidstydperk. Sodra die reël van krag is, word die tarief een keer per faktureringstydperk gehef.",
     "amountUnavailable": "Die bedrag per tydperk is nie beskikbaar nie. Maak die kontrakreël oop vir besonderhede oor die tarief.",
     "loadError": "Meer kontrakreëls kon nie gelaai word nie. Probeer weer.",
     "initialLoadError": "Die oudit van kontrakte se faktureringsfrekwensies kon nie gelaai word nie. Probeer weer.",
     "title": "Kontrakreëls met afwykende faktureringsfrekwensies",
-    "description": "Aantal kontrakreëls wat die kliënt se faktureringskedule volg, al is ’n ander frekwensie ingestel: {{count}}. Vir elke aktiewe reël word die volle tarief een keer per faktureringstydperk van die kliënt gehef. Maak die kontrakreël oop en kies die kontrak se eie skedule of bevestig die tarief per faktureringstydperk van die kliënt.",
+    "description": "Aantal kontrakreëls wat die kliënt se faktureringskedule volg, al is ’n ander frekwensie ingestel: {{count}}. Vir elke aktiewe reël word die volle tarief een keer per faktureringstydperk gehef. Dit is die kliënt se tydperk, of dié van die faktureringsprofiel as dit ’n eie siklus het. Maak die kontrakreël oop en kies die kontrak se eie skedule of bevestig die tarief per faktureringstydperk.",
     "row": "{{client}} — {{contract}} / {{line}}: ingestel op {{frequency}}, word een keer per tydperk ({{cycle}}) gefaktureer",
     "rowDormant": "{{client}} — {{contract}} / {{line}}: ingestel op {{frequency}}, sou een keer per tydperk ({{cycle}}) gefaktureer word",
     "more": "Laai meer ({{count}} oor)"

@@ -47,7 +47,7 @@ vi.mock('react-hot-toast', () => {
 vi.mock('@alga-psa/ui/lib/i18n/client', () => {
   const t = (key: string, options?: string | { defaultValue?: string }) =>
     (typeof options === 'string' ? options : options?.defaultValue) ?? key;
-  return { useTranslation: () => ({ t }) };
+  return { useTranslation: () => ({ t }), useFormatters: () => ({}) };
 });
 vi.mock('@alga-psa/ui/hooks/useFeatureFlag', () => ({ useFeatureFlag: () => ({ enabled: false }) }));
 vi.mock('@alga-psa/ui/components/CustomSelect', () => ({ default: () => null }));
@@ -70,7 +70,11 @@ vi.mock('./ClientCreditDrawdownSettings', () => ({ default: () => null }));
 vi.mock('./ClientExternalCreditSettings', () => ({ default: () => null }));
 vi.mock('./ClientPrepaidBalanceAlertSettings', () => ({ default: () => null }));
 vi.mock('./ClientContractAssignment', () => ({ default: () => null }));
-vi.mock('./ClientBillingSchedule', () => ({ ClientBillingSchedule: () => null }));
+vi.mock('./ClientBillingSchedule', () => ({
+  ClientBillingSchedule: ({ profilesVersion }: { profilesVersion?: number }) => (
+    <div data-testid="schedule-profiles-version">{profilesVersion}</div>
+  ),
+}));
 
 import BillingConfiguration from './BillingConfiguration';
 
@@ -130,6 +134,8 @@ it('drops the warning once the default profile is saved with a billing email, an
 
   await waitFor(() => expect(screen.queryByText(WARNING)).toBeNull());
   expect(screen.getByText('unsaved@example.com')).toBeTruthy();
+  // The billing schedule beside the profiles states what it applies to, so it reads them again.
+  expect(screen.getByTestId('schedule-profiles-version').textContent).toBe('1');
 });
 
 it('looks again when another profile becomes the default', async () => {
@@ -138,4 +144,5 @@ it('looks again when another profile becomes the default', async () => {
   clientAnswer = false;
   await click('default-billing-profile-north');
   expect(await screen.findByText(WARNING)).toBeTruthy();
+  expect(screen.getByTestId('schedule-profiles-version').textContent).toBe('1');
 });

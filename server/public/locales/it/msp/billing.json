@@ -829,12 +829,12 @@
   },
   "cadenceFrequencyAudit": {
     "amount": "{{amount}} per periodo {{cycle}}; valore mensile {{billedMonthly}} (frequenza inserita: {{authoredMonthly}}/mese).",
-    "amountDormant": "Oggi non fattura: la riga di contratto, il suo contratto o la sua assegnazione al cliente è inattiva, oppure le sue date non includono oggi. Quando è attiva, la tariffa viene addebitata una volta per periodo di fatturazione del cliente.",
+    "amountDormant": "Oggi non fattura: la riga di contratto, il suo contratto o la sua assegnazione al cliente è inattiva, oppure le sue date non includono oggi. Quando è attiva, la tariffa viene addebitata una volta per periodo di fatturazione.",
     "amountUnavailable": "Importo per periodo non disponibile; apri la riga del contratto per i dettagli delle tariffe.",
     "loadError": "Impossibile caricare altre righe di contratto. Riprova.",
     "initialLoadError": "Impossibile caricare la verifica della frequenza di fatturazione delle righe di contratto. Riprova.",
     "title": "Righe di contratto fatturate con una frequenza diversa da quella impostata",
-    "description": "{{count}} riga/e di contratto vengono fatturate sulla pianificazione di fatturazione del cliente ma indicano un'altra frequenza di fatturazione. Ciascuna addebita la tariffa completa una volta per periodo di fatturazione del cliente finché è attiva. Aprire la riga di contratto e fatturarla sulla pianificazione propria del contratto oppure confermare la tariffa per periodo del cliente.",
+    "description": "{{count}} riga/e di contratto vengono fatturate sulla pianificazione di fatturazione del cliente ma indicano un'altra frequenza di fatturazione. Ciascuna addebita la tariffa completa una volta per periodo di fatturazione finché è attiva. Il periodo è quello del cliente, o quello del profilo di fatturazione se ha un ciclo proprio. Aprire la riga di contratto e fatturarla sulla pianificazione propria del contratto oppure confermare la tariffa per periodo di fatturazione.",
     "row": "{{client}} — {{contract}} / {{line}}: impostata su {{frequency}}, fattura per ogni periodo {{cycle}}",
     "rowDormant": "{{client}} — {{contract}} / {{line}}: impostata su {{frequency}}, fatturerebbe per ogni periodo {{cycle}}",
     "more": "e altre {{count}}"

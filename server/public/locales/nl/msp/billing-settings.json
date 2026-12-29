@@ -1531,7 +1531,6 @@
       "title": "Bestaande Stripe-klanten importeren",
       "methodDescription": "Neem Stripe-klanten en opgeslagen betaalmethoden over uit een ander systeem. Bevestig de aanmelding voor automatisch betalen voor elke klant die terugkerende betalingen heeft gemachtigd.",
       "open": "Import starten",
-      "preview": "Voorbeeld",
       "execute": "Importeren",
       "reset": "Opnieuw beginnen",
       "default": "standaard",
@@ -1544,50 +1543,28 @@
       "bankAccount": "Amerikaanse bankrekening",
       "bankUsdOnly": "Facturering in USD is vereist voor de standaardkeuze en automatisch betalen.",
       "csv": {
-        "label": "Rijen (klant, factureringsprofiel, Stripe-klant-ID)",
-        "upload": "CSV uploaden"
-      },
-      "assisted": {
-        "run": "Koppelen op e-mail, daarna op naam",
-        "summary": "{{matched}} voorgesteld, {{ambiguous}} dubbelzinnig (niet voorgesteld){{truncated}}",
-        "truncated": "; lijst afgekapt",
-        "ambiguousTitle": "Dubbelzinnige overeenkomsten (niet voorgesteld)",
-        "addRow": "Toevoegen als rij",
-        "matchedBy": "Gematcht op {{by}}",
-        "by": {
-          "email": "e-mail",
-          "name": "naam"
-        },
-        "ambiguousReasons": {
-          "multiple-profiles": "Komt overeen met meerdere factureringsprofielen",
-          "multiple-customers": "Komt overeen met meerdere Stripe-klanten"
-        }
+        "label": "Of vul de keuzes in vanuit een bestand (klant, factureringsprofiel, Stripe-klant-ID)",
+        "upload": "CSV uploaden",
+        "fill": "Invullen vanuit bestand"
       },
       "errors": {
-        "preview": "Voorbeeld mislukt",
         "noRows": "Voeg minstens één rij toe",
-        "match": "Koppelen mislukt",
-        "execute": "Import mislukt"
+        "execute": "Import mislukt",
+        "list": "Stripe-klanten konden niet worden opgehaald",
+        "read": "Deze klant kon niet uit Stripe worden gelezen"
       },
       "table": {
         "customer": "Stripe-klant",
-        "plan": "Abonnement",
-        "methods": "Betaalmethoden",
-        "enroll": "Inschrijven voor automatische betaling",
-        "clientProfile": "Klant / factureringsprofiel",
-        "include": "Opnemen"
-      },
-      "actions": {
-        "adopt": "Overnemen",
-        "already-imported": "Al geïmporteerd",
-        "conflict": "Conflict",
-        "skip": "Overslaan"
+        "methods": "Opgeslagen betaalmethoden",
+        "enroll": "Automatische betaling",
+        "importTo": "Importeren naar",
+        "status": "Status"
       },
       "methodActions": {
-        "import": "Importeren",
-        "already-imported": "Al geïmporteerd",
-        "conflict": "Conflict",
-        "skip": "Overslaan"
+        "import": "wordt geïmporteerd",
+        "already-imported": "al geïmporteerd",
+        "conflict": "wordt niet geïmporteerd",
+        "skip": "wordt niet geïmporteerd"
       },
       "methodReasons": {
         "unsupported-method": "niet-ondersteunde methode",
@@ -1611,7 +1588,19 @@
         "duplicate-profile-in-input": "Hetzelfde factureringsprofiel komt voor met meer dan één Stripe-klant",
         "customer-claimed-by-other": "Stripe-klant is al gekoppeld aan een andere klant of een ander factureringsprofiel",
         "customer-metadata-owned-by-other": "Metadata van de Stripe-klant noemen een andere tenant, klant of ander factureringsprofiel",
-        "profile-mapped-to-other-customer": "Dit factureringsprofiel gebruikt al een andere Stripe-klant"
+        "profile-mapped-to-other-customer": "Dit factureringsprofiel gebruikt al een andere Stripe-klant",
+        "client-not-found": "Klant niet gevonden",
+        "client-inactive": "De klant is inactief. Activeer deze opnieuw of kies een andere",
+        "duplicate-profile-name-in-input": "Dezelfde nieuwe profielnaam wordt op een andere rij gebruikt",
+        "client-name-required": "Voer een klantnaam in",
+        "client-name-taken": "Er bestaat al een klant met deze naam. Koppel deze of wijzig de naam",
+        "client-name-inactive": "Een inactieve klant heeft deze naam. Activeer deze opnieuw of wijzig de naam",
+        "profile-name-required": "Voer een naam voor het factureringsprofiel in",
+        "profile-name-taken": "Deze klant heeft al een factureringsprofiel met die naam",
+        "invalid-billing-email": "Het factuur-e-mailadres is geen geldig adres",
+        "shared-client-email-invalid": "Het factuur-e-mailadres van de gedeelde klant is ongeldig",
+        "permission-create-client": "U hebt geen toestemming om klanten aan te maken",
+        "permission-create-profile": "U hebt geen toestemming om factureringsprofielen aan te maken"
       },
       "warnings": {
         "no-payment-methods": "De klant heeft geen betaalmethoden",
@@ -1621,16 +1610,73 @@
       "resultStatus": {
         "imported": "Geïmporteerd",
         "unchanged": "Niets te doen",
-        "skipped": "Overgeslagen",
-        "conflict": "Conflict",
-        "failed": "Mislukt"
+        "skipped": "Niet geïmporteerd",
+        "failed": "Mislukt",
+        "changed": "Niet geïmporteerd: gewijzigd sinds uw controle"
       },
       "enrollment": {
         "enrolled": "ingeschreven voor automatische betaling",
         "not-eligible": "niet in aanmerking voor inschrijving",
         "already-enrolled": "al ingeschreven",
         "failed": "inschrijving mislukt"
-      }
+      },
+      "listing": "Stripe-klanten worden opgehaald…",
+      "retry": "Opnieuw proberen",
+      "progress": "{{done}} van {{total}} klanten gelezen",
+      "truncated": "Alleen de eerste {{count}} Stripe-klanten worden weergegeven. Voeg de overige met een bestand toe.",
+      "fromFile": "Uit uw bestand: {{line}}",
+      "alsoOn": "Ook bij: {{names}}",
+      "fixOn": "Corrigeer het bij: {{names}}",
+      "createdClient": "Klant {{name}} aangemaakt",
+      "createdProfile": "Factureringsprofiel {{name}} aangemaakt",
+      "disabled": {
+        "importing": "Bezig met importeren…",
+        "reading": "Betaalmethoden worden nog uit Stripe gelezen.",
+        "nothing": "Er is niets te importeren.",
+        "needsChoice_one": "Geen rij is gereed. {{count}} rij heeft nog een keuze nodig.",
+        "needsChoice_other": "Geen rij is gereed. {{count}} rijen hebben nog een keuze nodig."
+      },
+      "choice": {
+        "placeholder": "Kiezen…",
+        "link": "Aan een klant koppelen",
+        "create": "Klant aanmaken",
+        "skip": "Niet importeren",
+        "keep": "Koppeling behouden",
+        "update": "Bijwerken vanuit Stripe",
+        "defaultProfile": "(standaard)",
+        "profileTaken": "gebruikt een andere Stripe-klant",
+        "profileChosen": "gekozen voor {{name}}",
+        "suggested": "Voorgesteld:",
+        "chooseProfile": "Kies een factureringsprofiel",
+        "newProfile": "Nieuw factureringsprofiel…",
+        "profileName": "Naam van factureringsprofiel",
+        "clientName": "Klantnaam",
+        "billingEmail": "Factuur-e-mailadres",
+        "sharedEmail": "Factuur-e-mailadres van de gedeelde klant: {{email}}",
+        "sharedWith": "Eén nieuwe klant, gedeeld met {{names}}",
+        "linkExisting": "Koppelen aan {{name}}"
+      },
+      "status": {
+        "needsChoice": "Keuze nodig",
+        "ready": "Gereed",
+        "blocked": "Kan niet importeren",
+        "linked": "Al gekoppeld",
+        "notImporting": "Wordt niet geïmporteerd",
+        "reading": "Lezen uit Stripe…",
+        "readFailed": "Kan niet importeren",
+        "all": "Alle"
+      },
+      "candidates": {
+        "multiple-clients": "Komt overeen met meerdere klanten",
+        "multiple-profiles": "Komt overeen met meerdere factureringsprofielen",
+        "multiple-customers": "Meerdere Stripe-klanten komen overeen met dit factureringsprofiel",
+        "profile-taken": "Het overeenkomende factureringsprofiel gebruikt al een andere Stripe-klant",
+        "client-inactive": "De overeenkomende klant is inactief",
+        "no-profile": "De overeenkomende klant heeft nog geen factureringsprofiel",
+        "none": "Geen overeenkomende klant"
+      },
+      "readyCount_one": "{{count}} rij wordt geïmporteerd",
+      "readyCount_other": "{{count}} rijen worden geïmporteerd"
     },
     "messages": {
       "loadConfigFailed": "Kan betalingsconfiguratie niet laden",

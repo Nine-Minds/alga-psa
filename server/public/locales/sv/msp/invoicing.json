@@ -827,7 +827,7 @@
     }
   },
   "billingCycles": {
-    "description": "Kundernas faktureringsscheman definierar faktureringsperioder för återkommande rader som faktureras enligt kundens faktureringsschema. Rader som följer avtalets årsdag kan ha egna intervall och förhandsgranskas inte här.",
+    "description": "Kundernas faktureringsscheman definierar faktureringsperioder för återkommande rader som faktureras enligt kundens faktureringsschema. En faktureringsprofil kan ha en egen cykel; listan visar den som kundens standardprofil faktureras enligt. Rader som följer avtalets årsdag kan ha egna intervall och förhandsgranskas inte här.",
     "searchPlaceholder": "Sök kunder…",
     "dateRange": "Faktureringscykelns datumintervall",
     "search": "Sök",

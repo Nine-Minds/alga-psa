@@ -212,9 +212,11 @@ describe('ContractLineService client-owned mutation paths', () => {
       'template-line-1',
       149.5,
       // No divergent-frequency resolution: this copy does not need one.
+      undefined,
+      // No billing profile named: the line keeps following its contract.
       undefined
     );
-    expect(result).toEqual(mapping);
+    expect(result).toEqual({ ...mapping, billing_profile_id: null });
     expect(syncLinePeriods).toHaveBeenCalledExactlyOnceWith(trx, {
       tenant: 'tenant-1', contractLineId: mapping.contract_line_id, sourceRunPrefix: 'api_contract_line_attach',
     });
@@ -581,17 +583,6 @@ describe('ContractLineService client-owned mutation paths', () => {
       // The copy reads the owning client's billing cycle: a client-cadence line
       // bills once per client period, so the template frequency has to agree
       // with it (monthly here, as the template line states).
-      if (table === 'contracts as ct') {
-        const builder = {
-          where() {
-            return builder;
-          },
-          async first() {
-            return { billing_cycle: 'monthly' };
-          },
-        };
-        return builder;
-      }
 
       throw new Error(`Unexpected table ${table}`);
     }) as any;
@@ -688,17 +679,6 @@ describe('ContractLineService client-owned mutation paths', () => {
 
       // The cadence policy reads the destination cycle before copying the
       // hourly terms, just as it does in the fixed-line case above.
-      if (table === 'contracts as ct') {
-        const builder = {
-          where() {
-            return builder;
-          },
-          async first() {
-            return { billing_cycle: 'monthly' };
-          },
-        };
-        return builder;
-      }
 
       throw new Error(`Unexpected table ${table}`);
     }) as any;
@@ -831,17 +811,6 @@ describe('ContractLineService client-owned mutation paths', () => {
         return builder;
       }
 
-      if (table === 'contracts as ct') {
-        const builder = {
-          where() {
-            return builder;
-          },
-          async first() {
-            return { billing_cycle: 'monthly' };
-          },
-        };
-        return builder;
-      }
 
       throw new Error(`Unexpected table ${table}`);
     }) as any;

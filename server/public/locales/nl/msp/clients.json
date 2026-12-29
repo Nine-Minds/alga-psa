@@ -903,6 +903,12 @@
     "reviewing": "Impact controleren…",
     "confirmSave": "Bevestigen en opslaan",
     "reviewChanges": "Wijzigingen bekijken",
+    "profileCycles": {
+      "default": "Het standaard facturatieprofiel wordt volgens zijn eigen cyclus gefactureerd ({{cycle}}). Dit schema geldt voor facturatieprofielen zonder eigen cyclus.",
+      "separate": "Kosten op de factuur van facturatieprofiel “{{name}}” volgen de cyclus van dat profiel ({{cycle}}).",
+      "others": "Andere terugkerende kosten worden volgens dit schema gefactureerd.",
+      "contractAnniversary": "Kosten op de contractverjaardag worden op hun eigen datums gefactureerd."
+    },
     "impact": {
       "title": "Controleer voordat u toepast",
       "periods": "{{count}} aankomende factureringsperiode(n) over {{lines}} contractregel(s) worden opnieuw opgebouwd volgens het nieuwe schema.",
@@ -2195,11 +2201,18 @@
     },
     "cardExpiry": ", geldig tot {{month}}/{{year}}",
     "legacyPaymentTerms": "‘{{value}}’ is geen erkende betalingsvoorwaarde en is nooit toegepast. Bij het opslaan wordt deze verwijderd.",
+    "billingCycleHint": "Contractregels die op dit profiel worden gefactureerd, rekenen hun tarief één keer per cyclus. Geldt wanneer het profiel apart factureert of het standaardprofiel is.",
+    "legacyBillingCycle": "‘{{value}}’ is geen erkende facturatiecyclus en is nooit toegepast. Bij het opslaan wordt deze verwijderd.",
     "cardOnFile": "{{type}} eindigend op {{last4}}{{expiry}}",
     "tenantDefaultValue": "Standaard van de tenant: {{value}}",
     "usingClientCopyList": "De lijst van de klant wordt gebruikt. Voeg hier iemand toe om voor dit profiel een aparte lijst te gebruiken.",
     "noInvoiceCopies": "Geen kopieën sturen voor dit profiel",
-    "noInvoiceCopiesHint": "Facturen van dit profiel gaan alleen naar de hoofdontvanger. Bij het opslaan wordt de lijst van dit profiel leeggemaakt."
+    "noInvoiceCopiesHint": "Facturen van dit profiel gaan alleen naar de hoofdontvanger. Bij het opslaan wordt de lijst van dit profiel leeggemaakt.",
+    "cadenceImpact": {
+      "lines": "Facturatiecyclus wijzigt voor {{count}} contractregel(s): was {{previousCycle}}, wordt {{cycle}}.",
+      "perPeriodRates": "Daarvan rekenen er {{count}} een tarief per periode. Het tarief wordt niet herrekend: elke regel brengt voortaan het volledige bedrag per {{cycle}} periode in rekening.",
+      "shortFirstPeriod": "{{count}} contractregel(s) krijgen een kortere eerste periode tegen het volledige tarief. De eerste is {{start}} – {{end}}."
+    }
   },
   "invoiceCopyRecipients": {
     "label": "Facturen ook sturen naar",
@@ -2407,7 +2420,12 @@
       "selectionNotThisClient": "Een van de geselecteerde facturatieprofielen hoort niet bij deze klant.",
       "ignoredPaymentTerm": "De onbekende betalingstermijn ‘{{value}}’ is genegeerd.",
       "invalidPaymentTerms": "Kies een van de vermelde betalingstermijnen.",
-      "invalidPaymentMethod": "Kies een van de vermelde betaalmethoden."
+      "invalidPaymentMethod": "Kies een van de vermelde betaalmethoden.",
+      "invalidBillToLocation": "De factuurlocatie hoort niet bij deze klant.",
+      "invalidBillingContact": "De factuurcontactpersoon hoort niet bij deze klant.",
+      "invalidInvoiceTemplate": "Dat factuursjabloon bestaat niet.",
+      "defaultCannotBeUnset": "Een klant moet altijd een standaard facturatieprofiel hebben. Stel in plaats daarvan een ander profiel in als standaard.",
+      "invalidBillingCycle": "Kies een van de vermelde facturatiecycli."
     },
     "clientMerge": {
       "blocked": "Deze samenvoeging kan niet worden voltooid.",
@@ -2478,7 +2496,7 @@
     "seesTicketsColumn": "Ziet profieltickets",
     "noContacts": "Deze klant heeft geen contactpersonen.",
     "noProfile": "Geen profiel",
-    "contractsDescription": "Een contract met zijn oorspronkelijke datums meenemen verandert geen enkele facturatieperiode. Bij een overstapdatum eindigt het contract bij de oude klant en start een kopie bij de doelklant vanaf de gekozen datum.",
+    "contractsDescription": "Bij een overstapdatum eindigt het contract bij de oude klant en start een kopie bij de doelklant vanaf de gekozen datum. De facturatieperioden blijven gelijk, tenzij een contractregel van facturatiecyclus wijzigt. Dat wordt hier getoond.",
     "noContracts": "Deze klant heeft geen contracten.",
     "unnamedContract": "Contract",
     "openEnded": "doorlopend",

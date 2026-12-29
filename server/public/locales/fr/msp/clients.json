@@ -903,6 +903,12 @@
     "reviewing": "Vérification de l’impact…",
     "confirmSave": "Confirmer et enregistrer",
     "reviewChanges": "Examiner les changements",
+    "profileCycles": {
+      "default": "Le profil de facturation par défaut est facturé selon son propre cycle ({{cycle}}). Ce calendrier s’applique aux profils de facturation sans cycle propre.",
+      "separate": "Les charges de la facture du profil de facturation « {{name}} » suivent le cycle de ce profil ({{cycle}}).",
+      "others": "Les autres charges récurrentes sont facturées selon ce calendrier.",
+      "contractAnniversary": "Les charges à la date anniversaire du contrat sont facturées à leurs propres dates."
+    },
     "impact": {
       "title": "Vérifier avant d’appliquer",
       "periods": "{{count}} période(s) de facturation à venir sur {{lines}} ligne(s) de contrat seront reconstruites selon le nouveau calendrier.",
@@ -2145,11 +2151,18 @@
     },
     "cardExpiry": ", expire le {{month}}/{{year}}",
     "legacyPaymentTerms": "« {{value}} » n’est pas une condition de paiement reconnue et n’a jamais été appliquée. Elle sera supprimée lors de l’enregistrement.",
+    "billingCycleHint": "Les lignes de contrat facturées sur ce profil appliquent leur tarif une fois par cycle. S’applique lorsque le profil est facturé séparément ou est le profil par défaut.",
+    "legacyBillingCycle": "« {{value}} » n’est pas un cycle de facturation reconnu et n’a jamais été appliqué. Il sera supprimé lors de l’enregistrement.",
     "cardOnFile": "{{type}} se terminant par {{last4}}{{expiry}}",
     "tenantDefaultValue": "Valeur par défaut du locataire : {{value}}",
     "usingClientCopyList": "La liste du client est utilisée. Ajoutez quelqu’un ici pour utiliser une liste propre à ce profil.",
     "noInvoiceCopies": "Ne pas envoyer de copies pour ce profil",
-    "noInvoiceCopiesHint": "Les factures de ce profil sont envoyées uniquement à leur destinataire principal. L’enregistrement vide la liste de ce profil."
+    "noInvoiceCopiesHint": "Les factures de ce profil sont envoyées uniquement à leur destinataire principal. L’enregistrement vide la liste de ce profil.",
+    "cadenceImpact": {
+      "lines": "{{count}} ligne(s) de contrat changeront de cycle de facturation : avant {{previousCycle}}, désormais {{cycle}}.",
+      "perPeriodRates": "{{count}} d’entre elles appliquent un tarif par période. Leur tarif n’est pas proportionné : chacune facturera désormais son montant complet à chaque période {{cycle}}.",
+      "shortFirstPeriod": "{{count}} ligne(s) de contrat auront une première période plus courte au tarif complet. La première est {{start}} – {{end}}."
+    }
   },
   "invoiceCopyRecipients": {
     "label": "Envoyer aussi les factures à",
@@ -2357,7 +2370,12 @@
       "selectionNotThisClient": "L’un des profils de facturation sélectionnés n’appartient pas à ce client.",
       "ignoredPaymentTerm": "La condition de paiement inconnue « {{value}} » a été ignorée.",
       "invalidPaymentTerms": "Choisissez l’une des conditions de paiement proposées.",
-      "invalidPaymentMethod": "Choisissez l’un des modes de paiement proposés."
+      "invalidPaymentMethod": "Choisissez l’un des modes de paiement proposés.",
+      "invalidBillToLocation": "Le site de facturation n’appartient pas à ce client.",
+      "invalidBillingContact": "Le contact de facturation n’appartient pas à ce client.",
+      "invalidInvoiceTemplate": "Ce modèle de facture n’existe pas.",
+      "defaultCannotBeUnset": "Un client doit toujours avoir un profil de facturation par défaut. Définissez plutôt un autre profil par défaut.",
+      "invalidBillingCycle": "Choisissez l’un des cycles de facturation proposés."
     },
     "clientMerge": {
       "blocked": "Cette fusion ne peut pas être effectuée.",
@@ -2478,7 +2496,7 @@
     "seesTicketsColumn": "Voit les tickets du profil",
     "noContacts": "Ce client n'a aucun contact.",
     "noProfile": "Aucun profil",
-    "contractsDescription": "Transférer un contrat avec ses dates d'origine ne modifie aucune période de facturation. Une bascule met fin au contrat chez l'ancien client et démarre une copie chez le client de destination à la date choisie.",
+    "contractsDescription": "Une bascule met fin au contrat chez l'ancien client et démarre une copie chez le client de destination à la date choisie. Les périodes de facturation restent les mêmes, sauf si une ligne de contrat change de cycle de facturation, ce qui est indiqué ici.",
     "noContracts": "Ce client n'a aucun contrat.",
     "unnamedContract": "Contrat",
     "openEnded": "sans échéance",

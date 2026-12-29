@@ -61,7 +61,7 @@
     "back": 1,
     "addNew": 2,
     "createNew": 1,
-    "createA": 1
+    "createA": 2
   },
   "msp/billing": {
     "cancel": 5,

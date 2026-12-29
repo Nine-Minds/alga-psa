@@ -1531,7 +1531,6 @@
       "title": "Importera befintliga Stripe-kunder",
       "methodDescription": "Hämta Stripe-kunder och sparade betalningsmetoder från ett annat system. Bekräfta anmälan till autobetalning för varje kund som har godkänt återkommande betalningar.",
       "open": "Starta import",
-      "preview": "Förhandsgranska",
       "execute": "Importera",
       "reset": "Börja om",
       "default": "standard",
@@ -1544,50 +1543,28 @@
       "bankAccount": "Amerikanskt bankkonto",
       "bankUsdOnly": "Fakturering i USD krävs för standardval och autobetalning.",
       "csv": {
-        "label": "Rader (kund, faktureringsprofil, Stripe-kund-ID)",
-        "upload": "Ladda upp CSV"
-      },
-      "assisted": {
-        "run": "Matcha på e-post, sedan på namn",
-        "summary": "{{matched}} föreslagna, {{ambiguous}} tvetydiga (inte föreslagna){{truncated}}",
-        "truncated": "; listan har kortats",
-        "ambiguousTitle": "Tvetydiga matchningar (inte föreslagna)",
-        "addRow": "Lägg till som rad",
-        "matchedBy": "Matchad på {{by}}",
-        "by": {
-          "email": "e-post",
-          "name": "namn"
-        },
-        "ambiguousReasons": {
-          "multiple-profiles": "Matchar flera faktureringsprofiler",
-          "multiple-customers": "Matchar flera Stripe-kunder"
-        }
+        "label": "Eller fyll i valen från en fil (kund, faktureringsprofil, Stripe-kund-ID)",
+        "upload": "Ladda upp CSV",
+        "fill": "Fyll i från fil"
       },
       "errors": {
-        "preview": "Förhandsgranskningen misslyckades",
         "noRows": "Lägg till minst en rad",
-        "match": "Matchningen misslyckades",
-        "execute": "Importen misslyckades"
+        "execute": "Importen misslyckades",
+        "list": "Stripe-kunderna kunde inte hämtas",
+        "read": "Kunden kunde inte läsas från Stripe"
       },
       "table": {
         "customer": "Stripe-kund",
-        "plan": "Abonnemang",
-        "methods": "Betalningsmetoder",
-        "enroll": "Anmäl till autobetalning",
-        "clientProfile": "Kund / faktureringsprofil",
-        "include": "Inkludera"
-      },
-      "actions": {
-        "adopt": "Ta över",
-        "already-imported": "Redan importerad",
-        "conflict": "Konflikt",
-        "skip": "Hoppa över"
+        "methods": "Sparade betalningsmetoder",
+        "enroll": "Autobetalning",
+        "importTo": "Importera till",
+        "status": "Status"
       },
       "methodActions": {
-        "import": "Importera",
-        "already-imported": "Redan importerat",
-        "conflict": "Konflikt",
-        "skip": "Hoppa över"
+        "import": "importeras",
+        "already-imported": "redan importerad",
+        "conflict": "importeras inte",
+        "skip": "importeras inte"
       },
       "methodReasons": {
         "unsupported-method": "metod som inte stöds",
@@ -1611,7 +1588,19 @@
         "duplicate-profile-in-input": "Samma faktureringsprofil förekommer med flera Stripe-kunder",
         "customer-claimed-by-other": "Stripe-kunden är redan kopplad till en annan kund eller faktureringsprofil",
         "customer-metadata-owned-by-other": "Stripe-kundens metadata anger en annan tenant, kund eller faktureringsprofil",
-        "profile-mapped-to-other-customer": "Den här faktureringsprofilen använder redan en annan Stripe-kund"
+        "profile-mapped-to-other-customer": "Den här faktureringsprofilen använder redan en annan Stripe-kund",
+        "client-not-found": "Kunden hittades inte",
+        "client-inactive": "Kunden är inaktiv. Återaktivera den eller välj en annan",
+        "duplicate-profile-name-in-input": "Samma nya profilnamn används på en annan rad",
+        "client-name-required": "Ange ett kundnamn",
+        "client-name-taken": "Det finns redan en kund med det här namnet. Koppla till den eller byt namn",
+        "client-name-inactive": "En inaktiv kund har det här namnet. Återaktivera den eller byt namn",
+        "profile-name-required": "Ange ett namn på faktureringsprofilen",
+        "profile-name-taken": "Kunden har redan en faktureringsprofil med det namnet",
+        "invalid-billing-email": "Fakturerings-e-posten är inte en giltig adress",
+        "shared-client-email-invalid": "Den delade kundens fakturerings-e-post är ogiltig",
+        "permission-create-client": "Du har inte behörighet att skapa kunder",
+        "permission-create-profile": "Du har inte behörighet att skapa faktureringsprofiler"
       },
       "warnings": {
         "no-payment-methods": "Kunden har inga betalningsmetoder",
@@ -1621,16 +1610,73 @@
       "resultStatus": {
         "imported": "Importerad",
         "unchanged": "Inget att göra",
-        "skipped": "Hoppades över",
-        "conflict": "Konflikt",
-        "failed": "Misslyckades"
+        "skipped": "Inte importerad",
+        "failed": "Misslyckades",
+        "changed": "Inte importerad: ändrad sedan du granskade den"
       },
       "enrollment": {
         "enrolled": "anmäld till autobetalning",
         "not-eligible": "inte berättigad till anmälan",
         "already-enrolled": "redan anmäld",
         "failed": "anmälan misslyckades"
-      }
+      },
+      "listing": "Hämtar Stripe-kunder…",
+      "retry": "Försök igen",
+      "progress": "Läser {{done}} av {{total}} kunder",
+      "truncated": "Endast de första {{count}} Stripe-kunderna visas. Lägg till övriga med en fil för att importera dem.",
+      "fromFile": "Från din fil: {{line}}",
+      "alsoOn": "Även på: {{names}}",
+      "fixOn": "Rätta den på: {{names}}",
+      "createdClient": "Kunden {{name}} skapades",
+      "createdProfile": "Faktureringsprofilen {{name}} skapades",
+      "disabled": {
+        "importing": "Importerar…",
+        "reading": "Betalningsmetoderna läses fortfarande in från Stripe.",
+        "nothing": "Det finns inget att importera.",
+        "needsChoice_one": "Ingen rad är klar. {{count}} rad behöver fortfarande ett val.",
+        "needsChoice_other": "Ingen rad är klar. {{count}} rader behöver fortfarande ett val."
+      },
+      "choice": {
+        "placeholder": "Välj…",
+        "link": "Koppla till en kund",
+        "create": "Skapa en kund",
+        "skip": "Importera inte",
+        "keep": "Behåll kopplingen",
+        "update": "Uppdatera från Stripe",
+        "defaultProfile": "(standard)",
+        "profileTaken": "använder en annan Stripe-kund",
+        "profileChosen": "valt för {{name}}",
+        "suggested": "Förslag:",
+        "chooseProfile": "Välj en faktureringsprofil",
+        "newProfile": "Ny faktureringsprofil…",
+        "profileName": "Faktureringsprofilens namn",
+        "clientName": "Kundnamn",
+        "billingEmail": "Fakturerings-e-post",
+        "sharedEmail": "Den delade kundens fakturerings-e-post: {{email}}",
+        "sharedWith": "En ny kund, delas med {{names}}",
+        "linkExisting": "Koppla till {{name}}"
+      },
+      "status": {
+        "needsChoice": "Kräver ett val",
+        "ready": "Klar",
+        "blocked": "Kan inte importeras",
+        "linked": "Redan kopplad",
+        "notImporting": "Importeras inte",
+        "reading": "Läser från Stripe…",
+        "readFailed": "Kan inte importeras",
+        "all": "Alla"
+      },
+      "candidates": {
+        "multiple-clients": "Matchar flera kunder",
+        "multiple-profiles": "Matchar flera faktureringsprofiler",
+        "multiple-customers": "Flera Stripe-kunder matchar den här faktureringsprofilen",
+        "profile-taken": "Den matchande faktureringsprofilen använder redan en annan Stripe-kund",
+        "client-inactive": "Den matchande kunden är inaktiv",
+        "no-profile": "Den matchande kunden har ingen faktureringsprofil än",
+        "none": "Ingen matchande kund"
+      },
+      "readyCount_one": "{{count}} rad importeras",
+      "readyCount_other": "{{count}} rader importeras"
     },
     "messages": {
       "loadConfigFailed": "Det gick inte att läsa in betalningskonfigurationen",

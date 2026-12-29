@@ -864,7 +864,7 @@
     }
   },
   "billingCycles": {
-    "description": "Los cronogramas de facturación del cliente definen ventanas de facturación para líneas recurrentes que facturan en el cronograma de facturación del cliente. Las líneas de aniversario de contrato pueden seguir su propia cadencia y no se muestran aquí.",
+    "description": "Los cronogramas de facturación del cliente definen ventanas de facturación para líneas recurrentes que facturan en el cronograma de facturación del cliente. Un perfil de facturación puede tener su propio ciclo; esta lista muestra el ciclo con el que se factura el perfil predeterminado del cliente. Las líneas de aniversario de contrato pueden seguir su propia cadencia y no se muestran aquí.",
     "searchPlaceholder": "Buscar clientes...",
     "dateRange": "Intervalo de fechas del ciclo de facturación",
     "search": "Buscar",

@@ -37,7 +37,7 @@ import {
   DropdownMenuTrigger,
 } from '@alga-psa/ui/components/DropdownMenu';
 import { ChevronDown, ChevronUp, Trash2, Package, Edit, Check, X, Loader2, MapPin, RotateCcw } from 'lucide-react';
-import { IContract, IContractLineServiceRateTier } from '@alga-psa/types';
+import { type BillingCycleType, IContract, IContractLineServiceRateTier } from '@alga-psa/types';
 import { UsageServiceConfigPanel } from '../service-configurations/UsageServiceConfigPanel';
 import { getNextContractServiceBoundary } from '@alga-psa/billing/actions/contractLineSemanticsActions';
 import { hasContractLineProtectedHistory } from '@alga-psa/billing/actions/contractLineAction';
@@ -114,6 +114,7 @@ import {
 } from '@shared/billingClients/contractLineTimingRule';
 import { cadenceNamesMatch } from '@shared/billingClients/clientCadenceFrequencyRule';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
+import { withBillingCycle } from '@alga-psa/shared/billingClients/billingCycleAnchors';
 import { useClientBillingSchedule } from '../../../hooks/useClientBillingSchedule';
 import { useProductCatalogRates } from '../../../hooks/useProductCatalogRates';
 import { hasRecurringMemberRate, resolveRecurringMemberRate } from '../../../lib/billing/compute/recurringMemberRate';
@@ -177,6 +178,8 @@ interface DetailedContractLineMapping {
   invoice_line_subtitle?: string | null;
   /** Step 2 of the charge-attribution chain; overrides the contract's profile. */
   billing_profile_id?: string | null;
+  /** The cycle the line bills on when its billing profile sets one. */
+  profile_billing_cycle?: BillingCycleType | null;
   /** Verbatim invoice line text; falls back to the line name when null. */
   invoice_line_description?: string | null;
   /** Authored line window (half-open), constrained to the client contract. */
@@ -257,7 +260,8 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
   // Always loaded (not just for the first-invoice hint): a client-cadence line
   // bills once per CLIENT billing period, so the cycle is what its Frequency
   // cell shows and what the editor stores.
-  const { schedule: clientSchedule, isLoading: isClientScheduleLoading } = useClientBillingSchedule(clientId);
+  const { schedule: clientSchedule, newLineSchedule, isLoading: isClientScheduleLoading } =
+    useClientBillingSchedule(clientId, true, { contractId: contract.contract_id });
   const clientBillingCycle = clientSchedule?.billingCycle ?? null;
   const { t } = useTranslation('msp/contracts');
 
@@ -1560,6 +1564,8 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                     <div className="space-y-2">
                       {group.lines.map((line) => {
               const isExpanded = expandedLines[line.contract_line_id];
+              // The cycle this line bills on while it follows the client's schedule.
+              const lineBillingCycle = line.profile_billing_cycle ?? clientBillingCycle;
               const persistedServices = lineServices[line.contract_line_id] || [];
               // An empty list before the fetch lands is not "no per-service terms".
               const servicesLoaded = lineServices[line.contract_line_id] !== undefined;
@@ -1638,15 +1644,15 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                               none to be unavailable: the stored frequency is
                               shown, as it was before this card. */}
                           {(line.cadence_owner ?? 'client') === 'client' && clientId
-                            ? clientBillingCycle
-                              ? formatClientBillingCycle(clientBillingCycle)
+                            ? lineBillingCycle
+                              ? formatClientBillingCycle(lineBillingCycle)
                               : t('clientCadenceFrequency.scheduleUnavailable', { defaultValue: 'Client schedule unavailable' })
                             : formatBillingFrequency(line.billing_frequency)}
                         </span>
                         {(line.cadence_owner ?? 'client') === 'client'
-                          && clientBillingCycle
+                          && lineBillingCycle
                           && line.billing_frequency
-                          && !cadenceNamesMatch(line.billing_frequency, clientBillingCycle) ? (
+                          && !cadenceNamesMatch(line.billing_frequency, lineBillingCycle) ? (
                           <Badge
                             variant="warning"
                             className="text-xs"
@@ -1655,7 +1661,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                             {t('contractLines.frequencyMismatch', {
                               defaultValue: 'Authored {{frequency}} — bills once per {{cycle}} period',
                               frequency: formatClientBillingCycle(line.billing_frequency),
-                              cycle: formatClientBillingCycle(clientBillingCycle),
+                              cycle: formatClientBillingCycle(lineBillingCycle),
                             })}
                           </Badge>
                         ) : null}
@@ -1982,7 +1988,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                                           : line.billing_timing || 'arrears'
                                       }
                                       startDate={startDate}
-                                      clientSchedule={clientSchedule}
+                                      clientSchedule={clientSchedule && withBillingCycle(clientSchedule, line.profile_billing_cycle)}
                                       today={new Date()}
                                     />
                                   </div>
@@ -2013,7 +2019,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                                         // client there is no cycle to store, so the line keeps the
                                         // frequency it already carries.
                                         billing_frequency: value === 'client'
-                                          ? (clientBillingCycle
+                                          ? (lineBillingCycle
                                             ?? line.billing_frequency
                                             ?? editLineData.billing_frequency)
                                           : (line.billing_frequency ?? editLineData.billing_frequency),
@@ -2065,7 +2071,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                                       : (editLineData.cadence_owner || line.cadence_owner || 'client')) as 'client' | 'contract'}
                                     storedBillingFrequency={line.billing_frequency}
                                     draftBillingFrequency={editLineData.billing_frequency}
-                                    clientBillingCycle={clientBillingCycle}
+                                    clientBillingCycle={lineBillingCycle}
                                     allowContractCadence={!pricingOnly}
                                     onChange={(patch) => setEditLineData({ ...editLineData, ...patch })}
                                   />
@@ -2775,7 +2781,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
             onAdd={handleAddContractLines}
             currencyCode={contract.currency_code || 'USD'}
             clientId={clientId}
-            clientBillingCycle={clientBillingCycle}
+            clientBillingCycle={newLineSchedule?.billingCycle ?? null}
             isClientBillingCycleLoading={isClientScheduleLoading}
           />
 

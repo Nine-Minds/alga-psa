@@ -80,9 +80,11 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
   const [billingFrequency, setBillingFrequency] = useState<string>('monthly');
   const [billingTiming, setBillingTiming] = useState<'arrears' | 'advance'>('arrears');
   // Loaded whenever the dialog is open: a client-cadence line bills once per
-  // CLIENT billing period, so the cycle is both the first-invoice input and the
+  // CLIENT billing period, on the cycle of the profile that invoices it when
+  // that one has its own. The cycle is both the first-invoice input and the
   // frequency this dialog persists.
-  const { schedule: clientSchedule, isLoading: isClientScheduleLoading } = useClientBillingSchedule(clientId, isOpen);
+  const { schedule: ownClientSchedule, newLineSchedule: clientSchedule, isLoading: isClientScheduleLoading } =
+    useClientBillingSchedule(clientId, isOpen, { contractId });
   const clientBillingCycle = clientSchedule?.billingCycle ?? null;
   // The dialog has always created lines that invoice on the client's schedule.
   // Choosing the contract's own schedule is what unlocks a frequency choice.
@@ -1176,6 +1178,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
               {followsClientSchedule ? (
                 <ClientCadenceFrequencyNotice
                   clientBillingCycle={clientBillingCycle}
+                  fromBillingProfile={clientSchedule?.billingCycle !== ownClientSchedule?.billingCycle}
                   // The Cadence Owner select sits directly above this notice.
                   pointerTarget="cadence-above"
                   automationId="create-custom-line-client-cadence-frequency"

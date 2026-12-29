@@ -136,3 +136,34 @@ export async function ensureClientDefaultBillingProfile(
   }
   return settled;
 }
+
+/**
+ * Adds a non-default billing profile inside the caller's transaction. The caller
+ * owns permissions and input checks.
+ */
+export async function createClientBillingProfileRecord(
+  trx: Knex.Transaction,
+  tenant: string,
+  input: { clientId: string; name: string; userId?: string },
+): Promise<ClientBillingProfileRow> {
+  // The first profile a client holds must be the default, or the database
+  // guard rejects the commit.
+  await ensureClientDefaultBillingProfile(trx, tenant, input.clientId);
+
+  const [created] = await tenantDb(trx, tenant)
+    .table(CLIENT_BILLING_PROFILES_TABLE)
+    .insert(
+      {
+        tenant,
+        client_id: input.clientId,
+        name: input.name,
+        is_default: false,
+        is_system_managed_default: false,
+        is_active: true,
+        created_by: input.userId,
+        updated_by: input.userId,
+      },
+      ['billing_profile_id', 'client_id', 'name', 'is_default', 'is_active', 'is_system_managed_default'],
+    );
+  return created as ClientBillingProfileRow;
+}
