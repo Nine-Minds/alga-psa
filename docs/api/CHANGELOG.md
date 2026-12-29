@@ -2,6 +2,18 @@
 
 Notable, externally visible changes to the Alga PSA REST API, newest first.
 
+## 2026-12-29 — External links are identified by site as well; the lookup can answer `ambiguous_external_link`
+
+**Affected endpoints:** `GET /api/v1/tickets/by-external-link`, `GET /api/v1/tickets`, `POST /api/v1/tickets/{id}/external-links`, `PATCH /api/v1/tickets/{id}/external-links/{linkId}`
+
+An external record is now identified by system, `realm` (the site: Jira host, `owner/repo`) and `external_id` together, so the same key on two sites can be linked to two tickets.
+
+**Changes:**
+
+- **Lookup.** `GET /tickets/by-external-link` accepts `realm`, compared exactly as stored; an empty `realm=` finds links without a site. Without `realm`, a record linked to different tickets on different sites returns `409` with code `ambiguous_external_link` instead of the oldest ticket: repeat the call with `realm`.
+- **List filter.** `GET /tickets` accepts `external_realm`, matched on the same link as `external_system` and `external_id`. Unlike the lookup, an empty `external_realm=` is ignored. When the caller's policy hides link fields, these filters match nothing.
+- **Conflicts.** A refused duplicate or second origin link on the external-links endpoints returns `409` with code `duplicate_external_link` or `origin_exists`; it used to be `400`.
+
 ## 2026-12-19 — `POST /api/v1/invoices/manual` returns the full invoice, billed to the selected billing profile
 
 **Affected endpoint:** `POST /api/v1/invoices/manual`
