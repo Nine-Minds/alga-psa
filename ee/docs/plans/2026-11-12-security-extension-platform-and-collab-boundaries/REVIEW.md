@@ -104,16 +104,6 @@ The focused Helm and deployment suites passed 24 tests. Seattle's Compose config
 
 The captain's review gate remains pending, including the ownership rule. Review publication ownership and rollback across the database and object store first, then runner authority and document mutation authorization.
 
-### Open: browser-lane secrets (needs a `workflow`-scoped push)
+### Browser-lane secrets
 
-The production browser lanes fail at `docker compose up` because
-`.github/workflows/e2e-fresh-install-tests.yaml` does not create
-`secrets/collab_persist_api_key`, `secrets/hocuspocus_jwt_secret` or
-`secrets/runner_service_token`, which this branch's compose files mount.
-The workspace token may not change workflow files. Apply the fix with:
-
-```sh
-git apply ee/docs/plans/2026-11-12-security-extension-platform-and-collab-boundaries/e2e-workflow-secrets.patch
-```
-
-Delete the patch file in the same commit. The values are synthetic placeholders.
+`.github/workflows/e2e-fresh-install-tests.yaml` now creates synthetic `collab_persist_api_key`, `hocuspocus_jwt_secret` and `runner_service_token` files, which this branch's compose files mount (`d9dd5f1f8d`). Before that commit the production browser lanes stopped at `docker compose up`, so nothing after that step had been exercised on this branch. Read the lane results on the current head.
