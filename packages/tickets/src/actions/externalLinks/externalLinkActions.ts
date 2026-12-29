@@ -439,12 +439,28 @@ export const removeExternalLink = withAuth(
   },
 );
 
+export interface TicketExternalLinkMatch {
+  ticket_id: string;
+  link: ITicketExternalLinkView;
+}
+
+/** The record exists on several sites, each linked to its own ticket; the caller has to name the site. */
+export interface AmbiguousTicketExternalLink {
+  ambiguous: true;
+  candidates: TicketExternalLinkMatch[];
+}
+
+/**
+ * Find the ticket that carries an external record. The oldest link wins within one site. `realm`
+ * narrows to a site ('' selects links without one); when it is omitted and readable tickets on
+ * different sites match, the result is ambiguous rather than a guess.
+ */
 export const findTicketByExternalLink = withAuth(
   async (
     user,
     { tenant },
-    input: { system: string; external_id: string; external_parent_id?: string | null },
-  ): Promise<{ ticket_id: string; link: ITicketExternalLinkView } | null | ExternalLinkActionError> => {
+    input: { system: string; external_id: string; external_parent_id?: string | null; realm?: string | null },
+  ): Promise<TicketExternalLinkMatch | AmbiguousTicketExternalLink | null | ExternalLinkActionError> => {
     try {
       assertInternalUser(user);
       if (!(await hasPermission(user, 'ticket', 'read'))) {
@@ -462,16 +478,42 @@ export const findTicketByExternalLink = withAuth(
         if (input.external_parent_id != null) {
           query.where({ external_parent_id: input.external_parent_id });
         }
+        if (input.realm != null) {
+          query.whereRaw("COALESCE(realm, '') = ?", [input.realm.trim()]);
+        }
         query.orderBy([{ column: 'entity_type', order: 'asc' }, { column: 'created_at', order: 'asc' }]);
         const rows = (await query) as IExternalEntityLink[];
         if (rows.length === 0) {
           return null;
         }
-        // Resolve and authorize the owning ticket before leaking link data.
-        await authorizeTicketAccess(user, trx, tenant, rows[0].ticket_id, 'read');
+        const oldestPerSite = new Map<string, IExternalEntityLink>();
+        for (const row of rows) {
+          const site = row.realm ?? '';
+          if (!oldestPerSite.has(site)) oldestPerSite.set(site, row);
+        }
+
+        // Authorize each owning ticket before leaking link data. A ticket the caller cannot read must
+        // not surface as an ambiguity either.
+        const readable = new Map<string, IExternalEntityLink>();
+        let refusal: unknown;
+        for (const row of oldestPerSite.values()) {
+          if (readable.has(row.ticket_id)) continue;
+          try {
+            await authorizeTicketAccess(user, trx, tenant, row.ticket_id, 'read');
+            readable.set(row.ticket_id, row);
+          } catch (error) {
+            if (!externalLinkActionErrorFrom(error)) throw error;
+            refusal ??= error;
+          }
+        }
+        if (readable.size === 0) throw refusal;
+
         const systems = await loadTenantExternalSystems(trx, tenant);
-        const row = rows[0];
-        return { ticket_id: row.ticket_id, link: toView(row, systems) };
+        const candidates = [...readable.values()].map((row) => ({
+          ticket_id: row.ticket_id,
+          link: toView(row, systems),
+        }));
+        return candidates.length > 1 ? { ambiguous: true, candidates } : candidates[0];
       });
     } catch (error) {
       const expected = externalLinkActionErrorFrom(error);

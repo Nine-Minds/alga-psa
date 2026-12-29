@@ -49,6 +49,7 @@ export type ExternalLinkErrorCode =
   | 'invalid_entity_type'
   | 'origin_exists'
   | 'duplicate_external_link'
+  | 'ambiguous_external_link'
   | 'system_in_use'
   | 'invalid_system_key'
   | 'system_label_required'

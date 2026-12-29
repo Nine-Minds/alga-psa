@@ -449,6 +449,49 @@ describe('ticket external system links', () => {
     expect(missSystem).toBeNull();
   });
 
+  it('T320: the same id on two sites is two records; the same site is still refused', async () => {
+    const externalId = `site-${uuidv4()}`;
+    const [first, second, third] = [await insertTicket(db, fixture), await insertTicket(db, fixture), await insertTicket(db, fixture)];
+    const mirror = (ticket_id: string, realm: string) =>
+      addExternalLink({ ticket_id, system: 'github', realm, external_id: externalId, relationship: 'mirror' });
+    const persistMirror = (ticketId: string, realm: string) => db.transaction((trx) =>
+      persistExternalLinksForCreate(trx, fixture.tenantId, ticketId,
+        [{ system: 'github', realm, external_id: externalId, relationship: 'mirror' }], { type: 'user', userId: fixture.userId }));
+
+    expectActionSuccess(await mirror(first, 'acme/one'));
+    expectActionSuccess(await mirror(second, 'acme/two'));
+    expect(await persistMirror(third, 'acme/three')).toHaveLength(1);
+    expect(await mirror(third, 'acme/one')).toMatchObject({ code: 'duplicate_external_link' });
+    await expect(persistMirror(first, 'acme/two')).rejects.toMatchObject({ code: 'duplicate_external_link' });
+
+    // Changing the relationship re-checks against the link's own site only.
+    const freeSite = expectActionSuccess(await addExternalLink({ ticket_id: first, system: 'github', realm: 'acme/four', external_id: externalId }));
+    expect(expectActionSuccess(await updateExternalLink(freeSite.link_id, { relationship: 'mirror' })).relationship).toBe('mirror');
+    const takenSite = expectActionSuccess(await addExternalLink({ ticket_id: first, system: 'github', realm: 'acme/two', external_id: externalId }));
+    expect(await updateExternalLink(takenSite.link_id, { relationship: 'mirror' })).toMatchObject({ code: 'duplicate_external_link' });
+  });
+
+  it('T321: lookup takes the site, and reports an ambiguity instead of guessing without it', async () => {
+    const externalId = `lookup-${uuidv4()}`;
+    const [first, second, third] = [await insertTicket(db, fixture), await insertTicket(db, fixture), await insertTicket(db, fixture)];
+    const add = async (ticket_id: string, realm: string | null) => expectActionSuccess(await addExternalLink({
+      ticket_id, system: 'generic', realm, external_id: externalId, url: 'https://example.com/record',
+    }));
+    const find = async (realm?: string) =>
+      expectActionSuccess(await findTicketByExternalLink({ system: 'generic', external_id: externalId, realm }));
+
+    // Two tickets citing one record on one site: the oldest answers, as before.
+    await add(first, 'site-one');
+    await add(second, 'site-one');
+    expect(await find()).toMatchObject({ ticket_id: first });
+
+    await add(third, null);
+    expect(await find()).toMatchObject({ ambiguous: true, candidates: [{ ticket_id: first }, { ticket_id: third }] });
+    expect(await find('site-one')).toMatchObject({ ticket_id: first });
+    expect(await find('')).toMatchObject({ ticket_id: third });
+    expect(await find('site-two')).toBeNull();
+  });
+
   it('T305: deleting a custom system in use is refused with usage count; unused systems delete', async () => {
     const key = `custom:vendor_${uuidv4().slice(0, 6)}`;
     expectActionSuccess(
@@ -702,6 +745,13 @@ describe('ticket external system links', () => {
       ),
     );
     expect(right.data.map((t: any) => t.ticket_id)).toContain(ticketId);
+
+    // external_realm narrows that same row: acme.atlassian.net belongs to the jira link only.
+    const bySite = async (external_realm: string) => (await runWithTenant(fixture.tenantId, () =>
+      service.list({ filters: { external_id: 'f-42', external_realm } as any, limit: 100 }, context),
+    )).data.map((t: any) => t.ticket_id);
+    expect(await bySite('acme/repo')).toContain(ticketId);
+    expect(await bySite('acme.atlassian.net')).not.toContain(ticketId);
   });
 
   it('T316: the real create service rejects conflicting inline links and leaves no residue', async () => {

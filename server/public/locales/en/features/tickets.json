@@ -2622,6 +2622,7 @@
       "invalidEntityType": "Invalid entity type",
       "originExists": "This entity already has an origin link",
       "duplicateExternalLink": "That external record is already linked",
+      "ambiguousExternalLink": "That external record exists on more than one site; specify the realm",
       "systemInUse": "This external system is used by existing links",
       "systemInUseCount": "This external system is used by {{count}} link(s)",
       "invalidSystemKey": "Custom system keys must match custom:<slug> with lowercase letters, digits, or underscores",

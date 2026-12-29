@@ -62518,7 +62518,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/tickets/{id}/external-links",
     "displayName": "Add Ticket External Link",
     "summary": "Add an external link to a ticket",
-    "description": "Creates an external-system reference for a ticket. Defaults to a ticket-level link; set entity_type to 'comment' with a comment_id to attach the reference to one of the ticket's comments. Only one origin link per entity is permitted; a duplicate external record is rejected. Provide an http(s) url when the system has no URL template. Use GET /api/v1/tickets/by-external-link to find an existing ticket for the same external record before creating one.",
+    "description": "Creates an external-system reference for a ticket. Defaults to a ticket-level link; set entity_type to 'comment' with a comment_id to attach the reference to one of the ticket's comments. Only one origin link per entity is permitted; a duplicate external record (same system, realm and external_id) is rejected with 409 duplicate_external_link. Provide an http(s) url when the system has no URL template. Use GET /api/v1/tickets/by-external-link to find an existing ticket for the same external record before creating one.",
     "tags": [
       "Work Management v1"
     ],
@@ -63177,7 +63177,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/tickets/by-external-link",
     "displayName": "Find Ticket By External Link",
     "summary": "Find a ticket by its external record",
-    "description": "Returns the ticket and matching link for a system/external_id pair, with an optional external_parent_id for comment-level records. Returns 404 when no ticket carries the external record. Use this as the dedupe check before creating a ticket from an external source.",
+    "description": "Returns the ticket and matching link for a system/external_id pair, with an optional external_parent_id for comment-level records and an optional realm for the site (Jira host, owner/repo). Returns 404 when no ticket carries the external record, and 409 ambiguous_external_link when realm is omitted and the record is linked to different tickets on different sites: repeat the call with realm instead of picking one. Use this as the dedupe check before creating a ticket from an external source.",
     "tags": [
       "Work Management v1"
     ],
@@ -63214,6 +63214,16 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         "schema": {
           "type": "string",
           "description": "Ticket-level external id, for comment-level records."
+        }
+      },
+      {
+        "name": "realm",
+        "in": "query",
+        "required": false,
+        "description": "Site the record lives on, e.g. the Jira host or owner/repo, compared exactly. Omit to search every site; send it empty to match links stored without a site.",
+        "schema": {
+          "type": "string",
+          "description": "Site the record lives on, e.g. the Jira host or owner/repo, compared exactly. Omit to search every site; send it empty to match links stored without a site."
         }
       }
     ],

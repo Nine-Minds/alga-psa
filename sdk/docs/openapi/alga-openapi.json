@@ -30986,6 +30986,10 @@
           "external_parent_id": {
             "type": "string",
             "description": "Ticket-level external id, for comment-level records."
+          },
+          "realm": {
+            "type": "string",
+            "description": "Site the record lives on, e.g. the Jira host or owner/repo, compared exactly. Omit to search every site; send it empty to match links stored without a site."
           }
         },
         "required": [
@@ -121083,7 +121087,7 @@
       },
       "post": {
         "summary": "Add a ticket external link",
-        "description": "Adds a ticket-level external-system reference. Only one origin link is allowed per ticket. A mirror or origin record can be linked to one ticket only, but a reference may cite the same external record on many tickets (once per ticket). Optional title is shown instead of the raw external id. URL must be http(s).",
+        "description": "Adds a ticket-level external-system reference. Only one origin link is allowed per ticket. A record is identified by system, realm (the site) and external_id together. A mirror or origin record can be linked to one ticket only, but a reference may cite the same external record on many tickets (once per ticket). Optional title is shown instead of the raw external id. URL must be http(s).",
         "tags": [
           "Work Management v1"
         ],
@@ -121167,6 +121171,16 @@
           },
           "404": {
             "description": "Ticket or sub-resource not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkV1ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "duplicate_external_link (that external record is already linked) or origin_exists (the entity already has an origin link).",
             "content": {
               "application/json": {
                 "schema": {
@@ -121286,6 +121300,16 @@
           },
           "404": {
             "description": "Ticket or sub-resource not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkV1ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "duplicate_external_link (that external record is already linked) or origin_exists (the entity already has an origin link).",
             "content": {
               "application/json": {
                 "schema": {
@@ -121853,7 +121877,7 @@
     "/api/v1/tickets/by-external-link": {
       "get": {
         "summary": "Find a ticket by external link",
-        "description": "Returns the ticket and matching external link for a given system/external_id (and optional external_parent_id); 404 when no ticket carries it.",
+        "description": "Returns the ticket and matching external link for a given system/external_id (and optional external_parent_id and realm); 404 when no ticket carries it. The same id can exist on several sites: pass realm to choose one. Without realm, a record linked to different tickets on different sites returns 409 ambiguous_external_link instead of a guess.",
         "tags": [
           "Work Management v1"
         ],
@@ -121903,6 +121927,16 @@
             "description": "Ticket-level external id, for comment-level records.",
             "name": "external_parent_id",
             "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Site the record lives on, e.g. the Jira host or owner/repo, compared exactly. Omit to search every site; send it empty to match links stored without a site."
+            },
+            "required": false,
+            "description": "Site the record lives on, e.g. the Jira host or owner/repo, compared exactly. Omit to search every site; send it empty to match links stored without a site.",
+            "name": "realm",
+            "in": "query"
           }
         ],
         "responses": {
@@ -121948,6 +121982,16 @@
           },
           "404": {
             "description": "Ticket or sub-resource not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkV1ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "ambiguous_external_link: the record exists on more than one site; pass realm.",
             "content": {
               "application/json": {
                 "schema": {

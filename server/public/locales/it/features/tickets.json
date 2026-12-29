@@ -2622,6 +2622,7 @@
       "invalidEntityType": "Tipo di entità non valido",
       "originExists": "Questa entità ha già un collegamento di origine",
       "duplicateExternalLink": "Quel record esterno è già collegato",
+      "ambiguousExternalLink": "Quel record esterno esiste su più siti; specificare l'ambito",
       "systemInUse": "Questo sistema esterno è utilizzato da collegamenti esistenti",
       "systemInUseCount": "Questo sistema esterno è utilizzato da {{count}} collegamento/i",
       "invalidSystemKey": "Le chiavi dei sistemi personalizzati devono corrispondere a custom:<slug> usando lettere minuscole, cifre o trattini bassi",
