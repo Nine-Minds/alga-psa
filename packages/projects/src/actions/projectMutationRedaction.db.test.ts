@@ -3246,7 +3246,7 @@ describe('project authorization acceptance against persisted records', () => {
       it.each(['hidden', 'open'] as const)('phase completion and reopening, %s', async mode => {
         const f = await phaseFixture(mode, mode === 'hidden'
           ? ['project_phases.description', 'project_billing_schedule_entries.description'] : []);
-        const completed = await markPhaseComplete(f.phaseId);
+        const completed = await markPhaseComplete(f.phaseId) as Exclude<Awaited<ReturnType<typeof markPhaseComplete>>, { permissionError: string } | { actionError: string }>;
         const reopened = await reopenPhase(f.phaseId);
         expect(completed.ready_entries).toHaveLength(1);
         for (const phase of [completed.phase, reopened as unknown as { phase?: object }].map((row: any) => row.phase ?? row)) {
@@ -3642,9 +3642,11 @@ describe('project authorization acceptance against persisted records', () => {
     }
     type WinFixture = Awaited<ReturnType<typeof winFixture>>;
     const wins: Record<'app' | 'REST', (f: WinFixture, chosen: Record<string, unknown>) => Promise<{ refused: boolean; detail: string }>> = {
-      app: async (f, chosen) => winOpportunity(f.opportunityId, { project_template_id: f.templateId, ...chosen }).then(
-        result => ({ refused: (result as { status?: string }).status !== 'won', detail: JSON.stringify(result) }),
-        (error: Error) => ({ refused: error.message.startsWith('Permission denied'), detail: error.message })),
+      // Returned, not thrown: a production build strips thrown messages.
+      app: async (f, chosen) => {
+        const result = await winOpportunity(f.opportunityId, { project_template_id: f.templateId, ...chosen });
+        return { refused: 'permissionError' in result, detail: JSON.stringify(result) };
+      },
       REST: async (f, chosen) => {
         const request = f.request(`/api/v1/opportunities/${f.opportunityId}/win`, 'POST', { project_template_id: f.templateId, ...chosen });
         // As the route handler passes them.

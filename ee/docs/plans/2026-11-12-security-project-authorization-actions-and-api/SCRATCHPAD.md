@@ -889,6 +889,12 @@ Started at `f73208612f`.
 - Typecheck and build for authorization, projects, tags, opportunities; server typecheck; `test:nx` 19; circular dependency check (three baselined cycles only).
 - Not run: live app or browser check, production build, `test:i18n` (no UI strings changed).
 
+### Review preparation: refusals readable in production builds
+
+On the production bundle of `5a08c84c7b`, a refused opportunity win and a refused phase completion showed "Minified React error #441": Next.js strips the message of an error a server action throws. The refusals themselves held. `winOpportunity`, `markPhaseComplete` and `reopenPhase` now return the refusal, as the other project actions do, and their screens show it. The checks are unchanged. The project, phase, task, tag, creation, move and dispatch drawer refusals replayed on the same bundle already showed their message; not every refusing action was replayed.
+
+Verification: mutation suite 644, projects 1,291, opportunities plus the server product and event contract tests 1,459, projects and opportunities typechecks.
+
 ## Current open gaps
 
 Decisions for Human Review Approval (unchanged):

@@ -1418,6 +1418,17 @@ export const updatePhase = withAuth(async (user, { tenant }, phaseId: string, ph
     }
 });
 
+/** Returns an expected refusal instead of throwing it: Next.js strips thrown messages in production builds. */
+async function returningProjectActionErrors<T>(run: () => Promise<T>): Promise<T | ProjectActionError> {
+    try {
+        return await run();
+    } catch (error) {
+        const expected = projectActionErrorFrom(error);
+        if (expected) return expected;
+        throw error;
+    }
+}
+
 /** A written phase as the caller may read it. Gates nothing: a phase whose identity is hidden answers with no fields. */
 function writtenPhaseResponse(phase: IProjectPhase, redactedFields: readonly string[]): IProjectPhase {
     return (projectReadableRecord('phase', phase, redactedFields) ?? {}) as IProjectPhase;
@@ -1430,7 +1441,7 @@ export const markPhaseComplete = withAuth(async (
 ): Promise<{
     phase: IProjectPhase;
     ready_entries: { entry_id: string; description: string }[];
-}> => {
+} | ProjectActionError> => returningProjectActionErrors(async () => {
     const { knex } = await createTenantKnex();
     if (!await hasPermission(user, 'project', 'update', knex)) {
         throw new Error('Permission denied: Cannot update project');
@@ -1550,13 +1561,13 @@ export const markPhaseComplete = withAuth(async (
 
     revalidatePath(`/msp/projects/${result.projectId}`);
     return { phase: result.phase, ready_entries: result.ready_entries };
-});
+}));
 
 export const reopenPhase = withAuth(async (
     user,
     { tenant },
     phaseId: string
-): Promise<IProjectPhase> => {
+): Promise<IProjectPhase | ProjectActionError> => returningProjectActionErrors(async () => {
     const { knex } = await createTenantKnex();
     if (!await hasPermission(user, 'project', 'update', knex)) {
         throw new Error('Permission denied: Cannot update project');
@@ -1592,7 +1603,7 @@ export const reopenPhase = withAuth(async (
 
     revalidatePath(`/msp/projects/${result.projectId}`);
     return result.phase;
-});
+}));
 
 export const deletePhase = withAuth(async (user, { tenant }, phaseId: string): Promise<void | ProjectActionError> => {
     try {

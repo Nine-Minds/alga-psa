@@ -726,6 +726,10 @@ export default function ProjectDetail({
     if (writesLocked) return;
     try {
       const result = await markPhaseComplete(phase.phase_id);
+      if (isReturnedActionError(result)) {
+        toast.error(getErrorMessage(result));
+        return;
+      }
       // The answer omits fields hidden from this user, so lay it over what is already shown.
       setProjectPhases((prev) => prev.map((p) => (p.phase_id === phase.phase_id ? { ...p, ...result.phase } : p)));
       void refreshBilling();
@@ -763,6 +767,10 @@ export default function ProjectDetail({
     if (writesLocked) return;
     try {
       const updated = await reopenPhase(phase.phase_id);
+      if (isReturnedActionError(updated)) {
+        toast.error(getErrorMessage(updated));
+        return;
+      }
       setProjectPhases((prev) => prev.map((p) => (p.phase_id === phase.phase_id ? { ...p, ...updated } : p)));
       void refreshBilling();
       toast.success(t('phases.reopened', 'Phase reopened'));

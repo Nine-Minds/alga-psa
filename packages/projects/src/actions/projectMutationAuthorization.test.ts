@@ -307,7 +307,7 @@ describe('project child mutation authorization', () => {
   ] as const)('%s rejects protected phase and billing writes before persistence', async (_name, mutate, field) => {
     state.decisions.set('p1', { allowed: true, redactedFields: [field] });
 
-    await expect(mutate()).rejects.toThrow(/redacted project field/);
+    await expect(mutate()).resolves.toMatchObject({ permissionError: expect.stringMatching(/redacted project field/) });
 
     expect(state.writes).toEqual([]);
   });
@@ -315,7 +315,7 @@ describe('project child mutation authorization', () => {
   it.each([markPhaseComplete, reopenPhase])('%s rejects denied update access after clean read without phase or billing writes', async (mutate) => {
     state.decisions.set('p1', denied);
 
-    await expect(mutate('ph1' as never)).rejects.toThrow(/Cannot update project/);
+    await expect(mutate('ph1' as never)).resolves.toMatchObject({ permissionError: expect.stringMatching(/Cannot update project/) });
 
     expect(state.writes).toEqual([]);
   });
