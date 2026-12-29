@@ -791,6 +791,7 @@
     },
     "pricing": {
       "catalog": "katalog",
+      "noCatalogPrice": "Inget katalogpris i {{currency}} den {{date}}",
       "override": "åsidosatt",
       "cost": "Kostnad: {{cost}}",
       "costInCurrency": "Kostnad i {{currency}}: {{cost}}",

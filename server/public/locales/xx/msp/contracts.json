@@ -791,6 +791,7 @@
     },
     "pricing": {
       "catalog": "⟦ƈȧŧȧŀȯɠ⟧",
+      "noCatalogPrice": "⟦Ƞȯ {{currency}} ƈȧŧȧŀȯɠ ƥřīƈḗ ȯƞ {{date}}⟧",
       "override": "⟦ȯṽḗřřīḓḗ⟧",
       "cost": "⟦Ƈȯşŧ: {{cost}}⟧",
       "costInCurrency": "⟦Ƈȯşŧ īƞ {{currency}}: {{cost}}⟧",
