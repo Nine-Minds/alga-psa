@@ -731,7 +731,7 @@ describe('quoteActions', () => {
     expect(explicitResult).toHaveProperty('quote_id');
     expect(explicitResult).not.toHaveProperty('actionError');
     expect(QuoteItem.create).toHaveBeenCalledWith(
-      mockTrx, TENANT_ID, expect.objectContaining({ unit_price: 0 }),
+      mockTrx, TENANT_ID, expect.objectContaining({ unit_price: 0 }), { costSnapshot: undefined },
     );
   });
 

@@ -108,6 +108,7 @@ async function cleanupTenant(tenantId: string) {
   }
   for (const table of [
     'quote_decisions', 'quote_activities', 'quote_access_links', 'quote_items', 'quotes', 'quote_document_templates',
+    'service_catalog', 'service_types',
     'next_number', 'user_roles',
     'role_permissions', 'roles', 'permissions', 'users', 'contacts', 'client_locations', 'clients', 'tax_rates',
     'tax_regions', 'tenant_settings',
@@ -1220,7 +1221,7 @@ describe('decideQuote (alga-2026-0002820 1/6)', () => {
       // What QuoteForm would submit for the quote exactly as this user receives it.
       async function loadInEditor(quoteId: string) {
         const { getQuote } = await import('@alga-psa/billing/actions/quoteActions');
-        const { createDraftQuoteItemFromQuoteItem } =
+        const { createDraftQuoteItemFromQuoteItem, buildQuoteItemWritePayload } =
           await import('@alga-psa/billing/components/billing-dashboard/quotes/quoteLineItemDraft');
         const quote: any = await getQuote(quoteId);
         const day = (value: unknown) => (value ? new Date(value as string).toISOString().slice(0, 10) : null);
@@ -1231,8 +1232,10 @@ describe('decideQuote (alga-2026-0002820 1/6)', () => {
             client_notes: quote.client_notes || null, terms_and_conditions: quote.terms_and_conditions || null,
             terms_and_conditions_block: quote.terms_and_conditions_block || null,
           }),
-          items: (quote.quote_items ?? []).map(createDraftQuoteItemFromQuoteItem)
-            .map((draft: any) => editorRow(draft)),
+          items: (quote.quote_items ?? []).map(createDraftQuoteItemFromQuoteItem).map((draft: any) => ({
+            ...buildQuoteItemWritePayload(draft, draft.applies_to_item_id ?? null),
+            quote_item_id: draft.quote_item_id, local_id: draft.local_id,
+          })),
           removed_item_ids: [] as string[],
         };
       }
@@ -1252,7 +1255,11 @@ describe('decideQuote (alga-2026-0002820 1/6)', () => {
         const before = await storedState(tenantId, quoteId);
 
         const input = await loadInEditor(quoteId);
-        expect(input.items.map((item: any) => [item.unit_price, item.cost])).toEqual([[0, null], [0, null]]);
+        for (const item of input.items) {
+          expect(item).not.toHaveProperty('unit_price');
+          expect(item).not.toHaveProperty('cost');
+          expect(item).not.toHaveProperty('cost_currency');
+        }
         const result: any = await save(quoteId, { ...input, quote: { ...input.quote, title: 'Retitled' } });
 
         const after = await storedState(tenantId, quoteId);
@@ -1292,6 +1299,30 @@ describe('decideQuote (alga-2026-0002820 1/6)', () => {
         const site = locationHidden ? null : newSite;
         expect(lines.map((line) => line.location_id)).toEqual([site, site, site]);
         expect((await quoteRow(tenantId, quoteId)).contact_id).toBeNull();
+      });
+
+      it.each([
+        { unit_price: 0 }, { unit_price: 999 }, { cost: null }, { cost_currency: null },
+      ])('refuses a submitted hidden value %j and changes nothing', async (submitted) => {
+        const tenantId = await createTenantFixture();
+        const clientId = await addClient(tenantId);
+        const { quoteId, required, optional } = await addQuote(tenantId, clientId, 'draft');
+        await tt(tenantId, 'quotes').where({ quote_id: quoteId }).update({ quote_date: '2026-12-01', valid_until: '2027-01-31' });
+        await addCosts(tenantId, [required, optional]);
+        mockCurrentUser = await addUser(tenantId, { permissions: [['billing', 'read'], ['billing', 'update']] });
+        restrict(tenantId, [clientId], FINANCE_REVIEWER);
+        const before = await storedState(tenantId, quoteId);
+
+        const input = await loadInEditor(quoteId);
+        const result: any = await save(quoteId, {
+          ...input,
+          quote: { ...input.quote, title: 'Retitled' },
+          items: input.items.map((item: any) => (item.quote_item_id === required ? { ...item, ...submitted } : item)),
+        });
+
+        expect(result.actionError).toMatch(/hidden from you.*Refresh the page/);
+        expect(result.actionError).not.toMatch(/15000|300|150\.00/);
+        expect(await storedState(tenantId, quoteId)).toEqual(before);
       });
 
       it('keeps hidden header fields, and still clears and sets visible ones', async () => {
@@ -1336,6 +1367,252 @@ describe('decideQuote (alga-2026-0002820 1/6)', () => {
           expect.objectContaining({ quote_item_id: required, unit_price: '12345', cost: null, cost_currency: null }),
           expect.objectContaining({ quote_item_id: optional, unit_price: '5000', cost: '300', cost_currency: 'USD' }),
         ]);
+      });
+
+      describe('creating from a template', () => {
+        const lineValues = (lines: any[]) => lines.map(({ description, quantity, unit_price, cost, cost_currency, total_price }) =>
+          ({ description, quantity: Number(quantity), unit_price, cost, cost_currency, total_price }));
+
+        /** A client-scoped template: a product line, an optional line, a line to remove and a fixed discount. */
+        async function templateFixture() {
+          const tenantId = await createTenantFixture();
+          const clientId = await addClient(tenantId);
+          const serviceTypeId = uuidv4();
+          const productId = uuidv4();
+          await tt(tenantId, 'service_types').insert({ id: serviceTypeId, tenant: tenantId, name: 'Hardware', order_number: 1, is_active: true });
+          await tt(tenantId, 'service_catalog').insert({
+            tenant: tenantId, service_id: productId, service_name: 'Switch', item_kind: 'product', billing_method: 'usage',
+            custom_service_type_id: serviceTypeId, default_rate: 9000, cost: 4000, cost_currency: 'USD',
+            unit_of_measure: 'each', is_active: true,
+          });
+          const templateId = uuidv4();
+          await tt(tenantId, 'quotes').insert({
+            tenant: tenantId, quote_id: templateId, client_id: clientId, title: 'Site package', status: null,
+            is_template: true, currency_code: 'USD',
+          });
+          const { QuoteItem } = await import('@alga-psa/billing/models');
+          const add = (line: Record<string, unknown>) => QuoteItem.create(db, tenantId, {
+            quote_id: templateId, quantity: 1, is_optional: false, is_selected: true, is_recurring: false, ...line,
+          } as any);
+          const product = await add({ service_id: productId, description: 'Switch', unit_price: 12000 });
+          await add({ description: 'Install', unit_price: 8000, cost: 3000, cost_currency: 'USD' });
+          await add({ description: 'Training', unit_price: 700, cost: 200, cost_currency: 'USD' });
+          await add({
+            description: 'Discount', unit_price: 1000, is_discount: true, discount_type: 'fixed',
+            applies_to_item_id: product.quote_item_id, is_taxable: false,
+          });
+          const restricted = await addUser(tenantId, { permissions: [['billing', 'read'], ['billing', 'create']] });
+          const unrestricted = await addUser(tenantId, { permissions: [['billing', 'read'], ['billing', 'create']] });
+          mockCurrentUser = restricted;
+          const counts = async () => ({
+            quotes: (await tt(tenantId, 'quotes')).length,
+            items: (await tt(tenantId, 'quote_items')).length,
+          });
+          return { tenantId, clientId, productId, templateId, restricted, unrestricted, counts };
+        }
+
+        // The create-from-template input QuoteForm builds from what this user is served.
+        async function formInput(templateId: string, clientId: string, edit: (drafts: any[]) => any[] = (drafts) => drafts) {
+          const { getQuote } = await import('@alga-psa/billing/actions/quoteActions');
+          const draftLib = await import('@alga-psa/billing/components/billing-dashboard/quotes/quoteLineItemDraft');
+          const template: any = await getQuote(templateId);
+          const drafts = draftLib.createDraftQuoteItemsFromTemplate(template.quote_items ?? []);
+          return {
+            ...header(clientId, { currency_code: template.currency_code ?? 'USD' }),
+            items: edit(drafts).map((draft: any) => ({
+              ...draftLib.buildQuoteItemWritePayload(draft, draft.applies_to_item_id ?? null),
+              ...draftLib.templateLineReference(draft),
+              service_id: draft.service_id ?? null,
+              local_id: draft.local_id,
+            })),
+          } as any;
+        }
+
+        const create = async (templateId: string, input: any) => {
+          const { createQuoteFromTemplate } = await import('@alga-psa/billing/actions/quoteActions');
+          return createQuoteFromTemplate(templateId, input) as Promise<any>;
+        };
+
+        const expectHidden = (result: any) => {
+          expect(result.quote_id).toBeTruthy();
+          for (const item of result.quote_items) {
+            expect(item).not.toHaveProperty('unit_price');
+            expect(item).not.toHaveProperty('cost');
+            expect(item).not.toHaveProperty('cost_currency');
+          }
+          expect(result.total_amount ?? null).toBeNull();
+        };
+
+        async function editDrafts() {
+          const { createCustomDraftQuoteItem } =
+            await import('@alga-psa/billing/components/billing-dashboard/quotes/quoteLineItemDraft');
+          return (drafts: any[]) => [
+            ...drafts.filter((draft) => draft.description !== 'Training')
+              .map((draft) => (draft.description === 'Install' ? { ...draft, quantity: 2, description: 'Install on site' } : draft)),
+            createCustomDraftQuoteItem({ description: 'Added', unit_price: 2500 }),
+          ];
+        }
+
+        it('keeps the template prices, costs and totals a Finance Reviewer cannot see', async () => {
+          const { tenantId, clientId, templateId, restricted, counts } = await templateFixture();
+          restrict(tenantId, [clientId], FINANCE_REVIEWER);
+
+          const result = await create(templateId, await formInput(templateId, clientId));
+
+          expectHidden(result);
+          const lines = await lineRows(tenantId, result.quote_id);
+          const templateLines = await lineRows(tenantId, templateId);
+          expect(lineValues(lines)).toEqual(lineValues(templateLines));
+          expect(lines.map((line) => Number(line.unit_price))).toEqual([12000, 8000, 700, 1000]);
+          expect(totals(await quoteRow(tenantId, result.quote_id))).toEqual(totals(await quoteRow(tenantId, templateId)));
+          expect(mockCurrentUser).toBe(restricted);
+          expect((await counts()).quotes).toBe(2);
+        });
+
+        it('applies visible edits, a removed line and an added line on top of the hidden values', async () => {
+          const { tenantId, clientId, templateId, restricted, unrestricted } = await templateFixture();
+          const edit = await editDrafts();
+          mockCurrentUser = unrestricted;
+          const reference = await create(templateId, await formInput(templateId, clientId, edit));
+          mockCurrentUser = restricted;
+          restrict(tenantId, [clientId], FINANCE_REVIEWER);
+
+          const result = await create(templateId, await formInput(templateId, clientId, edit));
+
+          expectHidden(result);
+          const lines = await lineRows(tenantId, result.quote_id);
+          expect(lineValues(lines)).toEqual(lineValues(await lineRows(tenantId, reference.quote_id)));
+          expect(lines.map((line) => [line.description, Number(line.quantity), Number(line.unit_price)])).toEqual([
+            ['Switch', 1, 12000], ['Install on site', 2, 8000], ['Discount', 1, 1000], ['Added', 1, 2500],
+          ]);
+          const discount = lines.find((line) => line.is_discount)!;
+          expect(discount.applies_to_item_id).toBe(lines.find((line) => line.description === 'Switch')!.quote_item_id);
+          const stored = totals(await quoteRow(tenantId, result.quote_id));
+          expect(stored).toEqual(totals(await quoteRow(tenantId, reference.quote_id)));
+          expect(Number(stored.total_amount)).toBe(29500);
+        });
+
+        it.each([
+          { hidden: ['internal_cost'] },
+          { hidden: FINANCE_REVIEWER },
+        ])('keeps the stored product cost under $hidden after the catalog cost changes', async ({ hidden }) => {
+          const { tenantId, clientId, productId, templateId, restricted, unrestricted } = await templateFixture();
+          await tt(tenantId, 'service_catalog').where({ service_id: productId }).update({ cost: 6500 });
+          restrict(tenantId, [clientId], hidden);
+          const productCost = async (quoteId: string) =>
+            Number((await lineRows(tenantId, quoteId)).find((line) => line.service_id === productId)!.cost);
+
+          const result = await create(templateId, await formInput(templateId, clientId));
+          expect(await productCost(result.quote_id)).toBe(4000);
+
+          // An unrestricted user still gets the current catalog cost.
+          actionBundleRules.delete(tenantId);
+          mockCurrentUser = unrestricted;
+          const current = await create(templateId, await formInput(templateId, clientId));
+          expect(await productCost(current.quote_id)).toBe(6500);
+          expect(restricted).not.toBe(unrestricted);
+        });
+
+        it('keeps the hidden values through the opportunity entry point', async () => {
+          const { createQuoteFromTemplateForOpportunity } = await import('@alga-psa/billing/actions/quoteActions');
+          const { tenantId, clientId, templateId } = await templateFixture();
+          const linker = await addUser(tenantId, {
+            permissions: [['billing', 'create'], ['billing', 'read'], ['billing', 'update'], ['opportunities', 'update']],
+          });
+          const opportunityId = uuidv4();
+          await tt(tenantId, 'opportunities').insert({
+            tenant: tenantId, opportunity_id: opportunityId, opportunity_number: 'O-TPL', client_id: clientId, title: 'Deal',
+            opportunity_type: 'new_logo', owner_id: linker.user_id, created_by: linker.user_id,
+            currency_code: 'USD', last_activity_at: new Date(),
+          });
+          mockCurrentUser = linker;
+          restrict(tenantId, [clientId], FINANCE_REVIEWER);
+          const input = await formInput(templateId, clientId);
+
+          // A refused create leaves no link behind.
+          const stale = { ...input, items: input.items.map(({ template_item_id: _id, ...item }: any) => item) };
+          expect(await createQuoteFromTemplateForOpportunity(opportunityId, templateId, stale)).toHaveProperty('actionError');
+          expect(await tt(tenantId, 'quotes').where({ opportunity_id: opportunityId })).toHaveLength(0);
+
+          const result: any = await createQuoteFromTemplateForOpportunity(opportunityId, templateId, input);
+          expectHidden(result);
+          expect(await quoteRow(tenantId, result.quote_id)).toMatchObject({ opportunity_id: opportunityId });
+          expect(lineValues(await lineRows(tenantId, result.quote_id)))
+            .toEqual(lineValues(await lineRows(tenantId, templateId)));
+        });
+
+        it('refuses rows it cannot trace to the template, and writes nothing', async () => {
+          const { tenantId, clientId, templateId, counts } = await templateFixture();
+          const { optional: foreignLine } = await addQuote(tenantId, clientId, 'draft');
+          restrict(tenantId, [clientId], FINANCE_REVIEWER);
+          const input = await formInput(templateId, clientId);
+          const [first, second, ...rest] = input.items;
+          const before = await counts();
+
+          const cases: Array<[any[], RegExp]> = [
+            // An old tab: stand-in values and no template line ids.
+            [input.items.map(({ template_item_id: _id, ...item }: any) => ({ ...item, unit_price: 0, cost: null })),
+              /cannot be matched/],
+            // One unmarked row beside matched ones.
+            [[first, { ...second, template_item_id: undefined }, ...rest], /cannot be matched/],
+            [[{ ...first, template_item_id: foreignLine }, second, ...rest], /no longer match the template/],
+            [[first, { ...second, template_item_id: first.template_item_id }, ...rest], /no longer match the template/],
+            [[{ ...first, unit_price: 1 }, second, ...rest], /hidden from you, so it cannot be changed/],
+          ];
+          for (const [items, message] of cases) {
+            const result = await create(templateId, { ...input, items });
+            expect(result.actionError).toMatch(message);
+            expect(result.actionError).not.toMatch(/12000|8000|120\.00/);
+            expect(await counts()).toEqual(before);
+          }
+        });
+
+        it.each(['quote_items', 'quote_item_id'])('refuses when a rule hiding %s serves no template lines', async (field) => {
+          const { tenantId, clientId, templateId, counts } = await templateFixture();
+          restrict(tenantId, [clientId], [field]);
+          const before = await counts();
+          const input = await formInput(templateId, clientId);
+          expect(input.items).toEqual([]);
+
+          expect((await create(templateId, input)).actionError).toMatch(/cannot be matched/);
+          expect(await counts()).toEqual(before);
+        });
+
+        it.each([
+          { hidden: FINANCE_REVIEWER, currency: 'EUR' },
+          // A hidden template currency cannot be confirmed, even when the codes agree.
+          { hidden: [...FINANCE_REVIEWER, 'currency_code'], currency: 'USD' },
+        ])('refuses to relabel hidden prices as $currency with $hidden hidden', async ({ hidden, currency }) => {
+          const { tenantId, clientId, templateId, counts } = await templateFixture();
+          restrict(tenantId, [clientId], hidden);
+          const before = await counts();
+
+          const result = await create(templateId, { ...await formInput(templateId, clientId), currency_code: currency });
+
+          expect(result.actionError).toMatch(/cannot be copied into this currency/);
+          expect(await counts()).toEqual(before);
+        });
+
+        it('leaves an unrestricted create as it was, including a changed price and a deliberate 0', async () => {
+          const { tenantId, clientId, templateId, unrestricted } = await templateFixture();
+          mockCurrentUser = unrestricted;
+          const edit = (drafts: any[]) => drafts.map((draft) =>
+            draft.description === 'Install' ? { ...draft, unit_price: 0 }
+              : draft.description === 'Training' ? { ...draft, unit_price: 950, cost: null, cost_currency: null } : draft);
+          const input = await formInput(templateId, clientId, edit);
+          const expected = [['Switch', 12000, 4000], ['Install', 0, 3000], ['Training', 950, null], ['Discount', 1000, null]];
+          const values = async (quoteId: string) => (await lineRows(tenantId, quoteId))
+            .map((line) => [line.description, Number(line.unit_price), line.cost == null ? null : Number(line.cost)]);
+
+          const result = await create(templateId, input);
+          expect(await values(result.quote_id)).toEqual(expected);
+
+          // Callers that predate the template line id keep working, in any currency.
+          const legacy = await create(templateId, {
+            ...input, currency_code: 'EUR', items: input.items.map(({ template_item_id: _id, ...item }: any) => item),
+          });
+          expect(await values(legacy.quote_id)).toEqual(expected);
+        });
       });
     });
 

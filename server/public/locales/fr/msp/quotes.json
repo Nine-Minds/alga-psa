@@ -393,7 +393,8 @@
       "standardLayout": "Standard",
       "customLayout": "Personnalisé",
       "tenantDefault": "Valeur par défaut du locataire",
-      "changeLayout": "Modifier"
+      "changeLayout": "Modifier",
+      "hidden": "Masqué"
     },
     "sectionTitles": {
       "title": "Titres des sections du devis groupé",
@@ -593,7 +594,8 @@
       "taxable": "Imposable",
       "ungroupedItems": "Éléments non regroupés",
       "itemCount_one": "{{count}} article",
-      "itemCount_other": "{{count}} articles"
+      "itemCount_other": "{{count}} articles",
+      "hidden": "Masqué"
     },
     "placeholders": {
       "phaseSection": "par ex. Découverte, déploiement, en cours",
@@ -971,7 +973,11 @@
       "missingFieldNamed": "Un champ obligatoire du devis est manquant : {{field}}.",
       "templateCannotBeAccepted": "Les modèles de devis ne peuvent pas être marqués comme acceptés",
       "onlySentCanBeAccepted": "Seuls les devis envoyés peuvent être marqués comme acceptés",
-      "priceRequired": "Saisissez un prix explicite pour l’article dans la devise du devis avant l’enregistrement. Saisissez 0 si le zéro est intentionnel."
+      "priceRequired": "Saisissez un prix explicite pour l’article dans la devise du devis avant l’enregistrement. Saisissez 0 si le zéro est intentionnel.",
+      "hiddenPriceNotEditable": "Un prix ou un coût de ce devis vous est masqué et ne peut donc pas être modifié. Actualisez la page et enregistrez à nouveau.",
+      "hiddenPriceTemplateUnmatched": "Certains prix ou coûts de ce modèle vous sont masqués et ces lignes ne peuvent pas lui être associées. Actualisez la page et choisissez à nouveau le modèle. Si le problème persiste, demandez à une personne qui peut les voir de créer le devis.",
+      "templateLinesMismatch": "Ces lignes ne correspondent plus au modèle. Actualisez la page et choisissez à nouveau le modèle.",
+      "hiddenPriceCurrency": "Les prix de ce modèle vous sont masqués et ne peuvent donc pas être copiés dans cette devise. Utilisez la devise du modèle ou demandez à une personne qui peut voir les prix de créer le devis."
     },
     "emailLinkReview": {
       "invalidLifetime": "La durée du lien doit être un nombre entier d'heures entre 24 et 2160"

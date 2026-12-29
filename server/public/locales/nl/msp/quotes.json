@@ -393,7 +393,8 @@
       "standardLayout": "Standaard",
       "customLayout": "Aangepast",
       "tenantDefault": "Tenant-standaard",
-      "changeLayout": "Wijzigen"
+      "changeLayout": "Wijzigen",
+      "hidden": "Verborgen"
     },
     "sectionTitles": {
       "title": "Sectietitels voor gegroepeerde offertes",
@@ -593,7 +594,8 @@
       "taxable": "Belastbaar",
       "ungroupedItems": "Niet-gegroepeerde items",
       "itemCount_one": "{{count}} artikel",
-      "itemCount_other": "{{count}} artikelen"
+      "itemCount_other": "{{count}} artikelen",
+      "hidden": "Verborgen"
     },
     "placeholders": {
       "phaseSection": "bijv. Ontdekking, uitrol, doorlopend",
@@ -971,7 +973,11 @@
       "missingFieldNamed": "Er ontbreekt een verplicht offerteveld: {{field}}.",
       "templateCannotBeAccepted": "Offertesjablonen kunnen niet als geaccepteerd worden gemarkeerd",
       "onlySentCanBeAccepted": "Alleen verzonden offertes kunnen als geaccepteerd worden gemarkeerd",
-      "priceRequired": "Voer vóór het opslaan een expliciete artikelprijs in de offertevaluta in. Vul 0 in als nul bewust is gekozen."
+      "priceRequired": "Voer vóór het opslaan een expliciete artikelprijs in de offertevaluta in. Vul 0 in als nul bewust is gekozen.",
+      "hiddenPriceNotEditable": "Een prijs of kostprijs op deze offerte is voor u verborgen en kan daarom niet worden gewijzigd. Vernieuw de pagina en sla opnieuw op.",
+      "hiddenPriceTemplateUnmatched": "Sommige prijzen of kosten in dit sjabloon zijn voor u verborgen en deze regels kunnen er niet aan worden gekoppeld. Vernieuw de pagina en kies het sjabloon opnieuw. Gebeurt dit nog steeds, vraag dan iemand die ze kan zien om de offerte te maken.",
+      "templateLinesMismatch": "Deze regels komen niet meer overeen met het sjabloon. Vernieuw de pagina en kies het sjabloon opnieuw.",
+      "hiddenPriceCurrency": "De prijzen in dit sjabloon zijn voor u verborgen en kunnen daarom niet naar deze valuta worden gekopieerd. Gebruik de valuta van het sjabloon of vraag iemand die de prijzen kan zien om de offerte te maken."
     },
     "emailLinkReview": {
       "invalidLifetime": "De geldigheid van de link moet een geheel aantal uren zijn tussen 24 en 2160"

@@ -114,8 +114,11 @@ function normalizeCatalogDescription(value: unknown): string | null {
  */
 export type QuoteItemCreateOptions = {
   catalogDescriptionSnapshot?: string | null;
-  /** The cost the order was placed at (ordered-quote import). Replaces the catalog cost snapshot on a product line. */
-  costSnapshot?: { cost: number; cost_currency: string };
+  /**
+   * A cost already on record (ordered-quote import, or a template line the user
+   * cannot read). Replaces the catalog cost snapshot on a product line.
+   */
+  costSnapshot?: { cost: number | null; cost_currency: string | null };
   /** Copy flows: the picture of the source line. Without it a product line takes the product's current picture. */
   imageSnapshot?: QuoteLineImage;
 };

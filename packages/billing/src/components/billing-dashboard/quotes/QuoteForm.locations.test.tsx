@@ -809,3 +809,108 @@ describe('QuoteForm saving a stored draft', () => {
     expect(actionMocks.saveQuoteWithItems.mock.calls[1]).toEqual(actionMocks.saveQuoteWithItems.mock.calls[0]);
   });
 });
+
+describe('QuoteForm with prices and costs the user cannot read', () => {
+  // The read projection leaves hidden keys out altogether.
+  const withoutMoney = ({ unit_price: _price, total_price: _total, cost: _cost, cost_currency: _currency, ...line }: any) => line;
+  const storedLine = {
+    quote_item_id: 'tmpl-item-1', quote_id: 'template-1', description: 'Managed endpoints', quantity: 2,
+    unit_price: 2500, total_price: 5000, cost: 900, cost_currency: 'USD', display_order: 0,
+    is_optional: false, is_selected: true, is_recurring: false,
+  };
+  const template = (line: any) => ({
+    quote_id: 'template-1', title: 'Hidden prices', currency_code: 'USD', is_template: true, quote_items: [line],
+  });
+  const onSaved = vi.fn();
+
+  beforeEach(() => {
+    editorProps = null;
+    vi.clearAllMocks();
+    actionMocks.getDefaultBillingSettings.mockResolvedValue({ defaultCurrencyCode: 'USD' });
+    actionMocks.getClientByIdForBilling.mockResolvedValue(null);
+    actionMocks.getContactsForPicker.mockResolvedValue([]);
+    actionMocks.getActiveClientLocationsForBilling.mockResolvedValue(CLIENT_1_LOCATIONS);
+    actionMocks.getQuoteDocumentTemplates.mockResolvedValue([]);
+    actionMocks.getQuoteApprovalSettings.mockResolvedValue({ approvalRequired: false });
+    actionMocks.listQuotes.mockResolvedValue({ data: [template(storedLine), { quote_id: 'empty', title: 'Empty', quote_items: [] }] });
+    actionMocks.createQuoteFromTemplate.mockResolvedValue({ quote_id: 'quote-new', quote_items: [] });
+  });
+
+  afterEach(() => {
+    cleanup();
+  });
+
+  const pickTemplate = async (templateId: string) => {
+    await act(async () => {
+      fireEvent.change(document.getElementById('quote-form-template-picker') as HTMLSelectElement, { target: { value: templateId } });
+    });
+  };
+  const save = async () => {
+    await act(async () => {
+      (document.getElementById('quote-form-save') as HTMLButtonElement).click();
+    });
+  };
+  const expectNoMoney = (row: any) => {
+    expect(row).not.toHaveProperty('unit_price');
+    expect(row).not.toHaveProperty('cost');
+    expect(row).not.toHaveProperty('cost_currency');
+  };
+
+  it('creates from a template without sending hidden values, naming the template line of each row', async () => {
+    actionMocks.getQuote.mockResolvedValue(template(withoutMoney(storedLine)));
+    await renderForm();
+    await pickTemplate('template-1');
+    await waitFor(() => expect(currentItems()).toHaveLength(1));
+    for (const figure of ['Quote totalHidden', 'SubtotalHidden']) expect(document.body.textContent).toContain(figure);
+
+    await setItems([...currentItems(), draft({ local_id: 'added', unit_price: 0 })]);
+    await save();
+
+    await waitFor(() => expect(actionMocks.createQuoteFromTemplate).toHaveBeenCalledTimes(1));
+    const [, input] = actionMocks.createQuoteFromTemplate.mock.calls[0];
+    expect(input.items[0].template_item_id).toBe('tmpl-item-1');
+    expectNoMoney(input.items[0]);
+    // A row the user added says so, and a real 0 is sent as 0.
+    expect(input.items[1]).toMatchObject({ template_item_id: null, unit_price: 0 });
+  });
+
+  it('leaves the line unmarked when its template id cannot be read', async () => {
+    const { quote_item_id: _id, ...anonymous } = withoutMoney(storedLine);
+    actionMocks.getQuote.mockResolvedValue(template(anonymous));
+    await renderForm();
+    await pickTemplate('template-1');
+    await waitFor(() => expect(currentItems()).toHaveLength(1));
+    await save();
+
+    await waitFor(() => expect(actionMocks.createQuoteFromTemplate).toHaveBeenCalledTimes(1));
+    expect(actionMocks.createQuoteFromTemplate.mock.calls[0][1].items[0]).not.toHaveProperty('template_item_id');
+  });
+
+  it('drops the hidden rows when switching to a template without lines', async () => {
+    actionMocks.getQuote.mockImplementation(async (id: string) => (id === 'empty'
+      ? { quote_id: 'empty', title: 'Empty', quote_items: [] }
+      : template(withoutMoney(storedLine))));
+    await renderForm();
+    await pickTemplate('template-1');
+    await waitFor(() => expect(currentItems()).toHaveLength(1));
+    await setItems([...currentItems(), draft({ local_id: 'added' })]);
+
+    await pickTemplate('empty');
+    await waitFor(() => expect(currentItems().map((item) => item.local_id)).toEqual(['added']));
+  });
+
+  it('saves a stored quote without the hidden values and keeps them hidden afterwards', async () => {
+    const stored = { ...SAVED_DRAFT, quote_items: [withoutMoney({ ...storedLine, location_id: 'loc-a' })] };
+    actionMocks.getQuote.mockResolvedValue(stored);
+    actionMocks.saveQuoteWithItems.mockResolvedValue(stored);
+    render(<QuoteForm quoteId="quote-1" onCancel={vi.fn()} onSaved={onSaved} />);
+    await waitFor(() => expect(editorProps?.items).toHaveLength(1));
+
+    await save();
+
+    await waitFor(() => expect(onSaved).toHaveBeenCalledWith('quote-1'));
+    expectNoMoney(actionMocks.saveQuoteWithItems.mock.calls[0][1].items[0]);
+    expect(currentItems()[0]).toMatchObject({ price_hidden: true, cost_hidden: true });
+    expectNoMoney(currentItems()[0]);
+  });
+});

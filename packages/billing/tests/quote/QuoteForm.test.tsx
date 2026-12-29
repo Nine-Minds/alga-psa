@@ -226,7 +226,9 @@ vi.mock('@alga-psa/ui/components/ConfirmationDialog', () => ({
   ConfirmationDialog: ({ id, isOpen }: any) =>
     (isOpen ? React.createElement('div', { id }) : null),
 }));
-vi.mock('../../src/components/billing-dashboard/quotes/quoteLineItemDraft', () => ({
+vi.mock('../../src/components/billing-dashboard/quotes/quoteLineItemDraft', async (importOriginal) => ({
+  // Payload building and template seeding stay real.
+  ...(await importOriginal<typeof import('../../src/components/billing-dashboard/quotes/quoteLineItemDraft')>()),
   buildDraftLocalId: () => `local-${Math.random().toString(36).slice(2, 10)}`,
   createDraftQuoteItemFromQuoteItem: (item: any) => ({
     local_id: item.quote_item_id,
@@ -274,6 +276,8 @@ const template = {
       description: 'Managed Endpoint',
       quantity: 3,
       unit_price: 1200,
+      cost: null,
+      cost_currency: null,
       is_recurring: true,
       is_taxable: true,
       is_optional: false,
@@ -284,6 +288,8 @@ const template = {
       description: 'Onboarding',
       quantity: 1,
       unit_price: 5000,
+      cost: null,
+      cost_currency: null,
       is_recurring: false,
       is_taxable: true,
       is_optional: false,

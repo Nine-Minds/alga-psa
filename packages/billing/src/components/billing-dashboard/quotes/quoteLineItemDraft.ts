@@ -21,7 +21,15 @@ export type DraftQuoteItem = {
    *  the server re-resolves the authoritative snapshot on persistence. */
   catalog_description?: string | null;
   quantity: number;
-  unit_price: number;
+  /** Absent when `price_hidden`: a value the user cannot read has no stand-in. */
+  unit_price?: number;
+  price_hidden?: boolean;
+  /** The user cannot read this line's cost; `cost` and `cost_currency` are absent. */
+  cost_hidden?: boolean;
+  /** The row was copied from the selected business template. */
+  from_template?: boolean;
+  /** The template line it was copied from; absent when the user cannot read line ids. */
+  template_item_id?: string;
   /** Product cost snapshot in minor currency units (from service_catalog). */
   cost?: number | null;
   /** ISO 4217 currency code for the cost field. */
@@ -50,15 +58,16 @@ export type DraftQuoteItem = {
   image_choice?: 'none' | 'product';
 };
 
+/** A figure is null when it depends on a price the user cannot read. */
 export interface DraftQuoteTotals {
-  subtotal: number;
-  discount_total: number;
-  tax: number;
-  total_amount: number;
+  subtotal: number | null;
+  discount_total: number | null;
+  tax: number | null;
+  total_amount: number | null;
   /** Optional (if-selected) add-ons, excluded from the base figures above. */
-  optional_subtotal: number;
-  optional_tax: number;
-  optional_total: number;
+  optional_subtotal: number | null;
+  optional_tax: number | null;
+  optional_total: number | null;
 }
 
 /** Stable client-side row key for a draft line item. */
@@ -70,7 +79,13 @@ export function buildDraftLocalId(): string {
   return `quote-item-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
+/**
+ * The read projection omits the keys a user cannot read, whereas a visible empty
+ * cost arrives as null. That difference is what marks a draft field hidden.
+ */
 export function createDraftQuoteItemFromQuoteItem(item: IQuoteItem): DraftQuoteItem {
+  const priceHidden = item.unit_price === undefined;
+  const costHidden = item.cost === undefined || item.cost_currency === undefined;
   return {
     local_id: item.quote_item_id,
     quote_item_id: item.quote_item_id,
@@ -82,9 +97,8 @@ export function createDraftQuoteItemFromQuoteItem(item: IQuoteItem): DraftQuoteI
     description: item.description,
     catalog_description: item.catalog_description ?? null,
     quantity: Number(item.quantity ?? 1),
-    unit_price: Number(item.unit_price ?? 0),
-    cost: item.cost ?? null,
-    cost_currency: item.cost_currency ?? null,
+    ...(priceHidden ? { price_hidden: true } : { unit_price: Number(item.unit_price) }),
+    ...(costHidden ? { cost_hidden: true } : { cost: item.cost, cost_currency: item.cost_currency }),
     unit_of_measure: item.unit_of_measure ?? null,
     unit_code: item.unit_code ?? null,
     phase: item.phase ?? null,
@@ -103,6 +117,38 @@ export function createDraftQuoteItemFromQuoteItem(item: IQuoteItem): DraftQuoteI
     location_id: item.location_id ?? null,
     image_choice: undefined,
   };
+}
+
+/**
+ * The draft rows a create starts from when the user picks a business template.
+ * These are new rows, so they get fresh local ids, and each remembers its
+ * template line for the server.
+ */
+export function createDraftQuoteItemsFromTemplate(templateItems: IQuoteItem[]): DraftQuoteItem[] {
+  // An item-targeted discount must follow its base row onto the new id: the
+  // drafts are submitted as the create-from-template item override, so a target
+  // left pointing at the template's row id would dangle.
+  const localIdByTemplateItemId = new Map<string, string>(
+    templateItems.map((item) => [item.quote_item_id, buildDraftLocalId()]),
+  );
+  return templateItems.map((item) => ({
+    ...createDraftQuoteItemFromQuoteItem(item),
+    local_id: localIdByTemplateItemId.get(item.quote_item_id) ?? buildDraftLocalId(),
+    quote_item_id: undefined,
+    from_template: true,
+    template_item_id: item.quote_item_id,
+    // A new line follows its product, so only the choice to show no picture is passed on.
+    image_choice: item.image_hidden ? 'none' as const : undefined,
+    // An unmatched target keeps its original id so the discount stays
+    // item-scoped (resolving to zero) rather than widening to the quote.
+    applies_to_item_id: item.applies_to_item_id
+      ? (localIdByTemplateItemId.get(item.applies_to_item_id) ?? item.applies_to_item_id)
+      : null,
+    // Templates may originate from a different client — drop the template's
+    // location_id so the primary-location auto-assign effect can pick the
+    // correct one for the new client.
+    location_id: null,
+  }));
 }
 
 export function createDraftQuoteItemFromService(item: CatalogPickerItem, quoteCurrencyCode?: string): DraftQuoteItem {
@@ -234,6 +280,33 @@ function buildDraftAllocationInputs(items: DraftQuoteItem[]) {
   return buildQuoteDiscountAllocationInputs(items, draftBaseItemId);
 }
 
+/**
+ * Which derived figures rest on a hidden price: each base row's net after
+ * discounts, and each discount row's resolved amount. A percentage discount
+ * needs only its targets' prices; a fixed one needs its own as well. A fixed
+ * amount is shared out by the targets' sizes, so when it is unknown, or one of
+ * them is, none of their nets is known.
+ */
+export function resolveDraftHiddenAmounts(items: DraftQuoteItem[]): { nets: Set<string>; discounts: Set<string> } {
+  const bases = items.filter((item) => !item.is_discount && !isPendingOptional(item));
+  const nets = new Set(bases.filter((item) => item.price_hidden).map(draftBaseItemId));
+  const discounts = new Set<string>();
+  for (const discount of items.filter((item) => item.is_discount)) {
+    const targets = bases.filter((base) => {
+      if (discount.applies_to_item_id) return draftBaseItemId(base) === discount.applies_to_item_id;
+      if (discount.applies_to_service_id) return base.service_id === discount.applies_to_service_id;
+      return true;
+    });
+    const ownHidden = discount.discount_type !== 'percentage' && Boolean(discount.price_hidden);
+    if (targets.length === 0 || (!ownHidden && !targets.some((base) => base.price_hidden))) continue;
+    discounts.add(draftBaseItemId(discount));
+    if (discount.discount_type !== 'percentage') targets.forEach((base) => nets.add(draftBaseItemId(base)));
+  }
+  return { nets, discounts };
+}
+
+const grossAmount = (item: DraftQuoteItem): number => item.quantity * (item.unit_price ?? 0);
+
 export function calculateDraftQuoteTotals(items: DraftQuoteItem[]): DraftQuoteTotals {
   const { bases, discounts } = buildDraftAllocationInputs(items);
   const allocation = allocateQuoteDiscounts(bases, discounts);
@@ -248,14 +321,34 @@ export function calculateDraftQuoteTotals(items: DraftQuoteItem[]): DraftQuoteTo
       shareById.set(line.baseItemId, (shareById.get(line.baseItemId) ?? 0) + line.amount);
     }
   }
-  return summarizeQuoteTotals(items, {
-    amountOf: (item) => item.quantity * item.unit_price,
+  const totals = summarizeQuoteTotals(items, {
+    amountOf: grossAmount,
     taxOf: (item) => hypotheticalTaxAmount({
       ...item,
-      total_price: Math.max(0, item.quantity * item.unit_price - (shareById.get(draftBaseItemId(item)) ?? 0)),
+      total_price: Math.max(0, grossAmount(item) - (shareById.get(draftBaseItemId(item)) ?? 0)),
     }),
     discountTotal: allocation.totalDiscount,
   });
+
+  const hidden = resolveDraftHiddenAmounts(items);
+  const baseItems = items.filter((item) => !item.is_discount);
+  const included = baseItems.filter((item) => !isPendingOptional(item));
+  const pending = baseItems.filter(isPendingOptional);
+  const taxed = (item: DraftQuoteItem) => item.is_taxable !== false && Number(item.tax_rate ?? 0) > 0;
+  const subtotalHidden = included.some((item) => item.price_hidden);
+  const discountHidden = hidden.discounts.size > 0;
+  const taxHidden = included.some((item) => taxed(item) && hidden.nets.has(draftBaseItemId(item)));
+  const optionalHidden = pending.some((item) => item.price_hidden);
+  const optionalTaxHidden = pending.some((item) => taxed(item) && item.price_hidden);
+  return {
+    subtotal: subtotalHidden ? null : totals.subtotal,
+    discount_total: discountHidden ? null : totals.discount_total,
+    tax: taxHidden ? null : totals.tax,
+    total_amount: subtotalHidden || discountHidden || taxHidden ? null : totals.total_amount,
+    optional_subtotal: optionalHidden ? null : totals.optional_subtotal,
+    optional_tax: optionalTaxHidden ? null : totals.optional_tax,
+    optional_total: optionalHidden ? null : totals.optional_total,
+  };
 }
 
 /**
@@ -264,13 +357,14 @@ export function calculateDraftQuoteTotals(items: DraftQuoteItem[]): DraftQuoteTo
  * discount rows and the sidebar discount total always agree (both derive from
  * the shared allocation).
  */
-export function resolveDraftDiscountAmounts(items: DraftQuoteItem[]): Map<string, number> {
+export function resolveDraftDiscountAmounts(items: DraftQuoteItem[]): Map<string, number | null> {
   const { bases, discounts } = buildDraftAllocationInputs(items);
   const allocation = allocateQuoteDiscounts(bases, discounts);
-  const byId = new Map<string, number>();
+  const byId = new Map<string, number | null>();
   for (const result of allocation.discounts) {
     byId.set(result.discountId, result.resolvedAmount);
   }
+  resolveDraftHiddenAmounts(items).discounts.forEach((id) => byId.set(id, null));
   return byId;
 }
 
@@ -279,9 +373,9 @@ export interface DraftCadenceSummary {
   name: string;
   is_recurring: boolean;
   /** Included net for the band (required + selected optional) after its share of the discount allocation. */
-  net: number;
+  net: number | null;
   /** Pending (unselected optional) add-on total for the band (if selected). */
-  optional_total: number;
+  optional_total: number | null;
 }
 
 /**
@@ -321,14 +415,17 @@ export function calculateDraftCadenceSummary(items: DraftQuoteItem[]): DraftCade
     return entry;
   };
 
+  const hidden = resolveDraftHiddenAmounts(items);
   for (const item of items) {
     if (item.is_discount) continue;
     const entry = ensure(resolveCadenceKey(item));
-    const base = item.quantity * item.unit_price;
+    const base = grossAmount(item);
     if (isPendingOptional(item)) {
-      entry.optional_total += base;
+      entry.optional_total = item.price_hidden || entry.optional_total === null ? null : entry.optional_total + base;
     } else {
-      entry.net += Math.max(0, base - (consumedByBase.get(draftBaseItemId(item)) ?? 0));
+      entry.net = hidden.nets.has(draftBaseItemId(item)) || entry.net === null
+        ? null
+        : entry.net + Math.max(0, base - (consumedByBase.get(draftBaseItemId(item)) ?? 0));
     }
   }
 
@@ -347,12 +444,64 @@ export function calculateDraftCadenceSummary(items: DraftQuoteItem[]): DraftCade
  * their own allocations; only strictly-monthly (or unset-frequency) required
  * base rows contribute to the per-month figure.
  */
-export function calculateDraftMonthlyRecurringNet(items: DraftQuoteItem[]): number {
+export function calculateDraftMonthlyRecurringNet(items: DraftQuoteItem[]): number | null {
   const monthly = calculateDraftCadenceSummary(items).find((entry) => entry.cadence_key === 'monthly');
-  return monthly?.net ?? 0;
+  return monthly ? monthly.net : 0;
 }
 
 export function formatDraftQuoteMoney(minorUnits: number, currencyCode: string): string {
   // LEVERAGE: pattern currency-minor-units — hard-coded /100 assumes a 2-digit currency; display/compute formatting should go through formatCurrencyFromMinorUnits (alga0002091 follow-up)
   return formatCurrencyWithSymbol((minorUnits || 0) / 100, undefined, currencyCode);
 }
+
+/**
+ * Fields every persisted item write shares — the per-item create/update calls
+ * and the create-from-template item override. `appliesToItemId` is resolved by
+ * the caller, which owns the local-id → persisted-id mapping.
+ */
+export const buildQuoteItemWritePayload = (item: DraftQuoteItem, appliesToItemId: string | null) => ({
+  description: item.description,
+  quantity: item.quantity,
+  // A hidden value is left out altogether, so the server keeps or copies the stored one.
+  ...(item.price_hidden ? {} : { unit_price: item.unit_price }),
+  needs_price: item.needs_price,
+  unit_of_measure: item.unit_of_measure ?? null,
+  unit_code: item.unit_code ?? null,
+  phase: item.phase ?? null,
+  is_optional: item.is_optional,
+  is_selected: item.is_selected,
+  is_recurring: item.is_recurring,
+  billing_frequency: item.billing_frequency ?? null,
+  billing_method: item.billing_method ?? null,
+  is_discount: item.is_discount ?? false,
+  discount_type: item.discount_type ?? null,
+  discount_percentage: item.discount_percentage ?? null,
+  applies_to_item_id: appliesToItemId,
+  applies_to_service_id: item.applies_to_service_id ?? null,
+  // Sent as-is: an omitted value lets the server derive the treatment
+  // from the service's tax configuration instead of forcing `true`.
+  is_taxable: item.is_taxable,
+  tax_region: item.tax_region ?? null,
+  tax_rate: item.tax_rate ?? null,
+  location_id: item.location_id ?? null,
+  ...(item.cost_hidden ? {} : { cost: item.cost ?? null, cost_currency: item.cost_currency ?? null }),
+  image_choice: item.image_choice,
+});
+
+/**
+ * Which template line a create-from-template row came from: its id, null for a
+ * row the user added, and nothing when the id could not be read.
+ */
+export const templateLineReference = (item: DraftQuoteItem) =>
+  item.from_template
+    ? (item.template_item_id ? { template_item_id: item.template_item_id } : {})
+    : { template_item_id: null };
+
+/**
+ * Rows left over from a template that is no longer selected become ordinary new
+ * rows. One with a hidden value cannot: there is no value to create it from.
+ */
+export const detachTemplateRows = (items: DraftQuoteItem[]): DraftQuoteItem[] =>
+  items
+    .filter((item) => !item.price_hidden && !item.cost_hidden)
+    .map(({ from_template: _from, template_item_id: _id, ...item }) => item);

@@ -393,7 +393,8 @@
       "standardLayout": "Standard",
       "customLayout": "Anpassad",
       "tenantDefault": "Organisationens standardinställning",
-      "changeLayout": "Ändra"
+      "changeLayout": "Ändra",
+      "hidden": "Dold"
     },
     "sectionTitles": {
       "title": "Avsnittsrubriker för grupperad offert",
@@ -593,7 +594,8 @@
       "taxable": "Skattepliktig",
       "ungroupedItems": "Ogrupperade rader",
       "itemCount_one": "{{count}} rad",
-      "itemCount_other": "{{count}} rader"
+      "itemCount_other": "{{count}} rader",
+      "hidden": "Dold"
     },
     "placeholders": {
       "phaseSection": "t.ex. Kartläggning, Utrullning, Löpande",
@@ -971,7 +973,11 @@
       "missingFieldNamed": "Ett obligatoriskt offertfält saknas: {{field}}.",
       "templateCannotBeAccepted": "Offertmallar kan inte markeras som accepterade",
       "onlySentCanBeAccepted": "Endast skickade offerter kan markeras som accepterade",
-      "priceRequired": "Ange ett uttryckligt artikelpris i offertens valuta innan du sparar. Ange 0 om noll är avsiktligt."
+      "priceRequired": "Ange ett uttryckligt artikelpris i offertens valuta innan du sparar. Ange 0 om noll är avsiktligt.",
+      "hiddenPriceNotEditable": "Ett pris eller en kostnad i den här offerten är dold för dig och kan därför inte ändras. Uppdatera sidan och spara igen.",
+      "hiddenPriceTemplateUnmatched": "Vissa priser eller kostnader i den här mallen är dolda för dig, och raderna kan inte matchas mot den. Uppdatera sidan och välj mallen igen. Om det fortsätter, be någon som kan se dem att skapa offerten.",
+      "templateLinesMismatch": "Raderna stämmer inte längre med mallen. Uppdatera sidan och välj mallen igen.",
+      "hiddenPriceCurrency": "Priserna i den här mallen är dolda för dig och kan därför inte kopieras till den här valutan. Använd mallens valuta eller be någon som kan se priserna att skapa offerten."
     },
     "emailLinkReview": {
       "invalidLifetime": "Länkens giltighetstid måste vara ett heltal timmar mellan 24 och 2160"

@@ -54,7 +54,7 @@ import QuoteSoleApproverNotice from './QuoteSoleApproverNotice';
 import QuoteStatusBadge from './QuoteStatusBadge';
 import { quoteBillingMethodLabel } from './quoteBillingMethodLabel';
 import { warnAboutImagesLeftOut } from './quoteImagesLeftOut';
-import { buildDraftLocalId, calculateDraftCadenceSummary, calculateDraftMonthlyRecurringNet, calculateDraftQuoteTotals, createDraftQuoteItemFromQuoteItem, formatDraftQuoteMoney, type DraftQuoteItem } from './quoteLineItemDraft';
+import { buildQuoteItemWritePayload, calculateDraftCadenceSummary, calculateDraftMonthlyRecurringNet, calculateDraftQuoteTotals, createDraftQuoteItemFromQuoteItem, createDraftQuoteItemsFromTemplate, detachTemplateRows, formatDraftQuoteMoney, templateLineReference, type DraftQuoteItem } from './quoteLineItemDraft';
 import { QuoteTermsContent, TextEditor } from '@alga-psa/ui/editor';
 import type { PartialBlock } from '@blocknote/core';
 import { flattenBlockContentToPlainText } from '@alga-psa/formatting/blocknoteUtils';
@@ -192,40 +192,6 @@ const formatRelativeMinutes = (
 
 const isReturnedActionError = (value: unknown) =>
   isActionMessageError(value) || isActionPermissionError(value);
-
-/**
- * Fields every persisted item write shares — the per-item create/update calls
- * and the create-from-template item override. `appliesToItemId` is resolved by
- * the caller, which owns the local-id → persisted-id mapping.
- */
-const buildQuoteItemWritePayload = (item: DraftQuoteItem, appliesToItemId: string | null) => ({
-  description: item.description,
-  quantity: item.quantity,
-  unit_price: item.unit_price,
-  needs_price: item.needs_price,
-  unit_of_measure: item.unit_of_measure ?? null,
-  unit_code: item.unit_code ?? null,
-  phase: item.phase ?? null,
-  is_optional: item.is_optional,
-  is_selected: item.is_selected,
-  is_recurring: item.is_recurring,
-  billing_frequency: item.billing_frequency ?? null,
-  billing_method: item.billing_method ?? null,
-  is_discount: item.is_discount ?? false,
-  discount_type: item.discount_type ?? null,
-  discount_percentage: item.discount_percentage ?? null,
-  applies_to_item_id: appliesToItemId,
-  applies_to_service_id: item.applies_to_service_id ?? null,
-  // Sent as-is: an omitted value lets the server derive the treatment
-  // from the service's tax configuration instead of forcing `true`.
-  is_taxable: item.is_taxable,
-  tax_region: item.tax_region ?? null,
-  tax_rate: item.tax_rate ?? null,
-  location_id: item.location_id ?? null,
-  cost: item.cost ?? null,
-  cost_currency: item.cost_currency ?? null,
-  image_choice: item.image_choice,
-});
 
 /**
  * Where the currently displayed quote currency came from. This is transient
@@ -740,6 +706,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
         // visible) must not leave a dangling id: clear it so submit falls back
         // to a plain createQuote and the user still gets a blank quote.
         handleChange('source_template_id', '');
+        setLineItems(detachTemplateRows);
         return;
       }
 
@@ -768,33 +735,14 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
       setTermsEditorKey((key) => key + 1);
 
       if (template.quote_items?.length) {
-        // Fresh local ids, because these drafts are new rows. An item-targeted
-        // discount must follow its base row onto the new id: the drafts are
-        // submitted as the create-from-template item override, so a target
-        // left pointing at the template's row id would dangle.
-        const localIdByTemplateItemId = new Map<string, string>(
-          template.quote_items.map((item) => [item.quote_item_id, buildDraftLocalId()]),
-        );
-        setLineItems(template.quote_items.map((item) => ({
-          ...createDraftQuoteItemFromQuoteItem(item),
-          local_id: localIdByTemplateItemId.get(item.quote_item_id) ?? buildDraftLocalId(),
-          quote_item_id: undefined,
-          // A new line follows its product, so only the choice to show no picture is passed on.
-          image_choice: item.image_hidden ? 'none' as const : undefined,
-          // An unmatched target keeps its original id so the discount stays
-          // item-scoped (resolving to zero) rather than widening to the quote.
-          applies_to_item_id: item.applies_to_item_id
-            ? (localIdByTemplateItemId.get(item.applies_to_item_id) ?? item.applies_to_item_id)
-            : null,
-          // Templates may originate from a different client — drop the
-          // template's location_id so the primary-location auto-assign
-          // effect can pick the correct one for the new client.
-          location_id: null,
-        })));
+        setLineItems(createDraftQuoteItemsFromTemplate(template.quote_items));
+      } else {
+        setLineItems(detachTemplateRows);
       }
     } catch (err) {
       console.error('Failed to load template:', err);
       handleChange('source_template_id', '');
+      setLineItems(detachTemplateRows);
     }
   };
 
@@ -873,6 +821,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
           ...payload,
           items: lineItems.map((item) => ({
             ...buildQuoteItemWritePayload(item, item.applies_to_item_id ?? null),
+            ...templateLineReference(item),
             service_id: item.service_id ?? null,
             local_id: item.local_id,
           })),
@@ -915,6 +864,8 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
             quote_id: result.quote_id,
             service_id: item.service_id ?? null,
             ...sharedPayload,
+            // Only template rows can hide a price, and a plain create has none.
+            unit_price: item.unit_price!,
           });
 
           if (isReturnedActionError(createdItem)) {
@@ -1366,8 +1317,13 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
     }
   };
 
-  const formatCurrency = (minorUnits: number) =>
-    formatLocalizedCurrency((minorUnits || 0) / 100, form.currency_code || 'USD');
+  const hiddenAmountLabel = t('quoteForm.sidebar.hidden', { defaultValue: 'Hidden' });
+
+  // null is a figure that depends on a price the user cannot read.
+  const formatCurrency = (minorUnits: number | null) =>
+    minorUnits === null
+      ? hiddenAmountLabel
+      : formatLocalizedCurrency((minorUnits || 0) / 100, form.currency_code || 'USD');
 
   const isReadOnly = isEditMode && !isTemplate && quoteStatus !== 'draft';
 
@@ -1675,23 +1631,27 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
   // Render helpers
   // ---------------------------------------------------------------------------
 
-  const formattedTotal = formatDraftQuoteMoney(draftTotals.total_amount, form.currency_code);
-  const formattedSubtotal = formatDraftQuoteMoney(draftTotals.subtotal, form.currency_code);
-  const formattedDiscount = formatDraftQuoteMoney(draftTotals.discount_total, form.currency_code);
-  const formattedTax = formatDraftQuoteMoney(draftTotals.tax, form.currency_code);
-  const formattedRecurringMonthly = recurringMonthlySubtotal > 0
-    ? formatDraftQuoteMoney(recurringMonthlySubtotal, form.currency_code)
+  const formatDraftFigure = (minorUnits: number | null) =>
+    minorUnits === null ? hiddenAmountLabel : formatDraftQuoteMoney(minorUnits, form.currency_code);
+  const hasFigure = (minorUnits: number | null) => minorUnits === null || minorUnits > 0;
+
+  const formattedTotal = formatDraftFigure(draftTotals.total_amount);
+  const formattedSubtotal = formatDraftFigure(draftTotals.subtotal);
+  const formattedDiscount = formatDraftFigure(draftTotals.discount_total);
+  const formattedTax = formatDraftFigure(draftTotals.tax);
+  const formattedRecurringMonthly = hasFigure(recurringMonthlySubtotal)
+    ? formatDraftFigure(recurringMonthlySubtotal)
     : null;
-  const formattedOptionalTotal = draftTotals.optional_total > 0
-    ? formatDraftQuoteMoney(draftTotals.optional_total, form.currency_code)
+  const formattedOptionalTotal = hasFigure(draftTotals.optional_total)
+    ? formatDraftFigure(draftTotals.optional_total)
     : null;
   const formattedCadenceSummary = cadenceSummary
-    .filter((entry) => entry.net > 0)
+    .filter((entry) => hasFigure(entry.net))
     .map((entry) => ({
       cadence_key: entry.cadence_key,
       name: entry.name,
       labelKey: CADENCE_SIDEBAR_LABEL_KEYS[entry.cadence_key] ?? null,
-      amount: formatDraftQuoteMoney(entry.net, form.currency_code),
+      amount: formatDraftFigure(entry.net),
     }));
 
   const headerTitle = isTemplate
@@ -2270,7 +2230,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
                   </div>
                   <div className="flex items-center justify-between">
                     <dt className="text-muted-foreground">{t('quoteForm.sidebar.discounts', { defaultValue: 'Discounts' })}</dt>
-                    <dd>{draftTotals.discount_total > 0 ? `−${formattedDiscount}` : formattedDiscount}</dd>
+                    <dd>{(draftTotals.discount_total ?? 0) > 0 ? `−${formattedDiscount}` : formattedDiscount}</dd>
                   </div>
                   <div className="flex items-center justify-between">
                     <dt className="text-muted-foreground">{t('quoteForm.sidebar.tax', { defaultValue: 'Tax' })}</dt>
@@ -2695,7 +2655,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
                         <div className="text-sm text-muted-foreground">
                           {discount.line_description} {'\u2022'} {discount.discount_type === 'percentage' && discount.percentage !== null
                             ? `${discount.percentage}%`
-                            : `-${formatCurrency(discount.amount)}`}
+                            : `${discount.amount === null ? '' : '-'}${formatCurrency(discount.amount)}`}
                         </div>
                       </div>
                     ))}

@@ -307,3 +307,26 @@ Draft line of 10000 minor units. Client A and its site are US-NY (10%), client B
 - `saveQuoteWithItems` now asks the read policy, on the stored quote and before writing, which header and line fields the user cannot read, and drops them from the header patch and each `QuoteItem.update`. It asks about the field, not the value, so a visible null still clears. New lines keep the entered values. A value typed over a hidden one is ignored.
 - Columns the write path derives from each other are dropped together (terms text and block, unit label and code). On a client change, a hidden location or contact ends as null because it belongs to the old client.
 - Cases: `fields the editing user cannot read` in `quoteDecisionService.integration.test.ts`.
+
+## 2026-12-29: hidden prices are never stood in for with 0 (PR #5137)
+
+### Decision
+
+- A value the user cannot read is left out: of the draft (`price_hidden`, `cost_hidden`, no `unit_price`/`cost` keys) and of both save payloads. The editor shows "Hidden" with no control, and so do line totals, discount amounts, location, cadence, monthly and sidebar figures that rest on a hidden price. This replaces the earlier rule that a value typed over a hidden one is ignored: `saveQuoteWithItems` now refuses a submitted hidden price or cost on a stored line.
+- Create-from-template rows carry `template_item_id` (an id, or null for a row the user added). The server fills unreadable fields from that template line under the template's read decision. It refuses an unknown or repeated id, an unmarked row while a price or cost is hidden, and a rule that serves no template lines (`quote_items`, `quote_item_id`).
+- A restricted create keeps the stored template cost, even where the product's catalog cost has changed. An unrestricted create still takes the current catalog cost, so the two can differ.
+- Currency: hidden prices are not copied into another currency, or when the template's currency is itself hidden. The create is refused.
+- The projection has no rule that hides cost and leaves price readable: price derives from margin, which derives from cost. `internal_cost` hides both.
+- `template_item_id` is checked for every caller, so a template line deleted between picking the template and saving now refuses the create for unrestricted users too.
+
+### Not changed
+
+- Editing a stored quote's currency keeps the stored numbers, hidden or not.
+- `QuoteDetail` (the read view) still formats line money without a hidden state.
+- A line keeping its tax region after a client change, and rules hiding `quote_items`/`quote_item_id` blocking edit saves.
+
+### Evidence
+
+- With `packages/` at `a5d675ee04` and the old form's payload, the Finance Reviewer template case stored `unit_price` 0 on every line and null on the hand-set costs. It passes with the change.
+- `quoteDecisionService.integration` and `quoteLineImages.integration`: 150 passed. Billing quote unit and component suites: 617 passed. Billing build passed.
+- Cases: `creating from a template` and `refuses a submitted hidden value` in the decision suite, `QuoteForm with prices and costs the user cannot read`, `QuoteLineItemsEditor with prices the user cannot read`, and `drafts of lines with unreadable values`.

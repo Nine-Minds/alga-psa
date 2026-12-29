@@ -5,6 +5,7 @@ import {
   calculateDraftQuoteTotals,
   createCustomDraftQuoteItem,
   createDraftDiscountQuoteItem,
+  createDraftQuoteItemFromQuoteItem,
   resolveDraftDiscountAmounts,
   type DraftQuoteItem,
 } from './quoteLineItemDraft';
@@ -276,5 +277,37 @@ describe('quoteLineItemDraft optional if-selected tax (alga-2026-0002383 SMOKE-2
     const totals = calculateDraftQuoteTotals(items);
     expect(totals.optional_tax).toBe(0);
     expect(totals.optional_total).toBe(5000);
+  });
+});
+
+describe('drafts of lines with unreadable values', () => {
+  const line = { quote_item_id: 'a', description: 'Line', quantity: 2, is_optional: false, is_recurring: true, billing_frequency: 'monthly' };
+
+  it('tells a hidden value from an empty one and from 0', () => {
+    const hidden = createDraftQuoteItemFromQuoteItem(line as any);
+    expect(hidden).toMatchObject({ price_hidden: true, cost_hidden: true });
+    expect(hidden).not.toHaveProperty('unit_price');
+    expect(hidden).not.toHaveProperty('cost');
+
+    const visible = createDraftQuoteItemFromQuoteItem({ ...line, unit_price: 0, cost: null, cost_currency: null } as any);
+    expect(visible).toMatchObject({ unit_price: 0, cost: null });
+    expect(visible).not.toHaveProperty('price_hidden');
+    expect(visible).not.toHaveProperty('cost_hidden');
+  });
+
+  it('reports every figure that rests on a hidden price as unknown', () => {
+    const items = [createDraftQuoteItemFromQuoteItem(line as any)];
+    expect(calculateDraftQuoteTotals(items)).toMatchObject({ subtotal: null, total_amount: null, discount_total: 0, optional_total: 0 });
+    expect(calculateDraftCadenceSummary(items)).toEqual([expect.objectContaining({ net: null })]);
+    expect(calculateDraftMonthlyRecurringNet(items)).toBeNull();
+
+    const discounted = [...items, createDraftDiscountQuoteItem({ description: 'D', discount_type: 'percentage', discount_percentage: 10 })];
+    expect(calculateDraftQuoteTotals(discounted).discount_total).toBeNull();
+    expect(Array.from(resolveDraftDiscountAmounts(discounted).values())).toEqual([null]);
+
+    // A fixed amount is shared by size, so a visible line beside a hidden one has no known net either.
+    const visible = { ...createCustomDraftQuoteItem({ description: 'V', unit_price: 1000 }), is_recurring: false };
+    const shared = [...items, visible, createDraftDiscountQuoteItem({ description: 'F', discount_type: 'fixed', fixed_amount: 100 })];
+    expect(calculateDraftCadenceSummary(shared).map((entry) => entry.net)).toEqual([null, null]);
   });
 });

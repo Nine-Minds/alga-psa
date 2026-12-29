@@ -15,7 +15,7 @@ import type { ActionMessageError, ActionPermissionError } from '@alga-psa/ui/lib
 import type { TemplateAst, IQuote, IQuoteItem, IQuoteListItem, PaginatedResult, QuoteConversionPreview, QuoteViewModel } from '@alga-psa/types';
 import Quote, { type QuoteListOptions } from '../models/quote';
 import QuoteActivity from '../models/quoteActivity';
-import QuoteItem from '../models/quoteItem';
+import QuoteItem, { type QuoteItemCreateOptions } from '../models/quoteItem';
 import { recalculateQuoteFinancials } from '../services/quoteCalculationService';
 import { resolveInvoiceBillingRecipient } from '../services/invoiceBillingRecipientService';
 import { decideQuote, listQuoteDecisions } from '../services/quoteDecisionService';
@@ -93,6 +93,11 @@ export type CreateQuoteFromTemplateItemInput = Partial<
   /** Distinguishes a missing applicable catalog rate from an explicit zero. */
   needs_price?: boolean;
   image_choice?: QuoteLineImageChoice;
+  /**
+   * The template line this row was copied from, or null for a row the user
+   * added. A user who cannot read prices or costs must send one or the other.
+   */
+  template_item_id?: string | null;
 };
 
 type CreateQuoteFromTemplateInput = Pick<CreateQuoteInput, 'client_id' | 'quote_date' | 'valid_until'>
@@ -140,6 +145,28 @@ export interface SaveQuoteWithItemsInput {
 }
 
 const QUOTE_LINES_CHANGED_MESSAGE = 'Quote lines changed since this quote was loaded. Please refresh and try again.';
+
+const QUOTE_LINE_PRICE_FIELDS = ['unit_price', 'cost', 'cost_currency'] as const;
+
+// Refusals around prices and costs the user cannot read. None may name a value.
+const HIDDEN_PRICE_REFUSALS = {
+  storedValue: {
+    message: 'A price or cost on this quote is hidden from you, so it cannot be changed. Refresh the page and save again.',
+    key: 'msp/quotes:errors.quote.hiddenPriceNotEditable',
+  },
+  templateSource: {
+    message: 'Some prices or costs on this template are hidden from you, and these lines cannot be matched to it. Refresh the page and choose the template again. If this still happens, ask someone who can see them to create the quote.',
+    key: 'msp/quotes:errors.quote.hiddenPriceTemplateUnmatched',
+  },
+  templateLine: {
+    message: 'These lines no longer match the template. Refresh the page and choose the template again.',
+    key: 'msp/quotes:errors.quote.templateLinesMismatch',
+  },
+  templateCurrency: {
+    message: "Prices on this template are hidden from you, so they cannot be copied into this currency. Use the template's currency, or ask someone who can see the prices to create the quote.",
+    key: 'msp/quotes:errors.quote.hiddenPriceCurrency',
+  },
+} as const;
 
 interface SendQuoteInput {
   email_addresses?: string[];
@@ -221,6 +248,10 @@ function quoteActionErrorFrom(error: unknown): QuoteActionError | null {
 
     if (error.message === QUOTE_LINES_CHANGED_MESSAGE) {
       return actionError(error.message, 'msp/quotes:errors.quote.linesChangedRefresh');
+    }
+    const refusal = Object.values(HIDDEN_PRICE_REFUSALS).find((candidate) => candidate.message === error.message);
+    if (refusal) {
+      return actionError(refusal.message, refusal.key);
     }
 
     const expectedMessages = new Set([
@@ -1312,6 +1343,12 @@ export const saveQuoteWithItems = withAuth(async (
   if (namedIds.length !== storedIds.size || new Set(namedIds).size !== namedIds.length) {
     throw new Error(QUOTE_LINES_CHANGED_MESSAGE);
   }
+  // The editor omits a hidden price or cost. One that arrives anyway (typed over,
+  // or an old page's stand-in) is refused rather than dropped without a word.
+  const hiddenPriceFields = QUOTE_LINE_PRICE_FIELDS.filter((field) => !policy.readable(field, QUOTE_LINE_RECORD_SOURCE));
+  if (input.items.some((item) => item.quote_item_id && hiddenPriceFields.some((field) => item[field] !== undefined))) {
+    throw new Error(HIDDEN_PRICE_REFUSALS.storedValue.message);
+  }
 
   for (const removedId of input.removed_item_ids) {
     await QuoteItem.delete(trx, tenant, removedId);
@@ -1456,6 +1493,83 @@ export async function copyQuoteItemsToQuote(
   }
 }
 
+const TEMPLATE_ROW_FIELDS = [
+  'service_id', 'description', 'quantity', 'unit_price', 'unit_of_measure', 'unit_code', 'phase',
+  'is_optional', 'is_selected', 'is_recurring', 'billing_frequency', 'billing_method', 'is_discount',
+  'discount_type', 'discount_percentage', 'applies_to_item_id', 'applies_to_service_id', 'is_taxable',
+  'tax_region', 'tax_rate', 'location_id', 'cost', 'cost_currency',
+] as const;
+
+type StoredLineCost = NonNullable<QuoteItemCreateOptions['costSnapshot']>;
+
+/**
+ * Completes the editor's create-from-template rows with the template values this
+ * user cannot read, under the read decision on the template. A row that cannot
+ * be traced to its template line is refused while a price or cost is hidden:
+ * guessing would save it at zero.
+ */
+function fillHiddenTemplateValues(input: {
+  template: IQuote;
+  redactedFields: readonly string[];
+  currencyCode: string | null | undefined;
+  rows: CreateQuoteFromTemplateItemInput[];
+  resolveLocationId: (locationId?: string | null) => string | null;
+}): { rows: CreateQuoteFromTemplateItemInput[]; storedCosts: Map<CreateQuoteFromTemplateItemInput, StoredLineCost> } {
+  const { template, rows } = input;
+  const storedLines = new Map((template.quote_items ?? []).map((line) => [line.quote_item_id, line]));
+  const localIdByTemplateItemId = new Map<string, string>();
+  for (const row of rows) {
+    const templateItemId = row.template_item_id;
+    if (templateItemId === undefined || templateItemId === null) continue;
+    // Also stops the field being used to copy prices from another quote.
+    if (!storedLines.has(templateItemId) || localIdByTemplateItemId.has(templateItemId)) {
+      throw new Error(HIDDEN_PRICE_REFUSALS.templateLine.message);
+    }
+    localIdByTemplateItemId.set(templateItemId, row.local_id);
+  }
+
+  const policy = createRecordProjectionPolicy(input.redactedFields, QUOTE_RECORD_SOURCE);
+  const hidden = TEMPLATE_ROW_FIELDS.filter((field) => !policy.readable(field, QUOTE_LINE_RECORD_SOURCE));
+  const hiddenPrices = QUOTE_LINE_PRICE_FIELDS.filter((field) => hidden.includes(field));
+  // Rules that hide the lines themselves (or their ids) serve the editor none of them.
+  const served = policy.project(template, QUOTE_RECORD_SOURCE)?.quote_items?.length ?? 0;
+  if (served < storedLines.size
+    || (hiddenPrices.length > 0 && rows.some((row) => row.template_item_id === undefined))) {
+    throw new Error(HIDDEN_PRICE_REFUSALS.templateSource.message);
+  }
+
+  const storedCosts = new Map<CreateQuoteFromTemplateItemInput, StoredLineCost>();
+  const filled = rows.map((row) => {
+    const stored = row.template_item_id ? storedLines.get(row.template_item_id) : undefined;
+    if (!stored) return row;
+    if (hiddenPrices.some((field) => row[field] !== undefined)) {
+      throw new Error(HIDDEN_PRICE_REFUSALS.storedValue.message);
+    }
+    // Stored numbers would silently take on another currency.
+    if (hiddenPrices.includes('unit_price')
+      && !(stored.is_discount && stored.discount_type === 'percentage')
+      && (!policy.readable('currency_code', QUOTE_RECORD_SOURCE) || input.currencyCode !== template.currency_code)) {
+      throw new Error(HIDDEN_PRICE_REFUSALS.templateCurrency.message);
+    }
+
+    const values: Record<string, unknown> = Object.fromEntries(hidden.map((field) => [field, stored[field] ?? null]));
+    if (hidden.includes('location_id')) {
+      // A site the user picked for the new quote is their own choice, not a stand-in.
+      values.location_id = row.location_id ?? input.resolveLocationId(stored.location_id);
+    }
+    if (hidden.includes('applies_to_item_id') && stored.applies_to_item_id) {
+      values.applies_to_item_id = localIdByTemplateItemId.get(stored.applies_to_item_id) ?? stored.applies_to_item_id;
+    }
+    const completed = { ...row, ...values } as CreateQuoteFromTemplateItemInput;
+    if (hidden.includes('cost') || hidden.includes('cost_currency')) {
+      // The stored cost, even where a product's catalog cost has since changed.
+      storedCosts.set(completed, { cost: stored.cost ?? null, cost_currency: stored.cost_currency ?? null });
+    }
+    return completed;
+  });
+  return { rows: filled, storedCosts };
+}
+
 /**
  * Create editor draft rows on a freshly created quote.
  *
@@ -1476,6 +1590,8 @@ async function createDraftItemsOnQuote(
   options: {
     createdBy?: string | null;
     resolveLocationId: (locationId?: string | null) => string | null;
+    /** Template costs to keep in place of the catalog's current ones. */
+    storedCosts?: Map<CreateQuoteFromTemplateItemInput, StoredLineCost>;
   }
 ): Promise<void> {
   const unresolved = draftItems.find((item) => item.needs_price === true);
@@ -1518,7 +1634,7 @@ async function createDraftItemsOnQuote(
       location_id: options.resolveLocationId(draft.location_id),
       image_choice: draft.image_choice,
       created_by: options.createdBy,
-    } as any);
+    } as any, { costSnapshot: options.storedCosts?.get(draft) });
   };
 
   for (const draft of draftItems.filter((item) => !item.is_discount)) {
@@ -1659,9 +1775,18 @@ const createQuoteFromTemplateWithAssociation = withAuth(async (
       locationId && clientLocationIds.has(locationId) ? locationId : null;
 
     if (Array.isArray(input.items)) {
-      await createDraftItemsOnQuote(trx, tenant, createdQuote.quote_id, input.items, {
+      const { decision } = await authorizeQuoteReadDecision(trx, tenant, user as BillingAuthUser, template);
+      const { rows, storedCosts } = fillHiddenTemplateValues({
+        template,
+        redactedFields: decision.redactedFields,
+        currencyCode: parsedQuote.currency_code,
+        rows: input.items,
+        resolveLocationId,
+      });
+      await createDraftItemsOnQuote(trx, tenant, createdQuote.quote_id, rows, {
         createdBy: actorUserId,
         resolveLocationId: (locationId) => locationId ?? null,
+        storedCosts,
       });
     } else {
       await copyQuoteItemsToQuote(
