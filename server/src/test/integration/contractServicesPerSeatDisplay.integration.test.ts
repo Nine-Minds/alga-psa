@@ -231,6 +231,41 @@ describe('per-seat recurring services: overview and monthly value agree with bil
     expect(await monthlyValue(contract.contract_id, MARCH_START)).toBe(420000);
   }, HOOK_TIMEOUT);
 
+  it('a rate saved on a contract that has not started shows in the overview and its monthly value', async () => {
+    const nextYear = new Date().getUTCFullYear() + 1;
+    const start = `${nextYear}-01-01`;
+    const client = await createSeatClient(db, tenantId);
+    const catalog = await seatCatalog();
+    await client.addMonthlyCycle(start, `${nextYear}-02-01`);
+    const contract = await author(
+      client,
+      [{ service_id: catalog.user.serviceId, pricing_basis: 'unit', quantity: 10, unit_rate: 100 }],
+      { start_date: start, end_date: `${nextYear}-06-30` },
+    );
+    const userConfig: any = await db('contract_line_service_configuration')
+      .where({ tenant: tenantId, contract_line_id: contract.contract_line_id, service_id: catalog.user.serviceId })
+      .first();
+    const saveRate = async (rateCents: number, effective: string) => {
+      const saved: any = await scheduleUnitPricingRevision({
+        contract_line_id: contract.contract_line_id,
+        service_id: catalog.user.serviceId,
+        config_id: userConfig.config_id,
+        quantity: 10,
+        unit_rate_cents: rateCents,
+        effective_period_start: effective,
+      });
+      expect(saved, JSON.stringify(saved)).not.toHaveProperty('actionError');
+    };
+    await saveRate(7500, start);
+    // A change after the start is not what the contract first bills.
+    await saveRate(9000, `${nextYear}-03-01`);
+
+    const { overview, services } = await overviewOf(contract.contract_id);
+    expect(services.get(catalog.user.serviceId)).toMatchObject({ quantity: 10, unit_rate: 7500 });
+    expect(overview.totalEstimatedMonthlyValue).toBe(75000);
+    expect(overview.contractLines[0].recurring_amount).toBe(75000);
+  }, HOOK_TIMEOUT);
+
   it("a catalog-following seat rate is shown and valued at the contract currency's catalog price", async () => {
     const client = await createSeatClient(db, tenantId, { currencyCode: 'EUR' });
     const catalog = await seatCatalog();
