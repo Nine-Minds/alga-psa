@@ -36,8 +36,11 @@ function isRichTextNodeList(value: unknown): boolean {
 function isBlockNoteBlock(value: unknown): boolean {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   const { type, content, props, children } = value as Record<string, unknown>;
+  if (type === 'divider' || type === 'horizontalRule') {
+    return content == null || isRichTextNodeList(content);
+  }
   return typeof type === 'string' && blockNoteTypes.has(type) &&
-    (isRichTextNodeList(content) || isRichTextNodeList(children) ||
+    (typeof content === 'string' || isRichTextNodeList(content) || isRichTextNodeList(children) ||
       (type === 'table' && Array.isArray((content as { rows?: unknown } | null)?.rows)) ||
       (['image', 'video', 'audio', 'file'].includes(type) && typeof (props as { url?: unknown } | null)?.url === 'string'));
 }

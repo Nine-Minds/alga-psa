@@ -2686,6 +2686,14 @@ describe('T020: sharing into a private prepared draft', () => {
       ['[1,2,3]', '[1,2,3]'],
       ['{"type":"event","content":"<b>literal</b>"}', '{"type":"event","content":"<b>literal</b>"}'],
       ['{"type":"paragraph","content":[1,2,3]}', '{"type":"paragraph","content":[1,2,3]}'],
+      ['[{"type":"paragraph","content":"Edited message"}]', 'Edited message'],
+      [JSON.stringify([
+        { type: 'paragraph', content: [
+          { type: 'link', href: 'https://example.com/hidden', content: [{ type: 'text', text: 'Visible link label' }] },
+        ] },
+        { type: 'divider' },
+      ]), 'Visible link label'],
+      ['[{"type":"paragraph","content":"Before"},{"type":"horizontalRule"},{"type":"paragraph","content":"After"}]', 'Before\n\nAfter'],
       ['[]', '[]'],
       ['Diagnostic data:12345', 'Diagnostic data:12345'],
       ['Before <strong>bold</strong><br>After', 'Before bold\nAfter'],
