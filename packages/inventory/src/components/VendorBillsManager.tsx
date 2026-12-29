@@ -269,6 +269,7 @@ export function VendorBillsManager({
     {
       title: t('vendorBills.columns.billNumber', 'Bill #'),
       dataIndex: 'bill_number',
+      kind: 'identifier',
       render: (v: any, rec) => (
         <button
           id={`view-bill-${rec.bill_id}`}
@@ -285,6 +286,7 @@ export function VendorBillsManager({
     {
       title: t('vendorBills.columns.due', 'Due'),
       dataIndex: 'due_date',
+      kind: 'date',
       keep: 4,
       render: (v: any, rec) => {
         if (!v) return '—';
@@ -299,12 +301,14 @@ export function VendorBillsManager({
     {
       title: t('common.total', 'Total'),
       dataIndex: 'total_amount',
+      kind: 'number',
       keep: 2,
       render: (v: any, rec) => <span className="tabular-nums">{money(Number(v), rec.currency_code)}</span>,
     },
     {
       title: t('common.status', 'Status'),
       dataIndex: 'status',
+      kind: 'status',
       keep: 3,
       render: (v: any) => {
         const meta = STATUS_BADGES[v] ?? { label: String(v), variant: 'secondary' as BadgeVariant };

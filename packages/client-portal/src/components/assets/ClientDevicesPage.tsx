@@ -205,6 +205,7 @@ export function ClientDevicesPage() {
     {
       title: t('devices.columns.status', 'Status'),
       dataIndex: 'status',
+      kind: 'status',
       keep: 1,
       // F021: the column said "Active" for every slug that was not `inactive`,
       // so a device the MSP put in a custom status contradicted its own
@@ -241,6 +242,7 @@ export function ClientDevicesPage() {
     {
       title: t('devices.columns.updated', 'Updated'),
       dataIndex: 'updated_at',
+      kind: 'date',
       keep: 5,
       render: (value: string) => {
         try {

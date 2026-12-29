@@ -295,7 +295,7 @@ export default function ManagerApprovalDashboard({ currentUser }: ManagerApprova
             title: t('managerDashboard.columns.status', { defaultValue: 'Status' }),
             dataIndex: 'approval_status',
             keep: 2,
-            width: '20%',
+            kind: 'status',
             // Badge variants align with TimeSheetApproval.tsx statusConfig
             render: (status) => {
               const badgeMap: Record<string, { variant: 'secondary' | 'success' | 'warning' | 'outline'; label: string }> = {

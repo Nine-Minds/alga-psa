@@ -369,6 +369,7 @@ export function StockLocationsManager({
     {
       title: t('common.status', 'Status'),
       dataIndex: 'is_active',
+      kind: 'status',
       keep: 2,
       render: (v: any) => (
         <Badge variant={(v ? 'success' : 'secondary') as BadgeVariant} size="sm">

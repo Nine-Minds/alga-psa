@@ -1212,6 +1212,7 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
     },
     agent: {
       dataIndex: 'agent_status',
+      kind: 'status',
       keep: 2,
       title: t('assetDashboardClient.table.agent', { defaultValue: 'Agent' }),
       render: (_: unknown, record: Asset) => <AssetAgentCell asset={record} now={Date.now()} />
@@ -1234,6 +1235,7 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
     },
     asset_tag: {
       dataIndex: 'asset_tag',
+      kind: 'identifier',
       keep: 10,
       title: t('assetDashboardClient.table.tag', { defaultValue: 'Tag' }),
       render: (value: unknown) => (
@@ -1266,6 +1268,7 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
     },
     status: {
       dataIndex: 'status',
+      kind: 'status',
       keep: 3,
       title: t('assetDashboardClient.table.status', { defaultValue: 'Status' }),
       render: (value: unknown) => {
@@ -1285,6 +1288,7 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
     },
     agent_status: {
       dataIndex: 'agent_status',
+      kind: 'status',
       keep: 2,
       title: t('assetDashboardClient.table.agent', { defaultValue: 'Agent' }),
       render: (_: unknown, record: Asset) => {
@@ -1370,6 +1374,7 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
     },
     due: {
       dataIndex: 'due',
+      kind: 'date',
       keep: 5,
       title: t('assetDashboardClient.table.due', { defaultValue: 'Due' }),
       sortable: false,

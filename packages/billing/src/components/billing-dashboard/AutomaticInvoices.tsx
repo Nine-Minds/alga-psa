@@ -3325,6 +3325,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                   defaultValue: 'Cadence source',
                 }),
                 dataIndex: 'cadenceSource',
+                kind: 'status',
                 keep: 5,
                 render: (_: unknown, record: InvoicedPeriod) => (
                   <div className="space-y-1">

@@ -113,6 +113,7 @@ export function PipelineList({
     {
       title: t('opportunities.list.stage', 'Stage'),
       dataIndex: 'stage',
+      kind: 'status',
       keep: 1,
       render: (_v, record) => (
         <span className="flex items-center gap-2">
@@ -146,6 +147,7 @@ export function PipelineList({
     {
       title: <span className={NUM_CELL}>{t('opportunities.list.mrr', 'Recurring')}</span>,
       dataIndex: 'mrr_cents',
+      kind: 'number',
       keep: 2,
       render: (v, record) => editableValue(record, (
         <>
@@ -157,6 +159,7 @@ export function PipelineList({
     {
       title: <span className={NUM_CELL}>{t('opportunities.list.oneTime', 'One-time')}</span>,
       dataIndex: 'nrr_cents',
+      kind: 'number',
       keep: 5,
       render: (_v, record) => editableValue(
         record,

@@ -420,6 +420,7 @@ export function LoanersManager({
     {
       title: t('loaners.columns.loaned', 'Loaned'),
       dataIndex: 'loaned_at',
+      kind: 'date',
       keep: 4,
       render: (_: any, rec: LoanerOutRow) => {
         const date = fmtDate(rec.loaned_at);
@@ -439,6 +440,7 @@ export function LoanersManager({
     {
       title: t('loaners.columns.due', 'Due'),
       dataIndex: 'loan_due_at',
+      kind: 'date',
       keep: 2,
       render: (_: any, rec: LoanerOutRow) => {
         const status = dueStatus(rec.loan_due_at);

@@ -212,6 +212,7 @@ export const SoftwareInventoryTab: React.FC<SoftwareInventoryTabProps> = ({ asse
       {
         title: t('softwareInventoryTab.table.installDate', { defaultValue: 'Install date' }),
         dataIndex: 'install_date',
+        kind: 'date',
         keep: 3,
         sortable: false,
         // A DATE column has no time of day: format the calendar day itself, so

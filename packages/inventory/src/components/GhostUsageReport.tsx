@@ -385,6 +385,7 @@ export function GhostUsageReport({
     {
       title: t('ghostUsage.columns.ticketNumber', 'Ticket #'),
       dataIndex: 'ticket_number',
+      kind: 'identifier',
       render: (_v: any, rec) => (
         <a
           id={`ghost-usage-ticket-${rec.ticket_id}`}
@@ -410,7 +411,7 @@ export function GhostUsageReport({
     { title: t('ghostUsage.columns.board', 'Board'), dataIndex: 'board_name', keep: 7, render: (v: any) => v || t('common.emptyValue', '—') },
     { title: t('ghostUsage.columns.category', 'Category'), dataIndex: 'category_name', keep: 8, render: (v: any) => v || t('common.emptyValue', '—') },
     { title: t('ghostUsage.columns.client', 'Client'), dataIndex: 'client_name', keep: 2, render: (v: any) => v || t('common.emptyValue', '—') },
-    { title: t('ghostUsage.columns.closed', 'Closed'), dataIndex: 'closed_at', keep: 4, render: (v: any) => shortDate(v) },
+    { title: t('ghostUsage.columns.closed', 'Closed'), dataIndex: 'closed_at', kind: 'date', keep: 4, render: (v: any) => shortDate(v) },
     { title: t('ghostUsage.columns.closedBy', 'Closed by'), dataIndex: 'closed_by_name', keep: 5, render: (v: any) => v || t('common.emptyValue', '—') },
     { title: t('ghostUsage.columns.assignedTo', 'Assigned to'), dataIndex: 'assigned_to_name', keep: 6, render: (v: any) => v || t('common.emptyValue', '—') },
   ];

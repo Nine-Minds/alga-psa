@@ -354,6 +354,7 @@ export default function Schedules({
     {
       title: t('schedules.table.columns.nextFire', { defaultValue: 'Next fire / run at' }),
       dataIndex: 'next_fire_at',
+      kind: 'date',
       keep: 2,
       render: (_value, record) => (
         <div className="flex flex-col gap-1 text-sm text-[rgb(var(--color-text-700))]">
@@ -374,6 +375,7 @@ export default function Schedules({
     {
       title: t('schedules.table.columns.lastFire', { defaultValue: 'Last fire' }),
       dataIndex: 'last_fire_at',
+      kind: 'date',
       keep: 5,
       render: (_value, record) => (
         <span className="text-sm text-[rgb(var(--color-text-700))]">
@@ -384,6 +386,7 @@ export default function Schedules({
     {
       title: t('schedules.table.columns.status', { defaultValue: 'Status' }),
       dataIndex: 'status',
+      kind: 'status',
       keep: 1,
       render: (_value, record) => (
         <Badge variant={getScheduleStatusVariant(record)}>{getScheduleStatusLabel(record, t)}</Badge>

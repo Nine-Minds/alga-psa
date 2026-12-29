@@ -849,6 +849,7 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
     {
       title: t('clientContracts.upcoming.columns.type', { defaultValue: 'Type' }),
       dataIndex: 'contract_type',
+      kind: 'status',
       keep: 7,
       render: (value: RenewalQueueRow['contract_type']) => (
         <Badge variant={value === 'evergreen' ? 'info' : 'default'}>
@@ -873,12 +874,14 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
     {
       title: t('clientContracts.upcoming.columns.decisionDue', { defaultValue: 'Decision due' }),
       dataIndex: 'decision_due_date',
+      kind: 'date',
       keep: 2,
       render: (value: string | undefined) => formatDateValue(value),
     },
     {
       title: t('clientContracts.upcoming.columns.daysUntilDue', { defaultValue: 'Days until due' }),
       dataIndex: 'days_until_due',
+      kind: 'status',
       keep: 4,
       render: (value: number | undefined) => {
         if (typeof value !== 'number') {
@@ -897,6 +900,7 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
     {
       title: t('clientContracts.upcoming.columns.status', { defaultValue: 'Status' }),
       dataIndex: 'status',
+      kind: 'status',
       keep: 3,
       render: (value: RenewalQueueRow['status']) => renderRenewalStatusBadge(value),
     },
@@ -1023,6 +1027,7 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
     {
       title: t('clientContracts.lapsed.columns.endedOn', { defaultValue: 'Term ended' }),
       dataIndex: 'end_date',
+      kind: 'date',
       keep: 2,
       render: (value: string) => formatDateValue(value),
     },

@@ -1108,8 +1108,9 @@ export const DataTable = <T extends object>(props: ExtendedDataTableProps<T>): R
                           className={`h-8 max-w-0 overflow-hidden border-r border-[rgb(var(--color-border-200)/0.7)] px-3 py-1.5 text-[13px] leading-4 text-[rgb(var(--color-text-700))] align-middle first:pl-4 last:border-r-0 last:pr-4 ${columnDef?.cellClassName ?? ''}`}
                           style={{ width: cell.column.getSize() }}
                         >
-                          {/* A value that is too long ends in "…"; buttons are never replaced by one. */}
-                          <div className={cn('min-w-0', cellKind !== 'actions' && 'overflow-hidden text-ellipsis')}>
+                          {/* A value that is too long ends in "…"; buttons are never replaced by one.
+                              Right-aligned groups lose their end too, not the first digits. */}
+                          <div className={cn('min-w-0', cellKind !== 'actions' && 'overflow-hidden text-ellipsis [&_.justify-end]:![justify-content:safe_flex-end]')}>
                             {/* Render callbacks produce nodes, not component types. Wrapping
                                 them in a fresh TanStack cell function remounts interactive
                                 children whenever column definitions or sizing change. */}

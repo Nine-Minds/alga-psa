@@ -162,6 +162,7 @@ export function VendorsManager({
     {
       title: t('common.status', 'Status'),
       dataIndex: 'is_active',
+      kind: 'status',
       keep: 3,
       render: (v: any) => (
         <Badge variant={v ? 'success' : 'secondary'} size="sm">

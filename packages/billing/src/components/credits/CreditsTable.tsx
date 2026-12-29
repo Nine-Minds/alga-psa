@@ -90,6 +90,7 @@ function createColumns(
     {
       title: t('columns.balance', { defaultValue: 'Balance' }),
       dataIndex: 'remaining_amount',
+      kind: 'number',
       keep: 1,
       headerClassName: 'text-right',
       cellClassName: 'text-right tabular-nums',
@@ -110,6 +111,7 @@ function createColumns(
     {
       title: t('columns.expires', { defaultValue: 'Expires' }),
       dataIndex: 'expiration_date',
+      kind: 'date',
       keep: 2,
       render: (value: string | undefined) => {
         if (!value) {

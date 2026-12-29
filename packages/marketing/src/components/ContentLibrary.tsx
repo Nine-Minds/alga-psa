@@ -74,6 +74,7 @@ export function ContentLibrary({
     {
       title: t('marketing.content.columns.updated', 'Updated'),
       dataIndex: 'updated_at',
+      kind: 'date',
       keep: 3,
       render: (value: string) => formatDate(value),
     },

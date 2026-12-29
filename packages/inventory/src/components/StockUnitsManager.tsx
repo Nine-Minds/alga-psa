@@ -578,6 +578,7 @@ export function StockUnitsManager({
     {
       title: t('common.status', 'Status'),
       dataIndex: 'status',
+      kind: 'status',
       keep: 2,
       render: (v: any, record: IStockUnit) => (
         <div className="flex flex-col items-start gap-0.5">
@@ -612,6 +613,7 @@ export function StockUnitsManager({
     {
       title: t('stockUnits.columns.warrantyExpires', 'Warranty expires'),
       dataIndex: 'warranty_expires_at',
+      kind: 'date',
       keep: 5,
       render: (value: string | Date | null | undefined) => {
         const d = fmtDate(value);
@@ -621,6 +623,7 @@ export function StockUnitsManager({
     {
       title: t('stockUnits.columns.unitCost', 'Unit cost'),
       dataIndex: 'unit_cost',
+      kind: 'number',
       keep: 6,
       headerClassName: 'text-right',
       cellClassName: 'text-right tabular-nums',

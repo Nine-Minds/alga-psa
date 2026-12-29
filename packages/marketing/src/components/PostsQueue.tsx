@@ -133,12 +133,14 @@ export function PostsQueue({
     {
       title: t('marketing.posts.columns.scheduled', 'Scheduled'),
       dataIndex: 'scheduled_at',
+      kind: 'date',
       keep: 2,
       render: (value: string | null) => formatDateTime(value),
     },
     {
       title: t('marketing.posts.columns.status', 'Status'),
       dataIndex: 'status',
+      kind: 'status',
       keep: 1,
       render: (value: SocialPostTargetStatus) => <PostTargetStatusBadge status={value} />,
     },

@@ -215,6 +215,7 @@ export function CheckoutLedger() {
     {
       title: t('checkoutLedger.columns.checkedOut', { defaultValue: 'Checked out' }),
       dataIndex: 'checked_out_at',
+      kind: 'date',
       keep: 4,
       render: (_v: unknown, row: CheckoutLedgerRow) => (
         <div className="min-w-0">
@@ -230,6 +231,7 @@ export function CheckoutLedger() {
     {
       title: t('checkoutLedger.columns.due', { defaultValue: 'Due' }),
       dataIndex: 'expected_checkin_at',
+      kind: 'date',
       keep: 2,
       render: (_v: unknown, row: CheckoutLedgerRow) => (
         <div className="flex flex-wrap items-center gap-2">
@@ -245,6 +247,7 @@ export function CheckoutLedger() {
     {
       title: t('checkoutLedger.columns.checkedIn', { defaultValue: 'Checked in' }),
       dataIndex: 'checked_in_at',
+      kind: 'date',
       keep: 5,
       render: (_v: unknown, row: CheckoutLedgerRow) =>
         row.state === 'requested' || row.state === 'rejected' ? (
@@ -258,6 +261,7 @@ export function CheckoutLedger() {
     {
       title: t('checkoutLedger.columns.acceptance', { defaultValue: 'Acceptance' }),
       dataIndex: 'acceptance_state',
+      kind: 'status',
       keep: 6,
       render: (_v: unknown, row: CheckoutLedgerRow) => {
         const variant = acceptanceBadgeVariant(row.acceptance_state);
