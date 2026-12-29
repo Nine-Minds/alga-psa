@@ -208,7 +208,8 @@
       }
     },
     "results": {
-      "downloadFailedRecords": "Mislukte records downloaden"
+      "downloadFailedRecords": "Mislukte records downloaden",
+      "retryFailedRecords": "Mislukte records opnieuw importeren"
     },
     "table": {
       "status": "Status",

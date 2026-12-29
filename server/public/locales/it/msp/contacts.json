@@ -210,7 +210,8 @@
       }
     },
     "results": {
-      "downloadFailedRecords": "Scarica i record non riusciti"
+      "downloadFailedRecords": "Scarica i record non riusciti",
+      "retryFailedRecords": "Riprova a importare i record non riusciti"
     },
     "table": {
       "status": "Stato",

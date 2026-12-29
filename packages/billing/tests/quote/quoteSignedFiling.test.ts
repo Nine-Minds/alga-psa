@@ -1,9 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { createHash } from 'node:crypto';
+import { Readable } from 'node:stream';
 import type { HTTPRequest } from 'puppeteer';
 
 const TENANT_ID = '22222222-2222-4222-8222-222222222222';
 const QUOTE_ID = '33333333-3333-4333-8333-333333333333';
 const USER_ID = '11111111-1111-4111-8111-111111111111';
+const DECISION_ID = '44444444-4444-4444-8444-444444444444';
+const signedPdf = Buffer.from('%PDF-signed');
 
 const createTenantKnex = vi.fn();
 const mapDbQuoteToViewModel = vi.fn();
@@ -30,11 +34,14 @@ vi.mock('@alga-psa/db', () => ({
         query.first = vi.fn(async () => ({ title: 'Proposal', quote_number: 'Q-0042' }));
         return query;
       }
-      if (table === 'document_associations as da') {
-        const query: any = {};
-        for (const m of ['where', 'andWhere', 'whereNotNull', 'orderBy', 'select', 'first']) query[m] = vi.fn(() => query);
-        query.then = (resolve: any) => resolve(existingSigned);
-        return query;
+      if (table === 'documents') {
+        return {
+          where: ({ is_client_visible }: { is_client_visible?: boolean }) => ({
+            first: async () => is_client_visible ? existingSigned : undefined,
+            update: async () => 0,
+          }),
+          insert: documentInsertMock,
+        };
       }
       throw new Error(`Unexpected tenantDb table access: ${table}`);
     },
@@ -43,7 +50,6 @@ vi.mock('@alga-psa/db', () => ({
 }));
 
 vi.mock('@alga-psa/documents/models', () => ({
-  Document: { insert: (...args: any[]) => documentInsertMock(...args) },
   DocumentAssociation: { create: (...args: any[]) => documentAssociationCreateMock(...args) },
 }));
 
@@ -81,6 +87,7 @@ vi.mock('@alga-psa/storage', () => ({
   StorageProviderFactory: {
     createProvider: async () => ({
       upload: (...args: any[]) => uploadMock(...args),
+      getReadStream: async () => Readable.from([signedPdf]),
     }),
   },
   generateStoragePath: (...parts: string[]) => parts.join('/'),
@@ -145,7 +152,7 @@ describe('signed quote filing', () => {
           on: vi.fn(),
           setContent: vi.fn().mockResolvedValue(undefined),
           evaluate: vi.fn().mockResolvedValue([]),
-          pdf: vi.fn().mockResolvedValue(Buffer.from('%PDF-signed')),
+          pdf: vi.fn().mockResolvedValue(signedPdf),
           close: vi.fn().mockResolvedValue(undefined),
         }),
         close: vi.fn().mockResolvedValue(undefined),
@@ -177,17 +184,20 @@ describe('signed quote filing', () => {
       quoteNumber: 'Q-0042',
       userId: USER_ID,
       quoteVariant: 'signed',
+      quoteDecisionId: DECISION_ID,
       acceptance,
     });
 
     expect(SIGNED_QUOTE_FILE_SUFFIX).toBe('-signed');
     expect(documentInsertMock).toHaveBeenCalledTimes(1);
-    const [, row] = documentInsertMock.mock.calls[0];
+    const [row] = documentInsertMock.mock.calls[0];
     expect(row).toMatchObject({
       document_name: 'Proposal-signed.pdf',
       is_client_visible: true,
       folder_path: '/Quotes/Generated',
       tenant: TENANT_ID,
+      generation_key: expect.stringContaining(DECISION_ID),
+      generation_sha256: createHash('sha256').update(signedPdf).digest('hex'),
     });
     expect(row.document_name).toMatch(/-signed\.pdf$/);
     expect(createFileStoreMock).toHaveBeenCalledWith(
@@ -204,7 +214,7 @@ describe('signed quote filing', () => {
 
   it('stamps the acceptance block on the signed render only', async () => {
     const service = createPDFGenerationService(TENANT_ID);
-    await service.generateAndStore({ quoteId: QUOTE_ID, userId: USER_ID, quoteVariant: 'signed', acceptance });
+    await service.generateAndStore({ quoteId: QUOTE_ID, userId: USER_ID, quoteVariant: 'signed', quoteDecisionId: DECISION_ID, acceptance });
     const html = await renderedHtml();
     expect(html).toContain('data-quote-acceptance-block');
     expect(html).toContain('Casey Signer');
@@ -217,13 +227,13 @@ describe('signed quote filing', () => {
     await service.generateAndStore({ quoteId: QUOTE_ID, quoteNumber: 'Q-0042', userId: USER_ID });
     const html = await renderedHtml();
     expect(html).not.toContain('data-quote-acceptance-block');
-    expect(documentInsertMock.mock.calls[0][1].document_name).toBe('Proposal.pdf');
+    expect(documentInsertMock.mock.calls[0][0].document_name).toBe('Proposal.pdf');
     expect(mapDbQuoteToViewModel).toHaveBeenCalledWith(expect.anything(), TENANT_ID, QUOTE_ID, { acceptance: undefined });
   });
 
   it('isolates signed and sent exports and closes each context before releasing the pooled browser', async () => {
     const service = createPDFGenerationService(TENANT_ID);
-    await service.generateAndStore({ quoteId: QUOTE_ID, userId: USER_ID, quoteVariant: 'signed', acceptance });
+    await service.generateAndStore({ quoteId: QUOTE_ID, userId: USER_ID, quoteVariant: 'signed', quoteDecisionId: DECISION_ID, acceptance });
     await service.generateAndStore({ quoteId: QUOTE_ID, userId: USER_ID });
 
     const browser = await getBrowserMock.mock.results[0].value;
@@ -237,7 +247,7 @@ describe('signed quote filing', () => {
       expect(page.setRequestInterception).toHaveBeenCalledWith(true);
       expect(page.setRequestInterception.mock.invocationCallOrder[0]).toBeLessThan(page.setContent.mock.invocationCallOrder[0]);
       const onRequest = page.on.mock.calls.find(([event]: [string]) => event === 'request')![1];
-      const request = { url: () => 'http://127.0.0.1/private', abort: vi.fn(), continue: vi.fn() };
+      const request = { url: () => 'http://127.0.0.1/private', resourceType: () => 'image', abort: vi.fn(), continue: vi.fn() };
       onRequest(request as unknown as HTTPRequest);
       expect(request.abort).toHaveBeenCalledWith('blockedbyclient');
       expect(request.continue).not.toHaveBeenCalled();
@@ -251,12 +261,17 @@ describe('signed quote filing', () => {
   });
 
   it('reuses an already-issued signed document instead of filing a second one', async () => {
-    existingSigned = { document_id: 'doc-signed', file_id: 'file-signed', is_client_visible: true, source_template_id: null };
+    existingSigned = {
+      document_id: 'doc-signed', file_id: 'file-signed', source_template_id: null,
+      generation_sha256: createHash('sha256').update(signedPdf).digest('hex'),
+    };
     const { FileStoreModel } = await import('@alga-psa/storage');
-    (FileStoreModel.findById as any).mockResolvedValueOnce({ file_id: 'file-signed', storage_path: 'stored/signed.pdf' });
+    vi.mocked(FileStoreModel.findById).mockResolvedValueOnce({
+      file_id: 'file-signed', storage_path: 'stored/signed.pdf', tenant: TENANT_ID, mime_type: 'application/pdf',
+    } as Awaited<ReturnType<typeof FileStoreModel.findById>>);
 
     const service = createPDFGenerationService(TENANT_ID);
-    const result = await service.generateAndStore({ quoteId: QUOTE_ID, userId: USER_ID, quoteVariant: 'signed', acceptance });
+    const result = await service.generateAndStore({ quoteId: QUOTE_ID, userId: USER_ID, quoteVariant: 'signed', quoteDecisionId: DECISION_ID, acceptance });
 
     expect(result).toMatchObject({ document_id: 'doc-signed', file_id: 'file-signed' });
     expect(documentInsertMock).not.toHaveBeenCalled();
@@ -266,7 +281,7 @@ describe('signed quote filing', () => {
   it('refuses a signed copy without acceptance details', async () => {
     const service = createPDFGenerationService(TENANT_ID);
     await expect(
-      service.generateAndStore({ quoteId: QUOTE_ID, userId: USER_ID, quoteVariant: 'signed' })
+      service.generateAndStore({ quoteId: QUOTE_ID, userId: USER_ID, quoteVariant: 'signed', quoteDecisionId: DECISION_ID })
     ).rejects.toThrow(/acceptance/i);
   });
 });

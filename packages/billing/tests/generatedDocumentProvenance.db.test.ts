@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createHash, randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { Readable } from 'node:stream';
@@ -7,6 +7,7 @@ import { TEMPLATE_AST_VERSION, type IUser, type TemplateAst } from '@alga-psa/ty
 import { evaluateTemplateAst } from '../src/lib/invoice-template-ast/evaluator';
 import { renderTemplateAstHtmlDocument } from '../src/lib/invoice-template-ast/server-render';
 import type { FileStore } from '@alga-psa/storage/types/storage';
+import { downloadClientQuotePdf } from '../../client-portal/src/actions/client-portal-actions/client-billing';
 import { createPDFGenerationService } from '../src/services/pdfGenerationService';
 
 const TENANT = randomUUID();
@@ -20,6 +21,23 @@ const sha256 = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex
 let db: Knex;
 let admin: Knex;
 const database = `render_provenance_${randomUUID().replaceAll('-', '')}`;
+const distributed = process.env.TEST_DB_BACKEND === 'citus';
+const require = createRequire(import.meta.url);
+const migration = require('../../../server/migrations/20261227214212_add_document_generation_provenance.cjs');
+const indexName = 'documents_tenant_generation_key_unique';
+const legacy = {
+  tenant: TENANT,
+  document_id: randomUUID(),
+  document_name: 'Proposal.pdf',
+  file_id: randomUUID(),
+  mime_type: 'application/pdf',
+  is_client_visible: true,
+};
+const legacyAssociation = { tenant: TENANT, document_id: legacy.document_id, entity_id: QUOTE, entity_type: 'quote' };
+const provenanceColumns = {
+  generation_key: 'text',
+  generation_sha256: 'varchar(64)',
+};
 const url = process.env.RENDER_PROVENANCE_TEST_DB_URL ?? (() => {
   if (!process.env.DB_HOST || !process.env.DB_USER_ADMIN) return undefined;
   const connection = new URL('postgresql://localhost/postgres');
@@ -32,6 +50,7 @@ const url = process.env.RENDER_PROVENANCE_TEST_DB_URL ?? (() => {
 
 vi.mock('@alga-psa/db', async (original) => ({
   ...await original<typeof import('@alga-psa/db')>(),
+  getConnection: async () => db,
   createTenantKnex: async () => ({ knex: db, tenant: TENANT }),
   runWithTenant: async (_tenant: string, run: () => Promise<unknown>) => run(),
   withTransaction: async (knex: Knex, run: (trx: Knex.Transaction) => Promise<unknown>) => knex.transaction(run),
@@ -73,6 +92,71 @@ vi.mock('@alga-psa/documents/actions/documentActions', () => ({
   },
 }));
 vi.mock('@alga-psa/event-bus/publishers', () => ({ publishWorkflowEvent: async () => undefined }));
+vi.mock('@alga-psa/auth', async (original) => ({
+  ...await original<typeof import('@alga-psa/auth')>(),
+  withAuth: (run: (...args: unknown[]) => unknown) =>
+    (...args: unknown[]) => run({ user_id: USER, tenant: TENANT }, { tenant: TENANT }, ...args),
+}));
+vi.mock('@alga-psa/billing/services', async (original) => ({
+  ...await original<typeof import('@alga-psa/billing/services')>(),
+  authorizePortalUserForQuote: async (trx: Knex.Transaction, _user: IUser, tenant: string, quote_id: string) => ({
+    ok: true,
+    quote: await trx('quotes').where({ tenant, quote_id }).first(),
+  }),
+}));
+
+async function indexState() {
+  const { rows } = await db.raw(`
+    SELECT indisvalid, indisready, indisunique, pg_get_indexdef(indexrelid) AS definition
+    FROM pg_index
+    WHERE indrelid = 'documents'::regclass AND indexrelid = to_regclass(?)
+  `, [indexName]);
+  return rows[0];
+}
+
+async function expectProvenanceSchema() {
+  const columns = await db('information_schema.columns')
+    .where({ table_schema: 'public', table_name: 'documents' })
+    .whereIn('column_name', Object.keys(provenanceColumns))
+    .select('column_name', 'data_type', 'character_maximum_length', 'is_nullable')
+    .orderBy('column_name');
+  expect(columns).toEqual([
+    { column_name: 'generation_key', data_type: 'text', character_maximum_length: null, is_nullable: 'YES' },
+    { column_name: 'generation_sha256', data_type: 'character varying', character_maximum_length: 64, is_nullable: 'YES' },
+  ]);
+  expect(await indexState()).toMatchObject({
+    indisvalid: true,
+    indisready: true,
+    indisunique: true,
+    definition: expect.stringContaining('(tenant, generation_key) WHERE (generation_key IS NOT NULL)'),
+  });
+  if (distributed) {
+    const { rows } = await db.raw(`
+      SELECT success, result FROM run_command_on_shards('documents', $command$
+        SELECT EXISTS (
+          SELECT 1 FROM pg_index JOIN pg_class ON oid = indexrelid
+          WHERE indrelid = '%s'::regclass
+            AND indisvalid AND indisready AND indisunique
+            AND relname LIKE 'documents_tenant_generation_key_unique_%%'
+        )
+      $command$)
+    `);
+    expect(rows).toHaveLength(4);
+    expect(rows.every(({ success, result }: { success: boolean; result: string }) => success && result === 't')).toBe(true);
+  }
+}
+
+async function expectLegacyIntact() {
+  expect(await db('documents').where({ tenant: TENANT, document_id: legacy.document_id })
+    .first(Object.keys(legacy))).toEqual(legacy);
+  expect(await db('document_associations').where(legacyAssociation)
+    .first(Object.keys(legacyAssociation))).toEqual(legacyAssociation);
+
+  // Execute the portal's real association query after the authorization seam.
+  await expect(downloadClientQuotePdf(QUOTE)).resolves.toEqual({
+    success: true, fileId: legacy.file_id, fileName: legacy.document_name,
+  });
+}
 
 describe.skipIf(!url)('generated document DB provenance', () => {
   beforeAll(async () => {
@@ -90,7 +174,11 @@ describe.skipIf(!url)('generated document DB provenance', () => {
         source_template_version integer, rendered_locale text,
         PRIMARY KEY (tenant, document_id)
       );
-      CREATE TABLE document_associations (tenant uuid, document_id uuid, entity_id uuid, entity_type text, is_entity_logo boolean);
+      CREATE TABLE document_associations (
+        tenant uuid NOT NULL, document_id uuid, entity_id uuid, entity_type text, is_entity_logo boolean,
+        created_at timestamptz DEFAULT now(),
+        FOREIGN KEY (tenant, document_id) REFERENCES documents (tenant, document_id)
+      );
       CREATE TABLE quotes (tenant uuid, quote_id uuid, quote_number text, title text);
       CREATE TABLE invoices (tenant uuid, invoice_id uuid, invoice_number text, client_id uuid);
       CREATE TABLE sales_orders (tenant uuid, so_id uuid, so_number text, client_id uuid);
@@ -101,10 +189,90 @@ describe.skipIf(!url)('generated document DB provenance', () => {
       CREATE TABLE document_types (tenant uuid, type_name text, type_id uuid);
       CREATE TABLE shared_document_types (type_name text, type_id uuid);
     `);
+    if (distributed) {
+      await db.raw('CREATE EXTENSION IF NOT EXISTS citus');
+      await db.raw("SELECT create_distributed_table('documents', 'tenant', shard_count => 4)");
+      await db.raw("SELECT create_distributed_table('document_associations', 'tenant', colocate_with => 'documents')");
+      const { rows } = await db.raw(`
+        SELECT citus_version() AS version, distribution_column, shard_count::integer
+        FROM citus_tables WHERE table_name = 'documents'::regclass AND citus_table_type = 'distributed'
+      `);
+      expect(rows).toEqual([{ version: expect.stringContaining('Citus'), distribution_column: 'tenant', shard_count: 4 }]);
+      console.info('Distributed documents fixture', rows[0]);
+    }
+    console.info('PostgreSQL version', (await db.raw('SHOW server_version')).rows[0].server_version);
     await db('quotes').insert({ tenant: TENANT, quote_id: QUOTE, quote_number: 'Q-001', title: 'Proposal' });
-    const require = createRequire(import.meta.url);
-    const migration = require('../../../server/migrations/20261227214212_add_document_generation_provenance.cjs');
-    await db.transaction(migration.up);
+    await db('documents').insert(legacy);
+    await db('document_associations').insert(legacyAssociation);
+    await migration.up(db);
+  });
+
+  describe('rollout and rollback', () => {
+    beforeEach(async () => migration.down(db));
+
+    it('applies fresh and replays without replacing the index or the issued artifact', async () => {
+      await migration.up(db);
+      await expectProvenanceSchema();
+      const indexOid = () => db.raw('SELECT to_regclass(?)::oid AS oid', [indexName]);
+      const original = (await indexOid()).rows;
+      await migration.up(db);
+      expect((await indexOid()).rows).toEqual(original);
+      await expectLegacyIntact();
+    });
+
+    it.each([
+      ['only the key', ['generation_key']],
+      ['only the hash', ['generation_sha256']],
+      ['both columns without an index', ['generation_key', 'generation_sha256']],
+    ] as const)('recovers with %s and rolls back that partial state safely', async (_state, columns) => {
+      const restorePartialState = async () => {
+        for (const column of columns) {
+          await db.raw(`ALTER TABLE documents ADD COLUMN ?? ${provenanceColumns[column]}`, [column]);
+        }
+      };
+      await restorePartialState();
+      await migration.down(db);
+      expect(await db.schema.hasColumn('documents', 'generation_key')).toBe(false);
+      expect(await db.schema.hasColumn('documents', 'generation_sha256')).toBe(false);
+      await expectLegacyIntact();
+
+      await restorePartialState();
+      await migration.up(db);
+      await expectProvenanceSchema();
+      await expectLegacyIntact();
+    });
+
+    it.each(['retry', 'rollback'] as const)('recovers after a failed concurrent build via %s', async (recovery) => {
+      await db.raw('ALTER TABLE documents ADD COLUMN generation_key text');
+      const keyedDoc = (tenant: string, generation_key: string | null) => ({
+        tenant, document_id: randomUUID(), generation_key,
+      });
+      const duplicate = keyedDoc(TENANT, 'rollout-test');
+      await db('documents').insert(keyedDoc(TENANT, duplicate.generation_key));
+      await db('documents').insert(duplicate);
+      await expect(migration.up(db)).rejects.toMatchObject({ code: '23505' });
+      expect(await indexState()).toMatchObject({ indisvalid: false });
+
+      // Remove only the synthetic duplicate that made the build fail.
+      await db('documents').where({ tenant: TENANT, document_id: duplicate.document_id }).delete();
+      if (recovery === 'rollback') {
+        await migration.down(db);
+        await migration.down(db);
+        expect(await indexState()).toBeUndefined();
+        expect(await db.schema.hasColumn('documents', 'generation_key')).toBe(false);
+        expect(await db.schema.hasColumn('documents', 'generation_sha256')).toBe(false);
+        await expectLegacyIntact();
+      }
+
+      await migration.up(db);
+      await expectProvenanceSchema();
+      await db('documents').insert(keyedDoc(TENANT, 'verified-key'));
+      await expect(db('documents').insert(keyedDoc(TENANT, 'verified-key'))).rejects.toMatchObject({ code: '23505' });
+      await db('documents').insert(keyedDoc(randomUUID(), 'verified-key'));
+      await db('documents').insert(keyedDoc(TENANT, null));
+      await db('documents').insert(keyedDoc(TENANT, null));
+      await expectLegacyIntact();
+    });
   });
 
   afterAll(async () => {

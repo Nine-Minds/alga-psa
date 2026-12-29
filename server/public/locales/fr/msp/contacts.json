@@ -210,7 +210,8 @@
       }
     },
     "results": {
-      "downloadFailedRecords": "Télécharger les enregistrements en échec"
+      "downloadFailedRecords": "Télécharger les enregistrements en échec",
+      "retryFailedRecords": "Réessayer les enregistrements en échec"
     },
     "table": {
       "status": "Statut",

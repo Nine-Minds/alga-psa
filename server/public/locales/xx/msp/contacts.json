@@ -210,7 +210,8 @@
       }
     },
     "results": {
-      "downloadFailedRecords": "⟦Ḓȯẇƞŀȯȧḓ ƒȧīŀḗḓ řḗƈȯřḓş⟧"
+      "downloadFailedRecords": "⟦Ḓȯẇƞŀȯȧḓ ƒȧīŀḗḓ řḗƈȯřḓş⟧",
+      "retryFailedRecords": "⟦Řḗŧřẏ ƒȧīŀḗḓ řḗƈȯřḓş⟧"
     },
     "table": {
       "status": "⟦Şŧȧŧŭş⟧",

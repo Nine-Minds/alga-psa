@@ -210,7 +210,8 @@
       }
     },
     "results": {
-      "downloadFailedRecords": "Descargar registros fallidos"
+      "downloadFailedRecords": "Descargar registros fallidos",
+      "retryFailedRecords": "Reintentar registros fallidos"
     },
     "table": {
       "status": "Estado",

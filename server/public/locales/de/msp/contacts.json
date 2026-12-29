@@ -208,7 +208,8 @@
       }
     },
     "results": {
-      "downloadFailedRecords": "Fehlerhafte Datensätze herunterladen"
+      "downloadFailedRecords": "Fehlerhafte Datensätze herunterladen",
+      "retryFailedRecords": "Fehlerhafte Datensätze erneut importieren"
     },
     "table": {
       "status": "Status",

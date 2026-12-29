@@ -210,7 +210,8 @@
       }
     },
     "results": {
-      "downloadFailedRecords": "Download failed records"
+      "downloadFailedRecords": "Download failed records",
+      "retryFailedRecords": "Retry failed records"
     },
     "table": {
       "status": "Status",

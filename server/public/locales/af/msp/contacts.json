@@ -208,7 +208,8 @@
       }
     },
     "results": {
-      "downloadFailedRecords": "Laai rekords met invoerfoute af"
+      "downloadFailedRecords": "Laai rekords met invoerfoute af",
+      "retryFailedRecords": "Herprobeer rekords met invoerfoute"
     },
     "table": {
       "status": "Status",

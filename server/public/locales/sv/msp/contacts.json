@@ -210,7 +210,8 @@
       }
     },
     "results": {
-      "downloadFailedRecords": "Ladda ner misslyckade poster"
+      "downloadFailedRecords": "Ladda ner misslyckade poster",
+      "retryFailedRecords": "Försök igen med misslyckade poster"
     },
     "table": {
       "status": "Status",

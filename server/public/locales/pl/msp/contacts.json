@@ -210,7 +210,8 @@
       }
     },
     "results": {
-      "downloadFailedRecords": "Pobierz nieudane rekordy"
+      "downloadFailedRecords": "Pobierz nieudane rekordy",
+      "retryFailedRecords": "Ponów import nieudanych rekordów"
     },
     "table": {
       "status": "Status",

@@ -210,7 +210,8 @@
       }
     },
     "results": {
-      "downloadFailedRecords": "Baixar registros com falha"
+      "downloadFailedRecords": "Baixar registros com falha",
+      "retryFailedRecords": "Tentar novamente os registros com falha"
     },
     "table": {
       "status": "Status",
