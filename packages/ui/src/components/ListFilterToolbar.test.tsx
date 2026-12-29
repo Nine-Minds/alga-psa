@@ -187,6 +187,16 @@ describe('ListFilterToolbar', () => {
     renderToolbar([]);
     expect(toggle()).toBeNull();
   });
+
+  it('lets Reset and the controls at the end wrap on a list without filters that does not fit', () => {
+    rowWidth = 900;
+    renderToolbar([]);
+    const row = screen.getByRole('textbox').closest('.flex-wrap, .flex-nowrap');
+    expect(row).toHaveClass('flex-nowrap');
+    rowWidth = 200;
+    act(() => remeasure());
+    expect(row).not.toHaveClass('flex-nowrap');
+  });
 });
 
 describe('filter controls', () => {

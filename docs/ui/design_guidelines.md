@@ -557,6 +557,9 @@ which filters matter most. The button shows how many of them are active and open
 under the row. The row never takes a second line of filters. Search is not one of the
 filters, in this rule or in that number.
 
+In a narrow window Reset and the view controls go onto a line under search, also on a list
+without filters. Nothing in the row stands outside the window.
+
 The toolbar measures itself and decides. Do not choose in a screen which filters go behind
 the button, and do not set a width at which they do.
 

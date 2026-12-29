@@ -88,7 +88,7 @@ export function ListFilterToolbar({ controller, start, end, className }: {
 
   return (
     <div className={cn('space-y-head', className)}>
-      <ListToolbarRow ref={rowRef} className={cn('relative', !behindButton && 'flex-nowrap', inRow === null && 'overflow-hidden')}>
+      <ListToolbarRow ref={rowRef} className={cn('relative', inRow !== false && 'flex-nowrap', inRow === null && 'overflow-hidden')}>
         <div ref={startRef} className="shrink-0 empty:hidden">{start}</div>
         {search && (
           <ListToolbarSearchInput
