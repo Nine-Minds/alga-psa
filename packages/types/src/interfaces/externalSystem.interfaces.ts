@@ -21,8 +21,10 @@ export type ExternalLinkRelationship =
 /**
  * Identity relationships: the Alga entity *is* that external record, so one record maps to at most one
  * entity per level across the tenant. Every other relationship (`reference`) is a citation, unique only
- * per entity. The partial unique indexes in server/migrations/20261109120000_ticket_template_links.cjs
- * express the same split; externalLinkUniquenessRule.contract.test.ts keeps the two in step.
+ * per entity. A record is identified by system, site (`realm`), parent and external id together, so the
+ * same id on two sites is two records. The partial unique indexes in
+ * server/migrations/20261229150000_external_link_identity_includes_realm.cjs express the same rule;
+ * externalLinkUniquenessRule.contract.test.ts keeps the two in step.
  */
 export const EXTERNAL_LINK_IDENTITY_RELATIONSHIPS = ['origin', 'mirror'] as const satisfies readonly ExternalLinkRelationship[];
 

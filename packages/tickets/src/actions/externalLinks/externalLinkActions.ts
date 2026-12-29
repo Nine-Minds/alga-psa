@@ -308,6 +308,7 @@ export const updateExternalLink = withAuth(
               system: existing.system,
               external_id: existing.external_id,
               external_parent_id: existing.external_parent_id ?? null,
+              realm: existing.realm ?? null,
               relationship: patch.relationship,
             },
             linkId,

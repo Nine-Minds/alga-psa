@@ -318,6 +318,7 @@ export interface LinkConflictCandidate {
   system: string;
   external_id: string;
   external_parent_id: string | null;
+  realm: string | null;
   relationship: ExternalLinkRelationship;
 }
 
@@ -329,6 +330,7 @@ export interface LinkConflictCandidate {
  *    one origin per entity.
  *  - `reference` is a citation: many entities may cite one record, but an entity cites it once
  *    (`external_entity_links_reference_unique`).
+ * A record is its system, site (`realm`, compared exactly as typed), parent and external id.
  * `excludeLinkId` lets an update re-run the check for the row being changed.
  */
 export async function assertNoLinkConflict(
@@ -345,6 +347,7 @@ export async function assertNoLinkConflict(
         external_id: candidate.external_id,
       })
       .whereRaw("COALESCE(external_parent_id, '') = ?", [candidate.external_parent_id ?? ''])
+      .whereRaw("COALESCE(realm, '') = ?", [candidate.realm ?? ''])
       .select('link_id');
     if (excludeLinkId) q.whereNot({ link_id: excludeLinkId });
     return q;
