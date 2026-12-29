@@ -816,7 +816,7 @@ export default function TaskForm({
       if (!movedTask) throw new Error('Task move failed. Please retry.');
       // Moved where this user's rules hide the task: nothing further can be saved to it.
       if (!movedTask.task_id) {
-        toast.success(taskFormT('movedSuccess', 'Task moved successfully'));
+        toast.error(taskFormT('movedWithoutOtherChanges', 'The task was moved, but your other changes were not saved.'));
         onClose();
         return;
       }
@@ -1138,6 +1138,7 @@ export default function TaskForm({
           }
 
           if (movedTask && !movedTask.task_id) {
+            toast.error(taskFormT('movedWithoutOtherChanges', 'The task was moved, but your other changes were not saved.'));
             onClose();
             return;
           }

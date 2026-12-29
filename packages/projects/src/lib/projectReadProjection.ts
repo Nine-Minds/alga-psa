@@ -106,6 +106,23 @@ export function assertProjectChecklistWritable(redactedFields: readonly string[]
 const PROJECT_TASK_RELATIONS = ['task_resources', 'project_task_dependencies', 'project_ticket_links', 'tag_mappings'] as const;
 export type ProjectTaskRelation = typeof PROJECT_TASK_RELATIONS[number];
 
+/** What each relation is called as a field of its task. */
+const TASK_RELATION_FIELDS: Record<ProjectTaskRelation, string> = {
+  task_resources: 'resources',
+  project_task_dependencies: 'dependencies',
+  project_ticket_links: 'ticket_links',
+  tag_mappings: 'tags',
+};
+
+function isTaskFieldReadable(fields: readonly string[], field: string): boolean {
+  return createRecordProjectionPolicy(fields, PROJECT_RECORD_SOURCE).readable(field, PROJECT_TASK_RECORD_SOURCE);
+}
+
+/** Whether one rule names the relation itself, as opposed to hiding it along with its whole task. */
+export function isProjectTaskRelationNamed(rule: string, relation: ProjectTaskRelation): boolean {
+  return isTaskFieldReadable([rule], 'task_id') && !isTaskFieldReadable([rule], TASK_RELATION_FIELDS[relation]);
+}
+
 /** Whether any row of a relation under a task may be seen at all. Reads and writes both ask this. */
 export function isProjectTaskRelationReadable(
   redactedFields: readonly string[] | null | undefined,
@@ -114,13 +131,13 @@ export function isProjectTaskRelationReadable(
   if (!redactedFields || redactedFields.length === 0) return true;
   const fields = [...redactedFields];
   // A hidden task identity hides everything under the task.
-  if (!createRecordProjectionPolicy(fields, PROJECT_RECORD_SOURCE).readable('task_id', PROJECT_TASK_RECORD_SOURCE)) {
-    return false;
-  }
+  if (!isTaskFieldReadable(fields, 'task_id')) return false;
+  // The relation's name as a task field, spelled as `checklist_items` may be.
+  if (!isTaskFieldReadable(fields, TASK_RELATION_FIELDS[relation])) return false;
   const singular = canonicalProjectChildResource(relation);
   const names = [relation, singular, `${relation}.*`, `${singular}.*`];
   if (names.some((name) => isProjectFieldRedacted(fields, name))) return false;
-  // Tags are also a field of the task they label.
+  // Tags are also matched as the task child field the write guard knows.
   return relation !== 'tag_mappings' || !isProjectChildFieldRedacted(fields, 'project_tasks', 'tags');
 }
 

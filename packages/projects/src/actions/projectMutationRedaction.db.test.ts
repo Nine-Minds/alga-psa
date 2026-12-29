@@ -2861,7 +2861,8 @@ describe('project authorization acceptance against persisted records', () => {
       getProjectDetails: async f => {
         const detail = await getProjectDetails(f.projectId) as any;
         return {
-          task_resources: detail.tasks.find((task: any) => task.task_id === f.taskId).resources,
+          // A rule on the nested `resources` key removes it from the task row altogether.
+          task_resources: detail.tasks.find((task: any) => task.task_id === f.taskId).resources ?? [],
           project_ticket_links: detail.ticketLinks,
         };
       },
@@ -2888,6 +2889,19 @@ describe('project authorization acceptance against persisted records', () => {
       getTaskResourcesAction: ['task_resources'],
       getTaskTicketLinksAction: ['project_ticket_links'],
       getTaskDependencies: ['project_task_dependencies'],
+    };
+
+    const taskLevelNames: Record<Relation, string> = {
+      task_resources: 'resources', tag_mappings: 'tags',
+      project_task_dependencies: 'dependencies', project_ticket_links: 'ticket_links',
+    };
+    const bothSpellings = (name: string) => [name, `project_tasks.${name}`];
+    const relationWrites: Record<Relation, (f: RelationFixture) => Promise<unknown>> = {
+      task_resources: f => addTaskResourceAction(f.taskId, f.userId),
+      tag_mappings: f => bulkAddTagsToTasks([f.taskId], ['Added']),
+      project_ticket_links: async f => deleteTaskTicketLinkAction(
+        (await trx()('project_ticket_links').where({ tenant, task_id: f.taskId }).first()).link_id),
+      project_task_dependencies: async f => addTaskDependency(f.taskId, await createTask(f.phaseId, 'Unrelated task'), 'related_to'),
     };
 
     async function readAs(f: RelationFixture, name: string, field: string | null) {
@@ -2932,6 +2946,56 @@ describe('project authorization acceptance against persisted records', () => {
       });
     });
 
+    describe.each(Object.keys(carried))('%s under a task-level relation name', name => {
+      it.each(carried[name].flatMap(relation => bothSpellings(taskLevelNames[relation]).map(rule => [rule, relation] as const)))(
+        'returns no rows when %s is hidden', async (rule, relation) => {
+          const f = await relationFixture(` task level ${name} ${rule}`);
+          const result = await readAs(f, name, rule);
+          expect(result[relation]).toEqual([]);
+        });
+    });
+
+    const resourceReads = Object.keys(carried).filter(name => carried[name].includes('task_resources'));
+    it.each(resourceReads.flatMap(name => ['project_tasks.assigned_to', 'tasks.assigned_to'].map(rule => [name, rule] as const)))(
+      '%s drops the primary assignee from resource rows when %s is hidden', async (name, rule) => {
+        const f = await relationFixture(` assignee ${name} ${rule}`);
+        const { additional_user_id } = await trx()('task_resources').where({ tenant, task_id: f.taskId }).first();
+        const result = await readAs(f, name, rule);
+        expect(result.task_resources).toEqual([expect.objectContaining({ additional_user_id, role: 'Secret role' })]);
+        expect(result.task_resources![0]).not.toHaveProperty('assigned_to');
+      });
+
+    it('still adds and removes a resource while the task assignee is hidden (control)', async () => {
+      const f = await relationFixture(' assignee write');
+      const other = await createInternalUser();
+      testState.user = { user_id: f.userId, user_type: 'internal', roles: [] };
+      await assignProjectRule(f.userId, ['project_tasks.assigned_to'], [f.clientId], 'read');
+      const rows = () => trx()('task_resources').where({ tenant, task_id: f.taskId });
+      expect(JSON.stringify(await addTaskResourceAction(f.taskId, other) ?? {})).not.toContain('Permission denied');
+      expect(await rows()).toHaveLength(2);
+      const added = await rows().where({ additional_user_id: other }).first();
+      expect(JSON.stringify(await removeTaskResourceAction(added.assignment_id) ?? {})).not.toContain('Permission denied');
+      expect(await rows()).toHaveLength(1);
+    });
+
+    it.each([
+      'project_tasks.phase_id', 'project_phases.project_id',
+    ])('drops the copied owner columns from ticket links when %s is hidden', async rule => {
+      const f = await relationFixture(` link owner ${rule}`);
+      await assignProjectRule(f.userId, [rule], [f.clientId], 'read');
+      const links = await getTaskTicketLinksAction(f.taskId) as object[];
+      expect(links).toHaveLength(1);
+      for (const key of ['phase_id', 'project_id']) expect(links[0]).not.toHaveProperty(key);
+      for (const key of ['link_id', 'task_id', 'ticket_id']) expect(links[0]).toHaveProperty(key);
+    });
+
+    it.each(Object.entries(taskLevelNames).flatMap(([relation, name]) => bothSpellings(name).map(rule => [rule, relation as Relation] as const)))(
+      'refuses a direct write while %s is hidden', async (rule, relation) => {
+        const f = await relationFixture(` task level write ${rule}`);
+        await assignProjectRule(f.userId, [rule], [f.clientId], 'read');
+        expect(JSON.stringify(await relationWrites[relation](f))).toContain('Permission denied');
+      });
+
     it.each(['predecessor_task_id', 'dependency_id'])('returns no dependency rows when %s is hidden', async key => {
       const f = await relationFixture(` dependency identity ${key}`);
       const result = await readAs(f, 'getTaskDependencies', `project_task_dependencies.${key}`);
@@ -2947,6 +3011,14 @@ describe('project authorization acceptance against persisted records', () => {
       expect(successors).toHaveLength(1);
       expect(successors[0]).not.toHaveProperty('notes');
       expect(successors[0]).toHaveProperty('lead_lag_days');
+    });
+
+    it.each(bothSpellings('dependencies'))('hides a crossing dependency when the far project hides %s', async rule => {
+      const f = await relationFixture(` dependency far ${rule}`);
+      await trx()('authorization_bundle_assignments').where({ tenant, target_id: f.userId }).delete();
+      await trx()('project_task_dependencies').where({ tenant }).where('predecessor_task_id', f.taskId).update({ successor_task_id: f.foreignTaskId });
+      setResponseMask(f.userId, ({ record }) => record?.clientId === f.foreignClientId ? [rule] : []);
+      await expect(getTaskDependencies(f.taskId)).resolves.toMatchObject({ successors: [] });
     });
 
     it.each([
@@ -2965,14 +3037,7 @@ describe('project authorization acceptance against persisted records', () => {
       'refuses to write a %s relation that is hidden from reads', async relation => {
         const f = await relationFixture(` relation write ${relation}`);
         await assignProjectRule(f.userId, [relation], [f.clientId], 'read');
-        const writes: Record<string, () => Promise<unknown>> = {
-          task_resources: () => addTaskResourceAction(f.taskId, f.userId),
-          tag_mappings: () => bulkAddTagsToTasks([f.taskId], ['Added']),
-          project_ticket_links: async () => deleteTaskTicketLinkAction(
-            (await trx()('project_ticket_links').where({ tenant, task_id: f.taskId }).first()).link_id),
-          project_task_dependencies: async () => addTaskDependency(f.taskId, await createTask(f.phaseId, 'Unrelated task'), 'related_to'),
-        };
-        const outcome = await writes[relation]();
+        const outcome = await relationWrites[relation as Relation](f);
         expect(JSON.stringify(outcome)).toContain('Permission denied');
       });
 
@@ -3062,7 +3127,8 @@ describe('project authorization acceptance against persisted records', () => {
       expect(await trx()('project_tasks').where({ tenant, task_id: f.taskId }).first()).toMatchObject({ phase_id: f.foreignPhaseId });
     });
 
-    it.each(['project_ticket_links', 'task_resources', 'project_task_dependencies', 'tag_mappings', 'project_tasks.tags'])(
+    it.each(['project_ticket_links', 'task_resources', 'project_task_dependencies', 'tag_mappings',
+      ...['resources', 'tags', 'dependencies', 'ticket_links'].flatMap(bothSpellings)])(
       'still moves and deletes a task while %s is hidden (control)', async hidden => {
         const f = await relationFixture(` cascade ${hidden}`);
         await trx()('authorization_bundle_assignments').where({ tenant, target_id: f.userId }).delete();

@@ -79,7 +79,7 @@ import { decideProjectResponseProjection, assertProjectActionAllowed, assertProj
 import { isRecordFieldHidden, projectReadableRecord } from '@alga-psa/authorization/recordProjection';
 import { projectTaskRelationByTask, projectTaskRelationRows } from '../lib/projectTaskRelationProjection';
 import { projectFamilyRow, projectFamilyRows } from '../lib/projectFamilyProjection';
-import { assertProjectChildFieldsWritable, isProjectChildFieldRedacted, isProjectFieldRedacted, isProjectTaskRelationReadable, isWholeProjectRedacted } from '../lib/projectReadProjection';
+import { assertProjectChildFieldsWritable, isProjectChildFieldRedacted, isProjectFieldRedacted, isProjectTaskRelationNamed, isProjectTaskRelationReadable, isWholeProjectRedacted } from '../lib/projectReadProjection';
 import { isProjectAccessDenial } from '../lib/projectAccessDenial';
 import { lockTaskInPhase, lockTaskOwners, lockTaskPhases, sortedIds } from '../lib/projectLocks';
 import { projectChecklistItems, projectChecklistItemsByTask } from '../lib/projectChecklistProjection';
@@ -304,7 +304,8 @@ async function projectDependencyEndpointsForDisplay<T extends Record<string, any
         };
         // The edge belongs to both projects, so either one's rules hide its own fields, as for writes. What the far
         // project hides of its task is the masking above, which keeps the edge.
-        const farEdgeRules = redactedFields.filter((rule) => rule !== 'task_id' && !/(^|\.)(project_)?tasks?(\.|$)/.test(rule));
+        const farEdgeRules = redactedFields.filter((rule) => isProjectTaskRelationNamed(rule, 'project_task_dependencies')
+            || (rule !== 'task_id' && !/(^|\.)(project_)?tasks?(\.|$)/.test(rule)));
         visible.push(...projectTaskRelationRows(
             [masked],
             [...new Set([...nearRedactions, ...farEdgeRules])],
