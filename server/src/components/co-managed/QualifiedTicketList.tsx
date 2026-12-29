@@ -123,21 +123,17 @@ export default function QualifiedTicketList({ view, idPrefix = 'customer-tickets
   };
   // Workspace options come from the admitted read's own answer, never a separate tenant list.
   // The selected one is kept even if it vanished, so the user sees an empty, resettable result.
-  const unavailable = t('coManaged.queue.unavailableWorkspace', 'Unavailable workspace');
-  const workspaceFilter = (selected?: string) => {
-    const options = [
+  const workspaceFilter = selectFilter({
+    key: TICKET_LIST_WORKSPACE_PARAM,
+    name: t('coManaged.queue.workspace', 'Workspace'),
+    all: 'all',
+    optionsLoadLater: true,
+    missing: () => (workspaces ? t('coManaged.queue.unavailableWorkspace', 'Unavailable workspace') : undefined),
+    options: [
       { value: 'all', label: t('coManaged.queue.allWorkspaces', 'All workspaces') },
       ...(workspaces ?? []).map(({ tenant, name }) => ({ value: tenant.toLowerCase(), label: name })),
-    ];
-    if (selected && workspaces && !options.some(({ value }) => value === selected)) options.push({ value: selected, label: unavailable });
-    return selectFilter({
-      key: TICKET_LIST_WORKSPACE_PARAM,
-      name: t('coManaged.queue.workspace', 'Workspace'),
-      all: 'all',
-      optionsLoadLater: true,
-      options,
-    });
-  };
+    ],
+  });
   const stateFilter = selectFilter({
     key: TICKET_LIST_STATE_PARAM,
     name: t('coManaged.queue.state', 'Status'),
@@ -154,12 +150,7 @@ export default function QualifiedTicketList({ view, idPrefix = 'customer-tickets
     id: idPrefix,
     search: { placeholder: t('coManaged.queue.searchPlaceholder', 'Search by number or title') },
     filters: [
-      {
-        ...workspaceFilter(),
-        parse: ([raw]) => ticketListWorkspaceToken(parseTicketListWorkspace(raw)),
-        valueText: (value, text) => workspaceFilter(value).valueText(value, text),
-        render: (control) => workspaceFilter(control.value).render(control),
-      },
+      { ...workspaceFilter, parse: ([raw]) => ticketListWorkspaceToken(parseTicketListWorkspace(raw)) },
       stateFilter,
       // A callout and the record of a client link here with these two.
       { ...signalFilter, chipText: value => (value ? signals[value] : ''), linkOnly: true },

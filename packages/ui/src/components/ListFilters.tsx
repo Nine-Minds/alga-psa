@@ -97,16 +97,22 @@ export function isListFilterActive<V>(filter: ListFilter<string, V>, value: V): 
  * One value from a few. Say how the list starts: `all` is the option that filters nothing, and the
  * control shows the filter's name while it is chosen; with `defaultValue` the list starts filtered,
  * and the control always shows a value. With `optionsLoadLater` the list opens before its options
- * are known, so a value from the address is taken as it is and shows once its option arrives.
+ * are known, so a value from the address is taken as it is and shows once its option arrives. With
+ * `missing` it also shows if its option never does, e.g. because the record was retired.
  */
-export function selectFilter<const K extends string, const V extends string>({ key, name, options, optionsLoadLater, ...start }: {
+export function selectFilter<const K extends string, const V extends string>({ key, name, options, optionsLoadLater, missing, ...start }: {
   key: K;
   name: string;
   options: ReadonlyArray<{ value: V; label: string }>;
   optionsLoadLater?: boolean;
+  /** What to call a value without an option; undefined while the options are still to come. */
+  missing?: (value: V) => string | undefined;
 } & ({ all: NoInfer<V>; defaultValue?: never } | { defaultValue: NoInfer<V>; all?: never })): ListFilter<K, V> {
   const unset = start.all;
-  const chosen = (value: V) => options.find((option) => option.value === value);
+  const chosen = (value: V) => {
+    const label = missing?.(value);
+    return options.find((option) => option.value === value) ?? (label === undefined ? undefined : { value, label });
+  };
   return {
     ...(optionsLoadLater ? textParam as unknown as ListParam<V> : choiceParam(options.map((option) => option.value))),
     key,
@@ -114,16 +120,19 @@ export function selectFilter<const K extends string, const V extends string>({ k
     defaultValue: (unset ?? start.defaultValue) as V,
     valueText: (value) => chosen(value)?.label ?? (optionsLoadLater ? '…' : value),
     texts: [name, ...options.filter((option) => option.value !== unset).map((option) => option.label)],
-    render: ({ id, value, onChange }) => (
-      <CustomSelect
-        id={id}
-        options={[...options]}
-        value={value === unset || !chosen(value) ? null : value}
-        onValueChange={(next) => onChange(next as V)}
-        placeholder={name}
-        showPlaceholderInDropdown={false}
-      />
-    ),
+    render: ({ id, value, onChange }) => {
+      const option = chosen(value);
+      return (
+        <CustomSelect
+          id={id}
+          options={option && !options.includes(option) ? [...options, option] : [...options]}
+          value={value === unset || !option ? null : value}
+          onValueChange={(next) => onChange(next as V)}
+          placeholder={name}
+          showPlaceholderInDropdown={false}
+        />
+      );
+    },
   };
 }
 
