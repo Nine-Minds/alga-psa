@@ -859,7 +859,7 @@
     },
     "createTaskFromTicket": {
       "title": "Taak maken op basis van ticket",
-      "button": "Taak maken",
+      "button": "Taak toevoegen",
       "projectLabel": "Project",
       "projectPlaceholder": "Selecteer een project",
       "phaseLabel": "Fase",

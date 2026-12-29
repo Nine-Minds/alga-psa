@@ -1563,7 +1563,7 @@
       "confirmShipment": "Confirmar envío",
       "confirming": "Confirmando…",
       "createBackorderPo": "Crear borrador de orden de compra para pedido pendiente",
-      "createDropShipPo": "Crear orden de compra de envío directo",
+      "createDropShipPo": "Agregar orden de compra de envío directo",
       "createPo": "Crear orden de compra",
       "creating": "Creando…",
       "document": "Documento",

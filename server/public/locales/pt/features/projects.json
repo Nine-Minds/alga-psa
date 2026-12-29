@@ -859,7 +859,7 @@
     },
     "createTaskFromTicket": {
       "title": "Criar tarefa a partir do ticket",
-      "button": "Criar tarefa",
+      "button": "Adicionar tarefa",
       "projectLabel": "Projeto",
       "projectPlaceholder": "Selecione um projeto",
       "phaseLabel": "Fase",

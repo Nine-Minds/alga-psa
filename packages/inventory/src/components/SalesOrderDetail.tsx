@@ -687,15 +687,14 @@ export function SalesOrderDetail({
                             </div>
                           ) : (
                             // No vendor PO yet — confirming would dead-end, so offer creation instead.
-                            <Button
+                            <CreateButton
                               id={`so-line-create-dropship-po-${line.so_line_id}`}
                               variant="outline"
                               size="sm"
                               disabled={busy !== null}
                               onClick={() => openCreatePo(line)}
-                            >
-                              {t('salesOrders.actions.createDropShipPo', 'Create drop-ship PO')}
-                            </Button>
+                              label={t('salesOrders.actions.createDropShipPo', 'Add drop-ship PO')}
+                            />
                           )
                         )}
                         {line.track_stock && (

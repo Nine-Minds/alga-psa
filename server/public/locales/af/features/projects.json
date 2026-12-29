@@ -859,7 +859,7 @@
     },
     "createTaskFromTicket": {
       "title": "Skep taak uit ondersteuningskaartjie",
-      "button": "Skep taak",
+      "button": "Voeg taak by",
       "projectLabel": "Projek",
       "projectPlaceholder": "Kies ’n projek",
       "phaseLabel": "Fase",

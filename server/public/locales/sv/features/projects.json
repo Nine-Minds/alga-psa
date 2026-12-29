@@ -859,7 +859,7 @@
     },
     "createTaskFromTicket": {
       "title": "Skapa uppgift från ärende",
-      "button": "Skapa uppgift",
+      "button": "Lägg till uppgift",
       "projectLabel": "Projekt",
       "projectPlaceholder": "Välj ett projekt",
       "phaseLabel": "Fas",

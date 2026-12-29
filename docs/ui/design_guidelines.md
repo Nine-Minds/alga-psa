@@ -536,7 +536,8 @@ finds its row by itself. Add the attribute where a row must collapse and does no
 
 A create action never goes into "More actions" while it can stand as an icon. In
 `ListPageActions`, give a second one as `{ id, label, create: true, onSelect }`: it is drawn
-with the plus, beside the primary button.
+with the plus, beside the primary button. An `ActionTrigger` that starts something new gets
+`create` too, instead of an icon.
 
 **Breadcrumbs.** The last crumb is the page you are on, as bold text. On a record
 page it is the record: Home > Tickets > All tickets > **#TIC001047**. Every crumb

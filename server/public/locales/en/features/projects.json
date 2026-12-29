@@ -859,7 +859,7 @@
     },
     "createTaskFromTicket": {
       "title": "Create task from ticket",
-      "button": "Create task",
+      "button": "Add task",
       "projectLabel": "Project",
       "projectPlaceholder": "Select a project",
       "phaseLabel": "Phase",

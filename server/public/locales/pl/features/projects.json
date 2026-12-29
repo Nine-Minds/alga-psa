@@ -859,7 +859,7 @@
     },
     "createTaskFromTicket": {
       "title": "Utwórz zadanie ze zgłoszenia",
-      "button": "Utwórz zadanie",
+      "button": "Dodaj zadanie",
       "projectLabel": "Projekt",
       "projectPlaceholder": "Wybierz projekt",
       "phaseLabel": "Faza",
