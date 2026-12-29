@@ -53,6 +53,7 @@ export const tenantTableMetadata: Record<string, TenantTableScope> = {
   co_management_conversation_drafts: { scope: 'tenant' },
   conversation_ai_runs: { scope: 'tenant' },
   conversation_drafts: { scope: 'tenant' },
+  conversation_lineage: { scope: 'tenant' },
   conversation_file_publications: { scope: 'tenant' },
   conversation_files: { scope: 'tenant' },
   conversation_message_events: { scope: 'tenant' },

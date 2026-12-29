@@ -311,6 +311,7 @@
     "content_reports",
     "conversation_ai_runs",
     "conversation_drafts",
+    "conversation_lineage",
     "conversation_message_events",
     "conversation_notification_deliveries",
     "conversation_message_publications",
