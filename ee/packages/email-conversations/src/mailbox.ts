@@ -25,34 +25,39 @@ export async function resolveMailboxSender(trx: Knex.Transaction, tenant: string
   if (!mailbox) throw new EmailConversationError('EMAIL_MAILBOX_UNAVAILABLE');
 
   const settings = await TenantEmailService.getTenantEmailSettings(tenant, trx);
-  const address = mailboxAddress.safeParse(mailbox.email_address);
-  if (!settings || !address.success) throw new EmailConversationError('EMAIL_MAILBOX_CANNOT_SEND');
+  if (!settings) throw new EmailConversationError('EMAIL_MAILBOX_CANNOT_SEND');
 
   let sender: ReturnType<typeof TenantEmailService.resolveOutboundSender>;
   try {
-    sender = TenantEmailService.resolveOutboundSender({ tenantId: tenant, mailClass: 'ticket', senderId: mailboxId }, {
-      ...settings, outboundSenders: [mailbox],
-    });
+    // Compare the locked From identity even after an address edit resets verification.
+    sender = TenantEmailService.resolveOutboundSender({
+      tenantId: tenant, mailClass: 'ticket', senderId: mailboxId, allowUnverifiedSender: true,
+    }, { ...settings, outboundSenders: [mailbox] });
   } catch {
     throw new EmailConversationError('EMAIL_MAILBOX_CANNOT_SEND');
   }
-  return { settings, address: address.data, from: sender.from, microsoftProviderId: sender.microsoftProviderId };
+  return {
+    settings, from: sender.from, microsoftProviderId: sender.microsoftProviderId,
+    verificationStatus: mailbox.verification_status,
+  };
 }
 
 export async function validateMailboxReadiness(
   trx: Knex.Transaction, tenant: string, sender: Awaited<ReturnType<typeof resolveMailboxSender>>,
   check: 'connection' | 'configuration',
 ) {
-  const { settings, address, from, microsoftProviderId } = sender;
+  const { settings, from, microsoftProviderId, verificationStatus } = sender;
+  const parsedAddress = mailboxAddress.safeParse(from.email);
   const transport = settings.providerConfigs.find((config) => config.isEnabled);
   const transportType = settings.emailProvider?.toLowerCase();
-  if (!transport || transport.providerType !== transportType ||
+  if (verificationStatus !== 'verified' || !parsedAddress.success || !transport || transport.providerType !== transportType ||
       !['smtp', 'resend', 'microsoft'].includes(transport.providerType) ||
       (from.name && /[\r\n\0\p{Surrogate}]/u.test(from.name)) ||
       (transportType === 'microsoft' && !microsoftProviderId)) {
     throw new EmailConversationError('EMAIL_MAILBOX_CANNOT_SEND');
   }
 
+  const address = parsedAddress.data;
   const db = tenantDb(trx, tenant);
   const receivers = db.table<ReceivingProvider>('email_providers')
     .where({ is_active: true, status: 'connected' })

@@ -27,6 +27,7 @@ import {
 import { registerEmailConversationKind } from '../../lib/conversations/registerEmailConversationKind';
 import { exportTenantData } from '../../lib/tenant-management/tenant-export';
 import { exportTenantData as exportTenantDataActivity } from '../../../../temporal-workflows/src/activities/tenant-export-activities';
+import { deleteTenantData } from '../../../../temporal-workflows/src/activities/tenant-deletion-activities';
 import { startSmtpCapture, type SmtpCapture } from './helpers/smtpCapture';
 import emailConversationStorageMigration from '../../../migrations/20261227172835_create_email_conversation_storage.cjs';
 
@@ -36,7 +37,7 @@ const harness = vi.hoisted(() => {
 });
 vi.mock('@alga-psa/event-bus/publishers', () => ({ publishStoredWorkflowEvent: harness.publishWorkflow }));
 vi.mock('@temporalio/activity', () => ({
-  Context: { current: () => ({ log: { info: vi.fn(), debug: vi.fn(), error: vi.fn() } }) },
+  Context: { current: () => ({ log: { info: vi.fn(), debug: vi.fn(), warn: vi.fn(), error: vi.fn() } }) },
 }));
 vi.mock('@alga-psa/db/admin.js', () => ({ getAdminConnection: async () => harness.admin }));
 vi.mock('@alga-psa/db/admin', () => ({ getAdminConnection: async () => harness.admin }));
@@ -610,7 +611,7 @@ describe('T022 S22 synchronous email review and confirmation', () => {
     expect(await f.table('conversation_message_publications')).toHaveLength(1);
   });
 
-  it('permanently supersedes a changed sender address with no matching receiver', async () => {
+  it('permanently supersedes an unverified changed sender address with no matching receiver', async () => {
     const f = await sendFixture();
     await f.save();
     const review = await f.prepare();
@@ -620,7 +621,10 @@ describe('T022 S22 synchronous email review and confirmation', () => {
     const replacement = 'unmatched@example.test';
     const matchingReceivers = await f.table('email_providers').where({ mailbox: replacement }).pluck('id');
     expect(matchingReceivers).toEqual([]);
-    await sender().update({ email_address: replacement });
+    // SMTP address edits clear verification until the replacement is verified.
+    await sender().update({ email_address: replacement, verification_status: 'unverified', verified_at: null });
+    const senderAfterChange = await sender().first('email_address', 'verification_status');
+    expect(senderAfterChange).toEqual({ email_address: replacement, verification_status: 'unverified' });
     const changed = await f.confirm(review);
     expect(changed).toEqual({ status: 'new_review_required' });
     const superseded = await operation().first();
@@ -629,7 +633,9 @@ describe('T022 S22 synchronous email review and confirmation', () => {
     expect(await f.table('conversation_message_publications')).toEqual([]);
 
     const restoredAddress = review.envelope.from.email;
-    await sender().update({ email_address: restoredAddress });
+    await sender().update({ email_address: restoredAddress, verification_status: 'verified', verified_at: new Date() });
+    const senderAfterRestore = await sender().first('email_address', 'verification_status');
+    expect(senderAfterRestore).toEqual({ email_address: restoredAddress, verification_status: 'verified' });
     const restored = await f.confirm(review);
     const operationAfterRestore = await operation().first();
     const draftAfterRestore = await f.getDraft();
@@ -647,7 +653,7 @@ describe('T022 S22 synchronous email review and confirmation', () => {
     expect(freshResult).toMatchObject({ status: 'confirmed' });
     expect(await f.table('conversation_message_publications')).toMatchObject([{ operation_id: fresh.operationId }]);
     reviewEvidence('unmatched sender and restoration', {
-      replacement, matchingReceivers, changed, superseded, restoredAddress, restored, operationAfterRestore,
+      replacement, matchingReceivers, senderAfterChange, changed, superseded, restoredAddress, senderAfterRestore, restored, operationAfterRestore,
       draftBefore: before, draftAfterRestore, publicationsAfterRestore, freshResult,
     });
   });
@@ -803,7 +809,7 @@ describe('T022 S22 synchronous email review and confirmation', () => {
     expect(await f.table('comments')).toEqual([]);
   });
 
-  it.each(['permission', 'transport config', 'tier', 'kill switch'])('rechecks authority after a change to %s', async (field) => {
+  it.each(['permission', 'transport config', 'sender verification', 'tier', 'kill switch'])('rechecks authority after a change to %s', async (field) => {
     const f = await sendFixture();
     await f.save();
     const review = await f.prepare();
@@ -814,6 +820,9 @@ describe('T022 S22 synchronous email review and confirmation', () => {
       await f.table('tenant_email_settings').update({
         provider_configs: JSON.stringify([{ providerId: randomUUID(), providerType: 'smtp', isEnabled: true, config: {} }]),
       });
+    } else if (field === 'sender verification') {
+      await f.table('email_sender_addresses').where({ sender_id: f.sender.mailboxId })
+        .update({ verification_status: 'unverified', verified_at: null });
     } else if (field === 'tier') {
       await f.table('tenants').update({ plan: 'essentials' });
     } else {
@@ -822,7 +831,7 @@ describe('T022 S22 synchronous email review and confirmation', () => {
     const code = {
       permission: 'CONVERSATION_FORBIDDEN',
       tier: 'CONVERSATION_KIND_UNAVAILABLE', 'kill switch': 'CONVERSATION_UNAVAILABLE',
-      'transport config': 'EMAIL_MAILBOX_CANNOT_SEND',
+      'transport config': 'EMAIL_MAILBOX_CANNOT_SEND', 'sender verification': 'EMAIL_MAILBOX_CANNOT_SEND',
     }[field];
     await expect(f.confirm(review)).rejects.toMatchObject({ code });
     expect(await f.table(operations)).toMatchObject([{ state: 'reviewed', comment_id: null }]);
@@ -910,4 +919,31 @@ describe('T022 S22 synchronous email review and confirmation', () => {
     expect(remainingRows).toMatchObject([{ operation_id: kept.operationId }]);
     reviewEvidence('operation export and deletion', { exportedRows, deletedRows, remainingRows });
   });
+  it('deletes a tenant with a confirmed operation through the ordered activity and preserves another tenant', async () => {
+    const target = await sendFixture();
+    const other = await sendFixture();
+    const populate = async (f: typeof target) => {
+      await f.save();
+      const review = await f.prepare();
+      await expect(f.confirm(review)).resolves.toMatchObject({ status: 'confirmed' });
+      const row = await f.table(operations).where({ operation_id: review.operationId }).first();
+      expect(row).toMatchObject({ tenant: f.tenant, state: 'pending', comment_id: expect.any(String) });
+      return row;
+    };
+    const before = { target: await populate(target), other: await populate(other) };
+
+    const deletion = await deleteTenantData(target.tenant, randomUUID());
+    expect(deletion).toMatchObject({ success: true });
+    const after = {
+      targetOperations: await target.table(operations),
+      targetTenants: await target.table('tenants').pluck('tenant'),
+      otherOperations: await other.table(operations),
+      otherTenants: await other.table('tenants').pluck('tenant'),
+    };
+    expect(after.targetOperations).toEqual([]);
+    expect(after.targetTenants).toEqual([]);
+    expect(after.otherOperations).toEqual([before.other]);
+    expect(after.otherTenants).toEqual([other.tenant]);
+    reviewEvidence('ordered tenant deletion', { before, deletion, after });
+  }, 120_000);
 });
