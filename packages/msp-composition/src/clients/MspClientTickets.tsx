@@ -290,9 +290,7 @@ const MspClientTickets: React.FC<ClientTicketsProps> = ({
   // full tickets screen, and the auto-fit hides trailing columns — so this
   // list keeps the triage set (number/title/status/priority/SLA/assignee/due)
   // and drops board/category/created/created-by, which stay available on the
-  // main tickets screen. Explicit widths keep the whole set admitted at
-  // drawer width and stop Title's 320px natural width from crowding out
-  // assignee and due date.
+  // main tickets screen.
   const clientDisplaySettings = useMemo(() => displaySettings ? ({
     ...displaySettings,
     list: {
@@ -308,15 +306,6 @@ const MspClientTickets: React.FC<ClientTicketsProps> = ({
     },
   }) : undefined, [displaySettings]);
 
-  const CLIENT_LIST_COLUMN_WIDTHS: Record<string, string> = {
-    ticket_number: '100px',
-    title: '220px',
-    status_name: '110px',
-    priority_name: '110px',
-    assigned_to_name: '140px',
-    due_date: '120px',
-  };
-
   const columns = useMemo(() =>
     createTicketColumns({
       categories: initialCategories,
@@ -330,10 +319,6 @@ const MspClientTickets: React.FC<ClientTicketsProps> = ({
       t: translateTicket,
       locale,
       dateFormat,
-    }).map((column) => {
-      const columnId = Array.isArray(column.dataIndex) ? column.dataIndex.join('_') : column.dataIndex;
-      const width = CLIENT_LIST_COLUMN_WIDTHS[columnId];
-      return width ? { ...column, width } : column;
     }), [initialCategories, initialCategoryAliases, initialBoards, clientDisplaySettings, handleTicketClick, handleTagsChange, translateTicket, locale, dateFormat]);
 
   // Filter tickets by selected tags

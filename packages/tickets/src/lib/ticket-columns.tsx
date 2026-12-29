@@ -246,7 +246,7 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
     col: {
       title: t('fields.title', 'Title'),
       dataIndex: 'title',
-      width: showInlineTagsInTitle ? '26%' : '24%',
+      kind: 'name',
       render: (value: string, record: ITicketListItem) => {
         const isBundleMaster = !record.master_ticket_id && (record.bundle_child_count ?? 0) > 0;
         const showBundleToggle = showTicketNumberSubtitle && isBundleMaster && !!onToggleBundleExpanded;
@@ -364,7 +364,7 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
       col: {
         title: t('fields.status', 'Status'),
         dataIndex: 'status_name',
-        width: '12%',
+        kind: 'status',
         render: (value: string, record: ITicketListItem) => {
           // Get response_state from the record - it may be on the record if fetched
           const responseState = (record as any).response_state as TicketResponseState | undefined;
@@ -377,7 +377,7 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
             : !!(record as { is_closed?: boolean }).is_closed;
           const hue = statusPillHue(value || '', closed);
           return (
-            <div className="@container flex items-center gap-1.5 whitespace-nowrap">
+            <div className="@container/status flex items-center gap-1.5 whitespace-nowrap">
               <span
                 className="inline-flex min-w-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium text-[rgb(var(--color-text-700))]"
                 style={{ backgroundColor: `rgb(${hue} / 0.14)`, borderColor: `rgb(${hue} / 0.30)` }}
@@ -385,8 +385,8 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
                 <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: `rgb(${hue})` }} />
                 <span className="overflow-hidden text-ellipsis">{value || t('fields.noStatus', 'No status')}</span>
               </span>
-              {/* Response state degrades with the column width: full label → icon
-                  → hidden. Thresholds are container queries on the status cell. */}
+              {/* The column is sized for the icon; the full label shows only when a person drags
+                  it wider. The container is named so that no outer one answers while measuring. */}
               {showResponseState && responseState && (
                 <span className="ml-auto flex shrink-0 items-center">
                   <ResponseStateBadge
@@ -394,14 +394,14 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
                     variant="badge"
                     size="sm"
                     labels={responseLabels}
-                    className="hidden @[184px]:inline-flex"
+                    className="hidden @[184px]/status:inline-flex"
                   />
                   <ResponseStateBadge
                     responseState={responseState}
                     variant="text"
                     size="sm"
                     labels={responseLabels}
-                    className="hidden @[112px]:inline-flex @[184px]:hidden"
+                    className="inline-flex @[184px]/status:hidden"
                   />
                 </span>
               )}
@@ -419,7 +419,7 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
       col: {
         title: t('fields.priority', 'Priority'),
         dataIndex: 'priority_name',
-        width: '7%',
+        kind: 'status',
         render: (value: string, record: ITicketListItem) => {
           // All tickets now use the unified priority system with priority_name and priority_color.
           // Candidate #1 renders priority as a colored bar + label for at-a-glance scanning.
@@ -444,7 +444,7 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
       col: {
         title: t('fields.board', 'Board'),
         dataIndex: 'board_name',
-        width: '8%',
+        kind: 'text',
         render: (value: string) => value ? (
           <span className="inline-block rounded-md bg-[rgb(var(--color-border-100))] px-2 py-0.5 text-[11px] font-medium text-[rgb(var(--color-text-600))]">
             {value}
@@ -461,8 +461,7 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
       col: {
         title: t('fields.client', 'Client'),
         dataIndex: 'client_name',
-        // Fixed px floor for the avatar + 6ch name + two tag badges (see the Contact column note).
-        width: '200px',
+        kind: 'person',
         render: (value: string, record: ITicketListItem) => {
           const multiClient = !record.master_ticket_id && (record.bundle_child_count ?? 0) > 0 && (record.bundle_distinct_client_count ?? 0) > 1;
           return (
@@ -497,10 +496,7 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
       col: {
         title: t('fields.contact', 'Contact'),
         dataIndex: 'contact_name',
-        // LEVERAGE: friction datatable-min-width — `minWidth` is only a shrink floor (percent widths
-        // are already raised to the ~161px "natural" size), so it cannot reserve room for the
-        // avatar + 6ch name + two tag badges. A fixed px width is the only way to set a floor.
-        width: '200px',
+        kind: 'person',
         render: (value: string | null, record: ITicketListItem) => (
           <EntityChip
             kind="contact"
@@ -523,7 +519,7 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
       col: {
         title: t('fields.location', 'Location'),
         dataIndex: 'ticket_location_name',
-        width: '10%',
+        kind: 'text',
         render: (value: string | null) => (
           <span className="text-gray-700 truncate">{value || ''}</span>
         ),
@@ -537,7 +533,7 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
       col: {
         title: t('fields.contactGroup', 'Contact group'),
         dataIndex: 'contact_group_name',
-        width: '10%',
+        kind: 'text',
         render: (value: string | null) => (
           <span className="text-[rgb(var(--color-text-700))] truncate">{value || ''}</span>
         ),
@@ -552,7 +548,7 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
       col: {
         title: t('fields.assignedTo', 'Assigned to'),
         dataIndex: 'assigned_to_name',
-        width: '8%',
+        kind: 'person',
         render: (value: string | null, record: ITicketListItem) => {
           const additionalCount = record.additional_agent_count || 0;
           const additionalAgents = record.additional_agents || [];
@@ -627,7 +623,7 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
       col: {
         title: `${t('fields.dueDate', 'Due date')} / ${t('fields.sla', 'SLA')}`,
         dataIndex: 'due_date',
-        width: '9%',
+        kind: 'date',
         render: (value: string | null, record: ITicketListItem) => {
           const now = new Date();
           const sla = formatSlaCell(calculateSlaStatus(record), t);
@@ -688,7 +684,7 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
       col: {
         title: t('fields.created', 'Created'),
         dataIndex: 'entered_at',
-        width: '10%',
+        kind: 'date',
         render: (value: string | null) => (
           <div className="text-sm text-gray-500">
             {value ? formatTicketDateTime(value, locale, getUserTimeZone(), dateFormat, showWeekday) : '-'}
@@ -705,7 +701,7 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
       col: {
         title: t('fields.createdBy', 'Created by'),
         dataIndex: 'entered_by_name',
-        width: '6%',
+        kind: 'person',
       }
     });
   }
@@ -717,7 +713,7 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
       col: {
         title: t('fields.lastActivity', 'Last activity'),
         dataIndex: 'latest_activity_at',
-        width: '10%',
+        kind: 'date',
         render: (value: string | null, record: ITicketListItem) => {
           const actor = record.latest_activity_actor;
           const actorLabel = !actor

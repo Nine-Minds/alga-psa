@@ -1978,8 +1978,8 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
         </div>
       ),
       dataIndex: 'selection',
+      kind: 'selection',
       keep: 'always',
-      width: '4%',
       headerClassName: 'text-center px-4',
       cellClassName: 'relative text-center px-4',
       sortable: false,
@@ -2047,6 +2047,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
     const responsibilityColumn: ColumnDefinition<ITicketListItem> = {
       title: t('dashboard.responsibility.column', 'Responsible'),
       dataIndex: 'seat_responsibility',
+      kind: 'status',
       sortable: false,
       render: (value: unknown) => value === 'client_it' || value === 'msp'
         ? <Badge variant={value === 'client_it' ? 'info' : 'default-muted'}>{seatResponsibilityLabel(t, value)}</Badge>

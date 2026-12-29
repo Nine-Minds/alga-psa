@@ -182,6 +182,7 @@ const ClientResults = memo(({
   const totalCount = page?.totalCount ?? 0;
   const [isLoading, setIsLoading] = useState(!initial?.page);
   const [openTicketCounts, setOpenTicketCounts] = useState<Record<string, number>>({});
+  const [tagsLoading, setTagsLoading] = useState(true);
 
   const query = useMemo(() => ({
     page: currentPage,
@@ -229,6 +230,8 @@ const ClientResults = memo(({
       onClientTagsLoaded(byClient);
     }).catch((error) => {
       if (!cancelled) console.error('Error loading client tags:', error);
+    }).finally(() => {
+      if (!cancelled) setTagsLoading(false);
     });
     return () => { cancelled = true; };
   }, [page, onClientTagsLoaded]);
@@ -298,6 +301,7 @@ const ClientResults = memo(({
           onPageChange={onPageChange}
           onPageSizeChange={onPageSizeChange}
           clientTags={clientTags}
+          tagsLoading={tagsLoading}
           tagChoices={tagChoices}
           tagPermissions={tagPermissions}
           onTagsChange={onTagsChange}

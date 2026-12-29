@@ -239,6 +239,7 @@ const ServiceCategoriesSettings: React.FC = () => {
     {
       title: t('common.columns.name', { defaultValue: 'Name' }),
       dataIndex: 'category_name',
+      kind: 'name',
       render: (value: string) => (
         <span className="text-[rgb(var(--color-text-700))] font-medium">{value}</span>
       ),
@@ -246,6 +247,7 @@ const ServiceCategoriesSettings: React.FC = () => {
     {
       title: t('common.columns.description', { defaultValue: 'Description' }),
       dataIndex: 'description',
+      kind: 'longText',
       keep: 1,
       render: (value: string | null) => (
         <span className="text-muted-foreground">{value || t('common.emptyValue', { defaultValue: '-' })}</span>
@@ -254,6 +256,7 @@ const ServiceCategoriesSettings: React.FC = () => {
     {
       title: t('common.columns.order', { defaultValue: 'Order' }),
       dataIndex: 'display_order',
+      kind: 'number',
       keep: 2,
       render: (value: number) => (
         <span className="text-muted-foreground">{value}</span>
@@ -262,8 +265,8 @@ const ServiceCategoriesSettings: React.FC = () => {
     {
       title: t('common.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'category_id',
+      kind: 'actions',
       keep: 'always',
-      width: '10%',
       render: (value: string | null, record: IServiceCategory) => {
         if (!value) {
           return null;
