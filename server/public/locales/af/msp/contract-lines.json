@@ -455,6 +455,10 @@
         "unitOfMeasure": "bv. GB, gebruiker, toestel."
       },
       "catalogUnitPrecedence": "Die maateenheid in die katalogus geniet voorrang bo die eenheid in hierdie verbruiksopstelling."
+    },
+    "templateServiceForm": {
+      "quantityInvalid": "55555",
+      "blankUnitRate": "55555"
     }
   },
   "list": {
@@ -846,7 +850,11 @@
       "notAllowed": "Een van die waardes vir die diens word nie toegelaat nie. Gaan die vorm na en probeer weer.",
       "addedOnce": "U kan ’n diens net een keer byvoeg terwyl u ’n kontrakreël wysig.",
       "removedOnce": "U kan ’n diens net een keer verwyder terwyl u ’n kontrakreël wysig.",
-      "addedAndRemoved": "U kan nie dieselfde diens in een wysiging aan ’n kontrakreël byvoeg én verwyder nie."
+      "addedAndRemoved": "U kan nie dieselfde diens in een wysiging aan ’n kontrakreël byvoeg én verwyder nie.",
+      "unitQuantityInvalid": "55555 {{service}}",
+      "unitQuantityNotWhole": "55555 {{service}}",
+      "unitRateInvalid": "55555 {{service}}",
+      "pricingBasisInvalid": "55555"
     },
     "configuration": {
       "unavailable": "Die gekose diensopstelling is nie meer beskikbaar nie. Verfris die bladsy en probeer weer.",

@@ -11,10 +11,9 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@alga-psa/ui/components/DropdownMenu';
-// Removed CustomSelect import as it wasn't used
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { ColumnDefinition } from '@alga-psa/types';
-import { IContractLine, IContractLineService, IService, IServiceCategory } from '@alga-psa/types';
+import { IContractLine, IContractLineService, IService, IServiceCategory, type FixedPricingBasis } from '@alga-psa/types';
 import { getContractLineServicesWithConfigurations, addServiceToContractLine, removeServiceFromContractLine } from '@alga-psa/billing/actions/contractLineServiceActions';
 import { getServices } from '@alga-psa/billing/actions/serviceActions';
 import { getContractLineById } from '@alga-psa/billing/actions/contractLineAction'; // Import action to get plan details
@@ -25,6 +24,8 @@ import { getServiceCategories } from '@alga-psa/billing/actions/categoryActions'
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { AlertCircle } from 'lucide-react';
 import ContractLineServiceForm from './ContractLineServiceForm'; // Adjusted path
+import TemplateLineServiceForm from './TemplateLineServiceForm';
+import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { IContractLineServiceConfiguration } from '@alga-psa/types';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -55,6 +56,11 @@ interface GenericPlanServicesListProps {
   disableEditing?: boolean; // New prop to disable edit actions
   /** Currency to price in. Contract templates pass their own currency; when omitted it is read from the owning contract. */
   currencyCode?: string;
+  /**
+   * The line is a contract template line: adding to a Fixed line offers a pricing
+   * basis, and editing never touches live contract-line data.
+   */
+  isTemplate?: boolean;
 }
 
 
@@ -70,8 +76,10 @@ interface EnhancedPlanService extends IContractLineService {
   default_rate?: number | null;
 }
 
-const GenericPlanServicesList: React.FC<GenericPlanServicesListProps> = ({ contractLineId, onServicesChanged, disableEditing = false, currencyCode }) => {
+const GenericPlanServicesList: React.FC<GenericPlanServicesListProps> = ({ contractLineId, onServicesChanged, disableEditing = false, currencyCode, isTemplate = false }) => {
   const { t } = useTranslation('msp/contract-lines');
+  const { t: tCatalog } = useTranslation('msp/service-catalog');
+  const { t: tContracts } = useTranslation('msp/contracts');
   const { money } = useCurrencyFormat();
   const [planServices, setPlanServices] = useState<EnhancedPlanService[]>([]);
   const [availableServices, setAvailableServices] = useState<IService[]>([]);
@@ -85,6 +93,7 @@ const GenericPlanServicesList: React.FC<GenericPlanServicesListProps> = ({ contr
   const [fetchedContractCurrency, setContractCurrency] = useState<string | null>(null); // Currency read from the owning contract
   const contractCurrency = currencyCode ?? fetchedContractCurrency ?? 'USD'; // an explicit currency (templates) always wins
   const [customRates, setCustomRates] = useState<Record<string, string>>({}); // Custom rates for services without matching currency
+  const [pricingBases, setPricingBases] = useState<Record<string, FixedPricingBasis>>({}); // Template adds only; absent means bundle
   // Removed tenant state
 
   // Resolve the authoring rate for a catalog service using the shared
@@ -219,12 +228,16 @@ const GenericPlanServicesList: React.FC<GenericPlanServicesListProps> = ({ contr
             rate = Math.round(parseFloat(customRates[serviceId]) * 100); // Convert to cents
           }
 
-          const result = await addServiceToContractLine(
-            contractLineId,
-            serviceId,
-            1, // Default quantity
-            rate
-          );
+          const result = isTemplate && planType === 'Fixed'
+            ? await addServiceToContractLine(contractLineId, serviceId, 1, rate, undefined, {
+                pricing_basis: serviceToAdd.item_kind === 'product' ? 'bundle' : pricingBases[serviceId] ?? 'bundle',
+              })
+            : await addServiceToContractLine(
+                contractLineId,
+                serviceId,
+                1, // Default quantity
+                rate
+              );
           if (isReturnedActionError(result)) {
             setError(getErrorMessage(result));
             return;
@@ -234,6 +247,7 @@ const GenericPlanServicesList: React.FC<GenericPlanServicesListProps> = ({ contr
       await fetchData(); // Ensure data is fetched before calling callback
       setSelectedServicesToAdd([]);
       setCustomRates({}); // Clear custom rates
+      setPricingBases({});
       onServicesChanged?.(); // Call the callback if provided
     } catch (error) {
       console.error('Error adding services:', error);
@@ -269,7 +283,12 @@ const GenericPlanServicesList: React.FC<GenericPlanServicesListProps> = ({ contr
   const handleServiceUpdated = () => {
     setEditingService(null);
     fetchData();
+    onServicesChanged?.();
   };
+
+  // The template editor only handles fixed configurations (not bucket overlays).
+  const canEditService = (service: EnhancedPlanService) =>
+    !disableEditing && (!isTemplate || service.configurationType === 'Fixed');
 
   const getConfigTypeVariant = (type?: 'Fixed' | 'Hourly' | 'Usage' | 'Bucket'): 'info' | 'success' | 'warning' | 'default-muted' => {
     switch (type) {
@@ -356,6 +375,21 @@ const GenericPlanServicesList: React.FC<GenericPlanServicesListProps> = ({ contr
       title: t('services.generic.columns.customRate', { defaultValue: 'Custom rate' }),
       dataIndex: 'custom_rate',
       render: (value, record) => {
+        if (isTemplate && record.configurationType === 'Fixed' && record.typeConfig?.pricing_basis === 'unit') {
+          const unitRate = record.typeConfig.base_rate;
+          return (
+            <span className="inline-flex items-center gap-2">
+              <Badge variant="info">
+                {tCatalog('fixedConfig.pricingBasis.unit.label', { defaultValue: 'Recurring seats/units' })}
+              </Badge>
+              {unitRate != null
+                ? money(Math.round(Number(unitRate)), contractCurrency)
+                : tContracts('templateDetail.composition.unitRateFromCatalog', {
+                    defaultValue: "Catalog price in the client's currency",
+                  })}
+            </span>
+          );
+        }
         // A row with no custom rate stores SQL NULL, not undefined, so the
         // catalog fallback has to be nullish — otherwise Standard rows read N/A.
         const rate = value ?? record.default_rate;
@@ -409,7 +443,7 @@ const GenericPlanServicesList: React.FC<GenericPlanServicesListProps> = ({ contr
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            {!disableEditing && ( // Conditionally render Configure item
+            {canEditService(record) && (
               <DropdownMenuItem
                 id={`edit-generic-plan-service-${value}`}
                 onClick={() => handleEditService(record)}
@@ -491,7 +525,7 @@ const GenericPlanServicesList: React.FC<GenericPlanServicesListProps> = ({ contr
               columns={planServiceColumns}
               pagination={false}
               // Conditionally disable row click
-              onRowClick={!disableEditing ? (row) => handleEditService(row) : undefined}
+              onRowClick={!disableEditing ? (row) => { if (canEditService(row)) handleEditService(row); } : undefined}
             />
             {planServices.length === 0 && (
               <p className="text-sm text-muted-foreground mt-2">
@@ -588,6 +622,21 @@ const GenericPlanServicesList: React.FC<GenericPlanServicesListProps> = ({ contr
                               )}
                             </span>
                           </div>
+                          {isTemplate && planType === 'Fixed' && isSelected && service.item_kind !== 'product' && (
+                            <CustomSelect
+                              id={`add-generic-service-basis-${service.service_id}`}
+                              aria-label={tCatalog('fixedConfig.pricingBasis.label', { defaultValue: 'How does this service price?' })}
+                              className="w-56"
+                              value={pricingBases[service.service_id!] ?? 'bundle'}
+                              onValueChange={(value) =>
+                                setPricingBases({ ...pricingBases, [service.service_id!]: value === 'unit' ? 'unit' : 'bundle' })
+                              }
+                              options={[
+                                { value: 'bundle', label: tCatalog('fixedConfig.pricingBasis.bundle.label', { defaultValue: 'Bundle price' }) },
+                                { value: 'unit', label: tCatalog('fixedConfig.pricingBasis.unit.label', { defaultValue: 'Recurring seats/units' }) },
+                              ]}
+                            />
+                          )}
                           {/* Manual rate is only required when nothing resolves */}
                           {!hasResolvedRate && isSelected && (
                             <div className="flex items-center gap-1">
@@ -631,7 +680,18 @@ const GenericPlanServicesList: React.FC<GenericPlanServicesListProps> = ({ contr
         </>
       )}
 
-      {editingService && (
+      {editingService && isTemplate && (
+        <TemplateLineServiceForm
+          planService={editingService}
+          typeConfig={editingService.typeConfig}
+          service={availableServices.find(s => s.service_id === editingService.service_id)}
+          currencyCode={contractCurrency}
+          onClose={() => setEditingService(null)}
+          onServiceUpdated={handleServiceUpdated}
+        />
+      )}
+
+      {editingService && !isTemplate && (
         <ContractLineServiceForm
           planService={editingService}
           services={availableServices} // Pass all available services for context if needed by form

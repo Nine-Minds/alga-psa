@@ -455,6 +455,10 @@
         "unitOfMeasure": "np. GB, Użytkownik, Urządzenie."
       },
       "catalogUnitPrecedence": "Jednostka z katalogu ma pierwszeństwo przed jednostką z tej konfiguracji użycia."
+    },
+    "templateServiceForm": {
+      "quantityInvalid": "Wprowadź ilość równą zero lub większą.",
+      "blankUnitRate": "Pozostaw stawkę jednostkową pustą, aby użyć ceny katalogowej w walucie klienta."
     }
   },
   "list": {
@@ -846,7 +850,11 @@
       "notAllowed": "Jedna z wartości usługi jest niedozwolona. Sprawdź formularz i spróbuj ponownie.",
       "addedOnce": "Usługę można dodać tylko raz podczas edycji linii umowy.",
       "removedOnce": "Usługę można usunąć tylko raz podczas edycji linii umowy.",
-      "addedAndRemoved": "Tej samej usługi nie można dodać i usunąć w ramach jednej edycji linii umowy."
+      "addedAndRemoved": "Tej samej usługi nie można dodać i usunąć w ramach jednej edycji linii umowy.",
+      "unitQuantityInvalid": "Ilość dla „{{service}}” musi być równa zero lub większa.",
+      "unitQuantityNotWhole": "Cykliczna ilość dla „{{service}}” musi być liczbą całkowitą.",
+      "unitRateInvalid": "Wprowadź prawidłową stawkę jednostkową dla „{{service}}”.",
+      "pricingBasisInvalid": "Wybierz cenę pakietową lub cykliczne rozliczanie za jednostkę."
     },
     "configuration": {
       "unavailable": "Wybrana konfiguracja usługi nie jest już dostępna. Odśwież stronę i spróbuj ponownie.",

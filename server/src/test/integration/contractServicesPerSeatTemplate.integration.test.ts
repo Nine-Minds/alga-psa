@@ -31,6 +31,8 @@ let sharedCloneTemplateContractLine: typeof import('@alga-psa/shared/billingClie
 let billingCloneTemplateContractLine: typeof import('@alga-psa/billing/lib/billing/utils/templateClone').cloneTemplateContractLine;
 let getContractTemplateLinesForClientWizard: typeof import('@alga-psa/billing/actions/contractWizardActions').getContractTemplateLinesForClientWizard;
 let getContractOverview: typeof import('@alga-psa/billing/actions/contractActions').getContractOverview;
+let addServiceToContractLine: typeof import('@alga-psa/billing/actions/contractLineServiceActions').addServiceToContractLine;
+let updateContractLineService: typeof import('@alga-psa/billing/actions/contractLineServiceActions').updateContractLineService;
 let addContractLine: typeof import('@alga-psa/billing/repositories/contractLineRepository').addContractLine;
 
 vi.mock('server/src/lib/db', async () => {
@@ -185,6 +187,35 @@ const templatePackage = (catalog: Catalog) => [
   { service_id: catalog.location.serviceId, pricing_basis: 'unit', quantity: 2, unit_rate: 20000 },
 ];
 
+async function emptyContractWithLine() {
+  const contractId = uuidv4();
+  const lineId = uuidv4();
+  await tenantTable(db, tenantId, 'contracts').insert({
+    tenant: tenantId,
+    contract_id: contractId,
+    contract_name: `clone target ${contractId.slice(0, 6)}`,
+    billing_frequency: 'monthly',
+    currency_code: 'USD',
+    is_active: true,
+    status: 'active',
+    created_at: db.fn.now(),
+    updated_at: db.fn.now(),
+  });
+  await tenantTable(db, tenantId, 'contract_lines').insert({
+    tenant: tenantId,
+    contract_line_id: lineId,
+    contract_id: contractId,
+    contract_line_name: 'clone target line',
+    contract_line_type: 'Fixed',
+    billing_frequency: 'monthly',
+    is_custom: true,
+    is_active: true,
+    created_at: db.fn.now(),
+    updated_at: db.fn.now(),
+  });
+  return { contractId, lineId };
+}
+
 describe('contract templates: per-seat recurring services', () => {
   beforeAll(async () => {
     process.env.APP_ENV = process.env.APP_ENV || 'test';
@@ -200,6 +231,8 @@ describe('contract templates: per-seat recurring services', () => {
     ({ cloneTemplateContractLine: billingCloneTemplateContractLine } = await import('@alga-psa/billing/lib/billing/utils/templateClone'));
     ({ addContractLine } = await import('@alga-psa/billing/repositories/contractLineRepository'));
     ({ getContractOverview } = await import('@alga-psa/billing/actions/contractActions'));
+    ({ addServiceToContractLine, updateContractLineService } =
+      await import('@alga-psa/billing/actions/contractLineServiceActions'));
   }, HOOK_TIMEOUT);
 
   afterAll(async () => {
@@ -414,35 +447,6 @@ describe('contract templates: per-seat recurring services', () => {
       expect(Number(location.base_rate)).toBe(20000);
     }
 
-    async function emptyContractWithLine() {
-      const contractId = uuidv4();
-      const lineId = uuidv4();
-      await tenantTable(db, tenantId, 'contracts').insert({
-        tenant: tenantId,
-        contract_id: contractId,
-        contract_name: `clone target ${contractId.slice(0, 6)}`,
-        billing_frequency: 'monthly',
-        currency_code: 'USD',
-        is_active: true,
-        status: 'active',
-        created_at: db.fn.now(),
-        updated_at: db.fn.now(),
-      });
-      await tenantTable(db, tenantId, 'contract_lines').insert({
-        tenant: tenantId,
-        contract_line_id: lineId,
-        contract_id: contractId,
-        contract_line_name: 'clone target line',
-        contract_line_type: 'Fixed',
-        billing_frequency: 'monthly',
-        is_custom: true,
-        is_active: true,
-        created_at: db.fn.now(),
-        updated_at: db.fn.now(),
-      });
-      return { contractId, lineId };
-    }
-
     it('shared cloneTemplateContractLine', async () => {
       const { catalog, template } = await templateWithSeats();
       const target = await emptyContractWithLine();
@@ -512,6 +516,236 @@ describe('contract templates: per-seat recurring services', () => {
       const invoice: any = ok(await generateInvoiceForCycle(januaryCycle));
       // 20 x $100 + 30 x $50 (catalog) + 2 x $200
       expect(Number(invoice.subtotal)).toBe(390000);
+    }, HOOK_TIMEOUT);
+  });
+
+  describe('Manage template services: per-unit config on an existing template', () => {
+    /** A wizard bundle template (no fixed rows), as existing templates are stored. */
+    async function bundleTemplate() {
+      const catalog = await seatCatalog();
+      const template = await createTemplate(
+        [
+          { service_id: catalog.endpoint.serviceId, quantity: 1 },
+          { service_id: catalog.location.serviceId, quantity: 3 },
+        ],
+        { fixed_base_rate: 40000 },
+      );
+      return { catalog, template, lineId: template.contract_line_id! };
+    }
+
+    async function stored(lineId: string, serviceId: string) {
+      const where = { tenant: tenantId, template_line_id: lineId, service_id: serviceId };
+      const config: any = await tenantTable(db, tenantId, 'contract_template_line_service_configuration').where(where).first();
+      const member: any = await tenantTable(db, tenantId, 'contract_template_line_services').where(where).first();
+      const fixed: any = await tenantTable(db, tenantId, 'contract_template_line_service_fixed_config')
+        .where({ tenant: tenantId, config_id: config.config_id })
+        .first();
+      const amount = (value: unknown) => (value == null ? null : Number(value));
+      return {
+        basis: fixed?.pricing_basis ?? null,
+        unitRate: amount(fixed?.base_rate),
+        configRate: amount(config.custom_rate),
+        memberRate: amount(member.custom_rate),
+        quantity: amount(config.quantity),
+        memberQuantity: amount(member.quantity),
+      };
+    }
+
+    async function addForeignPrice(templateId: string, lineId: string, serviceId: string) {
+      await tenantTable(db, tenantId, 'contract_template_price_sets')
+        .insert({ tenant: tenantId, template_id: templateId, currency_code: 'EUR' })
+        .onConflict(['tenant', 'template_id', 'currency_code'])
+        .ignore();
+      await tenantTable(db, tenantId, 'contract_template_prices').insert({
+        tenant: tenantId,
+        template_id: templateId,
+        currency_code: 'EUR',
+        template_line_id: lineId,
+        slot_kind: 'member_rate',
+        service_id: serviceId,
+        slot_key: `line:${lineId}:svc:${serviceId}:rate`,
+        rate: 1234,
+      });
+    }
+
+    const foreignPrices = async (lineId: string, serviceId: string) =>
+      (await tenantTable(db, tenantId, 'contract_template_prices')
+        .where({ tenant: tenantId, template_line_id: lineId, service_id: serviceId })).length;
+
+    it('adds as bundle by default and as per-unit when asked, keeping an explicit quantity of 0', async () => {
+      const { catalog, lineId } = await bundleTemplate();
+
+      ok(await addServiceToContractLine(lineId, catalog.user.serviceId, 4, 700));
+      expect(await stored(lineId, catalog.user.serviceId)).toEqual({
+        basis: 'bundle', unitRate: null, configRate: 700, memberRate: 700, quantity: 4, memberQuantity: 4,
+      });
+
+      // Re-adding updates the row.
+      ok(await addServiceToContractLine(lineId, catalog.user.serviceId, 0, 900, undefined, { pricing_basis: 'unit' }));
+      expect(await stored(lineId, catalog.user.serviceId)).toEqual({
+        basis: 'unit', unitRate: 900, configRate: null, memberRate: null, quantity: 0, memberQuantity: 0,
+      });
+    }, HOOK_TIMEOUT);
+
+    it('switches both ways, keeps basis and rate on a quantity-only edit, and drops other-currency prices only on a basis change', async () => {
+      const { catalog, template, lineId } = await bundleTemplate();
+      const serviceId = catalog.endpoint.serviceId;
+      const initial = await stored(lineId, serviceId);
+      expect(initial.basis).toBeNull(); // wizard bundle templates have no row
+
+      await addForeignPrice(template.contract_id, lineId, serviceId);
+      // A legacy row-less service is bundle: a quantity edit keeps its share and prices.
+      ok(await updateContractLineService(lineId, serviceId, { quantity: 2 }));
+      expect(await stored(lineId, serviceId)).toMatchObject({
+        basis: 'bundle', unitRate: null, configRate: initial.configRate, quantity: 2, memberQuantity: 2,
+      });
+      expect(await foreignPrices(lineId, serviceId)).toBe(1);
+
+      ok(await updateContractLineService(lineId, serviceId, { typeConfig: { pricing_basis: 'unit', base_rate: 5500 } }));
+      expect(await stored(lineId, serviceId)).toEqual({
+        basis: 'unit', unitRate: 5500, configRate: null, memberRate: null, quantity: 2, memberQuantity: 2,
+      });
+      expect(await foreignPrices(lineId, serviceId)).toBe(0);
+
+      await addForeignPrice(template.contract_id, lineId, serviceId);
+      ok(await updateContractLineService(lineId, serviceId, { quantity: 0 }));
+      expect(await stored(lineId, serviceId)).toMatchObject({ basis: 'unit', unitRate: 5500, quantity: 0, memberQuantity: 0 });
+      expect(await foreignPrices(lineId, serviceId)).toBe(1);
+
+      ok(await updateContractLineService(lineId, serviceId, { typeConfig: { pricing_basis: 'bundle' } }));
+      expect(await stored(lineId, serviceId)).toEqual({
+        basis: 'bundle', unitRate: null, configRate: null, memberRate: null, quantity: 0, memberQuantity: 0,
+      });
+      expect(await foreignPrices(lineId, serviceId)).toBe(0);
+    }, HOOK_TIMEOUT);
+
+    it('rejects an invalid per-unit quantity or rate with a readable error and writes nothing', async () => {
+      const { catalog, lineId } = await bundleTemplate();
+      const before = await stored(lineId, catalog.endpoint.serviceId);
+
+      for (const [quantity, rate] of [[2.5, 100], [-1, 100], [1, -5], [1, 10.5]]) {
+        const edited: any = await updateContractLineService(lineId, catalog.endpoint.serviceId, {
+          quantity,
+          typeConfig: { pricing_basis: 'unit', base_rate: rate },
+        });
+        expect(edited.actionError, `edit ${quantity}/${rate}`).toMatch(/quantity|unit rate/i);
+        const added: any = await addServiceToContractLine(
+          lineId, catalog.user.serviceId, quantity, undefined, undefined, { pricing_basis: 'unit', base_rate: rate },
+        );
+        expect(added.actionError, `add ${quantity}/${rate}`).toMatch(/quantity|unit rate/i);
+      }
+
+      expect(await stored(lineId, catalog.endpoint.serviceId)).toEqual(before);
+      expect(await tenantTable(db, tenantId, 'contract_template_line_services')
+        .where({ tenant: tenantId, template_line_id: lineId, service_id: catalog.user.serviceId })).toHaveLength(0);
+    }, HOOK_TIMEOUT);
+
+    it('contracts created from the edited template inherit per-unit and bundle settings through every clone path', async () => {
+      const { catalog, template, lineId } = await bundleTemplate();
+      // One newly added per-unit service, one existing service edited to per-unit.
+      ok(await addServiceToContractLine(lineId, catalog.user.serviceId, 20, 10000, undefined, { pricing_basis: 'unit' }));
+      ok(await updateContractLineService(lineId, catalog.endpoint.serviceId, {
+        quantity: 30,
+        typeConfig: { pricing_basis: 'unit', base_rate: null },
+      }));
+      // location stays bundle, now with an explicit 'bundle' row.
+      ok(await updateContractLineService(lineId, catalog.location.serviceId, { quantity: 3 }));
+
+      const expectInherited = (configs: Map<string, any>, path: string) => {
+        const user = configs.get(catalog.user.serviceId);
+        const endpoint = configs.get(catalog.endpoint.serviceId);
+        expect(user, path).toMatchObject({ pricing_basis: 'unit', rate_provenance: 'custom' });
+        expect([Number(user.quantity), Number(user.base_rate)], path).toEqual([20, 10000]);
+        expect(endpoint, path).toMatchObject({ pricing_basis: 'unit', rate_provenance: 'inherited', base_rate: null });
+        expect(Number(endpoint.quantity), path).toBe(30);
+        expect(configs.get(catalog.location.serviceId).pricing_basis ?? 'bundle', path).toBe('bundle');
+      };
+
+      const wizard = await createContractFromTemplateFor(template);
+      expectInherited(await lineFixedConfigs(wizard.contract_line_id), 'wizard');
+
+      const host = await createContractFromTemplateFor((await bundleTemplate()).template);
+      const mapping: any = await db.transaction((trx) =>
+        addContractLine(trx as any, tenantId, host.contract_id, lineId),
+      );
+      expectInherited(await lineFixedConfigs(mapping.contract_line_id), 'addContractLine');
+
+      for (const [path, clone] of [
+        ['shared legacy', sharedCloneTemplateContractLine],
+        ['billing legacy', billingCloneTemplateContractLine],
+      ] as const) {
+        const target = await emptyContractWithLine();
+        await db.transaction(async (trx) =>
+          clone(trx, {
+            tenant: tenantId,
+            templateContractLineId: lineId,
+            contractLineId: target.lineId,
+            templateContractId: template.contract_id,
+            amounts: await resolveTemplateAmounts(trx, tenantId, template.contract_id, 'USD'),
+          }),
+        );
+        const configs = await lineFixedConfigs(target.lineId);
+        expectInherited(configs, path);
+        // A bundle service clones as it always has: no fixed row at all.
+        expect(configs.get(catalog.location.serviceId).pricing_basis, path).toBeNull();
+      }
+    }, HOOK_TIMEOUT);
+
+    it('editing a template that shares line and configuration ids with a live contract leaves the live rows alone', async () => {
+      const { catalog, template, lineId } = await bundleTemplate();
+      const live = await createContractFromTemplateFor(template);
+      const liveLineId = live.contract_line_id;
+
+      // A template saved from a contract reuses the contract's line and config ids.
+      const templateLine: any = await tenantTable(db, tenantId, 'contract_template_lines')
+        .where({ tenant: tenantId, template_line_id: lineId })
+        .first();
+      await tenantTable(db, tenantId, 'contract_template_lines').insert({ ...templateLine, template_line_id: liveLineId });
+      const liveConfigs: any[] = await tenantTable(db, tenantId, 'contract_line_service_configuration')
+        .where({ tenant: tenantId, contract_line_id: liveLineId });
+      for (const config of liveConfigs) {
+        const shared = { tenant: tenantId, template_line_id: liveLineId, service_id: config.service_id, quantity: 1 };
+        await tenantTable(db, tenantId, 'contract_template_line_services').insert(shared);
+        await tenantTable(db, tenantId, 'contract_template_line_service_configuration')
+          .insert({ ...shared, config_id: config.config_id, configuration_type: 'Fixed' });
+      }
+
+      const liveRows = async () => {
+        const rows: Record<string, unknown[]> = {};
+        for (const table of ['contract_line_services', 'contract_line_service_configuration']) {
+          rows[table] = await tenantTable(db, tenantId, table)
+            .where({ tenant: tenantId, contract_line_id: liveLineId })
+            .orderBy('service_id');
+        }
+        rows.fixed = await tenantTable(db, tenantId, 'contract_line_service_fixed_config')
+          .where({ tenant: tenantId })
+          .whereIn('config_id', liveConfigs.map((config) => config.config_id))
+          .orderBy('config_id');
+        return rows;
+      };
+      const before = await liveRows();
+
+      ok(await updateContractLineService(liveLineId, catalog.endpoint.serviceId, {
+        quantity: 9,
+        typeConfig: { pricing_basis: 'unit', base_rate: 4200 },
+      }));
+      ok(await addServiceToContractLine(liveLineId, catalog.user.serviceId, 5, 800, undefined, { pricing_basis: 'unit' }));
+
+      expect(await stored(liveLineId, catalog.endpoint.serviceId)).toMatchObject({ basis: 'unit', unitRate: 4200, quantity: 9 });
+      expect(await liveRows()).toEqual(before);
+    }, HOOK_TIMEOUT);
+
+    it('stores a product as bundle even when per-unit is asked for, and keeps its rate on edit', async () => {
+      const { catalog, lineId } = await bundleTemplate();
+      await tenantTable(db, tenantId, 'service_catalog')
+        .where({ tenant: tenantId, service_id: catalog.user.serviceId })
+        .update({ item_kind: 'product' });
+
+      ok(await addServiceToContractLine(lineId, catalog.user.serviceId, 2, 650, undefined, { pricing_basis: 'unit' }));
+      ok(await updateContractLineService(lineId, catalog.user.serviceId, { quantity: 3 }));
+      expect(await stored(lineId, catalog.user.serviceId)).toEqual({
+        basis: 'bundle', unitRate: null, configRate: 650, memberRate: 650, quantity: 3, memberQuantity: 3,
+      });
     }, HOOK_TIMEOUT);
   });
 });

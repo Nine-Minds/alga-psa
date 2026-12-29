@@ -455,6 +455,10 @@
         "unitOfMeasure": "e.g., GB, User, Device."
       },
       "catalogUnitPrecedence": "The catalog unit takes precedence over this usage-config unit."
+    },
+    "templateServiceForm": {
+      "quantityInvalid": "Enter a quantity of zero or greater.",
+      "blankUnitRate": "Leave the unit rate blank to use the catalog price in the client's currency."
     }
   },
   "list": {
@@ -846,7 +850,11 @@
       "notAllowed": "One of the service values is not allowed. Please review the form and try again.",
       "addedOnce": "A service can only be added once in a contract line edit.",
       "removedOnce": "A service can only be removed once in a contract line edit.",
-      "addedAndRemoved": "The same service cannot be added and removed in one contract line edit."
+      "addedAndRemoved": "The same service cannot be added and removed in one contract line edit.",
+      "unitQuantityInvalid": "Quantity for \"{{service}}\" must be zero or greater.",
+      "unitQuantityNotWhole": "Recurring quantity for \"{{service}}\" must be a whole number.",
+      "unitRateInvalid": "Enter a valid unit rate for \"{{service}}\".",
+      "pricingBasisInvalid": "Choose bundle or recurring unit pricing."
     },
     "configuration": {
       "unavailable": "The selected service configuration is no longer available. Please refresh and try again.",

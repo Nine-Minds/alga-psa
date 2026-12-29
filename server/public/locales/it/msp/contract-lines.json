@@ -455,6 +455,10 @@
         "unitOfMeasure": "ad esempio GB, Utente, Dispositivo."
       },
       "catalogUnitPrecedence": "L’unità del catalogo ha la precedenza sull’unità di questa configurazione di utilizzo."
+    },
+    "templateServiceForm": {
+      "quantityInvalid": "Inserisci una quantità pari o superiore a zero.",
+      "blankUnitRate": "Lascia vuota la tariffa unitaria per usare il prezzo di catalogo nella valuta del cliente."
     }
   },
   "list": {
@@ -846,7 +850,11 @@
       "notAllowed": "Uno dei valori del servizio non è consentito. Controllare il modulo e riprovare.",
       "addedOnce": "Un servizio può essere aggiunto una sola volta durante la modifica di una linea contrattuale.",
       "removedOnce": "Un servizio può essere rimosso una sola volta durante la modifica di una linea contrattuale.",
-      "addedAndRemoved": "Lo stesso servizio non può essere aggiunto e rimosso nella stessa modifica di una linea contrattuale."
+      "addedAndRemoved": "Lo stesso servizio non può essere aggiunto e rimosso nella stessa modifica di una linea contrattuale.",
+      "unitQuantityInvalid": "La quantità di \"{{service}}\" deve essere pari o superiore a zero.",
+      "unitQuantityNotWhole": "La quantità ricorrente di \"{{service}}\" deve essere un numero intero.",
+      "unitRateInvalid": "Inserisci una tariffa unitaria valida per \"{{service}}\".",
+      "pricingBasisInvalid": "Scegli il prezzo a pacchetto o il prezzo ricorrente per unità."
     },
     "configuration": {
       "unavailable": "La configurazione del servizio selezionata non è più disponibile. Aggiornare la pagina e riprovare.",

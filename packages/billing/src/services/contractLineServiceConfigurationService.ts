@@ -14,6 +14,8 @@ import { createHash } from 'node:crypto';
 import { Knex } from 'knex';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import { v4 as uuidv4 } from 'uuid';
+import { deleteTemplateServicePrices } from '@alga-psa/shared/billingClients/templateAmounts';
+import { FixedServiceBasisError, getFixedServiceBasisIssue } from '../lib/fixedServiceBasis';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import {
   ContractLineServiceConfigurationMutableValues,
@@ -24,7 +26,8 @@ import {
   IContractLineServiceBucketConfig,
   IContractLineServiceRateTier,
   IUserTypeRate,
-  IUserWithRoles
+  IUserWithRoles,
+  FixedPricingBasis,
 } from '@alga-psa/types';
 import { DEFAULT_HOURLY_MINUTES } from '../constants/billing';
 import ContractLineServiceConfiguration from '../models/contractLineServiceConfiguration';
@@ -978,9 +981,68 @@ export class ContractLineServiceConfigurationService {
   }
 
   /**
-   * Writes the type-specific template config row (hourly/usage/bucket) for a template
-   * service configuration, updating when it exists and inserting otherwise. Fixed
-   * configurations have no template type-specific row and are ignored here.
+   * The pricing basis and per-unit rate a template service should store after a
+   * write. Shared by the add and edit paths so both hold the same invariants:
+   * a per-unit rate lives in the fixed row's base_rate (null follows the
+   * catalog), a bundle row has no base_rate, and products are always bundle.
+   * A basis that was not supplied keeps the stored one (no row means bundle).
+   */
+  async resolveTemplateFixedBasis(
+    trx: Knex | Knex.Transaction,
+    input: {
+      configId: string | null;
+      serviceId: string;
+      quantity: number | null;
+      pricingBasis?: string | null;
+      /** undefined keeps the stored unit rate; null follows the catalog. */
+      unitRate?: number | string | null;
+    },
+  ): Promise<{
+    basis: FixedPricingBasis;
+    previousBasis: FixedPricingBasis;
+    unitRate: number | null;
+    storedUnitRate: number | null;
+    isProduct: boolean;
+  }> {
+    await this.initKnex();
+    const service = await this.templateTable(trx, 'service_catalog')
+      .where({ service_id: input.serviceId })
+      .first() as { service_name?: string; item_kind?: string } | undefined;
+    const serviceName = service?.service_name ?? input.serviceId;
+    if (input.pricingBasis != null && input.pricingBasis !== 'bundle' && input.pricingBasis !== 'unit') {
+      throw new FixedServiceBasisError('pricing_basis_invalid', serviceName);
+    }
+
+    const stored = input.configId
+      ? await this.templateTable(trx, 'contract_template_line_service_fixed_config')
+          .where({ config_id: input.configId })
+          .first() as { pricing_basis?: string | null; base_rate?: number | string | null } | undefined
+      : undefined;
+    const previousBasis: FixedPricingBasis = stored?.pricing_basis === 'unit' ? 'unit' : 'bundle';
+    const storedUnitRate = previousBasis === 'unit' && stored?.base_rate != null ? Number(stored.base_rate) : null;
+    const isProduct = service?.item_kind === 'product';
+    const basis: FixedPricingBasis = isProduct
+      ? 'bundle'
+      : (input.pricingBasis as FixedPricingBasis | null | undefined) ?? previousBasis;
+
+    let unitRate: number | null = null;
+    if (basis === 'unit') {
+      unitRate = input.unitRate === undefined
+        ? storedUnitRate
+        : input.unitRate === null ? null : Number(input.unitRate);
+      const issue = getFixedServiceBasisIssue(
+        { pricing_basis: basis, quantity: input.quantity, unit_rate: unitRate },
+        { requireUnitRate: false },
+      );
+      if (issue) throw new FixedServiceBasisError(issue, serviceName);
+    }
+
+    return { basis, previousBasis, unitRate, storedUnitRate, isProduct };
+  }
+
+  /**
+   * Writes the type-specific template config row (fixed/hourly/usage/bucket) for a
+   * template service configuration, updating when it exists and inserting otherwise.
    * Template schema has no rate-tier storage, so tiers are intentionally not handled.
    */
   async upsertTemplateTypeConfig(
@@ -1002,7 +1064,11 @@ export class ContractLineServiceConfigurationService {
     let table: string;
     let values: Record<string, any>;
     let createDefaults: Record<string, any>;
-    if (configurationType === 'Hourly') {
+    if (configurationType === 'Fixed') {
+      table = 'contract_template_line_service_fixed_config';
+      values = pick(['pricing_basis', 'base_rate']);
+      createDefaults = { pricing_basis: 'bundle', base_rate: null };
+    } else if (configurationType === 'Hourly') {
       table = 'contract_template_line_service_hourly_config';
       values = pick([
         'hourly_rate', 'minimum_billable_time', 'round_up_to_nearest', 'enable_overtime',
@@ -1063,6 +1129,9 @@ export class ContractLineServiceConfigurationService {
     configurationType: string,
   ): Promise<void> {
     await this.initKnex();
+    if (configurationType !== 'Fixed') {
+      await this.templateTable(trx, 'contract_template_line_service_fixed_config').where({ config_id: configId }).delete();
+    }
     if (configurationType !== 'Hourly') {
       await this.templateTable(trx, 'contract_template_line_service_hourly_config').where({ config_id: configId }).delete();
     }
@@ -1096,6 +1165,35 @@ export class ContractLineServiceConfigurationService {
       if (baseUpdates?.quantity !== undefined) patch.quantity = baseUpdates.quantity;
       if (baseUpdates?.custom_rate !== undefined) patch.custom_rate = baseUpdates.custom_rate;
       if (baseUpdates?.configuration_type !== undefined) patch.configuration_type = baseUpdates.configuration_type;
+      const effectiveType = patch.configuration_type ?? previousType;
+      let typeValues = typeConfig;
+      let basisChanged = false;
+      if (effectiveType === 'Fixed') {
+        const quantity = patch.quantity !== undefined ? patch.quantity : base.quantity;
+        const fixed = await this.resolveTemplateFixedBasis(trx, {
+          configId,
+          serviceId: base.service_id,
+          quantity: quantity == null ? 1 : Number(quantity),
+          pricingBasis: typeConfig?.pricing_basis,
+          // A caller that only sends a custom rate for a per-unit service means its unit rate.
+          unitRate: typeConfig?.base_rate !== undefined ? typeConfig.base_rate : baseUpdates?.custom_rate,
+        });
+        basisChanged = fixed.basis !== fixed.previousBasis;
+        if (fixed.basis === 'unit') {
+          patch.custom_rate = null;
+          if (quantity == null) patch.quantity = 1;
+        } else if (fixed.isProduct && basisChanged && patch.custom_rate === undefined && fixed.storedUnitRate !== null) {
+          // A product forced back to bundle keeps its rate. A service's unit rate
+          // is not carried over: it is not a bundle share.
+          patch.custom_rate = fixed.storedUnitRate;
+        }
+        typeValues = { pricing_basis: fixed.basis, base_rate: fixed.unitRate };
+      } else if (previousType === 'Fixed') {
+        const stored = await this.templateTable(trx, 'contract_template_line_service_fixed_config')
+          .where({ config_id: configId })
+          .first();
+        basisChanged = stored?.pricing_basis === 'unit';
+      }
       if (Object.keys(patch).length > 0) {
         patch.updated_at = trx.fn.now();
         await this.templateTable(trx, 'contract_template_line_service_configuration')
@@ -1108,11 +1206,15 @@ export class ContractLineServiceConfigurationService {
           .where({ template_line_id: base.template_line_id, service_id: base.service_id })
           .update(membershipPatch);
       }
-      const effectiveType = patch.configuration_type ?? previousType;
       if (effectiveType !== previousType) {
         await this.clearStaleTemplateTypeRows(trx, configId, effectiveType);
       }
-      await this.upsertTemplateTypeConfig(trx, configId, effectiveType, typeConfig);
+      await this.upsertTemplateTypeConfig(trx, configId, effectiveType, typeValues);
+      // Other-currency prices share one slot per service, so an old bundle share
+      // would otherwise be billed as a unit rate (and the reverse).
+      if (basisChanged) {
+        await deleteTemplateServicePrices(trx, this.tenant, base.template_line_id, base.service_id);
+      }
     });
   }
 

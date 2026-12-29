@@ -455,6 +455,10 @@
         "unitOfMeasure": "par exemple, Go, utilisateur, appareil."
       },
       "catalogUnitPrecedence": "L'unité du catalogue prévaut sur l'unité de cette configuration d'utilisation."
+    },
+    "templateServiceForm": {
+      "quantityInvalid": "Saisissez une quantité supérieure ou égale à zéro.",
+      "blankUnitRate": "Laissez le tarif unitaire vide pour utiliser le prix catalogue dans la devise du client."
     }
   },
   "list": {
@@ -846,7 +850,11 @@
       "notAllowed": "L’une des valeurs du service n’est pas autorisée. Veuillez vérifier le formulaire et réessayer.",
       "addedOnce": "Un service ne peut être ajouté qu’une seule fois lors de la modification d’une ligne de contrat.",
       "removedOnce": "Un service ne peut être supprimé qu’une seule fois lors de la modification d’une ligne de contrat.",
-      "addedAndRemoved": "Un même service ne peut pas être ajouté et supprimé au cours d’une seule modification de ligne de contrat."
+      "addedAndRemoved": "Un même service ne peut pas être ajouté et supprimé au cours d’une seule modification de ligne de contrat.",
+      "unitQuantityInvalid": "La quantité de « {{service}} » doit être supérieure ou égale à zéro.",
+      "unitQuantityNotWhole": "La quantité récurrente de « {{service}} » doit être un nombre entier.",
+      "unitRateInvalid": "Saisissez un tarif unitaire valide pour « {{service}} ».",
+      "pricingBasisInvalid": "Choisissez un prix forfaitaire ou une tarification unitaire récurrente."
     },
     "configuration": {
       "unavailable": "La configuration de service sélectionnée n’est plus disponible. Veuillez actualiser la page et réessayer.",
