@@ -215,6 +215,15 @@ describe('page bootstrap waves (modelled, not observed latency)', () => {
     expect(m.result.query.clientIds).toEqual([]);
   });
 
+  it('loadContactsPage: the address changes the query, not what the list opened with', async () => {
+    savedView = { view_id: 'v1', list_key: 'contacts', settings: { filters: { status: 'all', tags: ['vip'] } } };
+    const { loadContactsPage } = await import('./contactListPageActions');
+    const { result } = await measure(() => loadContactsPage('view=v1&tags=&clientIds=a&clientIds=b&search=%20dorothy&page=2'));
+    expect(listViewArgs).toEqual(['contacts', 'v1', false]);
+    expect(result.live.filters).toMatchObject({ status: 'all', tags: ['vip'] });
+    expect(result.query).toMatchObject({ status: 'all', tags: [], clientIds: ['a', 'b'], search: 'dorothy', page: 2 });
+  });
+
   it('loadClientsPage: the page query starts without waiting for a slow identity lookup', async () => {
     userDelay = RTT_MS * 4;
     const { loadClientsPage } = await import('./clientListPageActions');

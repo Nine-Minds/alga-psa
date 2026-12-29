@@ -325,6 +325,17 @@ describe('filter controls', () => {
     expect(filter.onChange).toHaveBeenLastCalledWith({ from: '2026-01-05', to: '2026-02-10' });
   });
 
+  it('take a period between two points in time', () => {
+    const period = dateRangeFilter({ key: 'period', name: 'Period', time: true });
+    expect(period.parse(['2026-01-05T08:30:00.000Z', ''])).toEqual({ from: '2026-01-05T08:30:00.000Z', to: '' });
+    expect(period.parse(['soon', ''])).toBeUndefined();
+    const filter = bind(period, { from: '2026-01-05T08:30:00.000Z', to: '' });
+    renderToolbar([filter]);
+    fireEvent.click(screen.getByRole('button', { name: /2026.*:30/ }));
+    expect(screen.getByText('From date')).toBeInTheDocument();
+    expect(screen.getByText('To date')).toBeInTheDocument();
+  });
+
   it('turn on and off with a switch that stands beside its name', () => {
     const archived = toggleFilter({ key: 'archived', name: 'Show archived' });
     const filter = bind(archived, false);

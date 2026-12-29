@@ -62,7 +62,7 @@ import {
 } from '@alga-psa/ui/lib/errorHandling';
 import { useListViews, writeViewParam } from '@alga-psa/list-views/hooks';
 import { ListViewPicker } from '@alga-psa/list-views/components';
-import { LIST_VIEW_URL_PARAM, NO_LIST_VIEW } from '@alga-psa/list-views';
+import { keepSavedViewsInAddress, LIST_VIEW_URL_PARAM, listViewParam, listViewsAtAddress, NO_LIST_VIEW } from '@alga-psa/list-views';
 import { ListColumnChooser } from '../ListColumnChooser';
 import { CLIENT_LIST_COLUMNS, normalizeListColumns, type ListColumnPreferences } from '../../lib/clientListColumns';
 import {
@@ -71,7 +71,6 @@ import {
   type ClientListLiveState,
 } from '../../lib/clientListViewAdapters';
 import {
-  addressedClientView,
   CLIENT_LIST_ADDRESS,
   CLIENT_LIST_PARAMS,
   clientListValues,
@@ -104,27 +103,12 @@ const CLIENTS_PRINT_PAGE_SIZE = 5000;
 const EMPTY_CLIENTS: IClient[] = [];
 const ClientQuickView = lazy(() => import('./ClientQuickView'));
 
-/**
- * The browser's Back button can restore the data of the first load, while another view, or none, was
- * chosen after it. The address counts.
- */
+/** The first load, changed to the view the address names now. */
 function openAtAddress(initial: ClientsPageData | undefined, address: URLSearchParams): ClientsPageData | undefined {
-  const { listViews } = initial ?? {};
-  if (!initial || !listViews) return initial;
-  const { collection, invalidView } = listViews;
-  const loadedId = listViews.view?.view_id ?? null;
-  const addressed = addressedClientView(address);
-  // On a first visit the address says nothing, and only the personal default can be there.
-  const viewId = addressed === undefined && loadedId === collection.defaultViewId ? loadedId : addressed ?? null;
-  if (viewId === loadedId && !invalidView) return initial;
-  const view = viewId === null ? null : collection.views.find((candidate) => candidate.view_id === viewId);
-  if (view === undefined && invalidView) return initial;
-  return {
-    ...initial,
-    // A view the collection does not have yet is loaded by the list itself.
-    listViews: view === undefined ? undefined : { ...listViews, view, invalidView: false },
-    live: openClientList(view ?? null, initial.listPageSize),
-  };
+  if (!initial?.listViews) return initial;
+  const listViews = listViewsAtAddress(initial.listViews, address, CLIENT_LIST_PARAMS, CLIENT_LIST_ADDRESS);
+  if (listViews === initial.listViews) return initial;
+  return { ...initial, listViews, live: openClientList(listViews?.view ?? null, initial.listPageSize) };
 }
 
 const isReturnedActionError = (value: unknown) =>
@@ -1038,11 +1022,9 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
 
   const loadedViews = initial?.listViews;
   const handleListViewApply = (next: ClientListLiveState, { viewId }: { viewId: string | null }) => {
-    // Without a personal default an address that says nothing already means "no view".
-    const hasDefault = listViews.defaultViewId ?? loadedViews?.collection.defaultViewId;
     list.applyView(
       { values: clientListValues(next.filters), sort: next.sort },
-      { [LIST_VIEW_URL_PARAM]: viewId ?? (hasDefault ? NO_LIST_VIEW : null) },
+      listViewParam(viewId, listViews.defaultViewId ?? loadedViews?.collection.defaultViewId),
     );
     setListPageSize(next.pageSize);
     setColumnSizing(next.columnSizing);
@@ -1063,18 +1045,8 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
   useEffect(() => {
     if (withoutDefault) writeViewParam(NO_LIST_VIEW);
   }, [withoutDefault]);
-  const andKeepInAddress = <Args extends unknown[]>(save: (...args: Args) => Promise<boolean>) => async (...args: Args) => {
-    const { values, sort } = list.query;
-    const saved = await save(...args);
-    if (saved) list.viewSaved({ values, sort });
-    return saved;
-  };
-  const viewPicker = {
-    ...listViews,
-    saveChanges: andKeepInAddress(listViews.saveChanges),
-    saveAsNew: andKeepInAddress(listViews.saveAsNew),
-  };
-  
+  const viewPicker = keepSavedViewsInAddress(listViews, list);
+
   const confirmMultiDelete = async () => {
     try {
       const deleteResults = await Promise.all(

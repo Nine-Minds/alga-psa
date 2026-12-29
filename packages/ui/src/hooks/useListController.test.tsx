@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-li
 import { useRef, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DataTable } from '../components/DataTable';
+import { InsideDialogContext } from '../components/ModalityContext';
 import { dateFilter, selectFilter, tagsFilter, toggleFilter } from '../components/ListFilters';
 import { useListController, type ListRows } from './useListController';
 
@@ -64,6 +65,16 @@ const base = () => ({
 const items: Item[] = Array.from({ length: 30 }, (_, id) => ({ id, name: `item ${id}`, status: id < 25 ? 'active' : 'inactive' }));
 
 describe('state and address', () => {
+  it('starts clean and leaves the address alone in a dialog or a drawer', () => {
+    goTo('/msp/items?status=inactive');
+    const { result } = renderHook(() => useListController(base()), {
+      wrapper: ({ children }) => <InsideDialogContext value>{children}</InsideDialogContext>,
+    });
+    expect(result.current.query.values.status).toBe('active');
+    act(() => result.current.setFilter('since', '2026-01-05'));
+    expect(window.location.search).toBe('?status=inactive');
+  });
+
   const useList = () => useListController(base());
 
   it('waits for the search to rest, then goes to page 1', () => {

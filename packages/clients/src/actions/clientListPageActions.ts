@@ -1,12 +1,12 @@
 'use server';
 
-import type { ClientListViewFilters } from '@alga-psa/list-views';
+import { addressedListView, type ClientListViewFilters } from '@alga-psa/list-views';
 import { readListAddress } from '@alga-psa/ui/lib/listAddress';
 import { getAllClientsPaginated, type ClientPaginationParams } from './clientActions';
 import { getClientOpenTicketCounts } from './clientTicketStatsActions';
 import { loadInitialListView } from '../lib/loadInitialListView';
 import { loadListTagMappings, loadListTagPermissions } from '../lib/listTagSeed';
-import { addressedClientView, CLIENT_LIST_ADDRESS, CLIENT_LIST_PARAMS, openClientList, toClientListState } from '../lib/clientListAddress';
+import { CLIENT_LIST_ADDRESS, CLIENT_LIST_PARAMS, openClientList, toClientListState } from '../lib/clientListAddress';
 import { DEFAULT_CLIENT_LIST_SORT } from '../lib/clientListViewAdapters';
 import {
   COMPANY_VIEW_MODE_SETTING,
@@ -20,7 +20,7 @@ import { getCurrentUserAsync } from '../lib/usersHelpers';
 /** `address` is the query of the page: the saved view, and the filters, sort and page the list keeps there. */
 export async function loadClientsPage(address?: string) {
   const params = new URLSearchParams(address);
-  const requestedView = addressedClientView(params);
+  const requestedView = addressedListView(params, CLIENT_LIST_PARAMS, CLIENT_LIST_ADDRESS);
 
   // Wave 1: identity, preferences and list views are independent. The preference read resolves the
   // caller inside its own authenticated action, so it no longer waits for the user lookup.

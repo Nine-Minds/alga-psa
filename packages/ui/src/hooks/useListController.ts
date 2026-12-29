@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { useInsideDialog } from '../components/ModalityContext';
 import { isListFilterActive, type BoundListFilter, type ListFilter, type ListFilterValues } from '../components/ListFilters';
 import { useDebouncedSearchField } from '../components/ListToolbar';
 import { handleError } from '../lib/errorHandling';
@@ -80,7 +81,10 @@ interface ListOptions<F extends readonly ListFilter[]> {
     /** The address was changed from outside, by a link or the browser. Null: it says nothing now. */
     onAddress: (next: ListSelection<F> | null) => void;
   };
-  /** False in a dialog or a drawer: such a list starts clean and leaves the address alone. */
+  /**
+   * False for a list that starts clean and leaves the address alone. A list in a dialog or a drawer
+   * does so by itself, so a screen that also opens in a drawer needs no switch.
+   */
   address?: false | ListAddress;
 }
 
@@ -185,7 +189,9 @@ export function useListController<const F extends readonly ListFilter[], Row ext
   type Values = ListFilterValues<F>;
   type State = ListState<Values>;
 
-  const { id, search, filters, rows, match, fetch, initial, onPageSizeChange, adjust, kept, address = {} } = options;
+  const { id, search, filters, rows, match, fetch, initial, onPageSizeChange, adjust, kept } = options;
+  const inDialog = useInsideDialog();
+  const address = inDialog ? false : options.address ?? {};
   const keepsPageSize = !onPageSizeChange;
   const addressOptions: ListAddressOptions = {
     prefix: address ? address.prefix : undefined,
@@ -394,6 +400,7 @@ export function useListController<const F extends readonly ListFilter[], Row ext
       onChange: (value) => setValue(key, value),
       clear: () => setValue(key, filter.defaultValue),
       resetCount,
+      values: shown.values,
     };
   });
 

@@ -12,6 +12,7 @@ import { ClientPicker } from './ClientPicker';
 import { ContactPicker } from './ContactPicker';
 import CustomSelect from './CustomSelect';
 import { DatePicker } from './DatePicker';
+import { DateTimePicker } from './DateTimePicker';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './DropdownMenu';
 import { Input } from './Input';
 import { Label } from './Label';
@@ -38,6 +39,8 @@ export interface ListFilterControlProps<V> {
   onChange: (value: V) => void;
   /** Changes when the whole list is reset. A control that holds input back drops it then. */
   resetCount?: number;
+  /** The values of every filter of the list, for a control that offers less by another filter. */
+  values?: Readonly<Record<string, unknown>>;
 }
 
 export interface ListFilterText {
@@ -83,6 +86,7 @@ export interface BoundListFilter {
   onChange: (value: any) => void;
   clear: () => void;
   resetCount?: number;
+  values?: Readonly<Record<string, unknown>>;
 }
 
 export function isListFilterActive<V>(filter: ListFilter<string, V>, value: V): boolean {
@@ -147,25 +151,36 @@ export function dateFilter<const K extends string>({ key, name }: { key: K; name
 }
 
 export interface ListDateRange {
-  /** `yyyy-MM-dd`; empty for an open end. */
+  /** `yyyy-MM-dd`, or an ISO time in a range with times; empty for an open end. */
   from: string;
   to: string;
 }
 
 const NO_DATES: ListDateRange = { from: '', to: '' };
 
-const dateRangeParam: ListParam<ListDateRange> = {
-  parse: ([from, to = '']) => {
-    const range = { from: dateParam.parse([from]), to: dateParam.parse([to]) };
-    return range.from === undefined || range.to === undefined ? undefined : range as ListDateRange;
+/** The ends of a range: days, or points in time. */
+const DAYS = {
+  param: dateParam,
+  toDate: dateFromString,
+  toText: dateToString,
+  format: { dateStyle: 'medium' },
+} as const;
+const TIMES: Omit<typeof DAYS, 'format'> & { format: Intl.DateTimeFormatOptions } = {
+  param: {
+    parse: ([raw]) => (raw === '' || !Number.isNaN(Date.parse(raw)) ? raw : undefined),
+    serialize: (value) => [value],
   },
-  serialize: ({ from, to }) => [from, to],
+  toDate: (value) => (value ? new Date(value) : undefined),
+  toText: (date) => date?.toISOString() ?? '',
+  format: { dateStyle: 'medium', timeStyle: 'short' },
 };
 
-function DateRangeFilterControl({ id, name, value, onChange }: ListFilterControlProps<ListDateRange>) {
+function DateRangeFilterControl({ id, name, value, onChange, time }: ListFilterControlProps<ListDateRange> & { time: boolean }) {
   const { t } = useTranslation('common');
   const { formatDate } = useFormatters();
-  const text = rangeText(value, formatDate);
+  const { toDate, toText } = time ? TIMES : DAYS;
+  const Picker = time ? DateTimePicker : DatePicker;
+  const text = rangeText(value, formatDate, time);
   const fromLabel = t('form.fromDate', { defaultValue: 'From date' });
   const toLabel = t('form.toDate', { defaultValue: 'To date' });
   return (
@@ -176,50 +191,63 @@ function DateRangeFilterControl({ id, name, value, onChange }: ListFilterControl
           <CalendarRange className="h-4 w-4 shrink-0 text-[rgb(var(--color-text-500))]" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-64 space-y-toolbar" aria-label={name}>
-        <DatePicker
+      <PopoverContent align="start" className={cn('space-y-toolbar', time ? 'w-80' : 'w-64')} aria-label={name}>
+        {/* The placeholder of a field with a time is the shape of a date, so its name stands above it. */}
+        {time && <Label htmlFor={`${id}-from`}>{fromLabel}</Label>}
+        <Picker
           id={`${id}-from`}
           label={fromLabel}
           placeholder={fromLabel}
           clearable
-          value={dateFromString(value.from)}
-          maxDate={dateFromString(value.to)}
-          onChange={(date) => onChange({ ...value, from: dateToString(date) })}
+          value={toDate(value.from)}
+          maxDate={toDate(value.to)}
+          onChange={(date) => onChange({ ...value, from: toText(date) })}
         />
-        <DatePicker
+        {time && <Label htmlFor={`${id}-to`}>{toLabel}</Label>}
+        <Picker
           id={`${id}-to`}
           label={toLabel}
           placeholder={toLabel}
           clearable
-          value={dateFromString(value.to)}
-          minDate={dateFromString(value.from)}
-          onChange={(date) => onChange({ ...value, to: dateToString(date) })}
+          value={toDate(value.to)}
+          minDate={toDate(value.from)}
+          onChange={(date) => onChange({ ...value, to: toText(date) })}
         />
       </PopoverContent>
     </Popover>
   );
 }
 
-function rangeText({ from, to }: ListDateRange, formatDate: ListFilterText['formatDate']): string {
+function rangeText({ from, to }: ListDateRange, formatDate: ListFilterText['formatDate'], time: boolean): string {
   if (!from && !to) return '';
-  const day = (value: string) => (value ? formatDate(dateFromString(value)!, { dateStyle: 'medium' }) : '');
-  return from === to ? day(from) : `${day(from)} – ${day(to)}`.trim();
+  const { toDate, format } = time ? TIMES : DAYS;
+  const end = (value: string) => (value ? formatDate(toDate(value)!, format) : '');
+  return from === to ? end(from) : `${end(from)} – ${end(to)}`.trim();
 }
 
-/** A period: two days, either of which may stay open. One control and one name for both. */
-export function dateRangeFilter<const K extends string>({ key, name, defaultValue = NO_DATES }: {
+/**
+ * A period: two days, either of which may stay open. One control and one name for both. With `time`
+ * the ends are points in time.
+ */
+export function dateRangeFilter<const K extends string>({ key, name, defaultValue = NO_DATES, time = false }: {
   key: K;
   name: string;
   defaultValue?: ListDateRange;
+  time?: boolean;
 }): ListFilter<K, ListDateRange> {
+  const { param } = time ? TIMES : DAYS;
   return {
-    ...dateRangeParam,
+    parse: ([from, to = '']) => {
+      const range = { from: param.parse([from]), to: param.parse([to]) };
+      return range.from === undefined || range.to === undefined ? undefined : range as ListDateRange;
+    },
+    serialize: ({ from, to }) => [from, to],
     key,
     name,
     defaultValue,
-    valueText: (value, { formatDate }) => rangeText(value, formatDate),
+    valueText: (value, { formatDate }) => rangeText(value, formatDate, time),
     texts: [name, '00 000 0000 – 00 000 0000'],
-    render: (control) => <DateRangeFilterControl {...control} />,
+    render: (control) => <DateRangeFilterControl {...control} time={time} />,
   };
 }
 
@@ -427,12 +455,12 @@ export function userFilter<const K extends string>({ key, name, anyone, users, u
   };
 }
 
-/** One contact, of `clientId` only while a client is chosen. */
-export function contactFilter<const K extends string>({ key, name, contacts, clientId, onAddNew }: {
+/** One contact. `clientKey` is the key of the client filter: with a client chosen, only its contacts are offered. */
+export function contactFilter<const K extends string>({ key, name, contacts, clientKey, onAddNew }: {
   key: K;
   name: string;
   contacts: IContact[];
-  clientId?: string;
+  clientKey?: string;
   onAddNew?: () => void;
 }): ListFilter<K, string> {
   return {
@@ -442,13 +470,13 @@ export function contactFilter<const K extends string>({ key, name, contacts, cli
     defaultValue: '',
     valueText: (value) => contacts.find((contact) => contact.contact_name_id === value)?.full_name ?? '…',
     texts: [name, '00000000000000000000'],
-    render: ({ id, value, onChange }) => (
+    render: ({ id, value, onChange, values }) => (
       <ContactPicker
         id={id}
         contacts={contacts}
         value={value}
         onValueChange={onChange}
-        clientId={clientId || undefined}
+        clientId={(clientKey && values?.[clientKey] as string) || undefined}
         placeholder={name}
         labelStyle="none"
         buttonWidth="full"
@@ -500,10 +528,10 @@ function ListFilterTexts({ texts }: { texts: readonly string[] }) {
 }
 
 /** One filter control. Only its texts set the width, so the control can change without moving a neighbour. */
-export function ListFilterCell({ filter, id, value, onChange, resetCount }: BoundListFilter) {
+export function ListFilterCell({ filter, id, value, onChange, resetCount, values }: BoundListFilter) {
   return (
     <div role="group" aria-label={filter.name} title={filter.name} data-list-filter={filter.key} className={cellClass(filter)}>
-      <div className="w-0 min-w-full">{filter.render({ id, name: filter.name, value, onChange, resetCount })}</div>
+      <div className="w-0 min-w-full">{filter.render({ id, name: filter.name, value, onChange, resetCount, values })}</div>
       <ListFilterTexts texts={filter.texts} />
     </div>
   );

@@ -11,7 +11,9 @@ import { loadAssetDetailDrawerData } from '@alga-psa/assets/actions/assetDrawerA
 import { getAssetTypes } from '@alga-psa/assets/actions/assetTypeRegistryActions';
 import { isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { AlertTriangle } from 'lucide-react';
-import CustomSelect, { SelectOption } from '@alga-psa/ui/components/CustomSelect';
+import CustomSelect from '@alga-psa/ui/components/CustomSelect';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { selectFilter } from '@alga-psa/ui/components/ListFilters';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import { Button } from '@alga-psa/ui/components/Button';
 import ViewSwitcher from '@alga-psa/ui/components/ViewSwitcher';
@@ -39,6 +41,7 @@ import {
   type AssetDrawerServerData,
 } from '@alga-psa/assets/components/AssetDetailDrawer.types';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 import { useFeatureFlag } from '@alga-psa/ui/hooks/useFeatureFlag';
 import { CheckoutHolderChip } from '@alga-psa/assets/components/checkouts/CheckoutHolderChip';
 
@@ -58,7 +61,7 @@ const ClientAssets: React.FC<ClientAssetsProps> = ({ clientId }) => {
   // gated up front on asset:update, not hidden after a refusal.
   const { canUpdate: canStartAudit } = useAssetAuditCapability();
   const [isStartAuditOpen, setIsStartAuditOpen] = useState(false);
-  const assetTypeOptions: SelectOption[] = [
+  const assetTypeOptions = [
     { value: 'all', label: t('clientTabs.assets.types.all', { defaultValue: 'All asset types' }) },
     { value: 'workstation', label: t('clientTabs.assets.types.workstation', { defaultValue: 'Workstation' }) },
     { value: 'network_device', label: t('clientTabs.assets.types.networkDevice', { defaultValue: 'Network device' }) },
@@ -68,7 +71,6 @@ const ClientAssets: React.FC<ClientAssetsProps> = ({ clientId }) => {
   ];
   const [summary, setSummary] = useState<ClientMaintenanceSummary | null>(null);
   const [assets, setAssets] = useState<Asset[]>([]);
-  const [selectedType, setSelectedType] = useState<string>('all');
   const [assetTypeEntries, setAssetTypeEntries] = useState<AssetTypeRegistryEntry[] | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   // F074: Assets | Groups — two views over the same client inventory. The
@@ -85,9 +87,7 @@ const ClientAssets: React.FC<ClientAssetsProps> = ({ clientId }) => {
   const [loadError, setLoadError] = useState(false);
   // F021: the Coverage cell reads a custom status as its label, not its slug.
   const { statuses: assetStatuses } = useAssetStatusRegistry();
-  const [currentPage, setCurrentPage] = useState(1);
   const [totalItems, setTotalItems] = useState(0);
-  const [pageSize, setPageSize] = useState(10);
 
   // Drawer state
   const [drawerAssetId, setDrawerAssetId] = useState<string | null>(null);
@@ -97,12 +97,6 @@ const ClientAssets: React.FC<ClientAssetsProps> = ({ clientId }) => {
   const [drawerError, setDrawerError] = useState<string | null>(null);
   const [drawerLoading, setDrawerLoading] = useState(false);
   const lastRequestIdRef = useRef<number>(0);
-
-  // Handle page size change - reset to page 1
-  const handlePageSizeChange = (newPageSize: number) => {
-    setPageSize(newPageSize);
-    setCurrentPage(1);
-  };
 
   // F311: tenant registry powers custom-type labels/icons and filter options.
   useEffect(() => {
@@ -125,12 +119,27 @@ const ClientAssets: React.FC<ClientAssetsProps> = ({ clientId }) => {
     };
   }, []);
 
-  const typeFilterOptions: SelectOption[] = [
+  const typeFilterOptions = [
     ...assetTypeOptions,
     ...(assetTypeEntries ?? [])
       .filter((entry) => !entry.is_builtin)
       .map((entry) => ({ value: entry.slug, label: entry.name })),
   ];
+
+  const list = useListController({
+    id: 'client-assets',
+    filters: [
+      selectFilter({
+        key: 'type',
+        name: t('clientTabs.assets.types.all', { defaultValue: 'All asset types' }),
+        options: typeFilterOptions,
+        optionsLoadLater: true,
+        all: 'all',
+      }),
+    ],
+    address: { prefix: 'assets.' },
+  });
+  const { page: currentPage, pageSize, values: { type: selectedType } } = list.query;
 
   // Drawer data loading
   const loadDrawerData = useCallback(async (assetId: string, tab: AssetDrawerTab) => {
@@ -438,34 +447,26 @@ const ClientAssets: React.FC<ClientAssetsProps> = ({ clientId }) => {
 
       {/* Actions and Filters - Improved layout */}
       <div className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-4">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div className="flex-1 max-w-xs">
-            <label className="block text-sm font-medium text-gray-700 dark:text-[rgb(var(--color-text-700))] mb-2">
-              {t('clientTabs.assets.filterByType', { defaultValue: 'Filter by type' })}
-            </label>
-            <CustomSelect
-              options={typeFilterOptions}
-              value={selectedType}
-              onValueChange={setSelectedType}
-              placeholder={t('clientTabs.assets.typePlaceholder', { defaultValue: 'All asset types...' })}
-            />
-          </div>
-          <div className="flex items-end gap-2">
-            {canStartAudit ? (
-              <Button
-                id="client-assets-start-audit-button"
-                variant="outline"
-                onClick={() => setIsStartAuditOpen(true)}
-              >
-                {t('clientTabs.assets.startAudit', { defaultValue: 'Start audit' })}
-              </Button>
-            ) : null}
-            <QuickAddAsset
-              clientId={clientId}
-              onAssetAdded={handleAssetAdded}
-            />
-          </div>
-        </div>
+        <ListFilterToolbar
+          controller={list}
+          end={
+            <>
+              {canStartAudit ? (
+                <Button
+                  id="client-assets-start-audit-button"
+                  variant="outline"
+                  onClick={() => setIsStartAuditOpen(true)}
+                >
+                  {t('clientTabs.assets.startAudit', { defaultValue: 'Start audit' })}
+                </Button>
+              ) : null}
+              <QuickAddAsset
+                clientId={clientId}
+                onAssetAdded={handleAssetAdded}
+              />
+            </>
+          }
+        />
       </div>
 
       {/* Assets Table - Enhanced container */}
@@ -504,12 +505,9 @@ const ClientAssets: React.FC<ClientAssetsProps> = ({ clientId }) => {
             data={assets}
             columns={columns}
             pagination={true}
-            currentPage={currentPage}
-            onPageChange={setCurrentPage}
+            {...list.paging}
             onRowClick={(asset: Asset) => openDrawerForAsset(asset)}
             totalItems={totalItems}
-            pageSize={pageSize}
-            onItemsPerPageChange={handlePageSizeChange}
           />
         ) : (
           <DataTable

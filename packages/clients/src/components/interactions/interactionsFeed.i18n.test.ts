@@ -14,7 +14,7 @@ describe('interactions feeds i18n wiring', () => {
     expect(source).toContain("useTranslation('msp/clients')");
     expect(source).toContain("t('interactions.feed.title'");
     expect(source).toContain("t('interactions.feed.searchPlaceholder'");
-    expect(source).toContain("t('interactions.feed.applyFilters'");
+    expect(source).toContain("t('interactions.feed.typePlaceholder'");
     expect(source).not.toMatch(/>\s*Add interaction\s*</);
     expect(source).not.toMatch(/placeholder="Search interactions"/);
   });
@@ -25,7 +25,7 @@ describe('interactions feeds i18n wiring', () => {
     expect(source).toContain("t('interactions.overall.title'");
     expect(source).toContain("t('interactions.overall.columns.title'");
     expect(source).toContain("t('interactions.overall.empty'");
-    expect(source).toContain("t('interactions.feed.filter'");
+    expect(source).toContain("t('interactions.feed.allTypes'");
     expect(source).not.toMatch(/>\s*Recent interactions\s*</);
   });
 
@@ -33,7 +33,6 @@ describe('interactions feeds i18n wiring', () => {
     for (const loc of ['en', 'fr', 'es', 'de', 'nl', 'it', 'pl', 'pt']) {
       const data = locale(loc);
       expect(data.interactions.feed.title, `${loc} feed.title`).toBeTruthy();
-      expect(data.interactions.feed.applyFilters, `${loc} feed.applyFilters`).toBeTruthy();
       expect(data.interactions.overall.title, `${loc} overall.title`).toBeTruthy();
       expect(data.interactions.overall.byUser, `${loc} overall.byUser`).toContain('{{name}}');
       expect(Object.keys(data.interactions.overall.columns), `${loc} overall.columns`).toHaveLength(7);
