@@ -183,7 +183,8 @@
         "approved": "Goedgekeurd",
         "declined": "Afgewezen",
         "cancelled": "Geannuleerd"
-      }
+      },
+      "status": "Status"
     },
     "fallbacks": {
       "invalidDateTime": "Ongeldige datum/tijd"

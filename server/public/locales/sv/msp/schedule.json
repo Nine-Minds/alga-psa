@@ -183,7 +183,8 @@
         "approved": "Godkänd",
         "declined": "Avböjd",
         "cancelled": "Avbokad"
-      }
+      },
+      "status": "Status"
     },
     "fallbacks": {
       "invalidDateTime": "Ogiltigt datum/klockslag"

@@ -183,7 +183,8 @@
         "approved": "Genehmigt",
         "declined": "Abgelehnt",
         "cancelled": "Abgesagt"
-      }
+      },
+      "status": "Status"
     },
     "fallbacks": {
       "invalidDateTime": "Ungültiges Datum/Uhrzeit"
