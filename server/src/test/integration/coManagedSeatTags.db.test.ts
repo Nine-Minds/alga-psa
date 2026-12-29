@@ -35,7 +35,7 @@ vi.mock('@alga-psa/event-bus/publishers', async (importOriginal) => ({
 
 import { createCoManagedSeatArrangement, setCoManagedSeatBoardScope, setCoManagedSeatProjectShared, CO_MANAGED_SEAT_ROLE_GRANTS } from '@alga-psa/co-managed';
 import { CO_MANAGED_SEAT_RESOLVER_ID, coManagedSeatResolver } from '@alga-psa/co-managed/seatAuthority';
-import { registerBuiltinRuleResolver } from '@alga-psa/authorization/kernel';
+import { registerBuiltinRuleResolver, unregisterBuiltinRuleResolver } from '@alga-psa/authorization/kernel';
 import { retainBuiltinResolverSubject } from '@alga-psa/authorization/subject';
 import { mayHoldApiCredentials } from '@alga-psa/authorization/subject/principalKind';
 import {
@@ -310,6 +310,29 @@ describeDb('co-managed seat tags on real Postgres', { shuffle: false }, () => {
     expect(await refusal(() => tag('lastuse', sharedTask, 'project_task'))).toBeNull();
     expect((await mappings(sharedTask)).find((row: any) => row.tag_text === 'lastuse')?.tag_id).toBe(defined.tag_id);
     expect(await db('tag_definitions').where({ tenant, tag_text: 'lastuse', tagged_type: 'project_task' }).count({ n: '*' }).first()).toMatchObject({ n: '1' });
+  });
+
+  it('offers the seat an unused definition but not one used only on tasks whose tags are hidden from it', async () => {
+    as(msp);
+    expect(await refusal(() => tag('spare', sharedTask2, 'project_task'))).toBeNull();
+    expect(await refusal(() => remove(sharedTask2, 'spare'))).toBeNull();
+    expect(await refusal(() => tag('inuse', sharedTask2, 'project_task'))).toBeNull();
+    as(tech);
+    const offered = async () => ((await findAllTagsByType('project_task' as any)) as any[]).map((t) => t.tag_text);
+    expect(await offered()).toEqual(expect.arrayContaining(['inuse', 'spare']));
+    registerBuiltinRuleResolver({
+      id: 'seat-pick-list-hidden-tags',
+      appliesTo: ({ subject, resource }) => subject.userId === tech.user_id && resource.type === 'project',
+      resolveRules: () => [],
+      closedFields: () => ['tag_mappings'],
+    });
+    try {
+      const narrowed = await offered();
+      expect(narrowed).toContain('spare');
+      expect(narrowed).not.toContain('inuse');
+    } finally {
+      unregisterBuiltinRuleResolver('seat-pick-list-hidden-tags');
+    }
   });
 
   it('leaves the MSP\'s picker list as it was: definitions with no use are not listed', async () => {

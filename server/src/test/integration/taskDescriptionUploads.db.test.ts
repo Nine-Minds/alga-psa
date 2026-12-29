@@ -122,6 +122,12 @@ vi.mock('@alga-psa/projects/lib/projectReadAuthorization', () => ({
     governed: auth.governed,
   }),
   createProjectReadDecider: async () => async () => ({ allowed: auth.projectAllowed, redactedFields: [], governed: false }),
+  // Task duplication copies what this read of the source project shows.
+  decideProjectResponseProjection: async (_trx: unknown, _tenant: string, _user: unknown, project: any) => ({
+    allowed: auth.projectAllowed && (!auth.readableProject || auth.readableProject === project.project_id),
+    redactedFields: [],
+    governed: auth.governed,
+  }),
 }));
 import { createTemplateFromProject, duplicateTemplate, updateTemplateTask } from '@alga-psa/projects/actions/projectTemplateActions';
 import { updateTemplateFromEditor, saveTemplateAsNew, createTemplateFromWizard } from '@alga-psa/projects/actions/projectTemplateWizardActions';

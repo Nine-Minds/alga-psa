@@ -1045,6 +1045,9 @@ export default function Projects({ initialProjects, initialFilters, initialProje
         });
       }
 
+      // A creator whose rules hide the new project gets no row back to list.
+      if (!newProject.project_id) return;
+
       // Create a new object with additional properties
       const projectWithDetails: IProject = {
         ...newProject,

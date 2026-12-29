@@ -62,7 +62,7 @@ import { projectTaskRelationRows } from '../lib/projectTaskRelationProjection';
 import { isProjectAccessDenial } from '../lib/projectAccessDenial';
 import { resolveExternalDependencyProjectIds, resolveProjectDeletionScope } from '../lib/projectDeletionScope';
 import { lockProjects, sortedIds } from '../lib/projectLocks';
-import { assertProjectChildFieldsWritable, assertProjectFieldsWritable, authorizeAndProjectProjectRecords, authorizeProjectRecordsForDisplay, isWholeProjectRedacted, projectAuthorizedRecord, projectRecord, PROJECT_SEARCH_INDEX_TYPES, type ProjectReadDecision } from '../lib/projectReadProjection';
+import { assertProjectChildFieldsWritable, assertProjectFieldsWritable, authorizeAndProjectProjectRecords, authorizeProjectRecordsForDisplay, isProjectChildFieldRedacted, isWholeProjectRedacted, projectAuthorizedRecord, projectRecord, PROJECT_SEARCH_INDEX_TYPES, type ProjectReadDecision } from '../lib/projectReadProjection';
 import { projectFamilyRow, projectFamilyRows } from '../lib/projectFamilyProjection';
 import { canReadTaskComments, createSearchableTaskCommentRelation, canReadTaskCommentSources } from '../lib/taskComments/taskCommentAuthorization';
 import { resolveResourceSurface } from '@alga-psa/authorization/recordCreateAuthorization';
@@ -1418,6 +1418,11 @@ export const updatePhase = withAuth(async (user, { tenant }, phaseId: string, ph
     }
 });
 
+/** A written phase as the caller may read it. Gates nothing: a phase whose identity is hidden answers with no fields. */
+function writtenPhaseResponse(phase: IProjectPhase, redactedFields: readonly string[]): IProjectPhase {
+    return (projectReadableRecord('phase', phase, redactedFields) ?? {}) as IProjectPhase;
+}
+
 export const markPhaseComplete = withAuth(async (
     user,
     { tenant },
@@ -1494,13 +1499,16 @@ export const markPhaseComplete = withAuth(async (
             }
         }
 
+        const { redactedFields } = updateDecision;
+        const hidesEntry = (field: string) =>
+            isProjectChildFieldRedacted(redactedFields, 'project_billing_schedule_entries', field);
         return {
-            phase,
+            phase: writtenPhaseResponse(phase, redactedFields),
             projectId,
-            ready_entries: readyRows.map((entry) => ({
+            ready_entries: (hidesEntry('schedule_entry_id') ? [] : readyRows).map((entry) => ({
                 entry_id: entry.schedule_entry_id,
-                description: entry.description,
-            })),
+                ...(hidesEntry('description') ? {} : { description: entry.description }),
+            })) as { entry_id: string; description: string }[],
             ready_events: readyRows.map((entry) => ({
                 entryId: entry.schedule_entry_id,
                 configId: entry.config_id,
@@ -1579,7 +1587,7 @@ export const reopenPhase = withAuth(async (
                 ready_at: null,
                 updated_at: reopenedAt,
             });
-        return { phase, projectId };
+        return { phase: writtenPhaseResponse(phase, updateDecision.redactedFields), projectId };
     });
 
     revalidatePath(`/msp/projects/${result.projectId}`);
@@ -2087,7 +2095,9 @@ export const createProject = withAuth(async (
                     });
                 }, `PROJECT_CREATED tenant=${tenant} project=${project.project_id}`);
             }
-            return project;
+            // Gates nothing: a caller who may create but not read the row gets no fields, and the row stays.
+            const decision = await decideProjectResponseProjection(trx, tenant, user as IUserWithRoles, project);
+            return (projectAuthorizedRecord(project, decision) ?? {}) as IProject;
         };
 
         // Execute using external transaction if provided, otherwise create a new one.
@@ -2928,7 +2938,11 @@ export const updateProjectStatus = withAuth(async (
                 assertProjectChildFieldsWritable(decision.redactedFields, 'project_status_mappings', Object.keys(mappingData));
             }
 
-            return await ProjectModel.updateProjectStatus(trx, tenant, statusId, statusData, mappingData);
+            const status = await ProjectModel.updateProjectStatus(trx, tenant, statusId, statusData, mappingData);
+            // Only the answer is narrowed: any affected project's hidden status fields are omitted.
+            return Object.fromEntries(Object.entries(status).filter(([field]) => !decisions.some(
+                ({ redactedFields }) => isProjectChildFieldRedacted(redactedFields, 'statuses', field),
+            ))) as IStatus;
         });
 
         // If the status is closed, publish project closed event

@@ -758,7 +758,7 @@ In the tables, "waiting X" and similar quoted names are cases in `projectMutatio
 
 #### Open gaps
 
-Closed or superseded by the section below. The current list is at the end of this file.
+Superseded. The one current list is "Current open gaps" at the end of this file.
 
 ### Round: relation reads, REST checklist deletion, creation fields, `createTicketLink`
 
@@ -785,13 +785,7 @@ Behaviour change: a role with `client_id` or `project_name` hidden can no longer
 
 #### Open gaps
 
-- Where the mappings-to-statuses foreign key is missing, a mapping inserted between the recheck and the delete is not held off by the status row lock.
-- The app's forms are stricter than REST when a field is hidden.
-- Project creation responses, in the app (`createProject`) and REST, return the stored row without projection, so they appear to return hidden fields raw.
-- Duplicating a task can copy task fields hidden in the source project into a project where they are visible. With additional assignees or ticket links, it can likewise copy relation rows hidden in the source project.
-- Closed by the task tag round below: the direct tag reads in `ProjectDetail.tsx` and `TaskForm.tsx` go through the tag actions, which now apply the project decision.
-- Dependency, ticket-link and bulk-resource write actions (`addTaskDependency`, `updateTaskDependency`, `addTicketLinkAction`, `addTaskResourcesAction`) return raw rows.
-- Winning an opportunity creates a project through `applyProjectTemplate` without the submitted-field check.
+Superseded. The one current list is "Current open gaps" at the end of this file.
 
 ### Round: project task tags follow project record authorization
 
@@ -853,5 +847,66 @@ The four task tag functions are registered in `AUTHORIZATION_ENTRY_POINTS` (the 
 
 #### Open gaps
 
-The list in the previous round stands, less the `ProjectDetail.tsx` entry, plus the items above.
+Superseded. The one current list is "Current open gaps" at the end of this file.
 
+### Round: the five remaining leaks
+
+Started at `f73208612f`.
+
+#### What changed
+
+- **Creation responses.** App `createProject` answers through `decideProjectResponseProjection`; REST uses `ProjectService.createWithDecisions` and `reprojectUnderDecisions`. Events use the unprojected row. `project_number` is one of the project's identity aliases, so hiding it (or `project_id`) answers with `{}` and the project is still created. The quick-add dialog skips tagging and the project list skips a row without an ID.
+- **Duplication.** One source read decision under the locks; fields, resources, ticket links and checklist all come from it. A hidden task name refuses the copy. A hidden billing flag stores `false`. A hidden source status takes the destination default.
+- **Relation writers.** `addTicketLinkInTransaction`, `addTaskDependency`, `updateTaskDependency` and `addTaskResourcesAction` return projected rows. `addTaskDependency`'s write guard names every column, so its projection is defensive only. `addTaskResourceAction` returns nothing.
+- **Siblings.** `markPhaseComplete` and `reopenPhase` returned raw phase rows (and milestone descriptions); `updateProjectStatus` returned the raw status row. Both are projected.
+- **Opportunity win with a template.** `assertTemplateProjectCreateAllowed` (`@alga-psa/projects/services`) is shared with `applyTemplate`: `project:create`, client scope, hidden submitted fields. The conversion now fails closed without a caller. A project name equal to the opportunity title and a status equal to the default are not submitted values. Wins without a template (Salesbuildr, ordered-quote import) are unchanged.
+- **Task tag text and counts.** `findAllTagsByType('project_task')`, tag analytics, tag cloud and `getTagMappingUsageCount` filter through `readableTaggedTaskIds` in SQL, before grouping and limits. `readableTaggedTaskIds` is registered in `AUTHORIZATION_ENTRY_POINTS`; the analytics and cloud pins are gone. `TagService.getUniqueTagsByType` had no callers and was removed. The server's delete-orphaned-definition safeguard is unchanged, so the app can report a last visible use while the definition survives.
+
+#### Related items inspected
+
+| Item | Outcome |
+| --- | --- |
+| My Activities tag filter options | fixed: they come from `findAllTagsByType` |
+| My Activities tag filter itself | unchanged: it already fails on `f73208612f` (`tag_mappings.tagged_id` is `uuid`, compared with `task_id::text`), the error is caught and no project task matches. The ticket filter compares the same way. **Whoever fixes the cast must also gate the match by `readableTaggedTaskIds`, or it becomes a way to probe for hidden tags.** |
+| Workflow `tags.add` / `tags.remove` (`applyTagChanges.ts`) | out of scope: system automation gated by the workflow actor's permissions, like other workflow actions; tag texts go into the workflow payload |
+| Inbound webhook `addTagToEntityByExternalId` | out of scope: system automation; answers with the supplied text and IDs only |
+
+#### Behaviour changes
+
+- REST opportunity win with a template needs `project:create`, client scope and visible submitted fields (403). It previously checked only opportunity update. The app win now also checks client scope and submitted fields.
+- Project creation and the writers above may omit fields or answer `{}`.
+- Duplication refuses a hidden task name, omits hidden values, and links tickets reference-only when the billing flag is hidden. A copy without a primary assignee takes no additional agents; before, asking for them broke the database check and aborted the copy.
+- Task tag lists, cloud, analytics and usage counts include only tasks the caller can read.
+
+#### Verification
+
+- Mutation suite 644 (576 before), passed twice. With every source change stashed and the tests kept, 42 of the 68 new cases fail; the other 26 are controls (unrestricted callers, defaults that must not refuse, `addTaskDependency`, referenced definitions).
+- Co-managed seat tags 14, one new; it fails without the `tagActions.ts` change.
+- Ten other PostgreSQL suites 290. Two cases first failed because `taskDescriptionUploads.db.test.ts` mocked `projectReadAuthorization` without `decideProjectResponseProjection`; the mock was extended and the file passed 170.
+- 42 integration files (tags, records import, tag scope, project task and template, opportunity, ticket attribution) 409; project infrastructure 18.
+- Packages: authorization 598, projects 1,291, tags 75, opportunities 222.
+- Server: 39 project, tag, opportunity and coverage unit files (796; the one failure was the unregistered helper), then `src/test/unit/product` 668.
+- Typecheck and build for authorization, projects, tags, opportunities; server typecheck; `test:nx` 19; circular dependency check (three baselined cycles only).
+- Not run: live app or browser check, production build, `test:i18n` (no UI strings changed).
+
+## Current open gaps
+
+Decisions for Human Review Approval (unchanged):
+
+1. Whether to ship now for teams that can view more projects than they can edit.
+2. Whether one hidden field should block a whole save or a project deletion in the app (the app's forms are stricter than REST).
+3. Whether the dispatch board (`getWorkItemById`) should stop showing task notes to people who cannot open the project.
+4. Tags on projects themselves (`tagged_type: 'project'`) do not follow project record authorization.
+
+Found in the last round and not changed; a reviewer should decide whether they join this work:
+
+- **Moving a task to another project** can carry values hidden in the source (start date, priority, service, task type, team, checklist, resources, ticket links, dependencies, tags) to a project that shows them. It is not a copy or a response, and earlier rounds keep such moves working (existing cases assert it). Closing it means refusing moves that succeed today, the same shape as decision 2.
+- **My Activities lists assigned project tasks** with names and descriptions without any project record decision. Same product question as decision 3.
+
+Other known defects, left alone:
+
+- Where the mappings-to-statuses foreign key is missing, a mapping inserted between the recheck and the delete is not held off by the status row lock.
+- `POST /api/v1/tags` answers 500 for everyone; `PUT /api/v1/tags/{id}` updates columns `tag_mappings` does not have.
+- Deleting tags by text is refused with 403 unless every task using the tag is writable: a reading of the removal rule, for review.
+- The My Activities tag filter matches nothing (see above).
+- `updateProjectStatus` fails when called with an empty mapping patch.

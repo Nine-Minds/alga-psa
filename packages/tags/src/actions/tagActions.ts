@@ -23,6 +23,7 @@ import { applyTagsToEntity } from '../lib/tagWriteCore';
 import { projectTaskTagPrincipal } from '../lib/projectTaskTagPrincipal';
 import {
   lockProjectTaskTagDefinition,
+  readableTaggedTaskIds,
   visibleProjectTaskTagRows,
 } from '@alga-psa/authorization/projectTaskTagAccess';
 import type { Knex } from 'knex';
@@ -596,6 +597,17 @@ export const updateTag = withAuth(async (currentUser: IUserWithRoles, { tenant }
   });
 });
 
+async function countVisibleTaskUses(
+  trx: Knex.Transaction,
+  tenant: string,
+  user: IUserWithRoles,
+  definitionId: string,
+): Promise<number> {
+  const visible = new Set(await readableTaggedTaskIds(trx, projectTaskTagPrincipal(trx, tenant, user), [definitionId]));
+  const uses = await TagMapping.getEntitiesByTag(trx, tenant, definitionId, 'project_task');
+  return uses.filter((use) => visible.has(use.tagged_id.toLowerCase())).length;
+}
+
 export const getTagMappingUsageCount = withAuth(async (user: IUserWithRoles, { tenant }: AuthContext, mappingId: string): Promise<{ tagId: string; tagText: string; usageCount: number } | TagActionError> => {
   const { knex: db } = await createTenantKnex();
   try {
@@ -610,7 +622,11 @@ export const getTagMappingUsageCount = withAuth(async (user: IUserWithRoles, { t
         throw new Error(`Tag mapping with id ${mappingId} not found`);
       }
 
-      const usageCount = await TagMapping.getUsageCount(trx, tenant, mapping.tag_id);
+      // A task definition is counted over the tasks the caller may see. Deleting a definition does not rest on
+      // this figure: it happens only when no mapping at all remains.
+      const usageCount = mapping.tagged_type === 'project_task'
+        ? await countVisibleTaskUses(trx, tenant, user, mapping.tag_id)
+        : await TagMapping.getUsageCount(trx, tenant, mapping.tag_id);
 
       return {
         tagId: mapping.tag_id,
@@ -862,6 +878,12 @@ export const findAllTagsByType = withOptionalAuth(async (user: IUserWithRoles | 
       // A resolver-governed seat is offered every definition it can see, including one whose last use it removed: it
       // cannot recreate a definition, so a tag the MSP defined must stay pickable. Everyone else keeps the list as is.
       const seatChoices = Boolean(readScope) && await isTagWriteGoverned(trx, { tenant, user });
+      // Task tags follow their tasks' projects: a text used only on tasks the caller cannot see is not offered.
+      const visibleTaskIds = entityType === 'project_task'
+        ? await readableTaggedTaskIds(trx, projectTaskTagPrincipal(trx, tenant, user))
+        : null;
+      const anyMappingQuery = tagMappingsQuery.clone();
+      if (visibleTaskIds) tagMappingsQuery.whereRaw('lower(??::text) = ANY(?::text[])', ['tm.tagged_id', visibleTaskIds]);
       const definitions = await scopedDb.table('tag_definitions as td')
         .distinctOn('td.tag_text')
         .select('td.*')
@@ -869,6 +891,11 @@ export const findAllTagsByType = withOptionalAuth(async (user: IUserWithRoles | 
         .modify((query) => {
           if (seatChoices && readScope) {
             applyUsableDefinitionScope(trx, tenant, readScope, query, 'td', true);
+            if (visibleTaskIds) {
+              query.where((builder) => builder.whereExists(tagMappingsQuery)
+                .orWhereExists(tagReferencesQuery)
+                .orWhereNotExists(anyMappingQuery));
+            }
             return;
           }
           query.where((builder) => builder.whereExists(tagMappingsQuery).orWhereExists(tagReferencesQuery));

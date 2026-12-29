@@ -154,6 +154,22 @@ export async function visibleProjectTaskTagRows<T extends { tagged_id: string }>
 }
 
 /**
+ * The tasks whose tags the caller may see, among those carrying a tag (or one of `definitionIds`), as lowercased
+ * IDs. For filtering in SQL, before anything is grouped, counted or limited.
+ */
+export async function readableTaggedTaskIds(
+  conn: Knex | Knex.Transaction,
+  principal: ProjectTaskTagPrincipal,
+  definitionIds?: readonly string[],
+): Promise<string[]> {
+  const query = tenantDb(conn, principal.tenant).table('tag_mappings').where('tagged_type', 'project_task');
+  if (definitionIds) query.whereIn('tag_id', [...definitionIds]);
+  const tagged: Array<{ tagged_id: string }> = await query.distinct('tagged_id');
+  const decisions = await decideProjectTaskTagReads(conn, principal, tagged.map((row) => row.tagged_id));
+  return [...decisions].flatMap(([taskId, decision]) => decision.access === 'readable' ? [taskId] : []);
+}
+
+/**
  * The write decision for each task, made under row locks held until the transaction ends. Locks follow the order
  * every project writer uses: projects, then phases, then tasks, sorted by ID within each level. A task that left
  * its project while the lock was awaited answers `missing`, even when this call also holds its new project.

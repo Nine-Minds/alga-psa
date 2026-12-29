@@ -162,10 +162,13 @@ export const winOpportunity = withAuth(async (
   const data = winOpportunitySchema.parse(options);
   const { knex } = await createTenantKnex();
   return withTransaction(knex, async (trx) => {
-    if (data.project_template_id && !await hasPermission(user as any, 'project', 'create', trx)) {
+    const actor = data.project_template_id
+      ? { user, hasProjectCreatePermission: await hasPermission(user as any, 'project', 'create', trx) }
+      : undefined;
+    if (actor && !actor.hasProjectCreatePermission) {
       throw new Error('Permission denied: project create required');
     }
-    return winOpportunityInTransaction(trx, tenant, opportunityId, actorId(user), data);
+    return winOpportunityInTransaction(trx, tenant, opportunityId, actorId(user), data, actor);
   });
 });
 

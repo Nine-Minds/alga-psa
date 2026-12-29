@@ -1104,8 +1104,10 @@ export class ApiProjectController extends ApiBaseController {
           const body = await req.clone().json().catch(() => ({}));
           const data = await this.validateData(apiRequest, createProjectSchema);
           try {
-            const created = await this.projectService.createProject(data, apiRequest.context, sentFields(body, data));
-            return createSuccessResponse(created, 201, undefined, apiRequest);
+            const { project, decisions } = await this.projectService.createWithDecisions(data, apiRequest.context, sentFields(body, data));
+            // The row is stored either way; a caller who may not read it is told only that it was created.
+            const created = decisions.length > 0 ? reprojectUnderDecisions(decisions, project, PROJECT_RECORD_SOURCE) : null;
+            return createSuccessResponse(created ?? {}, 201, undefined, apiRequest);
           } catch (error) {
             if (error instanceof Error && error.message.includes('already exists')) {
               throw new ConflictError(error.message);
@@ -1169,9 +1171,10 @@ export class ApiProjectController extends ApiBaseController {
             return createServerActionErrorResponse(created);
           }
 
-          const link = await this.readTicketProjectLink(
-            apiRequest, ticketId, ticketProjection, created.link_id, knex,
-          );
+          // A caller whose rules hide the link's identity gets no row back; the link is committed either way.
+          const link = created.link_id
+            ? await this.readTicketProjectLink(apiRequest, ticketId, ticketProjection, created.link_id, knex)
+            : {};
           return createSuccessResponse(link, 201, undefined, apiRequest);
         });
       } catch (error) {

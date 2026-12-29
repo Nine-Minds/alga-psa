@@ -78,6 +78,7 @@ import {
 import { decideProjectResponseProjection, assertProjectActionAllowed, assertProjectReadAllowed, createProjectReadAuthorizer } from '../lib/projectReadAuthorization';
 import { isRecordFieldHidden, projectReadableRecord } from '@alga-psa/authorization/recordProjection';
 import { projectTaskRelationByTask, projectTaskRelationRows } from '../lib/projectTaskRelationProjection';
+import type { ProjectTaskRelation } from '@alga-psa/authorization/projectTaskRelationVisibility';
 import { projectFamilyRow, projectFamilyRows } from '../lib/projectFamilyProjection';
 import { assertProjectChildFieldsWritable, isProjectChildFieldRedacted, isProjectFieldRedacted, isProjectTaskRelationNamed, isProjectTaskRelationReadable, isWholeProjectRedacted } from '../lib/projectReadProjection';
 import { isProjectAccessDenial } from '../lib/projectAccessDenial';
@@ -636,6 +637,11 @@ async function assertProjectMutationAllowed(
 function projectTaskWriteResponse(task: IProjectTask, redactedFields: readonly string[]): IProjectTask {
     if (redactedFields.length === 0) return task;
     return (projectReadableRecord('task', task, redactedFields) ?? {}) as IProjectTask;
+}
+
+/** A written relation row as the caller may read it; one whose identity is hidden answers with no fields. */
+function writtenRelationRow<T extends object>(row: T, redactedFields: readonly string[], relation: ProjectTaskRelation): T {
+    return projectTaskRelationRows([row], redactedFields, relation)[0] ?? ({} as T);
 }
 
 /** A written checklist item as the caller may read it. Gates nothing: the write is already authorized. */
@@ -1221,7 +1227,7 @@ export async function addTicketLinkInTransaction(
     if (!phaseProjectId || phaseProjectId !== projectId) {
         throw new Error('Project phase not found for requested project');
     }
-    await assertProjectMutationAllowed(trx, tenant, user, projectId, [
+    const redactions = await assertProjectMutationAllowed(trx, tenant, user, projectId, [
         { resource: 'project_ticket_links', fields: ['project_id', 'phase_id', 'task_id', 'ticket_id', 'bill_under_project'] },
     ]);
     await lockTaskPhases(trx, tenant, [{ phaseId, projectId }]);
@@ -1237,7 +1243,8 @@ export async function addTicketLinkInTransaction(
         }
         await assertProjectMutationAllowed(trx, tenant, user, taskProjectId, 'update');
     }
-    return await ProjectTaskModel.addTaskTicketLink(trx, tenant, projectId, taskId, ticketId, phaseId, billUnderProject);
+    const link = await ProjectTaskModel.addTaskTicketLink(trx, tenant, projectId, taskId, ticketId, phaseId, billUnderProject);
+    return writtenRelationRow(link, redactions, 'project_ticket_links');
 }
 
 export const addTicketLinkAction = withAuth(async (
@@ -1721,7 +1728,9 @@ export const addTaskResourcesAction = withAuth(async (
                 );
             }
 
-            const resources = await ProjectTaskModel.getTaskResources(trx, tenant, taskId);
+            const resources = projectTaskRelationRows(
+                await ProjectTaskModel.getTaskResources(trx, tenant, taskId), access.redactedFields, 'task_resources',
+            );
             return { resources, added: toInsert, projectId, primaryAgentId };
         });
 
@@ -2249,6 +2258,38 @@ export const moveTaskToPhase = withAuth(async (
     }
 });
 
+/** A stored task as a read shows it, under both spellings a field rule may take. */
+function readableTaskValues(task: IProjectTask, redactedFields: readonly string[]): Partial<IProjectTask> {
+    if (redactedFields.length === 0) return task;
+    const readable = projectReadableRecord('task', task, redactedFields) ?? {};
+    return Object.fromEntries(Object.entries(readable)
+        .filter(([field]) => !isProjectChildFieldRedacted(redactedFields, 'project_tasks', field)));
+}
+
+/** The status a task takes when none is chosen or copied: the target phase's first, creating the defaults if need be. */
+async function defaultStatusMappingId(
+    trx: Knex.Transaction,
+    tenant: string,
+    projectId: string,
+    phaseId: string,
+): Promise<string> {
+    let mappings = await getEffectiveProjectStatusMappings(trx, tenant, projectId, phaseId);
+    if (mappings.length === 0) {
+        for (const status of await ProjectModel.getStandardStatusesByType(trx, tenant, 'project_task')) {
+            await ProjectModel.addProjectStatusMapping(trx, tenant, projectId, {
+                standard_status_id: status.standard_status_id,
+                is_standard: true,
+                custom_name: null,
+                display_order: status.display_order,
+                is_visible: true,
+            });
+        }
+        mappings = await getEffectiveProjectStatusMappings(trx, tenant, projectId, phaseId);
+    }
+    if (mappings.length === 0) throw new Error('Target project has no status mappings after default mapping bootstrap.');
+    return mappings[0].project_status_mapping_id;
+}
+
 // New function starts here
 export const duplicateTaskToPhase = withAuth(async (
     user,
@@ -2305,11 +2346,22 @@ export const duplicateTaskToPhase = withAuth(async (
             ]);
             const originalTask = await lockTaskInPhase(trx, tenant, originalTaskId, sourceTask.phase_id);
 
+            // One read decision on the source, under the locks. Everything copied comes from what it shows, so a
+            // duplicate never reveals hidden data in the destination.
+            const sourceProject = await ProjectModel.getById(trx, tenant, sourceProjectId);
+            if (!sourceProject) throw new Error('Project not found');
+            const sourceRead = await decideProjectResponseProjection(trx, tenant, user as IUserWithRoles, sourceProject);
+            if (!sourceRead.allowed) throw new Error('Permission denied: Cannot read project');
+            const source = readableTaskValues(originalTask, sourceRead.redactedFields);
+            if (!source.task_name) throw new Error('Permission denied: Cannot duplicate a task whose name is hidden');
+
             // 2. Determine finalStatusMappingId (reuse logic from moveTaskToPhase)
             let finalStatusMappingId = options?.newStatusMappingId || originalTask.project_status_mapping_id;
 
-            // If moving to a different project and no specific status mapping is provided
-            if (currentPhase.project_id !== newPhase.project_id && !options?.newStatusMappingId) {
+            // A hidden source status is not carried over, not even as its equivalent.
+            if (!options?.newStatusMappingId && !source.project_status_mapping_id) {
+                finalStatusMappingId = await defaultStatusMappingId(trx, tenant, newPhase.project_id, newPhaseId);
+            } else if (currentPhase.project_id !== newPhase.project_id && !options?.newStatusMappingId) {
                 const currentMapping = await ProjectModel.getProjectStatusMapping(trx, tenant, originalTask.project_status_mapping_id);
                 if (!currentMapping) {
                     // Fallback if current mapping is somehow invalid, use the first available in target project
@@ -2391,15 +2443,15 @@ export const duplicateTaskToPhase = withAuth(async (
 
             // 3. Prepare new task data
             const newTaskData: Omit<IProjectTask, 'task_id' | 'phase_id' | 'wbs_code' | 'created_at' | 'updated_at' | 'tenant' | 'actual_hours'> = {
-                task_name: originalTask.task_name + ' (Copy)', // Add (Copy) suffix
-                description: originalTask.description,
-                description_rich_text: originalTask.description_rich_text,
-                start_date: originalTask.start_date,
-                due_date: originalTask.due_date,
-                estimated_hours: originalTask.estimated_hours,
-                assigned_to: options?.duplicatePrimaryAssignee ? originalTask.assigned_to : null,
+                task_name: source.task_name + ' (Copy)', // Add (Copy) suffix
+                description: source.description ?? null,
+                description_rich_text: source.description_rich_text ?? null,
+                start_date: source.start_date ?? null,
+                due_date: source.due_date ?? null,
+                estimated_hours: source.estimated_hours ?? null,
+                assigned_to: options?.duplicatePrimaryAssignee ? source.assigned_to ?? null : null,
                 project_status_mapping_id: finalStatusMappingId,
-                task_type_key: originalTask.task_type_key || 'task',
+                task_type_key: source.task_type_key || 'task',
                 // Fields omitted: task_id, phase_id, wbs_code, created_at, updated_at, tenant (handled by model)
             };
 
@@ -2410,23 +2462,21 @@ export const duplicateTaskToPhase = withAuth(async (
             // 5. Optionally duplicate related data
             // Duplicate Checklist Items
             if (options?.duplicateChecklist) {
-                // Copy only what the source read shows: a duplicate must not reveal hidden items in a new project.
-                const sourceProject = await ProjectModel.getById(trx, tenant, sourceProjectId);
-                const sourceRead = sourceProject
-                    ? await decideProjectResponseProjection(trx, tenant, user as IUserWithRoles, sourceProject)
-                    : null;
-                const originalChecklistItems = sourceRead?.allowed
-                    ? projectChecklistItems(
-                        await ProjectTaskModel.getChecklistItems(trx, tenant, originalTaskId),
-                        sourceRead.redactedFields,
-                    ).filter((item) => item.item_name)
-                    : [];
+                const originalChecklistItems = projectChecklistItems(
+                    await ProjectTaskModel.getChecklistItems(trx, tenant, originalTaskId),
+                    sourceRead.redactedFields,
+                ).filter((item) => item.item_name);
                 await addProjectTaskChecklistItems(trx, tenant, taskActor(user), { taskId: newTask.task_id, items: originalChecklistItems });
             }
 
             // Duplicate Additional Assignees (Task Resources)
-            if (options?.duplicateAdditionalAssignees) {
-                const originalResources = await ProjectTaskModel.getTaskResources(trx, tenant, originalTaskId);
+            // An additional agent sits beside a primary one, so a copy without a primary takes none.
+            if (options?.duplicateAdditionalAssignees && newTaskData.assigned_to) {
+                const originalResources = projectTaskRelationRows(
+                    await ProjectTaskModel.getTaskResources(trx, tenant, originalTaskId),
+                    sourceRead.redactedFields,
+                    'task_resources',
+                ).filter((resource) => resource.additional_user_id);
                 for (const resource of originalResources) {
                     try {
                         // addTaskResource expects taskId, userId, role
@@ -2439,7 +2489,13 @@ export const duplicateTaskToPhase = withAuth(async (
 
             // Duplicate Ticket Links
             if (options?.duplicateTicketLinks) {
-                const originalTicketLinks = await ProjectTaskModel.getTaskTicketLinks(trx, tenant, originalTaskId);
+                const originalTicketLinks = projectTaskRelationRows(
+                    await ProjectTaskModel.getTaskTicketLinks(trx, tenant, originalTaskId),
+                    sourceRead.redactedFields,
+                    'project_ticket_links',
+                ).filter((link) => link.ticket_id);
+                // A copy must never start billing time: a hidden billing flag is stored as reference-only.
+                const billingHidden = isProjectChildFieldRedacted(sourceRead.redactedFields, 'project_ticket_links', 'bill_under_project');
                 const allowedTicketIds = await filterAuthorizedTicketIds(
                     trx,
                     tenant,
@@ -2460,7 +2516,7 @@ export const duplicateTaskToPhase = withAuth(async (
                         newTask.task_id,
                         link.ticket_id,
                         newPhaseId,
-                        link.bill_under_project ?? true
+                        billingHidden ? false : link.bill_under_project ?? true
                     );
                 }
             }
@@ -2757,7 +2813,8 @@ export const addTaskDependency = withAuth(async (
             await checkPermission(user, 'project', 'update', trx);
             const owners = await Promise.all([predecessorTaskId, successorTaskId]
                 .map((taskId) => resolveTaskOwner(trx as Knex.Transaction, tenant, taskId)));
-            await assertProjectMutationAllowed(trx as Knex.Transaction, tenant, user as IUserWithRoles, owners.map((owner) => owner.projectId), [
+            // The union of both tasks' projects: a dependency belongs to each of them.
+            const redactions = await assertProjectMutationAllowed(trx as Knex.Transaction, tenant, user as IUserWithRoles, owners.map((owner) => owner.projectId), [
                 { resource: 'project_task_dependencies', fields: ['dependency_id', 'tenant', 'predecessor_task_id', 'successor_task_id', 'dependency_type', 'lead_lag_days', 'notes', 'created_at', 'updated_at'] },
             ]);
             await lockTaskOwners(trx as Knex.Transaction, tenant, owners);
@@ -2836,7 +2893,7 @@ export const addTaskDependency = withAuth(async (
             }
         }
 
-            return dependency;
+            return writtenRelationRow(dependency, redactions, 'project_task_dependencies');
         });
     });
 });
@@ -2953,12 +3010,13 @@ export const updateTaskDependency = withAuth(async (
 
             const owners = await Promise.all([dependency.predecessor_task_id, dependency.successor_task_id]
                 .map((taskId) => resolveTaskOwner(trx, tenant, taskId)));
-            await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, owners.map((owner) => owner.projectId), [
+            const redactions = await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, owners.map((owner) => owner.projectId), [
                 { resource: 'project_task_dependencies', fields: ['lead_lag_days', 'notes', 'updated_at'] },
             ]);
             await lockDependency(trx, tenant, dependency, owners);
 
-            return TaskDependencyModel.updateDependency(trx, tenant, dependencyId, validatedData);
+            const updated = await TaskDependencyModel.updateDependency(trx, tenant, dependencyId, validatedData);
+            return writtenRelationRow(updated, redactions, 'project_task_dependencies');
         });
     });
 });

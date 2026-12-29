@@ -12,9 +12,8 @@ import {
   PROJECT_TASK_CHECKLIST_ITEM_SOURCE,
   type RedactableRecordSource,
 } from '@alga-psa/authorization/recordProjectionDescriptors';
-import { assertProjectActionAllowed, assertProjectCreateAllowed, assertProjectCreateFieldsAllowed } from '../lib/projectReadAuthorization';
-import ProjectModel from '../models/project';
-import { submittedProjectFields } from '../lib/projectCreateSubmittedFields';
+import { assertProjectActionAllowed } from '../lib/projectReadAuthorization';
+import { assertTemplateProjectCreateAllowed } from '../services/templateProjectAuthorization';
 import { Knex } from 'knex';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
@@ -525,19 +524,13 @@ export const applyTemplate = withAuth(async (
     const { knex } = await createTenantKnex();
     const projectId = await withTransaction(knex, async (trx: Knex.Transaction) => {
       await checkPermission(user, 'project', 'create', trx);
-      await assertProjectCreateAllowed(trx, tenant, user, {
-        client_id: projectData.client_id,
-        assigned_to: projectData.assigned_to,
+      const { project_name, client_id, assigned_to, start_date, status_id } = projectData;
+      await assertTemplateProjectCreateAllowed(trx, tenant, {
+        user,
+        hasCreatePermission: true,
+        candidate: { client_id, assigned_to },
+        chosen: { project_name, client_id, assigned_to, start_date, status_id },
       });
-      // Only what the caller chose: everything copied from the template is not a submitted field.
-      const [defaultStatus] = await ProjectModel.getStatusesByType(trx, tenant, 'project');
-      await assertProjectCreateFieldsAllowed(trx, tenant, user, projectData, submittedProjectFields({
-        project_name: projectData.project_name,
-        client_id: projectData.client_id,
-        assigned_to: projectData.assigned_to,
-        start_date: projectData.start_date,
-        status: projectData.status_id,
-      }, { status: defaultStatus?.status_id }));
       return applyProjectTemplate(trx, tenant, templateId, projectData, user);
     });
 

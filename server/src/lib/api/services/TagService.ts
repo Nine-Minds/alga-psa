@@ -15,6 +15,7 @@ import {
   decideProjectTaskTagReads,
   lockProjectTaskTagDefinition,
   lockProjectTaskTagWrites,
+  readableTaggedTaskIds,
   visibleProjectTaskTagRows,
   type ProjectTaskTagPrincipal,
 } from '@alga-psa/authorization/projectTaskTagAccess';
@@ -225,12 +226,7 @@ export class TagService extends BaseService {
   /** The tasks whose tags the caller may see, among all tagged tasks; null when the caller is not restricted here. */
   private async visibleTaggedTaskIds(conn: Knex | Knex.Transaction, context: ServiceContext): Promise<string[] | null> {
     const principal = this.taskTagPrincipal(conn, context);
-    if (!principal) return null;
-    const tagged: Array<{ tagged_id: string }> = await tenantDb(conn, context.tenant).table('tag_mappings')
-      .where('tagged_type', 'project_task')
-      .distinct('tagged_id');
-    const decisions = await decideProjectTaskTagReads(conn, principal, tagged.map((row) => row.tagged_id));
-    return [...decisions].flatMap(([taskId, decision]) => decision.access === 'readable' ? [taskId] : []);
+    return principal ? readableTaggedTaskIds(conn, principal) : null;
   }
 
   /** Removes from each task row the fields its project's decision hides; rows of other types pass through. */
@@ -519,27 +515,6 @@ export class TagService extends BaseService {
       background_color: tag.background_color,
       text_color: tag.text_color,
       created_at: tag.created_at
-    })) as TagResponse[];
-  }
-
-  /**
-   * Get unique tags by type
-   */
-  async getUniqueTagsByType(
-    entityType: TaggedEntityType,
-    context: ServiceContext
-  ): Promise<TagResponse[]> {
-    const { knex, tenant } = await this.getKnex();
-    const definitions = await TagDefinition.getAllByType(knex, tenant, entityType);
-    return definitions.map(def => ({
-      tag_id: def.tag_id,
-      tenant,
-      board_id: def.board_id || undefined,
-      tag_text: def.tag_text,
-      tagged_id: '', // No specific entity for unique tags
-      tagged_type: def.tagged_type,
-      background_color: def.background_color,
-      text_color: def.text_color
     })) as TagResponse[];
   }
 
@@ -1217,6 +1192,10 @@ export class TagService extends BaseService {
         baseQuery = baseQuery.where('tm.created_at', '<=', filters.created_before);
       }
 
+      // Every figure counts only task tags the caller may see, so the filter precedes all grouping and limits.
+      const visibleTaskIds = await this.visibleTaggedTaskIds(trx, context);
+      if (visibleTaskIds) baseQuery = limitToVisibleTasks(baseQuery, 'tm', visibleTaskIds);
+
       // Get basic stats
       const totalTags = await baseQuery.clone().count('* as count').first();
       const uniqueTags = await baseQuery.clone().countDistinct('td.tag_text as count').first();
@@ -1235,6 +1214,8 @@ export class TagService extends BaseService {
           const entityTypes = await tenantDb(trx, context.tenant).table('tag_mappings as tm')
             .modify((query) => joinTagDefinitions(query, trx, context.tenant))
             .where('td.tag_text', tag.tag_text)
+            // This subquery does not build on the base query, so it takes the same filter.
+            .modify((query) => { if (visibleTaskIds) limitToVisibleTasks(query, 'tm', visibleTaskIds); })
             .distinct('tm.tagged_type')
             .pluck('tm.tagged_type');
 
@@ -1258,10 +1239,11 @@ export class TagService extends BaseService {
       }, {});
 
       // Get recent tags
-      const recentTags = await baseQuery.clone()
-        .select('td.tag_text', 'tm.created_at', 'tm.tagged_type as entity_type')
+      const recentRows: Array<Record<string, any> & { tagged_id: string; tagged_type: string }> = await baseQuery.clone()
+        .select('td.tag_text', 'tm.created_at', 'tm.tagged_id', 'tm.tagged_type')
         .orderBy('tm.created_at', 'desc')
         .limit(20);
+      const recentTags = await this.projectTaskTagRowFields(trx, context, recentRows);
 
       return {
         total_tags: parseInt(totalTags?.count as string || '0'),
@@ -1271,7 +1253,7 @@ export class TagService extends BaseService {
         recent_tags: recentTags.map((tag: any) => ({
           tag_text: tag.tag_text,
           created_at: tag.created_at,
-          entity_type: tag.entity_type
+          entity_type: tag.tagged_type
         }))
       };
     });
@@ -1294,6 +1276,9 @@ export class TagService extends BaseService {
       if (entityType) {
         query = query.where('tm.tagged_type', entityType);
       }
+
+      const visibleTaskIds = await this.visibleTaggedTaskIds(trx, context);
+      if (visibleTaskIds) query = limitToVisibleTasks(query, 'tm', visibleTaskIds);
 
       const tags = await query
         .select('td.tag_text', 'td.background_color', 'td.text_color')

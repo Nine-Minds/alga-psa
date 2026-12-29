@@ -461,9 +461,21 @@ export class ProjectService extends BaseService<IProject> {
     data: CreateProjectData, context: ServiceContext,
     submittedFields: readonly string[] = definedFields(data),
   ): Promise<IProject> {
+    const { project } = await this.createWithDecisions(data, context, submittedFields);
+    return project;
+  }
+
+  /**
+   * The stored row, for trusted callers, with the read decision on it for projecting a response. A caller who may
+   * create but not read the row gets no decision. Background callers have no principal and no decision either.
+   */
+  async createWithDecisions(
+    data: CreateProjectData, context: ServiceContext,
+    submittedFields: readonly string[] = definedFields(data),
+  ): Promise<ProjectMutationResult> {
     const knex = await this.getDbForContext(context);
     
-    const project = await withTransaction(knex, async (trx) => {
+    return await withTransaction(knex, async (trx) => {
       const db = tenantDb(trx, context.tenant);
       if (context.user || context.apiKeyId) {
         await assertRecordCreateAllowed(trx, {
@@ -563,10 +575,16 @@ export class ProjectService extends BaseService<IProject> {
           }),
         });
       }, `PROJECT_CREATED tenant=${context.tenant} project=${project.project_id}`);
-      return project;
+      const readable = (context.user || context.apiKeyId) ? await projectApiResourceRead({
+        knex: trx,
+        tenant: context.tenant,
+        user: context.user ?? { user_id: context.userId },
+        apiKeyId: context.apiKeyId,
+        kind: 'project',
+        record: project,
+      }) : null;
+      return { project, decisions: readable ? [readable] : [] };
     });
-
-    return project;
   }
 
   // Override for BaseService compatibility  

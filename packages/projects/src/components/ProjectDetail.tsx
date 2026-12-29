@@ -726,10 +726,11 @@ export default function ProjectDetail({
     if (writesLocked) return;
     try {
       const result = await markPhaseComplete(phase.phase_id);
-      setProjectPhases((prev) => prev.map((p) => (p.phase_id === phase.phase_id ? result.phase : p)));
+      // The answer omits fields hidden from this user, so lay it over what is already shown.
+      setProjectPhases((prev) => prev.map((p) => (p.phase_id === phase.phase_id ? { ...p, ...result.phase } : p)));
       void refreshBilling();
       const readyEntry = result.ready_entries[0];
-      if (readyEntry && canViewBilling) {
+      if (readyEntry?.description && canViewBilling) {
         // F139 — deep link into the billing view and highlight the freshly ready entry.
         toast.success(
           (toastRef) => (
@@ -762,7 +763,7 @@ export default function ProjectDetail({
     if (writesLocked) return;
     try {
       const updated = await reopenPhase(phase.phase_id);
-      setProjectPhases((prev) => prev.map((p) => (p.phase_id === phase.phase_id ? updated : p)));
+      setProjectPhases((prev) => prev.map((p) => (p.phase_id === phase.phase_id ? { ...p, ...updated } : p)));
       void refreshBilling();
       toast.success(t('phases.reopened', 'Phase reopened'));
     } catch (error) {
