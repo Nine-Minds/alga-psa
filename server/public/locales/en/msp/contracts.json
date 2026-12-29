@@ -1817,7 +1817,7 @@
       "modePlaceholder": "Select renewal mode",
       "noticePeriodLabel": "Notice period (days)",
       "termLabel": "Renewal term (months)",
-      "useTenantDefaultsDescription": "Apply organization-level renewal settings unless explicitly overridden.",
+      "useTenantDefaultsDescription": "Tenant defaults apply while this is on. Changing the renewal mode or notice period turns it off for this contract.",
       "useTenantDefaultsLabel": "Use tenant renewal defaults"
     },
     "summary": {

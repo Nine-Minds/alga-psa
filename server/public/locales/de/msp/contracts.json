@@ -1817,7 +1817,7 @@
       "modePlaceholder": "Verlängerungsmodus auswählen",
       "noticePeriodLabel": "Kündigungsfrist (Tage)",
       "termLabel": "Verlängerungszeitraum (Monate)",
-      "useTenantDefaultsDescription": "Verlängerungseinstellungen auf Organisationsebene anwenden, sofern nicht ausdrücklich überschrieben.",
+      "useTenantDefaultsDescription": "Solange dies aktiviert ist, gelten die Mandantenstandards. Wenn Sie den Verlängerungsmodus oder die Kündigungsfrist ändern, wird die Option für diesen Vertrag deaktiviert.",
       "useTenantDefaultsLabel": "Mandanten-Verlängerungsstandards verwenden"
     },
     "summary": {

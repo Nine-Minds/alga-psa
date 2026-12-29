@@ -210,9 +210,6 @@
       "increase": "Öka radavståndet i listan",
       "reset": "Återställ radavståndet i listan"
     },
-    "taskList": "Uppgiftslista",
-    "kanbanBoard": "Kanbantavla",
-    "kanbanBoardWithPhase": "Kanbantavla: {{phaseName}}",
     "selectPhaseToViewKanban": "Välj eller skapa en fas för att visa kanbantavlan.",
     "selectPhaseToAddCard": "Välj en fas innan du lägger till ett kort.",
     "selectPhaseToAddTask": "Välj en fas innan du lägger till en uppgift.",
@@ -308,7 +305,6 @@
     "moveTasksTitle": "Flytta uppgifter",
     "confirmMoveTasksMessage": "Vill du flytta de markerade uppgifterna ({{count}}) till fasen ”{{targetPhase}}”?",
     "taskTypeFallback": "Uppgift",
-    "timeline": "Tidslinje",
     "loadingTimeline": "Läser in tidslinje...",
     "bulkTagsSuccess_few": "Taggar har lagts till på {{count}} uppgifter",
     "bulkTagsSuccess_many": "Taggar har lagts till på {{count}} uppgifter",

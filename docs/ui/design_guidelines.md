@@ -354,7 +354,10 @@ primary action.
   inside a record body or a dense toolbar.
 - It has two layouts: all options in one row, or all under each other at equal width. It
   stacks by itself when the row does not fit the space it has, and goes back to a row when it
-  fits again. It needs no prop, and the window width plays no part.
+  fits again. It needs no prop, and the window width plays no part. A stack is as wide as the
+  space it gets, not as narrow as its longest label.
+- Long text beside it takes the space first and forces a stack. Give the text a basis
+  (`flex-[1_1_16rem]`), so that the text wraps before the switcher stacks.
 - Never stop it from getting narrower: no `shrink-0`, `flex-none` or fixed width on the
   switcher or on a wrapper around it. In a row that wraps (`flex-wrap`), it goes to its own
   line first and stacks only if it still does not fit.

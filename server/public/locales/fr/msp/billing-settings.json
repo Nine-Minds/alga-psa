@@ -1513,67 +1513,53 @@
   "payment": {
     "import": {
       "title": "Importer les clients Stripe existants",
-      "description": "Importez des clients Stripe et des cartes enregistrées depuis un autre système. L'importation n'inscrit jamais un client au paiement automatique ; vous le confirmez ligne par ligne.",
+      "methodDescription": "Importez des clients Stripe et leurs moyens de paiement enregistrés depuis un autre système. Confirmez l'inscription au paiement automatique pour chaque client ayant autorisé des paiements récurrents.",
       "open": "Démarrer l'importation",
-      "preview": "Aperçu",
       "execute": "Importer",
       "reset": "Recommencer",
       "default": "par défaut",
       "done": "Importation terminée",
-      "attest": "Le client a autorisé les prélèvements récurrents sur cette carte",
+      "methodAttest": "Le client a autorisé des paiements récurrents avec ce moyen de paiement",
       "alreadyEnrolled": "Déjà inscrit",
       "scaRisk": "Risque SCA : aucune preuve que la carte a été enregistrée pour une utilisation hors session",
-      "cardsImported": "{{count}} carte(s) importée(s)",
+      "methodsImported_one": "{{count}} moyen de paiement importé",
+      "methodsImported_many": "{{count}} moyens de paiement importés",
+      "methodsImported_other": "{{count}} moyens de paiement importés",
+      "bankAccount": "Compte bancaire américain",
+      "bankUsdOnly": "La facturation en USD est requise pour la sélection par défaut et le paiement automatique.",
       "csv": {
-        "label": "Lignes (client, profil de facturation, ID client Stripe)",
-        "upload": "Téléverser un CSV"
-      },
-      "assisted": {
-        "run": "Associer par e-mail, puis par nom",
-        "summary": "{{matched}} proposé(s), {{ambiguous}} ambigu(s) (non proposé(s)){{truncated}}",
-        "truncated": " ; liste tronquée",
-        "ambiguousTitle": "Correspondances ambiguës (non proposées)",
-        "addRow": "Ajouter comme ligne",
-        "matchedBy": "Correspondance par {{by}}",
-        "by": {
-          "email": "e-mail",
-          "name": "nom"
-        },
-        "ambiguousReasons": {
-          "multiple-profiles": "Correspond à plusieurs profils de facturation",
-          "multiple-customers": "Correspond à plusieurs clients Stripe"
-        }
+        "label": "Ou remplissez les choix à partir d’un fichier (client, profil de facturation, ID client Stripe)",
+        "upload": "Téléverser un CSV",
+        "fill": "Remplir à partir du fichier"
       },
       "errors": {
-        "preview": "Échec de l'aperçu",
         "noRows": "Ajoutez au moins une ligne",
-        "match": "Échec de l'association",
-        "execute": "Échec de l'importation"
+        "execute": "Échec de l'importation",
+        "list": "Impossible de répertorier les clients Stripe",
+        "read": "Impossible de lire ce client depuis Stripe"
       },
       "table": {
         "customer": "Client Stripe",
-        "plan": "Forfait",
-        "cards": "Cartes",
-        "enroll": "Inscrire au paiement automatique",
-        "clientProfile": "Client / profil de facturation",
-        "include": "Inclure"
+        "methods": "Moyens de paiement enregistrés",
+        "enroll": "Paiement automatique",
+        "importTo": "Importer vers",
+        "status": "Statut"
       },
-      "actions": {
-        "adopt": "Adopter",
-        "already-imported": "Déjà importé",
-        "conflict": "Conflit",
-        "skip": "Ignorer"
+      "methodActions": {
+        "import": "sera importé",
+        "already-imported": "déjà importé",
+        "conflict": "ne sera pas importé",
+        "skip": "ne sera pas importé"
       },
-      "cardActions": {
-        "import": "Importer",
-        "already-imported": "Déjà importée",
-        "conflict": "Conflit",
-        "skip": "Ignorer"
-      },
-      "cardReasons": {
-        "unsupported-method": "méthode non prise en charge",
+      "methodReasons": {
+        "unsupported-method": "moyen de paiement non pris en charge",
         "expired-card": "carte expirée",
-        "card-claimed-elsewhere": "la carte appartient à un autre client"
+        "method-claimed-elsewhere": "appartient à un autre client ou profil de facturation",
+        "bank-not-attached": "le compte bancaire n'est pas rattaché à ce client Stripe",
+        "bank-verification-pending": "vérification en attente. Demandez au client de terminer la vérification Stripe",
+        "bank-verification-unproven": "la vérification n'a pas pu être confirmée. Demandez au client de vérifier un compte bancaire",
+        "bank-mandate-unusable": "aucune autorisation de prélèvement récurrent utilisable. Demandez au client d'autoriser un compte bancaire",
+        "bank-authorization-update-required": "l'autorisation doit être mise à jour. Demandez au client d'autoriser à nouveau un compte bancaire"
       },
       "reasons": {
         "invalid-customer-id": "ID client Stripe non valide",
@@ -1587,26 +1573,95 @@
         "duplicate-profile-in-input": "Le même profil de facturation apparaît avec plusieurs clients Stripe",
         "customer-claimed-by-other": "Le client Stripe est déjà associé à un autre client ou profil de facturation",
         "customer-metadata-owned-by-other": "Les métadonnées du client Stripe mentionnent un autre locataire, client ou profil de facturation",
-        "profile-mapped-to-other-customer": "Ce profil de facturation utilise déjà un autre client Stripe"
+        "profile-mapped-to-other-customer": "Ce profil de facturation utilise déjà un autre client Stripe",
+        "client-not-found": "Client introuvable",
+        "client-inactive": "Le client est inactif. Réactivez-le ou choisissez-en un autre",
+        "duplicate-profile-name-in-input": "Le même nom de nouveau profil est utilisé sur une autre ligne",
+        "client-name-required": "Saisissez un nom de client",
+        "client-name-taken": "Un client portant ce nom existe déjà. Associez-le ou modifiez le nom",
+        "client-name-inactive": "Un client inactif porte ce nom. Réactivez-le ou modifiez le nom",
+        "profile-name-required": "Saisissez un nom de profil de facturation",
+        "profile-name-taken": "Ce client a déjà un profil de facturation portant ce nom",
+        "invalid-billing-email": "L’e-mail de facturation n’est pas une adresse valide",
+        "shared-client-email-invalid": "L’e-mail de facturation du client partagé n’est pas valide",
+        "permission-create-client": "Vous n’avez pas l’autorisation de créer des clients",
+        "permission-create-profile": "Vous n’avez pas l’autorisation de créer des profils de facturation"
       },
       "warnings": {
-        "no-cards": "Le client n'a aucun mode de paiement",
+        "no-payment-methods": "Le client n'a aucun moyen de paiement",
         "customer-currency-mismatch": "La devise du client Stripe diffère de la devise de facturation",
-        "no-importable-card": "Aucune carte ne peut être importée"
+        "no-importable-method": "Aucun moyen de paiement ne peut être importé"
       },
       "resultStatus": {
         "imported": "Importé",
         "unchanged": "Rien à faire",
-        "skipped": "Ignoré",
-        "conflict": "Conflit",
-        "failed": "Échec"
+        "skipped": "Non importé",
+        "failed": "Échec",
+        "changed": "Non importé : modifié depuis votre vérification"
       },
       "enrollment": {
         "enrolled": "inscrit au paiement automatique",
         "not-eligible": "non éligible à l'inscription",
         "already-enrolled": "déjà inscrit",
         "failed": "échec de l'inscription"
-      }
+      },
+      "listing": "Récupération des clients Stripe…",
+      "retry": "Réessayer",
+      "progress": "Lecture de {{done}} clients sur {{total}}",
+      "truncated": "Seuls les {{count}} premiers clients Stripe sont affichés. Pour importer les autres, ajoutez-les avec un fichier.",
+      "fromFile": "Depuis votre fichier : {{line}}",
+      "alsoOn": "Également sur : {{names}}",
+      "fixOn": "À corriger sur : {{names}}",
+      "createdClient": "Client {{name}} créé",
+      "createdProfile": "Profil de facturation {{name}} créé",
+      "disabled": {
+        "importing": "Importation…",
+        "reading": "Les moyens de paiement sont encore en cours de lecture depuis Stripe.",
+        "nothing": "Il n’y a rien à importer.",
+        "needsChoice_one": "Aucune ligne n’est prête. {{count}} ligne attend encore un choix.",
+        "needsChoice_other": "Aucune ligne n’est prête. {{count}} lignes attendent encore un choix."
+      },
+      "choice": {
+        "placeholder": "Choisir…",
+        "link": "Associer à un client",
+        "create": "Créer un client",
+        "skip": "Ne pas importer",
+        "keep": "Conserver l’association",
+        "update": "Mettre à jour depuis Stripe",
+        "defaultProfile": "(par défaut)",
+        "profileTaken": "utilise un autre client Stripe",
+        "profileChosen": "choisi pour {{name}}",
+        "suggested": "Suggestions :",
+        "chooseProfile": "Choisir un profil de facturation",
+        "newProfile": "Nouveau profil de facturation…",
+        "profileName": "Nom du profil de facturation",
+        "clientName": "Nom du client",
+        "billingEmail": "E-mail de facturation",
+        "sharedEmail": "E-mail de facturation du client partagé : {{email}}",
+        "sharedWith": "Un seul nouveau client, partagé avec {{names}}",
+        "linkExisting": "Associer à {{name}}"
+      },
+      "status": {
+        "needsChoice": "Choix requis",
+        "ready": "Prêt",
+        "blocked": "Importation impossible",
+        "linked": "Déjà associé",
+        "notImporting": "Non importé",
+        "reading": "Lecture depuis Stripe…",
+        "readFailed": "Importation impossible",
+        "all": "Toutes"
+      },
+      "candidates": {
+        "multiple-clients": "Correspond à plusieurs clients",
+        "multiple-profiles": "Correspond à plusieurs profils de facturation",
+        "multiple-customers": "Plusieurs clients Stripe correspondent à ce profil de facturation",
+        "profile-taken": "Le profil de facturation correspondant utilise déjà un autre client Stripe",
+        "client-inactive": "Le client correspondant est inactif",
+        "no-profile": "Le client correspondant n’a pas encore de profil de facturation",
+        "none": "Aucun client correspondant"
+      },
+      "readyCount_one": "{{count}} ligne sera importée",
+      "readyCount_other": "{{count}} lignes seront importées"
     },
     "messages": {
       "loadConfigFailed": "Échec du chargement de la configuration de paiement",

@@ -65,7 +65,7 @@ vi.mock("@alga-psa/billing/actions/contractSimulationActions", () => ({
 }));
 
 vi.mock("@alga-psa/billing/actions/invoiceTemplates", () => ({
-  getInvoiceTemplates: vi.fn(async () => []),
+  getClientInvoiceTemplate: vi.fn(async () => null),
 }));
 
 vi.mock("@alga-psa/ui/components/Button", () => ({

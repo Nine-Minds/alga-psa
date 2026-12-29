@@ -2503,6 +2503,7 @@
       "msp": "MSP"
     },
     "attemptStatus": {
+      "returned": "Zwrócone polecenie zapłaty",
       "scheduled": "Zaplanowana",
       "processing": "W toku",
       "succeeded": "Udana",
@@ -2512,7 +2513,10 @@
     },
     "cardStatus": {
       "active": "Aktywna"
-    }
+    },
+    "noticeReview": "Przed ponownym wysłaniem sprawdź dostarczenie wiadomości w dzienniku dostawcy",
+    "bankAccount": "Rachunek bankowy w USA",
+    "changeBankAccount": "Użyj tego rachunku do płatności automatycznych"
   },
   "mergeClients": {
     "title": "Scal klienta z tym klientem",

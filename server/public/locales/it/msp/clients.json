@@ -2441,6 +2441,7 @@
       "msp": "MSP"
     },
     "attemptStatus": {
+      "returned": "Addebito bancario restituito",
       "scheduled": "Pianificato",
       "processing": "In elaborazione",
       "succeeded": "Riuscito",
@@ -2450,7 +2451,10 @@
     },
     "cardStatus": {
       "active": "Attiva"
-    }
+    },
+    "noticeReview": "Verifica la consegna dell’email nel registro del fornitore prima di reinviarla",
+    "bankAccount": "Conto bancario statunitense",
+    "changeBankAccount": "Usa questo conto bancario per i pagamenti automatici"
   },
   "mergeClients": {
     "title": "Unisci un cliente a questo",

@@ -800,3 +800,38 @@ describe('the pull copy', () => {
     }
   });
 });
+
+describe('spreadsheet upload errors', () => {
+  async function chooseSpreadsheet() {
+    await openDialog();
+    await act(async () => {
+      fireEvent.change(document.getElementById('amp-package-file-input')!, {
+        target: { files: [new File(['name,email\nAda,a@example.com'], 'contacts.csv')] },
+      });
+    });
+  }
+
+  async function readColumns() {
+    await act(async () => { fireEvent.click(document.getElementById('amp-upload-next-button')!); });
+  }
+
+  it.each([
+    ['en', 'Row 14 has 6 columns but the header row has 5. Check for a missing or extra separator.'],
+    ['de', 'Zeile 14 hat 6 Spalten, die Kopfzeile hat jedoch 5. Prüfen Sie, ob ein Trennzeichen fehlt oder zu viel ist.'],
+  ])('interpolates the row and widths in %s', async (locale, message) => {
+    // Open using the translated dialog launcher before changing the locale.
+    await chooseSpreadsheet();
+    mocks.locale = locale;
+    mocks.fetch.mockResolvedValueOnce({
+      ok: false,
+      json: async () => ({ error: 'AMP_SPREADSHEET_ROW_WIDTH', params: { row: 14, actual: 6, expected: 5 } }),
+    });
+    await readColumns();
+    expect(screen.getByText(message)).toBeInTheDocument();
+    const { uploadFileInSession } = await import('@alga-psa/documents/lib/uploadSessionClient');
+    expect(uploadFileInSession).not.toHaveBeenCalled();
+    expect(mocks.fetch).toHaveBeenCalledTimes(1);
+    expect(mocks.fetch).toHaveBeenCalledWith('/api/migrations/jobs/inspect', expect.objectContaining({ method: 'POST' }));
+  });
+
+});

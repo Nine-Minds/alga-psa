@@ -210,9 +210,6 @@
       "increase": "Aumenta spaziatura elenco",
       "reset": "Reimposta spaziatura elenco"
     },
-    "taskList": "Elenco attività",
-    "kanbanBoard": "Bacheca Kanban",
-    "kanbanBoardWithPhase": "Bacheca Kanban: {{phaseName}}",
     "selectPhaseToViewKanban": "Seleziona o crea una fase per visualizzare la bacheca Kanban.",
     "selectPhaseToAddCard": "Seleziona una fase prima di aggiungere una scheda.",
     "selectPhaseToAddTask": "Seleziona una fase prima di aggiungere un’attività.",
@@ -308,7 +305,6 @@
     "bulkTagsPartial": "Impossibile aggiungere i tag ad alcune attività",
     "bulkTagsFailure": "Impossibile aggiungere i tag alle attività selezionate",
     "taskTypeFallback": "Attività",
-    "timeline": "Cronologia",
     "loadingTimeline": "Caricamento cronologia...",
     "bulkTagsSuccess_few": "Tag aggiunti a {{count}} attività",
     "bulkTagsSuccess_many": "Tag aggiunti a {{count}} attività",
