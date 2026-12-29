@@ -565,16 +565,29 @@ export class AutopayService {
       && profile && method && await this.bankMethodIsChargeable(method, profile);
     if (!eligible) return this.abandonBankAttempt(attempt.attempt_id, 'no_chargeable_method');
 
+    let failedOnAccount = false;
     const reserved = await withStripeCollectionLock(this.knex, this.tenantId, attempt.invoice_id, async (trx) => {
-      const attempts = tenantDb(trx, this.tenantId).table('invoice_autopay_attempts');
-      const row = await attempts.where({ attempt_id: attempt.attempt_id }).first();
-      if (row?.status === 'processing') return row.is_ach && !row.stripe_submission_started_at && row.payment_method_id === method.payment_method_id;
+      const attempts = () => tenantDb(trx, this.tenantId).table('invoice_autopay_attempts');
+      const row = await attempts().where({ attempt_id: attempt.attempt_id }).first();
+      if (row?.status === 'processing') {
+        if (!row.is_ach || row.stripe_submission_started_at) return false;
+        if (row.payment_method_id === method.payment_method_id) return true;
+        // The enrolled account changed after the reservation. No submission time means
+        // Stripe never received this idempotency key, so the debit can move to the new account.
+        failedOnAccount = !!await attempts().where({ invoice_id: attempt.invoice_id, payment_method_id: method.payment_method_id,
+          is_ach: true, status: 'failed' }).first('attempt_id');
+        if (failedOnAccount) return false;
+        return await attempts().where({ attempt_id: attempt.attempt_id, status: 'processing', is_ach: true })
+          .whereNull('stripe_submission_started_at').whereNot({ payment_method_id: method.payment_method_id })
+          .update({ payment_method_id: method.payment_method_id }) === 1;
+      }
       if (row?.status !== 'scheduled') return false;
-      return await tenantDb(trx, this.tenantId).table('invoice_autopay_attempts')
-        .where({ attempt_id: attempt.attempt_id, status: 'scheduled' }).update({
-          is_ach: true, status: 'processing', payment_method_id: method.payment_method_id, updated_at: trx.fn.now(),
-        }) === 1;
+      return await attempts().where({ attempt_id: attempt.attempt_id, status: 'scheduled' }).update({
+        is_ach: true, status: 'processing', payment_method_id: method.payment_method_id, updated_at: trx.fn.now(),
+      }) === 1;
     });
+    // A failed debit on this account needs review; rebinding would repeat it automatically.
+    if (failedOnAccount) return this.abandonBankAttempt(attempt.attempt_id, 'no_chargeable_method');
     if (!reserved) return this.outcomeForExistingAttempt(attempt.attempt_id, await this.table('invoice_autopay_attempts').where({ attempt_id: attempt.attempt_id }).first());
 
     // Checkout creation serializes with the reservation. A Stripe session
@@ -608,7 +621,9 @@ export class AutopayService {
       const amount = collection.verifiedBalanceDue
         ?? computeBalanceDue({ totalAmount: Number(invoice.total_amount), creditApplied: Number(invoice.credit_applied ?? 0), totalPaid: Number(paid?.total ?? 0) });
       if (amount <= 0) return null;
-      const claimed = await db.table('invoice_autopay_attempts').where({ attempt_id: attempt.attempt_id, status: 'processing', is_ach: true })
+      // Another worker may have rebound the attempt; only charge the account the row names.
+      const claimed = await db.table('invoice_autopay_attempts').where({ attempt_id: attempt.attempt_id, status: 'processing', is_ach: true,
+        payment_method_id: method.payment_method_id })
         .whereNull('stripe_submission_started_at').update({ stripe_submission_started_at: trx.fn.now(), amount, currency: invoice.currency_code.toUpperCase() });
       return claimed === 1 ? { invoice, amount } : null;
     });

@@ -645,6 +645,91 @@ describe('direct Stripe ACH settlement with isolated Postgres', () => {
     expect(mocks.provider.chargeSavedPaymentMethod).toHaveBeenCalledTimes(1);
   });
 
+  async function addSecondBankAccount(fixture: Awaited<ReturnType<typeof seed>>) {
+    const methodId = randomUUID();
+    await db('payment_methods').insert({ tenant: fixture.tenant, client_id: fixture.clientId, billing_profile_id: fixture.billingProfileId,
+      payment_method_id: methodId, type: 'bank_account', last4: '5678', provider_type: 'stripe', external_customer_id: fixture.customer,
+      external_payment_method_id: 'pm_secondbank', bank_name: 'Second bank fixture', bank_account_type: 'checking',
+      bank_verification_status: 'verified', stripe_setup_intent_id: 'seti_second', stripe_mandate_id: 'mandate_second',
+      mandate_acceptance_type: 'online', mandate_accepted_at: new Date(), status: 'active' });
+    const enroll = () => fixture.autopay.enroll(fixture.billingProfileId, methodId, { userId: null, source: 'msp', consentTextVersion: '1' });
+    return { methodId, enroll };
+  }
+
+  const reserveDebit = (tenant: string, attemptId: string) =>
+    db('invoice_autopay_attempts').where({ tenant, attempt_id: attemptId }).update({ status: 'processing', is_ach: true });
+
+  it.each(['executeAttempt', 'reconcileAttempt'] as const)(
+    'moves a reserved, unsubmitted debit to the newly enrolled account through %s', async (resume) => {
+      const fixture = await seed();
+      const { attemptId, intent } = await scheduleDebit(fixture);
+      await reserveDebit(fixture.tenant, attemptId);
+      const second = await addSecondBankAccount(fixture);
+      await second.enroll();
+      mocks.provider.getAutopayIntent.mockResolvedValue({ ...intent, payment_method: 'pm_secondbank' });
+
+      await fixture.autopay[resume](attemptId);
+      await fixture.autopay[resume](attemptId);
+
+      expect(mocks.provider.chargeSavedPaymentMethod).toHaveBeenCalledTimes(1);
+      expect(mocks.provider.chargeSavedPaymentMethod.mock.calls[0][0])
+        .toMatchObject({ paymentMethodId: 'pm_secondbank', achMandateId: 'mandate_second' });
+      expect(await attemptRow(fixture.tenant, attemptId)).toMatchObject({ status: 'processing',
+        payment_method_id: second.methodId, stripe_submission_started_at: expect.any(Date) });
+    });
+
+  it('keeps a submitted debit on its original account after enrollment changes', async () => {
+    const fixture = await seed();
+    const { attemptId } = await submit(fixture);
+    await (await addSecondBankAccount(fixture)).enroll();
+
+    expect(await fixture.autopay.executeAttempt(attemptId)).toMatchObject({ status: 'processing' });
+    expect(await fixture.autopay.reconcileAttempt(attemptId)).toMatchObject({ status: 'unresolved', durablePending: true });
+
+    expect(mocks.provider.chargeSavedPaymentMethod).toHaveBeenCalledTimes(1);
+    expect(await attemptRow(fixture.tenant, attemptId))
+      .toMatchObject({ status: 'processing', payment_method_id: fixture.methodId });
+    await expect(fixture.payments.getOrCreatePaymentLink(fixture.invoiceId)).rejects.toMatchObject({ code: 'payment_pending' });
+  });
+
+  it('abandons a reserved debit when the newly enrolled account already failed on this invoice', async () => {
+    const fixture = await seed();
+    const { attemptId } = await scheduleDebit(fixture);
+    await reserveDebit(fixture.tenant, attemptId);
+    const second = await addSecondBankAccount(fixture);
+    await db('invoice_autopay_attempts').insert({ tenant: fixture.tenant, attempt_id: randomUUID(), invoice_id: fixture.invoiceId,
+      billing_profile_id: fixture.billingProfileId, payment_method_id: second.methodId, attempt_number: 1, scheduled_for: new Date(),
+      status: 'failed', is_ach: true, amount: 10000, currency: 'USD', provider_type: 'stripe', idempotency_key: randomUUID() });
+    await second.enroll();
+
+    expect(await fixture.autopay.executeAttempt(attemptId)).toMatchObject({ status: 'cancelled', reason: 'no_chargeable_method' });
+
+    expect(mocks.provider.chargeSavedPaymentMethod).not.toHaveBeenCalled();
+    expect(await attemptRow(fixture.tenant, attemptId))
+      .toMatchObject({ status: 'cancelled', payment_method_id: fixture.methodId, stripe_submission_started_at: null });
+    mocks.realCheckoutOwner = true;
+    stubGuardedCheckout(fixture);
+    await expect(fixture.payments.getOrCreatePaymentLink(fixture.invoiceId, { verifyCollection: true }))
+      .resolves.toMatchObject({ url: 'https://checkout.example.test/session' });
+  });
+
+  it('does not submit when the attempt is rebound to another account before submission', async () => {
+    const fixture = await seed();
+    const { attemptId } = await scheduleDebit(fixture);
+    const second = await addSecondBankAccount(fixture);
+    // Another worker moves the reservation while this one still holds the first account.
+    const cleanup = vi.spyOn(PaymentService.prototype, 'clearCheckoutBeforeAch').mockImplementationOnce(async () => {
+      await db('invoice_autopay_attempts').where({ tenant: fixture.tenant, attempt_id: attemptId })
+        .update({ payment_method_id: second.methodId });
+      return true;
+    });
+
+    expect(await fixture.autopay.executeAttempt(attemptId)).toMatchObject({ status: 'cancelled' });
+
+    expect(mocks.provider.chargeSavedPaymentMethod).not.toHaveBeenCalled();
+    cleanup.mockRestore();
+  });
+
   it.each(['cancelled', 'active'])('blocks the debit while a %s replaced session may still be open', async (status) => {
     const fixture = await seed();
     const { attemptId } = await scheduleDebit(fixture);
