@@ -671,7 +671,8 @@
         "notPayable": "Esta fatura já não pode ser paga com este link. Pode já estar paga ou já não aceitar pagamento online.",
         "unavailable": "Não foi possível abrir a página de pagamento neste momento. Tente novamente dentro de alguns minutos.",
         "viewInPortal": "Ver a fatura no portal do cliente",
-        "contactProvider": "Contacte o seu fornecedor de faturação para obter um novo link."
+        "contactProvider": "Contacte o seu fornecedor de faturação para obter um novo link.",
+        "paymentPending": "Já está a ser processado um pagamento bancário para esta fatura."
       },
       "algapay": {
         "cardTitle": "Métodos salvos e pagamento automático · {{profile}}",
@@ -730,6 +731,11 @@
           "finalizationSummary": "Na finalização (aviso de {{days}} d)"
         },
         "loadError": "Não foi possível carregar as configurações de pagamento do AlgaPay."
+      },
+      "bankSetup": {
+        "pending": "Consulte o e-mail da Stripe para concluir a verificação da sua conta bancária.",
+        "verified": "Conta bancária verificada e guardada.",
+        "unavailable": "A sua conta bancária não está disponível para pagamento automático. Verifique-a ou adicione novamente uma conta bancária."
       }
     }
   },

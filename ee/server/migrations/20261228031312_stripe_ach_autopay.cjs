@@ -1,15 +1,24 @@
+const { resolve } = require('node:path');
+const { ensureConcurrentIndex } = require(require.resolve('./utils/ensureConcurrentIndex.cjs', {
+  paths: [__dirname, resolve(__dirname, '../../../server/migrations')],
+}));
+
 exports.up = async function up(knex) {
-  await knex.schema.alterTable('payment_methods', (table) => {
-    table.text('bank_name');
-    table.text('bank_account_type');
-    table.text('bank_verification_status');
-    table.text('stripe_setup_intent_id');
-    table.text('stripe_mandate_id');
-    table.timestamp('mandate_accepted_at', { useTz: true });
-    table.text('mandate_acceptance_type');
-    table.index(['tenant', 'stripe_setup_intent_id']);
-    table.index(['tenant', 'stripe_mandate_id']);
-  });
+  await knex.raw('ALTER TABLE payment_methods ADD COLUMN IF NOT EXISTS bank_name text');
+  await knex.raw('ALTER TABLE payment_methods ADD COLUMN IF NOT EXISTS bank_account_type text');
+  await knex.raw('ALTER TABLE payment_methods ADD COLUMN IF NOT EXISTS bank_verification_status text');
+  await knex.raw('ALTER TABLE payment_methods ADD COLUMN IF NOT EXISTS stripe_setup_intent_id text');
+  await knex.raw('ALTER TABLE payment_methods ADD COLUMN IF NOT EXISTS stripe_mandate_id text');
+  await knex.raw('ALTER TABLE payment_methods ADD COLUMN IF NOT EXISTS mandate_accepted_at timestamptz');
+  await knex.raw('ALTER TABLE payment_methods ADD COLUMN IF NOT EXISTS mandate_acceptance_type text');
+  await ensureConcurrentIndex(knex, 'payment_methods_tenant_stripe_setup_intent_id_index', `
+    CREATE INDEX CONCURRENTLY IF NOT EXISTS payment_methods_tenant_stripe_setup_intent_id_index
+      ON payment_methods (tenant, stripe_setup_intent_id)`);
+  await ensureConcurrentIndex(knex, 'payment_methods_tenant_stripe_mandate_id_index', `
+    CREATE INDEX CONCURRENTLY IF NOT EXISTS payment_methods_tenant_stripe_mandate_id_index
+      ON payment_methods (tenant, stripe_mandate_id)`);
+  // Validated by 20261228035500 so existing rows are checked without blocking writes.
+  await knex.raw('ALTER TABLE payment_methods DROP CONSTRAINT IF EXISTS payment_methods_stripe_bank_check');
   await knex.raw(`ALTER TABLE payment_methods ADD CONSTRAINT payment_methods_stripe_bank_check CHECK (
     bank_verification_status IS NULL OR (
       type = 'bank_account' AND provider_type IS NOT DISTINCT FROM 'stripe'
@@ -22,13 +31,13 @@ exports.up = async function up(knex) {
         AND (mandate_acceptance_type IN ('online','offline')) IS TRUE
       ))
     )
-  )`);
-  await knex.schema.alterTable('invoice_autopay_attempts', (table) => {
-    table.boolean('is_ach').notNullable().defaultTo(false);
-    table.timestamp('stripe_submission_started_at', { useTz: true });
-    table.timestamp('ach_returned_at', { useTz: true });
-    table.index(['tenant', 'payment_intent_id']);
-  });
+  ) NOT VALID`);
+  await knex.raw('ALTER TABLE invoice_autopay_attempts ADD COLUMN IF NOT EXISTS is_ach boolean NOT NULL DEFAULT false');
+  await knex.raw('ALTER TABLE invoice_autopay_attempts ADD COLUMN IF NOT EXISTS stripe_submission_started_at timestamptz');
+  await knex.raw('ALTER TABLE invoice_autopay_attempts ADD COLUMN IF NOT EXISTS ach_returned_at timestamptz');
+  await ensureConcurrentIndex(knex, 'invoice_autopay_attempts_tenant_payment_intent_id_index', `
+    CREATE INDEX CONCURRENTLY IF NOT EXISTS invoice_autopay_attempts_tenant_payment_intent_id_index
+      ON invoice_autopay_attempts (tenant, payment_intent_id)`);
 };
 
 exports.down = async function down(knex) {
@@ -55,3 +64,5 @@ exports.down = async function down(knex) {
       'stripe_setup_intent_id', 'stripe_mandate_id', 'mandate_accepted_at', 'mandate_acceptance_type');
   });
 };
+
+exports.config = { transaction: false };

@@ -665,7 +665,8 @@
         "notPayable": "Diese Rechnung kann mit diesem Link nicht mehr bezahlt werden. Möglicherweise ist sie bereits bezahlt oder nicht mehr für die Online-Zahlung freigegeben.",
         "unavailable": "Die Zahlungsseite konnte gerade nicht geöffnet werden. Bitte versuchen Sie es in einigen Minuten erneut.",
         "viewInPortal": "Rechnung im Kundenportal ansehen",
-        "contactProvider": "Bitte wenden Sie sich an Ihren Rechnungssteller, um einen neuen Link zu erhalten."
+        "contactProvider": "Bitte wenden Sie sich an Ihren Rechnungssteller, um einen neuen Link zu erhalten.",
+        "paymentPending": "Für diese Rechnung wird bereits eine Bankzahlung verarbeitet."
       },
       "fields": {
         "cardNumber": "Kartennummer",
@@ -745,6 +746,11 @@
           "finalizationSummary": "Bei Abschluss ({{days}} Tage Vorlauf)"
         },
         "loadError": "AlgaPay-Zahlungseinstellungen konnten nicht geladen werden."
+      },
+      "bankSetup": {
+        "pending": "Prüfen Sie Ihre E-Mails von Stripe, um die Verifizierung Ihres Bankkontos abzuschließen.",
+        "verified": "Bankkonto verifiziert und gespeichert.",
+        "unavailable": "Ihr Bankkonto ist für die automatische Zahlung nicht verfügbar. Verifizieren Sie es oder fügen Sie erneut ein Bankkonto hinzu."
       }
     }
   },

@@ -711,7 +711,7 @@ export class AutopayService {
       .update({
         status: 'requires_update',
         is_default: false,
-        updated_at: trx.raw("greatest(clock_timestamp(), updated_at + interval '1 millisecond')"),
+        updated_at: trx.raw("greatest(now(), updated_at + interval '1 millisecond')"),
       });
   }
 

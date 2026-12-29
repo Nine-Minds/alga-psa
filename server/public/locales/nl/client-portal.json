@@ -511,7 +511,8 @@
         "notPayable": "Deze factuur kan niet meer met deze link worden betaald. Mogelijk is ze al betaald of staat online betalen niet meer open.",
         "unavailable": "We konden de betaalpagina nu niet openen. Probeer het over enkele minuten opnieuw.",
         "viewInPortal": "Factuur bekijken in het klantenportaal",
-        "contactProvider": "Neem contact op met uw facturatiepartij voor een nieuwe link."
+        "contactProvider": "Neem contact op met uw facturatiepartij voor een nieuwe link.",
+        "paymentPending": "Er wordt al een bankbetaling voor deze factuur verwerkt."
       },
       "algapay": {
         "cardTitle": "Opgeslagen methoden en automatische betaling · {{profile}}",
@@ -570,6 +571,11 @@
           "finalizationSummary": "Bij definitief maken ({{days}} d vooraankondiging)"
         },
         "loadError": "Kan de AlgaPay-betalingsinstellingen niet laden."
+      },
+      "bankSetup": {
+        "pending": "Controleer de e-mail van Stripe om de verificatie van uw bankrekening te voltooien.",
+        "verified": "Bankrekening geverifieerd en opgeslagen.",
+        "unavailable": "Uw bankrekening is niet beschikbaar voor automatische betaling. Verifieer deze of voeg opnieuw een bankrekening toe."
       }
     }
   },

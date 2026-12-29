@@ -665,7 +665,8 @@
         "notPayable": "U kan nie meer hierdie faktuur met dié skakel betaal nie. Die faktuur is dalk reeds betaal of aanlynbetaling is dalk nie meer beskikbaar nie.",
         "unavailable": "Ons kan die betaalbladsy nie op die oomblik oopmaak nie. Probeer oor ’n paar minute weer.",
         "viewInPortal": "Bekyk faktuur op die kliënteportaal",
-        "contactProvider": "Kontak die verskaffer wat u fakture uitreik om ’n nuwe skakel te kry."
+        "contactProvider": "Kontak die verskaffer wat u fakture uitreik om ’n nuwe skakel te kry.",
+        "paymentPending": "’n Bankbetaling vir hierdie faktuur word reeds verwerk."
       },
       "fields": {
         "cardNumber": "Kaartnommer",
@@ -745,6 +746,11 @@
           "finalizationSummary": "Met finalisering ({{days}} d. kennisgewing)"
         },
         "loadError": "Kon nie die AlgaPay-betalingsinstellings laai nie."
+      },
+      "bankSetup": {
+        "pending": "Gaan u e-pos van Stripe na om die verifikasie van u bankrekening te voltooi.",
+        "verified": "Bankrekening geverifieer en gestoor.",
+        "unavailable": "U bankrekening is nie vir outomatiese betaling beskikbaar nie. Verifieer dit of voeg weer ’n bankrekening by."
       }
     }
   },
