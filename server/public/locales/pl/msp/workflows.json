@@ -613,7 +613,8 @@
       "emptyValue": "—"
     },
     "filters": {
-      "minimumRetriesLabel": "Minimalna liczba prób"
+      "minimumRetriesLabel": "Minimalna liczba prób",
+      "minimumRetriesPlaceholder": "3"
     },
     "actions": {
       "refresh": "Odśwież",

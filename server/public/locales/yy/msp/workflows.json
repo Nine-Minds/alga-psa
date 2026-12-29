@@ -613,7 +613,8 @@
       "emptyValue": "〖— ·〗"
     },
     "filters": {
-      "minimumRetriesLabel": "〖Ḿīƞīḿŭḿ řḗŧřīḗş ······〗"
+      "minimumRetriesLabel": "〖Ḿīƞīḿŭḿ řḗŧřīḗş ······〗",
+      "minimumRetriesPlaceholder": "〖3〗"
     },
     "actions": {
       "refresh": "〖Řḗƒřḗşħ ···〗",

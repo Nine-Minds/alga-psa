@@ -613,7 +613,8 @@
       "emptyValue": "—"
     },
     "filters": {
-      "minimumRetriesLabel": "Minimum aantal herpogings"
+      "minimumRetriesLabel": "Minimum aantal herpogings",
+      "minimumRetriesPlaceholder": "3"
     },
     "actions": {
       "refresh": "Verfris",

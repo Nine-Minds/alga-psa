@@ -613,7 +613,8 @@
       "emptyValue": "-"
     },
     "filters": {
-      "minimumRetriesLabel": "Tentativas mínimas"
+      "minimumRetriesLabel": "Tentativas mínimas",
+      "minimumRetriesPlaceholder": "3"
     },
     "actions": {
       "refresh": "Atualizar",

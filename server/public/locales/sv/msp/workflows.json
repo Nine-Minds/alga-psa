@@ -613,7 +613,8 @@
       "emptyValue": "—"
     },
     "filters": {
-      "minimumRetriesLabel": "Minsta antal omförsök"
+      "minimumRetriesLabel": "Minsta antal omförsök",
+      "minimumRetriesPlaceholder": "3"
     },
     "actions": {
       "refresh": "Uppdatera",

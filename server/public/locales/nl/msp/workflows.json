@@ -613,7 +613,8 @@
       "emptyValue": "—"
     },
     "filters": {
-      "minimumRetriesLabel": "Minimale pogingen"
+      "minimumRetriesLabel": "Minimale pogingen",
+      "minimumRetriesPlaceholder": "3"
     },
     "actions": {
       "refresh": "Vernieuwen",
