@@ -507,6 +507,86 @@ describe('resource consumption plan', () => {
     }
     await expect(upload(Buffer.from([0, 0xff, 0, 0xff]), 'binary.png', 'image/png')).rejects.toSatisfy(isUploadContentTypeError);
   });
+
+  const utf16 = (text: string, order: 'le' | 'be') => {
+    const bytes = Buffer.from(`\uFEFF${text}`, 'utf16le');
+    return order === 'be' ? bytes.swap16() : bytes;
+  };
+  // The BOM is one code unit, so this puts the pair's high surrogate in the last two sniffed bytes.
+  const splitPair = `${'a'.repeat(SNIFF_HEAD_BYTES / 2 - 2)}\u{1F600}\nend\n`;
+  const windows1252 = Buffer.from('name,city\nRen\xe9,Z\xfcrich \x80\n', 'latin1');
+
+  it.each([
+    ['a Windows-1252 CSV', windows1252, 'text/csv'],
+    ['a Windows-1252 CSV with a charset parameter', windows1252, 'text/csv; charset=windows-1252'],
+    ['a long Windows-1252 file', Buffer.from('caf\xe9\n'.repeat(2000), 'latin1'), 'text/plain'],
+    ['a UTF-8 file with BOM', Buffer.from('\uFEFFname\nRen\u00e9\n'), 'text/plain'],
+    ['a UTF-16LE CSV', utf16('name,city\r\nRen\u00e9,Z\u00fcrich\r\n', 'le'), 'text/csv'],
+    ['a UTF-16LE text file', utf16('hello\n', 'le'), 'text/plain; charset=utf-16le'],
+    ['a UTF-16BE CSV', utf16('name,city\r\nRen\u00e9,Z\u00fcrich\r\n', 'be'), 'text/csv'],
+    ['a UTF-16LE file split inside a surrogate pair', utf16(splitPair, 'le'), 'text/plain'],
+    ['a UTF-16BE file split inside a surrogate pair', utf16(splitPair, 'be'), 'text/plain'],
+  ])('T004: stores %s as declared with identical bytes', async (_label, body, mime) => {
+    const stored = await upload(body, 'legacy.txt', mime);
+    expect(stored.mime_type).toBe(mime);
+    expect(await provider.download(stored.storage_path)).toEqual(body);
+  });
+
+  it.each([
+    ['an executable', EXE_HEAD],
+    ['undetected bytes with NUL', Buffer.from('abc\0def')],
+    ['undetected bytes with control characters', Buffer.from([0x61, 0x01, 0x02, 0xe9])],
+    ['BOM-less UTF-16', Buffer.from('a,b\n', 'utf16le')],
+    ['a UTF-16LE BOM before NUL text', utf16('a\0b', 'le')],
+    ['a UTF-16BE BOM before control characters', utf16('a\x01b', 'be')],
+    ['a UTF-16LE BOM before a lone surrogate', utf16('a\udc00b', 'le')],
+    ['a UTF-16LE BOM before an odd byte count', Buffer.concat([utf16('ab', 'le'), Buffer.from([0x63])])],
+  ])('T004: rejects %s declared as text', async (_label, body) => {
+    for (const mime of ['text/plain', 'text/csv']) {
+      await expect(upload(body, 'fake.txt', mime)).rejects.toSatisfy(isUploadContentTypeError);
+    }
+    await expectNothingStored();
+  });
+
+  it('T004: keeps the audio/mpeg exception to UTF-16LE text declarations', async () => {
+    process.env.STORAGE_LOCAL_ALLOWED_MIME_TYPES = '*/*';
+    clearCachedStorageConfig();
+    const mp3 = Buffer.concat([Buffer.from([0xff, 0xfb, 0x90, 0x00]), Buffer.alloc(413)]);
+    const id3 = Buffer.concat([Buffer.from('ID3'), Buffer.from([3, 0, 0, 0, 0, 0, 0]), mp3]);
+    // Carries the UTF-16LE BOM bytes, but is not text.
+    const layer1 = Buffer.concat([Buffer.from([0xff, 0xfe, 0x90, 0x00]), Buffer.alloc(413)]);
+    for (const body of [mp3, id3, layer1]) {
+      for (const mime of ['text/plain', 'text/csv']) {
+        await expect(upload(body, 'fake.txt', mime)).rejects.toSatisfy(isUploadContentTypeError);
+      }
+    }
+    for (const mime of ['application/json', 'text/html', 'image/svg+xml']) {
+      await expect(upload(utf16('{}', 'le'), 'fake.bin', mime)).rejects.toSatisfy(isUploadContentTypeError);
+    }
+    await expectNothingStored();
+  });
+
+  it('T004: applies the allowlist to the declared type of UTF-16LE text', async () => {
+    process.env.STORAGE_LOCAL_ALLOWED_MIME_TYPES = 'audio/mpeg';
+    clearCachedStorageConfig();
+    await expect(upload(utf16('hello', 'le'), 'a.txt', 'text/plain')).rejects.toSatisfy(isUploadContentTypeError);
+    await expectNothingStored();
+  });
+
+  it('T004: keeps JSON and SVG strictly UTF-8', async () => {
+    process.env.STORAGE_LOCAL_ALLOWED_MIME_TYPES += ',application/json';
+    clearCachedStorageConfig();
+    for (const [body, mime] of [
+      [Buffer.from('{"a":"\xe9"}', 'latin1'), 'application/json'],
+      [utf16('{"a":1}', 'le'), 'application/json'],
+      [utf16('{"a":1}', 'be'), 'application/json'],
+      [Buffer.from('<svg><title>\xe9</title></svg>', 'latin1'), 'image/svg+xml'],
+      [utf16('<svg/>', 'le'), 'image/svg+xml'],
+    ] as const) {
+      await expect(upload(body, 'legacy.bin', mime)).rejects.toSatisfy(isUploadContentTypeError);
+    }
+    await expectNothingStored();
+  });
 });
 
 it.each([

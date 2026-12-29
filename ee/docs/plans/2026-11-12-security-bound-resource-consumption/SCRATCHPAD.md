@@ -364,3 +364,28 @@ CI on `93e8edde2e` failed checks that pass on main. The PR then conflicted with 
 The merge conflict was in `FieldSyncRules.tsx`. The resolution takes main's layout and keeps the bounded matcher. Main also added an invoice PDF export that streams a system artifact, so `application/pdf` joined `SystemArtifactStreamMime`. A scan of the merged tree found no production `tryConsume` caller and no other new stored-pattern site.
 
 Run suites that use a live Redis with `REAL_REDIS=1`. Without it, `server/vitest.config.ts` replaces the client with a stub.
+
+## Non-UTF-8 text and CSV uploads (2026-12-28)
+
+Finding: the text fallback in `resolveUploadMime` required UTF-8 for `text/plain` and `text/csv`, so Windows-1252 and UTF-16 files that `origin/main` accepted were rejected (goal 4). Separately, `file-type` 21.3.4 reports the UTF-16LE BOM `FF FE` as `audio/mpeg`, which rejects those files before the text check. `origin/main` does the same.
+
+Rule for declared `text/plain` and `text/csv`, with or without parameters:
+
+- UTF-16 with a BOM must decode cleanly, with no NUL or disallowed control character.
+- Any other bytes must contain no NUL or disallowed control byte. No encoding is assumed.
+- Detected binary is still rejected. The one exception is `audio/mpeg` when the bytes start `FF FE` and decode as UTF-16LE text.
+- Only the sniffed prefix of a long file is checked. A character split at that boundary is not an error.
+- The allowlist applies to the declared type. JSON and SVG stay strictly UTF-8.
+
+Still rejected although `origin/main` accepted it: text or CSV with NUL or disallowed control characters in the checked prefix, including BOM-less UTF-16.
+
+Unchanged from `origin/main`: UTF-16LE with BOM declared as any other type (for example `application/vnd.ms-excel`, which some Windows browsers send for `.csv`) is still detected as `audio/mpeg`.
+
+| Check | Result |
+| --- | --- |
+| New T004 cases before the fix | 8 failed: the three Windows-1252, three UTF-16 and two split-surrogate acceptance cases. |
+| `npm -w @alga-psa/storage test` | 136 passed. |
+| Storage typecheck and build, documents typecheck | Passed. |
+| ESLint on the changed source and test files | 0 errors, warnings only. |
+| `attachDocument.realIngest.test.ts`, `documentActions.upload.test.ts` | 18 passed. |
+| `documentUploadSessions.integration.test.ts`, throwaway PostgreSQL and MinIO containers | 76 passed. |

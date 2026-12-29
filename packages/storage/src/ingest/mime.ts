@@ -41,13 +41,31 @@ function canonicalMime(mime: string): string {
   return Object.hasOwn(MIME_ALIASES, bare) ? MIME_ALIASES[bare] : bare;
 }
 
+const DISALLOWED_TEXT_CONTROLS = /[\x00-\x08\x0b\x0e-\x1f\x7f]/;
+
 function decodeUploadText(bytes: Buffer, prefix: boolean, decoder = new TextDecoder('utf-8', { fatal: true })): string | undefined {
   try {
     const text = decoder.decode(bytes, { stream: prefix });
-    return /[\x00-\x08\x0b\x0e-\x1f\x7f]/.test(text) ? undefined : text;
+    return DISALLOWED_TEXT_CONTROLS.test(text) ? undefined : text;
   } catch {
     return undefined;
   }
+}
+
+function utf16BomEncoding(bytes: Buffer): 'utf-16le' | 'utf-16be' | undefined {
+  if (bytes[0] === 0xff && bytes[1] === 0xfe) return 'utf-16le';
+  if (bytes[0] === 0xfe && bytes[1] === 0xff) return 'utf-16be';
+  return undefined;
+}
+
+/**
+ * The content check for text/plain and text/csv, whose encoding is unknown. UTF-16 with a BOM
+ * must decode cleanly; any other encoding only has to be free of disallowed control bytes.
+ */
+function isPlainTextContent(bytes: Buffer, prefix: boolean): boolean {
+  const encoding = utf16BomEncoding(bytes);
+  if (!encoding) return !DISALLOWED_TEXT_CONTROLS.test(bytes.toString('latin1'));
+  return decodeUploadText(bytes, prefix, new TextDecoder(encoding, { fatal: true })) !== undefined;
 }
 
 /** A decision requires a complete opening tag. Errors before it reject the root. */
@@ -104,6 +122,11 @@ export interface ResolvedUploadMime {
  *     with a supported detector use the bounded prefix. Other allowlisted formats without a
  *     reliable signature, such as message/rfc822, retain their declared type.
  *
+ * Declared text/plain and text/csv need not be UTF-8: UTF-16 with a BOM must decode cleanly,
+ * other bytes must contain no NUL or disallowed control character (so BOM-less UTF-16 is
+ * rejected). application/json must be UTF-8. file-type reports the UTF-16LE BOM as audio/mpeg,
+ * so for these two text types alone, cleanly decoding UTF-16LE skips rule 1.
+ *
  * An empty stream has no bytes to contradict the declaration: only the allowlist applies.
  *
  * `allowedMimeTypes` null means no allowlist applies (system artifacts never reach here).
@@ -124,7 +147,12 @@ export function resolveUploadMime(
     return { mime: declaredMime, source: 'declared' };
   }
 
-  if (detected && !isTextual(detected)) {
+  const plainText = declared === 'text/plain' || declared === 'text/csv';
+  // FF FE also looks like an MPEG frame sync to file-type.
+  const utf16LeSniffedAsMpeg = detected === 'audio/mpeg' && plainText && head !== undefined &&
+    utf16BomEncoding(head) === 'utf-16le' && isPlainTextContent(head, prefix);
+
+  if (detected && !isTextual(detected) && !utf16LeSniffedAsMpeg) {
     const family = CONTAINER_FAMILIES[detected];
     if (family && family.test(declared)) {
       if (!allowed(declared)) throw reject('File type not allowed');
@@ -147,9 +175,12 @@ export function resolveUploadMime(
   if (head && declared === 'image/svg+xml' && !(svgRoot ?? hasSvgRoot(head, prefix))) {
     throw reject('File content is not SVG');
   }
-  if (head && ['text/plain', 'text/csv', 'application/json'].includes(declared)) {
+  if (head && plainText && !isPlainTextContent(head, prefix)) {
+    throw reject(`File content does not match the declared type ${declaredMime}`);
+  }
+  if (head && declared === 'application/json') {
     const text = decodeUploadText(head, prefix);
-    if (text === undefined || (declared === 'application/json' && !isJsonText(text, prefix))) {
+    if (text === undefined || !isJsonText(text, prefix)) {
       throw reject(`File content does not match the declared type ${declaredMime}`);
     }
   }
