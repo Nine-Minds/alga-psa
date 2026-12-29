@@ -1739,7 +1739,9 @@
         "cancelled": "Geannuleerd",
         "failed": "Opname niet beschikbaar",
         "recordingPending": "In afwachting van opname"
-      }
+      },
+      "transcriptAccessDisabled": "Transcripties zijn uitgeschakeld in Microsoft Teams. Vraag uw Teams-beheerder om ze in te schakelen.",
+      "transcriptPermissionDenied": "Microsoft heeft de toegang tot de transcriptie geweigerd. Vraag uw Teams-beheerder om de machtigingen te controleren."
     },
     "quickAdd": {
       "clientRequired": "Selecteer een klant voor deze interactie",

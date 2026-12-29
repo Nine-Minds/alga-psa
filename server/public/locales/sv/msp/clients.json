@@ -1730,7 +1730,9 @@
         "cancelled": "Avbokat",
         "failed": "Inspelningen är inte tillgänglig",
         "recordingPending": "Väntar på inspelning"
-      }
+      },
+      "transcriptAccessDisabled": "Transkriptioner är avstängda i Microsoft Teams. Be din Teams-administratör att aktivera dem.",
+      "transcriptPermissionDenied": "Microsoft nekade åtkomst till transkriptionen. Be din Teams-administratör att kontrollera behörigheterna."
     },
     "quickAdd": {
       "clientRequired": "Välj en kund för interaktionen",

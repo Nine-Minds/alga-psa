@@ -1739,7 +1739,9 @@
         "cancelled": "Cancelled",
         "failed": "Recording unavailable",
         "recordingPending": "Recording pending"
-      }
+      },
+      "transcriptAccessDisabled": "Transcripts are turned off in Microsoft Teams. Ask your Teams administrator to turn them on.",
+      "transcriptPermissionDenied": "Microsoft denied access to the transcript. Ask your Teams administrator to check the permissions."
     },
     "quickAdd": {
       "clientRequired": "Select a client for this interaction",

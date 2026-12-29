@@ -1689,7 +1689,9 @@
         "cancelled": "Riunione annullata",
         "failed": "Registrazione non disponibile",
         "recordingPending": "Registrazione in attesa"
-      }
+      },
+      "transcriptAccessDisabled": "Le trascrizioni sono disattivate in Microsoft Teams. Chiedi all'amministratore di Teams di attivarle.",
+      "transcriptPermissionDenied": "Microsoft ha negato l'accesso alla trascrizione. Chiedi all'amministratore di Teams di verificare le autorizzazioni."
     },
     "quickAdd": {
       "clientRequired": "Seleziona un cliente per questa interazione",

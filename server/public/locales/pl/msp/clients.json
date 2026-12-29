@@ -1751,7 +1751,9 @@
         "cancelled": "Anulowane",
         "failed": "Nagranie niedostępne",
         "recordingPending": "Oczekiwanie na nagranie"
-      }
+      },
+      "transcriptAccessDisabled": "Transkrypcje są wyłączone w Microsoft Teams. Poproś administratora Teams o ich włączenie.",
+      "transcriptPermissionDenied": "Microsoft odmówił dostępu do transkrypcji. Poproś administratora Teams o sprawdzenie uprawnień."
     },
     "quickAdd": {
       "clientRequired": "Wybierz klienta dla tej interakcji",
