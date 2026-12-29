@@ -262,15 +262,18 @@ export function multiSelectFilter<const K extends string>({ key, name, options }
   };
 }
 
-/** On or off, as a switch. The one filter whose name stands beside its control. */
-export function toggleFilter<const K extends string>({ key, name }: { key: K; name: string }): ListFilter<K, boolean> {
+/**
+ * On or off, as a switch. The one filter whose name stands beside its control. A switch that starts
+ * on gives `offText`, what its chip says once it is off.
+ */
+export function toggleFilter<const K extends string>({ key, name, offText }: { key: K; name: string; offText?: string }): ListFilter<K, boolean> {
   return {
     ...flagParam,
     key,
     name,
-    defaultValue: false,
-    valueText: () => name,
-    chipText: () => name,
+    defaultValue: offText !== undefined,
+    valueText: () => offText ?? name,
+    chipText: () => offText ?? name,
     texts: [name],
     wholeText: true,
     render: ({ id, value, onChange }) => (

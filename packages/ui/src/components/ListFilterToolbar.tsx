@@ -123,7 +123,7 @@ export function ListFilterToolbar({ controller, start, end, className }: {
             onClick={controller.reset}
           />
         </div>
-        <div ref={endRef} className="ml-auto flex shrink-0 items-center gap-toolbar empty:hidden">{end}</div>
+        <div ref={endRef} className="ml-auto flex max-w-full shrink-0 flex-wrap items-center gap-toolbar empty:hidden">{end}</div>
         <div aria-hidden="true" className="invisible absolute start-0 top-0 h-0 max-w-full overflow-hidden">
           <div ref={filtersRef} className="flex w-max gap-toolbar">
             {filters.map(({ filter }) => <ListFilterWidth key={filter.key} filter={filter} />)}

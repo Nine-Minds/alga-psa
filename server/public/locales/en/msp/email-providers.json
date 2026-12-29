@@ -62,7 +62,8 @@
     },
     "filters": {
       "searchPlaceholder": "Search providers...",
-      "allProviders": "All providers"
+      "allProviders": "All providers",
+      "providerType": "Provider type"
     },
     "actions": {
       "refresh": "Refresh"
@@ -1217,8 +1218,7 @@
       "allMailboxes": "All mailboxes",
       "allReasons": "All reasons",
       "allStatuses": "All statuses",
-      "ticket": "Filtered to one ticket",
-      "clearTicket": "Show all tickets"
+      "ticket": "Filtered to one ticket"
     },
     "status": {
       "open": "Open",

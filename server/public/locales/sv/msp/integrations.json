@@ -860,7 +860,8 @@
             "scheduled": "Schemalagd"
           },
           "title": "Synkroniseringshistorik",
-          "description": "Varje synkroniseringskörning och vad den ändrade. Filtrera listan och exportera den som CSV."
+          "description": "Varje synkroniseringskörning och vad den ändrade. Filtrera listan och exportera den som CSV.",
+          "previewsHidden": "Förhandsgranskningar dolda"
         },
         "lastRun": {
           "columns": {
@@ -5067,8 +5068,7 @@
           "filter": {
             "surfaceLabel": "Gränssnitt",
             "surfaceAll": "Alla gränssnitt",
-            "actionLabel": "Åtgärds-ID",
-            "actionPlaceholder": "t.ex. assign_ticket"
+            "actionLabel": "Åtgärds-ID"
           },
           "surface": {
             "bot": "Robot",

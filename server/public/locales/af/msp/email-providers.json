@@ -62,7 +62,8 @@
     },
     "filters": {
       "searchPlaceholder": "Soek verskaffers...",
-      "allProviders": "Alle verskaffers"
+      "allProviders": "Alle verskaffers",
+      "providerType": "Tipe verskaffer"
     },
     "actions": {
       "refresh": "Verfris"
@@ -1217,8 +1218,7 @@
       "allMailboxes": "Alle posbusse",
       "allReasons": "Alle redes",
       "allStatuses": "Alle statusse",
-      "ticket": "Gefiltreer volgens een ondersteuningskaartjie",
-      "clearTicket": "Wys alle ondersteuningskaartjies"
+      "ticket": "Gefiltreer volgens een ondersteuningskaartjie"
     },
     "status": {
       "open": "Oop",

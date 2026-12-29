@@ -294,6 +294,13 @@ describe('filter controls', () => {
     expect(screen.getByRole('button', { name: 'Remove filter: Show archived' })).toBeInTheDocument();
   });
 
+  it('say in the chip that a switch which starts on is off', () => {
+    const previews = toggleFilter({ key: 'previews', name: 'Include previews', offText: 'Without previews' });
+    rowWidth = 500;
+    renderToolbar([bind(previews, false)]);
+    expect(screen.getByRole('button', { name: 'Remove filter: Without previews' })).toBeInTheDocument();
+  });
+
   it('choose several values from a menu that stays open', () => {
     const languages = multiSelectFilter({
       key: 'languages',

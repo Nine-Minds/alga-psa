@@ -860,7 +860,8 @@
             "scheduled": "Gepland"
           },
           "title": "Synchronisatiegeschiedenis",
-          "description": "Elke synchronisatierun en wat die heeft gewijzigd. Filter de lijst en exporteer deze als CSV."
+          "description": "Elke synchronisatierun en wat die heeft gewijzigd. Filter de lijst en exporteer deze als CSV.",
+          "previewsHidden": "Previews verborgen"
         },
         "lastRun": {
           "columns": {
@@ -5044,8 +5045,7 @@
           "filter": {
             "surfaceLabel": "Oppervlak",
             "surfaceAll": "Alle oppervlakken",
-            "actionLabel": "Actie-id",
-            "actionPlaceholder": "bijv. assign_ticket"
+            "actionLabel": "Actie-id"
           },
           "surface": {
             "bot": "Bot",

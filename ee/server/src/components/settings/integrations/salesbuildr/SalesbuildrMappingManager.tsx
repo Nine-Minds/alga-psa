@@ -1,19 +1,20 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import type { ColumnDefinition } from '@alga-psa/types';
 import type { RecordDecision, RecordFilter, SalesbuildrRecordRow } from '@alga-psa/ee-salesbuildr/lib/admin';
 import type { SalesbuildrEntity } from '@alga-psa/ee-salesbuildr/lib/contracts';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge, type BadgeVariant } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
-import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { CustomTabs } from '@alga-psa/ui/components/CustomTabs';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
-import { SearchInput } from '@alga-psa/ui/components/SearchInput';
-import { SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
+import { selectFilter } from '@alga-psa/ui/components/ListFilters';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
+import { SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   confirmSalesbuildrMatches,
@@ -61,6 +62,7 @@ export function SalesbuildrMappingManager({ counts, showOpportunities, ...props 
   return (
     <SettingsSection
       id="salesbuildr-mapping-card"
+      wide
       title={t('integrations.salesbuildr.records.title')}
       description={t('integrations.salesbuildr.records.description')}
     >
@@ -75,33 +77,49 @@ function RecordsTable({ entity, counts, refreshKey, describeError, formatTime, o
 }): React.JSX.Element {
   const { t } = useTranslation('msp/integrations');
   const { t: tOpportunity } = useTranslation('msp/opportunities');
-  const [filter, setFilter] = useState<RecordFilter>('all');
-  const [search, setSearch] = useState('');
-  const [page, setPage] = useState(1);
-  const [data, setData] = useState<{ rows: SalesbuildrRecordRow[]; total: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [relink, setRelink] = useState<SalesbuildrRecordRow | null>(null);
-  const [reload, setReload] = useState(0);
   const [review, setReview] = useState<SalesbuildrRecordRow | null>(null);
 
-  useEffect(() => {
-    let current = true;
-    listSalesbuildrRecords({ entity, filter, search, page, pageSize: PAGE_SIZE })
-      .then((result) => {
-        if (!current) return;
-        if (result.success === false) setError(describeError(result));
-        else setData(result.data);
-      })
-      .catch(() => { if (current) setError(t('integrations.salesbuildr.errors.internal')); });
-    return () => { current = false; };
-  }, [entity, filter, search, page, reload, refreshKey, describeError, t]);
+  const list = useListController({
+    id: `salesbuildr-${entity}`,
+    search: { placeholder: t('integrations.salesbuildr.records.search') },
+    filters: [
+      selectFilter({
+        key: 'status',
+        name: t('integrations.salesbuildr.records.columns.status'),
+        options: FILTERS.map((value) => ({ value, label: t(`integrations.salesbuildr.records.filters.${value}`) })),
+        all: 'all',
+      }),
+    ],
+    pageSize: PAGE_SIZE,
+    address: { prefix: `salesbuildr.${entity}.` },
+    fetch: async ({ search, values, page, pageSize }, { signal }) => {
+      try {
+        const result = await listSalesbuildrRecords({ entity, filter: values.status, search, page, pageSize });
+        if (result.success !== false) return result.data;
+        if (!signal.aborted) setError(describeError(result));
+      } catch {
+        if (!signal.aborted) setError(t('integrations.salesbuildr.errors.internal'));
+      }
+      return { rows: [], total: 0 };
+    },
+  });
 
-  const refresh = useCallback(async () => {
-    setReload((value) => value + 1);
+  const { refresh: reload } = list;
+  const shownKey = useRef(refreshKey);
+  useEffect(() => {
+    if (shownKey.current === refreshKey) return;
+    shownKey.current = refreshKey;
+    reload();
+  }, [refreshKey, reload]);
+
+  const refresh = async () => {
+    reload();
     await onChanged();
-  }, [onChanged]);
+  };
 
   async function decide(row: SalesbuildrRecordRow, decision: RecordDecision) {
     setBusy(true);
@@ -267,39 +285,24 @@ function RecordsTable({ entity, counts, refreshKey, describeError, formatTime, o
           {t('integrations.salesbuildr.records.counts', counts)}
         </p>
       )}
-      <SettingsRow>
-        <SearchInput
-          id={`salesbuildr-search-${entity}`}
-          value={search}
-          debounceMs={300}
-          placeholder={t('integrations.salesbuildr.records.search')}
-          onChange={(event) => { setSearch(event.target.value); setPage(1); }}
-        />
-        <CustomSelect
-          id={`salesbuildr-filter-${entity}`}
-          value={filter}
-          onValueChange={(value) => { setFilter(value as RecordFilter); setPage(1); }}
-          options={FILTERS.map((value) => ({ value, label: t(`integrations.salesbuildr.records.filters.${value}`) }))}
-        />
-        {(counts?.review ?? 0) > 0 && (
+      <ListFilterToolbar
+        controller={list}
+        end={(counts?.review ?? 0) > 0 && (
           <Button id={`salesbuildr-confirm-all-${entity}`} variant="outline" disabled={busy} onClick={() => void confirmAll()}>
             {t('integrations.salesbuildr.records.confirmAll')}
           </Button>
         )}
-      </SettingsRow>
+      />
       {entity === 'client' && <p className="text-xs text-muted-foreground">{t('integrations.salesbuildr.records.companyNumberNote')}</p>}
-      {data && data.rows.length === 0 ? (
+      {!list.loading && !error && list.rows.length === 0 && (
         <p className="py-6 text-center text-sm text-muted-foreground">{t('integrations.salesbuildr.records.empty')}</p>
-      ) : data && (
+      )}
+      {list.rows.length > 0 && (
         <DataTable
           id={`salesbuildr-records-${entity}`}
-          data={data.rows}
           columns={columns}
           pagination
-          currentPage={page}
-          pageSize={PAGE_SIZE}
-          totalItems={data.total}
-          onPageChange={setPage}
+          {...list.table}
         />
       )}
       {review && (
@@ -313,7 +316,7 @@ function RecordsTable({ entity, counts, refreshKey, describeError, formatTime, o
             setReview(null);
             setError(null);
             setMessage(t('integrations.salesbuildr.conflict.saved'));
-            setReload((value) => value + 1);
+            reload();
             await onRunRequested();
           }}
         />

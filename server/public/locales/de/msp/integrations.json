@@ -860,7 +860,8 @@
             "scheduled": "Geplant"
           },
           "title": "Synchronisierungsverlauf",
-          "description": "Jeder Synchronisierungslauf und was er geändert hat. Filtern Sie die Liste und exportieren Sie sie als CSV."
+          "description": "Jeder Synchronisierungslauf und was er geändert hat. Filtern Sie die Liste und exportieren Sie sie als CSV.",
+          "previewsHidden": "Vorschauen ausgeblendet"
         },
         "lastRun": {
           "columns": {
@@ -5044,8 +5045,7 @@
           "filter": {
             "surfaceLabel": "Oberfläche",
             "surfaceAll": "Alle Oberflächen",
-            "actionLabel": "Aktions-ID",
-            "actionPlaceholder": "z. B. assign_ticket"
+            "actionLabel": "Aktions-ID"
           },
           "surface": {
             "bot": "Bot",

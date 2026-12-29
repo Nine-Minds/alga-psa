@@ -110,7 +110,7 @@ export interface ListController<F extends readonly ListFilter[]> extends ListToo
   query: ListQuery<F>;
   /** Instead of `table`, where neither the server nor the address keeps the sort. */
   paging: ListPagingProps;
-  /** Like `setPage`, the same function on every render: a loader may depend on it. */
+  /** Like `setPage` and `refresh`, the same function on every render: a loader may depend on it. */
   setFilter: <K extends keyof ListFilterValues<F>>(key: K, value: ListFilterValues<F>[K]) => void;
   setPage: (page: number) => void;
   /**
@@ -308,6 +308,7 @@ export function useListController<const F extends readonly ListFilter[], Row ext
   const [result, setResult] = useState<ListRows<Row>>(seed ?? { rows: [], total: 0 });
   const [loading, setLoading] = useState(fetches && !seed);
   const [refreshCount, setRefreshCount] = useState(0);
+  const refresh = useCallback(() => setRefreshCount((count) => count + 1), []);
   const seededQuery = useRef(seed ? queryKey : null);
   useEffect(() => {
     const load = latest.current.fetch;
@@ -396,7 +397,7 @@ export function useListController<const F extends readonly ListFilter[], Row ext
     rows: result.rows,
     total: result.total,
     loading,
-    refresh: () => setRefreshCount((count) => count + 1),
+    refresh,
     table: { ...serverTable, data: result.rows, totalItems: result.total },
   };
 }

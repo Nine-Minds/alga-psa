@@ -866,7 +866,8 @@
             "scheduled": "Zaplanowane"
           },
           "title": "Historia synchronizacji",
-          "description": "Każde uruchomienie synchronizacji i wprowadzone przez nie zmiany. Listę można filtrować i wyeksportować do pliku CSV."
+          "description": "Każde uruchomienie synchronizacji i wprowadzone przez nie zmiany. Listę można filtrować i wyeksportować do pliku CSV.",
+          "previewsHidden": "Podglądy ukryte"
         },
         "lastRun": {
           "columns": {
@@ -5070,8 +5071,7 @@
           "filter": {
             "surfaceLabel": "Powierzchnia",
             "surfaceAll": "Wszystkie powierzchnie",
-            "actionLabel": "Identyfikator akcji",
-            "actionPlaceholder": "np. assign_ticket"
+            "actionLabel": "Identyfikator akcji"
           },
           "surface": {
             "bot": "Bot Teams",

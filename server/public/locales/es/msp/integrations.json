@@ -860,7 +860,8 @@
             "scheduled": "Programadas"
           },
           "title": "Historial de sincronización",
-          "description": "Cada ejecución de sincronización y lo que cambió. Filtre la lista y expórtela como CSV."
+          "description": "Cada ejecución de sincronización y lo que cambió. Filtre la lista y expórtela como CSV.",
+          "previewsHidden": "Previsualizaciones ocultas"
         },
         "lastRun": {
           "columns": {
@@ -5044,8 +5045,7 @@
           "filter": {
             "surfaceLabel": "Superficie",
             "surfaceAll": "Todas las superficies",
-            "actionLabel": "Id. de acción",
-            "actionPlaceholder": "p. ej. assign_ticket"
+            "actionLabel": "Id. de acción"
           },
           "surface": {
             "bot": "Bot",

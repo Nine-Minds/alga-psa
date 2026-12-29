@@ -860,7 +860,8 @@
             "scheduled": "Scheduled"
           },
           "title": "Sync history",
-          "description": "Every sync run and what it changed. Filter the list and export it as CSV."
+          "description": "Every sync run and what it changed. Filter the list and export it as CSV.",
+          "previewsHidden": "Previews hidden"
         },
         "lastRun": {
           "columns": {
@@ -5067,8 +5068,7 @@
           "filter": {
             "surfaceLabel": "Surface",
             "surfaceAll": "All surfaces",
-            "actionLabel": "Action id",
-            "actionPlaceholder": "e.g. assign_ticket"
+            "actionLabel": "Action id"
           },
           "surface": {
             "bot": "Bot",

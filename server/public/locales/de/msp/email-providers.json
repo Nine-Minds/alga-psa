@@ -62,7 +62,8 @@
     },
     "filters": {
       "searchPlaceholder": "Anbieter suchen...",
-      "allProviders": "Alle Anbieter"
+      "allProviders": "Alle Anbieter",
+      "providerType": "Anbietertyp"
     },
     "actions": {
       "refresh": "Aktualisieren"
@@ -1217,8 +1218,7 @@
       "allMailboxes": "Alle Postfächer",
       "allReasons": "Alle Gründe",
       "allStatuses": "Alle Status",
-      "ticket": "Auf ein Ticket gefiltert",
-      "clearTicket": "Alle Tickets anzeigen"
+      "ticket": "Auf ein Ticket gefiltert"
     },
     "status": {
       "open": "Offen",

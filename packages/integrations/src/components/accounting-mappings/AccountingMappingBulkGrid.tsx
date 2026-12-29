@@ -2,13 +2,14 @@ import React, { useCallback, useMemo, useState } from 'react';
 
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
-import { SettingsRow } from '@alga-psa/ui/components/SettingsSection';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Input } from '@alga-psa/ui/components/Input';
-import { SearchInput } from '@alga-psa/ui/components/SearchInput';
+import { selectFilter } from '@alga-psa/ui/components/ListFilters';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
 import { SearchableSelect } from '@alga-psa/ui/components/SearchableSelect';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getErrorMessage } from '@alga-psa/ui/lib/errorHandling';
 import { isSharedMappingTarget, type ColumnDefinition } from '@alga-psa/types';
@@ -58,8 +59,6 @@ type RowEdit = {
   /** Values typed into the module's metadata fields, keyed by field key. */
   fields?: Record<string, string>;
 };
-
-type MappedFilter = 'unmapped' | 'mapped' | 'all';
 
 type GridRow = {
   id: string;
@@ -111,8 +110,6 @@ export function AccountingMappingBulkGrid({
   // name next to the account): edited per row and saved with the mapping.
   const metadataFields = useMemo(() => module.metadata?.fields ?? [], [module.metadata]);
 
-  const [filter, setFilter] = useState<MappedFilter>('unmapped');
-  const [search, setSearch] = useState('');
   const [edits, setEdits] = useState<Record<string, RowEdit>>({});
   const [rowErrors, setRowErrors] = useState<Record<string, string>>({});
   const [savedIds, setSavedIds] = useState<Set<string>>(new Set());
@@ -229,14 +226,31 @@ export function AccountingMappingBulkGrid({
     [algaEntities, edits, mappedByAlga, suggestions, externalById, targetConfig, manualEntry, metadataFields]
   );
 
-  const visibleRows = useMemo(() => {
-    const needle = search.trim().toLowerCase();
-    return rows.filter((row) => {
-      if (filter === 'unmapped' && row.mappedTo !== null) return false;
-      if (filter === 'mapped' && row.mappedTo === null) return false;
-      return !needle || row.searchText.includes(needle);
-    });
-  }, [rows, filter, search]);
+  const list = useListController({
+    id: idPrefix,
+    search: {
+      placeholder: t('integrations.accounting.bulk.searchPlaceholder', { defaultValue: 'Search services and targets...' })
+    },
+    filters: [
+      selectFilter({
+        key: 'status',
+        name: t('integrations.accounting.bulk.columns.status', { defaultValue: 'Status' }),
+        options: [
+          { value: 'unmapped', label: t('integrations.accounting.bulk.filter.unmapped', { defaultValue: 'Unmapped' }) },
+          { value: 'mapped', label: t('integrations.accounting.bulk.filter.mapped', { defaultValue: 'Mapped' }) },
+          { value: 'all', label: t('integrations.accounting.bulk.filter.all', { defaultValue: 'All' }) }
+        ],
+        defaultValue: 'unmapped'
+      })
+    ],
+    pageSize: 50,
+    address: { prefix: `${module.id}.` },
+    rows,
+    match: (row, { search, values }) =>
+      (values.status === 'all' || (row.mappedTo !== null) === (values.status === 'mapped')) &&
+      row.searchText.includes(search.trim().toLowerCase())
+  });
+  const visibleRows = list.rows;
 
   // Bulk header controls act on rows that are visible AND editable (unmapped).
   const editableVisible = useMemo(() => visibleRows.filter((row) => row.mappedTo === null), [visibleRows]);
@@ -562,79 +576,56 @@ export function AccountingMappingBulkGrid({
     metadataFields
   ]);
 
-  const filterOptions = useMemo(
-    () => [
-      { value: 'unmapped', label: t('integrations.accounting.bulk.filter.unmapped', { defaultValue: 'Unmapped' }) },
-      { value: 'mapped', label: t('integrations.accounting.bulk.filter.mapped', { defaultValue: 'Mapped' }) },
-      { value: 'all', label: t('integrations.accounting.bulk.filter.all', { defaultValue: 'All' }) }
-    ],
-    [t]
-  );
-
   return (
     <div className="space-y-3" data-testid={`${idPrefix}-grid`}>
-      <SettingsRow>
-        <div className="w-64 max-w-full">
-          <SearchInput
-            id={`${idPrefix}-search`}
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            onClear={() => setSearch('')}
-            placeholder={t('integrations.accounting.bulk.searchPlaceholder', {
-              defaultValue: 'Search services and targets...'
-            })}
-          />
-        </div>
-        <CustomSelect
-          id={`${idPrefix}-filter`}
-          options={filterOptions}
-          value={filter}
-          onValueChange={(value: string) => setFilter((value as MappedFilter) || 'unmapped')}
-        />
-        <Checkbox
-          id={`${idPrefix}-select-all`}
-          label={t('integrations.accounting.bulk.selectAll', { defaultValue: 'Select all' })}
-          checked={allSelected}
-          indeterminate={!allSelected && someSelected}
-          disabled={selectableVisible.length === 0 || isSaving}
-          onChange={(event) =>
-            patchMany(
-              selectableVisible.map((row) => row.id),
-              { selected: event.target.checked }
-            )
-          }
-        />
-        <Checkbox
-          id={`${idPrefix}-ignore-all`}
-          label={t('integrations.accounting.bulk.ignoreAll', { defaultValue: 'Ignore all' })}
-          checked={allIgnored}
-          indeterminate={!allIgnored && someIgnored}
-          disabled={editableVisible.length === 0 || isSaving}
-          onChange={(event) =>
-            patchMany(
-              editableVisible.map((row) => row.id),
-              { ignored: event.target.checked }
-            )
-          }
-        />
-        <div className="ml-auto flex items-center gap-3">
-          <span className="text-sm text-muted-foreground" data-testid={`${idPrefix}-count`}>
-            {t('integrations.accounting.bulk.toSave', {
-              defaultValue: '{{total}} to save',
-              total: toSaveCount
-            })}
-          </span>
-          <Button
-            id={`${idPrefix}-save-all`}
-            disabled={toSaveCount === 0 || isSaving}
-            onClick={() => void handleSaveAll()}
-          >
-            {isSaving
-              ? t('common:actions.saving')
-              : t('integrations.accounting.bulk.saveAll', { defaultValue: 'Save all' })}
-          </Button>
-        </div>
-      </SettingsRow>
+      <ListFilterToolbar
+        controller={list}
+        end={
+          <>
+            <Checkbox
+              id={`${idPrefix}-select-all`}
+              label={t('integrations.accounting.bulk.selectAll', { defaultValue: 'Select all' })}
+              checked={allSelected}
+              indeterminate={!allSelected && someSelected}
+              disabled={selectableVisible.length === 0 || isSaving}
+              onChange={(event) =>
+                patchMany(
+                  selectableVisible.map((row) => row.id),
+                  { selected: event.target.checked }
+                )
+              }
+            />
+            <Checkbox
+              id={`${idPrefix}-ignore-all`}
+              label={t('integrations.accounting.bulk.ignoreAll', { defaultValue: 'Ignore all' })}
+              checked={allIgnored}
+              indeterminate={!allIgnored && someIgnored}
+              disabled={editableVisible.length === 0 || isSaving}
+              onChange={(event) =>
+                patchMany(
+                  editableVisible.map((row) => row.id),
+                  { ignored: event.target.checked }
+                )
+              }
+            />
+            <span className="text-sm text-muted-foreground" data-testid={`${idPrefix}-count`}>
+              {t('integrations.accounting.bulk.toSave', {
+                defaultValue: '{{total}} to save',
+                total: toSaveCount
+              })}
+            </span>
+            <Button
+              id={`${idPrefix}-save-all`}
+              disabled={toSaveCount === 0 || isSaving}
+              onClick={() => void handleSaveAll()}
+            >
+              {isSaving
+                ? t('common:actions.saving')
+                : t('integrations.accounting.bulk.saveAll', { defaultValue: 'Save all' })}
+            </Button>
+          </>
+        }
+      />
 
       {manualEntry ? (
         <p className="text-xs text-muted-foreground" id={`${idPrefix}-manual-entry-help`}>
@@ -649,7 +640,7 @@ export function AccountingMappingBulkGrid({
           {t('integrations.accounting.bulk.noRows', { defaultValue: 'No rows match the current filter.' })}
         </div>
       ) : (
-        <DataTable id={`${idPrefix}-table`} data={visibleRows} columns={columns} pagination pageSize={50} />
+        <DataTable id={`${idPrefix}-table`} columns={columns} pagination {...list.table} />
       )}
     </div>
   );
