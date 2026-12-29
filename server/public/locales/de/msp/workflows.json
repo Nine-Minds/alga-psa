@@ -694,11 +694,9 @@
   "designer": {
     "page": {
       "controlPanelTitle": "Workflow-Steuerbereich",
-      "controlPanelDescription": "Verwalten Sie Zeitpläne, Ausführungen, Ereignisse und den Ereigniskatalog.",
       "designerTitle": "Workflow-Designer",
       "designerDescription": "Erstellen und pflegen Sie Workflow-Automatisierungen.",
-      "editorTitle": "Workflow-Editor",
-      "editorDescription": "Wählen Sie einen Workflow zum Bearbeiten oder erstellen Sie einen neuen Workflow."
+      "editorTitle": "Workflow-Editor"
     },
     "controlPanel": {
       "tabs": {
@@ -709,17 +707,14 @@
         "deadLetter": "Unzustellbar"
       },
       "quota": {
-        "consumedLabel": "Verbraucht",
         "consumedUnit": "verbraucht",
         "loading": "Wird geladen...",
         "planLimit": "Limit: {{limit}}",
-        "remainingLabel": "Verbleibend",
         "remainingUnit": "verbleibend",
         "resetsOn": "Wird am {{date}} zurückgesetzt",
         "title": "Workflow-Aktionen",
         "unavailable": "Nicht verfügbar",
         "unlimitedPlan": "Unbegrenzter Plan",
-        "unlimitedRemaining": "Unbegrenzt",
         "unlimited": "Unbegrenzt"
       }
     },
@@ -1760,6 +1755,9 @@
     "dependencyHints": {
       "contact": {
         "client_id": "Wählen Sie zuerst einen festen Kunden, um Kontakte zu laden."
+      },
+      "contact-group": {
+        "client_id": "Wählen Sie zuerst einen festen Kunden, um Kontaktgruppen zu laden."
       },
       "client-location": {
         "client_id": "Wählen Sie zuerst einen festen Kunden, um Standorte zu laden."
@@ -3295,9 +3293,7 @@
       "entityName": "Zeitplan"
     },
     "heading": {
-      "reflectionLabel": "Workflow-Zeitpläne",
-      "title": "Zeitpläne",
-      "description": "Verwalten Sie wiederverwendbare Workflow-Zeitpläne und deren gespeicherte Nutzdaten."
+      "reflectionLabel": "Workflow-Zeitpläne"
     },
     "actions": {
       "new": "Neuer Zeitplan",

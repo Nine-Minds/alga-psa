@@ -694,11 +694,9 @@
   "designer": {
     "page": {
       "controlPanelTitle": "Panel sterowania workflow",
-      "controlPanelDescription": "Zarządzaj harmonogramami, uruchomieniami, zdarzeniami i katalogiem zdarzeń.",
       "designerTitle": "Projektant workflow",
       "designerDescription": "Twórz i utrzymuj automatyzacje workflow.",
-      "editorTitle": "Edytor workflow",
-      "editorDescription": "Wybierz workflow do edycji lub utwórz nowy."
+      "editorTitle": "Edytor workflow"
     },
     "controlPanel": {
       "tabs": {
@@ -709,17 +707,14 @@
         "deadLetter": "Kolejka błędów"
       },
       "quota": {
-        "consumedLabel": "Zużyto",
         "consumedUnit": "zużyto",
         "loading": "Ładowanie...",
         "planLimit": "Limit: {{limit}}",
-        "remainingLabel": "Pozostało",
         "remainingUnit": "pozostało",
         "resetsOn": "Resetuje się {{date}}",
         "title": "Akcje workflow",
         "unavailable": "Niedostępne",
         "unlimitedPlan": "Plan bez limitu",
-        "unlimitedRemaining": "Bez limitu",
         "unlimited": "Bez limitu"
       }
     },
@@ -1760,6 +1755,9 @@
     "dependencyHints": {
       "contact": {
         "client_id": "Proszę najpierw wybrać stałego klienta, aby wczytać opcje kontaktu."
+      },
+      "contact-group": {
+        "client_id": "Proszę najpierw wybrać stałego klienta, aby wczytać opcje grupy kontaktów."
       },
       "client-location": {
         "client_id": "Proszę najpierw wybrać stałego klienta, aby wczytać opcje lokalizacji."
@@ -3305,9 +3303,7 @@
       "entityName": "harmonogram"
     },
     "heading": {
-      "reflectionLabel": "Harmonogramy workflow",
-      "title": "Harmonogramy",
-      "description": "Zarządzaj wielokrotnie używanymi harmonogramami workflow i ich zapisanymi ładunkami."
+      "reflectionLabel": "Harmonogramy workflow"
     },
     "actions": {
       "new": "Nowy harmonogram",

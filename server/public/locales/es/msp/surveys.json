@@ -4,8 +4,6 @@
   },
   "moduleFrame": {
     "title": "Encuestas de satisfacción del cliente",
-    "description": "Supervise la calidad de las respuestas, analice las tendencias de satisfacción y haga seguimiento de los comentarios.",
-    "badge": "Información de satisfacción",
     "nav": {
       "dashboard": "Panel",
       "responses": "Respuestas",
@@ -269,7 +267,6 @@
       }
     },
     "page": {
-      "filterTitle": "Filtrar respuestas",
       "loading": "Actualizando respuestas...",
       "error": "No se pudieron cargar las respuestas de la encuesta. Inténtelo de nuevo.",
       "pageSizeOptions": {

@@ -4,6 +4,7 @@
  */
 
 import { hasApiContextPermission } from './apiContextPermission';
+import { apiWriteOrigin } from './apiWriteOrigin';
 import { NextRequest, NextResponse } from 'next/server';
 import { applyFieldRangeRequests } from '../utils/fieldRange';
 import { ZodSchema, ZodError } from 'zod';
@@ -12,6 +13,7 @@ import { findUserByIdForApi } from '@alga-psa/users/actions';
 import type { SafeApiUser } from '@alga-psa/users';
 import { getSecretProviderInstance } from '@alga-psa/core/secrets';
 import { runAsSystem } from '@alga-psa/db';
+import { runWithWriteOrigin } from '@alga-psa/db/writeOrigin';
 import type { RateLimitDecision } from '../rateLimit/enforce';
 import { enforceApiRateLimit } from '../rateLimit/enforce';
 import { redactSensitiveFields } from '../utils/redactSensitiveFields';
@@ -372,7 +374,8 @@ export function withApiKeyAuth(options: ApiKeyAuthOptions = {}) {
             };
             req.context.rateLimit = await enforceApiRateLimit(req, req.context);
             // Ensure system operations are allowed for downstream createSystemContext()
-            return await runAsSystem('withApiKeyAuth.system', async () => handler(req));
+            const systemOrigin = apiWriteOrigin(req.context);
+            return await runAsSystem('withApiKeyAuth.system', () => runWithWriteOrigin(systemOrigin, () => handler(req)));
           }
         }
 
@@ -384,7 +387,7 @@ export function withApiKeyAuth(options: ApiKeyAuthOptions = {}) {
         req.context = await buildAuthenticatedApiContext(keyRecord, req);
         req.context.rateLimit = await enforceApiRateLimit(req, req.context);
 
-        return await handler(req);
+        return await runWithWriteOrigin(apiWriteOrigin(req.context), () => handler(req));
       } catch (error) {
         return handleApiError(error);
       }
@@ -413,7 +416,7 @@ export async function withAuth(handler: (req: ApiRequest) => Promise<NextRespons
       req.context = await buildAuthenticatedApiContext(keyRecord, req);
       req.context.rateLimit = await enforceApiRateLimit(req, req.context);
 
-      return await handler(req);
+      return await runWithWriteOrigin(apiWriteOrigin(req.context), () => handler(req));
     } catch (error) {
       return handleApiError(error);
     }

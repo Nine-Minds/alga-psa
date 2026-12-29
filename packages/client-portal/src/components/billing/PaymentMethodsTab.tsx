@@ -8,7 +8,9 @@ import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useFeatureFlag } from '@alga-psa/ui/hooks/useFeatureFlag';
 import { useSearchParams } from 'next/navigation';
-import { getErrorMessage, isActionMessageError, isActionPermissionError, UserFacingError, userFacingErrorMessage } from '@alga-psa/ui/lib/errorHandling';
+import type { AutopayOverview } from '@alga-psa/types';
+import { actionError, getErrorMessage, handleError, isActionMessageError, isActionPermissionError, UserFacingError, userFacingErrorMessage } from '@alga-psa/ui/lib/errorHandling';
+import type { PaymentMethod } from '../../actions/account';
 import { getPortalBillingProfiles } from '../../actions/client-portal-actions/client-billing-segments';
 import { disableClientPortalAutopay, enrollClientPortalAutopay, getClientPortalAutopayProfile, getPaymentMethods, removePaymentMethod, setDefaultPaymentMethod, startClientPortalCardSetup } from '../../actions';
 import AlgaPayPaymentMethodsPanel, {
@@ -16,14 +18,9 @@ import AlgaPayPaymentMethodsPanel, {
 } from './AlgaPayPaymentMethodsPanel';
 
 type Profile = { billingProfileId: string; name: string; isDefault: boolean };
-type OverviewMethod = { payment_method_id: string; type?: string; brand: string | null; bank_name?: string | null;
-  bank_verification_status?: string | null; last4: string; exp_month: string | null; exp_year: string | null; status: string };
-type Overview = { enabled: boolean; bankSetupAvailable?: boolean; consentText: string; consentTextVersion: string;
-  enrollment: null | { is_enabled: boolean; payment_method_id: string; authorized_at: string };
-  methods: OverviewMethod[]; chargeableMethods: OverviewMethod[] };
-const actionError = (value: unknown) => isActionMessageError(value) || isActionPermissionError(value);
+const isPaymentActionError = (value: unknown) => isActionMessageError(value) || isActionPermissionError(value);
 // LEVERAGE: pattern autopay-default-method — keep stale enrollment ids out of the chargeable card picker.
-const defaultChargeableMethod = (enrollmentMethodId: string | undefined, chargeableMethods: Overview['chargeableMethods']) =>
+const defaultChargeableMethod = (enrollmentMethodId: string | undefined, chargeableMethods: AutopayOverview['chargeableMethods']) =>
   chargeableMethods.find(method => method.payment_method_id === enrollmentMethodId)?.payment_method_id
     ?? chargeableMethods[0]?.payment_method_id
     ?? '';
@@ -33,8 +30,8 @@ export default function PaymentMethodsTab() {
   const { enabled: algaPayEnabled } = useFeatureFlag('alga-pay', { defaultValue: false });
   const search = useSearchParams();
   const [profiles, setProfiles] = useState<Profile[]>([]);
-  const [overviews, setOverviews] = useState<Record<string, Overview>>({});
-  const [methods, setMethods] = useState<any[]>([]);
+  const [overviews, setOverviews] = useState<Record<string, AutopayOverview>>({});
+  const [methods, setMethods] = useState<PaymentMethod[]>([]);
   const [selected, setSelected] = useState<Record<string, string>>({});
   const [consented, setConsented] = useState<Record<string, boolean>>({});
   const [busy, setBusy] = useState(false);
@@ -51,25 +48,53 @@ export default function PaymentMethodsTab() {
     },
     [],
   );
+  const savedMethodsLoadError = t('errors.account.savedPaymentMethodsLoadFailed', {
+    defaultValue: 'Could not load saved payment methods. Please try again.',
+  });
+  const autopayProfileLoadError = t('errors.account.autopayProfileLoadFailed', {
+    defaultValue: 'Could not load auto-pay settings for a billing profile. Please try again.',
+  });
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [profileResult, methodResult] = await Promise.all([getPortalBillingProfiles(), getPaymentMethods()]);
-      // LEVERAGE: pattern throw-action-error — bail out of a try block with the returned action error's user-safe text.
-      if (actionError(profileResult)) throw new UserFacingError(getErrorMessage(profileResult));
-      if (actionError(methodResult)) throw new UserFacingError(getErrorMessage(methodResult));
-      const list = profileResult as Profile[];
-      setProfiles(list); setMethods(methodResult as any[]);
-      const values = await Promise.all(list.map(async p => [p.billingProfileId, await getClientPortalAutopayProfile(p.billingProfileId)] as const));
-      const mapped: Record<string, Overview> = {};
-      for (const [id, value] of values) if (!actionError(value) && value) mapped[id] = value as Overview;
+      const [profileResult, methodResult] = await Promise.allSettled([getPortalBillingProfiles(), getPaymentMethods()]);
+      if (methodResult.status === 'rejected') {
+        handleError(actionError(savedMethodsLoadError));
+        setMethods([]);
+      } else if (isPaymentActionError(methodResult.value)) {
+        handleError(methodResult.value);
+        setMethods([]);
+      } else {
+        setMethods(methodResult.value);
+      }
+
+      if (profileResult.status === 'rejected') throw profileResult.reason;
+      if (isPaymentActionError(profileResult.value)) throw new UserFacingError(getErrorMessage(profileResult.value));
+
+      const list = profileResult.value;
+      const values = await Promise.allSettled(list.map(profile => getClientPortalAutopayProfile(profile.billingProfileId)));
+      const mapped: Record<string, AutopayOverview> = {};
+      const loadedProfiles = list.filter((profile, index) => {
+        const result = values[index];
+        if (result.status === 'rejected') {
+          handleError(actionError(autopayProfileLoadError));
+          return false;
+        }
+        if (isPaymentActionError(result.value)) {
+          handleError(result.value);
+          return false;
+        }
+        if (result.value?.enabled) mapped[profile.billingProfileId] = result.value;
+        return true;
+      });
+      setProfiles(loadedProfiles);
       setOverviews(mapped);
       setConsented({});
-      setSelected(Object.fromEntries(Object.entries(mapped).map(([id, info]) => [id, defaultChargeableMethod(info.enrollment?.payment_method_id, info.chargeableMethods)])));
+      setSelected(Object.fromEntries(Object.entries(mapped).map(([id, info]) => [id, defaultChargeableMethod(info.enrollment?.payment_method_id ?? undefined, info.chargeableMethods)])));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [savedMethodsLoadError, autopayProfileLoadError]);
   useEffect(() => { void load().catch(e => setMessage(userFacingErrorMessage(e, text('loadError', 'Failed to load billing data')))); }, [load]);
   useEffect(() => {
     const result = search.get('cardSetup');
@@ -87,14 +112,14 @@ export default function PaymentMethodsTab() {
   }, [search, load, t]);
   const addCard = async (profileId: string, bankAccount = false) => {
     setMessage('');
-    setBusy(true); try { const result = await (bankAccount ? startClientPortalCardSetup(profileId, true) : startClientPortalCardSetup(profileId)); if (actionError(result)) throw new UserFacingError(getErrorMessage(result)); window.location.assign(result.url); } catch (e) { setMessage(userFacingErrorMessage(e, text('addPaymentError', 'Failed to add payment method'))); } finally { setBusy(false); }
+    setBusy(true); try { const result = await (bankAccount ? startClientPortalCardSetup(profileId, true) : startClientPortalCardSetup(profileId)); if (isPaymentActionError(result)) throw new UserFacingError(getErrorMessage(result)); window.location.assign(result.url); } catch (e) { setMessage(userFacingErrorMessage(e, text('addPaymentError', 'Failed to add payment method'))); } finally { setBusy(false); }
   };
   const updateMethod = async (methodId: string, action: () => Promise<unknown>) => {
     setBusy(true);
     setMessage('');
     try {
       const result = await action();
-      if (actionError(result)) throw new UserFacingError(getErrorMessage(result));
+      if (isPaymentActionError(result)) throw new UserFacingError(getErrorMessage(result));
       if (result && typeof result === 'object' && 'success' in result && result.success === false) throw new UserFacingError(text('methodUpdateError', 'Could not update this payment method. Please try again.'));
       await load();
     } catch (error) {
@@ -108,7 +133,7 @@ export default function PaymentMethodsTab() {
     setMessage('');
     try {
       const result = enabled ? await enrollClientPortalAutopay(profileId, selected[profileId] ?? '', info.consentTextVersion) : await disableClientPortalAutopay(profileId);
-      if (actionError(result)) throw new UserFacingError(getErrorMessage(result));
+      if (isPaymentActionError(result)) throw new UserFacingError(getErrorMessage(result));
       setConsented(s => ({ ...s, [profileId]: false }));
       await load();
     } catch (e) { setMessage(userFacingErrorMessage(e, text('autopay.updateError', 'Could not update auto-pay. Please try again.'))); } finally { setBusy(false); }
@@ -127,16 +152,12 @@ export default function PaymentMethodsTab() {
         if (coveredByAlgaPay) return null;
         return <Card key={profile.billingProfileId} className="p-5"><p className="text-sm text-muted-foreground">{text('autopay.profileUnavailable', 'Payment method and auto-pay settings are unavailable for this billing profile.')}</p></Card>;
       }
-      if (!info.enabled) {
-        if (coveredByAlgaPay) return null;
-        return <Card key={profile.billingProfileId} className="p-5"><p className="text-sm text-muted-foreground">{text('autopay.profileUnavailable', 'Payment method and auto-pay settings are unavailable for this billing profile.')}</p></Card>;
-      }
       const enrolled = info.enrollment?.is_enabled === true;
       const enrolledMethodId = enrolled ? info.enrollment?.payment_method_id : undefined;
       const selectedChargeable = info.chargeableMethods.some(method => method.payment_method_id === selected[profile.billingProfileId]);
       // Switching cards keeps auto-pay on; a pending retry charges the new card promptly.
       const canChangeCard = enrolled && info.chargeableMethods.some(method => method.payment_method_id !== enrolledMethodId);
-      const bankLabel = (method: OverviewMethod) => `${method.bank_name ?? text('bankAccount', 'US bank account')} •••• ${method.last4}`;
+      const bankLabel = (method: AutopayOverview['methods'][number]) => `${method.bank_name ?? text('bankAccount', 'US bank account')} •••• ${method.last4}`;
       const selectedBank = info.chargeableMethods.some(method => method.type === 'bank_account' && method.payment_method_id === selected[profile.billingProfileId]);
       const cardAuthorization = <><CustomSelect id={`portal-autopay-card-${profile.billingProfileId}`} value={selected[profile.billingProfileId] ?? ''} onValueChange={v => {
         setSelected(s => ({ ...s, [profile.billingProfileId]: v }));

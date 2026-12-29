@@ -146,6 +146,7 @@
     "printOptions": "Opcje drukowania",
     "resetPrintOptions": "Resetuj opcje drukowania",
     "share": "Udostępnij",
+    "moreActions": "Więcej akcji",
     "done": "Gotowe",
     "continue": "Kontynuuj",
     "printSelected": "Drukuj zaznaczone ({{count}})",
@@ -1799,7 +1800,7 @@
       "returnLink": "Wróć do AlgaPSA"
     },
     "descriptions": {
-      "emailLogs": "Przeglądaj aktywność wychodzących wiadomości email i rozwiązuj problemy z dostarczaniem powiadomień."
+      "accountManagement": "Zarządzaj planem, licencjami, dodatkami i danymi płatności."
     }
   },
   "feedback": {
@@ -2173,6 +2174,11 @@
     "empty": "Brak kategorii powiadomień e-mail."
   },
   "listViews": {
+    "columnChooser": {
+      "title": "Kolumny",
+      "moveUp": "Przenieś kolumnę {{column}} w górę",
+      "moveDown": "Przenieś kolumnę {{column}} w dół"
+    },
     "defaultView": "Widok domyślny",
     "unsavedChanges": "Ten widok ma niezapisane zmiany",
     "searchPlaceholder": "Szukaj widoków",
@@ -2700,7 +2706,10 @@
     "workflow": "Wróć do workflow",
     "workflowEvents": "Wróć do zdarzeń",
     "deadLetter": "Wróć do kolejki martwych komunikatów",
-    "tasks": "Wróć do zadań"
+    "tasks": "Wróć do zadań",
+    "accountingIntegrations": "Wróć do integracji księgowych",
+    "telephonyProviders": "Wróć do dostawców telefonii",
+    "integrationProviders": "Wróć do Google i Microsoft"
   },
   "treeSelect": {
     "includeCategory": "Uwzględnij kategorię",

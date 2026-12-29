@@ -668,7 +668,6 @@
     "loading": "Chargement des paramètres de paiement..."
   },
   "serviceCategories": {
-    "title": "Catégories de services",
     "description": "Regroupements facultatifs de vos produits. Les catégories alimentent la colonne et le filtre Catégorie de l'onglet Produits, et sont distinctes des Types de service, obligatoires et utilisés dans les rapports et la saisie du temps.",
     "dialog": {
       "addTitle": "Ajouter une catégorie de service",
@@ -733,8 +732,6 @@
     }
   },
   "serviceTypes": {
-    "title": "Types de services personnalisés",
-    "description": "Gérez les types de services personnalisés de votre organisation.",
     "loading": "Chargement des types de services...",
     "dialog": {
       "addTitle": "Ajouter un type de service personnalisé",
@@ -946,7 +943,6 @@
     }
   },
   "products": {
-    "title": "Produits",
     "loading": "Chargement des produits",
     "thisProduct": "ce produit",
     "actions": {
@@ -1533,17 +1529,21 @@
   "payment": {
     "import": {
       "title": "Importer les clients Stripe existants",
-      "description": "Importez des clients Stripe et des cartes enregistrées depuis un autre système. L'importation n'inscrit jamais un client au paiement automatique ; vous le confirmez ligne par ligne.",
+      "methodDescription": "Importez des clients Stripe et leurs moyens de paiement enregistrés depuis un autre système. Confirmez l'inscription au paiement automatique pour chaque client ayant autorisé des paiements récurrents.",
       "open": "Démarrer l'importation",
       "preview": "Aperçu",
       "execute": "Importer",
       "reset": "Recommencer",
       "default": "par défaut",
       "done": "Importation terminée",
-      "attest": "Le client a autorisé les prélèvements récurrents sur cette carte",
+      "methodAttest": "Le client a autorisé des paiements récurrents avec ce moyen de paiement",
       "alreadyEnrolled": "Déjà inscrit",
       "scaRisk": "Risque SCA : aucune preuve que la carte a été enregistrée pour une utilisation hors session",
-      "cardsImported": "{{count}} carte(s) importée(s)",
+      "methodsImported_one": "{{count}} moyen de paiement importé",
+      "methodsImported_many": "{{count}} moyens de paiement importés",
+      "methodsImported_other": "{{count}} moyens de paiement importés",
+      "bankAccount": "Compte bancaire américain",
+      "bankUsdOnly": "La facturation en USD est requise pour la sélection par défaut et le paiement automatique.",
       "csv": {
         "label": "Lignes (client, profil de facturation, ID client Stripe)",
         "upload": "Téléverser un CSV"
@@ -1573,7 +1573,7 @@
       "table": {
         "customer": "Client Stripe",
         "plan": "Forfait",
-        "cards": "Cartes",
+        "methods": "Moyens de paiement",
         "enroll": "Inscrire au paiement automatique",
         "clientProfile": "Client / profil de facturation",
         "include": "Inclure"
@@ -1584,16 +1584,21 @@
         "conflict": "Conflit",
         "skip": "Ignorer"
       },
-      "cardActions": {
+      "methodActions": {
         "import": "Importer",
         "already-imported": "Déjà importée",
         "conflict": "Conflit",
         "skip": "Ignorer"
       },
-      "cardReasons": {
-        "unsupported-method": "méthode non prise en charge",
+      "methodReasons": {
+        "unsupported-method": "moyen de paiement non pris en charge",
         "expired-card": "carte expirée",
-        "card-claimed-elsewhere": "la carte appartient à un autre client"
+        "method-claimed-elsewhere": "appartient à un autre client ou profil de facturation",
+        "bank-not-attached": "le compte bancaire n'est pas rattaché à ce client Stripe",
+        "bank-verification-pending": "vérification en attente. Demandez au client de terminer la vérification Stripe",
+        "bank-verification-unproven": "la vérification n'a pas pu être confirmée. Demandez au client de vérifier un compte bancaire",
+        "bank-mandate-unusable": "aucune autorisation de prélèvement récurrent utilisable. Demandez au client d'autoriser un compte bancaire",
+        "bank-authorization-update-required": "l'autorisation doit être mise à jour. Demandez au client d'autoriser à nouveau un compte bancaire"
       },
       "reasons": {
         "invalid-customer-id": "ID client Stripe non valide",
@@ -1610,9 +1615,9 @@
         "profile-mapped-to-other-customer": "Ce profil de facturation utilise déjà un autre client Stripe"
       },
       "warnings": {
-        "no-cards": "Le client n'a aucun mode de paiement",
+        "no-payment-methods": "Le client n'a aucun moyen de paiement",
         "customer-currency-mismatch": "La devise du client Stripe diffère de la devise de facturation",
-        "no-importable-card": "Aucune carte ne peut être importée"
+        "no-importable-method": "Aucun moyen de paiement ne peut être importé"
       },
       "resultStatus": {
         "imported": "Importé",

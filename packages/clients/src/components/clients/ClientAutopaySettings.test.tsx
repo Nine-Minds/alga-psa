@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 const mocks = vi.hoisted(() => ({ getClientAutopaySettings: vi.fn(), setClientAutopay: vi.fn(), startClientAutopaySetup: vi.fn(), labels: {} as Record<string, string> }));
 
@@ -15,8 +15,7 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   }),
   useFormatters: () => ({ formatDate: (value: Date | string, options?: object) => new Intl.DateTimeFormat('de-DE', { ...options, timeZone: 'UTC' }).format(new Date(value)) }),
 }));
-vi.mock('@alga-psa/ui/lib/errorHandling', () => ({ getErrorMessage: (error: any) => error?.message ?? String(error), isActionMessageError: () => false, isActionPermissionError: () => false }));
-vi.mock('react-hot-toast', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock('react-hot-toast', () => ({ toast: { success: vi.fn(), error: vi.fn(), custom: vi.fn() } }));
 vi.mock('@alga-psa/ui/components/Card', () => ({ Card: ({ children }: any) => <section>{children}</section>, CardContent: ({ children }: any) => <div>{children}</div>, CardHeader: ({ children }: any) => <div>{children}</div>, CardTitle: ({ children }: any) => <h2>{children}</h2> }));
 vi.mock('@alga-psa/ui/components/Button', () => ({ Button: (props: any) => <button {...props} /> }));
 vi.mock('@alga-psa/ui/components/Checkbox', () => ({ Checkbox: ({ id, label, checked, onChange }: any) => <label>{label}<input id={id} type="checkbox" checked={checked} onChange={onChange} /></label> }));
@@ -33,6 +32,42 @@ const de = JSON.parse(readFileSync(path.resolve(__dirname, '../../../../../serve
 afterEach(() => { cleanup(); vi.clearAllMocks(); mocks.labels = {}; });
 
 describe('ClientAutopaySettings auto-pay card selection', () => {
+  const props = { clientId: 'client-1', billingProfileId: 'profile-1', profileName: 'Main' };
+  const unavailable = { enabled: false, status: 'unavailable' } as const;
+
+  it('hides a preloaded unavailable overview without making an action call', () => {
+    const { container } = render(<React.StrictMode><ClientAutopaySettings {...props} initialOverview={unavailable} /></React.StrictMode>);
+
+    expect(container).toBeEmptyDOMElement();
+    expect(mocks.getClientAutopaySettings).not.toHaveBeenCalled();
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it('hides a fetched unavailable overview without a toast', async () => {
+    mocks.getClientAutopaySettings.mockResolvedValue(unavailable);
+    const { container } = render(<ClientAutopaySettings {...props} />);
+    await act(async () => {});
+
+    expect(container).toBeEmptyDOMElement();
+    expect(mocks.getClientAutopaySettings).toHaveBeenCalledExactlyOnceWith('client-1', 'profile-1');
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it('displays user-safe action errors', async () => {
+    mocks.getClientAutopaySettings.mockResolvedValue({ actionError: 'That billing profile does not belong to this client.' });
+    render(<ClientAutopaySettings {...props} />);
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledExactlyOnceWith('That billing profile does not belong to this client.'));
+  });
+
+  it('uses the translated fallback for a rejected server action', async () => {
+    mocks.labels = { 'clientAutopay.loadError': 'Translated load error' };
+    mocks.getClientAutopaySettings.mockRejectedValue(new Error('Minified React error #441'));
+    render(<ClientAutopaySettings {...props} />);
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledExactlyOnceWith('Translated load error'));
+  });
+
   it('preselects the only chargeable replacement card when enrollment references a removed card', async () => {
     mocks.getClientAutopaySettings.mockResolvedValue({
       enabled: true, consentText: 'Recurring charges are authorized.', consentTextVersion: 'v1',

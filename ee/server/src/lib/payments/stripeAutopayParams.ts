@@ -4,6 +4,14 @@ import type { SavedPaymentMethodChargeResult } from '@alga-psa/types';
 
 import { supportsStripeAchCurrency } from './stripeAchEligibility';
 
+/** Stripe client initialization or request construction failed before submission. */
+export class StripeAutopayPreparationError extends Error {
+  constructor(cause: unknown) {
+    super(cause instanceof Error ? cause.message : 'Stripe autopay preparation failed', { cause });
+    this.name = 'StripeAutopayPreparationError';
+  }
+}
+
 export function buildAutopayPaymentIntentRequest(tenantId: string, request: ChargeSavedPaymentMethodRequest & { achMandateId?: string }): {
   params: Stripe.PaymentIntentCreateParams;
   options: Stripe.RequestOptions;

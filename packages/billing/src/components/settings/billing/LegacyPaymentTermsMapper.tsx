@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import toast from 'react-hot-toast';
-import { SettingsPart } from '@alga-psa/ui/components/SettingsSection';
+import { SettingsPart, SettingsRow } from '@alga-psa/ui/components/SettingsSection';
 import { Button } from '@alga-psa/ui/components/Button';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
@@ -95,19 +95,16 @@ export function LegacyPaymentTermsMapper({
                   })}
                 </div>
               </div>
-              <div className="flex flex-1 items-end gap-2">
-                <div className="flex-1">
-                  <CustomSelect
-                    id={`legacy-term-target-${index}`}
-                    label={t('namedTerms.legacyTargetLabel', { defaultValue: 'Map to' })}
-                    placeholder={t('namedTerms.legacyTargetPlaceholder', { defaultValue: 'Choose payment term...' })}
-                    options={targetOptions}
-                    value={selected}
-                    onValueChange={value => setTargets(prev => ({ ...prev, [item.value]: value }))}
-                    disabled={isBusy}
-                    containerClassName="mb-0"
-                  />
-                </div>
+              <SettingsRow className="flex-1">
+                <CustomSelect
+                  id={`legacy-term-target-${index}`}
+                  label={t('namedTerms.legacyTargetLabel', { defaultValue: 'Map to' })}
+                  placeholder={t('namedTerms.legacyTargetPlaceholder', { defaultValue: 'Choose payment term...' })}
+                  options={targetOptions}
+                  value={selected}
+                  onValueChange={value => setTargets(prev => ({ ...prev, [item.value]: value }))}
+                  disabled={isBusy}
+                />
                 <Button
                   id={`legacy-term-map-${index}`}
                   type="button"
@@ -117,7 +114,7 @@ export function LegacyPaymentTermsMapper({
                 >
                   {t('namedTerms.legacyMapButton', { defaultValue: 'Map' })}
                 </Button>
-              </div>
+              </SettingsRow>
             </div>
           );
         })}

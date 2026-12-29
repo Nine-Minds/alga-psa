@@ -23,14 +23,13 @@ function getLeaf(record: Record<string, unknown>, dottedPath: string): unknown {
 }
 
 describe('InvoicingHub i18n wiring contract', () => {
-  it('T040: heading and tab labels resolve through msp/invoicing', () => {
+  it('T040: tab labels resolve through msp/invoicing', () => {
     const source = read('../src/components/billing-dashboard/InvoicingHub.tsx');
     const en = readJson<Record<string, unknown>>(
       '../../../server/public/locales/en/msp/invoicing.json',
     );
 
     const keyChecks = [
-      'hub.title',
       'hub.tabs.generate',
       'hub.tabs.drafts',
       'hub.tabs.finalized',

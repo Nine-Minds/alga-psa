@@ -83,21 +83,21 @@ vi.mock('@alga-psa/shared/lib/projects/projectTaskWriteCore', () => ({
     Object.assign(state.task, { project_status_mapping_id: move.statusMappingId, order_key: 'a1' });
     return { task: { ...state.task } };
   },
+  addProjectTaskChecklistItems: async (_trx: unknown, _tenant: string, _actor: unknown, { taskId, items }: { taskId: string; items: Record<string, unknown>[] }) => {
+    state.writes.push('task_checklist_items:insert');
+    state.checklist = { ...items[0], task_id: taskId, checklist_item_id: 'item2' };
+    return [state.checklist];
+  },
+  updateProjectTaskChecklistItem: async (_trx: unknown, _tenant: string, _actor: unknown, { patch }: { patch: Record<string, unknown> }) => {
+    state.writes.push('task_checklist_items:update');
+    Object.assign(state.checklist, patch);
+    return state.checklist;
+  },
 }));
 vi.mock('../models/projectTask', () => ({ default: {
   getTaskById: async () => ({ ...state.task, assigned_to: 'u1' }),
   getTaskResources: async () => [],
   addTaskResource: async () => { state.writes.push('task_resources:insert'); },
-  addChecklistItem: async (_trx: unknown, _tenant: string, taskId: string, input: Record<string, unknown>) => {
-    state.writes.push('task_checklist_items:insert');
-    state.checklist = { ...input, task_id: taskId, checklist_item_id: 'item2' };
-    return state.checklist;
-  },
-  updateChecklistItem: async (_trx: unknown, _tenant: string, _id: string, input: Record<string, unknown>) => {
-    state.writes.push('task_checklist_items:update');
-    Object.assign(state.checklist, input);
-    return state.checklist;
-  },
   addTaskTicketLink: async (_trx: unknown, _tenant: string, projectId: string, taskId: string | null, ticketId: string, phaseId: string, billUnderProject = true) => {
     state.writes.push('project_ticket_links:insert');
     state.link = { link_id: 'link2', project_id: projectId, task_id: taskId, ticket_id: ticketId, phase_id: phaseId, bill_under_project: billUnderProject };

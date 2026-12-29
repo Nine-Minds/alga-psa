@@ -9,6 +9,9 @@ import { verifyPaymentLinkToken } from '@alga-psa/billing/lib/payments/paymentLi
 const mocks = vi.hoisted(() => ({
   db: null as unknown,
   owner: null as string | null,
+  ownerReason: undefined as string | undefined,
+  realCheckoutOwner: false,
+  algaPay: false,
   publish: vi.fn(async (_event: { eventType: string }, _options?: { eventId?: string; strict?: boolean }) => undefined),
   sendEmail: vi.fn(),
   notifyTerminalStatus: vi.fn(),
@@ -20,6 +23,10 @@ const mocks = vi.hoisted(() => ({
     hasUsableBankMandate: vi.fn(async () => true),
     chargeSavedPaymentMethod: vi.fn(),
     retrieveAttemptPaymentIntent: vi.fn(),
+    retrieveAchAttemptPaymentIntent: vi.fn(),
+    parseWebhookEvent: vi.fn(),
+    getPaymentLinkStatus: vi.fn(),
+    expirePaymentLink: vi.fn(),
     getAutopayIntent: vi.fn(),
     getAutopayCharge: vi.fn(),
     getSetupIntent: vi.fn(),
@@ -45,10 +52,14 @@ vi.mock('@alga-psa/billing/services/invoiceCollectionOwner', async (
     ...collection,
     // Auto-pay uses the real resolver, so worker environment differences stay visible here.
     resolveInvoiceCollectionOwner: async (input: Parameters<typeof collection.resolveInvoiceCollectionOwner>[0]) =>
-      mocks.owner ? { owner: mocks.owner }
-        : input.purpose === 'autopay' ? collection.resolveInvoiceCollectionOwner(input) : { owner: 'direct' },
+      mocks.owner ? { owner: mocks.owner, reason: mocks.ownerReason }
+        : input.purpose === 'autopay' || mocks.realCheckoutOwner
+          ? collection.resolveInvoiceCollectionOwner(input) : { owner: 'direct' },
   };
 });
+vi.mock('@alga-psa/billing/services/algapay/hostedLinkResolver', async (
+  importOriginal: () => Promise<typeof import('@alga-psa/billing/services/algapay/hostedLinkResolver')>,
+) => ({ ...await importOriginal(), isAlgaPayFlagEnabled: async () => mocks.algaPay }));
 vi.mock('@alga-psa/email', () => ({ getSystemEmailService: async () => ({ sendEmail: mocks.sendEmail }) }));
 vi.mock('@alga-psa/tenancy/lib/tenantPortalUrl', async (importOriginal: () => Promise<typeof import('@alga-psa/tenancy/lib/tenantPortalUrl')>) => ({
   ...await importOriginal(),
@@ -156,6 +167,12 @@ describe('direct Stripe ACH settlement with isolated Postgres', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.owner = null;
+    mocks.ownerReason = undefined;
+    mocks.realCheckoutOwner = false;
+    mocks.algaPay = false;
+    mocks.provider.createPaymentLink.mockReset();
+    mocks.provider.getPaymentLinkStatus.mockReset().mockResolvedValue(null);
+    mocks.provider.expirePaymentLink.mockReset().mockResolvedValue(undefined);
     vi.stubEnv('NEXTAUTH_SECRET', 'stripe-ach-integration-fixture');
     mocks.sendEmail.mockReset().mockResolvedValue({ success: true });
     mocks.publish.mockReset().mockResolvedValue(undefined);
@@ -257,7 +274,7 @@ describe('direct Stripe ACH settlement with isolated Postgres', () => {
     const scheduled = await fixture.autopay.prepareInvoiceAutopay(fixture.invoiceId);
     if (!('attemptId' in scheduled)) throw new Error('Expected scheduled debit');
     mocks.provider.chargeSavedPaymentMethod.mockRejectedValue(new Error('Connection closed'));
-    mocks.provider.retrieveAttemptPaymentIntent.mockResolvedValue(null);
+    mocks.provider.retrieveAchAttemptPaymentIntent.mockResolvedValue(null);
     const { attemptId } = scheduled;
     expect(await fixture.autopay.executeAttempt(attemptId)).toMatchObject({ status: 'processing' });
     expect(await fixture.autopay.executeAttempt(attemptId)).toMatchObject({ status: 'processing' });
@@ -354,12 +371,12 @@ describe('direct Stripe ACH settlement with isolated Postgres', () => {
     expect(await row().first()).toMatchObject({ status, failure_code });
     if (status === 'processing') {
       await row().update({ stripe_submission_started_at: new Date(Date.now() - 96 * 60 * 60 * 1000) });
-      mocks.provider.retrieveAttemptPaymentIntent.mockResolvedValue(null);
+      mocks.provider.retrieveAchAttemptPaymentIntent.mockResolvedValue(null);
       await fixture.autopay.reconcileStripeAchWork();
       expect(await row().first()).toMatchObject({ status, ach_review_at: expect.any(Date) });
       await expect(fixture.payments.getOrCreatePaymentLink(fixture.invoiceId)).rejects.toMatchObject({ code: 'payment_pending' });
       const intent = intentFor(fixture, attemptId);
-      mocks.provider.retrieveAttemptPaymentIntent.mockResolvedValue({ ...intent, status: 'succeeded', amount_received: intent.amount });
+      mocks.provider.retrieveAchAttemptPaymentIntent.mockResolvedValue({ ...intent, status: 'succeeded', amount_received: intent.amount });
       await row().update({ ach_work_after: null });
       await fixture.autopay.reconcileStripeAchWork();
       expect(await row().first()).toMatchObject({ status: 'succeeded', ach_review_at: null });
@@ -566,6 +583,154 @@ describe('direct Stripe ACH settlement with isolated Postgres', () => {
     await fixture.autopay.reconcileStripeAchWork();
     expect(await row().first()).toMatchObject({ ach_effects: {} });
     expect(mocks.sendEmail).toHaveBeenCalledTimes(1);
+  });
+
+  async function scheduleDebit(fixture: Awaited<ReturnType<typeof seed>>) {
+    await fixture.enroll();
+    const scheduled = await fixture.autopay.prepareInvoiceAutopay(fixture.invoiceId);
+    if (!('attemptId' in scheduled)) throw new Error('Expected scheduled debit');
+    const intent = intentFor(fixture, scheduled.attemptId);
+    mocks.provider.chargeSavedPaymentMethod.mockResolvedValue({ status: 'processing', paymentIntentId: intent.id });
+    mocks.provider.getAutopayIntent.mockResolvedValue(intent);
+    return { attemptId: scheduled.attemptId, intent };
+  }
+
+  const attemptRow = (tenant: string, attemptId: string) =>
+    db('invoice_autopay_attempts').where({ tenant, attempt_id: attemptId }).first();
+
+  function insertLink(fixture: Awaited<ReturnType<typeof seed>>, status: string, fields: Record<string, unknown> = {}) {
+    const linkId = randomUUID();
+    return db('invoice_payment_links').insert({ tenant: fixture.tenant, link_id: linkId, invoice_id: fixture.invoiceId,
+      provider_type: 'stripe', external_link_id: `creating:${linkId}`, url: '', amount: 10000, currency: 'USD', status,
+      expires_at: new Date(Date.now() + 3_600_000), ...fields });
+  }
+
+  const holds: Array<[string, (fixture: Awaited<ReturnType<typeof seed>>) => Promise<unknown>]> = [
+    ['an unreconciled refund', (fixture) => db('payment_webhook_events').insert({ tenant: fixture.tenant, provider_type: 'stripe',
+      external_event_id: `evt_${randomUUID()}`, event_type: 'charge.refunded', event_data: {}, invoice_id: fixture.invoiceId,
+      processed: false, processing_status: 'failed', processing_error: 'stripe_refund_reconciliation_required' })],
+    ['a Checkout reservation', (fixture) => insertLink(fixture, 'checkout_creating')],
+    ['a legacy Checkout reservation', (fixture) => insertLink(fixture, 'creating')],
+  ];
+
+  describe.each(holds)('collection held by %s', (_name, hold) => {
+    it.each(['before the attempt runs', 'after the pre-check'])('stops the debit when it appears %s', async (when) => {
+      const fixture = await seed();
+      const { attemptId } = await scheduleDebit(fixture);
+      if (when === 'after the pre-check') {
+        mocks.provider.hasUsableBankMandate.mockImplementationOnce(async () => { await hold(fixture); return true; });
+      } else await hold(fixture);
+      expect(await fixture.autopay.executeAttempt(attemptId)).toMatchObject({ status: 'cancelled', reason: 'not_direct_owner' });
+      expect(mocks.provider.chargeSavedPaymentMethod).not.toHaveBeenCalled();
+      expect(await attemptRow(fixture.tenant, attemptId)).toMatchObject({ status: 'cancelled', stripe_submission_started_at: null });
+    });
+  });
+
+  it.each(['provider-error', 'algapay-collection-conflict'])('treats owner none with %s as a hold', async (reason) => {
+    const fixture = await seed();
+    const { attemptId } = await scheduleDebit(fixture);
+    mocks.owner = 'none';
+    mocks.ownerReason = reason;
+    expect(await fixture.autopay.executeAttempt(attemptId)).toMatchObject({ status: 'cancelled', reason: 'not_direct_owner' });
+    expect(mocks.provider.chargeSavedPaymentMethod).not.toHaveBeenCalled();
+  });
+
+  it('resumes a reserved, unsubmitted debit exactly once', async () => {
+    const fixture = await seed();
+    const { attemptId } = await scheduleDebit(fixture);
+    await db('invoice_autopay_attempts').where({ tenant: fixture.tenant, attempt_id: attemptId })
+      .update({ status: 'processing', is_ach: true });
+    expect(await fixture.autopay.executeAttempt(attemptId)).toMatchObject({ status: 'processing' });
+    expect(await fixture.autopay.executeAttempt(attemptId)).toMatchObject({ status: 'processing' });
+    expect(mocks.provider.chargeSavedPaymentMethod).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['cancelled', 'active'])('blocks the debit while a %s replaced session may still be open', async (status) => {
+    const fixture = await seed();
+    const { attemptId } = await scheduleDebit(fixture);
+    await insertLink(fixture, status, { external_link_id: 'cs_open', metadata: status === 'cancelled' ? { replaced: true } : {} });
+    mocks.provider.expirePaymentLink.mockRejectedValue(new Error('Stripe unavailable'));
+    expect(await fixture.autopay.executeAttempt(attemptId)).toMatchObject({ status: 'cancelled' });
+    expect(mocks.provider.expirePaymentLink).toHaveBeenCalledWith('cs_open');
+    expect(mocks.provider.chargeSavedPaymentMethod).not.toHaveBeenCalled();
+  });
+
+  it('debits once a replaced session is confirmed expired', async () => {
+    const fixture = await seed();
+    const { attemptId } = await scheduleDebit(fixture);
+    await insertLink(fixture, 'cancelled', { external_link_id: 'cs_replaced', metadata: { replaced: true } });
+    expect(await fixture.autopay.executeAttempt(attemptId)).toMatchObject({ status: 'processing' });
+    expect(mocks.provider.expirePaymentLink).toHaveBeenCalledWith('cs_replaced');
+    expect(mocks.provider.chargeSavedPaymentMethod).toHaveBeenCalledTimes(1);
+  });
+
+  function stubGuardedCheckout(fixture: Awaited<ReturnType<typeof seed>>) {
+    const sessionId = `cs_${randomUUID()}`;
+    let linkId = '';
+    mocks.provider.createPaymentLink.mockImplementation(async (request) => {
+      linkId = (await request.reserveCheckout?.()) ?? '';
+      const url = 'https://checkout.example.test/session';
+      await db('invoice_payment_links').where({ tenant: fixture.tenant, link_id: linkId })
+        .update({ external_link_id: sessionId, url, status: 'active', metadata: { collection_guarded: true } });
+      return { paymentLinkId: linkId, externalLinkId: sessionId, url, provider: 'stripe' };
+    });
+    mocks.provider.getPaymentLinkStatus.mockImplementation(async () => ({
+      paymentId: sessionId, status: 'pending', amount: 10000, currency: 'USD',
+      checkout: { sessionId, status: 'open', paymentStatus: 'unpaid',
+        metadata: { tenant_id: fixture.tenant, invoice_id: fixture.invoiceId, payment_link_id: linkId } },
+    }));
+  }
+
+  // A row lock held around link creation would hang reserveCheckout here.
+  it.each([true, false])('creates a Checkout link with collection enforcement on (explicit=%s)', async (explicit) => {
+    const fixture = await seed();
+    mocks.realCheckoutOwner = true;
+    mocks.algaPay = !explicit;
+    stubGuardedCheckout(fixture);
+    await expect(fixture.payments.getOrCreatePaymentLink(fixture.invoiceId, explicit ? { verifyCollection: true } : undefined))
+      .resolves.toMatchObject({ url: 'https://checkout.example.test/session' });
+  }, 30_000);
+
+  it.each([true, false])('blocks Checkout and card collection while a bank debit is pending (enforcement=%s)', async (enforced) => {
+    const fixture = await seed();
+    const { row } = await submit(fixture);
+    await row().update({ updated_at: new Date(Date.now() - 96 * 60 * 60 * 1000) });
+    mocks.realCheckoutOwner = true;
+    mocks.algaPay = enforced;
+    await expect(fixture.payments.getOrCreatePaymentLink(fixture.invoiceId, enforced ? { verifyCollection: true } : undefined))
+      .rejects.toMatchObject({ code: 'payment_pending' });
+    expect(mocks.provider.createPaymentLink).not.toHaveBeenCalled();
+
+    // A card attempt cannot sit beside the pending debit, so card collection has nothing to run.
+    await expect(db('invoice_autopay_attempts').insert({ tenant: fixture.tenant, attempt_id: randomUUID(),
+      invoice_id: fixture.invoiceId, billing_profile_id: fixture.billingProfileId, payment_method_id: fixture.methodId,
+      attempt_number: 2, scheduled_for: new Date(), status: 'scheduled', amount: 10000, currency: 'USD',
+      provider_type: 'stripe', idempotency_key: randomUUID() })).rejects.toThrow('invoice_autopay_one_open_per_invoice');
+    expect(mocks.provider.chargeSavedPaymentMethod).toHaveBeenCalledTimes(1);
+  });
+
+  it('applies a refund held before the bank debit settled, from its minimized event', async () => {
+    const fixture = await seed();
+    const { intent, ledger } = await submit(fixture);
+    const { StripePaymentProvider } = await vi.importActual<typeof import('../../lib/payments/StripePaymentProvider')>(
+      '../../lib/payments/StripePaymentProvider');
+    const parser = new StripePaymentProvider(fixture.tenant);
+    mocks.provider.parseWebhookEvent.mockImplementation((payload: string) => parser.parseWebhookEvent(payload));
+    mocks.algaPay = true;
+    const refund = parser.parseWebhookEvent(JSON.stringify({ id: `evt_${randomUUID()}`, type: 'charge.refunded', data: { object: {
+      id: 'ch_bank', payment_intent: intent.id, amount_refunded: 2500, refunded: false, currency: 'usd',
+      metadata: { tenant_id: fixture.tenant, invoice_id: fixture.invoiceId },
+      billing_details: { name: 'Account holder' }, payment_method_details: { type: 'us_bank_account' },
+    } } }));
+    expect(await fixture.payments.processWebhookEvent(refund)).toMatchObject({ success: false });
+    const stored = await db('payment_webhook_events').where({ tenant: fixture.tenant, external_event_id: refund.eventId }).first();
+    expect(JSON.stringify(stored.event_data)).not.toContain('Account holder');
+
+    mocks.provider.getAutopayIntent.mockResolvedValue({ ...intent, status: 'succeeded', amount_received: intent.amount });
+    expect(await fixture.payments.processWebhookEvent(delivery('payment_intent.succeeded', intent))).toMatchObject({ success: true });
+    expect((await ledger()).map(entry => Number(entry.amount))).toEqual([10000, -2500]);
+    expect(await db('payment_webhook_events').where({ tenant: fixture.tenant, external_event_id: refund.eventId }).first())
+      .toMatchObject({ processed: true });
   });
 
 });

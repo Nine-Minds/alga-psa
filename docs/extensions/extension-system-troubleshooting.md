@@ -42,6 +42,8 @@ node scripts/dev-install-extension.mjs --info <extension-id>
 ```
 - Make sure `content_hash` is populated and matches the bundle in MinIO.
 - If missing, re-run `alga publish ...` and `alga extensions install ...`.
+- Install and update refuse an entry the tenant does not own (unless it is an unowned entry the tenant already has installed). They also refuse when the tenant has no copy of the package at `tenants/<tenant-id>/extensions/<ext-id>/sha256/<hash>/bundle.tar.zst`. A missing copy returns `409` `EXTENSION_BUNDLE_NOT_AVAILABLE`, and a failed storage check returns `503` `EXTENSION_BUNDLE_CHECK_FAILED`. Uninstalling deletes the package, so publish a new version before reinstalling. Bundles staged before tenant-scoped registry entries must be uploaded again.
+- `alga publish` needs an API key whose user holds `extension:write`. The `x-alga-admin` header and `EXT_BUNDLES_ALLOW_INSECURE` no longer grant access to the bundle routes.
 
 ### 4. Tenant Context Handling
 - Runner now caches tenant hints; requests without `x-tenant-id` succeed if the iframe includes `?tenant=<id>&extensionId=<id>`.

@@ -668,7 +668,6 @@
     "loading": "Läser in betalningsinställningar…"
   },
   "serviceCategories": {
-    "title": "Tjänstekategorier",
     "description": "Valfria grupper för dina produkter. Kategorier används i kolumnen och filtret Kategori på fliken Produkter. De är separata från tjänstetyper, som är obligatoriska och används i rapportering och tidregistrering.",
     "dialog": {
       "addTitle": "Lägg till tjänstekategori",
@@ -733,8 +732,6 @@
     }
   },
   "serviceTypes": {
-    "title": "Anpassade tjänstetyper",
-    "description": "Hantera din organisations anpassade tjänstetyper.",
     "loading": "Läser in tjänstetyper…",
     "dialog": {
       "addTitle": "Lägg till anpassad tjänstetyp",
@@ -946,7 +943,6 @@
     }
   },
   "products": {
-    "title": "Produkter",
     "loading": "Läser in produkter",
     "thisProduct": "den här produkten",
     "actions": {
@@ -1533,17 +1529,20 @@
   "payment": {
     "import": {
       "title": "Importera befintliga Stripe-kunder",
-      "description": "Flytta över Stripe-kunder och sparade kort från ett annat system. Importen anmäler aldrig en kund till autobetalning; det bekräftar du per rad.",
+      "methodDescription": "Hämta Stripe-kunder och sparade betalningsmetoder från ett annat system. Bekräfta anmälan till autobetalning för varje kund som har godkänt återkommande betalningar.",
       "open": "Starta import",
       "preview": "Förhandsgranska",
       "execute": "Importera",
       "reset": "Börja om",
       "default": "standard",
       "done": "Importen är klar",
-      "attest": "Kunden har godkänt återkommande debiteringar på det här kortet",
+      "methodAttest": "Kunden har godkänt återkommande betalningar med den här betalningsmetoden",
       "alreadyEnrolled": "Redan anmäld",
       "scaRisk": "SCA-risk: inget bevis för att kortet sparats för användning utan kundmedverkan",
-      "cardsImported": "{{count}} kort importerade",
+      "methodsImported_one": "{{count}} betalningsmetod importerad",
+      "methodsImported_other": "{{count}} betalningsmetoder importerade",
+      "bankAccount": "Amerikanskt bankkonto",
+      "bankUsdOnly": "Fakturering i USD krävs för standardval och autobetalning.",
       "csv": {
         "label": "Rader (kund, faktureringsprofil, Stripe-kund-ID)",
         "upload": "Ladda upp CSV"
@@ -1573,7 +1572,7 @@
       "table": {
         "customer": "Stripe-kund",
         "plan": "Abonnemang",
-        "cards": "Kort",
+        "methods": "Betalningsmetoder",
         "enroll": "Anmäl till autobetalning",
         "clientProfile": "Kund / faktureringsprofil",
         "include": "Inkludera"
@@ -1584,16 +1583,21 @@
         "conflict": "Konflikt",
         "skip": "Hoppa över"
       },
-      "cardActions": {
+      "methodActions": {
         "import": "Importera",
         "already-imported": "Redan importerat",
         "conflict": "Konflikt",
         "skip": "Hoppa över"
       },
-      "cardReasons": {
-        "unsupported-method": "metoden stöds inte",
-        "expired-card": "kortet har gått ut",
-        "card-claimed-elsewhere": "kortet tillhör en annan kund"
+      "methodReasons": {
+        "unsupported-method": "metod som inte stöds",
+        "expired-card": "utgånget kort",
+        "method-claimed-elsewhere": "tillhör en annan kund eller faktureringsprofil",
+        "bank-not-attached": "bankkontot är inte kopplat till den här Stripe-kunden",
+        "bank-verification-pending": "verifiering väntar. Be kunden slutföra Stripe-verifieringen",
+        "bank-verification-unproven": "verifieringen kunde inte bekräftas. Be kunden verifiera ett bankkonto",
+        "bank-mandate-unusable": "inget användbart medgivande för återkommande debitering. Be kunden godkänna ett bankkonto",
+        "bank-authorization-update-required": "medgivandet behöver uppdateras. Be kunden godkänna ett bankkonto igen"
       },
       "reasons": {
         "invalid-customer-id": "Inte ett giltigt Stripe-kund-ID",
@@ -1610,9 +1614,9 @@
         "profile-mapped-to-other-customer": "Den här faktureringsprofilen använder redan en annan Stripe-kund"
       },
       "warnings": {
-        "no-cards": "Kunden har inga betalningsmetoder",
+        "no-payment-methods": "Kunden har inga betalningsmetoder",
         "customer-currency-mismatch": "Stripe-kundens valuta skiljer sig från faktureringsvalutan",
-        "no-importable-card": "Inget kort kan importeras"
+        "no-importable-method": "Inga betalningsmetoder kan importeras"
       },
       "resultStatus": {
         "imported": "Importerad",

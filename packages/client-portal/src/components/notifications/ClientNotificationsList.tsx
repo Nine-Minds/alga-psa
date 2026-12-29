@@ -4,7 +4,8 @@ import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { ActivityFilters, NotificationActivity } from "@alga-psa/types";
 import { Button } from "@alga-psa/ui/components/Button";
-import { Card } from "@alga-psa/ui/components/Card";
+import { Alert, AlertDescription } from "@alga-psa/ui/components/Alert";
+import { SettingsSection } from "@alga-psa/ui/components/SettingsSection";
 import { fetchNotificationActivities } from "@alga-psa/client-portal/actions";
 import { Filter, XCircle } from 'lucide-react';
 import { getUnreadCountAction } from "@alga-psa/notifications/actions";
@@ -209,30 +210,26 @@ export function ClientNotificationsList() {
   const renderNotifications = () => {
     if (loading) {
       return (
-        <div className="flex justify-center items-center h-40">
-          <p className="text-gray-500">{tCommon('common.loading')}</p>
-        </div>
+        <p className="text-sm text-muted-foreground">{tCommon('common.loading')}</p>
       );
     }
 
     if (error) {
       return (
-        <div className="flex justify-center items-center h-40">
-          <p className="text-red-500">{error}</p>
-        </div>
+        <Alert variant="destructive">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
       );
     }
 
     if (activities.length === 0) {
       return (
-        <div className="flex justify-center items-center h-40">
-          <p className="text-gray-500">{tProfile('notifications.noNotifications')}</p>
-        </div>
+        <p className="text-sm text-muted-foreground">{tProfile('notifications.noNotifications')}</p>
       );
     }
 
     return (
-      <div className="grid grid-cols-1 gap-4">
+      <div className="grid grid-cols-1 gap-field">
         {activities.map(activity => (
           <ClientNotificationCard
             key={activity.id}
@@ -269,73 +266,70 @@ export function ClientNotificationsList() {
   };
 
   return (
-    <Card className="bg-white">
-      <div className="p-6 space-y-4">
-        {/* Header with filters */}
-        <div className="flex flex-row items-center justify-between">
-          <div className="flex items-center gap-2">
-            <h3 className="text-lg font-semibold">{tProfile('notifications.title')}</h3>
-            {unreadCount > 0 && (
-              <Badge variant="default" className="bg-blue-500">
-                {unreadCount}
-              </Badge>
-            )}
-          </div>
-          <div className="flex items-center gap-2">
+    <SettingsSection
+      title={(
+        <span className="flex items-center gap-2">
+          {tProfile('notifications.title')}
+          {unreadCount > 0 && (
+            <Badge variant="default" className="bg-blue-500">
+              {unreadCount}
+            </Badge>
+          )}
+        </span>
+      )}
+      description={tProfile('notifications.description')}
+      actions={(
+        <>
+          <Button
+            id="refresh-notifications-button"
+            variant="outline"
+            onClick={handleRefresh}
+            disabled={loading}
+            aria-label={tCommon('common.refresh', 'Refresh')}
+          >
+            {tCommon('common.refresh', 'Refresh')}
+          </Button>
+          {isFiltersActive() ? (
             <Button
-              id="refresh-notifications-button"
+              id="reset-notification-filters-button"
               variant="outline"
-              size="sm"
-              onClick={handleRefresh}
+              onClick={handleResetFilters}
               disabled={loading}
-              aria-label={tCommon('common.refresh', 'Refresh')}
+              className="gap-1"
             >
-              {tCommon('common.refresh', 'Refresh')}
+              <XCircle className="h-4 w-4" />
+              {tCommon('common.resetFilters', 'Reset')}
             </Button>
-            {isFiltersActive() ? (
-              <Button
-                id="reset-notification-filters-button"
-                variant="outline"
-                size="sm"
-                onClick={handleResetFilters}
-                disabled={loading}
-                className="gap-1"
-              >
-                <XCircle className="h-4 w-4" />
-                {tCommon('common.resetFilters', 'Reset')}
-              </Button>
-            ) : (
-              <Button
-                id="filter-notifications-button"
-                variant="outline"
-                size="sm"
-                onClick={() => setIsFilterDialogOpen(true)}
-                disabled={loading}
-                aria-label={tCommon('common.filter', 'Filter')}
-              >
-                <Filter size={16} className="mr-1" /> {tCommon('common.filter', 'Filter')}
-              </Button>
-            )}
-          </div>
-        </div>
+          ) : (
+            <Button
+              id="filter-notifications-button"
+              variant="outline"
+              onClick={() => setIsFilterDialogOpen(true)}
+              disabled={loading}
+              aria-label={tCommon('common.filter', 'Filter')}
+            >
+              <Filter size={16} className="mr-1" /> {tCommon('common.filter', 'Filter')}
+            </Button>
+          )}
+        </>
+      )}
+    >
+      {/* Tabs for filtering notifications */}
+      <CustomTabs
+        tabs={tabContent}
+        defaultTab={activeTab}
+        onTabChange={handleTabChange}
+        tabStyles={tabStyles}
+      />
 
-        {/* Tabs for filtering notifications */}
-        <CustomTabs
-          tabs={tabContent}
-          defaultTab={activeTab}
-          onTabChange={handleTabChange}
-          tabStyles={tabStyles}
+      {isFilterDialogOpen && (
+        <ClientNotificationFiltersDialog
+          isOpen={isFilterDialogOpen}
+          onOpenChange={setIsFilterDialogOpen}
+          initialFilters={notificationFilters}
+          onApplyFilters={handleApplyFilters}
         />
-
-        {isFilterDialogOpen && (
-          <ClientNotificationFiltersDialog
-            isOpen={isFilterDialogOpen}
-            onOpenChange={setIsFilterDialogOpen}
-            initialFilters={notificationFilters}
-            onApplyFilters={handleApplyFilters}
-          />
-        )}
-      </div>
-    </Card>
+      )}
+    </SettingsSection>
   );
 }

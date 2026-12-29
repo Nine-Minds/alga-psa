@@ -668,7 +668,6 @@
     "loading": "Betalingsinstellings word gelaai..."
   },
   "serviceCategories": {
-    "title": "Dienskategorieë",
     "description": "U kan u produkte in kategorieë groepeer. Die kolom en filter “Kategorie” op die oortjie “Produkte” gebruik hierdie kategorieë. Dit staan los van dienstipes, wat verpligtend is en vir verslagdoening en tydinskrywings gebruik word.",
     "dialog": {
       "addTitle": "Voeg dienskategorie by",
@@ -733,8 +732,6 @@
     }
   },
   "serviceTypes": {
-    "title": "Pasgemaakte dienstipes",
-    "description": "Bestuur u organisasie se pasgemaakte dienstipes.",
     "loading": "Dienstipes word gelaai...",
     "dialog": {
       "addTitle": "Voeg pasgemaakte dienstipe by",
@@ -946,7 +943,6 @@
     }
   },
   "products": {
-    "title": "Produkte",
     "loading": "Produkte word gelaai",
     "thisProduct": "hierdie produk",
     "actions": {
@@ -1533,17 +1529,20 @@
   "payment": {
     "import": {
       "title": "Voer bestaande Stripe-kliënte in",
-      "description": "Voer Stripe-kliënte en gestoorde kaarte uit ’n ander stelsel in. Die invoer alleen aktiveer nooit outomatiese betaling nie. U moet die inskrywing vir elke ry afsonderlik bevestig.",
+      "methodDescription": "Bring Stripe-kliënte en gestoorde betaalmetodes van 'n ander stelsel oor. Bevestig outobetaling-inskrywing vir elke kliënt wat herhalende betalings gemagtig het.",
       "open": "Begin invoer",
       "preview": "Bekyk voorskou",
       "execute": "Voer in",
       "reset": "Begin van voor af",
       "default": "verstek",
       "done": "Invoer voltooi",
-      "attest": "Die kliënt het herhalende heffings op hierdie kaart gemagtig.",
+      "methodAttest": "Die kliënt het herhalende betalings met hierdie betaalmetode gemagtig",
       "alreadyEnrolled": "Reeds ingeskryf",
       "scaRisk": "SCA-risiko: Geen bewys dat die kaart vir gebruik buite ’n sessie gestoor is nie",
-      "cardsImported": "Kaarte ingevoer: {{count}}",
+      "methodsImported_one": "{{count}} betaalmetode ingevoer",
+      "methodsImported_other": "{{count}} betaalmetodes ingevoer",
+      "bankAccount": "Amerikaanse bankrekening",
+      "bankUsdOnly": "Fakturering in USD word vereis vir verstekkeuse en outobetaling.",
       "csv": {
         "label": "Rye (kliënt, faktureringsprofiel, Stripe-kliënt-ID)",
         "upload": "Laai CSV op"
@@ -1573,7 +1572,7 @@
       "table": {
         "customer": "Stripe-kliënt",
         "plan": "Plan",
-        "cards": "Kaarte",
+        "methods": "Betaalmetodes",
         "enroll": "Skryf vir outomatiese betaling in",
         "clientProfile": "Kliënt / faktureringsprofiel",
         "include": "Sluit in"
@@ -1584,16 +1583,21 @@
         "conflict": "Konflik",
         "skip": "Slaan oor"
       },
-      "cardActions": {
+      "methodActions": {
         "import": "Voer in",
         "already-imported": "Reeds ingevoer",
         "conflict": "Konflik",
         "skip": "Slaan oor"
       },
-      "cardReasons": {
+      "methodReasons": {
         "unsupported-method": "metode word nie ondersteun nie",
-        "expired-card": "kaart het verval",
-        "card-claimed-elsewhere": "kaart behoort aan ’n ander kliënt"
+        "expired-card": "vervalde kaart",
+        "method-claimed-elsewhere": "behoort aan 'n ander kliënt of faktureringsprofiel",
+        "bank-not-attached": "bankrekening is nie aan hierdie Stripe-kliënt gekoppel nie",
+        "bank-verification-pending": "verifikasie hangende. Vra die kliënt om Stripe-verifikasie te voltooi",
+        "bank-verification-unproven": "verifikasie kon nie bevestig word nie. Vra die kliënt om 'n bankrekening te verifieer",
+        "bank-mandate-unusable": "geen bruikbare magtiging vir herhalende debiete nie. Vra die kliënt om 'n bankrekening te magtig",
+        "bank-authorization-update-required": "magtiging moet bygewerk word. Vra die kliënt om 'n bankrekening weer te magtig"
       },
       "reasons": {
         "invalid-customer-id": "Nie ’n geldige Stripe-kliënt-ID nie",
@@ -1610,9 +1614,9 @@
         "profile-mapped-to-other-customer": "Hierdie faktureringsprofiel gebruik reeds ’n ander Stripe-kliënt."
       },
       "warnings": {
-        "no-cards": "Die kliënt het geen betaalmetodes nie.",
+        "no-payment-methods": "Kliënt het geen betaalmetodes nie",
         "customer-currency-mismatch": "Die Stripe-kliënt se geldeenheid verskil van die faktureringsgeldeenheid.",
-        "no-importable-card": "Geen kaart kan ingevoer word nie."
+        "no-importable-method": "Geen betaalmetodes kom vir invoer in aanmerking nie"
       },
       "resultStatus": {
         "imported": "Ingevoer",

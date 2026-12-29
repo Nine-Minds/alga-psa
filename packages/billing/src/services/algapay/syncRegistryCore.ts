@@ -29,6 +29,7 @@ export interface AlgaPayCommandHandlerContext {
   route: ResolvedAlgaPayRoute;
   store: AlgaPaySyncStore;
   clock: () => Date;
+  externalReferenceResolver?: (delegation: AlgapayInvoiceDelegationRow) => string;
 }
 
 export interface AlgaPayCommandExecutionResult {
@@ -103,6 +104,7 @@ export interface AlgaPayEventHandlerContext {
   clock: () => Date;
   /** Non-transaction root Knex handle for post-commit callbacks when available. */
   rootKnex?: Knex;
+  collectionEnabled?: boolean;
   /** Optional resolver mapping a local delegation row to its remote `external_reference`. */
   externalReferenceResolver?: (delegation: AlgapayInvoiceDelegationRow) => string;
   /**
@@ -141,6 +143,7 @@ export interface AlgaPaySnapshotReconcilerContext {
   recordDiscrepancy: (input: AlgaPaySnapshotDiscrepancyInput) => void;
   /** Non-transaction root Knex handle for post-commit callbacks when available. */
   rootKnex?: Knex;
+  collectionEnabled?: boolean;
   /** Optional resolver mapping a local delegation row to its remote `external_reference`. */
   externalReferenceResolver?: (delegation: AlgapayInvoiceDelegationRow) => string;
   /**
