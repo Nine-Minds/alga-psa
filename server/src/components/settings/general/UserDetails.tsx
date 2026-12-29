@@ -18,6 +18,7 @@ import {
 import { parseWeeklyCapacityHours } from '@alga-psa/scheduling/lib/resourceCapacity';
 import { parseWorkSchedule, weeklyScheduledHours, type WorkScheduleDay } from '@alga-psa/core/workSchedule';
 import { useDrawer } from "@alga-psa/ui";
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import { TimePicker } from '@alga-psa/ui/components/TimePicker';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
@@ -79,7 +80,7 @@ const UserDetails: React.FC<UserDetailsProps> = ({ userId, onUpdate }) => {
   const [selectedRole, setSelectedRole] = useState<string>('');
   const [reportsTo, setReportsTo] = useState<string>('');
   const [reportsToOptions, setReportsToOptions] = useState<SelectOption[]>([]);
-  const [weeklyCapacity, setWeeklyCapacity] = useState<string>('');
+  const [weeklyCapacity, setWeeklyCapacity] = useState<number | undefined>();
   const [savedCapacity, setSavedCapacity] = useState<number | null>(null);
   const [workSchedule, setWorkSchedule] = useState<WorkScheduleDay[]>([]);
   const [savedSchedule, setSavedSchedule] = useState<WorkScheduleDay[]>([]);
@@ -205,7 +206,7 @@ const UserDetails: React.FC<UserDetailsProps> = ({ userId, onUpdate }) => {
           if (capacityResult.success && capacityResult.data) {
             const capacity = capacityResult.data.maxWeeklyCapacity ?? null;
             setSavedCapacity(capacity);
-            setWeeklyCapacity(capacity != null ? String(capacity) : '');
+            setWeeklyCapacity(capacity ?? undefined);
           }
           if (scheduleResult.success && scheduleResult.data) {
             setSavedSchedule(scheduleResult.data.days);
@@ -611,14 +612,13 @@ const UserDetails: React.FC<UserDetailsProps> = ({ userId, onUpdate }) => {
           <label className="text-sm font-medium mb-2 block">
             {t('userDetails.fields.weeklyCapacity.label')}
           </label>
-          <Input
+          <NumericInput
             id="user-weekly-capacity"
-            type="number"
+            className="w-full"
+            maxDecimals={0}
             min={0}
             value={weeklyCapacity}
-            onChange={(e) => setWeeklyCapacity(e.target.value)}
-            placeholder={t('userDetails.fields.weeklyCapacity.placeholder')}
-            className="w-full"
+            onChange={setWeeklyCapacity}
           />
           <span className="text-xs text-muted-foreground mt-1 block">
             {t('userDetails.fields.weeklyCapacity.help')}

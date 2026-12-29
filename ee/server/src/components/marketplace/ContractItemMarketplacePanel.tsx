@@ -5,6 +5,8 @@ import toast from 'react-hot-toast';
 import type { TFunction } from 'i18next';
 import { AlertTriangle, CheckCircle2, Eye, RefreshCw, Save, ShieldCheck } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Badge } from '@alga-psa/ui/components/Badge';
@@ -716,13 +718,12 @@ export default function ContractItemMarketplacePanel({
                 defaultValue: 'Stale threshold (hours)',
               })}
             </Label>
-            <Input
+            <NumericInput
               id={`contract-binding-stale-hours-${idScope}`}
-              type="number"
-              min="1"
-              value={staleAfterHours}
-              onChange={(e) => setStaleAfterHours(e.target.value)}
               disabled={disabled || busy}
+              min={1}
+              value={textToNumber(staleAfterHours)}
+              onChange={(value) => setStaleAfterHours(numberToText(value))}
             />
           </div>
 

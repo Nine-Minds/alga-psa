@@ -4,8 +4,9 @@ import React, { useState, useCallback, useEffect } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Button } from '@alga-psa/ui/components/Button';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
-import { Input } from '@alga-psa/ui/components/Input';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { Label } from '@alga-psa/ui/components/Label';
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
@@ -812,14 +813,13 @@ export function PurchaseOrdersManager({
                   />
                 </div>
                 <div className="w-24">
-                  <Input
+                  <NumericInput
                     id={`purchase-order-line-qty-${idx}`}
-                    type="number"
-                    min="1"
-                    step="1"
                     className="text-right tabular-nums"
-                    value={line.quantity_ordered}
-                    onChange={(e) => updateLine(idx, { quantity_ordered: e.target.value })}
+                    maxDecimals={0}
+                    min={1}
+                    value={textToNumber(line.quantity_ordered)}
+                    onChange={(value) => updateLine(idx, { quantity_ordered: numberToText(value) })}
                   />
                 </div>
                 <div className="w-32">
@@ -935,14 +935,14 @@ export function PurchaseOrdersManager({
                       />
                     </div>
                     <div className="w-24">
-                      <Input
+                      <NumericInput
                         id={`receive-line-qty-${line.po_line_id}`}
                         label={t('purchaseOrders.columns.qty', 'Qty')}
-                        type="number"
-                        min="1"
                         className="text-right tabular-nums"
-                        value={rf?.quantity ?? ''}
-                        onChange={(e) => updateReceiveLine(line.po_line_id, { quantity: e.target.value })}
+                        maxDecimals={0}
+                        min={1}
+                        value={textToNumber(rf?.quantity)}
+                        onChange={(value) => updateReceiveLine(line.po_line_id, { quantity: numberToText(value) })}
                       />
                     </div>
                     <Button

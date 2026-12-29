@@ -1440,7 +1440,6 @@
       "descriptionOptional": "Beschrijving (optional)"
     },
     "placeholders": {
-      "amount": "Voer bedrag in",
       "prepaymentDescription": "Vooruitbetaling voor toekomstige diensten"
     },
     "errors": {

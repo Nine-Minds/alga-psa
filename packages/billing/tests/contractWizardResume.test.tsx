@@ -21,6 +21,7 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => {
     formatCurrency: (value: number) => `$${value}`,
   };
   return {
+    useOptionalI18n: () => undefined,
     useTranslation: () => translation,
     useFormatters: () => formatters,
   };

@@ -5,6 +5,8 @@ import { useSearchParams } from 'next/navigation';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
@@ -421,14 +423,14 @@ function CallHistorySection({ state, t, busy, canManage, pbxConnected, runBusy, 
             label={t('integrations.telephony.providers.threecx.cdr.lookback', { defaultValue: 'Days of history on the first run' })}
             htmlFor="threecx-cdr-lookback"
           >
-            <Input
+            <NumericInput
               id="threecx-cdr-lookback"
-              type="number"
+              disabled={!canManage || busy || state.cdr.enabled}
+              maxDecimals={0}
               min={1}
               max={365}
-              value={lookback}
-              disabled={!canManage || busy || state.cdr.enabled}
-              onChange={(event) => setLookback(event.target.value)}
+              value={textToNumber(lookback)}
+              onChange={(value) => setLookback(numberToText(value))}
             />
           </SettingsField>
           <p id="threecx-cdr-last-run" className="text-sm text-muted-foreground">

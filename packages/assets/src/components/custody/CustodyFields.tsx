@@ -14,6 +14,7 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
@@ -252,16 +253,16 @@ export function CustodyAccessoriesEditor({
               placeholder={t('custody.fields.accessoryPlaceholder', { defaultValue: 'e.g. Power adapter' })}
               onChange={(e) => onChange(value.map((r, i) => (i === index ? { ...r, label: e.target.value } : r)))}
             />
-            <Input
+            <NumericInput
               id={`${idPrefix}-accessory-${index}-qty`}
               containerClassName="w-20"
-              type="number"
+              aria-label={t('custody.fields.accessoryQuantity', { defaultValue: 'Quantity' })}
+              maxDecimals={0}
               min={1}
               max={999}
               value={row.quantity}
-              aria-label={t('custody.fields.accessoryQuantity', { defaultValue: 'Quantity' })}
-              onChange={(e) =>
-                onChange(value.map((r, i) => (i === index ? { ...r, quantity: Number(e.target.value) || 1 } : r)))
+              onChange={(quantity) =>
+                onChange(value.map((r, i) => (i === index ? { ...r, quantity: quantity ?? 1 } : r)))
               }
             />
             <Button

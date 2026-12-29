@@ -253,7 +253,6 @@
       }
     },
     "common": {
-      "moneyPlaceholder": "0,00",
       "quantity": "Quantité"
     },
     "errors": {
@@ -289,7 +288,6 @@
       "hourlyRateSummary": "{{rate}}/heure",
       "minimumBillableTimeHelp": "par exemple, 15 minutes - toute entrée de temps inférieure à cette valeur sera arrondie",
       "minimumBillableTimeLabel": "Temps minimum facturable (minutes)",
-      "minutesPlaceholder": "15",
       "recommendBucketLabel": "Recommander une tranche d'heures",
       "roundUpToNearestHelp": "par exemple, 15 minutes - les entrées de temps seront arrondies à l'intervalle le plus proche",
       "roundUpToNearestLabel": "Arrondir au plus proche (minutes)",
@@ -342,10 +340,6 @@
         "allowRollover": "Autoriser le retournement du {{units}} inutilisé",
         "overageRatePerUnit": "Taux de dépassement par {{unit}}",
         "totalInBucket": "Total de {{units}} dans le forfait d'heures"
-      },
-      "placeholders": {
-        "overageRate": "Saisir le taux de dépassement",
-        "totalHours": "Entrez le nombre total d'heures"
       },
       "tooltips": {
         "allowRollover": "Si cette case est cochée, les {{units}} inutilisés d’une période peuvent être utilisés dans la suivante.",
@@ -444,7 +438,6 @@
         "unitOfMeasure": "Unité de mesure"
       },
       "placeholders": {
-        "minimumUsage": "0",
         "selectUnit": "Sélectionnez l'unité"
       },
       "requiredFieldHint": "Indique un champ obligatoire.",
@@ -595,7 +588,6 @@
         "heading": "Bases des préréglages de ligne de contrat",
         "minimumBillableTimeHelp": "par exemple, 15 minutes - toute entrée de temps inférieure à cette valeur sera arrondie",
         "minimumBillableTimeLabel": "Temps minimum facturable (minutes)",
-        "minutesPlaceholder": "par exemple, 15",
         "nameLabel": "Nom du préréglage de la ligne de contrat *",
         "namePlaceholder": "par ex. Assistance en matière de temps et de matériel",
         "roundUpToNearestHelp": "par exemple, 15 minutes - les entrées de temps seront arrondies à l'intervalle le plus proche",
@@ -731,7 +723,6 @@
       },
       "loadingServices": "Chargement des services...",
       "serviceToAdd": {
-        "enterRatePlaceholder": "Entrez le taux",
         "metadata": "Type de service : {{type}} | Méthode : {{method}}",
         "noCurrencyPrice": "Pas de prix {{currency}}",
         "rateDetail": "Taux : {{symbol}}{{amount}}",

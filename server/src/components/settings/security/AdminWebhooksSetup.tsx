@@ -9,6 +9,7 @@ import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { SettingsPart, SettingsRow, SettingsSection, SettingsSections } from '@alga-psa/ui/components/SettingsSection';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@alga-psa/ui/components/Table';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
@@ -1594,17 +1595,14 @@ function InboundWebhooksListView() {
                 }}
               />
             </div>
-            <Input
+            <NumericInput
               id="inbound-webhook-idempotency-window"
               label={t('security.webhooks.inbound.idempotency.windowSeconds')}
-              type="number"
+              maxDecimals={0}
               min={60}
               value={identityForm.idempotencyWindowSeconds}
-              onChange={(event) => {
-                setIdentityForm((current) => ({
-                  ...current,
-                  idempotencyWindowSeconds: Number(event.target.value) || 86400,
-                }));
+              onChange={(value) => {
+                setIdentityForm((current) => ({ ...current, idempotencyWindowSeconds: value || 86400 }));
               }}
             />
             <div className="border-t border-gray-200 pt-4">

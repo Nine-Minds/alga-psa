@@ -140,11 +140,9 @@
       "loadingStatuses": "Statussen laden...",
       "notRequired": "Niet vereist",
       "noticePeriodDays": "Opzegtermijn (dagen)",
-      "noticePeriodPlaceholder": "bijv. 30",
       "noticePrefix": "Opzegging:",
       "renewalHandling": "Verlengingsafhandeling",
       "renewalTermMonths": "Verlengingstermijn (maanden)",
-      "renewalTermPlaceholder": "bijv. 12",
       "renewalTicketBoard": "Verlengingsticketbord",
       "renewalTicketStatus": "Verlengingsticketstatus",
       "required": "Verplicht",
@@ -489,12 +487,10 @@
       "endDateHint": "Laat leeg voor lopende contracten die geen vaste einddatum hebben.",
       "endDateLabel": "Einddatum (optioneel)",
       "noticePeriodLabel": "Opzegtermijn (dagen)",
-      "noticePeriodPlaceholder": "bijv. 30",
       "renewalModePlaceholder": "Selecteer verlengingsmodus",
       "renewalSettingsDescription": "Configureer het verlengingsgedrag voor deze klantcontracttoewijzing.",
       "renewalSettingsTitle": "Verlengingsinstellingen",
       "renewalTermLabel": "Verlengingstermijn (maanden)",
-      "renewalTermPlaceholder": "bijv. 12",
       "selectClientFirst": "Selecteer eerst een klant",
       "startDateLabel": "Startdatum *",
       "useTenantDefaultsDescription": "Pas de verlengingsmodus en opzegtermijninstellingen op organisatieniveau toe.",
@@ -506,7 +502,6 @@
     },
     "po": {
       "amountLabel": "PO-bedrag (optioneel)",
-      "amountPlaceholder": "0.00",
       "numberLabel": "PO-nummer *",
       "numberPlaceholder": "bijv. PO-2024-12345",
       "requirePurchaseOrder": "Inkooporder verplicht stellen",
@@ -831,9 +826,6 @@
       "arrears": "Achteraf (aan het einde van de factureerperiode)"
     },
     "title": "Contractregel bewerken: {{name}}",
-    "validation": {
-      "validRateRequired": "Voer een geldig tarief in (moet een niet-negatief getal zijn)"
-    },
     "values": {
       "unnamedLine": "Naamloze regel"
     }
@@ -973,7 +965,6 @@
     "hourlyServicesLabel": "Uurservices",
     "hourlyServicesTitle": "Uurservices",
     "itemLabel": "Item {{index}}",
-    "moneyPlaceholder": "0.00",
     "minimumBillableTimeLabel": "Minimum factureerbare tijd (minuten)",
     "noFixedItems": "Nog geen items met vaste vergoeding toegevoegd. Klik hierboven op \"Item toevoegen\" om te beginnen.",
     "noHourlyServices": "Nog geen uurservices toegevoegd. Klik hierboven op \"Uurservice toevoegen\" om te beginnen.",
@@ -1087,7 +1078,6 @@
       "fields": {
         "customRatePlaceholder": "0.00",
         "duration": "Duur",
-        "durationPlaceholder": "bijv. 6",
         "effectiveDate": "Ingangsdatum",
         "endDate": "Einddatum",
         "hasEndDate": "Heeft einddatum",
@@ -1619,8 +1609,6 @@
   },
   "bucketOverlay": {
     "includedLabel": "Inbegrepen {{units}}",
-    "includedPlaceholderHours": "bijv. 40",
-    "includedPlaceholderUnits": "bijv. 1000",
     "includedTooltip": "Aantal {{units}} inbegrepen per factureerperiode voordat overschrijdingen gelden.",
     "overageRateLabel": "Overschrijdingstarief",
     "overageRateTooltip": "Tarief dat wordt toegepast voor elke {{unit}} boven het inbegrepen aantal.",
@@ -1826,9 +1814,7 @@
       },
       "modePlaceholder": "Selecteer verlengingsmodus",
       "noticePeriodLabel": "Opzegtermijn (dagen)",
-      "noticePeriodPlaceholder": "bijv. 30",
       "termLabel": "Verlengingstermijn (maanden)",
-      "termPlaceholder": "bijv. 12",
       "useTenantDefaultsDescription": "Zolang dit aanstaat, gelden de standaardwaarden van de tenant. Als u de verlengingsmodus of opzegtermijn wijzigt, wordt dit voor dit contract uitgeschakeld.",
       "useTenantDefaultsLabel": "Standaardverlengingswaarden tenant gebruiken"
     },
@@ -1886,7 +1872,6 @@
     "baseRate": {
       "hint": "Totaal terugkerend tarief voor alle vaste services samen.",
       "label": "Terugkerend basistarief",
-      "placeholder": "0.00",
       "hintWithUnits": "Totale terugkerende vergoeding voor de bundeldiensten. Terugkerende plaatsen/eenheden worden apart gefactureerd als hoeveelheid × eenheidstarief en maken geen deel uit van dit tarief."
     },
     "description": "Configureer services die per factureercyclus tegen een vast tarief worden gefactureerd. U kunt nog steeds tijd registreren, maar de facturatie is gebaseerd op dit vaste bedrag.",
@@ -1971,7 +1956,6 @@
       "enterHourlyRate": "Voer het uurtarief in",
       "hourlyRate": "Uurtarief",
       "hourlyRatePerHour": "{{rate}}/uur",
-      "hourlyRatePlaceholder": "0.00",
       "hourlyServices": "Uurservices",
       "selectServicePlaceholder": "Selecteer een service",
       "serviceItem": "Service {{index}}",
@@ -1982,13 +1966,11 @@
     },
     "minimumBillableTime": {
       "hint": "bijv. 15 minuten - elke tijdregistratie korter dan dit wordt naar boven afgerond",
-      "label": "Minimum factureerbare tijd (minuten)",
-      "placeholder": "15"
+      "label": "Minimum factureerbare tijd (minuten)"
     },
     "roundUpToNearest": {
       "hint": "bijv. 15 minuten - tijdregistraties worden naar boven afgerond op het dichtstbijzijnde interval",
-      "label": "Naar boven afronden op dichtstbijzijnde (minuten)",
-      "placeholder": "15"
+      "label": "Naar boven afronden op dichtstbijzijnde (minuten)"
     },
     "summary": {
       "labels": {
@@ -2031,7 +2013,6 @@
     "labels": {
       "enterUnitRate": "Voer het tarief per eenheid in",
       "ratePerUnit": "Tarief per eenheid",
-      "ratePerUnitPlaceholder": "0.00",
       "ratePerUnitValue": "{{rate}}/{{unit}}",
       "selectServicePlaceholder": "Selecteer een service",
       "serviceItem": "Service {{index}}",
@@ -2411,8 +2392,7 @@
       "minimumBillableTime": "Minimum factureerbare tijd (minuten)",
       "minimumBillableTimeHelp": "Voorbeeld: 15 minuten. Elke tijdregistratie onder deze drempel wordt naar boven afgerond.",
       "roundUpToNearest": "Naar boven afronden op dichtstbijzijnde (minuten)",
-      "roundUpToNearestHelp": "Voorbeeld: 15 minuten. Tijdregistraties worden naar boven afgerond op het dichtstbijzijnde interval.",
-      "defaultIntervalPlaceholder": "15"
+      "roundUpToNearestHelp": "Voorbeeld: 15 minuten. Tijdregistraties worden naar boven afgerond op het dichtstbijzijnde interval."
     },
     "fields": {
       "services": "Services",
@@ -2830,12 +2810,7 @@
       "overageRate": "Overschrijdingstarief",
       "overtime": "overuren",
       "placeholders": {
-        "fromServiceTerms": "uit services",
-        "minimum": "minimum",
-        "minimumMinutes": "minimale minuten",
-        "overtimeRate": "overurentarief per uur",
-        "roundMinutes": "afronding in minuten",
-        "thresholdHours": "drempeluren"
+        "fromServiceTerms": "uit services"
       },
       "pricingSchedules": "Prijsschema's",
       "productUnitPrice": "Stukprijs",

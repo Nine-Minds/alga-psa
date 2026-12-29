@@ -140,11 +140,9 @@
       "loadingStatuses": "Läser in statusar…",
       "notRequired": "Krävs inte",
       "noticePeriodDays": "Uppsägningstid (dagar)",
-      "noticePeriodPlaceholder": "T.ex. 30",
       "noticePrefix": "Uppsägningstid:",
       "renewalHandling": "Förnyelsehantering",
       "renewalTermMonths": "Förnyelseperiod (månader)",
-      "renewalTermPlaceholder": "T.ex. 12",
       "renewalTicketBoard": "Tavla för förnyelseärenden",
       "renewalTicketStatus": "Status för förnyelseärenden",
       "required": "Krävs",
@@ -489,12 +487,10 @@
       "endDateHint": "Lämna tomt för löpande avtal utan fast slutdatum.",
       "endDateLabel": "Slutdatum (valfritt)",
       "noticePeriodLabel": "Uppsägningstid (dagar)",
-      "noticePeriodPlaceholder": "T.ex. 30",
       "renewalModePlaceholder": "Välj förnyelseläge",
       "renewalSettingsDescription": "Konfigurera förnyelse för den här kundavtalstilldelningen.",
       "renewalSettingsTitle": "Förnyelseinställningar",
       "renewalTermLabel": "Förnyelseperiod (månader)",
-      "renewalTermPlaceholder": "T.ex. 12",
       "selectClientFirst": "Välj en kund först",
       "startDateLabel": "Startdatum *",
       "useTenantDefaultsDescription": "Tillämpa organisationens inställningar för förnyelseläge och uppsägningstid.",
@@ -506,7 +502,6 @@
     },
     "po": {
       "amountLabel": "Inköpsorderbelopp (valfritt)",
-      "amountPlaceholder": "0,00",
       "numberLabel": "Inköpsordernummer *",
       "numberPlaceholder": "T.ex. PO-2024-12345",
       "requirePurchaseOrder": "Kräv inköpsorder",
@@ -831,9 +826,6 @@
       "arrears": "I efterskott (vid faktureringsperiodens slut)"
     },
     "title": "Redigera avtalsrad: {{name}}",
-    "validation": {
-      "validRateRequired": "Ange en giltig taxa (ett tal som är noll eller större)"
-    },
     "values": {
       "unnamedLine": "Namnlös rad"
     }
@@ -973,7 +965,6 @@
     "hourlyServicesLabel": "Timdebiterade tjänster",
     "hourlyServicesTitle": "Timdebiterade tjänster",
     "itemLabel": "Post {{index}}",
-    "moneyPlaceholder": "0,00",
     "minimumBillableTimeLabel": "Minsta debiterbara tid (minuter)",
     "noFixedItems": "Inga poster med fast avgift har lagts till ännu. Klicka på ”Lägg till post” ovan för att komma igång.",
     "noHourlyServices": "Inga timdebiterade tjänster har lagts till ännu. Klicka på ”Lägg till timdebiterad tjänst” ovan för att komma igång.",
@@ -1087,7 +1078,6 @@
       "fields": {
         "customRatePlaceholder": "0,00",
         "duration": "Varaktighet",
-        "durationPlaceholder": "T.ex. 6",
         "effectiveDate": "Gäller från",
         "endDate": "Slutdatum",
         "hasEndDate": "Har slutdatum",
@@ -1619,8 +1609,6 @@
   },
   "bucketOverlay": {
     "includedLabel": "Ingående {{units}}",
-    "includedPlaceholderHours": "T.ex. 40",
-    "includedPlaceholderUnits": "T.ex. 1 000",
     "includedTooltip": "Antal {{units}} som ingår varje faktureringsperiod innan överförbrukning debiteras.",
     "overageRateLabel": "Överförbrukningstaxa",
     "overageRateTooltip": "Avgift för varje {{unit}} utöver det som ingår.",
@@ -1826,9 +1814,7 @@
       },
       "modePlaceholder": "Välj förnyelseläge",
       "noticePeriodLabel": "Uppsägningstid (dagar)",
-      "noticePeriodPlaceholder": "T.ex. 30",
       "termLabel": "Förnyelseperiod (månader)",
-      "termPlaceholder": "T.ex. 12",
       "useTenantDefaultsDescription": "Organisationens standardinställningar gäller när detta är på. Om du ändrar förnyelseläge eller uppsägningstid stängs det av för det här avtalet.",
       "useTenantDefaultsLabel": "Använd organisationens standardinställningar för förnyelse"
     },
@@ -1886,7 +1872,6 @@
     "baseRate": {
       "hint": "Total återkommande avgift för alla tjänster med fast avgift tillsammans.",
       "label": "Återkommande grundavgift",
-      "placeholder": "0,00",
       "hintWithUnits": "Total återkommande avgift för pakettjänsterna. Återkommande licenser/enheter debiteras separat som antal × enhetspris och ingår inte i detta pris."
     },
     "description": "Konfigurera tjänster som debiteras med en fast avgift varje faktureringsperiod. Du kan fortfarande registrera tid, men debiteringen baseras på det fasta beloppet.",
@@ -1971,7 +1956,6 @@
       "enterHourlyRate": "Ange timtaxan",
       "hourlyRate": "Timtaxa",
       "hourlyRatePerHour": "{{rate}}/timme",
-      "hourlyRatePlaceholder": "0,00",
       "hourlyServices": "Timdebiterade tjänster",
       "selectServicePlaceholder": "Välj en tjänst",
       "serviceItem": "Tjänst {{index}}",
@@ -1982,13 +1966,11 @@
     },
     "minimumBillableTime": {
       "hint": "T.ex. 15 minuter – kortare tidposter avrundas uppåt",
-      "label": "Minsta debiterbara tid (minuter)",
-      "placeholder": "15"
+      "label": "Minsta debiterbara tid (minuter)"
     },
     "roundUpToNearest": {
       "hint": "T.ex. 15 minuter – tidposter avrundas uppåt till närmaste intervall",
-      "label": "Avrunda uppåt till närmaste (minuter)",
-      "placeholder": "15"
+      "label": "Avrunda uppåt till närmaste (minuter)"
     },
     "summary": {
       "labels": {
@@ -2031,7 +2013,6 @@
     "labels": {
       "enterUnitRate": "Ange enhetstaxan",
       "ratePerUnit": "Taxa per enhet",
-      "ratePerUnitPlaceholder": "0,00",
       "ratePerUnitValue": "{{rate}}/{{unit}}",
       "selectServicePlaceholder": "Välj en tjänst",
       "serviceItem": "Tjänst {{index}}",
@@ -2411,8 +2392,7 @@
       "minimumBillableTime": "Minsta debiterbara tid (minuter)",
       "minimumBillableTimeHelp": "Exempel: 15 minuter. Alla tidposter under denna gräns avrundas uppåt.",
       "roundUpToNearest": "Avrunda uppåt till närmaste (minuter)",
-      "roundUpToNearestHelp": "Exempel: 15 minuter. Tidposter avrundas uppåt till närmaste intervall.",
-      "defaultIntervalPlaceholder": "15"
+      "roundUpToNearestHelp": "Exempel: 15 minuter. Tidposter avrundas uppåt till närmaste intervall."
     },
     "fields": {
       "services": "Tjänster",
@@ -2828,12 +2808,7 @@
       "oneTime": "engångsdebitering",
       "overtime": "övertid",
       "placeholders": {
-        "fromServiceTerms": "från tjänster",
-        "minimum": "minimivärde",
-        "minimumMinutes": "minsta antal minuter",
-        "overtimeRate": "övertidstaxa per timme",
-        "roundMinutes": "avrunda minuter",
-        "thresholdHours": "timgräns"
+        "fromServiceTerms": "från tjänster"
       },
       "pricingSchedules": "Prisscheman",
       "productUnitPrice": "Enhetspris",
