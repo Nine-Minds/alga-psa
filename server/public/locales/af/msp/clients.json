@@ -1572,6 +1572,8 @@
     "changeCard": "Gebruik hierdie kaart vir outomatiese betaling",
     "title": "Outomatiese betaling · {{profile}}",
     "active": "Geaktiveer",
+    "notCollecting": "Outomatiese betaling vorder tans niks in nie: {{method}} benodig nuwe magtiging. Die kliënt moet hierdie betaalmetode weer in die kliënteportaal byvoeg en dit vir outomatiese betaling kies.",
+    "notCollectingCard": "Outomatiese betaling vorder tans niks in nie: betalings kan nie met {{method}} gemaak word nie. Die kliënt moet hierdie kaart weer in die kliënteportaal byvoeg of 'n ander een gebruik, en dit dan vir outomatiese betaling kies.",
     "authorization": "Gemagtig deur {{user}} op {{date}} ({{source}})",
     "attestation": "Die kliënt het herhalende heffings gemagtig.",
     "enable": "Aktiveer outomatiese betaling",

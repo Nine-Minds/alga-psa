@@ -1,6 +1,7 @@
 import type { Knex } from 'knex';
 import { createHash } from 'node:crypto';
 import { tenantDb, getConnection, isTenantSuspended } from '@alga-psa/db';
+import { createResendRetrieve } from './resendRetrieve';
 import { EmailProviderManager } from './providers/EmailProviderManager';
 import { 
   TenantEmailSettings, 
@@ -11,7 +12,7 @@ import {
   EmailProviderError,
 } from '@alga-psa/types';
 import logger from '@alga-psa/core/logger';
-import { bindLegacyProviderSecrets } from '@alga-psa/core/providerConnectionIdentity';
+import { bindLegacyProviderSecrets, findProviderSecretMismatch } from '@alga-psa/core/providerConnectionIdentity';
 import {
   ITemplateProcessor
 } from './templateProcessors';
@@ -118,6 +119,69 @@ export class TenantEmailService extends BaseEmailService {
     const knex = await getConnection(this.tenantId);
     const snapshot = await this.refreshProviderState(knex);
     return snapshot.emailProvider?.capabilities ?? { supportsAttachments: false, maxAttachmentSize: 0, blockedAttachmentExtensions: [] as string[] };
+  }
+
+  /** Send an already rendered message through one enabled tenant transport. The caller
+   * owns the delivery record and supplies its authorized sender and settings snapshot. */
+  public async sendPreparedEmailOnce(
+    db: Knex, settings: TenantEmailSettings, message: EmailMessage, userId?: string,
+  ): Promise<
+    | { status: 'sent'; rfcMessageId?: string; providerId: string; providerMessageId?: string }
+    | { status: 'failed'; code: 'tenant_suspended' | 'rate_limited' | 'transport_unavailable' | 'transport_rejected' }
+    | { status: 'unknown' }
+  > {
+    if (await isTenantSuspended(db, this.tenantId)) return { status: 'failed', code: 'tenant_suspended' };
+    if (!(await TenantEmailService.checkEmailRateLimit(this.tenantId, userId)).allowed) {
+      return { status: 'failed', code: 'rate_limited' };
+    }
+
+    const config = settings.providerConfigs.find((item) => item.isEnabled);
+    if (settings.tenantId !== this.tenantId || !config ||
+        config.providerType !== settings.emailProvider?.toLowerCase() ||
+        !['smtp', 'resend', 'microsoft'].includes(config.providerType) ||
+        (config.providerType === 'microsoft' && !message.microsoftProviderId)) {
+      return { status: 'failed', code: 'transport_unavailable' };
+    }
+    const manager = new EmailProviderManager();
+    try {
+      await manager.initialize({
+        ...settings,
+        providerConfigs: [{
+          ...config,
+          config: { ...config.config, ...(message.microsoftProviderId && { inboundProviderId: message.microsoftProviderId }) },
+        }],
+      }, { tenantOnly: true });
+    } catch {
+      return { status: 'failed', code: 'transport_unavailable' };
+    }
+
+    try {
+      const result = await manager.sendEmail({ ...message, singleAttempt: true }, this.tenantId);
+      if (result.success) return {
+        status: 'sent', rfcMessageId: result.rfcMessageId,
+        providerId: config.providerId, providerMessageId: result.providerMessageId,
+      };
+      if (result.metadata?.definitelyNotSent) return { status: 'failed', code: 'transport_rejected' };
+    } catch (error) {
+      if (error instanceof EmailProviderError && error.metadata?.definitelyNotSent) {
+        return { status: 'failed', code: 'transport_rejected' };
+      }
+    }
+    return { status: 'unknown' };
+  }
+
+  /** Retrieve a previously accepted Resend message using its original tenant transport. */
+  public async retrieveResendMessageId(db: Knex, providerId: string, emailId: string): Promise<string | null> {
+    const settings = await TenantEmailService.getTenantEmailSettings(this.tenantId, db);
+    const config = settings?.providerConfigs.find((item) =>
+      item.providerType === 'resend' && item.providerId === providerId && item.isEnabled);
+    if (!config || findProviderSecretMismatch({ providerConfigs: [config] })) return null;
+    const manager = new EmailProviderManager();
+    const resolved = await manager.resolveProviderConfig(this.tenantId, config, providerId, db, { tenantOnly: true });
+    const key = resolved.apiKey || resolved.api_key;
+    if (typeof key !== 'string' || !key) return null;
+    const result = await createResendRetrieve(key, resolved.baseUrl || resolved.base_url)(emailId);
+    return result.kind === 'found' ? result.messageId : null;
   }
 
   protected getServiceName(): string {

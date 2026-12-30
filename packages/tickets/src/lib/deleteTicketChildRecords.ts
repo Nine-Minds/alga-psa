@@ -34,6 +34,8 @@ export async function deleteTicketChildRecords(
 ): Promise<(knex: Knex) => Promise<void>> {
   await deleteEntityTags(trx, ticketId, 'ticket');
 
+  await tenantScopedTable(trx, 'conversation_lineage', tenant).where({ ticket_id: ticketId }).delete();
+
   for (const table of [
     'conversation_message_events', 'conversation_message_publications', 'conversation_participants', 'conversation_drafts',
   ]) {
@@ -83,7 +85,7 @@ export async function deleteTicketChildRecords(
     // Held so that an upload in flight cannot reserve a file row behind this delete.
     .forUpdate()
     .pluck('conversation_id');
-  const storedFileRemovals = await deleteConversationFileRows(trx, tenant, conversationIds);
+  const storedFileRemovals = await deleteConversationFileRows(trx, tenant, conversationIds, ticketId);
   await tenantScopedTable(trx, 'conversations', tenant)
     .where({ owner_type: 'ticket', owner_id: ticketId })
     .delete();

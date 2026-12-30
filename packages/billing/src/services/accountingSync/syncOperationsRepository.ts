@@ -1,5 +1,6 @@
 import { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
+import { ALGAPAY_ACCOUNTING_OPERATIONS } from './accountingSync.types';
 import type {
   AccountingSyncOperation,
   EnqueueSyncOperationInput,
@@ -270,7 +271,8 @@ export class SyncOperationsRepository {
     adapterType: string,
     targetRealm?: string | null
   ): Promise<Record<string, number>> {
-    const query = this.table(tenant).where({ adapter_type: adapterType });
+    const query = this.table(tenant).where({ adapter_type: adapterType })
+      .whereNotIn('operation', ALGAPAY_ACCOUNTING_OPERATIONS);
 
     // Organisation-scoped when a realm is supplied: another company's op counts
     // must not appear in this organisation's health.

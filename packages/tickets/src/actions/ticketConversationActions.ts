@@ -1,25 +1,30 @@
 'use server';
 
-import { withAuth } from '@alga-psa/auth';
+import { withAuth, withOptionalAuth } from '@alga-psa/auth';
 import { getConnection } from '@alga-psa/db';
 import {
   acknowledgeConversationMessages, countOpenEmailConversations, getConversationKind, INTERNAL_CONVERSATION_KIND, isConversationFileError,
-  isConversationError, isTicketConversationsOpen, listConversationAttention, listConversations, prepareConversationMessageFiles,
+  isConversationError, isConversationUuid, isTicketConversationsOpen, listConversationAttention, listConversations, prepareConversationMessageFiles,
   publishConversationMessage, resolveConversationAccess, setConversationFollowing, setConversationStatus,
   type Conversation, type ConversationAttention, type ConversationAudience, type ConversationErrorCode, type ConversationFileErrorCode,
   type ConversationMessagePublication, type ConversationStatus, type PostConversationMessageInput,
   type ReplyToConversationMessageInput,
 } from '@alga-psa/conversations/server';
 import { createConversationFileStorage } from '@alga-psa/conversations/files/storage';
+import { readTicketConversationActivity, type TicketConversationActivityEntry } from '../lib/conversations/ticketConversationActivity';
 import { hasLiveTicketSeatArrangement } from '../lib/conversations/seatEligibility';
 import {
   createInternalTicketConversation, readTicketConversation, ticketConversationOwner,
-  type CreateTicketConversationInput, type TicketConversationDetail,
+  type CreateTicketConversationInput,
 } from '../lib/conversations/ticketConversations';
+import { viewTicketConversation, type TicketConversationViewDetail } from '../lib/conversations/conversationView';
 
 export type {
   CreateTicketConversationInput, TicketConversationDetail, TicketConversationMessage,
 } from '../lib/conversations/ticketConversations';
+export type {
+  TicketConversationFile, TicketConversationViewDetail, TicketConversationViewMessage,
+} from '../lib/conversations/conversationView';
 
 export type CreateTicketConversationResult =
   | { ok: true; conversation: Conversation }
@@ -90,15 +95,45 @@ export const createTicketConversation = withAuth(async (
   }
 });
 
-export const listTicketConversations = withAuth(async (user, { tenant }, ticketId: string): Promise<Conversation[]> => {
+export const listTicketConversations = withOptionalAuth(async (user, ctx, ticketId: string): Promise<Conversation[]> => {
+  if (!user || !ctx) return [];
+  const { tenant } = ctx;
   return listConversations(await getConnection(tenant), { tenant, userId: user.user_id }, ticketConversationOwner(tenant, ticketId));
 });
 
-export const getTicketConversation = withAuth(async (
-  user, { tenant }, ticketId: string, conversationId: string,
-): Promise<TicketConversationDetail | null> => {
+export const getTicketConversation = withOptionalAuth(async (
+  user, ctx, ticketId: string, conversationId: string, commentId?: string,
+): Promise<TicketConversationViewDetail | null> => {
+  if (!user || !ctx || (commentId !== undefined && !isConversationUuid(commentId))) return null;
+  const { tenant } = ctx;
   const db = await getConnection(tenant);
-  return readTicketConversation(db, { tenant, userId: user.user_id }, ticketConversationOwner(tenant, ticketId), conversationId);
+  const actor = { tenant, userId: user.user_id };
+  const detail = await readTicketConversation(db, actor, ticketConversationOwner(tenant, ticketId), conversationId);
+  if (commentId !== undefined && !detail?.messages.some((message) => message.comment_id === commentId.toLowerCase())) return null;
+  return detail && viewTicketConversation(db, actor, detail);
+});
+
+export const getTicketConversationActivity = withOptionalAuth(async (
+  user, ctx, ticketId: string, commentId?: string,
+): Promise<TicketConversationActivityEntry[] | null> => {
+  if (!user || !ctx || (commentId !== undefined && !isConversationUuid(commentId))) return null;
+  const { tenant } = ctx;
+  const entries = await readTicketConversationActivity(
+    await getConnection(tenant), { tenant, userId: user.user_id }, ticketConversationOwner(tenant, ticketId),
+  );
+  if (commentId !== undefined && !entries?.some((entry) => entry.commentId === commentId.toLowerCase())) return null;
+  return entries;
+});
+
+export const canReadTicketConversationAnchor = withOptionalAuth(async (
+  user, ctx, ticketId: string, commentId: string,
+): Promise<boolean> => {
+  if (!user || !ctx || typeof commentId !== 'string') return false;
+  const { tenant } = ctx;
+  const messages = await readTicketConversationActivity(
+    await getConnection(tenant), { tenant, userId: user.user_id }, ticketConversationOwner(tenant, ticketId), commentId,
+  );
+  return Boolean(messages?.length);
 });
 
 export type TicketConversationAttentionResult = { ok: true } | { ok: false; code: ConversationErrorCode };

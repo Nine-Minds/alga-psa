@@ -28,6 +28,7 @@ import { AMP_210_COLUMNS, AMP_210_TABLES, AMP_211_COLUMNS, AMP_211_TABLES, AMP_2
 // at. Shared with the estimate, which has to refuse what the runner refuses.
 import { STREAMED_EXPORT_ENTITIES, WORKSPACE_EXPORT_ROWS_PER_ENTITY } from './types';
 import { productArtifactFileIds } from '@alga-psa/storage/productArtifacts';
+import { DOCUMENT_AUDIENCE_ENTITIES, packagedAudience } from './apply/documentAudience';
 import { WORKSPACE_MAPPING } from './apply/workspaceMapping';
 import { LAYOUT_CHOICES, builtInLayoutCodes } from './layoutChoices';
 
@@ -75,7 +76,7 @@ export interface WorkspaceExportProfile {
   refuseOverPackageLimit: boolean;
 }
 
-/** Today's co-managed customer-admin export, unchanged: its output must stay byte-identical. */
+/** The co-managed customer-admin export. It withholds what protects the MSP. */
 export const CO_MANAGED_EXPORT_PROFILE: WorkspaceExportProfile = Object.freeze({
   name: 'co_managed',
   includeRestrictedDocuments: false,
@@ -259,8 +260,9 @@ export interface WorkspaceExportSignals {
 }
 
 /**
- * Fields only a tenant's own export carries. The co-managed boundary keeps its
- * content as it was: billing attributes of operational records stay behind, and so does all of `AMP_210_COLUMNS`.
+ * Fields only a tenant's own export carries. The co-managed boundary leaves billing
+ * attributes of operational records behind, and so all of `AMP_210_COLUMNS`. Who may read a
+ * document or folder is not listed: both exports carry it, so a restore does not lose it.
  */
 const TENANT_OWNER_FIELDS: Readonly<Record<string, readonly string[]>> = {
   people: ['principal_type', 'contact_package_record_id', 'inactive'],
@@ -509,6 +511,7 @@ export async function exportWorkspaceRecords(
         if (entity === 'invoice_payments' && column === 'reversed_payment_package_record_id') continue;
         const field = fields[column];
         let value = source[nativeColumn];
+        if (column === 'audience' && DOCUMENT_AUDIENCE_ENTITIES.has(entity)) value = packagedAudience(source);
         if (!profile.includeBilling && (TENANT_OWNER_FIELDS[entity]?.includes(column) || AMP_210_COLUMNS[entity]?.includes(column))) value = null;
         if (entity === 'conversation_threads' && nativeColumn === 'root_comment_id' && (field.target === 'ticket_comments' && source.project_task_id || field.target === 'work_messages' && !source.project_task_id)) value = null;
         if ((entity === 'time_records' || entity === 'calendar_entries') && nativeColumn === 'work_item_id') {
