@@ -8,9 +8,9 @@
  */
 
 /** Lists that support named views. Validated server-side against the registry. */
-export type ListViewKey = 'tickets' | 'projects' | 'clients' | 'contacts' | 'assets';
+export type ListViewKey = 'tickets' | 'projects' | 'clients' | 'contacts' | 'assets' | 'user_activities';
 
-export const LIST_VIEW_KEYS: readonly ListViewKey[] = ['tickets', 'projects', 'clients', 'contacts', 'assets'];
+export const LIST_VIEW_KEYS: readonly ListViewKey[] = ['tickets', 'projects', 'clients', 'contacts', 'assets', 'user_activities'];
 
 export type ListViewVisibility = 'private' | 'shared';
 
