@@ -287,7 +287,7 @@ async function computeEarliestNextAttemptForProfile(
       continue;
     }
     const delegation = delegationByInvoice.get(inv.invoice_id);
-    if (!delegation) continue;
+    if (!delegation || delegation.coordination_state?.repayment_hold_adjustment_id) continue;
     const paymentsRow = (await db
       .table('invoice_payments')
       .where({ invoice_id: inv.invoice_id })
@@ -1159,6 +1159,7 @@ export async function approveAlgaPayAboveCapInvoice(input: {
 
     if (
       !delegation ||
+      delegation.coordination_state?.repayment_hold_adjustment_id ||
       !OPEN_DELEGATION_STATES.has(String(delegation.state ?? '').trim().toLowerCase())
     ) {
       throw new AlgaPayPayerServiceError(

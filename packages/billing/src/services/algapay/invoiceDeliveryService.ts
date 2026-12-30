@@ -800,7 +800,14 @@ export async function executeDelegatedInvoiceDelivery(input: {
         // On a retry of an existing pending record, probe GET first before issuing POST.
         checkRemoteFirst: !prepared.created && !prepared.resent,
         retryOnConfirmedNotFound: true,
-        verifyCollection: input.verifyCollection,
+        verifyCollection: async () => {
+          await input.verifyCollection?.();
+          if (input.communicationKind === 'receipt') return;
+          const latest = await store.findDelegationById(input.tenant, input.delegation.delegation_id);
+          if (latest?.coordination_state?.repayment_hold_adjustment_id) {
+            throw new Error('Invoice collection is held pending repayment release.');
+          }
+        },
       }),
   );
 

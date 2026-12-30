@@ -1323,7 +1323,27 @@ export function createKnexAlgaPaySyncTx(
           },
         };
       }
+      const hold = current.coordination_state?.repayment_hold_adjustment_id;
+      if (hold && 'remote_request_id' in patch && patch.remote_request_id !== current.remote_request_id) {
+        // A delayed command response cannot redirect a held invoice to another request.
+        patch = {
+          hosted_url: null,
+          coordination_state: {
+            ...current.coordination_state,
+            reconciliation_required: true,
+            blocked_reason: 'repayment_request_identity_mismatch',
+          },
+        };
+      }
+      if (hold && 'coordination_state' in patch && !patch.coordination_state?.repayment_hold_adjustment_id) {
+        patch.coordination_state = {
+          ...patch.coordination_state,
+          repayment_hold_adjustment_id: hold,
+          repayment_remote_status: current.coordination_state?.repayment_remote_status,
+        };
+      }
       const safePatch: Record<string, unknown> = { updated_at: now() };
+      if (hold || patch.coordination_state?.repayment_hold_adjustment_id) patch.hosted_url = null;
       if ('remote_request_id' in patch) safePatch.remote_request_id = patch.remote_request_id;
       if ('hosted_url' in patch) safePatch.hosted_url = patch.hosted_url;
       if ('revision' in patch) safePatch.revision = patch.revision;

@@ -1785,6 +1785,8 @@ async function applyReversalCorrection(
     totalPaid: totalPaidAfter,
   });
   const prevCoord = normalizeCoordinationState(delegation.coordination_state);
+  const repaymentAdjustmentId = matchedRefund?.adjustment.mode === 'repayment'
+    ? matchedRefund.adjustment.adjustment_id : null;
   const needsRecon =
     Boolean(prevCoord.reconciliation_required) ||
     Boolean(input.flagReconciliationRequired) ||
@@ -1796,10 +1798,16 @@ async function applyReversalCorrection(
     pending_amount_minor: Math.max(0, balanceAfter),
     coordination_state: {
       ...prevCoord,
-      pending_payment: null,
+      pending_payment: repaymentAdjustmentId || prevCoord.repayment_hold_adjustment_id
+        ? prevCoord.pending_payment : null,
+      ...(repaymentAdjustmentId ? {
+        repayment_hold_adjustment_id: repaymentAdjustmentId,
+        repayment_remote_status: null,
+        pending_local_change_version: (prevCoord.pending_local_change_version ?? 0) + 1,
+      } : {}),
       reconciliation_required: needsRecon,
       pending_action: needsRecon ? 'reconciliation_required' :
-        (prevCoord.pending_action ?? 'amend_pending'),
+        (prevCoord.pending_action ?? (repaymentAdjustmentId ? null : 'amend_pending')),
       blocked_reason: isOverReversal ? 'reversal_mismatch' : prevCoord.blocked_reason ?? null,
       last_reconciled_at: nowIso,
     },

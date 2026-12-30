@@ -786,7 +786,7 @@ describeDb('AlgaPay adjustment submission (T004, T008, T009)', () => {
     expect(await outsideLedger()).toEqual(before);
   });
 
-  it.each(['refund', 'repayment', 'split', 'credit'] as const)(
+  it.each(['refund', 'split', 'credit'] as const)(
     'T004 reserves only the cash amount for %s without invoking the processor during submission',
     async mode => {
       const outside = await outsideLedger();
@@ -1225,20 +1225,11 @@ describeDb('AlgaPay adjustment submission (T004, T008, T009)', () => {
     expect((await rows()).adjustments).toEqual([]);
   });
 
-  it('keeps repayment reserved without price or tax correction and checks admission on replay', async () => {
+  it('T021 keeps new repayment admission closed even with the general adjustment flag enabled', async () => {
     const original = await request(quoteInput(fixture, 'repayment'));
-    expect(await submitAlgaPayAdjustmentAction(original)).toMatchObject({
-      kind: 'reserved', legs: [{ kind: 'cash', amount: 15000 }],
-    });
-    const stored = await rows();
-    expect(stored.adjustments).toMatchObject([{ mode: 'repayment', discounted_base_minor: '0', tax_minor: '0' }]);
-    expect(stored.components).toEqual([]);
-    expect(stored.allocations).toEqual([]);
-    const remaining = await quoteAlgaPayAdjustmentAction(quoteInput(fixture, 'credit'));
-    expect(remaining).toMatchObject({ quote: { capacity: { payment: { remaining: 35000 }, invoice: { remaining: 50000 } } } });
-    context.admission.mockResolvedValue({ status: 'evaluated', enabled: false });
+    const before = await rows();
     expect(await submitAlgaPayAdjustmentAction(original)).toHaveProperty('messageKey', `${key}.disabled`);
-    expect(await rows()).toEqual(stored);
+    expect(await rows()).toEqual(before);
   });
 
   it('rejects invalid gross, over-precision, inconsistent or zero split legs and stale refund authority', async () => {

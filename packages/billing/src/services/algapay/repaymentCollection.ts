@@ -1,0 +1,105 @@
+import type { Knex } from 'knex';
+import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
+import { algapayAdjustmentTables, algapayTables } from '@alga-psa/db';
+import type { IUserWithRoles } from '@alga-psa/types';
+import { z } from 'zod';
+import { hasUnresolvedDirectCollection } from '../directCollectionState';
+import { isAlgaPayAdjustmentAdmissionEnabled, readAlgaPayAdjustmentInvoice, resolveAlgaPayAdjustmentPermissions } from './adjustmentAuthorization';
+import { hasUnresolvedOutsideSettlementMismatch } from './delegationMutationGuard';
+import { hasOpenAlgaPayCollectionMutation } from './hostedLinkResolver';
+import { isAlgaPayCollectibleInvoice } from './publishPolicy';
+import { createKnexAlgaPaySyncTx, lockAlgaPayConnectionSync } from './syncStore';
+import { isAlgaPayConnectionUsable } from './types';
+
+const releaseInput = z.object({
+  adjustmentId: z.string().uuid(),
+  expectedRevision: z.number().int().positive(),
+}).strict();
+
+export type RepaymentReleaseResult =
+  | { status: 'unavailable' | 'stale' | 'reconciliation_required' }
+  | {
+      status: 'unsupported';
+      reason: 'fresh_manual_request_contract_required';
+      amountMinor: number;
+      currency: string;
+      revision: number;
+    };
+
+/** Internal staff boundary. A verified provider replacement contract is required before any release write. */
+export async function releaseAlgaPayRepayment(
+  conn: Knex, user: IUserWithRoles, tenant: string, input: z.input<typeof releaseInput>,
+): Promise<RepaymentReleaseResult> {
+  const requested = releaseInput.safeParse(input);
+  if (!requested.success || !await isAlgaPayAdjustmentAdmissionEnabled(user, tenant)) {
+    return { status: 'unavailable' };
+  }
+
+  return conn.transaction(async trx => {
+    const { adjustmentId, expectedRevision } = requested.data;
+    const ledger = algapayAdjustmentTables(trx, tenant);
+    const adjustment = await ledger.adjustments().findOne({ adjustment_id: adjustmentId });
+    if (adjustment?.mode !== 'repayment') return { status: 'unavailable' };
+
+    // Same order as refund submission and inbound posting: sync lock,
+    // invoice, delegation, then reservations.
+    await lockAlgaPayConnectionSync(trx, tenant, adjustment.connection_id);
+    const tx = createKnexAlgaPaySyncTx(trx);
+    const invoice = await tx.getLiveInvoiceState(tenant, adjustment.source_invoice_id);
+    if (!invoice || !isAlgaPayCollectibleInvoice(invoice)) return { status: 'unavailable' };
+    if (!(await resolveAlgaPayAdjustmentPermissions(trx, user, tenant)).includes('repayment')) {
+      return { status: 'unavailable' };
+    }
+    const scope = await createClientScopeContext(trx, tenant, user);
+    const scopedInvoice = await readAlgaPayAdjustmentInvoice(trx, tenant, scope, invoice.invoice_id);
+    if (!scopedInvoice || scopedInvoice.client_id !== adjustment.client_id ||
+        scopedInvoice.billing_profile_id !== adjustment.billing_profile_id ||
+        scopedInvoice.currency_code !== adjustment.currency_code) {
+      return { status: 'unavailable' };
+    }
+    const delegation = await algapayTables(trx, tenant).invoiceDelegations()
+      .where({ invoice_id: invoice.invoice_id, connection_id: adjustment.connection_id }).forUpdate().first();
+    const coord = delegation?.coordination_state;
+    if (!delegation || !coord?.repayment_hold_adjustment_id) return { status: 'unavailable' };
+    if (coord.repayment_hold_adjustment_id !== adjustmentId || delegation.revision !== expectedRevision) {
+      return { status: 'stale' };
+    }
+
+    const cash = await ledger.effects().findOne({ adjustment_id: adjustmentId, effect_kind: 'cash_reversal' });
+    const amountMinor = invoice.balance_due;
+    if (!cash || Number(cash.amount_minor) !== Number(adjustment.cash_minor) ||
+        !Number.isSafeInteger(amountMinor) || amountMinor <= 0) {
+      return { status: 'unavailable' };
+    }
+
+    const key = { connection_id: delegation.connection_id, delegation_id: delegation.delegation_id };
+    const tables = algapayTables(trx, tenant);
+    const reservations = await tables.attemptReservations().where(key)
+      .whereIn('status', ['reserved', 'confirmed']).forUpdate();
+    const processing = await tables.transactionIdentities().where({
+      ...key, transaction_kind: 'payment_processing',
+    }).first('transaction_id');
+    const posted = await tables.transactionIdentities().where({ ...key, transaction_kind: 'payment' })
+      .whereNotNull('applied_at').sum<{ total: string | null }[]>('amount_minor as total').first();
+    const remote = coord.repayment_remote_status;
+    const connection = await tx.findById(tenant, delegation.connection_id);
+    const discrepancy = await tables.reconciliationDiscrepancies().where({
+      ...key, status: 'open',
+    }).first('discrepancy_id');
+    if (!isAlgaPayConnectionUsable(connection) || connection?.capabilities?.sync?.repair_required ||
+        discrepancy || reservations.length || processing || coord.pending_payment || coord.active_dispute ||
+        coord.reconciliation_required || hasUnresolvedOutsideSettlementMismatch(coord) ||
+        !delegation.remote_request_id || !remote || remote.adjustment_id !== adjustmentId ||
+        remote.revision !== delegation.revision || remote.state !== delegation.state ||
+        remote.currency !== adjustment.currency_code || remote.active_attempt_id ||
+        !['paid', 'withdrawn'].includes(remote.state) || remote.amount_remaining !== 0 ||
+        remote.amount_paid !== Number(posted?.total ?? 0) ||
+        await hasUnresolvedDirectCollection(trx, tenant, invoice.invoice_id, { includeReplaced: true }) ||
+        await hasOpenAlgaPayCollectionMutation(trx, tenant, delegation)) {
+      return { status: 'reconciliation_required' };
+    }
+
+    return { status: 'unsupported', reason: 'fresh_manual_request_contract_required',
+      amountMinor, currency: adjustment.currency_code, revision: delegation.revision };
+  });
+}
