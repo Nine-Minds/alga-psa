@@ -335,6 +335,7 @@ export function TaxRegionsAndRates() {
     {
       title: t('tax.regions.columns.region', { defaultValue: 'Region' }),
       dataIndex: 'region_name',
+      kind: 'name',
       keep: 'always',
       render: (_, row) => (
         <div className="min-w-0">
@@ -355,21 +356,21 @@ export function TaxRegionsAndRates() {
     {
       title: t('tax.regions.columns.currentRate', { defaultValue: 'Current rate' }),
       dataIndex: 'effectivePercentage',
+      kind: 'status',
       keep: 1,
-      width: '22%',
       render: (_, row) => renderCurrentRate(row),
     },
     {
       title: t('tax.regions.columns.rates', { defaultValue: 'Rates' }),
       dataIndex: 'summary',
+      kind: 'number',
       keep: 2,
-      width: '10%',
       render: (_, row) => <span className="tabular-nums">{row.summary?.rates.length ?? 0}</span>,
     },
     {
       title: t('common.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'actions',
-      width: '6%',
+      kind: 'actions',
       render: (_, region) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>

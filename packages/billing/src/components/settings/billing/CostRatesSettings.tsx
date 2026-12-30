@@ -307,40 +307,39 @@ export default function CostRatesSettings(): React.JSX.Element {
     return <Badge variant="default-muted">{t('costRates.status.ended', { defaultValue: 'Ended' })}</Badge>;
   };
 
-  // The minimum widths keep every column on screen in the right half of a settings section.
   const baseColumns: ColumnDefinition<CostRateRow>[] = [
     {
       title: t('costRates.fields.rate.label', { defaultValue: 'Hourly cost' }),
       dataIndex: 'cost_rate',
+      kind: 'number',
       keep: 1,
-      minWidth: '104px',
       render: (value: number) => formatRate(value),
     },
     {
       title: t('costRates.table.status', { defaultValue: 'Status' }),
       dataIndex: 'status',
+      kind: 'status',
       keep: 2,
-      minWidth: '112px',
       render: (value: RateStatus) => statusBadge(value),
     },
     {
       title: t('costRates.fields.effectiveFrom.label', { defaultValue: 'Effective from' }),
       dataIndex: 'effective_from',
+      kind: 'date',
       keep: 3,
-      minWidth: '108px',
     },
     {
       title: t('costRates.fields.effectiveTo.label', { defaultValue: 'Effective to' }),
       dataIndex: 'effective_to',
+      kind: 'date',
       keep: 4,
-      minWidth: '104px',
       render: (value: string | null) => value ?? '—',
     },
     {
       title: t('costRates.table.actions', { defaultValue: 'Actions' }),
       dataIndex: 'rate_id',
+      kind: 'actions',
       keep: 'always',
-      minWidth: '112px',
       sortable: false,
       render: (_value: string, row: CostRateRow) => (
         <div className="flex justify-end gap-1">
@@ -433,7 +432,7 @@ export default function CostRatesSettings(): React.JSX.Element {
                 id="cost-rates-users-table"
                 data={userRows}
                 columns={[
-                  { title: t('costRates.table.user', { defaultValue: 'User' }), dataIndex: 'scope_label', keep: 'always', minWidth: '120px' },
+                  { title: t('costRates.table.user', { defaultValue: 'User' }), dataIndex: 'scope_label', kind: 'name', keep: 'always' },
                   ...baseColumns,
                 ]}
                 pagination

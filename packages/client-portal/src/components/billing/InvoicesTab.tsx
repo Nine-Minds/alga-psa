@@ -336,6 +336,7 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
     {
       title: t('invoice.number'),
       dataIndex: 'invoice_number',
+      kind: 'identifier',
       render: (value, record) => {
         const algaPayAuto = algaPayEnabled && !isVoidedInvoice(record) ? algaPayContexts[record.invoice_id]?.autopay : null;
         return (
@@ -400,12 +401,14 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
     {
       title: t('invoice.date'),
       dataIndex: 'invoice_date',
+      kind: 'date',
       keep: 3,
       render: (value) => formatDate(value)
     },
     {
       title: t('invoice.amount'),
       dataIndex: 'total',
+      kind: 'number',
       keep: 1,
       render: (value, record) => {
         // Convert cents to dollars and handle potential null/undefined
@@ -416,6 +419,7 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
     {
       title: t('invoice.status'),
       dataIndex: 'finalized_at',
+      kind: 'status',
       keep: 2,
       render: (_value, record) => {
         const displayStatus = invoiceDisplayStatus(record);
@@ -433,6 +437,7 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
     {
       title: tCommon('common.actions'),
       dataIndex: 'invoice_id',
+      kind: 'actions',
       keep: 'always',
       render: (value: string, record: InvoiceViewModel) => (
         <DropdownMenu>

@@ -169,12 +169,14 @@ const QuoteApprovalDashboard: React.FC<QuoteApprovalDashboardProps> = ({ embedde
     {
       title: t('common.columns.client', { defaultValue: 'Client' }),
       dataIndex: 'client_name' as const,
+      kind: 'person' as const,
       keep: 1,
       render: (value, record) => <ClientNameCell clientName={value as string | null | undefined} clientId={record.client_id} logoUrl={record.logoUrl ?? null} />,
     },
     {
       title: t('common.columns.title', { defaultValue: 'Title' }),
       dataIndex: 'title' as const,
+      kind: 'name' as const,
       keep: 3,
       render: (value: string | null | undefined) => value || '—',
     },

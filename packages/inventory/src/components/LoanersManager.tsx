@@ -405,18 +405,21 @@ export function LoanersManager({
     {
       title: t('loaners.columns.product', 'Product'),
       dataIndex: 'service_name',
+      kind: 'text',
       keep: 3,
       render: (v: any) => (v ? <span>{v}</span> : emptyCell),
     },
     {
       title: t('loaners.columns.client', 'Client'),
       dataIndex: 'client_name',
+      kind: 'person',
       keep: 1,
       render: (_: any, rec: LoanerOutRow) => <ClientNameCell clientId={rec.client_id} clientName={rec.client_name} />,
     },
     {
       title: t('loaners.columns.contact', 'Contact'),
       dataIndex: 'contact_name',
+      kind: 'person',
       keep: 5,
       render: (_: any, rec: LoanerOutRow) => (rec.contact_name ? <span>{rec.contact_name}</span> : emptyCell),
     },
@@ -477,6 +480,7 @@ export function LoanersManager({
     {
       title: t('common.actions', 'Actions'),
       dataIndex: 'unit_id',
+      kind: 'actions',
       keep: 'always',
       // Row buttons cannot end in "…": wide enough for them in every language.
       minWidth: '360px',

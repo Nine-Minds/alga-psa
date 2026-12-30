@@ -100,6 +100,7 @@ export function CampaignsList({ items }: { items: IMarketingCampaign[] }): React
     {
       title: t('marketing.campaigns.columns.name', 'Name'),
       dataIndex: 'name',
+      kind: 'name',
       render: (value: string) => (
         <span className="font-medium text-[rgb(var(--color-text-800))]">{value}</span>
       ),
@@ -128,6 +129,7 @@ export function CampaignsList({ items }: { items: IMarketingCampaign[] }): React
     {
       title: t('marketing.campaigns.columns.actions', 'Actions'),
       dataIndex: 'campaign_id',
+      kind: 'actions',
       keep: 'always',
       // Row buttons cannot end in "…": wide enough for them in every language.
       minWidth: '190px',

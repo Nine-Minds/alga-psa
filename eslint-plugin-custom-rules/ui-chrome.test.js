@@ -21,6 +21,9 @@ import uiRawLabel from './ui-raw-label.js';
 import uiRawNumberField from './ui-raw-number-field.js';
 import uiRequiredMark from './ui-required-mark.js';
 import uiSettingsGroup from './ui-settings-group.js';
+import uiTableColumnFixedWidth from './ui-table-column-fixed-width.js';
+import uiTableColumnKind from './ui-table-column-kind.js';
+import uiTableColumnPercent from './ui-table-column-percent.js';
 import uiViewSwitcherClass from './ui-view-switcher-class.js';
 
 RuleTester.describe = describe;
@@ -54,6 +57,7 @@ for (const { name, rule, fixture, count, occurrence, dir = '.' } of [
   { name: 'ui-settings-group', rule: uiSettingsGroup, fixture: 'settings-group', count: 10, occurrence: '<h2>Extra</h2>', dir: 'components/settings' },
   { name: 'ui-settings-group by SettingsSection', rule: uiSettingsGroup, fixture: 'uses-settings-section', count: 3, occurrence: '<h4>Extra</h4>', dir: 'elsewhere' },
   { name: 'ui-settings-group by SettingsPart', rule: uiSettingsGroup, fixture: 'uses-settings-part', count: 1, occurrence: '<h4>Extra</h4>', dir: 'elsewhere' },
+  { name: 'ui-table-column-fixed-width', rule: uiTableColumnFixedWidth, fixture: 'table-column', count: 6, occurrence: "{ title: 'Extra', dataIndex: 'x', width: '90px' }" },
   { name: 'ui-view-switcher-class', rule: uiViewSwitcherClass, fixture: 'view-switcher-class', count: 10, occurrence: '<ViewSwitcher className="bg-white" />' },
 ]) {
   const filename = path.join(FIXTURES, dir, `${fixture}.fixture.tsx`);
@@ -118,6 +122,20 @@ ruleTester.run('ui-raw-number-field has no baseline', uiRawNumberField, {
     },
   ],
 });
+
+for (const [name, rule, lines] of [
+  ['ui-table-column-kind', uiTableColumnKind, [4, 13, 14]],
+  ['ui-table-column-percent', uiTableColumnPercent, [5, 6, 7, 8, 14]],
+]) {
+  ruleTester.run(`${name} has no baseline`, rule, {
+    valid: [{ name: 'declared kinds and look-alikes', ...fixtureCase('clean') }],
+    invalid: [{
+      name: 'reports every occurrence',
+      ...fixtureCase('table-column'),
+      errors: lines.map((line) => ({ messageId: 'found', line })),
+    }],
+  });
+}
 
 ruleTester.run('ui-list-spacing outside list pages', uiListSpacing, {
   valid: [
@@ -259,6 +277,9 @@ it('the failure message links to the guideline section of the rule', () => {
   assert.equal(link(uiRawButton), 'design_guidelines.md#page-chrome');
   assert.equal(link(uiRawNumberField), 'design_guidelines.md#number-fields');
   assert.equal(link(uiListViewControl), 'design_guidelines.md#list-view-control');
+  for (const rule of [uiTableColumnFixedWidth, uiTableColumnKind, uiTableColumnPercent]) {
+    assert.equal(link(rule), 'design_guidelines.md#tables-column-widths');
+  }
   assert.equal(link(uiViewSwitcherClass), 'design_guidelines.md#view-switcher');
   for (const rule of [uiDialogFooter, uiDialogHeading, uiEditorLook, uiErrorText, uiNativeDate, uiRawLabel, uiRequiredMark]) {
     assert.equal(link(rule), 'design_guidelines.md#dialogs-and-forms');

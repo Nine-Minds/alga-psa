@@ -43,7 +43,7 @@ import {
   marketplaceQuantityApplicationTables,
   previewMarketplaceContractItemQuantity,
 } from '@ee/lib/integrations/marketplace/quantityApplicationService';
-import { wireLocalTestDbEnv } from '../../../test-utils/dbConfig';
+import { ensureTestAppRole, wireLocalTestDbEnv } from '../../../test-utils/dbConfig';
 import { describeWithDb } from '../../../test-utils/requireDb';
 import { createClient, createTenant } from '../../../test-utils/testDataFactory';
 import {
@@ -686,6 +686,7 @@ describeDb('T010: Mid-period seat changes, shared-template isolation, idempotent
     mergedMigrationsDir = buildMergedCeEeMigrationsDir();
     const adminDb = await createAdminKnex('postgres');
     try {
+      await ensureTestAppRole(adminDb);
       await adminDb.raw(`CREATE DATABASE "${databaseName}"`);
     } finally {
       await adminDb.destroy();

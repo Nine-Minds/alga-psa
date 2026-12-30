@@ -147,14 +147,12 @@ export const ActivitiesDataTable = React.memo(function ActivitiesDataTable({
   const { openActivityDrawer } = useActivityDrawer();
 
   // Define columns for the DataTable - memoized to prevent unnecessary re-renders.
-  // Widths are percentages, but DataTable sizes them against a ~1800px base, so the
-  // total is kept modest to avoid columns being falsely hidden as "limited space".
   const columns = useMemo<ColumnDefinition<Activity>[]>(() => [
     {
       title: t('table.columns.type', { defaultValue: 'Type' }),
       dataIndex: 'type',
+      kind: 'status',
       keep: 4,
-      width: '6%',
       cellClassName: 'relative',
       render: (value, record) => (
         <div className="flex items-center gap-2">
@@ -174,8 +172,8 @@ export const ActivitiesDataTable = React.memo(function ActivitiesDataTable({
     {
       title: t('table.columns.title', { defaultValue: 'Title' }),
       dataIndex: 'title',
+      kind: 'name',
       keep: 'always',
-      width: '27%',
       render: (value, record) => (
         <div className="flex items-center gap-2">
           {record.type === ActivityType.SCHEDULE && (record as ScheduleActivity).workItemType === 'ad_hoc' && (
@@ -198,8 +196,8 @@ export const ActivitiesDataTable = React.memo(function ActivitiesDataTable({
     {
       title: t('table.columns.status', { defaultValue: 'Status' }),
       dataIndex: 'status',
+      kind: 'status',
       keep: 2,
-      width: '8%',
       render: (_value, record) => (
         <InlineStatusPicker
           activity={record}
@@ -210,8 +208,8 @@ export const ActivitiesDataTable = React.memo(function ActivitiesDataTable({
     {
       title: t('table.columns.priority', { defaultValue: 'Priority' }),
       dataIndex: 'priority',
+      kind: 'status',
       keep: 3,
-      width: '7%',
       render: (value, record) => {
         // Inline priority picker for tickets and project tasks
         if (record.type === ActivityType.TICKET || record.type === ActivityType.PROJECT_TASK) {
@@ -237,8 +235,8 @@ export const ActivitiesDataTable = React.memo(function ActivitiesDataTable({
     {
       title: t('table.columns.dueDate', { defaultValue: 'Due date' }),
       dataIndex: 'dueDate',
+      kind: 'date',
       keep: 1,
-      width: '6%',
       render: (value, record) => (
         <div>
           {value ? (
@@ -255,23 +253,23 @@ export const ActivitiesDataTable = React.memo(function ActivitiesDataTable({
     {
       title: t('table.columns.client', { defaultValue: 'Client' }),
       dataIndex: 'clientName',
+      kind: 'text',
       keep: 5,
-      width: '9%',
       render: (_value, record) => textCell(record.clientName, t),
     },
     {
       title: t('table.columns.assignee', { defaultValue: 'Assignee' }),
       dataIndex: 'assignedToNames',
+      kind: 'person',
       keep: 6,
-      width: '8%',
       sortable: false,
       render: (_value, record) => textCell(record.assignedToNames?.join(', '), t),
     },
     {
       title: t('table.columns.boardOrProject', { defaultValue: 'Board / project' }),
       dataIndex: 'boardOrProject',
+      kind: 'text',
       keep: 7,
-      width: '9%',
       sortable: false,
       render: (_value, record) => textCell(
         record.type === ActivityType.TICKET ? (record as TicketActivity).boardName
@@ -283,14 +281,14 @@ export const ActivitiesDataTable = React.memo(function ActivitiesDataTable({
     {
       title: t('table.columns.created', { defaultValue: 'Created' }),
       dataIndex: 'createdAt',
+      kind: 'date',
       keep: 8,
-      width: '6%',
       render: (_value, record) => formatUserDate(record.createdAt, { month: 'short', day: 'numeric', year: 'numeric' }),
     },
     {
       title: t('table.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'actions',
-      width: '3%',
+      kind: 'actions',
       sortable: false,
       render: (_, record) => (
         <ActivityActionMenu

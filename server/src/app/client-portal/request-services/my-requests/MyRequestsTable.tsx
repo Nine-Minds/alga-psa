@@ -60,17 +60,20 @@ export function MyRequestsTable({ rows, labels }: MyRequestsTableProps) {
       {
         title: labels.request,
         dataIndex: 'request_name',
+        kind: 'name',
         render: (_value, row) => row.request_name ?? labels.unnamedRequest,
       },
       {
         title: labels.submitted,
         dataIndex: 'submitted_at',
+        kind: 'date',
         keep: 2,
         render: (value) => typeof value === 'string' ? formatDateTime(value, locale, labels.unknownDate) : null,
       },
       {
         title: labels.status,
         dataIndex: 'execution_status',
+        kind: 'status',
         keep: 1,
         render: (value) => {
           const status = getSubmissionStatusPresentation(value as MyRequestsTableRow['execution_status'], labels.statuses);
@@ -80,6 +83,7 @@ export function MyRequestsTable({ rows, labels }: MyRequestsTableProps) {
       {
         title: labels.ticket,
         dataIndex: 'created_ticket_id',
+        kind: 'identifier',
         keep: 3,
         sortable: false,
         render: (_value, row) => {
@@ -99,6 +103,7 @@ export function MyRequestsTable({ rows, labels }: MyRequestsTableProps) {
       {
         title: labels.details,
         dataIndex: 'submission_id',
+        kind: 'actions',
         keep: 'always',
         sortable: false,
         render: (_value, row) => (

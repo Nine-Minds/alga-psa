@@ -1304,29 +1304,34 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
     {
       title: t('contractDetail.invoices.columns.invoiceNumber', { defaultValue: 'Invoice #' }),
       dataIndex: 'invoice_number',
+      kind: 'identifier',
       render: (value) => value || t('common.empty.notAvailable', { defaultValue: 'N/A' }),
     },
     {
       title: t('contractDetail.invoices.columns.status', { defaultValue: 'Status' }),
       dataIndex: 'status',
+      kind: 'status',
       keep: 2,
       render: (value) => renderInvoiceStatusBadge(value),
     },
     {
       title: t('contractDetail.invoices.columns.invoiceDate', { defaultValue: 'Invoice date' }),
       dataIndex: 'invoice_date',
+      kind: 'date',
       keep: 4,
       render: (value) => formatDate(value),
     },
     {
       title: t('contractDetail.invoices.columns.dueDate', { defaultValue: 'Due date' }),
       dataIndex: 'due_date',
+      kind: 'date',
       keep: 3,
       render: (value) => formatDate(value),
     },
     {
       title: t('contractDetail.invoices.columns.amount', { defaultValue: 'Amount' }),
       dataIndex: 'total_amount',
+      kind: 'number',
       keep: 1,
       render: (value, record) => formatMinorCurrency(
         Number(value),

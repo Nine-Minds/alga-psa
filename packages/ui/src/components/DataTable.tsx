@@ -545,10 +545,7 @@ export const DataTable = <T extends object>(props: ExtendedDataTableProps<T>): R
     []
   );
 
-  // LEVERAGE: friction datatable-client-paging — half-controlled paging: the table keeps its own
-  // page/size state AND syncs from controlled props, and renders the items-per-page selector but
-  // delegates the size change back to the parent. So every client-side consumer must re-derive
-  // page/size state + a reset-to-page-1 handler just to use built-in pagination (see ~13 sites).
+  const callerHandlesPageSize = !!onItemsPerPageChange;
   const [{ pageIndex, pageSize: currentPageSize }, setPagination] = React.useState({
     pageIndex: currentPage - 1,
     pageSize,
@@ -689,7 +686,6 @@ export const DataTable = <T extends object>(props: ExtendedDataTableProps<T>): R
     [columns, visibleColumnIds, columnLayout, columnFit]
   );
 
-  const callerHandlesPageSize = !!onItemsPerPageChange;
   const pageSizeChangedRef = useRef(false);
   const appliedSavedSizeRef = useRef(false);
 

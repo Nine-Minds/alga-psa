@@ -33,16 +33,16 @@ export default function SeatTechnicianUsers({ users, listings }: {
   const [explaining, setExplaining] = useState<IUser | null>(null);
 
   const columns: ColumnDefinition<IUser>[] = [
-    { title: t('users.seatTechnicians.columns.name', { defaultValue: 'Name' }), dataIndex: 'first_name', sortable: false, minWidth: '130px', render: (_value, user) => fullName(user) },
-    { title: t('users.seatTechnicians.columns.email', { defaultValue: 'Email' }), dataIndex: 'email', keep: 2, sortable: false, minWidth: '170px' },
-    { title: t('users.seatTechnicians.columns.client', { defaultValue: 'Client' }), dataIndex: 'user_id', keep: 3, id: 'client', sortable: false, minWidth: '120px',
+    { title: t('users.seatTechnicians.columns.name', { defaultValue: 'Name' }), dataIndex: 'first_name', kind: 'name', sortable: false, render: (_value, user) => fullName(user) },
+    { title: t('users.seatTechnicians.columns.email', { defaultValue: 'Email' }), dataIndex: 'email', kind: 'text', keep: 2, sortable: false },
+    { title: t('users.seatTechnicians.columns.client', { defaultValue: 'Client' }), dataIndex: 'user_id', kind: 'text', keep: 3, id: 'client', sortable: false,
       render: (_value, user) => listings[user.user_id]?.clientName
         ?? t('users.seatTechnicians.clientUnavailable', { defaultValue: 'Client not available' }) },
-    { title: t('users.seatTechnicians.columns.status', { defaultValue: 'Status' }), dataIndex: 'user_id', keep: 1, id: 'status', sortable: false, minWidth: '110px',
+    { title: t('users.seatTechnicians.columns.status', { defaultValue: 'Status' }), dataIndex: 'user_id', kind: 'status', keep: 1, id: 'status', sortable: false,
       render: (_value, user) => listings[user.user_id]?.state === 'invited'
         ? t('users.seatTechnicians.state.invited', { defaultValue: 'Invitation pending' })
         : t('users.seatTechnicians.state.active', { defaultValue: 'Active' }) },
-    { title: t('users.seatTechnicians.columns.actions', { defaultValue: 'Actions' }), dataIndex: 'user_id', id: 'actions', sortable: false, minWidth: '160px',
+    { title: t('users.seatTechnicians.columns.actions', { defaultValue: 'Actions' }), dataIndex: 'user_id', kind: 'actions', id: 'actions', sortable: false,
       render: (_value, user) => (
         <Button id={`seat-technician-effective-access-${user.user_id}`} size="sm" variant="outline" className="whitespace-nowrap"
           onClick={() => setExplaining(user)}>

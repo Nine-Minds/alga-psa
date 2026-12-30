@@ -77,7 +77,7 @@ import CustomSelect, { SelectOption } from '@alga-psa/ui/components/CustomSelect
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
 import { useListController } from '@alga-psa/ui/hooks/useListController';
-import { SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
+import { SettingsList, SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import type { ColumnDefinition } from '@alga-psa/types';
 import {
   DropdownMenu,
@@ -416,7 +416,7 @@ const ListPill: React.FC<{ tone?: keyof typeof BOARD_PILL_TONES; children: React
 const BoardLoadBar: React.FC<{ open: number; total: number }> = ({ open, total }) => {
   const pct = total === 0 ? 0 : Math.round((open / total) * 100);
   return (
-    <div className="min-w-[110px]">
+    <div className="min-w-[150px]">
       <div className="flex items-baseline gap-1.5">
         <span className="text-sm font-semibold text-gray-900">{open}</span>
         <span className="text-xs text-gray-400">/ {total}</span>
@@ -562,6 +562,9 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
   const [priorities, setPriorities] = useState<IPriority[]>([]);
   const [slaPolicies, setSlaPolicies] = useState<BoardSlaPolicyOption[]>([]);
   const [boardStats, setBoardStats] = useState<Record<string, BoardListStats>>({});
+  // The names and figures in the list load after the boards; the table takes its column widths when both are in.
+  const [boardStatsLoaded, setBoardStatsLoaded] = useState(false);
+  const [boardNamesLoaded, setBoardNamesLoaded] = useState(false);
   // Held here because the table is unmounted while the board editor is open.
   const list = useListController({
     id: 'boards',
@@ -751,10 +754,8 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
 
   useEffect(() => {
     fetchBoards();
-    fetchUsers();
     fetchPriorities();
-    fetchSlaPolicies();
-    fetchTeams();
+    void Promise.all([fetchUsers(), fetchSlaPolicies(), fetchTeams()]).then(() => setBoardNamesLoaded(true));
   }, []);
 
   // Resolve avatar URLs for the default agents/teams referenced by the boards
@@ -788,6 +789,8 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
       setBoardStats(await getBoardListStats());
     } catch (statsError) {
       console.error('Error fetching board stats:', statsError);
+    } finally {
+      setBoardStatsLoaded(true);
     }
   };
 
@@ -1881,7 +1884,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
     {
       title: t('ticketing.boards.table.name'),
       dataIndex: 'board_name',
-      minWidth: '240px',
+      kind: 'name',
       render: (_value: string, board: IBoard) => {
         const isItil = board.category_type === 'itil' && board.priority_type === 'itil';
         return (
@@ -1906,8 +1909,8 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
     {
       title: t('ticketing.boards.table.defaultAgent'),
       dataIndex: 'default_assigned_to',
+      kind: 'person',
       keep: 1,
-      minWidth: '150px',
       sortable: false,
       render: (_value: string, board: IBoard) => {
         const team = board.default_assigned_team_id ? teams.find((tm) => tm.team_id === board.default_assigned_team_id) : null;
@@ -1939,8 +1942,8 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
     {
       title: t('ticketing.boards.fields.slaPolicy.label', 'SLA policy'),
       dataIndex: 'sla_policy_id',
+      kind: 'status',
       keep: 3,
-      minWidth: '140px',
       sortable: false,
       render: (_value: string, board: IBoard) => {
         const sla = board.sla_policy_id ? slaPolicies.find((s) => s.sla_policy_id === board.sla_policy_id) : null;
@@ -1950,8 +1953,8 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
     {
       title: t('ticketing.boards.table.statuses', 'Statuses'),
       dataIndex: ['board_id', 'statusCount'],
+      kind: 'number',
       keep: 4,
-      minWidth: '100px',
       sortable: false,
       render: (_value: unknown, board: IBoard) => {
         const stats = boardStats[board.board_id || ''];
@@ -1965,8 +1968,8 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
     {
       title: t('ticketing.boards.table.ticketLoad', 'Ticket load'),
       dataIndex: ['board_id', 'ticketLoad'],
+      kind: 'status',
       keep: 2,
-      minWidth: '150px',
       sortable: false,
       render: (_value: unknown, board: IBoard) => {
         const stats = boardStats[board.board_id || ''];
@@ -1976,8 +1979,8 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
     {
       title: t('ticketing.boards.editor.sections.automation', 'Automation'),
       dataIndex: ['board_id', 'automation'],
+      kind: 'status',
       keep: 5,
-      minWidth: '170px',
       sortable: false,
       render: (_value: unknown, board: IBoard) => {
         const stats = boardStats[board.board_id || ''];
@@ -1995,7 +1998,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
     {
       title: '',
       dataIndex: 'actions',
-      width: '5%',
+      kind: 'actions',
       sortable: false,
       render: (_value: unknown, board: IBoard) => {
         const canDelete = boardPermissions.delete && !board.is_default;
@@ -2044,25 +2047,28 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
           </Alert>
         )}
 
-        <ListFilterToolbar
-          controller={list}
-          end={(
-            <>
-              <ListPill tone="indigo">{boards.filter((b) => !b.is_inactive).length} {t('ticketing.boards.statusLabels.active')}</ListPill>
-              <ListPill tone="gray">{boards.filter((b) => b.is_inactive).length} {t('ticketing.boards.statusLabels.inactive')}</ListPill>
-            </>
-          )}
-        />
+        <SettingsList>
+          <ListFilterToolbar
+            controller={list}
+            end={(
+              <>
+                <ListPill tone="indigo">{boards.filter((b) => !b.is_inactive).length} {t('ticketing.boards.statusLabels.active')}</ListPill>
+                <ListPill tone="gray">{boards.filter((b) => b.is_inactive).length} {t('ticketing.boards.statusLabels.inactive')}</ListPill>
+              </>
+            )}
+          />
 
-        {/* Rich board table — shared DataTable (consistent with the other settings tabs). */}
-        <DataTable
-          id="boards-settings-table"
-          columns={boardColumns}
-          pagination={true}
-          {...list.table}
-          onRowClick={boardPermissions.update ? (board) => startEditing(board) : undefined}
-          rowClassName={(board) => (board.is_inactive ? 'opacity-60' : '')}
-        />
+          {/* Rich board table — shared DataTable (consistent with the other settings tabs). */}
+          <DataTable
+            id="boards-settings-table"
+            columns={boardColumns}
+            pagination={true}
+            {...list.table}
+            cellsLoading={!boardStatsLoaded || !boardNamesLoaded}
+            onRowClick={boardPermissions.update ? (board) => startEditing(board) : undefined}
+            rowClassName={(board) => (board.is_inactive ? 'opacity-60' : '')}
+          />
+        </SettingsList>
         {list.rows.length === 0 && (
           <p className="text-center text-sm text-gray-400">
             {t('ticketing.boards.empty', 'No boards found.')}

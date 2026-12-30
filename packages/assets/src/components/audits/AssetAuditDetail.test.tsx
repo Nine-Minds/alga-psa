@@ -263,9 +263,11 @@ describe('AssetAuditDetail', () => {
     expect(document.getElementById('asset-audit-stat-missing')).toHaveTextContent('remaining');
   });
 
-  // The items table hides what does not fit rather than scrolling, so every
-  // column declares the width it may shrink to instead of losing "Marked at".
-  it.each([1400, 1100])('fits every item column in a %ipx table', async (containerWidth) => {
+  // The items table hides a column that does not fit rather than cut a badge or a date.
+  it.each([
+    [1400, []],
+    [1100, ['marked_at']],
+  ])('fits its item columns in a %ipx table by their keep order', async (containerWidth, hidden) => {
     renderDetail();
     await waitFor(() => expect(h.lastColumns.length).toBeGreaterThan(0));
 
@@ -276,7 +278,8 @@ describe('AssetAuditDetail', () => {
       getColumnLayout(columns, containerWidth),
     );
 
-    expect(visibleColumnIds).toEqual(columns.map((column) => getColumnId(column)));
+    const ids = columns.map((column) => getColumnId(column));
+    expect(ids.filter((columnId) => !visibleColumnIds.includes(columnId))).toEqual(hidden);
   });
 
   it('names a location-less scope', async () => {

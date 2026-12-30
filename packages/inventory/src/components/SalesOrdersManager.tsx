@@ -618,6 +618,7 @@ export function SalesOrdersManager({
     {
       title: t('salesOrders.columns.client', 'Client'),
       dataIndex: 'client_name',
+      kind: 'text',
       keep: 1,
       render: (_: any, rec: ISalesOrder) => rec.client_name?.trim() || rec.client_id,
     },
@@ -687,11 +688,12 @@ export function SalesOrdersManager({
         );
       },
     },
-    { title: t('salesOrders.columns.invoiceMode', 'Invoice mode'), dataIndex: 'invoice_mode', keep: 6 },
-    { title: t('salesOrders.columns.currency', 'Currency'), dataIndex: 'currency_code', keep: 7 },
+    { title: t('salesOrders.columns.invoiceMode', 'Invoice mode'), dataIndex: 'invoice_mode', kind: 'text', keep: 6 },
+    { title: t('salesOrders.columns.currency', 'Currency'), dataIndex: 'currency_code', kind: 'identifier', keep: 7 },
     {
       title: t('common.actions', 'Actions'),
       dataIndex: 'so_id',
+      kind: 'actions',
       keep: 'always',
       // Row buttons cannot end in "…": wide enough for them in every language.
       minWidth: '370px',
