@@ -258,6 +258,25 @@ app rejecting an expired inbound token, backdate that token on its own with
 algasim seed msgraph bot-activity -p '{"text":"stale","tokenAgeSeconds":7200}'
 ```
 
+**5. Upload the app package.** Generate and download it under *Communication →
+Teams → Teams package*, then upload it the way an admin does in Teams:
+
+```bash
+# The zip goes in as base64, so send it from a file and not as an argument.
+printf '{"zipBase64":"%s"}' "$(base64 < alga-psa-teams-<tenant>.zip | tr -d '\n')" |
+  curl -s -H 'content-type: application/json' --data-binary @- \
+    http://127.0.0.1:9500/control/msgraph/actions/install-teams-app
+
+# The name, icons, color and version Teams would show.
+algasim state msgraph teams-apps
+```
+
+The upload is refused (`422`, every problem listed) when a name or description
+is over Microsoft's limit, an icon has the wrong size, or the version is not
+higher than the one already installed for the same app id. `tenantId` uploads to
+another Microsoft tenant. `outline.whiteOnTransparent` is only reported: the
+AlgaPSA package's own small icon is not white, and Teams accepts it.
+
 The bot answers an unlinked Teams identity with the "Teams sign-in required"
 card. Linking a Teams user to a PSA user happens through Microsoft SSO sign-in,
 which the emulator does not serve yet (no OIDC discovery document on the login
