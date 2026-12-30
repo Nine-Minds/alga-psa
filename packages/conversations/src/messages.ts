@@ -15,6 +15,7 @@ import { getBoundConversationKind, type ConversationKindRegistration } from './k
 import type { ConversationFileRow } from './files/types';
 import { CONVERSATION_FILE_OWNER_TYPE } from './files/owners';
 import { publishConversationFilePublication } from './files/publication';
+import { publishShareFiles } from './shareFiles';
 import { CONVERSATION_FILE_MAX_COUNT } from './limits';
 import { dispatchConversationMessageEvent } from './messageWorkflowDelivery';
 import type {
@@ -134,15 +135,16 @@ export function bindReviewedConversationPublisher(definition: ConversationKindRe
  * posts omit it. It bypasses native ticket comment processing. */
 export async function publishConversationMessage(
   db: Knex | Knex.Transaction, actor: ConversationActor, owner: ConversationOwnerRef, conversationId: string,
-  input: PostConversationMessageInput, parentCommentId: string | null, draftRevision: number | null = null,
+  input: PostConversationMessageInput, parentCommentId: string | null, draftRevision: number | null = null, sharedFileOperationId?: string | null,
 ): Promise<ConversationMessagePublication> {
-  return writeConversationMessage(db, actor, owner, conversationId, input, parentCommentId, draftRevision);
+  return writeConversationMessage(db, actor, owner, conversationId, input, parentCommentId, draftRevision, undefined, sharedFileOperationId);
 }
 
 async function writeConversationMessage(
   db: Knex | Knex.Transaction, actor: ConversationActor, owner: ConversationOwnerRef, conversationId: string,
   input: PostConversationMessageInput, parentCommentId: string | null, draftRevision: number | null,
   review?: ReviewedPublication & { registration: ConversationKindRegistration },
+  sharedFileOperationId?: string | null,
 ): Promise<ConversationMessagePublication> {
   const { operationId, content } = input ?? {};
   if (!isConversationUuid(operationId) || typeof content !== 'string' || !content.trim() ||
@@ -186,6 +188,7 @@ async function writeConversationMessage(
       tenant, authorId, ownerType, ownerId, conversation.conversationId, conversation.kind, audience, parentId, content,
       // Appended only when present, so receipts of messages without files still replay.
       ...(fileIds.length ? [fileIds] : []),
+      ...(sharedFileOperationId ? [sharedFileOperationId] : []),
       ...(review ? [review.envelopeHash] : []),
     ])).digest('hex');
 
@@ -215,7 +218,10 @@ async function writeConversationMessage(
 
     const threadId = parentId === null ? randomUUID() : await resolveReplyThread(trx, conversation, parentId);
     await assertMentionsReadable(trx, conversation, content);
-    if (fileIds.length) await publishMessageFiles(trx, conversation, authorId, operationId, fileIds, review?.verifyCopy);
+    if (fileIds.length) {
+      if (sharedFileOperationId) await publishShareFiles(trx, actor, owner, conversationId, sharedFileOperationId, fileIds);
+      else await publishMessageFiles(trx, conversation, authorId, operationId, fileIds, review?.verifyCopy);
+    }
     await review?.beforeWrite?.(trx);
 
     if (parentId === null) {

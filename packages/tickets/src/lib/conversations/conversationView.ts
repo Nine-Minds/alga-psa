@@ -41,10 +41,18 @@ async function messageFiles(db: Knex, tenant: string, conversationId: string, co
   const files = new Map<string, TicketConversationFile[]>();
   if (commentIds.length === 0) return files;
   const scoped = tenantDb(db, tenant);
-  const publications: Array<{ operation_id: string; comment_id: string }> = await scoped
+  const published: Array<{ operation_id: string; comment_id: string }> = await scoped
     .table('conversation_message_publications')
     .where({ conversation_id: conversationId }).whereIn('comment_id', commentIds)
     .select('operation_id', 'comment_id');
+  // Files that arrived with a share were published under the share's own operation.
+  const shared: Array<{ file_operation_id: string; destination_comment_id: string }> = await scoped
+    .table('conversation_lineage')
+    .where({ destination_conversation_id: conversationId }).whereIn('destination_comment_id', commentIds)
+    .whereNotNull('file_operation_id')
+    .select('file_operation_id', 'destination_comment_id');
+  const publications = [...published, ...shared.map((row) => (
+    { operation_id: row.file_operation_id, comment_id: row.destination_comment_id }))];
   if (publications.length === 0) return files;
   const operationIds = publications.map((publication) => publication.operation_id);
   const receipts: Array<{ operation_id: string; manifest: string | Array<{ fileId: string }> }> = await scoped
@@ -65,7 +73,7 @@ async function messageFiles(db: Knex, tenant: string, conversationId: string, co
     if (!receipt) continue;
     const manifest: Array<{ fileId: string }> = typeof receipt.manifest === 'string'
       ? JSON.parse(receipt.manifest) : receipt.manifest;
-    files.set(comment_id, manifest.flatMap((entry) => byId.get(entry.fileId) ?? []));
+    files.set(comment_id, [...files.get(comment_id) ?? [], ...manifest.flatMap((entry) => byId.get(entry.fileId) ?? [])]);
   }
   return files;
 }
