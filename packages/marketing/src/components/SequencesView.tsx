@@ -135,6 +135,7 @@ export function SequencesView({
     {
       title: t('marketing.sequences.enrollments.contact', 'Contact'),
       dataIndex: 'contact_name',
+      kind: 'name',
       render: (value: string, record: IMarketingEnrollmentWithContact) => (
         <div>
           <div className="font-medium text-[rgb(var(--color-text-800))]">{value}</div>
@@ -145,6 +146,7 @@ export function SequencesView({
     {
       title: t('marketing.sequences.enrollments.progress', 'Progress'),
       dataIndex: 'current_step_order',
+      kind: 'status',
       keep: 2,
       render: (value: number, record: IMarketingEnrollmentWithContact) => (
         <ProgressBar current={value} total={record.step_count} />
@@ -153,18 +155,21 @@ export function SequencesView({
     {
       title: t('marketing.sequences.enrollments.nextSend', 'Next send'),
       dataIndex: 'next_send_at',
+      kind: 'date',
       keep: 3,
       render: (value: string | null) => (value ? formatDateTime(value) : '—'),
     },
     {
       title: t('marketing.sequences.enrollments.state', 'State'),
       dataIndex: 'state',
+      kind: 'status',
       keep: 1,
       render: (value: IMarketingEnrollmentWithContact['state']) => <EnrollmentStateBadge state={value} />,
     },
     {
       title: t('marketing.sequences.enrollments.actions', 'Actions'),
       dataIndex: 'enrollment_id',
+      kind: 'actions',
       keep: 'always',
       sortable: false,
       render: (value: string, record: IMarketingEnrollmentWithContact) =>

@@ -84,6 +84,7 @@ function createColumns(
     {
       title: t('columns.description', { defaultValue: 'Description' }),
       dataIndex: 'transaction_description',
+      kind: 'longText',
       keep: 4,
       render: (value: string | undefined) => value || t('status.na', { defaultValue: 'N/A' }),
     },
@@ -132,6 +133,7 @@ function createColumns(
     {
       title: t('columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'credit_id',
+      kind: 'actions',
       keep: 'always',
       // Row buttons cannot end in "…": wide enough for them in every language.
       minWidth: '380px',

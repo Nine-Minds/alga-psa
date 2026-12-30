@@ -53,21 +53,6 @@ interface TicketActivityTimelineProps {
 
 const TIMELINE_NS = 'features/tickets';
 
-// DataTable's responsive fit hides any column it cannot shrink, and a column with a px
-// width is shrinkable only if it declares `minWidth` (dataTableColumnFit). With a width on the
-// fixed columns and none on Event, the 620px of fixed columns left too little room
-// in the drawer and Event — the one column carrying each row's description and its
-// notification annotation — was the column dropped. Declaring a minimum on every
-// column lets the fit narrow them all instead, so the description always renders.
-// Pinned by TicketActivityTimeline.columnFit.test.ts.
-export const ACTIVITY_TIMELINE_COLUMN_SIZES = {
-  when: { width: '180px', minWidth: '150px' },
-  event: { width: '720px', minWidth: '200px' },
-  source: { width: '130px', minWidth: '96px' },
-  actor: { width: '170px', minWidth: '110px' },
-  details: { width: '120px', minWidth: '90px' },
-} as const;
-
 /** The slice of i18next's `t` the timeline formatters need. */
 type TimelineT = (key: string, options: Record<string, unknown> & { defaultValue: string }) => string;
 
@@ -216,11 +201,14 @@ function externalLinkReference(activity: TicketActivityRow, t: TimelineT): strin
     system_label?: string;
     system_label_key?: string;
     external_id?: string;
+    realm?: string | null;
   };
   const system = details.system_label ?? details.system ?? t('activityTimeline.externalSystemFallback', { defaultValue: 'an external system' });
   const labelKey = details.system_label_key ?? BUILT_IN_EXTERNAL_SYSTEMS.find(item => item.key === details.system)?.labelKey;
   const label = labelKey ? t(labelKey, { defaultValue: system }) : system;
-  return details.external_id ? `${label} #${details.external_id}` : label;
+  if (!details.external_id) return label;
+  // Rows written before the site was recorded have no realm.
+  return details.realm ? `${label} ${details.realm} #${details.external_id}` : `${label} #${details.external_id}`;
 }
 
 function notificationSuppressionAnnotation(activity: TicketActivityRow, t: TimelineT): string | undefined {
@@ -685,8 +673,8 @@ export function TicketActivityTimeline({ ticketId, refreshKey = 0 }: TicketActiv
       {
         title: tTickets('activityTimeline.columns.when', { defaultValue: 'When' }),
         dataIndex: 'occurredAt',
+        kind: 'date',
         keep: 1,
-        ...ACTIVITY_TIMELINE_COLUMN_SIZES.when,
         render: (value: unknown) => (
           <time
             className="whitespace-nowrap text-xs text-[rgb(var(--color-text-700))]"
@@ -700,8 +688,8 @@ export function TicketActivityTimeline({ ticketId, refreshKey = 0 }: TicketActiv
       {
         title: tTickets('activityTimeline.columns.event', { defaultValue: 'Event' }),
         dataIndex: 'title',
+        kind: 'name',
         keep: 'always',
-        ...ACTIVITY_TIMELINE_COLUMN_SIZES.event,
         render: (_value: unknown, record: FormattedEntry) => (
           <div className="flex items-start gap-2">
             <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[rgb(var(--color-border-100))] text-[rgb(var(--color-text-700))]">
@@ -726,8 +714,8 @@ export function TicketActivityTimeline({ ticketId, refreshKey = 0 }: TicketActiv
       {
         title: tTickets('activityTimeline.columns.source', { defaultValue: 'Source' }),
         dataIndex: 'source',
+        kind: 'status',
         keep: 3,
-        ...ACTIVITY_TIMELINE_COLUMN_SIZES.source,
         render: (value: unknown) => {
           const badge = sourceBadge(String(value ?? ''), tTickets);
           return (
@@ -742,8 +730,8 @@ export function TicketActivityTimeline({ ticketId, refreshKey = 0 }: TicketActiv
       {
         title: tTickets('activityTimeline.columns.actor', { defaultValue: 'Actor' }),
         dataIndex: 'actor',
+        kind: 'person',
         keep: 2,
-        ...ACTIVITY_TIMELINE_COLUMN_SIZES.actor,
         render: (value: unknown, record: FormattedEntry) => (
           <span className="inline-flex items-center gap-1 text-xs text-[rgb(var(--color-text-700))]">
             <User2 className="h-3 w-3" />
@@ -755,8 +743,8 @@ export function TicketActivityTimeline({ ticketId, refreshKey = 0 }: TicketActiv
       {
         title: '',
         dataIndex: 'key',
+        kind: 'actions',
         keep: 'always',
-        ...ACTIVITY_TIMELINE_COLUMN_SIZES.details,
         render: (_value: unknown, record: FormattedEntry) => {
           if (!record.rawActivity) return null;
           const isOpen = expandedKey === record.key;

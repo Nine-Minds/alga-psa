@@ -2612,6 +2612,7 @@
       "invalidEntityType": "Ongeldige entiteitstipe",
       "originExists": "Hierdie entiteit het reeds ’n oorsprongskakel.",
       "duplicateExternalLink": "Daardie eksterne rekord is reeds gekoppel.",
+      "ambiguousExternalLink": "Daardie eksterne rekord bestaan op meer as een webwerf; spesifiseer die domein",
       "systemInUse": "Bestaande skakels gebruik hierdie eksterne stelsel.",
       "systemInUseCount": "Aantal skakels wat hierdie eksterne stelsel gebruik: {{count}}",
       "invalidSystemKey": "Pasgemaakte stelselsleutels moet die formaat custom:<slug> volg en kleinletters, syfers of onderstrepingstekens gebruik.",

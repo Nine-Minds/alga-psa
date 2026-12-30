@@ -622,8 +622,8 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage: initi
     {
       title: t('contactsPage.table.name', { defaultValue: 'Name' }),
       dataIndex: 'full_name',
+      kind: 'name',
       keep: 'always',
-      width: '20%',
       render: (value, record): React.ReactNode => (
         <div className="flex min-w-0 items-center gap-2">
           <ContactAvatar
@@ -652,8 +652,8 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage: initi
     {
       title: t('contactsPage.table.created', { defaultValue: 'Created' }),
       dataIndex: 'created_at',
+      kind: 'date',
       keep: 6,
-      width: '12%',
       render: (value, record): React.ReactNode => {
         if (!record.created_at) {
           return t('common.states.na', { defaultValue: 'N/A' });
@@ -664,17 +664,17 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage: initi
     {
       title: t('contactsPage.table.email', { defaultValue: 'Email' }),
       dataIndex: 'email',
+      kind: 'text',
       keep: 2,
-      width: '18%',
       render: (value, record): React.ReactNode =>
         record.email || t('common.states.na', { defaultValue: 'N/A' }),
     },
     {
       title: t('contactsPage.table.phoneNumber', { defaultValue: 'Phone number' }),
       dataIndex: 'default_phone_number',
+      kind: 'identifier',
       keep: 3,
       sortable: false,
-      width: '15%',
       render: (value, record): React.ReactNode => {
         const defaultPhone = record.phone_numbers?.find((phoneNumber) => phoneNumber.is_default);
         return (
@@ -689,8 +689,8 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage: initi
     {
       title: t('contactsPage.table.location', { defaultValue: 'Location' }),
       dataIndex: 'primaryLocation',
+      kind: 'text',
       keep: 4,
-      width: '12%',
       render: (value, record): React.ReactNode => {
         const cell = contactLocationCell(record);
         if (!cell.label) {
@@ -714,8 +714,8 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage: initi
     {
       title: t('contactsPage.table.client', { defaultValue: 'Client' }),
       dataIndex: 'client_name',
+      kind: 'person',
       keep: 1,
-      width: '13%',
       render: (value, record): React.ReactNode => {
         const clientId = record.client_id;
         if (typeof clientId !== 'string' || !clientId) {
@@ -761,9 +761,9 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage: initi
     {
       title: t('contactsPage.table.tags', { defaultValue: 'Tags' }),
       dataIndex: 'tags',
+      kind: 'tags',
       keep: 5,
       sortable: false,
-      width: '15%',
       render: (value, record): React.ReactNode => {
         if (!record.contact_name_id) return null;
 
@@ -788,8 +788,8 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage: initi
     {
       title: t('contactsPage.table.actions', { defaultValue: 'Actions' }),
       dataIndex: 'actions',
+      kind: 'actions',
       sortable: false,
-      width: '3%',
       render: (value, record): React.ReactNode => (
         <DropdownMenu.Root>
           <DropdownMenu.Trigger asChild>

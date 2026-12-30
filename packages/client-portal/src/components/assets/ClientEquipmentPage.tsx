@@ -140,6 +140,7 @@ export function ClientEquipmentPage() {
     {
       title: t('equipment.columns.name', 'Name'),
       dataIndex: 'name',
+      kind: 'name',
       render: (_value: string, row: Row) => (
         <div>
           <div className="flex flex-wrap items-center gap-2 font-medium">
@@ -159,14 +160,16 @@ export function ClientEquipmentPage() {
       ? [{
           title: t('equipment.columns.quantity', 'Quantity'),
           dataIndex: 'quantity',
+          kind: 'number',
           keep: 4,
           render: (value: number | null) => value ?? '',
         } as ColumnDefinition<Row>]
       : []),
-    { title: t('equipment.columns.heldBy', 'Held by'), dataIndex: 'held_by', keep: 3 },
+    { title: t('equipment.columns.heldBy', 'Held by'), dataIndex: 'held_by', kind: 'person', keep: 3 },
     {
       title: t('equipment.columns.dueDate', 'Due back'),
       dataIndex: 'expected_checkin_at',
+      kind: 'status',
       keep: 1,
       render: (_value: string | null, row: Row) => (
         <span className="flex flex-wrap items-center gap-2">
@@ -178,6 +181,7 @@ export function ClientEquipmentPage() {
     {
       title: t('equipment.columns.acceptance', 'Acceptance'),
       dataIndex: 'acceptance_state',
+      kind: 'status',
       keep: 2,
       render: (value: PortalEquipmentItem['acceptance_state'], row: Row) => (
         <Badge variant={acceptanceVariant(value)}>{acceptanceStateLabel(t, value, row.held_by_you)}</Badge>

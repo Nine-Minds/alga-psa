@@ -54,6 +54,7 @@ export function ContentLibrary({
     {
       title: t('marketing.content.columns.title', 'Title'),
       dataIndex: 'title',
+      kind: 'name',
       render: (value: string) => (
         <span className="font-medium text-[rgb(var(--color-text-800))]">{value}</span>
       ),
@@ -61,12 +62,14 @@ export function ContentLibrary({
     {
       title: t('marketing.content.columns.campaign', 'Campaign'),
       dataIndex: 'campaign_id',
+      kind: 'text',
       keep: 1,
       render: (value: string | null) => campaignName(value),
     },
     {
       title: t('marketing.content.columns.variants', 'Variants'),
       dataIndex: 'channel_variants',
+      kind: 'number',
       keep: 2,
       sortable: false,
       render: (value: Record<string, string>) => Object.keys(value ?? {}).length,
@@ -81,6 +84,7 @@ export function ContentLibrary({
     {
       title: t('marketing.content.columns.actions', 'Actions'),
       dataIndex: 'content_id',
+      kind: 'actions',
       keep: 'always',
       // Row buttons cannot end in "…": wide enough for them in every language.
       minWidth: '200px',

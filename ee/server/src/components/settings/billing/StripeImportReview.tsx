@@ -316,10 +316,9 @@ const StripeImportReview: React.FC = () => {
     result.error ?? null,
   ].filter(Boolean).join(' · ');
 
-  // Minimum widths let the columns share a narrow window: a hidden Status column would hide why a row is blocked.
   const columns: ColumnDefinition<Row>[] = [
     {
-      title: t('payment.import.table.customer', { defaultValue: 'Stripe customer' }), dataIndex: 'id', id: 'customer', sortable: false, width: '18%', minWidth: '180px',
+      title: t('payment.import.table.customer', { defaultValue: 'Stripe customer' }), dataIndex: 'id', kind: 'name', id: 'customer', sortable: false,
       render: (_value, row) => (
         <div className="whitespace-normal [overflow-wrap:anywhere]">
           <div className="font-medium">{nameOf(row.customer)}</div>
@@ -334,7 +333,7 @@ const StripeImportReview: React.FC = () => {
       ),
     },
     {
-      title: t('payment.import.table.importTo', { defaultValue: 'Import to' }), dataIndex: 'id', id: 'choice', sortable: false, width: '28%', minWidth: '240px',
+      title: t('payment.import.table.importTo', { defaultValue: 'Import to' }), dataIndex: 'id', kind: 'control', id: 'choice', sortable: false,
       render: (_value, row) => (
         <StripeImportChoice
           customer={row.customer} choice={row.choice} plan={row.plan} outcome={listing.matches[row.id]} linked={row.linked}
@@ -344,7 +343,7 @@ const StripeImportReview: React.FC = () => {
       ),
     },
     {
-      title: t('payment.import.table.methods', { defaultValue: 'Saved payment methods' }), dataIndex: 'id', id: 'methods', sortable: false, width: '22%', minWidth: '170px',
+      title: t('payment.import.table.methods', { defaultValue: 'Saved payment methods' }), dataIndex: 'id', kind: 'longText', id: 'methods', sortable: false,
       render: (_value, row) => {
         if (row.read?.state === 'reading') return <span className="text-xs">{statusLabel('reading')}</span>;
         if (row.read?.state === 'failed') {
@@ -361,7 +360,7 @@ const StripeImportReview: React.FC = () => {
       },
     },
     {
-      title: t('payment.import.table.status', { defaultValue: 'Status' }), dataIndex: 'id', id: 'status', sortable: false, width: '18%', minWidth: '170px',
+      title: t('payment.import.table.status', { defaultValue: 'Status' }), dataIndex: 'id', kind: 'status', id: 'status', sortable: false,
       render: (_value, row) => (
         <div id={`stripe-import-status-${row.id}`} className="whitespace-normal">
           <div className="font-medium">{statusLabel(row.status)}</div>
@@ -386,7 +385,7 @@ const StripeImportReview: React.FC = () => {
       ),
     },
     {
-      title: t('payment.import.table.enroll', { defaultValue: 'Auto-pay' }), dataIndex: 'id', id: 'autopay', sortable: false, width: '14%', minWidth: '150px',
+      title: t('payment.import.table.enroll', { defaultValue: 'Auto-pay' }), dataIndex: 'id', kind: 'longText', id: 'autopay', sortable: false,
       render: (_value, row) => {
         if (canEnroll(row)) {
           return (

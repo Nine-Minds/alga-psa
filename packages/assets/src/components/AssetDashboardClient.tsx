@@ -976,6 +976,7 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
   const columnLibrary: Record<AssetColumnId, ColumnDefinition<Asset>> = useMemo(() => ({
     select: {
       dataIndex: 'select',
+      kind: 'selection',
       title: (
         <div
           onClick={(event) => event.stopPropagation()}
@@ -1034,12 +1035,12 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
           </div>
         );
       },
-      width: '4%',
       headerClassName: 'text-center px-4',
       cellClassName: 'relative text-center px-4'
     },
     name: {
       dataIndex: 'name',
+      kind: 'name',
       keep: 'always',
       title: t('assetDashboardClient.table.name', { defaultValue: 'Name' }),
       render: (_value: unknown, record: Asset) => (
@@ -1085,6 +1086,7 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
     },
     patching: {
       dataIndex: 'patching',
+      kind: 'status',
       keep: 9,
       title: t('assetDashboardClient.table.patching', { defaultValue: 'Patching' }),
       sortable: false,
@@ -1092,6 +1094,7 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
     },
     coverage: {
       dataIndex: 'coverage',
+      kind: 'status',
       keep: 8,
       title: t('assetDashboardClient.table.coverage', { defaultValue: 'Coverage' }),
       sortable: false,
@@ -1110,6 +1113,7 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
     },
     asset_type: {
       dataIndex: 'asset_type',
+      kind: 'status',
       keep: 7,
       title: t('assetDashboardClient.table.type', { defaultValue: 'Type' }),
       render: (value: string) => (
@@ -1125,6 +1129,7 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
     },
     details: {
       dataIndex: 'details',
+      kind: 'text',
       keep: 16,
       title: t('assetDashboardClient.table.details', { defaultValue: 'Details' }),
       sortable: false,
@@ -1167,6 +1172,7 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
     },
     client_name: {
       dataIndex: 'client_name',
+      kind: 'person',
       keep: 1,
       title: t('assetDashboardClient.table.client', { defaultValue: 'Client' }),
       render: (_: unknown, record: Asset) => {
@@ -1193,6 +1199,7 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
     },
     contact_name: {
       dataIndex: 'contact_name',
+      kind: 'person',
       keep: 6,
       title: t('assetDashboardClient.table.assignedTo', { defaultValue: 'Assigned to' }),
       render: (value: unknown) => (
@@ -1203,6 +1210,7 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
     // asset holder, the effective contact the engine keeps on assets.contact_name_id/contact_name (A5).
     held_by: {
       dataIndex: 'held_by',
+      kind: 'person',
       keep: 4,
       title: t('assetDashboardClient.table.heldBy', { defaultValue: 'Held by' }),
       sortable: false,
@@ -1264,6 +1272,7 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
     },
     group: {
       dataIndex: 'group',
+      kind: 'text',
       keep: 14,
       title: t('assetDashboardClient.table.group', { defaultValue: 'Group' }),
       sortable: false,
@@ -1275,6 +1284,7 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
     },
     import_source: {
       dataIndex: 'import_source',
+      kind: 'text',
       keep: 15,
       title: t('assetDashboardClient.table.importSource', { defaultValue: 'Import source' }),
       sortable: false,
@@ -1316,6 +1326,7 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
     },
     manufacturer: {
       dataIndex: 'manufacturer',
+      kind: 'text',
       keep: 13,
       title: t('assetDashboardClient.table.manufacturer', { defaultValue: 'Manufacturer' }),
       render: (value: unknown) => (
@@ -1324,6 +1335,7 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
     },
     model: {
       dataIndex: 'model',
+      kind: 'text',
       keep: 12,
       title: t('assetDashboardClient.table.model', { defaultValue: 'Model' }),
       render: (value: unknown) => (
@@ -1332,6 +1344,7 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
     },
     location: {
       dataIndex: 'location',
+      kind: 'text',
       keep: 11,
       title: t('assetDashboardClient.table.location', { defaultValue: 'Location' }),
       render: (value: unknown) => (
@@ -1340,6 +1353,7 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
     },
     actions: {
       dataIndex: 'actions',
+      kind: 'actions',
       title: t('assetDashboardClient.table.actions', { defaultValue: 'Actions' }),
       sortable: false,
       render: (_: unknown, record: Asset) => (

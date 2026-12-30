@@ -63,6 +63,7 @@ function MarginReportBody({
     {
       title: t('margin.columns.product', 'Product'),
       dataIndex: 'service_name',
+      kind: 'name',
       render: (v: any, rec) => (
         <div className="flex items-center gap-2">
           <span>{v || t('common.emptyValue', '—')}</span>
@@ -70,11 +71,11 @@ function MarginReportBody({
         </div>
       ),
     },
-    { title: t('margin.columns.qtySold', 'Qty sold'), dataIndex: 'qty_sold', keep: 5, render: (v: any) => <span className="tabular-nums">{Number(v ?? 0)}</span> },
-    { title: t('margin.columns.revenue', 'Revenue'), dataIndex: 'revenue_cents', keep: 2, render: (v: any) => <span className="tabular-nums">{money(v)}</span> },
-    { title: t('margin.columns.cogs', 'COGS'), dataIndex: 'cogs_cents', keep: 4, render: (v: any) => <span className="tabular-nums">{money(v)}</span> },
-    { title: t('margin.columns.margin', 'Margin'), dataIndex: 'margin_cents', keep: 1, render: (v: any) => <span className="tabular-nums">{money(v)}</span> },
-    { title: t('margin.columns.marginPct', 'Margin %'), dataIndex: 'margin_pct', keep: 3, render: (v: any) => <span className="tabular-nums">{pct(t, v)}</span> },
+    { title: t('margin.columns.qtySold', 'Qty sold'), dataIndex: 'qty_sold', kind: 'number', keep: 5, render: (v: any) => <span className="tabular-nums">{Number(v ?? 0)}</span> },
+    { title: t('margin.columns.revenue', 'Revenue'), dataIndex: 'revenue_cents', kind: 'number', keep: 2, render: (v: any) => <span className="tabular-nums">{money(v)}</span> },
+    { title: t('margin.columns.cogs', 'COGS'), dataIndex: 'cogs_cents', kind: 'number', keep: 4, render: (v: any) => <span className="tabular-nums">{money(v)}</span> },
+    { title: t('margin.columns.margin', 'Margin'), dataIndex: 'margin_cents', kind: 'number', keep: 1, render: (v: any) => <span className="tabular-nums">{money(v)}</span> },
+    { title: t('margin.columns.marginPct', 'Margin %'), dataIndex: 'margin_pct', kind: 'number', keep: 3, render: (v: any) => <span className="tabular-nums">{pct(t, v)}</span> },
   ];
 
   const printColumns: PrintableTableColumn<MarginReportRow>[] = [

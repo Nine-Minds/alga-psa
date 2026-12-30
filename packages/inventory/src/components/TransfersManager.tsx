@@ -384,8 +384,8 @@ export function TransfersManager({
   const loadListHasQty = loadListResult?.rows.some((row) => Number(row.load_qty) > 0) ?? false;
 
   const columns: ColumnDefinition<IStockTransfer>[] = [
-    { title: t('transfers.columns.from', 'From'), dataIndex: 'from_location_id', render: (v: any) => locationName(v) },
-    { title: t('transfers.columns.to', 'To'), dataIndex: 'to_location_id', keep: 1, render: (v: any) => locationName(v) },
+    { title: t('transfers.columns.from', 'From'), dataIndex: 'from_location_id', kind: 'text', render: (v: any) => locationName(v) },
+    { title: t('transfers.columns.to', 'To'), dataIndex: 'to_location_id', kind: 'text', keep: 1, render: (v: any) => locationName(v) },
     {
       title: t('common.status', 'Status'),
       dataIndex: 'status',
@@ -402,6 +402,7 @@ export function TransfersManager({
     {
       title: t('common.actions', 'Actions'),
       dataIndex: 'transfer_id',
+      kind: 'actions',
       keep: 'always',
       // Row buttons cannot end in "…": wide enough for them in every language.
       minWidth: '420px',

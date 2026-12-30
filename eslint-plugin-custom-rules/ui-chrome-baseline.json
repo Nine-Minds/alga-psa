@@ -213,7 +213,8 @@
   },
   "ee/server/src/components/marketplace/MarketplacePricingPoliciesPanel.tsx": {
     "ui-dialog-footer": 1,
-    "ui-native-date": 1
+    "ui-native-date": 1,
+    "ui-table-column-fixed-width": 1
   },
   "ee/server/src/components/marketplace/ProductMarketplacePanel.tsx": {
     "ui-create-button": 1,
@@ -225,6 +226,12 @@
   },
   "ee/server/src/components/service-principals/ServicePrincipalDialog.tsx": {
     "ui-error-text": 1
+  },
+  "ee/server/src/components/service-principals/ServicePrincipalKeysDialog.tsx": {
+    "ui-table-column-fixed-width": 1
+  },
+  "ee/server/src/components/service-principals/ServicePrincipalsSettingsTab.tsx": {
+    "ui-table-column-fixed-width": 1
   },
   "ee/server/src/components/settings/account/AccountManagement.tsx": {
     "ui-dialog-footer": 4,
@@ -267,7 +274,8 @@
     "ui-required-mark": 2
   },
   "ee/server/src/components/settings/extensions/Extensions.tsx": {
-    "ui-dialog-heading": 1
+    "ui-dialog-heading": 1,
+    "ui-table-column-fixed-width": 1
   },
   "ee/server/src/components/settings/extensions/ExtensionsSimple.tsx": {
     "ui-dialog-heading": 1,
@@ -308,11 +316,15 @@
   "ee/server/src/components/settings/integrations/XcitiumDeviceBrowser.tsx": {
     "ui-dialog-footer": 1
   },
+  "ee/server/src/components/settings/integrations/XcitiumIntegrationSettings.tsx": {
+    "ui-table-column-fixed-width": 1
+  },
   "ee/server/src/components/settings/integrations/entra/ConnectionMethodChooser.tsx": {
     "ui-raw-label": 1
   },
   "ee/server/src/components/settings/integrations/entra/EntraClientsTab.tsx": {
-    "ui-error-text": 1
+    "ui-error-text": 1,
+    "ui-table-column-fixed-width": 1
   },
   "ee/server/src/components/settings/integrations/entra/EntraConsole.tsx": {
     "ui-error-text": 2
@@ -370,13 +382,15 @@
     "ui-create-button": 1
   },
   "ee/server/src/components/settings/integrations/salesbuildr/SalesbuildrMappingManager.tsx": {
-    "ui-dialog-footer": 1
+    "ui-dialog-footer": 1,
+    "ui-table-column-fixed-width": 1
   },
   "ee/server/src/components/settings/integrations/salesbuildr/SalesbuildrOpportunityConflictDialog.tsx": {
     "ui-dialog-footer": 1
   },
   "ee/server/src/components/settings/integrations/salesbuildr/SalesbuildrOrdersTable.tsx": {
-    "ui-error-text": 1
+    "ui-error-text": 1,
+    "ui-table-column-fixed-width": 1
   },
   "ee/server/src/components/settings/policy/PolicyManagement.tsx": {
     "ui-dialog-footer": 1,
@@ -561,7 +575,8 @@
   },
   "packages/assets/src/components/audits/AssetAuditDetail.tsx": {
     "ui-dialog-footer": 3,
-    "ui-raw-button": 2
+    "ui-raw-button": 2,
+    "ui-table-column-fixed-width": 1
   },
   "packages/assets/src/components/audits/AssetAuditsList.tsx": {
     "ui-list-spacing": 1,
@@ -658,7 +673,8 @@
     "ui-raw-label": 2
   },
   "packages/assets/src/components/tabs/SoftwareInventoryTab.tsx": {
-    "ui-error-text": 1
+    "ui-error-text": 1,
+    "ui-table-column-fixed-width": 1
   },
   "packages/auth/src/components/Alert.tsx": {
     "ui-dialog-heading": 1,
@@ -694,7 +710,8 @@
     "ui-raw-label": 2
   },
   "packages/auth/src/components/settings/policy/RoleManagement.tsx": {
-    "ui-raw-label": 2
+    "ui-raw-label": 2,
+    "ui-table-column-fixed-width": 1
   },
   "packages/auth/src/components/settings/security/SessionManagement.tsx": {
     "ui-settings-group": 1
@@ -712,10 +729,12 @@
     "ui-dialog-footer": 2,
     "ui-dialog-heading": 6,
     "ui-error-text": 1,
-    "ui-raw-button": 3
+    "ui-raw-button": 3,
+    "ui-table-column-fixed-width": 2
   },
   "packages/billing/src/components/billing-dashboard/BillingCycles.tsx": {
-    "ui-list-spacing": 3
+    "ui-list-spacing": 3,
+    "ui-table-column-fixed-width": 1
   },
   "packages/billing/src/components/billing-dashboard/ConditionalRuleManager.tsx": {
     "ui-raw-button": 1
@@ -846,7 +865,8 @@
   "packages/billing/src/components/billing-dashboard/contracts/ClientContractsTab.tsx": {
     "ui-create-button": 1,
     "ui-list-spacing": 4,
-    "ui-raw-button": 1
+    "ui-raw-button": 1,
+    "ui-table-column-fixed-width": 1
   },
   "packages/billing/src/components/billing-dashboard/contracts/ContractDetail.tsx": {
     "ui-raw-button": 1
@@ -1095,6 +1115,9 @@
   },
   "packages/billing/src/components/credits/CreditDetailDialog.tsx": {
     "ui-dialog-heading": 2
+  },
+  "packages/billing/src/components/credits/CreditsTable.tsx": {
+    "ui-table-column-fixed-width": 1
   },
   "packages/billing/src/components/credits/EditCreditExpirationDialog.tsx": {
     "ui-dialog-heading": 1
@@ -1900,7 +1923,8 @@
   "packages/inventory/src/components/GhostUsageReport.tsx": {
     "ui-error-text": 1,
     "ui-list-spacing": 3,
-    "ui-raw-label": 2
+    "ui-raw-label": 2,
+    "ui-table-column-fixed-width": 2
   },
   "packages/inventory/src/components/ImportOpeningBalances.tsx": {
     "ui-dialog-footer": 1,
@@ -1922,7 +1946,8 @@
   "packages/inventory/src/components/LoanersManager.tsx": {
     "ui-dialog-footer": 3,
     "ui-list-spacing": 20,
-    "ui-raw-label": 1
+    "ui-raw-label": 1,
+    "ui-table-column-fixed-width": 1
   },
   "packages/inventory/src/components/MarginReport.tsx": {
     "ui-list-spacing": 1
@@ -1933,11 +1958,13 @@
   "packages/inventory/src/components/PurchaseOrdersManager.tsx": {
     "ui-dialog-footer": 2,
     "ui-list-spacing": 22,
-    "ui-raw-label": 1
+    "ui-raw-label": 1,
+    "ui-table-column-fixed-width": 1
   },
   "packages/inventory/src/components/RmaManager.tsx": {
     "ui-dialog-footer": 3,
-    "ui-list-spacing": 22
+    "ui-list-spacing": 22,
+    "ui-table-column-fixed-width": 1
   },
   "packages/inventory/src/components/SalesOrderDetail.tsx": {
     "ui-dialog-footer": 4,
@@ -1947,28 +1974,33 @@
   "packages/inventory/src/components/SalesOrdersManager.tsx": {
     "ui-list-spacing": 31,
     "ui-raw-button": 1,
-    "ui-raw-label": 4
+    "ui-raw-label": 4,
+    "ui-table-column-fixed-width": 1
   },
   "packages/inventory/src/components/StockLocationsManager.tsx": {
     "ui-dialog-footer": 1,
     "ui-list-spacing": 12,
     "ui-raw-button": 1,
-    "ui-raw-label": 1
+    "ui-raw-label": 1,
+    "ui-table-column-fixed-width": 1
   },
   "packages/inventory/src/components/StockOverview.tsx": {
     "ui-dialog-footer": 2,
     "ui-error-text": 1,
-    "ui-list-spacing": 13
+    "ui-list-spacing": 13,
+    "ui-table-column-fixed-width": 1
   },
   "packages/inventory/src/components/StockUnitsManager.tsx": {
     "ui-dialog-footer": 1,
     "ui-list-spacing": 7,
-    "ui-raw-label": 1
+    "ui-raw-label": 1,
+    "ui-table-column-fixed-width": 1
   },
   "packages/inventory/src/components/TransfersManager.tsx": {
     "ui-dialog-footer": 2,
     "ui-list-spacing": 36,
-    "ui-raw-label": 3
+    "ui-raw-label": 3,
+    "ui-table-column-fixed-width": 1
   },
   "packages/inventory/src/components/UnitHistoryDialog.tsx": {
     "ui-error-text": 1
@@ -1976,13 +2008,15 @@
   "packages/inventory/src/components/VendorBillsManager.tsx": {
     "ui-dialog-footer": 2,
     "ui-list-spacing": 27,
-    "ui-raw-button": 1
+    "ui-raw-button": 1,
+    "ui-table-column-fixed-width": 1
   },
   "packages/inventory/src/components/VendorPriceList.tsx": {
     "ui-dialog-footer": 1
   },
   "packages/inventory/src/components/VendorsManager.tsx": {
-    "ui-list-spacing": 4
+    "ui-list-spacing": 4,
+    "ui-table-column-fixed-width": 1
   },
   "packages/inventory/src/components/dashboard/AttentionStream.tsx": {
     "ui-raw-button": 1
@@ -2005,7 +2039,8 @@
     "ui-dialog-footer": 1
   },
   "packages/marketing/src/components/CampaignsList.tsx": {
-    "ui-list-spacing": 3
+    "ui-list-spacing": 3,
+    "ui-table-column-fixed-width": 1
   },
   "packages/marketing/src/components/CaptureFormDialog.tsx": {
     "ui-dialog-footer": 1
@@ -2023,7 +2058,8 @@
     "ui-dialog-footer": 1
   },
   "packages/marketing/src/components/ContentLibrary.tsx": {
-    "ui-list-spacing": 1
+    "ui-list-spacing": 1,
+    "ui-table-column-fixed-width": 1
   },
   "packages/marketing/src/components/CreatePostDialog.tsx": {
     "ui-dialog-footer": 1
@@ -2035,7 +2071,8 @@
     "ui-dialog-footer": 1
   },
   "packages/marketing/src/components/PostsQueue.tsx": {
-    "ui-list-spacing": 1
+    "ui-list-spacing": 1,
+    "ui-table-column-fixed-width": 1
   },
   "packages/marketing/src/components/ReschedulePostDialog.tsx": {
     "ui-dialog-footer": 1
@@ -2119,7 +2156,8 @@
   "packages/notifications/src/components/settings/EmailTemplates.tsx": {
     "ui-dialog-footer": 1,
     "ui-error-text": 1,
-    "ui-raw-button": 1
+    "ui-raw-button": 1,
+    "ui-table-column-fixed-width": 1
   },
   "packages/notifications/src/components/settings/InternalNotificationCategories.tsx": {
     "ui-error-text": 1,
@@ -2458,7 +2496,8 @@
     "ui-dialog-footer": 2
   },
   "packages/scheduling/src/components/time-management/approvals/ManagerApprovalDashboard.tsx": {
-    "ui-list-spacing": 2
+    "ui-list-spacing": 2,
+    "ui-table-column-fixed-width": 1
   },
   "packages/scheduling/src/components/time-management/time-entry/TimePeriodList.tsx": {
     "ui-list-spacing": 4
@@ -2716,6 +2755,9 @@
     "ui-error-text": 1,
     "ui-raw-button": 5
   },
+  "packages/tickets/src/components/ticket/conversation/ConversationMessageBody.tsx": {
+    "ui-editor-look": 1
+  },
   "packages/tickets/src/lib/ticket-columns.tsx": {
     "ui-raw-button": 1
   },
@@ -2944,6 +2986,9 @@
   "server/src/components/co-managed/CoManagedSeatContactField.tsx": {
     "ui-error-text": 1
   },
+  "server/src/components/co-managed/CoManagedSeatPanel.tsx": {
+    "ui-table-column-fixed-width": 1
+  },
   "server/src/components/co-managed/CoManagedShapeChooser.tsx": {
     "ui-raw-button": 1
   },
@@ -3162,6 +3207,9 @@
     "ui-dialog-footer": 1,
     "ui-raw-label": 1
   },
+  "server/src/components/settings/security/AdminApiKeysSetup.tsx": {
+    "ui-table-column-fixed-width": 1
+  },
   "server/src/components/settings/security/AdminSessionManagement.tsx": {
     "ui-settings-group": 1
   },
@@ -3172,6 +3220,9 @@
     "ui-raw-button": 3,
     "ui-raw-label": 6,
     "ui-required-mark": 1
+  },
+  "server/src/components/settings/security/UserRoleAssignment.tsx": {
+    "ui-table-column-fixed-width": 1
   },
   "server/src/components/settings/security/inbound/InboundWebhookMappingFieldRow.tsx": {
     "ui-error-text": 4

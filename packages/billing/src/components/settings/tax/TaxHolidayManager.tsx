@@ -275,29 +275,34 @@ export function TaxHolidayManager({ taxRateId, taxRateName, isReadOnly = false }
     {
       title: t('common.columns.startDate', { defaultValue: 'Start date' }),
       dataIndex: 'start_date',
+      kind: 'date',
       render: (value: string) => formatDate(value),
     },
     {
       title: t('common.columns.endDate', { defaultValue: 'End date' }),
       dataIndex: 'end_date',
+      kind: 'date',
       keep: 1,
       render: (value: string) => formatDate(value),
     },
     {
       title: t('common.columns.description', { defaultValue: 'Description' }),
       dataIndex: 'description',
+      kind: 'longText',
       keep: 2,
       render: (value: string | undefined) => value || t('common.emptyValue', { defaultValue: '-' }),
     },
     {
       title: t('common.columns.status', { defaultValue: 'Status' }),
       dataIndex: 'status',
+      kind: 'status',
       keep: 3,
       render: (_: any, holiday: ITaxHoliday) => getStatusBadge(getHolidayStatus(holiday)),
     },
     {
       title: t('common.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'actions',
+      kind: 'actions',
       render: (_: any, holiday: ITaxHoliday) => {
         if (isReadOnly) return null;
         return (

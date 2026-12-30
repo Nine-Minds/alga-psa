@@ -106,6 +106,15 @@ export function SettingsSection({
   );
 }
 
+/**
+ * A table of a group with the filter row above it. A group is as wide as the groups around it and its
+ * table often is not; in this holder the filter row ends where the table does (useTableCard), so what
+ * stands at the end of the row stands above the last column.
+ */
+export function SettingsList({ children }: { children: React.ReactNode }) {
+  return <div className="space-y-field" data-list-card="">{children}</div>;
+}
+
 interface SettingsFieldProps {
   /** Leave out when the control draws its own label; give that control `containerClassName="mb-0"`. */
   label?: React.ReactNode;

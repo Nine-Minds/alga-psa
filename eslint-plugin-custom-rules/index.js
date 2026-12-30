@@ -19,6 +19,9 @@ import uiRawLabel from "./ui-raw-label.js";
 import uiRawNumberField from "./ui-raw-number-field.js";
 import uiRequiredMark from "./ui-required-mark.js";
 import uiSettingsGroup from "./ui-settings-group.js";
+import uiTableColumnFixedWidth from "./ui-table-column-fixed-width.js";
+import uiTableColumnKind from "./ui-table-column-kind.js";
+import uiTableColumnPercent from "./ui-table-column-percent.js";
 import uiViewSwitcherClass from "./ui-view-switcher-class.js";
 
 export default {
@@ -44,6 +47,9 @@ export default {
     "ui-raw-number-field": uiRawNumberField,
     "ui-required-mark": uiRequiredMark,
     "ui-settings-group": uiSettingsGroup,
+    "ui-table-column-fixed-width": uiTableColumnFixedWidth,
+    "ui-table-column-kind": uiTableColumnKind,
+    "ui-table-column-percent": uiTableColumnPercent,
     "ui-view-switcher-class": uiViewSwitcherClass,
   },
 };

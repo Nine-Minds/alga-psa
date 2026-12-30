@@ -318,6 +318,7 @@ const WorkflowEventList: React.FC<WorkflowEventListProps> = ({ isActive, canAdmi
       {
         title: t('eventList.table.columns.event', { defaultValue: 'Event' }),
         dataIndex: 'event_name',
+        kind: 'name',
         sortable: true,
         render: (value: unknown, record: WorkflowEventRecord) => (
           <div className="min-w-0">
@@ -328,6 +329,7 @@ const WorkflowEventList: React.FC<WorkflowEventListProps> = ({ isActive, canAdmi
       {
         title: t('eventList.table.columns.correlation', { defaultValue: 'Correlation' }),
         dataIndex: 'correlation_key',
+        kind: 'identifier',
         keep: 4,
         sortable: true,
         render: (value: unknown, record: WorkflowEventRecord) => (
@@ -337,10 +339,11 @@ const WorkflowEventList: React.FC<WorkflowEventListProps> = ({ isActive, canAdmi
       {
         title: t('eventList.table.columns.schema', { defaultValue: 'Schema' }),
         dataIndex: 'payload_schema_ref',
+        kind: 'text',
         keep: 5,
         sortable: false,
         render: (value: unknown, record: WorkflowEventRecord) => (
-            <div className="text-[11px] text-[rgb(var(--color-text-600))] max-w-[260px]">
+            <div className="text-[11px] text-[rgb(var(--color-text-600))]">
               <div className="font-mono truncate">{record.payload_schema_ref ?? t('eventList.common.emptyValue', { defaultValue: '—' })}</div>
               {record.schema_ref_conflict && (
               <div className="text-[10px] text-[rgb(var(--color-status-warning))]">
@@ -365,6 +368,7 @@ const WorkflowEventList: React.FC<WorkflowEventListProps> = ({ isActive, canAdmi
       {
         title: t('eventList.table.columns.matchedRun', { defaultValue: 'Matched run' }),
         dataIndex: 'matched_run_id',
+        kind: 'identifier',
         keep: 3,
         sortable: false,
         render: (value: unknown, record: WorkflowEventRecord) => (
@@ -374,6 +378,7 @@ const WorkflowEventList: React.FC<WorkflowEventListProps> = ({ isActive, canAdmi
       {
         title: t('eventList.table.columns.payload', { defaultValue: 'Payload' }),
         dataIndex: 'payload',
+        kind: 'longText',
         keep: 6,
         sortable: false,
         render: (value: unknown, record: WorkflowEventRecord) => (

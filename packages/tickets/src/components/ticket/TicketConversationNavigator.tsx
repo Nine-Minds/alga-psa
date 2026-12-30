@@ -15,10 +15,10 @@ import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { TicketConversationViewDetail } from '../../actions/ticketConversationActions';
 import type { TicketConversationActivityEntry } from '../../lib/conversations/ticketConversationActivity';
 import type { TicketNamedConversationMethods } from '../../lib/ticketDataSource';
-import { extractTicketRichTextPlainText } from '../../lib/ticketRichText';
 import type { ConversationComposerHandle } from './conversation/composerTypes';
 import { conversationComposer } from './conversation/conversationComposers';
 import { ConversationFileList } from './conversation/ConversationFileList';
+import { ConversationMessageBody } from './conversation/ConversationMessageBody';
 import { NamedConversationMessages } from './conversation/NamedConversationMessages';
 import { NewTicketConversationDialog } from './NewTicketConversationDialog';
 import { useTicketDataSource } from './TicketDataSourceContext';
@@ -644,14 +644,12 @@ function ActivityEntries({ id, entries, commentId, isInDrawer, anchor, onSelect 
         return (
           <li key={message.commentId} id={`${isInDrawer ? `${id}-` : ''}comment-${message.commentId}`} ref={focused ? anchor : undefined}
             tabIndex={focused ? -1 : undefined} aria-current={focused ? 'true' : undefined}
-            className={`space-y-line py-list-row ${focused ? 'rounded ring-2 ring-primary' : ''}`}>
+            className={`space-y-line py-list-row ${focused ? '-mx-1 rounded px-1 ring-2 ring-primary' : ''}`}>
             <p className="break-words text-sm font-medium">{message.conversationName ?? t('navigator.ticket')}</p>
             <time className="text-xs text-muted-foreground" dateTime={message.createdAt}>
               {formatDate(message.createdAt, { dateStyle: 'medium', timeStyle: 'short' })}
             </time>
-            <p className="whitespace-pre-wrap break-words text-sm">
-              {extractTicketRichTextPlainText(message.note ?? message.markdownContent)}
-            </p>
+            <ConversationMessageBody content={message.note ?? message.markdownContent} />
             <ConversationFileList id={`${id}-activity-${message.commentId}`} files={message.files} />
             <Button id={`${id}-reply-${message.commentId}`} type="button" variant="ghost" size="sm"
               onClick={() => onSelect(message.conversationId, message.commentId)}>

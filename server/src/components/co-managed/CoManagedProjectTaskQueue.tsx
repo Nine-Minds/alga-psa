@@ -83,21 +83,21 @@ export default function CoManagedProjectTaskQueue() {
 
   const dash = (value: string | null) => value || '—';
   const taskColumns: ColumnDefinition<TaskRow>[] = [
-    { title: t('coManaged.sharedTasks.task', { defaultValue: 'Task' }), dataIndex: 'taskName', sortable: false,
+    { title: t('coManaged.sharedTasks.task', { defaultValue: 'Task' }), dataIndex: 'taskName', kind: 'name', sortable: false,
       render: (_v, row) => <Link id={`co-managed-task-${row.taskId}`} href={`/msp/co-management/tasks/${part(row.customerTenant)}/${part(row.relationshipId)}/${part(row.taskId)}`}
         className="font-semibold text-[rgb(var(--color-primary-700))] hover:underline">{dash(row.taskName)}</Link> },
-    { title: t('coManaged.sharedTasks.project', { defaultValue: 'Project' }), dataIndex: 'projectName', keep: 1, sortable: false, render: (_v, row) => dash(row.projectName) },
-    { title: t('coManaged.sharedTasks.organization', { defaultValue: 'Organization' }), dataIndex: 'organizationName', keep: 2, sortable: false, render: (_v, row) => dash(row.organizationName) },
-    { title: t('coManaged.sharedTasks.assignee', { defaultValue: 'Assigned to' }), dataIndex: 'assigneeName', keep: 3, sortable: false,
+    { title: t('coManaged.sharedTasks.project', { defaultValue: 'Project' }), dataIndex: 'projectName', kind: 'text', keep: 1, sortable: false, render: (_v, row) => dash(row.projectName) },
+    { title: t('coManaged.sharedTasks.organization', { defaultValue: 'Organization' }), dataIndex: 'organizationName', kind: 'text', keep: 2, sortable: false, render: (_v, row) => dash(row.organizationName) },
+    { title: t('coManaged.sharedTasks.assignee', { defaultValue: 'Assigned to' }), dataIndex: 'assigneeName', kind: 'person', keep: 3, sortable: false,
       render: (_v, row) => row.assignedToMe && row.assigneeName ? t('coManaged.sharedTasks.you', { defaultValue: '{{name}} (you)', name: row.assigneeName })
         : row.assigneeName || (row.isAssigned ? t('coManaged.sharedTasks.assignedHidden', { defaultValue: 'Assigned (name hidden)' }) : dash(null)) },
   ];
   const projectColumns: ColumnDefinition<ProjectRow>[] = [
-    { title: t('coManaged.sharedTasks.project', { defaultValue: 'Project' }), dataIndex: 'projectName', sortable: false,
+    { title: t('coManaged.sharedTasks.project', { defaultValue: 'Project' }), dataIndex: 'projectName', kind: 'name', sortable: false,
       render: (_v, row) => <Link id={`co-managed-project-${row.projectId}`} href={`/msp/co-management/projects/${part(row.customerTenant)}/${part(row.relationshipId)}/${part(row.projectId)}`}
         className="font-semibold text-[rgb(var(--color-primary-700))] hover:underline">{dash(row.projectName)}</Link> },
-    { title: t('coManaged.sharedTasks.organization', { defaultValue: 'Organization' }), dataIndex: 'organizationName', keep: 1, sortable: false, render: (_v, row) => dash(row.organizationName) },
-    { title: t('coManaged.sharedTasks.access', { defaultValue: 'Access' }), dataIndex: 'canCollaborate', keep: 2, sortable: false,
+    { title: t('coManaged.sharedTasks.organization', { defaultValue: 'Organization' }), dataIndex: 'organizationName', kind: 'text', keep: 1, sortable: false, render: (_v, row) => dash(row.organizationName) },
+    { title: t('coManaged.sharedTasks.access', { defaultValue: 'Access' }), dataIndex: 'canCollaborate', kind: 'status', keep: 2, sortable: false,
       render: (_v, row) => row.canCollaborate ? t('coManaged.sharedTasks.collaborate', { defaultValue: 'Collaborate' }) : t('coManaged.sharedTasks.viewOnly', { defaultValue: 'View only' }) },
   ];
 

@@ -3878,12 +3878,18 @@ export class TicketService extends BaseService<ITicket> {
   private applyTicketFilters(query: Knex.QueryBuilder, filters: TicketFilterData, knex: Knex, tenant: string, guard: PredicateGuard, publicOnly = false): Knex.QueryBuilder {
     const scopedDb = tenantDb(knex, tenant);
 
-    // external_system + external_id must match the SAME external-link row when
-    // both are supplied; separate EXISTS clauses would let a ticket with
+    // external_system, external_id and external_realm must match the SAME external-link
+    // row when supplied together; separate EXISTS clauses would let a ticket with
     // github/42 and jira/99 match github + 99.
     const externalSystem = filters.external_system;
     const externalId = filters.external_id;
-    if (externalSystem || externalId) {
+    const externalRealm = filters.external_realm;
+    const filtersByLink = Boolean(externalSystem || externalId || externalRealm);
+    // Same rule as the by-external-link lookup (canSearchTicketOrigins): once any link field is
+    // hidden from the caller, links cannot be probed at all.
+    if (filtersByLink && !guard.readable('source_ticket_number')) {
+      query.whereRaw('1 = 0');
+    } else if (filtersByLink) {
       const externalLinkSubquery = scopedDb.subquery('external_entity_links as eel')
         .select('*')
         .whereRaw('eel.tenant = t.tenant')
@@ -3895,9 +3901,12 @@ export class TicketService extends BaseService<ITicket> {
       if (externalId) {
         externalLinkSubquery.andWhere('eel.external_id', externalId);
       }
+      if (externalRealm) {
+        externalLinkSubquery.andWhere('eel.realm', externalRealm);
+      }
       query.whereExists(externalLinkSubquery);
     }
-    const handledExternalFilters = new Set(['external_system', 'external_id']);
+    const handledExternalFilters = new Set(['external_system', 'external_id', 'external_realm']);
 
     Object.entries(filters).forEach(([key, value]) => {
       if (value === undefined || value === null) return;

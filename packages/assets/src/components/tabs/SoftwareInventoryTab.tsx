@@ -208,12 +208,14 @@ export const SoftwareInventoryTab: React.FC<SoftwareInventoryTabProps> = ({ asse
       {
         title: t('softwareInventoryTab.table.name', { defaultValue: 'Name' }),
         dataIndex: 'name',
+        kind: 'name',
         sortable: false,
         render: (value: string) => <span className="font-medium text-gray-900">{value}</span>,
       },
       {
         title: t('softwareInventoryTab.table.version', { defaultValue: 'Version' }),
         dataIndex: 'version',
+        kind: 'identifier',
         keep: 1,
         sortable: false,
         render: (value: string | null) => <span className="text-gray-500">{value || unknownValue}</span>,
@@ -221,6 +223,7 @@ export const SoftwareInventoryTab: React.FC<SoftwareInventoryTabProps> = ({ asse
       {
         title: t('softwareInventoryTab.table.publisher', { defaultValue: 'Publisher' }),
         dataIndex: 'publisher',
+        kind: 'text',
         keep: 2,
         sortable: false,
         render: (value: string | null) => <span className="text-gray-500">{value || unknownValue}</span>,
@@ -244,6 +247,7 @@ export const SoftwareInventoryTab: React.FC<SoftwareInventoryTabProps> = ({ asse
     return [...base, {
       title: t('softwareInventoryTab.table.actions', { defaultValue: 'Actions' }),
       dataIndex: 'software_id',
+      kind: 'actions',
       keep: 'always',
       // Row buttons cannot end in "…": wide enough for them in every language.
       minWidth: '200px',
