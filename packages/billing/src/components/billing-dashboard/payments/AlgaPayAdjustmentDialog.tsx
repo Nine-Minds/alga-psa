@@ -26,7 +26,7 @@ type Submission = Parameters<typeof submitAlgaPayAdjustmentAction>[0];
 type StoredSubmission = { payload: Submission; currency: string; repaymentDue?: number };
 type Reservation = Extract<Awaited<ReturnType<typeof submitAlgaPayAdjustmentAction>>, { kind: 'reserved' }>;
 
-type DiscoveryFailure = 'disabled' | 'permissionDenied' | 'sourceUnavailable' | 'previewUnavailable';
+export type DiscoveryFailure = 'disabled' | 'permissionDenied' | 'sourceUnavailable' | 'previewUnavailable';
 
 export function discoverAdjustmentSettlements(invoiceId: string, transactionReference?: string) {
   return transactionReference
@@ -86,15 +86,19 @@ interface Props {
   isOpen: boolean;
   onClose: () => void;
   discovery?: AdjustmentDiscovery;
+  eligibilityRefresh?: unknown;
   transactionReference?: string;
   locale: string;
   onReserved: () => void;
 }
 
-export function AlgaPayAdjustmentDialog({ isOpen, onClose, discovery: initialDiscovery, transactionReference, locale, onReserved }: Props) {
+export function AlgaPayAdjustmentDialog({ isOpen, onClose, discovery: initialDiscovery, eligibilityRefresh, transactionReference, locale, onReserved }: Props) {
   const id = useId();
   const { t } = useTranslation('msp/billing');
   const [selected, setSelected] = useState<string>();
+  const [selectionBlocked, setSelectionBlocked] = useState(false);
+  const parentRevision = useRef(eligibilityRefresh);
+  useLayoutEffect(() => { parentRevision.current = eligibilityRefresh; }, [eligibilityRefresh]);
   const [refreshed, setRefreshed] = useState<{ initial: AdjustmentDiscovery; result: AdjustmentDiscovery }>();
   const discovery = refreshed && refreshed.initial === initialDiscovery ? refreshed.result : initialDiscovery;
   const settlements = discovery?.settlements ?? [];
@@ -107,6 +111,7 @@ export function AlgaPayAdjustmentDialog({ isOpen, onClose, discovery: initialDis
     <Dialog id={`adjustment-${id}`} isOpen={isOpen} onClose={() => {
       onClose();
       setSelected(undefined);
+      setSelectionBlocked(false);
     }} title={t(`${namespace}.title`)} className="max-w-3xl" forceModal>
       {isOpen && discovery && settlement && (
         <DialogContent className="space-y-4">
@@ -121,6 +126,7 @@ export function AlgaPayAdjustmentDialog({ isOpen, onClose, discovery: initialDis
               id={`adjustment-allocation-${id}`}
               label={t(`${namespace}.allocation`)}
               value={keyFor(settlement)}
+              disabled={selectionBlocked}
               onValueChange={setSelected}
               options={settlements.map((item, index) => {
                 const allocation = t(`${namespace}.allocationOption`, {
@@ -142,14 +148,17 @@ export function AlgaPayAdjustmentDialog({ isOpen, onClose, discovery: initialDis
             slot={keyFor(settlement)}
             settlement={settlement}
             locale={locale}
+            eligibilityRefresh={eligibilityRefresh}
             onReserved={onReserved}
             transactionReference={transactionReference}
             onRefreshDiscovery={async signal => {
               const selectedKey = keyFor(settlement);
               setSelected(selectedKey);
+              setSelectionBlocked(true);
               const { invoiceId, connectionId, clientId, billingProfileId, currency } = settlement.source;
               const result = await discoverAdjustmentSettlements(invoiceId, transactionReference);
               if (signal.aborted) return;
+              if (parentRevision.current !== eligibilityRefresh) return 'previewUnavailable';
               if (!('kind' in result) || result.kind !== 'settlements') {
                 const reason = getActionErrorMessageKey(result);
                 if (reason === `msp/billing:${namespace}.disabled`) return 'disabled';
@@ -160,6 +169,7 @@ export function AlgaPayAdjustmentDialog({ isOpen, onClose, discovery: initialDis
                 && item.source.clientId === clientId && item.source.billingProfileId === billingProfileId && item.source.currency === currency);
               if (!initialDiscovery || result.actorId !== discovery.actorId || !match) return 'sourceUnavailable';
               setRefreshed({ initial: initialDiscovery, result });
+              setSelectionBlocked(false);
             }}
           />
         </DialogContent>
@@ -168,9 +178,10 @@ export function AlgaPayAdjustmentDialog({ isOpen, onClose, discovery: initialDis
   );
 }
 
-function AdjustmentAllocation({ id, slot, settlement, locale, onReserved, onRefreshDiscovery, transactionReference }: {
+function AdjustmentAllocation({ id, slot, settlement, locale, eligibilityRefresh, onReserved, onRefreshDiscovery, transactionReference }: {
   id: string;
   slot: string;
+  eligibilityRefresh?: unknown;
   onRefreshDiscovery: (signal: AbortSignal) => Promise<DiscoveryFailure | undefined>;
   settlement: AdjustmentSettlement;
   transactionReference?: string;
@@ -231,7 +242,10 @@ function AdjustmentAllocation({ id, slot, settlement, locale, onReserved, onRefr
     try {
       const result = await readAlgaPayAdjustmentAction({ invoiceId, submissionKey: key, transactionReference });
       if (readVersion.current !== version) return false;
-      if ('kind' in result && result.kind === 'adjustment') {
+      if ('kind' in result && result.kind === 'adjustment'
+        && result.source.invoiceId === invoiceId && result.source.paymentId === settlement.source.paymentId
+        && result.source.allocationId === settlement.source.allocationId
+        && (!transactionReference || result.source.transactionId === transactionReference)) {
         sessionStorage.removeItem(receiptLocation(slot, key));
         setRecovery(undefined);
         setMessage(undefined);
@@ -370,7 +384,8 @@ function AdjustmentAllocation({ id, slot, settlement, locale, onReserved, onRefr
       </dl>
       {message && !checkingReceipt && <p role="alert" className="text-sm text-destructive">{message}</p>}
       {!showReceipt && (!recovery || recovery.phase === 'ready') && (
-        <AlgaPayAdjustmentEditor id={id} settlement={settlement} locale={locale} restore={recovery?.restore} onConfirm={confirm} />
+        <AlgaPayAdjustmentEditor id={id} settlement={settlement} locale={locale} restore={recovery?.restore}
+          eligibilityRefresh={eligibilityRefresh} onRefreshDiscovery={onRefreshDiscovery} onConfirm={confirm} />
       )}
       <section className="space-y-3">
         {showReceipt && <h3 tabIndex={-1} ref={phaseHeading} className="font-semibold">{label('receipt')}</h3>}

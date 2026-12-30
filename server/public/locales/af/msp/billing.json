@@ -1087,7 +1087,10 @@
       "sourceUnavailable": "Hierdie AlgaPay-vereffening is nie beskikbaar nie of moet nagegaan word.",
       "invalidInput": "Kontroleer die aanpassingsbesonderhede en verskaf ’n geldige rede wanneer jy ’n kwotasie aanvra.",
       "disabled": "AlgaPay-aanpassings is vir hierdie rekening gedeaktiveer.",
-      "noCapacity": "Die vereffening het geen beskikbare bedrag vir hierdie keuse nie.",
+      "noCapacity": "Geen bedrag bly oor wat aangepas kan word nie. Gaan hangende en voltooide aanpassings vir hierdie betaling na.",
+      "splitMinimum": "’n Verdeling vereis twee positiewe bedrae.",
+      "splitUseRefund": "Kies ’n terugbetaling na die oorspronklike betaalmetode.",
+      "splitUseCredit": "Kies rekeningkrediet.",
       "mappingRequired": "Kontroleer die aanpassingsitem en die toewysings vir inkomste en belasting voordat jy ’n kwotasie aanvra.",
       "capacityExceeded": "Verminder die aanpassing tot die oorblywende beskikbare bedrag.",
       "pendingAch": "Wag totdat die ACH-betaling vereffen is voordat jy die aanpassingsopsies nagaan.",
@@ -1231,6 +1234,8 @@
       "paymentReference": "Betalingsverwysing {{reference}}",
       "savedReceipt": "Aanpassingskwitansie · {{reference}} · {{mode}} · {{amount}} · {{date}}",
       "receiptRefreshFailed": "Die kwitansie kon nie verfris word nie. Probeer weer.",
+      "savedReceiptsFailed": "Sommige gestoorde kwitansies kon nie gelaai word nie.",
+      "retrySavedReceipts": "Probeer weer om gestoorde kwitansies te laai",
       "repaymentConfirmation": "Bevestig in {{currency}}: betaal {{cash}} via die oorspronklike betaalmetode terug en versoek betaling van die nuwe uitstaande saldo van {{due}}."
     },
     "alerts": {

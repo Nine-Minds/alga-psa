@@ -229,6 +229,7 @@ export const AlgaPayInvoiceTimelinePanel: React.FC<AlgaPayInvoiceTimelinePanelPr
             <AlgaPayAdjustmentEntry
               enabled={adjustmentsEnabled}
               invoiceId={invoiceId}
+              eligibilityRefresh={refreshKey}
               locale={locale}
               onReserved={() => { void loadTimeline(); onUpdated?.(); }}
               legacy={showRefundButton ? (

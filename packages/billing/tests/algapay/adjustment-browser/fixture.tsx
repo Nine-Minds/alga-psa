@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import en from '../../../../../server/public/locales/en/msp/billing.json';
 import af from '../../../../../server/public/locales/af/msp/billing.json';
@@ -21,7 +21,7 @@ const resources = {
 } as const;
 const [locale, dict] = resources[params.get('locale') as keyof typeof resources] ?? resources.en;
 document.documentElement.lang = locale;
-const currency = 'USD';
+const currency = params.get('currency') ?? 'USD';
 const invoiceId = '11111111-1111-4111-8111-111111111111';
 const invoiceNumber = 'INV-500';
 const clientName = 'Northwind';
@@ -116,10 +116,21 @@ const collections = params.has('multiple') ? [
 
 const summaryCounts = {} as AlgaPayOperationsOverview['summaryCounts'];
 const refreshed = () => { document.documentElement.dataset.refreshed = 'true'; };
-const root = document.getElementById('root');
-if (root) {
-  createRoot(root).render(params.get('surface') === 'collections'
-    ? <AlgaPayCollectionsPanel collections={collections} feeSummary={[]} summaryCounts={summaryCounts}
+function StaffSurface() {
+  const [refresh, setRefresh] = useState({ revision: 0, collections });
+  useEffect(() => {
+    function refreshParent() {
+      setRefresh(current => ({ revision: current.revision + 1, collections: [...current.collections] }));
+    }
+    window.addEventListener('fixture-parent-refresh', refreshParent);
+    return () => window.removeEventListener('fixture-parent-refresh', refreshParent);
+  }, []);
+  return params.get('surface') === 'collections'
+    ? <AlgaPayCollectionsPanel collections={refresh.collections} feeSummary={[]} summaryCounts={summaryCounts}
         canRefund={canRefund} canWithdraw={false} locale={locale} onActionCompleted={refreshed} />
-    : <AlgaPayInvoiceTimelinePanel invoiceId={invoiceId} isFinalized readOnly={params.has('readOnly')} onUpdated={refreshed} />);
+    : <AlgaPayInvoiceTimelinePanel invoiceId={invoiceId} isFinalized readOnly={params.has('readOnly')}
+        refreshKey={refresh.revision} onUpdated={refreshed} />;
 }
+
+const root = document.getElementById('root');
+if (root) createRoot(root).render(<StaffSurface />);

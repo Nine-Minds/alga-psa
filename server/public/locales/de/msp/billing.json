@@ -1087,7 +1087,10 @@
       "sourceUnavailable": "Diese AlgaPay-Zahlung ist nicht verfügbar oder muss geprüft werden.",
       "invalidInput": "Prüfen Sie die Angaben zur Anpassung und geben Sie beim Anfordern einer Vorschau einen gültigen Grund an.",
       "disabled": "AlgaPay-Anpassungen sind für dieses Konto deaktiviert.",
-      "noCapacity": "Für diese Auswahl steht bei dieser Zahlung kein anpassbarer Betrag zur Verfügung.",
+      "noCapacity": "Es ist kein anpassbarer Betrag mehr verfügbar. Prüfen Sie ausstehende und abgeschlossene Anpassungen für diese Zahlung.",
+      "splitMinimum": "Eine Aufteilung erfordert zwei positive Beträge.",
+      "splitUseRefund": "Wählen Sie eine Rückerstattung auf die ursprüngliche Zahlungsmethode.",
+      "splitUseCredit": "Wählen Sie eine Kontogutschrift.",
       "mappingRequired": "Klären Sie den Anpassungsartikel sowie die Erlös- und Steuerzuordnungen, bevor Sie eine Vorschau anfordern.",
       "capacityExceeded": "Reduzieren Sie die Anpassung auf den verbleibenden zulässigen Betrag.",
       "pendingAch": "Warten Sie auf den Abschluss der ACH-Zahlung, bevor Sie die Korrekturoptionen prüfen.",
@@ -1231,6 +1234,8 @@
       "paymentReference": "Zahlungsreferenz {{reference}}",
       "savedReceipt": "Korrekturbeleg · {{reference}} · {{mode}} · {{amount}} · {{date}}",
       "receiptRefreshFailed": "Der Beleg konnte nicht aktualisiert werden. Versuchen Sie es erneut.",
+      "savedReceiptsFailed": "Einige gespeicherte Belege konnten nicht geladen werden.",
+      "retrySavedReceipts": "Gespeicherte Belege erneut abrufen",
       "repaymentConfirmation": "In {{currency}} bestätigen: {{cash}} auf die ursprüngliche Zahlungsmethode erstatten und die Zahlung des neuen offenen Betrags von {{due}} anfordern."
     },
     "alerts": {

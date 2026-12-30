@@ -433,6 +433,27 @@ describeDb('AlgaPay adjustment staff action access (T003)', () => {
     expect(new Set(references).size).toBe(2);
   });
 
+  it.each([[0, 'noCapacity'], [1, 'splitMinimum']] as const)(
+    'reports split eligibility with %i minor units remaining on both staff surfaces',
+    async (remaining, reason) => {
+      await grant(true, true);
+      const commandId = randomUUID();
+      await tenantDb(trx, tenant).table('algapay_command_outbox').insert({
+        tenant, command_id: commandId, connection_id: fixture.source.connectionId, delegation_id: fixture.delegationId,
+        operation: 'refund.create', idempotency_key: commandId, status: 'pending',
+        payload: { invoice_id: fixture.source.invoiceId, original_transaction_id: fixture.transactionReference,
+          payment_id: fixture.remotePaymentId, amount: 50000 - remaining, currency: 'USD' },
+      });
+      for (const result of await Promise.all(discover(fixture))) {
+        expect(result).toMatchObject({ kind: 'settlements', settlements: [{ choices: expect.arrayContaining([
+          { mode: 'split', maximumGross: remaining, unavailableMessageKey: `${key}.${reason}`, capacity: expect.any(Object) },
+          { mode: 'credit', maximumGross: remaining, unavailableMessageKey: remaining ? null : `${key}.noCapacity`,
+            capacity: expect.any(Object) },
+        ]) }] });
+      }
+    },
+  );
+
   it('preserves the S3 quote and keeps the three text fields separate and out of the response', async () => {
     await grant(true, true);
     const input = quoteInput(fixture, 'split');

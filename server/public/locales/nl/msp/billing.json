@@ -1087,7 +1087,10 @@
       "sourceUnavailable": "Deze verwerkte AlgaPay-betaling is niet beschikbaar of moet worden beoordeeld.",
       "invalidInput": "Controleer de correctiegegevens en geef een geldige reden op wanneer u een voorbeeld aanvraagt.",
       "disabled": "AlgaPay-correcties zijn uitgeschakeld voor dit account.",
-      "noCapacity": "Voor deze keuze is er bij deze betaling geen bedrag beschikbaar.",
+      "noCapacity": "Er is geen bedrag meer beschikbaar voor aanpassing. Controleer de openstaande en voltooide aanpassingen voor deze betaling.",
+      "splitMinimum": "Een splitsing vereist twee positieve bedragen.",
+      "splitUseRefund": "Kies een terugbetaling naar de oorspronkelijke betaalmethode.",
+      "splitUseCredit": "Kies een tegoed op rekening.",
       "mappingRequired": "Controleer het correctieartikel en de omzet- en belastingtoewijzingen voordat u een voorbeeld aanvraagt.",
       "capacityExceeded": "Verlaag de correctie tot het resterende beschikbare bedrag.",
       "pendingAch": "Wacht tot de ACH-betaling is verwerkt voordat u de correctiemogelijkheden bekijkt.",
@@ -1231,6 +1234,8 @@
       "paymentReference": "Betalingsreferentie {{reference}}",
       "savedReceipt": "Correctiebewijs · {{reference}} · {{mode}} · {{amount}} · {{date}}",
       "receiptRefreshFailed": "Het bewijs kon niet worden vernieuwd. Probeer het opnieuw.",
+      "savedReceiptsFailed": "Sommige opgeslagen ontvangstbewijzen konden niet worden geladen.",
+      "retrySavedReceipts": "Opgeslagen ontvangstbewijzen opnieuw ophalen",
       "repaymentConfirmation": "Bevestigen in {{currency}}: betaal {{cash}} terug via de oorspronkelijke betaalmethode en vraag betaling van het nieuwe openstaande bedrag van {{due}}."
     },
     "alerts": {

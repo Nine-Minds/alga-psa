@@ -1087,7 +1087,10 @@
       "sourceUnavailable": "Questo pagamento regolato tramite AlgaPay non è disponibile o richiede una verifica.",
       "invalidInput": "Controlla i dettagli della rettifica e fornisci un motivo valido quando richiedi un’anteprima.",
       "disabled": "Le rettifiche AlgaPay sono disattivate per questo account.",
-      "noCapacity": "Questo pagamento non ha un importo idoneo per l’opzione selezionata.",
+      "noCapacity": "Non rimane alcun importo idoneo. Controlla le rettifiche in sospeso e completate per questo pagamento.",
+      "splitMinimum": "Una rettifica suddivisa richiede due importi positivi.",
+      "splitUseRefund": "Scegli un rimborso sul metodo di pagamento originale.",
+      "splitUseCredit": "Scegli un credito sul conto.",
       "mappingRequired": "Verifica l’articolo di rettifica e le associazioni di ricavi e imposte prima di richiedere un’anteprima.",
       "capacityExceeded": "Riduci la rettifica all’importo residuo idoneo.",
       "pendingAch": "Attendi che il pagamento ACH sia regolato prima di esaminare le opzioni di rettifica.",
@@ -1231,6 +1234,8 @@
       "paymentReference": "Riferimento del pagamento {{reference}}",
       "savedReceipt": "Ricevuta della rettifica · {{reference}} · {{mode}} · {{amount}} · {{date}}",
       "receiptRefreshFailed": "Impossibile aggiornare la ricevuta. Riprova.",
+      "savedReceiptsFailed": "Impossibile caricare alcune ricevute salvate.",
+      "retrySavedReceipts": "Riprova a caricare le ricevute salvate",
       "repaymentConfirmation": "Conferma in {{currency}}: rimborsa {{cash}} sul metodo di pagamento originale e richiedi il pagamento del saldo risultante di {{due}}."
     },
     "alerts": {

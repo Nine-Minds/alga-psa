@@ -1,17 +1,18 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { decimalTextToMinorUnits, formatExactCurrencyFromMinorUnits, minorUnitsToDecimalText } from '@alga-psa/core/formatters';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CurrencyTextInput } from '@alga-psa/ui/components/CurrencyInput';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Input } from '@alga-psa/ui/components/Input';
 import { RadioGroup } from '@alga-psa/ui/components/RadioGroup';
+import { getActionErrorMessageKey } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { quoteAlgaPayAdjustmentAction, type submitAlgaPayAdjustmentAction } from '../../../actions/algapayAdjustmentActions';
 import type { AdjustmentLineSelection } from '../../../lib/invoiceAdjustmentAllocation';
-import type { AdjustmentSettlement } from './AlgaPayAdjustmentDialog';
+import type { AdjustmentSettlement, DiscoveryFailure } from './AlgaPayAdjustmentDialog';
 import { resolveAlgaPayActionError } from './algaPayFormatting';
 
 type Submission = Parameters<typeof submitAlgaPayAdjustmentAction>[0];
@@ -24,16 +25,23 @@ type LineEdit = { kind: 'none' | AdjustmentLineSelection['kind']; quantity?: str
 
 const namespace = 'payments.adjustments';
 const ordinaryModes = ['refund', 'credit', 'split'] as const;
+const refreshablePreviewErrors = new Set([
+  'capacityExceeded', 'lineSelectionInvalid', 'splitAmountsInvalid', 'sourceUnavailable', 'openDispute',
+  'disabled', 'permissionDenied', 'pendingAch', 'achServiceConfirmation', 'unsupportedCashMethod',
+  'refundConnectionUnavailable', 'refundsDisabled', 'missingRefundGrant', 'refundWriterUnavailable', 'invalidRefundPayload',
+].map(key => `msp/billing:${namespace}.${key}`));
 
 interface Props {
   id: string;
   settlement: AdjustmentSettlement;
   locale: string;
   restore?: ReviewedAdjustment;
+  eligibilityRefresh?: unknown;
+  onRefreshDiscovery: (signal: AbortSignal) => Promise<DiscoveryFailure | undefined>;
   onConfirm: (reviewed: ReviewedAdjustment, projectedAmountDue: number) => void;
 }
 
-export function AlgaPayAdjustmentEditor({ id, settlement, locale, restore, onConfirm }: Props) {
+export function AlgaPayAdjustmentEditor({ id, settlement, locale, restore, eligibilityRefresh, onRefreshDiscovery, onConfirm }: Props) {
   const { t } = useTranslation('msp/billing');
   const label = (key: string) => t(`${namespace}.${key}`);
   const { currency, invoiceId, paymentId, allocationId, connectionId } = settlement.source;
@@ -74,6 +82,9 @@ export function AlgaPayAdjustmentEditor({ id, settlement, locale, restore, onCon
   const [loading, setLoading] = useState(false);
   const [review, setReview] = useState<{ quote: Quote; reviewed: ReviewedAdjustment }>();
   const version = useRef(0);
+  const parentRevision = useRef(eligibilityRefresh);
+  const discoveryRequest = useRef<AbortController | undefined>(undefined);
+  const [refreshState, setRefreshState] = useState<'checking' | 'failed'>();
   const restored = useRef(false);
   const heading = useRef<HTMLHeadingElement>(null);
 
@@ -149,7 +160,41 @@ export function AlgaPayAdjustmentEditor({ id, settlement, locale, restore, onCon
     return { ...common, mode, gross: amount, cash: cashAmount, futureCredit: creditAmount, selection: { kind: 'custom' } };
   }
 
+  async function refreshEligibility() {
+    discoveryRequest.current?.abort();
+    const controller = new AbortController();
+    discoveryRequest.current = controller;
+    version.current++;
+    setReview(undefined);
+    setLoading(false);
+    setRefreshState('checking');
+    let failure: DiscoveryFailure | undefined;
+    try {
+      failure = await onRefreshDiscovery(controller.signal);
+    } catch {
+      failure = 'previewUnavailable';
+    }
+    if (controller.signal.aborted) return;
+    setRefreshState(failure ? 'failed' : undefined);
+    if (failure) setError(label(failure === 'previewUnavailable' ? 'discoveryFailed' : failure));
+  }
+
+  useLayoutEffect(() => {
+    if (parentRevision.current !== eligibilityRefresh) {
+      parentRevision.current = eligibilityRefresh;
+      setError(undefined);
+      void refreshEligibility();
+    }
+    return () => {
+      discoveryRequest.current?.abort();
+      version.current++;
+    };
+    // The parent refresh invalidates any earlier quote or discovery for this editor.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [eligibilityRefresh]);
+
   async function preview() {
+    if (refreshState) return;
     const requestVersion = ++version.current;
     setReview(undefined);
     setError(undefined);
@@ -161,6 +206,7 @@ export function AlgaPayAdjustmentEditor({ id, settlement, locale, restore, onCon
       if (requestVersion !== version.current) return;
       if (!('kind' in result) || result.kind !== 'quoted') {
         setError(resolveAlgaPayActionError(result, (key, opts) => t(key, opts), label('previewUnavailable')));
+        if (refreshablePreviewErrors.has(getActionErrorMessageKey(result) ?? '')) void refreshEligibility();
         return;
       }
       const { quote } = result;
@@ -193,12 +239,37 @@ export function AlgaPayAdjustmentEditor({ id, settlement, locale, restore, onCon
   function option(value: Mode) {
     const choice = settlement.choices.find(item => item.mode === value);
     const reasonKey = choice?.unavailableMessageKey;
+    let description = !choice ? label('requestPermission') : reasonKey ? t(reasonKey) : undefined;
+    if (value === 'split') {
+      // Refund, credit and split share the same compensation capacity. A
+      // permitted ordinary choice can also explain the limit when split is denied.
+      const maximum = choice?.maximumGross
+        ?? settlement.choices.find(item => item.mode === 'refund' || item.mode === 'credit')?.maximumGross;
+      if (maximum === 0) description = label('noCapacity');
+      if (maximum === 1) {
+        const remedy = available('refund') ? label('splitUseRefund') : available('credit') ? label('splitUseCredit') : undefined;
+        description = [label('splitMinimum'), remedy].filter(Boolean).join(' ');
+      }
+    }
     return {
       value,
       label: label(`mode.${value}`),
       disabled: !available(value),
-      description: !choice ? label('requestPermission') : reasonKey ? t(reasonKey) : undefined,
+      description,
     };
+  }
+
+  if (refreshState === 'checking') return <p role="status">{label('checkingEligibility')}</p>;
+  if (refreshState === 'failed') {
+    return (
+      <div className="space-y-2">
+        <p role="alert" className="text-destructive">{error}</p>
+        <Button id={`retry-adjustment-editor-discovery-${id}`} variant="outline"
+          onClick={() => { setError(undefined); void refreshEligibility(); }}>
+          {label('retryDiscovery')}
+        </Button>
+      </div>
+    );
   }
 
   return (

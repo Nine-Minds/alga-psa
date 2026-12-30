@@ -1087,7 +1087,10 @@
       "sourceUnavailable": "Este pago liquidado de AlgaPay no está disponible o requiere revisión.",
       "invalidInput": "Revisa los datos del ajuste e indica un motivo válido al solicitar una vista previa.",
       "disabled": "Los ajustes de AlgaPay están desactivados para esta cuenta.",
-      "noCapacity": "No hay ningún importe elegible para esta opción en el pago liquidado.",
+      "noCapacity": "No queda ningún importe elegible. Revise los ajustes pendientes y completados de este pago.",
+      "splitMinimum": "Un ajuste dividido requiere dos importes positivos.",
+      "splitUseRefund": "Elija un reembolso al método de pago original.",
+      "splitUseCredit": "Elija un crédito en cuenta.",
       "mappingRequired": "Revisa el artículo de ajuste y las asignaciones de ingresos e impuestos antes de solicitar una vista previa.",
       "capacityExceeded": "Reduce el ajuste al importe elegible restante.",
       "pendingAch": "Espera a que se liquide el pago ACH antes de revisar las opciones de ajuste.",
@@ -1231,6 +1234,8 @@
       "paymentReference": "Referencia del pago {{reference}}",
       "savedReceipt": "Comprobante del ajuste · {{reference}} · {{mode}} · {{amount}} · {{date}}",
       "receiptRefreshFailed": "No se pudo actualizar el comprobante. Vuelve a intentarlo.",
+      "savedReceiptsFailed": "No se pudieron cargar algunos comprobantes guardados.",
+      "retrySavedReceipts": "Volver a cargar los comprobantes guardados",
       "repaymentConfirmation": "Confirmar en {{currency}}: devolver {{cash}} al método de pago original y solicitar el pago del saldo resultante de {{due}}."
     },
     "alerts": {

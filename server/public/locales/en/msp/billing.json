@@ -1088,6 +1088,9 @@
       "invalidInput": "Check the adjustment details and provide a valid reason when requesting a quote.",
       "disabled": "AlgaPay adjustments are disabled for this account.",
       "noCapacity": "No eligible amount remains. Review completed and pending adjustments for this payment.",
+      "splitMinimum": "A split requires two positive amounts.",
+      "splitUseRefund": "Choose a refund to the original payment method.",
+      "splitUseCredit": "Choose account credit.",
       "mappingRequired": "Resolve the adjustment item, revenue and tax mappings before quoting.",
       "capacityExceeded": "Reduce the adjustment to the remaining eligible amount.",
       "pendingAch": "Wait for the ACH payment to settle before reviewing adjustment options.",
@@ -1231,6 +1234,8 @@
       "paymentReference": "Payment reference {{reference}}",
       "savedReceipt": "Adjustment receipt · {{reference}} · {{mode}} · {{amount}} · {{date}}",
       "receiptRefreshFailed": "The receipt could not be refreshed. Try again.",
+      "savedReceiptsFailed": "Some saved receipts could not be loaded.",
+      "retrySavedReceipts": "Retry saved receipt lookup",
       "repaymentConfirmation": "Confirm in {{currency}}: return {{cash}} to the original payment method and request repayment of the resulting balance of {{due}}."
     },
     "alerts": {

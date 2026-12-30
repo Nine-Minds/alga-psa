@@ -1087,7 +1087,10 @@
       "sourceUnavailable": "Ta rozliczona płatność AlgaPay jest niedostępna lub wymaga weryfikacji.",
       "invalidInput": "Sprawdź dane korekty i podaj prawidłowy powód przy żądaniu podglądu.",
       "disabled": "Korekty AlgaPay są wyłączone dla tego konta.",
-      "noCapacity": "W tej płatności nie ma kwoty dostępnej dla wybranej opcji.",
+      "noCapacity": "Nie pozostała żadna kwota dostępna do korekty. Sprawdź oczekujące i zakończone korekty tej płatności.",
+      "splitMinimum": "Podział wymaga dwóch dodatnich kwot.",
+      "splitUseRefund": "Wybierz zwrot na pierwotną metodę płatności.",
+      "splitUseCredit": "Wybierz uznanie konta.",
       "mappingRequired": "Sprawdź pozycję korekty oraz przypisania przychodów i podatków przed wyświetleniem podglądu.",
       "capacityExceeded": "Zmniejsz korektę do pozostałej dopuszczalnej kwoty.",
       "pendingAch": "Poczekaj na rozliczenie płatności ACH, zanim sprawdzisz opcje korekty.",
@@ -1231,6 +1234,8 @@
       "paymentReference": "Numer referencyjny płatności {{reference}}",
       "savedReceipt": "Potwierdzenie korekty · {{reference}} · {{mode}} · {{amount}} · {{date}}",
       "receiptRefreshFailed": "Nie udało się odświeżyć potwierdzenia. Spróbuj ponownie.",
+      "savedReceiptsFailed": "Nie udało się wczytać niektórych zapisanych potwierdzeń.",
+      "retrySavedReceipts": "Ponów odczyt zapisanych potwierdzeń",
       "repaymentConfirmation": "Potwierdź w walucie {{currency}}: zwróć {{cash}} na pierwotną metodę płatności i poproś o uregulowanie nowego salda {{due}}."
     },
     "alerts": {

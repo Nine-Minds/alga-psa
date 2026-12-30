@@ -415,6 +415,7 @@ export function AlgaPayCollectionsPanel({
                             <AlgaPayAdjustmentEntry
                               enabled={adjustmentsEnabled}
                               receiptRefresh={receiptRefresh}
+                              eligibilityRefresh={collections}
                               onOpen={discovery => {
                                 if (item.transactionReference) setAdjustment({ discovery, transactionReference: item.transactionReference });
                               }}
@@ -464,6 +465,7 @@ export function AlgaPayCollectionsPanel({
         <AlgaPayAdjustmentDialog
           isOpen={Boolean(adjustment)}
           discovery={adjustment?.discovery}
+          eligibilityRefresh={collections}
           transactionReference={adjustment?.transactionReference}
           onClose={() => setAdjustment(undefined)}
           locale={locale ?? i18n.language}

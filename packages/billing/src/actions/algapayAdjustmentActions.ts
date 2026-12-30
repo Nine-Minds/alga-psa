@@ -124,9 +124,11 @@ async function discover(
       choices: modes.map(mode => {
         const capacity = calculateSettlementCapacity(state, mode);
         const maximumGross = mode === 'repayment' ? capacity.maximumGross : Math.min(capacity.maximumGross, lineCapacity);
-        const unavailableMessageKey = mode !== 'credit' && cashError
-          ? `${keys}.${cashErrors[cashError][0]}`
-          : maximumGross < (mode === 'split' ? 2 : 1) ? `${keys}.noCapacity` : null;
+        const minimumReason = maximumGross === 0 ? 'noCapacity'
+          : mode === 'split' && maximumGross === 1 ? 'splitMinimum' : undefined;
+        const cashReason = mode !== 'credit' && cashError ? cashErrors[cashError][0] : undefined;
+        const reason = mode === 'split' ? minimumReason ?? cashReason : cashReason ?? minimumReason;
+        const unavailableMessageKey = reason ? `${keys}.${reason}` : null;
         return { mode, capacity, maximumGross, unavailableMessageKey };
       }),
     };

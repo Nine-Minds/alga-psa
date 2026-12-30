@@ -1087,7 +1087,10 @@
       "sourceUnavailable": "Den här avräknade AlgaPay-betalningen är inte tillgänglig eller behöver granskas.",
       "invalidInput": "Kontrollera uppgifterna för justeringen och ange ett giltigt skäl när du begär en förhandsgranskning.",
       "disabled": "AlgaPay-justeringar är inaktiverade för det här kontot.",
-      "noCapacity": "Betalningen har inget tillgängligt belopp för det här alternativet.",
+      "noCapacity": "Det finns inget belopp kvar att justera. Kontrollera väntande och slutförda justeringar för betalningen.",
+      "splitMinimum": "En delad justering kräver två positiva belopp.",
+      "splitUseRefund": "Välj återbetalning till den ursprungliga betalningsmetoden.",
+      "splitUseCredit": "Välj tillgodohavande på kontot.",
       "mappingRequired": "Kontrollera justeringsartikeln och kopplingarna för intäkter och skatt innan du begär en förhandsgranskning.",
       "capacityExceeded": "Minska justeringen till det återstående tillgängliga beloppet.",
       "pendingAch": "Vänta tills ACH-betalningen har avvecklats innan du granskar justeringsalternativen.",
@@ -1231,6 +1234,8 @@
       "paymentReference": "Betalningsreferens {{reference}}",
       "savedReceipt": "Justeringskvitto · {{reference}} · {{mode}} · {{amount}} · {{date}}",
       "receiptRefreshFailed": "Det gick inte att uppdatera kvittot. Försök igen.",
+      "savedReceiptsFailed": "Några sparade kvitton kunde inte läsas in.",
+      "retrySavedReceipts": "Försök läsa in sparade kvitton igen",
       "repaymentConfirmation": "Bekräfta i {{currency}}: återbetala {{cash}} till den ursprungliga betalningsmetoden och begär betalning av det nya saldot på {{due}}."
     },
     "alerts": {

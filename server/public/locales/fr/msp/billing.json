@@ -1088,6 +1088,9 @@
       "invalidInput": "Vérifiez les détails de l’ajustement et indiquez un motif valide lorsque vous demandez un aperçu.",
       "disabled": "Les ajustements AlgaPay sont désactivés pour ce compte.",
       "noCapacity": "Aucun montant admissible restant. Vérifiez les ajustements terminés ou en attente pour ce paiement.",
+      "splitMinimum": "Un ajustement fractionné nécessite deux montants positifs.",
+      "splitUseRefund": "Choisissez un remboursement sur le moyen de paiement initial.",
+      "splitUseCredit": "Choisissez un avoir.",
       "mappingRequired": "Vérifiez l’article d’ajustement et les correspondances des produits et des taxes avant de demander un aperçu.",
       "capacityExceeded": "Réduisez l’ajustement au montant encore admissible.",
       "pendingAch": "Attendez que le paiement ACH soit réglé avant d’examiner les options d’ajustement.",
@@ -1231,6 +1234,8 @@
       "paymentReference": "Référence du paiement {{reference}}",
       "savedReceipt": "Reçu de l’ajustement · {{reference}} · {{mode}} · {{amount}} · {{date}}",
       "receiptRefreshFailed": "Impossible d’actualiser le reçu. Réessayez.",
+      "savedReceiptsFailed": "Certains reçus enregistrés n’ont pas pu être chargés.",
+      "retrySavedReceipts": "Réessayer de charger les reçus enregistrés",
       "repaymentConfirmation": "Confirmer en {{currency}} : rembourser {{cash}} avec le mode de paiement d’origine et demander le règlement du solde de {{due}}."
     },
     "alerts": {
