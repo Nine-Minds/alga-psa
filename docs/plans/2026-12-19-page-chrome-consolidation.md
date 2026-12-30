@@ -1292,8 +1292,12 @@ Boards (settings), after the operator's comment of 2026-12-30. The SLA policy wa
 had loaded (87 px, the name cut); the table now waits for the names and figures (105 px, whole). The bar
 of the ticket load is 150 px instead of 110. The counts at the end of the filter row stood 72 px past the
 table at 1440 px and now end with it, by `SettingsList`. The other settings lists with something at the
-end of that row use it too: email templates, SSO bulk assignment, Xcitium, Action1 and Salesbuildr. Those
-five were not opened in a browser.
+end of a row above the table use it too: email templates, SSO bulk assignment, Xcitium with its device
+dialog, Action1, Salesbuildr, the Entra sync history and the accounting mappings (the row with Bulk map
+and Add, and the row with Save all in the bulk grid).
+Measured in the bulk grid of the Xero CSV clients: at 1920 px the table ends 568 px before its group, and
+Save all, Bulk map and Add end with it; at 1440 px 88 px before. The rest of these lists, and the mapping
+table outside bulk mode, were not opened in a browser with rows.
 
 Left as it is:
 

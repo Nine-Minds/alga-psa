@@ -152,8 +152,9 @@ subject inside a section, under a line; directly at the top of a section it has 
   list with search or [filters](#list-filters), so that the filters have room to stand in the
   row. Otherwise use it only when a table still hides a column at 1440 px, or for two panes side
   by side.
-- **`SettingsList`** holds a `ListFilterToolbar` and its `DataTable` when something stands at the end of
-  the filter row: a count, a button. The row then ends where the table does.
+- **`SettingsList`** holds a `DataTable` and the rows above it when something stands at the right end of
+  such a row: a count or a button in the `ListFilterToolbar`, an Add button. The row then ends where
+  the table does.
 - **`SettingsRow`** holds controls that stand beside each other: a picker and its button, the
   buttons of a group. It sets the `toolbar` step and one bottom line. Never put two controls side
   by side without it, except the filters of a list: those stand in a `ListFilterToolbar`.

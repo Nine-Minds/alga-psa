@@ -5,6 +5,7 @@ import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
 import { selectFilter, toggleFilter } from '@alga-psa/ui/components/ListFilters';
 import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { SettingsList } from '@alga-psa/ui/components/SettingsSection';
 import { useListController } from '@alga-psa/ui/hooks/useListController';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import type { ColumnDefinition } from '@alga-psa/types';
@@ -196,34 +197,36 @@ export function EntraHistoryTab({
         description={t('integrations.entra.console.history.description')}
         wide
       >
-        <ListFilterToolbar
-          controller={list}
-          end={(
-            <Button
-              id="entra-history-export"
-              type="button"
-              size="sm"
-              variant="outline"
-              onClick={handleExport}
-              disabled={filtered.length === 0}
-            >
-              {t('integrations.entra.console.history.export')}
-            </Button>
-          )}
-        />
-
-        {filtered.length === 0 ? (
-          <p className="text-sm text-muted-foreground" id="entra-history-empty">
-            {t('integrations.entra.console.history.empty')}
-          </p>
-        ) : (
-          <DataTable
-            id="entra-history-table"
-            columns={columns}
-            pagination={filtered.length > PAGE_SIZE}
-            {...list.table}
+        <SettingsList>
+          <ListFilterToolbar
+            controller={list}
+            end={(
+              <Button
+                id="entra-history-export"
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={handleExport}
+                disabled={filtered.length === 0}
+              >
+                {t('integrations.entra.console.history.export')}
+              </Button>
+            )}
           />
-        )}
+
+          {filtered.length === 0 ? (
+            <p className="text-sm text-muted-foreground" id="entra-history-empty">
+              {t('integrations.entra.console.history.empty')}
+            </p>
+          ) : (
+            <DataTable
+              id="entra-history-table"
+              columns={columns}
+              pagination={filtered.length > PAGE_SIZE}
+              {...list.table}
+            />
+          )}
+        </SettingsList>
       </EntraSection>
     </div>
   );
