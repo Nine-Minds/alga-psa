@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { documentImageReferenceId } from './documentImageReference';
 import { isTemplateStyleToken, isTemplateStyleValue, TEMPLATE_CSS_IDENTIFIER } from './templateCss';
 import { LABEL_CLASSES, LABEL_HIDEABLE_FIELDS, type TemplateAst } from '@alga-psa/types';
 import {
@@ -50,6 +51,8 @@ const printSettingsSchema = z.object({
   customPageSize: customPageSizeSchema.optional(),
 }).strict();
 
+const optionalCssIssue = { omittableCss: true };
+
 const styleDeclarationSchema = z.object({
   display: z.string().optional(),
   flexDirection: z.string().optional(),
@@ -97,7 +100,7 @@ const styleDeclarationSchema = z.object({
 }).strict().superRefine((style, ctx) => {
   for (const [property, value] of Object.entries(style)) {
     if (value !== undefined && !isTemplateStyleValue(property, value)) {
-      ctx.addIssue({ code: 'custom', path: [property], message: 'Invalid CSS value.' });
+      ctx.addIssue({ code: 'custom', path: [property], message: 'Invalid CSS value.', params: optionalCssIssue });
     }
   }
 });
@@ -542,7 +545,7 @@ const nodeSchema: z.ZodTypeAny = z.lazy(() =>
         if (expression.type !== 'literal' || expression.value === null || expression.value === '') return true;
         if (typeof expression.value !== 'string') return false;
         const source = expression.value.trim();
-        return /^(?:https?:\/\/[^\s]+|\/api\/documents\/view\/[a-f0-9-]+(?:\?[^\s]*)?|data:image\/(?:png|jpeg|gif|webp|avif|bmp);base64,(?:[a-z0-9+/]{4})*(?:[a-z0-9+/]{4}|[a-z0-9+/]{3}=|[a-z0-9+/]{2}==))$/i.test(source);
+        return documentImageReferenceId(source) !== null || /^(?:https?:\/\/[^\s]+|data:image\/(?:png|jpeg|gif|webp|avif|bmp);base64,(?:[a-z0-9+/]{4})*(?:[a-z0-9+/]{4}|[a-z0-9+/]{3}=|[a-z0-9+/]{2}==))$/i.test(source);
       }, 'Invalid image source.'),
       alt: valueExpressionSchema.optional(),
     }).strict(),
@@ -625,7 +628,7 @@ export const templateAstSchema = z.object({
   styles: z.object({
     tokens: z.record(cssIdentifierSchema, z.object({
       id: cssIdentifierSchema,
-      value: z.union([z.string(), z.number()]).refine(isTemplateStyleToken, 'Invalid CSS token value.'),
+      value: z.union([z.string(), z.number()]).refine(isTemplateStyleToken, { message: 'Invalid CSS token value.', params: optionalCssIssue }),
     }).strict()).optional(),
     classes: z.record(cssIdentifierSchema, styleDeclarationSchema).optional(),
   }).strict().optional(),
@@ -683,6 +686,17 @@ export const validateTemplateAst = (input: unknown): TemplateAstValidationResult
     ast: parsed.data as TemplateAst,
   };
 };
+
+/**
+ * A template loaded from storage may predate the CSS grammar. The renderer omits
+ * those values. Structural errors still prevent the template from rendering.
+ */
+export function validateStoredTemplateStructure(input: unknown): TemplateAstValidationError[] {
+  const parsed = templateAstSchema.safeParse(input);
+  return parsed.success ? [] : parsed.error.issues
+    .filter((issue) => issue.code !== 'custom' || issue.params?.omittableCss !== true)
+    .map(toValidationError);
+}
 
 export const parseTemplateAst = (input: unknown): TemplateAst => {
   const result = validateTemplateAst(input);

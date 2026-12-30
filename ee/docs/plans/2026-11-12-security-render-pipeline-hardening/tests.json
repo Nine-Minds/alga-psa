@@ -33,7 +33,7 @@
   },
   {
     "id": "T005",
-    "description": "DB-backed integration: renderTemplateAstHtmlDocument / quote PDF for a principal without access to a same-tenant document referencing /api/documents/view/<fileId> in an image node, and in a description text field, yields no base64 bytes for that file; an authorized principal still gets the inlined image; a cross-tenant file id is never resolved. The portal-to-render fixture preserves original references until final validation, passes the authenticated viewer to document authorization, and demonstrates both stored SVGs loading visibly in Chromium alongside raster and unavailable-asset cases.",
+    "description": "DB-backed integration: renderTemplateAstHtmlDocument / quote PDF for a principal without access to a same-tenant document referencing /api/documents/view/<fileId> in an image node, and in a description text field, yields no base64 bytes for that file; an authorized principal still gets the inlined image; a cross-tenant file id is never resolved. The portal-to-render fixture preserves original references until final validation, passes the authenticated viewer to document authorization, and demonstrates both stored SVGs loading visibly in Chromium alongside raster and unavailable-asset cases. The generated-document integration fixture checks rendered PDF pixels for a same-origin protocol-relative reference and confirms a denied viewer never reads the image from storage.",
     "implemented": true,
     "featureIds": [
       "F003",
@@ -85,7 +85,7 @@
   },
   {
     "id": "T010",
-    "description": "Component test: PreviewSheetFrame renders its iframe with sandbox lacking allow-scripts and the preview HTML contains the CSP meta; injected script payload in a template does not execute in a JSDOM/Playwright preview; frame height measurement still works. The standalone Chromium pagination suite mounts the production component and checks a positive execution control, independent sandbox and CSP controls, page contents and measured frame height. TemplateRenderer and the portal Chromium harness also cover the continuous invoice, paginated success, unavailable pagination with its paper wrapper, and render override. Each keeps styles inside the frame and retains accessible content at narrow widths.",
+    "description": "Component test: PreviewSheetFrame renders its iframe with sandbox lacking allow-scripts and the preview HTML contains the CSP meta; injected script payload in a template does not execute in a JSDOM/Playwright preview; frame height measurement still works. The standalone Chromium pagination suite mounts the production component and checks a positive execution control, independent sandbox and CSP controls, page contents and measured frame height. TemplateRenderer and the portal Chromium harness also cover the continuous invoice, paginated success, unavailable pagination with its paper wrapper, and render override. Each keeps styles inside the frame and retains accessible content at narrow widths. The portal Chromium fixture opens a stored invoice with an invalid CSS width and verifies the total, adjacent valid styling, and omission of the invalid declaration. It also decodes authorized protocol-relative branding and checks that denied and unrelated-origin references produce no local image and no browser requests.",
     "implemented": true,
     "featureIds": [
       "F006",
@@ -151,7 +151,7 @@
   },
   {
     "id": "T017",
-    "description": "Unit/integration: the template preview action path (documentTemplateActions preview, and the invoice template preview equivalent) runs validateTemplateAst on the AST before rendering and returns the same field-level errors as save for an AST with a `}</style><script>` style value, an invalid CSS property value, or a non-allowlisted image src; no HTML is produced for a rejected AST; a valid AST previews normally. Fails without the fix.",
+    "description": "Unit/integration: the template preview action path (documentTemplateActions preview, and the invoice template preview equivalent) runs validateTemplateAst on the AST before rendering and returns the same field-level errors as save for an AST with a `}</style><script>` style value, an invalid CSS property value, or a non-allowlisted image src; no HTML is produced for a rejected AST; a valid AST previews normally. Fails without the fix. The invoice save, submitted-AST render action, and authoritative designer preview identify the same invalid width field used in the stored-invoice fixture.",
     "implemented": true,
     "featureIds": [
       "F006",
@@ -195,6 +195,17 @@
     "featureIds": [
       "F018",
       "F010"
+    ]
+  },
+  {
+    "id": "T022",
+    "description": "Worksheet PDF integration: the real asset resolver and label PDF service print markers for a missing document and an authorized image with a storage outage. Counts are one missing and one unavailable. Retrying after recovery decodes the image in the PDF and reports one missing and zero unavailable. The label route and staff print dialog tests check both warning counts.",
+    "implemented": true,
+    "featureIds": [
+      "F003",
+      "F011",
+      "F014",
+      "F015"
     ]
   }
 ]

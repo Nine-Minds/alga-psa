@@ -1394,6 +1394,7 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
                   roll (framed by PaperInvoice below) when the chunking pass cannot run. */}
               <TemplateRenderer
                 template={selectedTemplate}
+                useStoredTemplate
                 invoiceData={detailedInvoiceData}
                 invoiceId={invoiceId}
                 paginated

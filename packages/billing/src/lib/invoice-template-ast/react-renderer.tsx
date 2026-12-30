@@ -1,3 +1,4 @@
+import { documentImageReferenceId } from './documentImageReference';
 import { escapeStyleElementText, isTemplateStyleToken, isTemplateStyleValue, TEMPLATE_CSS_IDENTIFIER, toCssProperty } from './templateCss';
 import { resolveEvaluatedCollection } from './collectionResolution';
 import { TemplateEvaluationError } from './evaluator';
@@ -129,7 +130,7 @@ const toSafeCssIdentifier = (value: string): string | null => TEMPLATE_CSS_IDENT
 export const normalizeImageSrc = (value: unknown): string | null => {
   if (typeof value !== 'string') return null;
   const source = value.trim();
-  return /^(?:https?:\/\/|\/api\/documents\/view\/|data:image\/(?:png|jpeg|gif|webp|avif|bmp);base64,)/i.test(source)
+  return documentImageReferenceId(source) !== null || /^(?:https?:\/\/|data:image\/(?:png|jpeg|gif|webp|avif|bmp);base64,)/i.test(source)
     ? source
     : null;
 };

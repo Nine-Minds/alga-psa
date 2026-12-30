@@ -154,7 +154,13 @@ export const fetchPublicRenderImage: RenderAssetFetch = async (url, options) => 
   return sniffImageMime(image.bytes.subarray(0, 32)) === image.contentType ? image : null;
 };
 
-type ResolvedAsset = { dataUri: string | null; reason?: string; limitReached?: boolean };
+export type ResolvedAsset = {
+  dataUri: string | null;
+  reason?: string;
+  limitReached?: boolean;
+  /** Acquisition failed before an asset could be validated. No provider details. */
+  acquisitionFailed?: boolean;
+};
 type AssetResolver = (url: string) => Promise<ResolvedAsset>;
 
 /** Names the image in a log line without its query string, which can carry a token. */
@@ -241,8 +247,8 @@ export async function withRenderAssetResolver<T>(
         const acquisition = remaining > limits.perAssetTimeoutMs ? new AbortController() : undefined;
         const assetSignal = acquisition ? AbortSignal.any([signal, acquisition.signal]) : signal;
         const assetTimer = acquisition && setTimeout(() => acquisition.abort(), timeoutMs);
+        let observed = 0;
         try {
-          let observed = 0;
           const result = await awaitWithAbort(assetSignal, () => fetchAsset(url, {
             maxBytes,
             signal: assetSignal,
@@ -272,7 +278,11 @@ export async function withRenderAssetResolver<T>(
             }
           }
         } catch {
-          asset = { dataUri: null, reason: 'image could not be fetched' };
+          asset = {
+            dataUri: null,
+            reason: 'image could not be fetched',
+            acquisitionFailed: !assetSignal.aborted && observed <= maxBytes,
+          };
         } finally {
           if (assetTimer) clearTimeout(assetTimer);
         }

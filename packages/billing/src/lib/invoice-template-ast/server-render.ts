@@ -6,6 +6,7 @@ import type { TemplateEvaluationResult } from './evaluator';
 import { renderEvaluatedTemplateAst } from './react-renderer';
 import { localizeTemplateAstForLocale } from './i18nLabels';
 import { tenantDb, withTransaction } from '@alga-psa/db';
+import { documentImageReferenceId } from './documentImageReference';
 import { buildRenderDocument } from './renderDocument';
 import {
   fetchPublicRenderImage,
@@ -16,6 +17,7 @@ import {
   type RenderAssetFetch,
   type RenderAssetLimits,
   type RenderAssetResolver,
+  type ResolvedAsset,
 } from '@alga-psa/core/rendering/isolatedRendering';
 import {
   DOCUMENT_PRINT_GEOMETRY_CSS,
@@ -76,17 +78,19 @@ export interface TemplateHtmlDocumentOptions {
  */
 export const MAX_INLINED_IMAGE_BYTES = MAX_RENDER_IMAGE_BYTES;
 
-const DOC_VIEW_URL = /^(?:(?:https?:)?\/\/([^/?#\s]+))?\/api\/documents\/view\/([a-f0-9-]+)(?:\?[^\s]*)?$/i;
-
 function ownDocumentFileId(value: string): string | null {
-  const match = DOC_VIEW_URL.exec(value);
-  if (!match) return null;
-  if (!match[1]) return match[2];
+  const fileId = documentImageReferenceId(value);
+  if (!fileId) return null;
+  if (value.startsWith('/') && !value.startsWith('//')) return fileId;
   for (const base of [process.env.NEXTAUTH_URL, process.env.APP_URL, process.env.APPLICATION_URL]) {
+    if (!base) continue;
     try {
-      if (base && new URL(base).host.toLowerCase() === match[1].toLowerCase()) return match[2];
+      const application = new URL(base);
+      if (application.protocol !== 'https:' && application.protocol !== 'http:') continue;
+      const reference = new URL(value, application);
+      if (reference.origin === application.origin && !reference.username && !reference.password) return fileId;
     } catch {
-      // Invalid configuration does not authorize the host.
+      // Invalid configuration does not authorize the origin.
     }
   }
   return null;
@@ -132,8 +136,16 @@ function templateAssetFetch(options?: InlineDocumentImagesOptions): RenderAssetF
     limits.signal.throwIfAborted();
     const provider = await StorageProviderFactory.createProvider();
     limits.signal.throwIfAborted();
-    const bytes = await readBoundedRenderAsset(() => provider.getReadStream(file.storage_path, undefined, limits.signal), limits);
-    return bytes && sniffImageMime(bytes) === contentType ? { bytes, contentType } : null;
+    try {
+      const bytes = await readBoundedRenderAsset(() => provider.getReadStream(file.storage_path, undefined, limits.signal), limits);
+      return bytes && sniffImageMime(bytes) === contentType ? { bytes, contentType } : null;
+    } catch (error) {
+      const failure = error as (NodeJS.ErrnoException & { cause?: Error }) | undefined;
+      const code = failure?.code;
+      if (code === 'ENOENT' || code === 'NOT_FOUND' || code === 'NoSuchKey' ||
+          failure?.cause?.name === 'NoSuchKey') return null;
+      throw error;
+    }
   };
 }
 
@@ -141,15 +153,20 @@ export type TemplateImageResolver = (source: string) => Promise<string | null>;
 
 export async function withTemplateImageResolver<T>(
   options: InlineDocumentImagesOptions | undefined,
-  render: (resolve: TemplateImageResolver, assets: RenderAssetResolver) => Promise<T>,
+  render: (
+    resolve: TemplateImageResolver,
+    assets: RenderAssetResolver,
+    resolveWithStatus: (source: string) => Promise<ResolvedAsset>,
+  ) => Promise<T>,
   limits?: Partial<RenderAssetLimits>,
 ): Promise<T> {
-  return withRenderAssetResolver({ fetchAsset: templateAssetFetch(options), limits }, (assets) =>
-    render(async (source) => {
+  return withRenderAssetResolver({ fetchAsset: templateAssetFetch(options), limits }, (assets) => {
+    const resolveWithStatus = (source: string) => {
       const fileId = ownDocumentFileId(source.trim());
-      return (await assets(fileId ? `/api/documents/view/${fileId.toLowerCase()}` : source)).dataUri;
-    }, assets)
-  );
+      return assets(fileId ? `/api/documents/view/${fileId.toLowerCase()}` : source);
+    };
+    return render(async (source) => (await resolveWithStatus(source)).dataUri, assets, resolveWithStatus);
+  });
 }
 
 export async function renderTemplateWithAssets(

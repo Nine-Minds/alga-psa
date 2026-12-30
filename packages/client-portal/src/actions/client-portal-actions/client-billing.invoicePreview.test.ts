@@ -22,6 +22,7 @@ const mocks = vi.hoisted(() => ({
   getConnection: vi.fn(),
   getInvoiceForRendering: vi.fn(),
   getInvoiceTemplates: vi.fn(),
+  getStoredTemplates: vi.fn(),
   getResolvedInvoiceTemplateId: vi.fn(),
   read: vi.fn(),
   limits: undefined as Partial<RenderAssetLimits> | undefined,
@@ -99,7 +100,7 @@ vi.mock('./clientBillingPermissions', () => ({
 }));
 
 vi.mock('@alga-psa/billing/actions/invoiceJobActions', () => ({ scheduleInvoiceEmailAction: vi.fn() }));
-vi.mock('@alga-psa/billing/models/invoice', () => ({ default: {} }));
+vi.mock('@alga-psa/billing/models/invoice', () => ({ default: { getAllTemplates: mocks.getStoredTemplates } }));
 vi.mock('@alga-psa/billing/models/quote', () => ({ default: {} }));
 vi.mock('@alga-psa/billing/models/quoteActivity', () => ({ default: {} }));
 vi.mock('@alga-psa/billing/services', () => ({ recalculateQuoteFinancials: vi.fn(), getStoredInvoicePdf: vi.fn() }));
@@ -211,6 +212,7 @@ beforeEach(() => {
   mocks.read.mockImplementation(async (id: string) => Readable.from([mocks.files.get(id)?.bytes]));
   mocks.getInvoiceForRendering.mockResolvedValue(invoiceFixture);
   mocks.getInvoiceTemplates.mockResolvedValue([templateWith('tpl-std', { isStandard: true }), templateWith('tpl-custom')]);
+  mocks.getStoredTemplates.mockImplementation(() => mocks.getInvoiceTemplates());
   mocks.getResolvedInvoiceTemplateId.mockResolvedValue(null);
 });
 
@@ -383,7 +385,7 @@ describe('client invoice preview in Chromium', () => {
               root.render(<TemplateRenderer template={null} invoiceData={null} renderOverride={override} />);
             } else {
               const { invoice, template } = await window.getClientInvoicePreview('inv-1');
-              root.render(<TemplateRenderer template={template} invoiceData={mapDbInvoiceToWasmViewModel(invoice)}
+              root.render(<TemplateRenderer template={template} useStoredTemplate invoiceData={mapDbInvoiceToWasmViewModel(invoice)}
                 invoiceId="inv-1" paginated fallbackWrapper={children => <PaperInvoice>{children}</PaperInvoice>} />);
             }
           };
@@ -566,6 +568,71 @@ describe('client invoice preview in Chromium', () => {
       expect(mocks.read.mock.calls.map(([id]) => id)).toEqual([LOGO_ID]);
     }
   });
+
+  it('renders a stored invoice total and adjacent styling when a legacy width is invalid', async () => {
+    const template = templateWith('tpl-legacy');
+    if (template.templateAst.layout.type !== 'document') throw new Error('Expected a document');
+    template.templateAst.bindings = { values: { total: { id: 'total', kind: 'value', path: 'total' } } };
+    template.templateAst.layout.children.push({
+      id: 'invoice-total', type: 'field', format: 'currency',
+      binding: { bindingId: 'total' },
+      style: { inline: { width: 'legacy-width', fontWeight: '700' } },
+    });
+    mocks.getInvoiceTemplates.mockResolvedValue([template]);
+    mocks.getInvoiceForRendering.mockResolvedValue({ ...invoiceFixture, total: 12345, currency_code: 'USD' });
+
+    await withPreview('portal', async (page) => {
+      const total = await page.$eval('#preview iframe', (element) => {
+        const doc = (element as HTMLIFrameElement).contentDocument!;
+        const total = doc.getElementById('invoice-total')!;
+        return {
+          text: total.textContent,
+          width: total.style.width,
+          fontWeight: getComputedStyle(total).fontWeight,
+          cssContainsInvalidWidth: doc.documentElement.outerHTML.includes('legacy-width'),
+        };
+      });
+      expect(total).toEqual({ text: '$123.45', width: '', fontWeight: '700', cssContainsInvalidWidth: false });
+    });
+  }, 30_000);
+
+  it.each([
+    ['//psa.example.test', true],
+    ['https://psa.example.test', true],
+    ['//psa.example.test', false],
+    ['//unrelated.example.test', true],
+  ])('handles document branding at %s with document access %s', async (origin, allowed) => {
+    vi.stubEnv('NEXTAUTH_URL', 'https://psa.example.test');
+    try {
+      const reference = `${origin}/api/documents/view/${IMAGE_ID}?v=1`;
+      const template = templateWith('tpl-brand');
+      if (template.templateAst.layout.type !== 'document') throw new Error('Expected a document');
+      const image = template.templateAst.layout.children[1];
+      if (image.type !== 'image') throw new Error('Expected an image');
+      image.src = { type: 'literal', value: reference };
+      mocks.getInvoiceTemplates.mockResolvedValue([template]);
+      mocks.authorize.mockResolvedValue(allowed ? { document_id: 'image-document' } : null);
+      seedSvg(IMAGE_ID, svg('blue'));
+
+      const visible = allowed && origin !== '//unrelated.example.test';
+      await withPreview('portal', async (page) => {
+        const pixel = await page.$eval('#preview iframe', async (element) => {
+          const doc = (element as HTMLIFrameElement).contentDocument!;
+          const image = doc.querySelector<HTMLImageElement>('#image');
+          if (!image) return null;
+          await image.decode();
+          const canvas = doc.createElement('canvas');
+          const ctx = canvas.getContext('2d')!;
+          ctx.drawImage(image, 0, 0);
+          return [...ctx.getImageData(1, 1, 1, 1).data];
+        });
+        expect(pixel).toEqual(visible ? [0, 0, 255, 255] : null);
+      });
+      expect(mocks.read.mock.calls.map(([id]) => id)).toEqual(visible ? [LOGO_ID, IMAGE_ID] : [LOGO_ID]);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  }, 30_000);
 
   it.each(['portal', 'paginated', 'fallback', 'override'] as const)('measures the %s preview in a narrow, scrollable pane', async (mode) => {
     const template = templateWith('tpl-long');

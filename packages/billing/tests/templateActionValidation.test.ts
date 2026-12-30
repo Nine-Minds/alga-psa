@@ -25,6 +25,7 @@ beforeEach(() => {
 });
 
 it.each([
+  [{ ...base, layout: { ...base.layout, style: { inline: { width: 'legacy-width', fontWeight: '700' } } } }, 'layout.style.inline.width'],
   [{ ...base, styles: { classes: { title: { color: '12px' } } } }, 'styles.classes.title.color'],
   [{ ...base, styles: { tokens: { main: { id: 'main', value: 'red; blue' } } } }, 'styles.tokens.main.value'],
   [{

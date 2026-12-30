@@ -138,6 +138,7 @@ const ClientInvoicePreview: React.FC<ClientInvoicePreviewProps> = ({
         <PaperInvoice>
           <TemplateRenderer
             template={template}
+            useStoredTemplate
             invoiceData={invoiceData}
             invoiceId={invoiceId}
           />

@@ -264,9 +264,7 @@ export class LocalStorageProvider extends BaseStorageProvider {
             signal?.throwIfAborted();
             const fullPath = path.join(this.basePath, storagePath);
             
-            if (!await this.exists(storagePath)) {
-                throw new Error('File not found');
-            }
+            await fs.access(fullPath);
 
             signal?.throwIfAborted();
             if (range) {
@@ -280,6 +278,9 @@ export class LocalStorageProvider extends BaseStorageProvider {
                 return createReadStream(fullPath);
             }
         } catch (error) {
+            if ((error as NodeJS.ErrnoException)?.code === 'ENOENT') {
+                throw new StorageError('File not found', 'NOT_FOUND', 'local', 'download');
+            }
             this.handleError('download', error);
         }
     }

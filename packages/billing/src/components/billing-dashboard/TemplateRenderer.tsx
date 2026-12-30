@@ -12,6 +12,8 @@ import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 interface TemplateRendererProps {
   template: IInvoiceTemplate | null;
   invoiceData: WasmInvoiceViewModel | null;
+  /** Load the selected template by ID on the server. */
+  useStoredTemplate?: boolean;
   /** Real invoice being previewed; renders in its recipient's language. Omit for sample data. */
   invoiceId?: string | null;
   renderOverride?: {
@@ -35,6 +37,7 @@ interface TemplateRendererProps {
 export function TemplateRenderer({
   template,
   invoiceData,
+  useStoredTemplate = false,
   invoiceId = null,
   renderOverride = null,
   paginated = false,
@@ -89,7 +92,7 @@ export function TemplateRenderer({
             : null;
 
         const result = await renderTemplateOnServer(templateId, processedInvoiceData, {
-          templateAst: template.templateAst ?? null,
+          ...(useStoredTemplate ? {} : { templateAst: template.templateAst ?? null }),
           invoiceId,
           paginate: paginated,
         });
@@ -113,7 +116,7 @@ export function TemplateRenderer({
     };
 
     performRender();
-  }, [template, invoiceData, invoiceId, renderOverride, paginated]); // Rerun effect when template/invoice/override changes
+  }, [template, invoiceData, invoiceId, renderOverride, paginated, useStoredTemplate]); // Rerun effect when template/invoice/override changes
 
   if (isLoading) {
     return <div>{t('templateRenderer.loading', { defaultValue: 'Loading template preview...' })}</div>; // Or a Skeleton loader

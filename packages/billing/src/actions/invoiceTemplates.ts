@@ -2,7 +2,7 @@
 // TODO: Argument count issues with model methods
 'use server'
 
-import { templateValidationMessage, validateTemplateAst, type TemplateAstValidationError } from '../lib/invoice-template-ast/schema';
+import { templateValidationMessage, validateStoredTemplateStructure, validateTemplateAst, type TemplateAstValidationError } from '../lib/invoice-template-ast/schema';
 
 import { tenantDb, withTransaction } from '@alga-psa/db';
 import { Knex } from 'knex';
@@ -466,9 +466,10 @@ export const renderTemplateOnServer = withAuth(async (
     }
 
     try {
-        let templateAst = (options?.templateAst ?? null) as TemplateAst | null;
+        const submittedAst = options?.templateAst;
+        let templateAst = submittedAst ?? null;
 
-        if (!templateAst) {
+        if (submittedAst == null) {
           if (!templateId) {
             throw new Error('Template id is required when no templateAst override is provided.');
           }
@@ -487,9 +488,12 @@ export const renderTemplateOnServer = withAuth(async (
           throw new Error(`Template ${templateId ?? '<inline>'} does not have a canonical templateAst payload.`);
         }
 
-        const validation = validateTemplateAst(templateAst);
-        if (!validation.success) {
-          return Object.assign(actionError(templateValidationMessage(validation.errors)), { fieldErrors: validation.errors });
+        const validation = submittedAst != null ? validateTemplateAst(submittedAst) : null;
+        const fieldErrors = validation
+          ? validation.success ? [] : validation.errors
+          : validateStoredTemplateStructure(templateAst);
+        if (fieldErrors.length) {
+          return Object.assign(actionError(templateValidationMessage(fieldErrors)), { fieldErrors });
         }
 
         // Same seam the PDF path uses, so the on-screen preview is authoritative.

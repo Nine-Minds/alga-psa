@@ -17,8 +17,9 @@ import * as templateRenderer from '../src/lib/invoice-template-ast/server-render
 import { FileStoreModel, generateStoragePath, StorageProviderFactory, StorageService } from '@alga-psa/storage';
 import type { RenderAssetLimits } from '@alga-psa/core/rendering/isolatedRendering';
 import { LocalStorageProvider } from '../../storage/src/providers/LocalStorageProvider';
+import { STANDARD_LABEL_TICKET_CUSTOMER_WORKSHEET_CODE } from '../src/lib/label-template-ast/standardTemplates';
 import { browserPoolService } from '../src/services/browserPoolService';
-import { renderLabelBatchPdf } from '../src/services/labelPdfService';
+import { renderHtmlToPdf, renderLabelBatchPdf } from '../src/services/labelPdfService';
 import { finalizeLinkAcceptedQuote } from '../src/services/quoteAcceptanceFinalizationService';
 import { buildQuoteViewModelAcceptance } from '../src/lib/quoteAcceptance';
 import { downloadClientInvoicePdf, downloadClientQuotePdf } from '../../client-portal/src/actions/client-portal-actions/client-billing';
@@ -244,6 +245,20 @@ async function inspectPdf<T>(bytes: Buffer, inspect: (path: string) => Promise<T
 function pdfText(bytes: Buffer) {
   return inspectPdf(bytes, (path) => execFileSync('pdftotext', [path, '-'], { encoding: 'utf8' }));
 }
+
+async function countPinkPixels(pdf: Buffer): Promise<number> {
+  return inspectPdf(pdf, async (path) => {
+    const base = join(path, '..', 'raster');
+    execFileSync('pdftoppm', ['-singlefile', '-png', '-r', '144', path, base]);
+    const pixels = await sharp(await readFile(`${base}.png`)).removeAlpha().raw().toBuffer();
+    let count = 0;
+    for (let i = 0; i < pixels.length; i += 3) {
+      if (pixels[i] > 200 && pixels[i + 1] < 75 && pixels[i + 2] > 160) count++;
+    }
+    return count;
+  });
+}
+
 
 async function competingUpload(entityId: string, entityType: string, name: string) {
   const bytes = await markedPdf(`User uploaded PDF for ${entityType}`);
@@ -815,16 +830,7 @@ describe.skipIf(!url)('generated document DB provenance', () => {
       if (visible) expect(text).not.toContain(fixtureBrand);
       else expect(text).toContain(fixtureBrand);
 
-      const pinkPixels = await inspectPdf(pdf, async (path) => {
-        const base = join(path, '..', 'raster');
-        execFileSync('pdftoppm', ['-singlefile', '-png', '-r', '144', path, base]);
-        const pixels = await sharp(await readFile(`${base}.png`)).removeAlpha().raw().toBuffer();
-        let count = 0;
-        for (let i = 0; i < pixels.length; i += 3) {
-          if (pixels[i] > 200 && pixels[i + 1] < 75 && pixels[i + 2] > 160) count++;
-        }
-        return count;
-      });
+      const pinkPixels = await countPinkPixels(pdf);
       if (visible) expect(pinkPixels).toBeGreaterThan(100);
       else expect(pinkPixels).toBe(0);
       expect(hits).toBe(0);
@@ -945,6 +951,91 @@ describe.skipIf(!url)('generated document DB provenance', () => {
       }
     }, 12_000,
   );
+
+  it('prints worksheet image markers during storage failure and recovers on retry', async () => {
+    const fileId = randomUUID();
+    const missing = randomUUID();
+    const bytes = await sharp({
+      create: { width: 40, height: 20, channels: 3, background: '#e51ac7' },
+    }).png().toBuffer();
+    await storage.upload(bytes, fileId, { mime_type: 'image/png' });
+    await db('documents').insert({ tenant: TENANT, document_id: randomUUID(), file_id: fileId });
+    await db('external_files').insert({
+      tenant: TENANT, file_id: fileId, storage_path: fileId, mime_type: 'image/png',
+      file_size: bytes.length, is_deleted: false,
+    });
+    await db('render_document_viewers').insert({ tenant: TENANT, user_id: USER, file_id: fileId });
+    const print = () => renderLabelBatchPdf(TENANT, [{
+      templateCode: STANDARD_LABEL_TICKET_CUSTOMER_WORKSHEET_CODE,
+      viewModel: {
+        labelClass: 'ticket-work-tag', entityType: 'ticket', recordId: QUOTE,
+        url: `https://psa.example.test/msp/tickets/${QUOTE}`, identifier: 'T-235', code128Value: null,
+        title: 'Fixture worksheet', clientName: 'Fixture Client', detail: null,
+        ticketDescriptionRichText: [
+          { type: 'image', props: { url: `/api/documents/view/${missing}`, name: 'Missing screenshot' } },
+          { type: 'image', props: { url: `/api/documents/view/${fileId}`, name: 'Recoverable screenshot' } },
+        ],
+      },
+    }], { kind: 'one-per-page', pageSize: { width: 8.5, height: 11, unit: 'in' } }, {
+      principal: { user_id: USER, tenant: TENANT } as IUser,
+      missingImageText: (name) => `Image omitted - ${name}`,
+    });
+
+    const read = vi.spyOn(storage, 'getReadStream').mockRejectedValueOnce(new Error('fixture storage outage'));
+    try {
+      const outage = await print();
+      const outageText = await pdfText(outage.pdf);
+      expect(outageText).toContain('Image omitted - Missing screenshot');
+      expect(outageText).toContain('Image omitted - Recoverable screenshot');
+      expect(outage).toMatchObject({ missingImages: 1, unavailableImages: 1 });
+
+      const retry = await print();
+      expect(retry).toMatchObject({ missingImages: 1, unavailableImages: 0 });
+      const retryText = await pdfText(retry.pdf);
+      expect(retryText).toContain('Image omitted - Missing screenshot');
+      expect(retryText).not.toContain('Image omitted - Recoverable screenshot');
+      expect(await countPinkPixels(retry.pdf)).toBeGreaterThan(100);
+      expect(read).toHaveBeenCalledTimes(2);
+    } finally {
+      read.mockRestore();
+    }
+  }, 30_000);
+
+  it('prints authorized protocol-relative document pixels and omits them for a denied viewer', async () => {
+    const fileId = randomUUID();
+    const bytes = await sharp({
+      create: { width: 40, height: 20, channels: 3, background: '#e51ac7' },
+    }).png().toBuffer();
+    await storage.upload(bytes, fileId, { mime_type: 'image/png' });
+    await db('documents').insert({ tenant: TENANT, document_id: randomUUID(), file_id: fileId });
+    await db('external_files').insert({
+      tenant: TENANT, file_id: fileId, storage_path: fileId, mime_type: 'image/png',
+      file_size: bytes.length, is_deleted: false,
+    });
+    await db('render_document_viewers').insert({ tenant: TENANT, user_id: USER, file_id: fileId });
+    const ast: TemplateAst = {
+      kind: 'invoice-template-ast', version: TEMPLATE_AST_VERSION,
+      layout: { id: 'root', type: 'document', children: [
+        { id: 'image', type: 'image', src: { type: 'literal', value: `//psa.example.test/api/documents/view/${fileId}` } },
+      ] },
+    };
+    const print = async (user_id: string) => renderHtmlToPdf(
+      await renderTemplateAstHtmlDocument(ast, evaluateTemplateAst(ast, {}), {
+        assets: { knex: db, tenant: TENANT, principal: { user_id, tenant: TENANT } as IUser },
+      }),
+      { format: 'letter', printBackground: true },
+    );
+    vi.stubEnv('NEXTAUTH_URL', 'https://psa.example.test');
+    const read = vi.spyOn(storage, 'getReadStream');
+    try {
+      expect(await countPinkPixels(await print(USER))).toBeGreaterThan(100);
+      expect(await countPinkPixels(await print(randomUUID()))).toBe(0);
+      expect(read).toHaveBeenCalledTimes(1);
+    } finally {
+      read.mockRestore();
+      vi.unstubAllEnvs();
+    }
+  }, 30_000);
 
   it('resolves a document image only for the authorized tenant viewer and only in the image node', async () => {
     const fileId = randomUUID();

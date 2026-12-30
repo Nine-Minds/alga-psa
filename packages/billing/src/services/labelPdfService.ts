@@ -110,10 +110,14 @@ export async function renderLabelBatchPdf(
   const { knex } = await createTenantKnex();
   const party = await fetchTenantParty(knex, tenant);
   const { pdf, geometry, hasFlowSections, missingImages, unavailableImages } =
-    await withTemplateImageResolver({ knex, tenant, principal: options.principal ?? 'service' }, async (resolveImage, assetResolver) => {
+    await withTemplateImageResolver({ knex, tenant, principal: options.principal ?? 'service' }, async (resolveImage, assetResolver, resolveWithStatus) => {
       const tenantClient = party ? { name: party.name ?? null, logoUrl: party.logo_url } : null;
       const descriptions = await inlineWorksheetDescriptionImages(
-        items, resolveImage, options.missingImageText,
+        items, async (source) => {
+          const asset = await resolveWithStatus(source);
+          if (asset.acquisitionFailed) throw new Error('Worksheet image acquisition failed');
+          return asset.dataUri;
+        }, options.missingImageText,
         { baseUrl: options.baseUrl, logContext: { tenant, itemCount: items.length } },
       );
       const batch = await renderLabelBatchHtml(descriptions.items, layout, {

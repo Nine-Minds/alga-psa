@@ -3,7 +3,7 @@ import type { TemplateAst } from '@alga-psa/types';
 import { TEMPLATE_AST_VERSION } from '@alga-psa/types';
 
 // Ensure schema failures surface as diagnostics and do not proceed to render output.
-const invalidAst: TemplateAst = {
+const invalidClassAst: TemplateAst = {
   kind: 'invoice-template-ast',
   version: TEMPLATE_AST_VERSION,
   styles: {
@@ -33,14 +33,23 @@ vi.mock('@alga-psa/auth/rbac', () => ({
   hasPermission: async () => true,
 }));
 
-vi.mock('../components/invoice-designer/ast/workspaceAst', () => ({
-  exportWorkspaceToTemplateAst: () => invalidAst,
-}));
+const { exportWorkspaceToTemplateAst } = vi.hoisted(() => ({ exportWorkspaceToTemplateAst: vi.fn() }));
+vi.mock('../components/invoice-designer/ast/workspaceAst', () => ({ exportWorkspaceToTemplateAst }));
 
 import { runAuthoritativeInvoiceTemplatePreview } from './invoiceTemplatePreview';
 
 describe('runAuthoritativeInvoiceTemplatePreview', () => {
-  it('returns schema diagnostics and does not render HTML/CSS when AST validation fails', async () => {
+  const invalidWidthAst: TemplateAst = {
+    ...invalidClassAst,
+    styles: undefined,
+    layout: { ...invalidClassAst.layout, style: { inline: { width: 'legacy-width', fontWeight: '700' } } },
+  };
+
+  it.each([
+    [invalidClassAst, 'styles.classes.bad.class'],
+    [invalidWidthAst, 'layout.style.inline.width'],
+  ])('returns field diagnostics and no HTML/CSS for an invalid designer AST', async (ast, path) => {
+    exportWorkspaceToTemplateAst.mockReturnValue(ast);
     const result = await runAuthoritativeInvoiceTemplatePreview({
       workspace: {
         rootId: 'root',
@@ -54,8 +63,7 @@ describe('runAuthoritativeInvoiceTemplatePreview', () => {
 
     expect(result.success).toBe(false);
     expect(result.compile.status).toBe('error');
-    expect(result.compile.diagnostics.length).toBeGreaterThan(0);
-    expect(result.compile.diagnostics[0]?.kind).toBe('schema');
+    expect(result.compile.diagnostics).toEqual([expect.objectContaining({ kind: 'schema', path })]);
 
     // No render attempt should occur on schema failure.
     expect(result.render.status).toBe('idle');
