@@ -25,7 +25,7 @@ import { isAlgaPayConfigured, loadAlgaPayServerConfig } from './connectionConfig
 import { ALGAPAY_OPERATION_PAYMENT_REQUEST_PUBLISH } from './publishHandlers';
 import { deriveAlgaPayInvoiceExternalRef } from './publishPolicy';
 import {
-  CONTRADICTORY_REFUND, DEFERRED_REFUND_SUCCESS, REFUND_IDENTITY_VERIFIED,
+  CONTRADICTORY_REFUND, DEFERRED_REFUND_SUCCESS, REFUND_IDENTITY_PREFIX, REFUND_IDENTITY_VERIFIED,
   hasUnresolvedRefundIdentity, isRefundIdentityDedupeKey,
 } from './adjustmentRefundConflict';
 import { ALGAPAY_OPERATION_REFUND_CREATE } from './refundHandlers';
@@ -1098,11 +1098,22 @@ async function loadQuoteStates(
       ? issue.history.flatMap(entry => entry.action === 'detected' && typeof entry.metadata?.event_id === 'string'
         ? [[issue.connection_id, entry.metadata.event_id]] : [])
       : []);
+  // An incoming transaction ID can belong to another invoice. Once the other refund
+  // identities bind the event, only its verified owner should inherit the quarantine.
+  const foreignRefundEvent = pay.reconciliationDiscrepancies()
+    .whereIn('connection_id', settlementConnections)
+    .where({ conflict_kind: 'identity' }).whereNot('invoice_id', invoiceId)
+    .whereRaw('starts_with(dedupe_key, ?)', [REFUND_IDENTITY_PREFIX])
+    .whereColumn('algapay_reconciliation_discrepancies.connection_id', 'algapay_event_inbox.connection_id')
+    .whereRaw(`history @> jsonb_build_array(jsonb_build_object('action', 'detected', 'metadata',
+      jsonb_build_object('event_id', algapay_event_inbox.event_id, 'bound_to_failed_refund', true)))`)
+    .select(trx.raw('1'));
   const unresolvedEvent = await pay.eventInbox().whereIn('connection_id', settlementConnections)
       .whereIn('status', ['received', 'quarantined'])
       .whereIn('event_type', FINANCIAL_EVENTS)
       .whereNotIn(['connection_id', 'event_id'], resolvedEvents)
       .whereNotIn(['connection_id', 'event_id'], verifiedRefundEvents)
+      .whereNotExists(foreignRefundEvent)
       .andWhere(query => {
         query.whereRaw(`${inboxUuid} = ?`, [invoiceId])
           .orWhereIn(inboxReferenceKey, publishedReferences);

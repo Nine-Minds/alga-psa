@@ -2174,6 +2174,7 @@ async function applyRefundEvidence(
       detail,
       historyMetadata: {
         event_id: ctx.eventId ?? deferred?.eventId,
+        bound_to_failed_refund: Boolean(failure),
         observed_transaction_id: sanitizeSyncDetail(incoming.transactionId, 128),
         observed_allocation_id: sanitizeSyncDetail(incoming.allocationId, 128),
       },

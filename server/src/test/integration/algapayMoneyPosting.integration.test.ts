@@ -1262,6 +1262,7 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
       original_transaction_id: refund.original_transaction_id, allocation_id: refund.allocation_id,
       history: expect.arrayContaining([expect.objectContaining({ metadata: {
         event_id: expect.any(String),
+        bound_to_failed_refund: true,
         observed_transaction_id: /^\d{13,19}$/.test(conflicting.transaction_id) ? '[REDACTED]' : conflicting.transaction_id,
         observed_allocation_id: conflicting.allocation_id,
       } })]),
