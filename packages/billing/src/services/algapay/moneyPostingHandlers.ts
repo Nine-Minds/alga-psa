@@ -56,6 +56,7 @@ import type {
 import type { AlgaPaySyncTx } from './syncStore';
 import { ALGAPAY_PROVIDER } from './types';
 import { correlateAdjustmentRefund, type MatchedRefund, type RefundEvidence } from './adjustmentRefundEvidence';
+import { queueAdjustmentAccounting } from '../accountingSync/algapayAccounting';
 import { postConsumedRefundCorrection } from './consumedRefundCorrection';
 import type { AlgaPayCommandHandlerContext } from './syncRegistryCore';
 
@@ -1616,7 +1617,7 @@ async function applyReversalCorrection(
     ...(matchedRefund ? {
       settleFullyCredited: matchedRefund.adjustment.mode !== 'repayment',
       postReversalEffects: async (trx, { paymentId, transactionId }) => {
-        await algapayAdjustmentTables(trx, ctx.tenant).effects().insert({
+        const [effect] = await algapayAdjustmentTables(trx, ctx.tenant).effects().insert({
           adjustment_id: matchedRefund.adjustment.adjustment_id,
           leg_id: matchedRefund.attempt.leg_id,
           attempt_id: matchedRefund.attempt.attempt_id,
@@ -1627,8 +1628,23 @@ async function applyReversalCorrection(
           amount_minor: input.amount,
           posted_at: now,
         });
-        if (matchedRefund.adjustment.mode !== 'repayment') {
-          await postConsumedRefundCorrection(trx, ctx.tenant, matchedRefund, input.amount, now);
+        const { adjustment, refundId } = matchedRefund;
+        const posting = {
+          adjustment,
+          effect,
+          reversal: {
+            transactionId: input.transactionId,
+            allocationId: input.allocationId,
+            refundId,
+            occurredAt: ctx.occurredAt,
+          },
+        };
+        if (adjustment.mode === 'repayment') {
+          await queueAdjustmentAccounting(trx, { ...posting, kind: 'algapay_repayment_reversal' });
+        } else {
+          const { effect: correction, noteInvoiceId } =
+            await postConsumedRefundCorrection(trx, ctx.tenant, matchedRefund, input.amount, now);
+          await queueAdjustmentAccounting(trx, { ...posting, kind: 'algapay_cash_correction', correction, noteInvoiceId });
         }
       },
     } : {}),

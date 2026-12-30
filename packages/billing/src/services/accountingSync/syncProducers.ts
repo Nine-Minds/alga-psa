@@ -5,6 +5,7 @@ import logger from '@alga-psa/core/logger';
 import { getAccountingSyncSettings } from './accountingSyncSettings';
 import { SyncOperationsRepository } from './syncOperationsRepository';
 import { ADAPTER_EXPORT_CAPABILITIES, adapterAutoExportsTaxPendingDrafts } from '../../adapters/accounting/registry';
+import { findAdjustmentCreditNotes } from './adjustmentDocumentExportGuard';
 import { resolveConnectedAccountingIntegration } from './connectedAccountingIntegration';
 
 /**
@@ -164,6 +165,10 @@ async function enqueueInvoiceAutoExportInternal(
 
   if (candidate.invoice_type === 'prepayment') {
     logger.debug('[accountingSync] Skipping prepayment invoice auto-export', { tenantId, invoiceId });
+    return false;
+  }
+  if (candidate.invoice_type === 'credit_note' &&
+    (await findAdjustmentCreditNotes(knex, tenantId, [invoiceId])).has(invoiceId)) {
     return false;
   }
   if (trigger === 'tax_pending') {

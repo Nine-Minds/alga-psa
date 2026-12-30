@@ -9,6 +9,7 @@ import {
   type AlgapayAdjustmentRow,
 } from '@alga-psa/db';
 import { lockTenantBilling } from '../../lib/billing/billingMutationLock';
+import { queueAdjustmentAccounting } from '../accountingSync/algapayAccounting';
 import { numberCreditNote, postNegativeInvoiceCredit } from '../../lib/negativeInvoiceCredit';
 
 interface RefundCreditRequest {
@@ -245,6 +246,8 @@ export async function issueRefundCredit(
       credit_tracking_id: creditId,
       amount_minor: amount,
     });
+
+    await queueAdjustmentAccounting(trx, { adjustment, effect, kind: 'algapay_spendable_credit' });
 
     const resolvedAt = leaseToken ? await creditWorkTime(trx) : new Date();
     if (leaseToken && !ownsCreditWork(attempt, leaseToken, resolvedAt)) {
