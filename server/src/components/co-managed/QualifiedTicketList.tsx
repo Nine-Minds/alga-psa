@@ -297,7 +297,7 @@ export default function QualifiedTicketList({ view, idPrefix = 'customer-tickets
       {
         title: t('coManaged.queue.columns.responsibility', 'Responsible organization'),
         dataIndex: 'responsibility',
-        kind: 'text',
+        kind: 'status',
         keep: 4,
         sortable: false,
         render: (_value, record) => (

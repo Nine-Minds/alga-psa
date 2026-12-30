@@ -711,7 +711,7 @@ export function TicketActivityTimeline({ ticketId, refreshKey = 0 }: TicketActiv
       {
         title: tTickets('activityTimeline.columns.source', { defaultValue: 'Source' }),
         dataIndex: 'source',
-        kind: 'text',
+        kind: 'status',
         keep: 3,
         render: (value: unknown) => {
           const badge = sourceBadge(String(value ?? ''), tTickets);

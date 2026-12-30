@@ -5547,7 +5547,7 @@ const handleClose = () => {
                 // 72rem. Drawer applies `width` inline on a `fixed right-0` panel with
                 // no clamp of its own, so a fixed 72rem would hang off the left edge of
                 // any window under ~1150px; the vw term keeps it on screen and the 48rem
-                // floor keeps every column visible (see TicketActivityTimeline.columnFit).
+                // floor hides Source alone (see TicketActivityTimeline.columnFit).
                 width="clamp(48rem, 92vw, 72rem)"
             >
                 <div className="space-y-4 pr-8">
