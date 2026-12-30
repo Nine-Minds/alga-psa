@@ -135,6 +135,48 @@ function refreshErrorMessage(
   return result.error;
 }
 
+/**
+ * Localized text for a refused claim code, keyed by `code`; anything else falls
+ * back to the action's English `error`.
+ */
+function claimCodeErrorMessage(
+  result: { error?: string; code?: string },
+  t: TFunction,
+): string | undefined {
+  switch (result.code) {
+    case "tenant_mismatch":
+      return t("managementPage.errors.claimCodeTenantMismatch", {
+        defaultValue:
+          "This activation code belongs to a different registration, so nothing was changed on this appliance. In the licensing portal, open the registration for this appliance and issue an activation code there. If Pro was bought under the other registration, contact Nine Minds support to move it.",
+      });
+    case "install_code_not_activation":
+      return t("managementPage.errors.installCodeNotActivation", {
+        defaultValue:
+          "This is an install code, not an activation code, so nothing was activated. After buying Pro, get an activation code from the licensing portal and enter it here.",
+      });
+    case "superseded_claim_code":
+      return t("managementPage.errors.claimCodeSuperseded", {
+        defaultValue:
+          "This claim code was replaced by a newer one. Use the newest code from the licensing portal.",
+      });
+    case "invalid_claim_code":
+      return t("managementPage.errors.claimCodeInvalid", {
+        defaultValue: "Invalid claim code. Check the code and try again.",
+      });
+    case "expired_claim_code":
+      return t("managementPage.errors.claimCodeExpired", {
+        defaultValue:
+          "This claim code has expired. Request a new one from the licensing portal.",
+      });
+    case "consumed_claim_code":
+      return t("managementPage.errors.claimCodeConsumed", {
+        defaultValue: "This claim code has already been used.",
+      });
+    default:
+      return result.error;
+  }
+}
+
 function statusPresentation(
   status: LicenseStatus,
   t: TFunction,
@@ -389,7 +431,7 @@ export default function LicenseManagementPage() {
         );
       } else {
         setError(
-          result.error ??
+          claimCodeErrorMessage(result, t) ??
             t("managementPage.errors.activateClaimCode", {
               defaultValue: "Failed to activate claim code.",
             }),
@@ -482,7 +524,8 @@ export default function LicenseManagementPage() {
   const canStartTrial = !status.trialUsed && status.state !== "licensed";
   const needsLicenseAttention =
     status.state === "license_expired" ||
-    status.state === "license_wrong_tenant";
+    status.state === "license_wrong_tenant" ||
+    status.storedLicenseWrongTenant === true;
   const showCode = codeOpen ?? needsLicenseAttention;
   const showLicenseRefresh = status.connected;
   const lastCheckIn = formatDateTime(status.lastCheckinAt);
@@ -552,6 +595,27 @@ export default function LicenseManagementPage() {
         )}
         description={presentation.description}
       >
+        {status.state === "trial" && status.storedLicenseWrongTenant ? (
+          <Alert id="license-stored-wrong-tenant-alert" variant="warning">
+            <AlertDescription>
+              <p className="font-medium text-[rgb(var(--color-text-900))]">
+                {t("managementPage.status.storedLicenseWrongTenant.title", {
+                  defaultValue: "The stored license belongs to a different registration",
+                })}
+              </p>
+              <p>
+                {t("managementPage.status.storedLicenseWrongTenant.description", {
+                  date: status.expiresAt
+                    ? formatLocaleDate(status.expiresAt, { month: "short", day: "numeric", year: "numeric" })
+                    : "",
+                  defaultValue:
+                    "Your Pro trial keeps running until {{date}}, but the stored license will not take over after that. Activate the correct license before the trial ends to keep Pro.",
+                })}
+              </p>
+            </AlertDescription>
+          </Alert>
+        ) : null}
+
         {status.subscription ? (
           <section id="license-subscription-lapse-section">
             <Alert

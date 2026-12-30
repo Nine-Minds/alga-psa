@@ -92,7 +92,8 @@
     "trialDaysRemaining_few": "Provperioden för Pro är aktiv – {{count}} dagar kvar.",
     "trialDaysRemaining_many": "Provperioden för Pro är aktiv – {{count}} dagar kvar.",
     "trialExpiresIn_few": "Provperioden för Pro går ut om {{count}} dagar. Ange en licensnyckel för att behålla Pro-funktionerna.",
-    "trialExpiresIn_many": "Provperioden för Pro går ut om {{count}} dagar. Ange en licensnyckel för att behålla Pro-funktionerna."
+    "trialExpiresIn_many": "Provperioden för Pro går ut om {{count}} dagar. Ange en licensnyckel för att behålla Pro-funktionerna.",
+    "trialWithWrongTenantLicense": "Provperioden för Pro är aktiv till {{date}}. Den sparade licensen utfärdades för en annan installation och tar inte över efter det. Aktivera rätt licens för att behålla Pro."
   },
   "nav": {
     "dashboard": "Översikt",

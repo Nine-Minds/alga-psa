@@ -14,11 +14,16 @@ import {
   interpretCheckInResponse,
   resolveSelfHostTier,
   isLicenseVerifyFailure,
+  interpretRegisterResponse,
+  licenseTenantMismatch,
+  registerFailureCode,
+  registerFailureMessage,
+  registrationStateUpdate,
+  resolveApplianceId,
   type ResolvedLicenseState,
   type LicenseStateKind,
 } from '@alga-psa/licensing';
 import { verifyLicense } from '@alga-psa/licensing';
-import crypto from 'node:crypto';
 import { getRenderLicenseStateRow } from '../getRenderLicenseState';
 
 export interface LicenseStatus {
@@ -28,8 +33,14 @@ export interface LicenseStatus {
   tier: string | null;
   expiresAt: string | null;
   daysRemaining: number | null;
-  /** Customer name from the current license, if any. */
+  /** Customer name from the current license, if any. Null when that license belongs to another tenant. */
   customer: string | null;
+  /**
+   * True when the stored license is bound to another tenant. Set alongside
+   * `trial` as well as `license_wrong_tenant`: a running trial keeps Pro, but
+   * the stored license will not take over when it ends.
+   */
+  storedLicenseWrongTenant?: boolean;
   /** True if the install has already used its one-time trial. */
   trialUsed: boolean;
   /** Connected-appliance status */
@@ -68,11 +79,21 @@ export interface LicenseSubscriptionStatus {
 type LicenseAdminUser = NonNullable<Awaited<ReturnType<typeof getCurrentUser>>>;
 type LicensePermissionLevel = 'read' | 'update';
 /**
- * `code` lets the UI localize the two check-in failures that need distinct
- * wording: a soft subscription lapse vs a hard-revoked appliance credential.
+ * `code` lets the UI localize the failures that need distinct wording: the two
+ * check-in ones (a soft subscription lapse vs a hard-revoked appliance
+ * credential) and the reasons a claim code is refused.
  * `error` always carries an English fallback.
  */
-export type LicenseMutationCode = 'subscription_lapsed' | 'credential_revoked';
+export type LicenseMutationCode = 'subscription_lapsed' | 'credential_revoked' | ClaimCodeRefusal;
+type ClaimCodeRefusal = (typeof CLAIM_CODE_REFUSALS)[number];
+const CLAIM_CODE_REFUSALS = [
+  'tenant_mismatch',
+  'install_code_not_activation',
+  'invalid_claim_code',
+  'expired_claim_code',
+  'consumed_claim_code',
+  'superseded_claim_code',
+] as const;
 type LicenseMutationResult = { success: boolean; error?: string; code?: LicenseMutationCode; status?: LicenseStatus };
 export type LicenseStatusResult = LicenseStatus | ActionPermissionErrorShape;
 
@@ -122,7 +143,7 @@ async function getLicenseStatusForUser(
   // surfaces as license_wrong_tenant rather than reporting its tier.
   const resolved: ResolvedLicenseState = resolveSelfHostTier(row, user.tenant)!;
   let customer: string | null = null;
-  if (row.license_token) {
+  if (row.license_token && !resolved.licenseForOtherTenant) {
     const v = verifyLicense(row.license_token);
     if (v.valid) customer = v.claims.cust;
   }
@@ -134,6 +155,7 @@ async function getLicenseStatusForUser(
     expiresAt: resolved.expiresAt?.toISOString() ?? null,
     daysRemaining: resolved.daysRemaining,
     customer,
+    ...(resolved.licenseForOtherTenant ? { storedLicenseWrongTenant: true } : {}),
     trialUsed: row.trial_started_at !== null,
     connected: !!(row.appliance_credential && row.check_in_url),
     lastCheckinAt: row.last_checkin_at?.toISOString() ?? null,
@@ -187,7 +209,7 @@ export async function submitLicense(token: string): Promise<LicenseMutationResul
   }
   // Per-tenant binding: refuse a license bound (via `aud`) to a different tenant
   // before it is ever stored. Unbound licenses (no `aud`) activate anywhere.
-  if (result.claims.aud && result.claims.aud !== user.tenant) {
+  if (licenseTenantMismatch(result.claims, user.tenant)) {
     return { success: false, error: 'This license was issued for a different tenant and cannot be activated on this appliance.' };
   }
 
@@ -325,11 +347,7 @@ export async function connectAppliance(
   const serviceUrl = process.env.ALGA_LICENSE_SERVICE_URL;
   if (!serviceUrl) return { success: false, error: 'License service URL not configured' };
 
-  // Re-registration must retain the appliance identity and credential lineage.
-  // LEVERAGE: pattern license-state-writers — keep this identity resolution in
-  // sync with the appliance Temporal redemption activity.
-  const applianceId = row.appliance_id
-    ?? `appliance-${row.id}-${crypto.createHash('sha256').update(String(row.id)).digest('hex').slice(0, 8)}`;
+  const applianceId = resolveApplianceId(row);
 
   try {
     // Send tenant_id so the alga-license service can bind the issued JWT (its
@@ -340,32 +358,16 @@ export async function connectAppliance(
       body: JSON.stringify({ claim_code: claimCode.trim().toUpperCase(), appliance_id: applianceId, tenant_id: user.tenant }),
     });
 
-    if (!res.ok) {
-      const body = await res.json().catch(() => ({ error: 'unknown' })) as { error?: string; code?: string };
-      const codeMap: Record<string, string> = {
-        invalid_claim_code: 'Invalid claim code. Check the code and try again.',
-        expired_claim_code: 'Claim code has expired. Request a new one from the portal.',
-        consumed_claim_code: 'Claim code has already been used.',
-      };
-      return { success: false, error: codeMap[body.code ?? ''] ?? 'Registration failed. Check the claim code and try again.' };
+    // Shared with the appliance Temporal redeem activity: anything but
+    // `activated` (another tenant's license, an install code, ...) stores nothing.
+    const body: unknown = await res.json().catch(() => undefined);
+    const result = interpretRegisterResponse(res.status, body, user.tenant);
+    if (result.kind !== 'activated') {
+      const code = CLAIM_CODE_REFUSALS.find((known) => known === registerFailureCode(result));
+      return { success: false, error: registerFailureMessage(result), ...(code ? { code } : {}) };
     }
 
-    const { appliance_credential, first_jwt, check_in_url } = await res.json() as {
-      appliance_credential: string;
-      first_jwt: string;
-      check_in_url: string;
-    };
-
-    // Store the plaintext credential in the DB (high-entropy 64-hex random bytes;
-    // DB access-controlled; needed in plaintext by the daily refresh route to
-    // authenticate check-in calls to the alga-license service).
-    await upsertLicenseState({
-      license_token: first_jwt,
-      appliance_id: applianceId,
-      check_in_url: check_in_url,
-      appliance_credential: appliance_credential,
-      last_checkin_at: new Date(),
-    } as any);
+    await upsertLicenseState(registrationStateUpdate(result, applianceId));
 
     const status = await getLicenseStatusForUser(user);
     return { success: true, status };

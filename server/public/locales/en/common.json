@@ -92,7 +92,8 @@
     "trialDaysRemaining_few": "Pro trial active — {{count}} days remaining.",
     "trialDaysRemaining_many": "Pro trial active — {{count}} days remaining.",
     "trialExpiresIn_few": "Pro trial expires in {{count}} days. Enter a license key to keep Pro features.",
-    "trialExpiresIn_many": "Pro trial expires in {{count}} days. Enter a license key to keep Pro features."
+    "trialExpiresIn_many": "Pro trial expires in {{count}} days. Enter a license key to keep Pro features.",
+    "trialWithWrongTenantLicense": "Pro trial active until {{date}}. The stored license was issued for a different appliance and will not take over after that. Activate the correct license to keep Pro."
   },
   "nav": {
     "dashboard": "Dashboard",

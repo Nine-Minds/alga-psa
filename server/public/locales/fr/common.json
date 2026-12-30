@@ -92,7 +92,8 @@
     "trialDaysRemaining_few": "Essai Pro actif — {{count}} jours restants.",
     "trialDaysRemaining_many": "Essai Pro actif — {{count}} jours restants.",
     "trialExpiresIn_few": "L'essai Pro expire dans {{count}} jours. Saisissez une clé de licence pour conserver les fonctionnalités Pro.",
-    "trialExpiresIn_many": "L'essai Pro expire dans {{count}} jours. Saisissez une clé de licence pour conserver les fonctionnalités Pro."
+    "trialExpiresIn_many": "L'essai Pro expire dans {{count}} jours. Saisissez une clé de licence pour conserver les fonctionnalités Pro.",
+    "trialWithWrongTenantLicense": "Essai Pro actif jusqu’au {{date}}. La licence enregistrée a été émise pour une autre instance et ne prendra pas le relais ensuite. Activez la licence appropriée pour conserver Pro."
   },
   "nav": {
     "dashboard": "Tableau de bord",

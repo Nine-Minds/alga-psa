@@ -92,7 +92,8 @@
     "trialDaysRemaining_few": "Pro-proefperiode actief — nog {{count}} dagen.",
     "trialDaysRemaining_many": "Pro-proefperiode actief — nog {{count}} dagen.",
     "trialExpiresIn_few": "De Pro-proefperiode verloopt over {{count}} dagen. Voer een licentiesleutel in om Pro-functies te behouden.",
-    "trialExpiresIn_many": "De Pro-proefperiode verloopt over {{count}} dagen. Voer een licentiesleutel in om Pro-functies te behouden."
+    "trialExpiresIn_many": "De Pro-proefperiode verloopt over {{count}} dagen. Voer een licentiesleutel in om Pro-functies te behouden.",
+    "trialWithWrongTenantLicense": "Pro-proefperiode actief tot {{date}}. De opgeslagen licentie is voor een andere appliance uitgegeven en neemt het daarna niet over. Activeer de juiste licentie om Pro te behouden."
   },
   "nav": {
     "dashboard": "Dashboard",
