@@ -1,7 +1,7 @@
 'use client';
 
 import { useSyncExternalStore } from 'react';
-import { readAlgaPayAdjustmentAction } from '../../../actions/algapayAdjustmentActions';
+import { readAlgaPayAdjustmentAction, submitAlgaPayAdjustmentAction } from '../../../actions/algapayAdjustmentActions';
 import type { AdjustmentReceipt } from './AlgaPayAdjustmentReceipt';
 
 type ReceiptRead =
@@ -22,6 +22,8 @@ export function createAdjustmentReceipts(invoiceId: string, transactionReference
   const latest = new Map<string, number>();
   const revoked = new Set<string>();
   const notified = new Set<string>();
+  // Keep the refresh callback across failed lookups until authorization confirms acceptance.
+  const acceptanceCallbacks = new Map<string, () => void>();
   const settlementChecks = new Map<string, (receipt: AdjustmentReceipt) => boolean>();
   let sequence = 0;
   let scope = 0;
@@ -47,11 +49,18 @@ export function createAdjustmentReceipts(invoiceId: string, transactionReference
     return next;
   }
 
-  function notifyOnce(key: string, id: string, onReserved: () => void) {
-    if (!active || notified.has(id) || revoked.has(id)) return;
-    ids.set(key, id);
+  function notifyOnce(key: string, id: string) {
+    const onAccepted = acceptanceCallbacks.get(key);
+    if (!active || !onAccepted || revoked.has(id)) return;
+    acceptanceCallbacks.delete(key);
+    if (notified.has(id)) return;
     notified.add(id);
-    onReserved();
+    onAccepted();
+  }
+
+  function watchAcceptance(key: string, matches: (receipt: AdjustmentReceipt) => boolean, onAccepted: () => void) {
+    if (!settlementChecks.has(key)) settlementChecks.set(key, matches);
+    if (!notified.has(ids.get(key) ?? '')) acceptanceCallbacks.set(key, onAccepted);
   }
 
   function revoke(key: string, id?: string) {
@@ -70,6 +79,58 @@ export function createAdjustmentReceipts(invoiceId: string, transactionReference
     publish(entries, failedKeys);
   }
 
+  async function read(key: string, matches?: (receipt: AdjustmentReceipt) => boolean): Promise<ReceiptRead> {
+    if (!active) return { kind: 'superseded' };
+    if (matches && !settlementChecks.has(key)) settlementChecks.set(key, matches);
+    const version = ++sequence;
+    const requestScope = scope;
+    let result: Awaited<ReturnType<typeof readAlgaPayAdjustmentAction>> | undefined;
+    try {
+      result = await readAlgaPayAdjustmentAction({ invoiceId, submissionKey: key, transactionReference });
+    } catch {
+      // Transport failure leaves the last authorized snapshot intact.
+    }
+    if (!active || requestScope !== scope) return { kind: 'superseded' };
+    const id = ids.get(key);
+    if (!result || ('code' in result && result.code === 'source_unavailable')) {
+      if (version < Math.max(latest.get(key) ?? 0, latest.get(id ?? '') ?? 0, snapshot.failedKeys.get(key) ?? 0)
+        || (id && revoked.has(id))) return { kind: 'superseded' };
+      publish(snapshot.entries, new Map(snapshot.failedKeys).set(key, version));
+      return { kind: 'unavailable' };
+    }
+    if (!('kind' in result) || result.kind !== 'adjustment') {
+      revoke(key, id);
+      return { kind: 'code' in result && result.code === 'permission_denied' ? 'denied' : 'mismatched' };
+    }
+    const previous = snapshot.entries.get(id ?? result.adjustmentId);
+    const expectedSettlement = settlementChecks.get(key);
+    if (result.source.invoiceId !== invoiceId
+      || (transactionReference && result.source.transactionId !== transactionReference)
+      || (id && id !== result.adjustmentId)
+      || (previous && !sameSettlement(previous.receipt.source, result.source))
+      || expectedSettlement?.(result) === false
+      || matches?.(result) === false) {
+      revoke(key, id);
+      return { kind: 'mismatched' };
+    }
+    // The action has no aggregate receipt revision. Preserve a newer
+    // successful snapshot even when an earlier request finishes last.
+    if (version < Math.max(latest.get(key) ?? 0, latest.get(result.adjustmentId) ?? 0)) {
+      return previous ? { kind: 'authorized', receipt: previous.receipt } : { kind: 'superseded' };
+    }
+    revoked.delete(result.adjustmentId);
+    latest.set(key, version);
+    latest.set(result.adjustmentId, version);
+    const newLocator = id !== result.adjustmentId;
+    ids.set(key, result.adjustmentId);
+    const entries = newLocator || !previous || JSON.stringify(previous.receipt) !== JSON.stringify(result)
+      ? new Map(snapshot.entries).set(result.adjustmentId, { key: previous?.key ?? key, receipt: result })
+      : snapshot.entries;
+    publish(entries, clearFailures(key, result.adjustmentId, version));
+    notifyOnce(key, result.adjustmentId);
+    return { kind: 'authorized', receipt: result };
+  }
+
   return {
     activate() {
       active = true;
@@ -79,6 +140,7 @@ export function createAdjustmentReceipts(invoiceId: string, transactionReference
         ids.clear();
         latest.clear();
         notified.clear();
+        acceptanceCallbacks.clear();
         revoked.clear();
         settlementChecks.clear();
         publish(new Map(), new Map());
@@ -91,64 +153,42 @@ export function createAdjustmentReceipts(invoiceId: string, transactionReference
     getSnapshot: () => snapshot,
     idFor: (key: string) => ids.get(key),
     isRevoked: (key: string) => revoked.has(ids.get(key) ?? ''),
-    notifyOnce,
-    trackSubmission(key: string, onReserved: () => void) {
-      const submissionScope = scope;
-      return (id: string) => {
-        if (!active || submissionScope !== scope || revoked.has(id)) return false;
-        notifyOnce(key, id, onReserved);
-        return true;
-      };
+    read,
+    recover(key: string, matches: (receipt: AdjustmentReceipt) => boolean, onAccepted: () => void) {
+      if (active) watchAcceptance(key, matches, onAccepted);
+      return read(key, matches);
     },
-    async read(key: string, matches?: (receipt: AdjustmentReceipt) => boolean): Promise<ReceiptRead> {
-      if (!active) return { kind: 'superseded' };
-      if (matches && !settlementChecks.has(key)) settlementChecks.set(key, matches);
-      const version = ++sequence;
-      const requestScope = scope;
-      let result: Awaited<ReturnType<typeof readAlgaPayAdjustmentAction>> | undefined;
+    async submit(
+      payload: Parameters<typeof submitAlgaPayAdjustmentAction>[0],
+      matches: (receipt: AdjustmentReceipt) => boolean,
+      onAccepted: () => void,
+    ) {
+      const submissionScope = scope;
+      const inScope = () => active && submissionScope === scope;
+      if (!inScope()) return { kind: 'superseded' } as const;
+
+      const key = payload.submissionKey;
+      watchAcceptance(key, matches, onAccepted);
+      let result: Awaited<ReturnType<typeof submitAlgaPayAdjustmentAction>>;
       try {
-        result = await readAlgaPayAdjustmentAction({ invoiceId, submissionKey: key, transactionReference });
+        result = await submitAlgaPayAdjustmentAction(payload);
       } catch {
-        // Transport failure leaves the last authorized snapshot intact.
+        if (!inScope()) return { kind: 'superseded' } as const;
+        return { kind: 'lost', recovery: read(key, matches) } as const;
       }
-      if (!active || requestScope !== scope) return { kind: 'superseded' };
-      const id = ids.get(key);
-      if (!result || ('code' in result && result.code === 'source_unavailable')) {
-        if (version < Math.max(latest.get(key) ?? 0, latest.get(id ?? '') ?? 0, snapshot.failedKeys.get(key) ?? 0)
-          || (id && revoked.has(id))) return { kind: 'superseded' };
-        publish(snapshot.entries, new Map(snapshot.failedKeys).set(key, version));
-        return { kind: 'unavailable' };
+      if (!inScope()) return { kind: 'superseded' } as const;
+
+      if ('kind' in result && result.kind === 'reserved') {
+        if (revoked.has(result.adjustmentId)) return { kind: 'superseded' } as const;
+        ids.set(key, result.adjustmentId);
+        notifyOnce(key, result.adjustmentId);
+        return { kind: 'reserved', result, recovery: read(key, matches) } as const;
       }
-      if (!('kind' in result) || result.kind !== 'adjustment') {
-        revoke(key, id);
-        return { kind: 'code' in result && result.code === 'permission_denied' ? 'denied' : 'mismatched' };
+
+      if ('messageKey' in result && result.messageKey === 'msp/billing:payments.adjustments.staleQuote') {
+        return { kind: 'stale', result } as const;
       }
-      const previous = snapshot.entries.get(id ?? result.adjustmentId);
-      const expectedSettlement = settlementChecks.get(key);
-      if (result.source.invoiceId !== invoiceId
-        || (transactionReference && result.source.transactionId !== transactionReference)
-        || (id && id !== result.adjustmentId)
-        || (previous && !sameSettlement(previous.receipt.source, result.source))
-        || expectedSettlement?.(result) === false
-        || matches?.(result) === false) {
-        revoke(key, id);
-        return { kind: 'mismatched' };
-      }
-      // The action has no aggregate receipt revision. Preserve a newer
-      // successful snapshot even when an earlier request finishes last.
-      if (version < Math.max(latest.get(key) ?? 0, latest.get(result.adjustmentId) ?? 0)) {
-        return previous ? { kind: 'authorized', receipt: previous.receipt } : { kind: 'superseded' };
-      }
-      revoked.delete(result.adjustmentId);
-      latest.set(key, version);
-      latest.set(result.adjustmentId, version);
-      const newLocator = id !== result.adjustmentId;
-      ids.set(key, result.adjustmentId);
-      const entries = newLocator || !previous || JSON.stringify(previous.receipt) !== JSON.stringify(result)
-        ? new Map(snapshot.entries).set(result.adjustmentId, { key: previous?.key ?? key, receipt: result })
-        : snapshot.entries;
-      publish(entries, clearFailures(key, result.adjustmentId, version));
-      return { kind: 'authorized', receipt: result };
+      return { kind: 'rejected', result, recovery: read(key, matches) } as const;
     },
   };
 }

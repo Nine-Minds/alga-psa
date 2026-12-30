@@ -8,7 +8,7 @@ import { Dialog, DialogContent, DialogDescription } from '@alga-psa/ui/component
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getActionErrorMessageKey } from '@alga-psa/ui/lib/errorHandling';
 import {
-  submitAlgaPayAdjustmentAction,
+  type submitAlgaPayAdjustmentAction,
   discoverAlgaPayInvoiceAdjustmentsAction,
   discoverAlgaPayCollectionsAdjustmentsAction,
 } from '../../../actions/algapayAdjustmentActions';
@@ -241,12 +241,19 @@ function AdjustmentAllocation({ id, slot, settlement, locale, eligibilityRefresh
     setRecovery({ phase: failure ? 'blocked' : 'ready', restore });
   }
 
-  async function checkReceipt(key: string, retrying = false) {
+  function onAccepted(key: string) {
+    return () => {
+      sessionStorage.removeItem(receiptLocation(slot, key));
+      onReserved();
+    };
+  }
+
+  async function checkReceipt(key: string, retrying = false, recoveryRead?: ReturnType<AdjustmentReceipts['read']>) {
     const signal = lifetime.current?.signal;
     if (!signal || signal.aborted) return 'superseded';
     const version = ++readVersion.current;
     setCheckingReceipt(true);
-    const result = await receipts.read(key, matchesSettlement);
+    const result = await (recoveryRead ?? receipts.recover(key, matchesSettlement, onAccepted(key)));
     if (signal.aborted || readVersion.current !== version) return 'superseded';
     setOpeningReceipt(false);
     setCheckingReceipt(false);
@@ -256,7 +263,6 @@ function AdjustmentAllocation({ id, slot, settlement, locale, eligibilityRefresh
       setMessage(undefined);
       setReceiptDenied(false);
       if (retrying || conflicted.current) setRecoveredEarlier(true);
-      receipts.notifyOnce(key, result.receipt.adjustmentId, onReserved);
     } else if (result.kind === 'mismatched' || (result.kind === 'denied' && receipts.idFor(key))) {
       setReceiptDenied(true);
       setReservation(undefined);
@@ -303,31 +309,28 @@ function AdjustmentAllocation({ id, slot, settlement, locale, eligibilityRefresh
     try {
       if (retry && await checkReceipt(key, true) !== 'denied') return;
       if (!signal || signal.aborted) return;
-      const recordAcceptance = receipts.trackSubmission(key, onReserved);
-      const result = await submitAlgaPayAdjustmentAction(payload);
-      if ('kind' in result && result.kind === 'reserved') {
-        sessionStorage.removeItem(receiptLocation(slot, key));
-        if (!recordAcceptance(result.adjustmentId)) return;
-        if (signal.aborted) {
-          void receipts.read(key, matchesSettlement);
-        } else {
-          setRecovery(undefined);
-          setReservation(result);
-          void checkReceipt(key);
+      const outcome = await receipts.submit(payload, matchesSettlement, onAccepted(key));
+      if (signal.aborted || outcome.kind === 'superseded') return;
+      if (outcome.kind === 'reserved') {
+        setRecovery(undefined);
+        setReservation(outcome.result);
+        void checkReceipt(key, false, outcome.recovery);
+        return;
+      }
+      if (outcome.kind === 'lost') {
+        if (await checkReceipt(key, false, outcome.recovery) !== 'authorized' && !signal.aborted) {
+          setMessage(t(`${namespace}.uncertain`));
         }
         return;
       }
-      if (signal.aborted) return;
-      const errorKey = 'messageKey' in result ? result.messageKey : undefined;
-      const error = resolveAlgaPayActionError(result, (name, opts) => t(name, opts), t(`${namespace}.uncertain`));
-      if (errorKey === 'msp/billing:payments.adjustments.staleQuote') {
+      const error = resolveAlgaPayActionError(outcome.result, (name, opts) => t(name, opts), t(`${namespace}.uncertain`));
+      if (outcome.kind === 'stale') {
         await refreshRecovery(payload, error);
         return;
       }
+      const errorKey = 'messageKey' in outcome.result ? outcome.result.messageKey : undefined;
       if (errorKey === 'msp/billing:payments.adjustments.submissionConflict') conflicted.current = true;
-      if (await checkReceipt(key) !== 'authorized' && !signal.aborted) setMessage(error);
-    } catch {
-      if (await checkReceipt(key) !== 'authorized' && !signal?.aborted) setMessage(t(`${namespace}.uncertain`));
+      if (await checkReceipt(key, false, outcome.recovery) !== 'authorized' && !signal.aborted) setMessage(error);
     } finally {
       inFlight.current = false;
       if (!signal?.aborted) setBusy(false);
