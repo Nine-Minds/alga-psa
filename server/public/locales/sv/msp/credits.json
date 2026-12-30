@@ -77,7 +77,6 @@
       "expirationDate": "Utgångsdatum (valfritt)"
     },
     "placeholders": {
-      "amount": "Ange belopp",
       "description": "Orsak till tillgodohavandet",
       "expirationDate": "Välj utgångsdatum"
     },

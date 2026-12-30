@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { Card } from '@alga-psa/ui/components/Card';
 import { Label } from '@alga-psa/ui/components/Label';
-import { Input } from '@alga-psa/ui/components/Input';
+import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { RadioGroup } from '@alga-psa/ui/components/RadioGroup';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -64,9 +64,6 @@ export function FixedServiceConfigPanel(props: FixedServiceConfigPanelProps) {
   const [pricingBasis, setPricingBasis] = useState<FixedPricingBasis>(
     configuration.pricing_basis === 'unit' || isProduct ? 'unit' : 'bundle'
   );
-  const [unitRateInput, setUnitRateInput] = useState<string>(
-    configuration.base_rate == null ? '' : (Number(configuration.base_rate) / 100).toFixed(2)
-  );
 
   // Update local state when props change
   useEffect(() => {
@@ -75,16 +72,8 @@ export function FixedServiceConfigPanel(props: FixedServiceConfigPanelProps) {
   }, [planFixedConfig]);
 
   useEffect(() => {
-    setPricingBasis(configuration.pricing_basis === 'unit' ? 'unit' : 'bundle');
-    setUnitRateInput(current => {
-      const cents = configuration.base_rate == null ? null : Number(configuration.base_rate);
-      if (cents === null) return current === '.' ? current : '';
-      // Keep the text being typed when it already represents the saved cents.
-      // Formatting every keystroke would turn "1" into "1.00" mid-entry.
-      return Math.round(Number.parseFloat(current) * 100) === cents
-        ? current : (cents / 100).toFixed(2);
-    });
-  }, [configuration.pricing_basis, configuration.base_rate]);
+    setPricingBasis(configuration.pricing_basis === 'unit' || isProduct ? 'unit' : 'bundle');
+  }, [configuration.pricing_basis, isProduct]);
 
   const handleEnableProrateChange = (checked: boolean) => {
     setEnableProration(checked);
@@ -100,21 +89,6 @@ export function FixedServiceConfigPanel(props: FixedServiceConfigPanelProps) {
     const basis: FixedPricingBasis = value === 'unit' ? 'unit' : 'bundle';
     setPricingBasis(basis);
     onConfigurationChange({ pricing_basis: basis });
-  };
-
-  const handleUnitRateChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const sanitized = event.target.value.replace(/[^0-9.]/g, '');
-    if ((sanitized.match(/\./g) || []).length > 1) {
-      return;
-    }
-    setUnitRateInput(sanitized);
-    const trimmed = sanitized.trim();
-    if (!trimmed || trimmed === '.') {
-      onConfigurationChange({ base_rate: null });
-      return;
-    }
-    const parsed = parseFloat(trimmed);
-    onConfigurationChange({ base_rate: Number.isFinite(parsed) ? Math.round(parsed * 100) : null });
   };
 
   const alignmentOptions = [
@@ -184,14 +158,15 @@ export function FixedServiceConfigPanel(props: FixedServiceConfigPanelProps) {
             <Label htmlFor={`${idPrefix}fixed-service-unit-rate`}>
               {t('fixedConfig.fields.unitRate.label', { defaultValue: 'Unit rate' })}
             </Label>
-            <Input
+            <CurrencyInput
               id={`${idPrefix}fixed-service-unit-rate`}
-              type="text"
-              inputMode="decimal"
-              value={unitRateInput}
-              onChange={handleUnitRateChange}
-              placeholder={t('fixedConfig.fields.unitRate.placeholder', { defaultValue: '0.00' })}
               disabled={disabled}
+              currencyCode={currencyCode}
+              min={0}
+              value={unitRateCents === null ? undefined : unitRateCents / 100}
+              onChange={(rate) =>
+                onConfigurationChange({ base_rate: rate === undefined ? null : Math.round(rate * 100) })
+              }
             />
             <p className="text-sm text-muted-foreground" data-testid="fixed-unit-pricing-summary">
               {unitRateCents == null

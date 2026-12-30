@@ -75,10 +75,17 @@ const maxContentWidth = (element: HTMLElement) => {
   return Math.ceil(width);
 };
 
+/** What a `ListFilterToolbar` row says it needs with its filters in the row, and where they stand now. */
+const FILTER_ROW_ATTRIBUTES = ['data-row-width', 'data-filters-in-row'];
+
 /** What a wrapping row needs to stand on one line: a field that fills the row counts at its content. */
 const oneLineWidth = (row: HTMLElement): number => {
+  // Filters go behind their button when the row is short, so what stands in it now says too little.
+  const wanted = Number(row.dataset.rowWidth);
+  if (wanted && wanted <= row.clientWidth) return wanted;
   row.setAttribute('data-measuring', '');
   const widths = (Array.from(row.children) as HTMLElement[]).map((child) => {
+    if (getComputedStyle(child).position === 'absolute') return 0;
     const { width } = child.getBoundingClientRect();
     if (width < row.clientWidth) return width;
     child.style.width = 'max-content';
@@ -186,7 +193,12 @@ export function useTableCard({ frameRef, pagingRef, pages, missingDigits, hold }
       const { rows, toolbars } = findToolbars(card, frame);
       const observer = new ResizeObserver(read);
       [frame, card.parentElement, ...rows, ...toolbars].forEach(element => element && observer.observe(element));
-      stop = () => observer.disconnect();
+      const filterRows = new MutationObserver(read);
+      rows.forEach(row => filterRows.observe(row, { attributeFilter: FILTER_ROW_ATTRIBUTES }));
+      stop = () => {
+        observer.disconnect();
+        filterRows.disconnect();
+      };
     }
     return () => {
       stop();

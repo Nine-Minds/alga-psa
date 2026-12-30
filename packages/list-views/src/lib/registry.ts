@@ -117,3 +117,6 @@ export function listViewDefaultPreferenceKey(listKey: ListViewKey): string {
 
 /** URL query parameter carrying the applied view. */
 export const LIST_VIEW_URL_PARAM = 'view';
+
+/** `?view=none`: no view, chosen on purpose. Without it the personal default would come back. */
+export const NO_LIST_VIEW = 'none';

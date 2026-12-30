@@ -3,7 +3,6 @@ import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { ColumnDefinition } from '@alga-psa/types';
 import type { IClient, IClientWithLocation } from '@alga-psa/types';
 import { ITag } from '@alga-psa/types';
-import { useRouter } from 'next/navigation';
 import { MoreVertical, Pencil, Trash2, ExternalLink, Shield, ShieldOff } from "lucide-react";
 import { ReflectedDropdownMenu } from '@alga-psa/ui/components/ReflectedDropdownMenu';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
@@ -45,6 +44,9 @@ interface ClientsListProps {
     onSortChange?: (sortBy: string, sortDirection: 'asc' | 'desc') => void;
     columnSizing?: Record<string, number>;
     onColumnSizingChange?: (columnSizing: Record<string, number>) => void;
+    /** From the list: a link to a client, and opening it, with the way back to this list. */
+    recordHref: (href: string) => string;
+    openRecord: (href: string) => void;
     tableColumns: ListColumnPreferences;
 }
 
@@ -85,10 +87,11 @@ const ClientCheckbox: React.FC<ClientCheckboxProps> = ({ clientId, checked, onCl
 // Component for client name link
 interface ClientLinkProps {
   client: IClient;
+  href: string;
   onClick: (e: React.MouseEvent) => void;
 }
 
-const ClientLink: React.FC<ClientLinkProps> = ({ client, onClick }) => {
+const ClientLink: React.FC<ClientLinkProps> = ({ client, href, onClick }) => {
   const linkId = `client-link-${client.client_id}`;
   const { t } = useTranslation('msp/clients');
   const isDefault = (client as any).is_default;
@@ -104,7 +107,7 @@ const ClientLink: React.FC<ClientLinkProps> = ({ client, onClick }) => {
     <div className="flex items-center gap-2">
       <a
         data-automation-id={linkId}
-        href={`/msp/clients/${client.client_id}`}
+        href={href}
         onClick={onClick}
         className="text-[rgb(var(--color-primary-600))] dark:text-[rgb(var(--color-primary-300))] hover:underline font-medium whitespace-normal break-words"
         title={client.client_name}
@@ -152,9 +155,10 @@ const ClientsList = ({
   onSortChange,
   columnSizing,
   onColumnSizingChange,
+  recordHref,
+  openRecord,
   tableColumns,
 }: ClientsListProps) => {
-  const router = useRouter(); // Get router instance
   const { t } = useTranslation('msp/clients');
   const { t: tCommon } = useTranslation('common');
   const { formatDate } = useFormatters();
@@ -168,7 +172,7 @@ const ClientsList = ({
 
 
   const handleRowClick = (client: IClient) => {
-    router.push(`/msp/clients/${client.client_id}`);
+    openRecord(`/msp/clients/${client.client_id}`);
   };
 
     const columns: ColumnDefinition<IClientWithLocation>[] = [
@@ -222,6 +226,7 @@ const ClientsList = ({
                     />
                     <ClientLink
                       client={record}
+                      href={recordHref(`/msp/clients/${record.client_id}`)}
                       onClick={(e) => e.stopPropagation()}
                     />
                 </div>
@@ -388,7 +393,6 @@ const ClientsList = ({
     return (
         <div className="w-full">
             <DataTable
-                key={`${currentPage}-${pageSize}`}
                 id="clients-table"
                 persistPageSize={false}
                 data={filteredClients}

@@ -24,9 +24,11 @@ import { handleError } from '@alga-psa/ui/lib/errorHandling';
 import { ListCard, ListCardBody, ListPage, ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
 import { getMyAppointmentRequests, cancelAppointmentRequest } from '@alga-psa/client-portal/actions';
 import { toBrowserDate } from './dateUtils';
-import type { AppointmentRequest, AppointmentStatus } from './types';
+import type { AppointmentRequest } from './types';
+import { selectFilter } from '@alga-psa/ui/components/ListFilters';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 
-type FilterStatus = 'all' | AppointmentStatus;
+const STATUS_TABS = ['all', 'pending', 'approved', 'declined'] as const;
 
 export default function AppointmentsPage() {
   const { t } = useTranslation('features/appointments');
@@ -41,18 +43,31 @@ export default function AppointmentsPage() {
   const [isRequestModalOpen, setIsRequestModalOpen] = useState(false);
   const [editingAppointment, setEditingAppointment] = useState<AppointmentRequest | null>(null);
   const [selectedAppointment, setSelectedAppointment] = useState<AppointmentRequest | null>(null);
-  const [filterStatus, setFilterStatus] = useState<FilterStatus>('all');
   const [appointmentToCancel, setAppointmentToCancel] = useState<string | null>(null);
-  const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
   const [viewMode, setViewMode] = useState<'list' | 'calendar'>('list');
   const [requestInitialDate, setRequestInitialDate] = useState<Date | null>(null);
+
+  // The tabs above the list pick the status.
+  const list = useListController({
+    id: 'appointments',
+    filters: [
+      selectFilter({
+        key: 'status',
+        name: t('table.status'),
+        all: 'all',
+        options: STATUS_TABS.map((status) => ({ value: status, label: t(`filters.${status}`) })),
+      }),
+    ],
+    rows: appointments,
+    match: (appointment, { values }) => values.status === 'all' || appointment.status === values.status,
+  });
+  const filterStatus = list.query.values.status;
 
   const loadAppointments = useCallback(async () => {
     setLoading(true);
     try {
       // Don't send 'all' as a filter - it means no status filter
-      const filters = filterStatus && filterStatus !== 'all' ? { status: filterStatus } : undefined;
+      const filters = filterStatus !== 'all' ? { status: filterStatus } : undefined;
       const result = await getMyAppointmentRequests(filters);
       if (result.success && result.data) {
         // Action returns IAppointmentRequest joined with service_name; the row shape
@@ -98,13 +113,6 @@ export default function AppointmentsPage() {
       handleError(error, t('messages.cancelFailed'));
     }
   };
-
-  const filteredAppointments = useMemo(() => {
-    if (filterStatus === 'all') {
-      return appointments;
-    }
-    return appointments.filter(apt => apt.status === filterStatus);
-  }, [appointments, filterStatus]);
 
   const appointmentToCancelRecord = useMemo(
     () => appointments.find((appointment) => appointment.appointment_request_id === appointmentToCancel) || null,
@@ -330,11 +338,11 @@ export default function AppointmentsPage() {
         <div className="border-b border-gray-200 px-list-x pt-list-y" data-list-toolbar>
           {/* Filter Tabs */}
           <div className="flex gap-toolbar">
-            {(['all', 'pending', 'approved', 'declined'] as FilterStatus[]).map((status) => (
+            {STATUS_TABS.map((status) => (
               <button
                 key={status}
                 id={`filter-${status}-button`}
-                onClick={() => setFilterStatus(status)}
+                onClick={() => list.setFilter('status', status)}
                 className={`
                   px-4 py-2 text-sm font-medium border-b-2 transition-colors
                   ${filterStatus === status
@@ -357,7 +365,7 @@ export default function AppointmentsPage() {
         {/* Content */}
         {viewMode === 'calendar' ? (
           <AppointmentsCalendar
-            appointments={filteredAppointments}
+            appointments={list.rows}
             onSelect={(apt) => {
               const full = appointments.find(
                 (a) => a.appointment_request_id === apt.appointment_request_id,
@@ -371,7 +379,7 @@ export default function AppointmentsPage() {
           />
         ) : (
           <ListCardBody className="pt-list-y">
-            {filteredAppointments.length === 0 ? (
+            {list.rows.length === 0 ? (
               <div className="p-card text-center">
                 <Calendar className="h-12 w-12 text-gray-400 mx-auto mb-block" />
                 <h3 className="text-lg font-medium text-gray-900 mb-head">
@@ -391,13 +399,10 @@ export default function AppointmentsPage() {
             ) : (
               <DataTable
                 id="appointments-table"
-                data={filteredAppointments}
+                data={list.rows}
                 columns={columns}
                 pagination={true}
-                currentPage={currentPage}
-                onPageChange={setCurrentPage}
-                pageSize={pageSize}
-                onItemsPerPageChange={setPageSize}
+                {...list.paging}
                 rowClassName={() => ""}
               />
             )}

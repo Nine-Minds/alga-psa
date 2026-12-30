@@ -161,6 +161,19 @@ describe('useListViews', () => {
     expect(result.current.activeView).toBeNull();
   });
 
+  it('applies no view, and says nothing, when the URL asks for none', async () => {
+    actions.listListViews.mockResolvedValue(collection({ defaultViewId: VIEW_A }));
+    setUrl('?view=none');
+
+    const { result, onApply } = renderListViews();
+
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(onApply).not.toHaveBeenCalled();
+    expect(actions.getListView).not.toHaveBeenCalled();
+    expect(toastMock.error).not.toHaveBeenCalled();
+    expect(window.location.search).toBe('?view=none');
+  });
+
   it('falls back to the baseline, with a toast, for an inaccessible ?view= id', async () => {
     actions.listListViews.mockResolvedValue(collection());
     actions.getListView.mockResolvedValue({ actionError: 'This view is private or no longer exists.' });

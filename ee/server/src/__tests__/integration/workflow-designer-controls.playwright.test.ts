@@ -283,7 +283,7 @@ test.describe('Workflow Designer UI - permissions and selection', () => {
       await expect(deadLetterTab).toBeVisible();
 
       await deadLetterTab.click();
-      await expect(page.locator('#workflow-dead-letter-min-retries')).toBeVisible();
+      await expect(page.locator('#workflow-dead-letter-filter-min-retries')).toBeVisible();
     } finally {
       await rollbackTenant(db, tenantData.tenant.tenantId).catch(() => undefined);
       await db.destroy();

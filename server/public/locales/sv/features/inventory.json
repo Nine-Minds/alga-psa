@@ -25,7 +25,6 @@
     "runReport": "Kör rapport",
     "running": "Körs…",
     "saveFailed": "Det gick inte att spara",
-    "search": "Sök",
     "status": "Status",
     "to": "Till",
     "today": "Idag",
@@ -1093,8 +1092,6 @@
       "overdueSuffix": " · försenade: {{n}}"
     },
     "filter": {
-      "label": "Visa",
-      "all": "Alla låneenheter",
       "overdue": "Endast försenade"
     },
     "empty": {
@@ -1422,9 +1419,6 @@
       "repaired": "Reparerad"
     },
     "ageAtVendor": "{{days}} d hos leverantören",
-    "filters": {
-      "statusActive": "Visar returärenden med status {{status}}."
-    },
     "detail": {
       "title": "RMA {{id}}",
       "reference": "RMA-referens",
@@ -1680,8 +1674,8 @@
       "unitPriceIn": "Enhetspris ({{currency}})"
     },
     "filters": {
-      "kitUsageActive": "Visar försäljningsorder med {{kit}}.",
-      "invoiceableActive": "Visar försäljningsorder med levererade, ofakturerade poster."
+      "invoiceable": "Levererat, ej fakturerat",
+      "kit": "Kit: {{kit}}"
     },
     "fromQuote": "Från offert",
     "fulfillDialog": {

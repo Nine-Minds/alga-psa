@@ -1,6 +1,5 @@
 'use client';
 
-import { searchClientsForPicker } from '../../actions/clientLookupActions';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { MoreVertical, Pencil, Plus, Power, Trash2 } from 'lucide-react';
@@ -10,7 +9,6 @@ import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
-import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import {
@@ -20,7 +18,6 @@ import {
   DropdownMenuTrigger,
 } from '@alga-psa/ui/components/DropdownMenu';
 import DataTableSkeleton from '@alga-psa/ui/components/skeletons/DataTableSkeleton';
-import { SwitchWithLabel } from '@alga-psa/ui/components/SwitchWithLabel';
 import { ListPage, ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { checkCurrentUserPermissions } from '@alga-psa/auth/actions';
@@ -32,6 +29,9 @@ import {
 import { buildCreateTicketHref } from '../../lib/createTicketRoute';
 import { recurringErrorMessage, unwrapRecurring } from '../recurring/recurringUi';
 import { useTicketTemplatePermissions } from './useTicketTemplatePermissions';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { clientFilter, toggleFilter } from '@alga-psa/ui/components/ListFilters';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 
 /** Column widths of the loading skeleton, shaped like the table it stands in for. */
 const SKELETON_CELLS = ['w-40', 'w-48', 'w-32', 'w-24', 'w-20', 'w-16'];
@@ -44,20 +44,26 @@ export function TicketTemplatesPage({ isAlgaDeskMode = false }: { isAlgaDeskMode
   // "New ticket from template" creates a ticket, so it follows `ticket:create`, not the template grants.
   const [canCreateTicket, setCanCreateTicket] = useState(false);
   const [items, setItems] = useState<TicketTemplateListItem[]>([]);
-  const [includeInactive, setIncludeInactive] = useState(false);
-  // The filter means "usable by this client": its own templates plus the tenant-wide ones.
-  const [clientFilter, setClientFilter] = useState<string | null>(null);
-  const [clientFilterState, setClientFilterState] = useState<'active' | 'inactive' | 'all'>('active');
-  const [clientTypeFilter, setClientTypeFilter] = useState<'all' | 'company' | 'individual'>('all');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<TicketTemplateListItem | null>(null);
+
+  const list = useListController({
+    id: 'ticket-templates',
+    filters: [
+      // "Usable by this client": its own templates plus the tenant-wide ones.
+      clientFilter({ key: 'client', name: t('templates.list.columns.client', 'Client') }),
+      toggleFilter({ key: 'inactive', name: t('templates.list.showInactive', 'Show inactive') }),
+    ],
+  });
+  const { client, inactive: includeInactive } = list.query.values;
+  const { openRecord } = list;
 
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      setItems(unwrapRecurring(await listTicketTemplates({ includeInactive, clientId: clientFilter })));
+      setItems(unwrapRecurring(await listTicketTemplates({ includeInactive, clientId: client || null })));
     } catch (loadError) {
       // Includes the permission message: a user without `ticket_template:read` sees it instead of a table.
       setItems([]);
@@ -65,7 +71,7 @@ export function TicketTemplatesPage({ isAlgaDeskMode = false }: { isAlgaDeskMode
     } finally {
       setLoading(false);
     }
-  }, [includeInactive, clientFilter]);
+  }, [includeInactive, client]);
 
   useEffect(() => { void load(); }, [load]);
 
@@ -176,7 +182,7 @@ export function TicketTemplatesPage({ isAlgaDeskMode = false }: { isAlgaDeskMode
                     id="edit-ticket-template-menu-item"
                     onClick={(event) => {
                       event.stopPropagation();
-                      router.push(`/msp/tickets/templates/${record.template_id}`);
+                      openRecord(`/msp/tickets/templates/${record.template_id}`);
                     }}
                   >
                     <Pencil className="h-4 w-4 mr-2" />
@@ -221,50 +227,21 @@ export function TicketTemplatesPage({ isAlgaDeskMode = false }: { isAlgaDeskMode
       });
     }
     return cols;
-  }, [t, canCreateTicket, isAlgaDeskMode, permissions.update, permissions.delete, router, toggleActive]);
+  }, [t, canCreateTicket, isAlgaDeskMode, permissions.update, permissions.delete, router, openRecord, toggleActive]);
 
   return (
     <ListPage id="ticket-templates-page">
       <ListPageHeading
         title={t('templates.list.title', 'Ticket templates')}
         actions={
-          <>
-            <div className="flex items-center gap-toolbar">
-              <div className="w-64">
-                <ClientPicker
-                  id="ticket-templates-client-filter"
-                  searchClients={searchClientsForPicker}
-                  selectedClientId={clientFilter}
-                  onSelect={setClientFilter}
-                  filterState={clientFilterState}
-                  onFilterStateChange={setClientFilterState}
-                  clientTypeFilter={clientTypeFilter}
-                  onClientTypeFilterChange={setClientTypeFilter}
-                  placeholder={t('templates.list.clientFilter', 'All clients')}
-                />
-              </div>
-              {/* The picker has no empty entry, so clearing the filter needs its own control. */}
-              {clientFilter && (
-                <Button id="ticket-templates-client-filter-clear" type="button" variant="outline" size="sm"
-                  onClick={() => setClientFilter(null)}>
-                  {t('templates.list.allClients', 'All clients')}
-                </Button>
-              )}
-            </div>
-            <SwitchWithLabel
-              id="ticket-templates-show-inactive"
-              label={t('templates.list.showInactive', 'Show inactive')}
-              checked={includeInactive}
-              onCheckedChange={setIncludeInactive}
-            />
-            {permissions.create && (
-              <CreateButton id="ticket-templates-new" type="button" onClick={openNew} label={t('templates.list.new', 'New template')} />
-            )}
-          </>
+          permissions.create && (
+            <CreateButton id="ticket-templates-new" type="button" onClick={openNew} label={t('templates.list.new', 'New template')} />
+          )
         }
       />
 
       <div className="space-y-head">
+        <ListFilterToolbar controller={list} />
         {error && <Alert id="ticket-templates-error" variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
 
         {loading ? (
@@ -280,8 +257,9 @@ export function TicketTemplatesPage({ isAlgaDeskMode = false }: { isAlgaDeskMode
               data={items}
               columns={columns}
               pagination
+              {...list.paging}
               onRowClick={permissions.update || permissions.read
-                ? (row) => router.push(`/msp/tickets/templates/${row.template_id}`)
+                ? (row) => openRecord(`/msp/tickets/templates/${row.template_id}`)
                 : undefined}
             />
             {!error && items.length === 0 && (

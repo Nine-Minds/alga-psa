@@ -12,6 +12,7 @@ const h = vi.hoisted(() => ({
   formatDate: vi.fn((value: string, options: any) => `${value} ${options.timeZone}`),
 }));
 vi.mock('../../../../lib/actions/integrations/salesbuildrActions', () => h);
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }), useSearchParams: () => new URLSearchParams(window.location.search) }));
 vi.mock('@alga-psa/ui/lib/i18n/client', async () => {
   const { readFileSync } = await import('node:fs');
   const { resolve } = await import('node:path');
@@ -23,7 +24,7 @@ vi.mock('@alga-psa/ui/lib/i18n/client', async () => {
       return typeof found === 'string' ? found.replace(/{{(\w+)}}/g, (_match, name) => String(values[name])) : key;
     };
   };
-  const translators: Record<string, ReturnType<typeof translator>> = { 'msp/integrations': translator('msp/integrations'), 'msp/opportunities': translator('msp/opportunities') };
+  const translators: Record<string, ReturnType<typeof translator>> = { 'msp/integrations': translator('msp/integrations'), 'msp/opportunities': translator('msp/opportunities'), common: translator('common') };
   const formatCurrency = (value: number, currency: string) => `${currency} ${value}`;
   return { useTranslation: (namespace: string) => ({ t: translators[namespace] }), useFormatters: () => ({ formatDate: h.formatDate, formatCurrency }) };
 });
@@ -83,6 +84,7 @@ const ok = (data: unknown = {}) => ({ success: true, data });
 const byId = (id: string) => document.getElementById(id) as HTMLElement;
 
 beforeEach(() => {
+  window.history.replaceState(null, '', '/');
   vi.clearAllMocks();
   h.getSalesbuildrStatus.mockResolvedValue(ok(status()));
   h.listSalesbuildrRecords.mockResolvedValue(ok({ rows: [record()], total: 60 }));
@@ -177,10 +179,32 @@ describe('mapping manager', () => {
     render(<SalesbuildrIntegrationSettings />);
     fireEvent.click(await screen.findByText('next of 60'));
     await waitFor(() => expect(h.listSalesbuildrRecords).toHaveBeenLastCalledWith({ entity: 'client', filter: 'all', search: '', page: 2, pageSize: 25 }));
-    fireEvent.change(byId('salesbuildr-filter-client'), { target: { value: 'review' } });
+    fireEvent.change(byId('salesbuildr-client-filter-status'), { target: { value: 'review' } });
     await waitFor(() => expect(h.listSalesbuildrRecords).toHaveBeenLastCalledWith({ entity: 'client', filter: 'review', search: '', page: 1, pageSize: 25 }));
     fireEvent.click(screen.getByRole('tab', { name: 'Products' }));
     await waitFor(() => expect(h.listSalesbuildrRecords).toHaveBeenLastCalledWith(expect.objectContaining({ entity: 'service', filter: 'all' })));
+  });
+
+  it('keeps the rows when a load fails, and drops the message once a load works', async () => {
+    render(<SalesbuildrIntegrationSettings />);
+    fireEvent.click(await screen.findByText('next of 60'));
+    await waitFor(() => expect(h.listSalesbuildrRecords).toHaveBeenCalledTimes(2));
+
+    h.listSalesbuildrRecords.mockRejectedValueOnce(new Error('offline'));
+    fireEvent.change(byId('salesbuildr-client-filter-status'), { target: { value: 'review' } });
+    await waitFor(() => expect(byId('salesbuildr-records-error')).toBeTruthy());
+    expect(within(byId('salesbuildr-records-client')).getByText('Wonderland')).toBeTruthy();
+
+    h.listSalesbuildrRecords.mockResolvedValue(ok({ rows: [], total: 0 }));
+    fireEvent.change(byId('salesbuildr-client-filter-status'), { target: { value: 'pending' } });
+    await waitFor(() => expect(byId('salesbuildr-records-client')).toBeNull());
+    expect(byId('salesbuildr-records-error')).toBeNull();
+  });
+
+  it('opens the tab of the address with its filter', async () => {
+    window.history.replaceState(null, '', '/?salesbuildr.view=service&salesbuildr.service.status=review');
+    render(<SalesbuildrIntegrationSettings />);
+    await waitFor(() => expect(h.listSalesbuildrRecords).toHaveBeenLastCalledWith({ entity: 'service', filter: 'review', search: '', page: 1, pageSize: 25 }));
   });
 
   it('offers every candidate and confirms the one chosen', async () => {

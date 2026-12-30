@@ -174,7 +174,7 @@
     "id": "F020",
     "area": "Internal",
     "description": "Files attached to a conversation message are readable only by its audience and never become ticket documents",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 6"
     ]
@@ -183,7 +183,7 @@
     "id": "F021",
     "area": "Internal",
     "description": "Published conversation files are included in tenant export",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 11"
     ]

@@ -366,6 +366,12 @@ async function createWorkflowAuditLog(db: Knex, log: AuditLogSeed): Promise<void
   });
 }
 
+/** On a narrow window the filters stand behind a button. */
+async function showFilters(page: Page, listId: string): Promise<void> {
+  const toggle = page.locator(`#${listId}-filters-toggle`);
+  if (await toggle.isVisible()) await toggle.click();
+}
+
 async function openRunsTab(page: Page): Promise<void> {
   await page.goto(`${TEST_CONFIG.baseUrl}/`, { waitUntil: 'domcontentloaded', timeout: 60_000 });
   await page.waitForLoadState('networkidle', { timeout: 30_000 });
@@ -380,6 +386,7 @@ async function openRunsTab(page: Page): Promise<void> {
   if (await loadingRow.isVisible().catch(() => false)) {
     await expect(loadingRow).toBeHidden({ timeout: 20_000 });
   }
+  await showFilters(page, 'workflow-runs');
 }
 
 async function openRunDetails(page: Page, runId: string): Promise<void> {
@@ -388,6 +395,8 @@ async function openRunDetails(page: Page, runId: string): Promise<void> {
   await viewButton.scrollIntoViewIfNeeded();
   await viewButton.click();
   await page.locator('#workflow-run-detail-id').waitFor({ state: 'visible', timeout: 20_000 });
+  await showFilters(page, 'workflow-run-steps');
+  await showFilters(page, 'workflow-run-logs');
 }
 
 type RunDetailFixtureOptions = {
@@ -669,8 +678,7 @@ test.describe('Workflow Designer UI - runs tab', () => {
       });
 
       await openRunsTab(page);
-      await selectFromCustomSelect(page, 'workflow-runs-status', 'Failed');
-      await page.locator('#workflow-runs-apply').click();
+      await selectFromCustomSelect(page, 'workflow-runs-filter-status', 'Failed');
 
       await expect(page.getByText(failedId)).toBeVisible();
       await expect(page.getByText(runningId)).toHaveCount(0);
@@ -715,9 +723,8 @@ test.describe('Workflow Designer UI - runs tab', () => {
       });
 
       await openRunsTab(page);
-      await selectFromCustomSelect(page, 'workflow-runs-workflow', workflowA.name);
-      await page.locator('#workflow-runs-version').fill('1');
-      await page.locator('#workflow-runs-apply').click();
+      await selectFromCustomSelect(page, 'workflow-runs-filter-workflow-id', workflowA.name);
+      await page.locator('#workflow-runs-filter-workflow-version').fill('1');
 
       await expect(page.getByText(runA)).toBeVisible();
       await expect(page.getByText(runB)).toHaveCount(0);
@@ -753,11 +760,9 @@ test.describe('Workflow Designer UI - runs tab', () => {
 
       await openRunsTab(page);
       await page.locator('#workflow-runs-search').fill(runId);
-      await page.locator('#workflow-runs-apply').click();
       await expect(page.getByText(runId)).toBeVisible();
 
       await page.locator('#workflow-runs-search').fill(correlationKey);
-      await page.locator('#workflow-runs-apply').click();
       await expect(page.getByText(runId)).toBeVisible();
     } finally {
       await rollbackTenant(db, tenantId).catch(() => undefined);
@@ -799,9 +804,9 @@ test.describe('Workflow Designer UI - runs tab', () => {
       });
 
       await openRunsTab(page);
-      await page.locator('#workflow-runs-from').fill('2025-01-05');
-      await page.locator('#workflow-runs-to').fill('2025-01-12');
-      await page.locator('#workflow-runs-apply').click();
+      await page.locator('#workflow-runs-filter-started').click();
+      await page.locator('#workflow-runs-filter-started-from').fill('2025-01-05');
+      await page.locator('#workflow-runs-filter-started-to').fill('2025-01-12');
 
       await expect(page.getByText(lateRun)).toBeVisible();
       await expect(page.getByText(earlyRun)).toHaveCount(0);
@@ -846,7 +851,6 @@ test.describe('Workflow Designer UI - runs tab', () => {
 
       await openRunsTab(page);
       await selectFromCustomSelect(page, 'workflow-runs-sort', 'Oldest first');
-      await page.locator('#workflow-runs-apply').click();
 
       const firstRow = page.locator('tbody tr').first();
       await expect(firstRow).toContainText(earlyRun);
@@ -888,8 +892,7 @@ test.describe('Workflow Designer UI - runs tab', () => {
       });
 
       await openRunsTab(page);
-      await selectFromCustomSelect(page, 'workflow-runs-status', 'Failed');
-      await page.locator('#workflow-runs-apply').click();
+      await selectFromCustomSelect(page, 'workflow-runs-filter-status', 'Failed');
       await expect(page.getByText(failedId)).toBeVisible();
       await expect(page.getByText(runningId)).toHaveCount(0);
 
@@ -916,15 +919,18 @@ test.describe('Workflow Designer UI - runs tab', () => {
       await createWorkflowDefinition(db, `Runs Quick ${uuidv4().slice(0, 6)}`);
       await openRunsTab(page);
 
-      await page.locator('#workflow-runs-last-24h').click();
-      const from24h = await page.locator('#workflow-runs-from').inputValue();
-      const to24h = await page.locator('#workflow-runs-to').inputValue();
+      await page.locator('#workflow-runs-filter-started').click();
+      await page.locator('#workflow-runs-filter-started-last-24h').click();
+      await page.locator('#workflow-runs-filter-started').click();
+      const from24h = await page.locator('#workflow-runs-filter-started-from').inputValue();
+      const to24h = await page.locator('#workflow-runs-filter-started-to').inputValue();
       expect(from24h).not.toBe('');
       expect(to24h).not.toBe('');
 
-      await page.locator('#workflow-runs-last-7d').click();
-      const from7d = await page.locator('#workflow-runs-from').inputValue();
-      const to7d = await page.locator('#workflow-runs-to').inputValue();
+      await page.locator('#workflow-runs-filter-started-last-7d').click();
+      await page.locator('#workflow-runs-filter-started').click();
+      const from7d = await page.locator('#workflow-runs-filter-started-from').inputValue();
+      const to7d = await page.locator('#workflow-runs-filter-started-to').inputValue();
       expect(from7d).not.toBe('');
       expect(to7d).not.toBe('');
       expect(from7d <= to7d).toBeTruthy();
@@ -958,8 +964,7 @@ test.describe('Workflow Designer UI - runs tab', () => {
       });
 
       await openRunsTab(page);
-      await selectFromCustomSelect(page, 'workflow-runs-status', 'Running');
-      await page.locator('#workflow-runs-apply').click();
+      await selectFromCustomSelect(page, 'workflow-runs-filter-status', 'Running');
       await expect(page.getByText(initialRun)).toBeVisible();
 
       await createWorkflowRun(db, {
@@ -1457,7 +1462,7 @@ test.describe('Workflow Designer UI - run details panel', () => {
     try {
       const { runId } = await seedRunDetailFixture(db, tenantId, { includeSnapshot: true });
       await openRunDetails(page, runId);
-      await selectFromCustomSelect(page, 'workflow-run-step-status-filter', 'Failed');
+      await selectFromCustomSelect(page, 'workflow-run-steps-filter-status', 'Failed');
       const stepTable = page.locator('table').filter({
         has: page.getByRole('columnheader', { name: 'Step path' })
       });
@@ -1483,7 +1488,7 @@ test.describe('Workflow Designer UI - run details panel', () => {
     try {
       const { runId } = await seedRunDetailFixture(db, tenantId, { includeSnapshot: true });
       await openRunDetails(page, runId);
-      await selectFromCustomSelect(page, 'workflow-run-step-type-filter', 'core.setState');
+      await selectFromCustomSelect(page, 'workflow-run-steps-filter-type', 'core.setState');
       const stepTable = page.locator('table').filter({
         has: page.getByRole('columnheader', { name: 'Step path' })
       });
@@ -1509,7 +1514,7 @@ test.describe('Workflow Designer UI - run details panel', () => {
     try {
       const { runId } = await seedRunDetailFixture(db, tenantId, { includeSnapshot: true });
       await openRunDetails(page, runId);
-      await page.locator('#workflow-run-collapse-nested').click();
+      await page.locator('#workflow-run-steps-filter-collapsed').click();
       const stepTable = page.locator('table').filter({
         has: page.getByRole('columnheader', { name: 'Step path' })
       });
@@ -1759,8 +1764,7 @@ test.describe('Workflow Designer UI - run details panel', () => {
       const { runId } = await seedRunDetailFixture(db, tenantId, { includeLogs: 4 });
       await openRunDetails(page, runId);
       await page.locator('#workflow-run-logs-search').fill('Error log 1');
-      await selectFromCustomSelect(page, 'workflow-run-logs-level', 'Error');
-      await page.locator('#workflow-run-logs-apply').click();
+      await selectFromCustomSelect(page, 'workflow-run-logs-filter-level', 'Error');
       const logsTable = page.locator('table').filter({
         has: page.getByRole('columnheader', { name: 'Correlation' })
       });
@@ -1944,10 +1948,9 @@ test.describe('Workflow Designer UI - error handling', () => {
 
     try {
       await openRunsTab(page);
-      await page.locator('#workflow-runs-version').fill('0');
-      await page.locator('#workflow-runs-apply').click();
+      await page.locator('#workflow-runs-filter-workflow-version').fill('0');
       await expect(page.getByText(/Failed to load workflow runs|greater than 0|Expected number/i)).toBeVisible();
-      await expect(page.locator('#workflow-runs-version')).toHaveValue('0');
+      await expect(page.locator('#workflow-runs-filter-workflow-version')).toHaveValue('0');
     } finally {
       await rollbackTenant(db, tenantId).catch(() => undefined);
       await db.destroy();

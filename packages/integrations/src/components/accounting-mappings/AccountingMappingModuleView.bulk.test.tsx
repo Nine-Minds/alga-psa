@@ -10,6 +10,11 @@ import { AccountingMappingModuleView } from './AccountingMappingModuleView';
 import { isManualEntryModule } from './AccountingMappingBulkGrid';
 import type { AccountingMappingModule } from './types';
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
+
 const loadMock = vi.fn();
 const createMock = vi.fn();
 const createManyMock = vi.fn();
@@ -106,7 +111,10 @@ describe('AccountingMappingModuleView bulk grid', () => {
     vi.clearAllMocks();
     loadMock.mockResolvedValue(loadResult());
   });
-  afterEach(() => cleanup());
+  afterEach(() => {
+    cleanup();
+    window.history.replaceState(null, '', '/');
+  });
 
   it('shows prefilled suggestions with a Suggested badge, only unmapped rows by default', async () => {
     await openBulk();
@@ -133,7 +141,7 @@ describe('AccountingMappingModuleView bulk grid', () => {
   it('the mapped/unmapped/all filter works', async () => {
     await openBulk();
     // Switch to "All" through the select.
-    fireEvent.click(el(`${P}-filter`));
+    fireEvent.click(el(`${P}-filter-status`));
     fireEvent.click(await screen.findByRole('option', { name: 'All' }));
     expect(await screen.findByText('Already Done')).toBeInTheDocument();
     expect(screen.getByText('Old target')).toBeInTheDocument();
@@ -541,7 +549,10 @@ describe('AccountingMappingModuleView bulk grid without a provider catalog', () 
     vi.clearAllMocks();
     loadMock.mockResolvedValue({ ...loadResult([]), externalEntities: [] });
   });
-  afterEach(() => cleanup());
+  afterEach(() => {
+    cleanup();
+    window.history.replaceState(null, '', '/');
+  });
 
   async function openManualBulk() {
     render(<AccountingMappingModuleView module={manualModule()} context={{ realmId: null }} />);
@@ -627,7 +638,10 @@ describe('bulk grid manual-entry opt-in', () => {
     vi.clearAllMocks();
     loadMock.mockResolvedValue({ ...loadResult([]), externalEntities: [] });
   });
-  afterEach(() => cleanup());
+  afterEach(() => {
+    cleanup();
+    window.history.replaceState(null, '', '/');
+  });
 
   it('only file-based modules that opt in type the target', () => {
     expect(isManualEntryModule({ manualExternalEntry: true })).toBe(true);
@@ -675,7 +689,10 @@ describe('AccountingMappingModuleView bulk grid without a provider catalog', () 
     vi.clearAllMocks();
     loadMock.mockResolvedValue({ ...loadResult([]), externalEntities: [] });
   });
-  afterEach(() => cleanup());
+  afterEach(() => {
+    cleanup();
+    window.history.replaceState(null, '', '/');
+  });
 
   async function openManualBulk() {
     render(<AccountingMappingModuleView module={manualModule()} context={{ realmId: null }} />);
@@ -749,7 +766,10 @@ describe('AccountingMappingModuleView bulk grid with metadata fields (QuickBooks
     });
     createMock.mockResolvedValue({ id: 'new' });
   });
-  afterEach(() => cleanup());
+  afterEach(() => {
+    cleanup();
+    window.history.replaceState(null, '', '/');
+  });
 
   async function openDesktopBulk() {
     render(<AccountingMappingModuleView module={desktopModule()} context={{ realmId: null }} />);
@@ -783,8 +803,8 @@ describe('AccountingMappingModuleView bulk grid with metadata fields (QuickBooks
 
   it('shows the stored item name on mapped rows', async () => {
     await openDesktopBulk();
-    fireEvent.click(document.getElementById(`${DP}-filter`)!);
-    fireEvent.click(await screen.findByText('All'));
+    fireEvent.click(document.getElementById(`${DP}-filter-status`)!);
+    fireEvent.click(await screen.findByRole('option', { name: 'All' }));
     expect(await screen.findByText('Done Item')).toBeInTheDocument();
   });
 });
@@ -797,7 +817,10 @@ describe('bulk grid manual-entry opt-in', () => {
     vi.clearAllMocks();
     loadMock.mockResolvedValue({ ...loadResult([]), externalEntities: [] });
   });
-  afterEach(() => cleanup());
+  afterEach(() => {
+    cleanup();
+    window.history.replaceState(null, '', '/');
+  });
 
   it('only file-based modules that opt in type the target', () => {
     expect(isManualEntryModule({ manualExternalEntry: true })).toBe(true);

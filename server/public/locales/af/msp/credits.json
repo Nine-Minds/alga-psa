@@ -77,7 +77,6 @@
       "expirationDate": "Vervaldatum (opsioneel)"
     },
     "placeholders": {
-      "amount": "Voer bedrag in",
       "description": "Rede vir die krediet",
       "expirationDate": "Kies vervaldatum"
     },

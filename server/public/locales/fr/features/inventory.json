@@ -25,7 +25,6 @@
     "runReport": "Exécuter le rapport",
     "running": "Exécution…",
     "saveFailed": "Échec de l'enregistrement",
-    "search": "Rechercher",
     "status": "Statut",
     "to": "À",
     "today": "Aujourd'hui",
@@ -1093,8 +1092,6 @@
       "overdueSuffix": " · {{n}} en retard"
     },
     "filter": {
-      "label": "Afficher",
-      "all": "Tous les prêts",
       "overdue": "En retard uniquement"
     },
     "empty": {
@@ -1422,9 +1419,6 @@
       "repaired": "Réparé"
     },
     "ageAtVendor": "Chez le fournisseur depuis {{days}} j",
-    "filters": {
-      "statusActive": "Affichage des dossiers RMA au statut {{status}}."
-    },
     "detail": {
       "title": "RMA {{id}}",
       "reference": "Référence RMA",
@@ -1680,8 +1674,8 @@
       "unitPriceIn": "Prix unitaire ({{currency}})"
     },
     "filters": {
-      "kitUsageActive": "Affichage des commandes clients utilisant {{kit}}.",
-      "invoiceableActive": "Affichage des commandes clients comportant des articles livrés non facturés."
+      "invoiceable": "Exécuté, non facturé",
+      "kit": "Kit : {{kit}}"
     },
     "fromQuote": "Depuis le devis",
     "fulfillDialog": {

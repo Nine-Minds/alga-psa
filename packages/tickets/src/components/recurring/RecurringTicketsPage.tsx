@@ -8,7 +8,6 @@ import type { ColumnDefinition } from '@alga-psa/types';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
-import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import DataTableSkeleton from '@alga-psa/ui/components/skeletons/DataTableSkeleton';
 import { ListPage, ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
@@ -17,9 +16,11 @@ import { listRecurringTicketDefinitions } from '../../actions/recurringTicketAct
 import type { RecurringDefinitionListItem } from '../../lib/recurring/types';
 import { formatInstant, toDescribeTranslate, unwrapRecurring } from './recurringUi';
 import { useRecurringTicketPermissions } from './useRecurringTicketPermissions';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { selectFilter } from '@alga-psa/ui/components/ListFilters';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 
-type Filter = 'active' | 'paused' | 'archived' | 'all';
-const FILTERS: Filter[] = ['active', 'paused', 'archived', 'all'];
+const FILTERS = ['active', 'paused', 'archived', 'all'] as const;
 
 const STATUS_BADGE = { active: 'success', paused: 'warning', archived: 'default-muted' } as const;
 
@@ -31,10 +32,22 @@ export function RecurringTicketsPage() {
   const { t, i18n } = useTranslation('features/tickets');
   const router = useRouter();
   const permissions = useRecurringTicketPermissions();
-  const [filter, setFilter] = useState<Filter>('active');
   const [items, setItems] = useState<RecurringDefinitionListItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  const list = useListController({
+    id: 'recurring-tickets',
+    filters: [
+      selectFilter({
+        key: 'status',
+        name: t('recurring.list.columns.status', 'Status'),
+        defaultValue: 'active',
+        options: FILTERS.map((value) => ({ value, label: t(`recurring.list.filter.${value}`, value) })),
+      }),
+    ],
+  });
+  const filter = list.query.values.status;
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -105,26 +118,14 @@ export function RecurringTicketsPage() {
       <ListPageHeading
         title={t('recurring.list.title', 'Recurring tickets')}
         actions={
-          <>
-            <div className="w-44">
-              <CustomSelect
-                id="recurring-tickets-filter"
-                value={filter}
-                onValueChange={(value) => setFilter(value as Filter)}
-                options={FILTERS.map((value) => ({
-                  value,
-                  label: t(`recurring.list.filter.${value}`, value),
-                }))}
-              />
-            </div>
-            {permissions.create && (
-              <CreateButton id="recurring-tickets-new" type="button" onClick={openNew} label={t('recurring.list.new', 'New recurring ticket')} />
-            )}
-          </>
+          permissions.create && (
+            <CreateButton id="recurring-tickets-new" type="button" onClick={openNew} label={t('recurring.list.new', 'New recurring ticket')} />
+          )
         }
       />
 
       <div className="space-y-head">
+        <ListFilterToolbar controller={list} />
         {error && <Alert id="recurring-tickets-error" variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
 
         {loading ? (
@@ -140,7 +141,8 @@ export function RecurringTicketsPage() {
               data={items}
               columns={columns}
               pagination
-              onRowClick={(row) => router.push(`/msp/tickets/recurring/${row.definition_id}`)}
+              {...list.paging}
+              onRowClick={(row) => list.openRecord(`/msp/tickets/recurring/${row.definition_id}`)}
             />
             {!error && items.length === 0 && (
               <div className="flex flex-col items-center gap-block p-card text-center">

@@ -1,4 +1,3 @@
-import { useRouter } from 'next/navigation';
 import { Button } from '@alga-psa/ui/components/Button';
 import { PhoneText } from '@alga-psa/ui/components/PhoneText';
 import { ReflectedDropdownMenu } from "@alga-psa/ui/components/ReflectedDropdownMenu";
@@ -25,6 +24,7 @@ interface ClientGridCardProps {
     onTagsChange?: (clientId: string, tags: ITag[]) => void;
     /** Out-of-band count; undefined while the batch is still in flight. */
     openTicketCount?: number;
+    openRecord: (href: string) => void;
 }
 
 /** One icon + value line. Rendered only when there is a value to show. */
@@ -46,14 +46,14 @@ const ClientGridCard = ({
     tagChoices,
     tagPermissions,
     onTagsChange,
-    openTicketCount
+    openTicketCount,
+    openRecord
 }: ClientGridCardProps) => {
-    const router = useRouter();
     const { t } = useTranslation('msp/clients');
     const isDefault = (client as any).is_default;
 
     const handleCardClick = () => {
-        router.push(`/msp/clients/${client.client_id}`);
+        openRecord(`/msp/clients/${client.client_id}`);
     };
 
     const stopPropagation = (e: MouseEvent) => {

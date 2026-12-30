@@ -53,17 +53,6 @@ const InteractionStatusSettings = (): React.JSX.Element => {
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [statusToDelete, setStatusToDelete] = useState<IStatus | null>(null);
 
-  // LEVERAGE: friction datatable-client-paging — re-derives page/size state + reset handler DataTable already owns internally
-  // Pagination state
-  const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
-
-  // Handle page size change - reset to page 1
-  const handlePageSizeChange = (newPageSize: number) => {
-    setPageSize(newPageSize);
-    setCurrentPage(1);
-  };
-
   useEffect(() => {
     const initUser = async () => {
       const user = await getCurrentUser();
@@ -371,10 +360,6 @@ const InteractionStatusSettings = (): React.JSX.Element => {
         data={statuses.filter(s => s.status_type === STATUS_TYPE).sort((a, b) => (a.order_number || 0) - (b.order_number || 0))}
         columns={statusColumns}
         pagination={true}
-        currentPage={currentPage}
-        onPageChange={setCurrentPage}
-        pageSize={pageSize}
-        onItemsPerPageChange={handlePageSizeChange}
       />
 
       <SettingsRow>

@@ -75,9 +75,15 @@ export interface DataTableProps<T> {
   columns: ColumnDefinition<T>[];
   pagination?: boolean;
   onRowClick?: (record: T) => void;
+  /**
+   * The page, held by the caller (server paging). Leave it out and the table owns page and size:
+   * it goes to page 1 on a size or sort change and never stays past the last row.
+   */
   currentPage?: number;
   onPageChange?: (page: number) => void;
   pageSize?: number;
+  /** A table that owns its page goes to page 1 when this changes, e.g. the filter of the rows. */
+  resetPageKey?: string | number;
   totalItems?: number;
   editableConfig?: EditableConfig;
   /** Custom class name for table rows */

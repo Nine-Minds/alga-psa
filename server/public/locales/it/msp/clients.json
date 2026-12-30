@@ -44,8 +44,6 @@
     "all": "Tutte le fasi del ciclo di vita"
   },
   "clientsPage": {
-    "filterByLifecycle": "Filtra per ciclo di vita",
-    "lifecycleFilterLabel": "Filtro ciclo di vita",
     "title": "Pagina clienti",
     "description": "Pagina di gestione dei clienti principali con ricerca, filtri e visualizzazione griglia/elenco dei clienti",
     "searchPlaceholder": "Cerca clienti, note, documenti e interazioni",
@@ -58,8 +56,6 @@
     "individuals": "Persone fisiche",
     "filterByStatus": "Filtra per stato",
     "filterByType": "Filtra per tipo",
-    "statusFilterLabel": "Filtro di stato",
-    "clientTypeFilterLabel": "Filtro tipo cliente",
     "cardsView": "Carte",
     "tableView": "Tavolo",
     "loadingClients": "Caricamento clienti...",
@@ -69,7 +65,6 @@
     "deleteSelectedClients": "Elimina i clienti selezionati",
     "markAsInactive": "Segna come inattivo",
     "markShort": "Segno",
-    "reset": "Reimposta",
     "deleteResults": "Elimina risultati",
     "associatedRecords": "Record associati",
     "deleteBlockedSingle": "Impossibile eliminare questo client a causa dei seguenti record associati:",
@@ -976,10 +971,8 @@
     "endDateAfterStart": "La data di fine deve essere successiva alla data di inizio",
     "endDateRequired": "La data di fine è obbligatoria quando non è in corso",
     "noticePeriodInvalid": "I giorni del periodo di preavviso devono essere un numero intero non negativo",
-    "noticePeriodPlaceholder": "ad esempio, 30",
     "renewalMode": "Modalità di rinnovo",
     "renewalTermInvalid": "I mesi di rinnovo devono essere un numero intero positivo per i contratti con rinnovo automatico",
-    "renewalTermPlaceholder": "ad esempio, 12",
     "startDate": "Data di inizio",
     "startDateRequired": "La data di inizio è obbligatoria",
     "updateAssignment": "Aggiorna assegnazione",
@@ -1476,7 +1469,6 @@
     "loadingRegions": "Caricamento regioni...",
     "loadTaxRegionsError": "Impossibile caricare le regioni fiscali.",
     "percentageLabel": "Percentuale (%) *",
-    "percentagePlaceholder": "ad esempio, 8,25 *",
     "regionLabel": "Regione fiscale *",
     "selectRegion": "Seleziona regione fiscale *",
     "startDateLabel": "Data di inizio *",
@@ -1687,7 +1679,9 @@
         "cancelled": "Riunione annullata",
         "failed": "Registrazione non disponibile",
         "recordingPending": "Registrazione in attesa"
-      }
+      },
+      "transcriptAccessDisabled": "Le trascrizioni sono disattivate in Microsoft Teams. Chiedi all'amministratore di Teams di attivarle.",
+      "transcriptPermissionDenied": "Microsoft ha negato l'accesso alla trascrizione. Chiedi all'amministratore di Teams di verificare le autorizzazioni."
     },
     "quickAdd": {
       "clientRequired": "Seleziona un cliente per questa interazione",
@@ -1834,11 +1828,7 @@
       "addInteraction": "Aggiungi interazione",
       "newInteraction": "Nuova interazione",
       "allTypes": "Tutti i tipi",
-      "applyFilters": "Applica filtri",
       "endDate": "Data di fine",
-      "filter": "Filtra",
-      "filterDialogTitle": "Filtra interazioni",
-      "reset": "Reimposta",
       "searchPlaceholder": "Cerca interazioni",
       "startDate": "Data di inizio",
       "title": "Interazioni",
@@ -1847,7 +1837,6 @@
       "typesLoadFailed": "Impossibile caricare i tipi di interazione. Riprova."
     },
     "overall": {
-      "allContacts": "Tutti i contatti",
       "allStatuses": "Tutti gli stati",
       "allUsers": "Tutti gli utenti",
       "columns": {
@@ -1868,15 +1857,9 @@
       "openUser": "Apri utente {{name}}",
       "byUser": "Di {{name}}",
       "collapse": "Comprimi le interazioni recenti",
-      "contactsFromClient": "Contatti del cliente selezionato",
-      "endTime": "Ora di fine",
       "endTimeLabel": "Ora di fine dell'interazione",
-      "endTimePlaceholder": "Filtra fino a questa ora di fine",
       "expand": "Espandi le interazioni recenti",
-      "startTime": "Ora di inizio",
       "startTimeLabel": "Ora di inizio dell'interazione",
-      "startTimePlaceholder": "Filtra a partire da questa ora di inizio",
-      "statusPlaceholder": "Stato",
       "title": "Interazioni recenti",
       "statusesLoadFailed": "Impossibile caricare gli stati delle interazioni. Riprova."
     },
@@ -1974,7 +1957,6 @@
       },
       "drawerLoadError": "Impossibile caricare i dettagli dell'asset in questo momento. Riprova.",
       "expiredSuffix": "(Scaduta)",
-      "filterByType": "Filtra per tipo",
       "inventory": {
         "subtitle": "Gestisci e monitora tutti gli asset del cliente",
         "title": "Inventario asset"
@@ -2001,7 +1983,6 @@
         "totalAssets": "Asset totali",
         "upcomingMaintenance": "Prossima manutenzione"
       },
-      "typePlaceholder": "Tutti i tipi di asset...",
       "types": {
         "all": "Tutti i tipi di asset",
         "mobileDevice": "Dispositivo mobile",
@@ -2039,12 +2020,7 @@
     "tickets": {
       "addTicket": "Aggiungi ticket",
       "filters": {
-        "allAssignees": "Tutti gli assegnatari",
-        "allPriorities": "Tutte le priorità",
-        "categoryPlaceholder": "Filtra per categoria",
-        "reset": "Reimposta",
-        "searchPlaceholder": "Cerca ticket...",
-        "statusPlaceholder": "Seleziona stato"
+        "searchPlaceholder": "Cerca ticket..."
       },
       "loadMore": {
         "label": "Carica altri ticket",
@@ -2222,14 +2198,12 @@
     "creditSwitch": "Avvisi credito prepagato",
     "creditSwitchHelp": "Avvisa quando il credito prepagato disponibile scende sotto la soglia configurata",
     "creditThreshold": "Soglia di credito",
-    "creditThresholdPlaceholder": "es. 500,00",
     "creditThresholdHelp": "Credito prepagato residuo che attiva un avviso",
     "creditCurrency": "Valuta",
     "creditAmountError": "Inserire una soglia di credito positiva",
     "bucketSwitch": "Avvisi utilizzo pacchetto",
     "bucketSwitchHelp": "Avvisa quando un pacchetto ore prepagato raggiunge il consumo configurato",
     "bucketPercent": "Soglia di consumo (%)",
-    "bucketPercentPlaceholder": "es. 80",
     "bucketPercentHelp": "Percentuale di capacità del pacchetto che attiva un avviso",
     "percentRangeError": "Inserire un numero intero da 1 a 100",
     "notifyClient": "Invia anche un’e-mail al destinatario di fatturazione del cliente",

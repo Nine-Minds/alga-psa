@@ -41,7 +41,6 @@ describe('ContractLineEditDialog i18n wiring contract', () => {
       'billingTimingField.nonFixedHelp',
       'contractLineEdit.timingDescriptions.arrears',
       'contractLineEdit.timingDescriptions.advance',
-      'contractLineEdit.validation.validRateRequired',
       'contractLineEdit.errors.failedToSaveChanges',
     ];
 

@@ -145,7 +145,6 @@
     "projectManagerLabel": "Projectmanager",
     "projectManagerPlaceholder": "Selecteer toegewezen",
     "budgetedHoursLabel": "Gebudgetteerde uren",
-    "budgetedHoursPlaceholder": "Voer gebudgetteerde uren in",
     "serviceLabel": "Standaardservice (voor tijdinvoer)",
     "noService": "Geen service",
     "servicePlaceholder": "Standaardservice selecteren",
@@ -175,7 +174,6 @@
     "contactLabel": "Contact",
     "contactPlaceholder": "Selecteer contactpersoon",
     "budgetedHoursLabel": "Gebudgetteerde uren",
-    "budgetedHoursPlaceholder": "Voer gebudgetteerde uren in",
     "tagsLabel": "Labels",
     "startDatePlaceholder": "Selecteer startdatum",
     "endDatePlaceholder": "Selecteer einddatum",
@@ -196,15 +194,11 @@
   },
   "projectDetail": {
     "permissionDenied": "U heeft geen toestemming om dit project te bekijken.",
-    "allAgents": "Alle agenten",
-    "primaryAssigneeOnly": "Toon alleen taken waarbij de geselecteerde agent de primaire toegewezen persoon is",
     "taskType": "Taaktype",
     "priority": "Prioriteit",
     "searchTasksPlaceholder": "Taken zoeken...",
     "caseSensitive": "Hoofdlettergevoelig",
     "wholeWord": "Hele woord",
-    "wholeWordShort": "Woord",
-    "clearSearch": "Duidelijke zoekopdracht",
     "spacing": {
       "compact": "Compact",
       "spacious": "Ruim",
@@ -244,7 +238,6 @@
     "taskNotFound": "Taak niet gevonden",
     "taskPhaseNotFound": "Taakfase niet gevonden",
     "allTypes": "Alle typen",
-    "primaryShort": "Primair",
     "deletePhaseTitle": "Fase verwijderen",
     "deletePhaseMessage": "Weet u zeker dat u fase \"{{phaseName}}\" wilt verwijderen? Hiermee verwijdert u ook alle taken en hun checklists in deze fase.",
     "deleteTaskTitle": "Taak verwijderen",
@@ -330,7 +323,8 @@
     "tasksReorderFailed": "Kan de volgorde van taken niet wijzigen",
     "taskDuplicateLoadFailed": "Kan de taakdetails voor het dupliceren niet laden.",
     "taskDuplicateFailed": "Kon taak niet dupliceren.",
-    "taskDeleteFailed": "Kan taak niet verwijderen."
+    "taskDeleteFailed": "Kan taak niet verwijderen.",
+    "primaryAssigneeFilter": "Alleen primaire toegewezen persoon"
   },
   "taskForm": {
     "addTitle": "Nieuwe taak toevoegen",
@@ -922,9 +916,7 @@
   },
   "filters": {
     "deadline": {
-      "placeholder": "Filter op deadline",
       "filterTypeLabel": "Filtertype",
-      "selectFilterType": "Selecteer filtertype",
       "before": "Voor",
       "after": "Na",
       "on": "Op",
@@ -933,7 +925,6 @@
       "startDate": "Startdatum",
       "endDate": "Einddatum",
       "clear": "Duidelijk",
-      "apply": "Filter toepassen",
       "beforeDate": "Vóór {{date}}",
       "afterDate": "Na {{date}}",
       "onDate": "Op {{date}}",
@@ -1115,7 +1106,6 @@
     "list": {
       "title": "Projectsjablonen",
       "searchPlaceholder": "Sjablonen zoeken...",
-      "categoryPlaceholder": "Filter op categorie",
       "loading": "Laden...",
       "loadFailed": "Kon sjablonen niet laden",
       "deletedSuccess": "Sjabloon succesvol verwijderd",
@@ -1251,7 +1241,6 @@
       "phaseDescription": "Fasebeschrijving",
       "phaseDescriptionPlaceholder": "Beschrijving (optioneel)",
       "duration": "Duur",
-      "daysPlaceholder": "Dagen",
       "startOffset": "Begin offset",
       "statusColumnsTooltip": "Statuskolommen: {{value}}",
       "customStatusesCount": "Aangepast ({{count}} statussen)",
@@ -1367,7 +1356,6 @@
         "description": "Beschrijving",
         "descriptionPlaceholder": "Beschrijf wat er in deze fase gebeurt...",
         "duration": "Duur (dagen)",
-        "optionalPlaceholder": "Optioneel",
         "startOffset": "Startcompensatie (dagen)",
         "daysAfterProjectStart": "Dagen na start project",
         "durationSummary": "Duur: {{days}} dagen",

@@ -25,7 +25,6 @@
     "runReport": "Esegui report",
     "running": "Esecuzione…",
     "saveFailed": "Salvataggio non riuscito",
-    "search": "Cerca",
     "status": "Stato",
     "to": "A",
     "today": "Oggi",
@@ -1093,8 +1092,6 @@
       "overdueSuffix": " · {{n}} scaduti"
     },
     "filter": {
-      "label": "Mostra",
-      "all": "Tutte le unità in prestito",
       "overdue": "Solo scadute"
     },
     "empty": {
@@ -1422,9 +1419,6 @@
       "repaired": "Riparato"
     },
     "ageAtVendor": "{{days}}g presso il fornitore",
-    "filters": {
-      "statusActive": "Visualizzazione dei casi RMA con stato {{status}}."
-    },
     "detail": {
       "title": "RMA {{id}}",
       "reference": "Riferimento RMA",
@@ -1680,8 +1674,8 @@
       "unitPriceIn": "Prezzo unitario ({{currency}})"
     },
     "filters": {
-      "kitUsageActive": "Visualizzazione degli ordini di vendita che usano {{kit}}.",
-      "invoiceableActive": "Visualizzazione degli ordini di vendita con articoli evasi e non fatturati."
+      "invoiceable": "Evaso, non fatturato",
+      "kit": "Kit: {{kit}}"
     },
     "fromQuote": "Da preventivo",
     "fulfillDialog": {

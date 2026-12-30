@@ -164,6 +164,32 @@ describe('DataTable content widths', () => {
     expect(tableWidth()).toBe(800);
   });
 
+  const inFilteredList = (row: Record<string, string>) => (
+    <ListCard>
+      <ListToolbarSurface>
+        <ListToolbarRow {...row}>
+          <div data-testid="search" />
+          <div data-testid="search" style={{ position: 'absolute' }} />
+        </ListToolbarRow>
+      </ListToolbarSurface>
+      <ListCardBody>{ui()}</ListCardBody>
+    </ListCard>
+  );
+
+  it('keeps room for filters that went behind their button, and opens again when they need more', async () => {
+    toolbar = 300;
+    const { rerender } = render(inFilteredList({ 'data-row-width': '740' }));
+    expect(askedWidth(card())).toBe('740px');
+    await act(async () => { rerender(inFilteredList({ 'data-row-width': '760' })); });
+    expect(askedWidth(card())).toBe('760px');
+  });
+
+  it('counts what stands in the row when the filters fit nowhere, without the copy they are measured on', () => {
+    toolbar = 720;
+    render(inFilteredList({ 'data-row-width': '900' }));
+    expect(askedWidth(card())).toBe('720px');
+  });
+
   it('leaves a card alone that its table fills', () => {
     container = 700;
     render(inList(ui()));

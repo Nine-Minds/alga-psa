@@ -214,8 +214,7 @@
     "filter": {
       "all": "All users",
       "active": "Active users",
-      "inactive": "Inactive users",
-      "selectStatus": "Select status"
+      "inactive": "Inactive users"
     },
     "tabs": {
       "list": "List",
@@ -428,7 +427,6 @@
       },
       "weeklyCapacity": {
         "label": "Weekly capacity (hours)",
-        "placeholder": "e.g. 40",
         "help": "Fallback used only when no working hours are set above."
       },
       "lastLogin": "Last login",
@@ -581,7 +579,6 @@
         },
         "initialValue": {
           "label": "Initial value",
-          "placeholder": "Enter value",
           "help": "Set the starting number for the sequence. This can only be set once."
         },
         "lastUsedNumber": {
@@ -698,7 +695,6 @@
         },
         "displayOrder": {
           "label": "Display order",
-          "placeholder": "Enter display order",
           "help": "Controls the order boards appear in the list"
         },
         "inactive": "Mark as inactive",
@@ -1348,9 +1344,7 @@
         "unknownClient": "Unknown client"
       },
       "filter": {
-        "client": "Client",
-        "allClients": "All clients",
-        "clear": "Clear filter"
+        "client": "Client"
       },
       "predicate": {
         "fields": {
@@ -1559,8 +1553,7 @@
           "placeholder": "e.g., 'Client Onboarding Call', 'Sales Demo', 'Project Review'"
         },
         "displayOrder": {
-          "label": "Display order:",
-          "placeholder": "e.g., 1, 2, 3..."
+          "label": "Display order:"
         },
         "icon": {
           "label": "Choose an icon:"
@@ -2128,8 +2121,7 @@
       },
       "description": "Each event type has a standard template that can be customized. You can either use the standard template or create a custom version.",
       "filter": {
-        "languages": "Languages",
-        "reset": "Reset"
+        "languages": "Languages"
       },
       "test": {
         "sentTo": "Test email sent to {{recipient}}",
@@ -2814,6 +2806,7 @@
         "CONVERSATION_FILE_PRIVATE": "A conversation attachment private to the managing MSP was left out.",
         "CONVERSATION_FILE_UNLINKED": "A conversation attachment whose message is not in this export was left out.",
         "CONVERSATION_FILE_UNREADABLE": "A conversation attachment could not be read or was over a size limit.",
+        "PROTECTED_FILES_HELD_BACK": "{{count}} file(s) from named ticket conversations: the package carries them, and an import holds them back because their conversations do not travel.",
         "DOMAIN_NOT_PROVISIONED": "{{entity}}: this installation does not have this record type.",
         "FINANCIAL_HISTORY_UNSUPPORTED": "{{entity}}: the format does not carry these billing records. They stay in the exported workspace.",
         "FIELDS_NOT_PROVISIONED": "{{entity}}: this installation does not store some details of this record type, so they were left out.",
@@ -2888,6 +2881,7 @@
         "ticket_followers": "Ticket watchers, links and bundles",
         "comment_time": "Links between ticket comments and time entries",
         "ticket_conversations": "Named ticket conversations",
+        "ticket_conversation_files": "Files in named ticket conversations",
         "board_rules": "Ticket closing, notification and escalation rules",
         "canned_responses": "Canned responses",
         "surveys": "Surveys and responses",
@@ -3847,6 +3841,7 @@
         "package_diagnostics": "Package notes",
         "attachments": "Attachments",
         "exclusions": "Exclusions",
+        "protected_files": "Files from named conversations",
         "billing_profiles": "Billing profiles",
         "invoice_payments": "Invoice payments",
         "financial_transactions": "Financial transactions",
@@ -4033,6 +4028,7 @@
         "ASSET_CUSTOM_FIELD_REQUIRED_MISSING": "Asset records missing required custom fields: {{count}}. Complete these fields when editing the assets.",
         "CATALOG_PRICES_DEFERRED": "Download the staged prices and import them through Price books to review their effective date. This job skips price changes.",
         "ATTACHMENT_FILES_EXCLUDED": "Ticket attachment files are unavailable. Download the exclusion list for file names, sizes and tickets.",
+        "PROTECTED_FILES_HELD_BACK": "Files from named ticket conversations are held back. Their conversations are not part of the package, so they are not imported.",
         "AMP_23_REQUIRED": "This table requires AMP 2.3.0 or later.",
         "AMP_27_REQUIRED": "This table requires AMP 2.7.0 or later.",
         "AMP_28_REQUIRED": "This table requires AMP 2.8.0 or later.",
@@ -4041,6 +4037,7 @@
         "AMP_211_REQUIRED": "This table requires AMP 2.11.0 or later.",
         "AMP_212_REQUIRED": "This table requires AMP 2.12.0 or later.",
         "AMP_213_REQUIRED": "This table requires AMP 2.13.0 or later.",
+        "AMP_214_REQUIRED": "This table requires AMP 2.14.0 or later.",
         "CONTRACT_DATE_INVALID": "Use valid contract dates in YYYY-MM-DD format.",
         "CONTRACT_DATE_ORDER": "The contract ends before it starts.",
         "TIME_ENTRY_DURATION_INVALID": "The time entry duration must be a whole number of minutes from 0 to 2147483647.",
@@ -4796,7 +4793,6 @@
       "unlinkSelected": "Unlink selected users",
       "actionPlaceholder": "Select SSO bulk action",
       "actionDescription": "Linking adds the provider to each selected user. Unlinking removes the provider so the user returns to password/TOTP sign-in until they link again.",
-      "searchLabel": "Find internal users",
       "searchPlaceholder": "Search by email or name",
       "noneSelected": "No users selected yet.",
       "selected_one": "{{count}} user selected.",
@@ -5330,9 +5326,7 @@
     },
     "filters": {
       "allResources": "All resources",
-      "allRoles": "All roles",
-      "selectRole": "Select a role",
-      "filterByResource": "Filter by resource"
+      "allRoles": "All roles"
     },
     "columns": {
       "resource": "Resource",
@@ -5542,7 +5536,6 @@
         "level1": "Level 1 (%)",
         "level2": "Level 2 (%)",
         "level3": "Level 3 (%)",
-        "minutesPlaceholder": "Minutes",
         "minutesUnit": "minutes",
         "noTarget": "No target",
         "notConfigured": "Not configured",

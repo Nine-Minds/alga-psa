@@ -94,6 +94,8 @@ export interface PostConversationMessageInput {
   content: string;
   /** Caller-supplied idempotency key, unique per tenant for message publication. */
   operationId: string;
+  /** The author's staged uploads to attach, in order. See `prepareConversationMessageFiles`. */
+  fileIds?: readonly string[];
 }
 
 export interface ReplyToConversationMessageInput extends PostConversationMessageInput {

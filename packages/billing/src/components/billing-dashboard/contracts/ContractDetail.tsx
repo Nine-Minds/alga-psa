@@ -12,6 +12,8 @@ import BackNav from '@alga-psa/ui/components/BackNav';
 import { useRecordCrumb } from '@alga-psa/ui/components/RecordCrumb';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Label } from '@alga-psa/ui/components/Label';
+import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { Switch } from '@alga-psa/ui/components/Switch';
@@ -325,9 +327,6 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
   // Contract fields editing state
   const [isEditingName, setIsEditingName] = useState(false);
   const [isEditingDescription, setIsEditingDescription] = useState(false);
-
-  // PO Amount input state for formatting (stores display value while editing)
-  const [poAmountInputs, setPoAmountInputs] = useState<Record<string, string>>({});
 
   const currencyMeta = useMemo(() => {
     const currencyCode = contract?.currency_code ?? 'USD';
@@ -728,7 +727,6 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
     setEditAssignments({});
     setEditingAssignmentId(null);
     setPreEditSnapshot(null);
-    setPoAmountInputs({});
 
     try {
       const selectedClientContract = clientContractId
@@ -966,7 +964,6 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
     setEditAssignments({});
     setEditingAssignmentId(null);
     setPreEditSnapshot(null);
-    setPoAmountInputs({});
     setValidationErrors([]);
     setHasAttemptedSubmit(false);
     setShowCancelConfirm(false);
@@ -1151,16 +1148,6 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
       ...prev,
       [assignment.client_contract_id]: { ...normalizedData }
     }));
-
-    // Initialize PO amount input with formatted value (convert from minor units to major units)
-    if (normalizedData.po_amount != null) {
-      setPoAmountInputs(prev => ({
-        ...prev,
-        [assignment.client_contract_id]: (Number(normalizedData.po_amount) / currencyMeta.minorUnitFactor).toFixed(
-          currencyMeta.fractionDigits
-        ),
-      }));
-    }
   };
 
   const handleConfirmEditAssignment = () => {
@@ -1176,22 +1163,6 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
         ...prev,
         [assignmentId]: { ...preEditSnapshot }
       }));
-
-      // Update PO amount input to match the snapshot
-      if (preEditSnapshot.po_amount != null) {
-        setPoAmountInputs(prev => ({
-          ...prev,
-          [assignmentId]: (Number(preEditSnapshot.po_amount) / currencyMeta.minorUnitFactor).toFixed(
-            currencyMeta.fractionDigits
-          ),
-        }));
-      } else {
-        setPoAmountInputs(prev => {
-          const newState = { ...prev };
-          delete newState[assignmentId];
-          return newState;
-        });
-      }
     }
 
     setEditingAssignmentId(null);
@@ -2376,32 +2347,14 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
                                             defaultValue: 'Notice period (days)',
                                           })}
                                         </Label>
-                                        <Input
+                                        <NumericInput
                                           id={`assignment-notice-period-${assignment.client_contract_id}`}
-                                          type="number"
+                                          maxDecimals={0}
                                           min={0}
-                                          step={1}
-                                          value={editData.notice_period_days ?? ''}
-                                          onChange={(event) => {
-                                            const raw = event.target.value.trim();
-                                            if (!raw) {
-                                              handleAssignmentFieldChange(
-                                                assignment.client_contract_id,
-                                                'notice_period_days',
-                                                undefined
-                                              );
-                                              return;
-                                            }
-                                            const parsed = Number.parseInt(raw, 10);
-                                          handleAssignmentFieldChange(
-                                              assignment.client_contract_id,
-                                              'notice_period_days',
-                                              Number.isFinite(parsed) ? Math.max(0, parsed) : undefined
-                                            );
-                                          }}
-                                          placeholder={t('contractDetail.clientAssignment.noticePeriodPlaceholder', {
-                                            defaultValue: 'e.g., 30',
-                                          })}
+                                          value={editData.notice_period_days}
+                                          onChange={(days) =>
+                                            handleAssignmentFieldChange(assignment.client_contract_id, 'notice_period_days', days)
+                                          }
                                         />
                                       </div>
                                     )}
@@ -2414,32 +2367,14 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
                                             defaultValue: 'Renewal term (months)',
                                           })}
                                         </Label>
-                                        <Input
+                                        <NumericInput
                                           id={`assignment-renewal-term-${assignment.client_contract_id}`}
-                                          type="number"
+                                          maxDecimals={0}
                                           min={1}
-                                          step={1}
-                                          value={editData.renewal_term_months ?? ''}
-                                          onChange={(event) => {
-                                            const raw = event.target.value.trim();
-                                            if (!raw) {
-                                              handleAssignmentFieldChange(
-                                                assignment.client_contract_id,
-                                                'renewal_term_months',
-                                                undefined
-                                              );
-                                              return;
-                                            }
-                                            const parsed = Number.parseInt(raw, 10);
-                                            handleAssignmentFieldChange(
-                                              assignment.client_contract_id,
-                                              'renewal_term_months',
-                                              Number.isFinite(parsed) && parsed > 0 ? parsed : undefined
-                                            );
-                                          }}
-                                          placeholder={t('contractDetail.clientAssignment.renewalTermPlaceholder', {
-                                            defaultValue: 'e.g., 12',
-                                          })}
+                                          value={editData.renewal_term_months}
+                                          onChange={(months) =>
+                                            handleAssignmentFieldChange(assignment.client_contract_id, 'renewal_term_months', months || undefined)
+                                          }
                                         />
                                       </div>
                                     )}
@@ -2626,60 +2561,20 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
                                   {t('po.labels.amount', { defaultValue: 'PO amount' })}
                                 </Label>
                                 {isEditing ? (
-                                  <div className="relative mt-1 w-full max-w-xs">
-                                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">
-                                      {currencyMeta.symbol}
-                                    </span>
-                                    <Input
-                                      type="text"
-                                      inputMode="decimal"
-                                      value={poAmountInputs[assignment.client_contract_id] || ''}
-                                      onChange={(e) => {
-                                        const value = e.target.value.replace(/[^0-9.]/g, '');
-                                        const decimalCount = (value.match(/\./g) || []).length;
-                                        if (decimalCount <= 1) {
-                                          setPoAmountInputs((prev) => ({
-                                            ...prev,
-                                            [assignment.client_contract_id]: value,
-                                          }));
-                                        }
-                                      }}
-                                      onBlur={() => {
-                                        const input =
-                                          poAmountInputs[assignment.client_contract_id] || '';
-                                        if (input.trim() === '' || input === '.') {
-                                          setPoAmountInputs((prev) => ({
-                                            ...prev,
-                                            [assignment.client_contract_id]: '',
-                                          }));
-                                          handleAssignmentFieldChange(
-                                            assignment.client_contract_id,
-                                            'po_amount',
-                                            null
-                                          );
-                                        } else {
-                                          const majorUnits = parseFloat(input) || 0;
-                                          const minorUnits = Math.round(majorUnits * currencyMeta.minorUnitFactor);
-                                          handleAssignmentFieldChange(
-                                            assignment.client_contract_id,
-                                            'po_amount',
-                                            minorUnits
-                                          );
-                                          setPoAmountInputs((prev) => ({
-                                            ...prev,
-                                            [assignment.client_contract_id]: majorUnits.toFixed(currencyMeta.fractionDigits),
-                                          }));
-                                        }
-                                      }}
-                                      placeholder={
-                                        currencyMeta.fractionDigits === 0
-                                          ? '0'
-                                          : `0.${'0'.repeat(currencyMeta.fractionDigits)}`
-                                      }
-                                      className="pl-10"
-                                      disabled={!editData.po_required}
-                                    />
-                                  </div>
+                                  <CurrencyInput
+                                    disabled={!editData.po_required}
+                                    currencyCode={currencyMeta.currencyCode}
+                                    min={0}
+                                    containerClassName="mt-1 w-full max-w-xs"
+                                    value={editData.po_amount == null ? undefined : Number(editData.po_amount) / currencyMeta.minorUnitFactor}
+                                    onChange={(amount) =>
+                                      handleAssignmentFieldChange(
+                                        assignment.client_contract_id,
+                                        'po_amount',
+                                        amount === undefined ? null : Math.round(amount * currencyMeta.minorUnitFactor)
+                                      )
+                                    }
+                                  />
                                 ) : (
                                   <p className="mt-1 text-sm text-[rgb(var(--color-text-800))]">
                                     {editData.po_amount != null
@@ -2844,6 +2739,7 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
           <ContractDiscounts
             contractId={contract.contract_id}
             clientContractId={clientContractId ?? assignments[0]?.client_contract_id ?? null}
+            currencyCode={currencyMeta.currencyCode}
             isReadOnly={isSystemManagedDefault}
           />
         </TabsContent>

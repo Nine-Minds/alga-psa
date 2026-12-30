@@ -5,6 +5,9 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Card } from '@alga-psa/ui/components/Card';
+import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Switch } from '@alga-psa/ui/components/Switch';
@@ -39,6 +42,7 @@ const isReturnedActionError = (value: unknown) =>
 interface ContractDiscountsProps {
   contractId: string;
   clientContractId: string | null;
+  currencyCode: string;
   isReadOnly?: boolean;
 }
 
@@ -68,7 +72,7 @@ const emptyForm = (): DiscountFormState => ({
   is_active: true,
 });
 
-export function ContractDiscounts({ contractId, clientContractId, isReadOnly = false }: ContractDiscountsProps) {
+export function ContractDiscounts({ contractId, clientContractId, currencyCode, isReadOnly = false }: ContractDiscountsProps) {
   const { t } = useTranslation('msp/contracts');
   const [discounts, setDiscounts] = useState<ContractDiscountRecord[]>([]);
   const [lines, setLines] = useState<Array<{ contract_line_id: string; contract_line_name?: string | null; is_active: boolean }>>([]);
@@ -273,6 +277,7 @@ export function ContractDiscounts({ contractId, clientContractId, isReadOnly = f
         <ContractDiscountDialog
           contractId={contractId}
           clientContractId={clientContractId}
+          currencyCode={currencyCode}
           lines={lineOptions}
           serviceOptions={serviceOptions}
           editing={editing}
@@ -290,6 +295,7 @@ export function ContractDiscounts({ contractId, clientContractId, isReadOnly = f
 interface ContractDiscountDialogProps {
   contractId: string;
   clientContractId: string | null;
+  currencyCode: string;
   lines: Array<{ value: string; label: string }>;
   serviceOptions: ContractLineServiceOption[];
   editing: ContractDiscountRecord | null;
@@ -300,6 +306,7 @@ interface ContractDiscountDialogProps {
 function ContractDiscountDialog({
   contractId,
   clientContractId,
+  currencyCode,
   lines,
   serviceOptions,
   editing,
@@ -440,14 +447,23 @@ function ContractDiscountDialog({
                   ? t('contractDiscounts.fields.percentValue', { defaultValue: 'Percent (0–100)' })
                   : t('contractDiscounts.fields.fixedValue', { defaultValue: 'Amount' })}
               </Label>
-              <Input
-                id="contract-discount-value"
-                type="text"
-                inputMode="decimal"
-                value={form.value}
-                onChange={(e) => update('value', e.target.value)}
-                placeholder={form.discount_type === 'percentage' ? '10' : '50.00'}
-              />
+              {form.discount_type === 'percentage' ? (
+                <NumericInput
+                  id="contract-discount-value"
+                  min={0}
+                  max={100}
+                  value={textToNumber(form.value)}
+                  onChange={(value) => update('value', numberToText(value))}
+                />
+              ) : (
+                <CurrencyInput
+                  id="contract-discount-value"
+                  currencyCode={currencyCode}
+                  min={0}
+                  value={textToNumber(form.value)}
+                  onChange={(value) => update('value', numberToText(value))}
+                />
+              )}
             </div>
           </div>
 
@@ -519,12 +535,12 @@ function ContractDiscountDialog({
               <Label htmlFor="contract-discount-priority">
                 {t('contractDiscounts.fields.priority', { defaultValue: 'Priority' })}
               </Label>
-              <Input
+              <NumericInput
                 id="contract-discount-priority"
-                type="number"
-                value={form.priority}
-                onChange={(e) => update('priority', e.target.value)}
                 placeholder={t('contractDiscounts.fields.priorityPlaceholder', { defaultValue: 'Optional' })}
+                maxDecimals={0}
+                value={textToNumber(form.priority)}
+                onChange={(value) => update('priority', numberToText(value))}
               />
             </div>
           </div>

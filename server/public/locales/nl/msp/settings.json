@@ -214,8 +214,7 @@
     "filter": {
       "all": "Alle gebruikers",
       "active": "Actieve gebruikers",
-      "inactive": "Inactieve gebruikers",
-      "selectStatus": "Status selecteren"
+      "inactive": "Inactieve gebruikers"
     },
     "tabs": {
       "list": "Lijst",
@@ -428,7 +427,6 @@
       },
       "weeklyCapacity": {
         "label": "Wekelijkse capaciteit (uren)",
-        "placeholder": "bijv. 40",
         "help": "Alleen gebruikt als hierboven geen werktijden zijn ingesteld."
       },
       "lastLogin": "Laatste aanmelding",
@@ -581,7 +579,6 @@
         },
         "initialValue": {
           "label": "Beginwaarde",
-          "placeholder": "Waarde invoeren",
           "help": "Stel het startnummer voor de reeks in. Dit kan slechts eenmaal worden ingesteld."
         },
         "lastUsedNumber": {
@@ -698,7 +695,6 @@
         },
         "displayOrder": {
           "label": "Weergavevolgorde",
-          "placeholder": "Voer de weergavevolgorde in",
           "help": "Bepaalt de volgorde waarin borden in de lijst verschijnen"
         },
         "inactive": "Markeer als inactief",
@@ -1348,9 +1344,7 @@
         "unknownClient": "Onbekende klant"
       },
       "filter": {
-        "client": "Klant",
-        "allClients": "Alle klanten",
-        "clear": "Filter wissen"
+        "client": "Klant"
       },
       "predicate": {
         "fields": {
@@ -1559,8 +1553,7 @@
           "placeholder": "bijv. 'Klant onboarding-gesprek', 'Verkoopdemo', 'Projectevaluatie'"
         },
         "displayOrder": {
-          "label": "Weergavevolgorde:",
-          "placeholder": "bijv. 1, 2, 3..."
+          "label": "Weergavevolgorde:"
         },
         "icon": {
           "label": "Kies een pictogram:"
@@ -2128,8 +2121,7 @@
       },
       "description": "Elk gebeurtenistype heeft een standaardsjabloon dat kan worden aangepast. U kunt het standaardsjabloon gebruiken of een aangepaste versie maken.",
       "filter": {
-        "languages": "Talen",
-        "reset": "Resetten"
+        "languages": "Talen"
       },
       "test": {
         "sentTo": "Test-e-mail verzonden naar {{recipient}}",
@@ -2814,6 +2806,7 @@
         "CONVERSATION_FILE_PRIVATE": "Een gespreksbijlage die privé is voor de beherende MSP is weggelaten.",
         "CONVERSATION_FILE_UNLINKED": "Een gespreksbijlage waarvan het bericht niet in deze export zit, is weggelaten.",
         "CONVERSATION_FILE_UNREADABLE": "Een gespreksbijlage kon niet worden gelezen of overschreed een groottelimiet.",
+        "PROTECTED_FILES_HELD_BACK": "{{count}} bestand(en) uit benoemde ticketgesprekken: het pakket bevat ze, en een import houdt ze achter omdat de gesprekken niet meegaan.",
         "DOMAIN_NOT_PROVISIONED": "{{entity}}: deze installatie heeft dit recordtype niet.",
         "FINANCIAL_HISTORY_UNSUPPORTED": "{{entity}}: het formaat bevat deze factureringsrecords niet. Ze blijven in de geëxporteerde werkruimte.",
         "FIELDS_NOT_PROVISIONED": "{{entity}}: deze installatie slaat sommige gegevens van dit recordtype niet op; die zijn weggelaten.",
@@ -2888,6 +2881,7 @@
         "ticket_followers": "Volgers, koppelingen en bundels van tickets",
         "comment_time": "Koppelingen tussen ticketopmerkingen en tijdsvermeldingen",
         "ticket_conversations": "Benoemde ticketgesprekken",
+        "ticket_conversation_files": "Bestanden in benoemde ticketgesprekken",
         "board_rules": "Regels voor sluiten, melden en escaleren van tickets",
         "canned_responses": "Standaardantwoorden",
         "surveys": "Enquêtes en antwoorden",
@@ -3847,6 +3841,7 @@
         "package_diagnostics": "Pakketnotities",
         "attachments": "Bijlagen",
         "exclusions": "Uitsluitingen",
+        "protected_files": "Bestanden uit benoemde gesprekken",
         "billing_profiles": "Factureringsprofielen",
         "invoice_payments": "Factuurbetalingen",
         "financial_transactions": "Financiële transacties",
@@ -4033,6 +4028,7 @@
         "ASSET_CUSTOM_FIELD_REQUIRED_MISSING": "Assetrecords zonder verplichte aangepaste velden: {{count}}. Vul deze velden in bij het bewerken van de assets.",
         "CATALOG_PRICES_DEFERRED": "Download de prijzen en importeer ze via de prijslijsten om de ingangsdatum te controleren. Deze migratie slaat prijswijzigingen over.",
         "ATTACHMENT_FILES_EXCLUDED": "Ticketbijlagen zijn niet beschikbaar. Download de lijst met uitsluitingen voor bestandsnamen, groottes en tickets.",
+        "PROTECTED_FILES_HELD_BACK": "Bestanden uit benoemde ticketgesprekken worden achtergehouden. De gesprekken maken geen deel uit van het pakket, dus worden ze niet geïmporteerd.",
         "AMP_23_REQUIRED": "Voor deze tabel is AMP 2.3.0 of hoger vereist.",
         "AMP_27_REQUIRED": "Voor deze tabel is AMP 2.7.0 of hoger vereist.",
         "AMP_28_REQUIRED": "Voor deze tabel is AMP 2.8.0 of hoger vereist.",
@@ -4041,6 +4037,7 @@
         "AMP_211_REQUIRED": "Voor deze tabel is AMP 2.11.0 of hoger vereist.",
         "AMP_212_REQUIRED": "Voor deze tabel is AMP 2.12.0 of hoger vereist.",
         "AMP_213_REQUIRED": "Voor deze tabel is AMP 2.13.0 of hoger vereist.",
+        "AMP_214_REQUIRED": "Voor deze tabel is AMP 2.14.0 of hoger vereist.",
         "CONTRACT_DATE_INVALID": "Gebruik geldige contractdatums in de indeling YYYY-MM-DD.",
         "CONTRACT_DATE_ORDER": "De einddatum van het contract ligt vóór de begindatum.",
         "TIME_ENTRY_DURATION_INVALID": "De duur van de tijdsvermelding moet een geheel aantal minuten tussen 0 en 2147483647 zijn.",
@@ -4796,7 +4793,6 @@
       "unlinkSelected": "Koppeling van geselecteerde gebruikers verwijderen",
       "actionPlaceholder": "Selecteer SSO-bulkactie",
       "actionDescription": "Koppelen voegt de provider toe aan elke geselecteerde gebruiker. Ontkoppelen verwijdert de provider zodat de gebruiker terugkeert naar wachtwoord/TOTP-aanmelding totdat hij opnieuw koppelt.",
-      "searchLabel": "Interne gebruikers zoeken",
       "searchPlaceholder": "Zoek op e-mail of naam",
       "noneSelected": "Nog geen gebruikers geselecteerd.",
       "selected_one": "{{count}} gebruiker geselecteerd.",
@@ -5330,9 +5326,7 @@
     },
     "filters": {
       "allResources": "Alle resources",
-      "allRoles": "Alle rollen",
-      "selectRole": "Selecteer een rol",
-      "filterByResource": "Filteren op resource"
+      "allRoles": "Alle rollen"
     },
     "columns": {
       "resource": "Resource",
@@ -5542,7 +5536,6 @@
         "level1": "Niveau 1 (%)",
         "level2": "Niveau 2 (%)",
         "level3": "Niveau 3 (%)",
-        "minutesPlaceholder": "Minuten",
         "minutesUnit": "minuten",
         "noTarget": "Geen doel",
         "notConfigured": "Niet geconfigureerd",
