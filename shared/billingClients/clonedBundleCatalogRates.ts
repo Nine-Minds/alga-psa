@@ -65,8 +65,10 @@ export async function saveCatalogRatesForClonedBundle(
     [member.configuration_custom_rate, member.service_line_custom_rate]
       .filter((rate) => rate != null)
       .map(Number);
-  // A bundle holding no snapshot is left to follow the catalog, as before.
-  if (!members.some((member: any) => member.base_rate == null && storedRates(member).length > 0)) return;
+  // A bundle holding no snapshot is left to follow the catalog, as before. One
+  // that already has a base_rate is priced from it, and the rule judges the rest.
+  if (members.some((member: any) => member.base_rate != null)) return;
+  if (!members.some((member: any) => storedRates(member).length > 0)) return;
 
   const serviceIds: string[] = members.map((member: any) => member.service_id);
   const contract = await db.table('contracts')
@@ -122,15 +124,13 @@ export async function saveCatalogRatesForClonedBundle(
   for (const { member, billedRate } of priced) {
     if (total !== 0) {
       const rate = resolveFixedMemberRatePair({ base_rate: billedRate ?? 0, base_rate_basis: 'per_unit' });
-      await db.table('contract_line_service_fixed_config').insert({
-        tenant,
-        config_id: member.config_id,
-        ...rate,
-        pricing_basis: 'bundle',
-        rate_provenance: fixedMemberRateProvenance(rate),
-        created_at: trx.fn.now(),
-        updated_at: trx.fn.now(),
-      });
+      const values = { ...rate, pricing_basis: 'bundle', rate_provenance: fixedMemberRateProvenance(rate) };
+      // Bound timestamp: Citus rejects non-IMMUTABLE functions in the DO UPDATE SET of distributed upserts.
+      const now = new Date().toISOString();
+      await db.table('contract_line_service_fixed_config')
+        .insert({ tenant, config_id: member.config_id, ...values, created_at: now, updated_at: now })
+        .onConflict(['tenant', 'config_id'])
+        .merge({ ...values, updated_at: now });
     }
     for (const table of ['contract_line_service_configuration', 'contract_line_services']) {
       await db.table(table)
@@ -152,9 +152,10 @@ async function firstBilledPeriodStart(
   line: { contract_id: string; cadence_owner: string | null; start_date: unknown },
   clientId: string | null,
 ): Promise<string> {
+  // A draft's assignment is still inactive; its start is what will be billed.
   const assignment = await tenantDb(trx, tenant).table('client_contracts')
-    .where({ contract_id: line.contract_id, is_active: true })
-    .orderBy('start_date', 'asc')
+    .where({ contract_id: line.contract_id })
+    .orderBy([{ column: 'is_active', order: 'desc' }, { column: 'start_date', order: 'asc' }])
     .first('start_date');
   const today = new Date().toISOString().slice(0, 10);
   const assignmentStart = toCalendarDateString(assignment?.start_date as string | Date | null) ?? today;

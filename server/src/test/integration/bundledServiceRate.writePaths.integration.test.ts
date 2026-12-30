@@ -698,6 +698,17 @@ describe('a custom rate only on a bundled service is refused by every writer', (
       expect(await rateFor('2025-01-01')).toEqual([[15000, 'per_unit']]);
     });
 
+    it("dates a draft assignment's price from its own start", async () => {
+      const [changed] = await newServices([15000]);
+      const template = await newTemplate(undefined, [{ service_id: changed, quantity: 1 }]);
+      await addPrice(changed, 18000, '2025-06-01');
+      const host = await newContract(template.templateId, clientId, '2025-01-01');
+      await table('client_contracts').where({ client_contract_id: host.clientContractId }).update({ is_active: false });
+
+      const line = await assignTemplate(template.templateLineId, host);
+      expect(await memberRates(line.contract_line_id, [changed])).toEqual([[15000, 'per_unit']]);
+    });
+
     it('dates the price from what the contract is already billed through', async () => {
       const [changed] = await newServices([15000]);
       const template = await newTemplate(undefined, [{ service_id: changed, quantity: 1 }]);
