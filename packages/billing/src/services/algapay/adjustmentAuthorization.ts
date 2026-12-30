@@ -108,5 +108,5 @@ export async function authorizeAlgaPayAdjustmentOperation(
   if (operation.kind === 'convert') {
     return leg.kind === 'cash' && (adjustment.mode === 'refund' || adjustment.mode === 'split');
   }
-  return leg.kind === 'cash' ? modes.includes('refund') : modes.includes('credit');
+  return leg.kind === 'cash' ? modes.includes('refund') : adjustment.mode !== 'repayment' && modes.includes('credit');
 }

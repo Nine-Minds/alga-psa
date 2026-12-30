@@ -213,7 +213,7 @@ export async function correlateAdjustmentRefund(
     settlement.metadata?.payment_id !== evidence.paymentId ||
     settlement.metadata?.alga_payment_id !== adjustment.source_payment_id ||
     settlement.metadata?.status !== 'succeeded' || Number(allocation.amount_minor) > Number(settlement.amount_minor) ||
-    leg?.kind !== 'cash' || leg.connection_id !== connectionId || leg.state === 'replaced' ||
+    leg?.kind !== 'cash' || leg.connection_id !== connectionId ||
     leg.billing_profile_id !== adjustment.billing_profile_id || Number(leg.reserved_minor) !== evidence.amount ||
     !lockedAttempt || (lockedAttempt.remote_ref && lockedAttempt.remote_ref !== payload.remote_refund_id)) {
     return { kind: 'conflict' };
@@ -221,6 +221,15 @@ export async function correlateAdjustmentRefund(
   const originalAllocations = await pay.allocationIdentities()
     .where({ connection_id: connectionId, transaction_id: evidence.originalTransactionId }).select('allocation_id');
   if (originalAllocations.length !== 1) return { kind: 'conflict' };
+
+  // The posting handler can acknowledge a recorded failure on a replaced leg.
+  // Require a definitive failure here so it can only take the replay path.
+  if (leg.state === 'replaced' && (
+    evidence.status !== 'failed' || lockedAttempt.state !== 'failed' || !lockedAttempt.resolved_at ||
+    lockedAttempt.failure_code !== 'refund_failed' || lockedAttempt.remote_ref !== payload.remote_refund_id ||
+    lockedAttempt.outcome_evidence?.status !== 'failed' ||
+    lockedAttempt.outcome_evidence.refund_id !== payload.remote_refund_id
+  )) return { kind: 'conflict' };
 
   const current = await ledger.attempts().latest(adjustment.adjustment_id, leg.leg_id);
   return { kind: 'matched', match: {
