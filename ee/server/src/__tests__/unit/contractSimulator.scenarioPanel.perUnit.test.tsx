@@ -2,7 +2,7 @@
 // Choosing bundle or per-unit pricing for a fixed-fee service in the Contract
 // changes panel, and switching back without leaving per-unit values behind.
 import React, { useState } from "react";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type {
   ScenarioCatalogService,
@@ -95,14 +95,26 @@ const fixedLine = (
 
 /** The panel wired to state, with the workspace's rate handling for Fixed services. */
 function renderPanel(initial: ScenarioLine, currencyRate: number | null = 5_000) {
-  const state = { line: initial };
+  const state = {
+    line: initial,
+    replaceScenario: (_pristine: ScenarioLine, _working: ScenarioLine) => {},
+  };
+  // Stable until a replacement, like the workspace's pristine scenario.
+  const initialLines = [initial];
   const Harness = () => {
-    const [lines, setLines] = useState([initial]);
+    const [pristineLines, setPristineLines] = useState(initialLines);
+    const [lines, setLines] = useState(initialLines);
     state.line = lines[0];
+    state.replaceScenario = (pristine, working) => {
+      act(() => {
+        setPristineLines([pristine]);
+        setLines([working]);
+      });
+    };
     return (
       <ScenarioPanel
         lines={lines}
-        pristineLines={[initial]}
+        pristineLines={pristineLines}
         availableServices={[catalog(currencyRate)]}
         pricingSchedules={[]}
         discounts={[]}
@@ -119,7 +131,7 @@ function renderPanel(initial: ScenarioLine, currencyRate: number | null = 5_000)
           }
           setLines(next);
         }}
-        onResetAll={() => setLines([initial])}
+        onResetAll={() => setLines(pristineLines)}
         onLinesChange={setLines}
         onPricingSchedulesChange={vi.fn()}
         onDiscountsChange={vi.fn()}
@@ -359,6 +371,64 @@ describe("ScenarioPanel per-unit pricing", () => {
       configuration_type: "Fixed",
       base_rate: null,
     });
+  });
+
+  const perUnit = (): ScenarioLineService =>
+    member({
+      configuration: {
+        configuration_type: "Fixed",
+        base_rate: 7_500,
+        base_rate_basis: "per_unit",
+        pricing_basis: "unit",
+      },
+    });
+
+  it("takes bundle terms from a replacement scenario, not the replaced one", () => {
+    const state = renderPanel(fixedLine([member()]));
+    chooseBasis("unit");
+
+    const replacement = member({
+      quantity: 8,
+      configuration_quantity: 8,
+      configuration: {
+        configuration_type: "Fixed",
+        base_rate: 22_000,
+        base_rate_basis: "share",
+        pricing_basis: null,
+      },
+    });
+    state.replaceScenario(fixedLine([replacement]), fixedLine([perUnit()]));
+    chooseBasis("bundle");
+
+    expect(state.line.services[0]).toStrictEqual(replacement);
+  });
+
+  it("forgets the old draft's bundle terms when the replacement is per unit throughout", () => {
+    const state = renderPanel(fixedLine([member()]));
+    chooseBasis("unit");
+
+    state.replaceScenario(fixedLine([perUnit()]), fixedLine([perUnit()]));
+    chooseBasis("bundle");
+
+    expect(state.line.services[0].configuration).toEqual({
+      configuration_type: "Fixed",
+      base_rate: null,
+    });
+  });
+
+  it("keeps remembered bundle terms through ordinary edits", () => {
+    const state = renderPanel(fixedLine([perUnit()]));
+    chooseBasis("bundle");
+    editRate("support", "77");
+    chooseBasis("unit");
+
+    typeQuantity("12");
+    fireEvent.change(screen.getByLabelText("Contract line name"), {
+      target: { value: "Renamed" },
+    });
+    chooseBasis("bundle");
+
+    expect(state.line.services[0].configuration).toMatchObject({ base_rate: 7_700 });
   });
 
   it.each([

@@ -404,8 +404,12 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
   };
 
   // What each service billed before it was switched to per unit, so switching
-  // back simulates as if it had never been switched. Reset all clears it.
+  // back simulates as if it had never been switched. Reset all clears it, and so
+  // does a new scenario: the workspace keeps `pristineLines` identical until then.
   const bundleTermsRef = useRef(new Map<string, BundleTerms>());
+  useEffect(() => {
+    bundleTermsRef.current.clear();
+  }, [pristineLines]);
   const termsKey = (lineKey: string, service: ScenarioLineService) =>
     `${lineKey}:${service.configuration_id ?? service.service_id}`;
   const savedFixedService = (lineKey: string, service: ScenarioLineService) =>
@@ -1259,7 +1263,8 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                         <div
                           className={cn(
                             "mt-1.5 grid gap-1.5",
-                            service.item_kind === "product" || offersPricingBasis
+                            // Pricing basis labels are too long to share a row.
+                            service.item_kind === "product"
                               ? "grid-cols-2"
                               : "grid-cols-1",
                           )}
