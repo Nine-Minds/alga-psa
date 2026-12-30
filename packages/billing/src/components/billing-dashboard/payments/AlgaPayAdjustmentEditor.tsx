@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { decimalTextToMinorUnits, formatExactCurrencyFromMinorUnits } from '@alga-psa/core/formatters';
+import { decimalTextToMinorUnits, formatExactCurrencyFromMinorUnits, minorUnitsToDecimalText } from '@alga-psa/core/formatters';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CurrencyTextInput } from '@alga-psa/ui/components/CurrencyInput';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -29,11 +29,11 @@ interface Props {
   id: string;
   settlement: AdjustmentSettlement;
   locale: string;
-  stale: number;
+  restore?: ReviewedAdjustment;
   onConfirm: (reviewed: ReviewedAdjustment) => void;
 }
 
-export function AlgaPayAdjustmentEditor({ id, settlement, locale, stale, onConfirm }: Props) {
+export function AlgaPayAdjustmentEditor({ id, settlement, locale, restore, onConfirm }: Props) {
   const { t } = useTranslation('msp/billing');
   const label = (key: string) => t(`${namespace}.${key}`);
   const { currency, invoiceId, paymentId, allocationId, connectionId } = settlement.source;
@@ -47,21 +47,31 @@ export function AlgaPayAdjustmentEditor({ id, settlement, locale, stale, onConfi
     }
   }
   const available = (mode: Mode) => settlement.choices.find(choice => choice.mode === mode && !choice.unavailableMessageKey);
-  const [mode, setMode] = useState<Mode | undefined>(() =>
+  const amountText = (minor: number | undefined) =>
+    minor === undefined ? '' : minorUnitsToDecimalText(minor, currency, locale);
+  const restoredSelection = restore?.mode === 'repayment' ? undefined : restore?.selection;
+  const decimal = new Intl.NumberFormat(locale).formatToParts(1.1).find(part => part.type === 'decimal')?.value ?? '.';
+  const [mode, setMode] = useState<Mode | undefined>(() => restore?.mode ??
     ordinaryModes.find(choice => available(choice)));
-  const [selection, setSelection] = useState<'lines' | 'custom'>('lines');
-  const [edits, setEdits] = useState<Record<string, LineEdit>>({});
-  const [gross, setGross] = useState('');
-  const [cash, setCash] = useState('');
-  const [credit, setCredit] = useState('');
-  const [reason, setReason] = useState('');
-  const [staffNotes, setStaffNotes] = useState('');
-  const [clientSafeText, setClientSafeText] = useState('');
+  const [selection, setSelection] = useState<'lines' | 'custom'>(restoredSelection?.kind ?? 'lines');
+  const [edits, setEdits] = useState<Record<string, LineEdit>>(() => Object.fromEntries(
+    (restoredSelection?.kind === 'lines' ? restoredSelection.lines : []).map(line => [line.lineId, {
+      kind: line.kind,
+      quantity: line.kind === 'quantity' ? line.quantity.replace('.', decimal) : undefined,
+      amount: line.kind === 'gross' ? amountText(line.gross) : undefined,
+    }]),
+  ));
+  const [gross, setGross] = useState(() => amountText(restore?.gross));
+  const [cash, setCash] = useState(() => amountText(restore?.cash));
+  const [credit, setCredit] = useState(() => amountText(restore?.futureCredit));
+  const [reason, setReason] = useState(restore?.reason ?? '');
+  const [staffNotes, setStaffNotes] = useState(restore?.staffNotes ?? '');
+  const [clientSafeText, setClientSafeText] = useState(restore?.clientSafeText ?? '');
   const [error, setError] = useState<string>();
   const [loading, setLoading] = useState(false);
   const [review, setReview] = useState<{ quote: Quote; reviewed: ReviewedAdjustment }>();
   const version = useRef(0);
-  const lastStale = useRef(stale);
+  const restored = useRef(false);
   const heading = useRef<HTMLHeadingElement>(null);
 
   function change(update: () => void) {
@@ -89,8 +99,12 @@ export function AlgaPayAdjustmentEditor({ id, settlement, locale, stale, onConfi
       return;
     }
     if (mode !== 'repayment' && selection === 'lines') {
+      if (Object.entries(edits).some(([lineId, edit]) => edit.kind !== 'none'
+        && !settlement.lineLimits.some(line => line.lineId === lineId))) {
+        setError(label('lineSelectionInvalid'));
+        return;
+      }
       const lines: AdjustmentLineSelection[] = [];
-      const decimal = new Intl.NumberFormat(locale).formatToParts(1.1).find(part => part.type === 'decimal')?.value ?? '.';
       for (const line of settlement.lineLimits) {
         const edit = edits[line.lineId];
         if (!edit || edit.kind === 'none') continue;
@@ -161,13 +175,13 @@ export function AlgaPayAdjustmentEditor({ id, settlement, locale, stale, onConfi
   }
 
   useEffect(() => {
-    if (stale !== lastStale.current) {
-      lastStale.current = stale;
+    if (restore && !restored.current) {
+      restored.current = true;
       void preview();
     }
-    // Refresh the current draft only after a definitive stale-quote response.
+    // The recovery editor mounts with the reviewed input before requesting a new quote.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [stale]);
+  }, [restore]);
 
   useEffect(() => {
     if (review) heading.current?.focus();

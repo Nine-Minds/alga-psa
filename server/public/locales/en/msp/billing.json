@@ -1189,6 +1189,9 @@
       "refreshReceipt": "Refresh receipt",
       "retrySubmission": "Retry same submission",
       "storageUnavailable": "Allow browser storage and preview again so this submission can be recovered.",
+      "recoverDraft": "Re-enter adjustment details",
+      "recoveryUsesOriginalKey": "Review the adjustment details before confirming. Recovery uses the original submission key, so only one request with that key can be accepted.",
+      "eligibilityRefreshFailed": "Current eligibility could not be confirmed. This receipt is still available. Try again before starting another adjustment.",
       "newAdjustment": "Start another adjustment",
       "outcome": {
         "pending": "Pending fulfillment",

@@ -1189,6 +1189,9 @@
       "refreshReceipt": "Actualiser le reçu",
       "retrySubmission": "Renvoyer la même demande",
       "storageUnavailable": "Autorisez le stockage dans le navigateur et relancez l’aperçu pour permettre la récupération de la demande.",
+      "recoverDraft": "Ressaisir les détails de l’ajustement",
+      "recoveryUsesOriginalKey": "Vérifiez les détails de l’ajustement avant de confirmer. La récupération utilise la clé d’origine, qui ne peut être acceptée qu’une seule fois.",
+      "eligibilityRefreshFailed": "Impossible de confirmer l’admissibilité actuelle. Ce reçu reste disponible. Réessayez avant de commencer un autre ajustement.",
       "newAdjustment": "Démarrer un autre ajustement",
       "outcome": {
         "pending": "Exécution en attente",

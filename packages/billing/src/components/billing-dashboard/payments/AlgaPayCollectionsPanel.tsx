@@ -78,7 +78,7 @@ export function AlgaPayCollectionsPanel({
   const { t, i18n } = useTranslation('msp/billing');
   const flag = useFeatureFlag('alga-pay', { defaultValue: false });
   const adjustmentsEnabled = flag.enabled && flag.resolved && !flag.loading && !flag.error;
-  const [adjustment, setAdjustment] = useState<AdjustmentDiscovery>();
+  const [adjustment, setAdjustment] = useState<{ discovery: AdjustmentDiscovery; transactionReference: string }>();
   const [refundTarget, setRefundTarget] = useState<AlgaPayCollectionItem | null>(null);
   const [withdrawTarget, setWithdrawTarget] = useState<AlgaPayCollectionItem | null>(null);
   const [withdrawReason, setWithdrawReason] = useState('');
@@ -408,7 +408,9 @@ export function AlgaPayCollectionsPanel({
                           {item.transactionReference && item.paymentReference && (
                             <AlgaPayAdjustmentEntry
                               enabled={adjustmentsEnabled}
-                              onOpen={setAdjustment}
+                              onOpen={discovery => {
+                                if (item.transactionReference) setAdjustment({ discovery, transactionReference: item.transactionReference });
+                              }}
                               invoiceId={item.invoiceId}
                               transactionReference={item.transactionReference}
                               locale={locale ?? i18n.language}
@@ -454,7 +456,8 @@ export function AlgaPayCollectionsPanel({
       {adjustmentsEnabled && (
         <AlgaPayAdjustmentDialog
           isOpen={Boolean(adjustment)}
-          discovery={adjustment}
+          discovery={adjustment?.discovery}
+          transactionReference={adjustment?.transactionReference}
           onClose={() => setAdjustment(undefined)}
           locale={locale ?? i18n.language}
           onReserved={() => onActionCompleted?.()}

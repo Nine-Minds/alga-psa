@@ -72,16 +72,21 @@ async function mount(options: {
   admission?: 'closed' | 'denied';
   legacy?: 'denied';
   readOnly?: boolean;
+  reopenTab?: boolean;
   paid?: number;
   modes?: Array<Input['mode']>;
   locale?: 'fr';
   blockCash?: boolean;
   multiple?: boolean;
-  behavior?: Array<'timeout' | 'lost' | 'stale' | 'conflict'>;
+  behavior?: Array<'timeout' | 'lost' | 'stale' | 'conflict' | 'late-original'>;
 } ) {
-  const page = await browser.newPage();
-  page.setDefaultTimeout(4000);
-  page.on('pageerror', error => console.error('Adjustment fixture page error:', error.message));
+  const context = await browser.newContext();
+  async function newPage() {
+    const page = await context.newPage();
+    page.setDefaultTimeout(4000);
+    page.on('pageerror', error => console.error('Adjustment fixture page error:', error.message));
+    return page;
+  }
   const calls: Array<{ action: string; input: unknown }> = [];
   const paid = options.paid ?? 50000;
   const state: AdjustmentQuoteState = {
@@ -101,6 +106,7 @@ async function mount(options: {
   const mode = options.modes ?? ['refund', 'repayment', 'credit', 'split'];
   let delayQuote: (() => Promise<void>) | undefined;
   let mapping = true;
+  let remaining = sourceLine.gross;
 
   function quote(input: Input) {
     if ('selection' in input && input.selection.kind === 'custom' && !mapping) return fixtureError('mappingRequired');
@@ -122,7 +128,7 @@ async function mount(options: {
     return { ...result, quote: { ...result.quote, version: `v1:${String(revision).padStart(64, '0')}` } };
   }
 
-  await page.route('http://adjustment.test/**', async route => {
+  await context.route('http://adjustment.test/**', async route => {
     const pathname = new URL(route.request().url()).pathname;
     if (pathname === '/') return route.fulfill({ contentType: 'text/html', body: '<script>globalThis.process = {env: {NODE_ENV: "production"}}</script><style>       [role="dialog"] { position: fixed; inset: 5vh 20vw auto; max-height: 90vh; overflow: auto;         transform: none !important; z-index: 20; background: white; padding: 1rem; }       [role="listbox"] { background: white; }     </style><main id="root"></main><script type="module" src="/fixture.js"></script>' });
     if (pathname === '/fixture.js') return route.fulfill({ contentType: 'application/javascript', body: javascript });
@@ -136,9 +142,9 @@ async function mount(options: {
       const eligible = {
           source: { ...source, currency: 'USD', allocated: paid },
           billingProfileName: 'Main billing profile', method: 'card', settledAt: '2026-12-20T12:00:00Z',
-          lineLimits: [{ ...sourceLine, description: 'Managed services' }],
+          lineLimits: [{ ...sourceLine, gross: remaining, description: 'Managed services' }],
           choices: mode.map(value => ({
-            mode: value, maximumGross: calculateSettlementCapacity(state, value).maximumGross,
+            mode: value, maximumGross: Math.min(remaining, calculateSettlementCapacity(state, value).maximumGross),
             unavailableMessageKey: options.blockCash && value !== 'credit'
               ? 'msp/billing:payments.adjustments.refundsDisabled' : null,
           })),
@@ -166,6 +172,13 @@ async function mount(options: {
       if (fault === 'conflict') return route.fulfill({ json: fixtureError('submissionConflict') });
       if (fault === 'timeout') return route.abort();
       const submission = input as AdjustmentSubmission;
+      if (fault === 'late-original') {
+        const original = calls.find(call => call.action === 'submit')!.input as AdjustmentSubmission;
+        accepted = { ...original, adjustmentId: randomUUID() };
+      }
+      if (accepted?.submissionKey === submission.submissionKey) {
+        return route.fulfill({ json: fixtureError('submissionConflict') });
+      }
       accepted = { ...submission, adjustmentId: randomUUID() };
       if (fault === 'lost') return route.abort();
       return route.fulfill({ json: {
@@ -201,9 +214,20 @@ async function mount(options: {
   });
   const query = new URLSearchParams(Object.entries(options).filter(([, value]) => value !== undefined)
     .map(([key, value]) => [key, String(value)]));
+  const page = await newPage();
+  if (!options.reopenTab) page.once('close', () => { void context.close().catch(() => {}); });
   await page.goto(`http://adjustment.test/?${query}`);
   return {
-    page, calls, resolveLegs(cash: string, credit: string) { cashState = cash; creditState = credit; },
+    page, calls,
+    async reopen() {
+      await page.close();
+      const reopened = await newPage();
+      await reopened.goto(`http://adjustment.test/?${query}`);
+      return reopened;
+    },
+    close: () => context.close(),
+    setRemaining(value: number) { remaining = value; },
+    resolveLegs(cash: string, credit: string) { cashState = cash; creditState = credit; },
     setMapping(value: boolean) { mapping = value; },
     holdQuote() {
       let release!: () => void;
@@ -380,7 +404,7 @@ it('selects whole lines, quantities and partial gross and ignores an obsolete pr
 });
 
 it('requires renewed confirmation for a stale quote and recovers a lost response on reload', async () => {
-  const { page, calls, resolveLegs } = await mount({ surface: 'collections', behavior: ['stale', 'lost'] });
+  const { page, calls, resolveLegs, setRemaining } = await mount({ surface: 'collections', behavior: ['stale', 'lost'] });
   try {
     await open(page);
     await fillCustom(page, 'split', 150, 100, 50);
@@ -407,6 +431,11 @@ it('requires renewed confirmation for a stale quote and recovers a lost response
     await receipt.getByRole('button', { name: 'Refresh receipt' }).click();
     await browserExpect(receipt.getByRole('status')).toContainText('Complete');
     await browserExpect(receipt.getByRole('status')).toContainText('Cash returned');
+    setRemaining(35000);
+    await receipt.getByRole('button', { name: 'Start another adjustment' }).click();
+    await browserExpect(receipt.getByText(/350\.00\s+remaining/)).toBeVisible();
+    expect(calls.filter(call => call.action === 'collections').at(-1)?.input)
+      .toMatchObject({ transactionReference: 'txn-500' });
   } finally { await page.close(); }
 });
 
@@ -426,6 +455,68 @@ it('retries only the identical submission after a timeout and reload', async () 
     expect(submissions).toHaveLength(2);
     expect(submissions[1].input).toEqual(submissions[0].input);
   } finally { await page.close(); }
+});
+
+it('restores the reviewed line draft and requotes after a timeout, reload and stale retry', async () => {
+  const { page, calls } = await mount({ surface: 'invoice', behavior: ['timeout', 'stale'] });
+  try {
+    await open(page);
+    await page.getByRole('radio', { name: modeLabel.split, exact: true }).check();
+    await page.getByRole('combobox', { name: 'Adjustment for Managed services' }).click();
+    await page.getByRole('option', { name: 'Partial quantity' }).click();
+    await page.getByLabel('Quantity to adjust').fill('1.5');
+    await page.getByLabel('Cash refund', { exact: true }).fill('100');
+    await page.getByLabel('Reason for adjustment').fill('Restore the saved draft');
+    await page.getByRole('button', { name: 'Preview adjustment' }).click();
+    await page.getByRole('button', { name: 'Confirm adjustment' }).click();
+    await browserExpect(page.getByRole('alert')).toContainText('No confirmation');
+    await page.reload();
+    await open(page);
+    await page.getByRole('button', { name: 'Retry same submission' }).click();
+    await browserExpect(page.getByRole('alert')).toContainText('quote has changed');
+    await browserExpect(page.getByRole('radio', { name: modeLabel.split, exact: true })).toBeChecked();
+    await browserExpect(page.getByLabel('Quantity to adjust')).toHaveValue('1.5');
+    await browserExpect(page.getByLabel('Cash refund', { exact: true })).toHaveValue('100.00');
+    await browserExpect(page.getByLabel('Reason for adjustment')).toHaveValue('Restore the saved draft');
+    const confirm = page.getByRole('button', { name: 'Confirm adjustment' });
+    await browserExpect(confirm).toBeVisible();
+    expect(calls.filter(call => call.action === 'quote')).toHaveLength(2);
+    expect(calls.filter(call => call.action === 'submit')).toHaveLength(2);
+    await confirm.click();
+    await browserExpect(page.getByText('Pending fulfillment')).toBeVisible();
+    const submissions = calls.filter(call => call.action === 'submit').map(call => call.input as AdjustmentSubmission);
+    expect(submissions[1]).toEqual(submissions[0]);
+    expect(submissions[2]).toEqual({ ...submissions[0], expectedQuoteRevision: submissions[2].expectedQuoteRevision });
+    expect(submissions[2].expectedQuoteRevision).not.toBe(submissions[0].expectedQuoteRevision);
+  } finally { await page.close(); }
+});
+
+it.each([false, true])('recovers an orphaned locator from a new tab (late original: %s)', async late => {
+  const fixture = await mount({ surface: 'collections', reopenTab: true, behavior: late ? ['timeout', 'late-original'] : ['timeout'] });
+  try {
+    await open(fixture.page);
+    await fillCustom(fixture.page, 'refund', 100);
+    await fixture.page.getByRole('button', { name: 'Preview adjustment' }).click();
+    await fixture.page.getByRole('button', { name: 'Confirm adjustment' }).click();
+    await browserExpect(fixture.page.getByRole('alert')).toContainText('No confirmation');
+    const page = await fixture.reopen();
+    await open(page);
+    expect(await page.evaluate(() => sessionStorage.length)).toBe(0);
+    await page.getByRole('button', { name: 'Re-enter adjustment details' }).click();
+    await fillCustom(page, 'refund', late ? 150 : 100);
+    await page.getByRole('button', { name: 'Preview adjustment' }).click();
+    const confirm = page.getByRole('button', { name: 'Confirm adjustment' });
+    await browserExpect(confirm).toBeVisible();
+    expect(fixture.calls.filter(call => call.action === 'submit')).toHaveLength(1);
+    await confirm.click();
+    await browserExpect(page.getByText('Pending fulfillment')).toBeVisible();
+    const submissions = fixture.calls.filter(call => call.action === 'submit');
+    const original = submissions[0].input as AdjustmentSubmission;
+    expect(submissions).toHaveLength(2);
+    expect(submissions[1].input).toMatchObject({ submissionKey: original.submissionKey, gross: late ? 15000 : 10000 });
+    await browserExpect(page.getByRole('dialog').getByRole('status').filter({ hasText: 'Pending fulfillment' }))
+      .toContainText('USD 100.00');
+  } finally { await fixture.close(); }
 });
 
 it('supports keyboard-only opening and focus return with a French preview', async () => {

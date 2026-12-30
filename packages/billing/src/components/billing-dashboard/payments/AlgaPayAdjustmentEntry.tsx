@@ -114,6 +114,7 @@ function AdmittedEntry({ invoiceId, transactionReference, legacy, locale, onRese
         isOpen={open}
         onClose={() => setOpen(false)}
         discovery={discovery}
+        transactionReference={transactionReference}
         locale={locale}
         onReserved={onReserved}
       />}

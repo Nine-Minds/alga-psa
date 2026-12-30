@@ -1189,6 +1189,9 @@
       "refreshReceipt": "11111",
       "retrySubmission": "11111",
       "storageUnavailable": "11111",
+      "recoverDraft": "11111",
+      "recoveryUsesOriginalKey": "11111",
+      "eligibilityRefreshFailed": "11111",
       "newAdjustment": "11111",
       "outcome": {
         "pending": "11111",
