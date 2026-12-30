@@ -1131,6 +1131,7 @@
       "deleteSharedRequestsNote": "Członkowie przestaną widzieć nawzajem swoje wnioski o usługi, chyba że udostępnia je inna grupa.",
       "deleteAllRequestsNote": "Członkowie będą widzieć tylko własne wnioski o usługi i wnioski swoich podwładnych, chyba że inna grupa udostępnia więcej.",
       "deleteForms": "Formularze zgłoszeń serwisowych oferowane tej grupie: {{count}}. Grupa zostanie z nich usunięta.",
+      "deleteDefault": "To domyślna grupa dla nowych zgłoszeń. Potem nowe zgłoszenia nie będą już automatycznie udostępniane żadnej grupie.",
       "deleteTickets": "Zgłoszenia udostępnione tej grupie: {{count}}. Grupa zostanie z nich usunięta.",
       "showMembers": "Pokaż członków",
       "hideMembers": "Ukryj członków",

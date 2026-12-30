@@ -769,6 +769,10 @@
           "label": "Synlig i kundportalen",
           "help": "När detta är avstängt döljs tavlan och dess ärenden för alla kundportalanvändare, oavsett kontaktgrupper."
         },
+        "clientDefaultContactGroup": {
+          "label": "Dela nya ärenden med kundens standardkontaktgrupp",
+          "help": "När detta är avstängt delas nya ärenden på den här tavlan inte med kundens standardkontaktgrupp. En grupp som väljs i ärendet gäller alltid."
+        },
         "defaultBoard": {
           "label": "Standardtavla för ärenden från kundportalen",
           "help": "Nya ärenden som skickas in från kundportalen hamnar på denna tavla. Endast en tavla kan vara standard."
@@ -2961,8 +2965,10 @@
         "check_out": "koppling till utlåningen eller förvaringen av tillgången",
         "asset_holder": "vem som har dem",
         "inbound_defaults": "standardvärden för inkommande ärenden",
+        "contact_group_sharing": "valet att inte dela nya ärenden med kundens standardkontaktgrupp (dessa tavlor kommer fram med delning påslagen)",
         "calendar": "kalender de finns i",
         "document_template": "dokumentmall de skapades från",
+        "shared_audience": "delning med kundens IT (dessa dokument kommer fram synliga endast för ditt team)",
         "service_request": "villkor för tjänstebegäran",
         "provider_offer_costs": "kostnader som har angetts för hand eller från en fil för en ansluten leverantörs erbjudanden",
         "provider_cost_calculations": "priser som har beräknats från en ansluten leverantörs kostnader",

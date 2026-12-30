@@ -769,6 +769,10 @@
           "label": "Visível no portal do cliente",
           "help": "Quando desativado, este quadro e seus tickets ficam ocultos para todos os usuários do portal do cliente, independentemente dos grupos de contatos."
         },
+        "clientDefaultContactGroup": {
+          "label": "Compartilhar novos tickets com o grupo de contatos padrão do cliente",
+          "help": "Quando desativado, os novos tickets deste quadro não são compartilhados com o grupo de contatos padrão do cliente. Um grupo escolhido no ticket sempre se aplica."
+        },
         "defaultBoard": {
           "label": "Quadro padrão para tickets do portal do cliente",
           "help": "Novos tickets enviados pelo portal do cliente são atribuídos a este quadro. Apenas um quadro pode ser o padrão."
@@ -2961,8 +2965,10 @@
         "check_out": "vínculo com o empréstimo ou a custódia do ativo",
         "asset_holder": "quem está com eles",
         "inbound_defaults": "padrões de tickets recebidos",
+        "contact_group_sharing": "a opção de não compartilhar novos tickets com o grupo de contatos padrão do cliente (estes quadros chegam com o compartilhamento ativado)",
         "calendar": "calendário em que estão",
         "document_template": "modelo de documento do qual foram criados",
+        "shared_audience": "o compartilhamento com a TI do cliente (estes documentos chegam visíveis apenas para sua equipe)",
         "service_request": "condição de solicitação de serviço",
         "provider_offer_costs": "custos inseridos manualmente ou de um arquivo para as ofertas de um provedor conectado",
         "provider_cost_calculations": "preços calculados com os custos de um provedor conectado",

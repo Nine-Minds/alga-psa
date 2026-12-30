@@ -116,6 +116,7 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'algapay_connections',
   'email_sender_routes',
   'email_conversation_correspondents',
+  'email_conversation_send_operations',
   'email_conversation_channels',
   'email_sender_addresses',
   // rma_cases has a NO ACTION FK to asset_custody (rma_cases_custody_fk) plus FKs to clients/assets/
@@ -276,6 +277,7 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'comment_threads',
   'conversation_ai_runs',
   'conversation_drafts',
+  'conversation_lineage',
   'conversation_message_publications',
   'conversation_notification_deliveries',
   'conversation_message_events',

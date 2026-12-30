@@ -363,7 +363,7 @@
     "id": "F041",
     "area": "Navigator",
     "description": "All activity shows every readable message in time order with its conversation label",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 5"
     ]
@@ -372,7 +372,7 @@
     "id": "F042",
     "area": "Navigator",
     "description": "The selection and message are addressable by URL and work with back and forward",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 5"
     ]
@@ -381,7 +381,7 @@
     "id": "F043",
     "area": "Navigator",
     "description": "An unreadable or unknown conversation link shows one neutral message that reveals nothing",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 5"
     ]
@@ -408,7 +408,7 @@
     "id": "F046",
     "area": "Sharing",
     "description": "A message can be shared into the main stream or a named conversation as an editable private draft",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 9"
     ]
@@ -417,7 +417,7 @@
     "id": "F047",
     "area": "Sharing",
     "description": "Files start unselected when sharing, and only selected files are copied",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 9"
     ]
@@ -426,7 +426,7 @@
     "id": "F048",
     "area": "Sharing",
     "description": "A published share is a snapshot that later source edits do not change",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 9"
     ]
@@ -435,7 +435,7 @@
     "id": "F049",
     "area": "Sharing",
     "description": "Only people who can read the source see where a shared message came from",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 9"
     ]
@@ -444,7 +444,7 @@
     "id": "F050",
     "area": "Sharing",
     "description": "Sharing never replaces an existing draft without confirmation",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 9"
     ]
@@ -462,7 +462,7 @@
     "id": "F052",
     "area": "Email send",
     "description": "Pro: review shows the exact sender, recipients, subject, body and files, and any later change requires a new review",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 8"
     ]
@@ -507,7 +507,7 @@
     "id": "F057",
     "area": "Email send",
     "description": "Pro: only staff of the mailbox tenant with ticket update permission can send",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 8"
     ]
@@ -660,7 +660,7 @@
     "id": "F074",
     "area": "AI",
     "description": "Pro: a technician can ask AI in an internal conversation, narrow its sources, and get an attributed answer",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 9"
     ]

@@ -769,6 +769,10 @@
           "label": "Visible en el portal de clientes",
           "help": "Si está desactivado, este tablero y sus tickets se ocultan a todos los usuarios del portal de clientes, independientemente de los grupos de contactos."
         },
+        "clientDefaultContactGroup": {
+          "label": "Compartir los tickets nuevos con el grupo de contactos predeterminado del cliente",
+          "help": "Si está desactivado, los tickets nuevos de este tablero no se comparten con el grupo de contactos predeterminado del cliente. Un grupo elegido en el ticket siempre se aplica."
+        },
         "defaultBoard": {
           "label": "Tablero predeterminado para tickets del portal del cliente",
           "help": "Los nuevos tickets enviados desde el portal del cliente se asignan a este tablero. Solo un tablero puede ser el predeterminado."
@@ -2961,8 +2965,10 @@
         "check_out": "vínculo con el préstamo o la custodia del activo",
         "asset_holder": "quién los tiene",
         "inbound_defaults": "valores predeterminados de tickets entrantes",
+        "contact_group_sharing": "la opción de no compartir los tickets nuevos con el grupo de contactos predeterminado del cliente (estos tableros llegan con la opción de compartir activada)",
         "calendar": "calendario en el que están",
         "document_template": "plantilla de documento de la que se crearon",
+        "shared_audience": "el uso compartido con el equipo de TI del cliente (estos documentos llegan visibles solo para su equipo)",
         "service_request": "condición de solicitud de servicio",
         "provider_offer_costs": "costos introducidos a mano o desde un archivo para las ofertas de un proveedor conectado",
         "provider_cost_calculations": "precios calculados con los costos de un proveedor conectado",

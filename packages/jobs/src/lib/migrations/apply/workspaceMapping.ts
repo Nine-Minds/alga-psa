@@ -275,6 +275,7 @@ export const WORKSPACE_MAPPING = {
     client_visible: 'is_client_visible',
     file_package_record_id: 'file_id',
     locale: 'rendered_locale',
+    audience: 'audience',
   } },
   document_revisions: { table: 'document_versions', key: 'version_id', columns: {
     document_package_record_id: 'document_id',
@@ -491,6 +492,7 @@ export const WORKSPACE_MAPPING = {
     client_visible: 'is_client_visible',
     target_type: 'entity_type',
     target_id: 'entity_id',
+    audience: 'audience',
   } },
   knowledge_reviewers: { table: 'kb_article_reviewers', key: 'reviewer_id', columns: {
     article_package_record_id: 'article_id',
@@ -1295,6 +1297,7 @@ export const WORKSPACE_MAPPING = {
     image_document_package_record_id: 'image_document_id',
     image_file_package_record_id: 'image_file_id',
     image_hidden: 'image_hidden',
+    tax_unresolved: 'tax_unresolved',
   } },
   billing_profiles: { table: 'client_billing_profiles', key: 'billing_profile_id', columns: {
     organization_package_record_id: 'client_id',

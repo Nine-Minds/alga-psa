@@ -44,10 +44,13 @@ describe('tenant table manifest golden order', () => {
     expect(order.indexOf('stripe_customers')).toBeLessThan(order.indexOf('stripe_customer_bindings'));
   });
 
-  it('deletes email correspondents before channels, then removes their mailbox and conversation parents', () => {
+  it('deletes email send operations and correspondents before channels, then removes their mailbox and conversation parents', () => {
     const order = tenantDeletionOrder();
     const channels = order.indexOf('email_conversation_channels');
     const correspondents = order.indexOf('email_conversation_correspondents');
+    const operations = order.indexOf('email_conversation_send_operations');
+    expect(operations).toBeGreaterThanOrEqual(0);
+    expect(operations).toBeLessThan(channels);
     expect(correspondents).toBeGreaterThanOrEqual(0);
     expect(correspondents).toBeLessThan(channels);
     for (const parent of ['email_sender_addresses', 'conversations']) {
@@ -65,10 +68,12 @@ describe('tenant table manifest golden order', () => {
     }));
   });
 
-  it('has 709 unique ordered names, including tenant exports, contact group memberships, report schedules, assignment-scoped recurring-unit revisions, multi-segment recurring-unit adjustments, catalog price books, call ticket claims, pending Zoom Phone media, comment attachment drafts, comment time entry links, board notification rule escalations, knowledge base article client restrictions, asset checkout settings, the AlgaPay persistence tables, the close-delivery ledger, saved source connections, conversation file tables, tenant payment terms, task description upload sessions, template task images, Entra contact link transitions, Entra legacy co-managed seat reviews, Entra transition pending effects, the Salesbuildr connection and its inbound records, invoice copy recipients and named ticket conversations', () => {
+  it('has 711 unique ordered names, including tenant exports, contact group memberships, report schedules, assignment-scoped recurring-unit revisions, multi-segment recurring-unit adjustments, catalog price books, call ticket claims, pending Zoom Phone media, comment attachment drafts, comment time entry links, board notification rule escalations, knowledge base article client restrictions, asset checkout settings, the AlgaPay persistence tables, the close-delivery ledger, saved source connections, conversation file tables, tenant payment terms, task description upload sessions, template task images, Entra contact link transitions, Entra legacy co-managed seat reviews, Entra transition pending effects, the Salesbuildr connection and its inbound records, invoice copy recipients and named ticket conversations', () => {
     const order = tenantDeletionOrder();
-    expect(order).toHaveLength(709);
-    expect(new Set(order).size).toBe(709);
+    expect(order).toHaveLength(711);
+    expect(new Set(order).size).toBe(711);
+    expect(order).toContain('conversation_lineage');
+    expect(order.indexOf('conversation_lineage')).toBeLessThan(order.indexOf('tickets'));
     expect(order).toContain('conversation_drafts');
     expect(order.indexOf('conversation_drafts')).toBeLessThan(order.indexOf('conversations'));
     expect(order).toContain('conversation_ai_runs');

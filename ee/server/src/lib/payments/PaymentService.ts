@@ -1054,7 +1054,8 @@ export class PaymentService {
 
       // Stripe reports a cumulative total for this payment even after rollback.
       // A guarded posting (including a recovered early refund) pins that
-      // payment's subsequent snapshots to the same ledger policy.
+      // payment's subsequent snapshots to the same ledger policy. Unguarded
+      // rows also carry an event ID but are marked collection_guarded: false.
       const enforceCollection = flagEnabled ||
         Boolean(await this.pendingStripeRefunds(trx, invoiceId).where(function () {
           this.where({ external_event_id: event.eventId });
@@ -1067,7 +1068,9 @@ export class PaymentService {
         }).first('event_id')) ||
         Boolean(event.paymentIntentId && await db.table('invoice_payments').where({
           invoice_id: invoiceId, reference_number: event.paymentIntentId, payment_method: 'stripe_refund',
-        }).whereRaw("metadata->>'stripe_event_id' IS NOT NULL").first('payment_id'));
+        }).whereRaw("metadata->>'stripe_event_id' IS NOT NULL")
+          .whereRaw("metadata->>'collection_guarded' IS DISTINCT FROM 'false'")
+          .first('payment_id'));
       // Commit ownership before provider recovery or posting can fail. A
       // settlement taking the invoice lock next must see and apply this offset.
       if (enforceCollection) {
@@ -1152,7 +1155,7 @@ export class PaymentService {
     };
   }
 
-  /** Runs under the invoice lock on the guarded path. */
+  /** Runs under the invoice lock. */
   private async postStripeRefund(
     trx: Knex.Transaction,
     invoice: InvoiceData,
@@ -1168,17 +1171,30 @@ export class PaymentService {
     const invalidateCheckout = () => db.table('invoice_payment_links')
       .where({ invoice_id: invoiceId, status: 'active' }).update({ status: 'expire_pending' });
 
-    if (enforceCollection) {
-      const recorded = db.table('invoice_payments').where({
-        invoice_id: invoiceId, reference_number: reference, payment_method: 'stripe_refund',
-      });
-      const existing = await recorded.clone().whereRaw("metadata->>'stripe_event_id' = ?", [event.eventId])
-        .first('payment_id', 'amount');
-      if (existing) return { paymentId: existing.payment_id, amount: -Number(existing.amount), invoice, alreadyRecorded: true };
+    const recorded = db.table('invoice_payments').where({
+      invoice_id: invoiceId, reference_number: reference, payment_method: 'stripe_refund',
+    });
+    const existing = await recorded.clone().whereRaw("metadata->>'stripe_event_id' = ?", [event.eventId])
+      .first('payment_id', 'amount');
+    if (existing) return { paymentId: existing.payment_id, amount: -Number(existing.amount), invoice, alreadyRecorded: true };
 
-      const original = event.paymentIntentId ? await db.table('invoice_payments')
-        .where({ invoice_id: invoiceId, reference_number: reference, payment_method: 'stripe', status: 'completed' })
-        .where('amount', '>', 0).limit(2) : [];
+    const original = event.paymentIntentId ? await db.table('invoice_payments')
+      .where({ invoice_id: invoiceId, reference_number: reference, payment_method: 'stripe', status: 'completed' })
+      .where('amount', '>', 0).limit(2) : [];
+    // Stripe reports a cumulative total, so only the part not yet in the ledger is new.
+    const refunded = await recorded.sum('amount as total').first();
+    const priorRefunds = -Number(refunded?.total ?? 0);
+    const delta = amount - priorRefunds;
+    // Other negative rows against the payment, such as an ACH return reversal.
+    const otherOffsets = original.length ? await db.table('invoice_payments')
+      .where({ invoice_id: invoiceId }).where('amount', '<', 0)
+      .whereRaw('(payment_method, reference_number) IS DISTINCT FROM (?, ?)', ['stripe_refund', reference])
+      .where(function () {
+        this.where({ reference_number: reference });
+        for (const row of original) this.orWhereRaw("metadata->>'reversed_payment_id' = ?", [row.payment_id]);
+      }).sum('amount as total').first() : undefined;
+
+    if (enforceCollection) {
       const captured = Number(original[0]?.amount);
       // Older payment rows carry currency in the matching transaction.
       const originalTransaction = original.length === 1 && !original[0].metadata?.currency
@@ -1190,18 +1206,8 @@ export class PaymentService {
       const invoiceCurrency = (invoice.currency_code || 'USD').toUpperCase();
       const currency = event.currency?.toUpperCase();
       const originalCurrency = String(original[0]?.metadata?.currency ?? originalTransaction?.metadata?.currency ?? '').toUpperCase();
-      const refunded = await recorded.sum('amount as total').first();
-      const priorRefunds = -Number(refunded?.total ?? 0);
-      const otherOffsets = original.length === 1 ? await db.table('invoice_payments')
-        .where({ invoice_id: invoiceId }).where('amount', '<', 0)
-        .whereRaw('(payment_method, reference_number) IS DISTINCT FROM (?, ?)', ['stripe_refund', reference])
-        .where(function () {
-          this.where({ reference_number: reference })
-            .orWhereRaw("metadata->>'reversed_payment_id' = ?", [original[0].payment_id]);
-        }).sum('amount as total').first() : undefined;
       const totalPayments = await db.table('invoice_payments').where({ invoice_id: invoiceId })
         .sum('amount as total').first();
-      const delta = amount - priorRefunds;
 
       if (original.length !== 1 || currency !== invoiceCurrency || currency !== originalCurrency ||
           !Number.isSafeInteger(amount) || amount <= 0 ||
@@ -1211,11 +1217,27 @@ export class PaymentService {
         await invalidateCheckout();
         return 'held' as const;
       }
-
-      // Stripe reports cumulative refunds. An older snapshot has no new effect.
-      if (delta <= 0) return null;
       amount = delta;
+    } else {
+      // Never refund more than is left of the payment. Without a payment row
+      // (the refund arrived first) there is nothing to measure against.
+      const captured = original.reduce((total, row) => total + Number(row.amount), 0);
+      const refundable = original.length ? captured + Number(otherOffsets?.total ?? 0) - priorRefunds : delta;
+      amount = Math.min(delta, refundable);
+      if (delta > 0 && delta > refundable) {
+        logger.warn('[PaymentService] Stripe refund exceeds what is left of the payment', {
+          tenantId: this.tenantId,
+          invoiceId,
+          paymentIntentId: event.paymentIntentId,
+          eventId: event.eventId,
+          unrecordedRefund: delta,
+          recordedRefund: Math.max(0, amount),
+        });
+      }
     }
+
+    // An older or repeated snapshot has no new effect.
+    if (amount <= 0) return null;
 
     const [payment] = await db.table('invoice_payments').insert({
       tenant: this.tenantId,
@@ -1226,7 +1248,7 @@ export class PaymentService {
       reference_number: reference,
       notes: `Stripe refund via ${event.eventType}`,
       status: 'refunded',
-      ...(enforceCollection ? { metadata: { stripe_event_id: event.eventId } } : {}),
+      metadata: { stripe_event_id: event.eventId, ...(enforceCollection ? {} : { collection_guarded: false }) },
     }).returning('payment_id');
 
     await recordTransaction(trx, {

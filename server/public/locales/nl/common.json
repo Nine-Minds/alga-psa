@@ -2621,6 +2621,7 @@
   },
   "backTo": {
     "previous": "Terug",
+    "ticket": "Terug naar ticket",
     "tickets": "Terug naar tickets",
     "cannedResponses": "Terug naar standaardantwoorden",
     "ticketTemplates": "Terug naar ticketsjablonen",

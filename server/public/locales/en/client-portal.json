@@ -1127,6 +1127,7 @@
       "deleteSharedRequestsNote": "Members no longer see each other’s service requests, unless another group shares them.",
       "deleteAllRequestsNote": "Members then see only their own service requests and those of their reports, unless another group shares more.",
       "deleteForms": "Service request forms offered to this group: {{count}}. The group is removed from them.",
+      "deleteDefault": "This is the default group for new tickets. New tickets are then no longer shared with a group automatically.",
       "deleteTickets": "Tickets shared with this group: {{count}}. The group is removed from them.",
       "showMembers": "Show members",
       "hideMembers": "Hide members",

@@ -5401,7 +5401,25 @@
           "dangerTitle": "Desconectar Xero"
         },
         "connectNeedsAttention": "La autorización de Xero se ha completado, pero la conexión aún requiere atención. La sincronización sigue en pausa.",
-        "credentialsStoredDescription": "El ID y el secreto de cliente se almacenan de forma segura."
+        "credentialsStoredDescription": "El ID y el secreto de cliente se almacenan de forma segura.",
+        "ownApp": {
+          "description": "AlgaPSA se conecta mediante una aplicación de Xero que pertenece a su empresa. Configúrela una vez y haga clic en “Conectar Xero”.",
+          "stepsTitle": "Configure su aplicación de Xero",
+          "stepCreate": "Inicie sesión en el portal para desarrolladores de Xero, haga clic en “New app” y elija “Web app”.",
+          "openPortal": "Abrir el portal para desarrolladores de Xero",
+          "stepRedirect": "Introduzca el sitio web de su empresa y el URI de redirección que se muestra abajo, y cree la aplicación.",
+          "stepCredentials": "Abra la página “Configuration” de la aplicación, copie el ID de cliente y genere un secreto de cliente. Xero muestra el secreto una sola vez.",
+          "stepSave": "Pegue ambos valores en los campos de abajo y guárdelos.",
+          "redirectUriCopied": "URI de redirección copiado",
+          "redirectUriCopyFailed": "No se pudo copiar el URI de redirección."
+        },
+        "sharedApp": {
+          "title": "Aplicación compartida de AlgaPSA",
+          "optionDescription": "También puede conectarse sin una aplicación propia. Xero limita cuántas organizaciones se pueden vincular a la aplicación compartida, por lo que puede rechazar la conexión.",
+          "connect": "Conectar con la aplicación compartida",
+          "connectedTitle": "Se usa la aplicación compartida de AlgaPSA",
+          "connectedDescription": "Para cambiar a su propia aplicación de Xero, desconecte Xero primero y luego introduzca sus credenciales aquí. La nueva conexión no conserva sus asignaciones actuales."
+        }
       }
     },
     "stripe": {

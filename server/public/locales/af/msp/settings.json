@@ -769,6 +769,10 @@
           "label": "Sigbaar in kliënteportaal",
           "help": "As dit afgeskakel is, word hierdie bord en sy ondersteuningskaartjies vir alle gebruikers van die kliënteportaal versteek, ongeag hul kontakgroepe."
         },
+        "clientDefaultContactGroup": {
+          "label": "Deel nuwe ondersteuningskaartjies met die kliënt se verstekkontakgroep",
+          "help": "As dit afgeskakel is, word nuwe ondersteuningskaartjies op hierdie bord nie met die kliënt se verstekkontakgroep gedeel nie. ’n Groep wat op die kaartjie gekies word, geld altyd."
+        },
         "defaultBoard": {
           "label": "Verstekbord vir ondersteuningskaartjies uit die kliënteportaal",
           "help": "Nuwe ondersteuningskaartjies wat deur die kliënteportaal ingedien word, verskyn op hierdie bord. Net een bord kan die verstek wees."
@@ -2961,8 +2965,10 @@
         "check_out": "skakel na die uitleen of bewaring van die bate",
         "asset_holder": "wie dit het",
         "inbound_defaults": "verstekwaardes vir inkomende kaartjies",
+        "contact_group_sharing": "die keuse om nuwe ondersteuningskaartjies nie met die kliënt se verstekkontakgroep te deel nie (hierdie borde kom aan met deling aangeskakel)",
         "calendar": "kalender waarop dit is",
         "document_template": "dokumentsjabloon waarmee dit gemaak is",
+        "shared_audience": "deling met die kliënt se IT (hierdie dokumente kom aan as slegs sigbaar vir u span)",
         "service_request": "diensversoekvoorwaarde",
         "provider_offer_costs": "koste wat met die hand of uit ’n lêer ingevoer is vir die aanbiedinge van ’n gekoppelde verskaffer",
         "provider_cost_calculations": "pryse wat uit die koste van ’n gekoppelde verskaffer bereken is",
