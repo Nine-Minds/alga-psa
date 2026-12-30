@@ -392,7 +392,7 @@ export default function CostRatesSettings(): React.JSX.Element {
                 })}
             </p>
             {defaultRows.length === 0 ? (
-              <p className="rounded-md border border-dashed border-border-300 p-4 text-sm text-muted-foreground">
+              <p className="text-sm text-muted-foreground">
                 {t('costRates.default.empty', { defaultValue: 'No default rates yet.' })}
               </p>
             ) : (
@@ -424,7 +424,7 @@ export default function CostRatesSettings(): React.JSX.Element {
         {firstLoad ? loadingLine : (
           <>
             {userRows.length === 0 ? (
-              <p className="rounded-md border border-dashed border-border-300 p-4 text-sm text-muted-foreground">
+              <p className="text-sm text-muted-foreground">
                 {t('costRates.history.empty', { defaultValue: 'No user-specific rates.' })}
               </p>
             ) : (

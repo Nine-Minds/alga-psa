@@ -194,12 +194,12 @@ export function InboundTicketDefaultsManager({ onDefaultsChange }: InboundTicket
                       <Badge variant={defaultConfig.is_active ? "default" : "secondary"}>
                         {defaultConfig.is_active ? (
                           <>
-                            <CheckCircle className="h-3 w-3 mr-1" />
+                            <CheckCircle className="h-3 w-3 mr-fact" />
                             {t('inboundDefaults.badges.active', { defaultValue: 'Active' })}
                           </>
                         ) : (
                           <>
-                            <XCircle className="h-3 w-3 mr-1" />
+                            <XCircle className="h-3 w-3 mr-fact" />
                             {t('inboundDefaults.badges.inactive', { defaultValue: 'Inactive' })}
                           </>
                         )}
