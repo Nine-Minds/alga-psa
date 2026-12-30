@@ -165,6 +165,68 @@ describe("Draft contract simulation – per-seat fixed services", () => {
     expect(byService.get(user)).toBe(45_000);
   });
 
+  it.each([false, true])(
+    "gives every simulated row of a mixed line its own breakdown (proration %s)",
+    async (proration) => {
+      const scenario = await draftContractToScenario(
+        context.db,
+        context.tenantId,
+        draft(
+          [
+            { service_id: flat, quantity: 1, pricing_basis: "bundle" },
+            unit(user, 10, 18_000),
+            unit(endpoint, 3, 2_500),
+          ],
+          {
+            fixed_base_rate: 36_000,
+            // A mid-month start leaves the first period partially covered.
+            start_date: proration ? "2025-05-16T00:00:00Z" : "2025-05-01T00:00:00Z",
+          },
+        ),
+      );
+      scenario.lines[0].enable_proration = proration;
+      const result = await simulateContractScenario(context.db, context.tenantId, scenario);
+      const period = result.periods.find((p) => p.lines.some((l) => l.charge_type === "fixed"))!;
+      const byService = new Map(period.lines.map((line) => [line.service_id, line]));
+
+      for (const [serviceId, name, quantity, rate, unitRate] of [
+        [user, "Managed User", 10, 18_000, "$180.00"],
+        [endpoint, "Managed Endpoint", 3, 2_500, "$25.00"],
+      ] as const) {
+        const line = byService.get(serviceId)!;
+        const coverage = line.net_amount / (quantity * rate);
+        expect(line).toMatchObject({ service_name: name, quantity });
+        expect(line.explanation?.serviceName).toBe(name);
+        expect(line.line_key).toBe(line.explanation?.chargeKey);
+        expect(line.line_key.endsWith(`:${serviceId}`)).toBe(true);
+        expect(line.explanation?.inputs).toEqual([
+          { label: "Unit rate", value: unitRate },
+          { label: "Quantity", value: String(quantity) },
+        ]);
+        const settled = line.explanation!.steps.filter((step) =>
+          step.startsWith("Coverage settlement applied"),
+        );
+        expect(settled).toHaveLength(proration ? 1 : 0);
+        if (proration) {
+          expect(coverage).toBeLessThan(1);
+          expect(line.explanation?.markers).toEqual(["cadence_settlement"]);
+        } else {
+          expect(coverage).toBe(1);
+          expect(line.explanation?.markers).toEqual([]);
+        }
+      }
+
+      const bundle = byService.get(flat)!;
+      expect(bundle.explanation?.serviceName).toBe("Flat bundle");
+      expect(bundle.line_key).toBe(bundle.explanation?.chargeKey);
+      expect(bundle.line_key.endsWith(`:${flat}`)).toBe(true);
+      expect(bundle.explanation?.inputs).toContainEqual({ label: "Service FMV", value: "$10.00" });
+      expect(bundle.explanation?.markers).not.toContain("cadence_settlement");
+      if (!proration) expect(bundle.net_amount).toBe(36_000);
+      else expect(bundle.net_amount).toBeLessThan(36_000);
+    },
+  );
+
   it("keeps bundle-only drafts unchanged, including the allocation minimum of 1", async () => {
     const items: FixedItem[] = [
       { service_id: flat, quantity: 0, pricing_basis: "bundle" },
