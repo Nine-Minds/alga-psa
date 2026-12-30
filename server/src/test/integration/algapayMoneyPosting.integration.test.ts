@@ -32,7 +32,8 @@ import {
 } from '@alga-psa/billing/services/algapay';
 import { algapayAdjustmentTables } from '@alga-psa/db';
 import { computeBalanceDue } from '@alga-psa/billing/lib/balanceDue';
-import { issueRefundCredit } from '@alga-psa/billing/services/algapay/issueRefundCredit';
+import { issueRefundCredit, prepareRefundCreditAccounting } from '@alga-psa/billing/services/algapay/issueRefundCredit';
+import { lockTenantBilling } from '@alga-psa/billing/lib/billing/billingMutationLock';
 import {
   claimAdjustmentCreditWork, fulfillAdjustmentCreditWork, runAdjustmentCreditWorker,
 } from '@alga-psa/billing/services/algapay/adjustmentCreditWorker';
@@ -130,6 +131,7 @@ vi.mock('@alga-psa/billing/services/accountingSync/connectedAccountingIntegratio
 }));
 
 const accountingQbo = new Map<string, string>();
+const unavailableQbo = new Set<string>();
 const accountingXero = new Map<string, Record<string, { connectionId: string; xeroTenantId: string }>>();
 const credentialLockProbes = new Map<string, { connectionId: string; heldLocks: number[] }>();
 
@@ -149,6 +151,7 @@ vi.mock('@alga-psa/integrations/lib/qbo/qboClientService', async original => ({
   ...await original<object>(),
   getStoredQboCredentialsMap: vi.fn(async (tenant: string) => {
     await observeCredentialRead(tenant);
+    if (unavailableQbo.has(tenant)) throw new Error('Synthetic credential read failure');
     const realmId = accountingQbo.get(tenant);
     return realmId ? { [realmId]: { realmId } } : {};
   }),
@@ -165,6 +168,10 @@ vi.mock('@enterprise/lib/billing/accountingSync/algapayAccounting', () =>
 
 const adjustmentAccounting = (tenant: string) => db('accounting_sync_operations')
   .where({ tenant }).whereNotNull('algapay_effect_id').orderBy('operation');
+
+function reportS20Evidence(scenario: string, records: object) {
+  if (process.env.S20_REVIEW_EVIDENCE === '1') console.info('S20 evidence', JSON.stringify({ scenario, ...records }));
+}
 
 wireLocalTestDbEnv();
 const describeDb = await describeWithDb();
@@ -1208,12 +1215,16 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
         await admin.raw(`ALTER TABLE ?? ADD CONSTRAINT s20_fail_posting CHECK (${predicate}) NOT VALID`, [table]);
         await expect(f.engine.pollEvents(f.tenant, f.connectionId)).rejects.toThrow(/s20_fail_posting/);
         expect(await f.payments()).toEqual([f.source]);
-        expect(await f.effects()).toHaveLength(0);
-        expect(await adjustmentAccounting(f.tenant)).toHaveLength(0);
-        expect(await db('transactions').where({ tenant: f.tenant, type: 'payment_reversal' })).toHaveLength(0);
-        expect(await db('invoices').where({ tenant: f.tenant, invoice_type: 'credit_note' })).toHaveLength(0);
+        const rolledBack = {
+          effects: (await f.effects()).length,
+          accounting: (await adjustmentAccounting(f.tenant)).length,
+          reversals: (await db('transactions').where({ tenant: f.tenant, type: 'payment_reversal' })).length,
+          correctionNotes: (await db('invoices').where({ tenant: f.tenant, invoice_type: 'credit_note' })).length,
+          notices: notices().length,
+        };
+        expect(rolledBack).toEqual({ effects: 0, accounting: 0, reversals: 0, correctionNotes: 0, notices: 0 });
         expect(await cursor()).toEqual(before);
-        expect(notices()).toHaveLength(0);
+        reportS20Evidence(`T015 rollback during ${failure}`, rolledBack);
       } finally {
         try {
           await admin.raw('ALTER TABLE ?? DROP CONSTRAINT IF EXISTS s20_fail_posting', [table]);
@@ -1254,11 +1265,20 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
       expect(await adjustmentAccounting(f.tenant)).toEqual(ops);
       expect(await f.effects()).toEqual(effects);
       expect(await f.payments()).toHaveLength(2);
-      expect(await f.cashCommands()).toHaveLength(1);
+      const refundCommands = (await f.cashCommands()).length;
+      expect(refundCommands).toBe(1);
       expect(await f.engine.dispatchOutbox(f.tenant, f.connectionId)).toMatchObject({ succeeded: 0 });
-      expect((await processor.fetchCompleteSnapshot()).reversals).toEqual(beforeReversals);
-      expect(await processor.listPayouts()).toEqual(beforePayouts);
+      const afterReversals = (await processor.fetchCompleteSnapshot()).reversals;
+      const afterPayouts = await processor.listPayouts();
+      expect(afterReversals).toEqual(beforeReversals);
+      expect(afterPayouts).toEqual(beforePayouts);
       expect(notices()).toHaveLength(1);
+      reportS20Evidence(`T015 recovery after ${failure}`, {
+        effectKinds: effects.map(effect => effect.effect_kind), accounting: ops.length, notices: notices().length,
+        refundCommands, processorReversals: [beforeReversals.length, afterReversals.length],
+        processorPayouts: [beforePayouts.data.length, afterPayouts.data.length],
+        originalOrganisation: ops[0].target_organisation_id, currentOrganisation: accountingQbo.get(f.tenant),
+      });
     }, 30_000,
   );
 
@@ -1294,11 +1314,13 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     expect(f.payment.fee_amount).toBeGreaterThan(0);
     expect(cash.fees).toMatchObject([{ kind: 'processing', amountMinor: f.payment.fee_amount,
       transactionId: f.adjustment.source_transaction_id }]);
-    expect(await f.payments().then(rows => rows.reduce((total, row) => total + Number(row.amount), 0))).toBe(40000);
+    const netCash = (await f.payments()).reduce((total, row) => total + Number(row.amount), 0);
+    expect(netCash).toBe(40000);
     const invoice = await f.invoice();
-    expect(computeBalanceDue({
-      totalAmount: Number(invoice.total_amount), creditApplied: Number(invoice.credit_applied), totalPaid: 40000,
-    })).toBe(0);
+    const due = computeBalanceDue({
+      totalAmount: Number(invoice.total_amount), creditApplied: Number(invoice.credit_applied), totalPaid: netCash,
+    });
+    expect(due).toBe(0);
     expect(Number((await f.credits()).find(row => row.credit_id === f.issuance!.creditTrackingId)!.remaining_amount)).toBe(5000);
     const noteIds = [cash.creditNoteInvoiceId, credit.creditNoteInvoiceId, f.invoiceId];
     expect(await findAdjustmentCreditNotes(db, f.tenant, noteIds))
@@ -1329,6 +1351,19 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     expect(result).toMatchObject({ status: 'succeeded', stats: { opsProcessed: 0, opsFailed: 0 } });
     expect(providerCall).not.toHaveBeenCalled();
     expect(await adjustmentAccounting(f.tenant)).toEqual(ops);
+    reportS20Evidence('successful split and reconnect', {
+      storedEffects: [cash, credit].map(payload => {
+        const { grossMinor, discountedBaseMinor, discountMinor, taxMinor, accountingDimensions } = payload.components[0];
+        return {
+          grossMinor, discountedBaseMinor, discountMinor, taxMinor, accountingDimensions,
+          cashMinor: payload.cash?.amountMinor ?? 0, availableCreditMinor: payload.availableCreditCreatedMinor,
+          processingFeeMinor: payload.fees[0]?.amountMinor,
+        };
+      }),
+      netCash, due, consumedCorrectionMinor: Number(invoice.credit_applied),
+      storedDestinations: ops.map(op => [op.target_realm, op.target_organisation_id]),
+      postReconnectCandidates: reconnected?.candidates, providerCalls: providerCall.mock.calls.length,
+    });
 
     // Generic export still works for the original invoice, while neither note
     // can turn into a second credit memo.
@@ -1368,8 +1403,8 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     expect(await adjustmentAccounting(otherTenant)).toHaveLength(0);
   }, 30_000);
 
-  it('fulfills standalone credit with an immutable prerequisite for an ambiguous destination', async () => {
-    const f = await adjustmentFixture(50000, 7500, 'repayment', false, 'qbo');
+  async function standaloneCreditFixture(accounting?: 'qbo' | 'xero') {
+    const f = await adjustmentFixture(50000, 7500, 'repayment', false, accounting);
     const {
       adjustment_id: _original, created_at: _created, ...source
     } = f.adjustment;
@@ -1393,8 +1428,151 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     });
     await f.ledger.componentAllocations().insert({ ...part, component_id: component.component_id, leg_id: leg.leg_id });
 
-    accountingXero.set(f.tenant, { x: { connectionId: 'x', xeroTenantId: 'org-x' } });
     const request = { tenant: f.tenant, adjustmentId: adjustment.adjustment_id, legId: leg.leg_id, attemptId: attempt.attempt_id };
+    return { f, adjustment, leg, attempt, request };
+  }
+
+  it.each(['disconnected EE', 'connected EE', 'credential failure', 'CE'] as const)(
+    'posts caller-owned credit with the correct accounting state (%s)', async scenario => {
+      const connected = scenario === 'connected EE';
+      const blocked = scenario === 'credential failure';
+      const community = scenario === 'CE';
+      const { f, adjustment, leg, attempt, request } = await standaloneCreditFixture(
+        scenario === 'disconnected EE' ? undefined : 'xero',
+      );
+      if (blocked) unavailableQbo.add(f.tenant);
+      if (community) process.env.EDITION = 'community';
+      const probe = { connectionId: f.connectionId, heldLocks: [] as number[] };
+      credentialLockProbes.set(f.tenant, probe);
+      try {
+        const prepared = await prepareRefundCreditAccounting(f.tenant);
+        expect(probe.heldLocks).toEqual(community ? [] : [0, 0]);
+        const byOrigin = { tenant: f.tenant, refund_origin_leg_id: leg.leg_id };
+        const operations = (conn: Knex) => conn('accounting_sync_operations').where({ tenant: f.tenant });
+        const counts = (conn: Knex) => Promise.all([
+          conn('invoices').where(byOrigin),
+          conn('transactions').where(byOrigin),
+          conn('credit_tracking').where(byOrigin),
+          algapayAdjustmentTables(conn, f.tenant).effects().findMany({ leg_id: leg.leg_id }),
+          algapayAdjustmentTables(conn, f.tenant).creditOrigins().findMany({ credit_origin_id: leg.leg_id }),
+          operations(conn),
+        ]).then(results => results.map(rows => rows.length));
+
+        const onePosting = [1, 1, 1, 1, 1, connected || blocked ? 1 : 0];
+        if (connected) {
+          await expect(db.transaction(async trx => {
+            await issueRefundCredit(trx, request, prepared);
+            expect(await counts(trx)).toEqual(onePosting);
+            throw new Error('Synthetic caller rollback');
+          })).rejects.toThrow('Synthetic caller rollback');
+          const rolledBack = await counts(db);
+          expect(rolledBack).toEqual([0, 0, 0, 0, 0, 0]);
+          expect(await f.ledger.legs().findOne({ leg_id: leg.leg_id })).toMatchObject({ state: 'reserved' });
+          expect(await f.ledger.attempts().findOne({ attempt_id: attempt.attempt_id })).toMatchObject({ state: 'reserved' });
+          reportS20Evidence('caller rollback', { counts: rolledBack });
+        }
+
+        const result = await db.transaction(async trx => {
+          await lockTenantBilling(trx, f.tenant);
+          return issueRefundCredit(trx, request, prepared);
+        });
+        expect(await db.transaction(trx => issueRefundCredit(trx, request, prepared))).toEqual(result);
+        expect(probe.heldLocks).toEqual(community ? [] : [0, 0]);
+        const posted = await counts(db);
+        expect(posted).toEqual(onePosting);
+        expect(await f.ledger.legs().findOne({ leg_id: leg.leg_id })).toMatchObject({ state: 'succeeded' });
+        expect(await f.ledger.attempts().findOne({ attempt_id: attempt.attempt_id })).toMatchObject({ state: 'succeeded' });
+        const effect = (await f.ledger.effects().findOne({ effect_id: result.effectId }))!;
+        expect(effect).toMatchObject({
+          effect_kind: 'credit_issuance', leg_id: leg.leg_id, attempt_id: attempt.attempt_id,
+          transaction_id: result.transactionId, credit_note_invoice_id: result.creditNoteInvoiceId,
+          credit_tracking_id: result.creditTrackingId,
+        });
+        expect(Number(effect.amount_minor)).toBe(5000);
+        const note = await db('invoices').where(byOrigin).first();
+        const transaction = await db('transactions').where(byOrigin).first();
+        const tracking = await db('credit_tracking').where(byOrigin).first();
+        expect(note).toMatchObject({
+          invoice_id: result.creditNoteInvoiceId, invoice_number: expect.stringMatching(/^CM/),
+          invoice_type: 'credit_note', credit_expiration_date: null, finalized_at: expect.any(Date),
+        });
+        expect(transaction).toMatchObject({
+          transaction_id: result.transactionId, invoice_id: note.invoice_id, type: 'credit_issuance_from_negative_invoice',
+        });
+        expect(tracking).toMatchObject({
+          credit_id: result.creditTrackingId, transaction_id: transaction.transaction_id, expiration_date: null,
+        });
+        expect([Number(note.total_amount), Number(transaction.amount), Number(tracking.remaining_amount)])
+          .toEqual([-5000, 5000, 5000]);
+        expect(await f.payments()).toEqual([f.source]);
+
+        const [operation] = await operations(db);
+        if (connected || blocked) {
+          expect(operation).toMatchObject({
+            tenant: f.tenant, operation: 'algapay_spendable_credit', status: 'pending', attempts: 0,
+            algapay_effect_id: effect.effect_id, alga_entity_id: effect.effect_id,
+            payload: {
+              effectId: effect.effect_id, legId: leg.leg_id, attemptId: attempt.attempt_id,
+              source: {
+                invoiceId: f.invoiceId, paymentId: f.source.payment_id, allocationId: f.sourceAllocation.allocation_id,
+                transactionId: adjustment.source_transaction_id, connectionId: f.connectionId,
+              },
+            },
+          });
+        }
+        if (connected) {
+          expect(operation).toMatchObject({
+            adapter_type: 'xero', target_realm: 'connection-a', target_organisation_id: 'organisation-a',
+          });
+        }
+        if (blocked) {
+          expect(operation).toMatchObject({
+            adapter_type: 'algapay_unresolved', target_realm: null, target_organisation_id: null,
+            payload: { destinationPrerequisite: {
+              reason: 'connection_identity_unavailable', unavailableProviders: ['quickbooks_online'],
+              observedAt: expect.any(String), candidates: [{
+                adapterType: 'xero', targetRealm: 'connection-a', organisationId: 'organisation-a',
+              }],
+            } },
+          });
+          await expectBlockedWorkStaysDark(f.tenant, operation);
+        }
+        const accounting = await db.transaction(trx => queueAdjustmentAccounting(trx, {
+          adjustment, effect, kind: 'algapay_spendable_credit',
+        }, prepared.connections));
+        expect(accounting).toEqual(operation
+          ? { status: blocked ? 'blocked' : 'queued', operationId: operation.op_id }
+          : { status: 'not_configured' });
+        expect(await operations(db)).toEqual(operation ? [operation] : []);
+        reportS20Evidence(scenario, {
+          counts: posted, numberedCreditNote: note.invoice_number, creditNoteMinor: Number(note.total_amount),
+          availableCreditMinor: Number(tracking.remaining_amount), effectKind: effect.effect_kind,
+          credentialReadLockCounts: probe.heldLocks, accounting: accounting.status,
+          destination: operation && [operation.adapter_type, operation.target_realm, operation.target_organisation_id],
+          prerequisite: operation?.payload.destinationPrerequisite?.reason,
+        });
+      } finally {
+        process.env.EDITION = 'ee';
+        credentialLockProbes.delete(f.tenant);
+        unavailableQbo.delete(f.tenant);
+      }
+    }, 30_000,
+  );
+
+  it('rejects missing or wrong-tenant preparation before posting caller-owned credit', async () => {
+    const { f, request, leg } = await standaloneCreditFixture();
+    const wrongTenant = await prepareRefundCreditAccounting(randomUUID());
+    await db.transaction(async trx => {
+      await expect(issueRefundCredit(trx, request)).rejects.toThrow('Prepare refund credit accounting');
+      await expect(issueRefundCredit(trx, request, wrongTenant)).rejects.toThrow('different tenant');
+    });
+    expect(await f.ledger.effects().findMany({ leg_id: leg.leg_id })).toEqual([]);
+    expect(await adjustmentAccounting(f.tenant)).toEqual([]);
+  }, 30_000);
+
+  it('fulfills standalone credit with an immutable prerequisite for an ambiguous destination', async () => {
+    const { f, leg, attempt, request } = await standaloneCreditFixture('qbo');
+    accountingXero.set(f.tenant, { x: { connectionId: 'x', xeroTenantId: 'org-x' } });
     const probe = { connectionId: f.connectionId, heldLocks: [] as number[] };
     credentialLockProbes.set(f.tenant, probe);
     await runAdjustmentCreditWorker(db, f.tenant);
@@ -1441,6 +1619,10 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     }
     expect(providerCall).not.toHaveBeenCalled();
     expect(await adjustmentAccounting(tenant)).toEqual([operation]);
+    reportS20Evidence('blocked accounting cycle', {
+      rows: 1, status: operation.status, attempts: operation.attempts,
+      providerCalls: providerCall.mock.calls.length,
+    });
   }
 
   it.each(['ambiguous_destination', 'stale_destination'] as const)(
@@ -1499,12 +1681,14 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
       try {
         await f.engine.pollEvents(f.tenant, f.connectionId);
         const invoice = await f.invoice();
-        expect(computeBalanceDue({
+        const due = computeBalanceDue({
           totalAmount: Number(invoice.total_amount), creditApplied: Number(invoice.credit_applied), totalPaid: 42500,
-        })).toBe(7500);
+        });
+        expect(due).toBe(7500);
         const [effect] = await f.effects();
         expect(await f.effects()).toMatchObject([{ effect_kind: 'cash_reversal', effect_id: effect.effect_id }]);
-        expect(await adjustmentAccounting(f.tenant)).toMatchObject(setup === 'connected' ? [{
+        const operations = await adjustmentAccounting(f.tenant);
+        expect(operations).toMatchObject(setup === 'connected' ? [{
           operation: 'algapay_repayment_reversal', payload: {
             cash: { amountMinor: 7500 }, priceReductionMinor: 0, taxReductionMinor: 0, components: [],
             consumedCorrection: null, availableCreditCreatedMinor: 0,
@@ -1519,6 +1703,10 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
           }, connections))).toEqual({ status: 'not_configured' });
           expect(await adjustmentAccounting(f.tenant)).toHaveLength(0);
         }
+        reportS20Evidence(`repayment (${setup})`, {
+          due, effectKind: effect.effect_kind, reversalMinor: Number(effect.amount_minor), accountingRows: operations.length,
+          priceReductionMinor: operations[0]?.payload.priceReductionMinor, taxReductionMinor: operations[0]?.payload.taxReductionMinor,
+        });
       } finally {
         process.env.EDITION = 'ee';
       }
