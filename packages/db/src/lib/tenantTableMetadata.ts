@@ -63,6 +63,7 @@ export const tenantTableMetadata: Record<string, TenantTableScope> = {
   email_conversation_channels: { scope: 'tenant' },
   email_conversation_correspondents: { scope: 'tenant' },
   email_conversation_send_operations: { scope: 'tenant' },
+  email_conversation_outbound_routes: { scope: 'tenant' },
   co_management_conversation_attachments: { scope: 'tenant' },
   co_management_thread_transfers: { scope: 'tenant' },
   co_managed_archive_files: { scope: 'tenant' },

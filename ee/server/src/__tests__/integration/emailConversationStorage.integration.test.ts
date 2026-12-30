@@ -1,10 +1,12 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import knexFactory, { type Knex } from 'knex';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../../../server/test-utils/dbConfig';
 import { registerFeatureFlagChecker } from '@alga-psa/core/features';
 import { invalidateCapability } from '@alga-psa/core/capability';
-import { EmailProviderManager } from '@alga-psa/email';
+import { EmailProviderManager, TenantEmailService } from '@alga-psa/email';
+import { DelayedEmailQueue } from '../../../../../packages/email/src/DelayedEmailQueue';
+import { SystemEmailProviderFactory } from '../../../../../packages/email/src/system/SystemEmailProviderFactory';
 import { StorageError } from '@alga-psa/storage/providers/StorageProvider';
 import { runWithTenant, tenantDb } from '@alga-psa/db';
 import { tenantDeletionOrder, tenantExportOrder } from '@alga-psa/db/tenantTableManifest';
@@ -20,7 +22,8 @@ import { CO_MANAGED_SEAT_RESOLVER_ID } from '@alga-psa/co-managed/seatAuthority'
 import { retainBuiltinResolverSubject } from '@alga-psa/authorization/subject';
 import { deleteTicketChildRecords } from '@alga-psa/tickets/lib/deleteTicketChildRecords';
 import {
-  addEmailConversationCorrespondents, confirmEmailConversationSend, createTicketEmailConversation,
+  addEmailConversationCorrespondents, confirmEmailConversationSend, createTicketEmailConversation, deliverEmailConversationSend,
+  reconcileEmailConversationSends,
   EMAIL_RECIPIENTS_DRAFT_FIELD, hashEmailConversationEnvelope, prepareEmailConversationSend, registerEmailConversationMatcherAvailability,
   type EmailConversationSendReview,
 } from '@alga-psa/ee-email-conversations';
@@ -53,6 +56,7 @@ vi.mock('@ee/lib/storage/s3-client', () => ({
 const channels = 'email_conversation_channels';
 const correspondents = 'email_conversation_correspondents';
 const operations = 'email_conversation_send_operations';
+const routes = 'email_conversation_outbound_routes';
 let db: Knex;
 let app: Knex;
 let smtp: SmtpCapture;
@@ -86,6 +90,7 @@ beforeEach(() => {
   registerFeatureFlagChecker(async (flag) => flag === 'ticket-conversations');
   invalidateCapability('ticket-conversations');
   harness.uploads.length = 0;
+  smtp.messages.length = 0;
   harness.publishWorkflow.mockClear();
 });
 afterEach(() => {
@@ -1355,4 +1360,243 @@ describe('T022 S22 synchronous email review and confirmation', () => {
     expect(after.otherTenants).toEqual([other.tenant]);
     reviewEvidence('ordered tenant deletion', { before, deletion, after });
   }, 120_000);
+});
+
+describe('S23 committed email delivery', () => {
+  const deliver = (f: Awaited<ReturnType<typeof sendFixture>>, review: EmailConversationSendReview) =>
+    deliverEmailConversationSend(app, f.tenant, review.operationId, f.storage);
+
+  async function confirmNew(f: Awaited<ReturnType<typeof sendFixture>>) {
+    await f.save();
+    const review = await f.prepare();
+    await expect(f.confirm(review)).resolves.toMatchObject({ status: 'confirmed' });
+    return review;
+  }
+
+  it('T021 captures two isolated threads with exact reviewed envelopes and tenant/mailbox-bound evidence', async () => {
+    const f = await sendFixture();
+    const otherTenant = await fixture();
+    const otherMailbox = await f.mailbox('second@example.test');
+    removeMatcher = registerEmailConversationMatcherAvailability((id) => id === f.tenant);
+    const second = await f.create(f.input(otherMailbox.mailboxId, 'Separate vendor matter'));
+    removeMatcher();
+    await expect(f.create()).rejects.toMatchObject({ code: 'EMAIL_REPLY_MATCHER_UNAVAILABLE' });
+
+    const customer = randomUUID();
+    await f.table('contacts').insert({
+      tenant: f.tenant, contact_name_id: customer, client_id: f.clientId, full_name: 'Customer', email: 'customer@example.test',
+    });
+    await f.table('tickets').where({ ticket_id: f.ticketId }).update({
+      contact_name_id: customer, email_metadata: JSON.stringify({ messageId: '<native@example.test>', references: ['<native@example.test>'] }),
+    });
+    await f.table('email_reply_tokens').insert({
+      tenant: f.tenant, ticket_id: f.ticketId, token: randomUUID(), expires_at: new Date(Date.now() + 60_000),
+    });
+    const root = randomUUID();
+    const nativeThread = randomUUID();
+    await db.transaction(async (trx) => {
+      const native = tenantDb(trx, f.tenant);
+      await native.table('comment_threads').insert({
+        tenant: f.tenant, ticket_id: f.ticketId, thread_id: nativeThread, root_comment_id: root, is_internal: false,
+      });
+      await native.table('comments').insert({
+        tenant: f.tenant, ticket_id: f.ticketId, thread_id: nativeThread, comment_id: root,
+        note: 'Private to the customer thread', is_internal: false, is_resolution: false, created_at: new Date(),
+      });
+    });
+    const protectedTables = ['tickets', 'email_reply_tokens', 'contacts', 'users', 'ticket_watchers', 'email_sending_logs'];
+    const snapshot = () => Promise.all(protectedTables.map((table) => f.table(table).select('*')));
+    const before = await snapshot();
+    const seen = new Map<string, string[]>();
+    for (const [index, conversationId] of [f.conversationId, second.conversationId, f.conversationId, second.conversationId].entries()) {
+      const content = Buffer.from([0, 255, index]);
+      const file = await uploadConversationFile(app, f.actor, {
+        ownerType: CONVERSATION_FILE_OWNER_TYPE, ownerId: conversationId, conversationId,
+      }, { fileId: randomUUID(), fileName: 'evidence.bin', mimeType: 'application/octet-stream', content }, f.storage);
+      const to = [index % 2 === 0 ? 'vendor-a@example.test' : 'vendor-b@example.test'];
+      const cc = [`reviewer-${index}@example.test`];
+      const body = `Reviewed message ${index}\nOnly this text.`;
+      const revision = await saveConversationDraft(app, f.actor, f.owner, conversationId, {
+        expectedRevision: index < 2 ? 0 : 2,
+        payload: {
+          content: body, parentCommentId: null, selectedFileIds: [file.fileId],
+          extensionFields: { [EMAIL_RECIPIENTS_DRAFT_FIELD]: { to, cc } },
+        },
+      });
+      const review = await prepareEmailConversationSend(app, f.actor, { conversationId, revision }, f.storage);
+      await expect(f.confirm(review)).resolves.toMatchObject({ status: 'confirmed' });
+      await expect(deliver(f, review)).resolves.toEqual({ status: 'sent' });
+      expect(smtp.messages).toHaveLength(index + 1);
+      const { parsed, text, to: recipients } = smtp.messages[index];
+      expect(recipients).toEqual([...to, ...cc]);
+      expect(parsed.from?.value).toEqual([{ address: review.envelope.from.email, name: review.envelope.from.name }]);
+      expect(parsed.subject).toBe(review.envelope.subject);
+      expect(parsed.attachments.map(({ filename, contentType, content }) => ({ filename, contentType, content })))
+        .toEqual([{ filename: 'evidence.bin', contentType: 'application/octet-stream', content }]);
+      const marker = /\[ALGA-REPLY-TOKEN (tc1:[a-f0-9]{64})\]/.exec(text);
+      expect(Boolean(marker)).toBe(true);
+      expect(text.replace(/\[ALGA-REPLY-TOKEN [^\]]+\]/, '').trimEnd()).toBe(body);
+      const token = marker![1];
+      const messageId = parsed.messageId!;
+      expect(messageId).toMatch(/^<alga-tc1\.[a-f0-9-]+@example\.test>$/);
+      const prior = seen.get(conversationId) ?? [];
+      expect(parsed.inReplyTo).toBe(prior.at(-1));
+      expect([parsed.references ?? []].flat()).toEqual(prior);
+      seen.set(conversationId, [...prior, messageId]);
+
+      const row = await f.table(routes).where({ mailbox_id: review.envelope.mailboxId, message_id: messageId.slice(1, -1) }).first();
+      expect(row).toMatchObject({
+        conversation_id: conversationId, operation_id: review.operationId, issued: true,
+        reply_token_hash: createHash('sha256').update(token).digest('hex'),
+      });
+      const wrongMailbox = conversationId === second.conversationId ? f.sender.mailboxId : otherMailbox.mailboxId;
+      expect(await f.table(routes).where({ mailbox_id: wrongMailbox, message_id: row.message_id })).toEqual([]);
+      expect(await tenantDb(app, otherTenant.tenant).table(routes).where({ message_id: row.message_id })).toEqual([]);
+      expect(JSON.stringify(await f.table(operations)).includes(token)).toBe(false);
+      expect(JSON.stringify(await f.table(routes)).includes(token)).toBe(false);
+      if (index === 0) {
+        await expect(app(routes).insert({ ...row, tenant: otherTenant.tenant })).rejects.toMatchObject({ code: '23503' });
+        await expect(app(routes).insert({ ...row, mailbox_id: wrongMailbox, message_id: 'wrong@mail.test',
+          issued: false, reply_token_hash: null })).rejects.toThrow(/outbound_channel_fk/);
+        await expect(app(routes).insert({ ...row, conversation_id: second.conversationId, mailbox_id: wrongMailbox,
+          message_id: 'wrong@mail.test', issued: false, reply_token_hash: null })).rejects.toThrow(/outbound_operation_fk/);
+      }
+    }
+    expect(new Set([...seen.values()].flat()).size).toBe(4);
+    for (const [conversation_id, reference_chain] of seen) {
+      expect(await f.table(channels).where({ conversation_id }).first()).toMatchObject({
+        root_message_id: reference_chain[0], reference_chain,
+      });
+    }
+    expect(await snapshot()).toEqual(before);
+    expect((await exportTenantData({ tenantId: f.tenant, requestedBy: 'S23' })).success).toBe(true);
+    expect(JSON.parse(harness.uploads[0]).tables[routes]).toHaveLength(4);
+    await runWithTenant(f.tenant, () => db.transaction(async (trx) => {
+      await deleteTicketChildRecords(trx, f.ticketId, f.tenant, {});
+      await tenantDb(trx, f.tenant).table('tickets').where({ ticket_id: f.ticketId }).delete();
+    }));
+    expect(await f.table(routes)).toEqual([]);
+  });
+
+  it('T022 waits for publication commit and lets one claimant send, even on confirmation and worker replay', async () => {
+    const f = await sendFixture();
+    await f.save();
+    const review = await f.prepare();
+    await app.transaction(async (trx) => {
+      await f.confirm(review, trx);
+      await expect(deliverEmailConversationSend(trx, f.tenant, review.operationId, f.storage)).rejects.toThrow(/connection/);
+      expect(await deliver(f, review)).toEqual({ status: 'refused' });
+      await reconcileEmailConversationSends(app, () => f.storage, f.tenant);
+      expect(smtp.messages).toHaveLength(0);
+    });
+
+    const send = EmailProviderManager.prototype.sendEmail;
+    let enterTransport!: () => void;
+    let releaseTransport!: () => void;
+    const entered = new Promise<void>((resolve) => { enterTransport = resolve; });
+    const release = new Promise<void>((resolve) => { releaseTransport = resolve; });
+    const transport = vi.spyOn(EmailProviderManager.prototype, 'sendEmail').mockImplementation(async function (
+      this: EmailProviderManager, ...params
+    ) {
+      enterTransport();
+      await release;
+      return send.apply(this, params);
+    });
+
+    const work = Promise.all([
+      reconcileEmailConversationSends(app, () => f.storage, f.tenant),
+      reconcileEmailConversationSends(app, () => f.storage, f.tenant),
+    ]);
+    try {
+      await Promise.race([entered, work]);
+      expect(transport).toHaveBeenCalledTimes(1);
+      expect(await f.table(operations).first()).toMatchObject({ state: 'sending', outcome_unknown: false });
+      expect(await f.table(routes).first()).toMatchObject({ operation_id: review.operationId, issued: true });
+      const replays = await Promise.all([deliver(f, review), deliver(f, review), f.confirm(review)]);
+      expect(replays).toMatchObject([{ status: 'sending' }, { status: 'sending' }, { status: 'confirmed' }]);
+    } finally {
+      releaseTransport();
+      await work;
+    }
+    expect(await deliver(f, review)).toEqual({ status: 'sent' });
+    await reconcileEmailConversationSends(app, () => f.storage, f.tenant);
+    expect(transport).toHaveBeenCalledTimes(1);
+    expect(smtp.messages).toHaveLength(1);
+  });
+
+  it('T022 keeps an accepted but unfinalized claim and routing evidence, then marks it unknown without resending', async () => {
+    const f = await sendFixture();
+    const review = await confirmNew(f);
+    const operation = () => f.table(operations).where({ operation_id: review.operationId });
+    await db.raw("ALTER TABLE ?? ADD CONSTRAINT s23_test_crash CHECK (state <> 'sent') NOT VALID", [operations]);
+    try {
+      await expect(deliver(f, review)).rejects.toThrow(/s23_test_crash/);
+    } finally {
+      await db.raw('ALTER TABLE ?? DROP CONSTRAINT s23_test_crash', [operations]);
+    }
+    expect(smtp.messages).toHaveLength(1);
+    expect(await operation().first()).toMatchObject({ state: 'sending', outcome_unknown: false });
+    expect(await f.table(routes)).toMatchObject([{ operation_id: review.operationId }]);
+    expect(await f.table(channels).first()).toMatchObject({ root_message_id: null, reference_chain: [] });
+    await operation().update({ updated_at: new Date(0) });
+    await reconcileEmailConversationSends(app, () => f.storage, f.tenant);
+    expect(await operation().first()).toMatchObject({ state: 'sending', outcome_unknown: true });
+    expect(await deliver(f, review)).toEqual({ status: 'unknown' });
+    await expect(f.confirm(review)).resolves.toMatchObject({ status: 'confirmed' });
+    expect(smtp.messages).toHaveLength(1);
+  });
+
+  it.each([
+    ['definite rejection', 'transport_rejected'],
+    ['ambiguous transport', 'unknown'],
+    ['rate limit', 'rate_limited'],
+    ['no enabled tenant transport', 'mailbox_changed'],
+    ['unreachable tenant transport', 'transport_unavailable'],
+    ['changed published bytes', 'published_files_unavailable'],
+  ])('T022 records %s without queuing, fallback or a second attempt', async (scenario, code) => {
+    const f = await sendFixture();
+    const file = await f.upload();
+    const review = await confirmNew(f);
+    const queue = vi.spyOn(DelayedEmailQueue, 'getInstance');
+    const fallback = vi.spyOn(SystemEmailProviderFactory, 'createProvider');
+    const send = vi.spyOn(EmailProviderManager.prototype, 'sendEmail');
+    if (scenario === 'definite rejection' || scenario === 'ambiguous transport') {
+      send.mockResolvedValue({ success: false, providerId: 'capture', providerType: 'smtp', sentAt: new Date(),
+        metadata: { definitelyNotSent: scenario === 'definite rejection' } });
+    }
+    if (scenario === 'rate limit') vi.spyOn(TenantEmailService, 'checkEmailRateLimit').mockResolvedValue({ allowed: false });
+    if (scenario === 'no enabled tenant transport') await f.transport('smtp', false);
+    if (scenario === 'unreachable tenant transport') {
+      vi.spyOn(EmailProviderManager.prototype, 'initialize').mockRejectedValue(new Error('Transport failed to connect'));
+    }
+    if (scenario === 'changed published bytes') {
+      f.objects.set(conversationFilePath(f.tenant, publicationCopyId(f.tenant, file.fileId, review.operationId)), Buffer.from('changed'));
+    }
+    const expected = code === 'unknown' ? { status: 'unknown' } : { status: 'failed', code };
+    expect(await deliver(f, review)).toEqual(expected);
+    expect(await deliver(f, review)).toEqual(expected);
+    expect(await f.table(operations).first()).toMatchObject(code === 'unknown'
+      ? { state: 'sending', outcome_unknown: true }
+      : { state: 'failed', outcome_unknown: false, failure_code: code });
+    expect(send).toHaveBeenCalledTimes(['transport_rejected', 'unknown'].includes(code) ? 1 : 0);
+    expect(queue).not.toHaveBeenCalled();
+    expect(fallback).not.toHaveBeenCalled();
+    expect(smtp.messages).toHaveLength(0);
+  });
+
+  it('refuses unconfirmed and superseded operations and honors the kill switch on pending sends', async () => {
+    const f = await sendFixture();
+    await f.save();
+    const review = await f.prepare();
+    expect(await deliver(f, review)).toEqual({ status: 'refused' });
+    await f.save(1, { ...f.payload, content: 'Changed after review' });
+    expect(await f.confirm(review)).toEqual({ status: 'new_review_required' });
+    expect(await deliver(f, review)).toEqual({ status: 'refused' });
+    const pending = await f.prepare(2);
+    await f.confirm(pending);
+    vi.stubEnv('FORCE_CAPABILITIES', 'ticket-conversations:off');
+    invalidateCapability('ticket-conversations');
+    expect(await deliver(f, pending)).toEqual({ status: 'unavailable' });
+    expect(smtp.messages).toHaveLength(0);
+  });
 });

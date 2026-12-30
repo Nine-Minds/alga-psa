@@ -116,6 +116,7 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'algapay_connections',
   'email_sender_routes',
   'email_conversation_correspondents',
+  'email_conversation_outbound_routes',
   'email_conversation_send_operations',
   'email_conversation_channels',
   'email_sender_addresses',

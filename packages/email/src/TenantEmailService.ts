@@ -120,6 +120,52 @@ export class TenantEmailService extends BaseEmailService {
     return snapshot.emailProvider?.capabilities ?? { supportsAttachments: false, maxAttachmentSize: 0, blockedAttachmentExtensions: [] as string[] };
   }
 
+  /** Send an already rendered message through one enabled tenant transport. The caller
+   * owns the delivery record and supplies its authorized sender and settings snapshot. */
+  public async sendPreparedEmailOnce(
+    db: Knex, settings: TenantEmailSettings, message: EmailMessage, userId?: string,
+  ): Promise<
+    | { status: 'sent'; rfcMessageId?: string }
+    | { status: 'failed'; code: 'tenant_suspended' | 'rate_limited' | 'transport_unavailable' | 'transport_rejected' }
+    | { status: 'unknown' }
+  > {
+    if (await isTenantSuspended(db, this.tenantId)) return { status: 'failed', code: 'tenant_suspended' };
+    if (!(await TenantEmailService.checkEmailRateLimit(this.tenantId, userId)).allowed) {
+      return { status: 'failed', code: 'rate_limited' };
+    }
+
+    const config = settings.providerConfigs.find((item) => item.isEnabled);
+    if (settings.tenantId !== this.tenantId || !config ||
+        config.providerType !== settings.emailProvider?.toLowerCase() ||
+        !['smtp', 'resend', 'microsoft'].includes(config.providerType) ||
+        (config.providerType === 'microsoft' && !message.microsoftProviderId)) {
+      return { status: 'failed', code: 'transport_unavailable' };
+    }
+    const manager = new EmailProviderManager();
+    try {
+      await manager.initialize({
+        ...settings,
+        providerConfigs: [{
+          ...config,
+          config: { ...config.config, ...(message.microsoftProviderId && { inboundProviderId: message.microsoftProviderId }) },
+        }],
+      }, { tenantOnly: true });
+    } catch {
+      return { status: 'failed', code: 'transport_unavailable' };
+    }
+
+    try {
+      const result = await manager.sendEmail({ ...message, singleAttempt: true }, this.tenantId);
+      if (result.success) return { status: 'sent', rfcMessageId: result.rfcMessageId };
+      if (result.metadata?.definitelyNotSent) return { status: 'failed', code: 'transport_rejected' };
+    } catch (error) {
+      if (error instanceof EmailProviderError && error.metadata?.definitelyNotSent) {
+        return { status: 'failed', code: 'transport_rejected' };
+      }
+    }
+    return { status: 'unknown' };
+  }
+
   protected getServiceName(): string {
     return `TenantEmailService[${this.tenantId}]`;
   }

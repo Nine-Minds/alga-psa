@@ -69,6 +69,18 @@ describe('ResendEmailProvider payload construction', () => {
     });
   });
 
+  it.each([[429, true], [408, false]])('sends one POST and classifies HTTP %s in single-attempt mode', async (status, definitelyNotSent) => {
+    const { provider, client } = await initializedProvider();
+    client.post.mockRejectedValue({ response: { status } });
+    await expect(provider.sendEmail(baseMessage({
+      singleAttempt: true, from: { email: 'noreply@alga.test', name: 'Ops, East' },
+    }))).rejects.toMatchObject({ metadata: { definitelyNotSent } });
+    expect(client.post).toHaveBeenCalledOnce();
+    expect(client.post).toHaveBeenCalledWith('/emails', expect.objectContaining({
+      from: '"Ops, East" <noreply@alga.test>',
+    }), { maxRedirects: 0 });
+  });
+
   it('builds the exact /emails payload for a simple message', async () => {
     const { provider, client } = await initializedProvider();
 

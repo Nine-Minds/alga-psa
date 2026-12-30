@@ -143,7 +143,11 @@ export class SMTPEmailProvider implements IEmailProvider {
       const mailOptions = this.buildMailOptions(message);
       const result = await this.transporter.sendMail(mailOptions);
       
-      logger.info(`[SMTPEmailProvider:${this.providerId}] Email sent successfully:`, {
+      if (message.singleAttempt && result.rejected?.length) {
+        // A relay may accept only some recipients. Resending could duplicate those copies.
+        return { success: false, providerId: this.providerId, providerType: this.providerType, sentAt: new Date() };
+      }
+      if (!message.singleAttempt) logger.info(`[SMTPEmailProvider:${this.providerId}] Email sent successfully:`, {
         messageId: result.messageId,
         response: result.response,
         tenantId
@@ -171,7 +175,7 @@ export class SMTPEmailProvider implements IEmailProvider {
         }
       };
     } catch (error: any) {
-      logger.error(`[SMTPEmailProvider:${this.providerId}] Failed to send email:`, error);
+      if (!message.singleAttempt) logger.error(`[SMTPEmailProvider:${this.providerId}] Failed to send email:`, error);
 
       const isRetryable = this.isRetryableError(error);
       const responseCode = Number.isFinite(Number(error?.responseCode))
@@ -298,7 +302,7 @@ export class SMTPEmailProvider implements IEmailProvider {
     }
 
     const mailOptions: any = {
-      from: this.formatAddress(message.from),
+      from: message.singleAttempt ? { address: message.from.email, name: message.from.name ?? '' } : this.formatAddress(message.from),
       to: message.to.map(addr => this.formatAddress(addr)).join(', '),
       subject: message.subject
     };

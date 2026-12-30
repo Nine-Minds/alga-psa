@@ -132,7 +132,7 @@ export class ResendEmailProvider implements IEmailProvider {
   async sendEmail(message: EmailMessage): Promise<EmailSendResult> {
     this.ensureInitialized();
 
-    const maxRetries = 3;
+    const maxRetries = message.singleAttempt ? 0 : 3;
     const baseDelay = 1000;
 
     for (let attempt = 0; attempt <= maxRetries; attempt++) {
@@ -142,9 +142,11 @@ export class ResendEmailProvider implements IEmailProvider {
             .map((t) => t.email)
             .join(', ')} (attempt ${attempt + 1}/${maxRetries + 1})`
         );
-        const response = await this.client!.post<ResendEmailResponse>('/emails', this.buildRequestPayload(message));
+        const response = await this.client!.post<ResendEmailResponse>(
+          '/emails', this.buildRequestPayload(message), ...(message.singleAttempt ? [{ maxRedirects: 0 }] : []),
+        );
 
-        logger.info(`[ResendEmailProvider:${this.providerId}] Email sent successfully:`, {
+        if (!message.singleAttempt) logger.info(`[ResendEmailProvider:${this.providerId}] Email sent successfully:`, {
           id: response.data.id,
           to: response.data.to,
           created_at: response.data.created_at,
@@ -154,7 +156,7 @@ export class ResendEmailProvider implements IEmailProvider {
         // under the shared contract (onWireMessageId.ts). Never throws and never retries the POST.
         const onWire = onWireMessageIdFields(
           getMessageIdHeader(message.headers),
-          await this.resolveOnWireMessageId(response.data)
+          await this.resolveOnWireMessageId(response.data, message.singleAttempt)
         );
 
         return {
@@ -172,14 +174,14 @@ export class ResendEmailProvider implements IEmailProvider {
           sentAt: response.data.created_at ? new Date(response.data.created_at) : new Date(),
         };
       } catch (error: any) {
-        logger.error(`[ResendEmailProvider:${this.providerId}] Failed to send email (attempt ${attempt + 1}):`, {
+        if (!message.singleAttempt) logger.error(`[ResendEmailProvider:${this.providerId}] Failed to send email (attempt ${attempt + 1}):`, {
           error: error.response?.data || error.message,
           status: error.response?.status,
         });
 
         const shouldRetry = this.shouldRetry(error);
         if (!shouldRetry || attempt === maxRetries) {
-          throw this.createEmailError('Failed to send email after multiple attempts', error);
+          throw this.createEmailError('Failed to send email after multiple attempts', error, message.singleAttempt);
         }
 
         const delay = this.calculateBackoffDelay(attempt, baseDelay);
@@ -196,7 +198,7 @@ export class ResendEmailProvider implements IEmailProvider {
    * present, otherwise one `GET /emails/:id`. A missing/null id or any error is logged and swallowed;
    * the `email.sent` webhook (or the backfill) records it later.
    */
-  private async resolveOnWireMessageId(sent: ResendEmailResponse): Promise<string | null> {
+  private async resolveOnWireMessageId(sent: ResendEmailResponse, singleAttempt?: boolean): Promise<string | null> {
     try {
       if (typeof sent.message_id === 'string' && sent.message_id.trim()) {
         return sent.message_id;
@@ -209,12 +211,12 @@ export class ResendEmailProvider implements IEmailProvider {
       if (typeof id === 'string' && id.trim()) {
         return id;
       }
-      logger.info(`[ResendEmailProvider:${this.providerId}] Resend has no message_id yet; webhook will record it`, {
+      if (!singleAttempt) logger.info(`[ResendEmailProvider:${this.providerId}] Resend has no message_id yet; webhook will record it`, {
         id: sent.id,
       });
       return null;
     } catch (error: any) {
-      logger.warn(`[ResendEmailProvider:${this.providerId}] Could not fetch on-wire Message-ID; send is unaffected`, {
+      if (!singleAttempt) logger.warn(`[ResendEmailProvider:${this.providerId}] Could not fetch on-wire Message-ID; send is unaffected`, {
         id: sent.id,
         status: error?.response?.status,
         error: error?.message,
@@ -394,7 +396,7 @@ export class ResendEmailProvider implements IEmailProvider {
   }
 
   private buildRequestPayload(message: EmailMessage): ResendEmailRequest {
-    const from = this.formatFromAddress(message.from);
+    const from = this.formatFromAddress(message.from, message.singleAttempt);
 
     const payload: ResendEmailRequest = {
       from,
@@ -424,12 +426,13 @@ export class ResendEmailProvider implements IEmailProvider {
     return payload;
   }
 
-  private formatFromAddress(from: EmailAddress): string {
+  private formatFromAddress(from: EmailAddress, singleAttempt?: boolean): string {
     const email = from.email;
     const name = from.name;
 
     if (name && name.length > 0) {
-      return `${name} <${email}>`;
+      const displayName = singleAttempt ? `"${name.replace(/["\\]/g, '\\$&')}"` : name;
+      return `${displayName} <${email}>`;
     }
 
     // If caller didn't specify a from domain, allow a default domain to be set via config.
@@ -455,10 +458,11 @@ export class ResendEmailProvider implements IEmailProvider {
     await new Promise((resolve) => setTimeout(resolve, ms));
   }
 
-  private createEmailError(message: string, error: any): EmailProviderError {
+  private createEmailError(message: string, error: any, singleAttempt?: boolean): EmailProviderError {
     const status = error?.response?.status;
     const data = error?.response?.data as { message?: string } | undefined;
     const shouldRetry = this.shouldRetry(error);
+    const ambiguousTimeout = singleAttempt && status === 408;
 
     return new EmailProviderError(
       `${message}${status ? ` (status ${status})` : ''}${data?.message ? `: ${data.message}` : ''}`,
@@ -466,8 +470,8 @@ export class ResendEmailProvider implements IEmailProvider {
       this.providerType,
       shouldRetry,
       status ? String(status) : String(error?.code || 'RESEND_OUTCOME_UNKNOWN'),
-      { definitelyNotSent: Boolean(status && status >= 400 && status < 500),
-        requiresReconciliation: !status || status >= 500,
+      { definitelyNotSent: Boolean(status && status >= 400 && status < 500 && !ambiguousTimeout),
+        requiresReconciliation: !status || status >= 500 || Boolean(ambiguousTimeout),
         ...(status === 429 ? { retryAfterMs: Math.max(1000, Number(error?.response?.headers?.['retry-after'] || 30) * 1000) } : {}),
       }
     );
