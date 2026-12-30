@@ -1057,7 +1057,7 @@ describe('T008: ticket actions', () => {
     try {
       const opened = await createViaAction(owner.ownerId);
       expect(await getTicketConversation(owner.ownerId, opened.conversationId)).toEqual({
-        conversation: opened, messages: [], composer: 'internal', maxFileBytes: expect.any(Number), userNames: {},
+        conversation: opened, messages: [], composer: 'internal', messagesEditable: true, maxFileBytes: expect.any(Number), userNames: {},
       });
     } finally {
       appDb.removeListener('query', recordWrite);
@@ -1187,7 +1187,11 @@ describe('T008: post and reply through the ticket actions', () => {
         .toEqual({ ok: false, code });
     };
 
+    const editable = async (conversationId: string) =>
+      (await getTicketConversation(owner.ownerId, conversationId))?.messagesEditable;
+
     await denied(email, emailThread.root, 'CONVERSATION_KIND_UNAVAILABLE');
+    expect(await editable(email)).toBe(false);
     registerConversationKind({
       kind: 'email',
       publish: 'reviewed_send',
@@ -1199,6 +1203,8 @@ describe('T008: post and reply through the ticket actions', () => {
     });
     try {
       await denied(email, emailThread.root, 'CONVERSATION_KIND_UNAVAILABLE');
+      expect(await editable(email)).toBe(false);
+      expect(await editable(internal)).toBe(true);
       registerConversationKind({ kind: 'email', publish: 'post', audiences: ['organization_private'], composer: 'email' });
       await denied(email, emailThread.root, 'CONVERSATION_KIND_UNAVAILABLE');
       await shareTicket(owner, (await world()).tenant, { escalation: 'live', mode: 'escalation_only' });

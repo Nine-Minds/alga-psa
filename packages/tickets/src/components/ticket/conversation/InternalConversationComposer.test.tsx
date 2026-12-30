@@ -95,12 +95,14 @@ function row(name: string): Conversation {
   };
 }
 let composerId: string | null = 'internal';
+let messagesEditable = true;
 
 beforeEach(() => {
   vi.resetAllMocks();
   store.clear();
   published.clear();
   composerId = 'internal';
+  messagesEditable = true;
   rows = [row('Escalation'), row('Triage')];
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ width: 720 } as DOMRect);
   list.mockImplementation(async () => rows);
@@ -109,6 +111,7 @@ beforeEach(() => {
   read.mockImplementation(async (_ticketId, conversationId) => ({
     conversation: rows.find((candidate) => candidate.conversationId === conversationId)!,
     composer: composerId,
+    messagesEditable,
     maxFileBytes: 1024,
     messages: [...published.values()].map((message) => ({
       comment_id: message.commentId, thread_id: 'thread', parent_comment_id: null, user_id: 'technician-a',
@@ -519,15 +522,15 @@ describe('who gets a composer', () => {
     expect(get).not.toHaveBeenCalled();
   });
 
-  it('offers no edit or delete on a reviewed email conversation', async () => {
+  it('offers no edit, delete or reactions when the server says messages cannot change', async () => {
     published.set('earlier', { commentId: 'message-earlier', content: 'Sent' });
-    composerId = 'email';
-    rows = rows.map((r) => ({ ...r, kind: 'email' }));
+    messagesEditable = false;
     render(view());
     await choose('Escalation');
     expect(await screen.findByText('Sent')).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /reactions\.add/ })).toBeNull();
   });
 
   it('offers edit and delete on the viewer\'s own messages only, without @everyone', async () => {
@@ -536,6 +539,7 @@ describe('who gets a composer', () => {
     await choose('Escalation');
     expect(await screen.findByRole('button', { name: 'Edit' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Delete' })).toBeVisible();
+    expect(screen.getByRole('button', { name: /reactions\.add/ })).toBeVisible();
     expect(await editor()).toHaveAttribute('data-everyone', 'false');
   });
 });

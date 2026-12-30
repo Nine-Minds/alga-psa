@@ -414,8 +414,7 @@ function NamedConversation({
           id={id}
           messages={detail.messages}
           userNames={detail.userNames}
-          // A reviewed send records what left the mailbox, so only internal messages change here.
-          writable={writable && conversation.kind === 'internal'}
+          writable={writable && detail.messagesEditable === true}
           onReply={Composer ? (commentId) => composer.current?.replyTo(commentId) : undefined}
           searchMentions={searchMentions}
           onChanged={refetch}

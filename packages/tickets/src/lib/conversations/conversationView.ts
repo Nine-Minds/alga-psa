@@ -28,6 +28,8 @@ export interface TicketConversationViewDetail extends Omit<TicketConversationDet
   messages: TicketConversationViewMessage[];
   /** The kind's composer id. Null or unknown to the client means read-only. */
   composer?: string | null;
+  /** Whether posted messages can change. False for reviewed sends, which record what was sent. */
+  messagesEditable?: boolean;
   /** Largest file the upload action accepts. */
   maxFileBytes?: number;
   /** Display names of everyone who reacted. */
@@ -90,10 +92,12 @@ export async function viewTicketConversation(
     const name = `${user.first_name ?? ''} ${user.last_name ?? ''}`.trim();
     return name ? [[user.user_id, name]] : [];
   }));
+  const kind = conversation.kindRegistered ? getConversationKind(conversation.kind) : undefined;
   const files = await messageFiles(db, conversation.tenant, conversation.conversationId, commentIds);
   return {
     conversation,
-    composer: conversation.kindRegistered ? getConversationKind(conversation.kind)?.composer ?? null : null,
+    composer: kind?.composer ?? null,
+    messagesEditable: kind?.publish === 'post',
     maxFileBytes: conversationFileUploadLimit(),
     userNames,
     messages: messages.map((message) => ({
