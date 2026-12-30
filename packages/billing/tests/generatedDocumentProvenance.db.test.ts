@@ -15,6 +15,7 @@ import { TEMPLATE_AST_VERSION, type IUser, type TemplateAst } from '@alga-psa/ty
 import { evaluateTemplateAst } from '../src/lib/invoice-template-ast/evaluator';
 import * as templateRenderer from '../src/lib/invoice-template-ast/server-render';
 import { FileStoreModel, generateStoragePath, StorageProviderFactory, StorageService } from '@alga-psa/storage';
+import * as isolatedRendering from '@alga-psa/core/rendering/isolatedRendering';
 import type { RenderAssetLimits } from '@alga-psa/core/rendering/isolatedRendering';
 import { LocalStorageProvider } from '../../storage/src/providers/LocalStorageProvider';
 import { STANDARD_LABEL_TICKET_CUSTOMER_WORKSHEET_CODE } from '../src/lib/label-template-ast/standardTemplates';
@@ -23,7 +24,9 @@ import { renderHtmlToPdf, renderLabelBatchPdf } from '../src/services/labelPdfSe
 import { finalizeLinkAcceptedQuote } from '../src/services/quoteAcceptanceFinalizationService';
 import { getStoredInvoicePdf } from '../src/services/invoicePdfDeliveryService';
 import { buildQuoteViewModelAcceptance } from '../src/lib/quoteAcceptance';
-import { downloadClientInvoicePdf, downloadClientQuotePdf } from '../../client-portal/src/actions/client-portal-actions/client-billing';
+import { downloadClientInvoicePdf, downloadClientQuotePdf, getClientInvoicePreview } from '../../client-portal/src/actions/client-portal-actions/client-billing';
+import { renderTemplateOnServer } from '../src/actions/invoiceTemplates';
+import { mapDbInvoiceToWasmViewModel } from '../src/lib/adapters/invoiceAdapters';
 import { DocumentAssociation } from '@alga-psa/documents/models';
 import { emailSalesOrderConfirmation } from '../src/actions/salesOrderDocumentActions';
 import { createPDFGenerationService, PDFGenerationService, publishGeneratedDocumentsToClient, readGeneratedPdfForDelivery } from '../src/services/pdfGenerationService';
@@ -40,6 +43,7 @@ const fixtureHeading = 'Server rendered artifact';
 let storage: LocalStorageProvider;
 let root: string;
 let logoUrl: string | null = null;
+let clientViewer = false;
 let legacyBytes: Buffer;
 const sha256 = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex');
 let db: Knex;
@@ -133,7 +137,9 @@ vi.mock('@alga-psa/event-bus/publishers', () => ({ publishWorkflowEvent: async (
 vi.mock('@alga-psa/auth', async (original) => ({
   ...await original<typeof import('@alga-psa/auth')>(),
   withAuth: (run: (...args: unknown[]) => unknown) =>
-    (...args: unknown[]) => run({ user_id: USER, tenant: TENANT }, { tenant: TENANT }, ...args),
+    (...args: unknown[]) => run({
+      user_id: USER, tenant: TENANT, ...(clientViewer ? { user_type: 'client', clientId: CLIENT } : {}),
+    }, { tenant: TENANT }, ...args),
 }));
 vi.mock('../../client-portal/src/actions/client-portal-actions/clientBillingPermissions', () => ({
   getClientIdFromPortalUser: async () => CLIENT,
@@ -368,7 +374,7 @@ describe.skipIf(!url)('generated document DB provenance', () => {
       );
       CREATE TABLE document_associations (
         tenant uuid NOT NULL, document_id uuid, entity_id uuid, entity_type text, is_entity_logo boolean,
-        created_at timestamptz DEFAULT now(),
+        entity_logo_variant text, created_at timestamptz DEFAULT now(),
         FOREIGN KEY (tenant, document_id) REFERENCES documents (tenant, document_id)
       );
       CREATE TABLE quotes (tenant uuid, quote_id uuid, quote_number text, title text, status text, created_by uuid, client_id uuid);
@@ -378,9 +384,41 @@ describe.skipIf(!url)('generated document DB provenance', () => {
         method text, contact_id uuid, signer_name text, signer_email text, signer_title text, ip text, decided_at timestamptz);
       CREATE TABLE quote_activities (tenant uuid, quote_id uuid, activity_id uuid DEFAULT gen_random_uuid(),
         activity_type text, description text, performed_by uuid, metadata jsonb, created_at timestamptz DEFAULT now());
-      CREATE TABLE clients (tenant uuid, client_id uuid);
+      CREATE TABLE clients (tenant uuid, client_id uuid, client_name text, properties jsonb, locale text, invoice_template_id uuid);
       CREATE TABLE tenant_settings (tenant uuid, settings jsonb);
-      CREATE TABLE invoices (tenant uuid, invoice_id uuid, invoice_number text, client_id uuid, status text);
+      CREATE TABLE invoices (tenant uuid, invoice_id uuid, invoice_number text, client_id uuid, status text,
+        invoice_date date, due_date date, currency_code text, subtotal bigint, tax bigint, total_amount bigint,
+        credit_applied bigint, project_id uuid);
+      CREATE TABLE client_locations (tenant uuid, client_id uuid, location_id uuid, address_line1 text,
+        address_line2 text, address_line3 text, city text, state_province text, postal_code text,
+        country_name text, is_billing_address boolean, is_default boolean);
+      CREATE TABLE contacts (tenant uuid, client_id uuid, full_name text);
+      CREATE TABLE invoice_templates (tenant uuid, template_id uuid, name text, version int, is_default boolean,
+        "templateAst" jsonb, created_at timestamptz, updated_at timestamptz);
+      CREATE TABLE standard_invoice_templates (LIKE invoice_templates, standard_invoice_template_code text);
+      CREATE TABLE invoice_template_assignments (tenant uuid, scope_type text, scope_id uuid,
+        template_source text, standard_invoice_template_code text, invoice_template_id uuid);
+      CREATE TABLE invoice_charges (tenant uuid, item_id uuid, invoice_id uuid, billing_charge_type text,
+        service_id uuid, client_contract_id uuid, adjustment_source_kind text, adjustment_source_id uuid,
+        adjustment_source_revision int, adjustment_reason text, adjustment_period_start date, adjustment_period_end date,
+        description text, is_discount boolean, discount_type text, discount_percentage numeric, applies_to_item_id uuid,
+        applies_to_service_id uuid, is_manual_credit boolean, unit_code text, unit_label text, quantity numeric,
+        unit_price bigint, total_price bigint, tax_amount bigint, net_amount bigint, is_manual boolean, is_taxable boolean,
+        tax_region text, billing_profile_id uuid, manual_line_metadata jsonb, location_id uuid, bundle_presentation jsonb);
+      CREATE TABLE service_catalog (tenant uuid, service_id uuid, item_kind text, sku text, service_name text);
+      CREATE TABLE invoice_charge_details (tenant uuid, item_id uuid, item_detail_id uuid, config_id uuid,
+        rate bigint, service_period_start date, service_period_end date, billing_timing text);
+      CREATE TABLE invoice_charge_fixed_details (tenant uuid, item_detail_id uuid, allocated_amount bigint);
+      CREATE TABLE contract_line_service_configuration (tenant uuid, config_id uuid, contract_line_id uuid);
+      CREATE TABLE recurring_service_periods (tenant uuid, invoice_id uuid, service_period_start date,
+        service_period_end date, invoice_window_start date, invoice_window_end date, cadence_owner text);
+      CREATE TABLE invoice_time_entries (tenant uuid, item_id uuid, entry_id uuid, invoice_id uuid, work_item_snapshot jsonb);
+      CREATE TABLE time_entries (tenant uuid, entry_id uuid, work_item_id uuid);
+      CREATE TABLE projects (tenant uuid, project_id uuid, project_name text, project_number text);
+      CREATE TABLE project_billing_configs (tenant uuid, config_id uuid, project_id uuid, billing_model text);
+      CREATE TABLE project_billing_schedule_entries (tenant uuid, config_id uuid, phase_id uuid, invoice_id uuid, invoice_charge_id uuid);
+      CREATE TABLE project_phases (tenant uuid, phase_id uuid, project_id uuid, phase_name text);
+      CREATE TABLE project_tasks (tenant uuid, task_id uuid, phase_id uuid);
       CREATE TABLE tenants (tenant uuid, client_name text);
       CREATE TABLE sales_orders (tenant uuid, so_id uuid, so_number text, client_id uuid);
       CREATE TABLE external_files (tenant uuid, file_id uuid, storage_path text,
@@ -486,6 +524,7 @@ describe.skipIf(!url)('generated document DB provenance', () => {
 
   afterEach(() => {
     logoUrl = null;
+    clientViewer = false;
     sendEmail.mockReset();
   });
 
@@ -1105,7 +1144,123 @@ describe.skipIf(!url)('generated document DB provenance', () => {
     }
   }, 30_000);
 
-  it('prints authorized protocol-relative document pixels and omits them for a denied viewer', async () => {
+  it.each([
+    { name: 'total only', bindings: ['componentTotal'], total: true, rate: false },
+    { name: 'unit price only', bindings: ['componentRate'], total: false, rate: true },
+    { name: 'both prices', bindings: ['componentTotal', 'componentRate'], total: true, rate: true },
+    { name: 'unpriced', bindings: [], total: false, rate: false },
+    { name: 'unresolved binding', bindings: ['missing'], total: false, rate: false },
+  ])('renders ordinary named invoice fields and selects only referenced amounts ($name)', async ({ bindings, total, rate }) => {
+    const invoiceId = randomUUID();
+    const templateId = randomUUID();
+    const itemId = randomUUID();
+    const detailId = randomUUID();
+    const allocatedTotal = 7253;
+    const unitPrice = 1947;
+    const ast = template(
+      { id: 'invoice-number', type: 'text', content: { type: 'path', path: 'invoiceNumber' } },
+      ...bindings.map((bindingId) => ({
+        id: bindingId, type: 'field' as const, binding: { bindingId }, format: 'currency' as const,
+      })),
+    );
+    ast.bindings = { values: {
+      componentTotal: { id: 'componentTotal', kind: 'value', path: ' items.0.components.0.total ' },
+      componentRate: { id: 'componentRate', kind: 'value', path: 'items.0.components.0.unitPrice' },
+    } };
+    await db('invoice_templates').insert({
+      tenant: TENANT, template_id: templateId, name: 'Component pricing', version: 1, templateAst: ast,
+    });
+    await db('invoice_template_assignments').insert({
+      tenant: TENANT, scope_type: 'tenant', template_source: 'custom', invoice_template_id: templateId,
+    });
+    await db('clients').insert({ tenant: TENANT, client_id: CLIENT, client_name: 'Fixture client', locale: 'en-US' });
+    await db('invoices').insert({
+      tenant: TENANT, invoice_id: invoiceId, invoice_number: 'COMPONENT-101', client_id: CLIENT, status: 'sent',
+      currency_code: 'USD', invoice_date: '2026-12-01', due_date: '2026-12-30', subtotal: 98000, tax: 0, total_amount: 98000,
+    });
+    await db('invoice_charges').insert({
+      tenant: TENANT, invoice_id: invoiceId, item_id: itemId, description: 'Managed IT',
+      quantity: 1, unit_price: 98000, total_price: 98000, net_amount: 98000, tax_amount: 0,
+      bundle_presentation: {
+        version: 1,
+        components: [{
+          serviceId: randomUUID(), name: 'Backup', quantity: 3, order: 0, pricingBasis: 'unit', detailItemIds: [detailId],
+        }],
+      },
+    });
+    await db('invoice_charge_details').insert({ tenant: TENANT, item_id: itemId, item_detail_id: detailId, rate: unitPrice });
+    await db('invoice_charge_fixed_details').insert({ tenant: TENANT, item_detail_id: detailId, allocated_amount: allocatedTotal });
+    onTestFinished(async () => {
+      await db('invoice_template_assignments').where({ invoice_template_id: templateId }).delete();
+      await db('clients').where({ tenant: TENANT, client_id: CLIENT, client_name: 'Fixture client' }).delete();
+    });
+
+    const projected: string[] = [];
+    const captureProjection = ({ sql }: { sql: string }) => {
+      if (sql.includes('"invoice_charge_fixed_details" as "icfd"')) projected.push(sql);
+    };
+    const expectProjection = () => {
+      expect.soft(projected).toHaveLength(total || rate ? 1 : 0);
+      expect.soft(projected.some((sql) => sql.includes('icfd.allocated_amount'))).toBe(total);
+      expect.soft(projected.some((sql) => sql.includes('icd.rate'))).toBe(rate);
+      projected.length = 0;
+    };
+    db.on('query', captureProjection);
+    onTestFinished(() => { db.removeListener('query', captureProjection); });
+
+    clientViewer = true;
+    const payload = await getClientInvoicePreview(invoiceId);
+    expectProjection();
+    if (!('invoice' in payload)) throw new Error(`Preview did not load: ${JSON.stringify(payload)}`);
+    expect(payload.template?.template_id).toBe(templateId);
+    const serialized = JSON.stringify(payload);
+    expect(serialized).not.toContain('bundle_component_amounts');
+    const charge = JSON.parse(JSON.stringify(payload.invoice.invoice_charges[0]));
+    const component = charge.bundle_components?.components[0];
+    if (total || rate) expect.soft(component).toMatchObject({ name: 'Backup' });
+    if (total) expect.soft(component?.total).toBe(allocatedTotal);
+    else expect(component ?? {}).not.toHaveProperty('total');
+    if (rate) expect.soft(component?.unitPrice).toBe(unitPrice);
+    else expect(component ?? {}).not.toHaveProperty('unitPrice');
+
+    const preview = await renderTemplateOnServer(templateId, mapDbInvoiceToWasmViewModel(payload.invoice), {
+      invoiceId, paginate: true, includeLicenceBreakdownAppendix: false,
+    });
+    if (!('html' in preview)) throw new Error(`Preview did not render: ${JSON.stringify(preview)}`);
+    expect(preview.documentHtml).toBeTruthy();
+    const browser = await browserPoolService.getBrowser();
+    try {
+      const page = await browser.newPage();
+      try {
+        await page.setContent('<iframe sandbox="allow-same-origin"></iframe>');
+        await page.$eval('iframe', (element, html) => { element.srcdoc = html; }, preview.documentHtml!);
+        await page.waitForFunction(() => document.querySelector('iframe')?.contentDocument?.getElementById('invoice-number'), { timeout: 5_000 });
+        const text = await page.$eval('iframe', (element) => element.contentDocument!.body.innerText);
+        expect(text).toContain('COMPONENT-101');
+        expect.soft(text.includes('$72.53')).toBe(total);
+        expect.soft(text.includes('$19.47')).toBe(rate);
+      } finally {
+        await page.close();
+      }
+    } finally {
+      await browserPoolService.releaseBrowser(browser);
+    }
+
+    const pdf = await createPDFGenerationService(TENANT).generatePDF({
+      invoiceId, userId: USER, includeLicenceBreakdownAppendix: false,
+    });
+    expectProjection();
+    const text = await pdfText(pdf);
+    expect(text).toContain('COMPONENT-101');
+    expect.soft(text.includes('$72.53')).toBe(total);
+    expect.soft(text.includes('$19.47')).toBe(rate);
+  }, 60_000);
+
+  it.each([
+    ['https://psa.example.test', '//psa.example.test'],
+    ['http://psa.example.test:80', 'https://psa.example.test:443'],
+    ['https://psa.example.test:443', 'http://psa.example.test:80'],
+  ])('prints authorized document pixels with app %s and reference %s', async (app, origin) => {
     const fileId = randomUUID();
     const bytes = await sharp({
       create: { width: 40, height: 20, channels: 3, background: '#e51ac7' },
@@ -1120,7 +1275,7 @@ describe.skipIf(!url)('generated document DB provenance', () => {
     const ast: TemplateAst = {
       kind: 'invoice-template-ast', version: TEMPLATE_AST_VERSION,
       layout: { id: 'root', type: 'document', children: [
-        { id: 'image', type: 'image', src: { type: 'literal', value: `//psa.example.test/api/documents/view/${fileId}` } },
+        { id: 'image', type: 'image', src: { type: 'literal', value: `${origin}/api/documents/view/${fileId}` } },
       ] },
     };
     const print = async (user_id: string) => renderHtmlToPdf(
@@ -1129,14 +1284,19 @@ describe.skipIf(!url)('generated document DB provenance', () => {
       }),
       { format: 'letter', printBackground: true },
     );
-    vi.stubEnv('NEXTAUTH_URL', 'https://psa.example.test');
+    vi.stubEnv('NEXTAUTH_URL', app);
+    vi.stubEnv('APP_URL', undefined);
+    vi.stubEnv('APPLICATION_URL', undefined);
     const read = vi.spyOn(storage, 'getReadStream');
+    const publicFetch = vi.spyOn(isolatedRendering, 'fetchPublicRenderImage').mockResolvedValue(null);
     try {
-      expect(await countPinkPixels(await print(USER))).toBeGreaterThan(100);
-      expect(await countPinkPixels(await print(randomUUID()))).toBe(0);
-      expect(read).toHaveBeenCalledTimes(1);
+      expect.soft(await countPinkPixels(await print(USER))).toBeGreaterThan(100);
+      expect.soft(await countPinkPixels(await print(randomUUID()))).toBe(0);
+      expect.soft(read).toHaveBeenCalledTimes(1);
+      expect(publicFetch).not.toHaveBeenCalled();
     } finally {
       read.mockRestore();
+      publicFetch.mockRestore();
       vi.unstubAllEnvs();
     }
   }, 30_000);

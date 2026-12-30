@@ -654,12 +654,24 @@ describe('client invoice preview in Chromium', () => {
   }, 30_000);
 
   it.each([
-    ['//psa.example.test', true],
-    ['https://psa.example.test', true],
-    ['//psa.example.test', false],
-    ['//unrelated.example.test', true],
-  ])('handles document branding at %s with document access %s', async (origin, allowed) => {
-    vi.stubEnv('NEXTAUTH_URL', 'https://psa.example.test');
+    ['portal', 'https://psa.example.test', '', 'allowed'],
+    ['portal', 'https://psa.example.test', '//psa.example.test', 'allowed'],
+    ['portal', 'https://psa.example.test', 'https://psa.example.test', 'allowed'],
+    ['portal', 'https://psa.example.test', '//psa.example.test', 'denied'],
+    ['portal', 'https://psa.example.test', '//unrelated.example.test', 'omitted'],
+    ['portal', 'http://psa.example.test:80', 'https://psa.example.test:443', 'allowed'],
+    ['staff', 'https://psa.example.test:443', 'http://psa.example.test:80', 'allowed'],
+    ['portal', 'http://psa.example.test:8443', 'https://psa.example.test:8443', 'allowed'],
+    ['staff', 'https://psa.example.test', 'http://psa.example.test', 'denied'],
+    ['portal', 'http://psa.example.test:8443', 'https://psa.example.test:3000', 'public'],
+    ['portal', 'https://psa.example.test', 'http://psa.example.test:443', 'public'],
+    ['portal', 'http://psa.example.test', 'https://unrelated.example.test', 'public'],
+    ['portal', 'http://psa.example.test', 'https://fixture:fixture@psa.example.test', 'public'],
+    ['portal', 'http://psa.example.test', 'ftp://psa.example.test', 'omitted'],
+  ] as const)('renders %s branding with app %s, reference %s and outcome %s', async (mode, app, origin, outcome) => {
+    vi.stubEnv('NEXTAUTH_URL', app);
+    vi.stubEnv('APP_URL', undefined);
+    vi.stubEnv('APPLICATION_URL', undefined);
     try {
       const reference = `${origin}/api/documents/view/${IMAGE_ID}?v=1`;
       const template = templateWith('tpl-brand');
@@ -668,11 +680,11 @@ describe('client invoice preview in Chromium', () => {
       if (image.type !== 'image') throw new Error('Expected an image');
       image.src = { type: 'literal', value: reference };
       mocks.getInvoiceTemplates.mockResolvedValue([template]);
-      mocks.authorize.mockResolvedValue(allowed ? { document_id: 'image-document' } : null);
+      mocks.authorize.mockResolvedValue(outcome === 'denied' ? null : { document_id: 'image-document' });
       seedSvg(IMAGE_ID, svg('blue'));
 
-      const visible = allowed && origin !== '//unrelated.example.test';
-      await withPreview('portal', async (page) => {
+      const visible = outcome === 'allowed';
+      await withPreview(mode, async (page) => {
         const pixel = await page.$eval('#preview iframe', async (element) => {
           const doc = (element as HTMLIFrameElement).contentDocument!;
           const image = doc.querySelector<HTMLImageElement>('#image');
@@ -686,6 +698,18 @@ describe('client invoice preview in Chromium', () => {
         expect(pixel).toEqual(visible ? [0, 0, 255, 255] : null);
       });
       expect(mocks.read.mock.calls.map(([id]) => id)).toEqual(visible ? [LOGO_ID, IMAGE_ID] : [LOGO_ID]);
+      if (visible || outcome === 'denied') {
+        expect(mocks.authorize).toHaveBeenCalledExactlyOnceWith(
+          expect.anything(), currentUser.tenant, mode === 'staff' ? staffUser : currentUser, IMAGE_ID,
+        );
+      } else {
+        expect(mocks.authorize).not.toHaveBeenCalled();
+      }
+      if (outcome === 'public') {
+        expect(mocks.fetchPublicImage).toHaveBeenCalledExactlyOnceWith(reference, expect.anything());
+      } else {
+        expect(mocks.fetchPublicImage).not.toHaveBeenCalled();
+      }
     } finally {
       vi.unstubAllEnvs();
     }

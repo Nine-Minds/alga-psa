@@ -5,7 +5,7 @@ import { evaluateTemplateAst } from './evaluator';
 import { renderEvaluatedTemplateAst } from './react-renderer';
 import { validateTemplateAst } from './schema';
 import { buildBundleChildRowsPreset } from './bundleChildRows';
-import { templateHasComponentRows, templateComponentAmountFields } from './componentPricing';
+import { decideBundleLoad, templateHasComponentRows, templateComponentAmountFields } from './componentPricing';
 
 const quantitiesOnly: TemplateChildRows = {
   sourcePath: 'item.components',
@@ -115,6 +115,28 @@ describe('dynamic-table childRows', () => {
 });
 
 describe('templateComponentAmountFields', () => {
+  it.each([
+    { bindingIds: ['componentTotal'], fields: ['allocated_amount'] },
+    { bindingIds: ['componentRate'], fields: ['rate'] },
+    { bindingIds: ['componentTotal', 'componentRate'], fields: ['allocated_amount', 'rate'] },
+    { bindingIds: ['missing'], fields: [] },
+    { bindingIds: [], fields: [] },
+  ])('selects exact amounts for named fields $bindingIds', ({ bindingIds, fields }) => {
+    const ast = buildAst(quantitiesOnly);
+    ast.bindings!.values = {
+      componentTotal: { id: 'componentTotal', kind: 'value', path: ' items.0.components.0.total ' },
+      componentRate: { id: 'componentRate', kind: 'value', path: 'items.0.components.0.unitPrice' },
+    };
+    if (ast.layout.type !== 'document') throw new Error('Expected a document');
+    for (const bindingId of bindingIds) {
+      ast.layout.children.push({ id: bindingId, type: 'field', binding: { bindingId }, format: 'currency' });
+    }
+    expect(decideBundleLoad('client', ast)).toEqual({
+      includeBundlePresentation: true,
+      bundleComponentAmountFields: fields,
+    });
+  });
+
   it('is false without childRows and for the quantities-only mapping', () => {
     expect(templateComponentAmountFields(buildAst())).toEqual([]);
     expect(templateComponentAmountFields(buildAst(quantitiesOnly))).toEqual([]);

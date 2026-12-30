@@ -88,9 +88,15 @@ function ownDocumentFileId(value: string): string | null {
       const application = new URL(base);
       if (application.protocol !== 'https:' && application.protocol !== 'http:') continue;
       const reference = new URL(value, application);
-      if (reference.origin === application.origin && !reference.username && !reference.password) return fileId;
+      // Stored links can predate an HTTP/HTTPS change. URL.host includes
+      // non-default ports and normalizes each scheme's default port away.
+      if (
+        (reference.protocol === 'https:' || reference.protocol === 'http:') &&
+        reference.host === application.host &&
+        !reference.username && !reference.password
+      ) return fileId;
     } catch {
-      // Invalid configuration does not authorize the origin.
+      // Invalid configuration does not authorize the host.
     }
   }
   return null;

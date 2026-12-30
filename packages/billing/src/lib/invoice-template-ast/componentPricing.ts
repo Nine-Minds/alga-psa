@@ -22,6 +22,12 @@ export function templateComponentAmountFields(ast: TemplateAst | null | undefine
     const field = componentAmountField(path, itemBinding);
     if (field) fields.add(field);
   };
+  const addNamedBinding = (bindingId: unknown) => {
+    const values = ast?.bindings?.values;
+    if (typeof bindingId !== 'string' || !values || !Object.hasOwn(values, bindingId)) return;
+    const binding = values[bindingId];
+    if (binding) add(resolveInvoiceTemplateBindingAlias(binding.path), null);
+  };
   const walk = (value: unknown, itemBinding: string | null): void => {
     if (Array.isArray(value)) {
       value.forEach((entry) => walk(entry, itemBinding));
@@ -30,9 +36,10 @@ export function templateComponentAmountFields(ast: TemplateAst | null | undefine
     if (!value || typeof value !== 'object') return;
     const record = value as Record<string, unknown>;
     if (record.type === 'path' && typeof record.path === 'string') add(record.path, itemBinding);
-    if (record.type === 'binding' && typeof record.bindingId === 'string') {
-      const binding = ast?.bindings?.values?.[record.bindingId];
-      if (binding) add(resolveInvoiceTemplateBindingAlias(binding.path), null);
+    if (record.type === 'binding') addNamedBinding(record.bindingId);
+    if (record.type === 'field') {
+      const binding = record.binding as { bindingId?: unknown } | undefined;
+      addNamedBinding(binding?.bindingId);
     }
     if (record.type === 'template' && typeof record.template === 'string') {
       const args = record.args as Record<string, unknown> | undefined;
