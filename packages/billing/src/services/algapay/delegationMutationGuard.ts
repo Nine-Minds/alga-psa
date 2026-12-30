@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { Knex } from 'knex';
 import {
-  tenantDb,
+  algapayTables, tenantDb,
   type AlgapayAttemptReservationRow,
   type AlgapayCommandOutboxRow,
   type AlgapayConnectionRow,
@@ -221,6 +221,19 @@ export async function readPostedAlgaPayAmount(
   tenant: string,
   invoiceId: string,
 ): Promise<number> {
+  const ledger = algapayTables(trx, tenant);
+  const delegation = await ledger.invoiceDelegations().where({ invoice_id: invoiceId }).first();
+  if (delegation?.coordination_state?.repayment_manual_request_revision && delegation.remote_request_id) {
+    const totals = await ledger.transactionIdentities().where({
+      connection_id: delegation.connection_id, delegation_id: delegation.delegation_id,
+    }).whereRaw("metadata->>'request_id' = ?", [delegation.remote_request_id])
+      .whereNotNull('applied_at')
+      .whereIn('transaction_kind', ['payment', 'payment_return'])
+      .groupBy('transaction_kind')
+      .select('transaction_kind').sum('amount_minor as total') as unknown as Array<{ transaction_kind: string; total: string }>;
+    return Math.max(0, totals.reduce((amount, row) =>
+      amount + (row.transaction_kind === 'payment' ? Number(row.total) : -Number(row.total)), 0));
+  }
   const payments = await tenantDb(trx, tenant)
     .table('invoice_payments')
     .where({ invoice_id: invoiceId, payment_method: ALGAPAY_PROVIDER })

@@ -194,7 +194,7 @@ export async function verifyDirectDelegatedCollection(
     if (!invoice || !isAlgaPayCollectibleInvoice(invoice)) return null;
     const delegation = await algapayTables(trx, tenant).invoiceDelegations()
       .where({ invoice_id: invoiceId }).forUpdate().first<AlgapayInvoiceDelegationRow>();
-    if (!delegation) return null;
+    if (!delegation || delegation.coordination_state?.repayment_manual_request_revision) return null;
     const amounts = await readCurrentInvoiceAmounts(trx, tenant, invoiceId, invoice);
     if (!amounts) return null;
     const block = await verifyAlgaPayCollection(trx, tenant, delegation, amounts.balanceDue, undefined, options);

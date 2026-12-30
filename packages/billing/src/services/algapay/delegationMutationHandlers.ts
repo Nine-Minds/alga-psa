@@ -1,3 +1,4 @@
+import { createAlgaPayRepaymentReleaseHandler, createAlgaPayRetiredRepaymentWithdrawalHandler } from './repaymentReleaseHandler';
 import { z } from 'zod';
 import {
   AlgaPayValidationError,
@@ -200,6 +201,11 @@ export function createAlgaPayPaymentRequestAmendHandler(): AlgaPayCommandHandler
             delegation.state === 'paid' ? 'remote_already_settled' : 'remote_already_withdrawn',
           detail: `Cannot amend a payment request in terminal state "${delegation.state}".`,
         };
+      }
+
+      const replacementRevision = delegation.coordination_state?.repayment_manual_request_revision;
+      if (replacementRevision && payload.if_match_revision < replacementRevision) {
+        return { outcome: 'cancelled', errorCode: 'superseded_repayment_request' };
       }
 
       // Reject a stale amend command server-side instead of sending an outdated
@@ -507,6 +513,11 @@ export function createAlgaPayPaymentRequestWithdrawHandler(): AlgaPayCommandHand
         });
       }
 
+      const replacementRevision = delegation.coordination_state?.repayment_manual_request_revision;
+      if (replacementRevision && payload.if_match_revision < replacementRevision) {
+        return { outcome: 'cancelled', errorCode: 'superseded_repayment_request' };
+      }
+
       const localVersion = payload.local_change_version ??
         Number(ctx.command.idempotency_key.match(/:v(\d+)$/)?.[1] ?? 0);
       const latestVersion = normalizeCoordinationState(delegation.coordination_state).pending_local_change_version ?? 0;
@@ -724,6 +735,11 @@ export function createAlgaPayPaymentRequestRenewHandler(): AlgaPayCommandHandler
           code: 'validation_error',
           message: 'AlgaPay delegation not found for renew command.',
         });
+      }
+
+      const replacementRevision = delegation.coordination_state?.repayment_manual_request_revision;
+      if (replacementRevision && payload.if_match_revision < replacementRevision) {
+        return { outcome: 'cancelled', errorCode: 'superseded_repayment_request' };
       }
 
       const [activeReservations, openCommands] = await Promise.all([
@@ -996,5 +1012,7 @@ export function registerAlgaPayDelegationMutationHandlers(
   registry.registerCommandHandler(createAlgaPayPaymentRequestWithdrawHandler(), options);
   registry.registerCommandHandler(createAlgaPayPaymentRequestRenewHandler(), options);
   registry.registerCommandHandler(createAlgaPayPaymentRequestReadStatusHandler(), options);
+  registry.registerCommandHandler(createAlgaPayRepaymentReleaseHandler(), options);
+  registry.registerCommandHandler(createAlgaPayRetiredRepaymentWithdrawalHandler(), options);
   return registry;
 }

@@ -355,7 +355,9 @@ export function createAlgaPayDeliveryCreateHandler(
           // PSA reports acknowledge a completed local delivery.
           if (payload.owner !== 'algapay' || payload.communication_type === 'receipt') return;
           const latest = await ctx.store.findDelegationById(ctx.tenant, payload.delegation_id);
-          if (latest?.coordination_state?.repayment_hold_adjustment_id) throw new RepaymentDeliveryHeldError();
+          if (latest?.coordination_state?.repayment_hold_adjustment_id ||
+              (latest?.coordination_state?.repayment_manual_request_revision &&
+                payload.remote_request_id !== latest.remote_request_id)) throw new RepaymentDeliveryHeldError();
         },
       }).catch(error => {
         if (error instanceof RepaymentDeliveryHeldError) return null;

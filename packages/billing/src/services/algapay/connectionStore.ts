@@ -71,7 +71,9 @@ export type AlgapayDelegationReconciliationPatch = Partial<
     | 'pending_amount_minor'
     | 'coordination_state'
   >
->;
+> & {
+  repaymentReplacement?: { adjustmentId: string; previousRequestId: string; commandId: string };
+};
 
 export type AlgapayEventCursorUpsert = {
   cursor: string | null;

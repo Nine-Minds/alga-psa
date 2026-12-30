@@ -1303,6 +1303,15 @@ export function createKnexAlgaPaySyncTx(
         .where({ connection_id: cid, delegation_id: did });
       const current = await delegationQuery().forUpdate().first();
       if (!current) throw new Error('AlgaPay delegation disappeared during reconciliation.');
+      const previous = current.coordination_state;
+      const replacement = patch.repaymentReplacement;
+      const rotating = Boolean(replacement &&
+        previous?.repayment_hold_adjustment_id === replacement.adjustmentId &&
+        current.remote_request_id === replacement.previousRequestId &&
+        patch.remote_request_id && patch.remote_request_id !== current.remote_request_id &&
+        patch.revision !== undefined && patch.revision > current.revision);
+      if (replacement && !rotating) return current;
+      if (!rotating && patch.remote_request_id && previous?.repayment_retired_request_ids?.includes(patch.remote_request_id)) return current;
       if (patch.revision != null && patch.revision < current.revision) return current;
       const incomingVersion = Number(patch.coordination_state?.pending_local_change_version ?? 0);
       const currentVersion = Number(current.coordination_state?.pending_local_change_version ?? 0);
@@ -1323,7 +1332,7 @@ export function createKnexAlgaPaySyncTx(
           },
         };
       }
-      const hold = current.coordination_state?.repayment_hold_adjustment_id;
+      const hold = !rotating && previous?.repayment_hold_adjustment_id;
       if (hold && 'remote_request_id' in patch && patch.remote_request_id !== current.remote_request_id) {
         // A delayed command response cannot redirect a held invoice to another request.
         patch = {
@@ -1340,6 +1349,16 @@ export function createKnexAlgaPaySyncTx(
           ...patch.coordination_state,
           repayment_hold_adjustment_id: hold,
           repayment_remote_status: current.coordination_state?.repayment_remote_status,
+        };
+      }
+      if (!rotating && previous?.repayment_manual_request_revision && 'coordination_state' in patch &&
+          !patch.coordination_state?.repayment_manual_request_revision) {
+        patch.coordination_state = {
+          ...patch.coordination_state,
+          repayment_manual_request_revision: previous.repayment_manual_request_revision,
+          repayment_retired_request_ids: previous.repayment_retired_request_ids,
+          repayment_release_command_id: previous.repayment_release_command_id,
+          repayment_outstanding_minor: previous.repayment_outstanding_minor,
         };
       }
       const safePatch: Record<string, unknown> = { updated_at: now() };

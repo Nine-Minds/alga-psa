@@ -314,7 +314,8 @@ export function evaluateAlgaPayConfirmationPreconditions(
     };
   }
 
-  if (delegation?.coordination_state?.repayment_hold_adjustment_id) {
+  if (delegation?.coordination_state?.repayment_hold_adjustment_id ||
+      delegation?.coordination_state?.repayment_manual_request_revision) {
     return {
       decision: 'defer',
       reason: 'repayment_collection_held',

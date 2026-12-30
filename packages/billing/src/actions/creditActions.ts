@@ -28,7 +28,7 @@ import {
 import { enqueueCreditApplication } from '../services/accountingSync/syncProducers';
 import { getAccountingSyncSettings } from '../services/accountingSync/accountingSyncSettings';
 import { resolveConnectedAccountingIntegration } from '../services/accountingSync/connectedAccountingIntegration';
-import { readPostedRepaymentAmount } from '../services/algapay/adjustmentQuoteLedger';
+import { readOutstandingRepaymentAmount } from '../services/algapay/adjustmentQuoteLedger';
 import { hasDirectCheckoutExposure, hasGuardedActiveDirectCheckout, hasPendingDirectCheckout, hasProcessingDirectDebit, hasUnresolvedDirectCollection } from '../services/directCollectionState';
 import { notifyInvoiceTerminalStatus } from '../services/accountingSync/invoiceTerminalStatusHandlers';
 import { canApplyRefundCredit, hasAppliedRefundCredit, requireRefundCreditIssuance } from '../lib/refundCreditApplication';
@@ -1236,10 +1236,10 @@ export async function applyCreditToInvoiceInternal(
             .first();
         const remainingDue = Math.max(0,
             Number(invoice.total_amount) - alreadyAppliedCredit - Number(paymentTotal?.total ?? 0));
-        // Only the portion outside the restored repayment principal may be
-        // drawn automatically. The cash effects outlive any collection release.
+        // Automatic draws can use the ordinary unpaid portion. The outstanding
+        // repayment principal survives release and declines with settlement.
         const repaymentPrincipal = options.systemPolicy
-            ? await readPostedRepaymentAmount(trx, tenant, invoiceId) : 0;
+            ? await readOutstandingRepaymentAmount(trx, tenant, invoiceId) : 0;
         const creditableDue = Math.max(0, remainingDue - repaymentPrincipal);
         requestedAmount = Math.min(requestedAmount, remainingEligible, creditableDue);
         if (requestedAmount <= 0) {

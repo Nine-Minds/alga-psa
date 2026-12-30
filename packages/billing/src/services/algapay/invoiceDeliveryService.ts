@@ -804,7 +804,9 @@ export async function executeDelegatedInvoiceDelivery(input: {
           await input.verifyCollection?.();
           if (input.communicationKind === 'receipt') return;
           const latest = await store.findDelegationById(input.tenant, input.delegation.delegation_id);
-          if (latest?.coordination_state?.repayment_hold_adjustment_id) {
+          if (latest?.coordination_state?.repayment_hold_adjustment_id ||
+              (latest?.coordination_state?.repayment_manual_request_revision &&
+                input.delegation.remote_request_id !== latest.remote_request_id)) {
             throw new Error('Invoice collection is held pending repayment release.');
           }
         },

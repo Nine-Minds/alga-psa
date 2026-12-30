@@ -200,7 +200,8 @@ export function createAlgaPayRefundCreateHandler(): AlgaPayCommandHandler {
           refund.original_transaction_id !== payload.original_transaction_id ||
           refund.transaction_id === payload.original_transaction_id ||
           refund.payment_id !== payload.payment_id || refund.amount !== payload.amount ||
-          refund.currency !== payload.currency || (pinnedRequestId && refund.request_id !== pinnedRequestId)
+          refund.currency !== payload.currency || (pinnedRequestId && refund.request_id !== pinnedRequestId &&
+            !ctx.route.delegation?.coordination_state?.repayment_retired_request_ids?.includes(refund.request_id))
         )) {
           return { outcome: 'park', errorCode: REFUND_ACK_IDENTITY_CONFLICT };
         }
