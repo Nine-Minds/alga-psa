@@ -2968,6 +2968,7 @@
         "contact_group_sharing": "la scelta di non condividere i nuovi ticket con il gruppo di contatti predefinito del cliente (queste bacheche arrivano con la condivisione attiva)",
         "calendar": "calendario in cui si trovano",
         "document_template": "modello di documento da cui sono stati creati",
+        "shared_audience": "la condivisione con l’IT del cliente (questi documenti arrivano visibili solo al tuo team)",
         "service_request": "condizione della richiesta di servizio",
         "provider_offer_costs": "costi inseriti a mano o da un file per le offerte di un fornitore connesso",
         "provider_cost_calculations": "prezzi calcolati dai costi di un fornitore connesso",
