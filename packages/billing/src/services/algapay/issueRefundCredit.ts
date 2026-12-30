@@ -1,4 +1,4 @@
-import { hasContradictoryRefund, hasContradictoryRefundMovement } from './adjustmentRefundConflict';
+import { isRefundCreditBlocked } from './adjustmentRefundConflict';
 import type { Knex } from 'knex';
 import {
   algapayAdjustmentTables,
@@ -111,11 +111,8 @@ export async function issueRefundCredit(
 
     const existing = await ledger.effects().findOne({ leg_id: legId, effect_kind: 'credit_issuance' });
     if (existing) return issuanceResult(existing);
-    if (await hasContradictoryRefund(trx, tenant, adjustment)) {
-      throw new RefundCreditClaimLost('Refund credit is awaiting financial reconciliation');
-    }
-    if (leg.replaces_leg_id && await hasContradictoryRefundMovement(trx, tenant, adjustmentId, leg.replaces_leg_id)) {
-      throw new RefundCreditClaimLost('The original cash entitlement has already been paid');
+    if (await isRefundCreditBlocked(trx, tenant, adjustment, leg)) {
+      throw new RefundCreditClaimLost('Refund credit is blocked by cash refund evidence');
     }
 
     if (leaseToken) {

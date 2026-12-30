@@ -14,7 +14,7 @@ import {
   PositiveMinorUnitAmountSchema,
   type CreateRefundRequest,
 } from '@alga-psa/shared/lib/algapay';
-import { hasContradictoryRefund, hasContradictoryRefundMovement } from './adjustmentRefundConflict';
+import { hasContradictoryRefund, hasContradictoryRefundMovement, REFUND_ENTITLEMENT_ALREADY_PAID } from './adjustmentRefundConflict';
 import { sanitizeSyncDetail, sanitizeSyncErrorCode } from './syncPolicy';
 import type {
   AlgaPayCommandHandler,
@@ -225,7 +225,7 @@ export function createAlgaPayRefundCreateHandler(): AlgaPayCommandHandler {
         return { outcome: 'park', errorCode: REFUND_ACK_IDENTITY_CONFLICT };
       }
       if (preparation === 'obsolete') return { outcome: 'cancelled', errorCode: 'refund_attempt_resolved' };
-      if (preparation === 'already_paid') return { outcome: 'park', errorCode: 'refund_entitlement_already_paid' };
+      if (preparation === 'already_paid') return { outcome: 'park', errorCode: REFUND_ENTITLEMENT_ALREADY_PAID };
       if (preparation === 'blocked') return { outcome: 'defer', errorCode: 'refund_reconciliation_required' };
       const adjustmentCommand = Boolean(preparation);
       const payload = preparation || claimedPayload;

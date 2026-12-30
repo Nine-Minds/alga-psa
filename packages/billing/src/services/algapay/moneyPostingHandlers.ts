@@ -55,7 +55,7 @@ import type {
 } from './syncRegistryCore';
 import type { AlgaPaySyncTx } from './syncStore';
 import { ALGAPAY_PROVIDER } from './types';
-import { CONTRADICTORY_REFUND, DEFERRED_REFUND_SUCCESS } from './adjustmentRefundConflict';
+import { CONTRADICTORY_REFUND, DEFERRED_REFUND_SUCCESS, REFUND_ENTITLEMENT_ALREADY_PAID } from './adjustmentRefundConflict';
 import { correlateAdjustmentRefund, type MatchedRefund, type RefundEvidence } from './adjustmentRefundEvidence';
 import { postConsumedRefundCorrection } from './consumedRefundCorrection';
 import type { AlgaPayCommandHandlerContext } from './syncRegistryCore';
@@ -1380,6 +1380,7 @@ async function applyReversalCorrection(
     metadata: Record<string, unknown>;
     flagReconciliationRequired?: boolean;
     supersedesRefundFailure?: boolean;
+    consumedCorrection?: MatchedRefund;
   },
   matchedRefund?: MatchedRefund,
 ): Promise<Exclude<AlgaPayEventHandlerOutcome, void>> {
@@ -1604,6 +1605,9 @@ async function applyReversalCorrection(
     input.originalTransactionId,
   );
 
+  const consumedCorrection = input.consumedCorrection ??
+    (matchedRefund?.adjustment.mode !== 'repayment' ? matchedRefund : undefined);
+
   // Post offsetting negative invoice_payments row + payment_reversal transaction without
   // mutating or deleting any prior AR row.
   const reversal = await reverseExternalPayment(ctx.trx, ctx.tenant, {
@@ -1616,10 +1620,10 @@ async function applyReversalCorrection(
     notes: input.notes,
     skipAlgaPayDelegationGuard: true,
     allowMultiplePartialReversals: true,
-    ...(matchedRefund ? {
-      settleFullyCredited: matchedRefund.adjustment.mode !== 'repayment',
+    ...(matchedRefund || consumedCorrection ? {
+      settleFullyCredited: Boolean(consumedCorrection),
       postReversalEffects: async (trx, { paymentId, transactionId }) => {
-        await algapayAdjustmentTables(trx, ctx.tenant).effects().insert({
+        if (matchedRefund) await algapayAdjustmentTables(trx, ctx.tenant).effects().insert({
           adjustment_id: matchedRefund.adjustment.adjustment_id,
           leg_id: matchedRefund.attempt.leg_id,
           attempt_id: matchedRefund.attempt.attempt_id,
@@ -1630,8 +1634,8 @@ async function applyReversalCorrection(
           amount_minor: input.amount,
           posted_at: now,
         });
-        if (matchedRefund.adjustment.mode !== 'repayment') {
-          await postConsumedRefundCorrection(trx, ctx.tenant, matchedRefund, input.amount, now);
+        if (consumedCorrection) {
+          await postConsumedRefundCorrection(trx, ctx.tenant, consumedCorrection, input.amount, now);
         }
       },
     } : {}),
@@ -1781,7 +1785,7 @@ async function applyReversalCorrection(
   // Reopen delegation state/balances cleanly without rewriting history.
   const totalAmount = Number(invoice.total_amount ?? 0);
   const creditApplied = Number(invoice.credit_applied ?? 0) +
-    (matchedRefund && matchedRefund.adjustment.mode !== 'repayment' ? input.amount : 0);
+    (consumedCorrection ? input.amount : 0);
   const totalPaidAfter = reversal.totalPaid ?? (await sumInvoicePaymentsInTx(ctx.trx, ctx.tenant, invoice.invoice_id));
   const balanceAfter = computeBalanceDue({
     totalAmount,
@@ -1794,6 +1798,9 @@ async function applyReversalCorrection(
     Boolean(input.flagReconciliationRequired) ||
     isOverReversal;
 
+  const blockedReason = isOverReversal ? 'reversal_mismatch'
+    : input.supersedesRefundFailure && !prevCoord.reconciliation_required && !prevCoord.blocked_reason
+      ? CONTRADICTORY_REFUND : prevCoord.blocked_reason ?? null;
   await ctx.tx.updateDelegationReconciliation(ctx.tenant, ctx.connectionId, delegation.delegation_id, {
     state: balanceAfter <= 0 ? 'paid' : totalPaidAfter > 0 ? 'partially_paid' : 'open',
     hosted_url: null,
@@ -1804,7 +1811,7 @@ async function applyReversalCorrection(
       reconciliation_required: needsRecon,
       pending_action: needsRecon ? 'reconciliation_required' :
         (prevCoord.pending_action ?? 'amend_pending'),
-      blocked_reason: isOverReversal ? 'reversal_mismatch' : prevCoord.blocked_reason ?? null,
+      blocked_reason: blockedReason,
       last_reconciled_at: nowIso,
     },
   });
@@ -1993,8 +2000,22 @@ async function postContradictoryRefund(
   ctx: MoneyExecutionContext, match: MatchedRefund, evidence: RefundEvidence, pendingEventId?: string | null,
 ) {
   const { adjustment, attempt, refundId } = match;
-  // The earlier local resolution stays intact. Record the processor movement
-  // without issuing a new offset or changing any credit already granted.
+  // Correlation holds the invoice lock, so issuance and recovery cannot move
+  // this entitlement while we decide whether its original correction is owed.
+  const ledger = algapayAdjustmentTables(ctx.trx, ctx.tenant);
+  const ids = { adjustment_id: adjustment.adjustment_id, leg_id: attempt.leg_id };
+  const [latest, replacement, correction] = await Promise.all([
+    ledger.attempts().latest(ids.adjustment_id, ids.leg_id),
+    ledger.legs().findOne({ adjustment_id: ids.adjustment_id, replaces_leg_id: ids.leg_id }),
+    ledger.effects().findOne({ ...ids, effect_kind: 'consumed_adjustment' }),
+  ]);
+  const unfulfilledSuccessor = latest?.state === 'reserved' ||
+    (replacement?.kind === 'credit' && ['reserved', 'processing', 'failed'].includes(replacement.state));
+  // An unsent successor still represents the original price correction.
+  // Preserve released, potentially transmitted and completed resolutions
+  // for finance review, including credit already issued.
+  const consumedCorrection = adjustment.mode !== 'repayment' && !correction && unfulfilledSuccessor
+    ? match : undefined;
   const outcome = await applyReversalCorrection(ctx, {
     ...evidence,
     kind: 'refund',
@@ -2003,6 +2024,7 @@ async function postContradictoryRefund(
     notes: 'AlgaPay refund confirmed after a recorded failure',
     flagReconciliationRequired: true,
     supersedesRefundFailure: true,
+    consumedCorrection,
     metadata: {
       refund_id: refundId,
       algapay_refund_id: refundId,
@@ -2011,6 +2033,14 @@ async function postContradictoryRefund(
     },
   });
   if (outcome.status !== 'applied') return outcome;
+
+  // Preparation commits 'unknown' before transport under the connection lock.
+  // Only a still-reserved command can be retired as unsent.
+  if (latest?.state === 'reserved' && latest.command_id) {
+    await ctx.tx.updateCommand(ctx.tenant, ctx.connectionId, latest.command_id, {
+      status: 'failed', last_error_code: REFUND_ENTITLEMENT_ALREADY_PAID, completed_at: null,
+    });
+  }
 
   const allocation = await findAllocationIdentityInTx(ctx.trx, ctx.tenant, ctx.connectionId, evidence.allocationId);
   if (!allocation?.alga_payment_id) throw new Error('Missing contradictory refund posting');

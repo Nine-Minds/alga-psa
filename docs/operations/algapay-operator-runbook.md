@@ -194,7 +194,9 @@ A refund acknowledgment confirms acceptance. AlgaPSA keeps the entitlement reser
 
 AlgaPay v1 provides no dedicated refund lookup endpoint and returns no echoed local correlation key. After a lost acknowledgment, AlgaPSA can replay the original `POST /v1/refunds` with the persisted idempotency key and payload, or apply authoritative snapshot evidence it can tie to the original attempt. A plausible match by amount and currency alone leaves the attempt unresolved.
 
-Abandonment requires a current failed attempt, persisted proof that the effect did not occur, and a finance resolution. If verified cash later moves despite that failure, AlgaPSA records the reversal and opens a reconciliation item for the source settlement. Existing credit and the earlier resolution stay in the audit history. Further automatic compensation waits for review. A confirmed late reversal permanently blocks automatic retries and replacement credit for the same entitlement, even after staff close the review item.
+Abandonment requires a current failed attempt, persisted proof that the effect did not occur, and a finance resolution. If verified cash later moves despite that failure, AlgaPSA records the reversal and opens a reconciliation item for the source settlement. The original failure, release history, and issued credit stay in the ledger.
+
+When an ordinary refund succeeds late and its successor is an unsent retry or unissued replacement credit, AlgaPSA applies the original price correction to the invoice and excludes the redundant reservation from refundable capacity. Closing the review leaves the paid entitlement permanently ineligible for another refund or credit. A retry that may already have reached AlgaPay keeps its reservation until authoritative evidence establishes its outcome. Review the cash and credit already posted before taking any collection or accounting action.
 
 #### Manual review queue and conflict triage
 

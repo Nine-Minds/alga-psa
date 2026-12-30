@@ -24,7 +24,7 @@ import { readFinalizedAdjustmentLines } from './adjustmentQuoteLines';
 import { isAlgaPayConfigured, loadAlgaPayServerConfig } from './connectionConfig';
 import { ALGAPAY_OPERATION_PAYMENT_REQUEST_PUBLISH } from './publishHandlers';
 import { deriveAlgaPayInvoiceExternalRef } from './publishPolicy';
-import { DEFERRED_REFUND_SUCCESS } from './adjustmentRefundConflict';
+import { CONTRADICTORY_REFUND, DEFERRED_REFUND_SUCCESS } from './adjustmentRefundConflict';
 import { ALGAPAY_OPERATION_REFUND_CREATE } from './refundHandlers';
 import { ALGAPAY_PROVIDER } from './types';
 
@@ -1049,7 +1049,17 @@ async function loadQuoteStates(
   requireEvidence(delegations.every(row => {
     const state = row.coordination_state;
     const policy = holdPolicy(state?.blocked_reason);
-    if (policy === 'blocked' || hasUnresolvedOutsideSettlementMismatch(state)) return false;
+    if (hasUnresolvedOutsideSettlementMismatch(state)) return false;
+    if (state?.blocked_reason === CONTRADICTORY_REFUND) {
+      return discrepancies.some(issue => issue.conflict_kind === 'reversal_mismatch'
+        && issue.connection_id === row.connection_id && issue.delegation_id === row.delegation_id
+        && staffReviewedPayment(issue, invoiceId) && [...ledger.contradictoryRefunds].some(([attemptId, reversal]) =>
+          issue.dedupe_key === `${CONTRADICTORY_REFUND}:${attemptId}`
+          && issue.transaction_id === reversal.transactionId && issue.allocation_id === reversal.allocationId
+          && issue.original_transaction_id === reversal.source.transactionId
+          && Number(issue.actual_amount_minor) === reversal.amount));
+    }
+    if (policy === 'blocked') return false;
     if (!state?.reconciliation_required) return policy === 'unnamed' && state?.pending_action !== 'reconciliation_required';
     if (policy !== 'unnamed') {
       return resolvedPayments.some(issue => issue.connection_id === row.connection_id && issue.delegation_id === row.delegation_id

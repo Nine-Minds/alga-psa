@@ -1,6 +1,7 @@
-import { algapayAdjustmentTables, algapayTables, type AlgapayAdjustmentRow } from '@alga-psa/db';
+import { algapayAdjustmentTables, algapayTables, type AlgapayAdjustmentLegRow, type AlgapayAdjustmentRow } from '@alga-psa/db';
 import type { Knex } from 'knex';
 
+export const REFUND_ENTITLEMENT_ALREADY_PAID = 'refund_entitlement_already_paid';
 export const CONTRADICTORY_REFUND = 'refund_contradictory_success';
 export const DEFERRED_REFUND_SUCCESS = 'deferred_refund_success';
 
@@ -37,4 +38,14 @@ export async function hasContradictoryRefund(
     })
     .whereRaw('starts_with(dedupe_key, ?)', [`${CONTRADICTORY_REFUND}:`])
     .first('discrepancy_id'));
+}
+
+export async function isRefundCreditBlocked(
+  trx: Knex.Transaction, tenant: string, adjustment: AlgapayAdjustmentRow,
+  leg: Pick<AlgapayAdjustmentLegRow, 'replaces_leg_id'>,
+) {
+  return await hasContradictoryRefund(trx, tenant, adjustment) ||
+    Boolean(leg.replaces_leg_id && await hasContradictoryRefundMovement(
+      trx, tenant, adjustment.adjustment_id, leg.replaces_leg_id,
+    ));
 }
