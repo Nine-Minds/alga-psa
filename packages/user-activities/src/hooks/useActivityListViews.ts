@@ -40,7 +40,7 @@ export type LoadedActivityListViews = LoadedListViews<UserActivityListViewFilter
 /** The filter row, which writes the page address. */
 export interface ActivityFilterRow {
   applyView(preset: { values: ActivityFilterValues }, params?: Record<string, string | null>): void;
-  viewSaved(preset: { values: ActivityFilterValues }): void;
+  viewSaved(preset: { values: ActivityFilterValues }, params?: Record<string, string | null>): void;
 }
 
 /** What the filter row needs to show and keep the saved views. */
@@ -285,6 +285,19 @@ export function useActivityListViews(loaded?: LoadedActivityListViews): Activity
     base.setAddressFilters(activityFiltersFromAddress(address, viewFilters) ?? (view ? viewFilters : null));
   };
 
+  // The menu's link to this page says nothing about the list, which stays as it is. So the address
+  // names its view again: without it, the filters written there would mean another list.
+  const appliedValues = toActivityFilterValues(activityViewFilters(appliedSettings));
+  const addressText = searchParams?.toString() ?? '';
+  useEffect(() => {
+    if (!loaded || !isSettled) return;
+    const asked = addressedListView(new URLSearchParams(window.location.search), ACTIVITY_LIST_PARAMS, ACTIVITY_LIST_ADDRESS);
+    const params = listViewParam(viewId, defaultViewId);
+    if (asked === undefined && params[LIST_VIEW_URL_PARAM]) row.current?.viewSaved({ values: appliedValues }, params);
+    // Only a change of the address calls for it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [addressText]);
+
   return {
     filterState: {
       ...base,
@@ -304,7 +317,7 @@ export function useActivityListViews(loaded?: LoadedActivityListViews): Activity
         saveChanges: andRemember(listViews.saveChanges),
         saveAsNew: andRemember(listViews.saveAsNew),
       },
-      appliedValues: toActivityFilterValues(activityViewFilters(appliedSettings)),
+      appliedValues,
       isSettled,
       row,
     },

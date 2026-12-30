@@ -104,12 +104,13 @@ const searchClients = vi.fn(async ({ ids = [] }: any) => {
 });
 
 let container: HTMLElement;
+let rerender: () => void;
 const $ = (selector: string) => document.querySelector<HTMLElement>(selector);
 const button = () => $('#user-activities-view-picker-trigger')!;
 const isDotted = () => Boolean($('[data-automation-id="user-activities-view-picker-dirty-dot"]'));
 const address = () => new URLSearchParams(window.location.search);
 const loadedFilters = () => mocks.fetch.mock.calls.map(([filters]) => {
-  const { sortBy: _by, sortDirection: _direction, targetUserId: _user, ...rest } = filters;
+  const { sortBy: _by, sortDirection: _direction, targetUserId: _user, includeAssigneeNames: _names, ...rest } = filters;
   return rest;
 });
 const savedOf = (key: string) => mocks.saved.filter(([name]) => name === key).map(([, value]) => value);
@@ -123,11 +124,20 @@ async function open(search: string, { views = [two, closed] as any[], start = nu
   const id = new URLSearchParams(search).get('view');
   const view = views.find((candidate) => candidate.view_id === id) ?? null;
   const loaded = { collection: { views, defaultViewId: start, canShare: true }, view, invalidView: Boolean(id && id !== 'none' && !view), ...asked };
-  ({ container } = render(
+  const page = () => (
     <ClientPickerSearchProvider value={{ searchClients: searchClients as any }}>
       <UserActivitiesDashboard initialListViews={mayUse ? loaded : undefined} />
-    </ClientPickerSearchProvider>,
-  ));
+    </ClientPickerSearchProvider>
+  );
+  const rendered = render(page());
+  container = rendered.container;
+  rerender = () => rendered.rerender(page());
+  await settle();
+}
+/** The menu item of the page, while the page is open. */
+async function followBareLink() {
+  window.history.replaceState(null, '', '/msp/user-activities');
+  rerender();
   await settle();
 }
 const pick = async (selector: string) => {
@@ -265,6 +275,48 @@ describe('a link wins for its visit', () => {
   });
 });
 
+describe('the menu item of the page, while it is open', () => {
+  it('keeps the view and its changes, on the screen and in the address', async () => {
+    await open('?view=two', { start: 'closed' });
+    fireEvent.click($('#activities-filter-client-ids')!);
+    await settle();
+    await followBareLink();
+    expect(button().textContent).toBe('View two');
+    expect(isDotted()).toBe(true);
+    expect(loadedFilters().at(-1)).toEqual({ ...TWO, clientIds: ['c1', 'c2', 'c9'] });
+    expect(address().get('view')).toBe('two');
+    expect(address().getAll('clientIds')).toEqual(['c1', 'c2', 'c9']);
+    expect([...address().keys()].sort()).toEqual(['clientIds', 'clientIds', 'clientIds', 'view']);
+
+    // What is left there opens the same list.
+    const link = window.location.search;
+    cleanup();
+    mocks.fetch.mockClear();
+    await open(link, { start: 'closed' });
+    expect(loadedFilters()).toEqual([{ ...TWO, clientIds: ['c1', 'c2', 'c9'] }]);
+    expect(button().textContent).toBe('View two');
+  });
+
+  it('keeps a view without changes, and the default view beside a start view', async () => {
+    await open('?view=two', { start: 'closed' });
+    await followBareLink();
+    expect(button().textContent).toBe('View two');
+    expect(address().toString()).toBe('view=two');
+
+    await pick('#user-activities-view-picker-apply-default-view-button');
+    expect(address().toString()).toBe('view=none');
+    await followBareLink();
+    expect(button().textContent).toBe('Default view');
+    expect(address().toString()).toBe('view=none');
+  });
+
+  it('leaves the address alone without any view', async () => {
+    await open('');
+    await followBareLink();
+    expect(address().toString()).toBe('');
+  });
+});
+
 describe('using the view button', () => {
   it('remembers a view the person applies, and the way back to the default view', async () => {
     await open('');
@@ -346,6 +398,8 @@ describe('table, groups and cards', () => {
     mocks.prefs = { activitiesDashboardViewMode: 'cards' };
     await open('', { start: 'two' });
     expect(mocks.cards).toMatchObject({ filtersReady: true, filters: { ...TWO, sortBy: 'clientName', sortDirection: 'desc' } });
+    // The cards would show the names of the assignees, which only the table has a column for.
+    expect(mocks.cards.filters).not.toHaveProperty('includeAssigneeNames');
     expect(button().textContent).toBe('View two');
     fireEvent.click(button());
     expect($('#user-activities-view-picker-columns')).toBeNull();
