@@ -232,6 +232,25 @@ describe("ScenarioPanel per-unit pricing", () => {
     expect(screen.queryByText(noPrice)).toBeNull();
   });
 
+  it("does not ask for a unit rate when a configuration custom rate prices the service", () => {
+    renderPanel(
+      fixedLine([
+        member({
+          default_rate: null,
+          configuration_custom_rate: 6_600,
+          configuration: {
+            configuration_type: "Fixed",
+            base_rate: null,
+            base_rate_basis: "per_unit",
+            pricing_basis: "unit",
+          },
+        }),
+      ]),
+    );
+    expect(rateButton("support").textContent).toContain("66");
+    expect(screen.queryByText(noPrice)).toBeNull();
+  });
+
   it("leaves a new service as never switched after returning to the bundle", () => {
     const state = renderPanel(fixedLine());
     addDevice();

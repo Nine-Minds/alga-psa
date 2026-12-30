@@ -602,6 +602,11 @@ export function VisibilityGroupsSettings() {
                 })}
               </p>
             )}
+            {deleteImpact?.isClientDefault && (
+              <p id="visibility-group-delete-default">
+                {t('clientSettings.visibilityGroups.deleteDefault', 'This is the default group for new tickets. New tickets are then no longer shared with a group automatically.')}
+              </p>
+            )}
             {deleteImpact && deleteImpact.ticketCount > 0 && (
               <p id="visibility-group-delete-tickets">
                 {t('clientSettings.visibilityGroups.deleteTickets', {

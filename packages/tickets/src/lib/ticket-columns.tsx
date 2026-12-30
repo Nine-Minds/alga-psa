@@ -7,7 +7,7 @@ import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import UserAvatar from '@alga-psa/ui/components/UserAvatar';
 import TeamAvatar from '@alga-psa/ui/components/TeamAvatar';
 import EntityChip from '@alga-psa/ui/components/EntityChip';
-import { ChevronDown, ChevronRight } from 'lucide-react';
+import { ChevronDown, ChevronRight, Users } from 'lucide-react';
 import { getUserTimeZone } from '@alga-psa/core';
 import type { CountryDateFormat } from '@alga-psa/core/i18n/countryDateFormat';
 import { ResponseStateBadge } from '@alga-psa/ui/components/tickets/ResponseStateBadge';
@@ -217,8 +217,9 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
   } = options;
 
   // Visibility + defaults come from the shared ticket-column catalog. Optional
-  // columns honor the tenant's stored choice; folded columns (ticket number,
-  // category) are not standalone here — they always render inside the Title cell.
+  // columns honor the tenant's stored choice; folded columns are not standalone
+  // here: ticket number and category render inside the Title cell, the contact
+  // group inside the Contact cell.
   const columnVisibility = resolveTicketColumnVisibility(displaySettings?.list?.columnVisibility);
 
   const showInlineTagsInTitle = columnVisibility.tags && showTags;
@@ -501,17 +502,36 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
         // are already raised to the ~161px "natural" size), so it cannot reserve room for the
         // avatar + 6ch name + two tag badges. A fixed px width is the only way to set a floor.
         width: '200px',
-        render: (value: string | null, record: ITicketListItem) => (
-          <EntityChip
-            kind="contact"
-            id={record.contact_name_id || value}
-            name={value}
-            imageUrl={record.contact_avatar_url ?? null}
-            tags={record.contact_tags}
-            maxBadges={2}
-            onClick={onContactClick && record.contact_name_id ? () => onContactClick(record.contact_name_id!) : undefined}
-          />
-        ),
+        render: (value: string | null, record: ITicketListItem) => {
+          const contact = (
+            <EntityChip
+              kind="contact"
+              id={record.contact_name_id || value}
+              name={value}
+              imageUrl={record.contact_avatar_url ?? null}
+              tags={record.contact_tags}
+              maxBadges={2}
+              onClick={onContactClick && record.contact_name_id ? () => onContactClick(record.contact_name_id!) : undefined}
+            />
+          );
+          const group = record.contact_group_name;
+          if (!group) return contact;
+          const groupLabel = t('fields.contactGroup', 'Contact group');
+          return (
+            <div className="flex flex-col items-start gap-0.5 overflow-hidden">
+              {/* A ticket can have a group and no contact; the group then stands alone. */}
+              {value ? contact : null}
+              <span
+                className="flex max-w-full items-center gap-1 text-[11px] leading-tight text-[rgb(var(--color-text-500))]"
+                title={`${groupLabel}: ${group}`}
+              >
+                <Users className="h-3 w-3 shrink-0" aria-hidden="true" />
+                <span className="sr-only">{groupLabel}: </span>
+                <span className="truncate">{group}</span>
+              </span>
+            </div>
+          );
+        },
       }
     });
   }
@@ -526,20 +546,6 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
         width: '10%',
         render: (value: string | null) => (
           <span className="text-gray-700 truncate">{value || ''}</span>
-        ),
-      },
-    });
-  }
-
-  if (columnVisibility.contact_group) {
-    columns.push({
-      key: 'contact_group',
-      col: {
-        title: t('fields.contactGroup', 'Contact group'),
-        dataIndex: 'contact_group_name',
-        width: '10%',
-        render: (value: string | null) => (
-          <span className="text-[rgb(var(--color-text-700))] truncate">{value || ''}</span>
         ),
       },
     });

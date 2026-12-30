@@ -46,6 +46,7 @@ export const CE_SHARED_MAINTENANCE_JOBS: ReadonlyArray<string> = [
   'report-schedule-dispatch',
   'board-unassigned-escalation-sweep',
   'algapay-sync',
+  'algapay-adjustment-credit',
 ];
 
 export const CE_ONLY_MAINTENANCE_SCHEDULES: ReadonlyArray<{ jobName: string; cron: string }> = [

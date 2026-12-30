@@ -18,9 +18,9 @@
 export type TicketColumnKind =
   // `title`: the hero cell, always shown, not toggleable.
   | 'fixed'
-  // `ticket_number`/`category`: folded into the Title cell, never a standalone
-  // on-screen column and not user-toggleable. Still emitted as a flat column by
-  // the export path.
+  // `ticket_number`/`category` (Title cell) and `contact_group` (Contact cell):
+  // folded into another cell, never a standalone on-screen column and not
+  // user-toggleable. Still emitted as a flat column by the export path.
   | 'folded'
   // Ordinary optional columns: user-toggleable, shown per `defaultVisible`.
   | 'optional'
@@ -59,7 +59,7 @@ export const TICKET_COLUMNS = [
   // OQ2: available in the column picker, off by default — the list already shows the client, and
   // most tenants are single-site.
   { key: 'location',      dataIndex: 'ticket_location_name', kind: 'optional', defaultVisible: false, titleKey: 'fields.location',   titleFallback: 'Location' },
-  { key: 'contact_group', dataIndex: 'contact_group_name', kind: 'optional', defaultVisible: false, titleKey: 'fields.contactGroup', titleFallback: 'Contact group' },
+  { key: 'contact_group', dataIndex: 'contact_group_name', kind: 'folded',   defaultVisible: false, titleKey: 'fields.contactGroup', titleFallback: 'Contact group' },
   { key: 'assigned_to',   dataIndex: 'assigned_to_name', kind: 'optional', defaultVisible: true,  titleKey: 'fields.assignedTo',   titleFallback: 'Assigned to', keep: 3 },
   { key: 'due_date',      dataIndex: 'due_date',         kind: 'optional', defaultVisible: true,  titleKey: 'fields.dueDate',      titleFallback: 'Due date', keep: 4 },
   { key: 'created',       dataIndex: 'entered_at',       kind: 'optional', defaultVisible: false, titleKey: 'fields.created',      titleFallback: 'Created' },

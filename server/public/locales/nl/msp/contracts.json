@@ -711,7 +711,8 @@
       "prospectiveSeatHelp": "Plaatsen factureren aantal × tarief per eenheid. Wijzigingen gelden vanaf deze serviceperiodegrens; eerdere aantallen en prijzen blijven behouden.",
       "recurringUnits": "Terugkerende plaatsen/eenheden",
       "semanticsEffectiveFrom": "Wijzigingen in prijzen en meting van de service gelden vanaf",
-      "prospectiveSemanticsHelp": "Wijzigingen gelden vanaf deze serviceperiodegrens; eerdere aantallen, meting en prijzen blijven behouden. Als u de datum wijzigt, worden de geldende instellingen opnieuw geladen ter controle."
+      "prospectiveSemanticsHelp": "Wijzigingen gelden vanaf deze serviceperiodegrens; eerdere aantallen, meting en prijzen blijven behouden. Als u de datum wijzigt, worden de geldende instellingen opnieuw geladen ter controle.",
+      "upcomingRate": "{{rate}} gaat in op {{date}}"
     },
     "title": "Contractregels",
     "rateProvenance": {

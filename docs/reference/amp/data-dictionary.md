@@ -896,6 +896,8 @@ co-managed export has none of them. Ordinary partial imports report them as carr
 2.11 also adds `client_contracts.template_package_record_id`, the template a contract was made from.
 The link of a contract whose template was deleted is left out.
 
+2.11 also adds `tax_unresolved` to `quote_items`. It marks a taxable row whose tax could not be resolved. Keep it, because invoice conversion recomputes that row's tax instead of trusting the stored figure.
+
 Rates, multipliers and amounts the template keeps with decimals travel as decimal text, in the unit
 of the native column. Fields that end in `_minor` are in minor units. A template line has the
 currency of its template, and a price in a price set the one it names. A preset names no currency,

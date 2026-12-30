@@ -711,7 +711,8 @@
       "prospectiveSeatHelp": "Plätze werden mit Menge × Einheitstarif abgerechnet. Änderungen gelten ab dieser Leistungszeitraumgrenze; frühere Mengen und Preise bleiben erhalten.",
       "recurringUnits": "Wiederkehrende Plätze/Einheiten",
       "semanticsEffectiveFrom": "Preis- und Messänderungen des Dienstes wirksam ab",
-      "prospectiveSemanticsHelp": "Änderungen gelten ab dieser Leistungszeitraumgrenze; frühere Mengen, Messweise und Preise bleiben erhalten. Bei Änderung des Datums werden die geltenden Einstellungen zur Prüfung neu geladen."
+      "prospectiveSemanticsHelp": "Änderungen gelten ab dieser Leistungszeitraumgrenze; frühere Mengen, Messweise und Preise bleiben erhalten. Bei Änderung des Datums werden die geltenden Einstellungen zur Prüfung neu geladen.",
+      "upcomingRate": "{{rate}} gilt ab {{date}}"
     },
     "title": "Vertragslinien",
     "rateProvenance": {

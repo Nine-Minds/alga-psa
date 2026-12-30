@@ -1112,9 +1112,10 @@ export async function executeClientMerge(
       .where({ group_id: rename.groupId })
       .update({ name: rename.to });
   }
+  // The target keeps its own default group, or none: a merge does not start sharing its new tickets.
   counts['visibility group'] = await scoped(trx, tenant, 'client_portal_visibility_groups')
     .where({ client_id: source.clientId })
-    .update({ client_id: target.clientId });
+    .update({ client_id: target.clientId, is_client_default: false });
 
   // --- 5. Work items and the plain client-keyed tables -------------------
 

@@ -66,6 +66,18 @@ describe('contact groups OpenAPI', () => {
     expect(entry('put', '/api/v1/tickets/{id}').requestBodySchema.properties).toHaveProperty('contact_group_id');
   });
 
+  it.each([['ce', ceRegistry], ['ee', eeRegistry]] as const)('documents the default group in %s', (edition, registry) => {
+    const entry = (method: string, route: string) => (registry as any[]).find((item) => item.method === method && item.path === route);
+    expect(entry('post', '/api/v1/tickets').requestBodySchema.properties.contact_group_id.description).toMatch(/default group/);
+    for (const [method, route] of [['post', GROUPS], ['put', `${GROUPS}/{groupId}`]]) {
+      expect(entry(method, route).requestBodySchema.properties).toHaveProperty('is_client_default');
+    }
+    const { schemas } = JSON.parse(fs.readFileSync(path.resolve(__dirname, `../../../../../sdk/docs/openapi/alga-openapi.${edition}.json`), 'utf8')).components;
+    expect(schemas.ContactGroupResource.properties).toHaveProperty('is_client_default');
+    expect(schemas.WorkV1CreateTicketBody.properties.contact_group_id.description).toMatch(/null means no group/);
+    expect(JSON.stringify(schemas.ClientEnvelope)).toContain('default_contact_group_id');
+  });
+
   it('is allowed for every product that has contacts', () => {
     for (const product of ['psa', 'algadesk'] as const) {
       for (const route of [GROUPS, OF_CONTACT]) {

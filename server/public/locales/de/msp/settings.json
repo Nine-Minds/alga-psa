@@ -769,6 +769,10 @@
           "label": "Im Kundenportal sichtbar",
           "help": "Wenn deaktiviert, sind dieses Board und seine Tickets für alle Kundenportal-Benutzer ausgeblendet, unabhängig von Kontaktgruppen."
         },
+        "clientDefaultContactGroup": {
+          "label": "Neue Tickets mit der Standardkontaktgruppe des Kunden teilen",
+          "help": "Wenn deaktiviert, werden neue Tickets auf diesem Board nicht mit der Standardkontaktgruppe des Kunden geteilt. Eine im Ticket gewählte Gruppe gilt immer."
+        },
         "defaultBoard": {
           "label": "Standard-Board für Tickets aus dem Kundenportal",
           "help": "Neue Tickets, die über das Kundenportal eingereicht werden, landen auf diesem Board. Nur ein Board kann das Standard-Board sein."
@@ -2961,6 +2965,7 @@
         "check_out": "Verknüpfung mit der Ausgabe oder Verwahrung des Assets",
         "asset_holder": "wer sie hat",
         "inbound_defaults": "Standardwerte für eingehende Tickets",
+        "contact_group_sharing": "die Einstellung, neue Tickets nicht mit der Standardkontaktgruppe des Kunden zu teilen (diese Boards kommen mit aktivierter Freigabe an)",
         "calendar": "Kalender, in dem sie stehen",
         "document_template": "Dokumentvorlage, aus der sie erstellt wurden",
         "service_request": "Bedingung zur Serviceanfrage",
