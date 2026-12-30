@@ -1,7 +1,7 @@
 import {
   BUNDLED_SERVICE_RATE_NOT_ALLOWED_KEY,
   isBundledServiceRateNotAllowedError,
-} from '@alga-psa/shared/billingClients/bundledServiceRateRule';
+} from '@alga-psa/shared/billingClients/bundledServiceRateError';
 import {
   actionError,
   permissionError,

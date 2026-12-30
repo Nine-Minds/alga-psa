@@ -8,7 +8,7 @@ import { hasPermission } from '@alga-psa/auth/rbac';
 import {
   BUNDLED_SERVICE_RATE_NOT_ALLOWED_KEY,
   isBundledServiceRateNotAllowedError,
-} from '@alga-psa/shared/billingClients/bundledServiceRateRule';
+} from '@alga-psa/shared/billingClients/bundledServiceRateError';
 import { actionError, permissionError } from '@alga-psa/ui/lib/errorHandling';
 import type { ActionMessageError, ActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { isMspPrincipalUserType, type IUserWithRoles, type RenewalWorkItemStatus } from '@alga-psa/types';

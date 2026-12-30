@@ -14,7 +14,7 @@ import type { ActionMessageError, ActionPermissionError } from '@alga-psa/ui/lib
 import {
   BUNDLED_SERVICE_RATE_NOT_ALLOWED_KEY,
   isBundledServiceRateNotAllowedError,
-} from '@alga-psa/shared/billingClients/bundledServiceRateRule';
+} from '@alga-psa/shared/billingClients/bundledServiceRateError';
 import { ContractLineTimingNotAllowedError } from '@shared/billingClients/contractLineTimingRule';
 import { isClientCadenceFrequencyNotAllowedError } from '@shared/billingClients/clientCadenceFrequencyRule';
 import { getContractLineBillingCycle } from '@shared/billingClients/clientCadenceLineFrequency';

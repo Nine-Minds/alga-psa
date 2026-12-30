@@ -15,7 +15,7 @@ import { resolveTemplateAmountsForContract } from '@alga-psa/shared/billingClien
 import {
   BUNDLED_SERVICE_RATE_NOT_ALLOWED_KEY,
   isBundledServiceRateNotAllowedError,
-} from '@alga-psa/shared/billingClients/bundledServiceRateRule';
+} from '@alga-psa/shared/billingClients/bundledServiceRateError';
 import { cloneTemplateContractLineAsync } from '../lib/billingHelpers';
 import {
   checkAndReactivateExpiredContract,

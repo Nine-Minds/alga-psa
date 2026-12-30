@@ -34,7 +34,7 @@ import {
 import {
   BUNDLED_SERVICE_RATE_NOT_ALLOWED_KEY,
   isBundledServiceRateNotAllowedError,
-} from '@alga-psa/shared/billingClients/bundledServiceRateRule';
+} from '@alga-psa/shared/billingClients/bundledServiceRateError';
 import { isContractLineTimingNotAllowedError } from '@alga-psa/shared/billingClients/contractLineTimingRule';
 import { cloneTemplateContractLineAsync } from '../lib/billingHelpers';
 import { withAuth } from '@alga-psa/auth';
