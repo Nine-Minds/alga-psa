@@ -503,7 +503,7 @@ async function resolveSchemaTemplate(params: TemplateParams): Promise<string | n
 }
 
 /** The first migration GRANTs to the app role, so it must exist before any migrate. */
-async function ensureAppRole(admin: Knex, appUser: string, appPassword: string): Promise<void> {
+export async function ensureAppRole(admin: Knex, appUser: string, appPassword: string): Promise<void> {
   await admin.raw(`DO $$
     BEGIN
       IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '${appUser}') THEN

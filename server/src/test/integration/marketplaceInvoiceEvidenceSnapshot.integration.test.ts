@@ -96,7 +96,7 @@ import {
   type MarketplaceIdentityPartitionResolver,
 } from '@ee/lib/integrations/marketplace';
 import { applyMarketplaceContractItemQuantity } from '@ee/lib/integrations/marketplace/quantityApplicationService';
-import { wireLocalTestDbEnv } from '../../../test-utils/dbConfig';
+import { ensureAppRole, wireLocalTestDbEnv } from '../../../test-utils/dbConfig';
 import { describeWithDb } from '../../../test-utils/requireDb';
 import { createClient, createTenant } from '../../../test-utils/testDataFactory';
 import {
@@ -1170,6 +1170,12 @@ describeDb('T012 — Invoice Licence Evidence Snapshots & Authorized Projections
 
     const admin = await createAdminKnex('postgres', 2);
     try {
+      // This suite runs migrations directly to exercise rollback against its own CE+EE schema.
+      await ensureAppRole(
+        admin,
+        process.env.DB_USER_SERVER || 'app_user',
+        await getSecret('db_password_server', 'DB_PASSWORD_SERVER', 'postpass123')
+      );
       await admin.raw(`CREATE DATABASE "${databaseName}"`);
     } finally {
       await admin.destroy();
