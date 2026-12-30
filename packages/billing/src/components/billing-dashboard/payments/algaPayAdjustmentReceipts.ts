@@ -22,26 +22,52 @@ export function createAdjustmentReceipts(invoiceId: string, transactionReference
   const latest = new Map<string, number>();
   const revoked = new Set<string>();
   const notified = new Set<string>();
+  const settlementChecks = new Map<string, (receipt: AdjustmentReceipt) => boolean>();
   let sequence = 0;
   let scope = 0;
   let active = false;
-  let entries = new Map<string, { key: string; receipt: AdjustmentReceipt }>();
+  let snapshot = {
+    entries: new Map<string, { key: string; receipt: AdjustmentReceipt }>(),
+    failedKeys: new Map<string, number>(),
+  };
 
-  function publish(next: typeof entries) {
-    entries = next;
+  function publish(entries = snapshot.entries, failedKeys = snapshot.failedKeys) {
+    if (entries === snapshot.entries && failedKeys === snapshot.failedKeys) return;
+    snapshot = { entries, failedKeys };
     listeners.forEach(listener => listener());
+  }
+
+  function clearFailures(key: string, id?: string, version = sequence) {
+    let next = snapshot.failedKeys;
+    for (const [failedKey, failedVersion] of snapshot.failedKeys) {
+      if (failedVersion > version || (key !== failedKey && (!id || ids.get(failedKey) !== id))) continue;
+      if (next === snapshot.failedKeys) next = new Map(next);
+      next.delete(failedKey);
+    }
+    return next;
+  }
+
+  function notifyOnce(key: string, id: string, onReserved: () => void) {
+    if (!active || notified.has(id) || revoked.has(id)) return;
+    ids.set(key, id);
+    notified.add(id);
+    onReserved();
   }
 
   function revoke(key: string, id?: string) {
     // A denial retires all reads of this receipt already in flight, even
     // when they used a different locator or began after the denied request.
     latest.set(key, sequence);
-    if (!id) return;
+    const failedKeys = clearFailures(key, id);
+    if (!id) {
+      publish(snapshot.entries, failedKeys);
+      return;
+    }
     latest.set(id, sequence);
     revoked.add(id);
-    const next = new Map(entries);
-    next.delete(id);
-    publish(next);
+    const entries = new Map(snapshot.entries);
+    entries.delete(id);
+    publish(entries, failedKeys);
   }
 
   return {
@@ -54,24 +80,29 @@ export function createAdjustmentReceipts(invoiceId: string, transactionReference
         latest.clear();
         notified.clear();
         revoked.clear();
-        publish(new Map());
+        settlementChecks.clear();
+        publish(new Map(), new Map());
       };
     },
     subscribe(listener: () => void) {
       listeners.add(listener);
       return () => { listeners.delete(listener); };
     },
-    getSnapshot: () => entries,
+    getSnapshot: () => snapshot,
     idFor: (key: string) => ids.get(key),
     isRevoked: (key: string) => revoked.has(ids.get(key) ?? ''),
-    notifyOnce(key: string, id: string, onReserved: () => void) {
-      if (!active || notified.has(id)) return;
-      ids.set(key, id);
-      notified.add(id);
-      onReserved();
+    notifyOnce,
+    trackSubmission(key: string, onReserved: () => void) {
+      const submissionScope = scope;
+      return (id: string) => {
+        if (!active || submissionScope !== scope || revoked.has(id)) return false;
+        notifyOnce(key, id, onReserved);
+        return true;
+      };
     },
     async read(key: string, matches?: (receipt: AdjustmentReceipt) => boolean): Promise<ReceiptRead> {
       if (!active) return { kind: 'superseded' };
+      if (matches && !settlementChecks.has(key)) settlementChecks.set(key, matches);
       const version = ++sequence;
       const requestScope = scope;
       let result: Awaited<ReturnType<typeof readAlgaPayAdjustmentAction>> | undefined;
@@ -83,18 +114,23 @@ export function createAdjustmentReceipts(invoiceId: string, transactionReference
       if (!active || requestScope !== scope) return { kind: 'superseded' };
       const id = ids.get(key);
       if (!result || ('code' in result && result.code === 'source_unavailable')) {
-        return { kind: version < (latest.get(key) ?? 0) ? 'superseded' : 'unavailable' };
+        if (version < Math.max(latest.get(key) ?? 0, latest.get(id ?? '') ?? 0, snapshot.failedKeys.get(key) ?? 0)
+          || (id && revoked.has(id))) return { kind: 'superseded' };
+        publish(snapshot.entries, new Map(snapshot.failedKeys).set(key, version));
+        return { kind: 'unavailable' };
       }
       if (!('kind' in result) || result.kind !== 'adjustment') {
         revoke(key, id);
         return { kind: 'code' in result && result.code === 'permission_denied' ? 'denied' : 'mismatched' };
       }
-      const previous = entries.get(id ?? result.adjustmentId);
+      const previous = snapshot.entries.get(id ?? result.adjustmentId);
+      const expectedSettlement = settlementChecks.get(key);
       if (result.source.invoiceId !== invoiceId
         || (transactionReference && result.source.transactionId !== transactionReference)
         || (id && id !== result.adjustmentId)
         || (previous && !sameSettlement(previous.receipt.source, result.source))
-        || (matches && !matches(result))) {
+        || expectedSettlement?.(result) === false
+        || matches?.(result) === false) {
         revoke(key, id);
         return { kind: 'mismatched' };
       }
@@ -108,9 +144,10 @@ export function createAdjustmentReceipts(invoiceId: string, transactionReference
       latest.set(result.adjustmentId, version);
       const newLocator = id !== result.adjustmentId;
       ids.set(key, result.adjustmentId);
-      if (newLocator || !previous || JSON.stringify(previous.receipt) !== JSON.stringify(result)) {
-        publish(new Map(entries).set(result.adjustmentId, { key: previous?.key ?? key, receipt: result }));
-      }
+      const entries = newLocator || !previous || JSON.stringify(previous.receipt) !== JSON.stringify(result)
+        ? new Map(snapshot.entries).set(result.adjustmentId, { key: previous?.key ?? key, receipt: result })
+        : snapshot.entries;
+      publish(entries, clearFailures(key, result.adjustmentId, version));
       return { kind: 'authorized', receipt: result };
     },
   };

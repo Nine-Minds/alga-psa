@@ -2022,3 +2022,111 @@ describe.each(['invoice', 'collections'] as const)('T031 %s receipt ordering and
     } finally { await fixture.close(); }
   });
 });
+
+describe.each(['invoice', 'collections'] as const)('T031 %s receipt persistence after closing', surface => {
+  it('ignores an acceptance that arrives after payment access is lost', async () => {
+    const fixture = await mount({ surface, trackPaymentRefresh: true });
+    const { page, calls, acceptedSubmissions } = fixture;
+    try {
+      const form = await open(page);
+      await fillCustom(page, 'refund', 100);
+      await form.getByRole('button', { name: 'Preview adjustment' }).click();
+      const release = fixture.holdSubmit();
+      try {
+        await form.getByRole('button', { name: 'Confirm adjustment' }).click();
+        await browserExpect.poll(() => calls.filter(call => call.action === 'submit').length).toBe(1);
+        fixture.revokePaymentAccess();
+        await page.evaluate(() => dispatchEvent(new Event('fixture-parent-access-refresh')));
+        await browserExpect(form).toHaveCount(0);
+        await browserExpect(page.getByRole('button', { name: 'Refund or issue credit' })).toHaveCount(0);
+        const response = page.waitForResponse(response => response.url().endsWith('/action/submit'));
+        release();
+        await (await response).finished();
+        await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+        expect(acceptedSubmissions).toHaveLength(1);
+        expect(calls.filter(call => call.action === 'read')).toHaveLength(0);
+        expect(calls.filter(call => call.action === 'payment-view')).toHaveLength(surface === 'invoice' ? 2 : 1);
+        await browserExpect(page.getByRole('button', { name: /^Adjustment receipt/ })).toHaveCount(0);
+        await browserExpect(page.getByRole('button', { name: 'Retry saved receipt lookup' })).toHaveCount(0);
+      } finally {
+        release();
+      }
+    } finally {
+      await fixture.close();
+    }
+  });
+
+  it('clears a failed lookup when its retry returns the wrong settlement', async () => {
+    const fixture = await mount({ surface, trackPaymentRefresh: true });
+    const { page, calls, acceptedSubmissions } = fixture;
+    try {
+      const form = await open(page);
+      await fillCustom(page, 'refund', 100);
+      await form.getByRole('button', { name: 'Preview adjustment' }).click();
+      fixture.failReceiptRefresh('typed');
+      await form.getByRole('button', { name: 'Confirm adjustment' }).click();
+      await browserExpect(form.getByRole('alert')).toContainText('The receipt could not be refreshed');
+      await page.keyboard.press('Escape');
+      const retry = page.getByRole('button', { name: 'Retry saved receipt lookup' });
+      await browserExpect(retry).toBeVisible();
+      fixture.mismatchReceiptIdentity();
+      await retry.click();
+      await browserExpect(retry).toHaveCount(0);
+      await browserExpect(page.getByRole('button', { name: /^Adjustment receipt/ })).toHaveCount(0);
+      expect(acceptedSubmissions).toHaveLength(1);
+      expect(calls.filter(call => call.action === 'read')).toHaveLength(2);
+      expect(calls.filter(call => call.action === 'submit')).toHaveLength(1);
+    } finally {
+      await fixture.close();
+    }
+  });
+
+  it.each(['late acceptance', 'typed read failure', 'transport read failure'] as const)(
+    'recovers a saved receipt after %s without reloading', async scenario => {
+      const fixture = await mount({ surface, trackPaymentRefresh: true });
+      const { page, calls, acceptedSubmissions } = fixture;
+      const count = (action: string) => calls.filter(call => call.action === action).length;
+      try {
+        const form = await open(page);
+        await fillCustom(page, 'refund', 100);
+        await form.getByRole('button', { name: 'Preview adjustment' }).click();
+        const release = scenario === 'late acceptance' ? fixture.holdSubmit() : undefined;
+        try {
+          if (!release) fixture.failReceiptRefresh(scenario === 'typed read failure' ? 'typed' : true);
+          await form.getByRole('button', { name: 'Confirm adjustment' }).click();
+          await browserExpect.poll(() => count('submit')).toBe(1);
+          if (release) {
+            expect(acceptedSubmissions).toHaveLength(0);
+          } else {
+            await browserExpect(form.getByRole('alert')).toContainText('The receipt could not be refreshed');
+          }
+          await page.keyboard.press('Escape');
+          await browserExpect(form).toHaveCount(0);
+        } finally {
+          release?.();
+        }
+        await browserExpect.poll(() => acceptedSubmissions.length).toBe(1);
+        const saved = page.getByRole('button', { name: /^Adjustment receipt/ });
+        const retry = page.getByRole('button', { name: 'Retry saved receipt lookup' });
+        if (!release) {
+          await browserExpect(saved).toHaveCount(0);
+          await browserExpect(page.getByRole('alert')).toContainText('Some saved receipts could not be loaded');
+          expect(count('read')).toBe(1);
+          await retry.click();
+        }
+        await browserExpect(saved).toHaveCount(1);
+        await browserExpect(retry).toHaveCount(0);
+        await browserExpect(page.locator('html')).toHaveAttribute('data-refresh-count', '1');
+        await saved.click();
+        const receipt = page.getByRole('dialog', { name: 'Adjustment receipt' });
+        await browserExpect(receipt.getByRole('status')).toContainText('Pending fulfillment');
+        expect(count('read')).toBe(release ? 2 : 3);
+        expect(count('submit')).toBe(1);
+        expect(acceptedSubmissions).toHaveLength(1);
+        expect(count('payment-view')).toBe(surface === 'invoice' ? 2 : 1);
+      } finally {
+        await fixture.close();
+      }
+    },
+  );
+});

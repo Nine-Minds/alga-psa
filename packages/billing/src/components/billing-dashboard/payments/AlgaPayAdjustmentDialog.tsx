@@ -192,7 +192,7 @@ function AdjustmentAllocation({ id, slot, settlement, locale, eligibilityRefresh
   const { t } = useTranslation('msp/billing');
   const [submissionKey, setSubmissionKey] = useState(() => activeSubmissionKey(slot));
   const [reservation, setReservation] = useState<Reservation>();
-  const entries = useAdjustmentReceipts(receipts);
+  const { entries, failedKeys } = useAdjustmentReceipts(receipts);
   const receiptId = submissionKey ? receipts.idFor(submissionKey) : undefined;
   function matchesSettlement(value: AdjustmentReceipt) {
     const { source } = settlement;
@@ -209,7 +209,7 @@ function AdjustmentAllocation({ id, slot, settlement, locale, eligibilityRefresh
   const lifetime = useRef<AbortController>(null);
   const [busy, setBusy] = useState(false);
   const [checkingReceipt, setCheckingReceipt] = useState(Boolean(submissionKey));
-  const [receiptRefreshMissed, setReceiptRefreshMissed] = useState(false);
+  const receiptRefreshMissed = submissionKey !== null && failedKeys.has(submissionKey);
   const [draftLookupMissed, setDraftLookupMissed] = useState(false);
   const inFlight = useRef(false);
   const readVersion = useRef(0);
@@ -219,7 +219,7 @@ function AdjustmentAllocation({ id, slot, settlement, locale, eligibilityRefresh
   const showReceipt = Boolean(submissionKey && (!recovery || recovery.phase === 'blocked'));
   const actionsBusy = busy || checkingReceipt || recovery?.phase === 'refreshing';
 
-  // Closing the dialog or changing the selected allocation retires its request.
+  // Closing the dialog or changing allocations retires dialog-local updates.
   useLayoutEffect(() => {
     const controller = new AbortController();
     lifetime.current = controller;
@@ -250,7 +250,6 @@ function AdjustmentAllocation({ id, slot, settlement, locale, eligibilityRefresh
     if (signal.aborted || readVersion.current !== version) return 'superseded';
     setOpeningReceipt(false);
     setCheckingReceipt(false);
-    setReceiptRefreshMissed(result.kind === 'unavailable');
     if (result.kind === 'authorized') {
       sessionStorage.removeItem(receiptLocation(slot, key));
       setRecovery(undefined);
@@ -299,24 +298,26 @@ function AdjustmentAllocation({ id, slot, settlement, locale, eligibilityRefresh
     inFlight.current = true;
     setBusy(true);
     setMessage(undefined);
-    setReceiptRefreshMissed(false);
     const key = payload.submissionKey;
+    const signal = lifetime.current?.signal;
     try {
-      if (retry) {
-        const signal = lifetime.current?.signal;
-        const result = await checkReceipt(key, true);
-        if (result !== 'denied' || signal?.aborted) return;
-      }
+      if (retry && await checkReceipt(key, true) !== 'denied') return;
+      if (!signal || signal.aborted) return;
+      const recordAcceptance = receipts.trackSubmission(key, onReserved);
       const result = await submitAlgaPayAdjustmentAction(payload);
-      if (lifetime.current?.signal.aborted) return;
       if ('kind' in result && result.kind === 'reserved') {
         sessionStorage.removeItem(receiptLocation(slot, key));
-        setRecovery(undefined);
-        setReservation(result);
-        receipts.notifyOnce(key, result.adjustmentId, onReserved);
-        void checkReceipt(key);
+        if (!recordAcceptance(result.adjustmentId)) return;
+        if (signal.aborted) {
+          void receipts.read(key, matchesSettlement);
+        } else {
+          setRecovery(undefined);
+          setReservation(result);
+          void checkReceipt(key);
+        }
         return;
       }
+      if (signal.aborted) return;
       const errorKey = 'messageKey' in result ? result.messageKey : undefined;
       const error = resolveAlgaPayActionError(result, (name, opts) => t(name, opts), t(`${namespace}.uncertain`));
       if (errorKey === 'msp/billing:payments.adjustments.staleQuote') {
@@ -324,12 +325,12 @@ function AdjustmentAllocation({ id, slot, settlement, locale, eligibilityRefresh
         return;
       }
       if (errorKey === 'msp/billing:payments.adjustments.submissionConflict') conflicted.current = true;
-      if (await checkReceipt(key) !== 'authorized') setMessage(error);
+      if (await checkReceipt(key) !== 'authorized' && !signal.aborted) setMessage(error);
     } catch {
-      if (await checkReceipt(key) !== 'authorized') setMessage(t(`${namespace}.uncertain`));
+      if (await checkReceipt(key) !== 'authorized' && !signal?.aborted) setMessage(t(`${namespace}.uncertain`));
     } finally {
       inFlight.current = false;
-      setBusy(false);
+      if (!signal?.aborted) setBusy(false);
     }
   }
 
@@ -421,8 +422,8 @@ function AdjustmentAllocation({ id, slot, settlement, locale, eligibilityRefresh
               : !message && <p>{label('awaitingReceipt')}</p>
           )}
         </div>
-        {receipt && receiptRefreshMissed && !checkingReceipt && <ReceiptRefreshWarning receipt={receipt} />}
-        {!receipt && receiptRefreshMissed && !checkingReceipt && !message
+        {receipt && receiptRefreshMissed && !actionsBusy && <ReceiptRefreshWarning receipt={receipt} />}
+        {!receipt && receiptRefreshMissed && !actionsBusy && !message
           && <p role="alert">{label('receiptRefreshFailed')}</p>}
         {retry && !checkingReceipt && (
           <section aria-labelledby={retryHeading} className="space-y-2 rounded border p-3">
@@ -490,7 +491,6 @@ function AdjustmentAllocation({ id, slot, settlement, locale, eligibilityRefresh
                 retainCompletedReceipt(invoiceId, slot, submissionKey);
                 const activeKey = activeSubmissionKey(slot);
                 setSubmissionKey(activeKey);
-                setReceiptRefreshMissed(false);
                 setDraftLookupMissed(false);
                 setReservation(undefined);
                 setRecoveredEarlier(false);

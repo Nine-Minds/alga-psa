@@ -40,9 +40,8 @@ function AdjustmentEntry({
   const [wasOffered, setWasOffered] = useState(false);
   const [checkingDiscovery, setCheckingDiscovery] = useState(false);
   const [store] = useState(() => createAdjustmentReceipts(invoiceId, transactionReference));
-  const receipts = useAdjustmentReceipts(store);
+  const { entries: receipts, failedKeys } = useAdjustmentReceipts(store);
   useLayoutEffect(() => store.activate(), [store]);
-  const [failedKeys, setFailedKeys] = useState<string[]>([]);
   const [retryingReceipts, setRetryingReceipts] = useState(false);
   const [openedDiscovery, setOpenedDiscovery] = useState<AdjustmentDiscovery>();
   const discoveryVersion = useRef(0);
@@ -83,32 +82,17 @@ function AdjustmentEntry({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [eligibilityRefresh]);
 
-  async function loadSavedReceipts(keys: string[], version: number) {
-    // Resolve each locator independently so a slow or unavailable read
-    // cannot delay a different receipt.
-    await Promise.all(keys.map(async key => {
-      const result = await store.read(key);
-      if (receiptVersion.current !== version) return;
-      setFailedKeys(previous => result.kind === 'unavailable'
-        ? [...new Set([...previous, key])]
-        : previous.filter(item => item !== key));
-    }));
-  }
-
   useEffect(() => {
-    const version = ++receiptVersion.current;
+    ++receiptVersion.current;
     setRetryingReceipts(false);
-    const keys = savedAdjustmentKeys(invoiceId);
-    setFailedKeys(previous => previous.filter(key => keys.includes(key)));
-    void loadSavedReceipts(keys, version);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    for (const key of savedAdjustmentKeys(invoiceId)) void store.read(key);
+  }, [invoiceId, store]);
 
   async function retrySavedReceipts() {
     if (retryingReceipts) return;
     const version = receiptVersion.current;
     setRetryingReceipts(true);
-    await loadSavedReceipts(failedKeys, version);
+    await Promise.all([...failedKeys.keys()].map(key => store.read(key)));
     if (receiptVersion.current === version) setRetryingReceipts(false);
   }
 
@@ -144,7 +128,7 @@ function AdjustmentEntry({
         receipts={store}
         onReserved={onReserved}
       />}
-      {failedKeys.length > 0 && (
+      {failedKeys.size > 0 && (
         <div className="space-y-1">
           {retryingReceipts
             ? <p role="status" className="text-sm">{t('payments.adjustments.checkingSubmission')}</p>
@@ -157,15 +141,16 @@ function AdjustmentEntry({
       )}
       {[...receipts.values()].map(item => (
         <SavedReceiptButton key={item.receipt.adjustmentId} receipt={item.receipt} submissionKey={item.key}
-          store={store} locale={locale} />
+          failed={failedKeys.has(item.key)} store={store} locale={locale} />
       ))}
     </>
   );
 }
 
-function SavedReceiptButton({ receipt, submissionKey, store, locale }: {
+function SavedReceiptButton({ receipt, submissionKey, failed, store, locale }: {
   receipt: AdjustmentReceipt;
   submissionKey: string;
+  failed: boolean;
   store: AdjustmentReceipts;
   locale: string;
 }) {
@@ -175,17 +160,14 @@ function SavedReceiptButton({ receipt, submissionKey, store, locale }: {
   const [open, setOpen] = useState(false);
   const [opening, setOpening] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
-  const [failed, setFailed] = useState(false);
   const refreshVersion = useRef(0);
   useLayoutEffect(() => () => { refreshVersion.current++; }, []);
 
   async function refresh() {
     const version = ++refreshVersion.current;
     setRefreshing(true);
-    setFailed(false);
-    const result = await store.read(submissionKey);
+    await store.read(submissionKey);
     if (refreshVersion.current !== version) return;
-    setFailed(result.kind === 'unavailable');
     setRefreshing(false);
     setOpening(false);
   }
@@ -208,7 +190,7 @@ function SavedReceiptButton({ receipt, submissionKey, store, locale }: {
             {!opening && <AlgaPayAdjustmentReceipt receipt={receipt} locale={locale} />}
             {refreshing && <p>{label('checkingSubmission')}</p>}
           </div>
-          {failed && <ReceiptRefreshWarning receipt={receipt} />}
+          {failed && !refreshing && <ReceiptRefreshWarning receipt={receipt} />}
           <Button id={`refresh-recovered-adjustment-${id}`} variant="outline" disabled={refreshing} onClick={() => void refresh()}>
             {label('refreshReceipt')}
           </Button>
