@@ -1725,7 +1725,7 @@
     "teamsTab": {
       "signedInAs": "Connecté en tant que {{name}}",
       "openInFullPsa": "Ouvrir dans PSA complet",
-      "iframeTitle": "{{destination}} dans AlgaPSA",
+      "iframeTitle": "{{destination}} dans {{appName}}",
       "fullPsaHint": "Utilisez « Ouvrir dans PSA complet » pour plus de contexte qu'une carte Teams ne peut afficher.",
       "fallback": {
         "label": "Enregistrement demandé indisponible :",
@@ -2621,6 +2621,7 @@
   },
   "backTo": {
     "previous": "Retour",
+    "ticket": "Retour au ticket",
     "tickets": "Retour aux tickets",
     "cannedResponses": "Retour aux réponses prédéfinies",
     "ticketTemplates": "Retour aux modèles de tickets",

@@ -18,6 +18,7 @@
     "@alga-psa/db": "*",
     "@alga-psa/email": "*",
     "@alga-psa/licensing": "*",
+    "@alga-psa/shared": "*",
     "@alga-psa/tickets": "*",
     "knex": "^3.1.0",
     "zod": "^4.6.7"

@@ -61,6 +61,13 @@ export {
   getTeamsAppPackageStatus,
 } from './teamsPackageActions';
 export {
+  getTeamsBrandingSettings,
+  previewTeamsBrandingIcon,
+  saveTeamsBrandingSettings,
+  type TeamsBrandingSettingsResponse,
+  type TeamsBrandingIconPreviewResponse,
+} from './teamsBrandingActions';
+export {
   createTelephonyCallIntent,
   createTicketFromTelephonyCall,
   getTelephonyCallLinkState,

@@ -210,7 +210,7 @@
     "id": "F024",
     "area": "Drafts",
     "description": "A draft survives switching conversations and reloading the page",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 6"
     ]
@@ -354,7 +354,7 @@
     "id": "F040",
     "area": "Navigator",
     "description": "Selecting a named conversation shows its messages, audience heading and own composer",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 5"
     ]
@@ -363,7 +363,7 @@
     "id": "F041",
     "area": "Navigator",
     "description": "All activity shows every readable message in time order with its conversation label",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 5"
     ]
@@ -372,7 +372,7 @@
     "id": "F042",
     "area": "Navigator",
     "description": "The selection and message are addressable by URL and work with back and forward",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 5"
     ]
@@ -381,7 +381,7 @@
     "id": "F043",
     "area": "Navigator",
     "description": "An unreadable or unknown conversation link shows one neutral message that reveals nothing",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 5"
     ]
@@ -471,7 +471,7 @@
     "id": "F053",
     "area": "Email send",
     "description": "Pro: a reviewed message is sent at most once, and an unknown outcome is shown and never retried automatically",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 8"
     ]
@@ -480,7 +480,7 @@
     "id": "F054",
     "area": "Email send",
     "description": "Pro: each email conversation has its own mail thread and never includes ticket or other conversation history",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 8"
     ]
@@ -660,7 +660,7 @@
     "id": "F074",
     "area": "AI",
     "description": "Pro: a technician can ask AI in an internal conversation, narrow its sources, and get an attributed answer",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 9"
     ]

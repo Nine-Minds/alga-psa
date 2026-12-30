@@ -134,6 +134,11 @@ six-entity roster above.
    co-managed packages and connector packages keep 2.13.0, and an older destination refuses exactly the
    packages it would not know how to protect. Restoring the files needs the conversations and their
    audiences to travel first; that is a later minor.
+14. **A document's audience travels only where `client_visible` cannot say it.** AMP 2.15 (2026-12-30) added
+   `audience` to `documents` and `document_folders`. The product still enforces `is_client_visible` for clients, and
+   writers may change that flag without the audience, so the flag decides what clients see and `audience` adds
+   `shared_it`. As with 2.14, only a package that holds one declares the new minor, so older destinations keep importing
+   the rest. The import writes both columns so that they agree, and a contradiction narrows.
 
 Export is served only through the capability-gated co-managed customer-admin surface (`co-managed:serves`). The
 tenant comes from the verified session. The package is written to private temporary disk and streamed from disk

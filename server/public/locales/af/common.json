@@ -1725,7 +1725,7 @@
     "teamsTab": {
       "signedInAs": "Aangemeld as {{name}}",
       "openInFullPsa": "Maak in die volledige PSA oop",
-      "iframeTitle": "{{destination}} in AlgaPSA",
+      "iframeTitle": "{{destination}} in {{appName}}",
       "fullPsaHint": "Kies “Maak in die volledige PSA oop” vir meer konteks as wat ’n Teams-kaart kan wys.",
       "fallback": {
         "label": "Versoekte rekord nie beskikbaar nie:",
@@ -2621,6 +2621,7 @@
   },
   "backTo": {
     "previous": "Terug",
+    "ticket": "Terug na kaartjie",
     "tickets": "Terug na ondersteuningskaartjies",
     "cannedResponses": "Terug na standaardantwoorde",
     "ticketTemplates": "Terug na sjablone vir ondersteuningskaartjies",

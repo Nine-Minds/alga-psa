@@ -28,15 +28,23 @@ import type React from 'react';
 import type { CommentAudience, ITicket, TicketTimeEntriesSummary, WorkItemType } from '@alga-psa/types';
 import type { BackToKey } from '@alga-psa/ui/components/BackNav';
 import type {
+  canReadTicketConversationAnchor,
   getTicketConversationAttention,
   acknowledgeTicketConversationMessages,
   setTicketConversationFollowing,
   setTicketConversationStatus,
   createTicketConversation,
+  getTicketConversationActivity,
   getTicketConversation,
   getTicketConversationCreationAudiences,
   listTicketConversations,
 } from '../actions/ticketConversationActions';
+import type {
+  discardTicketConversationDraft, getTicketConversationDraft, publishTicketConversationDraft, saveTicketConversationDraft,
+} from '../actions/ticketConversationDraftActions';
+import type {
+  describeTicketConversationFiles, searchTicketConversationMentions, uploadTicketConversationFile,
+} from '../actions/ticketConversationComposerActions';
 
 // Types only: `typeof` on a type-only import erases at runtime, so this
 // module never loads an action. The native implementation owns the runtime
@@ -732,6 +740,8 @@ export interface TicketResponsibilityMethods {
  * conversations surface, so non-native sources omit this group.
  */
 export interface TicketNamedConversationMethods {
+  canReadTicketConversationAnchor: typeof canReadTicketConversationAnchor;
+  getTicketConversationActivity: typeof getTicketConversationActivity;
   getTicketConversationAttention: typeof getTicketConversationAttention;
   acknowledgeTicketConversationMessages: typeof acknowledgeTicketConversationMessages;
   setTicketConversationFollowing: typeof setTicketConversationFollowing;
@@ -741,6 +751,13 @@ export interface TicketNamedConversationMethods {
   getTicketConversation: typeof getTicketConversation;
   getTicketConversationCreationAudiences: typeof getTicketConversationCreationAudiences;
   createTicketConversation: typeof createTicketConversation;
+  getTicketConversationDraft: typeof getTicketConversationDraft;
+  saveTicketConversationDraft: typeof saveTicketConversationDraft;
+  discardTicketConversationDraft: typeof discardTicketConversationDraft;
+  publishTicketConversationDraft: typeof publishTicketConversationDraft;
+  uploadTicketConversationFile: typeof uploadTicketConversationFile;
+  describeTicketConversationFiles: typeof describeTicketConversationFiles;
+  searchTicketConversationMentions: typeof searchTicketConversationMentions;
 }
 
 export interface TicketDataSource {

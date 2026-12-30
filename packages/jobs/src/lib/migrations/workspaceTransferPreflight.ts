@@ -4,7 +4,7 @@ import { migrationTargetPolicies } from './types';
 import { stat } from 'node:fs/promises';
 import type { Knex } from 'knex';
 import { registeredManagedRoleIdentities, tenantDb } from '@alga-psa/db';
-import { AMP_COMPATIBILITY, columnsRequiringAmp210, columnsRequiringAmp211, columnsRequiringAmp212, columnsRequiringAmp213, columnsRequiringAmp28, columnsRequiringAmp29, tablesRequiringAmp210, tablesRequiringAmp211, tablesRequiringAmp212, tablesRequiringAmp213, tablesRequiringAmp28, tablesRequiringAmp29, AMP_BILLING_TABLES, AMP_TENANT_OWNER_TABLES, AMP_ENTITY_TABLES, AMP_TABLE_COLUMNS, AMP_LIMITS, AMP_OPTIONAL_DOMAIN_TABLES, AMP_WORKSPACE_TABLES, type AmpManifest } from '@alga-psa/migration-spec';
+import { AMP_COMPATIBILITY, columnsRequiringAmp210, columnsRequiringAmp211, columnsRequiringAmp212, columnsRequiringAmp213, columnsRequiringAmp215, columnsRequiringAmp28, columnsRequiringAmp29, tablesRequiringAmp210, tablesRequiringAmp211, tablesRequiringAmp212, tablesRequiringAmp213, tablesRequiringAmp28, tablesRequiringAmp29, AMP_BILLING_TABLES, AMP_TENANT_OWNER_TABLES, AMP_ENTITY_TABLES, AMP_TABLE_COLUMNS, AMP_LIMITS, AMP_OPTIONAL_DOMAIN_TABLES, AMP_WORKSPACE_TABLES, type AmpManifest } from '@alga-psa/migration-spec';
 import { AmpSqliteReader, validateAmpPackage } from '@alga-psa/migration-sdk';
 import { CORE_DETAIL_MAPPING, WORKSPACE_MAPPING } from './apply/workspaceMapping';
 import { isParentScoped } from './ownRows';
@@ -313,7 +313,10 @@ export async function preflightWorkspaceTransfer(knex: Knex, packagePath: string
         continue;
       }
       const columns = await knex(mapping.table).columnInfo();
-      const missing = [...new Set([...(isParentScoped(mapping.table) ? [] : ['tenant']), mapping.key, ...(entity === 'recurring_periods' ? ['schedule_key'] : []), ...Object.values(mapping.columns)].filter(column => !columns[column]))];
+      const newerFields = columnsRequiringAmp215(manifest.format_version, entity);
+      const mappedColumns = Object.entries(mapping.columns)
+        .filter(([field]) => !newerFields.includes(field)).map(([, column]) => column);
+      const missing = [...new Set([...(isParentScoped(mapping.table) ? [] : ['tenant']), mapping.key, ...(entity === 'recurring_periods' ? ['schedule_key'] : []), ...mappedColumns].filter(column => !columns[column]))];
       if (missing.length) issue('TRANSFER_FIELDS_MISSING', `The destination lacks mapped fields for ${entity}.`, 'Upgrade and migrate the destination to a compatible schema before retrying.', { entity, fields: missing });
     }
     for (const [entity, { table, columns }] of Object.entries(CORE_DETAIL_MAPPING)) {
