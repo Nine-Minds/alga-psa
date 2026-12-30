@@ -2621,6 +2621,7 @@
   },
   "backTo": {
     "previous": "Voltar",
+    "ticket": "Voltar ao chamado",
     "tickets": "Voltar para tickets",
     "cannedResponses": "Voltar para respostas prontas",
     "ticketTemplates": "Voltar para modelos de tickets",

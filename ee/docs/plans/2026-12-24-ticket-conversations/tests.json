@@ -165,8 +165,8 @@
   },
   {
     "id": "T018",
-    "description": "Browser: create an internal conversation, post, switch, go back and forward, reload, open a message link, open All activity, and open a denied link",
-    "implemented": false,
+    "description": "Browser: create an internal conversation, post, switch, go back and forward, reload, open a message link, and follow Reply from All activity to both sources in Entry and Grid. Check native comment links and named isolation on shared tickets, and compare the neutral response for unknown, cross-ticket and simultaneously revoked destinations.",
+    "implemented": true,
     "featureIds": [
       "F040",
       "F041",
@@ -271,6 +271,11 @@
     "id": "T028",
     "description": "Local AI provider: ask and get an attributed answer with no email; synthesize a long source in full or refuse; late output does not overwrite edits; AI unavailable hides only AI",
     "implemented": true,
+    "coverage": {
+      "S35": "Server-side Ask AI tested with a local provider, including source admission, attributed publication, attention, failure handling, and completion-time authorization of sources counted in the omission notice.",
+      "S36": "Composer controls and availability UI remain.",
+      "S37": "Full-source synthesis or refusal, confirmed draft replacement, and protection against late generation are covered."
+    },
     "featureIds": [
       "F074",
       "F075",
