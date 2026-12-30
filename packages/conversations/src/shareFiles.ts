@@ -47,19 +47,19 @@ registerConversationFileOwner(MAIN_STREAM_SHARE_FILE_OWNER_TYPE, {
 
 type ShareSource = { comment_id: string; conversation_id: string | null };
 
-async function shareSourceFileOperation(trx: Knex.Transaction, owner: ConversationOwnerRef, source: ShareSource) {
+async function shareSourceFileOperations(trx: Knex.Transaction, owner: ConversationOwnerRef, source: ShareSource) {
   const scoped = tenantDb(trx, owner.tenant);
   const share = await scoped.table('conversation_lineage').where({
     ticket_id: owner.ownerId, destination_comment_id: source.comment_id,
   }).first('file_operation_id');
-  let operationId: string | undefined = share?.file_operation_id;
-  if (!operationId && source.conversation_id !== null) {
+  const operations: string[] = share?.file_operation_id ? [share.file_operation_id] : [];
+  if (source.conversation_id !== null) {
     const publication = await scoped.table('conversation_message_publications').where({
       owner_type: 'ticket', owner_id: owner.ownerId, conversation_id: source.conversation_id, comment_id: source.comment_id,
     }).first('operation_id');
-    operationId = publication?.operation_id;
+    if (publication?.operation_id && !operations.includes(publication.operation_id)) operations.push(publication.operation_id);
   }
-  return operationId;
+  return operations;
 }
 
 export async function listProtectedShareFiles(trx: Knex.Transaction, actor: ConversationActor,
@@ -87,8 +87,11 @@ export async function listConversationShareFiles(db: Knex, actor: ConversationAc
   return db.transaction(async trx => {
     const source = await readShareMessage(trx, actor, owner, commentId);
     if (!source) throw new ConversationError('CONVERSATION_NOT_FOUND');
-    const operationId = await shareSourceFileOperation(trx, owner, source);
-    const files = operationId ? await listProtectedShareFiles(trx, actor, owner, source.conversation_id, operationId) : [];
+    const operations = await shareSourceFileOperations(trx, owner, source);
+    const files = [];
+    for (const operationId of operations) {
+      files.push(...await listProtectedShareFiles(trx, actor, owner, source.conversation_id, operationId));
+    }
     if (source.conversation_id === null) {
       const { listNativeShareFiles } = await import('./nativeShareFiles');
       files.push(...await listNativeShareFiles(trx, actor, owner, commentId));
@@ -104,10 +107,11 @@ export async function snapshotShareFile(db: Knex, actor: ConversationActor, owne
     const scoped = tenantDb(trx, owner.tenant);
     const message = await readShareMessage(trx, actor, owner, source.comment_id);
     if (!message || message.conversation_id !== source.conversation_id) return notFound();
-    const operationId = await shareSourceFileOperation(trx, owner, source);
+    const operations = await shareSourceFileOperations(trx, owner, source);
 
-    if (operationId) {
-      const match = await scoped.table('conversation_files').where({ file_id: fileId, publication_operation_id: operationId }).first('file_id');
+    if (operations.length) {
+      const match = await scoped.table('conversation_files').where('file_id', fileId)
+        .whereIn('publication_operation_id', operations).first('file_id');
       if (match) {
         const file = await resolveReadableFile(trx, actor, fileId);
         const expected = shareFileOwner(owner, source.conversation_id);
@@ -134,7 +138,7 @@ export async function snapshotShareFile(db: Knex, actor: ConversationActor, owne
 
 export async function publishShareFiles(trx: Knex.Transaction, actor: ConversationActor, owner: ConversationOwnerRef,
   conversationId: string | null, operationId: string, fileIds: readonly string[]) {
-  const receipt = await publishSharedFilePublication(trx, actor, operationId);
+  const receipt = await publishSharedFilePublication(trx, actor, operationId, conversationId === null ? undefined : fileIds);
   const expected = shareFileOwner(owner, conversationId);
   if (receipt.ownerType !== expected.ownerType || receipt.ownerId !== expected.ownerId ||
       receipt.conversationId !== expected.conversationId ||

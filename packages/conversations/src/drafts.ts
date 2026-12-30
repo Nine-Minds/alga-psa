@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { Knex } from 'knex';
 import { tenantDb, withSavepoint, withTransaction } from '@alga-psa/db';
 import { mainStreamThreadSql } from '@alga-psa/shared/lib/commentAudience';
+import { EMPTY_CONVERSATION_EDITOR_CONTENT } from './limits';
 import { isConversationUuid, resolveConversationAccess } from './access';
 import { assertConversationPostable } from './conversations';
 import { ConversationError } from './errors';
@@ -260,19 +261,22 @@ async function firstDraftPublication(
   return { commentId: first.comment_id, threadId: first.thread_id };
 }
 
-/**
- * The share operation that holds this draft's selected files, when it selects any of the copies a
- * share prepared. Those publish under that operation; the author's own uploads under the message's.
- */
-async function sharedFileOperation(db: Db, owner: ConversationOwnerRef, draft: DraftRow): Promise<string | undefined> {
+/** Split the saved selection between the prepared share copies and ordinary attachments. */
+async function draftFileSelection(db: Db, owner: ConversationOwnerRef, draft: DraftRow) {
   const operationId = shareProvenance(draft.provenance)?.fileOperationId;
-  if (!operationId || !draft.selected_files?.length) return undefined;
+  const fileIds = (draft.selected_files ?? []).map(id => id.toLowerCase());
+  if (!operationId || !fileIds.length) return { attachmentIds: fileIds };
   const receipt: { manifest: string | PublicationManifestEntry[] } | undefined = await tenantDb(db, owner.tenant)
     .table('conversation_file_publications').where({ operation_id: operationId }).first('manifest');
-  if (!receipt) return undefined;
+  if (!receipt) return { attachmentIds: fileIds };
   const manifest: PublicationManifestEntry[] = typeof receipt.manifest === 'string'
     ? JSON.parse(receipt.manifest) : receipt.manifest;
-  return manifest.some((file) => draft.selected_files!.includes(file.fileId)) ? operationId : undefined;
+  const copied = new Set(manifest.map(file => file.fileId));
+  const sharedIds = fileIds.filter(id => copied.has(id));
+  return {
+    shared: sharedIds.length ? { operationId, fileIds: sharedIds } : undefined,
+    attachmentIds: fileIds.filter(id => !copied.has(id)),
+  };
 }
 
 /**
@@ -287,10 +291,10 @@ async function prepareDraftFiles(
   await authorize(db, actor, owner, conversationId);
   const row: DraftRow | undefined = await drafts(db, owner).where(destinationKey(actor, owner, conversationId)).first();
   if (!row || row.revision !== input.revision || row.content === null || !row.selected_files?.length) return;
-  // A share already copied its files to this destination.
-  if (await sharedFileOperation(db, owner, row)) return;
+  const { attachmentIds } = await draftFileSelection(db, owner, row);
+  if (!attachmentIds.length) return;
   await prepareConversationMessageFiles(db, actor, owner, conversationId,
-    { operationId: input.operationId, content: row.content, fileIds: row.selected_files }, storage);
+    { operationId: input.operationId, content: row.content, fileIds: attachmentIds }, storage);
 }
 
 /**
@@ -334,9 +338,11 @@ export async function publishConversationDraft(
     const draft = requireActive(row, input.revision);
     const origin = shareProvenance(draft.provenance);
     const fileIds = draft.selected_files ?? [];
-    const shared = await sharedFileOperation(trx, owner, draft);
+    const { shared } = await draftFileSelection(trx, owner, draft);
+    const content = origin && fileIds.length > 0 && draft.content.trim() === ''
+      ? EMPTY_CONVERSATION_EDITOR_CONTENT : draft.content;
     const publication = await publishConversationMessage(trx, actor, owner, conversationId, {
-      operationId: input.operationId, content: draft.content, fileIds,
+      operationId: input.operationId, content, fileIds,
     }, draft.parent_comment_id, draft.revision, shared);
     if (origin) await recordConversationShare(trx, owner, publication.commentId, conversationId, origin, Boolean(shared));
     await drafts(trx, owner).where(key).update({ ...CLEARED_PAYLOAD, ...nextRevision(draft.revision) });

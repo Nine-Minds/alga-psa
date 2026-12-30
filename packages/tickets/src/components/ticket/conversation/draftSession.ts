@@ -8,7 +8,7 @@
  */
 import type { PartialBlock } from '@blocknote/core';
 import { createTicketRichTextParagraph } from '../../../lib/ticketRichText';
-import type { ConversationDraft, ConversationDraftPayload } from '@alga-psa/conversations';
+import { EMPTY_CONVERSATION_EDITOR_CONTENT, type ConversationDraft, type ConversationDraftPayload } from '@alga-psa/conversations';
 import { generateUUID } from '@alga-psa/core';
 import { hasEditorContent } from '@alga-psa/ui/editor/hasEditorContent';
 import { registerLeaveGuard } from '@alga-psa/ui/lib/leaveGuard';
@@ -16,8 +16,6 @@ import type { TicketNamedConversationMethods } from '../../../lib/ticketDataSour
 
 export const DRAFT_SAVE_DELAY_MS = 800;
 export const MAX_DRAFT_FILES = 20;
-/** What a draft with no text (files or a reply target only) stores and posts. */
-const NO_TEXT = JSON.stringify([{ type: 'paragraph', content: [] }]);
 
 export type DraftFile = { fileName: string; size: number } | null;
 
@@ -71,7 +69,7 @@ function fromDraft({ payload, contentFormat }: ConversationDraft): Local {
     ? JSON.stringify(payload.content.split(/\r?\n/).flatMap(createTicketRichTextParagraph))
     : payload.content;
   return {
-    content: content === NO_TEXT ? '' : content, parentCommentId: payload.parentCommentId,
+    content: content === EMPTY_CONVERSATION_EDITOR_CONTENT ? '' : content, parentCommentId: payload.parentCommentId,
     fileIds: payload.selectedFileIds, extensionFields: payload.extensionFields,
   };
 }
@@ -394,13 +392,13 @@ export class DraftSession {
         : await this.api.saveTicketConversationDraft(this.ticketId, this.conversationId, {
           expectedRevision: this.revision,
           payload: {
-            content: local.content || NO_TEXT, parentCommentId: local.parentCommentId,
+            content: local.content || EMPTY_CONVERSATION_EDITOR_CONTENT, parentCommentId: local.parentCommentId,
             selectedFileIds: local.fileIds, extensionFields: local.extensionFields,
           },
         });
       if (response.ok) {
         this.revision = response.result;
-        // `NO_TEXT` is stored for an empty editor; the editor still counts as empty.
+        // An empty editor counts as empty even when its stored representation has a paragraph.
         this.saved = snapshot;
         this.setStored(!empty);
         this.saveSucceeded();
