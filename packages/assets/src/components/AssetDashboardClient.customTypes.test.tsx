@@ -374,6 +374,7 @@ describe('AssetDashboardClient custom types (T314)', () => {
   it('offers custom types in the type filter and narrows the list by the custom slug', async () => {
     render(<AssetDashboardClient initialAssets={initialAssets()} />);
 
+    fireEvent.click(document.getElementById('assets-filters-toggle')!);
     // Filter option appears once the registry resolves.
     const option = await waitFor(() => {
       const el = document.getElementById('assets-filter-type-door_access');

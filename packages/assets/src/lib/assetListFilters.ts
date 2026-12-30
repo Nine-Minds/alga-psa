@@ -21,6 +21,8 @@ export type AssetListFilterParams =
     | 'asset_type'
     | 'asset_types'
     | 'status'
+    | 'statuses'
+    | 'agent_statuses'
     | 'ownership'
     | 'in_custody'
     | 'holder_kind'
@@ -100,7 +102,9 @@ export function applyAssetListFilters(
     if (exclude !== 'asset_type') {
         applyAssetTypeFilter(query, selectedAssetTypes(params));
     }
-    if (params.status) {
+    if (params.statuses?.length) {
+        query.whereIn('assets.status', params.statuses);
+    } else if (params.status) {
         query.where('assets.status', params.status);
     }
     if (params.ownership) {
@@ -181,7 +185,9 @@ export function applyAssetListFilters(
                 .select('target_entity_id')
         );
     }
-    if (params.agent_status) {
+    if (params.agent_statuses?.length) {
+        query.whereIn('assets.agent_status', params.agent_statuses);
+    } else if (params.agent_status) {
         query.where('assets.agent_status', params.agent_status);
     }
     // Site audits: the verdict of the last completed run. 'never' is its own

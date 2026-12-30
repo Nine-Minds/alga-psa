@@ -3,7 +3,7 @@
 import { resolveAssetHolderDisplays } from '../lib/assetHolderDisplay';
 import { resolveAssetListOpenCheckouts } from '../lib/assetListOpenCheckouts';
 import { resolveCheckoutTimezone } from '@alga-psa/shared/models/checkoutTimezone';
-import { tenantScopedTable, resolveValidatedAssetLocation, resolveValidatedAssetContact, assertValidAssetStatus, trimToNull, resolveValidatedAssetVendor, resolveTenantDefaultCurrency, applyPurchaseCostCurrency, getExtensionData, encodeExtensionJsonArrays, upsertExtensionData, nullableNumber, formatAssetForOutput, createAssetInTransaction as createAssetCore, getAssetWithExtensions, type AssetExtensionType, type AssetLocationRow, type AssetAuthUser } from '../lib/assetCreateCore';
+import { tenantScopedTable, resolveValidatedAssetLocation, resolveValidatedAssetContact, assertValidAssetStatus, trimToNull, resolveValidatedAssetVendor, resolveTenantDefaultCurrency, applyPurchaseCostCurrency, getPageExtensions, encodeExtensionJsonArrays, upsertExtensionData, nullableNumber, formatAssetForOutput, createAssetInTransaction as createAssetCore, getAssetWithExtensions, type AssetExtensionType, type AssetLocationRow, type AssetAuthUser } from '../lib/assetCreateCore';
 
 import { assertAssetCreateAllowed } from '../lib/assetCreateAuthorization';
 import { resolveEffectiveAssetClientIdForWrite } from '../lib/tenantOwnClient';
@@ -83,6 +83,8 @@ import {
 } from '../lib/projectAssetReadFields';
 import { advanceMaintenanceDate, parseCustomRecurrence } from '../lib/maintenanceRecurrence';
 import { orderEntityAssetIds, type EntityAssociationRow } from '../lib/entityAssetOrder';
+import { applyAssetTableColumns, sortAssetTable } from '../lib/assetTableQuery';
+import { isAssetGroupOperationAllowed } from '../lib/assetGroupAuthorization';
 import { applyAssetListFilters, applyAssetTypeFilter, joinAssetListRelations, selectedAssetTypes } from '../lib/assetListFilters';
 import { localizeActionError, withAuth, hasPermission } from '@alga-psa/auth';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
@@ -1886,37 +1888,8 @@ export const listAssets = withAuth(async (user, { tenant }, params: AssetQueryPa
         const validatedParams = validateData(assetQuerySchema, params);
 
         return await withTransaction(knex, async (trx: Knex.Transaction) => {
-            const resolveSortColumn = (sortBy?: string): string | null => {
-                if (!sortBy) return null;
-                const allowed: Record<string, string> = {
-                    name: 'assets.name',
-                    asset_tag: 'assets.asset_tag',
-                    asset_type: 'assets.asset_type',
-                    status: 'assets.status',
-                    agent_status: 'assets.agent_status',
-                    location: 'assets.location',
-                    client_name: 'clients.client_name',
-                    contact_name: 'contacts.full_name',
-                    created_at: 'assets.created_at',
-                };
-                return allowed[sortBy] ?? null;
-            };
-
-            const applySort = (query: Knex.QueryBuilder) => {
-                const sortColumn = resolveSortColumn(validatedParams.sort_by);
-                const sortDirection = validatedParams.sort_direction ?? 'desc';
-                if (sortColumn) {
-                    if (sortColumn === 'clients.client_name' || sortColumn === 'assets.name') {
-                        query.orderByRaw(`lower(${sortColumn}) ${sortDirection}`);
-                    } else {
-                        query.orderBy(sortColumn, sortDirection);
-                    }
-                    query.orderBy('assets.created_at', 'desc');
-                    return;
-                }
-
-                query.orderBy('assets.created_at', 'desc');
-            };
+            const { sort_by, sort_direction, column_filters } = validatedParams;
+            const applySort = (query: Knex.QueryBuilder) => sortAssetTable(query, sort_by, sort_direction);
 
             // Type counts remain a facet over every filter except the selected type.
             const facetQuery = joinAssetListRelations(trx, tenant);
@@ -1925,6 +1898,30 @@ export const listAssets = withAuth(async (user, { tenant }, params: AssetQueryPa
                 ? await resolveCheckoutTimezone(trx, tenant)
                 : undefined;
             applyAssetListFilters(facetQuery, { trx, tenant, params: validatedParams, exclude: 'asset_type', checkoutTimezone });
+            const readableGroups: string[] = [];
+            if (column_filters?.group || sort_by === 'group') {
+                // A mixed-scope group must not affect ordering or filter matches.
+                const candidates = tenantScopedTable(trx, 'asset_groups', tenant).select('group_id');
+                if (validatedParams.client_id) candidates.where('client_id', validatedParams.client_id);
+                for (const { group_id } of await candidates) {
+                    if (await isAssetGroupOperationAllowed(trx, tenant, user as AssetAuthUser, { action: 'read', groupId: group_id })) {
+                        readableGroups.push(group_id);
+                    }
+                }
+            }
+            let holderNames: Record<string, string | null> = {};
+            if (column_filters?.held_by || sort_by === 'held_by') {
+                // Resolve each distinct holder once. A direct join to holder assets would
+                // expose names the holder chip's authorization checks deliberately conceal.
+                const holders = await facetQuery.clone().whereNotNull('assets.holder_id')
+                    .distinct<Array<{ holder_kind: string; holder_id: string }>>('assets.holder_kind', 'assets.holder_id');
+                const refs = holders.map(({ holder_kind, holder_id }) => ({
+                    asset_id: `${holder_kind}:${holder_id}`, holder_kind, holder_id,
+                }));
+                const displays = await resolveAssetHolderDisplays(trx, tenant, user as AssetAuthUser, refs);
+                holderNames = Object.fromEntries([...displays].map(([key, display]) => [key, display.holder_name]));
+            }
+            applyAssetTableColumns(facetQuery, column_filters, sort_by, readableGroups, holderNames);
             const baseContext = await createAssetReadAuthorizationContext(trx, tenant, user as AssetAuthUser);
             // Use one rule snapshot for both the page and its facet.
             const assetReadRules = await resolveBundleNarrowingRulesForEvaluation(trx, {
@@ -1968,18 +1965,24 @@ export const listAssets = withAuth(async (user, { tenant }, params: AssetQueryPa
             const listColumns = await assetColumnsOpenTo(trx, assetClosedFields(context.subject)) ?? ['assets.*'];
             type AssetListQueryRow = Asset & { client_name: string | null };
             type AssetListScanRow = { asset: AssetListQueryRow; decision: AuthorizationDecision };
-            const fetchPage = async (sourcePage: number, sourceLimit: number) => {
-                const offset = (sourcePage - 1) * sourceLimit;
+            // The facet already counted every matching type. Only restricted scans need
+            // a separate source count, once per request regardless of scan length.
+            const countSource = async () => {
+                if (!requiresRecordAuthorization) {
+                    return [...assetTypeCounts].reduce((sum, [type, count]) =>
+                        sum + (!assetTypeFilter.length || assetTypeFilter.includes(type) ? count : 0), 0);
+                }
                 const countRow = await listQuery.clone()
                     .count<{ count: string }>('assets.asset_id as count')
                     .first();
-                if (!countRow || countRow.count === null || countRow.count === undefined) {
-                    throw new Error('Asset list count query returned no count');
-                }
+                if (countRow?.count == null) throw new Error('Asset list count query returned no count');
                 const sourceTotal = Number(countRow.count);
-                if (!Number.isSafeInteger(sourceTotal) || sourceTotal < 0) {
-                    throw new Error('Asset list count query returned an invalid count');
-                }
+                if (!Number.isSafeInteger(sourceTotal) || sourceTotal < 0) throw new Error('Invalid asset list count');
+                return sourceTotal;
+            };
+            const sourceTotal = await countSource();
+            const fetchPage = async (sourcePage: number, sourceLimit: number) => {
+                const offset = (sourcePage - 1) * sourceLimit;
                 const rows: AssetListQueryRow[] = await listQuery.clone()
                     .select<AssetListQueryRow[]>(...listColumns, 'clients.client_name', 'contacts.full_name as contact_name', 'vendors.vendor_name')
                     .modify(applySort)
@@ -1997,69 +2000,71 @@ export const listAssets = withAuth(async (user, { tenant }, params: AssetQueryPa
 
             const page = validatedParams.page || 1;
             const limit = validatedParams.limit || 10;
-            const decisionsByAssetId = new Map<string, string[]>();
-            const authorizedPage = await buildAuthorizationAwarePage<AssetListScanRow>({
-                page,
-                limit,
-                fetchPage,
-                authorizeRecord: async ({ asset, decision }) => {
-                    // Identity-hidden rows must be excluded before pagination and facet counts.
-                    if (!decision.allowed || !projectReadableRecord('asset', asset, decision.redactedFields)) return false;
-                    decisionsByAssetId.set(asset.asset_id, decision.redactedFields);
-                    if (requiresRecordAuthorization) {
-                        const assetType = asset.asset_type ?? 'unknown';
-                        assetTypeCounts.set(assetType, (assetTypeCounts.get(assetType) ?? 0) + 1);
-                        return assetTypeFilter.length === 0 || assetTypeFilter.includes(asset.asset_type);
-                    }
-                    return true;
-                },
-                scanLimit: Math.max(limit, 100),
-            });
+            // With no narrowing rules the SQL offset is also the visible offset. Still
+            // evaluate every returned row, falling back to the full scan on any denial.
+            const direct = requiresRecordAuthorization ? null : await fetchPage(page, limit);
+            const authorizedPage = direct && direct.data.every(({ asset, decision }) =>
+                decision.allowed && projectReadableRecord('asset', asset, decision.redactedFields))
+                ? direct
+                : await buildAuthorizationAwarePage<AssetListScanRow>({
+                    page,
+                    limit,
+                    fetchPage,
+                    authorizeRecord: async ({ asset, decision }) => {
+                        // Identity-hidden rows must be excluded before pagination and facet counts.
+                        if (!decision.allowed || !projectReadableRecord('asset', asset, decision.redactedFields)) return false;
+                        if (requiresRecordAuthorization) {
+                            const assetType = asset.asset_type ?? 'unknown';
+                            assetTypeCounts.set(assetType, (assetTypeCounts.get(assetType) ?? 0) + 1);
+                            return assetTypeFilter.length === 0 || assetTypeFilter.includes(asset.asset_type);
+                        }
+                        return true;
+                    },
+                    scanLimit: Math.max(limit, 100),
+                });
             const pageAssets = authorizedPage.data.map(({ asset }) => asset);
 
-        // F075: the Group column reads `asset.group`, so the page's summaries
-        // are fetched in one batch rather than per row.
-        const [groupSummaries, importSourcesByAssetId] = await Promise.all([
-            getAuthorizedAssetGroupSummariesForAssets(
+            // F075: the Group column reads `asset.group`, so the page's summaries
+            // are fetched in one batch rather than per row.
+            const [groupSummaries, importSourcesByAssetId] = await Promise.all([
+                getAuthorizedAssetGroupSummariesForAssets(
+                    trx,
+                    tenant,
+                    user as AssetAuthUser,
+                    pageAssets.map((asset) => asset.asset_id)
+                ),
+                getAssetImportSourcesForAssets(
+                    trx,
+                    tenant,
+                    pageAssets.map((asset) => asset.asset_id)
+                ),
+            ]);
+
+            // S37 / F025: the client Assets tab renders the holder chip, so the page's holder
+            // names are resolved in one batch (names only for readable asset holders).
+            const holderDisplays = await resolveAssetHolderDisplays(trx, tenant, user as AssetAuthUser, pageAssets);
+
+            // S36 / F022: the page's open checkouts (due date, overdue, acceptance, and the id bulk Check in needs).
+            const openCheckouts = await resolveAssetListOpenCheckouts(
                 trx,
                 tenant,
-                user as AssetAuthUser,
-                pageAssets.map((asset) => asset.asset_id)
-            ),
-            getAssetImportSourcesForAssets(
-                trx,
-                tenant,
-                pageAssets.map((asset) => asset.asset_id)
-            ),
-        ]);
+                pageAssets.map((asset) => asset.asset_id),
+            );
 
-        // S37 / F025: the client Assets tab renders the holder chip, so the page's holder
-        // names are resolved in one batch (names only for readable asset holders).
-        const holderDisplays = await resolveAssetHolderDisplays(trx, tenant, user as AssetAuthUser, pageAssets);
+            // Logos only for the distinct clients on this page (one batched lookup).
+            const pageClientIds = Array.from(new Set(
+                pageAssets.map((asset) => asset.client_id).filter(Boolean)
+            )) as string[];
+            const clientLogoUrls = pageClientIds.length > 0
+                ? await getClientLogoUrlsBatch(pageClientIds, tenant)
+                : new Map<string, string | null>();
 
-        // S36 / F022: the page's open checkouts (due date, overdue, acceptance, and the id bulk Check in needs).
-        const openCheckouts = await resolveAssetListOpenCheckouts(
-            trx,
-            tenant,
-            pageAssets.map((asset) => asset.asset_id),
-        );
-
-        // Logos only for the distinct clients on this page (one batched lookup).
-        const pageClientIds = Array.from(new Set(
-            pageAssets.map((asset) => asset.client_id).filter(Boolean)
-        )) as string[];
-        const clientLogoUrls = pageClientIds.length > 0
-            ? await getClientLogoUrlsBatch(pageClientIds, tenant)
-            : new Map<string, string | null>();
-
-        // Get extension data for each asset if requested
-        const assetsWithExtensions = await Promise.all(
-            pageAssets.map(async (asset): Promise<Asset> => {
-                const extensionData = validatedParams.include_extension_data
-                    ? await getExtensionData(trx, tenant, asset.asset_id, asset.asset_type)
-                    : null;
-
-                return projectAssetReadFields({
+            const extensions = validatedParams.include_extension_data
+                ? await getPageExtensions(trx, tenant, pageAssets, validatedParams.inventory_only)
+                : new Map<string, AssetExtensionType>();
+            const assetsWithExtensions = pageAssets.map((asset): Asset => {
+                const extensionData = extensions.get(asset.asset_id);
+                return {
                     ...asset,
                     client: {
                         client_id: asset.client_id,
@@ -2075,9 +2080,8 @@ export const listAssets = withAuth(async (user, { tenant }, params: AssetQueryPa
                     ...(extensionData ? {
                         [asset.asset_type]: extensionData
                     } : {})
-                }, decisionsByAssetId.get(asset.asset_id) ?? []);
-            })
-        );
+                };
+            });
 
             const response = {
                 // Reuse the scan's decisions after enrichment so derived fields cannot reappear,

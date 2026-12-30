@@ -384,6 +384,7 @@ describe('AssetDashboardClient asset-checkout flag (S36)', () => {
   it('flag off: keeps Assigned to and bulk Assign, with no Held by, Due, filters or Check out', async () => {
     await renderDashboard();
     // Assigned to is a column-picker choice today, not a default column; the library offers it, not Held by / Due.
+    fireEvent.click(document.getElementById('column-chooser-button')!);
     expect(document.getElementById('column-toggle-contact_name')).not.toBeNull();
     expect(document.getElementById('column-toggle-held_by')).toBeNull();
     expect(document.getElementById('column-toggle-due')).toBeNull();
@@ -407,6 +408,7 @@ describe('AssetDashboardClient asset-checkout flag (S36)', () => {
     setFlag(true);
     await renderDashboard();
 
+    fireEvent.click(document.getElementById('column-chooser-button')!);
     expect(document.getElementById('column-toggle-contact_name')).toBeNull();
     expect(document.getElementById('column-toggle-held_by')).not.toBeNull();
 
@@ -453,6 +455,7 @@ describe('AssetDashboardClient asset-checkout flag (S36)', () => {
     setFlag(true);
     await renderDashboard();
 
+    fireEvent.click(document.getElementById('assets-filters-toggle')!);
     await act(async () => { fireEvent.change(screen.getByLabelText('assets-filter-holder-kind'), { target: { value: 'location' } }); });
     await waitFor(() => expect((mockListAssets.mock.calls.at(-1)?.[0] as AssetQueryParams).holder_kind).toBe('location'));
 

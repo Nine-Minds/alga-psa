@@ -96,7 +96,7 @@ vi.mock('@alga-psa/ui/hooks', () => ({
   useRangeSelection: () => ({ isSelected: () => false, handleSelect: vi.fn() }),
 }));
 vi.mock('@alga-psa/ui/ui-reflection/useRegisterUIComponent', () => ({
-  useRegisterUIComponent: () => undefined,
+  useRegisterUIComponent: () => vi.fn(),
 }));
 vi.mock('@alga-psa/ui/ui-reflection/withDataAutomationId', () => ({
   withDataAutomationId: ({ id }: { id: string }) => ({ id, 'data-automation-id': id }),
@@ -112,7 +112,7 @@ vi.mock('@alga-psa/ui/components/Card', () => ({
   Card: ({ children, ...props }: any) => <div {...props}>{children}</div>,
 }));
 vi.mock('@alga-psa/ui/components/Button', () => ({
-  Button: ({ children, variant: _v, size: _s, ...props }: any) => <button {...props}>{children}</button>,
+  Button: ({ children, variant: _v, size: _s, asChild: _asChild, ...props }: any) => <button {...props}>{children}</button>,
 }));
 vi.mock('@alga-psa/ui/components/Input', () => ({
   Input: ({ id, value, onChange, placeholder }: any) => (
@@ -133,25 +133,6 @@ vi.mock('@alga-psa/ui/components/Dialog', () => ({
 }));
 vi.mock('@alga-psa/ui/components/ConfirmationDialog', () => ({
   ConfirmationDialog: () => null,
-}));
-vi.mock('@alga-psa/ui/components/DataTable', () => ({
-  DataTable: ({ id, data = [], columns = [] }: any) => (
-    <table id={id}>
-      <tbody>
-        {data.map((record: any, rowIndex: number) => (
-          <tr key={record.asset_id ?? rowIndex}>
-            {columns.map((column: any, colIndex: number) => (
-              <td key={colIndex}>
-                {column.render
-                  ? column.render(record[column.dataIndex], record, rowIndex)
-                  : String(record[column.dataIndex] ?? '')}
-              </td>
-            ))}
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  ),
 }));
 vi.mock('@alga-psa/ui/components/DropdownMenu', () => ({
   DropdownMenu: ({ children }: any) => <div>{children}</div>,
@@ -280,11 +261,27 @@ describe('AssetDashboardClient source ID filtering and column (F106)', () => {
 
   afterEach(cleanup);
 
+  it('sorts and filters from the real table headers without loading maintenance or changing the sort on a filter click', async () => {
+    render(<AssetDashboardClient initialAssets={initialAssets()} />);
+    await waitFor(() => expect(mockListAssets).toHaveBeenCalled());
+    expect(document.getElementById('assets-filter-source-id')).toBeNull();
+    fireEvent.click(document.querySelector('#asset-table-header-name button')!);
+    await waitFor(() => expect(mockListAssets).toHaveBeenLastCalledWith(
+      expect.objectContaining({ sort_by: 'name', sort_direction: 'asc' })));
+    fireEvent.click(document.getElementById('assets-filter-name-header-name-trigger')!);
+    fireEvent.change(document.getElementById('assets-filter-name-header-name')!, { target: { value: 'Laptop' } });
+    await waitFor(() => expect(mockListAssets).toHaveBeenLastCalledWith(
+      expect.objectContaining({ column_filters: { name: 'Laptop' }, page: 1, sort_by: 'name', sort_direction: 'asc' })));
+    expect(document.getElementById('assets-filter-name-remove')).toBeTruthy();
+    expect(mockGetClientMaintenanceSummaries).not.toHaveBeenCalled();
+  });
+
   it('filters by dedicated source ID input, keeps it in the address, and resets cleanly', async () => {
     render(<AssetDashboardClient initialAssets={initialAssets()} />);
     await waitFor(() => expect(mockListAssets).toHaveBeenCalled());
     mockListAssets.mockClear();
 
+    fireEvent.click(document.getElementById('assets-filters-toggle')!);
     const sourceIdInput = document.getElementById('assets-filter-source-id') as HTMLInputElement;
     expect(sourceIdInput).not.toBeNull();
     fireEvent.change(sourceIdInput, { target: { value: 'SNIPE-777' } });
@@ -295,7 +292,7 @@ describe('AssetDashboardClient source ID filtering and column (F106)', () => {
       );
     });
 
-    const table = document.getElementById('asset-table')!;
+    const table = document.querySelector('[data-automation-id="asset-table"]')!;
     await waitFor(() => {
       expect(table.textContent).toContain('Imported Laptop');
       expect(table.textContent).not.toContain('Manual Server');
@@ -319,13 +316,14 @@ describe('AssetDashboardClient source ID filtering and column (F106)', () => {
     render(<AssetDashboardClient initialAssets={initialAssets()} />);
     await waitFor(() => expect(mockListAssets).toHaveBeenCalled());
 
+    fireEvent.click(document.getElementById('column-chooser-button')!);
     const toggle = document.getElementById('column-checkbox-import_source') as HTMLInputElement;
     expect(toggle).not.toBeNull();
     expect(toggle.checked).toBe(false);
 
     await userEvent.click(toggle);
 
-    const table = document.getElementById('asset-table')!;
+    const table = document.querySelector('[data-automation-id="asset-table"]')!;
     await waitFor(() => {
       expect(table.textContent).toContain('Snipe-IT');
       expect(table.textContent).toContain('SNIPE-777');

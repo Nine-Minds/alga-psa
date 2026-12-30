@@ -3,6 +3,7 @@ import path from 'path';
 import tsconfigPaths from 'vite-tsconfig-paths';
 
 export default defineConfig({
+  resolve: { alias: { '@alga-psa/event-schemas': path.resolve(__dirname, '../event-schemas/src/index.ts') } },
   plugins: [
     tsconfigPaths({
       projects: [path.resolve(__dirname, '../../tsconfig.base.json')],

@@ -33,19 +33,21 @@ const TONE_CHIP: Record<BentoTone, 'success' | 'warning' | 'danger' | 'info' | '
 
 function Cell({
   primary,
+  compact,
   secondary,
   tone = 'neutral',
 }: {
   primary: React.ReactNode;
+  compact?: boolean;
   secondary?: React.ReactNode;
   tone?: BentoTone;
 }) {
   return (
-    <div className="min-w-0">
+    <div className="min-w-0" title={compact && typeof secondary === 'string' ? secondary : undefined}>
       <div className={`text-sm truncate ${tone === 'neutral' ? 'text-[rgb(var(--color-text-700))]' : BENTO_TONE_TEXT[tone]}`}>
         {primary}
       </div>
-      {secondary ? (
+      {!compact && secondary ? (
         <div className="text-xs text-[rgb(var(--color-text-400))] truncate">{secondary}</div>
       ) : null}
     </div>
@@ -53,11 +55,11 @@ function Cell({
 }
 
 /** Reachability over staleness. Unmanaged assets say so instead of showing dashes. */
-export function AssetAgentCell({ asset, now }: { asset: Asset; now: number }) {
+export function AssetAgentCell({ asset, now, compact }: { asset: Asset; now: number; compact?: boolean }) {
   const { t } = useTranslation('msp/assets');
   if (!isRmmManaged(asset)) {
     return (
-      <Cell
+      <Cell compact={compact}
         primary={
           <span className="text-[rgb(var(--color-text-400))]">
             {t('assetCells.agent.unmanaged', { defaultValue: 'unmanaged' })}
@@ -70,7 +72,7 @@ export function AssetAgentCell({ asset, now }: { asset: Asset; now: number }) {
   const tone = AGENT_TONE[asset.agent_status ?? 'unknown'] ?? 'neutral';
   const status = asset.agent_status ?? 'unknown';
   return (
-    <Cell
+    <Cell compact={compact}
       tone={tone}
       primary={
         <BentoChip tone={TONE_CHIP[tone]}>
@@ -87,14 +89,14 @@ export function AssetAgentCell({ asset, now }: { asset: Asset; now: number }) {
 }
 
 /** Pending/failed patches over the age of the scan that found them. */
-export function AssetPatchingCell({ asset, now }: { asset: Asset; now: number }) {
+export function AssetPatchingCell({ asset, now, compact }: { asset: Asset; now: number; compact?: boolean }) {
   const { t } = useTranslation('msp/assets');
   const patches = patchSummary(asset, t);
   if (patches.label === null) {
     return <Cell primary={<span className="text-[rgb(var(--color-text-400))]">—</span>} />;
   }
   return (
-    <Cell
+    <Cell compact={compact}
       tone={patches.tone}
       primary={patches.label}
       secondary={
@@ -116,15 +118,17 @@ export function AssetPatchingCell({ asset, now }: { asset: Asset; now: number })
 export function AssetCoverageCell({
   asset,
   now,
+  compact,
   statuses = null,
 }: {
   asset: Asset;
   now: number;
+  compact?: boolean;
   statuses?: AssetStatus[] | null;
 }) {
   const { t } = useTranslation('msp/assets');
   return (
-    <Cell
+    <Cell compact={compact}
       tone={warrantyToneFor(asset, now)}
       primary={
         warrantyPhrase(warrantyDaysRemaining(asset, now), t)

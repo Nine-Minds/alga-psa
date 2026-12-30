@@ -36,6 +36,8 @@ import UserPicker, { type GetUserAvatarUrlsBatch } from './UserPicker';
  */
 
 export interface ListFilterControlProps<V> {
+  /** Inside a column popover, show choices directly instead of nesting a second menu. */
+  inline?: boolean;
   id: string;
   /** Shown in the control while nothing is chosen. */
   name: string;
@@ -135,7 +137,18 @@ export function selectFilter<const K extends string, const V extends string>({ k
     defaultValue: (unset ?? start.defaultValue) as V,
     valueText: (value) => chosen(value)?.label ?? (optionsLoadLater ? '…' : value),
     texts: [name, ...options.filter((option) => option.value !== unset).map((option) => option.label)],
-    render: ({ id, value, onChange }) => {
+    render: ({ id, value, onChange, inline }) => {
+      if (inline) return (
+        <div className="max-h-64 overflow-y-auto">
+          {options.map(item => (
+            <button type="button" key={item.value} aria-pressed={value === item.value}
+              className="flex w-full items-center justify-between rounded p-2 text-left text-sm hover:bg-[rgb(var(--color-table-row-alt))]"
+              onClick={() => onChange(item.value)}>
+              {item.label}{value === item.value && <Check className="h-4 w-4" />}
+            </button>
+          ))}
+        </div>
+      );
       const option = chosen(value);
       return (
         <CustomSelect
@@ -430,7 +443,17 @@ export function multiSelectFilter<const K extends string>({ key, name, options, 
     defaultValue,
     valueText: (value) => value.map((chosen) => options.find((option) => option.value === chosen)?.label ?? chosen).join(', ') || none,
     texts: [`${name} (00)`],
-    render: ({ id, value, onChange }) => (
+    render: ({ id, value, onChange, inline }) => inline ? (
+      <div className="max-h-64 overflow-y-auto">
+        {options.map(option => (
+          <label key={option.value} className="flex cursor-pointer items-center gap-2 rounded p-2 text-sm hover:bg-[rgb(var(--color-table-row-alt))]">
+            <input type="checkbox" checked={value.includes(option.value)} onChange={event =>
+              onChange(event.target.checked ? [...value, option.value].sort((a, b) => place(a) - place(b)) : value.filter(other => other !== option.value))} />
+            {option.label}
+          </label>
+        ))}
+      </div>
+    ) : (
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button id={id} variant="outline" className="w-full justify-between gap-2 px-3">

@@ -1,7 +1,6 @@
 'use client';
 
 import { useMemo } from 'react';
-import { Card } from '@alga-psa/ui/components/Card';
 import { withDataAutomationId } from '@alga-psa/ui/ui-reflection/withDataAutomationId';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
@@ -44,14 +43,11 @@ export function AssetTypeBreakdownCard({
   }
 
   return (
-    <Card className="p-4" {...withDataAutomationId({ id: 'asset-type-breakdown' })}>
-      <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider">
-        {t('assetTypeBreakdown.title', { defaultValue: 'Assets by type' })}
-      </p>
+    <div role="group" aria-label={t('assetTypeBreakdown.title', { defaultValue: 'Assets by type' })} {...withDataAutomationId({ id: 'asset-type-breakdown' })}>
       {counts === null ? (
-        <div className="mt-3 h-8 w-full animate-pulse rounded skeleton-fill" />
+        <div className="h-7 w-32 animate-pulse rounded skeleton-fill" />
       ) : (
-        <div className="mt-3 flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2">
           {items.map(([slug, count]) => {
             const isActive = activeTypes.includes(slug);
             return (
@@ -60,11 +56,12 @@ export function AssetTypeBreakdownCard({
                 type="button"
                 id={`asset-type-breakdown-${slug}`}
                 onClick={onSelectType ? () => onSelectType(slug) : undefined}
+                aria-pressed={isActive}
                 disabled={!onSelectType}
-                className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-sm transition-colors ${
+                className={`inline-flex items-center gap-2 rounded-md border px-2.5 py-1 text-xs transition-colors ${
                   isActive
                     ? 'border-primary-300 bg-primary-50 text-primary-700'
-                    : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50'
+                    : 'border-[rgb(var(--color-border-200))] text-[rgb(var(--color-text-700))] hover:bg-[rgb(var(--color-table-row-alt))]'
                 } ${onSelectType ? 'cursor-pointer' : 'cursor-default'}`}
               >
                 <span>{getTypeLabel(slug)}</span>
@@ -74,6 +71,6 @@ export function AssetTypeBreakdownCard({
           })}
         </div>
       )}
-    </Card>
+    </div>
   );
 }

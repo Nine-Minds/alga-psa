@@ -17,7 +17,7 @@ import {
   SortingFn,
   SortingState,
 } from '@tanstack/react-table';
-import { ArrowLeft, ArrowRight } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ArrowUpDown } from 'lucide-react';
 import { ColumnDefinition, DataTableProps } from '@alga-psa/types';
 import {
   ColumnLayoutContext,
@@ -92,15 +92,12 @@ const extractTextFromReactNode = (node: React.ReactNode): string => {
 };
 
 // Helper function to extract display text from column render function
-const getDisplayText = (columnDef: ColumnDefinition<any> | undefined, cellValue: unknown, rowData: any): string => {
+const getDisplayText = (columnDef: ColumnDefinition<any> | undefined, cellValue: unknown, renderResult: React.ReactNode): string => {
   if (!columnDef || !columnDef.render) {
     // No custom render, use the raw value
     return typeof cellValue === 'string' ? cellValue : String(cellValue || '');
   }
 
-  // For columns with render functions, simulate what the render would show
-  const renderResult = columnDef.render(cellValue, rowData, 0);
-  
   // If render returns a string, use it directly
   if (typeof renderResult === 'string') {
     return renderResult;
@@ -326,6 +323,10 @@ export interface ExtendedDataTableProps<T extends object> extends DataTableProps
   persistPageSize?: boolean;
   /** Show the pager with its page-size choice also where sizes are not remembered (client portal). */
   showPageSizeChoice?: boolean;
+  /** A separate action beside each sortable label, e.g. a TableColumnFilter. */
+  headerAction?: (columnId: string) => React.ReactNode;
+  /** Keep configured columns in a scrollable viewport with sticky headers and compact rows. */
+  compact?: boolean;
 }
 
 export const DataTable = <T extends object>(props: ExtendedDataTableProps<T>): React.ReactElement => {
@@ -333,6 +334,8 @@ export const DataTable = <T extends object>(props: ExtendedDataTableProps<T>): R
     id,
     data,
     columns: rawColumns,
+    headerAction,
+    compact = false,
     pagination = true,
     onRowClick,
     currentPage: controlledPage,
@@ -375,6 +378,7 @@ export const DataTable = <T extends object>(props: ExtendedDataTableProps<T>): R
     () => applyColumnVisibilityAndOrder(inputColumns, columnVisibility, columnOrder),
     [inputColumns, columnVisibility, columnOrder]
   );
+  const columnsById = useMemo(() => new Map(columns.map(col => [getColumnId(col), col])), [columns]);
   const { t } = useTranslation('common');
   const defaultItemsPerPageOptions = useMemo(() => [
     { value: '10', label: t('pagination.itemsPerPageOption', { count: 10, defaultValue: '{{count}} items/page' }) },
@@ -489,11 +493,12 @@ export const DataTable = <T extends object>(props: ExtendedDataTableProps<T>): R
     }
   }, [declaredColumnIdsKey, id]);
   // LEVERAGE: pattern datatable-persisted-view-state — see showAllColumns above
-  const columnSizingStorageKey = id ? `datatable-column-sizing:${id}` : null;
+  const columnSizingStorageKey = id && !(compact && controlledColumnSizing !== undefined) ? `datatable-column-sizing:${id}` : null;
   const [columnSizing, setColumnSizing] = useState<ColumnSizingState>({});
   const [hasLoadedColumnSizing, setHasLoadedColumnSizing] = useState(false);
 
   useEffect(() => {
+    if (compact && !columnSizingStorageKey) return;
     if (!columnSizingStorageKey || typeof window === 'undefined' || !window.localStorage?.getItem) {
       setColumnSizing({});
       setHasLoadedColumnSizing(true);
@@ -513,7 +518,7 @@ export const DataTable = <T extends object>(props: ExtendedDataTableProps<T>): R
     } finally {
       setHasLoadedColumnSizing(true);
     }
-  }, [columnIds, columnSizingStorageKey]);
+  }, [columnIds, columnSizingStorageKey, compact]);
 
   useEffect(() => {
     if (!hasLoadedColumnSizing || !columnSizingStorageKey || typeof window === 'undefined' || !window.localStorage?.setItem) return;
@@ -550,28 +555,29 @@ export const DataTable = <T extends object>(props: ExtendedDataTableProps<T>): R
   // table is measured, e.g. while it is rendered inside a hidden tab.
   const actionsTitle = t('common.actions', 'Actions');
   const columnFit = useMemo(
-    () => containerWidth
+    () => !compact && containerWidth
       ? computeColumnFit(columns, containerWidth, columnLayout, { actionTitles: actionsTitle ? [actionsTitle] : [] })
       : null,
-    [columns, containerWidth, columnLayout, actionsTitle]
+    [compact, columns, containerWidth, columnLayout, actionsTitle]
   );
 
   // `showAllColumns` bypasses the fit and renders everything with horizontal scroll.
   useEffect(() => {
     // Until the container is measured, render the current configured columns.
-    if (showAllColumns || !columnFit) {
-      setVisibleColumnIds(columns.map(col => getColumnId(col)));
-      setFittedSizeOverrides({});
+    if (compact || showAllColumns || !columnFit) {
+      const next = columns.map(col => getColumnId(col));
+      setVisibleColumnIds(prev => prev.length === next.length && prev.every((key, i) => key === next[i]) ? prev : next);
+      setFittedSizeOverrides(prev => Object.keys(prev).length ? {} : prev);
       return;
     }
 
     setFittedSizeOverrides(columnFit.sizeOverrides);
     setVisibleColumnIds(columnFit.visibleColumnIds);
-  }, [columns, showAllColumns, columnFit]);
+  }, [columns, compact, showAllColumns, columnFit]);
 
   // The hidden-columns button stands in the header row, and only while columns do not fit.
   const hiddenColumnCount = columnFit?.hiddenCount ?? 0;
-  const hasColumnsToggle = hiddenColumnCount > 0;
+  const hasColumnsToggle = !compact && hiddenColumnCount > 0;
   const columnsStatus = !hasColumnsToggle
     ? ''
     : showAllColumns
@@ -763,7 +769,7 @@ export const DataTable = <T extends object>(props: ExtendedDataTableProps<T>): R
       columnSizing: effectiveColumnSizing,
     },
     enableColumnResizing: true,
-    columnResizeMode: 'onChange',
+    columnResizeMode: compact ? 'onEnd' : 'onChange',
     onColumnSizingChange: handleColumnSizingChange,
     onPaginationChange: setPagination,
     onSortingChange: (updater) => {
@@ -911,20 +917,18 @@ export const DataTable = <T extends object>(props: ExtendedDataTableProps<T>): R
             </Tooltip>
           </div>
         )}
-        <div className="overflow-x-auto supports-[not_selector(::-webkit-scrollbar)]:[scrollbar-color:rgb(var(--color-border-300))_transparent] supports-[not_selector(::-webkit-scrollbar)]:[scrollbar-width:thin] [&::-webkit-scrollbar]:h-2 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[rgb(var(--color-border-300)/0.65)] [&::-webkit-scrollbar-thumb:hover]:bg-[rgb(var(--color-border-400)/0.8)]">
+        <div className="overflow-x-auto supports-[not_selector(::-webkit-scrollbar)]:[scrollbar-color:rgb(var(--color-border-300))_transparent] supports-[not_selector(::-webkit-scrollbar)]:[scrollbar-width:thin] [&::-webkit-scrollbar]:h-2 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[rgb(var(--color-border-300)/0.65)] [&::-webkit-scrollbar-thumb:hover]:bg-[rgb(var(--color-border-400)/0.8)]"
+          style={compact ? { maxHeight: '65vh' } : undefined}>
           <table
             className="border-collapse text-[13px]"
             style={{ minWidth: '100%', width: table.getTotalSize() }}
           >
-            <thead className="bg-[rgb(var(--color-table-row-alt))]">
+            <thead className={cn('bg-[rgb(var(--color-table-row-alt))]', compact && 'sticky top-0 z-10')}>
               {table.getHeaderGroups().map((headerGroup): React.JSX.Element => (
                 <tr key={`headergroup_${headerGroup.id}`}>
                   {headerGroup.headers.map((header, headerIndex): React.JSX.Element => {
                     const columnId = header.column.columnDef.id || header.id;
-                  const colDef = columns.find(col => {
-                    const colId = getColumnId(col);
-                    return colId === header.column.id;
-                  });
+                  const colDef = columnsById.get(columnId);
                   const isSortable = header.column.getCanSort();
                   const headerTitle = typeof colDef?.title === 'string' ? colDef.title : undefined;
                   // The last header cell makes room for the hidden-columns button.
@@ -932,6 +936,7 @@ export const DataTable = <T extends object>(props: ExtendedDataTableProps<T>): R
                   const labelBesideToggle = besideToggle && header.getSize() >= MIN_LABELLED_HEADER_WIDTH;
                   return (
                     <th
+                      aria-sort={isSortable ? header.column.getIsSorted() === 'asc' ? 'ascending' : header.column.getIsSorted() === 'desc' ? 'descending' : 'none' : undefined}
                       key={`header_${columnId}_${headerIndex}`}
                       id={id ? `${id}-header-${columnId}` : `header-${columnId}`}
                       onClick={isSortable ? (event) => {
@@ -974,15 +979,27 @@ export const DataTable = <T extends object>(props: ExtendedDataTableProps<T>): R
                             colDef?.headerClassName?.includes('text-right') && 'justify-end'
                           )}
                         >
-                          <OverflowTooltipSpan className="min-w-0 overflow-hidden text-ellipsis" text={headerTitle}>{flexRender(header.column.columnDef.header, header.getContext())}</OverflowTooltipSpan>
-                          {isSortable && (
-                            <span className="shrink-0 text-[rgb(var(--color-text-400))]">
-                              {{
-                                asc: '↑',
-                                desc: '↓',
-                              }[header.column.getIsSorted() as string] ?? null}
-                            </span>
+                          {isSortable && headerAction ? (
+                            <button type="button" className="flex min-w-0 items-center gap-1 text-left" title={headerTitle}>
+                              <span className="truncate">{flexRender(header.column.columnDef.header, header.getContext())}</span>
+                              {header.column.getIsSorted()
+                                ? <span aria-hidden className="text-primary-600">{header.column.getIsSorted() === 'asc' ? '↑' : '↓'}</span>
+                                : <ArrowUpDown className="h-3 w-3 shrink-0 opacity-60" aria-hidden />}
+                            </button>
+                          ) : (
+                            <>
+                              <OverflowTooltipSpan className="min-w-0 overflow-hidden text-ellipsis" text={headerTitle}>{flexRender(header.column.columnDef.header, header.getContext())}</OverflowTooltipSpan>
+                              {isSortable && (
+                                <span className="shrink-0 text-[rgb(var(--color-text-400))]">
+                                  {{
+                                    asc: '↑',
+                                    desc: '↓',
+                                  }[header.column.getIsSorted() as string] ?? null}
+                                </span>
+                              )}
+                            </>
                           )}
+                          {headerAction?.(columnId)}
                         </div>
                         {header.column.getCanResize() && headerIndex < headerGroup.headers.length - 1 && (
                           <div
@@ -1049,6 +1066,7 @@ export const DataTable = <T extends object>(props: ExtendedDataTableProps<T>): R
                     bg-[rgb(var(--color-card))]
                     ${onRowClick ? 'hover:bg-[rgb(var(--color-border-50)/0.82)] cursor-pointer' : 'cursor-default'}
                     transition-colors duration-150
+                    ${compact ? 'even:bg-[rgb(var(--color-table-row-alt)/0.55)] [&>td]:py-0.5' : ''}
                     ${extraRowClass}
                   `}
                   >
@@ -1057,14 +1075,12 @@ export const DataTable = <T extends object>(props: ExtendedDataTableProps<T>): R
                       const cellValue = cell.getValue();
                       
                       // For columns with custom renders, use the raw value; for others, convert to string
-                      const columnDef = columns.find(col => {
-                        const colId = getColumnId(col);
-                        return colId === columnId;
-                      });
-                      
-                      // Extract the display text that would actually be shown to the user
-                      const cellContent = getDisplayText(columnDef, cellValue, row.original);
-                      
+                      const columnDef = columnsById.get(columnId);
+                      const content = columnDef?.render
+                        ? columnDef.render(cellValue, row.original, row.index)
+                        : cellValue as React.ReactNode;
+                      const cellContent = getDisplayText(columnDef, cellValue, content);
+
                       const cellId = `${id}-cell-${rowId}-${columnId}`;
                       
                       return (
@@ -1076,12 +1092,7 @@ export const DataTable = <T extends object>(props: ExtendedDataTableProps<T>): R
                           style={{ width: cell.column.getSize() }}
                         >
                           <div className="min-w-0">
-                            {/* Render callbacks produce nodes, not component types. Wrapping
-                                them in a fresh TanStack cell function remounts interactive
-                                children whenever column definitions or sizing change. */}
-                            {columnDef?.render
-                              ? columnDef.render(cellValue, row.original, row.index)
-                              : cellValue as React.ReactNode}
+                            {content}
                           </div>
                         </ReflectedTableCell>
                       );
