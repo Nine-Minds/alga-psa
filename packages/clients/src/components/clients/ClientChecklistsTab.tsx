@@ -56,6 +56,7 @@ export default function ClientChecklistsTab({ clientId }: ClientChecklistsTabPro
     {
       title: t('clientDetails.checklists.name', { defaultValue: 'Name' }),
       dataIndex: 'name',
+      kind: 'name',
       render: (value: string, record) => (
         <Link className="text-primary-600 hover:underline" href={settingsHref(record.template_id)}>
           {value}
@@ -65,11 +66,13 @@ export default function ClientChecklistsTab({ clientId }: ClientChecklistsTabPro
     {
       title: t('clientDetails.checklists.items', { defaultValue: 'Items' }),
       dataIndex: 'item_count',
+      kind: 'number',
       keep: 2,
     },
     {
       title: t('clientDetails.checklists.status', { defaultValue: 'Status' }),
       dataIndex: 'is_active',
+      kind: 'status',
       keep: 1,
       render: (value: boolean) => value
         ? t('clientDetails.checklists.active', { defaultValue: 'Active' })

@@ -278,21 +278,25 @@ const FixedContractLinePresetServicesList: React.FC<FixedContractLinePresetServi
     {
       title: t('presetServices.table.serviceName', { defaultValue: 'Service name' }),
       dataIndex: 'service_name',
+      kind: 'name',
     },
     {
       title: t('presetServices.table.category', { defaultValue: 'Category' }),
       dataIndex: 'service_type_name',
+      kind: 'text',
       keep: 4,
     },
     {
       title: t('presetServices.table.billingMethod', { defaultValue: 'Billing method' }),
       dataIndex: 'billing_method',
+      kind: 'text',
       keep: 5,
       render: (value) => getBillingMethodLabel(value),
     },
     {
       title: t('presetServices.table.quantity', { defaultValue: 'Quantity' }),
       dataIndex: 'quantity',
+      kind: 'number',
       keep: 1,
       render: (value, record) => (
         <NumericInput
@@ -309,9 +313,10 @@ const FixedContractLinePresetServicesList: React.FC<FixedContractLinePresetServi
     {
       title: t('presetServices.table.pricing', { defaultValue: 'Pricing' }),
       dataIndex: 'pricing_basis',
+      kind: 'control',
       keep: 3,
       render: (_value, record) => (
-        <div className="space-y-2 min-w-[12rem]" onClick={(e) => e.stopPropagation()}>
+        <div className="space-y-2" onClick={(e) => e.stopPropagation()}>
           {record.item_kind === 'product' ? (
             <span className="text-sm text-muted-foreground">
               {t('presetServices.pricing.product', { defaultValue: 'Billed by unit quantity' })}
@@ -356,12 +361,14 @@ const FixedContractLinePresetServicesList: React.FC<FixedContractLinePresetServi
         </Tooltip>
       ),
       dataIndex: 'default_rate',
+      kind: 'number',
       keep: 2,
       render: (value) => value != null ? money(Number(value)) : t('common.notAvailable', { defaultValue: 'N/A' }),
     },
     {
       title: t('presetServices.table.actions', { defaultValue: 'Actions' }),
       dataIndex: 'service_id',
+      kind: 'actions',
       keep: 'always',
       render: (value) => (
         <DropdownMenu>

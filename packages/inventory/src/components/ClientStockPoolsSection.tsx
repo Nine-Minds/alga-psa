@@ -288,6 +288,7 @@ export function ClientStockPoolsSection({ clientId }: ClientStockPoolsSectionPro
       {
         title: t('stockPools.columns.product', 'Product'),
         dataIndex: 'service_name',
+        kind: 'name',
         render: (_: unknown, rec: ClientStockPoolItem) => (
           <div className="min-w-0">
             <div className="font-medium text-[rgb(var(--color-text-900))]">
@@ -314,6 +315,7 @@ export function ClientStockPoolsSection({ clientId }: ClientStockPoolsSectionPro
       {
         title: t('stockPools.columns.location', 'Location'),
         dataIndex: 'location_name',
+        kind: 'text',
         keep: 2,
         render: (value: string) => (
           <span className="text-sm text-[rgb(var(--color-text-700))]">{value}</span>
@@ -322,6 +324,7 @@ export function ClientStockPoolsSection({ clientId }: ClientStockPoolsSectionPro
       {
         title: t('stockPools.columns.onHand', 'On hand'),
         dataIndex: 'quantity_on_hand',
+        kind: 'number',
         keep: 1,
         headerClassName: 'text-right',
         cellClassName: 'text-right tabular-nums',
@@ -341,6 +344,7 @@ export function ClientStockPoolsSection({ clientId }: ClientStockPoolsSectionPro
       {
         title: t('stockPools.columns.checkedOut', 'Checked out'),
         dataIndex: 'checked_out',
+        kind: 'number',
         keep: 3,
         headerClassName: 'text-right',
         cellClassName: 'text-right tabular-nums',
@@ -357,6 +361,7 @@ export function ClientStockPoolsSection({ clientId }: ClientStockPoolsSectionPro
       cols.push({
         title: t('common.actions', 'Actions'),
         dataIndex: 'service_id',
+        kind: 'actions',
         keep: 'always',
         headerClassName: 'text-right',
         render: (_: unknown, rec: ClientStockPoolItem) => (

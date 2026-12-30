@@ -156,9 +156,9 @@ export function VendorsManager({
 
   const columns: ColumnDefinition<IVendor>[] = [
     { title: t('vendors.columns.vendor', 'Vendor'), dataIndex: 'vendor_name', kind: 'name' },
-    { title: t('vendors.columns.contact', 'Contact'), dataIndex: 'contact_name', keep: 2, render: (v: any) => v || t('common.emptyValue', '—') },
-    { title: t('vendors.columns.email', 'Email'), dataIndex: 'email', keep: 1, render: (v: any) => v || t('common.emptyValue', '—') },
-    { title: t('vendors.columns.paymentTerms', 'Payment terms'), dataIndex: 'payment_terms', keep: 4, render: (v: any) => v || t('common.emptyValue', '—') },
+    { title: t('vendors.columns.contact', 'Contact'), dataIndex: 'contact_name', kind: 'person', keep: 2, render: (v: any) => v || t('common.emptyValue', '—') },
+    { title: t('vendors.columns.email', 'Email'), dataIndex: 'email', kind: 'text', keep: 1, render: (v: any) => v || t('common.emptyValue', '—') },
+    { title: t('vendors.columns.paymentTerms', 'Payment terms'), dataIndex: 'payment_terms', kind: 'text', keep: 4, render: (v: any) => v || t('common.emptyValue', '—') },
     {
       title: t('common.status', 'Status'),
       dataIndex: 'is_active',
@@ -173,6 +173,7 @@ export function VendorsManager({
     {
       title: t('common.actions', 'Actions'),
       dataIndex: 'vendor_id',
+      kind: 'actions',
       keep: 'always',
       // Row buttons cannot end in "…": wide enough for them in every language.
       minWidth: '340px',

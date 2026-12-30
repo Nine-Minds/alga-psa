@@ -11,6 +11,9 @@ import uiPageHeading from "./ui-page-heading.js";
 import uiRawButton from "./ui-raw-button.js";
 import uiRawNumberField from "./ui-raw-number-field.js";
 import uiSettingsGroup from "./ui-settings-group.js";
+import uiTableColumnFixedWidth from "./ui-table-column-fixed-width.js";
+import uiTableColumnKind from "./ui-table-column-kind.js";
+import uiTableColumnPercent from "./ui-table-column-percent.js";
 import uiViewSwitcherClass from "./ui-view-switcher-class.js";
 
 export default {
@@ -28,6 +31,9 @@ export default {
     "ui-raw-button": uiRawButton,
     "ui-raw-number-field": uiRawNumberField,
     "ui-settings-group": uiSettingsGroup,
+    "ui-table-column-fixed-width": uiTableColumnFixedWidth,
+    "ui-table-column-kind": uiTableColumnKind,
+    "ui-table-column-percent": uiTableColumnPercent,
     "ui-view-switcher-class": uiViewSwitcherClass,
   },
 };

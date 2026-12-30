@@ -21,7 +21,13 @@ import { cn } from '@alga-psa/ui/lib/utils';
 import { SettingsPart, SettingsSection, SettingsSections } from '@alga-psa/ui/components/SettingsSection';
 import { ArrowLeft, ChevronLeft, ListFilter, Plus, UserPlus } from 'lucide-react';
 
-export function Clean({ t, dateNavigator, density, rows, columns, row, id, setHours, setName, setOpen }) {
+const columns = [
+  { title: 'Client', dataIndex: 'client_name', kind: 'name' },
+  { title: 'Paid', dataIndex: 'paid', 'kind': 'number', keep: 1, render: (value) => <b style={{ width: '40%' }}>{value}</b> },
+];
+const chart = { title: 'Revenue', width: '50%', minWidth: '200px' };
+
+export function Clean({ t, dateNavigator, density, rows, row, id, setHours, setName, setOpen }) {
   return (
     <>
       <BackNav href="/msp/tickets">

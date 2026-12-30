@@ -28,11 +28,14 @@ export interface BaseColumnDefinition<T> {
   id?: string;
   /**
    * What the column holds. The table measures the content and keeps the width inside the
-   * limits of the kind. Unset: `text`, except for the usual ids of a checkbox, row actions,
-   * tags and title column.
+   * limits of the kind. Declare it on every column (lint: ui-table-column-kind); the guess for
+   * a column without one is only a fallback.
    */
   kind?: ColumnKind;
-  /** Wins over the kind. Set one only for a reason, and write the reason beside it. */
+  /**
+   * Width in px or rem; wins over the kind. Only for row buttons that need more than the kind
+   * gives, with the reason beside it. No percent (lint: ui-table-column-percent).
+   */
   width?: string;
   /**
    * Narrowest width (px or rem) the table may give this column when space is short, in place
